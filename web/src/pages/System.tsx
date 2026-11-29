@@ -23,6 +23,8 @@ export const JOB_LABELS: Record<Schemas["JobKind"], string> = {
   "claim.receipt_read": "Filling in a claim from its receipt",
   "dictation.transcribe": "Reading a recording into text (dictation)",
   "dictation.transcribed": "Keeping the text read from a recording",
+  "dictation.sort": "Sorting a call's notes into its sections (AI)",
+  "dictation.sorted": "Keeping a call's sorted notes",
   "claim.upload": "Uploading a claim's receipt to the claims storage",
   "claim.remove_upload": "Removing a deleted claim's receipt from the claims storage",
   "background_job.ended": "Telling the app a job failed for good",

@@ -27,6 +27,7 @@ var featureOfJob = map[api.JobKind]string{
 	api.JobKindTalentRank: "talent_search", api.JobKindDocumentParseCv: "cv_reading", api.JobKindCvFormatStudio: "cv_studio",
 	api.JobKindJdBlind: "jd_blind", api.JobKindJobReadJd: "jd_reading", api.JobKindCompanyIndustry: "industry_pick",
 	api.JobKindInterviewPrepWrite: "interview_prep", api.JobKindAiproviderCheck: "provider_check",
+	api.JobKindDictationSort: "call_notes",
 }
 
 // FeatureOfJob is the feature an AI job kind spends for ("" for one that

@@ -258,8 +258,8 @@ func NewModules(d Deps) *Modules {
 	m.Notifications = notifications.New(d.Pool, notificationSources{m}, m.Identity, notificationMailer{m}, notifications.Settings{TimeZone: d.Config.TimeZone, PublicURL: d.Config.PublicURL})
 	m.Shortlists = newShortlists(d, m)
 	m.AuditLog = newAuditLog(d, m)
-	recordSalaryViews(m) // every module that shows a salary counts it there
-	m.Dictations = dictations.New(d.Pool, d.Files)
+	recordSalaryViews(m)                                                                            // every module that shows a salary counts it there
+	m.Dictations = dictations.New(d.Pool, d.Files, cvReadingAI{aiLedger{m.AIUsage}, m.AIProviders}) // sorting call notes, in the AI allowance
 	// scaffold:constructors
 	// A merged duplicate's CVs, jobs, notes, emails, consent, requests and salary views follow it.
 	m.Candidates.MoveRecordsWith(m.Industries, m.Documents, m.Pipeline, m.Notes, m.Emails, m.Privacy, m.Scheduling, m.Cvformats, m.Intake, m.Folders, m.Claims, m.Shortlists, m.AuditLog)

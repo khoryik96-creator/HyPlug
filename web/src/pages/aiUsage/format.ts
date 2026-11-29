@@ -19,6 +19,7 @@ export const FEATURE: Record<Feature, string> = {
   jd_reading: "Job description reading",
   industry_pick: "Industry picks",
   interview_prep: "Interview prep",
+  call_notes: "Call notes sorted",
   provider_check: "AI provider checks",
 };
 

@@ -178,3 +178,29 @@ it("saves the freshly applied salary when save is clicked immediately", async ()
   await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
   expect(sentBody(post,1)).toMatchObject({compensation:{currentSalary:{amount:"9400"},expectedSalary:{min:"10340"}}});
 });
+
+describe("screening call spoken in any order", () => {
+  it("sorts it into the items, the salaries and the notice period, and saves what was not sorted", async () => {
+    const c = testCandidate({ id: "cand_1" });
+    reads(c);
+    const get = vi.mocked(api.GET);
+    const base = get.getMockImplementation();
+    get.mockImplementation(((path: string, init?: unknown) => path === "/v1/dictations/sorts/{sortId}"
+      ? Promise.resolve(ok({ id: "dso_1", status: "done", other: "Has a cat.", error: null, sections: [
+        { key: "rfl", text: "No growth." }, { key: "current_salary", text: "RM 8,200 with 2 months bonus." },
+        { key: "expected_salary", text: "RM 9,500." }, { key: "notice_period", text: "1 month." },
+      ] }))
+      : (base as (p: string, i?: unknown) => Promise<unknown>)(path, init)) as never);
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "dso_1", status: "sorting", sections: [], other: null, error: null }));
+    renderWithClient(<ScreeningCall candidateId={c.id} permissions={[...CALLER, "dictations:create"]} />);
+    fireEvent.change(await screen.findByLabelText(/Speak the call/), { target: { value: "anything" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
+    await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("RFL").value).toBe("No growth."); }, { timeout: 4000 });
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Current salary breakdown").value).toBe("RM 8,200 with 2 months bonus.");
+    expect(screen.getByLabelText<HTMLInputElement>("Expected salary").value).toBe("RM 9,500.");
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Other notes").value).toBe("NP: 1 month.\nHas a cat.");
+    const asked = (sentBody(post) as { sections: { key: string }[] }).sections.map((x) => x.key);
+    expect(asked).toEqual(expect.arrayContaining(["rfl", "lf", "current_salary", "expected_salary", "notice_period"]));
+  });
+});
+

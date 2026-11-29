@@ -80,3 +80,25 @@ func readError(err error) error {
 	}
 	return apperr.Validation(apperr.FieldErrors{{Field: "body", Message: "is not a valid multipart/form-data upload"}})
 }
+
+// SortDictatedNotes handles POST /v1/dictations/sorts.
+func (h *HTTP) SortDictatedNotes(ctx context.Context, r api.SortDictatedNotesRequestObject) (api.SortDictatedNotesResponseObject, error) {
+	sections := make([]Section, len(r.Body.Sections))
+	for i, s := range r.Body.Sections {
+		sections[i] = Section{Key: s.Key, Label: strings.TrimSpace(s.Label)}
+	}
+	out, err := h.svc.Sort(ctx, authz.MustFromContext(ctx), r.Body.Text, sections)
+	if err != nil {
+		return nil, err
+	}
+	return api.SortDictatedNotes202JSONResponse(out), nil
+}
+
+// GetDictatedNotesSort handles GET /v1/dictations/sorts/{sortId}.
+func (h *HTTP) GetDictatedNotesSort(ctx context.Context, r api.GetDictatedNotesSortRequestObject) (api.GetDictatedNotesSortResponseObject, error) {
+	out, err := h.svc.GetSort(ctx, authz.MustFromContext(ctx), r.SortId)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetDictatedNotesSort200JSONResponse(out), nil
+}

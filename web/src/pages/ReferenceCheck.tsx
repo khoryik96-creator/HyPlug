@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import { api, type Permission, unwrap } from "../api/client";
 import { activityKey, candidateKey, notesKey } from "../api/keys";
-import { DictationTextarea } from "../components/dictation/Dictate";
+import { addTo, CallTranscript, type SortedCall } from "../components/dictation/CallTranscript";
 import { CallItems, type CallAnswers, callNote, useCallItems } from "../components/CallItems";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Field } from "../components/Field";
@@ -20,9 +20,21 @@ export function ReferenceCheck({ candidateId, permissions }: { candidateId: stri
   const items = useCallItems("reference_check");
   const [answers, setAnswers] = useState<CallAnswers>({});
   const [other, setOther] = useState("");
+  const [spoken, setSpoken] = useState(""); // the call as spoken, until sorted into the boxes
   const [sensitive, setSensitive] = useState(false);
   const [saved, setSaved] = useState(false);
-  const body = callNote(items, answers, other);
+  // What was spoken and not sorted yet is kept with the other notes.
+  const body = callNote(items, answers, [spoken.trim(), other.trim()].filter(Boolean).join("\n"));
+  const sorted = (got: SortedCall) => {
+    setSaved(false);
+    const byKey = new Map(got.sections.map((s) => [s.key, s.text]));
+    setAnswers((a) => {
+      const next = { ...a };
+      for (const i of items) { const t = byKey.get(i.key); if (t) next[i.key] = addTo(next[i.key], t); }
+      return next;
+    });
+    if (got.other.trim()) setOther((o) => addTo(o, got.other));
+  };
   const save = useMutation({
     mutationFn: async () => unwrap(await api.POST("/v1/notes", {
       body: { subjectType: "candidate", subjectId: candidateId, kind: "reference", body, sensitive },
@@ -30,6 +42,7 @@ export function ReferenceCheck({ candidateId, permissions }: { candidateId: stri
     onSuccess: async () => {
       setAnswers({});
       setOther("");
+      setSpoken("");
       setSensitive(false);
       setSaved(true);
       await queryClient.invalidateQueries({ queryKey: notesKey("candidate", candidateId) });
@@ -48,11 +61,13 @@ export function ReferenceCheck({ candidateId, permissions }: { candidateId: stri
             What to ask is set in Settings &gt; Reference check. The answers are saved as a reference check note on their page,
             each after its question. Several referees: save one, then the next.
           </p>
-          <CallItems list="reference_check" answers={answers} dictate={permissions.includes("dictations:create")}
-            onChange={(a) => { setSaved(false); setAnswers(a); }} />
+          {permissions.includes("dictations:create") && (
+            <CallTranscript value={spoken} onValue={(v) => { setSaved(false); setSpoken(v); }} dictate onSorted={sorted}
+              sections={items.map((i) => ({ key: i.key, label: i.label }))} />
+          )}
+          <CallItems list="reference_check" answers={answers} onChange={(a) => { setSaved(false); setAnswers(a); }} />
           <Field label="Other notes">
-            <DictationTextarea rows={4} value={other} dictate={permissions.includes("dictations:create")} what="the other notes"
-              onValue={(v) => { setSaved(false); setOther(v); }} />
+            <textarea rows={4} value={other} onChange={(e) => { setSaved(false); setOther(e.target.value); }} />
           </Field>
           {permissions.includes("notes.sensitive:read") && (
             <label className="row full"><input type="checkbox" checked={sensitive} onChange={(e) => { setSensitive(e.target.checked); }} /> Sensitive note (only roles that see sensitive notes)</label>

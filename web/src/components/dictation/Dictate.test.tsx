@@ -69,7 +69,7 @@ describe("dictation", () => {
     expect(stopped).toHaveBeenCalled(); // the microphone is let go at once
     expect(await screen.findByText("Writing…")).toBeTruthy();
 
-    await waitFor(() => { expect((screen.getByLabelText("Notes") as HTMLTextAreaElement).value).toBe("RFL: better prospects notice period one month."); }, { timeout: 4000 });
+    await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("Notes").value).toBe("RFL: better prospects notice period one month."); }, { timeout: 4000 });
     const body = sent.mock.calls[0]?.[1]?.body as FormData;
     expect(sent.mock.calls[0]?.[0]).toBe("/v1/dictations");
     expect(body.get("language")).toBe("ms");
@@ -85,7 +85,7 @@ describe("dictation", () => {
     renderWithClient(<StrictMode><Notes /></StrictMode>);
     fireEvent.click(screen.getByRole("button", { name: "Speak the notes" }));
     fireEvent.click(await screen.findByRole("button", { name: "Stop and write it in the notes" }));
-    await waitFor(() => { expect((screen.getByLabelText("Notes") as HTMLTextAreaElement).value).toBe("RFL: better prospects one month notice"); }, { timeout: 4000 });
+    await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("Notes").value).toBe("RFL: better prospects one month notice"); }, { timeout: 4000 });
   });
 
   it("says why when the recording could not be read, and when the microphone is not allowed", async () => {
@@ -96,12 +96,13 @@ describe("dictation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Speak the notes" }));
     fireEvent.click(await screen.findByRole("button", { name: "Stop and write it in the notes" }));
     expect((await screen.findByRole("alert", {}, { timeout: 4000 })).textContent).toContain("Nothing was heard");
-    expect((screen.getByLabelText("Notes") as HTMLTextAreaElement).value).toBe("RFL: better prospects");
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Notes").value).toBe("RFL: better prospects");
     cleanup();
 
     microphone(false);
     renderWithClient(<Notes />);
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Speak the notes" })); });
+    fireEvent.click(screen.getByRole("button", { name: "Speak the notes" }));
+    await act(() => Promise.resolve());
     expect(screen.getByRole("alert").textContent).toContain("The microphone is not allowed");
   });
 

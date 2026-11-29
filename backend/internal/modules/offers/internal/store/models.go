@@ -815,6 +815,21 @@ type Dictation struct {
 	FinishedAt *time.Time
 }
 
+type DictationSort struct {
+	ID           string
+	TenantID     string
+	CreatedBy    string
+	Status       string
+	Sections     []byte
+	Amounts      []string
+	Result       []byte
+	Error        *string
+	InputTokens  int32
+	OutputTokens int32
+	CreatedAt    time.Time
+	FinishedAt   *time.Time
+}
+
 type Document struct {
 	ID                 string
 	TenantID           string

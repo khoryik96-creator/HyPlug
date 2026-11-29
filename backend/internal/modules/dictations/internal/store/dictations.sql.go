@@ -18,6 +18,15 @@ func (q *Queries) DeleteDictations(ctx context.Context, ids []string) error {
 	return err
 }
 
+const deleteOldSorts = `-- name: DeleteOldSorts :exec
+DELETE FROM dictation_sort WHERE created_at < now() - interval '1 hour'
+`
+
+func (q *Queries) DeleteOldSorts(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteOldSorts)
+	return err
+}
+
 const finishDictation = `-- name: FinishDictation :exec
 UPDATE dictation
 SET status = $1, text = $2, error = $3, seconds = $4,
@@ -40,6 +49,34 @@ func (q *Queries) FinishDictation(ctx context.Context, arg FinishDictationParams
 		arg.Text,
 		arg.Error,
 		arg.Seconds,
+		arg.ID,
+	)
+	return err
+}
+
+const finishSort = `-- name: FinishSort :exec
+UPDATE dictation_sort
+SET status = $1, result = $2, error = $3,
+    input_tokens = $4, output_tokens = $5, amounts = '{}', finished_at = now()
+WHERE id = $6
+`
+
+type FinishSortParams struct {
+	Status       string
+	Result       []byte
+	Error        *string
+	InputTokens  int32
+	OutputTokens int32
+	ID           string
+}
+
+func (q *Queries) FinishSort(ctx context.Context, arg FinishSortParams) error {
+	_, err := q.db.Exec(ctx, finishSort,
+		arg.Status,
+		arg.Result,
+		arg.Error,
+		arg.InputTokens,
+		arg.OutputTokens,
 		arg.ID,
 	)
 	return err
@@ -77,6 +114,24 @@ func (q *Queries) InsertDictation(ctx context.Context, arg InsertDictationParams
 	return i, err
 }
 
+const insertSort = `-- name: InsertSort :one
+INSERT INTO dictation_sort (tenant_id, created_by, sections, amounts)
+VALUES (app_current_tenant(), app_current_user(), $1, $2)
+RETURNING id
+`
+
+type InsertSortParams struct {
+	Sections []byte
+	Amounts  []string
+}
+
+func (q *Queries) InsertSort(ctx context.Context, arg InsertSortParams) (string, error) {
+	row := q.db.QueryRow(ctx, insertSort, arg.Sections, arg.Amounts)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
 const lockDictation = `-- name: LockDictation :one
 SELECT id, tenant_id, created_by, status, language, storage_key, text, error, seconds, created_at, finished_at FROM dictation WHERE id = $1 FOR UPDATE
 `
@@ -94,6 +149,30 @@ func (q *Queries) LockDictation(ctx context.Context, id string) (Dictation, erro
 		&i.Text,
 		&i.Error,
 		&i.Seconds,
+		&i.CreatedAt,
+		&i.FinishedAt,
+	)
+	return i, err
+}
+
+const lockSort = `-- name: LockSort :one
+SELECT id, tenant_id, created_by, status, sections, amounts, result, error, input_tokens, output_tokens, created_at, finished_at FROM dictation_sort WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) LockSort(ctx context.Context, id string) (DictationSort, error) {
+	row := q.db.QueryRow(ctx, lockSort, id)
+	var i DictationSort
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CreatedBy,
+		&i.Status,
+		&i.Sections,
+		&i.Amounts,
+		&i.Result,
+		&i.Error,
+		&i.InputTokens,
+		&i.OutputTokens,
 		&i.CreatedAt,
 		&i.FinishedAt,
 	)
@@ -118,6 +197,30 @@ func (q *Queries) MyDictation(ctx context.Context, id string) (Dictation, error)
 		&i.Text,
 		&i.Error,
 		&i.Seconds,
+		&i.CreatedAt,
+		&i.FinishedAt,
+	)
+	return i, err
+}
+
+const mySort = `-- name: MySort :one
+SELECT id, tenant_id, created_by, status, sections, amounts, result, error, input_tokens, output_tokens, created_at, finished_at FROM dictation_sort WHERE id = $1 AND created_by = app_current_user()
+`
+
+func (q *Queries) MySort(ctx context.Context, id string) (DictationSort, error) {
+	row := q.db.QueryRow(ctx, mySort, id)
+	var i DictationSort
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CreatedBy,
+		&i.Status,
+		&i.Sections,
+		&i.Amounts,
+		&i.Result,
+		&i.Error,
+		&i.InputTokens,
+		&i.OutputTokens,
 		&i.CreatedAt,
 		&i.FinishedAt,
 	)

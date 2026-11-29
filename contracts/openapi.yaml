@@ -147,6 +147,10 @@ x-error-codes:
     module: cvformats
     status: 422
     description: A blind CV would still show something that identifies the candidate (usually text in the template itself); nothing was saved. The message says what kind of detail.
+  DICTATION_SORT_AI_OFF:
+    module: dictations
+    status: 409
+    description: Sorting notes into sections needs the AI, which is off (Settings › AI provider) or has used its limit (Settings › AI usage).
   DICTATION_TOO_LONG:
     module: dictations
     status: 400
@@ -3510,6 +3514,54 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Dictation'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /v1/dictations/sorts:
+    post:
+      operationId: sortDictatedNotes
+      tags: ["dictations"]
+      summary: Sort a call's notes (what was said, in any order) into its sections with the AI
+      description: >
+        The AI moves each part of the notes, in the speaker's words, to the section it answers; what fits none is `other`. Numbers (salaries, notice) never reach the AI: they are sent as placeholders and put back here. Returns at once with status `sorting`; ask for it until `done` or `failed`. Counted in the AI usage as call_notes.
+
+      x-permission: dictations:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DictationSortRequest'}
+      responses:
+        '202':
+          description: Accepted (being sorted)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DictationSort'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: The AI is off or its limit is used (DICTATION_SORT_AI_OFF).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /v1/dictations/sorts/{sortId}:
+    get:
+      operationId: getDictatedNotesSort
+      tags: ["dictations"]
+      summary: One of your sorts, with the sections once sorted
+      x-permission: dictations:create
+      parameters:
+        - name: sortId
+          in: path
+          required: true
+          schema: {$ref: '#/components/schemas/DictationSortId'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DictationSort'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -10283,6 +10335,7 @@ components:
         - CONTACT_DUPLICATE_EMAIL
         - CONTACT_LINKEDIN_CHECK_CLOSED
         - CV_NOT_BLIND
+        - DICTATION_SORT_AI_OFF
         - DICTATION_TOO_LONG
         - DOCUMENT_DUPLICATE
         - DOCUMENT_HAS_NO_TEXT
@@ -10385,6 +10438,8 @@ components:
         - contact.read_linkedin
         - cv.format_studio
         - cv.studio_formatted
+        - dictation.sort
+        - dictation.sorted
         - dictation.transcribe
         - dictation.transcribed
         - document.cv_parsed
@@ -10588,9 +10643,9 @@ components:
     AiFeature:
       type: string
       description: >
-        What the AI was used for: assistant (AI assistant answers), assistant_email (AI email writing), fit_score (CV vs job fit scores), talent_search (AI candidate search), cv_reading (reading CVs with the AI), cv_studio (formatted CVs), jd_blind (blind job ads), jd_reading (reading job descriptions with the AI), industry_pick (company industry picks), interview_prep (interview prep material), provider_check (AI provider checks in Settings).
+        What the AI was used for: assistant (AI assistant answers), assistant_email (AI email writing), fit_score (CV vs job fit scores), talent_search (AI candidate search), cv_reading (reading CVs with the AI), cv_studio (formatted CVs), jd_blind (blind job ads), jd_reading (reading job descriptions with the AI), industry_pick (company industry picks), interview_prep (interview prep material), call_notes (dictated call notes sorted into their sections), provider_check (AI provider checks in Settings).
 
-      enum: [assistant, assistant_email, fit_score, talent_search, cv_reading, cv_studio, jd_blind, jd_reading, industry_pick, interview_prep, provider_check]
+      enum: [assistant, assistant_email, fit_score, talent_search, cv_reading, cv_studio, jd_blind, jd_reading, industry_pick, interview_prep, provider_check, call_notes]
     AiUsageLimitKind:
       type: string
       description: tokens = a number of tokens a month; money = an amount a month, at the company's prices.
@@ -14026,6 +14081,85 @@ components:
         seconds:
           type: number
           nullable: true
+    DictationSortId:
+      type: string
+      pattern: '^dso_[0-9a-hjkmnp-tv-z]{26}$'
+    DictationSection:
+      type: object
+      additionalProperties: false
+      required: [key, label]
+      properties:
+        key: {type: string, minLength: 1, maxLength: 100, description: "The section's key (a Settings item's, or current_salary, expected_salary, notice_period)."}
+        label: {type: string, minLength: 1, maxLength: 200, description: "What the section is about, as the person sees it (RFL, Expected salary)."}
+    DictationSortRequest:
+      type: object
+      additionalProperties: false
+      required: [text, sections]
+      properties:
+        text: {type: string, minLength: 1, maxLength: 20000}
+        sections:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items: {$ref: '#/components/schemas/DictationSection'}
+    DictationSortedText:
+      type: object
+      additionalProperties: false
+      required: [key, text]
+      properties:
+        key: {type: string, maxLength: 100}
+        text: {type: string, maxLength: 20000}
+    DictationSortStatus:
+      type: string
+      enum: [sorting, done, failed]
+    DictationSort:
+      type: object
+      required: [id, status, sections, other, error]
+      properties:
+        id: {$ref: '#/components/schemas/DictationSortId'}
+        status: {$ref: '#/components/schemas/DictationSortStatus'}
+        sections:
+          type: array
+          description: Each section with what was said about it (done only; sections with nothing left out).
+          items: {$ref: '#/components/schemas/DictationSortedText'}
+        other:
+          type: string
+          nullable: true
+          description: What answers none of the sections (done only).
+        error:
+          type: string
+          nullable: true
+          description: Why it could not be sorted (failed only).
+    DictationSortJob:
+      type: object
+      additionalProperties: false
+      required: [sortId, text, sections]
+      properties:
+        sortId: {$ref: '#/components/schemas/DictationSortId'}
+        text:
+          type: string
+          maxLength: 20000
+          description: The notes with every number replaced by a placeholder (⟨1⟩, ⟨2⟩...), which the answer keeps.
+        sections:
+          type: array
+          items: {$ref: '#/components/schemas/DictationSection'}
+        ai:
+          allOf: [{$ref: '#/components/schemas/AiAccess'}]
+          description: The provider the company chose; left out = the server's own (HP_AI_*).
+    DictationSortedJob:
+      type: object
+      additionalProperties: false
+      required: [sortId, sections, other, error, model, inputTokens, outputTokens]
+      properties:
+        sortId: {$ref: '#/components/schemas/DictationSortId'}
+        sections:
+          type: array
+          items: {$ref: '#/components/schemas/DictationSortedText'}
+        other: {type: string, nullable: true, maxLength: 20000}
+        error: {type: string, nullable: true, maxLength: 500}
+        model: {type: string, nullable: true}
+        inputTokens: {type: integer, minimum: 0}
+        outputTokens: {type: integer, minimum: 0}
     DocumentMatchRequest:
       type: object
       additionalProperties: false
@@ -20912,6 +21046,18 @@ x-jobs:
     payload: CvStudioFormattedJob
     priority: high
     description: Save a CV Studio formatted CV with the candidate's documents, or why it failed (Go worker).
+  dictation.sort:
+    module: dictations
+    queue: ai
+    payload: DictationSortJob
+    priority: high
+    description: Sort a call's notes into its sections with the AI (numbers hidden as placeholders; Python AI worker).
+  dictation.sorted:
+    module: dictations
+    queue: core
+    payload: DictationSortedJob
+    priority: high
+    description: Put the numbers back into the sorted notes, keep them for the person who asked, and count the AI's tokens (Go worker).
   dictation.transcribe:
     module: dictations
     queue: ai

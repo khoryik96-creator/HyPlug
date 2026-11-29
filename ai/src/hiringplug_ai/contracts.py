@@ -154,6 +154,7 @@ class ErrorCode(StrEnum):
     CONTACT_DUPLICATE_EMAIL = "CONTACT_DUPLICATE_EMAIL"
     CONTACT_LINKEDIN_CHECK_CLOSED = "CONTACT_LINKEDIN_CHECK_CLOSED"
     CV_NOT_BLIND = "CV_NOT_BLIND"
+    DICTATION_SORT_AI_OFF = "DICTATION_SORT_AI_OFF"
     DICTATION_TOO_LONG = "DICTATION_TOO_LONG"
     DOCUMENT_DUPLICATE = "DOCUMENT_DUPLICATE"
     DOCUMENT_HAS_NO_TEXT = "DOCUMENT_HAS_NO_TEXT"
@@ -256,6 +257,8 @@ class JobKind(StrEnum):
     contact_read_linkedin = "contact.read_linkedin"
     cv_format_studio = "cv.format_studio"
     cv_studio_formatted = "cv.studio_formatted"
+    dictation_sort = "dictation.sort"
+    dictation_sorted = "dictation.sorted"
     dictation_transcribe = "dictation.transcribe"
     dictation_transcribed = "dictation.transcribed"
     document_cv_parsed = "document.cv_parsed"
@@ -528,6 +531,7 @@ class AiFeature(StrEnum):
     industry_pick = "industry_pick"
     interview_prep = "interview_prep"
     provider_check = "provider_check"
+    call_notes = "call_notes"
 
 
 class AiUsageLimitKind(StrEnum):
@@ -3073,6 +3077,99 @@ class DictationTranscribedJob(BaseModel):
     text: Annotated[str | None, Field(max_length=20000)]
     error: Annotated[str | None, Field(max_length=500)]
     seconds: Annotated[float | None, Field(...)]
+
+
+class DictationSortId(RootModel[str]):
+    root: Annotated[str, Field(pattern="^dso_[0-9a-hjkmnp-tv-z]{26}$")]
+
+
+class DictationSection(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    key: Annotated[
+        str,
+        Field(
+            description="The section's key (a Settings item's, or current_salary, expected_salary, notice_period).",
+            max_length=100,
+            min_length=1,
+        ),
+    ]
+    label: Annotated[
+        str,
+        Field(
+            description="What the section is about, as the person sees it (RFL, Expected salary).",
+            max_length=200,
+            min_length=1,
+        ),
+    ]
+
+
+class DictationSortRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    text: Annotated[str, Field(max_length=20000, min_length=1)]
+    sections: Annotated[list[DictationSection], Field(max_length=30, min_length=1)]
+
+
+class DictationSortedText(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    key: Annotated[str, Field(max_length=100)]
+    text: Annotated[str, Field(max_length=20000)]
+
+
+class DictationSortStatus(StrEnum):
+    sorting = "sorting"
+    done = "done"
+    failed = "failed"
+
+
+class DictationSort(BaseModel):
+    id: DictationSortId
+    status: DictationSortStatus
+    sections: Annotated[
+        list[DictationSortedText],
+        Field(
+            description="Each section with what was said about it (done only; sections with nothing left out)."
+        ),
+    ]
+    other: Annotated[str | None, Field(description="What answers none of the sections (done only).")]
+    error: Annotated[str | None, Field(description="Why it could not be sorted (failed only).")]
+
+
+class DictationSortJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    sortId: DictationSortId
+    text: Annotated[
+        str,
+        Field(
+            description="The notes with every number replaced by a placeholder (⟨1⟩, ⟨2⟩...), which the answer keeps.",
+            max_length=20000,
+        ),
+    ]
+    sections: list[DictationSection]
+    ai: Annotated[
+        AiAccess | None,
+        Field(description="The provider the company chose; left out = the server's own (HP_AI_*)."),
+    ] = None
+
+
+class DictationSortedJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    sortId: DictationSortId
+    sections: list[DictationSortedText]
+    other: Annotated[str | None, Field(max_length=20000)]
+    error: Annotated[str | None, Field(max_length=500)]
+    model: Annotated[str | None, Field(...)]
+    inputTokens: Annotated[int, Field(ge=0)]
+    outputTokens: Annotated[int, Field(ge=0)]
 
 
 class File(BaseModel):

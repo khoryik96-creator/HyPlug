@@ -27,6 +27,7 @@ const recordingLinkTTL = time.Hour
 type Service struct {
 	pool  *pgxpool.Pool
 	files *blob.Store
+	ai    AI
 	now   func() time.Time
 }
 

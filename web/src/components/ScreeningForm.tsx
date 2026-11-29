@@ -7,7 +7,7 @@ import { useState } from "react";
 import { api, type Candidate, type Permission, type Schemas, unwrap } from "../api/client";
 import { activityKey, candidateKey, candidatesKey, notesKey, screeningCallsKey } from "../api/keys";
 import { formatDay, regionName } from "../labels";
-import { DictationTextarea } from "./dictation/Dictate";
+import { addTo, CallTranscript, type SortedCall } from "./dictation/CallTranscript";
 import { CallItems, type CallAnswers, callNote, useCallItems } from "./CallItems";
 import { type CandidateFormState, formFromCandidate, toUpdateBody } from "./candidateFormState";
 import { Field } from "./Field";
@@ -64,6 +64,11 @@ export function screeningBody(
   return body;
 }
 
+// The sections a spoken call is sorted into besides the call's items.
+const CS = "current_salary";
+const ES = "expected_salary";
+const NP = "notice_period";
+
 export function ScreeningForm({ candidate, permissions }: { candidate: Candidate; permissions: Permission[] }) {
   const queryClient = useQueryClient();
   const fs = useFieldSettings();
@@ -72,6 +77,7 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
   const [salary, setSalary] = useState(base.salary);
   const [notes, setNotes] = useState(""); // other notes, after the items
   const [answers, setAnswers] = useState<CallAnswers>({});
+  const [spoken, setSpoken] = useState(""); // the call as spoken, until sorted into the boxes
   const items = useCallItems("screening_call");
   const [sensitive, setSensitive] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
@@ -102,6 +108,7 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
       void queryClient.invalidateQueries({ queryKey: screeningCallsKey(candidate.id) });
       startFrom(res.candidate);
       setNotes("");
+      setSpoken("");
       setAnswers({});
       setSensitive(false); // each note is marked on its own
       const sent = !!screeningBody(draft.base, draft.profile, draft.salary, "", false, draft.salaryShown).compensation;
@@ -120,22 +127,52 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
     setSaved(null);
     setSalary((f) => ({ ...f, [key]: value }));
   };
+  const dictate = permissions.includes("dictations:create");
+  // What the spoken call is sorted into: the items, the salaries (when shown here) and the notice period.
+  const sections = [
+    ...items.map((i) => ({ key: i.key, label: i.label })),
+    ...(salaryShown ? [{ key: CS, label: "CS (current salary)" }, { key: ES, label: "ES (expected salary)" }] : []),
+    { key: NP, label: "NP (notice period)" },
+  ].filter((s, i, all) => all.findIndex((t) => t.key === s.key) === i);
+  const sorted = (got: SortedCall) => {
+    setSaved(null);
+    const byKey = new Map(got.sections.map((s) => [s.key, s.text]));
+    setAnswers((a) => {
+      const next = { ...a };
+      for (const i of items) { const t = byKey.get(i.key); if (t) next[i.key] = addTo(next[i.key], t); }
+      return next;
+    });
+    const cs = byKey.get(CS);
+    const es = byKey.get(ES);
+    if (cs || es) {
+      setSalary((f) => ({
+        ...f,
+        ...(cs ? { currentDescription: addTo(f.currentDescription, cs), currentNeedsReview: true } : {}),
+        ...(es ? { expectedDescription: [f.expectedDescription?.trim(), es].filter(Boolean).join(" ") , expectedNeedsReview: true } : {}),
+        calculationPending: true,
+      }));
+    }
+    const np = byKey.get(NP);
+    const extra = [np ? `NP: ${np}` : "", got.other].filter((t) => t.trim() !== "");
+    setNotes((n) => extra.reduce((all, t) => addTo(all, t), n));
+  };
 
   return (
     <form className="panel form-grid" aria-label="Screening call" onSubmit={(e) => {
       e.preventDefault();
-      save.mutate({ base, profile, salary, notes: callNote(items, answers, notes), sensitive, salaryShown });
+      // What was spoken and not sorted yet is kept with the other notes.
+      save.mutate({ base, profile, salary, notes: callNote(items, answers, [spoken.trim(), notes.trim()].filter(Boolean).join("\n")), sensitive, salaryShown });
     }}>
       <h3 className="full">Screening call</h3>
       <p className="full muted call-who">{formatDay(localToday())} · called by {me.data?.user.name ?? "you"}</p>
       {canNote && (
         <div className="full">
           <p className="muted small">What to ask is set in Settings &gt; Screening call. Each answer is saved in the notes after its label (&ldquo;RFL: &hellip;&rdquo;).</p>
-          <CallItems list="screening_call" answers={answers} dictate={permissions.includes("dictations:create")}
-            onChange={(a) => { setSaved(null); setAnswers(a); }} />
+          {dictate && <CallTranscript value={spoken} onValue={(v) => { setSaved(null); setSpoken(v); }} sections={sections} dictate onSorted={sorted} />}
+          <CallItems list="screening_call" answers={answers} onChange={(a) => { setSaved(null); setAnswers(a); }} />
           <Field label="Other notes" error={errors.body ?? errors.notes}>
-            <DictationTextarea rows={4} value={notes} dictate={permissions.includes("dictations:create")} what="the other notes"
-              onValue={(v) => { setSaved(null); setNotes(v); }} />
+            <textarea rows={4} value={notes}
+              onChange={(e) => { setSaved(null); setNotes(e.target.value); }} />
           </Field>
           {permissions.includes("notes.sensitive:read") && (
             <label className="row"><input type="checkbox" checked={sensitive} onChange={(e) => { setSensitive(e.target.checked); }} /> Sensitive note (only roles that see sensitive notes)</label>

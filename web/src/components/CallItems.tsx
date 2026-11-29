@@ -1,7 +1,6 @@
 // What to ask on a call (Settings > Screening call or Reference check), a box
 // per item, and the note they make: each label before its answer
 // ("RFL: better prospects"), then any other notes.
-import { DictationTextarea } from "./dictation/Dictate";
 import { Field } from "./Field";
 import { useFieldSettings } from "./useFieldSettings";
 
@@ -22,15 +21,13 @@ export function useCallItems(list: CallList) {
   return useFieldSettings().options(list);
 }
 
-/** dictate: the person may speak instead of typing (a mic in each box). */
-export function CallItems({ list, answers, onChange, dictate = false }: { list: CallList; answers: CallAnswers; onChange: (a: CallAnswers) => void; dictate?: boolean }) {
+export function CallItems({ list, answers, onChange }: { list: CallList; answers: CallAnswers; onChange: (a: CallAnswers) => void }) {
   const items = useCallItems(list);
   return (
     <div className="call-items full">
       {items.map((i) => (
         <Field key={i.key} label={i.label}>
-          <DictationTextarea rows={2} value={answers[i.key] ?? ""} dictate={dictate} what={`for ${i.label}`}
-            onValue={(v) => { onChange({ ...answers, [i.key]: v }); }} />
+          <textarea rows={2} value={answers[i.key] ?? ""} onChange={(e) => { onChange({ ...answers, [i.key]: e.target.value }); }} />
         </Field>
       ))}
     </div>

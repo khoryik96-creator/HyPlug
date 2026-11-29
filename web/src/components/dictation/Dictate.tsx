@@ -53,8 +53,10 @@ export function DictateButton({ onText, what }: { onText: (text: string) => void
 }
 
 /** A text box with the mic in its corner (when the person may dictate). */
-export function DictationTextarea({ value, onValue, dictate, what, ...rest }: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "value" | "onChange"> & {
+export function DictationTextarea({ value, onValue, dictate, what, onDictated, ...rest }: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "value" | "onChange"> & {
   value: string; onValue: (v: string) => void; dictate: boolean; what: string;
+  /** Dictated words went in: the box's whole text now. */
+  onDictated?: (v: string) => void;
 }) {
   const box = useRef<HTMLTextAreaElement>(null);
   const put = (text: string) => {
@@ -63,6 +65,7 @@ export function DictationTextarea({ value, onValue, dictate, what, ...rest }: Om
     const end = el && document.activeElement === el ? el.selectionEnd : value.length;
     const next = insertAt(value, start, end, text);
     onValue(next.value);
+    onDictated?.(next.value);
     requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(next.caret, next.caret); });
   };
   return (

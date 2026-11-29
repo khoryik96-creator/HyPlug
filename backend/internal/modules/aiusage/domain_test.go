@@ -210,7 +210,8 @@ func TestTheReportListsEveryMonthAndSortsByTokens(t *testing.T) {
 }
 
 func TestEveryFeatureIsKnown(t *testing.T) {
-	assert.Len(t, Features, 11)
+	assert.Len(t, Features, 12)
+	assert.Contains(t, Features, FeatureCallNotes, "dictated call notes sorted by the AI")
 	for _, f := range Features {
 		assert.True(t, IsFeature(f))
 	}

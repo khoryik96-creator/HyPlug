@@ -25,3 +25,23 @@ SELECT id, storage_key FROM dictation WHERE created_at < now() - interval '1 hou
 
 -- name: DeleteDictations :exec
 DELETE FROM dictation WHERE id = ANY(@ids::text[]);
+
+-- name: InsertSort :one
+INSERT INTO dictation_sort (tenant_id, created_by, sections, amounts)
+VALUES (app_current_tenant(), app_current_user(), @sections, @amounts)
+RETURNING id;
+
+-- name: MySort :one
+SELECT * FROM dictation_sort WHERE id = @id AND created_by = app_current_user();
+
+-- name: LockSort :one
+SELECT * FROM dictation_sort WHERE id = @id FOR UPDATE;
+
+-- name: FinishSort :exec
+UPDATE dictation_sort
+SET status = @status, result = sqlc.narg(result), error = sqlc.narg(error),
+    input_tokens = @input_tokens, output_tokens = @output_tokens, amounts = '{}', finished_at = now()
+WHERE id = @id;
+
+-- name: DeleteOldSorts :exec
+DELETE FROM dictation_sort WHERE created_at < now() - interval '1 hour';

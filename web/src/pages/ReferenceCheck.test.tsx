@@ -5,6 +5,12 @@ import { api } from "../api/client";
 import { ok, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
 import { ReferenceCheck } from "./ReferenceCheck";
 
+/** What was sent to path (the call's options' body). */
+function bodyFor(post: { mock: { calls: unknown[][] } }, path: string): unknown {
+  const call = post.mock.calls.find((c) => c[0] === path);
+  return (call?.[1] as { body?: unknown } | undefined)?.body;
+}
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -32,5 +38,51 @@ describe("reference check", () => {
       body: "Referee: Ahmad, Finance Manager at Contoh\nWould you rehire them?: Yes, without a doubt",
     });
     expect((await screen.findByRole("status")).textContent).toContain("Saved");
+  });
+
+  it("sorts a call spoken in any order into its questions, and keeps what could not be sorted", async () => {
+    const c = testCandidate();
+    const settings = testFieldSettings() as unknown as { lists: { name: string; options: unknown[] }[] };
+    settings.lists.push({ name: "reference_check", label: "Reference check", kind: "open", options: [
+      { key: "referee", label: "Referee", hidden: false, builtIn: true },
+      { key: "rehire", label: "Would you rehire them?", hidden: false, builtIn: true },
+    ] } as never);
+    let sortAnswer: unknown = { id: "dso_1", status: "done", sections: [
+      { key: "rehire", text: "Yes, would rehire." }, { key: "referee", text: "Ahmad, her manager for 3 years." },
+    ], other: "Calls back Friday.", error: null };
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+      path === "/v1/settings/fields" ? settings : path === "/v1/dictations/sorts/{sortId}" ? sortAnswer : c,
+    ))) as never);
+    const post = vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(
+      path === "/v1/dictations/sorts" ? { id: "dso_1", status: "sorting", sections: [], other: null, error: null } : { id: "note_1" },
+    ))) as never);
+    renderWithClient(<ReferenceCheck candidateId={c.id} permissions={["notes:create", "dictations:create"]} />);
+    const spoken = await screen.findByLabelText(/Speak the call/);
+    fireEvent.change(spoken, { target: { value: "Yes, would rehire. Ahmad, her manager for 3 years. Calls back Friday." } });
+    fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
+    await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("Referee").value).toBe("Ahmad, her manager for 3 years."); }, { timeout: 4000 });
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Would you rehire them?").value).toBe("Yes, would rehire.");
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Other notes").value).toBe("Calls back Friday.");
+    expect(screen.getByLabelText<HTMLTextAreaElement>(/Speak the call/).value).toBe("");
+    expect(bodyFor(post, "/v1/dictations/sorts")).toEqual({ text: "Yes, would rehire. Ahmad, her manager for 3 years. Calls back Friday.",
+      sections: [{ key: "referee", label: "Referee" }, { key: "rehire", label: "Would you rehire them?" }] });
+
+    // A sort that fails leaves the call as spoken, and it is saved with the other notes.
+    sortAnswer = { id: "dso_1", status: "failed", sections: [], other: null, error: "The AI did not keep every number in the notes." };
+    fireEvent.change(screen.getByLabelText(/Speak the call/), { target: { value: "Notice 2 months." } });
+    fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
+    expect((await screen.findByRole("alert", {}, { timeout: 4000 })).textContent).toContain("did not keep every number");
+    expect(screen.getByLabelText<HTMLTextAreaElement>(/Speak the call/).value).toBe("Notice 2 months.");
+    fireEvent.click(screen.getByRole("button", { name: "Save the reference check" }));
+    await waitFor(() => { expect(post.mock.calls.some((call) => call[0] === "/v1/notes")).toBe(true); });
+    expect((bodyFor(post, "/v1/notes") as { body: string }).body).toBe("Referee: Ahmad, her manager for 3 years.\nWould you rehire them?: Yes, would rehire.\n\nNotice 2 months.\nCalls back Friday.");
+  });
+
+  it("has no spoken-call box for those who may not dictate", async () => {
+    const c = testCandidate();
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/settings/fields" ? testFieldSettings() : c))) as never);
+    renderWithClient(<ReferenceCheck candidateId={c.id} permissions={["notes:create"]} />);
+    expect(await screen.findByLabelText("Other notes")).toBeTruthy();
+    expect(screen.queryByLabelText(/Speak the call/)).toBeNull();
   });
 });

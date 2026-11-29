@@ -30,12 +30,13 @@ const (
 	FeatureIndustryPick   = "industry_pick"
 	FeatureInterviewPrep  = "interview_prep"
 	FeatureProviderCheck  = "provider_check"
+	FeatureCallNotes      = "call_notes"
 )
 
 // Features lists every feature.
 var Features = []string{
 	FeatureAssistant, FeatureAssistantEmail, FeatureFitScore, FeatureTalentSearch, FeatureCVReading, FeatureCVStudio,
-	FeatureJDBlind, FeatureJDReading, FeatureIndustryPick, FeatureInterviewPrep, FeatureProviderCheck,
+	FeatureJDBlind, FeatureJDReading, FeatureIndustryPick, FeatureInterviewPrep, FeatureProviderCheck, FeatureCallNotes,
 }
 
 // featureLabels are the features as people call them (as Settings › AI

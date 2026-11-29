@@ -109,9 +109,10 @@ components:
         talent_search (AI candidate search), cv_reading (reading CVs with the
         AI), cv_studio (formatted CVs), jd_blind (blind job ads), jd_reading
         (reading job descriptions with the AI), industry_pick (company
-        industry picks), interview_prep (interview prep material),
+        industry picks), interview_prep (interview prep material), call_notes
+        (dictated call notes sorted into their sections),
         provider_check (AI provider checks in Settings).
-      enum: [assistant, assistant_email, fit_score, talent_search, cv_reading, cv_studio, jd_blind, jd_reading, industry_pick, interview_prep, provider_check]
+      enum: [assistant, assistant_email, fit_score, talent_search, cv_reading, cv_studio, jd_blind, jd_reading, industry_pick, interview_prep, provider_check, call_notes]
     AiUsageLimitKind:
       type: string
       description: tokens = a number of tokens a month; money = an amount a month, at the company's prices.
