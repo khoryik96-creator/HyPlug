@@ -4,7 +4,7 @@
 // in the speaker's words; the numbers never reach the AI (the server hides
 // them and puts them back). Sorted text is added to those boxes and leaves
 // this one; what could not be sorted stays here and is saved with the notes.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../../api/client";
 import { SparkIcon } from "../ActionIcons";
@@ -43,6 +43,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted }: 
   const [sorting, setSorting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const gone = useRef(false);
+  const id = useId();
   useEffect(() => {
     gone.current = false;
     return () => { gone.current = true; };
@@ -66,11 +67,11 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted }: 
 
   return (
     <div className="call-transcript full">
-      <label className="field">
-        <span>Speak the call <span className="muted small">(in any order: it is sorted into the boxes below)</span></span>
-        <DictationTextarea rows={3} value={value} onValue={(v) => { setProblem(null); onValue(v); }} dictate={dictate}
-          what="the call" placeholder="Speak or type the call’s notes…" onDictated={(v) => { void sort(v); }} />
-      </label>
+      <div className="field">
+        <label htmlFor={id}>Call notes, in any order <span className="muted small">(sorted into the boxes below)</span></label>
+        <DictationTextarea id={id} rows={3} value={value} onValue={(v) => { setProblem(null); onValue(v); }} dictate={dictate}
+          what="the call notes" placeholder="Speak or type the call’s notes…" onDictated={(v) => { void sort(v); }} />
+      </div>
       <div className="row call-transcript-bar">
         {sorting
           ? <span className="muted small" role="status"><span className="spinner" aria-hidden="true" /> Sorting into the boxes…</span>
