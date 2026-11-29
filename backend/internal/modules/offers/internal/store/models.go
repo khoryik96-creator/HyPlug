@@ -1962,16 +1962,17 @@ type TenantPolicy struct {
 }
 
 type UserLink struct {
-	ID        string
-	TenantID  string
-	UserID    string
-	Kind      string
-	TokenHash string
-	ExpiresAt time.Time
-	UsedAt    *time.Time
-	CreatedBy string
-	CreatedAt time.Time
-	EmailID   *string
+	ID           string
+	TenantID     string
+	UserID       string
+	Kind         string
+	TokenHash    string
+	ExpiresAt    time.Time
+	UsedAt       *time.Time
+	CreatedBy    string
+	CreatedAt    time.Time
+	EmailID      *string
+	DeliveredVia *string
 }
 
 type UserMicrosoft struct {

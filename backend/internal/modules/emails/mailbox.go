@@ -205,14 +205,14 @@ func (s *Service) bindDelivery(ctx context.Context, tx pgx.Tx, emailID, userID s
 	return mode, store.New(tx).BindEmailDelivery(ctx, store.BindEmailDeliveryParams{ID: emailID, DeliveryMode: mode, MailboxRef: ref})
 }
 
-// mailboxSends reports whether userID has a connected mailbox that sends to
-// real inboxes (not an SMTP test inbox), in tx.
-func (s *Service) mailboxSends(ctx context.Context, tx pgx.Tx, userID string) bool {
+// sendingMailbox is the provider of userID's connected mailbox when it sends
+// to real inboxes (not an SMTP test inbox), else "", in tx.
+func (s *Service) sendingMailbox(ctx context.Context, tx pgx.Tx, userID string) string {
 	row, err := store.New(tx).MailboxForDelivery(ctx, userID)
-	if err != nil {
-		return false
+	if err != nil || row.Provider == "smtp" && mail.DeliveryMode(smtpAddress(row.Host, row.Port)) == "test" {
+		return ""
 	}
-	return row.Provider != "smtp" || mail.DeliveryMode(smtpAddress(row.Host, row.Port)) != "test"
+	return row.Provider
 }
 
 // smtpAddress keeps user-supplied hosts out of URI parsing and credentials.

@@ -53,7 +53,16 @@ it("renames, adds and orders categories within their kind, and saves them with t
 
 it("names a candidate's stage by its category", () => {
   expect(stageName("interview", "interview_2", cats.items)).toBe("2nd Interview");
-  expect(stageName("interview", null, cats.items)).toBe("1st Interview"); // none recorded: the kind's first
+  expect(stageName("interview", null, cats.items)).toBe("1st Interview"); // none recorded: the kind's standard one
   expect(stageName("rejected", null, cats.items)).toBe("Rejected");
   expect(stageName("interview", "interview_2", undefined)).toBe("Interview"); // loading
+});
+
+it("names a stage with no category by its kind's standard one, however the categories are ordered", () => {
+  const reordered = [...cats.items].sort((a, b) => (a.key === "interview_2" ? -1 : b.key === "interview_2" ? 1 : 0));
+  expect(reordered[0]?.key).toBe("interview_2");
+  expect(stageName("interview", null, reordered)).toBe("1st Interview"); // not the kind's first
+  expect(stageName("interview", "gone", reordered)).toBe("1st Interview");
+  const own: Schemas["StageCategory"][] = [{ key: "panel", label: "Panel", kind: "interview" }, { key: "final", label: "Final", kind: "interview" }];
+  expect(stageName("interview", null, own)).toBe("Panel"); // no standard one: the kind's first
 });

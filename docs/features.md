@@ -1059,9 +1059,13 @@ running.
   job's own stages, each stage picks its category ("falls under"). A move
   between rounds (1st to 2nd Interview) is in the stage history, named by
   its rounds, and the report counts who reached each round (a candidate
-  further on passed the rounds before). Moves from before 1.57.0 count
-  under their kind's first category, so removing that first category moves
-  them to the next one. A new category never takes the key of one removed.
+  further on passed the rounds before). A stage or move with no category
+  (from before 1.57.0) counts under its kind's standard category (the one
+  keyed by the kind, such as 1st Interview, wherever it is ordered; its first
+  if that was removed), and keeps that category in use. Open candidates from
+  before then were given the category their stage falls under (migration
+  00217), and editing a job's stages gives every open candidate on it the
+  category their stage falls under now. A new category never takes the key of one removed.
   The page opens with either "Manage stage templates" or "Change the stage
   categories" (only the categories can be changed with the second alone).
 - **The job page** ✅: the pipeline comes first, across the width of the
@@ -2218,10 +2222,12 @@ Roles have permissions per area: **view** (`:read`), **write** (`:create`),
 contract. ✅ People sign in with email and password; owners and admins invite
 them, change roles and deactivate them on the **Team** page; "Forgot your
 password?" emails a reset link; ✅ an invitation goes from the inviter's
-connected mailbox when they have one (the mail their other emails go by;
-they are shown its link anyway), else from the server's own email
-(`HP_SMTP_*`). The Team page says which, or that it was **not emailed** (no server
-email, no mailbox), with the link to copy and how to fix it, and Settings ›
+connected Outlook (the mail their other emails go by, sent with no copy in
+Sent Items), from a Google or SMTP mailbox only while the server's email is
+not live (never an owner's or admin's), else from the server's own email
+(`HP_SMTP_*`). The Team page says which, or that it was **not emailed**, and
+only then shows the link to copy and how to fix it (an emailed link goes to
+the person invited only); and Settings ›
 System's server checks say when the server's email cannot reach anyone. Under each invited person the Team page says how their latest invitation
 email went: waiting, sent (when), or failed with the mail server's answer.
 Password resets and Microsoft links only ever go from the server's email; everyone changes their password under their
@@ -2235,7 +2241,8 @@ API; the sign-in page next): owners let the team sign in with accounts of the
 company's own Microsoft organisation, and can require it (then only owners
 still use a password); only people already on the Team page get in, an
 invitation (or a reconnect link an owner sends from the Team page) links a
-Microsoft account whatever its address, connecting one from Your account asks
+Microsoft account whatever its address (an invitation that went from the
+inviter's mailbox: only the invited address's account), connecting one from Your account asks
 for the password (and two-step code), and Microsoft sign-ins need no
 two-step code. ✅ **Outlook connected at sign-in** (1.61.0): owners can also have a Microsoft sign-in connect the person's Outlook mail (Settings › Email connection) and calendar, in the same Microsoft approval (one instead of three); a mailbox or calendar someone connected to another account is left as it is, one of the same account gets fresh tokens, and nothing about it ever stops the sign-in ([setup](mailbox-connections.md#outlook-connected-at-sign-in)). ✅ **Roles and access** (owners): each company chooses what each role may
 do and which candidates it sees (all, its team's or its own, plus those on

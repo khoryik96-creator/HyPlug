@@ -61,20 +61,27 @@ func kindCategories() []Category {
 	return out
 }
 
-// categoryIndex is the index in cats of the category key of kind (its
-// kind's first when key is not one of them), or -1 for a closed stage.
+// categoryIndex is the index in cats of the category key of kind (when key
+// is not one of them: the kind's standard one, keyed by the kind, else its
+// first, as pipeline.CategoryFor), or -1 for a closed stage.
 func categoryIndex(cats []Category, kind, key string) int {
-	first := -1
+	first, standard := -1, -1
 	for i, c := range cats {
 		if c.Kind != kind {
 			continue
 		}
-		if c.Key == key {
+		switch c.Key {
+		case key:
 			return i
+		case kind:
+			standard = i
 		}
 		if first < 0 {
 			first = i
 		}
+	}
+	if standard >= 0 {
+		return standard
 	}
 	return first
 }

@@ -20,12 +20,15 @@ export function byKind(cats: Category[]): { kind: Schemas["OpenStage"]; items: C
 }
 
 /**
- * What a candidate's stage is called: its category's name (the kind's first
- * when it has none recorded), else the stage's own (closed, or loading).
+ * What a candidate's stage is called: its category's name (when it has none
+ * recorded, or one gone: the kind's standard one, keyed by the kind, else
+ * the kind's first, as the server reads it), else the stage's own (closed,
+ * or loading).
  */
 export function stageName(stage: Stage, category: string | null | undefined, cats: Category[] | undefined): string {
   if (stage === "rejected" || stage === "withdrawn" || !cats) return STAGE[stage];
-  const own = cats.find((c) => c.key === category && c.kind === stage) ?? cats.find((c) => c.kind === stage);
+  const ofKind = cats.filter((c) => c.kind === stage);
+  const own = ofKind.find((c) => c.key === category) ?? ofKind.find((c) => c.key === stage) ?? ofKind[0];
   return own?.label ?? STAGE[stage];
 }
 

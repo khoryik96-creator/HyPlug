@@ -9466,8 +9466,11 @@ class TeamList(BaseModel):
 class Invitation(BaseModel):
     member: TeamMember
     link: Annotated[
-        str, Field(description="The invitation link (also emailed), to pass on another way if needed.")
-    ]
+        str | None,
+        Field(
+            description="The invitation link, to pass on yourself: only when it is not emailed (delivery test_inbox or none). An emailed invitation's link goes only to the person invited (whoever holds it can take the account); if it does not arrive, send a new invitation.\n"
+        ),
+    ] = None
     expiresAt: AwareDatetime
     emailed: Annotated[
         bool, Field(description="Whether it is on its way to them (delivery server or mailbox).")
@@ -9475,7 +9478,7 @@ class Invitation(BaseModel):
     delivery: Annotated[
         Delivery,
         Field(
-            description="How the invitation goes: server, from the server's mail (HP_SMTP_*); mailbox, from the inviter's own connected mailbox (the server's mail is not set up); test_inbox, held in the server's test inbox (Mailpit), never reaching them; none, nothing can send it (no server mail, no connected mailbox). With test_inbox or none, pass the link on another way.\n"
+            description="How the invitation goes: server, from the server's mail (HP_SMTP_*); mailbox, from the inviter's own connected mailbox: an Outlook one (sent with no copy in Sent Items) whenever connected, a Google or SMTP one (which keeps a sent copy) only while the server's mail is not live, and never for an owner's or admin's invitation; test_inbox, held in the server's test inbox (Mailpit), never reaching them; none, nothing can send it (no live server mail, and no mailbox that may). With test_inbox or none, pass the link on another way. An invitation that went from a mailbox is accepted with Microsoft only by an account whose verified address is the one invited (reason `other_address`).\n"
         ),
     ]
 

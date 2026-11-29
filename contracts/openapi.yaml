@@ -266,7 +266,7 @@ x-error-codes:
   MICROSOFT_SIGN_IN_FAILED:
     module: identity
     status: 401
-    description: 'Signing in with Microsoft did not work. `details.reason` says why: `not_on_team` (the Microsoft account is not on the team of a company that signs in with Microsoft, or was deactivated: an owner invites them), `other_organisation` (an account of another Microsoft organisation than the company''s, or a guest in it), `personal_account` (a personal Microsoft account: use the work account), `connect_first` (the account''s address is an owner''s, or someone''s whose Microsoft account was unlinked: an account is never linked to them by its address; they connect it from Your account, signed in, or with an invitation or reconnect link an owner sent), `linked_elsewhere` (an invitation or reconnect link was used with a Microsoft account connected to someone else on the team), `already_connected` (a reconnect link was used by someone who has another Microsoft account connected: an owner unlinks it first), `failed` (the sign-in expired, was used already or finished in another browser, or Microsoft''s answer could not be checked: start again).'
+    description: 'Signing in with Microsoft did not work. `details.reason` says why: `not_on_team` (the Microsoft account is not on the team of a company that signs in with Microsoft, or was deactivated: an owner invites them), `other_organisation` (an account of another Microsoft organisation than the company''s, or a guest in it), `personal_account` (a personal Microsoft account: use the work account), `connect_first` (the account''s address is an owner''s, or someone''s whose Microsoft account was unlinked: an account is never linked to them by its address; they connect it from Your account, signed in, or with an invitation or reconnect link an owner sent), `linked_elsewhere` (an invitation or reconnect link was used with a Microsoft account connected to someone else on the team), `other_address` (an invitation that went from the inviter''s own mailbox was used with a Microsoft account whose verified address is not the one invited: sign in with that address''s account), `already_connected` (a reconnect link was used by someone who has another Microsoft account connected: an owner unlinks it first), `failed` (the sign-in expired, was used already or finished in another browser, or Microsoft''s answer could not be checked: start again).'
   MICROSOFT_SIGN_IN_UNAVAILABLE:
     module: identity
     status: 422
@@ -8499,7 +8499,7 @@ paths:
       tags: [pipeline]
       summary: Choose a job's stages (from a template, or its own); null steps follow the default again
       description: >
-        Candidates in a stage taken away stay in the first stage of the same kind (or, with none left of that kind, a column of that kind is shown until they move on).
+        Candidates in a stage taken away stay in the first stage of the same kind (or, with none left of that kind, a column of that kind is shown until they move on). Every open candidate on the job (those you may not see too) gets the category their stage now falls under, in the same change (audited as `recategorized`); it is not a move.
 
       x-permission: pipeline:update
       requestBody:
@@ -15798,17 +15798,21 @@ components:
         at: {type: string, format: date-time, description: When it was last tried or sent.}
     Invitation:
       type: object
-      required: [member, link, expiresAt, emailed, delivery]
+      required: [member, expiresAt, emailed, delivery]
       properties:
         member: {$ref: '#/components/schemas/TeamMember'}
-        link: {type: string, description: "The invitation link (also emailed), to pass on another way if needed."}
+        link:
+          type: string
+          description: >
+            The invitation link, to pass on yourself: only when it is not emailed (delivery test_inbox or none). An emailed invitation's link goes only to the person invited (whoever holds it can take the account); if it does not arrive, send a new invitation.
+
         expiresAt: {type: string, format: date-time}
         emailed: {type: boolean, description: "Whether it is on its way to them (delivery server or mailbox)."}
         delivery:
           type: string
           enum: [server, mailbox, test_inbox, none]
           description: >
-            How the invitation goes: server, from the server's mail (HP_SMTP_*); mailbox, from the inviter's own connected mailbox (the server's mail is not set up); test_inbox, held in the server's test inbox (Mailpit), never reaching them; none, nothing can send it (no server mail, no connected mailbox). With test_inbox or none, pass the link on another way.
+            How the invitation goes: server, from the server's mail (HP_SMTP_*); mailbox, from the inviter's own connected mailbox: an Outlook one (sent with no copy in Sent Items) whenever connected, a Google or SMTP one (which keeps a sent copy) only while the server's mail is not live, and never for an owner's or admin's invitation; test_inbox, held in the server's test inbox (Mailpit), never reaching them; none, nothing can send it (no live server mail, and no mailbox that may). With test_inbox or none, pass the link on another way. An invitation that went from a mailbox is accepted with Microsoft only by an account whose verified address is the one invited (reason `other_address`).
 
     TeamMemberUpdate:
       type: object

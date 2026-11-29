@@ -139,18 +139,19 @@ describe("team", () => {
     expect(within(siti).queryByText("Senior admin"), "not one built on a role above your own").toBeNull();
   });
 
-  it("invites someone and shows the link to pass on", async () => {
+  it("invites someone, and says it was emailed without showing its link", async () => {
     reads();
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({
-      member: member("usr_x", "Wei", "recruiter", "invited"), link: "http://localhost:5173/#/invite/abc", expiresAt: "2026-11-10T00:00:00Z", emailed: true,
-      delivery: "server",
+      member: member("usr_x", "Wei", "recruiter", "invited"), expiresAt: "2026-11-10T00:00:00Z", emailed: true, delivery: "mailbox",
     }));
     renderWithClient(<Team myRole="admin" myId="usr_me" />);
     const form = await screen.findByRole("region", { name: "Invite someone" });
     fireEvent.change(within(form).getByLabelText("Email"), { target: { value: " wei@contoh.my " } });
     fireEvent.change(within(form).getByLabelText("Name"), { target: { value: "Wei" } });
     fireEvent.click(within(form).getByRole("button", { name: "Invite" }));
-    expect(await screen.findByText("http://localhost:5173/#/invite/abc")).toBeTruthy();
+    const note = await screen.findByRole("status");
+    expect(note.textContent).toContain("Invitation emailed to wei@contoh.my from your mailbox. If it does not arrive, send a new invitation");
+    expect(within(note).queryByRole("button", { name: "Copy link" }), "an emailed link goes to them only").toBeNull();
     expect(sentBody(post)).toEqual({ email: "wei@contoh.my", name: "Wei", role: "recruiter" });
   });
 
@@ -178,7 +179,7 @@ describe("team", () => {
     fireEvent.change(within(form).getByLabelText("Name"), { target: { value: "Wei" } });
     fireEvent.click(within(form).getByRole("button", { name: "Invite" }));
     const note = await screen.findByRole("status");
-    expect(note.textContent).toMatch(/Not emailed: the server's email is not set up and you have no mailbox connected/);
+    expect(note.textContent).toMatch(/Not emailed: the server's email is not set up, and you have no mailbox that may send it/);
     expect(note.textContent).not.toContain("Invitation emailed");
     expect(within(note).getByRole("link", { name: "Settings › Email connection" }).getAttribute("href")).toBe("#/email-connection");
     expect(within(note).getByText("http://localhost:5173/#/invite/abc")).toBeTruthy();

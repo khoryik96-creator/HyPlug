@@ -78,7 +78,8 @@ func TestOutlookIsAskedOfSomeoneKnownOnlyAsTheyMayUseIt(t *testing.T) {
 	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
 	var inv api.Invitation
 	res.JSON(&inv)
-	_, flow := o.signInWith(map[string]any{"invite": regexp.MustCompile(`[0-9a-f]{64}$`).FindString(inv.Link)}, newAccount(org, "pat."+tenant.ID+"@test.local"))
+	require.NotNil(t, inv.Link, "this server mails nothing for real: the link is shown")
+	_, flow := o.signInWith(map[string]any{"invite": regexp.MustCompile(`[0-9a-f]{64}$`).FindString(*inv.Link)}, newAccount(org, "pat."+tenant.ID+"@test.local"))
 	assert.Equal(t, "openid profile email", flow.scope, "an invitation asks only what they may use")
 
 	// A reconnect link for someone given a named role that sends email (no calendar): the mail only.

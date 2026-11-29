@@ -144,7 +144,7 @@ func TestTeamAdmin(t *testing.T) {
 	var inv api.Invitation
 	res.JSON(&inv)
 	assert.Equal(t, api.TeamStatusInvited, inv.Member.Status)
-	assert.Contains(t, inv.Link, "/#/invite/", "the link, to pass on if email is not set up")
+	assert.Contains(t, *inv.Link, "/#/invite/", "the link, to pass on if email is not set up")
 	assert.Equal(t, http.StatusForbidden, a.request(http.MethodPost, "/v1/team/invites", recruiter.Token, map[string]any{"email": "x@test.local", "name": "X", "role": "viewer"}).Status)
 	res = a.request(http.MethodPost, "/v1/team/invites", admin.Token, map[string]any{"email": strings.ToUpper(newEmail), "name": "Again", "role": "viewer"})
 	assert.Equal(t, []string{"email"}, fieldNames(t, res.Error()))

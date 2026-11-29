@@ -194,7 +194,7 @@ func TestAcceptingAnInvitationWithMicrosoft(t *testing.T) {
 	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
 	var inv api.Invitation
 	res.JSON(&inv)
-	link := inv.Link[strings.LastIndex(inv.Link, "/")+1:]
+	link := (*inv.Link)[strings.LastIndex(*inv.Link, "/")+1:]
 
 	var info api.AuthLink
 	f.a.request(http.MethodGet, "/v1/auth/links/"+link, "", nil).JSON(&info)

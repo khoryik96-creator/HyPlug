@@ -37,11 +37,14 @@ import (
 // caller's transaction (emails module).
 type Mailer interface {
 	Notify(ctx context.Context, tx pgx.Tx, tenantID string, to []string, subject, body string) error
-	// Invite sends an invitation for inviterID, who is shown its link too:
-	// from the server's mail, or their own mailbox when the server's is not
-	// set up. It returns how it goes (server, mailbox, test_inbox or none).
-	// The email's id comes back too: the Team page says how it went.
-	Invite(ctx context.Context, tx pgx.Tx, tenantID, inviterID string, to []string, subject, body string) (delivery, emailID string, err error)
+	// Invite sends an invitation for inviterID: from their own mailbox only
+	// where no copy of its link stays there (Outlook), or a Google or SMTP
+	// one while the server's mail is not live and the invitation is not
+	// privileged (an owner's or admin's); else from the server's mail. It
+	// returns how it goes (server, mailbox, test_inbox or none): the inviter
+	// is shown the link only when it is not emailed. The email's id comes
+	// back too: the Team page says how it went.
+	Invite(ctx context.Context, tx pgx.Tx, tenantID, inviterID string, privileged bool, to []string, subject, body string) (delivery, emailID string, err error)
 }
 
 // MailState is how an email went (emails module): queued, sent or failed, and why.

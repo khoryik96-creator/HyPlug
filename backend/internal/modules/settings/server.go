@@ -22,17 +22,19 @@ type ServerSetup struct {
 	MailMode string                     // the server's own mail (HP_SMTP_*): live, test (a test inbox) or unconfigured
 }
 
-// mailProblem is what the server's own mail cannot do, in words ("" when it is set up).
+// mailProblem is what the server's own mail cannot do, in words ("" when it
+// is set up). Every account email but an invitation goes from it only.
 func mailProblem(mode string) string {
+	const stopped = "password resets, links to connect Microsoft sign-in, \"Microsoft sign-in connected\" warnings, morning emails and alert emails"
+	const invitations = "and invitations only arrive when the person inviting has connected their mailbox (Settings › Email connection); " +
+		"an owner's or admin's invitation only from an Outlook mailbox."
 	switch mode {
 	case "live", "":
 		return ""
 	case "test":
-		return "The server's own email (HP_SMTP_*) is a test inbox (Mailpit): password resets and alert emails never reach anyone, " +
-			"and invitations only arrive when the person inviting has connected their mailbox (Settings › Email connection)."
+		return "The server's own email (HP_SMTP_*) is a test inbox (Mailpit): " + stopped + " never reach anyone, " + invitations
 	default:
-		return "The server's own email (HP_SMTP_*) is not set up: password resets and alert emails cannot be sent, " +
-			"and invitations only arrive when the person inviting has connected their mailbox (Settings › Email connection)."
+		return "The server's own email (HP_SMTP_*) is not set up: " + stopped + " cannot be sent, " + invitations
 	}
 }
 

@@ -333,11 +333,13 @@ DELETE FROM user_microsoft WHERE user_id = @user_id AND linked_by = 'sign_in' RE
 SELECT user_id FROM user_microsoft WHERE ms_tenant_id = @ms_tenant_id AND ms_object_id = @ms_object_id;
 
 -- A link, held until the transaction ends (using it, or seeing it used,
--- waits for whoever holds it): whose, what for, and whether it still works.
+-- waits for whoever holds it): whose, what for, whether it still works, and
+-- how an invitation went (delivered_via; '' when not recorded).
 -- FOR NO KEY UPDATE, not FOR UPDATE: a sign-in started from the link (its
 -- microsoft_sign_in_flow names it) does not wait.
 -- name: HoldLink :one
-SELECT user_id, kind, (used_at IS NULL AND expires_at > now())::boolean AS valid FROM user_link WHERE id = @id FOR NO KEY UPDATE;
+SELECT user_id, kind, (used_at IS NULL AND expires_at > now())::boolean AS valid, coalesce(delivered_via, '')::text AS delivered_via
+FROM user_link WHERE id = @id FOR NO KEY UPDATE;
 
 -- Holds the person's row (role, password, whether they may be linked by
 -- address) until the transaction ends: a change to it waits, and so does
@@ -401,9 +403,11 @@ FROM app_user u;
 -- name: HasPassword :one
 SELECT (password_hash IS NOT NULL)::boolean AS has_password FROM app_user WHERE id = @id;
 
--- The email an invitation link was sent in (the link just made: the newest unused one).
+-- The email an invitation link was sent in, and how it went (the link just
+-- made: the newest unused one).
 -- name: SetInviteEmail :exec
-UPDATE user_link SET email_id = @email_id WHERE user_id = @user_id AND kind = 'invite' AND used_at IS NULL;
+UPDATE user_link SET email_id = @email_id, delivered_via = @delivered_via
+WHERE user_id = @user_id AND kind = 'invite' AND used_at IS NULL;
 
 -- Each invited person's latest invitation email.
 -- name: InviteEmails :many

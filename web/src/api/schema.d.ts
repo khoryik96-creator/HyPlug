@@ -5256,7 +5256,7 @@ export interface paths {
         get: operations["getJobStages"];
         /**
          * Choose a job's stages (from a template, or its own); null steps follow the default again
-         * @description Candidates in a stage taken away stay in the first stage of the same kind (or, with none left of that kind, a column of that kind is shown until they move on).
+         * @description Candidates in a stage taken away stay in the first stage of the same kind (or, with none left of that kind, a column of that kind is shown until they move on). Every open candidate on the job (those you may not see too) gets the category their stage now falls under, in the same change (audited as `recategorized`); it is not a move.
          */
         put: operations["setJobStages"];
         post?: never;
@@ -10123,14 +10123,14 @@ export interface components {
         };
         Invitation: {
             member: components["schemas"]["TeamMember"];
-            /** @description The invitation link (also emailed), to pass on another way if needed. */
-            link: string;
+            /** @description The invitation link, to pass on yourself: only when it is not emailed (delivery test_inbox or none). An emailed invitation's link goes only to the person invited (whoever holds it can take the account); if it does not arrive, send a new invitation. */
+            link?: string;
             /** Format: date-time */
             expiresAt: string;
             /** @description Whether it is on its way to them (delivery server or mailbox). */
             emailed: boolean;
             /**
-             * @description How the invitation goes: server, from the server's mail (HP_SMTP_*); mailbox, from the inviter's own connected mailbox (the server's mail is not set up); test_inbox, held in the server's test inbox (Mailpit), never reaching them; none, nothing can send it (no server mail, no connected mailbox). With test_inbox or none, pass the link on another way.
+             * @description How the invitation goes: server, from the server's mail (HP_SMTP_*); mailbox, from the inviter's own connected mailbox: an Outlook one (sent with no copy in Sent Items) whenever connected, a Google or SMTP one (which keeps a sent copy) only while the server's mail is not live, and never for an owner's or admin's invitation; test_inbox, held in the server's test inbox (Mailpit), never reaching them; none, nothing can send it (no live server mail, and no mailbox that may). With test_inbox or none, pass the link on another way. An invitation that went from a mailbox is accepted with Microsoft only by an account whose verified address is the one invited (reason `other_address`).
              * @enum {string}
              */
             delivery: "server" | "mailbox" | "test_inbox" | "none";

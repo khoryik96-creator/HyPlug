@@ -42,6 +42,16 @@ func (s *Service) appCategory(ctx context.Context, tx pgx.Tx, jobID, stage strin
 	return AppCategory(js.Steps, cats, stage, step), err
 }
 
+// recategorize works out again the category of each open application on
+// jobID from the job's (new) stages, in its transaction, so a candidate's
+// tag and the reports follow an edit of the stages: everyone's, those the
+// person editing may not see too. It returns how many changed.
+func recategorize(ctx context.Context, q *store.Queries, jobID string, steps []Step, cats []Category) (int, error) {
+	m := CategoryMapOf(steps, cats)
+	n, err := q.RecategorizeJob(ctx, store.RecategorizeJobParams{JobOrderID: jobID, Stages: m.Stages, Steps: m.Steps, Categories: m.Categories})
+	return int(n), err
+}
+
 // Categories returns the company's stage categories, in order, and their version.
 func (s *Service) Categories(ctx context.Context, p authz.Principal) ([]Category, string, error) {
 	var out []Category

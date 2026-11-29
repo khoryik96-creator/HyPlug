@@ -27,6 +27,13 @@ UPDATE application SET
 WHERE id = @id AND version = @expected_version
 RETURNING *;
 
+-- The category of each open application on a job, worked out again when
+-- the job's stages change, those the caller may not see too
+-- (app_recategorize_job, for pipeline:update). Not a move: no stage history,
+-- and their versions stay. How many changed.
+-- name: RecategorizeJob :one
+SELECT app_recategorize_job(@job_order_id::text, @stages::text[], @steps::text[], @categories::text[])::integer AS changed;
+
 -- A job's pipeline, oldest first (the order cards were added).
 -- name: ListJobApplications :many
 SELECT * FROM application WHERE job_order_id = @job_order_id ORDER BY id;
@@ -280,9 +287,12 @@ INSERT INTO stage_category (tenant_id, key, label, kind, position, updated_by)
 VALUES (app_current_tenant(), @key, @label, @kind, @position, app_current_user());
 
 -- How much still uses some categories: stages of templates and jobs, and
--- open applications.
+-- open applications. A stage or application with no category (from before
+-- categories) is in its kind's standard one, keyed by the kind.
 -- name: StageCategoryUse :one
 SELECT
-  ((SELECT count(*) FROM stage_template t, jsonb_array_elements(t.steps) s WHERE s->>'category' = ANY(@keys::text[]))
-   + (SELECT count(*) FROM job_stage_plan p, jsonb_array_elements(p.steps) s WHERE s->>'category' = ANY(@keys::text[])))::integer AS stages,
-  (SELECT count(*) FROM application WHERE category = ANY(@keys::text[]) AND stage NOT IN ('rejected', 'withdrawn'))::integer AS applications;
+  ((SELECT count(*) FROM stage_template t, jsonb_array_elements(t.steps) s
+    WHERE coalesce(nullif(s->>'category', ''), s->>'stage') = ANY(@keys::text[]))
+   + (SELECT count(*) FROM job_stage_plan p, jsonb_array_elements(p.steps) s
+    WHERE coalesce(nullif(s->>'category', ''), s->>'stage') = ANY(@keys::text[])))::integer AS stages,
+  (SELECT count(*) FROM application WHERE coalesce(category, stage) = ANY(@keys::text[]) AND stage NOT IN ('rejected', 'withdrawn'))::integer AS applications;

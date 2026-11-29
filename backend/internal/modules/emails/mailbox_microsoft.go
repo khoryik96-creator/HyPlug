@@ -13,10 +13,8 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/mail"
 )
 
-// Large CVs use Graph's draft/upload-session flow. Direct sendMail requests
-// cannot carry the ATS's full 20 MB attachment allowance.
-func (s *Service) sendLargeMicrosoftMail(ctx context.Context, endpoint OAuthProvider, token string, msg mail.Message) error {
-	root := strings.TrimSuffix(endpoint.SendURL, "/sendMail") + "/messages"
+// graphMessage is msg as a Graph message (no attachments).
+func graphMessage(msg mail.Message) map[string]any {
 	recipients := func(addresses []string) []map[string]any {
 		rows := make([]map[string]any, len(addresses))
 		for i, address := range addresses {
@@ -28,11 +26,50 @@ func (s *Service) sendLargeMicrosoftMail(ctx context.Context, endpoint OAuthProv
 	if content == "" {
 		content, kind = msg.Body, "Text"
 	}
-	draft := map[string]any{"subject": msg.Subject, "body": map[string]string{"contentType": kind, "content": content}, "toRecipients": recipients(msg.To), "ccRecipients": recipients(msg.Cc), "bccRecipients": recipients(msg.Bcc)}
+	out := map[string]any{"subject": msg.Subject, "body": map[string]string{"contentType": kind, "content": content}, "toRecipients": recipients(msg.To), "ccRecipients": recipients(msg.Cc), "bccRecipients": recipients(msg.Bcc)}
 	if msg.ReplyTo != "" {
-		draft["replyTo"] = recipients([]string{msg.ReplyTo})
+		out["replyTo"] = recipients([]string{msg.ReplyTo})
 	}
-	body, _ := json.Marshal(draft)
+	return out
+}
+
+// graphSendLimit is the most a JSON sendMail request carries (Graph's 4 MB).
+const graphSendLimit = 4 << 20
+
+// sendMicrosoftWithoutCopy sends msg with Graph's JSON sendMail and
+// saveToSentItems false: no copy stays in the mailbox's Sent Items, where
+// delegates, shared-mailbox members and mail apps could read it (an account
+// notice: its link hands over an account). Its files go as attachments of
+// the one request (a MIME sendMail, or a draft sent, always keeps a copy).
+func (s *Service) sendMicrosoftWithoutCopy(ctx context.Context, endpoint OAuthProvider, token string, msg mail.Message) error {
+	message := graphMessage(msg)
+	parts := append(append([]mail.Part{}, msg.Attach...), msg.Inline...)
+	if msg.Calendar != "" {
+		parts = append(parts, mail.Part{Name: "invite.ics", ContentType: "text/calendar", Data: []byte(msg.Calendar)})
+	}
+	if len(parts) > 0 {
+		attachments := make([]map[string]any, len(parts))
+		for i, part := range parts {
+			attachments[i] = map[string]any{"@odata.type": "#microsoft.graph.fileAttachment", "name": part.Name, "contentType": part.ContentType,
+				"contentBytes": base64.StdEncoding.EncodeToString(part.Data)}
+			if part.ContentID != "" {
+				attachments[i]["isInline"], attachments[i]["contentId"] = true, part.ContentID
+			}
+		}
+		message["attachments"] = attachments
+	}
+	body, _ := json.Marshal(map[string]any{"message": message, "saveToSentItems": false})
+	if len(body) > graphSendLimit {
+		return fmt.Errorf("%w: too large to send from Outlook without a copy in Sent Items", mail.ErrPermanent)
+	}
+	return s.providerSend(ctx, endpoint.SendURL, "application/json", token, body)
+}
+
+// Large CVs use Graph's draft/upload-session flow. Direct sendMail requests
+// cannot carry the ATS's full 20 MB attachment allowance.
+func (s *Service) sendLargeMicrosoftMail(ctx context.Context, endpoint OAuthProvider, token string, msg mail.Message) error {
+	root := strings.TrimSuffix(endpoint.SendURL, "/sendMail") + "/messages"
+	body, _ := json.Marshal(graphMessage(msg))
 	raw, err := s.providerRequest(ctx, "POST", root, "application/json", token, body)
 	if err != nil {
 		return err

@@ -39,7 +39,7 @@ func TestASignInFinishesOnlyWithTheLinkItStartedFrom(t *testing.T) {
 	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
 	var inv api.Invitation
 	res.JSON(&inv)
-	invite := regexp.MustCompile(`[0-9a-f]{64}$`).FindString(inv.Link)
+	invite := regexp.MustCompile(`[0-9a-f]{64}$`).FindString(*inv.Link)
 
 	// Someone starts accepting the invitation with Microsoft (their account)...
 	flow, res := f.start(map[string]any{"invite": invite})

@@ -93,7 +93,7 @@ func TestRequiringMicrosoft(t *testing.T) {
 	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
 	var inv api.Invitation
 	res.JSON(&inv)
-	invite := inv.Link[strings.LastIndex(inv.Link, "/")+1:]
+	invite := (*inv.Link)[strings.LastIndex(*inv.Link, "/")+1:]
 	var info api.AuthLink
 	f.a.request(http.MethodGet, "/v1/auth/links/"+invite, "", nil).JSON(&info)
 	assert.Equal(t, api.AuthLinkMicrosoftRequired, info.Microsoft)
