@@ -1241,6 +1241,33 @@ func (q *Queries) PurgeApplications(ctx context.Context, ids []string) error {
 	return err
 }
 
+const recategorizeJob = `-- name: RecategorizeJob :one
+SELECT app_recategorize_job($1::text, $2::text[], $3::text[], $4::text[])::integer AS changed
+`
+
+type RecategorizeJobParams struct {
+	JobOrderID string
+	Stages     []string
+	Steps      []string
+	Categories []string
+}
+
+// The category of each open application on a job, worked out again when
+// the job's stages change, those the caller may not see too
+// (app_recategorize_job, for pipeline:update). Not a move: no stage history,
+// and their versions stay. How many changed.
+func (q *Queries) RecategorizeJob(ctx context.Context, arg RecategorizeJobParams) (int32, error) {
+	row := q.db.QueryRow(ctx, recategorizeJob,
+		arg.JobOrderID,
+		arg.Stages,
+		arg.Steps,
+		arg.Categories,
+	)
+	var changed int32
+	err := row.Scan(&changed)
+	return changed, err
+}
+
 const recentResults = `-- name: RecentResults :one
 SELECT
   count(*) FILTER (WHERE stage = 'placed' AND stage_changed_at > now() - interval '30 days')::integer AS placed_last_30_days,
@@ -1282,9 +1309,11 @@ func (q *Queries) SetApplicationsBinned(ctx context.Context, arg SetApplications
 
 const stageCategoryUse = `-- name: StageCategoryUse :one
 SELECT
-  ((SELECT count(*) FROM stage_template t, jsonb_array_elements(t.steps) s WHERE s->>'category' = ANY($1::text[]))
-   + (SELECT count(*) FROM job_stage_plan p, jsonb_array_elements(p.steps) s WHERE s->>'category' = ANY($1::text[])))::integer AS stages,
-  (SELECT count(*) FROM application WHERE category = ANY($1::text[]) AND stage NOT IN ('rejected', 'withdrawn'))::integer AS applications
+  ((SELECT count(*) FROM stage_template t, jsonb_array_elements(t.steps) s
+    WHERE coalesce(nullif(s->>'category', ''), s->>'stage') = ANY($1::text[]))
+   + (SELECT count(*) FROM job_stage_plan p, jsonb_array_elements(p.steps) s
+    WHERE coalesce(nullif(s->>'category', ''), s->>'stage') = ANY($1::text[])))::integer AS stages,
+  (SELECT count(*) FROM application WHERE coalesce(category, stage) = ANY($1::text[]) AND stage NOT IN ('rejected', 'withdrawn'))::integer AS applications
 `
 
 type StageCategoryUseRow struct {
@@ -1293,7 +1322,8 @@ type StageCategoryUseRow struct {
 }
 
 // How much still uses some categories: stages of templates and jobs, and
-// open applications.
+// open applications. A stage or application with no category (from before
+// categories) is in its kind's standard one, keyed by the kind.
 func (q *Queries) StageCategoryUse(ctx context.Context, keys []string) (StageCategoryUseRow, error) {
 	row := q.db.QueryRow(ctx, stageCategoryUse, keys)
 	var i StageCategoryUseRow

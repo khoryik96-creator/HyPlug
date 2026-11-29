@@ -52,6 +52,39 @@ func TestCategoriesRefuseWhatBreaksTheRules(t *testing.T) {
 		"items", "items", "items"}, fieldsOf(errs), "kinds left without a category: interview, offer, placed")
 }
 
+// None (or one gone) is the kind's standard category, keyed by the kind,
+// wherever the company moved it: what it was before categories. A kind
+// whose standard one was taken away falls back to its first.
+func TestNoCategoryIsTheKindsStandardOneHoweverOrdered(t *testing.T) {
+	reordered := []Category{{"interview_2", "2nd Interview", Interview}, {"interview", "1st Interview", Interview}, {"offer", "Offer", Offer}}
+	assert.Equal(t, "interview", CategoryFor(reordered, Interview, ""), "not the kind's first")
+	assert.Equal(t, "interview", CategoryFor(reordered, Interview, "gone"))
+	assert.Equal(t, "interview_2", CategoryFor(reordered, Interview, "interview_2"))
+	assert.Equal(t, "interview", *AppCategory(nil, reordered, Interview, nil))
+	assert.Equal(t, "interview", ResolveSteps([]Step{{Stage: Interview}}, reordered)[0].Category)
+	own := []Category{{"panel", "Panel", Interview}, {"final", "Final", Interview}}
+	assert.Equal(t, "panel", CategoryFor(own, Interview, ""), "no standard one: the kind's first")
+}
+
+// The database recategorizes a job's applications from a map of each open
+// stage and step to its category, the same answers as AppCategory.
+func TestACategoryMapGivesEachStageAndStepItsCategory(t *testing.T) {
+	cats := StandardCategories()
+	steps := []Step{{Key: "tech", Label: "Tech", Stage: Interview, Category: "interview_2"}, {Key: "panel", Label: "Panel", Stage: Interview, Category: "interview_final"}}
+	m := CategoryMapOf(steps, cats)
+	got := map[string]string{}
+	for i := range m.Stages {
+		got[m.Stages[i]+"/"+m.Steps[i]] = m.Categories[i]
+	}
+	assert.Equal(t, "interview_2", got["interview/tech"])
+	assert.Equal(t, "interview_final", got["interview/panel"])
+	assert.Equal(t, "interview_2", got["interview/"], "no step: the job's first stage of the kind")
+	assert.Equal(t, "interview", got["interview/*"], "a step it no longer has: the kind's standard one")
+	assert.Equal(t, "offer", got["offer/"])
+	assert.Len(t, got, len(m.Stages), "each stage and step once")
+	assert.NotContains(t, got, "rejected/", "closed stages have none")
+}
+
 func TestStepsAndApplicationsFallUnderACategoryOfTheirKind(t *testing.T) {
 	cats := StandardCategories()
 	steps, errs := CheckStepCategories([]Step{

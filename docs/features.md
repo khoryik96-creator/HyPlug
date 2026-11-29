@@ -1059,9 +1059,13 @@ running.
   job's own stages, each stage picks its category ("falls under"). A move
   between rounds (1st to 2nd Interview) is in the stage history, named by
   its rounds, and the report counts who reached each round (a candidate
-  further on passed the rounds before). Moves from before 1.57.0 count
-  under their kind's first category, so removing that first category moves
-  them to the next one. A new category never takes the key of one removed.
+  further on passed the rounds before). A stage or move with no category
+  (from before 1.57.0) counts under its kind's standard category (the one
+  keyed by the kind, such as 1st Interview, wherever it is ordered; its first
+  if that was removed), and keeps that category in use. Open candidates from
+  before then were given the category their stage falls under (migration
+  00217), and editing a job's stages gives every open candidate on it the
+  category their stage falls under now. A new category never takes the key of one removed.
   The page opens with either "Manage stage templates" or "Change the stage
   categories" (only the categories can be changed with the second alone).
 - **The job page** ✅: the pipeline comes first, across the width of the

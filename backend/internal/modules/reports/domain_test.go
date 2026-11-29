@@ -41,6 +41,17 @@ func TestFunnelAndSources(t *testing.T) {
 	}, Sources(apps))
 }
 
+// An application from before categories (none recorded) reached its kind's
+// standard category, wherever the company moved it, not the kind's first.
+func TestNoCategoryCountsAsTheKindsStandardOne(t *testing.T) {
+	cats := []Category{{"applied", "Applied", "applied"}, {"interview_2", "2nd Interview", "interview"}, {"interview", "1st Interview", "interview"}}
+	assert.Equal(t, 2, FurthestCategory(App{Stages: []string{"applied", "interview"}, Categories: []string{"", ""}}, cats))
+	assert.Equal(t, 2, FurthestCategory(App{Stages: []string{"interview"}, Categories: []string{"panel"}}, cats), "one since removed: the same")
+	assert.Equal(t, 1, FurthestCategory(App{Stages: []string{"interview"}, Categories: []string{"interview_2"}}, cats))
+	own := []Category{{"panel", "Panel", "interview"}, {"final", "Final", "interview"}}
+	assert.Equal(t, 0, FurthestCategory(App{Stages: []string{"interview"}}, own), "no standard one: the kind's first")
+}
+
 func TestFunnelCountsEachCategory(t *testing.T) {
 	cats := []Category{{"applied", "Applied", "applied"}, {"screening", "Screening", "screening"}, {"submitted", "Submitted", "submitted"},
 		{"interview", "1st Interview", "interview"}, {"interview_2", "2nd Interview", "interview"}, {"interview_final", "Final Interview", "interview"},

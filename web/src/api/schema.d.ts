@@ -5256,7 +5256,7 @@ export interface paths {
         get: operations["getJobStages"];
         /**
          * Choose a job's stages (from a template, or its own); null steps follow the default again
-         * @description Candidates in a stage taken away stay in the first stage of the same kind (or, with none left of that kind, a column of that kind is shown until they move on).
+         * @description Candidates in a stage taken away stay in the first stage of the same kind (or, with none left of that kind, a column of that kind is shown until they move on). Every open candidate on the job (those you may not see too) gets the category their stage now falls under, in the same change (audited as `recategorized`); it is not a move.
          */
         put: operations["setJobStages"];
         post?: never;
