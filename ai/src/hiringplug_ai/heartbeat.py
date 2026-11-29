@@ -73,7 +73,8 @@ class Heartbeat:
                 self._conn = self._connect(self._url)
                 self._conn.autocommit = True
             self._conn.execute(
-                "SELECT server_process_seen(%s, %s, %s, %s)", (NAME, self._instance, self._version, self._started)
+                "SELECT server_process_seen(%s, %s, %s, %s)",
+                (NAME, self._instance, self._version, self._started),
             )
         except psycopg.Error:
             conn, self._conn = self._conn, None

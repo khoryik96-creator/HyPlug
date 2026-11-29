@@ -21,6 +21,7 @@ import time
 import psycopg
 
 from . import logs
+from .allowance import FEATURE_OF_KIND, Allowance
 from .config import Config, ConfigError, load_config
 from .contracts import JobKind
 from .download import GiveUpError, download
@@ -31,7 +32,7 @@ from .jobs import HANDLERS, MEANING_KINDS, Deps, ProviderLog, ReportGate
 from .meaning import model as meaning_model
 from .paid_switch import PaidSwitch
 from .providers import OpenAICompatible, connect
-from .queue import ClaimedJob, LeaseLostError, Queue
+from .queue import ClaimedJob, FollowUp, LeaseLostError, Queue
 
 log = logging.getLogger("hiringplug_ai.worker")
 
@@ -56,6 +57,10 @@ def process(
             handler = HANDLERS[JobKind(job.kind)]
             payload = handler.payload_model.model_validate(job.payload)
             deps = dataclasses.replace(deps, log=calls)
+            feature = FEATURE_OF_KIND.get(job.kind)
+            if feature is not None:
+                of = deps.allowance_of
+                deps = dataclasses.replace(deps, allowance=lambda: of(job.tenant_id, feature))
             if lease_seconds:
                 deps = dataclasses.replace(deps, keep_alive=lambda: queue.extend(job, lease_seconds))
             follow_ups = handler.run(payload, deps)
@@ -68,6 +73,10 @@ def process(
             log.info("job done", extra={"duration_ms": int((time.monotonic() - started) * 1000)})
         except LeaseLostError:
             log.warning("job outlived its lease; its results were discarded and another worker owns it")
+            # Its result, with what it spent, was rolled back; the provider
+            # charged the calls all the same (on its own transaction).
+            spent = calls.spent_report(job.id, job.kind, job.attempts)
+            _tell(queue, job, spent, "the lost attempt's AI use")
         except Exception as exc:  # every failure must be recorded on the job
             reason = f"{type(exc).__name__}: {exc}"
             # A file too large, gone, or behind a dead link stays so: no retries
@@ -79,15 +88,19 @@ def process(
             failed = calls.ok is False and gate.should(job.tenant_id, calls.provider, False)
             report = calls.report() if failed else None
             # What the attempt's answered calls spent still counts (the provider charged it).
+            _tell(queue, job, report, "the AI provider's failure")
             spent = calls.spent_report(job.id, job.kind, job.attempts)
-            tell = ((report, "the AI provider's failure"), (spent, "the failed attempt's AI use"))
-            for follow_up, what in tell:
-                if follow_up is None:
-                    continue
-                try:
-                    queue.enqueue(job, follow_up)
-                except psycopg.Error:  # telling is best effort; the failure itself is recorded
-                    log.warning("could not report %s", what)
+            _tell(queue, job, spent, "the failed attempt's AI use")
+
+
+def _tell(queue: Queue, job: ClaimedJob, follow_up: FollowUp | None, what: str) -> None:
+    """Queues a follow-up on its own (best effort: the failure itself is recorded)."""
+    if follow_up is None:
+        return
+    try:
+        queue.enqueue(job, follow_up)
+    except psycopg.Error:
+        log.warning("could not report %s", what)
 
 
 def main() -> None:
@@ -120,6 +133,9 @@ def main() -> None:
         ),
         meaning=lambda: meaning_model.load(config.meaning_model_dir),
         paid_paused=PaidSwitch(config.database_url, env_off=not config.ai_paid).paused,
+        allowance_of=Allowance(
+            config.database_url, default_tokens=config.monthly_tokens, time_zone=config.time_zone
+        ).reached,
     )
     if not meaning_model.installed(config.meaning_model_dir):
         log.warning(

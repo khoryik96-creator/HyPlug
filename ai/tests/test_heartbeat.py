@@ -37,7 +37,8 @@ def test_it_reports_its_name_instance_version_and_start() -> None:
     assert beat.beat()
     assert beat.beat()
     assert conn.autocommit
-    assert conn.calls == [("SELECT server_process_seen(%s, %s, %s, %s)", (NAME, "ai-host/7", "1.52.0", started))] * 2
+    sql = "SELECT server_process_seen(%s, %s, %s, %s)"
+    assert conn.calls == [(sql, (NAME, "ai-host/7", "1.52.0", started))] * 2
 
 
 def test_each_instance_reports_on_its_own() -> None:

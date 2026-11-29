@@ -541,9 +541,18 @@ Built in 1.44.0.
   saved with `PUT /v1/ai-usage/settings` (`dailyTokens`, `featureTokens`; left
   out, they are kept). Checking a provider's key takes no limit of its own.
 - **Failed attempts count.** An AI job that the provider answered but that
-  then failed (and was tried again, or gave up) still cost tokens: the worker
-  reports them (`ai.attempt_spent`) and they are recorded once per attempt
-  under the job's feature, so retries show in the ledger and the limits.
+  then failed (and was tried again, or gave up), or whose worker lost it to
+  another, still cost tokens: the worker reports them (`ai.attempt_spent`)
+  and they are recorded once per attempt (each attempt has its own id, so a
+  job tried again in Settings › System counts again) under the job's
+  feature, so retries show in the ledger and the limits. A call that timed
+  out counts its prompt's tokens, estimated (the provider may have run it).
+  A failed attempt is not a use: the report shows it beside the feature's
+  uses ("+ 4 failed").
+- **Asked again before each call.** The AI worker checks the company's limits
+  again before every paid call (cached a few seconds), so work queued within
+  the allowance stops once a limit is reached meanwhile, as when paid AI is
+  paused (CVs read by the rules alone, answers saying which limit).
 - **Warnings.** When the month's use reaches the company's warning percent
   (80% by default) and again at 100%, those who may see the company's AI use
   (`aiusage:read`) get a bell item (`ai_limit`, can be turned off) and a line in
@@ -551,7 +560,9 @@ Built in 1.44.0.
   `ai_usage.limit_reached`: the percent and month only). Changing the limit
   checks again: a limit set below this month's use is announced at once, and a
   raised one takes the notice away (reaching the new limit is announced again).
-  Everyone sees a banner while the limit is reached (`GET /v1/ai-usage/status`).
+  Everyone sees a banner while the limit is reached (`GET /v1/ai-usage/status`),
+  and while today's limit or a feature's own is: the banner and the bell say
+  which, and until when.
 - **Costs.** `GET /v1/ai-usage` gives the month by feature and by person and
   the last months. Costs are estimates from the company's current prices; the
   provider's bill is final. History before 1.44.0 was copied into the ledger
