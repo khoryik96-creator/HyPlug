@@ -51,6 +51,7 @@ LEVEL_STEP, LEVEL_MAX_STEPS = 0.03, 3
 OLD_ROLE_STEP, OLD_ROLE_FLOOR = 0.05, 0.55
 PAST_UNKNOWN = 0.8  # a past job whose end year is not known
 OTHER_FIELD = 0.75  # their best title in another field, not a neighbour (families.NEAR)
+BACK_LOW, BACK_HIGH, BACK_FLOOR = 0.55, 0.9, 0.5  # a job's title counts as far as the CV's work backs it up
 GOOD = 0.5  # what a score must reach to be called a good match
 
 
@@ -112,6 +113,28 @@ def role_score(r: Read, i: int, role: np.ndarray, want: int | None) -> tuple[flo
         (max(float(f @ role), float(w @ role)) * recency(end, now=end is None) * level_fit(want, lvl), fam)
         for f, w, lvl, end, fam in r.roles[i]
     )
+
+
+def backing(met: np.ndarray) -> np.ndarray:
+    """Go's meaning.Backing: what each title counts for, by how far the CV
+    meets the job's needs against the best of those ranked."""
+    best = float(met.max())
+    if best <= 0:
+        return np.ones_like(met)
+    return np.clip((met / best - BACK_LOW) / (BACK_HIGH - BACK_LOW), BACK_FLOOR, 1.0)
+
+
+def job_scores(r: Read, m: meaning_model.MeaningModel, title: str, needs: list[str]) -> np.ndarray:
+    """Possible candidates for a job, scored as the Go meaning module scores them."""
+    asked, reading = job_reading(title, " ".join(needs))  # as the worker reads a job
+    role = m.embed([reading])[0]
+    whole = m.embed([(expand(title) + ". " + " ".join(needs))])[0]
+    need_v = m.embed(needs)
+    roles, counts = best_roles(r, role, said_level(title), asked[0] if asked else None)
+    met = (r.passages @ need_v.T).mean(axis=1)  # each need against their CV
+    a, b, c = JOB
+    scores: np.ndarray = (a * roles * backing(met) + b * met + c * (r.profiles @ whole)) * counts
+    return scores
 
 
 def other_field(asked: str | None, theirs: str | None) -> bool:
@@ -327,17 +350,9 @@ def test_possible_candidates_for_a_job_are_found_by_its_title_and_needs(
     r = read_bench(meaning_bench_a, model)
     results = []
     for title, needs, wanted in JOBS:
-        asked, reading = job_reading(title, " ".join(needs))  # as the worker reads a job
-        role = model.embed([reading])[0]
-        whole = model.embed([(expand(title) + ". " + " ".join(needs))])[0]
-        need_v = model.embed(needs)
-        roles, counts = best_roles(r, role, said_level(title), asked[0] if asked else None)
-        met = (r.passages @ need_v.T).mean(axis=1)  # each need against their CV
-        a, b, c = JOB
-        scores = (a * roles + b * met + c * (r.profiles @ whole)) * counts
+        assert job_reading(title, " ".join(needs))[0] is not None
         grades = [grade(cand[3], cand[0], wanted) for cand in meaning_bench_a.C]
-        results.append(ndcg(scores, grades))
-        assert asked is not None
+        results.append(ndcg(job_scores(r, model, title, needs), grades))
     assert float(np.mean(results)) >= 0.93, (
         f"jobs NDCG@10 {np.mean(results):.3f}: {[round(x, 2) for x in results]}"
     )

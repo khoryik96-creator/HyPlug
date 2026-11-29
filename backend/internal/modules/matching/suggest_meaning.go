@@ -8,7 +8,10 @@ package matching
 // Sourcing Manager" shares words with a talent sourcing job, not its work).
 
 import (
+	"math"
+	"sort"
 	"strings"
+	"time"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
@@ -60,4 +63,70 @@ func suggestionOrder(found MeaningFound, byWords []CVHit) []string {
 		}
 	}
 	return out
+}
+
+// One ranking for both ways of finding someone. A meaning match keeps its
+// score; someone found only by the job's words scores from wordsLow (as weak
+// as the weakest meaning match shown) to wordsHigh (a good one) by how
+// strongly their CV has the words against the strongest; found both ways,
+// the better of the two and a little more. A profile nobody has changed in
+// years counts a little less: from freshYears, down to staleFloor at
+// staleYears.
+const (
+	wordsLow, wordsHigh = 0.38, 0.6
+	bothWays            = 0.05
+	freshYears          = 2.0
+	staleYears          = 5.0
+	staleFloor          = 0.85
+)
+
+// rankSuggestions orders those suggestionOrder found, best first.
+// updated is each profile's last change (missing or zero: not known).
+func rankSuggestions(found MeaningFound, byWords []CVHit, updated map[string]time.Time, now time.Time) []string {
+	ids := suggestionOrder(found, byWords)
+	meaning := map[string]float64{}
+	for _, m := range found.Matches {
+		meaning[m.CandidateID] = m.Score
+	}
+	best := 0.0
+	words := map[string]float64{}
+	for _, h := range byWords {
+		if !found.NotMatched[h.CandidateID] {
+			words[h.CandidateID] = h.Rank
+			best = math.Max(best, h.Rank)
+		}
+	}
+	score := make(map[string]float64, len(ids))
+	for _, id := range ids {
+		m, byMeaning := meaning[id]
+		w, byWord := words[id]
+		s := m
+		if byWord {
+			ws := wordsLow
+			if best > 0 {
+				ws += (wordsHigh - wordsLow) * w / best
+			}
+			if byMeaning {
+				s = math.Max(m, ws) + bothWays
+			} else {
+				s = ws
+			}
+		}
+		score[id] = s * Freshness(updated[id], now)
+	}
+	sort.SliceStable(ids, func(i, j int) bool { return score[ids[i]] > score[ids[j]] })
+	return ids
+}
+
+// Freshness is what a profile last changed at counts for: in full within
+// freshYears, less each year after, staleFloor from staleYears (zero: in full).
+func Freshness(updated, now time.Time) float64 {
+	if updated.IsZero() {
+		return 1
+	}
+	years := now.Sub(updated).Hours() / 24 / 365.25
+	if years <= freshYears {
+		return 1
+	}
+	return math.Max(staleFloor, 1-(1-staleFloor)*(years-freshYears)/(staleYears-freshYears))
 }

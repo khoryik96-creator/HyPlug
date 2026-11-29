@@ -1,6 +1,7 @@
 package meaning_test
 
 import (
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -33,6 +34,25 @@ func TestTheWeightsAreTheOnesTheBenchMeasured(t *testing.T) {
 	job := meaning.Evidence{Roles: role, Profile: 0.3, Needs: []float64{0.9, 0.6}}
 	got := meaning.Score(meaning.Query{HasRole: true, Needs: 3}, job, 2026)
 	assert.InDelta(t, 0.55*0.8+0.25*(0.9+0.6)/3+0.2*0.3, got.Score, 1e-9, "a need their CV says nothing about counts as unmet")
+	got = meaning.Score(meaning.Query{HasRole: true, Needs: 3, BestMet: 0.5}, job, 2026)
+	assert.InDelta(t, 0.55*0.8+0.25*(0.9+0.6)/3+0.2*0.3, got.Score, 1e-9, "their CV meets the needs as well as the best: the title counts in full")
+}
+
+func TestATitleCountsOnlyAsFarAsTheCVsWorkBacksItUp(t *testing.T) {
+	t.Parallel()
+	q := meaning.Query{HasRole: true, Needs: 3}
+	// "DevSecOps Engineer", patching on-premise servers: the title, not the work.
+	titleOnly := meaning.Evidence{Roles: []meaning.RoleSim{{Title: "DevSecOps Engineer", Now: true, Field: 0.97}}, Profile: 0.67, Needs: []float64{0.3, 0.25, 0.28}}
+	// "Platform Reliability Lead - Trust", running the pipeline security the job asks for.
+	theWork := meaning.Evidence{Roles: []meaning.RoleSim{{Title: "Platform Reliability Lead - Trust", Now: true, Field: 0.44}}, Profile: 0.64, Needs: []float64{0.5, 0.48, 0.47}}
+	q.BestMet = math.Max(meaning.NeedsMet(q, titleOnly), meaning.NeedsMet(q, theWork))
+	assert.Greater(t, meaning.Score(q, theWork, 2026).Score, meaning.Score(q, titleOnly, 2026).Score, "the work beats the title")
+
+	assert.InDelta(t, 1, meaning.Backing(0.5, 0.5), 1e-9, "the best backs their title in full")
+	assert.InDelta(t, 1, meaning.Backing(0.46, 0.5), 1e-9, "from 90% of the best, in full")
+	assert.InDelta(t, 0.5, meaning.Backing(0.1, 0.5), 1e-9, "a CV far from the job's work: the title counts for half")
+	assert.InDelta(t, 1, meaning.Backing(0.1, 0), 1e-9, "nothing to compare with: the title counts in full")
+	assert.Less(t, meaning.Backing(0.36, 0.5), 1.0)
 }
 
 func TestTheNewestTitleAtTheLevelAskedForCountsMost(t *testing.T) {

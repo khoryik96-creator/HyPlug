@@ -11,6 +11,7 @@ import (
 	"math"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/quote"
@@ -34,8 +35,9 @@ type Application struct{ ID, CandidateID, JobID, Stage string }
 
 // CandidateBrief is how a possible candidate is shown.
 type CandidateBrief struct {
-	Name  string
-	Title *string
+	Name      string
+	Title     *string
+	UpdatedAt time.Time // the profile's last change (zero: not known)
 }
 
 // CVHit is a candidate whose CV shares words with a job.

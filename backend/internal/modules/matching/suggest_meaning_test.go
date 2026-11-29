@@ -2,6 +2,7 @@ package matching
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -31,4 +32,36 @@ func TestAJobIsReadByMeaningWithoutItsSalary(t *testing.T) {
 	assert.Contains(t, got, "Liaise with auditors.")
 	assert.NotContains(t, got, "4,500")
 	assert.NotContains(t, got, "5000")
+}
+
+// Both ways of finding someone make one ranking: a strong keyword match comes
+// before a weak meaning match, someone found both ways a little higher, and a
+// profile unchanged for years a little lower.
+func TestPossibleCandidatesAreOneRankingWhicheverWayTheyWereFound(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 11, 29, 0, 0, 0, 0, time.UTC)
+	found := MeaningFound{
+		Matches: []MeaningMatch{{CandidateID: "strong", Score: 0.7}, {CandidateID: "both", Score: 0.5}, {CandidateID: "weak", Score: 0.4}},
+	}
+	words := []CVHit{{CandidateID: "acca", Rank: 1}, {CandidateID: "both", Rank: 0.5}, {CandidateID: "few-words", Rank: 0.05}}
+	assert.Equal(t, []string{"strong", "acca", "both", "weak", "few-words"}, rankSuggestions(found, words, nil, now),
+		"the strongest keyword match among the good meaning ones; the weakest after the weakest meaning match")
+
+	words = []CVHit{{CandidateID: "both", Rank: 1}}
+	assert.Equal(t, []string{"strong", "both", "weak"}, rankSuggestions(found, words, nil, now), "found both ways: a little more than either, still under a strong match")
+
+	updated := map[string]time.Time{"strong": now.AddDate(-6, 0, 0)}
+	assert.Equal(t, []string{"both", "strong", "weak"}, rankSuggestions(found, words, updated, now))
+	found.Matches[1].Score = 0.66
+	assert.Equal(t, []string{"both", "strong", "weak"}, rankSuggestions(found, nil, updated, now), "a profile unchanged for six years falls behind a slightly weaker fresh one")
+	assert.Equal(t, []string{"strong", "both", "weak"}, rankSuggestions(found, nil, nil, now))
+}
+
+func TestAProfileCountsLessTheLongerNobodyChangedIt(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 11, 29, 0, 0, 0, 0, time.UTC)
+	assert.InDelta(t, 1, Freshness(now.AddDate(-1, 0, 0), now), 1e-9)
+	assert.InDelta(t, 1, Freshness(time.Time{}, now), 1e-9, "not known: in full")
+	assert.InDelta(t, 0.925, Freshness(now.Add(-time.Duration(3.5*365.25*24)*time.Hour), now), 1e-6)
+	assert.InDelta(t, 0.85, Freshness(now.AddDate(-9, 0, 0), now), 1e-9)
 }

@@ -8,6 +8,7 @@ package matching
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -155,11 +156,15 @@ func (s *Service) Suggest(ctx context.Context, p authz.Principal, jobID string) 
 			}
 			meaning = &found.Outcome
 		}
-		ids := suggestionOrder(found, hits)
-		briefs, err := s.deps.Candidates.Briefs(ctx, tx, ids)
+		briefs, err := s.deps.Candidates.Briefs(ctx, tx, suggestionOrder(found, hits))
 		if err != nil {
 			return err
 		}
+		updated := make(map[string]time.Time, len(briefs))
+		for id, b := range briefs {
+			updated[id] = b.UpdatedAt
+		}
+		ids := rankSuggestions(found, hits, updated, s.now())
 		byWords := map[string]CVHit{}
 		for _, h := range hits {
 			byWords[h.CandidateID] = h
