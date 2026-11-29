@@ -7,7 +7,9 @@ x-module:
     with the name), and gets a link to send the client (copied, or emailed
     to the job's hiring contact). The client needs no account: the link
     opens a page with only those candidates and CVs (never the candidate's
-    salary, email or phone), and they approve or reject each one with an
+    email or phone, nor their salary unless the recruiter puts it in a note:
+    then only those who may see salaries read that note on the job's links,
+    and sending it counts as a salary shown), and they approve or reject each one with an
     optional comment. Approving moves the application to interview (the
     job's first interview stage); rejecting moves it to rejected (client
     rejected, the comment as the note). Links expire (14 days unless the
@@ -241,6 +243,12 @@ components:
           allOf: [{ $ref: '#/components/schemas/DocumentId' }]
           description: One of the candidate's formatted CVs (blind or with the name).
         note: { type: string, maxLength: 1000, description: "Your words about the candidate, shown to the client." }
+        noteHasSalary:
+          type: boolean
+          description: >
+            Whether the note holds the candidate's salary (added with "Add a detail"): needs
+            candidates.compensation:read; only those who may see salaries read the note
+            on the job's links, and sending it counts as a salary shown (client_link).
     ClientShortlistCreated:
       type: object
       required: [shortlist, url]
@@ -267,7 +275,7 @@ components:
           items: { $ref: '#/components/schemas/ClientShortlistCandidate' }
     ClientShortlistCandidate:
       type: object
-      required: [id, applicationId, candidateId, candidateName, label, blind, documentId, note, decision, comment, answeredAt]
+      required: [id, applicationId, candidateId, candidateName, label, blind, documentId, note, noteHidden, decision, comment, answeredAt]
       properties:
         id: { $ref: '#/components/schemas/ClientShortlistCandidateId' }
         applicationId: { $ref: '#/components/schemas/ApplicationId' }
@@ -276,7 +284,8 @@ components:
         label: { type: string, description: 'The name the client sees: a reference ("Candidate C-4F2K9Q") with a blind CV.' }
         blind: { type: boolean }
         documentId: { $ref: '#/components/schemas/DocumentId' }
-        note: { type: string, nullable: true }
+        note: { type: string, nullable: true, description: "Null when there is none, or when it is hidden from you (noteHidden)." }
+        noteHidden: { type: boolean, description: "The note holds the candidate's salary, which you may not see: it is left out." }
         decision:
           allOf: [{ $ref: '#/components/schemas/ClientShortlistDecision' }]
           nullable: true

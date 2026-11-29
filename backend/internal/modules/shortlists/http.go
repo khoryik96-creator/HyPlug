@@ -32,7 +32,7 @@ func (h *HTTP) CreateClientShortlist(ctx context.Context, req api.CreateClientSh
 	b := req.Body
 	in := Input{ExpiresInDays: b.ExpiresInDays, Message: b.Message, EmailHiringContact: b.EmailHiringContact != nil && *b.EmailHiringContact}
 	for _, p := range b.Candidates {
-		in.Picks = append(in.Picks, Pick{ApplicationID: p.ApplicationId, DocumentID: p.DocumentId, Note: p.Note})
+		in.Picks = append(in.Picks, Pick{ApplicationID: p.ApplicationId, DocumentID: p.DocumentId, Note: p.Note, NoteHasSalary: p.NoteHasSalary != nil && *p.NoteHasSalary})
 	}
 	s, url, err := h.svc.Create(ctx, authz.MustFromContext(ctx), req.JobId, in)
 	if err != nil {
@@ -91,7 +91,7 @@ func toAPI(s Shortlist) api.ClientShortlist {
 	for i, x := range s.Candidates {
 		out.Candidates[i] = api.ClientShortlistCandidate{
 			Id: x.ID, ApplicationId: x.ApplicationID, CandidateId: x.CandidateID, CandidateName: x.CandidateName, Label: x.Label,
-			Blind: x.Blind, DocumentId: x.DocumentID, Note: c.OrNull(x.Note), Comment: c.OrNull(x.Comment), AnsweredAt: c.OrNull(x.AnsweredAt),
+			Blind: x.Blind, DocumentId: x.DocumentID, Note: c.OrNull(x.Note), NoteHidden: x.NoteHidden, Comment: c.OrNull(x.Comment), AnsweredAt: c.OrNull(x.AnsweredAt),
 			Decision: c.OrNull(c.Convert[api.ClientShortlistDecision](x.Decision)),
 		}
 	}

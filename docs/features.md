@@ -1451,8 +1451,12 @@ answers on a page of their own (module `shortlists`, permission
   **Client links**. For each candidate choose one of their formatted CVs
   (blind ones first) and, if you like, a note for the client (**+ Add a
   detail…** puts in their notice period, expected salary, current title and
-  the like, a line each; never their name, so a blind CV stays blind; a salary
-  is asked for only when chosen and logged as shown, as in an email); add a message
+  the like, a line each; never their name, nor their current employer with a
+  blind CV, so a blind CV stays blind; a salary is asked for only when chosen
+  and logged as shown, as in an email, and the note then says it holds one:
+  sending it counts as shown (`client_link`), and on the job's links only
+  those who may see salaries read it, others see *Note hidden: it includes
+  the salary*); add a message
   for the top of the page, and how long the link works (7 to 90 days, 14
   unless chosen). The link is shown once, to copy (only a hash of its secret
   is kept). With `emails:send`, **Also email it to <hiring contact>** sends it
@@ -1785,7 +1789,8 @@ scrolled sideways.
   of placements that asked for theirs (an application's placement, one being
   changed on the dashboard), or an invoice that prints the annual salary
   (its fee is a share of the salary) opened by a person, or sent by one when
-  it or its email prints it (`placement`). One line per
+  it or its email prints it (`placement`), a client link sent with a salary
+  in a candidate's note (`client_link`). One line per
   person, kind, candidate and day (the agency's day), with how often and the
   first and last time; a list, search or export is one line a day with the
   number of different candidates it showed. A salary is a current or

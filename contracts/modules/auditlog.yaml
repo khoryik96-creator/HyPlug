@@ -282,8 +282,9 @@ components:
         a copy of their data), cv (a formatted
         CV with it made, opened, downloaded or attached), screening (a
         screening call's salary), offer (an offer's salary), placement (a
-        placement's salary).
-      enum: [candidate, candidate_list, export, email_fields, email_sent, email_read, cv, screening, offer, placement]
+        placement's salary), client_link (a client link sent with it in a
+        candidate's note).
+      enum: [candidate, candidate_list, export, email_fields, email_sent, email_read, cv, screening, offer, placement, client_link]
     SalaryView:
       type: object
       required: [id, day, userId, userName, kind, candidateId, candidateName, candidates, count, firstAt, lastAt]
