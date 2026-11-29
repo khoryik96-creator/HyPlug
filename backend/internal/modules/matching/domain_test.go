@@ -2,6 +2,7 @@ package matching
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"testing"
 
@@ -127,4 +128,11 @@ func TestRecommendationFollowsCVStudiosThresholds(t *testing.T) {
 		assert.Equal(t, want, *Recommendation(&score), score)
 	}
 	assert.Nil(t, Recommendation(nil), "no score, no advice")
+}
+
+func TestASuggestionsRankIsShownBetweenZeroAndOne(t *testing.T) {
+	assert.Equal(t, float32(1), ShownRank(1.0000001), "a blend of similarities can land a hair above 1")
+	assert.Equal(t, float32(0), ShownRank(-0.0000001))
+	assert.Equal(t, float32(0.5), ShownRank(0.5))
+	assert.Equal(t, float32(0), ShownRank(math.NaN()))
 }

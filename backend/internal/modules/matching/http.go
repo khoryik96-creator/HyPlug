@@ -59,7 +59,7 @@ func (h *HTTP) SuggestCandidates(ctx context.Context, req api.SuggestCandidatesR
 	}
 	for i, s := range got.Items {
 		item := api.MatchSuggestion{
-			CandidateId: s.CandidateID, CandidateName: s.Name, CurrentTitle: apiconv.OrNull(s.Title), Rank: float32(s.Rank), Snippet: s.Snippet,
+			CandidateId: s.CandidateID, CandidateName: s.Name, CurrentTitle: apiconv.OrNull(s.Title), Rank: ShownRank(s.Rank), Snippet: s.Snippet,
 			Why: apiconv.OrNull(s.Why),
 		}
 		if !s.UpdatedAt.IsZero() {

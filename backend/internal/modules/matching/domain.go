@@ -40,6 +40,16 @@ type CandidateBrief struct {
 	UpdatedAt time.Time // the profile's last change (zero: not known)
 }
 
+// ShownRank is a suggestion's rank as the contract has it, 0 to 1 (only for
+// ordering). Ranks are worked out in floating point, a blend of similarities,
+// which can land a hair outside (1.0000001): those are brought back in.
+func ShownRank(r float64) float32 {
+	if math.IsNaN(r) {
+		return 0
+	}
+	return float32(min(1, max(0, r)))
+}
+
 // CVHit is a candidate whose CV shares words with a job.
 type CVHit struct {
 	CandidateID string
