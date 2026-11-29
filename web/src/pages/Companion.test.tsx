@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fakeCompanion } from "../test-utils";
@@ -15,6 +16,16 @@ describe("LinkedIn companion page", () => {
     expect(link.hasAttribute("download")).toBe(true);
     expect(await screen.findByText("Not connected in this browser yet.", {}, { timeout: 3000 })).toBeTruthy();
     expect(screen.getByText(/Load unpacked/)).toBeTruthy();
+  });
+
+  it("names the companion as the browser lists it, and both of its connect buttons", () => {
+    const manifest = JSON.parse(readFileSync("../extension/linkedin-companion/manifest.json", "utf8") /* tests run in web/ */) as { name: string };
+    render(<Companion />);
+    const pin = screen.getByText(/pin/).closest("li");
+    expect(pin?.textContent).toContain(`pin ${manifest.name}`); // what chrome://extensions shows
+    const connect = screen.getByText(/Sign in to LinkedIn/).closest("li");
+    expect(connect?.textContent).toContain("Connect this HyPlug");
+    expect(connect?.textContent).toContain("Connect this HiringPlug on an older companion");
   });
 
   it("says it is connected, with its version, when it is up to date", async () => {

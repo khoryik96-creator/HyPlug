@@ -37,7 +37,9 @@ type TemplateView struct {
 
 // Templates returns the built-in template first, then the company's own.
 func (s *Service) Templates(ctx context.Context, p authz.Principal) ([]TemplateView, error) {
-	out := []TemplateView{{ID: StandardID, Name: "HiringPlug standard", BuiltIn: true}}
+	// The product's own template, named for the product (not an agency's
+	// brand); its id stays "standard", as stored formats and requests name it.
+	out := []TemplateView{{ID: StandardID, Name: "HyPlug standard", BuiltIn: true}}
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		rows, err := store.New(tx).ListTemplates(ctx)
 		if err != nil {
@@ -132,7 +134,7 @@ func (s *Service) Delete(ctx context.Context, p authz.Principal, id string) erro
 // templateFile returns a template's bytes and a file name for it.
 func (s *Service) templateFile(ctx context.Context, tx pgx.Tx, id string) ([]byte, string, error) {
 	if id == StandardID {
-		return Standard(), "HiringPlug standard CV template.docx", nil
+		return Standard(), "HyPlug standard CV template.docx", nil
 	}
 	row, err := store.New(tx).GetTemplate(ctx, id)
 	if database.IsNoRows(err) {
