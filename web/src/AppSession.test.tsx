@@ -52,7 +52,45 @@ describe("open-record tabs and signing out", () => {
     expect(await screen.findByRole("form", { name: "Sign in" })).toBeTruthy();
     expect(localStorage.getItem(tabsKey)).toBeNull();
   });
+
+  it("forgets where they were in their mail on Sign out, and signs out the session's other tabs", async () => {
+    const placeKey = `hiringplug.outlook.place:${me.user.id}`;
+    localStorage.setItem(placeKey, JSON.stringify({ folder: "inbox", thread: "", selected: "", draft: "" }));
+    serve(ok(me));
+    const token = tokenOf(Date.now() + 3_600_000);
+    setToken(token);
+    const heard: unknown[] = [];
+    const other = new BroadcastChannel("hiringplug.session");
+    other.onmessage = (e: MessageEvent) => { heard.push(e.data); };
+    try {
+      window.location.hash = "#/dashboard";
+      render(<App />);
+      fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+      expect(await screen.findByRole("form", { name: "Sign in" })).toBeTruthy();
+      expect(localStorage.getItem(placeKey)).toBeNull();
+      await waitFor(() => { expect(heard).toContainEqual({ kind: "signed-out", session: "sess_1" }); });
+    } finally {
+      other.close();
+      localStorage.removeItem(placeKey);
+    }
+  });
+
+  it("ends only this tab when its sign-in runs out: nothing is signed out on the server, and the tabs stay", async () => {
+    localStorage.setItem(tabsKey, saved);
+    serve(ok(me));
+    setToken(tokenOf(Date.now() + 1_500));
+    window.location.hash = "#/dashboard";
+    render(<App />);
+    expect(await screen.findByRole("link", { name: /Alice Tan/ })).toBeTruthy();
+    expect(await screen.findByRole("form", { name: "Sign in" }, { timeout: 4000 })).toBeTruthy();
+    expect(vi.mocked(api.POST).mock.calls.map((c) => c[0])).not.toContain("/v1/auth/sign-out");
+    expect(localStorage.getItem(tabsKey), "another tab may still be working with them").toBe(saved);
+  });
 });
+
+/** A sign-in token of me's, ending at exp (ms). */
+const tokenOf = (exp: number) =>
+  `h.${btoa(JSON.stringify({ tid: me.tenant.id, sub: me.user.id, jti: "sess_1", exp: Math.floor(exp / 1000) })).replace(/=+$/, "")}.s`;
 
 describe("a new browser tab", () => {
   class Recorder {

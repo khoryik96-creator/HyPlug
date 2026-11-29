@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { api, unwrap } from "../../api/client";
 import { fetchFile, outlookAttachmentFilePath } from "../../api/files";
-import { getToken } from "../../auth";
+import { getToken, signInChangedSince } from "../../auth";
 import { CvImports } from "../CvImports";
 import { isCvFileName } from "../DropZone";
 import { ErrorMessage } from "../ErrorMessage";
@@ -20,9 +20,9 @@ export function OutlookCvImport({ messageId, attachmentId }: { messageId: string
       if (!attachment?.savable || !isCvFileName(attachment.fileName)) {
         throw new Error("This Outlook attachment is unavailable for CV import.");
       }
-      if (getToken() !== token) throw new Error("Your sign-in changed. Open the message again to import this CV.");
+      if (signInChangedSince(token)) throw new Error("Your sign-in changed. Open the message again to import this CV.");
       const blob = await fetchFile(outlookAttachmentFilePath(messageId, attachmentId), "application/octet-stream", signal);
-      if (getToken() !== token) throw new Error("Your sign-in changed. Open the message again to import this CV.");
+      if (signInChangedSince(token)) throw new Error("Your sign-in changed. Open the message again to import this CV.");
       return new File([blob], attachment.fileName, { type: blob.type });
     },
     staleTime: Infinity,

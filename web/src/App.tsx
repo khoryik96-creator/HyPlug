@@ -2,12 +2,13 @@ import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-quer
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 
 import { api, ApiError, type Permission, unwrap } from "./api/client";
-import { askSignIn, authLinkRoute, clearToken, getToken, setToken, shareSignIn } from "./auth";
+import { askSignIn, authLinkRoute, clearToken, getToken, setToken, shareSignIn, shareSignOut } from "./auth";
 import { AiLimitNotice } from "./components/AiLimitNotice";
 import { AiNotice } from "./components/AiNotice";
 import { CloseIcon, DockRightIcon, IconActions, IconButton, IconLink, OutlookIcon } from "./components/ActionIcons";
 import { ErrorMessage } from "./components/ErrorMessage";
 import { CvImportIndicator } from "./components/outlook/CvImportIndicator";
+import { forgetPlace } from "./components/outlook/outlookPlace";
 import { NotificationBell } from "./components/Notifications";
 import { careersRoute } from "./careersRoute";
 import { PageErrorBoundary } from "./components/PageErrorBoundary";
@@ -77,6 +78,16 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
   // The open-record tabs are this user's own.
   setTabsOwner(`${me.data.tenant.id}:${me.data.user.id}`);
   const permissions = me.data.permissions;
+  // Signing out (the button, or the countdown's): this person's tabs and
+  // place in their mail are forgotten, the session ends on the server, and
+  // every other tab of it signs out too.
+  const userId = me.data.user.id;
+  const signOutEverywhere = () => {
+    const token = getToken();
+    forgetTabs();
+    forgetPlace(userId);
+    void endSession().finally(() => { shareSignOut(token); onSignOut(); });
+  };
   const { route, id } = resolve(hash, permissions);
   const settingsPages = menu("settings", permissions);
   const inSettings = route.menu?.in === "settings";
@@ -102,7 +113,8 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
   const menuOpen = menuOpenAt === hash;
   return (
     <div className={showMailDock ? "app-shell calendar-docked mail-docked" : showCalendarDock ? "app-shell calendar-docked" : "app-shell"}>
-      <SessionKeeper onSignOut={() => { forgetTabs(); void endSession().finally(onSignOut); }} />
+      {/* A sign-in that ended on its own ends here only: nothing to end on the server, and other tabs keep working. */}
+      <SessionKeeper onSignOut={signOutEverywhere} onExpired={onSignOut} />
       <header className={menuOpen ? "topbar menu-open" : "topbar"} inert={calendarModal}>
         <span className="brand">Hy<span>Plug</span></span>
         <span className="app-version" title="HyPlug version">v{__APP_VERSION__}</span>
@@ -150,7 +162,7 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
             <span className="avatar" aria-hidden="true">{initials(me.data.user.name)}</span>
             <span className="name"><strong>{me.data.user.name}</strong><small>{me.data.role.replace("_", " ")} · {me.data.tenant.name}</small></span>
           </a>
-          <button type="button" className="link" onClick={() => { forgetTabs(); void endSession().finally(onSignOut); }}>
+          <button type="button" className="link" onClick={signOutEverywhere}>
             Sign out
           </button>
         </div>
@@ -249,8 +261,10 @@ export function App() {
     });
     return () => { live = false; };
   }, [asking]);
-  // Signed in: other new tabs may take this sign-in.
-  useEffect(() => (signedIn ? shareSignIn() : undefined), [signedIn]);
+  // Signed in: other new tabs may take this sign-in, renewals are shared, and
+  // signing out in another tab of this session signs this one out.
+  const signedOutElsewhere = useRef(() => {});
+  useEffect(() => (signedIn ? shareSignIn(() => { signedOutElsewhere.current(); }) : undefined), [signedIn]);
   const [queryClient, setQueryClient] = useState(newSessionQueries);
   // The public careers page: never behind sign-in. (hash re-renders on change.)
   const careers = careersRoute(window.location);
@@ -275,6 +289,7 @@ export function App() {
     clearToken();
     changeSession(false);
   };
+  useEffect(() => { signedOutElsewhere.current = () => { forgetTabs(); signOut(); }; });
   return (
     <QueryClientProvider client={queryClient}>
       {booking ? (
