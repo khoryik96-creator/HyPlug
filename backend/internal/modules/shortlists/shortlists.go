@@ -166,7 +166,7 @@ func (m *Module) AnswersBy(ctx context.Context, tx pgx.Tx, userID string, since 
 // caller's transaction: the job's owner hears those whose maker left.
 func (m *Module) AnswersOnJobsBy(ctx context.Context, tx pgx.Tx, jobIDs []string, userID string, since time.Time) (map[string][]Answer, error) {
 	if len(jobIDs) == 0 {
-		return nil, nil
+		return map[string][]Answer{}, nil
 	}
 	rows, err := store.New(tx).AnswersOnJobLinks(ctx, store.AnswersOnJobLinksParams{JobIds: jobIDs, UserID: userID, Since: &since})
 	out := map[string][]Answer{}
