@@ -35,14 +35,14 @@ const (
 	SignInConnected = "connected" // a calendar connected where there was none
 	SignInRefreshed = "refreshed" // the same calendar, its tokens renewed
 	SignInLeft      = "left"      // another account's calendar stays connected
-	SignInSkipped   = "skipped"   // another app, or the calendar not granted
+	SignInSkipped   = "skipped"   // another app, the calendar not granted, or not theirs to use
 )
 
 // ConnectFromSignIn connects (or refreshes) the person's Outlook calendar
 // with the Outlook part of their Microsoft sign-in, and says what it did.
 func (m *Module) ConnectFromSignIn(ctx context.Context, p authz.Principal, g SignInGrant) (string, error) {
 	s := m.service
-	if s.deps.Apps == nil {
+	if s.deps.Apps == nil || !p.Can(api.PermissionCalendarsUse) { // not theirs to use: nothing asked of Microsoft
 		return SignInSkipped, nil
 	}
 	app, err := s.appIn(ctx, p)

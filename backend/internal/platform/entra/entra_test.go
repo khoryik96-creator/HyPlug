@@ -364,3 +364,16 @@ func TestWaitingForKeysEndsWithTheRequest(t *testing.T) {
 	require.NoError(t, err, "the fetch went on for whoever asks next")
 	assert.Equal(t, 1, ms.KeyFetches())
 }
+
+// Someone known is asked only for the Outlook they may use.
+func TestOutlookScopeForAsksOnlyForWhatIsUsed(t *testing.T) {
+	assert.Equal(t, entra.OutlookScope, entra.OutlookScopeFor(true, true))
+	assert.Equal(t, entra.Scope, entra.OutlookScopeFor(false, false))
+	mail := entra.OutlookScopeFor(true, false)
+	assert.Contains(t, mail, "Mail.Send")
+	assert.NotContains(t, mail, "Calendars")
+	calendar := entra.OutlookScopeFor(false, true)
+	assert.Contains(t, calendar, "Calendars.ReadWrite")
+	assert.Contains(t, calendar, "offline_access")
+	assert.NotContains(t, calendar, "Mail.")
+}
