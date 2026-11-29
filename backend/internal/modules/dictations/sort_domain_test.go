@@ -31,3 +31,23 @@ func TestASortThatLosesOrInventsANumberIsNotUsed(t *testing.T) {
 	_, problem = Restore(asked, []SortedText{{"es", "expects ⟨1⟩k ⟨3⟩"}}, "notice ⟨2⟩ month", amounts)
 	assert.Equal(t, lost, problem, "a number the notes did not have")
 }
+
+func TestTheLanguageIsEnglishUnlessChosen(t *testing.T) {
+	for in, want := range map[string]string{"": "en", " MS ": "ms", "zh": "zh"} {
+		got, ok := Language(in)
+		assert.True(t, ok)
+		assert.Equal(t, want, got)
+	}
+	_, ok := Language("fr")
+	assert.False(t, ok)
+}
+
+func TestARecordingIsKnownByItsFirstBytes(t *testing.T) {
+	assert.Equal(t, "audio/webm", AudioKind([]byte{0x1A, 0x45, 0xDF, 0xA3, 1}))
+	assert.Equal(t, "audio/ogg", AudioKind([]byte("OggS....")))
+	assert.Equal(t, "audio/mp4", AudioKind([]byte("\x00\x00\x00\x20ftypM4A ....")))
+	assert.Equal(t, "audio/wav", AudioKind([]byte("RIFF\x00\x00\x00\x00WAVEfmt ")))
+	assert.Equal(t, "audio/mpeg", AudioKind([]byte("ID3\x04....")))
+	assert.Equal(t, "audio/flac", AudioKind([]byte("fLaC....")))
+	assert.Empty(t, AudioKind([]byte("%PDF-1.7")))
+}

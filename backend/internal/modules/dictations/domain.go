@@ -3,8 +3,6 @@ package dictations
 import (
 	"bytes"
 	"strings"
-
-	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 )
 
 const (
@@ -46,13 +44,13 @@ func AudioKind(data []byte) string {
 	return ""
 }
 
-// Language is the language a recording is read in: English unless one of
-// the others was chosen.
-func Language(s string) (api.DictationLanguage, bool) {
-	switch l := api.DictationLanguage(strings.ToLower(strings.TrimSpace(s))); l {
+// Language is the language a recording is read in (en, ms or zh): English
+// unless one of the others was chosen.
+func Language(s string) (string, bool) {
+	switch l := strings.ToLower(strings.TrimSpace(s)); l {
 	case "":
-		return api.DictationLanguageEn, true
-	case api.DictationLanguageEn, api.DictationLanguageMs, api.DictationLanguageZh:
+		return "en", true
+	case "en", "ms", "zh":
 		return l, true
 	}
 	return "", false

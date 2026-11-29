@@ -35,7 +35,8 @@ type Service struct {
 // dictation and its job are committed together. Dictations over an hour old
 // (the company's) are deleted on the way, recordings included.
 func (s *Service) Create(ctx context.Context, p authz.Principal, data []byte, language string) (api.Dictation, error) {
-	lang, ok := Language(language)
+	code, ok := Language(language)
+	lang := api.DictationLanguage(code)
 	if !ok {
 		return api.Dictation{}, apperr.Validation(apperr.FieldErrors{{Field: "language", Message: "must be en, ms or zh"}})
 	}
