@@ -20,7 +20,10 @@ type TeamMember = store.ListTeamRow
 
 // Invitation is a new (or renewed) invitation.
 type Invitation struct {
-	Member    TeamMember
+	Member TeamMember
+	// Link is the invitation link, only when it is not emailed (delivery
+	// test_inbox or none), for whoever invites to pass on. One emailed goes
+	// to the person invited only: whoever holds it can take the account.
 	Link      string
 	ExpiresAt time.Time
 	Emailed   bool   // on its way to them
@@ -167,20 +170,27 @@ func (m *Module) sendInvite(ctx context.Context, tx pgx.Tx, q *store.Queries, p 
 	role := strings.ReplaceAll(member.Role, "_", " ")
 	body := "Hello " + member.Name + ",\n\n" + p.Name + " invited you to join " + company.Name + " on HyPlug as " + role +
 		".\n\nChoose your password here (the link works for 7 days):\n" + link + "\n\nHyPlug"
-	delivery, emailID, err := m.mailer.Invite(ctx, tx, p.TenantID, p.UserID, []string{member.Email}, p.Name+" invited you to "+company.Name+" on HyPlug", body)
+	privileged := member.Role == string(api.RoleOwner) || member.Role == string(api.RoleAdmin)
+	delivery, emailID, err := m.mailer.Invite(ctx, tx, p.TenantID, p.UserID, privileged, []string{member.Email}, p.Name+" invited you to "+company.Name+" on HyPlug", body)
 	if err != nil {
 		return Invitation{}, err
 	}
-	if err := q.SetInviteEmail(ctx, store.SetInviteEmailParams{UserID: member.ID, EmailID: &emailID}); err != nil {
+	if err := q.SetInviteEmail(ctx, store.SetInviteEmailParams{UserID: member.ID, EmailID: &emailID, DeliveredVia: &delivery}); err != nil {
 		return Invitation{}, err
 	}
-	return Invitation{Member: member, Link: link, ExpiresAt: expires, Emailed: delivery == "server" || delivery == "mailbox", Delivery: delivery}, nil
+	out := Invitation{Member: member, ExpiresAt: expires, Emailed: delivery == "server" || delivery == "mailbox", Delivery: delivery}
+	if !out.Emailed { // theirs to pass on; an emailed link goes to the person invited only
+		out.Link = link
+	}
+	return out, nil
 }
 
-// UpdateMember changes someone's role or team, or deactivates or reactivates
-// them, by the team rules (ChangeProblem). Deactivating signs them out. A
-// change of role, or a deactivation, ends the reconnect link sent them. team
-// is nil to keep their team; a nil *string inside it means no team.
+// UpdateMember changes someone's role, named role or team, or deactivates or
+// reactivates them, by the team rules (ChangeProblem: a named role is a
+// role). Anyone but an owner gives only a named role that may do no more
+// than they may. Deactivating signs them out. A change of role or named
+// role, or a deactivation, ends the reconnect link sent them. team is nil to
+// keep their team; a nil *string inside it means no team.
 func (m *Module) UpdateMember(ctx context.Context, p authz.Principal, userID string, role *string, active *bool, team **string, named ...**string) (TeamMember, error) {
 	var out TeamMember
 	err := database.InTx(ctx, m.pool, p, func(tx pgx.Tx) error {
@@ -216,6 +226,8 @@ func (m *Module) UpdateMember(ctx context.Context, p authz.Principal, userID str
 		} else if role != nil && newNamed != nil {
 			newNamed = nil
 		}
+		namedChanged := deref(newNamed) != deref(row.NamedRoleID)
+		var giving []api.Permission // what a named role given now may do
 		if newNamed != nil {
 			nr, err := q.GetNamedRole(ctx, *newNamed)
 			if database.IsNoRows(err) {
@@ -224,7 +236,13 @@ func (m *Module) UpdateMember(ctx context.Context, p authz.Principal, userID str
 			if err != nil {
 				return err
 			}
+			if role != nil && *role != nr.BaseRole { // both sent: they must agree
+				return apperr.Validation(apperr.FieldErrors{{Field: "role", Message: "must be " + nr.Name + "'s base role (" + nr.BaseRole + "), or left out"}})
+			}
 			newRole = nr.BaseRole
+			if namedChanged {
+				giving = namedRoleFrom(nr, 0).Access.Permissions
+			}
 		}
 		if row.Invited && newActive {
 			return teamProblem("They have not joined yet: resend the invitation instead.")
@@ -234,7 +252,11 @@ func (m *Module) UpdateMember(ctx context.Context, p authz.Principal, userID str
 			return err
 		}
 		actor := Member{ID: p.UserID, Role: string(p.Role), Active: true}
-		if problem := ChangeProblem(actor, Member{ID: row.ID, Role: row.Role, Active: row.Active}, newRole, newActive, int(owners)); problem != "" {
+		target := Member{ID: row.ID, Role: row.Role, NamedRole: deref(row.NamedRoleID), Active: row.Active}
+		if problem := ChangeProblem(actor, target, Member{ID: row.ID, Role: newRole, NamedRole: deref(newNamed), Active: newActive}, int(owners)); problem != "" {
+			return teamProblem(problem)
+		}
+		if problem := GiveNamedRoleProblem(string(p.Role), p.Permissions(), giving); problem != "" {
 			return teamProblem(problem)
 		}
 		newTeam := row.TeamID
@@ -264,7 +286,7 @@ func (m *Module) UpdateMember(ctx context.Context, p authz.Principal, userID str
 				return err
 			}
 		}
-		if newRole != row.Role || !newActive { // a reconnect link was sent for who they were: whoever holds it no longer signs in as them
+		if newRole != row.Role || namedChanged || !newActive { // a reconnect link was sent for who they were: whoever holds it no longer signs in as them
 			if err := q.EndLinks(ctx, store.EndLinksParams{UserID: userID, Kind: "reconnect"}); err != nil {
 				return err
 			}

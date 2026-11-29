@@ -23,7 +23,10 @@ services:
     ports: ["80:80", "443:443", "443:443/udp"]
     environment:
       HP_DOMAIN: ${HP_DOMAIN:?set HP_DOMAIN in deploy/.env, e.g. app.youragency.com}
-    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy-data:/data, caddy-config:/config]
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, ./caddy-sites:/etc/caddy/sites:ro, caddy-data:/data, caddy-config:/config]
+    # "sites": a network other apps on this server join to be reached by this
+    # Caddy (deploy/caddy-sites/). HyPlug's own services are not on it.
+    networks: [default, sites]
     depends_on: [web]
 
   web:
@@ -46,3 +49,9 @@ services:
 volumes:
   caddy-data: # the certificates: kept across restarts
   caddy-config:
+
+networks:
+  # Created with this fixed name, so another app's compose file can join it
+  # (networks: {hyplug-sites: {external: true}}) and be reached by Caddy.
+  sites:
+    name: hyplug-sites

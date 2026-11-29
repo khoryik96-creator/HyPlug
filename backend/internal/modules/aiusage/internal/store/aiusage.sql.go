@@ -237,6 +237,39 @@ func (q *Queries) RecordUse(ctx context.Context, arg RecordUseParams) (int64, er
 	return result.RowsAffected(), nil
 }
 
+const tokensByFeatureSince = `-- name: TokensByFeatureSince :many
+SELECT feature, coalesce(sum(input_tokens + output_tokens), 0)::bigint AS tokens
+FROM ai_use WHERE used_at >= $1
+GROUP BY feature
+`
+
+type TokensByFeatureSinceRow struct {
+	Feature string
+	Tokens  int64
+}
+
+// Tokens per feature since a time (the start of the month): which
+// features' own limits are reached.
+func (q *Queries) TokensByFeatureSince(ctx context.Context, since time.Time) ([]TokensByFeatureSinceRow, error) {
+	rows, err := q.db.Query(ctx, tokensByFeatureSince, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TokensByFeatureSinceRow
+	for rows.Next() {
+		var i TokensByFeatureSinceRow
+		if err := rows.Scan(&i.Feature, &i.Tokens); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateSetting = `-- name: UpdateSetting :one
 UPDATE ai_usage_setting SET limit_kind = $1, limit_tokens = $2,
   limit_money = CAST($3::text AS numeric), currency = $4,
@@ -282,7 +315,8 @@ func (q *Queries) UpdateSetting(ctx context.Context, arg UpdateSettingParams) (i
 
 const useByMonthAndFeature = `-- name: UseByMonthAndFeature :many
 SELECT to_char(used_at AT TIME ZONE $1::text, 'YYYY-MM')::text AS month, feature,
-       count(*)::bigint AS uses,
+       count(*) FILTER (WHERE run_key NOT LIKE 'attempt-%')::bigint AS uses,
+       count(*) FILTER (WHERE run_key LIKE 'attempt-%')::bigint AS failed_attempts,
        coalesce(sum(input_tokens), 0)::bigint AS input_tokens,
        coalesce(sum(output_tokens), 0)::bigint AS output_tokens
 FROM ai_use WHERE used_at >= $2
@@ -295,14 +329,17 @@ type UseByMonthAndFeatureParams struct {
 }
 
 type UseByMonthAndFeatureRow struct {
-	Month        string
-	Feature      string
-	Uses         int64
-	InputTokens  int64
-	OutputTokens int64
+	Month          string
+	Feature        string
+	Uses           int64
+	FailedAttempts int64
+	InputTokens    int64
+	OutputTokens   int64
 }
 
-// Use per month (in the agency's time zone) and feature, since a time.
+// Use per month (in the agency's time zone) and feature, since a time. A
+// failed attempt's tokens (run key attempt-..., ai.attempt_spent) count;
+// the attempt is not a use, and is counted on its own.
 func (q *Queries) UseByMonthAndFeature(ctx context.Context, arg UseByMonthAndFeatureParams) ([]UseByMonthAndFeatureRow, error) {
 	rows, err := q.db.Query(ctx, useByMonthAndFeature, arg.TimeZone, arg.Since)
 	if err != nil {
@@ -316,6 +353,7 @@ func (q *Queries) UseByMonthAndFeature(ctx context.Context, arg UseByMonthAndFea
 			&i.Month,
 			&i.Feature,
 			&i.Uses,
+			&i.FailedAttempts,
 			&i.InputTokens,
 			&i.OutputTokens,
 		); err != nil {
@@ -330,7 +368,7 @@ func (q *Queries) UseByMonthAndFeature(ctx context.Context, arg UseByMonthAndFea
 }
 
 const useByPerson = `-- name: UseByPerson :many
-SELECT user_id, count(*)::bigint AS uses,
+SELECT user_id, count(*) FILTER (WHERE run_key NOT LIKE 'attempt-%')::bigint AS uses,
        coalesce(sum(input_tokens), 0)::bigint AS input_tokens,
        coalesce(sum(output_tokens), 0)::bigint AS output_tokens
 FROM ai_use WHERE used_at >= $1
@@ -344,7 +382,8 @@ type UseByPersonRow struct {
 	OutputTokens int64
 }
 
-// Use per person (NULL: the system on its own) since a time.
+// Use per person (NULL: the system on its own) since a time; failed
+// attempts' tokens count, not as uses.
 func (q *Queries) UseByPerson(ctx context.Context, since time.Time) ([]UseByPersonRow, error) {
 	rows, err := q.db.Query(ctx, useByPerson, since)
 	if err != nil {

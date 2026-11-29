@@ -18,6 +18,21 @@ def test_a_name_written_surname_first_keeps_every_name() -> None:
     assert (p.fullName.value, p.fullName.quote) == ("Mei Ling Tan", "Tan, Mei Ling")
 
 
+def test_a_place_or_a_suffix_after_a_comma_is_not_given_names() -> None:
+    cases = {
+        "Koh, Siew Yee": "Siew Yee Koh",  # surname first: every name kept
+        "Aina Rahman, Selangor": "Aina Rahman",  # a name and where she lives
+        "AHMAD FAIZ, KUALA LUMPUR": "Ahmad Faiz",
+        "Daniel Wong, Jr": "Daniel Wong",  # a name and its suffix
+    }
+    for line, value in cases.items():
+        text = f"{line}\nSenior Engineer | +60120000001 | someone@example.com\n"
+        p = parse_cv(text)
+        assert_grounded(text, p)
+        assert p.fullName is not None, line
+        assert (p.fullName.value, p.fullName.quote) == (value, line)
+
+
 def test_letters_after_a_name_are_not_given_names() -> None:
     text = "Lim Wei Jie, CPA\nlimweijie@example.com\n"
     assert parse_cv(text).fullName.value == "Lim Wei Jie"  # type: ignore[union-attr]

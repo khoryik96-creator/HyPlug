@@ -122,6 +122,12 @@ type Status struct {
 	Reached     bool // the whole limit is used
 	MonthStart  time.Time
 	ResetsAt    time.Time
+	// DailyReached: today's limit (all features together) is used, until
+	// DayResetsAt. FeaturesReached: the features whose own monthly limit is
+	// used (never nil).
+	DailyReached    bool
+	DayResetsAt     time.Time
+	FeaturesReached []string
 }
 
 // Status reads the company's use of this month's limit, in the caller's
@@ -131,7 +137,8 @@ func (m *Module) Status(ctx context.Context, tx pgx.Tx, tenantID string) (Status
 }
 
 // Alerts is the levels now's month reached so far (the warning percent,
-// LimitLevel), lowest first, read in the caller's transaction (the
+// LimitLevel), lowest first, then today's limit and each feature's own when
+// reached now (Alert.Scope), read in the caller's transaction (the
 // notifications bell, as the user).
 func (m *Module) Alerts(ctx context.Context, tx pgx.Tx, now time.Time) ([]Alert, error) {
 	return m.service.alerts(ctx, tx, now)

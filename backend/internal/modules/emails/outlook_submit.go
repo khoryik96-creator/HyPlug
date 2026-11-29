@@ -198,7 +198,7 @@ func (s *Service) submitOutlookLocked(ctx context.Context, conn *pgx.Conn, tenan
 	}
 	remote, err := s.readRemoteDraft(ctx, token, row.RemoteID)
 	if err == nil && !remote.IsDraft && !remote.SentDateTime.IsZero() {
-		return settleOutlook(ctx, conn, p, row, "sent", "")
+		return s.settleOutlookSent(ctx, conn, p, row, remote)
 	}
 	if row.Status == "confirming" {
 		return waitOutlookReceipt(ctx, conn, p, row)
@@ -266,7 +266,7 @@ func (s *Service) submitOutlookLocked(ctx context.Context, conn *pgx.Conn, tenan
 	// same immutable ID rather than trusting the response or posting again.
 	sent, err := s.readRemoteDraft(ctx, token, row.RemoteID)
 	if err == nil && !sent.IsDraft && !sent.SentDateTime.IsZero() {
-		return settleOutlook(ctx, conn, p, row, "sent", "")
+		return s.settleOutlookSent(ctx, conn, p, row, sent)
 	}
 	return waitOutlookReceipt(ctx, conn, p, row)
 }

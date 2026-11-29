@@ -330,12 +330,18 @@ func (s *Service) SetJobStages(ctx context.Context, p authz.Principal, jobID str
 				return err
 			}
 		}
+		var cats []Category
 		var err error
-		if out, err = s.jobStages(ctx, tx, jobID); err != nil {
+		if out, cats, err = s.jobStagesAndCategories(ctx, tx, jobID); err != nil {
 			return err
 		}
-		return audit.Record(ctx, tx, audit.Entry{Action: "job.stages_changed", EntityType: "job", EntityID: jobID,
-			Changes: map[string]any{"source": out.Source, "templateId": out.TemplateID, "stages": len(out.Steps)}})
+		changes := map[string]any{"source": out.Source, "templateId": out.TemplateID, "stages": len(out.Steps)}
+		if moved, err := recategorize(ctx, q, jobID, out.Steps, cats); err != nil {
+			return err
+		} else if moved > 0 {
+			changes["recategorized"] = moved
+		}
+		return audit.Record(ctx, tx, audit.Entry{Action: "job.stages_changed", EntityType: "job", EntityID: jobID, Changes: changes})
 	})
 	return out, err
 }

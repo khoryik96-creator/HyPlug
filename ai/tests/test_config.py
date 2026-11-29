@@ -39,3 +39,13 @@ def test_hp_ai_paid_off_pauses_paid_ai() -> None:
     assert load_config({**base, "HP_AI_PAID": "off"}).ai_paid is False
     with pytest.raises(ConfigError, match="HP_AI_PAID must be on or off"):
         load_config({**base, "HP_AI_PAID": "maybe"})
+
+
+def test_the_allowance_is_counted_as_the_api_counts_it() -> None:
+    base = {"HP_AI_DATABASE_URL": "postgresql://x@localhost/h"}
+    config = load_config(base)
+    assert (config.monthly_tokens, config.time_zone) == (2_000_000, "Asia/Kuala_Lumpur"), "the API's defaults"
+    config = load_config({**base, "HP_AI_MONTHLY_TOKENS": "5000", "HP_TIME_ZONE": "Europe/London"})
+    assert (config.monthly_tokens, config.time_zone) == (5000, "Europe/London")
+    with pytest.raises(ConfigError, match="HP_TIME_ZONE"):
+        load_config({**base, "HP_TIME_ZONE": "Mars/Base"})

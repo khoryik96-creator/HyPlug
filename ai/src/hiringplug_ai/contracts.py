@@ -187,6 +187,7 @@ class ErrorCode(StrEnum):
     NOT_FOUND = "NOT_FOUND"
     OFFER_NOT_ALLOWED = "OFFER_NOT_ALLOWED"
     OUTLOOK_ATTACHMENT_TOO_LARGE = "OUTLOOK_ATTACHMENT_TOO_LARGE"
+    OUTLOOK_DOWNLOADS_BUSY = "OUTLOOK_DOWNLOADS_BUSY"
     OUTLOOK_DRAFT_CHANGED = "OUTLOOK_DRAFT_CHANGED"
     OUTLOOK_NOT_CONNECTED = "OUTLOOK_NOT_CONNECTED"
     OUTLOOK_RULES_ACCESS = "OUTLOOK_RULES_ACCESS"
@@ -199,6 +200,8 @@ class ErrorCode(StrEnum):
     ROUTE_NOT_FOUND = "ROUTE_NOT_FOUND"
     SCHEDULING_NOT_SET_UP = "SCHEDULING_NOT_SET_UP"
     SERVICE_UNAVAILABLE = "SERVICE_UNAVAILABLE"
+    SESSION_NOT_RENEWABLE = "SESSION_NOT_RENEWABLE"
+    SETTINGS_RENAME_NOT_CONFIRMED = "SETTINGS_RENAME_NOT_CONFIRMED"
     SHORTLIST_ALREADY_ANSWERED = "SHORTLIST_ALREADY_ANSWERED"
     SHORTLIST_CLOSED = "SHORTLIST_CLOSED"
     SHORTLIST_CV_NOT_SHAREABLE = "SHORTLIST_CV_NOT_SHAREABLE"
@@ -633,13 +636,27 @@ class AiAttemptSpentJob(BaseModel):
     jobId: Annotated[str, Field(description="The AI job whose attempt failed.", max_length=40)]
     jobKind: Annotated[str, Field(max_length=60)]
     attempt: Annotated[int, Field(ge=1, le=100)]
+    attemptId: Annotated[
+        str | None,
+        Field(
+            description="Unique to this attempt (made by the AI worker): a job tried again from attempt 1 (Settings > System) still counts each attempt once.",
+            max_length=64,
+            pattern="^[0-9a-zA-Z-]+$",
+        ),
+    ] = None
     inputTokens: Annotated[int, Field(ge=0)]
     outputTokens: Annotated[int, Field(ge=0)]
 
 
 class AiUsageFeature(BaseModel):
     feature: AiFeature
-    uses: int
+    uses: Annotated[int, Field(description="Results the AI gave (failed attempts not counted).")]
+    failedAttempts: Annotated[
+        int,
+        Field(
+            description="Attempts that failed after the AI answered: their tokens are counted, not as uses."
+        ),
+    ]
     inputTokens: int
     outputTokens: int
     cost: Annotated[AiCost | None, Field(description="null when the prices are not set.")]
@@ -700,6 +717,17 @@ class AiUsageStatus(BaseModel):
     warn: Annotated[bool, Field(description="The warning level is reached, but not the whole limit.")]
     reached: Annotated[bool, Field(description="The whole limit is used: AI features wait until resetsAt.")]
     resetsAt: Annotated[AwareDatetime, Field(description="The start of next month.")]
+    dailyReached: Annotated[
+        bool,
+        Field(
+            description="Today's limit (all features together) is used: AI features wait until dayResetsAt."
+        ),
+    ]
+    dayResetsAt: Annotated[AwareDatetime, Field(description="The start of tomorrow (agency time).")]
+    featuresReached: Annotated[
+        list[AiFeature],
+        Field(description="Features whose own monthly limit is used: each waits until resetsAt."),
+    ]
 
 
 class AssistantAnswerId(RootModel[str]):
@@ -983,6 +1011,7 @@ class SalaryViewKind(StrEnum):
     screening = "screening"
     offer = "offer"
     placement = "placement"
+    client_link = "client_link"
 
 
 class AutomationId(RootModel[str]):
@@ -3996,7 +4025,12 @@ class NamedRole(BaseModel):
     permissions: list[Permission]
     candidateScope: CandidateScope
     jobCandidates: bool
-    members: Annotated[int, Field(description="How many people (active or invited) are given it.")]
+    members: Annotated[
+        int,
+        Field(
+            description="How many people are given it, deactivated people too (it is not removed while anyone has it)."
+        ),
+    ]
     version: int
 
 
@@ -6255,6 +6289,7 @@ class NotificationKind(StrEnum):
     cv_formatted = "cv_formatted"
     client_answer = "client_answer"
     ai_limit = "ai_limit"
+    stale_records = "stale_records"
 
 
 class Notification(BaseModel):
@@ -7207,14 +7242,24 @@ class PerformanceConversion(BaseModel):
         str,
         Field(
             alias="from",
-            description="The category (StageCategory.key) candidates were moved into in the range.",
+            description="The category (StageCategory.key) applications (a candidate on a job) were moved into in the range.",
         ),
     ]
     to: Annotated[
-        str, Field(description="The next category; reached counts those who got to it or further by now.")
+        str,
+        Field(
+            description="The next category; reached counts those applications that got to it or further by now."
+        ),
     ]
-    entered: int
-    reached: int
+    entered: Annotated[
+        int,
+        Field(
+            description="Applications moved into from in the range (a candidate on two jobs counts twice)."
+        ),
+    ]
+    reached: Annotated[
+        int, Field(description="Of them, those that got to the next category or further by now.")
+    ]
     percent: Annotated[int | None, Field(description="Rounded; null when none entered.")]
 
 
@@ -7239,13 +7284,13 @@ class Performance(BaseModel):
     conversions: Annotated[
         list[PerformanceConversion],
         Field(
-            description="For each stage category after the first, in the company's order: of the candidates moved into the one before it in the range, how many went on."
+            description="For each stage category after the first, in the company's order: of the applications moved into the one before it in the range, how many went on."
         ),
     ]
     daysToFirstCv: Annotated[
         PerformanceDays,
         Field(
-            description="From a job being opened to its first CV sent, for jobs whose first CV was sent in the range (the chosen people's jobs)."
+            description="From a job being opened to its first CV sent (its first move to submitted, or its first email with a candidate's CV sent from that candidate on the job, whichever came first), for jobs whose first CV was sent in the range (the chosen people's jobs)."
         ),
     ]
     daysToFill: Annotated[
@@ -7581,16 +7626,23 @@ class Name(StrEnum):
 class State2(StrEnum):
     running = "running"
     stopped = "stopped"
+    replaced = "replaced"
     old_version = "old_version"
     never_seen = "never_seen"
 
 
 class ServerProcess(BaseModel):
     name: Name
+    instance: Annotated[
+        str | None,
+        Field(
+            description='Which one: its host and process id ("" for one of before 1.63.0); null for never_seen.'
+        ),
+    ]
     state: Annotated[
         State2,
         Field(
-            description="running; stopped (it reported before but not in the last 2 minutes); old_version (running another version than the API: restart it after an update); never_seen (it never reported: not set up here)."
+            description="running; stopped (it reported before but not in the last 2 minutes); replaced (stopped, and another of its kind started just after: a restart; not a problem, and forgotten after a week); old_version (running another version than the API: restart it after an update); never_seen (it never reported: not set up here)."
         ),
     ]
     version: Annotated[str | None, Field(...)]
@@ -7612,6 +7664,12 @@ class PaidAiSwitch(BaseModel):
 
 class HeldJob(BaseModel):
     id: str
+    recurring: Annotated[
+        bool,
+        Field(
+            description="It repeats (each run queues the next): cancelled, it is skipped (the next run is queued) or stopped (no more runs until the person reconnects or saves the setting)."
+        ),
+    ]
     company: Annotated[
         str | None,
         Field(
@@ -7793,6 +7851,12 @@ class FieldOption(BaseModel):
 
 class FieldList(BaseModel):
     name: FieldListName
+    version: Annotated[
+        str,
+        Field(
+            description="Changes whenever the list does (an option added, removed, renamed, reordered, hidden or recoloured): send it back as FieldListInput.version."
+        ),
+    ]
     label: str
     kind: FieldListKind
     hints: Annotated[bool, Field(description="Its options carry a hint (what to write).")]
@@ -7834,8 +7898,21 @@ class FieldListInput(BaseModel):
     basedOn: Annotated[
         list[BasedOnItem] | None,
         Field(
-            description="The keys of the list as the editor loaded it, in any order. When given and the list has changed since (a colleague added, renamed or removed an option), the save is refused (CONFLICT_STALE_VERSION) instead of undoing their change.\n",
+            description="The keys of the list as the editor loaded it, in any order. When given and the list has changed since (a colleague added, renamed or removed an option), the save is refused (CONFLICT_STALE_VERSION) instead of undoing their change. version is the stricter check.\n",
             max_length=200,
+        ),
+    ] = None
+    version: Annotated[
+        str | None,
+        Field(
+            description="The list's version as the editor loaded it (FieldList.version). When given and the list has changed in any way since, the save is refused (CONFLICT_STALE_VERSION).\n",
+            max_length=64,
+        ),
+    ] = None
+    confirmRenames: Annotated[
+        bool | None,
+        Field(
+            description="The renames on candidates in this save were shown and confirmed (see SETTINGS_RENAME_NOT_CONFIRMED). Without it, a save that would rename a word on any candidate changes nothing.\n"
         ),
     ] = None
 
@@ -7928,6 +8005,12 @@ class ClientShortlistPick(BaseModel):
     note: Annotated[
         str | None, Field(description="Your words about the candidate, shown to the client.", max_length=1000)
     ] = None
+    noteHasSalary: Annotated[
+        bool | None,
+        Field(
+            description="Whether the note holds the candidate's salary (added with \"Add a detail\"): needs candidates.compensation:read; only those who may see salaries read the note on the job's links, and sending it counts as a salary shown (client_link).\n"
+        ),
+    ] = None
 
 
 class ClientShortlistCandidate(BaseModel):
@@ -7941,7 +8024,13 @@ class ClientShortlistCandidate(BaseModel):
     ]
     blind: bool
     documentId: DocumentId
-    note: Annotated[str | None, Field(...)]
+    note: Annotated[
+        str | None, Field(description="Null when there is none, or when it is hidden from you (noteHidden).")
+    ]
+    noteHidden: Annotated[
+        bool,
+        Field(description="The note holds the candidate's salary, which you may not see: it is left out."),
+    ]
     decision: Annotated[ClientShortlistDecision | None, Field(...)]
     comment: Annotated[str | None, Field(...)]
     answeredAt: Annotated[AwareDatetime | None, Field(...)]
@@ -9407,6 +9496,13 @@ class Favourites(BaseModel):
 
 
 class Me(BaseModel):
+    timeZone: Annotated[
+        str,
+        Field(
+            description="The agency's time zone (IANA): what day it is for reports and targets, whatever the computer's zone.",
+            examples=["Asia/Kuala_Lumpur"],
+        ),
+    ]
     microsoftSignIn: Annotated[bool, Field(description="Your company lets the team sign in with Microsoft.")]
     microsoftLinked: Annotated[
         bool, Field(description="A Microsoft account is linked to you (you can sign in with it).")
@@ -9461,8 +9557,11 @@ class TeamList(BaseModel):
 class Invitation(BaseModel):
     member: TeamMember
     link: Annotated[
-        str, Field(description="The invitation link (also emailed), to pass on another way if needed.")
-    ]
+        str | None,
+        Field(
+            description="The invitation link, to pass on yourself: only when it is not emailed (delivery test_inbox or none). An emailed invitation's link goes only to the person invited (whoever holds it can take the account); if it does not arrive, send a new invitation.\n"
+        ),
+    ] = None
     expiresAt: AwareDatetime
     emailed: Annotated[
         bool, Field(description="Whether it is on its way to them (delivery server or mailbox).")
@@ -9470,7 +9569,7 @@ class Invitation(BaseModel):
     delivery: Annotated[
         Delivery,
         Field(
-            description="How the invitation goes: server, from the server's mail (HP_SMTP_*); mailbox, from the inviter's own connected mailbox (the server's mail is not set up); test_inbox, held in the server's test inbox (Mailpit), never reaching them; none, nothing can send it (no server mail, no connected mailbox). With test_inbox or none, pass the link on another way.\n"
+            description="How the invitation goes: server, from the server's mail (HP_SMTP_*); mailbox, from the inviter's own connected mailbox: an Outlook one (sent with no copy in Sent Items) whenever connected, a Google or SMTP one (which keeps a sent copy) only while the server's mail is not live, and never for an owner's or admin's invitation; test_inbox, held in the server's test inbox (Mailpit), never reaching them; none, nothing can send it (no live server mail, and no mailbox that may). With test_inbox or none, pass the link on another way. An invitation that went from a mailbox is accepted with Microsoft only by an account whose verified address is the one invited (reason `other_address`).\n"
         ),
     ]
 
@@ -10112,7 +10211,9 @@ class RecruiterRow(BaseModel):
     fellThrough: int
     fees: Annotated[
         list[MoneyTotal],
-        Field(description="Fees of the placements that stand, per currency (empty when fees are hidden)."),
+        Field(
+            description="Fees of the placements that stand, per currency (empty when fees are hidden). Without reports.team:read, only the fees of the placements credited to you: others' rows have none.\n"
+        ),
     ]
 
 
@@ -10200,7 +10301,7 @@ class ServerChecks(BaseModel):
     processes: Annotated[
         list[ServerProcess],
         Field(
-            description="The background worker and the AI worker, as each last reported (every half minute)."
+            description="Each instance of the background worker and of the AI worker (each replica on its own), as it last reported (every half minute); a kind with none reported is listed once, never_seen."
         ),
     ]
     files: Annotated[
@@ -10596,6 +10697,13 @@ class Preferences(BaseModel):
         ),
     ] = None
     favourites: Favourites | None = None
+    favouritesVersion: Annotated[
+        int | None,
+        Field(
+            description="Changes whenever your favourites do (from another tab, or a word renamed in Settings). Send it back with favourites: a save from older favourites is refused (CONFLICT_STALE_VERSION) instead of undoing that change. Left out, the favourites sent are saved as they are.\n",
+            ge=0,
+        ),
+    ] = None
     guideDismissed: Annotated[
         bool | None,
         Field(

@@ -231,8 +231,33 @@ UPDATE email SET cv_candidate_ids = @candidate_ids::text[] WHERE id = @id;
 -- name: CVsEmailedBetween :many
 SELECT sent_by, created_at, cv_candidate_ids FROM email
 WHERE cardinality(cv_candidate_ids) > 0 AND status <> 'failed' AND created_at >= @from_time AND created_at < @to_time
+  AND (coalesce(cardinality(@sender_ids::text[]), 0) = 0 OR sent_by = ANY(@sender_ids::text[]))
 ORDER BY created_at, id
-LIMIT 500000;
+LIMIT 100000;
+
+-- CVs emailed from a candidate on a job (the email's own application, or a
+-- shortlist's, whose CV it carries) between two instants (reports: a job's
+-- first CV).
+-- name: CVEmailsOnApplicationsBetween :many
+SELECT e.application_id::text AS application_id, e.created_at FROM email e
+WHERE e.application_id IS NOT NULL AND cardinality(e.cv_candidate_ids) > 0 AND e.status <> 'failed'
+  AND e.candidate_id = ANY(e.cv_candidate_ids) AND e.created_at >= @from_time AND e.created_at < @to_time
+UNION ALL
+SELECT c.application_id::text, e.created_at FROM email e JOIN email_candidate c ON c.tenant_id = e.tenant_id AND c.email_id = e.id
+WHERE c.application_id IS NOT NULL AND cardinality(e.cv_candidate_ids) > 0 AND e.status <> 'failed'
+  AND c.candidate_id = ANY(e.cv_candidate_ids) AND e.created_at >= @from_time AND e.created_at < @to_time
+LIMIT 100000;
+
+-- Of some applications, those whose CV was emailed from them before an
+-- instant (by email_cv_application_idx and email_candidate_application_idx).
+-- name: ApplicationsCVEmailedBefore :many
+SELECT e.application_id::text AS application_id FROM email e
+WHERE e.application_id = ANY(@ids::text[]) AND cardinality(e.cv_candidate_ids) > 0 AND e.status <> 'failed'
+  AND e.candidate_id = ANY(e.cv_candidate_ids) AND e.created_at < @before
+UNION
+SELECT c.application_id::text FROM email_candidate c JOIN email e ON e.tenant_id = c.tenant_id AND e.id = c.email_id
+WHERE c.application_id = ANY(@ids::text[]) AND cardinality(e.cv_candidate_ids) > 0 AND e.status <> 'failed'
+  AND c.candidate_id = ANY(e.cv_candidate_ids) AND e.created_at < @before;
 
 -- An email whose sending job ended without trying (cancelled after a
 -- restore, or stopped): not sent, saying why. One whose delivery was
@@ -245,3 +270,11 @@ RETURNING id, fees_restricted;
 -- How some emails went (the Team page: invitations).
 -- name: EmailStates :many
 SELECT id, status, error, coalesce(sent_at, created_at)::timestamptz AS at FROM email WHERE id = ANY(@ids::text[]);
+
+-- Applications taken off their job: their emails stay with the candidate
+-- (seen by whoever sees the candidate, not hidden behind a missing application).
+-- name: ForgetEmailApplications :exec
+UPDATE email SET application_id = NULL WHERE application_id = ANY(@ids::text[]);
+
+-- name: ForgetEmailCandidateApplications :exec
+UPDATE email_candidate SET application_id = NULL WHERE application_id = ANY(@ids::text[]);

@@ -37,11 +37,14 @@ import (
 // caller's transaction (emails module).
 type Mailer interface {
 	Notify(ctx context.Context, tx pgx.Tx, tenantID string, to []string, subject, body string) error
-	// Invite sends an invitation for inviterID, who is shown its link too:
-	// from the server's mail, or their own mailbox when the server's is not
-	// set up. It returns how it goes (server, mailbox, test_inbox or none).
-	// The email's id comes back too: the Team page says how it went.
-	Invite(ctx context.Context, tx pgx.Tx, tenantID, inviterID string, to []string, subject, body string) (delivery, emailID string, err error)
+	// Invite sends an invitation for inviterID: from their own mailbox only
+	// where no copy of its link stays there (Outlook), or a Google or SMTP
+	// one while the server's mail is not live and the invitation is not
+	// privileged (an owner's or admin's); else from the server's mail. It
+	// returns how it goes (server, mailbox, test_inbox or none): the inviter
+	// is shown the link only when it is not emailed. The email's id comes
+	// back too: the Team page says how it went.
+	Invite(ctx context.Context, tx pgx.Tx, tenantID, inviterID string, privileged bool, to []string, subject, body string) (delivery, emailID string, err error)
 }
 
 // MailState is how an email went (emails module): queued, sent or failed, and why.
@@ -74,6 +77,7 @@ type Module struct {
 	now     func() time.Time
 	HTTP    *HTTP
 	outlook OutlookConnector // connects Outlook at a Microsoft sign-in (outlook_connect.go)
+	zone    *time.Location   // the agency's time zone, for the web app (UseTimeZone)
 }
 
 // New wires the module. Links in emails point to publicURL (the web app).
@@ -82,6 +86,11 @@ func New(pool *pgxpool.Pool, verifier *authn.Verifier, mailer Mailer, publicURL 
 	m.HTTP = &HTTP{m: m}
 	return m
 }
+
+// UseTimeZone sets the agency's time zone (HP_TIME_ZONE), told to the web
+// app with the signed-in user so its dates (a report's "last year") are the
+// agency's days.
+func (m *Module) UseTimeZone(loc *time.Location) { m.zone = loc }
 
 // UseClock sets the app server's clock: tests only, to show that a server
 // whose clock is off ends no session too late.
@@ -139,7 +148,12 @@ func (m *Module) Authenticate(ctx context.Context, token string) (authz.Principa
 			return err
 		}
 		if claims.ID != "" && claims.ExpiresAt != nil {
-			principal = principal.WithSession(authz.Session{ID: claims.ID, Expires: claims.ExpiresAt.Time, Method: claims.Method()})
+			var issued time.Time
+			if claims.IssuedAt != nil {
+				issued = claims.IssuedAt.Time
+			}
+			principal = principal.WithSession(authz.Session{ID: claims.ID, Expires: claims.ExpiresAt.Time, Method: claims.Method(),
+				Issued: issued, SignedIn: claims.SignedInAt()})
 		}
 		return nil
 	})

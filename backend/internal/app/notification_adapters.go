@@ -6,12 +6,15 @@ package app
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/aiusage"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/emails"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/notifications"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/shortlists"
 )
 
 type notificationSources struct{ m *Modules }
@@ -77,18 +80,50 @@ func (a notificationSources) FormattedCVs(ctx context.Context, tx pgx.Tx, userID
 
 func (a notificationSources) ClientAnswers(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]notifications.ClientAnswer, error) {
 	rows, err := a.m.Shortlists.AnswersBy(ctx, tx, userID, since)
+	if err != nil {
+		return nil, err
+	}
+	// On the jobs they own, also the answers on links whose maker is no
+	// longer on the team: someone still hears them.
+	jobs, err := a.m.Jobs.OwnedBy(ctx, tx, userID)
+	if err != nil {
+		return nil, err
+	}
+	others, err := a.m.Shortlists.AnswersOnJobsBy(ctx, tx, jobs, userID, since)
+	if err != nil || len(others) == 0 {
+		return clientAnswers(rows), err
+	}
+	makers := make([]string, 0, len(others))
+	for id := range others {
+		makers = append(makers, id)
+	}
+	active, err := a.m.Identity.ActiveUsers(ctx, tx, makers)
+	if err != nil {
+		return nil, err
+	}
+	for maker, answers := range others {
+		if _, ok := active[maker]; !ok {
+			rows = append(rows, answers...)
+		}
+	}
+	slices.SortFunc(rows, func(x, y shortlists.Answer) int { return y.At.Compare(x.At) })
+	return clientAnswers(rows), nil
+}
+
+func clientAnswers(rows []shortlists.Answer) []notifications.ClientAnswer {
 	out := make([]notifications.ClientAnswer, len(rows))
 	for i, r := range rows {
 		out[i] = notifications.ClientAnswer{ID: r.ID, ApplicationID: r.ApplicationID, JobID: r.JobID, Approved: r.Approved, Comment: r.Comment, At: r.At}
 	}
-	return out, err
+	return out
 }
 
 func (a notificationSources) AILimits(ctx context.Context, tx pgx.Tx, now time.Time) ([]notifications.AILimit, error) {
 	rows, err := a.m.AIUsage.Alerts(ctx, tx, now)
 	out := make([]notifications.AILimit, len(rows))
 	for i, r := range rows {
-		out[i] = notifications.AILimit{Level: r.Level, At: r.ReachedAt, Month: r.Month, Until: r.ResetsAt}
+		out[i] = notifications.AILimit{Level: r.Level, At: r.ReachedAt, Month: r.Month, Until: r.ResetsAt,
+			Scope: r.Scope, Feature: aiusage.FeatureLabel(r.Scope)}
 	}
 	return out, err
 }
@@ -115,12 +150,18 @@ func (a notificationMailer) EmailUser(ctx context.Context, tx pgx.Tx, tenantID, 
 	return true, a.m.Emails.Notify(ctx, tx, tenantID, emails.Notice{To: []string{c.Email}, Subject: subject, Body: body, AccountNotice: true})
 }
 
-// Stale counts the contacts and companies nobody touched since then (as the user).
-func (a notificationSources) Stale(ctx context.Context, tx pgx.Tx, since time.Time) (notifications.Stale, error) {
-	contacts, err := a.m.Contacts.Untouched(ctx, tx, since)
-	if err != nil {
-		return notifications.Stale{}, err
+// Stale counts the contacts and companies nobody touched since then (as the
+// user), each only when asked for.
+func (a notificationSources) Stale(ctx context.Context, tx pgx.Tx, since time.Time, contacts, companies bool) (notifications.Stale, error) {
+	var out notifications.Stale
+	var err error
+	if contacts {
+		if out.Contacts, err = a.m.Contacts.Untouched(ctx, tx, since); err != nil {
+			return out, err
+		}
 	}
-	companies, err := a.m.Companies.Untouched(ctx, tx, since)
-	return notifications.Stale{Contacts: contacts, Companies: companies}, err
+	if companies {
+		out.Companies, err = a.m.Companies.Untouched(ctx, tx, since)
+	}
+	return out, err
 }

@@ -59,6 +59,10 @@ func (o Options) tools() toolFinder {
 
 var nameRe = regexp.MustCompile(`^hiringplug-\d{8}-\d{6}$`)
 
+// afterWrite runs on a backup's folder once it is written, before it is
+// checked (tests: a disk damaging it).
+var afterWrite func(dir string)
+
 // Last is the latest backup run, for Settings > System.
 type Last struct {
 	Name       string
@@ -110,9 +114,17 @@ func Run(ctx context.Context, admin *pgxpool.Pool, o Options) (string, error) {
 	if err == nil {
 		dir, size, err = write(ctx, o, name)
 	}
+	if err == nil && afterWrite != nil {
+		afterWrite(dir)
+	}
 	if err == nil { // read back now, not on the day it is needed
 		if _, verr := Verify(ctx, o, name); verr != nil {
 			err = fmt.Errorf("the backup was made but does not read back: %w", verr)
+			// Out of the backups' names: it neither counts towards Keep
+			// nor is offered to restore, and stays for a look.
+			if rerr := os.Rename(dir, filepath.Join(o.Dir, FailedPrefix+name)); rerr != nil {
+				err = errors.Join(err, fmt.Errorf("setting the failed backup aside: %w", rerr))
+			}
 		}
 	}
 	finish := `UPDATE backup_run SET finished_at = now(), status = 'done', size_bytes = $2 WHERE id = $1`
@@ -128,6 +140,7 @@ func Run(ctx context.Context, admin *pgxpool.Pool, o Options) (string, error) {
 		err = errors.Join(err, fmt.Errorf("recording the backup: %w", recErr))
 	}
 	if err != nil {
+		_ = prune(o.Dir, o.Keep) // failed ones set aside before stay at one
 		return "", err
 	}
 	if err := prune(o.Dir, o.Keep); err != nil {
@@ -203,9 +216,20 @@ func write(ctx context.Context, o Options, name string) (string, int64, error) {
 	if err != nil {
 		return "", 0, err
 	}
+	// What Verify checks the backup against later: the database copy's
+	// checksum and size, and the files' total size.
+	sum, dumpBytes, err := fileSum(dump)
+	if err != nil {
+		return "", 0, err
+	}
+	_, filesBytes, err := countFiles(tmp)
+	if err != nil {
+		return "", 0, err
+	}
 	manifest, _ := json.MarshalIndent(map[string]any{
 		"name": name, "server": o.Server, "createdAt": o.Now().UTC(), "files": files, "sizeBytes": size,
 		"newFileBytes": copied, "filesTarBytes": filesTar,
+		"databaseSha256": sum, "databaseBytes": dumpBytes, "filesBytes": filesBytes,
 		"restore": "hp restore -yes " + name + " (stop the API and workers first)",
 	}, "", "  ")
 	if err := os.WriteFile(filepath.Join(tmp, "manifest.json"), manifest, 0o600); err != nil {
@@ -218,13 +242,20 @@ func write(ctx context.Context, o Options, name string) (string, int64, error) {
 	return final, size, nil
 }
 
-// prune deletes the oldest backups beyond keep, and partial ones left by a crash.
+// FailedPrefix starts the folder name of a backup that did not read back
+// when it was made: not a backup's name, so it never counts towards Keep and
+// is never listed or offered to restore. The newest stays for a look; older
+// ones are deleted.
+const FailedPrefix = ".failed-"
+
+// prune deletes the oldest backups beyond keep, partial ones left by a
+// crash, and failed ones but the newest.
 func prune(dir string, keep int) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return err
 	}
-	var names []string
+	var names, failed []string
 	var errs []error
 	for _, e := range entries {
 		switch {
@@ -232,12 +263,19 @@ func prune(dir string, keep int) error {
 			names = append(names, e.Name())
 		case e.IsDir() && strings.HasPrefix(e.Name(), ".hiringplug-") && strings.HasSuffix(e.Name(), ".partial"):
 			errs = append(errs, os.RemoveAll(filepath.Join(dir, e.Name())))
+		case e.IsDir() && strings.HasPrefix(e.Name(), FailedPrefix):
+			failed = append(failed, e.Name())
 		}
 	}
 	slices.Sort(names) // the names sort by time
 	for len(names) > keep {
 		errs = append(errs, os.RemoveAll(filepath.Join(dir, names[0])))
 		names = names[1:]
+	}
+	slices.Sort(failed)
+	for len(failed) > 1 {
+		errs = append(errs, os.RemoveAll(filepath.Join(dir, failed[0])))
+		failed = failed[1:]
 	}
 	return errors.Join(errs...)
 }

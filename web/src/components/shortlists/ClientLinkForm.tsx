@@ -30,6 +30,8 @@ export function ClientLinkForm({ jobId, people: chosen, contactName, canEmail, o
   const [people, setPeople] = useState(chosen);
   const [cvOf, setCvOf] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
+  // Notes a salary was added to: only those who may see salaries read them on the job's links.
+  const [withSalary, setWithSalary] = useState<Record<string, boolean>>({});
   const [message, setMessage] = useState("");
   const [days, setDays] = useState(14);
   const [email, setEmail] = useState(false);
@@ -48,7 +50,8 @@ export function ClientLinkForm({ jobId, people: chosen, contactName, canEmail, o
       params: { path: { jobId } },
       body: {
         candidates: people.map((p, i) => ({
-          applicationId: p.applicationId, documentId: chosenCv(p, i), ...(notes[p.applicationId]?.trim() ? { note: notes[p.applicationId] } : {}),
+          applicationId: p.applicationId, documentId: chosenCv(p, i),
+          ...(notes[p.applicationId]?.trim() ? { note: notes[p.applicationId], ...(withSalary[p.applicationId] && { noteHasSalary: true }) } : {}),
         })),
         expiresInDays: days, emailHiringContact: email, ...(message.trim() ? { message } : {}),
       },
@@ -104,7 +107,11 @@ export function ClientLinkForm({ jobId, people: chosen, contactName, canEmail, o
                   <textarea aria-label={`Note for ${p.name}`} rows={2} maxLength={1000} value={notes[p.applicationId] ?? ""}
                     onChange={(e) => { setNotes({ ...notes, [p.applicationId]: e.target.value }); }} />
                   <NoteFields candidateId={p.candidateId} applicationId={p.applicationId} name={p.name} note={notes[p.applicationId] ?? ""}
-                    onChange={(note) => { setNotes((now) => ({ ...now, [p.applicationId]: note.slice(0, 1000) })); }} />
+                    blind={!!cvs.find((d) => d.id === chosenCv(p, i))?.fileName.includes("(Blinded)")}
+                    onChange={(note, salary) => {
+                      setNotes((now) => ({ ...now, [p.applicationId]: note.slice(0, 1000) }));
+                      if (salary) setWithSalary((now) => ({ ...now, [p.applicationId]: true }));
+                    }} />
                 </td>
                 <td>{people.length > 1 && <button type="button" className="link" aria-label={`Leave out ${p.name}`}
                   onClick={() => { setPeople(people.filter((x) => x !== p)); }}>×</button>}</td>

@@ -84,6 +84,8 @@ type Deps struct {
 		FirstCVs(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]JobFirst, error)
 		// FirstPlacements are the jobs first placed from one instant to another.
 		FirstPlacements(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]JobFirst, error)
+		// JobsMovedToBefore are those of some jobs with a move to stage before an instant.
+		JobsMovedToBefore(ctx context.Context, tx pgx.Tx, stage string, jobIDs []string, before time.Time) (map[string]bool, error)
 		// CategoriesReached gives every category each application got to, and when.
 		CategoriesReached(ctx context.Context, tx pgx.Tx, applicationIDs []string) (map[string][]Reach, error)
 		// Categories are the company's stage categories, in order.
@@ -105,6 +107,14 @@ type Deps struct {
 	// Activity reads what each user did (candidates, notes, pipeline,
 	// emails, interviews and placements modules).
 	Activity ActivitySources
+	// CVEmails reads the CVs emailed from a candidate on a job (emails
+	// module, by the pipeline's applications): a job's first CV may be one.
+	CVEmails interface {
+		// OnJobs are the CVs emailed from one instant to another, by job.
+		OnJobs(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]JobFirst, error)
+		// JobsBefore are those of some jobs with a CV emailed before an instant.
+		JobsBefore(ctx context.Context, tx pgx.Tx, jobIDs []string, before time.Time) (map[string]bool, error)
+	}
 	// Forecast reads the open pipeline and what each placement would bring
 	// (pipeline, placements, jobs and companies modules).
 	Forecast ForecastSources
@@ -116,18 +126,20 @@ type Deps struct {
 }
 
 // ActivitySources read, in the caller's transaction, what users did in a
-// period: [from, to) as instants, or fromDay..toDay as days.
+// period: [from, to) as instants, or fromDay..toDay as days. by, where taken,
+// are the people whose actions to read (everyone's when none): the database
+// reads only theirs.
 type ActivitySources interface {
 	ScreeningCalls(ctx context.Context, tx pgx.Tx, fromDay, toDay time.Time) ([]ScreeningCall, error)
 	CallNotes(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]CallNote, error)
 	// ScreeningCallNotes returns those of some notes written with a screening call.
 	ScreeningCallNotes(ctx context.Context, tx pgx.Tx, noteIDs []string) ([]string, error)
-	Submitted(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]CVSent, error)
-	CVsEmailed(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]CVSent, error)
+	Submitted(ctx context.Context, tx pgx.Tx, from, to time.Time, by []string) ([]CVSent, error)
+	CVsEmailed(ctx context.Context, tx pgx.Tx, from, to time.Time, by []string) ([]CVSent, error)
 	Interviews(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]Done, error)
 	Placements(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]Done, error)
 	// CategoryMoves are users moving applications into a stage of a category.
-	CategoryMoves(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]CategoryMove, error)
+	CategoryMoves(ctx context.Context, tx pgx.Tx, from, to time.Time, by []string) ([]CategoryMove, error)
 	// Categories are the keys of the company's stage categories, in order.
 	Categories(ctx context.Context, tx pgx.Tx) ([]string, error)
 	// Members are the company's active users.

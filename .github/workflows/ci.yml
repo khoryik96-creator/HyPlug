@@ -119,6 +119,10 @@ jobs:
           git diff --exit-code -- ../contracts internal
           test -z "$(git status --porcelain -- ../contracts internal)"
       - name: Committed migrations are unchanged
+        # A push to main is compared with what main held before it; anything
+        # else (a branch, a pull request) with its merge-base with main.
+        env:
+          MIGRATIONS_BASE: ${{ github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.event.before || '' }}
         run: task check:migrations
       - name: Lint
         run: task lint:go

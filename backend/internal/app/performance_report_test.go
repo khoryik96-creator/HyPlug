@@ -46,7 +46,7 @@ func TestPerformanceReport(t *testing.T) {
 	wei := a.addToJob(recruiter.Token, job.Id, a.createCandidate(recruiter.Token, map[string]any{"firstName": "Wei"}).Id)
 	wei = moveTo(recruiter.Token, wei, map[string]any{"stage": "submitted"})
 	a.placement(http.MethodPost, "/v1/applications/"+wei.Id+"/placement", recruiter.Token, map[string]any{
-		"startDate": time.Now().UTC().Format(time.DateOnly), "money": map[string]any{"feeAmount": "15000", "feeCurrency": "MYR"},
+		"startDate": a.agencyToday(), "money": map[string]any{"feeAmount": "15000", "feeCurrency": "MYR"},
 	}, http.StatusCreated)
 	other := a.createJob(admin.Token, map[string]any{"companyId": company.Id, "title": "Auditor"})
 	aina := a.addToJob(admin.Token, other.Id, a.createCandidate(admin.Token, map[string]any{"firstName": "Aina"}).Id)
@@ -150,7 +150,7 @@ func TestDaysToFillCountsJobsFirstPlacedInTheRange(t *testing.T) {
 	for i, name := range []string{"Siti", "Wei"} {
 		app := a.addToJob(owner, job.Id, a.createCandidate(owner, map[string]any{"firstName": name}).Id)
 		a.placement(http.MethodPost, "/v1/applications/"+app.Id+"/placement", owner, map[string]any{
-			"startDate": time.Now().UTC().Format(time.DateOnly)}, http.StatusCreated)
+			"startDate": a.agencyToday()}, http.StatusCreated)
 		if i == 0 {
 			first = app
 		}

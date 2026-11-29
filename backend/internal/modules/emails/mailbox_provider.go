@@ -168,12 +168,19 @@ func (s *Service) mailboxAccessIn(ctx context.Context, tx pgx.Tx, row store.Emai
 	}
 	return refreshed.AccessToken, nil
 }
-func (s *Service) sendOAuthMailbox(ctx context.Context, row store.EmailMailbox, msg mail.Message) error {
+
+// sendOAuthMailbox sends msg through a Google or Outlook mailbox. noCopy
+// (an account notice): Outlook keeps no copy in Sent Items; Google always
+// keeps one (NotifyAccountFor sends one through Google only when allowed).
+func (s *Service) sendOAuthMailbox(ctx context.Context, row store.EmailMailbox, msg mail.Message, noCopy bool) error {
 	token, err := s.mailboxAccess(ctx, row)
 	if err != nil {
 		return err
 	}
 	msg.ReplyTo = row.Address
+	if noCopy && row.Provider == ProviderMicrosoft {
+		return s.sendMicrosoftWithoutCopy(ctx, s.endpoint(row.Provider), token, msg)
+	}
 	raw, err := mail.Build(row.Address, msg, time.Now())
 	if err != nil {
 		return fmt.Errorf("%w: email content is invalid", mail.ErrPermanent)

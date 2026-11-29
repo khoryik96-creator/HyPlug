@@ -53,6 +53,12 @@ def _place(text: str) -> tuple[str, str] | None:
     return None
 
 
+def is_place_name(text: str) -> bool:
+    """Whether text is only a country, a Malaysian place or "KL" ("Kuala Lumpur", "Penang")."""
+    t = text.strip(" .")
+    return bool(t) and bool(_COUNTRY_RE.fullmatch(t) or _MY_RE.fullmatch(t) or _KL_RE.fullmatch(t))
+
+
 _WANTS = re.compile(r"(?i)\b(?:seeking|looking|open to|relocat\w*|willing|prefer\w*|target\w*|interested)\b")
 _LIVES = re.compile(r"(?i)\b(?:based in|lives? in|living in|located in|resides? in|address|alamat)\b")
 

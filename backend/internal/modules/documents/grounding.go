@@ -16,7 +16,7 @@ func groundProfile(text string, p api.ParsedProfile) api.ParsedProfile {
 	g := grounder{text: quote.Prepare(text)}
 	out := api.ParsedProfile{
 		Parser:           p.Parser,
-		FullName:         g.one(p.FullName, FieldText),
+		FullName:         g.one(p.FullName, FieldName),
 		Email:            g.one(p.Email, FieldText),
 		Phone:            g.one(p.Phone, FieldText),
 		LinkedinUrl:      g.one(p.LinkedinUrl, FieldURL),

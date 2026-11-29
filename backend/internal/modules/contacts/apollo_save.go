@@ -14,6 +14,28 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
+// What saving the email Apollo found onto a contact does.
+const (
+	apolloHasIt = "has_it" // the contact has that address already (in any case): nothing to save
+	apolloAsk   = "ask"    // it has another, which the person did not agree to replace: ask first
+	apolloSave  = "save"   // none, or the one the person agreed to replace
+)
+
+// apolloSaveStepFor is what saving found onto a contact with email has does,
+// replace being the address the person agreed to replace. Addresses compare
+// in any case (a contact's is kept lower case; Apollo's may not be).
+func apolloSaveStepFor(has *string, found, replace string) string {
+	switch {
+	case has == nil:
+		return apolloSave
+	case strings.EqualFold(*has, found):
+		return apolloHasIt
+	case !strings.EqualFold(replace, *has):
+		return apolloAsk
+	}
+	return apolloSave
+}
+
 // saveApolloEmail puts the work email Apollo found for this person on their
 // contact: the one active contact with this exact LinkedIn profile at this
 // company. It goes through Update, so the address is
@@ -43,9 +65,11 @@ func (s *Service) saveApolloEmail(ctx context.Context, p authz.Principal, compan
 		return found, apperr.Validation(apperr.FieldErrors{{Field: "profileUrl", Message: "add this person as a contact at this company first"}})
 	case len(people) > 1:
 		return found, apperr.Validation(apperr.FieldErrors{{Field: "profileUrl", Message: "more than one contact has this LinkedIn profile; add the email on the right one"}})
-	case people[0].Email != nil && *people[0].Email == *found.Email:
+	}
+	switch apolloSaveStepFor(people[0].Email, *found.Email, deref(in.Replace)) {
+	case apolloHasIt:
 		return s.lookupApollo(ctx, p, companyID, api.ApolloLookupRequest{Action: api.ApolloLookupRequestActionPreview, ProfileUrl: in.ProfileUrl})
-	case people[0].Email != nil && !strings.EqualFold(deref(in.Replace), *people[0].Email):
+	case apolloAsk:
 		// Never overwrite without asking: say what the contact has, so the
 		// person can choose to replace exactly that address.
 		found.ContactEmail = people[0].Email

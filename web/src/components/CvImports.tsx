@@ -1,10 +1,10 @@
 // Import CVs and LinkedIn PDFs as candidates, one or many at once, and follow
 // each file's progress: each becomes a candidate (or joins the one with its email).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { api, type Schemas, throwFor, unwrap } from "../api/client";
-import { getToken } from "../auth";
+import { getToken, signInChangedSince } from "../auth";
 import { candidatesKey, cvImportsKey } from "../api/keys";
 import { CV_TYPES, DropZone } from "./DropZone";
 import { findMatches, matchText } from "./duplicateCvs";
@@ -33,13 +33,13 @@ type Review = {
 type ImportRequest = { files: File[]; source: string };
 
 /** Sends one file to an import (multipart, so not through the typed client). */
-async function sendFile(importId: string, file: File, token: string | null): Promise<void> {
+async function sendFile(importId: string, file: File): Promise<void> {
   const body = new FormData();
   body.append("file", file);
   const res = await fetch(`/v1/cv-imports/${importId}/files`, {
     method: "POST",
     body,
-    headers: { Authorization: `Bearer ${token ?? ""}` },
+    headers: { Authorization: `Bearer ${getToken() ?? ""}` }, // the newest token: a renewal may have replaced the first
   });
   if (!res.ok) await throwFor(res);
 }
@@ -61,16 +61,22 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
   const [source, setSource] = useState(initialSource);
   const [tried, setTried] = useState(false); // Import was pressed: a missing source is outlined
   const [files, setFiles] = useState<File[]>(initialFiles ?? []);
+  const [review, setReview] = useState<Review | null>(null);
   const [addedAt, setAddedAt] = useState(moreFiles?.at);
   if (moreFiles && moreFiles.at !== addedAt) { // a new drop on the page: its CVs join the import
     setAddedAt(moreFiles.at);
-    setFiles((had) => [...had, ...moreFiles.files.filter((d) => !had.some((h) => h.name === d.name && h.size === d.size))]);
+    setFiles((had) => withNew(had, moreFiles.files));
+    setReview(null); // what was asked about no longer covers every file: checked again on Import
   }
   const [progress, setProgress] = useState<{ processed: number; total: number } | null>(null);
   const [failures, setFailures] = useState<string[]>([]);
-  const [review, setReview] = useState<Review | null>(null);
   const [historyOpen, setHistoryOpen] = useState(!foldedHistory);
-  const [sessionToken] = useState(getToken);
+  // Who opened the page: a renewed sign-in (a new token) is still them; signing in as someone else stops the import.
+  const [openedBy] = useState(getToken);
+  const signInChanged = () => signInChangedSince(openedBy);
+  // The files this round of importing covers (checked, skipped, asked about):
+  // those dropped while it runs are not among them, and stay to import next.
+  const round = useRef<File[]>([]);
 
   const imports = useQuery({
     queryKey: cvImportsKey,
@@ -83,7 +89,8 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
   // Step one: look for CVs already in HyPlug; import at once when nothing needs asking.
   const check = useMutation({
     mutationFn: async (request: ImportRequest) => {
-      if (getToken() !== sessionToken) throw new Error("Your sign-in changed. Open the page again before importing.");
+      round.current = request.files;
+      if (signInChanged()) throw new Error("Your sign-in changed. Open the page again before importing.");
       const found = await findMatches(request.files);
       const r: Review = { skipped: [], asks: [], clean: [] };
       request.files.forEach((file, i) => {
@@ -107,7 +114,7 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
   const start = useMutation({
     mutationFn: async (request: ImportRequest) => {
       setFailures([]);
-      if (getToken() !== sessionToken) throw new Error("Your sign-in changed. Open the page again before importing.");
+      if (signInChanged()) throw new Error("Your sign-in changed. Open the page again before importing.");
       if (request.files.length === 0) return [];
       const imp = unwrap(await api.POST("/v1/cv-imports", { body: { source: request.source } }));
       setHistoryOpen(true); // follow this import's files
@@ -115,8 +122,8 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
       setProgress({ processed: 0, total: request.files.length });
       for (const [i, f] of request.files.entries()) {
         try {
-          if (getToken() !== sessionToken) throw new Error("Your sign-in changed. Open the page again before importing.");
-          await sendFile(imp.id, f, sessionToken);
+          if (signInChanged()) throw new Error("Your sign-in changed. Open the page again before importing.");
+          await sendFile(imp.id, f);
         } catch (e) {
           failed.push(f);
           setFailures((fl) => [...fl, `${f.name}: ${e instanceof Error ? e.message : String(e)}`]);
@@ -126,8 +133,10 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
       }
       return failed;
     },
-    onSuccess: (failed) => {
-      setFiles(failed);
+    onSuccess: (failed, request) => {
+      // The files that failed stay, and so do those dropped while it ran.
+      const done = [...round.current, ...request.files];
+      setFiles((had) => [...failed, ...had.filter((f) => !done.includes(f))]);
       setReview((r) => (r && r.skipped.length > 0 ? { ...r, asks: [], clean: [] } : null));
     },
     onSettled: () => {
@@ -150,7 +159,7 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
         onFiles={(dropped) => {
           // Dropping more adds to the list; the same file twice is kept once.
           setReview(null);
-          setFiles((had) => [...had, ...dropped.filter((d) => !had.some((h) => h.name === d.name && h.size === d.size))]);
+          setFiles((had) => withNew(had, dropped));
         }} />
       {files.length > 0 && (
         <ul className="drop-files" aria-label="Files to import">
@@ -221,6 +230,11 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
       {historyOpen && imports.data?.length === 0 && <p className="muted">No imports yet.</p>}
     </section>
   );
+}
+
+/** had and the files of dropped not in it already (the same file twice is kept once). */
+function withNew(had: File[], dropped: File[]): File[] {
+  return [...had, ...dropped.filter((d) => !had.some((h) => h.name === d.name && h.size === d.size))];
 }
 
 function summary(c: Schemas["CvImportCounts"]): string {

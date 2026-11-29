@@ -74,7 +74,7 @@ func (s *Service) Performance(ctx context.Context, p authz.Principal, grain stri
 		return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
 	}
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		f, err := s.perfFacts(ctx, tx, first, last, start, end, out.FeesHidden)
+		f, err := s.perfFacts(ctx, tx, first, last, start, end, out.Users, out.FeesHidden)
 		if err != nil {
 			return err
 		}
@@ -87,19 +87,21 @@ func (s *Service) Performance(ctx context.Context, p authz.Principal, grain stri
 	return out, tooMuch(err)
 }
 
-func (s *Service) perfFacts(ctx context.Context, tx pgx.Tx, first, last, start, end time.Time, feesHidden bool) (PerfFacts, error) {
+// perfFacts reads the chosen people's CVs sent and moves (everyone's when
+// none are chosen): the database reads only theirs.
+func (s *Service) perfFacts(ctx context.Context, tx pgx.Tx, first, last, start, end time.Time, users []string, feesHidden bool) (PerfFacts, error) {
 	var f PerfFacts
 	src := s.deps.Activity
-	submitted, err := src.Submitted(ctx, tx, start, end)
+	submitted, err := src.Submitted(ctx, tx, start, end, users)
 	if err != nil {
 		return f, err
 	}
-	emailed, err := src.CVsEmailed(ctx, tx, start, end)
+	emailed, err := src.CVsEmailed(ctx, tx, start, end, users)
 	if err != nil {
 		return f, err
 	}
 	f.CVs = append(submitted, emailed...)
-	if f.Moves, err = src.CategoryMoves(ctx, tx, start, end); err != nil {
+	if f.Moves, err = src.CategoryMoves(ctx, tx, start, end, users); err != nil {
 		return f, err
 	}
 	if f.Placements, err = s.deps.Placements.Facts(ctx, tx, first, last); err != nil {
@@ -148,7 +150,7 @@ func (s *Service) conversions(ctx context.Context, tx pgx.Tx, moves []CategoryMo
 // jobTimes are the days from jobs being opened to their first CV and to
 // their first placement in the range: the chosen people's jobs (they own).
 func (s *Service) jobTimes(ctx context.Context, tx pgx.Tx, out *PerformanceReport, start, end time.Time, counts func(string) bool) error {
-	cvs, err := s.deps.Applications.FirstCVs(ctx, tx, start, end)
+	cvs, err := s.firstCVs(ctx, tx, start, end)
 	if err != nil {
 		return err
 	}
@@ -191,4 +193,50 @@ func (s *Service) jobTimes(ctx context.Context, tx pgx.Tx, out *PerformanceRepor
 	out.DaysToFirstCV, out.JobsWithCV = AverageDays(toCV)
 	out.DaysToFill, out.JobsFilled = AverageDays(toFill)
 	return nil
+}
+
+// firstCVs are the jobs whose first CV was sent in [from, to): their first
+// move to submitted, or their first CV emailed from a candidate on them,
+// whichever came first.
+func (s *Service) firstCVs(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]JobFirst, error) {
+	moved, err := s.deps.Applications.FirstCVs(ctx, tx, from, to) // no move before from
+	if err != nil {
+		return nil, err
+	}
+	if s.deps.CVEmails == nil {
+		return moved, nil
+	}
+	emailed, err := s.deps.CVEmails.OnJobs(ctx, tx, from, to)
+	if err != nil {
+		return nil, err
+	}
+	firstMove := map[string]bool{}
+	for _, m := range moved {
+		firstMove[m.JobID] = true
+	}
+	var all, unmoved []string
+	seen := map[string]bool{}
+	for _, f := range append(append([]JobFirst{}, moved...), emailed...) {
+		if !seen[f.JobID] {
+			seen[f.JobID] = true
+			all = append(all, f.JobID)
+			if !firstMove[f.JobID] {
+				unmoved = append(unmoved, f.JobID)
+			}
+		}
+	}
+	earlier, err := s.deps.CVEmails.JobsBefore(ctx, tx, all, from)
+	if err != nil {
+		return nil, err
+	}
+	// A job first reached by email in the range may have had a CV moved to
+	// submitted before it.
+	movedBefore, err := s.deps.Applications.JobsMovedToBefore(ctx, tx, "submitted", unmoved, from)
+	if err != nil {
+		return nil, err
+	}
+	for id := range movedBefore {
+		earlier[id] = true
+	}
+	return FirstOf(moved, emailed, earlier), nil
 }

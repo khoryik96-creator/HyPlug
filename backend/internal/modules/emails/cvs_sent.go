@@ -54,13 +54,17 @@ type CVEmailed struct {
 // one read takes (MaxReportEmails): the caller asks for a shorter period.
 var ErrTooManyEmails = errors.New("emails: too many CVs emailed in the period")
 
-// MaxReportEmails is the most emails one report read takes (the query's LIMIT).
-const MaxReportEmails = 500000
+// MaxReportEmails is the most emails one report read takes (the queries' LIMIT).
+const MaxReportEmails = 100000
 
 // CVsEmailed returns the CVs emailed in [from, to) (not failed), one per
-// candidate per email, in the caller's transaction.
-func (m *Module) CVsEmailed(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]CVEmailed, error) {
-	rows, err := store.New(tx).CVsEmailedBetween(ctx, store.CVsEmailedBetweenParams{FromTime: from, ToTime: to})
+// candidate per email, sent by these people (anyone when none), in the
+// caller's transaction.
+func (m *Module) CVsEmailed(ctx context.Context, tx pgx.Tx, from, to time.Time, by []string) ([]CVEmailed, error) {
+	if by == nil {
+		by = []string{}
+	}
+	rows, err := store.New(tx).CVsEmailedBetween(ctx, store.CVsEmailedBetweenParams{FromTime: from, ToTime: to, SenderIds: by})
 	if err == nil && len(rows) >= MaxReportEmails {
 		return nil, ErrTooManyEmails
 	}
@@ -69,6 +73,41 @@ func (m *Module) CVsEmailed(ctx context.Context, tx pgx.Tx, from, to time.Time) 
 		for _, id := range r.CvCandidateIds {
 			out = append(out, CVEmailed{SenderID: r.SentBy, CandidateID: id, At: r.CreatedAt})
 		}
+	}
+	return out, err
+}
+
+// CVOnApplication is a candidate's CV emailed from them on a job (the email's
+// application, or a shortlist's).
+type CVOnApplication struct {
+	ApplicationID string
+	At            time.Time
+}
+
+// CVsEmailedOnApplications returns the CVs emailed from a candidate on a job
+// in [from, to) (not failed), in the caller's transaction.
+func (m *Module) CVsEmailedOnApplications(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]CVOnApplication, error) {
+	rows, err := store.New(tx).CVEmailsOnApplicationsBetween(ctx, store.CVEmailsOnApplicationsBetweenParams{FromTime: from, ToTime: to})
+	if err == nil && len(rows) >= MaxReportEmails {
+		return nil, ErrTooManyEmails
+	}
+	out := make([]CVOnApplication, len(rows))
+	for i, r := range rows {
+		out[i] = CVOnApplication{ApplicationID: r.ApplicationID, At: r.CreatedAt}
+	}
+	return out, err
+}
+
+// CVEmailedBefore returns those of some applications whose CV was emailed
+// from them before an instant (not failed), in the caller's transaction.
+func (m *Module) CVEmailedBefore(ctx context.Context, tx pgx.Tx, applicationIDs []string, before time.Time) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(applicationIDs) == 0 {
+		return out, nil
+	}
+	ids, err := store.New(tx).ApplicationsCVEmailedBefore(ctx, store.ApplicationsCVEmailedBeforeParams{Ids: applicationIDs, Before: before})
+	for _, id := range ids {
+		out[id] = true
 	}
 	return out, err
 }

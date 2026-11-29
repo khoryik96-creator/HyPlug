@@ -27,6 +27,13 @@ UPDATE application SET
 WHERE id = @id AND version = @expected_version
 RETURNING *;
 
+-- The category of each open application on a job, worked out again when
+-- the job's stages change, those the caller may not see too
+-- (app_recategorize_job, for pipeline:update). Not a move: no stage history,
+-- and their versions stay. How many changed.
+-- name: RecategorizeJob :one
+SELECT app_recategorize_job(@job_order_id::text, @stages::text[], @steps::text[], @categories::text[])::integer AS changed;
+
 -- A job's pipeline, oldest first (the order cards were added).
 -- name: ListJobApplications :many
 SELECT * FROM application WHERE job_order_id = @job_order_id ORDER BY id;
@@ -93,32 +100,54 @@ WHERE a.created_at >= @from_time AND a.created_at < @to_time
 GROUP BY a.id
 LIMIT 20000;
 
+-- The "first" queries below read only the moves in the period (by
+-- application_stage_change_to_idx) and look back for an earlier one through
+-- each application's or job's own moves (application_job_idx,
+-- application_stage_change_idx), never the whole history.
+
 -- Applications first placed in a period (reports: time to fill).
 -- name: FirstPlacedBetween :many
 SELECT a.id, a.job_order_id, a.created_at, min(c.changed_at)::timestamptz AS placed_at
-FROM application a JOIN application_stage_change c ON c.tenant_id = a.tenant_id AND c.application_id = a.id AND c.to_stage = 'placed'
+FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
+WHERE c.to_stage = 'placed' AND c.changed_at >= @from_time AND c.changed_at < @to_time
+  AND NOT EXISTS (SELECT 1 FROM application_stage_change e
+    WHERE e.tenant_id = c.tenant_id AND e.application_id = c.application_id AND e.to_stage = 'placed' AND e.changed_at < @from_time)
 GROUP BY a.id
-HAVING min(c.changed_at) >= @from_time AND min(c.changed_at) < @to_time
 LIMIT 20000;
 
 -- Jobs whose first CV was sent (first move to submitted) between two instants.
 -- name: FirstSubmittedBetween :many
 SELECT a.job_order_id, min(c.changed_at)::timestamptz AS first_at
-FROM application a JOIN application_stage_change c ON c.tenant_id = a.tenant_id AND c.application_id = a.id AND c.to_stage = 'submitted'
+FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
+WHERE c.to_stage = 'submitted' AND c.changed_at >= @from_time AND c.changed_at < @to_time
+  AND NOT EXISTS (SELECT 1 FROM application o JOIN application_stage_change e ON e.tenant_id = o.tenant_id AND e.application_id = o.id
+    WHERE o.tenant_id = a.tenant_id AND o.job_order_id = a.job_order_id AND e.to_stage = 'submitted' AND e.changed_at < @from_time)
 GROUP BY a.job_order_id
-HAVING min(c.changed_at) >= @from_time AND min(c.changed_at) < @to_time
 ORDER BY a.job_order_id
-LIMIT 200000;
+LIMIT 50000;
 
 -- Jobs whose first placement (first move to placed on any of their
 -- applications) was between two instants.
 -- name: FirstPlacedJobsBetween :many
 SELECT a.job_order_id, min(c.changed_at)::timestamptz AS first_at
-FROM application a JOIN application_stage_change c ON c.tenant_id = a.tenant_id AND c.application_id = a.id AND c.to_stage = 'placed'
+FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
+WHERE c.to_stage = 'placed' AND c.changed_at >= @from_time AND c.changed_at < @to_time
+  AND NOT EXISTS (SELECT 1 FROM application o JOIN application_stage_change e ON e.tenant_id = o.tenant_id AND e.application_id = o.id
+    WHERE o.tenant_id = a.tenant_id AND o.job_order_id = a.job_order_id AND e.to_stage = 'placed' AND e.changed_at < @from_time)
 GROUP BY a.job_order_id
-HAVING min(c.changed_at) >= @from_time AND min(c.changed_at) < @to_time
 ORDER BY a.job_order_id
-LIMIT 200000;
+LIMIT 50000;
+
+-- The jobs of some applications (reports: CVs emailed from a candidate on a job).
+-- name: JobsOfApplications :many
+SELECT id, job_order_id FROM application WHERE id = ANY(@ids::text[]);
+
+-- Of some jobs, those with a move to a stage before an instant (reports: a
+-- job's first CV was before the period).
+-- name: JobsMovedToBefore :many
+SELECT DISTINCT a.job_order_id FROM application a
+WHERE a.job_order_id = ANY(@job_ids::text[]) AND EXISTS (SELECT 1 FROM application_stage_change e
+  WHERE e.tenant_id = a.tenant_id AND e.application_id = a.id AND e.to_stage = @stage AND e.changed_at < @before);
 
 -- For each of some applications, each stage and category it got to and the
 -- last time (reports: conversions ask whether it got there after a moment).
@@ -240,25 +269,28 @@ WHERE job_order_id = ANY(@job_ids::text[]) AND channel IS NOT NULL AND created_a
 ORDER BY created_at DESC, id DESC
 LIMIT 50;
 
--- Moves to a stage in a period by a person, with the candidate (reports:
--- CVs sent are moves to submitted).
+-- Moves to a stage in a period by a person (by some people: user_ids, or
+-- anyone when empty), with the candidate (reports: CVs sent are moves to
+-- submitted).
 -- name: MovesToStageBetween :many
 SELECT c.changed_by::text AS changed_by, c.changed_at, a.candidate_id
 FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
 WHERE c.to_stage = @stage AND c.from_stage IS DISTINCT FROM c.to_stage AND c.changed_at >= @from_time AND c.changed_at < @to_time AND c.changed_by IS NOT NULL
+  AND (coalesce(cardinality(@user_ids::text[]), 0) = 0 OR c.changed_by = ANY(@user_ids::text[]))
 ORDER BY c.changed_at, c.id
-LIMIT 1000000;
+LIMIT 200000;
 
--- Stage moves by people in a period, with the candidate (reports: targets per
--- category). The caller works out each side's category: a move recorded
+-- Stage moves by people in a period (by some people: user_ids, or anyone
+-- when empty), with the candidate (reports: targets per category). The caller works out each side's category: a move recorded
 -- without one (before categories) is in its stage's first.
 -- name: MovesToCategoryBetween :many
 SELECT c.changed_by::text AS changed_by, c.changed_at, c.application_id, a.candidate_id,
   c.from_stage, c.from_category, c.to_stage, c.to_category
 FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
 WHERE c.changed_at >= @from_time AND c.changed_at < @to_time AND c.changed_by IS NOT NULL
+  AND (coalesce(cardinality(@user_ids::text[]), 0) = 0 OR c.changed_by = ANY(@user_ids::text[]))
 ORDER BY c.changed_at, c.id
-LIMIT 1000000;
+LIMIT 200000;
 
 -- Applications now at some stages (reports: the revenue forecast).
 -- name: ApplicationsAtStages :many
@@ -280,9 +312,18 @@ INSERT INTO stage_category (tenant_id, key, label, kind, position, updated_by)
 VALUES (app_current_tenant(), @key, @label, @kind, @position, app_current_user());
 
 -- How much still uses some categories: stages of templates and jobs, and
--- open applications.
+-- open applications. A stage or application with no category (from before
+-- categories) is in its kind's standard one, keyed by the kind.
 -- name: StageCategoryUse :one
 SELECT
-  ((SELECT count(*) FROM stage_template t, jsonb_array_elements(t.steps) s WHERE s->>'category' = ANY(@keys::text[]))
-   + (SELECT count(*) FROM job_stage_plan p, jsonb_array_elements(p.steps) s WHERE s->>'category' = ANY(@keys::text[])))::integer AS stages,
-  (SELECT count(*) FROM application WHERE category = ANY(@keys::text[]) AND stage NOT IN ('rejected', 'withdrawn'))::integer AS applications;
+  ((SELECT count(*) FROM stage_template t, jsonb_array_elements(t.steps) s
+    WHERE coalesce(nullif(s->>'category', ''), s->>'stage') = ANY(@keys::text[]))
+   + (SELECT count(*) FROM job_stage_plan p, jsonb_array_elements(p.steps) s
+    WHERE coalesce(nullif(s->>'category', ''), s->>'stage') = ANY(@keys::text[])))::integer AS stages,
+  (SELECT count(*) FROM application WHERE coalesce(category, stage) = ANY(@keys::text[]) AND stage NOT IN ('rejected', 'withdrawn'))::integer AS applications;
+
+-- The application, held until the transaction ends: an interview, an offer
+-- or a placement added meanwhile waits (its key on the application), so a
+-- removal checks for them with nothing on its way.
+-- name: LockApplication :one
+SELECT * FROM application WHERE id = @id FOR UPDATE;

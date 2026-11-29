@@ -2,6 +2,8 @@ package candidates
 
 import (
 	"context"
+	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -60,8 +62,58 @@ func MissingMandatory(mandatory []string, before *Profile, after Profile) apperr
 	return errs
 }
 
+// listWords are the fields picked from the company's Settings lists, kept as
+// their words: the field's API name, its list, and what the list is called.
+var listWords = []struct{ field, list, name string }{
+	{"specialization", "specialization", "Specialization"},
+	{"skills", "it_skill", "IT skills"},
+	{"certifications", "certification", "Professional certifications"},
+}
+
+// wordsOf are a profile's words in one of listWords' fields.
+func wordsOf(p *Profile, field string) []string {
+	if p == nil {
+		return nil
+	}
+	switch field {
+	case "specialization":
+		if p.Specialization != nil && *p.Specialization != "" {
+			return []string{*p.Specialization}
+		}
+		return nil
+	case "skills":
+		return p.Skills
+	}
+	return p.Certifications
+}
+
+// NotInLists are the words a change adds to fields picked from the company's
+// lists (lists: list -> key -> label) that are not in them, ignoring case,
+// per field. A word the candidate already had may stay (it may have been
+// removed from the list since), and hidden words are in the list. Pure:
+// unit tested.
+func NotInLists(lists map[string]map[string]string, before *Profile, after Profile) apperr.FieldErrors {
+	var errs apperr.FieldErrors
+	for _, f := range listWords {
+		known := map[string]bool{}
+		for key, label := range lists[f.list] {
+			known[strings.ToLower(key)], known[strings.ToLower(label)] = true, true
+		}
+		for _, w := range wordsOf(before, f.field) {
+			known[strings.ToLower(w)] = true
+		}
+		for _, w := range wordsOf(&after, f.field) {
+			if !known[strings.ToLower(w)] {
+				errs.Add(f.field, fmt.Sprintf("%q is not in your company's %s list (Settings)", w, f.name))
+				break
+			}
+		}
+	}
+	return errs
+}
+
 // checkFields applies the company's settings to a person's change: its
-// mandatory fields, and a source from its list.
+// mandatory fields, a source from its list, and words from its lists.
 func (s *Service) checkFields(ctx context.Context, tx pgx.Tx, before *Profile, after Profile) error {
 	if s.rules == nil {
 		return nil
@@ -79,6 +131,13 @@ func (s *Service) checkFields(ctx context.Context, tx pgx.Tx, before *Profile, a
 		if !ok {
 			errs.Add("source", "is not one of your company's sources (Settings)")
 		}
+	}
+	if s.labels != nil && len(NotInLists(nil, before, after)) > 0 { // read the lists only for words not already there
+		lists, err := s.labels.Labels(ctx, tx)
+		if err != nil {
+			return err
+		}
+		errs = append(errs, NotInLists(lists, before, after)...)
 	}
 	return errs.Err()
 }

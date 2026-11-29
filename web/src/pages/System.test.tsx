@@ -23,8 +23,8 @@ const status = (over: Partial<Schemas["SystemStatus"]> = {}): Schemas["SystemSta
   ...over,
 });
 
-const running = (name: "worker" | "ai-worker", version = "1.52.0"): Schemas["ServerProcess"] => ({
-  name, state: "running", version, startedAt: "2026-11-26T08:00:00Z", seenAt: new Date().toISOString(),
+const running = (name: "worker" | "ai-worker", version = "1.52.0", instance = `${name}-host/1`): Schemas["ServerProcess"] => ({
+  name, instance, state: "running", version, startedAt: "2026-11-26T08:00:00Z", seenAt: new Date().toISOString(),
 });
 const server = (over: Partial<Schemas["ServerChecks"]> = {}): Schemas["ServerChecks"] => ({
   version: "1.52.0", processes: [running("worker"), running("ai-worker")], files: null,
@@ -57,6 +57,28 @@ describe("System › server checks", () => {
     expect(panel.textContent).toContain("Runs 1.51.0, the rest of HyPlug 1.52.0: restart it after the update.");
     expect(panel.textContent).toContain("Files cannot be saved or opened: cannot write: permission denied");
     expect(screen.getByText(/The AI worker still runs version 1\.51\.0/, { selector: "li" })).toBeTruthy();
+  });
+
+  // From the review of 1.62.0: each replica shows on its own, a restarted one
+  // is not a problem, and one removed for good can be forgotten.
+  it("lists each worker instance and forgets one removed for good", async () => {
+    const stopped: Schemas["ServerProcess"] = { ...running("worker", "1.52.0", "host-b/20"), state: "stopped", seenAt: "2026-11-26T09:00:00Z" };
+    const replaced: Schemas["ServerProcess"] = { ...running("worker", "1.52.0", "host-a/10"), state: "replaced", seenAt: "2026-11-26T07:59:00Z" };
+    vi.spyOn(api, "GET").mockResolvedValue(ok(status({
+      heldEveryCompany: true, server: server({ processes: [replaced, stopped, running("worker", "1.52.0", "host-a/11"), running("ai-worker")] }),
+    })));
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(status({ heldEveryCompany: true, server: server() })));
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderWithClient(<System />);
+    const panel = await screen.findByRole("region", { name: "Server checks" });
+    expect(panel.textContent).toContain("Background worker (host-b/20)");
+    expect(panel.textContent).toContain("Replaced");
+    expect(panel.textContent).toContain("a restart): nothing to do");
+    expect(screen.queryByRole("button", { name: "Forget Background worker (host-a/11)" }), "a running one is never forgotten").toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Forget Background worker (host-b/20)" }));
+    await waitFor(() => {
+      expect(post).toHaveBeenCalledWith("/v1/settings/system/processes/forget", { body: { name: "worker", instance: "host-b/20" } });
+    });
   });
 
   it("is not shown to other companies", async () => {
@@ -125,8 +147,8 @@ describe("System", () => {
   // IMP-002: after a restore, what reaches people waits for someone.
   it("lists the jobs a restore held, to release or cancel, and says the alert emails wait", async () => {
     const held: Schemas["SystemStatus"]["held"] = [
-      { id: "job_h1", company: "Acme Recruitment", kind: "email.send", attempts: 0, createdAt: "2026-11-24T23:50:00Z", heldAt: "2026-11-25T03:00:00Z", runAfter: "2026-11-24T23:50:00Z" },
-      { id: "job_h2", company: "Borneo Talent", kind: "webhook.deliver", attempts: 1, createdAt: "2026-11-24T23:55:00Z", heldAt: "2026-11-25T03:00:00Z", runAfter: "2026-11-24T23:56:00Z" },
+      { id: "job_h1", company: "Acme Recruitment", kind: "email.send", recurring: false, attempts: 0, createdAt: "2026-11-24T23:50:00Z", heldAt: "2026-11-25T03:00:00Z", runAfter: "2026-11-24T23:50:00Z" },
+      { id: "job_h2", company: "Borneo Talent", kind: "webhook.deliver", recurring: false, attempts: 1, createdAt: "2026-11-24T23:55:00Z", heldAt: "2026-11-25T03:00:00Z", runAfter: "2026-11-24T23:56:00Z" },
     ];
     const restore = { everyCompany: true, backupName: "hiringplug-20261125-023050", restoredAt: "2026-11-25T03:00:00Z", fromAnotherServer: true, held: 2, resumed: false, releasedAt: null };
     vi.spyOn(api, "GET").mockResolvedValue(ok(status({ held, heldEveryCompany: true, restore })));
@@ -152,10 +174,35 @@ describe("System", () => {
     await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/settings/system/held", { body: { action: "release" } }); });
   });
 
+  // From the review of 1.62.0: a staging copy restored from production kept
+  // syncing production's mailboxes after its held sync was cancelled.
+  it("skips or stops a held repeating job", async () => {
+    const held: Schemas["SystemStatus"]["held"] = [
+      { id: "job_s1", company: null, kind: "email.outlook_sync", recurring: true, attempts: 0, createdAt: "2026-11-24T23:50:00Z", heldAt: "2026-11-25T03:00:00Z", runAfter: "2026-11-24T23:50:00Z" },
+      { id: "job_s2", company: null, kind: "calendar.refresh", recurring: true, attempts: 0, createdAt: "2026-11-24T23:51:00Z", heldAt: "2026-11-25T03:00:00Z", runAfter: "2026-11-24T23:51:00Z" },
+    ];
+    const restore = { everyCompany: false, backupName: null, restoredAt: "2026-11-25T03:00:00Z", fromAnotherServer: null, held: 2, resumed: false, releasedAt: null };
+    vi.spyOn(api, "GET").mockResolvedValue(ok(status({ held, restore })));
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(status({ held, restore })));
+    renderWithClient(<System />);
+    const section = await screen.findByRole("region", { name: "Held after the restore" });
+    expect(section.textContent).toContain("no more runs until the person reconnects");
+    expect(screen.queryByRole("button", { name: "Cancel" }), "a repeating job is skipped or stopped").toBeNull();
+    const [skip] = screen.getAllByRole("button", { name: "Skip this run" });
+    if (skip) fireEvent.click(skip);
+    await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/settings/system/jobs/{jobId}/cancel", { params: { path: { jobId: "job_s1" } } }); });
+    const stops = screen.getAllByRole("button", { name: "Stop" });
+    const second = stops[1];
+    if (second) fireEvent.click(second);
+    await waitFor(() => {
+      expect(post).toHaveBeenCalledWith("/v1/settings/system/jobs/{jobId}/cancel", { params: { path: { jobId: "job_s2" }, query: { stop: true } } });
+    });
+  });
+
   // Other companies on the server: only that some of theirs are held, and how many.
   it("tells another company only about its own held jobs", async () => {
     const held: Schemas["SystemStatus"]["held"] = [
-      { id: "job_h1", company: null, kind: "email.send", attempts: 0, createdAt: "2026-11-24T23:50:00Z", heldAt: "2026-11-25T03:00:00Z", runAfter: "2026-11-24T23:50:00Z" },
+      { id: "job_h1", company: null, kind: "email.send", recurring: false, attempts: 0, createdAt: "2026-11-24T23:50:00Z", heldAt: "2026-11-25T03:00:00Z", runAfter: "2026-11-24T23:50:00Z" },
     ];
     const restore = { everyCompany: false, backupName: null, restoredAt: "2026-11-25T03:00:00Z", fromAnotherServer: null, held: 1, resumed: false, releasedAt: null };
     vi.spyOn(api, "GET").mockResolvedValue(ok(status({ held, restore })));

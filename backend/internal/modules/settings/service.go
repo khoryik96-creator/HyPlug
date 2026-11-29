@@ -2,12 +2,16 @@ package settings
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"slices"
+	"strconv"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/settings/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
@@ -24,6 +28,7 @@ type Service struct {
 	backups    BackupSetup
 	paidOff    bool // HP_AI_PAID=off
 	server     ServerSetup
+	checks     checksCache // the slow server checks, kept a little while
 }
 
 // Settings is every dropdown and every field's mandatory choice.
@@ -83,15 +88,25 @@ func (s *Service) Get(ctx context.Context, p authz.Principal) (Settings, error) 
 	return out, err
 }
 
+// ListSave is a save of one dropdown: its options, and what the editor
+// loaded (both optional): a list changed since is not overwritten.
+type ListSave struct {
+	Options []OptionInput
+	BasedOn []string // the keys the editor loaded
+	Version string   // the list's version the editor loaded (ListVersion)
+	// ConfirmRenames: the renames on candidates were shown and confirmed.
+	ConfirmRenames bool
+}
+
 // PutList replaces one dropdown's options. A word renamed in the
 // specialization, IT skills or certifications list (sent with its old word as
-// its key) is renamed on the candidates who have it too. basedOn, when given,
-// are the keys the editor loaded: a list changed since is not overwritten.
-func (s *Service) PutList(ctx context.Context, p authz.Principal, name string, in []OptionInput, basedOn []string) (List, error) {
+// its key) is renamed on the candidates who have it too, once confirmed:
+// until then the save changes nothing and says how many it would change.
+func (s *Service) PutList(ctx context.Context, p authz.Principal, name string, in ListSave) (List, error) {
 	if name == "industry" {
 		return List{}, invalidIndustryList()
 	}
-	options, err := CheckList(name, in)
+	options, err := CheckList(name, in.Options)
 	if err != nil {
 		return List{}, err
 	}
@@ -99,14 +114,17 @@ func (s *Service) PutList(ctx context.Context, p authz.Principal, name string, i
 	var renames []Rename
 	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
+		if err := q.LockFieldList(ctx, name); err != nil { // a second save waits, then sees the first
+			return err
+		}
 		before, err := listIn(ctx, q, name)
 		if err != nil {
 			return err
 		}
-		if basedOn != nil && !sameKeys(before.Options, basedOn) {
+		if in.BasedOn != nil && !sameKeys(before.Options, in.BasedOn) || in.Version != "" && in.Version != ListVersion(before) {
 			return apperr.StaleVersion("list")
 		}
-		renames, err = Renames(name, in, before.Options)
+		renames, err = Renames(name, in.Options, before.Options)
 		if err != nil {
 			return err
 		}
@@ -125,9 +143,15 @@ func (s *Service) PutList(ctx context.Context, p authz.Principal, name string, i
 			return err
 		}
 		changes := map[string]any{"options": len(options)}
-		if renamed, err := s.carryOver(ctx, tx, name, renames); err != nil {
+		renamed, err := s.carryOver(ctx, tx, name, renames)
+		if err != nil {
 			return err
-		} else if len(renamed) > 0 {
+		}
+		if !in.ConfirmRenames && reachesRecords(renamed) { // rolled back: nothing is saved
+			return apperr.New(api.ErrorCodeSETTINGSRENAMENOTCONFIRMED,
+				"This save renames words on candidates: confirm it to go ahead.").WithDetail("renamed", renamed)
+		}
+		if len(renamed) > 0 {
 			changes["renamed"] = renamed
 		}
 		if err := audit.Record(ctx, tx, audit.Entry{
@@ -142,6 +166,24 @@ func (s *Service) PutList(ctx context.Context, p authz.Principal, name string, i
 		s.renamer.RenamesSaved() // what was remembered of the old words, now committed
 	}
 	return out, err
+}
+
+// reachesRecords is whether any rename changed a record.
+func reachesRecords(renamed []map[string]any) bool {
+	return slices.ContainsFunc(renamed, func(r map[string]any) bool { n, _ := r["records"].(int); return n > 0 })
+}
+
+// ListVersion changes whenever a list does: an option added, removed,
+// renamed, reordered, hidden, recoloured or given another hint.
+func ListVersion(l List) string {
+	h := sha256.New()
+	for _, o := range l.Options {
+		// Each part's length first, so no two lists read the same.
+		for _, part := range []string{o.Key, o.Label, o.Hint, o.Color, strconv.FormatBool(o.Hidden)} {
+			_, _ = fmt.Fprintf(h, "%d:%s;", len(part), part)
+		}
+	}
+	return hex.EncodeToString(h.Sum(nil))[:16]
 }
 
 // sameKeys is whether a list has exactly these keys (in any order).
@@ -172,19 +214,21 @@ func listIn(ctx context.Context, q *store.Queries, name string) (List, error) {
 	return List{}, err
 }
 
-// carryOver renames the words on the records holding them, and says what was
-// renamed and on how many.
+// carryOver renames the words on the records holding them and in everyone's
+// favourites, and says what was renamed, on how many records (over the whole
+// company, whoever the saver's role may see) and in how many people's
+// favourites.
 func (s *Service) carryOver(ctx context.Context, tx pgx.Tx, name string, renames []Rename) ([]map[string]any, error) {
 	if s.renamer == nil {
 		return nil, nil
 	}
 	out := make([]map[string]any, 0, len(renames))
 	for _, r := range renames {
-		n, err := s.renamer.RenameOption(ctx, tx, name, r.From, r.To)
+		records, favourites, err := s.renamer.RenameOption(ctx, tx, name, r.From, r.To)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, map[string]any{"from": r.From, "to": r.To, "records": n})
+		out = append(out, map[string]any{"from": r.From, "to": r.To, "records": records, "favourites": favourites})
 	}
 	return out, nil
 }

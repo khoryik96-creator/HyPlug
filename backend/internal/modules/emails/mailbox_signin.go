@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/emails/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
@@ -50,12 +51,15 @@ const (
 	SignInConnected = "connected" // a mailbox connected where there was none
 	SignInRefreshed = "refreshed" // the same Outlook mailbox, its tokens renewed
 	SignInLeft      = "left"      // another mailbox stays connected; nothing changed
-	SignInSkipped   = "skipped"   // another app, or mail not granted: nothing changed
+	SignInSkipped   = "skipped"   // another app, mail not granted, or they may not send email: nothing changed
 )
 
 // ConnectFromSignIn connects (or refreshes) the person's Outlook mailbox with
 // the Outlook part of their Microsoft sign-in, and says what it did.
 func (m *Module) ConnectFromSignIn(ctx context.Context, p authz.Principal, g SignInGrant) (string, error) {
+	if !p.Can(api.PermissionEmailsSend) { // they would not use it (nor could they keep it): nothing asked of Microsoft
+		return SignInSkipped, nil
+	}
 	s := m.service
 	app, err := s.appIn(ctx, p, ProviderMicrosoft)
 	if err != nil {

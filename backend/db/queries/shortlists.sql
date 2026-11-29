@@ -6,8 +6,8 @@ VALUES (app_current_tenant(), @token_hash, @job_id, sqlc.narg(message), @expires
 RETURNING *;
 
 -- name: InsertShortlistCandidate :one
-INSERT INTO client_shortlist_candidate (tenant_id, shortlist_id, position, application_id, candidate_id, document_id, blind, label, note)
-VALUES (app_current_tenant(), @shortlist_id, @position, @application_id, @candidate_id, @document_id, @blind, @label, sqlc.narg(note))
+INSERT INTO client_shortlist_candidate (tenant_id, shortlist_id, position, application_id, candidate_id, document_id, blind, label, note, note_has_salary)
+VALUES (app_current_tenant(), @shortlist_id, @position, @application_id, @candidate_id, @document_id, @blind, @label, sqlc.narg(note), @note_has_salary)
 RETURNING *;
 
 -- name: GetShortlist :one
@@ -64,4 +64,12 @@ UPDATE client_shortlist_candidate SET candidate_id = @to_id WHERE candidate_id =
 SELECT c.id, c.application_id, s.job_id, c.decision::text AS decision, coalesce(c.comment, '')::text AS comment, c.answered_at::timestamptz AS answered_at
 FROM client_shortlist_candidate c JOIN client_shortlist s ON s.id = c.shortlist_id
 WHERE s.created_by = @user_id AND c.answered_at >= @since
+ORDER BY c.answered_at DESC LIMIT 100;
+
+-- The client's answers since then on links about some jobs made by others
+-- (those whose maker is no longer on the team: the job's owner hears instead).
+-- name: AnswersOnJobLinks :many
+SELECT c.id, c.application_id, s.job_id, s.created_by, c.decision::text AS decision, coalesce(c.comment, '')::text AS comment, c.answered_at::timestamptz AS answered_at
+FROM client_shortlist_candidate c JOIN client_shortlist s ON s.id = c.shortlist_id
+WHERE s.job_id = ANY (@job_ids::text[]) AND s.created_by <> @user_id AND c.answered_at >= @since
 ORDER BY c.answered_at DESC LIMIT 100;

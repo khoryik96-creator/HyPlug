@@ -28,6 +28,7 @@ export function testMe(permissions: Permission[]): Me {
     hasPassword: true,
     microsoftSignIn: false,
     microsoftLinked: false,
+    timeZone: "Asia/Kuala_Lumpur",
   };
 }
 
@@ -76,7 +77,7 @@ export function sentBody(mock: { mock: { calls: unknown[][] } }, call = 0): unkn
 /** The settings a company starts with (GET /v1/settings/fields), optionally with mandatory fields. */
 export function testFieldSettings(mandatory: { form: "candidate" | "job"; field: string }[] = []): never {
   const list = (name: string, label: string, kind: "open" | "fixed", pairs: [string, string, string?][], hints = false) =>
-    ({ name, label, kind, hints, options: pairs.map(([key, l, hint]) => ({ key, label: l, hint: hint ?? null, hidden: false, builtIn: true })) });
+    ({ name, label, kind, hints, version: `${name}-v1`, options: pairs.map(([key, l, hint]) => ({ key, label: l, hint: hint ?? null, hidden: false, builtIn: true })) });
   return {
     lists: [
       list("candidate_source", "Candidate source", "open", [["jobstreet", "JobStreet"], ["linkedin", "LinkedIn"], ["referral", "Referral"], ["careers_page", "Careers page"], ["direct", "Direct"], ["other", "Other"]]),

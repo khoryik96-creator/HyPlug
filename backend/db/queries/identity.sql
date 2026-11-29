@@ -167,7 +167,7 @@ SELECT EXISTS (SELECT 1 FROM revoked_session WHERE id = @id);
 
 -- The signed-in person's own settings (none until they change one).
 -- name: GetPreferences :one
-SELECT candidate_columns, dashboard_blocks, favourites, guide_dismissed FROM user_preference WHERE user_id = app_current_user();
+SELECT candidate_columns, dashboard_blocks, favourites, favourites_version, guide_dismissed FROM user_preference WHERE user_id = app_current_user();
 
 -- name: SetCandidateColumns :exec
 INSERT INTO user_preference (tenant_id, user_id, candidate_columns)
@@ -180,10 +180,15 @@ INSERT INTO user_preference (tenant_id, user_id, dashboard_blocks)
 VALUES (app_current_tenant(), app_current_user(), sqlc.narg(dashboard_blocks)::text[])
 ON CONFLICT (tenant_id, user_id) DO UPDATE SET dashboard_blocks = EXCLUDED.dashboard_blocks, updated_at = now();
 
--- name: SetFavourites :exec
-INSERT INTO user_preference (tenant_id, user_id, favourites)
-VALUES (app_current_tenant(), app_current_user(), @favourites::jsonb)
-ON CONFLICT (tenant_id, user_id) DO UPDATE SET favourites = EXCLUDED.favourites, updated_at = now();
+-- Saving favourites gives them a new version. With expected_version, only
+-- over that version: no row back means they changed since (stale).
+-- name: SetFavourites :many
+INSERT INTO user_preference (tenant_id, user_id, favourites, favourites_version)
+VALUES (app_current_tenant(), app_current_user(), @favourites::jsonb, 1)
+ON CONFLICT (tenant_id, user_id) DO UPDATE SET favourites = EXCLUDED.favourites,
+  favourites_version = user_preference.favourites_version + 1, updated_at = now()
+WHERE sqlc.narg(expected_version)::integer IS NULL OR user_preference.favourites_version = sqlc.narg(expected_version)::integer
+RETURNING favourites_version;
 
 -- The dashboard's getting-started checklist hidden (or shown again).
 -- name: SetGuideDismissed :exec
@@ -333,11 +338,13 @@ DELETE FROM user_microsoft WHERE user_id = @user_id AND linked_by = 'sign_in' RE
 SELECT user_id FROM user_microsoft WHERE ms_tenant_id = @ms_tenant_id AND ms_object_id = @ms_object_id;
 
 -- A link, held until the transaction ends (using it, or seeing it used,
--- waits for whoever holds it): whose, what for, and whether it still works.
+-- waits for whoever holds it): whose, what for, whether it still works, and
+-- how an invitation went (delivered_via; '' when not recorded).
 -- FOR NO KEY UPDATE, not FOR UPDATE: a sign-in started from the link (its
 -- microsoft_sign_in_flow names it) does not wait.
 -- name: HoldLink :one
-SELECT user_id, kind, (used_at IS NULL AND expires_at > now())::boolean AS valid FROM user_link WHERE id = @id FOR NO KEY UPDATE;
+SELECT user_id, kind, (used_at IS NULL AND expires_at > now())::boolean AS valid, coalesce(delivered_via, '')::text AS delivered_via
+FROM user_link WHERE id = @id FOR NO KEY UPDATE;
 
 -- Holds the person's row (role, password, whether they may be linked by
 -- address) until the transaction ends: a change to it waits, and so does
@@ -401,9 +408,11 @@ FROM app_user u;
 -- name: HasPassword :one
 SELECT (password_hash IS NOT NULL)::boolean AS has_password FROM app_user WHERE id = @id;
 
--- The email an invitation link was sent in (the link just made: the newest unused one).
+-- The email an invitation link was sent in, and how it went (the link just
+-- made: the newest unused one).
 -- name: SetInviteEmail :exec
-UPDATE user_link SET email_id = @email_id WHERE user_id = @user_id AND kind = 'invite' AND used_at IS NULL;
+UPDATE user_link SET email_id = @email_id, delivered_via = @delivered_via
+WHERE user_id = @user_id AND kind = 'invite' AND used_at IS NULL;
 
 -- Each invited person's latest invitation email.
 -- name: InviteEmails :many
@@ -418,9 +427,10 @@ ORDER BY l.user_id, l.created_at DESC;
 SELECT app_rename_favourite(@kind::text, @from_word::text, @to_word::text)::integer AS changed;
 
 -- Named roles (owners): roles of the company's own, each built on an
--- editable role, with their own access.
+-- editable role, with their own access. Its people are everyone given it,
+-- deactivated people too (it is not removed while anyone has it).
 -- name: ListNamedRoles :many
-SELECT r.*, (SELECT count(*) FROM app_user u WHERE u.named_role_id = r.id AND (u.active OR u.invited))::integer AS member_count
+SELECT r.*, (SELECT count(*) FROM app_user u WHERE u.named_role_id = r.id)::integer AS member_count
 FROM named_role r ORDER BY lower(r.name) LIMIT 200;
 
 -- name: GetNamedRole :one
@@ -439,8 +449,13 @@ SET name = @name, permissions = @permissions, known_permissions = @known_permiss
 WHERE id = @id AND version = @version
 RETURNING *;
 
+-- name: NamedRoleMemberCount :one
+SELECT count(*)::integer FROM app_user WHERE named_role_id = @id;
+
+-- The first people given a named role, deactivated ones marked so.
 -- name: NamedRoleUsers :many
-SELECT name FROM app_user WHERE named_role_id = @id ORDER BY lower(name) LIMIT 20;
+SELECT (name || CASE WHEN NOT active AND NOT invited THEN ' (deactivated)' ELSE '' END)::text AS name
+FROM app_user WHERE named_role_id = @id ORDER BY lower(name) LIMIT 20;
 
 -- name: DeleteNamedRole :execrows
 DELETE FROM named_role r WHERE r.id = @id AND NOT EXISTS (SELECT 1 FROM app_user u WHERE u.named_role_id = r.id);

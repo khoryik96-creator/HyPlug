@@ -10,7 +10,7 @@ import { useSyncExternalStore } from "react";
 import { api, type Schemas, throwFor, unwrap } from "../../api/client";
 import { fetchFile, outlookAttachmentFilePath } from "../../api/files";
 import { cvImportsKey } from "../../api/keys";
-import { getToken } from "../../auth";
+import { getToken, signInChangedSince } from "../../auth";
 
 type ItemStatus = Schemas["CvImportItemStatus"];
 
@@ -121,11 +121,11 @@ export async function importOutlookCv(client: QueryClient, { userId, messageId, 
   sending.add(keyOf(entry));
   try {
     const blob = await fetchFile(outlookAttachmentFilePath(messageId, attachmentId), "application/octet-stream");
-    if (getToken() !== token) throw new Error("Your sign-in changed. Open the message again to import this CV.");
+    if (signInChangedSince(token)) throw new Error("Your sign-in changed. Open the message again to import this CV.");
     const imp = unwrap(await api.POST("/v1/cv-imports", { body: { source } }));
     const body = new FormData();
     body.append("file", new File([blob], fileName, { type: blob.type }));
-    const res = await fetch(`/v1/cv-imports/${encodeURIComponent(imp.id)}/files`, { method: "POST", body, headers: { Authorization: `Bearer ${token ?? ""}` } });
+    const res = await fetch(`/v1/cv-imports/${encodeURIComponent(imp.id)}/files`, { method: "POST", body, headers: { Authorization: `Bearer ${getToken() ?? ""}` } }); // the newest token: a renewal may have replaced the first
     if (!res.ok) await throwFor(res);
     const item = (await res.json()) as Schemas["CvImportItem"];
     update(userId, messageId, attachmentId, {

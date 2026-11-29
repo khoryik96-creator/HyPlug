@@ -68,3 +68,13 @@ func TestPasswordsWhenTheCompanyRequiresMicrosoft(t *testing.T) {
 	assert.Equal(t, "required", MicrosoftLinkState(true, true, "recruiter"))
 	assert.Equal(t, "available", MicrosoftLinkState(true, true, "owner"))
 }
+
+func TestAMailboxInvitationNeedsTheAddressInvited(t *testing.T) {
+	addresses := []string{"pat@agency.test", "p.lee@agency.test"}
+	assert.True(t, InvitationAddressMatches("mailbox", "Pat@Agency.test ", addresses), "its sign-in name or verified email")
+	assert.False(t, InvitationAddressMatches("mailbox", "sam@agency.test", addresses), "another address")
+	assert.False(t, InvitationAddressMatches("mailbox", "pat@agency.test", nil), "no verified address (a guest)")
+	for _, via := range []string{"server", "test_inbox", "none", ""} {
+		assert.True(t, InvitationAddressMatches(via, "sam@agency.test", addresses), "%q: any account of the organisation", via)
+	}
+}

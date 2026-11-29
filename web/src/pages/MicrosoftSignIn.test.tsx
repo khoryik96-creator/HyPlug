@@ -228,3 +228,7 @@ it("tells an owner, or someone whose account was unlinked, how to connect it on 
   expect(REFUSED.connect_first).toContain("ask an owner to send you a link");
   expect(Object.keys(REFUSED)).toEqual(expect.arrayContaining(["linked_elsewhere", "already_connected"]));
 });
+
+it("tells someone an invitation from the inviter's mailbox is for the address it was sent to", () => {
+  expect(REFUSED.other_address).toContain("the address it was sent to");
+});

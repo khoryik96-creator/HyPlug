@@ -159,7 +159,7 @@ func TestAnInvitedOwnerAcceptsWithMicrosoft(t *testing.T) {
 
 	flow, _ := f.start(map[string]any{"company": f.me(owner).Tenant.CareersSlug})
 	msRefused(t, f.signInAs(flow, pat.claims(flow)), "connect_first") // not through the invitation
-	flow, _ = f.start(map[string]any{"invite": inv.Link[strings.LastIndex(inv.Link, "/")+1:]})
+	flow, _ = f.start(map[string]any{"invite": (*inv.Link)[strings.LastIndex(*inv.Link, "/")+1:]})
 	assert.Equal(t, inv.Member.Id, f.me(session(t, f.signInAs(flow, pat.claims(flow)))).User.Id)
 	assert.Equal(t, []string{`{"by": "invitation", "organisationId": "` + org + `"}`}, audited(t, tenant.ID, "user.microsoft_linked"))
 }

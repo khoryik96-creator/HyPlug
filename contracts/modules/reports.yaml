@@ -237,7 +237,10 @@ components:
         fellThrough: { type: integer }
         fees:
           type: array
-          description: Fees of the placements that stand, per currency (empty when fees are hidden).
+          description: >
+            Fees of the placements that stand, per currency (empty when fees
+            are hidden). Without reports.team:read, only the fees of the
+            placements credited to you: others' rows have none.
           items: { $ref: '#/components/schemas/MoneyTotal' }
     MoneyTotal:
       type: object
@@ -288,10 +291,10 @@ components:
       type: object
       required: [from, to, entered, reached, percent]
       properties:
-        from: { type: string, description: The category (StageCategory.key) candidates were moved into in the range. }
-        to: { type: string, description: The next category; reached counts those who got to it or further by now. }
-        entered: { type: integer }
-        reached: { type: integer }
+        from: { type: string, description: "The category (StageCategory.key) applications (a candidate on a job) were moved into in the range." }
+        to: { type: string, description: The next category; reached counts those applications that got to it or further by now. }
+        entered: { type: integer, description: "Applications moved into from in the range (a candidate on two jobs counts twice)." }
+        reached: { type: integer, description: "Of them, those that got to the next category or further by now." }
         percent: { type: integer, nullable: true, description: Rounded; null when none entered. }
     PerformanceDays:
       type: object
@@ -318,9 +321,9 @@ components:
         total: { $ref: '#/components/schemas/PerformanceRow' }
         conversions:
           type: array
-          description: "For each stage category after the first, in the company's order: of the candidates moved into the one before it in the range, how many went on."
+          description: "For each stage category after the first, in the company's order: of the applications moved into the one before it in the range, how many went on."
           items: { $ref: '#/components/schemas/PerformanceConversion' }
-        daysToFirstCv: { allOf: [{ $ref: '#/components/schemas/PerformanceDays' }], description: "From a job being opened to its first CV sent, for jobs whose first CV was sent in the range (the chosen people's jobs)." }
+        daysToFirstCv: { allOf: [{ $ref: '#/components/schemas/PerformanceDays' }], description: "From a job being opened to its first CV sent (its first move to submitted, or its first email with a candidate's CV sent from that candidate on the job, whichever came first), for jobs whose first CV was sent in the range (the chosen people's jobs)." }
         daysToFill: { allOf: [{ $ref: '#/components/schemas/PerformanceDays' }], description: "From a job being opened to its first placement, for jobs first placed in the range (the chosen people's jobs)." }
         feesHidden: { type: boolean, description: "Fees are left out (placements.fees:read is needed)." }
     ActivityPeriod:

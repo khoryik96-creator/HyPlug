@@ -30,6 +30,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/shortlists/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/ratelimit"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/salaryview"
 )
 
 // Job is the job a link is about (jobs and contacts modules).
@@ -119,6 +120,10 @@ func New(pool *pgxpool.Pool, deps Deps, publicURL string, timeZone *time.Locatio
 	return &Module{service: svc, HTTP: &HTTP{svc: svc}}
 }
 
+// RecordSalaryViewsWith counts a link sent with a salary in a note
+// (salaryview.ClientLink).
+func (m *Module) RecordSalaryViewsWith(r salaryview.Recorder) { m.service.salaryViews = r }
+
 // OnApplications says which of some applications are on a client link, in
 // the caller's transaction: merging candidates keeps those, so the client's
 // answer still moves the candidate.
@@ -152,6 +157,21 @@ func (m *Module) AnswersBy(ctx context.Context, tx pgx.Tx, userID string, since 
 	out := make([]Answer, len(rows))
 	for i, r := range rows {
 		out[i] = Answer{ID: r.ID, ApplicationID: r.ApplicationID, JobID: r.JobID, Approved: r.Decision == "approved", Comment: r.Comment, At: r.AnsweredAt}
+	}
+	return out, err
+}
+
+// AnswersOnJobsBy is the client's answers since then on links about jobIDs
+// made by others than userID, by who made each (newest first), in the
+// caller's transaction: the job's owner hears those whose maker left.
+func (m *Module) AnswersOnJobsBy(ctx context.Context, tx pgx.Tx, jobIDs []string, userID string, since time.Time) (map[string][]Answer, error) {
+	if len(jobIDs) == 0 {
+		return map[string][]Answer{}, nil
+	}
+	rows, err := store.New(tx).AnswersOnJobLinks(ctx, store.AnswersOnJobLinksParams{JobIds: jobIDs, UserID: userID, Since: &since})
+	out := map[string][]Answer{}
+	for _, r := range rows {
+		out[r.CreatedBy] = append(out[r.CreatedBy], Answer{ID: r.ID, ApplicationID: r.ApplicationID, JobID: r.JobID, Approved: r.Decision == "approved", Comment: r.Comment, At: r.AnsweredAt})
 	}
 	return out, err
 }

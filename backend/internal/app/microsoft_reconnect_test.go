@@ -134,7 +134,7 @@ func TestAnInvitationLinksWhateverTheAddress(t *testing.T) {
 	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
 	var inv api.Invitation
 	res.JSON(&inv)
-	invite := regexp.MustCompile(`[0-9a-f]{64}$`).FindString(inv.Link)
+	invite := regexp.MustCompile(`[0-9a-f]{64}$`).FindString(*inv.Link)
 
 	flow, _ := f.start(map[string]any{"invite": invite})
 	token := session(t, f.signInAs(flow, newAccount(org, "p.smith."+tenant.ID+"@contoso.test").claims(flow)))
@@ -255,6 +255,16 @@ func TestReconnectLinksEndWhenThingsChange(t *testing.T) {
 	assert.Equal(t, http.StatusGone, works(link), "made an owner")
 	role("recruiter")
 
+	junior := f.a.namedRole(owner.Token, "Junior recruiter", "recruiter", nil)
+	link = f.reconnectLink(owner.Token, recruiter.ID)
+	res := f.a.request(http.MethodPatch, "/v1/team/"+recruiter.ID, owner.Token, map[string]any{"namedRoleId": junior.Id})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	assert.Equal(t, http.StatusGone, works(link), "given a named role (the same base role)")
+	link = f.reconnectLink(owner.Token, recruiter.ID)
+	res = f.a.request(http.MethodPatch, "/v1/team/"+recruiter.ID, owner.Token, map[string]any{"namedRoleId": nil})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	assert.Equal(t, http.StatusGone, works(link), "its named role taken away")
+
 	link = f.reconnectLink(owner.Token, recruiter.ID)
 	_, me := f.a.signIn(map[string]any{"email": sam.email, "password": testPassword})
 	require.Equal(t, http.StatusNoContent, f.connect(me, sam.claims, map[string]any{"password": testPassword}).Status)
@@ -268,7 +278,7 @@ func TestReconnectLinksEndWhenThingsChange(t *testing.T) {
 	assert.Equal(t, http.StatusGone, works(link), "deactivated (even if reactivated since)")
 
 	link = f.reconnectLink(owner.Token, recruiter.ID)
-	res := f.a.request(http.MethodPut, "/v1/agency/microsoft-sign-in", owner.Token, map[string]any{"enabled": false, "organisationId": org, "required": false})
+	res = f.a.request(http.MethodPut, "/v1/agency/microsoft-sign-in", owner.Token, map[string]any{"enabled": false, "organisationId": org, "required": false})
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 	f.enable(owner.Token, org, false)
 	assert.Equal(t, http.StatusGone, works(link), "Microsoft sign-in turned off (even if on again since)")

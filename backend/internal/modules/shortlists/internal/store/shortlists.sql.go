@@ -13,7 +13,7 @@ import (
 const answerShortlistCandidate = `-- name: AnswerShortlistCandidate :one
 UPDATE client_shortlist_candidate SET decision = $1, comment = $2, answered_at = now()
 WHERE id = $3 AND decision IS NULL
-RETURNING id, tenant_id, shortlist_id, position, application_id, candidate_id, document_id, blind, label, note, decision, comment, answered_at
+RETURNING id, tenant_id, shortlist_id, position, application_id, candidate_id, document_id, blind, label, note, decision, comment, answered_at, note_has_salary
 `
 
 type AnswerShortlistCandidateParams struct {
@@ -39,8 +39,62 @@ func (q *Queries) AnswerShortlistCandidate(ctx context.Context, arg AnswerShortl
 		&i.Decision,
 		&i.Comment,
 		&i.AnsweredAt,
+		&i.NoteHasSalary,
 	)
 	return i, err
+}
+
+const answersOnJobLinks = `-- name: AnswersOnJobLinks :many
+SELECT c.id, c.application_id, s.job_id, s.created_by, c.decision::text AS decision, coalesce(c.comment, '')::text AS comment, c.answered_at::timestamptz AS answered_at
+FROM client_shortlist_candidate c JOIN client_shortlist s ON s.id = c.shortlist_id
+WHERE s.job_id = ANY ($1::text[]) AND s.created_by <> $2 AND c.answered_at >= $3
+ORDER BY c.answered_at DESC LIMIT 100
+`
+
+type AnswersOnJobLinksParams struct {
+	JobIds []string
+	UserID string
+	Since  *time.Time
+}
+
+type AnswersOnJobLinksRow struct {
+	ID            string
+	ApplicationID string
+	JobID         string
+	CreatedBy     string
+	Decision      string
+	Comment       string
+	AnsweredAt    time.Time
+}
+
+// The client's answers since then on links about some jobs made by others
+// (those whose maker is no longer on the team: the job's owner hears instead).
+func (q *Queries) AnswersOnJobLinks(ctx context.Context, arg AnswersOnJobLinksParams) ([]AnswersOnJobLinksRow, error) {
+	rows, err := q.db.Query(ctx, answersOnJobLinks, arg.JobIds, arg.UserID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AnswersOnJobLinksRow
+	for rows.Next() {
+		var i AnswersOnJobLinksRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ApplicationID,
+			&i.JobID,
+			&i.CreatedBy,
+			&i.Decision,
+			&i.Comment,
+			&i.AnsweredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const answersOnLinksBy = `-- name: AnswersOnLinksBy :many
@@ -186,9 +240,9 @@ func (q *Queries) InsertShortlist(ctx context.Context, arg InsertShortlistParams
 }
 
 const insertShortlistCandidate = `-- name: InsertShortlistCandidate :one
-INSERT INTO client_shortlist_candidate (tenant_id, shortlist_id, position, application_id, candidate_id, document_id, blind, label, note)
-VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)
-RETURNING id, tenant_id, shortlist_id, position, application_id, candidate_id, document_id, blind, label, note, decision, comment, answered_at
+INSERT INTO client_shortlist_candidate (tenant_id, shortlist_id, position, application_id, candidate_id, document_id, blind, label, note, note_has_salary)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)
+RETURNING id, tenant_id, shortlist_id, position, application_id, candidate_id, document_id, blind, label, note, decision, comment, answered_at, note_has_salary
 `
 
 type InsertShortlistCandidateParams struct {
@@ -200,6 +254,7 @@ type InsertShortlistCandidateParams struct {
 	Blind         bool
 	Label         string
 	Note          *string
+	NoteHasSalary bool
 }
 
 func (q *Queries) InsertShortlistCandidate(ctx context.Context, arg InsertShortlistCandidateParams) (ClientShortlistCandidate, error) {
@@ -212,6 +267,7 @@ func (q *Queries) InsertShortlistCandidate(ctx context.Context, arg InsertShortl
 		arg.Blind,
 		arg.Label,
 		arg.Note,
+		arg.NoteHasSalary,
 	)
 	var i ClientShortlistCandidate
 	err := row.Scan(
@@ -228,6 +284,7 @@ func (q *Queries) InsertShortlistCandidate(ctx context.Context, arg InsertShortl
 		&i.Decision,
 		&i.Comment,
 		&i.AnsweredAt,
+		&i.NoteHasSalary,
 	)
 	return i, err
 }
@@ -321,7 +378,7 @@ func (q *Queries) LockShortlistByToken(ctx context.Context, tokenHash string) (C
 }
 
 const lockShortlistCandidate = `-- name: LockShortlistCandidate :one
-SELECT id, tenant_id, shortlist_id, position, application_id, candidate_id, document_id, blind, label, note, decision, comment, answered_at FROM client_shortlist_candidate WHERE id = $1 AND shortlist_id = $2 FOR UPDATE
+SELECT id, tenant_id, shortlist_id, position, application_id, candidate_id, document_id, blind, label, note, decision, comment, answered_at, note_has_salary FROM client_shortlist_candidate WHERE id = $1 AND shortlist_id = $2 FOR UPDATE
 `
 
 type LockShortlistCandidateParams struct {
@@ -346,6 +403,7 @@ func (q *Queries) LockShortlistCandidate(ctx context.Context, arg LockShortlistC
 		&i.Decision,
 		&i.Comment,
 		&i.AnsweredAt,
+		&i.NoteHasSalary,
 	)
 	return i, err
 }
@@ -432,7 +490,7 @@ func (q *Queries) ShortlistByToken(ctx context.Context, tokenHash string) (Clien
 }
 
 const shortlistCandidates = `-- name: ShortlistCandidates :many
-SELECT id, tenant_id, shortlist_id, position, application_id, candidate_id, document_id, blind, label, note, decision, comment, answered_at FROM client_shortlist_candidate WHERE shortlist_id = ANY ($1::text[]) ORDER BY shortlist_id, position
+SELECT id, tenant_id, shortlist_id, position, application_id, candidate_id, document_id, blind, label, note, decision, comment, answered_at, note_has_salary FROM client_shortlist_candidate WHERE shortlist_id = ANY ($1::text[]) ORDER BY shortlist_id, position
 `
 
 func (q *Queries) ShortlistCandidates(ctx context.Context, shortlistIds []string) ([]ClientShortlistCandidate, error) {
@@ -458,6 +516,7 @@ func (q *Queries) ShortlistCandidates(ctx context.Context, shortlistIds []string
 			&i.Decision,
 			&i.Comment,
 			&i.AnsweredAt,
+			&i.NoteHasSalary,
 		); err != nil {
 			return nil, err
 		}

@@ -20,15 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Code review of 1.47.1 to 1.62.0, and its fixes
+### Accessibility and visual checks, then faster backend tests
 - Who: Claude (account A), session "Hiring Plug", at the owner's request
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: whatever the review finds across 1.47.1–1.62.0 (named roles, Microsoft sign-in with Outlook, invitations' mailbox, AI limits, server checks, stale records, stage categories, targets and reports, Settings lists, Apollo, Outlook Mail)
+- Touches: the browser tests (web/e2e, CI), then the Go test set-up (backend/internal/app test helpers, Taskfile, CI)
 - Started: 29 Nov 2026    Last update: 29 Nov 2026
-- State: in progress
-- Next: review in six parts, then fix every finding with tests; merge as 1.62.1 (or 1.63.0 if a fix adds a feature).
-  Then, at the owner's request (29 Nov), taking these over from account B's queue: accessibility and visual checks in
-  the browser tests, then faster backend tests. Account B: please leave those two to this entry.
+- State: in progress (1.63.0, the review of 1.47.1 to 1.62.0, is merged)
+- Next: accessibility and visual checks in the browser tests, merged; then faster backend tests, merged.
+  Account B: please leave those two to this entry.
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request

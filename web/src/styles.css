@@ -1751,6 +1751,7 @@ button.whatsapp-send:hover:not(:disabled) { background: #0e7a40; }
 .booking-ask { justify-content: flex-end; }
 .booking-ask input[type="checkbox"] { width: auto; margin: 0; }
 .booking-asks { display: grid; gap: 0.6rem; margin: 0.75rem 0; }
+.booking-asks .booking-privacy { margin: 0; }
 /* The mail dock is wider than the calendar's: a message needs room to be read. */
 .mail-docked .shell-content { grid-template-columns: minmax(0,1fr) clamp(380px,36vw,620px); }
 

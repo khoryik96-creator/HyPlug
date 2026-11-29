@@ -12,7 +12,8 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/ical"
 )
 
-// sendInvites emails the meeting to the candidate and to the host as a
+// sendInvites emails the meeting to the candidate (at the address they gave
+// on the booking page, if they gave one) and to the host as a
 // calendar invitation (REQUEST to add or move it, CANCEL to remove it):
 // Gmail and Outlook add it to the calendar, which blocks the time. The
 // invitation comes from the server's address in the company's name, so
@@ -49,8 +50,14 @@ func (s *Service) sendInvites(ctx context.Context, tx pgx.Tx, tenantID string, r
 		hostName = host.Name
 		in.Attendees = append(in.Attendees, ical.Person{Name: host.Name, Email: *host.Email})
 	}
-	if cand.Email != nil {
-		in.Attendees = append(in.Attendees, ical.Person{Name: cand.Name, Email: *cand.Email})
+	// The address the candidate gave on the booking page, for this meeting,
+	// else the one on their profile.
+	to := cand.Email
+	if row.GivenEmail != nil && *row.GivenEmail != "" {
+		to = row.GivenEmail
+	}
+	if to != nil {
+		in.Attendees = append(in.Attendees, ical.Person{Name: cand.Name, Email: *to})
 	}
 	when := When(*row.StartsAt, length, loc)
 	var lines []string
@@ -83,10 +90,10 @@ func (s *Service) sendInvites(ctx context.Context, tx pgx.Tx, tenantID string, r
 		in.Organizer = ical.Person{Name: host.Name, Email: *host.Email}
 		candidateCalendar = in.Render(s.now())
 	}
-	if cand.Email != nil {
+	if to != nil {
 		cid := row.CandidateID
 		if err := s.deps.Mailer.Send(ctx, tx, tenantID, Mail{
-			To: *cand.Email, Subject: subject, Body: body + "\nTo move it, open the booking link again.", Calendar: candidateCalendar,
+			To: *to, Subject: subject, Body: body + "\nTo move it, open the booking link again.", Calendar: candidateCalendar,
 			CandidateID: &cid, ApplicationID: app, From: from, FromName: fromName,
 		}); err != nil {
 			return err

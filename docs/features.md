@@ -100,9 +100,9 @@ Profile fields (all in the contract, `contracts/modules/candidates.yaml`):
 | Notice period | Value and unit (days, weeks, months); 0 means immediate |
 | Industry, specialization | Shared industries/subindustries catalogue in Settings, applied to both candidates and companies. Select multiple current/historical categories in profile editing or during a screening call. Go suggests the employer’s business using saved company selections and explicit employer-name rules; ambiguous employers are chosen manually. Specialization stays a separate job-function field. See [industries.md](industries.md). |
 | Skills, tags | Short labels (up to 100 skills and 50 tags, 60 characters each); spaces tidied and the same label in another case kept once. IT skills are picked from the company's IT skills list (Settings › Dropdowns); tags are typed, with labels already in use suggested. The candidate list filters by one skill and one tag (ignoring case) and shows tags next to names. |
-| Specialization, certifications | Picked from the company's Specialization and Professional certifications lists (Settings › Dropdowns: add, rename, reorder, hide or remove any item; owners and admins only; a word renamed is renamed on every candidate of the company who has it, ignoring case, whoever owns them and binned ones too, each with an entry in their history, and in everyone's ★ favourites; a word removed or hidden stays on the candidates who have it, who still save and are still found by it). The dropdowns themselves only offer the list. Up to 50 certifications of 100 characters, shown under Details. Advanced search narrows by specialization (any chosen) and certifications (every one chosen). |
+| Specialization, certifications | Picked from the company's Specialization and Professional certifications lists (Settings › Dropdowns: add, rename, reorder, hide or remove any item; owners and admins only; a word renamed is renamed on every candidate of the company who has it, ignoring case, whoever owns them and binned ones too, each with a `candidate.word_renamed` entry in their history (not a webhook event, so a rename sends no webhook per candidate), and in everyone's ★ favourites; the save first asks "Rename “Golang” to “Go” on 1,240 candidates?", or changes the word in the list only (the new word added, the old one removed, candidates keep theirs); the list's `settings.list_changed` entry records how many candidates and favourites each rename changed, counted over the whole company even when the admin's role sees only their own candidates; a word removed or hidden stays on the candidates who have it, who still save and are still found by it). The dropdowns themselves only offer the list, and the server refuses a word that is not in it (ignoring case) unless the candidate already has it; a CV's skills are offered only when in the IT skills list. Two saves of one list at once wait for each other, and a page opened before a colleague's change (any change: a word added, renamed, hidden or reordered) is refused and offers to reload the list. Up to 50 certifications of 100 characters, shown under Details. Advanced search narrows by specialization (any chosen) and certifications (every one chosen). |
 | Editing in Details | Specialization, industries, IT skills and certifications are changed right in a candidate's Details (no Edit profile): a small dropdown beside each (type to find any item), × on a chip to remove, saved at once with a short "Saved". Quick changes one after another build on each other; a change by someone else meanwhile comes back as a conflict. |
-| Favourites in dropdowns | Each person stars their own favourite specializations, industries, IT skills, certifications and countries (☆ in a dropdown, or **Settings › My dropdowns**). Favourites come first in that person's dropdowns only; the rest stay below and typing finds any item, so nothing is hidden or removed. Countries keep the order chosen (until some are chosen, the agency's usual countries come first; every country can be picked). |
+| Favourites in dropdowns | Each person stars their own favourite specializations, industries, IT skills, certifications and countries (☆ in a dropdown, or **Settings › My dropdowns**). Favourites come first in that person's dropdowns only; the rest stay below and typing finds any item, so nothing is hidden or removed. Countries keep the order chosen (until some are chosen, the agency's usual countries come first; every country can be picked). Favourites carry a version: a star saved from older favourites (another tab, or from before a word was renamed in Settings) is refused instead of undoing that change. |
 | Current title and company, location, source | Source: the company's list (Settings), picked as **icons side by side**: JobStreet, LinkedIn, referral, careers page, direct, other, and the company's own (shown by initials) |
 | **Current salary**, **expected salary** | Amount, currency (`MYR`, `SGD`, ...) and period (hour/day/month/year) per figure; expected can be a range. **Sensitive:** see [access control](access-control.md). |
 
@@ -541,9 +541,18 @@ Built in 1.44.0.
   saved with `PUT /v1/ai-usage/settings` (`dailyTokens`, `featureTokens`; left
   out, they are kept). Checking a provider's key takes no limit of its own.
 - **Failed attempts count.** An AI job that the provider answered but that
-  then failed (and was tried again, or gave up) still cost tokens: the worker
-  reports them (`ai.attempt_spent`) and they are recorded once per attempt
-  under the job's feature, so retries show in the ledger and the limits.
+  then failed (and was tried again, or gave up), or whose worker lost it to
+  another, still cost tokens: the worker reports them (`ai.attempt_spent`)
+  and they are recorded once per attempt (each attempt has its own id, so a
+  job tried again in Settings › System counts again) under the job's
+  feature, so retries show in the ledger and the limits. A call that timed
+  out counts its prompt's tokens, estimated (the provider may have run it).
+  A failed attempt is not a use: the report shows it beside the feature's
+  uses ("+ 4 failed").
+- **Asked again before each call.** The AI worker checks the company's limits
+  again before every paid call (cached a few seconds), so work queued within
+  the allowance stops once a limit is reached meanwhile, as when paid AI is
+  paused (CVs read by the rules alone, answers saying which limit).
 - **Warnings.** When the month's use reaches the company's warning percent
   (80% by default) and again at 100%, those who may see the company's AI use
   (`aiusage:read`) get a bell item (`ai_limit`, can be turned off) and a line in
@@ -551,7 +560,9 @@ Built in 1.44.0.
   `ai_usage.limit_reached`: the percent and month only). Changing the limit
   checks again: a limit set below this month's use is announced at once, and a
   raised one takes the notice away (reaching the new limit is announced again).
-  Everyone sees a banner while the limit is reached (`GET /v1/ai-usage/status`).
+  Everyone sees a banner while the limit is reached (`GET /v1/ai-usage/status`),
+  and while today's limit or a feature's own is: the banner and the bell say
+  which, and until when.
 - **Costs.** `GET /v1/ai-usage` gives the month by feature and by person and
   the last months. Costs are estimates from the company's current prices; the
   provider's bill is final. History before 1.44.0 was copied into the ledger
@@ -921,13 +932,20 @@ for each of their jobs, with **Score fit** / **Score again**.
   since), with "Check them again too". Contact lists show how long ago each
   address was checked.
 - **Stale records** ✅ (1.55.0): a contact or company nobody touched for a
-  year (not edited, no note written on it, no email sent to the contact, no
-  job opened or changed for it; a contact touched touches their company;
-  automatic work such as the monthly email check does not count) shows "Not
-  touched in a year" beside its name. The Contacts and Companies lists filter
-  to them (the "Not touched in a year" pill; `?stale=true`, exports too), and
-  the first morning email of each month says how many there are, with links.
-  Nothing is changed or hidden: what to do with them is the recruiter's call.
+  year (not edited, no note written on it, no email sent to the contact from
+  HyPlug or from Outlook Mail (once Outlook confirms it went: its To and Cc
+  addresses, and the contact its conversation is linked to), no job opened or
+  changed for it, its owner or salary budget included; a contact touched
+  touches their company; automatic work such as the monthly email check does
+  not count) shows "Not touched in a year" beside its name. A record's touch
+  is written at most once a day, and a batch of emails touches its contacts
+  and companies once each, in order, at the end. The Contacts and Companies
+  lists filter to them (the "Not touched in a year" pill; `?stale=true`,
+  exports too), and the first morning email of each month says how many
+  there are, with links: contacts to those with `contacts:read`, companies to
+  those with `companies:read`; each person can turn the line off in Settings
+  › Your account (kind `stale_records`). Nothing is changed or hidden: what
+  to do with them is the recruiter's call.
 - **Emails that would not arrive** ✅: the composer warns about recipients who
   left or whose mailbox is gone (`POST /v1/contacts/address-check`).
   Automations do not send to them (`EMAIL_UNDELIVERABLE`): the run is skipped
@@ -1059,9 +1077,13 @@ running.
   job's own stages, each stage picks its category ("falls under"). A move
   between rounds (1st to 2nd Interview) is in the stage history, named by
   its rounds, and the report counts who reached each round (a candidate
-  further on passed the rounds before). Moves from before 1.57.0 count
-  under their kind's first category, so removing that first category moves
-  them to the next one. A new category never takes the key of one removed.
+  further on passed the rounds before). A stage or move with no category
+  (from before 1.57.0) counts under its kind's standard category (the one
+  keyed by the kind, such as 1st Interview, wherever it is ordered; its first
+  if that was removed), and keeps that category in use. Open candidates from
+  before then were given the category their stage falls under (migration
+  00217), and editing a job's stages gives every open candidate on it the
+  category their stage falls under now. A new category never takes the key of one removed.
   The page opens with either "Manage stage templates" or "Change the stage
   categories" (only the categories can be changed with the second alone).
 - **The job page** ✅: the pipeline comes first, across the width of the
@@ -1451,8 +1473,12 @@ answers on a page of their own (module `shortlists`, permission
   **Client links**. For each candidate choose one of their formatted CVs
   (blind ones first) and, if you like, a note for the client (**+ Add a
   detail…** puts in their notice period, expected salary, current title and
-  the like, a line each; never their name, so a blind CV stays blind; a salary
-  is asked for only when chosen and logged as shown, as in an email); add a message
+  the like, a line each; never their name, nor their current employer with a
+  blind CV, so a blind CV stays blind; a salary is asked for only when chosen
+  and logged as shown, as in an email, and the note then says it holds one:
+  sending it counts as shown (`client_link`), and on the job's links only
+  those who may see salaries read it, others see *Note hidden: it includes
+  the salary*); add a message
   for the top of the page, and how long the link works (7 to 90 days, 14
   unless chosen). The link is shown once, to copy (only a hash of its secret
   is kept). With `emails:send`, **Also email it to <hiring contact>** sends it
@@ -1785,7 +1811,8 @@ scrolled sideways.
   of placements that asked for theirs (an application's placement, one being
   changed on the dashboard), or an invoice that prints the annual salary
   (its fee is a share of the salary) opened by a person, or sent by one when
-  it or its email prints it (`placement`). One line per
+  it or its email prints it (`placement`), a client link sent with a salary
+  in a candidate's note (`client_link`). One line per
   person, kind, candidate and day (the agency's day), with how often and the
   first and last time; a list, search or export is one line a day with the
   number of different candidates it showed. A salary is a current or
@@ -1962,21 +1989,28 @@ history before this was rebuilt from the audit log.
   the candidates the person moves into a stage of it, each once however often
   moved back in. The activity shows a category someone shown has a target for.
 - **Whose numbers (1.59.0):** owners and admins choose on the dashboard
-  (**Showing ▾**): themselves, one or more people, or the **Whole team**.
+  (**Showing ▾**): themselves, one or more people, or the **Whole team** (the
+  whole team until they choose).
   Activity shows one person's cards, several people's rows with their total,
   or the team's total against the targets added up; **Open jobs** and the job
-  numbers (in progress, moved this week, placed in 30 days) count the jobs the
-  chosen people own (the whole team: every job). Remembered on that computer.
+  numbers (in progress, moved this week, placed in 30 days) count every job
+  the chosen people own (the whole team: every job). Remembered on that
+  computer.
 - **Performance (1.59.0, Reports):** by week, month, quarter or year over this
-  year to date, last year, the last 12 months or chosen dates, for chosen
-  people or the team (others' numbers need `reports.team:read`): **billings**
-  (fees of placements that stand, by start date, per currency; with
-  `placements.fees:read`), **placements**, **CVs sent** and each stage
-  category, with the total (year to date); **conversion** from each category
-  to the next (of the candidates moved into one in the range, how many reached
-  the next or went further by now); and the **average days** from a job
-  opening to its first CV and to its first placement (the jobs the chosen
-  people own).
+  year to date, last year, the last 12 months or chosen dates (the agency's
+  calendar, in its time zone, whatever the computer's), for chosen people or
+  the team (others' numbers need `reports.team:read`; the database reads only
+  the chosen people's moves and emails): **billings** (fees of placements
+  that stand, by start date, per currency; with `placements.fees:read`),
+  **placements**, **CVs sent** and each stage category, with the total (year
+  to date); **conversion** from each category to the next (of the
+  applications, a candidate on a job, moved into one in the range, how many
+  reached the next or went further by now); and the **average days** from a
+  job opening to its first CV (its first move to Submitted or its first CV
+  emailed from a candidate on it, whichever came first) and to its first
+  placement (the jobs the chosen people own). The summary report shows
+  someone without `reports.team:read` only the fees of their own
+  placements.
 - **Revenue forecast** (owners and admins: `reports.forecast:read` and
   `placements.fees:read`): the fees expected from candidates now at
   Submitted, Interview, Offer and Placed (a placement until it is invoiced),
@@ -2144,11 +2178,18 @@ or all at once, after a confirmation (audited). The agency that runs the
 server sees every company's held jobs, with a Company column, and settles
 them for all; other companies see only that some of theirs are held after a
 restore of the server, and how many. A cancelled job's record says it was not
-done (an email "Not sent: cancelled after the server was restored"); a
-repeating one skips that run and carries on at its next normal time (the
-Outlook sync a minute on, a calendar's refresh five minutes on, a job-ads
-source the next day, a contact's monthly email check next month, the morning
-email the next morning; 1.50.1). After a
+done (an email "Not sent: cancelled after the server was restored"). A
+repeating one (an Outlook sync, a calendar's refresh, a job-ads source's
+check, a contact's monthly email check) offers **Skip this run** (it carries
+on at its next normal time: the Outlook sync a minute on, a calendar's
+refresh five minutes on, a job-ads source the next day, a contact's monthly
+email check next month; 1.50.1) or **Stop** (no more runs until the person
+reconnects or saves the setting: a staging copy of production stops reaching
+production's mailboxes and calendars). **Cancel all** stops them after a
+restore from another server and skips them after a restore of this server's
+own backup. A repeating job that fails for good five times in a row waits
+twice as long after each failure and then is not run again until the
+person reconnects; the server checks say so. After a
 restore from another server the server's alert email waits until none is
 held, 72 hours at most. **Paid AI** shows whether paid AI is paused on the
 server; an owner of the agency that runs the server pauses it for every
@@ -2156,13 +2197,19 @@ company at once, company keys included, or turns it back on (audited; on the
 server, `hp paid-ai on|off`): CVs are then read by the rules alone, and the AI
 notice across the app says paid AI is paused.
 **Server checks** (1.52.0; the agency that runs the server only) say whether
-the background worker and the AI worker run (each reports every half minute;
-"Stopped" after two minutes of silence) and on the same version as the rest
-of HyPlug ("Old version": restart it after an update), whether the API
-can save and open files in the files folder (it writes, reads back and
-removes a small file each time the page loads), the disk's free space, and
-what the alert emails report now. "Not seen" is a worker that never reported:
-not running on this server, or from before 1.52.0.
+the background worker and the AI worker run, each instance (a replica: its
+host and process id) on its own row (each reports every half minute;
+"Stopped" after two minutes of silence; "Replaced" when another started
+just as it stopped, a restart, which is not a problem and is forgotten after
+a week) and on the same version as the rest of HyPlug ("Old version":
+restart it after an update), whether the API can save and open files in the
+files folder (it writes, reads back and removes a small file, and opens one
+stored file in each company's folder), the disk's free space, and what the
+alert emails report now. The checks that read every job or touch the files
+are kept for 30 seconds (the page asks every 10). **Forget this worker**
+takes a stopped one removed for good off the list, so it stops alerting
+(audited). "Not seen" is a worker that never reported: not running on this
+server, or from before 1.52.0.
 
 **Backups** (the owner of the agency that runs the server; permission
 `settings.backups:manage`) turns the nightly backup on or off, makes one now
@@ -2218,16 +2265,21 @@ Roles have permissions per area: **view** (`:read`), **write** (`:create`),
 contract. ✅ People sign in with email and password; owners and admins invite
 them, change roles and deactivate them on the **Team** page; "Forgot your
 password?" emails a reset link; ✅ an invitation goes from the inviter's
-connected mailbox when they have one (the mail their other emails go by;
-they are shown its link anyway), else from the server's own email
-(`HP_SMTP_*`). The Team page says which, or that it was **not emailed** (no server
-email, no mailbox), with the link to copy and how to fix it, and Settings ›
+connected Outlook (the mail their other emails go by, sent with no copy in
+Sent Items), from a Google or SMTP mailbox only while the server's email is
+not live (never an owner's or admin's), else from the server's own email
+(`HP_SMTP_*`). The Team page says which, or that it was **not emailed**, and
+only then shows the link to copy and how to fix it (an emailed link goes to
+the person invited only); and Settings ›
 System's server checks say when the server's email cannot reach anyone. Under each invited person the Team page says how their latest invitation
 email went: waiting, sent (when), or failed with the mail server's answer.
 Password resets and Microsoft links only ever go from the server's email; everyone changes their password under their
 name. ✅ A sign-in lasts 12 hours and is renewed quietly (the same session)
-while someone is using HyPlug; after they have been away, the last five
-minutes count down with **Stay signed in** before they are signed out. ✅ **Two-step sign-in**: a code from an authenticator app after the
+while someone is using HyPlug, in its last hour and never past 24 hours from
+signing in (a fresh sign-in each day); every open tab takes the renewed
+sign-in. After they have been away, the last five minutes count down with
+**Stay signed in** before they are signed out (a tab left idle never signs
+out the others: only **Sign out** does). ✅ **Two-step sign-in**: a code from an authenticator app after the
 password (set up under Your account with a QR code, ten recovery codes);
 owners can require it for everyone, and owners and admins reset it for
 someone who lost their phone. 🟡 **Sign in with Microsoft** (1.46.0, the
@@ -2235,7 +2287,8 @@ API; the sign-in page next): owners let the team sign in with accounts of the
 company's own Microsoft organisation, and can require it (then only owners
 still use a password); only people already on the Team page get in, an
 invitation (or a reconnect link an owner sends from the Team page) links a
-Microsoft account whatever its address, connecting one from Your account asks
+Microsoft account whatever its address (an invitation that went from the
+inviter's mailbox: only the invited address's account), connecting one from Your account asks
 for the password (and two-step code), and Microsoft sign-ins need no
 two-step code. ✅ **Outlook connected at sign-in** (1.61.0): owners can also have a Microsoft sign-in connect the person's Outlook mail (Settings › Email connection) and calendar, in the same Microsoft approval (one instead of three); a mailbox or calendar someone connected to another account is left as it is, one of the same account gets fresh tokens, and nothing about it ever stops the sign-in ([setup](mailbox-connections.md#outlook-connected-at-sign-in)). ✅ **Roles and access** (owners): each company chooses what each role may
 do and which candidates it sees (all, its team's or its own, plus those on
@@ -2383,10 +2436,14 @@ Schedule wait for the selected attachment to finish uploading. The page uses the
 the bars between the folders, the list and the reading pane, or either side of
 the editor, to resize them (kept in this browser). Download attachments of up to
 20 MiB from the reading pane; with two files or more, **Download all** gives
-them in one .zip (60 MiB in all; files too large listed in "Left out.txt").
-Clicking a PDF's or picture's name opens it to view, with Download beside
-Close (1.54.0). After Send (or Schedule) the mail stays where it was, with a
-short line that it went; scheduled mail is under the clock icon. **Create job** on a job description (PDF, Word or
+them in one .zip (60 MiB in all; files too large, or that Outlook would not
+give, listed in "Left out.txt"), sent as it is made, each file as Outlook
+sends it; two at once per person, four on the server (`OUTLOOK_DOWNLOADS_BUSY`
+beyond). Clicking a PDF's or picture's name opens it to view, with Download
+beside Close (1.54.0). After Send the mail stays where it was, with a short
+line that it is sending (it waits under Scheduled until Outlook confirms it),
+then "Sent." or why it was not; after Schedule, that it is scheduled;
+scheduled mail is under the clock icon. **Create job** on a job description (PDF, Word or
 text) opens Jobs with the Add job form reading it and filling itself in, as if
 the file were dropped there; the file is kept with the job (1.39.0). A folder
 Outlook will not hand over (a special or shared one) waits ten minutes while the

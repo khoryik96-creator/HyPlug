@@ -247,8 +247,8 @@ func (m *Module) FinishConnectingMicrosoft(ctx context.Context, p authz.Principa
 			return err
 		}
 	})
-	if err == nil && grant != nil && m.outlook != nil {
-		m.outlook.ConnectOutlook(ctx, p, *grant)
+	if err == nil && grant != nil {
+		m.handOutlook(ctx, p, *grant)
 	}
 	return err
 }

@@ -90,10 +90,11 @@ func (s *Service) check(ctx context.Context, tx pgx.Tx, job jobqueue.Job) error 
 // checkDied schedules a source's next check a day on (CheckEvery) when the
 // check it was scheduled for ended without running. A check for another
 // time (replaced by "check now", or the source turned off) leaves it be, so
-// a source has one next check.
+// a source has one next check. A check stopped after a restore schedules
+// none: the source is checked again once someone saves it.
 func checkDied(ctx context.Context, tx pgx.Tx, job jobqueue.Job) error {
 	var payload api.LeadSourceCheckJob
-	if err := job.Decode(&payload); err != nil {
+	if err := job.Decode(&payload); err != nil || jobqueue.WasStoppedAfterRestore(job) {
 		return nil //nolint:nilerr // an unreadable job names no source
 	}
 	q := store.New(tx)

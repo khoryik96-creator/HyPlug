@@ -39,6 +39,13 @@ describe("targets and forecast settings", () => {
       { userId: null, period: "week", goal: { calls: null, cvsSent: null, interviews: null, placements: null, categories: { interview: 3 } } }]);
   });
 
+  it("sends no empty target when its only number was for a category removed while the page was open", () => {
+    const drafts = { "usr_a|week": { calls: "", cvsSent: "", interviews: "", placements: "", "category:technical_test": "2" },
+      "|week": { calls: "20", cvsSent: "", interviews: "", placements: "" } };
+    expect(targetsOf(drafts, ["interview", "offer"])).toEqual([
+      { userId: null, period: "week", goal: { calls: 20, cvsSent: null, interviews: null, placements: null } }]);
+  });
+
   it("keeps only the targets with a number", () => {
     const drafts = draftsOf(saved.targets);
     expect(drafts["|week"]).toEqual({ calls: "20", cvsSent: "5", interviews: "", placements: "" });

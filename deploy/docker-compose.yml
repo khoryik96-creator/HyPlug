@@ -122,6 +122,9 @@ services:
       HP_AI_PROVIDER_KEY: ${HP_AI_PROVIDER_KEY:-}
       HP_AI_MODEL: ${HP_AI_MODEL:-}
       HP_AI_KEYS_SECRET: ${HP_AI_KEYS_SECRET:-dev-only-ai-keys-secret-change-me-0123456789}
+      # The allowance is asked again before each paid call, counted as the API counts it.
+      HP_AI_MONTHLY_TOKENS: ${HP_AI_MONTHLY_TOKENS:-2000000}
+      HP_TIME_ZONE: ${HP_TIME_ZONE:-Asia/Kuala_Lumpur}
     depends_on:
       bootstrap: { condition: service_completed_successfully }
 

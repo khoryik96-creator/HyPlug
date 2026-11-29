@@ -354,14 +354,15 @@ func (q *Queries) GetNamedRole(ctx context.Context, id string) (NamedRole, error
 }
 
 const getPreferences = `-- name: GetPreferences :one
-SELECT candidate_columns, dashboard_blocks, favourites, guide_dismissed FROM user_preference WHERE user_id = app_current_user()
+SELECT candidate_columns, dashboard_blocks, favourites, favourites_version, guide_dismissed FROM user_preference WHERE user_id = app_current_user()
 `
 
 type GetPreferencesRow struct {
-	CandidateColumns []string
-	DashboardBlocks  []string
-	Favourites       []byte
-	GuideDismissed   bool
+	CandidateColumns  []string
+	DashboardBlocks   []string
+	Favourites        []byte
+	FavouritesVersion int32
+	GuideDismissed    bool
 }
 
 // The signed-in person's own settings (none until they change one).
@@ -372,6 +373,7 @@ func (q *Queries) GetPreferences(ctx context.Context) (GetPreferencesRow, error)
 		&i.CandidateColumns,
 		&i.DashboardBlocks,
 		&i.Favourites,
+		&i.FavouritesVersion,
 		&i.GuideDismissed,
 	)
 	return i, err
@@ -496,23 +498,31 @@ func (q *Queries) HasPassword(ctx context.Context, id string) (bool, error) {
 }
 
 const holdLink = `-- name: HoldLink :one
-SELECT user_id, kind, (used_at IS NULL AND expires_at > now())::boolean AS valid FROM user_link WHERE id = $1 FOR NO KEY UPDATE
+SELECT user_id, kind, (used_at IS NULL AND expires_at > now())::boolean AS valid, coalesce(delivered_via, '')::text AS delivered_via
+FROM user_link WHERE id = $1 FOR NO KEY UPDATE
 `
 
 type HoldLinkRow struct {
-	UserID string
-	Kind   string
-	Valid  bool
+	UserID       string
+	Kind         string
+	Valid        bool
+	DeliveredVia string
 }
 
 // A link, held until the transaction ends (using it, or seeing it used,
-// waits for whoever holds it): whose, what for, and whether it still works.
+// waits for whoever holds it): whose, what for, whether it still works, and
+// how an invitation went (delivered_via; ” when not recorded).
 // FOR NO KEY UPDATE, not FOR UPDATE: a sign-in started from the link (its
 // microsoft_sign_in_flow names it) does not wait.
 func (q *Queries) HoldLink(ctx context.Context, id string) (HoldLinkRow, error) {
 	row := q.db.QueryRow(ctx, holdLink, id)
 	var i HoldLinkRow
-	err := row.Scan(&i.UserID, &i.Kind, &i.Valid)
+	err := row.Scan(
+		&i.UserID,
+		&i.Kind,
+		&i.Valid,
+		&i.DeliveredVia,
+	)
 	return i, err
 }
 
@@ -842,7 +852,7 @@ func (q *Queries) ListActiveUsers(ctx context.Context) ([]ListActiveUsersRow, er
 }
 
 const listNamedRoles = `-- name: ListNamedRoles :many
-SELECT r.id, r.tenant_id, r.version, r.name, r.base_role, r.permissions, r.known_permissions, r.candidate_scope, r.job_candidates, r.updated_by, r.updated_at, (SELECT count(*) FROM app_user u WHERE u.named_role_id = r.id AND (u.active OR u.invited))::integer AS member_count
+SELECT r.id, r.tenant_id, r.version, r.name, r.base_role, r.permissions, r.known_permissions, r.candidate_scope, r.job_candidates, r.updated_by, r.updated_at, (SELECT count(*) FROM app_user u WHERE u.named_role_id = r.id)::integer AS member_count
 FROM named_role r ORDER BY lower(r.name) LIMIT 200
 `
 
@@ -862,7 +872,8 @@ type ListNamedRolesRow struct {
 }
 
 // Named roles (owners): roles of the company's own, each built on an
-// editable role, with their own access.
+// editable role, with their own access. Its people are everyone given it,
+// deactivated people too (it is not removed while anyone has it).
 func (q *Queries) ListNamedRoles(ctx context.Context) ([]ListNamedRolesRow, error) {
 	rows, err := q.db.Query(ctx, listNamedRoles)
 	if err != nil {
@@ -1192,10 +1203,23 @@ func (q *Queries) MyMicrosoft(ctx context.Context, userID string) (MyMicrosoftRo
 	return i, err
 }
 
-const namedRoleUsers = `-- name: NamedRoleUsers :many
-SELECT name FROM app_user WHERE named_role_id = $1 ORDER BY lower(name) LIMIT 20
+const namedRoleMemberCount = `-- name: NamedRoleMemberCount :one
+SELECT count(*)::integer FROM app_user WHERE named_role_id = $1
 `
 
+func (q *Queries) NamedRoleMemberCount(ctx context.Context, id *string) (int32, error) {
+	row := q.db.QueryRow(ctx, namedRoleMemberCount, id)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const namedRoleUsers = `-- name: NamedRoleUsers :many
+SELECT (name || CASE WHEN NOT active AND NOT invited THEN ' (deactivated)' ELSE '' END)::text AS name
+FROM app_user WHERE named_role_id = $1 ORDER BY lower(name) LIMIT 20
+`
+
+// The first people given a named role, deactivated ones marked so.
 func (q *Queries) NamedRoleUsers(ctx context.Context, id *string) ([]string, error) {
 	rows, err := q.db.Query(ctx, namedRoleUsers, id)
 	if err != nil {
@@ -1431,15 +1455,40 @@ func (q *Queries) SetDashboardBlocks(ctx context.Context, dashboardBlocks []stri
 	return err
 }
 
-const setFavourites = `-- name: SetFavourites :exec
-INSERT INTO user_preference (tenant_id, user_id, favourites)
-VALUES (app_current_tenant(), app_current_user(), $1::jsonb)
-ON CONFLICT (tenant_id, user_id) DO UPDATE SET favourites = EXCLUDED.favourites, updated_at = now()
+const setFavourites = `-- name: SetFavourites :many
+INSERT INTO user_preference (tenant_id, user_id, favourites, favourites_version)
+VALUES (app_current_tenant(), app_current_user(), $1::jsonb, 1)
+ON CONFLICT (tenant_id, user_id) DO UPDATE SET favourites = EXCLUDED.favourites,
+  favourites_version = user_preference.favourites_version + 1, updated_at = now()
+WHERE $2::integer IS NULL OR user_preference.favourites_version = $2::integer
+RETURNING favourites_version
 `
 
-func (q *Queries) SetFavourites(ctx context.Context, favourites []byte) error {
-	_, err := q.db.Exec(ctx, setFavourites, favourites)
-	return err
+type SetFavouritesParams struct {
+	Favourites      []byte
+	ExpectedVersion *int32
+}
+
+// Saving favourites gives them a new version. With expected_version, only
+// over that version: no row back means they changed since (stale).
+func (q *Queries) SetFavourites(ctx context.Context, arg SetFavouritesParams) ([]int32, error) {
+	rows, err := q.db.Query(ctx, setFavourites, arg.Favourites, arg.ExpectedVersion)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int32
+	for rows.Next() {
+		var favourites_version int32
+		if err := rows.Scan(&favourites_version); err != nil {
+			return nil, err
+		}
+		items = append(items, favourites_version)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setGuideDismissed = `-- name: SetGuideDismissed :exec
@@ -1455,17 +1504,20 @@ func (q *Queries) SetGuideDismissed(ctx context.Context, guideDismissed bool) er
 }
 
 const setInviteEmail = `-- name: SetInviteEmail :exec
-UPDATE user_link SET email_id = $1 WHERE user_id = $2 AND kind = 'invite' AND used_at IS NULL
+UPDATE user_link SET email_id = $1, delivered_via = $2
+WHERE user_id = $3 AND kind = 'invite' AND used_at IS NULL
 `
 
 type SetInviteEmailParams struct {
-	EmailID *string
-	UserID  string
+	EmailID      *string
+	DeliveredVia *string
+	UserID       string
 }
 
-// The email an invitation link was sent in (the link just made: the newest unused one).
+// The email an invitation link was sent in, and how it went (the link just
+// made: the newest unused one).
 func (q *Queries) SetInviteEmail(ctx context.Context, arg SetInviteEmailParams) error {
-	_, err := q.db.Exec(ctx, setInviteEmail, arg.EmailID, arg.UserID)
+	_, err := q.db.Exec(ctx, setInviteEmail, arg.EmailID, arg.DeliveredVia, arg.UserID)
 	return err
 }
 

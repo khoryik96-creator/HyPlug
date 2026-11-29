@@ -10,6 +10,7 @@ package notifications
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -18,6 +19,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/notifications/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 )
@@ -59,9 +61,7 @@ func (s *Service) sendDigest(ctx context.Context, tx pgx.Tx, job jobqueue.Job) e
 			if items, err = s.items(ctx, tx, p, state, now); err != nil {
 				return err
 			}
-			if StaleDay(now, s.cfg.TimeZone) {
-				stale, err = s.src.Stale(ctx, tx, StaleSinceAt(now))
-			}
+			stale, err = s.stale(ctx, tx, p, state, now)
 			return err
 		}); err != nil {
 			return err
@@ -95,6 +95,17 @@ func (s *Service) sendDigest(ctx context.Context, tx pgx.Tx, job jobqueue.Job) e
 	_, err = jobqueue.EnqueueAt(ctx, tx, job.TenantID, api.JobKindNotificationsDigest,
 		api.NotificationDigestJob{UserId: payload.UserId, Chain: payload.Chain}, next)
 	return err
+}
+
+// stale is the monthly line's counts, on its morning: of the contacts and
+// companies the user may read (the tables' row-level security is by company
+// only), unless they turned the line off.
+func (s *Service) stale(ctx context.Context, tx pgx.Tx, p authz.Principal, state store.NotificationState, now time.Time) (Stale, error) {
+	contacts, companies := p.Can(api.PermissionContactsRead), p.Can(api.PermissionCompaniesRead)
+	if !StaleDay(now, s.cfg.TimeZone) || slices.Contains(state.MutedKinds, KindStaleRecords) || !contacts && !companies {
+		return Stale{}, nil
+	}
+	return s.src.Stale(ctx, tx, StaleSinceAt(now), contacts, companies)
 }
 
 func dateOrNull(day *time.Time) pgtype.Date {

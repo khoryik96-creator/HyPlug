@@ -48,19 +48,27 @@ func StandardStepsOf(cats []Category) []Step {
 }
 
 // CategoryFor is the key of the category a stage of kind falls under: key
-// when it is one of that kind, otherwise the kind's first.
+// when it is one of that kind, otherwise the kind's standard one (keyed by
+// the kind: what a stage or application with no category was in before
+// categories, however the company orders them since), else the kind's first.
 func CategoryFor(cats []Category, kind, key string) string {
-	first := ""
+	first, standard := "", ""
 	for _, c := range cats {
 		if c.Kind != kind {
 			continue
 		}
-		if c.Key == key {
+		switch c.Key {
+		case key:
 			return key
+		case kind:
+			standard = c.Key
 		}
 		if first == "" {
 			first = c.Key
 		}
+	}
+	if standard != "" {
+		return standard
 	}
 	return first
 }
@@ -183,6 +191,32 @@ func CheckStepCategories(steps []Step, cats []Category) ([]Step, apperr.FieldErr
 		out[i].Category = CategoryFor(cats, st.Stage, st.Category)
 	}
 	return out, errs
+}
+
+// CategoryMap is, for each open stage and step a job's application can be
+// at, the category it falls under (AppCategory), as parallel lists: step ""
+// for none, "*" for a step the job no longer has.
+type CategoryMap struct{ Stages, Steps, Categories []string }
+
+// CategoryMapOf maps a job's steps for the database to recategorize its
+// applications without reading them (app_recategorize_job).
+func CategoryMapOf(steps []Step, cats []Category) CategoryMap {
+	var m CategoryMap
+	add := func(stage, step string, category *string) {
+		m.Stages, m.Steps, m.Categories = append(m.Stages, stage), append(m.Steps, step), append(m.Categories, *category)
+	}
+	gone := "*"
+	for _, kind := range OpenStages {
+		add(kind, "", AppCategory(steps, cats, kind, nil))
+		add(kind, gone, AppCategory(steps, cats, kind, &gone))
+		for _, st := range steps { // their keys are unique (NormalizeSteps), never "" or "*"
+			if st.Stage == kind {
+				key := st.Key
+				add(kind, key, AppCategory(steps, cats, kind, &key))
+			}
+		}
+	}
+	return m
 }
 
 // AppCategory is the category an application at stage (and step, one of

@@ -35,6 +35,14 @@ export interface Fav {
  */
 const unsaved = new WeakMap<QueryClient, Map<FavKind, string[]>>();
 
+/**
+ * The newest favourites version each query client was told (versions only go
+ * up): a save sends it, so one from older favourites (another tab, or before
+ * a word was renamed in Settings) is refused instead of undoing that change,
+ * while a refetch that lands late does not make the next star look stale.
+ */
+const newest = new WeakMap<QueryClient, number>();
+
 /** The signed-in person's favourites, and changing them (the screen changes at once). */
 export function useFavourites() {
   const queryClient = useQueryClient();
@@ -45,7 +53,13 @@ export function useFavourites() {
     mutationKey: saveKey,
     // Saves run one after another; each sends one kind (the server keeps the others).
     scope: { id: "favourites" },
-    mutationFn: async (change: Partial<Record<FavKind, string[]>>) => unwrap(await api.PUT("/v1/me/preferences", { body: { favourites: change } })),
+    mutationFn: async (change: Partial<Record<FavKind, string[]>>) => {
+      const version = Math.max(queryClient.getQueryData<Prefs>(preferencesKey)?.favouritesVersion ?? -1, newest.get(queryClient) ?? -1);
+      return unwrap(await api.PUT("/v1/me/preferences", { body: { favourites: change, ...(version >= 0 ? { favouritesVersion: version } : {}) } }));
+    },
+    onSuccess: (saved) => {
+      if (saved.favouritesVersion !== undefined) newest.set(queryClient, saved.favouritesVersion);
+    },
     onMutate: async (change) => {
       await queryClient.cancelQueries({ queryKey: preferencesKey });
       queryClient.setQueryData(preferencesKey, (old: Prefs | undefined) => ({ ...old, favourites: { ...old?.favourites, ...change } }));

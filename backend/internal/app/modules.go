@@ -167,6 +167,7 @@ func NewModules(d Deps) *Modules {
 		Placements: reportPlacements{m.Placements}, Users: m.Identity,
 		Activity: reportActivity{candidates: m.Candidates, notes: m.Notes, pipeline: m.Pipeline, emails: m.Emails,
 			interviews: m.Interviews, placements: m.Placements, identity: m.Identity},
+		CVEmails: reportCVEmails{emails: m.Emails, pipeline: m.Pipeline},
 		Forecast: reportForecast{pipeline: m.Pipeline, placements: m.Placements, jobs: m.Jobs, companies: m.Companies},
 		Labels:   m.Settings,
 	}, d.Config.TimeZone)
@@ -264,6 +265,11 @@ func NewModules(d Deps) *Modules {
 	m.Companies.MoveRecordsWith(m.Contacts, m.Jobs, m.Notes, m.Folders, m.Leads, m.Automations, m.Industries)
 	m.Contacts.MoveRecordsWith(m.Jobs, m.Notes, m.Folders, m.Emails, m.Placements)
 	m.Pipeline.KeepRecordsWith(m.Interviews.OnApplications, m.Offers.OnApplications, m.Placements.OnApplications, m.Shortlists.OnApplications)
+	// Taken off a job: never with a booking link still to be used; emails,
+	// booking links and tasks stay with the candidate, runs to come are
+	// skipped, fit scores go.
+	m.Pipeline.RefuseRemovalWith(m.Scheduling.OpenBookingsOn)
+	m.Pipeline.ForgetWith(m.Emails.ForgetApplications, m.Scheduling.ForgetApplications, m.Automations.ForgetApplications, m.Matching.ForgetApplications)
 	m.Candidates.WriteNotesWith(m.Notes)
 	matchingHooks(m)
 	// CVs read, blind ad rewrites and a new company's industry: one monthly allowance.

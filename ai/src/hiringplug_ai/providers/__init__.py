@@ -38,6 +38,14 @@ class ProviderError(RuntimeError):
     """The provider did not answer; the message is safe to show users."""
 
 
+class ProviderTimeoutError(ProviderError):
+    """The provider did not answer in time: it may still have run the
+    request, and billed it (its tokens are estimated: ProviderLog)."""
+
+
+TIMED_OUT = "the AI provider did not answer in time"
+
+
 class Provider(Protocol):
     def complete(self, system: str, user: str, *, max_tokens: int) -> Completion: ...
 
@@ -71,7 +79,7 @@ class OpenAICompatible:
                     self.base_url.rstrip("/") + "/chat/completions", json=body, headers=headers
                 )
         except httpx.TimeoutException as exc:
-            raise ProviderError("the AI provider did not answer in time") from exc
+            raise ProviderTimeoutError(TIMED_OUT) from exc
         except httpx.HTTPError as exc:
             raise ProviderError("the AI provider could not be reached") from exc
         if response.status_code == httpx.codes.TOO_MANY_REQUESTS:

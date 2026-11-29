@@ -2,13 +2,17 @@
 // download links.
 //
 // Workers never get storage credentials: a job carries a signed URL, which
-// only works for one file until it expires. This store keeps files on the
+// only works for one file until it expires, and only while a job waiting or
+// running carries it (RequireLiveJob): a link copied out of a job's
+// payload, or kept in a log, stops working once that job is done. This
+// store keeps files on the
 // local disk (local-first deployment). When moving to the cloud, an S3
 // implementation can return S3 presigned URLs from SignedURL instead, and the
 // workers do not change.
 package blob
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -43,6 +47,16 @@ type Store struct {
 	baseURL string
 	now     func() time.Time
 	open    func(string) (*os.File, error) // os.Open; tests fake a failure
+	// live reports whether a waiting or running job carries the link signed
+	// sig for key (nil: any link with a good signature works until it
+	// expires).
+	live func(ctx context.Context, key, sig string) (bool, error)
+}
+
+// RequireLiveJob makes a link work only while live says a job waiting or
+// running carries it (jobqueue.FileLinkLive), whatever its expiry says.
+func (s *Store) RequireLiveJob(live func(ctx context.Context, key, sig string) (bool, error)) {
+	s.live = live
 }
 
 // New creates the directory if needed.
@@ -194,6 +208,18 @@ func (s *Store) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil || s.now().Unix() > expUnix || !hmac.Equal([]byte(sig), []byte(s.sign(key, exp))) {
 		http.Error(w, "invalid or expired link", http.StatusForbidden)
 		return
+	}
+	if s.live != nil {
+		live, err := s.live(r.Context(), key, sig)
+		if err != nil {
+			logx.From(r.Context()).Error("could not check a file link's job", "error", err)
+			http.Error(w, "the file could not be opened", http.StatusInternalServerError) // tried again
+			return
+		}
+		if !live { // its job is done, failed or held: the link is spent
+			http.Error(w, "invalid or expired link", http.StatusForbidden)
+			return
+		}
 	}
 	f, err := s.Open(key)
 	switch {

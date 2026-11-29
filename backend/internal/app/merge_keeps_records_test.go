@@ -20,6 +20,7 @@ func TestMergingKeepsThePlacementOnASharedJob(t *testing.T) {
 	a := newTestApp(t)
 	tenant := testutil.Current.NewTenant(t, api.RoleAdmin)
 	token := tenant.Users[api.RoleAdmin].Token
+	a.addListWords(token, api.FieldListNameItSkill, "Audit", "SAP")
 	keep := a.createCandidate(token, map[string]any{"firstName": "Siti", "lastName": "Aisyah", "tags": []string{"relocate"}, "skills": []string{"Audit"},
 		"certifications": []string{"ACCA"}})
 	dup := a.createCandidate(token, map[string]any{"firstName": "Siti", "lastName": "Aishah", "tags": []string{"Relocate", "shortlist"}, "skills": []string{"SAP", "audit"},

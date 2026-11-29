@@ -65,10 +65,25 @@ export function suggestions(p: Profile, c: Candidate): Suggestion[] {
   return out;
 }
 
-/** Skills in the CV that the profile does not have yet. */
-export function newSkills(p: Profile, c: Candidate): Sourced[] {
+/**
+ * Skills in the CV that the profile does not have yet. With the company's IT
+ * skills list, only those in it (ignoring case), in the list's words: a
+ * candidate's skills come from the list.
+ */
+export function newSkills(p: Profile, c: Candidate, list?: readonly string[]): Sourced[] {
   const have = new Set(c.skills.map((s) => s.toLowerCase()));
-  return p.skills.filter((s) => !have.has(s.value.toLowerCase()));
+  const words = list && new Map(list.map((w) => [w.toLowerCase(), w]));
+  return p.skills.filter((s) => !have.has(s.value.toLowerCase())).flatMap((s) => {
+    if (!words) return [s];
+    const word = words.get(s.value.toLowerCase());
+    return word && !have.has(word.toLowerCase()) ? [{ ...s, value: word }] : [];
+  });
+}
+
+/** Skills in the CV that are not in the company's IT skills list (so not offered). */
+export function unlistedSkills(p: Profile, list: readonly string[]): string[] {
+  const words = new Set(list.map((w) => w.toLowerCase()));
+  return p.skills.map((s) => s.value).filter((v) => !words.has(v.toLowerCase()));
 }
 
 /** The profile update for the ticked suggestions and skills (sent with the version it was read at). */

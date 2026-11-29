@@ -322,10 +322,13 @@ func (q *Queries) FindApplication(ctx context.Context, arg FindApplicationParams
 }
 
 const firstPlacedBetween = `-- name: FirstPlacedBetween :many
+
 SELECT a.id, a.job_order_id, a.created_at, min(c.changed_at)::timestamptz AS placed_at
-FROM application a JOIN application_stage_change c ON c.tenant_id = a.tenant_id AND c.application_id = a.id AND c.to_stage = 'placed'
+FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
+WHERE c.to_stage = 'placed' AND c.changed_at >= $1 AND c.changed_at < $2
+  AND NOT EXISTS (SELECT 1 FROM application_stage_change e
+    WHERE e.tenant_id = c.tenant_id AND e.application_id = c.application_id AND e.to_stage = 'placed' AND e.changed_at < $1)
 GROUP BY a.id
-HAVING min(c.changed_at) >= $1 AND min(c.changed_at) < $2
 LIMIT 20000
 `
 
@@ -341,6 +344,10 @@ type FirstPlacedBetweenRow struct {
 	PlacedAt   time.Time
 }
 
+// The "first" queries below read only the moves in the period (by
+// application_stage_change_to_idx) and look back for an earlier one through
+// each application's or job's own moves (application_job_idx,
+// application_stage_change_idx), never the whole history.
 // Applications first placed in a period (reports: time to fill).
 func (q *Queries) FirstPlacedBetween(ctx context.Context, arg FirstPlacedBetweenParams) ([]FirstPlacedBetweenRow, error) {
 	rows, err := q.db.Query(ctx, firstPlacedBetween, arg.FromTime, arg.ToTime)
@@ -369,11 +376,13 @@ func (q *Queries) FirstPlacedBetween(ctx context.Context, arg FirstPlacedBetween
 
 const firstPlacedJobsBetween = `-- name: FirstPlacedJobsBetween :many
 SELECT a.job_order_id, min(c.changed_at)::timestamptz AS first_at
-FROM application a JOIN application_stage_change c ON c.tenant_id = a.tenant_id AND c.application_id = a.id AND c.to_stage = 'placed'
+FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
+WHERE c.to_stage = 'placed' AND c.changed_at >= $1 AND c.changed_at < $2
+  AND NOT EXISTS (SELECT 1 FROM application o JOIN application_stage_change e ON e.tenant_id = o.tenant_id AND e.application_id = o.id
+    WHERE o.tenant_id = a.tenant_id AND o.job_order_id = a.job_order_id AND e.to_stage = 'placed' AND e.changed_at < $1)
 GROUP BY a.job_order_id
-HAVING min(c.changed_at) >= $1 AND min(c.changed_at) < $2
 ORDER BY a.job_order_id
-LIMIT 200000
+LIMIT 50000
 `
 
 type FirstPlacedJobsBetweenParams struct {
@@ -410,11 +419,13 @@ func (q *Queries) FirstPlacedJobsBetween(ctx context.Context, arg FirstPlacedJob
 
 const firstSubmittedBetween = `-- name: FirstSubmittedBetween :many
 SELECT a.job_order_id, min(c.changed_at)::timestamptz AS first_at
-FROM application a JOIN application_stage_change c ON c.tenant_id = a.tenant_id AND c.application_id = a.id AND c.to_stage = 'submitted'
+FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
+WHERE c.to_stage = 'submitted' AND c.changed_at >= $1 AND c.changed_at < $2
+  AND NOT EXISTS (SELECT 1 FROM application o JOIN application_stage_change e ON e.tenant_id = o.tenant_id AND e.application_id = o.id
+    WHERE o.tenant_id = a.tenant_id AND o.job_order_id = a.job_order_id AND e.to_stage = 'submitted' AND e.changed_at < $1)
 GROUP BY a.job_order_id
-HAVING min(c.changed_at) >= $1 AND min(c.changed_at) < $2
 ORDER BY a.job_order_id
-LIMIT 200000
+LIMIT 50000
 `
 
 type FirstSubmittedBetweenParams struct {
@@ -668,6 +679,70 @@ func (q *Queries) JobActivity(ctx context.Context, jobIds []string) ([]JobActivi
 	return items, nil
 }
 
+const jobsMovedToBefore = `-- name: JobsMovedToBefore :many
+SELECT DISTINCT a.job_order_id FROM application a
+WHERE a.job_order_id = ANY($1::text[]) AND EXISTS (SELECT 1 FROM application_stage_change e
+  WHERE e.tenant_id = a.tenant_id AND e.application_id = a.id AND e.to_stage = $2 AND e.changed_at < $3)
+`
+
+type JobsMovedToBeforeParams struct {
+	JobIds []string
+	Stage  string
+	Before time.Time
+}
+
+// Of some jobs, those with a move to a stage before an instant (reports: a
+// job's first CV was before the period).
+func (q *Queries) JobsMovedToBefore(ctx context.Context, arg JobsMovedToBeforeParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, jobsMovedToBefore, arg.JobIds, arg.Stage, arg.Before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var job_order_id string
+		if err := rows.Scan(&job_order_id); err != nil {
+			return nil, err
+		}
+		items = append(items, job_order_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const jobsOfApplications = `-- name: JobsOfApplications :many
+SELECT id, job_order_id FROM application WHERE id = ANY($1::text[])
+`
+
+type JobsOfApplicationsRow struct {
+	ID         string
+	JobOrderID string
+}
+
+// The jobs of some applications (reports: CVs emailed from a candidate on a job).
+func (q *Queries) JobsOfApplications(ctx context.Context, ids []string) ([]JobsOfApplicationsRow, error) {
+	rows, err := q.db.Query(ctx, jobsOfApplications, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobsOfApplicationsRow
+	for rows.Next() {
+		var i JobsOfApplicationsRow
+		if err := rows.Scan(&i.ID, &i.JobOrderID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCandidateApplications = `-- name: ListCandidateApplications :many
 SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category FROM application WHERE candidate_id = $1 ORDER BY id DESC
 `
@@ -834,6 +909,37 @@ func (q *Queries) ListStageTemplates(ctx context.Context) ([]ListStageTemplatesR
 	return items, nil
 }
 
+const lockApplication = `-- name: LockApplication :one
+SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category FROM application WHERE id = $1 FOR UPDATE
+`
+
+// The application, held until the transaction ends: an interview, an offer
+// or a placement added meanwhile waits (its key on the application), so a
+// removal checks for them with nothing on its way.
+func (q *Queries) LockApplication(ctx context.Context, id string) (Application, error) {
+	row := q.db.QueryRow(ctx, lockApplication, id)
+	var i Application
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Version,
+		&i.JobOrderID,
+		&i.CandidateID,
+		&i.Stage,
+		&i.Reason,
+		&i.ReasonNote,
+		&i.StageChangedAt,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Channel,
+		&i.Binned,
+		&i.Step,
+		&i.Category,
+	)
+	return i, err
+}
+
 const lockStageCategories = `-- name: LockStageCategories :exec
 SELECT pg_advisory_xact_lock(hashtext('stage_category:' || app_current_tenant()))
 `
@@ -923,13 +1029,15 @@ SELECT c.changed_by::text AS changed_by, c.changed_at, c.application_id, a.candi
   c.from_stage, c.from_category, c.to_stage, c.to_category
 FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
 WHERE c.changed_at >= $1 AND c.changed_at < $2 AND c.changed_by IS NOT NULL
+  AND (coalesce(cardinality($3::text[]), 0) = 0 OR c.changed_by = ANY($3::text[]))
 ORDER BY c.changed_at, c.id
-LIMIT 1000000
+LIMIT 200000
 `
 
 type MovesToCategoryBetweenParams struct {
 	FromTime time.Time
 	ToTime   time.Time
+	UserIds  []string
 }
 
 type MovesToCategoryBetweenRow struct {
@@ -943,11 +1051,11 @@ type MovesToCategoryBetweenRow struct {
 	ToCategory    *string
 }
 
-// Stage moves by people in a period, with the candidate (reports: targets per
-// category). The caller works out each side's category: a move recorded
+// Stage moves by people in a period (by some people: user_ids, or anyone
+// when empty), with the candidate (reports: targets per category). The caller works out each side's category: a move recorded
 // without one (before categories) is in its stage's first.
 func (q *Queries) MovesToCategoryBetween(ctx context.Context, arg MovesToCategoryBetweenParams) ([]MovesToCategoryBetweenRow, error) {
-	rows, err := q.db.Query(ctx, movesToCategoryBetween, arg.FromTime, arg.ToTime)
+	rows, err := q.db.Query(ctx, movesToCategoryBetween, arg.FromTime, arg.ToTime, arg.UserIds)
 	if err != nil {
 		return nil, err
 	}
@@ -979,14 +1087,16 @@ const movesToStageBetween = `-- name: MovesToStageBetween :many
 SELECT c.changed_by::text AS changed_by, c.changed_at, a.candidate_id
 FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
 WHERE c.to_stage = $1 AND c.from_stage IS DISTINCT FROM c.to_stage AND c.changed_at >= $2 AND c.changed_at < $3 AND c.changed_by IS NOT NULL
+  AND (coalesce(cardinality($4::text[]), 0) = 0 OR c.changed_by = ANY($4::text[]))
 ORDER BY c.changed_at, c.id
-LIMIT 1000000
+LIMIT 200000
 `
 
 type MovesToStageBetweenParams struct {
 	Stage    string
 	FromTime time.Time
 	ToTime   time.Time
+	UserIds  []string
 }
 
 type MovesToStageBetweenRow struct {
@@ -995,10 +1105,16 @@ type MovesToStageBetweenRow struct {
 	CandidateID string
 }
 
-// Moves to a stage in a period by a person, with the candidate (reports:
-// CVs sent are moves to submitted).
+// Moves to a stage in a period by a person (by some people: user_ids, or
+// anyone when empty), with the candidate (reports: CVs sent are moves to
+// submitted).
 func (q *Queries) MovesToStageBetween(ctx context.Context, arg MovesToStageBetweenParams) ([]MovesToStageBetweenRow, error) {
-	rows, err := q.db.Query(ctx, movesToStageBetween, arg.Stage, arg.FromTime, arg.ToTime)
+	rows, err := q.db.Query(ctx, movesToStageBetween,
+		arg.Stage,
+		arg.FromTime,
+		arg.ToTime,
+		arg.UserIds,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -1241,6 +1357,33 @@ func (q *Queries) PurgeApplications(ctx context.Context, ids []string) error {
 	return err
 }
 
+const recategorizeJob = `-- name: RecategorizeJob :one
+SELECT app_recategorize_job($1::text, $2::text[], $3::text[], $4::text[])::integer AS changed
+`
+
+type RecategorizeJobParams struct {
+	JobOrderID string
+	Stages     []string
+	Steps      []string
+	Categories []string
+}
+
+// The category of each open application on a job, worked out again when
+// the job's stages change, those the caller may not see too
+// (app_recategorize_job, for pipeline:update). Not a move: no stage history,
+// and their versions stay. How many changed.
+func (q *Queries) RecategorizeJob(ctx context.Context, arg RecategorizeJobParams) (int32, error) {
+	row := q.db.QueryRow(ctx, recategorizeJob,
+		arg.JobOrderID,
+		arg.Stages,
+		arg.Steps,
+		arg.Categories,
+	)
+	var changed int32
+	err := row.Scan(&changed)
+	return changed, err
+}
+
 const recentResults = `-- name: RecentResults :one
 SELECT
   count(*) FILTER (WHERE stage = 'placed' AND stage_changed_at > now() - interval '30 days')::integer AS placed_last_30_days,
@@ -1282,9 +1425,11 @@ func (q *Queries) SetApplicationsBinned(ctx context.Context, arg SetApplications
 
 const stageCategoryUse = `-- name: StageCategoryUse :one
 SELECT
-  ((SELECT count(*) FROM stage_template t, jsonb_array_elements(t.steps) s WHERE s->>'category' = ANY($1::text[]))
-   + (SELECT count(*) FROM job_stage_plan p, jsonb_array_elements(p.steps) s WHERE s->>'category' = ANY($1::text[])))::integer AS stages,
-  (SELECT count(*) FROM application WHERE category = ANY($1::text[]) AND stage NOT IN ('rejected', 'withdrawn'))::integer AS applications
+  ((SELECT count(*) FROM stage_template t, jsonb_array_elements(t.steps) s
+    WHERE coalesce(nullif(s->>'category', ''), s->>'stage') = ANY($1::text[]))
+   + (SELECT count(*) FROM job_stage_plan p, jsonb_array_elements(p.steps) s
+    WHERE coalesce(nullif(s->>'category', ''), s->>'stage') = ANY($1::text[])))::integer AS stages,
+  (SELECT count(*) FROM application WHERE coalesce(category, stage) = ANY($1::text[]) AND stage NOT IN ('rejected', 'withdrawn'))::integer AS applications
 `
 
 type StageCategoryUseRow struct {
@@ -1293,7 +1438,8 @@ type StageCategoryUseRow struct {
 }
 
 // How much still uses some categories: stages of templates and jobs, and
-// open applications.
+// open applications. A stage or application with no category (from before
+// categories) is in its kind's standard one, keyed by the kind.
 func (q *Queries) StageCategoryUse(ctx context.Context, keys []string) (StageCategoryUseRow, error) {
 	row := q.db.QueryRow(ctx, stageCategoryUse, keys)
 	var i StageCategoryUseRow

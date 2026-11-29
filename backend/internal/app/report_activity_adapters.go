@@ -65,8 +65,8 @@ func tooMuch(err error) error {
 	return err
 }
 
-func (a reportActivity) Submitted(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]reports.CVSent, error) {
-	moves, err := a.pipeline.MovesTo(ctx, tx, pipeline.Submitted, from, to)
+func (a reportActivity) Submitted(ctx context.Context, tx pgx.Tx, from, to time.Time, by []string) ([]reports.CVSent, error) {
+	moves, err := a.pipeline.MovesTo(ctx, tx, pipeline.Submitted, from, to, by)
 	err = tooMuch(err)
 	out := make([]reports.CVSent, len(moves))
 	for i, m := range moves {
@@ -75,8 +75,8 @@ func (a reportActivity) Submitted(ctx context.Context, tx pgx.Tx, from, to time.
 	return out, err
 }
 
-func (a reportActivity) CVsEmailed(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]reports.CVSent, error) {
-	sent, err := a.emails.CVsEmailed(ctx, tx, from, to)
+func (a reportActivity) CVsEmailed(ctx context.Context, tx pgx.Tx, from, to time.Time, by []string) ([]reports.CVSent, error) {
+	sent, err := a.emails.CVsEmailed(ctx, tx, from, to, by)
 	err = tooMuch(err)
 	out := make([]reports.CVSent, len(sent))
 	for i, s := range sent {
@@ -103,8 +103,8 @@ func (a reportActivity) Placements(ctx context.Context, tx pgx.Tx, from, to time
 	return out, err
 }
 
-func (a reportActivity) CategoryMoves(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]reports.CategoryMove, error) {
-	moves, err := a.pipeline.MovesToCategory(ctx, tx, from, to)
+func (a reportActivity) CategoryMoves(ctx context.Context, tx pgx.Tx, from, to time.Time, by []string) ([]reports.CategoryMove, error) {
+	moves, err := a.pipeline.MovesToCategory(ctx, tx, from, to, by)
 	err = tooMuch(err)
 	out := make([]reports.CategoryMove, len(moves))
 	for i, m := range moves {

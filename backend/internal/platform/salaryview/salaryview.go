@@ -24,10 +24,11 @@ const (
 	Screening     = "screening"      // a screening call's salary
 	Offer         = "offer"          // an offer's salary
 	Placement     = "placement"      // a placement's salary
+	ClientLink    = "client_link"    // a client link sent with the salary in a candidate's note
 )
 
 // Kinds are every kind, in the order they are offered.
-var Kinds = []string{Candidate, CandidateList, Export, EmailFields, EmailSent, EmailRead, CV, Screening, Offer, Placement}
+var Kinds = []string{Candidate, CandidateList, Export, EmailFields, EmailSent, EmailRead, CV, Screening, Offer, Placement, ClientLink}
 
 // Grouped kinds are one line a day for many candidates; the others one line
 // per candidate.

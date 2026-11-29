@@ -112,3 +112,15 @@ func TestAverageDays(t *testing.T) {
 	assert.Nil(t, avg)
 	assert.Zero(t, n)
 }
+
+func TestFirstOfMovesAndEmails(t *testing.T) {
+	moved := []JobFirst{{JobID: "jo_a", At: date("2026-03-05")}, {JobID: "jo_b", At: date("2026-03-01")}}
+	emailed := []JobFirst{{JobID: "jo_a", At: date("2026-03-02")}, {JobID: "jo_c", At: date("2026-03-09")}, {JobID: "jo_c", At: date("2026-03-07")},
+		{JobID: "jo_d", At: date("2026-03-03")}}
+	got := FirstOf(moved, emailed, map[string]bool{"jo_d": true})
+	assert.Equal(t, []JobFirst{
+		{JobID: "jo_a", At: date("2026-03-02")}, // emailed before it was moved
+		{JobID: "jo_b", At: date("2026-03-01")},
+		{JobID: "jo_c", At: date("2026-03-07")}, // emailed twice: the first
+	}, got, "jo_d had a CV before the range")
+}

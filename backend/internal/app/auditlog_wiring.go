@@ -63,7 +63,7 @@ func newAuditLog(d Deps, m *Modules) *auditlog.Module {
 func recordSalaryViews(m *Modules) {
 	for _, module := range []interface {
 		RecordSalaryViewsWith(r salaryview.Recorder)
-	}{m.Candidates, m.Emails, m.Cvformats, m.Documents, m.Offers, m.Placements} {
+	}{m.Candidates, m.Emails, m.Cvformats, m.Documents, m.Offers, m.Placements, m.Shortlists} {
 		module.RecordSalaryViewsWith(m.AuditLog)
 	}
 	m.Documents.CheckSalaryCVsWith(m.Cvformats)

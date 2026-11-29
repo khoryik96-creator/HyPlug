@@ -23,6 +23,7 @@ package emails
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
@@ -125,8 +126,12 @@ type Deps struct {
 	// (contacts and companies modules); NOT_FOUND when missing.
 	Contacts interface {
 		Contact(ctx context.Context, tx pgx.Tx, id string) (Contact, error)
-		// Touch notes that someone wrote to the contact (and so their company).
-		Touch(ctx context.Context, tx pgx.Tx, id string) error
+		// Touch notes that someone wrote to the contacts (and so their
+		// companies): each once, contacts then companies, in id order.
+		Touch(ctx context.Context, tx pgx.Tx, ids ...string) error
+		// IDsByEmails is the contacts with these addresses (any case) the
+		// caller may see: who an email sent from Outlook Mail went to.
+		IDsByEmails(ctx context.Context, tx pgx.Tx, addresses []string) ([]string, error)
 	}
 	// Undeliverable says which addresses would not reach their contact
 	// (contacts module: they left, or the mailbox does not exist), with why
@@ -178,7 +183,7 @@ type Module struct {
 // server is set up: every email then fails with that reason); files keeps
 // banners and attachments.
 func New(pool *pgxpool.Pool, deps Deps, sender mail.Sender, files *blob.Store) *Module {
-	svc := &Service{pool: pool, deps: deps, sender: sender, files: files}
+	svc := &Service{pool: pool, deps: deps, sender: sender, files: files, zips: newZipSlots()}
 	return &Module{service: svc, HTTP: &HTTP{svc: svc}}
 }
 
@@ -219,11 +224,12 @@ type Notice struct {
 	// audit log.
 	ShowsFees bool
 	// AccountNotice: about someone's account (an invitation, a password
-	// reset, a link to connect Microsoft, a Microsoft account linked). Sent
-	// from the server's mail, by nobody: never from the mailbox of whoever
-	// caused it (a copy in their Sent Items would hand them the link), and in
-	// no one's sent mail here either. The one exception is NotifyAccountFor
-	// (an invitation, whose link its sender is shown anyway).
+	// reset, a link to connect Microsoft, a Microsoft account linked, the
+	// morning email). Sent from the server's mail, by nobody: never from the
+	// mailbox of whoever caused it (a copy in their Sent Items would hand
+	// whoever reads those the link, and the account), and in no one's sent
+	// mail here either; Notify refuses one with SentBy. The one exception is
+	// NotifyAccountFor (an invitation), which says when a mailbox may send it.
 	AccountNotice bool
 	// SenderName is who it is from ("HyPlug" when empty).
 	SenderName string
@@ -245,21 +251,30 @@ type NoticeFile struct {
 // How an account notice from NotifyAccountFor goes.
 const (
 	ViaServer    = "server"     // the server's mail (HP_SMTP_*)
-	ViaMailbox   = "mailbox"    // the user's own connected mailbox: the server's mail is not set up
+	ViaMailbox   = "mailbox"    // the user's own connected mailbox (NotifyAccountFor says when)
 	ViaTestInbox = "test_inbox" // the server's test inbox (Mailpit) holds it: it never arrives
-	ViaNone      = "none"       // nothing can send it: no server mail, no connected mailbox
+	ViaNone      = "none"       // nothing can send it: no server mail, and no mailbox that may
 )
 
-// NotifyAccountFor queues an account notice that userID sends and may see
-// in full (an invitation: its link is shown to them too), in the caller's
-// transaction. It goes from userID's own connected mailbox when they have one
-// that sends (the mail their other emails go by, which people's mail servers
-// know), else from the server's mail. It returns how it goes (Via...).
-func (m *Module) NotifyAccountFor(ctx context.Context, tx pgx.Tx, tenantID, userID string, n Notice) (via, emailID string, err error) {
+// NotifyAccountFor queues an invitation that userID sends, in the caller's
+// transaction, and returns how it goes (Via...). Its link hands over the
+// account, so it goes from userID's own connected mailbox (the mail their
+// other emails go by, which people's mail servers know) only where no copy
+// of it stays for others to read:
+//   - Outlook (Microsoft Graph) sends it with no copy in Sent Items
+//     (saveToSentItems false), so it goes from there whenever connected;
+//   - Google and SMTP mailboxes always keep a sent copy, so they send it
+//     only while the server's mail is not live (not set up, or a test
+//     inbox), and never an owner's or admin's invitation (privileged).
+//
+// Otherwise it goes from the server's mail, or nothing can send it
+// (ViaNone: the link is shown to pass on).
+func (m *Module) NotifyAccountFor(ctx context.Context, tx pgx.Tx, tenantID, userID string, privileged bool, n Notice) (via, emailID string, err error) {
 	n.AccountNotice = true
 	via = ViaServer
-	switch mode := m.service.serverMode(); {
-	case m.service.mailboxSends(ctx, tx, userID):
+	mode, mailbox := m.service.serverMode(), m.service.sendingMailbox(ctx, tx, userID)
+	switch {
+	case mailbox == ProviderMicrosoft, mailbox != "" && mode != "live" && !privileged:
 		n.SentBy, via = &userID, ViaMailbox
 	case mode == "live":
 	case mode == "test":
@@ -267,7 +282,7 @@ func (m *Module) NotifyAccountFor(ctx context.Context, tx pgx.Tx, tenantID, user
 	default:
 		via = ViaNone // queued all the same: it fails, and shows so, if no mail server is set up
 	}
-	emailID, err = m.QueueNotice(ctx, tx, tenantID, n)
+	emailID, err = m.service.notify(ctx, tx, tenantID, n)
 	return via, emailID, err
 }
 
@@ -299,7 +314,11 @@ func (m *Module) Notify(ctx context.Context, tx pgx.Tx, tenantID string, n Notic
 	return err
 }
 
+// QueueNotice is Notify, returning the email's id.
 func (m *Module) QueueNotice(ctx context.Context, tx pgx.Tx, tenantID string, n Notice) (string, error) {
+	if n.AccountNotice && n.SentBy != nil { // only NotifyAccountFor sends one from someone's mailbox
+		return "", errors.New("an account notice is never sent from someone's mailbox")
+	}
 	return m.service.notify(ctx, tx, tenantID, n)
 }
 

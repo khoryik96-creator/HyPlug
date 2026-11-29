@@ -41,7 +41,7 @@ it("submits the revised draft and new time in the same request", async () => {
   const future = new Date(Math.ceil(Date.now() / 60000) * 60000 + 7200000);
   fireEvent.change(screen.getByLabelText(/Send at/), { target: { value: zonedInput(future, zone) } });
   fireEvent.click(screen.getByRole("button", { name: "Update schedule" }));
-  await waitFor(() => { expect(onClose).toHaveBeenCalledWith("schedule"); });
+  await waitFor(() => { expect(onClose).toHaveBeenCalledWith("schedule", "oms_test"); });
   expect(patch).not.toHaveBeenCalled();
   expect(sentBody(put)).toEqual({ expectedVersion: schedule.version, draftVersion: "opened", sendAt: future.toISOString(),
     changes: { subject: "Tuesday interview" } });
@@ -77,7 +77,7 @@ it("keeps the editor open when Escape is pressed during submission", async () =>
   fireEvent(screen.getByRole("dialog"), new Event("cancel", { cancelable: true }));
   expect(onClose).not.toHaveBeenCalled();
   finish();
-  await waitFor(() => { expect(onClose).toHaveBeenCalledExactlyOnceWith("send"); });
+  await waitFor(() => { expect(onClose).toHaveBeenCalledExactlyOnceWith("send", "oms_test"); }); // with the send to watch
 });
 
 it("opens later schedule pages and checks uncertain sends without submitting mail", async () => {

@@ -52,9 +52,10 @@ type Sources interface {
 	// AILimits is the levels the company's AI use reached in now's month
 	// (its warning percent, AILimitLevel).
 	AILimits(ctx context.Context, tx pgx.Tx, now time.Time) ([]AILimit, error)
-	// Stale counts the contacts and companies nobody touched since then
-	// (the morning email's monthly line).
-	Stale(ctx context.Context, tx pgx.Tx, since time.Time) (Stale, error)
+	// Stale counts the contacts (when contacts is true) and companies (when
+	// companies is true) nobody touched since then (the morning email's
+	// monthly line); those not asked for are 0.
+	Stale(ctx context.Context, tx pgx.Tx, since time.Time, contacts, companies bool) (Stale, error)
 	// Applications names the candidate and job of applications (missing ones are left out).
 	Applications(ctx context.Context, tx pgx.Tx, ids []string) (map[string]Application, error)
 }

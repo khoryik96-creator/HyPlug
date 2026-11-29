@@ -61,7 +61,7 @@ x-error-codes:
     module: pipeline
     status: 409
     description: |
-      The application has an interview, an offer, a placement or a client link: it is kept (move it to Withdrawn instead). The message says which.
+      The application has an interview, an offer, a placement, a client link or a booking link still to be used (open, or booked for a time to come): it is kept (move it to Withdrawn instead).
   ASSISTANT_LIMIT_REACHED:
     module: assistant
     status: 429
@@ -266,7 +266,7 @@ x-error-codes:
   MICROSOFT_SIGN_IN_FAILED:
     module: identity
     status: 401
-    description: 'Signing in with Microsoft did not work. `details.reason` says why: `not_on_team` (the Microsoft account is not on the team of a company that signs in with Microsoft, or was deactivated: an owner invites them), `other_organisation` (an account of another Microsoft organisation than the company''s, or a guest in it), `personal_account` (a personal Microsoft account: use the work account), `connect_first` (the account''s address is an owner''s, or someone''s whose Microsoft account was unlinked: an account is never linked to them by its address; they connect it from Your account, signed in, or with an invitation or reconnect link an owner sent), `linked_elsewhere` (an invitation or reconnect link was used with a Microsoft account connected to someone else on the team), `already_connected` (a reconnect link was used by someone who has another Microsoft account connected: an owner unlinks it first), `failed` (the sign-in expired, was used already or finished in another browser, or Microsoft''s answer could not be checked: start again).'
+    description: 'Signing in with Microsoft did not work. `details.reason` says why: `not_on_team` (the Microsoft account is not on the team of a company that signs in with Microsoft, or was deactivated: an owner invites them), `other_organisation` (an account of another Microsoft organisation than the company''s, or a guest in it), `personal_account` (a personal Microsoft account: use the work account), `connect_first` (the account''s address is an owner''s, or someone''s whose Microsoft account was unlinked: an account is never linked to them by its address; they connect it from Your account, signed in, or with an invitation or reconnect link an owner sent), `linked_elsewhere` (an invitation or reconnect link was used with a Microsoft account connected to someone else on the team), `other_address` (an invitation that went from the inviter''s own mailbox was used with a Microsoft account whose verified address is not the one invited: sign in with that address''s account), `already_connected` (a reconnect link was used by someone who has another Microsoft account connected: an owner unlinks it first), `failed` (the sign-in expired, was used already or finished in another browser, or Microsoft''s answer could not be checked: start again).'
   MICROSOFT_SIGN_IN_UNAVAILABLE:
     module: identity
     status: 422
@@ -283,6 +283,10 @@ x-error-codes:
     module: emails
     status: 413
     description: The Outlook attachment exceeds the in-app download limit.
+  OUTLOOK_DOWNLOADS_BUSY:
+    module: emails
+    status: 429
+    description: Too many "Download all" zips are being made at once (two per person, four on the server); try again when one has finished.
   OUTLOOK_DRAFT_CHANGED:
     module: emails
     status: 409
@@ -331,6 +335,15 @@ x-error-codes:
     module: shared
     status: 503
     description: A dependency is temporarily unavailable. Retry later.
+  SESSION_NOT_RENEWABLE:
+    module: identity
+    status: 409
+    description: 'The sign-in was not renewed. `details.reason` says why: `too_early` (renewals are taken only in a sign-in''s last hour: the token still works), `sign_in_again` (a sign-in is renewed for at most 24 hours from when the person signed in: they sign in again).'
+  SETTINGS_RENAME_NOT_CONFIRMED:
+    module: settings
+    status: 409
+    description: |
+      The save renames words on candidates and was not confirmed (confirmRenames). Nothing was saved. details.renamed: [{from, to, records}], how many candidates each rename would change.
   SHORTLIST_ALREADY_ANSWERED:
     module: shortlists
     status: 409
@@ -4420,7 +4433,7 @@ paths:
       tags: [emails]
       summary: Download all of a message's file attachments in one .zip (as Outlook's Download all)
       description: >-
-        The message's file attachments (not pictures in its text), each up to 20 MiB and 60 MiB in all; two with the same name are kept apart ("CV (2).pdf"). Files too large are left out and listed in "Left out.txt" inside the zip.
+        The message's file attachments (not pictures in its text), each up to 20 MiB and 60 MiB in all; two with the same name are kept apart ("CV (2).pdf"). Files too large, or that Outlook would not give, are left out and listed in "Left out.txt" inside the zip. The zip is sent as it is made, each file as Outlook sends it; at most two are made at once per person and four on the server.
       x-permission: emails:send
       responses:
         '200':
@@ -4438,6 +4451,11 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '413':
           description: The attachments exceed 60 MiB together
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '429':
+          description: Too many zips being made at once (OUTLOOK_DOWNLOADS_BUSY)
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
@@ -5884,9 +5902,9 @@ paths:
     post:
       operationId: renewSession
       tags: [identity]
-      summary: Keep working signed in (the same session, 12 hours from now)
+      summary: Keep working signed in (the same session, 12 hours from now, at most 24 hours from signing in)
       description: >
-        The web app renews its sign-in while the person is working, so a long day never signs them out mid-task. The session stays the one signed in: signing out, a password change or a deactivation still ends it. Not for API keys.
+        The web app renews its sign-in while the person is working, so a long day never signs them out mid-task. The session stays the one signed in: signing out, a password change or a deactivation still ends it. Renewed only in the token's last hour, and never past 24 hours from when the person signed in (the token's auth_time): a fresh sign-in each day. Not for API keys.
 
       x-permission: authenticated
       responses:
@@ -5897,6 +5915,12 @@ paths:
               schema: {$ref: '#/components/schemas/Session'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: Not renewed (SESSION_NOT_RENEWABLE)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '429': {$ref: '#/components/responses/TooManyAttempts'}
   /v1/auth/sign-out:
     post:
       operationId: signOut
@@ -5991,6 +6015,7 @@ paths:
               schema: {$ref: '#/components/schemas/Preferences'}
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /v1/me/password:
     put:
       operationId: changePassword
@@ -8235,7 +8260,7 @@ paths:
       tags: [pipeline]
       summary: Take a candidate off a job (added by mistake)
       description: >
-        The application and its stage history go; the candidate and the job stay. Refused (APPLICATION_NOT_REMOVABLE) when it has an interview, an offer, a placement or a client link: move it to Withdrawn instead. `version` must be the version you loaded.
+        The application and its stage history go; the candidate and the job stay, and so do its emails, used booking links and tasks (with the candidate); automations still to run for it are skipped, and its fit score goes. Refused (APPLICATION_NOT_REMOVABLE) when it has an interview, an offer, a placement, a client link or a booking link still to be used: move it to Withdrawn instead. `version` must be the version you loaded.
 
       x-permission: pipeline:update
       parameters:
@@ -8499,7 +8524,7 @@ paths:
       tags: [pipeline]
       summary: Choose a job's stages (from a template, or its own); null steps follow the default again
       description: >
-        Candidates in a stage taken away stay in the first stage of the same kind (or, with none left of that kind, a column of that kind is shown until they move on).
+        Candidates in a stage taken away stay in the first stage of the same kind (or, with none left of that kind, a column of that kind is shown until they move on). Every open candidate on the job (those you may not see too) gets the category their stage now falls under, in the same change (audited as `recategorized`); it is not a move.
 
       x-permission: pipeline:update
       requestBody:
@@ -9303,7 +9328,7 @@ paths:
       tags: [settings]
       summary: Replace a dropdown's options (in the order given)
       description: >
-        In the specialization, IT skills and certifications lists, an option sent with its old word as its key and a new label is a rename: every candidate of the company who has the old word (ignoring case; whoever owns them, binned ones too) gets the new one, and so do everyone's favourites, in the same save; each candidate gets a candidate.updated entry. Removing a word leaves it on the candidates who have it.
+        In the specialization, IT skills and certifications lists, an option sent with its old word as its key and a new label is a rename: every candidate of the company who has the old word (ignoring case; whoever owns them, binned ones too) gets the new one, and so do everyone's favourites, in the same save. Each candidate gets a candidate.word_renamed entry ({list, from, to}; not a webhook event, so a rename on thousands of candidates sends no webhooks), and the list's settings.list_changed entry says how many candidates (records, counted over the whole company, whoever's role may see them) and favourites each rename changed. A save that renames words on candidates is refused with SETTINGS_RENAME_NOT_CONFIRMED, saying how many, until it is sent again with confirmRenames. To change a word in the list only, send the new word without a key and leave the old one out. Removing a word leaves it on the candidates who have it.
 
       x-permission: settings:manage
       requestBody:
@@ -9438,7 +9463,12 @@ paths:
       operationId: cancelHeldJob
       tags: [settings]
       summary: Cancel a job held after a restore (it never runs; it shows as failed)
+      description: |
+        A repeating job (recurring: a mailbox's sync, a calendar's refresh) is skipped by default: its next
+        run is queued. With stop, its chain ends there, until the person reconnects or saves the setting.
       x-permission: settings:manage
+      parameters:
+        - {name: stop, in: query, required: false, schema: {type: boolean, default: false}, description: "End a repeating job's chain too (Stop), not only this run (Skip this run)."}
       responses:
         '200':
           description: Cancelled; the new status
@@ -9453,6 +9483,9 @@ paths:
       operationId: settleHeldJobs
       tags: [settings]
       summary: Release, or cancel, every job of the company held after a restore
+      description: |
+        Cancelling every held job stops repeating ones (their chains end) after a restore from another server,
+        and skips their run (the next is queued) after a restore of this server's own backup.
       x-permission: settings:manage
       requestBody:
         required: true
@@ -9473,6 +9506,36 @@ paths:
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/settings/system/processes/forget:
+    post:
+      operationId: forgetServerProcess
+      tags: [settings]
+      summary: Take a background process off the server checks (a worker removed for good stops being reported as stopped)
+      description: >
+        Only the agency that runs the server (it sees the server checks). A process that still runs reports again within half a minute and is listed again. Audited.
+
+      x-permission: settings:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, instance]
+              properties:
+                name: {type: string, enum: [worker, ai-worker]}
+                instance: {type: string, maxLength: 100, description: "As the server checks list it."}
+      responses:
+        '200':
+          description: Forgotten; the new status
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SystemStatus'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /v1/settings/system/paid-ai:
     put:
       operationId: setPaidAi
@@ -10141,6 +10204,7 @@ components:
         - NOT_FOUND
         - OFFER_NOT_ALLOWED
         - OUTLOOK_ATTACHMENT_TOO_LARGE
+        - OUTLOOK_DOWNLOADS_BUSY
         - OUTLOOK_DRAFT_CHANGED
         - OUTLOOK_NOT_CONNECTED
         - OUTLOOK_RULES_ACCESS
@@ -10153,6 +10217,8 @@ components:
         - ROUTE_NOT_FOUND
         - SCHEDULING_NOT_SET_UP
         - SERVICE_UNAVAILABLE
+        - SESSION_NOT_RENEWABLE
+        - SETTINGS_RENAME_NOT_CONFIRMED
         - SHORTLIST_ALREADY_ANSWERED
         - SHORTLIST_CLOSED
         - SHORTLIST_CV_NOT_SHAREABLE
@@ -10488,14 +10554,20 @@ components:
         jobId: {type: string, maxLength: 40, description: The AI job whose attempt failed.}
         jobKind: {type: string, maxLength: 60}
         attempt: {type: integer, minimum: 1, maximum: 100}
+        attemptId:
+          type: string
+          maxLength: 64
+          pattern: '^[0-9a-zA-Z-]+$'
+          description: "Unique to this attempt (made by the AI worker): a job tried again from attempt 1 (Settings > System) still counts each attempt once."
         inputTokens: {type: integer, format: int64, minimum: 0}
         outputTokens: {type: integer, format: int64, minimum: 0}
     AiUsageFeature:
       type: object
-      required: [feature, uses, inputTokens, outputTokens, cost]
+      required: [feature, uses, failedAttempts, inputTokens, outputTokens, cost]
       properties:
         feature: {$ref: '#/components/schemas/AiFeature'}
-        uses: {type: integer, format: int64}
+        uses: {type: integer, format: int64, description: "Results the AI gave (failed attempts not counted)."}
+        failedAttempts: {type: integer, format: int64, description: "Attempts that failed after the AI answered: their tokens are counted, not as uses."}
         inputTokens: {type: integer, format: int64}
         outputTokens: {type: integer, format: int64}
         cost:
@@ -10576,12 +10648,18 @@ components:
         pricesSet: {type: boolean, description: Both prices are set (costs are null otherwise).}
     AiUsageStatus:
       type: object
-      required: [usedPercent, warn, reached, resetsAt]
+      required: [usedPercent, warn, reached, resetsAt, dailyReached, dayResetsAt, featuresReached]
       properties:
         usedPercent: {type: integer, description: "The share of this month's AI limit used (can pass 100)."}
         warn: {type: boolean, description: "The warning level is reached, but not the whole limit."}
         reached: {type: boolean, description: "The whole limit is used: AI features wait until resetsAt."}
         resetsAt: {type: string, format: date-time, description: The start of next month.}
+        dailyReached: {type: boolean, description: "Today's limit (all features together) is used: AI features wait until dayResetsAt."}
+        dayResetsAt: {type: string, format: date-time, description: The start of tomorrow (agency time).}
+        featuresReached:
+          type: array
+          description: "Features whose own monthly limit is used: each waits until resetsAt."
+          items: {$ref: '#/components/schemas/AiFeature'}
     AssistantAnswerId:
       type: string
       pattern: '^ask_[0-9a-hjkmnp-tv-z]{26}$'
@@ -10821,9 +10899,9 @@ components:
     SalaryViewKind:
       type: string
       description: >
-        Where the salary was shown: candidate (their page), candidate_list (a list or search with salary), export (a file of candidates or placements with salary), email_fields (an email being written, filled with it), email_sent (an email sent with it), email_read (a sent email with it, read on a candidate's or contact's emails or in a copy of their data), cv (a formatted CV with it made, opened, downloaded or attached), screening (a screening call's salary), offer (an offer's salary), placement (a placement's salary).
+        Where the salary was shown: candidate (their page), candidate_list (a list or search with salary), export (a file of candidates or placements with salary), email_fields (an email being written, filled with it), email_sent (an email sent with it), email_read (a sent email with it, read on a candidate's or contact's emails or in a copy of their data), cv (a formatted CV with it made, opened, downloaded or attached), screening (a screening call's salary), offer (an offer's salary), placement (a placement's salary), client_link (a client link sent with it in a candidate's note).
 
-      enum: [candidate, candidate_list, export, email_fields, email_sent, email_read, cv, screening, offer, placement]
+      enum: [candidate, candidate_list, export, email_fields, email_sent, email_read, cv, screening, offer, placement, client_link]
     SalaryView:
       type: object
       required: [id, day, userId, userName, kind, candidateId, candidateName, candidates, count, firstAt, lastAt]
@@ -15344,7 +15422,7 @@ components:
           items: {$ref: '#/components/schemas/Permission'}
         candidateScope: {$ref: '#/components/schemas/CandidateScope'}
         jobCandidates: {type: boolean}
-        members: {type: integer, description: How many people (active or invited) are given it.}
+        members: {type: integer, description: "How many people are given it, deactivated people too (it is not removed while anyone has it)."}
         version: {type: integer}
     NamedRoleList:
       type: object
@@ -15473,6 +15551,12 @@ components:
           description: "The candidate list's columns, in order, after the name (null: the default ones)."
           items: {$ref: '#/components/schemas/CandidateColumn'}
         favourites: {$ref: '#/components/schemas/Favourites'}
+        favouritesVersion:
+          type: integer
+          minimum: 0
+          description: >
+            Changes whenever your favourites do (from another tab, or a word renamed in Settings). Send it back with favourites: a save from older favourites is refused (CONFLICT_STALE_VERSION) instead of undoing that change. Left out, the favourites sent are saved as they are.
+
         guideDismissed:
           type: boolean
           description: "You hid the dashboard's getting-started checklist (false: it shows while a step you can do is left)."
@@ -15513,8 +15597,9 @@ components:
       enum: [currentRole, status, noticePeriod, currentSalary, expectedSalary, workAuthorization, nationality, residence, location, source, industry, tags, email, phone, updated]
     Me:
       type: object
-      required: [user, tenant, role, permissions, hasPassword, microsoftSignIn, microsoftLinked]
+      required: [user, tenant, role, permissions, hasPassword, microsoftSignIn, microsoftLinked, timeZone]
       properties:
+        timeZone: {type: string, example: Asia/Kuala_Lumpur, description: "The agency's time zone (IANA): what day it is for reports and targets, whatever the computer's zone."}
         microsoftSignIn: {type: boolean, description: "Your company lets the team sign in with Microsoft."}
         microsoftLinked: {type: boolean, description: "A Microsoft account is linked to you (you can sign in with it)."}
         signInMethod:
@@ -15798,17 +15883,21 @@ components:
         at: {type: string, format: date-time, description: When it was last tried or sent.}
     Invitation:
       type: object
-      required: [member, link, expiresAt, emailed, delivery]
+      required: [member, expiresAt, emailed, delivery]
       properties:
         member: {$ref: '#/components/schemas/TeamMember'}
-        link: {type: string, description: "The invitation link (also emailed), to pass on another way if needed."}
+        link:
+          type: string
+          description: >
+            The invitation link, to pass on yourself: only when it is not emailed (delivery test_inbox or none). An emailed invitation's link goes only to the person invited (whoever holds it can take the account); if it does not arrive, send a new invitation.
+
         expiresAt: {type: string, format: date-time}
         emailed: {type: boolean, description: "Whether it is on its way to them (delivery server or mailbox)."}
         delivery:
           type: string
           enum: [server, mailbox, test_inbox, none]
           description: >
-            How the invitation goes: server, from the server's mail (HP_SMTP_*); mailbox, from the inviter's own connected mailbox (the server's mail is not set up); test_inbox, held in the server's test inbox (Mailpit), never reaching them; none, nothing can send it (no server mail, no connected mailbox). With test_inbox or none, pass the link on another way.
+            How the invitation goes: server, from the server's mail (HP_SMTP_*); mailbox, from the inviter's own connected mailbox: an Outlook one (sent with no copy in Sent Items) whenever connected, a Google or SMTP one (which keeps a sent copy) only while the server's mail is not live, and never for an owner's or admin's invitation; test_inbox, held in the server's test inbox (Mailpit), never reaching them; none, nothing can send it (no live server mail, and no mailbox that may). With test_inbox or none, pass the link on another way. An invitation that went from a mailbox is accepted with Microsoft only by an account whose verified address is the one invited (reason `other_address`).
 
     TeamMemberUpdate:
       type: object
@@ -17711,9 +17800,9 @@ components:
           items: {$ref: '#/components/schemas/ActivityEntry'}
     NotificationKind:
       type: string
-      enum: [applicant, task, offer_approval, interview, cv_formatted, client_answer, ai_limit]
+      enum: [applicant, task, offer_approval, interview, cv_formatted, client_answer, ai_limit, stale_records]
       description: >
-        applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); client_answer: a client approved or rejected a candidate on a shortlist link you sent (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read).
+        applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); client_answer: a client approved or rejected a candidate on a shortlist link you sent (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read); stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read) and companies (with companies:read) nobody touched for a year; never in the bell.
 
     Notification:
       type: object
@@ -18800,7 +18889,9 @@ components:
         fellThrough: {type: integer}
         fees:
           type: array
-          description: Fees of the placements that stand, per currency (empty when fees are hidden).
+          description: >
+            Fees of the placements that stand, per currency (empty when fees are hidden). Without reports.team:read, only the fees of the placements credited to you: others' rows have none.
+
           items: {$ref: '#/components/schemas/MoneyTotal'}
     MoneyTotal:
       type: object
@@ -18850,10 +18941,10 @@ components:
       type: object
       required: [from, to, entered, reached, percent]
       properties:
-        from: {type: string, description: The category (StageCategory.key) candidates were moved into in the range.}
-        to: {type: string, description: The next category; reached counts those who got to it or further by now.}
-        entered: {type: integer}
-        reached: {type: integer}
+        from: {type: string, description: "The category (StageCategory.key) applications (a candidate on a job) were moved into in the range."}
+        to: {type: string, description: The next category; reached counts those applications that got to it or further by now.}
+        entered: {type: integer, description: "Applications moved into from in the range (a candidate on two jobs counts twice)."}
+        reached: {type: integer, description: "Of them, those that got to the next category or further by now."}
         percent: {type: integer, nullable: true, description: Rounded; null when none entered.}
     PerformanceDays:
       type: object
@@ -18880,9 +18971,9 @@ components:
         total: {$ref: '#/components/schemas/PerformanceRow'}
         conversions:
           type: array
-          description: "For each stage category after the first, in the company's order: of the candidates moved into the one before it in the range, how many went on."
+          description: "For each stage category after the first, in the company's order: of the applications moved into the one before it in the range, how many went on."
           items: {$ref: '#/components/schemas/PerformanceConversion'}
-        daysToFirstCv: {allOf: [{$ref: '#/components/schemas/PerformanceDays'}], description: "From a job being opened to its first CV sent, for jobs whose first CV was sent in the range (the chosen people's jobs)."}
+        daysToFirstCv: {allOf: [{$ref: '#/components/schemas/PerformanceDays'}], description: "From a job being opened to its first CV sent (its first move to submitted, or its first email with a candidate's CV sent from that candidate on the job, whichever came first), for jobs whose first CV was sent in the range (the chosen people's jobs)."}
         daysToFill: {allOf: [{$ref: '#/components/schemas/PerformanceDays'}], description: "From a job being opened to its first placement, for jobs first placed in the range (the chosen people's jobs)."}
         feesHidden: {type: boolean, description: "Fees are left out (placements.fees:read is needed)."}
     ActivityPeriod:
@@ -19212,7 +19303,8 @@ components:
         version: {type: string, description: "The version of HyPlug the API runs (the VERSION file)."}
         processes:
           type: array
-          description: The background worker and the AI worker, as each last reported (every half minute).
+          description: >-
+            Each instance of the background worker and of the AI worker (each replica on its own), as it last reported (every half minute); a kind with none reported is listed once, never_seen.
           items: {$ref: '#/components/schemas/ServerProcess'}
         files:
           type: string
@@ -19226,14 +19318,18 @@ components:
           items: {type: string}
     ServerProcess:
       type: object
-      required: [name, state, version, startedAt, seenAt]
+      required: [name, instance, state, version, startedAt, seenAt]
       properties:
         name: {type: string, enum: [worker, ai-worker]}
+        instance:
+          type: string
+          nullable: true
+          description: "Which one: its host and process id (\"\" for one of before 1.63.0); null for never_seen."
         state:
           type: string
-          enum: [running, stopped, old_version, never_seen]
+          enum: [running, stopped, replaced, old_version, never_seen]
           description: >-
-            running; stopped (it reported before but not in the last 2 minutes); old_version (running another version than the API: restart it after an update); never_seen (it never reported: not set up here).
+            running; stopped (it reported before but not in the last 2 minutes); replaced (stopped, and another of its kind started just after: a restart; not a problem, and forgotten after a week); old_version (running another version than the API: restart it after an update); never_seen (it never reported: not set up here).
         version: {type: string, nullable: true}
         startedAt: {type: string, format: date-time, nullable: true}
         seenAt: {type: string, format: date-time, nullable: true}
@@ -19285,9 +19381,10 @@ components:
         canChange: {type: boolean, description: "The person may change it (an owner of the agency that runs the server)."}
     HeldJob:
       type: object
-      required: [id, company, kind, attempts, createdAt, heldAt, runAfter]
+      required: [id, company, kind, recurring, attempts, createdAt, heldAt, runAfter]
       properties:
         id: {type: string}
+        recurring: {type: boolean, description: "It repeats (each run queues the next): cancelled, it is skipped (the next run is queued) or stopped (no more runs until the person reconnects or saves the setting)."}
         company: {type: string, nullable: true, description: "The company's name, in the list of every company's (heldEveryCompany); null otherwise."}
         kind: {type: string, description: "e.g. email.send"}
         attempts: {type: integer, description: "Tries before it was held."}
@@ -19424,9 +19521,10 @@ components:
         builtIn: {type: boolean, description: "Comes with the app: hide it instead of removing it."}
     FieldList:
       type: object
-      required: [name, label, kind, hints, colors, options]
+      required: [name, label, kind, hints, colors, options, version]
       properties:
         name: {$ref: '#/components/schemas/FieldListName'}
+        version: {type: string, description: "Changes whenever the list does (an option added, removed, renamed, reordered, hidden or recoloured): send it back as FieldListInput.version."}
         label: {type: string}
         kind: {$ref: '#/components/schemas/FieldListKind'}
         hints: {type: boolean, description: "Its options carry a hint (what to write)."}
@@ -19458,7 +19556,18 @@ components:
           maxItems: 200
           items: {type: string, maxLength: 100}
           description: >
-            The keys of the list as the editor loaded it, in any order. When given and the list has changed since (a colleague added, renamed or removed an option), the save is refused (CONFLICT_STALE_VERSION) instead of undoing their change.
+            The keys of the list as the editor loaded it, in any order. When given and the list has changed since (a colleague added, renamed or removed an option), the save is refused (CONFLICT_STALE_VERSION) instead of undoing their change. version is the stricter check.
+
+        version:
+          type: string
+          maxLength: 64
+          description: >
+            The list's version as the editor loaded it (FieldList.version). When given and the list has changed in any way since, the save is refused (CONFLICT_STALE_VERSION).
+
+        confirmRenames:
+          type: boolean
+          description: >
+            The renames on candidates in this save were shown and confirmed (see SETTINGS_RENAME_NOT_CONFIRMED). Without it, a save that would rename a word on any candidate changes nothing.
 
     FieldForm:
       type: string
@@ -19548,6 +19657,11 @@ components:
           allOf: [{$ref: '#/components/schemas/DocumentId'}]
           description: One of the candidate's formatted CVs (blind or with the name).
         note: {type: string, maxLength: 1000, description: "Your words about the candidate, shown to the client."}
+        noteHasSalary:
+          type: boolean
+          description: >
+            Whether the note holds the candidate's salary (added with "Add a detail"): needs candidates.compensation:read; only those who may see salaries read the note on the job's links, and sending it counts as a salary shown (client_link).
+
     ClientShortlistCreated:
       type: object
       required: [shortlist, url]
@@ -19574,7 +19688,7 @@ components:
           items: {$ref: '#/components/schemas/ClientShortlistCandidate'}
     ClientShortlistCandidate:
       type: object
-      required: [id, applicationId, candidateId, candidateName, label, blind, documentId, note, decision, comment, answeredAt]
+      required: [id, applicationId, candidateId, candidateName, label, blind, documentId, note, noteHidden, decision, comment, answeredAt]
       properties:
         id: {$ref: '#/components/schemas/ClientShortlistCandidateId'}
         applicationId: {$ref: '#/components/schemas/ApplicationId'}
@@ -19583,7 +19697,8 @@ components:
         label: {type: string, description: 'The name the client sees: a reference ("Candidate C-4F2K9Q") with a blind CV.'}
         blind: {type: boolean}
         documentId: {$ref: '#/components/schemas/DocumentId'}
-        note: {type: string, nullable: true}
+        note: {type: string, nullable: true, description: "Null when there is none, or when it is hidden from you (noteHidden)."}
+        noteHidden: {type: boolean, description: "The note holds the candidate's salary, which you may not see: it is left out."}
         decision:
           allOf: [{$ref: '#/components/schemas/ClientShortlistDecision'}]
           nullable: true
@@ -20820,4 +20935,4 @@ x-modules:
   - name: settings
     description: 'Main settings. Dropdown lists a company can change: open lists (candidate source, notice period, industry) take new options; fixed lists (work type, work arrangement) can be renamed, reordered and hidden only, because other systems (job boards, Google for Jobs) need their values. Fields a company makes mandatory must be filled in when a person adds a record, and cannot be emptied later.'
   - name: shortlists
-    description: 'Client shortlist links. From a job''s pipeline a recruiter picks candidates, each with one of their formatted CVs (a blind one, or one with the name), and gets a link to send the client (copied, or emailed to the job''s hiring contact). The client needs no account: the link opens a page with only those candidates and CVs (never the candidate''s salary, email or phone), and they approve or reject each one with an optional comment. Approving moves the application to interview (the job''s first interview stage); rejecting moves it to rejected (client rejected, the comment as the note). Links expire (14 days unless the recruiter chooses) and can be revoked. Creating, the first opening, every answer and revoking are on the job''s and the candidate''s activity.'
+    description: 'Client shortlist links. From a job''s pipeline a recruiter picks candidates, each with one of their formatted CVs (a blind one, or one with the name), and gets a link to send the client (copied, or emailed to the job''s hiring contact). The client needs no account: the link opens a page with only those candidates and CVs (never the candidate''s email or phone, nor their salary unless the recruiter puts it in a note: then only those who may see salaries read that note on the job''s links, and sending it counts as a salary shown), and they approve or reject each one with an optional comment. Approving moves the application to interview (the job''s first interview stage); rejecting moves it to rejected (client rejected, the comment as the note). Links expire (14 days unless the recruiter chooses) and can be revoked. Creating, the first opening, every answer and revoking are on the job''s and the candidate''s activity.'

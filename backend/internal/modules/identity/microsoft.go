@@ -142,7 +142,19 @@ func randomToken() string {
 // flowSecret is what the start keeps sealed for the end.
 type flowSecret struct {
 	Verifier, Nonce string
-	Outlook         bool `json:",omitempty"` // Outlook mail and calendar were asked for too (entra.OutlookScope)
+	Outlook         bool   `json:",omitempty"` // Outlook mail or calendar were asked for too (connecting Outlook at sign-in)
+	Scope           string `json:",omitempty"` // what was asked for (empty in sign-ins started before it was kept: by Outlook)
+}
+
+// scope is what a sign-in asked Microsoft for.
+func (f flowSecret) scope() string {
+	switch {
+	case f.Scope != "":
+		return f.Scope
+	case f.Outlook:
+		return entra.OutlookScope
+	}
+	return entra.Scope
 }
 
 func microsoftUnavailable() error {
@@ -184,13 +196,13 @@ const (
 func (m *Module) startFlow(ctx context.Context, route msRoute, purpose, bindingHash, loginHint string) (string, error) {
 	state, verifier, nonce := randomToken(), randomToken(), randomToken()
 	key := hashLink(state)
-	sealed, err := m.ms.sealJSON("flow:"+key, flowSecret{Verifier: verifier, Nonce: nonce, Outlook: route.outlook})
+	scope, err := m.flowScope(ctx, route)
 	if err != nil {
 		return "", err
 	}
-	scope := entra.Scope
-	if route.outlook {
-		scope = entra.OutlookScope
+	sealed, err := m.ms.sealJSON("flow:"+key, flowSecret{Verifier: verifier, Nonce: nonce, Outlook: scope != entra.Scope, Scope: scope})
+	if err != nil {
+		return "", err
 	}
 	target, err := m.ms.entra.AuthorizeURL(entra.Authorize{
 		Authority: route.authority, ClientID: route.app.ClientID, RedirectURI: m.microsoftCallback(),

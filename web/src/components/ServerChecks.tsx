@@ -2,8 +2,13 @@
 // server. Whether the background worker and the AI worker run, and on this
 // version (one left on the old version after an update shows here); whether
 // files can be kept and opened; the disk; and what the alert emails report.
-import type { Schemas } from "../api/client";
+// Each instance of a worker (a replica) is a row of its own; one stopped for
+// good (removed from the server) can be forgotten, so it stops alerting.
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+
+import { api, type Schemas, unwrap } from "../api/client";
 import { formatWhen } from "../labels";
+import { ErrorMessage } from "./ErrorMessage";
 
 type Checks = Schemas["ServerChecks"];
 type Process = Schemas["ServerProcess"];
@@ -23,7 +28,9 @@ function processRow(p: Process, version: string): { look: Look; state: string; d
     case "old_version":
       return { look: "bad", state: "Old version", detail: `Runs ${p.version ?? "?"}, the rest of HyPlug ${version}: restart it after the update.` };
     case "stopped":
-      return { look: "bad", state: "Stopped", detail: `Last checked in ${p.seenAt ? formatWhen(p.seenAt) : "?"}: ${WORK[p.name]}.` };
+      return { look: "bad", state: "Stopped", detail: `Last checked in ${p.seenAt ? formatWhen(p.seenAt) : "?"}: ${WORK[p.name]}. If it was removed for good, forget it.` };
+    case "replaced":
+      return { look: "ok", state: "Replaced", detail: `Stopped ${p.seenAt ? formatWhen(p.seenAt) : "?"} as a new one started (a restart): nothing to do. Listed for a week.` };
     case "never_seen":
       return { look: "warn", state: "Not seen", detail: "It has never checked in: it is not running here, or runs a version before 1.52.0." };
   }
@@ -39,13 +46,26 @@ function diskRow(free: number | null, total: number | null): { look: Look; state
 
 const BADGE: Record<Look, string> = { ok: "badge check-ok", warn: "badge check-warn", bad: "badge check-bad" };
 
-export function ServerChecks({ checks }: { checks: Checks }) {
+export function ServerChecks({ checks, statusKey }: { checks: Checks; statusKey: readonly unknown[] }) {
+  const queryClient = useQueryClient();
+  const forget = useMutation({
+    mutationFn: async (p: Process) => unwrap(await api.POST("/v1/settings/system/processes/forget", {
+      body: { name: p.name, instance: p.instance ?? "" },
+    })),
+    onSuccess: (st) => { queryClient.setQueryData(statusKey, st); },
+  });
+  const several = (name: Process["name"]) => checks.processes.filter((p) => p.name === name).length > 1;
   const rows = [
-    ...checks.processes.map((p) => ({ name: NAMES[p.name], ...processRow(p, checks.version) })),
+    ...checks.processes.map((p) => ({
+      key: `${p.name}/${p.instance ?? ""}`,
+      name: NAMES[p.name] + (several(p.name) && p.instance ? ` (${p.instance})` : ""),
+      process: p.state === "stopped" || p.state === "replaced" ? p : null,
+      ...processRow(p, checks.version),
+    })),
     checks.files === null
-      ? { name: "Files folder", look: "ok" as Look, state: "OK", detail: "Files can be saved and opened." }
-      : { name: "Files folder", look: "bad" as Look, state: "Problem", detail: `Files cannot be saved or opened: ${checks.files}` },
-    { name: "Disk", ...diskRow(checks.freeBytes, checks.totalBytes) },
+      ? { key: "files", name: "Files folder", process: null, look: "ok" as Look, state: "OK", detail: "Files can be saved and opened." }
+      : { key: "files", name: "Files folder", process: null, look: "bad" as Look, state: "Problem", detail: `Files cannot be saved or opened: ${checks.files}` },
+    { key: "disk", name: "Disk", process: null, ...diskRow(checks.freeBytes, checks.totalBytes) },
   ];
   const allWell = checks.problems.length === 0 && rows.every((r) => r.look === "ok");
   return (
@@ -54,15 +74,25 @@ export function ServerChecks({ checks }: { checks: Checks }) {
       <p className={allWell ? "muted" : "warning"} role="status">
         {allWell ? `All is well. HyPlug ${checks.version}.` : `Something needs looking at. HyPlug ${checks.version}.`}
       </p>
+      <ErrorMessage error={forget.error} />
       <div className="table-scroll">
         <table>
-          <thead><tr><th>Check</th><th>State</th><th>Details</th></tr></thead>
+          <thead><tr><th>Check</th><th>State</th><th>Details</th><th /></tr></thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.name}>
+              <tr key={r.key}>
                 <td>{r.name}</td>
                 <td><span className={BADGE[r.look]}>{r.state}</span></td>
                 <td className="muted">{r.detail}</td>
+                <td>
+                  {r.process && ((p) => (
+                    <button type="button" className="link" disabled={forget.isPending}
+                      aria-label={`Forget ${r.name}`}
+                      onClick={() => {
+                        if (window.confirm(`Forget ${r.name}? Do this only if it was removed from the server for good: one still running shows again within a minute.`)) forget.mutate(p);
+                      }}>Forget this worker</button>
+                  ))(r.process)}
+                </td>
               </tr>
             ))}
           </tbody>

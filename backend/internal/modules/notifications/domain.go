@@ -19,10 +19,13 @@ const (
 	KindCVFormatted   = "cv_formatted"
 	KindClientAnswer  = "client_answer"
 	KindAILimit       = "ai_limit"
+	// KindStaleRecords is the morning email's monthly line about contacts and
+	// companies nobody touched for a year (stale.go); never in the bell.
+	KindStaleRecords = "stale_records"
 )
 
 // Kinds is every kind, in the order Settings lists them.
-var Kinds = []string{KindApplicant, KindTask, KindOfferApproval, KindInterview, KindCVFormatted, KindClientAnswer, KindAILimit}
+var Kinds = []string{KindApplicant, KindTask, KindOfferApproval, KindInterview, KindCVFormatted, KindClientAnswer, KindAILimit, KindStaleRecords}
 
 // NormalizeMuted checks the kinds a user turned off and puts them in order,
 // once each.
@@ -107,13 +110,21 @@ type ClientAnswer struct {
 // otherwise is the company's warning percent).
 const AILimitLevel = 100
 
-// AILimit is a level the company's AI use reached in a month.
+// AILimit is a level the company's AI use reached in a month. Scope is ""
+// for the month's limit; AILimitDay for today's (Month is the day's start,
+// Until tomorrow's); otherwise the name of a feature (Feature, e.g. "CV
+// reading") whose own monthly limit is used.
 type AILimit struct {
-	Level int       // the warning percent, or AILimitLevel
-	At    time.Time // when the use reached it
-	Month time.Time // when the month began
-	Until time.Time // when the next month begins (the limit starts again)
+	Level   int       // the warning percent, or AILimitLevel
+	At      time.Time // when the use reached it
+	Month   time.Time // when the month began
+	Until   time.Time // when the next month begins (the limit starts again)
+	Scope   string
+	Feature string
 }
+
+// AILimitDay is the scope of today's AI limit.
+const AILimitDay = "day"
 
 // Inputs are the records a user's notifications are made from.
 type Inputs struct {
@@ -270,7 +281,12 @@ func Shown(items []Item) ([]Item, int) {
 func aiLimitItems(levels []AILimit, loc *time.Location) []Item {
 	top := map[string]AILimit{}
 	var months []string
+	var others []Item
 	for _, l := range levels {
+		if l.Scope != "" {
+			others = append(others, scopedLimitItem(l, loc))
+			continue
+		}
 		month := l.Month.In(loc).Format("2006-01")
 		have, ok := top[month]
 		if !ok {
@@ -294,7 +310,19 @@ func aiLimitItems(levels []AILimit, loc *time.Location) []Item {
 		}
 		out = append(out, it)
 	}
-	return out
+	return append(out, others...)
+}
+
+// scopedLimitItem is today's limit, or a feature's own, reached.
+func scopedLimitItem(l AILimit, loc *time.Location) Item {
+	it := Item{ID: fmt.Sprintf("%s:%s:%s", KindAILimit, l.Month.In(loc).Format("2006-01-02"), l.Scope), Kind: KindAILimit, At: l.At,
+		Href: "#/settings/ai-usage", Detail: "See what used it in Settings › AI usage"}
+	if l.Scope == AILimitDay {
+		it.Title = "Today's AI limit reached: AI features are paused until tomorrow"
+		return it
+	}
+	it.Title = fmt.Sprintf("%s used its own AI limit: it is paused until %s", l.Feature, l.Until.In(loc).Format("2 Jan"))
+	return it
 }
 
 func jobText(a Application) string {
@@ -349,6 +377,9 @@ func DigestFor(items []Item, since time.Time) []Item {
 	var out []Item
 	for _, it := range items {
 		if it.Kind == KindCVFormatted { // for the moment it is ready, in the bell; not the morning email
+			continue
+		}
+		if it.Kind == KindStaleRecords { // its own monthly line (stale.go), never an item
 			continue
 		}
 		if (it.Kind == KindApplicant || it.Kind == KindClientAnswer || it.Kind == KindAILimit) && it.At.Before(since) {

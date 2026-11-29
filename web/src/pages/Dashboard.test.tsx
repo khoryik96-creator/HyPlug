@@ -57,11 +57,15 @@ describe("dashboard", () => {
     const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/pipeline/summary" ? summary
       : path === "/v1/reports/activity" ? activity : path === "/v1/settings/fields" ? testFieldSettings() : { items: [] }))) as never);
     renderWithClient(<Dashboard permissions={["pipeline:read", "reports:read", "reports.team:read"]} meId="usr_me" />);
-    const picker = await screen.findByRole("button", { name: /Showing Me/ });
-    expect(await screen.findByRole("region", { name: "Your activity" })).toBeTruthy();
-    expect(get).toHaveBeenCalledWith("/v1/pipeline/summary", { params: { query: { owner: ["usr_me"] } } });
+    const picker = await screen.findByRole("button", { name: /Showing Whole team/ });
+    expect(await screen.findByRole("region", { name: "Activity: Whole team" }), "the whole team's until they choose").toBeTruthy();
+    expect(get).toHaveBeenCalledWith("/v1/pipeline/summary", { params: { query: {} } });
 
     fireEvent.click(picker);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Demo owner (me)" }));
+    expect(screen.getByRole("button", { name: /Showing Me/ })).toBeTruthy();
+    expect(await screen.findByRole("region", { name: "Your activity" })).toBeTruthy();
+    await waitFor(() => { expect(get).toHaveBeenCalledWith("/v1/pipeline/summary", { params: { query: { owner: ["usr_me"] } } }); });
     fireEvent.click(screen.getByRole("checkbox", { name: "Demo owner (me)" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Aina" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Wei" }));
@@ -92,17 +96,22 @@ describe("dashboard", () => {
   });
 
   it("keeps each person's choice to them, and drops people no longer in the team", async () => {
-    localStorage.setItem("hyplug.dashboard.people.usr_other", JSON.stringify("team")); // someone else on this computer
+    localStorage.setItem("hyplug.dashboard.people.usr_other", JSON.stringify(["usr_me"])); // someone else on this computer
     const team = { period: "week", from: "2026-11-23", to: "2026-11-29", team: true, rows: [
       { userId: "usr_me", userName: "Demo owner", done: { calls: 0, cvsSent: 0, interviews: 0, placements: 0, categories: {} }, target: null }] };
     const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/pipeline/summary" ? summary
       : path === "/v1/reports/activity" ? team : path === "/v1/settings/fields" ? testFieldSettings() : { items: [] }))) as never);
     renderWithClient(<Dashboard permissions={["pipeline:read", "reports:read", "reports.team:read"]} meId="usr_me" />);
-    expect(await screen.findByRole("button", { name: /Showing Me/ }), "another person's choice is theirs").toBeTruthy();
+    expect(await screen.findByRole("button", { name: /Showing Whole team/ }), "another person's choice is theirs").toBeTruthy();
     cleanup();
-    localStorage.setItem("hyplug.dashboard.people.usr_me", JSON.stringify(["usr_gone"]));
+    localStorage.setItem("hyplug.dashboard.people.usr_me", JSON.stringify(["usr_gone", "usr_me"]));
     renderWithClient(<Dashboard permissions={["pipeline:read", "reports:read", "reports.team:read"]} meId="usr_me" />);
     await waitFor(() => { expect(screen.getByRole("button", { name: /Showing Me/ })).toBeTruthy(); });
     await waitFor(() => { expect(get).toHaveBeenLastCalledWith("/v1/pipeline/summary", { params: { query: { owner: ["usr_me"] } } }); });
+    cleanup();
+    localStorage.setItem("hyplug.dashboard.people.usr_me", JSON.stringify(["usr_gone"]));
+    renderWithClient(<Dashboard permissions={["pipeline:read", "reports:read", "reports.team:read"]} meId="usr_me" />);
+    await waitFor(() => { expect(screen.getByRole("button", { name: /Showing Whole team/ })).toBeTruthy(); });
+    await waitFor(() => { expect(get).toHaveBeenLastCalledWith("/v1/pipeline/summary", { params: { query: {} } }); });
   });
 });

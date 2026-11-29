@@ -13,6 +13,9 @@ __pycache__/
 .ruff_cache/
 coverage/
 
+# The server binary built in place (`go build ./cmd/hp` in backend/)
+/backend/hp
+
 # Local data and secrets
 .env
 .env.*
@@ -33,3 +36,8 @@ Thumbs.db
 # Codespaces sign-in link (.devcontainer/start.sh)
 CODESPACE-SIGN-IN.txt
 .claude/worktrees/
+
+# Other sites served by the server's Caddy (deploy/caddy-sites/): the server's own files.
+deploy/caddy-sites/*.caddy
+!deploy/caddy-sites/00-none.caddy
+

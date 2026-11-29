@@ -582,6 +582,7 @@ type ClientShortlistCandidate struct {
 	Decision      *string
 	Comment       *string
 	AnsweredAt    *time.Time
+	NoteHasSalary bool
 }
 
 type Company struct {
@@ -1322,6 +1323,16 @@ type JobAdBlindRewrite struct {
 	SourceHash *string
 }
 
+type JobChainStopped struct {
+	TenantID   string
+	Kind       string
+	ChainKey   string
+	ChainValue string
+	Deaths     int32
+	LastError  *string
+	StoppedAt  time.Time
+}
+
 type JobDescriptionFile struct {
 	ID          string
 	TenantID    string
@@ -1857,6 +1868,7 @@ type ServerProcess struct {
 	Version   string
 	StartedAt time.Time
 	SeenAt    time.Time
+	Instance  string
 }
 
 type StageCategory struct {
@@ -1962,16 +1974,17 @@ type TenantPolicy struct {
 }
 
 type UserLink struct {
-	ID        string
-	TenantID  string
-	UserID    string
-	Kind      string
-	TokenHash string
-	ExpiresAt time.Time
-	UsedAt    *time.Time
-	CreatedBy string
-	CreatedAt time.Time
-	EmailID   *string
+	ID           string
+	TenantID     string
+	UserID       string
+	Kind         string
+	TokenHash    string
+	ExpiresAt    time.Time
+	UsedAt       *time.Time
+	CreatedBy    string
+	CreatedAt    time.Time
+	EmailID      *string
+	DeliveredVia *string
 }
 
 type UserMicrosoft struct {
@@ -1985,13 +1998,14 @@ type UserMicrosoft struct {
 }
 
 type UserPreference struct {
-	TenantID         string
-	UserID           string
-	CandidateColumns []string
-	UpdatedAt        time.Time
-	DashboardBlocks  []string
-	Favourites       []byte
-	GuideDismissed   bool
+	TenantID          string
+	UserID            string
+	CandidateColumns  []string
+	UpdatedAt         time.Time
+	DashboardBlocks   []string
+	Favourites        []byte
+	GuideDismissed    bool
+	FavouritesVersion int32
 }
 
 type UserTwoStep struct {

@@ -43,7 +43,7 @@ export function Team({ myRole, myId, microsoft = false }: { myRole: Schemas["Rol
 const rank = (r: Schemas["Role"]) => (r === "owner" ? 3 : r === "admin" ? 2 : 1);
 const roles = (myRole: Schemas["Role"]) => keysOf(ROLE).filter((r) => rank(r) <= rank(myRole));
 
-/** A link just emailed to someone: an invitation (shown, to pass on another way if email is not set up), or to connect Microsoft (never shown: it signs in as them). */
+/** A link just sent to someone: an invitation (its link shown only when it was not emailed, to pass on), or to connect Microsoft (never shown: it signs in as them). */
 type Sent = { what: string; link?: string; delivery?: Schemas["Invitation"]["delivery"] };
 
 
@@ -163,8 +163,8 @@ function MemberRow({ member: m, myRole, me, groups, microsoft }: { member: Membe
       {(sent || error) && (
         <tr className="team-note">
           <td colSpan={5}>
-            {sent?.link && sent.delivery && <InvitationSent email={m.email} link={sent.link} delivery={sent.delivery} onDone={() => { setSent(null); }} />}
-            {sent && !sent.link && (
+            {sent?.delivery && <InvitationSent email={m.email} link={sent.link} delivery={sent.delivery} onDone={() => { setSent(null); }} />}
+            {sent && !sent.delivery && (
               <div className="team-sent" role="status">
                 {sent.what} to {m.email}. It works once, for 7 days.{" "}
                 <button type="button" className="link" onClick={() => { setSent(null); }}>Done</button>

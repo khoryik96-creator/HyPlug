@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from . import Completion, ProviderError
+from . import TIMED_OUT, Completion, ProviderError, ProviderTimeoutError
 from .retry import REJECTED_BEFORE_WORK, RejectedError, with_retries
 
 QWEN_URL = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions"
@@ -51,7 +51,7 @@ class Qwen:
                 ) as client:
                     response = client.post(QWEN_URL, json=body, headers=headers)
             except httpx.TimeoutException as exc:
-                raise ProviderError("the AI provider did not answer in time") from exc
+                raise ProviderTimeoutError(TIMED_OUT) from exc
             except httpx.HTTPError as exc:
                 raise ProviderError("the AI provider could not be reached") from exc
             if response.status_code in REJECTED_BEFORE_WORK and _code(response) not in NO_CREDIT:

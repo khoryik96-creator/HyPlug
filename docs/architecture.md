@@ -144,7 +144,10 @@ unit and integration tests, and the wiring. See
 - **Least privilege.** The API connects as a restricted role and refuses to
   start as a role that could bypass isolation. The Python worker's role can
   only call the job-queue functions; it cannot read candidate tables. Workers
-  download files through short-lived signed links, never with storage keys.
+  download files through short-lived signed links, never with storage keys;
+  a link opens its file only while an AI job carrying it waits or runs
+  (`job_file_link_live()`), so one copied out of a payload or a log is spent
+  once its job is done.
 - **Audit trail.** Every change records who, what, when and the request ID.
   Salary changes record only that they changed, never the amounts.
 - **Searches still use their indexes.** Row-level security keeps conditions

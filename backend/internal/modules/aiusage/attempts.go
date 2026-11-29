@@ -16,7 +16,10 @@ import (
 // spent tokens the provider charged, and its retry spends them again. The
 // AI worker reports such an attempt (ai.attempt_spent) and it is recorded
 // here under the job's feature, once per attempt (the job and its attempt
-// number are the ledger key), so the month's use is the provider's bill.
+// attempt are the ledger key: the attempt's own id, made by the AI worker,
+// so a job tried again from attempt 1 in Settings > System still counts each
+// attempt once), so the month's use is the provider's bill. Its tokens
+// count; the attempt is not a use (the report shows it on its own).
 
 // featureOfJob is the feature each AI job kind spends for.
 var featureOfJob = map[api.JobKind]string{
@@ -29,6 +32,21 @@ var featureOfJob = map[api.JobKind]string{
 // FeatureOfJob is the feature an AI job kind spends for ("" for one that
 // does not ask the AI).
 func FeatureOfJob(kind api.JobKind) string { return featureOfJob[kind] }
+
+// kindsOfFeature are the AI jobs of a feature and their results on the core
+// queue (jobqueue.AIResultOf): its work in progress.
+func kindsOfFeature(feature string) []api.JobKind {
+	var out []api.JobKind
+	for kind, f := range featureOfJob {
+		if f == feature {
+			out = append(out, kind)
+			if result, ok := jobqueue.AIResultOf[kind]; ok {
+				out = append(out, result)
+			}
+		}
+	}
+	return out
+}
 
 // JobHandlers returns the module's handlers for the core queue.
 func (m *Module) JobHandlers() jobqueue.Handlers {
@@ -46,8 +64,18 @@ func (s *Service) attemptSpent(ctx context.Context, tx pgx.Tx, job jobqueue.Job)
 		return nil
 	}
 	_, err := s.record(ctx, tx, job.TenantID, Use{
-		Feature: feature, SourceID: in.JobId, RunKey: fmt.Sprintf("attempt-%d", in.Attempt),
-		Input: in.InputTokens, Output: in.OutputTokens,
+		Feature: feature, SourceID: in.JobId, RunKey: AttemptRunKey(in), Input: in.InputTokens, Output: in.OutputTokens,
 	})
 	return err
+}
+
+// AttemptRunKey is the ledger's run key of a failed attempt: "attempt-" and
+// its own id, or its number when the AI worker sent none (before 1.63.0).
+// Every failed attempt's key starts with "attempt-" (the report counts them
+// apart from uses).
+func AttemptRunKey(in api.AiAttemptSpentJob) string {
+	if in.AttemptId != nil && *in.AttemptId != "" {
+		return "attempt-" + *in.AttemptId
+	}
+	return fmt.Sprintf("attempt-%d", in.Attempt)
 }

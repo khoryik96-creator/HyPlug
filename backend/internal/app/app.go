@@ -88,6 +88,10 @@ func NewDeps(ctx context.Context, cfg config.Config, logger *slog.Logger) (Deps,
 	if err != nil {
 		return fail(err)
 	}
+	// A file link works only while the AI job carrying it waits or runs.
+	files.RequireLiveJob(func(ctx context.Context, key, sig string) (bool, error) {
+		return jobqueue.FileLinkLive(ctx, pool, key, sig)
+	})
 	return Deps{
 		Config:   cfg,
 		Logger:   logger,

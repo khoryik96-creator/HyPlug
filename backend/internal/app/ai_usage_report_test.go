@@ -169,7 +169,7 @@ func TestAIUsageStatusForEveryone(t *testing.T) {
 	}
 
 	s := status(recruiter)
-	assert.Len(t, s, 4, "no token counts or money: %v", s)
+	assert.Len(t, s, 7, "no token counts or money (whether limits are reached, and until when): %v", s)
 	assert.InDelta(t, 0, s["usedPercent"], 0)
 	assert.Equal(t, false, s["warn"])
 	assert.Equal(t, false, s["reached"])

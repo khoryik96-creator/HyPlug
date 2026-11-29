@@ -24,7 +24,7 @@ import (
 type NamedRole struct {
 	ID, Name, BaseRole string
 	Access             Access // Role is the base role
-	Members            int    // active or invited people given it
+	Members            int    // people given it, deactivated too (DeleteNamedRole)
 	Version            int
 }
 
@@ -148,18 +148,19 @@ func (m *Module) UpdateNamedRole(ctx context.Context, p authz.Principal, id stri
 		if err != nil {
 			return err
 		}
-		users, err := q.NamedRoleUsers(ctx, &id)
+		members, err := q.NamedRoleMemberCount(ctx, &id)
 		if err != nil {
 			return err
 		}
-		out = namedRoleFrom(row, int32(len(users))) //nolint:gosec // at most 20
+		out = namedRoleFrom(row, members)
 		return audit.Record(ctx, tx, audit.Entry{Action: "role.named_changed", EntityType: "role", EntityID: id,
 			Changes: map[string]any{"name": name, "permissions": perms, "candidateScope": checked.Scope, "jobCandidates": checked.JobCandidates}})
 	})
 	return out, err
 }
 
-// DeleteNamedRole removes a named role nobody is given.
+// DeleteNamedRole removes a named role nobody is given (deactivated people
+// neither: they may be reactivated, and are named, marked so, if they are).
 func (m *Module) DeleteNamedRole(ctx context.Context, p authz.Principal, id string) error {
 	return database.InTx(ctx, m.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)

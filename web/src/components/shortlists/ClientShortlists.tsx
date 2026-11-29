@@ -91,6 +91,8 @@ function LinkCard({ link: l, jobId }: { link: Link; jobId: string }) {
             <span className={`answer ${c.decision ?? "waiting"}`}>{c.decision === "approved" ? "✓ Approved" : c.decision === "rejected" ? "✕ Rejected" : "Waiting"}</span>
             <a href={`#/candidates/${c.candidateId}`}>{c.candidateName}</a>
             {c.blind && <span className="muted small"> (blind: shown as {c.label})</span>}
+            {c.note && <span className="client-link-note-text small">Note: {c.note}</span>}
+            {c.noteHidden && <span className="client-link-note-text small">Note hidden: it includes the salary.</span>}
             {c.comment && <span className="client-comment">“{c.comment}”</span>}
           </li>
         ))}

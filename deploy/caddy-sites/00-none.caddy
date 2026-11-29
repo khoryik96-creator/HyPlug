@@ -1,0 +1,11 @@
+# Kept so the Caddyfile's `import sites/*.caddy` always finds a file. Add one
+# file per other site next to this one (they are not kept in Git), e.g.
+# cvstudio.caddy:
+#
+#   cvstudio.youragency.com {
+#   	reverse_proxy cvstudio-web:8000
+#   }
+#
+# The other app's web container joins the "hyplug-sites" network with an alias
+# of its own (cvstudio-web here; never "web", which is HyPlug's). See
+# docs/playbooks/deploy-to-a-server.md, "Another app on the same server".

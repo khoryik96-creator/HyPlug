@@ -11,9 +11,11 @@ import { OutlookFolderPane, OutlookMessageRow } from "../components/outlook/Outl
 import type { OutlookProfile } from "../components/outlook/OutlookProfileMail";
 import { OutlookDraftEditor } from "../components/outlook/OutlookDraftEditor";
 import { OutlookScheduledList } from "../components/outlook/OutlookScheduledList";
+import { OutlookSendNote } from "../components/outlook/OutlookSendNote";
 import { OutlookReadingPane } from "../components/outlook/OutlookReadingPane";
 import { OutlookRules } from "../components/outlook/OutlookRules";
 import { messageState, useCvImports } from "../components/outlook/outlookCvImports";
+import { loadPlace, savePlace } from "../components/outlook/outlookPlace";
 import "./outlook-workspace.css";
 
 type Folder = Schemas["OutlookMailFolder"];
@@ -21,21 +23,6 @@ type Folder = Schemas["OutlookMailFolder"];
 function watchWidth(change: () => void) {
   window.addEventListener("resize", change);
   return () => { window.removeEventListener("resize", change); };
-}
-
-/** Where the person last was in their mail (folder, thread, message, open draft), kept in this browser. */
-type Place = { folder: string; thread: string; selected: string; draft: string };
-const placeKey = (userId?: string) => `hiringplug.outlook.place:${userId ?? ""}`;
-export function loadPlace(userId?: string): Place | null {
-  try {
-    const v = JSON.parse(localStorage.getItem(placeKey(userId)) ?? "null") as Partial<Place> | null;
-    if (!v || typeof v !== "object") return null;
-    const text = (x: unknown) => (typeof x === "string" ? x : "");
-    return { folder: text(v.folder), thread: text(v.thread), selected: text(v.selected), draft: text(v.draft) };
-  } catch { return null; }
-}
-function savePlace(userId: string | undefined, place: Place) {
-  try { localStorage.setItem(placeKey(userId), JSON.stringify(place)); } catch { /* private window: not kept */ }
 }
 
 /** The widest the message list may be: about half of what the folders leave, so the reading pane keeps room. */
@@ -82,7 +69,7 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
   // The draft that was open: opened again once the mail shows it is still there.
   const [draftToReopen, setDraftToReopen] = useState(last?.draft ?? "");
   const [scheduled, setScheduled] = useState(false);
-  const [sentNote, setSentNote] = useState<"send" | "schedule" | null>(null);
+  const [sentNote, setSentNote] = useState<{ operation: "send" | "schedule"; sendId?: string } | null>(null);
   const [atsComposer, setATSComposer] = useState(false);
   // A null message starts a new draft.
   // fresh: just created here (new, reply, forward), so the signature goes in.
@@ -188,10 +175,8 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
       </IconActions>
     </div>
     <ErrorMessage error={result.error ?? sync.error}/>
-    {sentNote && <p className="muted outlook-sent-note" role="status">
-      {sentNote === "send" ? "Sent." : "Scheduled: it is under Scheduled (the clock), where it can be changed until it goes."}
-      {" "}<button type="button" className="link" onClick={() => { setSentNote(null); }}>OK</button>
-    </p>}
+    {sentNote && <OutlookSendNote key={sentNote.sendId} operation={sentNote.operation} sendId={sentNote.sendId}
+      onDismiss={() => { setSentNote(null); }} />}
     {result.isPending && <p className="muted">Loading Outlook Mail…</p>}
     {!scheduled && data && !data.connected && <section className="panel">
       <p>Connect your Microsoft mailbox to use Outlook Mail.</p>
@@ -250,10 +235,10 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
     {scheduled && <OutlookScheduledList onOpen={(id) => { openDraft(id); }}/>}
     {atsComposer && <OutlookATSComposer permissions={permissions} profile={profile} onClose={() => { setATSComposer(false); }} />}
     {draft && <OutlookDraftEditor key={draft.id ?? "new"} id={draft.id} focusMessage={draft.focusMessage} fresh={draft.fresh}
-      permissions={permissions} about={profile ?? {}} onClose={(operation) => {
+      permissions={permissions} about={profile ?? {}} onClose={(operation, sendId) => {
       setDraft(undefined);
-      // Stay where you were (as Outlook does); a line says it went.
-      if (operation === "send" || operation === "schedule") setSentNote(operation);
+      // Stay where you were (as Outlook does); a line says how the send goes.
+      if (operation === "send" || operation === "schedule") setSentNote({ operation, sendId });
     }}/>}
   </Root>;
 }

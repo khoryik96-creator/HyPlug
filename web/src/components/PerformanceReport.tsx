@@ -21,11 +21,22 @@ const RANGES: [Range, string][] = [["ytd", "This year to date"], ["last_year", "
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
-/** The days a range stands for ("" leaves it to the server: this year so far). */
-export function rangeDates(r: Range, today: Date): { from: string; to: string } {
-  const y = today.getUTCFullYear();
+/** The year and month (1-12) it is at an instant in a time zone (the agency's; this computer's when none). */
+export function yearMonthIn(now: Date, timeZone?: string): { year: number; month: number } {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "numeric" }).formatToParts(now);
+  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return { year: part("year"), month: part("month") };
+}
+
+/**
+ * The days a range stands for ("" leaves it to the server: this year so far),
+ * by the agency's calendar: on 1 January in Kuala Lumpur, "last year" is the
+ * year just ended there, whatever the computer's zone.
+ */
+export function rangeDates(r: Range, now: Date, timeZone?: string): { from: string; to: string } {
+  const { year: y, month } = yearMonthIn(now, timeZone);
   if (r === "last_year") return { from: `${String(y - 1)}-01-01`, to: `${String(y - 1)}-12-31` };
-  if (r === "last_12") return { from: iso(new Date(Date.UTC(y, today.getUTCMonth() - 11, 1))), to: "" };
+  if (r === "last_12") return { from: iso(new Date(Date.UTC(y, month - 1 - 11, 1))), to: "" };
   return { from: "", to: "" };
 }
 
@@ -48,6 +59,7 @@ export function PerformanceReport({ canChoose, meId }: { canChoose: boolean; meI
   const [range, setRange] = useState<Range>("ytd");
   const [dates, setDates] = useState({ from: "", to: "" });
   const [people, setPeople] = useState<People>("team");
+  const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")) });
   const allCats = useStageCategories().data?.items ?? [];
   const cats = targetCategories(allCats);
   const team = useQuery({
@@ -83,7 +95,7 @@ export function PerformanceReport({ canChoose, meId }: { canChoose: boolean; meI
         <div className="row" role="group" aria-label="Range">
           {RANGES.map(([r, text]) => (
             <button key={r} type="button" className="choice-pill" aria-pressed={range === r}
-              onClick={() => { setRange(r); if (r !== "custom") setDates(rangeDates(r, new Date())); }}>{text}</button>
+              onClick={() => { setRange(r); if (r !== "custom") setDates(rangeDates(r, new Date(), me.data?.timeZone)); }}>{text}</button>
           ))}
           {range === "custom" && (
             <>
@@ -126,7 +138,10 @@ export function PerformanceReport({ canChoose, meId }: { canChoose: boolean; meI
           </table></div>
           {p.feesHidden && <p className="muted small">Billings are not shown to your role.</p>}
           <h4>Conversion</h4>
-          <p className="muted small">Of the candidates moved into a stage in this range, how many have reached the next one (or gone further) so far.</p>
+          <p className="muted small">
+            Of the applications (a candidate on a job) moved into a stage in this range, how many have reached the next one (or gone further) so far.
+            A candidate on two jobs counts twice.
+          </p>
           <div className="conversions">
             {p.conversions.map((c) => (
               <div className="conversion" key={`${c.from}>${c.to}`}>
@@ -138,7 +153,8 @@ export function PerformanceReport({ canChoose, meId }: { canChoose: boolean; meI
           </div>
           <p className="muted small">
             CVs sent: candidates moved to Submitted and CVs emailed, once per candidate a day. A stage counts the candidates moved into it, once per
-            candidate in a period. Placements and billings go by the start date. The times are over the jobs owned by those shown.
+            candidate in a period. Placements and billings go by the start date. The times are over the jobs owned by those shown; a job&apos;s first CV
+            is its first candidate moved to Submitted or CV emailed from it, whichever came first.
           </p>
         </>
       )}

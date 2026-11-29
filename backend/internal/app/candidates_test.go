@@ -15,8 +15,9 @@ import (
 func TestCreateCandidateNormalizesInput(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
-	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
 	token := tenant.Users[api.RoleRecruiter].Token
+	a.addListWords(tenant.Users[api.RoleOwner].Token, api.FieldListNameSpecialization, "Audit & Taxation")
 
 	c := a.createCandidate(token, map[string]any{
 		"firstName":   "  Siti   Nur ",

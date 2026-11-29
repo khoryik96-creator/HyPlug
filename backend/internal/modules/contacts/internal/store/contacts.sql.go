@@ -206,6 +206,32 @@ func (q *Queries) ContactExists(ctx context.Context, id string) (bool, error) {
 	return exists, err
 }
 
+const contactIDsByEmails = `-- name: ContactIDsByEmails :many
+SELECT id FROM contact WHERE lower(email) = ANY($1::text[]) ORDER BY id
+`
+
+// The contacts with these addresses (lower case), in id order: who an email
+// sent from Outlook Mail went to.
+func (q *Queries) ContactIDsByEmails(ctx context.Context, emails []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, contactIDsByEmails, emails)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const contactIDsOfCompany = `-- name: ContactIDsOfCompany :many
 SELECT id FROM contact WHERE company_id = $1 AND binned_at IS NULL ORDER BY id
 `
@@ -1077,11 +1103,17 @@ func (q *Queries) MarkContactLeft(ctx context.Context, arg MarkContactLeftParams
 }
 
 const markContactTouched = `-- name: MarkContactTouched :one
-UPDATE contact SET touched_at = now() WHERE id = $1 RETURNING company_id
+WITH touched AS (
+  UPDATE contact t SET touched_at = now() WHERE t.id = $1 AND t.touched_at < now() - interval '1 day'
+)
+SELECT c.company_id FROM contact c WHERE c.id = $1
 `
 
 // Someone did something with the contact (a note, an email to them): see
-// 00206. Their company is touched too (the caller does it, by company_id).
+// 00206. Their company is touched too (the caller does it, by company_id,
+// returned even when the row is not written). The row changes at most once a
+// day: stale means a year, and a busy contact is not locked and rewritten by
+// every email.
 func (q *Queries) MarkContactTouched(ctx context.Context, id string) (string, error) {
 	row := q.db.QueryRow(ctx, markContactTouched, id)
 	var company_id string

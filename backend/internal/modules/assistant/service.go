@@ -83,7 +83,7 @@ func (s *Service) Ask(ctx context.Context, p authz.Principal, q Question) (store
 	var out store.AssistantAnswer
 	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		qs := store.New(tx)
-		ai, err := s.ready(ctx, tx, p.TenantID)
+		ai, err := s.ready(ctx, tx, p.TenantID, "assistant")
 		if err != nil {
 			return err
 		}

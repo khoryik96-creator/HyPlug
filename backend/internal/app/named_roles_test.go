@@ -46,7 +46,7 @@ func TestNamedRoles(t *testing.T) {
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 	var member api.TeamMember
 	res.JSON(&member)
-	require.NotNil(t, member.NamedRoleId.MustGet())
+	require.False(t, member.NamedRoleId.IsNull(), "given a named role")
 	assert.Equal(t, junior.Id, member.NamedRoleId.MustGet())
 	assert.Equal(t, api.Role("recruiter"), member.Role, "their role is its base role")
 	assert.NotContains(t, perms(recruiter), api.PermissionCandidatesCompensationRead, "the named role's access, at once")

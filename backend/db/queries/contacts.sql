@@ -384,9 +384,20 @@ UPDATE contact_mailbox_check SET status = 'unknown', reason = @reason, recheck_a
 WHERE contact_id = @contact_id AND email = @email AND status = 'checking';
 
 -- Someone did something with the contact (a note, an email to them): see
--- 00206. Their company is touched too (the caller does it, by company_id).
+-- 00206. Their company is touched too (the caller does it, by company_id,
+-- returned even when the row is not written). The row changes at most once a
+-- day: stale means a year, and a busy contact is not locked and rewritten by
+-- every email.
 -- name: MarkContactTouched :one
-UPDATE contact SET touched_at = now() WHERE id = @id RETURNING company_id;
+WITH touched AS (
+  UPDATE contact t SET touched_at = now() WHERE t.id = @id AND t.touched_at < now() - interval '1 day'
+)
+SELECT c.company_id FROM contact c WHERE c.id = @id;
+
+-- The contacts with these addresses (lower case), in id order: who an email
+-- sent from Outlook Mail went to.
+-- name: ContactIDsByEmails :many
+SELECT id FROM contact WHERE lower(email) = ANY(@emails::text[]) ORDER BY id;
 
 -- How many contacts nobody touched since then (the morning email's line).
 -- name: CountUntouchedContacts :one

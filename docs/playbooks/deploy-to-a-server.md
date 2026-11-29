@@ -147,7 +147,11 @@ docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml ru
 ```
 
 Check the copy reads back before stopping anything (every backup is checked
-as it is made; this checks the one brought back):
+as it is made; this checks the one brought back: its database copy against
+the checksum it was made with and read to its end, and its files against
+their count and size). A backup that fails its check as it is made is set
+aside as `.failed-hiringplug-…` in the backups folder: it is not kept as a
+backup and cannot be restored.
 
 ```bash
 docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml run --rm backup /app/hp backup verify hiringplug-YYYYMMDD-HHMMSS
@@ -193,7 +197,11 @@ did:
   or all; the agency that runs the server (`HP_BACKUP_TENANT`) sees every
   company's. On the server, `... run --rm backup /app/hp jobs list` lists
   every company's, and `hp jobs release -yes` or `hp jobs cancel -yes` (add a
-  job's id for one) settles them. After a restore from another server the
+  job's id for one) settles them. A repeating job (a mailbox's sync, a
+  calendar's refresh) cancelled with `-stop` is not run again until the
+  person reconnects; with `-skip` only this run is cancelled. Cancelling them
+  all stops them after a restore from another server (a staging copy must
+  not keep reaching production's mailboxes) and skips them otherwise. After a restore from another server the
   alert email waits until none is held, 72 hours at most. Work that stays
   inside HyPlug (reading CVs, PDF copies, search by meaning) runs again
   by itself. `hp restore -yes -resume-outbound NAME` lets the outbound kinds
@@ -228,6 +236,97 @@ cd /opt/hiringplug && sh deploy/update-server.sh
 
 Updates keep your data; the database is updated by itself.
 
+**A large install updating past 1.55.0** (stale records, migration 00206):
+that update works out when each contact and company was last touched by
+reading every contact's and company's notes, emails and jobs, and writes every
+contact and company row once. It runs as one step as the update prepares the
+database, and the new version starts only once it is done: with hundreds of
+thousands of contacts, emails or notes it can take minutes, while contacts
+and companies cannot be changed. Take a backup first (Settings › Backups),
+update outside working hours, and let it finish: stopped half-way, nothing of
+it is kept and it starts again from the beginning next time.
+
+### Going back to the previous version
+
+An update may change the database, and an older HyPlug does not start on a
+newer database. So going back means the old code **and** the backup taken
+just before the update. Before every update:
+
+1. In HyPlug, Settings › Backups › **Back up now**, and note the backup's name
+   (`hiringplug-YYYYMMDD-HHMMSS`).
+2. Note the version you are on (`/opt/hiringplug` is the folder from step 3;
+   use yours if it differs):
+
+   ```bash
+   cd /opt/hiringplug && git log --oneline -1
+   ```
+
+If the update goes wrong, go back to that commit and that backup:
+
+```bash
+cd /opt/hiringplug && git checkout <the commit you noted>
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml run --rm backup /app/hp restore -yes hiringplug-YYYYMMDD-HHMMSS
+```
+
+Anything added after that backup is gone, as in any restore, and outgoing
+work is held until released (see step 8). When the fixed version is out,
+return to the normal updates with `git checkout main`, then
+`sh deploy/update-server.sh`.
+
+## Another app on the same server
+
+Only one program can answer on ports 80 and 443, and on this server that is
+HyPlug's Caddy. Another app (for example a second tool at
+`cvstudio.youragency.com`) is reached through it:
+
+1. Point the other address at this server (an `A` record, as in step 2).
+2. In the other app's compose file, put its web container on the
+   `hyplug-sites` network, and publish no ports 80 or 443:
+
+   ```yaml
+   services:
+     web:
+       networks:
+         default:
+         hyplug-sites:
+           aliases: [cvstudio-web]
+   networks:
+     hyplug-sites:
+       external: true
+   ```
+
+   Give it a name of its own (`cvstudio-web` here), never `web`: Caddy is also
+   on HyPlug's network, where `web` is HyPlug. Start HyPlug once first: it
+   creates that network.
+3. Add one file for that site in `deploy/caddy-sites/`, e.g.
+   `deploy/caddy-sites/cvstudio.caddy` (the name from step 2 and the other
+   app's port):
+
+   ```
+   cvstudio.youragency.com {
+   	reverse_proxy cvstudio-web:8000
+   }
+   ```
+
+4. Reload Caddy:
+
+   ```bash
+   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml exec caddy caddy reload --config /etc/caddy/Caddyfile
+   ```
+
+Caddy gets that address's certificate by itself. Files in `deploy/caddy-sites/`
+are the server's own: they are not kept in Git, and updates never change them.
+
+Do not edit `deploy/Caddyfile` on the server: the next update stops at "Your
+local changes would be overwritten". If it already has been edited, move the
+added lines into a file in `deploy/caddy-sites/`, then run
+`git checkout deploy/Caddyfile` and update again.
+
+Never run `docker compose down -v` or `docker system prune --volumes` for
+either app: `-v` deletes the volumes, and HyPlug's database, files and
+certificates live in volumes.
+
 ## What the alerts email covers
 
 The worker checks every 15 minutes and emails `HP_ALERT_EMAIL` when a problem
@@ -243,7 +342,10 @@ starts, once a day while it lasts, and once when it is fixed:
   the old version after an update (1.52.0): restart it
   (`docker compose ... up -d`)
 
-Settings › System › **Server checks** shows the same, live, with the workers'
-versions, the files folder and the free disk space.
+Settings › System › **Server checks** shows the same, live, with each
+worker instance's version, the files folder and the free disk space. A
+worker removed from the server for good shows as stopped until someone
+clicks **Forget this worker** there. A repeating task (a mailbox's sync)
+that failed five times in a row is no longer run, and is reported too.
 
 A server that is down cannot email: the uptime monitor (step 7) covers that.

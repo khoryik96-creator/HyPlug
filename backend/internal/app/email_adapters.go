@@ -227,15 +227,17 @@ func (a interviewMailer) EmailUsers(ctx context.Context, tx pgx.Tx, tenantID str
 }
 
 // identityMailer sends identity's invitations and password resets through the
-// emails module (built after identity, so read when called).
+// emails module (built after identity, so read when called). Everything but
+// an invitation (resets, reconnect links, "Microsoft linked") goes from the
+// server's mail, sent by nobody: never from anyone's mailbox.
 type identityMailer struct{ modules *Modules }
 
 func (a identityMailer) Notify(ctx context.Context, tx pgx.Tx, tenantID string, to []string, subject, body string) error {
 	return a.modules.Emails.Notify(ctx, tx, tenantID, emails.Notice{To: to, Subject: subject, Body: body, AccountNotice: true})
 }
 
-func (a identityMailer) Invite(ctx context.Context, tx pgx.Tx, tenantID, inviterID string, to []string, subject, body string) (string, string, error) {
-	return a.modules.Emails.NotifyAccountFor(ctx, tx, tenantID, inviterID, emails.Notice{To: to, Subject: subject, Body: body})
+func (a identityMailer) Invite(ctx context.Context, tx pgx.Tx, tenantID, inviterID string, privileged bool, to []string, subject, body string) (string, string, error) {
+	return a.modules.Emails.NotifyAccountFor(ctx, tx, tenantID, inviterID, privileged, emails.Notice{To: to, Subject: subject, Body: body})
 }
 
 // inviteMail tells identity how invitation emails went (emails module).
@@ -256,9 +258,14 @@ type emailContacts struct {
 	companies *companies.Module
 }
 
-// Touch marks the contact (and their company) as touched: someone wrote to them.
-func (a emailContacts) Touch(ctx context.Context, tx pgx.Tx, id string) error {
-	return a.contacts.Touch(ctx, tx, id)
+// Touch marks the contacts (and their companies) as touched: someone wrote to them.
+func (a emailContacts) Touch(ctx context.Context, tx pgx.Tx, ids ...string) error {
+	return a.contacts.TouchAll(ctx, tx, ids)
+}
+
+// IDsByEmails finds the contacts an email sent from Outlook Mail went to.
+func (a emailContacts) IDsByEmails(ctx context.Context, tx pgx.Tx, addresses []string) ([]string, error) {
+	return a.contacts.IDsByEmails(ctx, tx, addresses)
 }
 
 func (a emailContacts) Contact(ctx context.Context, tx pgx.Tx, id string) (emails.Contact, error) {

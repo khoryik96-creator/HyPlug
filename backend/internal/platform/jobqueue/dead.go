@@ -11,21 +11,23 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/requestid"
 )
 
 // IsWorkerKind reports whether the Go worker handles kind itself (the
 // database's notice of a dead job), with no module's handler.
 func IsWorkerKind(kind api.JobKind) bool { return kind == api.JobKindBackgroundJobEnded }
 
-// jobEnded runs the dead-job handler of the job a notice names,
-// with that job as it ended (its payload and last error). Nothing to do when
-// its kind has none, or when the job is no longer dead (tried again since)
+// jobEnded queues the job a notice names again with a new link when its
+// file's link was what failed (whether or not its kind has a dead-job
+// handler: reading a receipt or a JD has none), and otherwise runs its
+// kind's dead-job handler, with that job as it ended (its payload and last
+// error). Nothing to do when the job is no longer dead (tried again since)
 // or gone (pruned).
 func (w *Worker) jobEnded(ctx context.Context, tx pgx.Tx, notice Job) error {
 	var n api.BackgroundJobEndedJob
@@ -33,7 +35,7 @@ func (w *Worker) jobEnded(ctx context.Context, tx pgx.Tx, notice Job) error {
 		return err
 	}
 	handler := w.OnDead[api.JobKind(n.Kind)]
-	if handler == nil {
+	if handler == nil && w.Relink == nil {
 		return nil
 	}
 	var dead Job
@@ -49,11 +51,15 @@ func (w *Worker) jobEnded(ctx context.Context, tx pgx.Tx, notice Job) error {
 		return err
 	}
 	dead.Kind = api.JobKind(kind)
-	if again, err := w.relinked(ctx, tx, dead); err != nil || again {
+	if again, err := w.relinked(ctx, tx, dead); err != nil || again || handler == nil {
 		return err
 	}
 	return handler(ctx, tx, dead)
 }
+
+// linkRecords are the payload fields that name the record an AI-queue job
+// with a file link works on: one job of a kind at a time per record.
+var linkRecords = []string{"documentId", "jdFileId", "claimId", "checkId", "studioCvId"}
 
 // LinkExpired starts the reason an AI-queue job gives up when the file
 // server refused its link (the Python worker records its error's name first:
@@ -65,7 +71,10 @@ const LinkExpired = "LinkExpiredError:"
 // the queue or held after a restore, or the backup came from another
 // server): the file is still there, so the work is not lost. A link that
 // still works here is not renewed, so a refusal for another reason cannot
-// go round for ever.
+// go round for ever. When the record already has a job of that kind under
+// way (asked again meanwhile), that one does the work: none is queued, and
+// the dead one's handler does not end it either. The new job keeps the dead
+// one's request id, so the logs follow the work across both.
 func (w *Worker) relinked(ctx context.Context, tx pgx.Tx, dead Job) (bool, error) {
 	if w.Relink == nil || dead.Queue != QueueAI || !strings.HasPrefix(dead.LastError, LinkExpired) {
 		return false, nil
@@ -79,9 +88,28 @@ func (w *Worker) relinked(ctx context.Context, tx pgx.Tx, dead Job) (bool, error
 	if !ok {
 		return false, nil
 	}
+	for _, key := range linkRecords {
+		if id, _ := payload[key].(string); id != "" {
+			if active, err := Active(ctx, tx, []api.JobKind{dead.Kind}, key, id); err != nil || active {
+				return active, err
+			}
+			break
+		}
+	}
 	payload["downloadUrl"] = link
-	_, err := Enqueue(ctx, tx, dead.TenantID, dead.Kind, payload)
+	_, err := Enqueue(requestid.With(ctx, dead.RequestID), tx, dead.TenantID, dead.Kind, payload)
 	return err == nil, err
+}
+
+// FileLinkLive reports whether an AI job waiting or running carries the
+// file link signed sig for key (job_file_link_live(), every company's: the
+// file server serves workers, signed in as no one). A link is bound to its
+// job: once the job is done, failed or held, the link no longer opens the
+// file, whatever its expiry says.
+func FileLinkLive(ctx context.Context, db Querier, key, sig string) (bool, error) {
+	var live bool
+	err := db.QueryRow(ctx, `SELECT job_file_link_live($1, $2)`, key, sig).Scan(&live)
+	return live, err
 }
 
 // Active reports whether the caller's company (the transaction's tenant)
@@ -120,23 +148,4 @@ func ActiveFor(ctx context.Context, db Querier, kinds []api.JobKind, key string,
 		out[value] = state
 	}
 	return out, rows.Err()
-}
-
-// ContinueChain queues the next run of a repeating job that ended without
-// running (cancelled after a restore, or stopped for good): each run queues
-// the next, so its chain would end there. The next run is the dead job's own
-// kind and payload, due at; nothing is queued when a run of the same chain
-// (the same key = value, such as a mailboxId) is already waiting, running or
-// held, so a chain has one next run however often this is called. It
-// reports whether it queued one.
-func ContinueChain(ctx context.Context, tx pgx.Tx, dead Job, key, value string, at time.Time) (bool, error) {
-	// One at a time per chain, so two notices of one death cannot both queue a run.
-	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, "chain:"+string(dead.Kind)+"/"+key+"="+value); err != nil {
-		return false, err
-	}
-	if active, err := Active(ctx, tx, []api.JobKind{dead.Kind}, key, value); err != nil || active {
-		return false, err
-	}
-	_, err := EnqueueAt(ctx, tx, dead.TenantID, dead.Kind, dead.Payload, at)
-	return err == nil, err
 }

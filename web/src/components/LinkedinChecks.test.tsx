@@ -84,6 +84,8 @@ describe("checking employment on LinkedIn", () => {
     await new Promise((r) => setTimeout(r, 1600));
     fireEvent.click(screen.getByRole("button", { name: "Check employment on LinkedIn" }));
     expect(screen.getByText(/Install the HyPlug LinkedIn Companion first/)).toBeTruthy();
+    // The button as the companion names it: older ones still say HiringPlug.
+    expect(screen.getByText(/click the companion's icon/).textContent).toMatch(/Connect this HyPlug \(Connect this HiringPlug on an older companion\)/);
     expect(post).not.toHaveBeenCalled();
   });
 

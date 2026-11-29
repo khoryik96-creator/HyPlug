@@ -13,9 +13,15 @@ afterEach(() => {
 const member = (id: string, name: string, role: Schemas["Role"], status: Schemas["TeamStatus"] = "active"): Schemas["TeamMember"] => ({
   id, name, email: `${name.toLowerCase()}@contoh.my`, role, teamId: null, namedRoleId: null, status, twoStep: false, signInMethods: ["password"], lastSignInAt: null, createdAt: "2026-11-01T00:00:00Z",
 });
-const reads = () => vi.spyOn(api, "GET").mockResolvedValue(ok({
-  items: [member("usr_me", "Aina", "admin"), member("usr_o", "Olivia", "owner"), member("usr_r", "Rizal", "recruiter"), member("usr_n", "Nur", "sourcer", "invited")],
-}));
+const namedRole = (id: string, name: string, baseRole: Schemas["Role"]): Schemas["NamedRole"] => ({
+  id, name, baseRole, permissions: ["candidates:read"], candidateScope: "all", jobCandidates: true, members: 0, version: 1,
+});
+/** What the Team page reads: the team, its teams (groups) and the company's named roles, each from its own address. */
+const gets = (items: Schemas["TeamMember"][], { named = [], groups = [] }: { named?: Schemas["NamedRole"][]; groups?: Schemas["TeamGroup"][] } = {}) =>
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+    path === "/v1/access/named-roles" ? { items: named } : path === "/v1/teams" ? { items: groups } : { items },
+  ))) as never);
+const reads = () => gets([member("usr_me", "Aina", "admin"), member("usr_o", "Olivia", "owner"), member("usr_r", "Rizal", "recruiter"), member("usr_n", "Nur", "sourcer", "invited")]);
 
 describe("team", () => {
   it("lets admins change others, but not themselves or owners", async () => {
@@ -34,9 +40,7 @@ describe("team", () => {
 
   it("unlinks a member's Microsoft account, after asking; owners' only for owners", async () => {
     const withMicrosoft = (m: Schemas["TeamMember"]): Schemas["TeamMember"] => ({ ...m, signInMethods: ["password", "microsoft"] });
-    const get = vi.spyOn(api, "GET").mockResolvedValue(ok({
-      items: [member("usr_me", "Aina", "admin"), withMicrosoft(member("usr_o", "Olivia", "owner")), withMicrosoft(member("usr_r", "Rizal", "recruiter")), member("usr_s", "Siti", "sourcer")],
-    }));
+    const get = gets([member("usr_me", "Aina", "admin"), withMicrosoft(member("usr_o", "Olivia", "owner")), withMicrosoft(member("usr_r", "Rizal", "recruiter")), member("usr_s", "Siti", "sourcer")]);
     const del = vi.spyOn(api, "DELETE").mockResolvedValue({ data: undefined, error: undefined, response: new Response(null, { status: 204 }) });
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     renderWithClient(<Team myRole="admin" myId="usr_me" />);
@@ -71,10 +75,8 @@ describe("team", () => {
   });
 
   it("emails someone a link to reconnect Microsoft, and shows it to pass on", async () => {
-    const get = vi.spyOn(api, "GET").mockResolvedValue(ok({
-      items: [member("usr_me", "Aina", "admin"), member("usr_o", "Olivia", "owner"), member("usr_r", "Rizal", "recruiter"),
-        { ...member("usr_l", "Lina", "recruiter"), signInMethods: ["microsoft"] }, member("usr_n", "Nur", "sourcer", "invited")],
-    }));
+    const get = gets([member("usr_me", "Aina", "admin"), member("usr_o", "Olivia", "owner"), member("usr_r", "Rizal", "recruiter"),
+      { ...member("usr_l", "Lina", "recruiter"), signInMethods: ["microsoft"] }, member("usr_n", "Nur", "sourcer", "invited")]);
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ expiresAt: "2026-12-02T00:00:00Z", emailed: true }));
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     renderWithClient(<Team myRole="admin" myId="usr_me" microsoft />);
@@ -114,27 +116,51 @@ describe("team", () => {
     expect(screen.queryByLabelText("Role of Aina"), "nor change one").toBeNull();
   });
 
-  it("invites someone and shows the link to pass on", async () => {
+  it("offers named roles at or below your own, and gives one", async () => {
+    gets([member("usr_me", "Aina", "admin"), { ...member("usr_o", "Olivia", "owner") }, member("usr_r", "Rizal", "recruiter"),
+      { ...member("usr_s", "Siti", "sourcer"), namedRoleId: "role_j" }],
+    { named: [namedRole("role_j", "Junior recruiter", "recruiter"), namedRole("role_a", "Senior admin", "admin")] });
+    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok({ ...member("usr_r", "Rizal", "recruiter"), namedRoleId: "role_j" }));
+    renderWithClient(<Team myRole="admin" myId="usr_me" />);
+    const rizal = await screen.findByLabelText<HTMLSelectElement>("Role of Rizal");
+    await waitFor(() => { expect(within(rizal).getByRole("group", { name: "Named roles" })).toBeTruthy(); });
+    const offered = within(within(rizal).getByRole("group", { name: "Named roles" })).getAllByRole("option").map((o) => o.textContent);
+    expect(offered).toEqual(["Junior recruiter", "Senior admin"]);
+    expect(within(rizal).queryByText("Olivia"), "named roles, not people").toBeNull();
+    expect(screen.getByLabelText<HTMLSelectElement>("Role of Siti").value, "someone given one shows it").toBe("named:role_j");
+    fireEvent.change(rizal, { target: { value: "named:role_j" } });
+    await waitFor(() => { expect(patch).toHaveBeenCalled(); });
+    expect(sentBody(patch)).toEqual({ namedRoleId: "role_j" });
+    cleanup();
+
+    renderWithClient(<Team myRole="recruiter" myId="usr_r" />);
+    const siti = await screen.findByLabelText("Role of Siti");
+    await waitFor(() => { expect(within(siti).getByText("Junior recruiter")).toBeTruthy(); });
+    expect(within(siti).queryByText("Senior admin"), "not one built on a role above your own").toBeNull();
+  });
+
+  it("invites someone, and says it was emailed without showing its link", async () => {
     reads();
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({
-      member: member("usr_x", "Wei", "recruiter", "invited"), link: "http://localhost:5173/#/invite/abc", expiresAt: "2026-11-10T00:00:00Z", emailed: true,
-      delivery: "server",
+      member: member("usr_x", "Wei", "recruiter", "invited"), expiresAt: "2026-11-10T00:00:00Z", emailed: true, delivery: "mailbox",
     }));
     renderWithClient(<Team myRole="admin" myId="usr_me" />);
     const form = await screen.findByRole("region", { name: "Invite someone" });
     fireEvent.change(within(form).getByLabelText("Email"), { target: { value: " wei@contoh.my " } });
     fireEvent.change(within(form).getByLabelText("Name"), { target: { value: "Wei" } });
     fireEvent.click(within(form).getByRole("button", { name: "Invite" }));
-    expect(await screen.findByText("http://localhost:5173/#/invite/abc")).toBeTruthy();
+    const note = await screen.findByRole("status");
+    expect(note.textContent).toContain("Invitation emailed to wei@contoh.my from your mailbox. If it does not arrive, send a new invitation");
+    expect(within(note).queryByRole("button", { name: "Copy link" }), "an emailed link goes to them only").toBeNull();
     expect(sentBody(post)).toEqual({ email: "wei@contoh.my", name: "Wei", role: "recruiter" });
   });
 
   it("shows how each invitation email went: sent, or failed with the mail server's answer", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [
+    gets([
       member("usr_me", "Aina", "owner"),
       { ...member("usr_j", "Jerome", "owner", "invited"), invitationEmail: { status: "failed", error: "550 5.7.1 Client does not have permissions to send as this sender", at: "2026-11-27T01:00:00Z" } },
       { ...member("usr_t", "Tan", "recruiter", "invited"), invitationEmail: { status: "sent", error: null, at: "2026-11-27T01:00:00Z" } },
-    ] }));
+    ]);
     renderWithClient(<Team myRole="owner" myId="usr_me" />);
     expect((await screen.findByText(/Invitation email failed/)).closest("[role=note]")?.textContent)
       .toContain("550 5.7.1 Client does not have permissions to send as this sender");
@@ -153,16 +179,14 @@ describe("team", () => {
     fireEvent.change(within(form).getByLabelText("Name"), { target: { value: "Wei" } });
     fireEvent.click(within(form).getByRole("button", { name: "Invite" }));
     const note = await screen.findByRole("status");
-    expect(note.textContent).toMatch(/Not emailed: the server's email is not set up and you have no mailbox connected/);
+    expect(note.textContent).toMatch(/Not emailed: the server's email is not set up, and you have no mailbox that may send it/);
     expect(note.textContent).not.toContain("Invitation emailed");
     expect(within(note).getByRole("link", { name: "Settings › Email connection" }).getAttribute("href")).toBe("#/email-connection");
     expect(within(note).getByText("http://localhost:5173/#/invite/abc")).toBeTruthy();
   });
 
   it("puts people in teams, and adds teams", async () => {
-    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/teams"
-      ? { items: [{ id: "team_1", version: 1, name: "Finance desk", memberCount: 0 }] }
-      : { items: [member("usr_me", "Aina", "owner"), member("usr_r", "Rizal", "recruiter")] }))) as never);
+    gets([member("usr_me", "Aina", "owner"), member("usr_r", "Rizal", "recruiter")], { groups: [{ id: "team_1", version: 1, name: "Finance desk", memberCount: 0 }] });
     const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok({ ...member("usr_r", "Rizal", "recruiter"), teamId: "team_1" }));
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "team_2", version: 1, name: "Tech desk", memberCount: 0 }));
     renderWithClient(<Team myRole="owner" myId="usr_me" />);
@@ -182,12 +206,12 @@ describe("team", () => {
 
 describe("how each person signs in", () => {
   it("shows Microsoft and/or Password beside each name, and nothing while invited", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [
+    gets([
       { ...member("usr_me", "Aina", "owner"), signInMethods: ["password", "microsoft"] },
       { ...member("usr_r", "Rizal", "recruiter"), signInMethods: ["microsoft"] },
       member("usr_s", "Sam", "sourcer"),
       { ...member("usr_n", "Nur", "sourcer", "invited"), signInMethods: [] },
-    ] }));
+    ]);
     renderWithClient(<Team myRole="owner" myId="usr_me" />);
     await screen.findByLabelText("Role of Rizal");
     const row = (name: string) => Promise.resolve(screen.getAllByRole("row").find((r) => r.textContent.startsWith(name)) as HTMLElement);

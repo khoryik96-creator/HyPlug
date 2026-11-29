@@ -33,6 +33,7 @@ type limits struct {
 	// Signing in with Microsoft, per address: its own limits, not the
 	// password's (no password is guessed; Microsoft checks the person).
 	msStart, msCallback, msComplete *ratelimit.Limiter
+	renew                           *ratelimit.Limiter // renewals, per session
 }
 
 // signIn reports whether another sign-in attempt for email from addr is
@@ -54,6 +55,9 @@ func newLimits(now func() time.Time) limits {
 		links: l(30, 15*time.Minute, 200), change: l(10, 15*time.Minute, 50),
 		twoStep: l(30, 15*time.Minute, 300), twoStepUser: l(10, 15*time.Minute, 50),
 		msStart: l(120, 15*time.Minute, 1000), msCallback: l(300, 15*time.Minute, 3000), msComplete: l(300, 15*time.Minute, 3000),
+		// A tab renews in its token's last hour, tried again a minute later
+		// when that failed; every tab of one session together stays well under.
+		renew: l(20, 15*time.Minute, 60),
 	}
 }
 
@@ -307,11 +311,13 @@ func (m *Module) SignOut(ctx context.Context, p authz.Principal) error {
 		if err := q.PruneRevokedSessions(ctx); err != nil { // those past their expiry need no keeping
 			return err
 		}
-		// Kept as long as any token of the session could still be valid: a renewal
-		// a moment ago runs SessionLength from then.
+		// Kept as long as any token of the session could still be valid: one a
+		// renewal racing this sign-out issues (sessionKeptUntil), and one a
+		// renewal a moment ago issued, SessionLength from then (a token from
+		// before auth_time may have been renewed into one signed in later).
 		until := time.Now().Add(SessionLength)
-		if sess.Expires.After(until) {
-			until = sess.Expires
+		if kept := sessionKeptUntil(sess); kept.After(until) {
+			until = kept
 		}
 		if err := q.RevokeSession(ctx, store.RevokeSessionParams{ID: sess.ID, UserID: p.UserID, ExpiresAt: until}); err != nil {
 			return err

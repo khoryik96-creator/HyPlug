@@ -55,6 +55,7 @@ describe("booking page", () => {
     fireEvent.click(first);
     const book = screen.getByRole("button", { name: /^Book / });
     expect(book).toHaveProperty("disabled", true); // not until both are given
+    expect(screen.getByText(/Used only to arrange this meeting: the invitation goes to this email/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/Your phone number/), { target: { value: " +60 12 345 6789 " } });
     expect(book).toHaveProperty("disabled", true);
     fireEvent.change(screen.getByLabelText(/Your email/), { target: { value: "aisyah@example.com" } });
@@ -69,6 +70,7 @@ describe("booking page", () => {
     expect(await screen.findByText("Call with Aina")).toBeTruthy();
     expect(screen.queryByLabelText(/Your phone number/)).toBeNull();
     expect(screen.queryByLabelText(/Your email/)).toBeNull();
+    expect(screen.queryByText(/Used only to arrange this meeting/)).toBeNull();
   });
 
   it("says when the link was cancelled", async () => {

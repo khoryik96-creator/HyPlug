@@ -10,6 +10,34 @@ import (
 	"time"
 )
 
+const applicationsWithOpenBookings = `-- name: ApplicationsWithOpenBookings :many
+SELECT DISTINCT application_id::text FROM booking_link
+WHERE application_id = ANY($1::text[])
+  AND ((status = 'open' AND expires_at > now()) OR (status = 'booked' AND starts_at > now()))
+`
+
+// Applications with a booking link still to be used: open (not expired), or
+// booked for a time to come.
+func (q *Queries) ApplicationsWithOpenBookings(ctx context.Context, ids []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, applicationsWithOpenBookings, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var application_id string
+		if err := rows.Scan(&application_id); err != nil {
+			return nil, err
+		}
+		items = append(items, application_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const askCalendarRead = `-- name: AskCalendarRead :execrows
 UPDATE schedule SET calendar_asked_at = now()
 WHERE user_id = $1 AND calendar_url IS NOT NULL
@@ -371,6 +399,52 @@ func (q *Queries) CandidateBookingLinks(ctx context.Context, candidateID string)
 	return items, nil
 }
 
+const candidateBookingLinksForExport = `-- name: CandidateBookingLinksForExport :many
+SELECT id, tenant_id, token_hash, host_user_id, candidate_id, application_id, title, duration_minutes, location, status, starts_at, sequence, expires_at, created_by, created_at, updated_at, ask_phone, ask_email, given_phone, given_email FROM booking_link WHERE candidate_id = $1 ORDER BY created_at DESC, id DESC
+`
+
+// A candidate's booking links, every one, newest first: for a copy of their data.
+func (q *Queries) CandidateBookingLinksForExport(ctx context.Context, candidateID string) ([]BookingLink, error) {
+	rows, err := q.db.Query(ctx, candidateBookingLinksForExport, candidateID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BookingLink
+	for rows.Next() {
+		var i BookingLink
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.TokenHash,
+			&i.HostUserID,
+			&i.CandidateID,
+			&i.ApplicationID,
+			&i.Title,
+			&i.DurationMinutes,
+			&i.Location,
+			&i.Status,
+			&i.StartsAt,
+			&i.Sequence,
+			&i.ExpiresAt,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.AskPhone,
+			&i.AskEmail,
+			&i.GivenPhone,
+			&i.GivenEmail,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const clearBusy = `-- name: ClearBusy :exec
 DELETE FROM calendar_busy WHERE user_id = $1
 `
@@ -389,6 +463,16 @@ func (q *Queries) CountBusy(ctx context.Context, userID string) (int32, error) {
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const forgetBookingApplications = `-- name: ForgetBookingApplications :exec
+UPDATE booking_link SET application_id = NULL WHERE application_id = ANY($1::text[])
+`
+
+// Applications taken off their job: their used booking links stay with the candidate.
+func (q *Queries) ForgetBookingApplications(ctx context.Context, ids []string) error {
+	_, err := q.db.Exec(ctx, forgetBookingApplications, ids)
+	return err
 }
 
 const getBookingLink = `-- name: GetBookingLink :one

@@ -70,7 +70,7 @@ describe("CVs and documents", () => {
       updatedAt: new Date().toISOString(),
       parsedProfile: { parser: "rules@1", fullName: { value: name, quote: name.toUpperCase() }, skills: [], experience: [], education: [], dropped: 0 } as never });
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
-      path === "/v1/candidates/{candidateId}/documents" ? { items: [cv()] } : cv()
+      path === "/v1/settings/fields" ? { lists: [] } : path === "/v1/candidates/{candidateId}/documents" ? { items: [cv()] } : cv()
     ))) as never);
     vi.spyOn(api, "POST").mockImplementation((() => { parseStatus = "queued"; return Promise.resolve(ok(cv())); }) as never);
     renderWithClient(<Documents candidate={testCandidate()} canUpload canEdit permissions={["documents:read"]} />);
@@ -105,7 +105,7 @@ describe("CVs and documents", () => {
       readOutdated: outdated, updatedAt: new Date().toISOString(),
       parsedProfile: { parser: "rules@1", fullName: { value: name, quote: name.toUpperCase() }, skills: [], experience: [], education: [], dropped: 0 } as never });
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
-      path === "/v1/candidates/{candidateId}/documents" ? { items: [cv()] } : cv()
+      path === "/v1/settings/fields" ? { lists: [] } : path === "/v1/candidates/{candidateId}/documents" ? { items: [cv()] } : cv()
     ))) as never);
     const post = vi.spyOn(api, "POST").mockImplementation((() => { parseStatus = "queued"; return Promise.resolve(ok(cv())); }) as never);
     renderWithClient(<Documents candidate={testCandidate()} canUpload canEdit permissions={["documents:read"]} />);
@@ -127,7 +127,7 @@ describe("CVs and documents", () => {
       readOutdated: true, updatedAt: new Date().toISOString(),
       parsedProfile: { parser: "rules@1", fullName: { value: "Ali", quote: "ALI" }, skills: [], experience: [], education: [], dropped: 0 } as never });
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
-      path === "/v1/candidates/{candidateId}/documents" ? { items: [cv()] } : cv()
+      path === "/v1/settings/fields" ? { lists: [] } : path === "/v1/candidates/{candidateId}/documents" ? { items: [cv()] } : cv()
     ))) as never);
     const post = vi.spyOn(api, "POST").mockImplementation((() => { parseStatus = "queued"; return Promise.resolve(ok(cv())); }) as never);
     renderWithClient(<Documents candidate={testCandidate()} canUpload canEdit permissions={["documents:read"]} />);
@@ -147,7 +147,7 @@ describe("CVs and documents", () => {
     const cv = () => doc({ id: "doc_old", fileName: "Old CV.txt", contentType: "text/plain", extractedText: "Old text", parseStatus, updatedAt: new Date().toISOString(),
       parsedProfile: { parser: "rules@1", fullName: { value: "Ali", quote: "ALI" }, skills: [], experience: [], education: [], dropped: 0 } as never });
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
-      path === "/v1/candidates/{candidateId}/documents" ? { items: [cv()] } : cv()
+      path === "/v1/settings/fields" ? { lists: [] } : path === "/v1/candidates/{candidateId}/documents" ? { items: [cv()] } : cv()
     ))) as never);
     const post = vi.spyOn(api, "POST").mockImplementation((() => { parseStatus = "queued"; return Promise.resolve(ok(cv())); }) as never);
     renderWithClient(<Documents candidate={testCandidate()} canUpload canEdit permissions={["documents:read"]} />);
@@ -164,7 +164,7 @@ describe("CVs and documents", () => {
     let parseStatus: Document["parseStatus"] = "queued";
     const cv = () => doc({ id: "doc_new", fileName: "New CV.txt", contentType: "text/plain", extractedText: "New text", parseStatus, updatedAt: new Date().toISOString() });
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
-      path === "/v1/candidates/{candidateId}/documents" ? { items: [cv()] } : cv()
+      path === "/v1/settings/fields" ? { lists: [] } : path === "/v1/candidates/{candidateId}/documents" ? { items: [cv()] } : cv()
     ))) as never);
     const { client } = renderWithClient(<Documents candidate={testCandidate()} canUpload canEdit permissions={["documents:read"]} />);
     const refresh = vi.spyOn(client, "invalidateQueries");
@@ -179,7 +179,7 @@ describe("CVs and documents", () => {
     const cv = () => doc({ id: "doc_bad", fileName: "Bad CV.txt", contentType: "text/plain", extractedText: "Bad text", parseStatus, updatedAt: new Date().toISOString(),
       parseError: parseStatus === "failed" ? "The details could not be read from this CV (IndexError at experience.py:120)." : null });
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
-      path === "/v1/candidates/{candidateId}/documents" ? { items: [cv()] } : cv()
+      path === "/v1/settings/fields" ? { lists: [] } : path === "/v1/candidates/{candidateId}/documents" ? { items: [cv()] } : cv()
     ))) as never);
     vi.spyOn(api, "POST").mockImplementation((() => { parseStatus = "queued"; return Promise.resolve(ok(cv())); }) as never);
     renderWithClient(<Documents candidate={testCandidate()} canUpload canEdit permissions={["documents:read"]} />);

@@ -47,8 +47,9 @@ func TestANewCVBringsTheProfileUpToDate(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
 	ctx := context.Background()
-	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
 	token := tenant.Users[api.RoleRecruiter].Token
+	a.addListWords(tenant.Users[api.RoleOwner].Token, api.FieldListNameItSkill, "Excel")
 	c := a.createCandidate(token, map[string]any{
 		"firstName": "Siti", "lastName": "Aisyah", "currentTitle": "Accountant", "currentCompany": "ABC Sdn Bhd", "location": "Ipoh",
 		"skills": []string{"Excel"},
@@ -108,8 +109,9 @@ func TestTheProfileUpdateNeverCostsTheCVsDetails(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
 	ctx := context.Background()
-	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
 	token := tenant.Users[api.RoleRecruiter].Token
+	a.addListWords(tenant.Users[api.RoleOwner].Token, api.FieldListNameItSkill, "IFRS")
 	conn, err := pgx.Connect(ctx, testutil.Current.AIURL)
 	require.NoError(t, err)
 	defer func() { _ = conn.Close(ctx) }()

@@ -15,6 +15,7 @@ package contacts
 import (
 	"context"
 	"net"
+	"strings"
 	"time"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/contacts/internal/store"
@@ -116,6 +117,27 @@ func (m *Module) UseTimeZone(loc *time.Location) { m.service.zone = loc }
 // contact nobody touched for a year shows as stale (00206).
 func (m *Module) Touch(ctx context.Context, tx pgx.Tx, contactID string) error {
 	return m.service.touch(ctx, tx, contactID)
+}
+
+// TouchAll is Touch for several contacts at once (a batch of emails): each
+// contact and company once, in id order.
+func (m *Module) TouchAll(ctx context.Context, tx pgx.Tx, contactIDs []string) error {
+	return m.service.touch(ctx, tx, contactIDs...)
+}
+
+// IDsByEmails returns the contacts the caller may see with these addresses
+// (any case), in id order: who an email sent outside HyPlug's composer went to.
+func (m *Module) IDsByEmails(ctx context.Context, tx pgx.Tx, addresses []string) ([]string, error) {
+	lower := make([]string, 0, len(addresses))
+	for _, a := range addresses {
+		if a = strings.ToLower(strings.TrimSpace(a)); a != "" {
+			lower = append(lower, a)
+		}
+	}
+	if len(lower) == 0 {
+		return nil, nil
+	}
+	return store.New(tx).ContactIDsByEmails(ctx, lower)
 }
 
 // Untouched counts the contacts nobody touched since then, in the caller's transaction.

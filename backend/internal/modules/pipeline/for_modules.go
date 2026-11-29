@@ -324,9 +324,35 @@ var ErrTooManyMoves = errors.New("pipeline: too many moves in the period")
 // MaxReportMoves is the most stage moves one report read takes, and
 // MaxReportJobs the most jobs (the queries' LIMIT).
 const (
-	MaxReportMoves = 1000000
-	MaxReportJobs  = 200000
+	MaxReportMoves = 200000
+	MaxReportJobs  = 50000
 )
+
+// JobsOf returns the job of each of some applications, in the caller's
+// transaction.
+func (m *Module) JobsOf(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error) {
+	rows, err := store.New(tx).JobsOfApplications(ctx, nonNil(ids))
+	out := make(map[string]string, len(rows))
+	for _, r := range rows {
+		out[r.ID] = r.JobOrderID
+	}
+	return out, err
+}
+
+// JobsMovedToBefore returns those of some jobs with a move to stage before
+// an instant (e.g. a CV sent before a report's period), in the caller's
+// transaction.
+func (m *Module) JobsMovedToBefore(ctx context.Context, tx pgx.Tx, stage string, jobIDs []string, before time.Time) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(jobIDs) == 0 {
+		return out, nil
+	}
+	ids, err := store.New(tx).JobsMovedToBefore(ctx, store.JobsMovedToBeforeParams{JobIds: jobIDs, Stage: stage, Before: before})
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out, err
+}
 
 // history reads the categories of recorded moves against today's categories.
 type history struct {

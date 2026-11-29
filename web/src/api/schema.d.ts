@@ -2489,7 +2489,7 @@ export interface paths {
         };
         /**
          * Download all of a message's file attachments in one .zip (as Outlook's Download all)
-         * @description The message's file attachments (not pictures in its text), each up to 20 MiB and 60 MiB in all; two with the same name are kept apart ("CV (2).pdf"). Files too large are left out and listed in "Left out.txt" inside the zip.
+         * @description The message's file attachments (not pictures in its text), each up to 20 MiB and 60 MiB in all; two with the same name are kept apart ("CV (2).pdf"). Files too large, or that Outlook would not give, are left out and listed in "Left out.txt" inside the zip. The zip is sent as it is made, each file as Outlook sends it; at most two are made at once per person and four on the server.
          */
         get: operations["downloadAllOutlookAttachments"];
         put?: never;
@@ -3508,8 +3508,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Keep working signed in (the same session, 12 hours from now)
-         * @description The web app renews its sign-in while the person is working, so a long day never signs them out mid-task. The session stays the one signed in: signing out, a password change or a deactivation still ends it. Not for API keys.
+         * Keep working signed in (the same session, 12 hours from now, at most 24 hours from signing in)
+         * @description The web app renews its sign-in while the person is working, so a long day never signs them out mid-task. The session stays the one signed in: signing out, a password change or a deactivation still ends it. Renewed only in the token's last hour, and never past 24 hours from when the person signed in (the token's auth_time): a fresh sign-in each day. Not for API keys.
          */
         post: operations["renewSession"];
         delete?: never;
@@ -5097,7 +5097,7 @@ export interface paths {
         post?: never;
         /**
          * Take a candidate off a job (added by mistake)
-         * @description The application and its stage history go; the candidate and the job stay. Refused (APPLICATION_NOT_REMOVABLE) when it has an interview, an offer, a placement or a client link: move it to Withdrawn instead. `version` must be the version you loaded.
+         * @description The application and its stage history go; the candidate and the job stay, and so do its emails, used booking links and tasks (with the candidate); automations still to run for it are skipped, and its fit score goes. Refused (APPLICATION_NOT_REMOVABLE) when it has an interview, an offer, a placement, a client link or a booking link still to be used: move it to Withdrawn instead. `version` must be the version you loaded.
          */
         delete: operations["removeApplication"];
         options?: never;
@@ -5256,7 +5256,7 @@ export interface paths {
         get: operations["getJobStages"];
         /**
          * Choose a job's stages (from a template, or its own); null steps follow the default again
-         * @description Candidates in a stage taken away stay in the first stage of the same kind (or, with none left of that kind, a column of that kind is shown until they move on).
+         * @description Candidates in a stage taken away stay in the first stage of the same kind (or, with none left of that kind, a column of that kind is shown until they move on). Every open candidate on the job (those you may not see too) gets the category their stage now falls under, in the same change (audited as `recategorized`); it is not a move.
          */
         put: operations["setJobStages"];
         post?: never;
@@ -5870,7 +5870,7 @@ export interface paths {
         get?: never;
         /**
          * Replace a dropdown's options (in the order given)
-         * @description In the specialization, IT skills and certifications lists, an option sent with its old word as its key and a new label is a rename: every candidate of the company who has the old word (ignoring case; whoever owns them, binned ones too) gets the new one, and so do everyone's favourites, in the same save; each candidate gets a candidate.updated entry. Removing a word leaves it on the candidates who have it.
+         * @description In the specialization, IT skills and certifications lists, an option sent with its old word as its key and a new label is a rename: every candidate of the company who has the old word (ignoring case; whoever owns them, binned ones too) gets the new one, and so do everyone's favourites, in the same save. Each candidate gets a candidate.word_renamed entry ({list, from, to}; not a webhook event, so a rename on thousands of candidates sends no webhooks), and the list's settings.list_changed entry says how many candidates (records, counted over the whole company, whoever's role may see them) and favourites each rename changed. A save that renames words on candidates is refused with SETTINGS_RENAME_NOT_CONFIRMED, saying how many, until it is sent again with confirmRenames. To change a word in the list only, send the new word without a key and leave the old one out. Removing a word leaves it on the candidates who have it.
          */
         put: operations["putFieldList"];
         post?: never;
@@ -5981,7 +5981,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cancel a job held after a restore (it never runs; it shows as failed) */
+        /**
+         * Cancel a job held after a restore (it never runs; it shows as failed)
+         * @description A repeating job (recurring: a mailbox's sync, a calendar's refresh) is skipped by default: its next
+         *     run is queued. With stop, its chain ends there, until the person reconnects or saves the setting.
+         */
         post: operations["cancelHeldJob"];
         delete?: never;
         options?: never;
@@ -5998,8 +6002,32 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Release, or cancel, every job of the company held after a restore */
+        /**
+         * Release, or cancel, every job of the company held after a restore
+         * @description Cancelling every held job stops repeating ones (their chains end) after a restore from another server,
+         *     and skips their run (the next is queued) after a restore of this server's own backup.
+         */
         post: operations["settleHeldJobs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settings/system/processes/forget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a background process off the server checks (a worker removed for good stops being reported as stopped)
+         * @description Only the agency that runs the server (it sees the server checks). A process that still runs reports again within half a minute and is listed again. Audited.
+         */
+        post: operations["forgetServerProcess"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6256,7 +6284,7 @@ export interface components {
         /** @enum {string} */
         Permission: "aiproviders:manage" | "aiusage:manage" | "aiusage:read" | "assistant:use" | "auditlog.salary_views:read" | "auditlog:read" | "automations.tasks:read" | "automations.tasks:update" | "automations:approve" | "automations:manage" | "automations:read" | "bin:manage" | "calendars:use" | "candidates.compensation:read" | "candidates.compensation:update" | "candidates.status:update" | "candidates:create" | "candidates:export" | "candidates:merge" | "candidates:read" | "candidates:update" | "claims.storage:manage" | "claims:approve" | "claims:create" | "companies.category:update" | "companies.documents:delete" | "companies:create" | "companies:export" | "companies:merge" | "companies:read" | "companies:update" | "contacts.apollo:use" | "contacts.role:update" | "contacts:create" | "contacts:export" | "contacts:merge" | "contacts:read" | "contacts:update" | "cvformats.templates:manage" | "cvformats:create" | "documents:create" | "documents:delete" | "documents:read" | "emails.apps:manage" | "emails.templates:create" | "emails.templates:manage" | "emails:read" | "emails:send" | "folders:use" | "identity.roles:manage" | "identity.team:manage" | "intake:create" | "integrations:manage" | "interview_prep:manage" | "interview_prep:read" | "interviews:feedback" | "interviews:read" | "interviews:schedule" | "jobs.documents:delete" | "jobs.salary:read" | "jobs.salary:update" | "jobs:create" | "jobs:export" | "jobs:read" | "jobs:update" | "leads:manage" | "leads:read" | "market:read" | "matching:create" | "matching:read" | "notes.activity:read" | "notes.sensitive:read" | "notes:create" | "notes:manage" | "notes:read" | "notifications:read" | "offers.salary:read" | "offers.salary:update" | "offers:approve" | "offers:manage" | "offers:read" | "pipeline.categories:manage" | "pipeline.templates:manage" | "pipeline:read" | "pipeline:update" | "placements.fees:read" | "placements.fees:update" | "placements:export" | "placements:manage" | "placements:read" | "privacy:manage" | "privacy:read" | "privacy:record" | "reports.forecast:read" | "reports.settings:manage" | "reports.team:read" | "reports:read" | "scheduling.team:read" | "scheduling:use" | "settings.backups:manage" | "settings:manage" | "settings:read" | "shortlists:share";
         /** @enum {string} */
-        ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CANDIDATE_DUPLICATE_EMAIL" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANY_DUPLICATE_NAME" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SOURCE" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
+        ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CANDIDATE_DUPLICATE_EMAIL" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANY_DUPLICATE_NAME" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DOWNLOADS_BUSY" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_RENEWABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SOURCE" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
         /** @enum {string} */
         JobKind: "ai.attempt_spent" | "aiprovider.check" | "aiprovider.checked" | "aiprovider.reported" | "assistant.answered" | "assistant.ask" | "assistant.email" | "assistant.emailed" | "automation.event" | "automation.run" | "background_job.ended" | "bin.purge" | "bin.remove_files" | "calendar.push" | "calendar.refresh" | "calendar.source_changed" | "claim.read_receipt" | "claim.receipt_read" | "claim.remove_upload" | "claim.upload" | "company.autofill" | "company.industried" | "company.industry" | "company.industry_ask" | "contact.apollo_lookup" | "contact.check_mailbox" | "contact.linkedin_read" | "contact.read_linkedin" | "cv.format_studio" | "cv.studio_formatted" | "document.cv_parsed" | "document.extract_text" | "document.parse_cv" | "document.pdf_rendered" | "document.render_pdf" | "document.text_extracted" | "email.bounce_scan" | "email.interview_reminder" | "email.outlook_scheduled" | "email.outlook_sync" | "email.send" | "interview.remind" | "interview_prep.write" | "interview_prep.written" | "jd.blind" | "jd.blinded" | "jd.pdf_rendered" | "jd.render_pdf" | "job.jd_read" | "job.read_jd" | "lead_source.check" | "match.score" | "match.scored" | "meaning.candidates_read" | "meaning.query_read" | "meaning.read_candidates" | "meaning.read_query" | "meaning.sweep" | "notifications.digest" | "placement.invoice" | "scheduling.refresh_calendar" | "talent.rank" | "talent.ranked" | "webhook.deliver";
         Error: {
@@ -6501,6 +6529,8 @@ export interface components {
             jobId: string;
             jobKind: string;
             attempt: number;
+            /** @description Unique to this attempt (made by the AI worker): a job tried again from attempt 1 (Settings > System) still counts each attempt once. */
+            attemptId?: string;
             /** Format: int64 */
             inputTokens: number;
             /** Format: int64 */
@@ -6508,8 +6538,16 @@ export interface components {
         };
         AiUsageFeature: {
             feature: components["schemas"]["AiFeature"];
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Results the AI gave (failed attempts not counted).
+             */
             uses: number;
+            /**
+             * Format: int64
+             * @description Attempts that failed after the AI answered: their tokens are counted, not as uses.
+             */
+            failedAttempts: number;
             /** Format: int64 */
             inputTokens: number;
             /** Format: int64 */
@@ -6597,6 +6635,15 @@ export interface components {
              * @description The start of next month.
              */
             resetsAt: string;
+            /** @description Today's limit (all features together) is used: AI features wait until dayResetsAt. */
+            dailyReached: boolean;
+            /**
+             * Format: date-time
+             * @description The start of tomorrow (agency time).
+             */
+            dayResetsAt: string;
+            /** @description Features whose own monthly limit is used: each waits until resetsAt. */
+            featuresReached: components["schemas"]["AiFeature"][];
         };
         /** @example ask_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         AssistantAnswerId: string;
@@ -6806,10 +6853,10 @@ export interface components {
             to?: string;
         };
         /**
-         * @description Where the salary was shown: candidate (their page), candidate_list (a list or search with salary), export (a file of candidates or placements with salary), email_fields (an email being written, filled with it), email_sent (an email sent with it), email_read (a sent email with it, read on a candidate's or contact's emails or in a copy of their data), cv (a formatted CV with it made, opened, downloaded or attached), screening (a screening call's salary), offer (an offer's salary), placement (a placement's salary).
+         * @description Where the salary was shown: candidate (their page), candidate_list (a list or search with salary), export (a file of candidates or placements with salary), email_fields (an email being written, filled with it), email_sent (an email sent with it), email_read (a sent email with it, read on a candidate's or contact's emails or in a copy of their data), cv (a formatted CV with it made, opened, downloaded or attached), screening (a screening call's salary), offer (an offer's salary), placement (a placement's salary), client_link (a client link sent with it in a candidate's note).
          * @enum {string}
          */
-        SalaryViewKind: "candidate" | "candidate_list" | "export" | "email_fields" | "email_sent" | "email_read" | "cv" | "screening" | "offer" | "placement";
+        SalaryViewKind: "candidate" | "candidate_list" | "export" | "email_fields" | "email_sent" | "email_read" | "cv" | "screening" | "offer" | "placement" | "client_link";
         SalaryView: {
             id: components["schemas"]["SalaryViewId"];
             /**
@@ -9789,7 +9836,7 @@ export interface components {
             permissions: components["schemas"]["Permission"][];
             candidateScope: components["schemas"]["CandidateScope"];
             jobCandidates: boolean;
-            /** @description How many people (active or invited) are given it. */
+            /** @description How many people are given it, deactivated people too (it is not removed while anyone has it). */
             members: number;
             version: number;
         };
@@ -9860,6 +9907,8 @@ export interface components {
             /** @description The candidate list's columns, in order, after the name (null: the default ones). */
             candidateColumns?: components["schemas"]["CandidateColumn"][] | null;
             favourites?: components["schemas"]["Favourites"];
+            /** @description Changes whenever your favourites do (from another tab, or a word renamed in Settings). Send it back with favourites: a save from older favourites is refused (CONFLICT_STALE_VERSION) instead of undoing that change. Left out, the favourites sent are saved as they are. */
+            favouritesVersion?: number;
             /** @description You hid the dashboard's getting-started checklist (false: it shows while a step you can do is left). */
             guideDismissed?: boolean;
         };
@@ -9886,6 +9935,11 @@ export interface components {
          */
         CandidateColumn: "currentRole" | "status" | "noticePeriod" | "currentSalary" | "expectedSalary" | "workAuthorization" | "nationality" | "residence" | "location" | "source" | "industry" | "tags" | "email" | "phone" | "updated";
         Me: {
+            /**
+             * @description The agency's time zone (IANA): what day it is for reports and targets, whatever the computer's zone.
+             * @example Asia/Kuala_Lumpur
+             */
+            timeZone: string;
             /** @description Your company lets the team sign in with Microsoft. */
             microsoftSignIn: boolean;
             /** @description A Microsoft account is linked to you (you can sign in with it). */
@@ -10123,14 +10177,14 @@ export interface components {
         };
         Invitation: {
             member: components["schemas"]["TeamMember"];
-            /** @description The invitation link (also emailed), to pass on another way if needed. */
-            link: string;
+            /** @description The invitation link, to pass on yourself: only when it is not emailed (delivery test_inbox or none). An emailed invitation's link goes only to the person invited (whoever holds it can take the account); if it does not arrive, send a new invitation. */
+            link?: string;
             /** Format: date-time */
             expiresAt: string;
             /** @description Whether it is on its way to them (delivery server or mailbox). */
             emailed: boolean;
             /**
-             * @description How the invitation goes: server, from the server's mail (HP_SMTP_*); mailbox, from the inviter's own connected mailbox (the server's mail is not set up); test_inbox, held in the server's test inbox (Mailpit), never reaching them; none, nothing can send it (no server mail, no connected mailbox). With test_inbox or none, pass the link on another way.
+             * @description How the invitation goes: server, from the server's mail (HP_SMTP_*); mailbox, from the inviter's own connected mailbox: an Outlook one (sent with no copy in Sent Items) whenever connected, a Google or SMTP one (which keeps a sent copy) only while the server's mail is not live, and never for an owner's or admin's invitation; test_inbox, held in the server's test inbox (Mailpit), never reaching them; none, nothing can send it (no live server mail, and no mailbox that may). With test_inbox or none, pass the link on another way. An invitation that went from a mailbox is accepted with Microsoft only by an account whose verified address is the one invited (reason `other_address`).
              * @enum {string}
              */
             delivery: "server" | "mailbox" | "test_inbox" | "none";
@@ -11596,10 +11650,10 @@ export interface components {
             items: components["schemas"]["ActivityEntry"][];
         };
         /**
-         * @description applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); client_answer: a client approved or rejected a candidate on a shortlist link you sent (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read).
+         * @description applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); client_answer: a client approved or rejected a candidate on a shortlist link you sent (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read); stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read) and companies (with companies:read) nobody touched for a year; never in the bell.
          * @enum {string}
          */
-        NotificationKind: "applicant" | "task" | "offer_approval" | "interview" | "cv_formatted" | "client_answer" | "ai_limit";
+        NotificationKind: "applicant" | "task" | "offer_approval" | "interview" | "cv_formatted" | "client_answer" | "ai_limit" | "stale_records";
         Notification: {
             /** @description The kind and record it is about, e.g. task:tsk_..., stable while it shows. */
             id: string;
@@ -12497,7 +12551,7 @@ export interface components {
             /** @description Placements that stand (not fallen through or cancelled). */
             placements: number;
             fellThrough: number;
-            /** @description Fees of the placements that stand, per currency (empty when fees are hidden). */
+            /** @description Fees of the placements that stand, per currency (empty when fees are hidden). Without reports.team:read, only the fees of the placements credited to you: others' rows have none. */
             fees: components["schemas"]["MoneyTotal"][];
         };
         MoneyTotal: {
@@ -12539,11 +12593,13 @@ export interface components {
             fees: components["schemas"]["MoneyTotal"][];
         };
         PerformanceConversion: {
-            /** @description The category (StageCategory.key) candidates were moved into in the range. */
+            /** @description The category (StageCategory.key) applications (a candidate on a job) were moved into in the range. */
             from: string;
-            /** @description The next category; reached counts those who got to it or further by now. */
+            /** @description The next category; reached counts those applications that got to it or further by now. */
             to: string;
+            /** @description Applications moved into from in the range (a candidate on two jobs counts twice). */
             entered: number;
+            /** @description Of them, those that got to the next category or further by now. */
             reached: number;
             /** @description Rounded; null when none entered. */
             percent: number | null;
@@ -12566,9 +12622,9 @@ export interface components {
             /** @description Each period, in order (the first and last cut to the range). */
             rows: components["schemas"]["PerformanceRow"][];
             total: components["schemas"]["PerformanceRow"];
-            /** @description For each stage category after the first, in the company's order: of the candidates moved into the one before it in the range, how many went on. */
+            /** @description For each stage category after the first, in the company's order: of the applications moved into the one before it in the range, how many went on. */
             conversions: components["schemas"]["PerformanceConversion"][];
-            /** @description From a job being opened to its first CV sent, for jobs whose first CV was sent in the range (the chosen people's jobs). */
+            /** @description From a job being opened to its first CV sent (its first move to submitted, or its first email with a candidate's CV sent from that candidate on the job, whichever came first), for jobs whose first CV was sent in the range (the chosen people's jobs). */
             daysToFirstCv: components["schemas"]["PerformanceDays"];
             /** @description From a job being opened to its first placement, for jobs first placed in the range (the chosen people's jobs). */
             daysToFill: components["schemas"]["PerformanceDays"];
@@ -12844,7 +12900,7 @@ export interface components {
         ServerChecks: {
             /** @description The version of HyPlug the API runs (the VERSION file). */
             version: string;
-            /** @description The background worker and the AI worker, as each last reported (every half minute). */
+            /** @description Each instance of the background worker and of the AI worker (each replica on its own), as it last reported (every half minute); a kind with none reported is listed once, never_seen. */
             processes: components["schemas"]["ServerProcess"][];
             /** @description null: the API wrote, read back and removed a file in the files folder. Else why it could not. */
             files: string | null;
@@ -12861,11 +12917,13 @@ export interface components {
         ServerProcess: {
             /** @enum {string} */
             name: "worker" | "ai-worker";
+            /** @description Which one: its host and process id ("" for one of before 1.63.0); null for never_seen. */
+            instance: string | null;
             /**
-             * @description running; stopped (it reported before but not in the last 2 minutes); old_version (running another version than the API: restart it after an update); never_seen (it never reported: not set up here).
+             * @description running; stopped (it reported before but not in the last 2 minutes); replaced (stopped, and another of its kind started just after: a restart; not a problem, and forgotten after a week); old_version (running another version than the API: restart it after an update); never_seen (it never reported: not set up here).
              * @enum {string}
              */
-            state: "running" | "stopped" | "old_version" | "never_seen";
+            state: "running" | "stopped" | "replaced" | "old_version" | "never_seen";
             version: string | null;
             /** Format: date-time */
             startedAt: string | null;
@@ -12904,6 +12962,8 @@ export interface components {
         };
         HeldJob: {
             id: string;
+            /** @description It repeats (each run queues the next): cancelled, it is skipped (the next run is queued) or stopped (no more runs until the person reconnects or saves the setting). */
+            recurring: boolean;
             /** @description The company's name, in the list of every company's (heldEveryCompany); null otherwise. */
             company: string | null;
             /** @description e.g. email.send */
@@ -13081,6 +13141,8 @@ export interface components {
         };
         FieldList: {
             name: components["schemas"]["FieldListName"];
+            /** @description Changes whenever the list does (an option added, removed, renamed, reordered, hidden or recoloured): send it back as FieldListInput.version. */
+            version: string;
             label: string;
             kind: components["schemas"]["FieldListKind"];
             /** @description Its options carry a hint (what to write). */
@@ -13101,8 +13163,12 @@ export interface components {
         };
         FieldListInput: {
             options: components["schemas"]["FieldOptionInput"][];
-            /** @description The keys of the list as the editor loaded it, in any order. When given and the list has changed since (a colleague added, renamed or removed an option), the save is refused (CONFLICT_STALE_VERSION) instead of undoing their change. */
+            /** @description The keys of the list as the editor loaded it, in any order. When given and the list has changed since (a colleague added, renamed or removed an option), the save is refused (CONFLICT_STALE_VERSION) instead of undoing their change. version is the stricter check. */
             basedOn?: string[];
+            /** @description The list's version as the editor loaded it (FieldList.version). When given and the list has changed in any way since, the save is refused (CONFLICT_STALE_VERSION). */
+            version?: string;
+            /** @description The renames on candidates in this save were shown and confirmed (see SETTINGS_RENAME_NOT_CONFIRMED). Without it, a save that would rename a word on any candidate changes nothing. */
+            confirmRenames?: boolean;
         };
         /** @enum {string} */
         FieldForm: "candidate" | "job";
@@ -13165,6 +13231,8 @@ export interface components {
             documentId: components["schemas"]["DocumentId"];
             /** @description Your words about the candidate, shown to the client. */
             note?: string;
+            /** @description Whether the note holds the candidate's salary (added with "Add a detail"): needs candidates.compensation:read; only those who may see salaries read the note on the job's links, and sending it counts as a salary shown (client_link). */
+            noteHasSalary?: boolean;
         };
         ClientShortlistCreated: {
             shortlist: components["schemas"]["ClientShortlist"];
@@ -13203,7 +13271,10 @@ export interface components {
             label: string;
             blind: boolean;
             documentId: components["schemas"]["DocumentId"];
+            /** @description Null when there is none, or when it is hidden from you (noteHidden). */
             note: string | null;
+            /** @description The note holds the candidate's salary, which you may not see: it is left out. */
+            noteHidden: boolean;
             decision: components["schemas"]["ClientShortlistDecision"] | null;
             comment: string | null;
             /** Format: date-time */
@@ -18577,6 +18648,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description Too many zips being made at once (OUTLOOK_DOWNLOADS_BUSY) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Outlook is unavailable */
             503: {
                 headers: {
@@ -20471,6 +20551,16 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            /** @description Not renewed (SESSION_NOT_RENEWABLE) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["TooManyAttempts"];
         };
     };
     signOut: {
@@ -20616,6 +20706,7 @@ export interface operations {
             };
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
+            409: components["responses"]["Conflict"];
         };
     };
     changePassword: {
@@ -25210,7 +25301,10 @@ export interface operations {
     };
     cancelHeldJob: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description End a repeating job's chain too (Stop), not only this run (Skip this run). */
+                stop?: boolean;
+            };
             header?: never;
             path: {
                 jobId: string;
@@ -25261,6 +25355,39 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    forgetServerProcess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    name: "worker" | "ai-worker";
+                    /** @description As the server checks list it. */
+                    instance: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Forgotten; the new status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemStatus"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     setPaidAi: {
