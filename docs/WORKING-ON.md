@@ -20,14 +20,6 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Record the call (both sides), 1.66.0
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/relaxed-hopper-ex7y3v
-- Touches: dictations module, web/src/components/dictation/*, the screening and reference call screens (ScreeningForm, ReferenceCheck, CallItems), notes saved with a call
-- Started: 29 Nov 2026    Last update: 29 Nov 2026
-- State: in progress
-- Next: record the call's sound (shared tab or system audio) mixed with the mic, written into the call box a minute at a time; End and sort; the full call kept as a folded sensitive note (option B in the mockup)
-
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
