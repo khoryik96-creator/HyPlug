@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -54,11 +55,38 @@ var (
 )
 
 // CancelledAfterRestore is the last error of a held job someone cancelled
-// (job_cancel_held): its dead-job handler says it was not sent.
-const CancelledAfterRestore = "Cancelled after the server was restored: not run."
+// (job_cancel_held): its dead-job handler says it was not sent, and a
+// repeating one's next run is queued (this run was skipped).
+// StoppedAfterRestore is that of a held repeating job someone stopped: its
+// chain ends there, until the person reconnects or saves the setting (a
+// staging copy of production stops reaching production's mailboxes).
+const (
+	CancelledAfterRestore = "Cancelled after the server was restored: not run."
+	StoppedAfterRestore   = "Stopped after the server was restored: not run, and not repeated."
+)
 
-// WasCancelledAfterRestore reports whether a dead job was a held one cancelled.
-func WasCancelledAfterRestore(j Job) bool { return j.LastError == CancelledAfterRestore }
+// WasCancelledAfterRestore reports whether a dead job was a held one
+// cancelled (skipped or stopped).
+func WasCancelledAfterRestore(j Job) bool {
+	return j.LastError == CancelledAfterRestore || j.LastError == StoppedAfterRestore
+}
+
+// WasStoppedAfterRestore reports whether a dead job was a held repeating one
+// stopped: its chain is not continued.
+func WasStoppedAfterRestore(j Job) bool { return j.LastError == StoppedAfterRestore }
+
+// Recurring are the kinds that repeat, each run queuing the next (a
+// mailbox's sync, a calendar's refresh, a lead source's check, a contact's
+// monthly mailbox check): held after a restore, one is skipped (the next
+// run is queued) or stopped (no next run). Cancelling every held job stops
+// them after a restore from another server, and skips them after one of
+// this server's own backups.
+var Recurring = []api.JobKind{
+	api.JobKindEmailOutlookSync, api.JobKindCalendarRefresh, api.JobKindLeadSourceCheck, api.JobKindContactCheckMailbox,
+}
+
+// IsRecurring reports whether kind repeats (Recurring).
+func IsRecurring(kind string) bool { return slices.Contains(names(Recurring), kind) }
 
 // HeldCount is how many jobs of one kind a restore held.
 type HeldCount struct {
@@ -232,11 +260,24 @@ func Release(ctx context.Context, db Querier, tenantID, jobID string) (int, erro
 }
 
 // CancelHeld cancels one of a company's held jobs (jobID), or all of them
-// (""): dead, never run; every company's with Everywhere. It returns how many.
-func CancelHeld(ctx context.Context, db Querier, tenantID, jobID string) (int, error) {
+// (""): dead, never run; every company's with Everywhere. stop ends a
+// repeating job's chain too (StoppedAfterRestore); otherwise only this run
+// is skipped. It returns how many.
+func CancelHeld(ctx context.Context, db Querier, tenantID, jobID string, stop bool) (int, error) {
 	var n int
-	err := db.QueryRow(ctx, `SELECT job_cancel_held($1, $2)`, company(tenantID), nullIfEmpty(jobID)).Scan(&n)
+	err := db.QueryRow(ctx, `SELECT job_cancel_held($1, $2, $3)`, company(tenantID), nullIfEmpty(jobID), stop).Scan(&n)
 	return n, err
+}
+
+// StopsWhenAllCancelled reports whether cancelling every held job after the
+// server's last restore stops repeating jobs (a restore from another
+// server: a staging copy must not keep reaching production's mailboxes and
+// calendars) or skips their run (this server's own backup).
+func StopsWhenAllCancelled(ctx context.Context, db interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}) (bool, error) {
+	r, ok, err := LastRestore(ctx, db)
+	return ok && r.FromAnotherServer(), err
 }
 
 func names(kinds []api.JobKind) []string {

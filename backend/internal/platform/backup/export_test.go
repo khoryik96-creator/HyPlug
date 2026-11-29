@@ -45,6 +45,13 @@ func FailChown(t interface{ Cleanup(func()) }, err error) {
 	t.Cleanup(func() { lchown, chown = os.Lchown, saved })
 }
 
+// AfterWrite runs damage on each backup's folder once it is written, before
+// it is checked, until the test ends.
+func AfterWrite(t interface{ Cleanup(func()) }, damage func(dir string)) {
+	afterWrite = damage
+	t.Cleanup(func() { afterWrite = nil })
+}
+
 // BeforeOpen runs swap just before the files' walk opens each name, until
 // the test ends: where a process racing it would swap the name for a link.
 func BeforeOpen(t interface{ Cleanup(func()) }, swap func(dir, name string)) {

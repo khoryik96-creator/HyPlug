@@ -1,13 +1,16 @@
 """Says every half minute that the AI worker runs, and which version of
 HyPlug it runs (the VERSION file), through server_process_seen(): Settings
 > System shows an AI worker that stopped, or one still on the old version
-after an update. A report that fails is logged and tried at the next beat."""
+after an update. Each instance (a replica: its host and process id) reports
+on its own. A report that fails is logged and tried at the next beat."""
 
 from __future__ import annotations
 
 import contextlib
 import logging
+import os
 import re
+import socket
 import threading
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -22,6 +25,11 @@ NAME = "ai-worker"
 EVERY = 30.0  # seconds
 
 _PLAIN = re.compile(r"^\d+\.\d+\.\d+$")
+
+
+def instance() -> str:
+    """Names this process among other AI workers: its host and process id."""
+    return f"{socket.gethostname()}/{os.getpid()}"
 
 
 def version(start: Path | None = None) -> str:
@@ -49,9 +57,11 @@ class Heartbeat:
         *,
         connect: Callable[[str], Any] = psycopg.connect,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        name: str | None = None,
     ) -> None:
         self._url = database_url
         self._version = running_version
+        self._instance = name or instance()
         self._connect = connect
         self._started = now()
         self._conn: Any = None
@@ -62,7 +72,10 @@ class Heartbeat:
             if self._conn is None:
                 self._conn = self._connect(self._url)
                 self._conn.autocommit = True
-            self._conn.execute("SELECT server_process_seen(%s, %s, %s)", (NAME, self._version, self._started))
+            self._conn.execute(
+                "SELECT server_process_seen(%s, %s, %s, %s)",
+                (NAME, self._instance, self._version, self._started),
+            )
         except psycopg.Error:
             conn, self._conn = self._conn, None
             if conn is not None:

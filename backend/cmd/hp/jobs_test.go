@@ -68,6 +68,51 @@ func TestHpJobsSettlesEveryCompanysHeldJobs(t *testing.T) {
 	assert.Equal(t, 1, audited(t, b.ID, "settings.held_jobs_released"))
 }
 
+func lastError(t *testing.T, id string) string {
+	t.Helper()
+	var s *string
+	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(), `SELECT last_error FROM job WHERE id = $1`, id).Scan(&s))
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+// From the review of 1.62.0: hp jobs cancel ended a held mailbox sync's run
+// only, and the next run was queued, so a staging copy of production kept
+// reaching production's mailboxes. -stop ends its chain, -skip only this
+// run; cancelling them all stops them after a restore from another server
+// and skips them after one of this server's own.
+func TestHpJobsCancelStopsOrSkipsRepeatingJobs(t *testing.T) {
+	ctx := context.Background()
+	t.Setenv("HP_DATABASE_ADMIN_URL", testutil.Current.AdminURL)
+	a := testutil.Current.NewTenant(t)
+	t.Cleanup(func() {
+		_, _ = testutil.Current.Admin.Exec(context.Background(), `DELETE FROM job WHERE tenant_id = $1`, a.ID)
+		_, _ = testutil.Current.Admin.Exec(context.Background(), `DELETE FROM restore_marker`)
+	})
+	stopped, skipped := heldJob(t, a.ID, "email.outlook_sync"), heldJob(t, a.ID, "calendar.refresh")
+	require.ErrorContains(t, run(ctx, "jobs", []string{"cancel", "-stop", "-skip", stopped}), "not both")
+	require.ErrorContains(t, run(ctx, "jobs", []string{"release", "-yes", "-stop"}), "go with hp jobs cancel")
+	require.NoError(t, run(ctx, "jobs", []string{"cancel", "-stop", stopped}))
+	assert.Equal(t, "Stopped after the server was restored: not run, and not repeated.", lastError(t, stopped))
+	require.NoError(t, run(ctx, "jobs", []string{"cancel", skipped}))
+	assert.Equal(t, "Cancelled after the server was restored: not run.", lastError(t, skipped), "one job: skipped unless -stop")
+
+	for source, want := range map[string]string{
+		"other-server": "Stopped after the server was restored: not run, and not repeated.",
+		"this-server":  "Cancelled after the server was restored: not run.",
+	} {
+		_, err := testutil.Current.Admin.Exec(ctx, `INSERT INTO restore_marker (backup_name, source_server, destination_server, held)
+			VALUES ('hiringplug-20261125-023050', $1, 'this-server', 1)
+			ON CONFLICT (id) DO UPDATE SET source_server = EXCLUDED.source_server, released_at = NULL`, source)
+		require.NoError(t, err)
+		id := heldJob(t, a.ID, "email.outlook_sync")
+		require.NoError(t, run(ctx, "jobs", []string{"cancel", "-yes"}))
+		assert.Equal(t, want, lastError(t, id), "every held job, after a restore from %s", source)
+	}
+}
+
 // Review of 1.47.0: paid AI paused by a restore could be turned back on
 // only in Settings, by the agency HP_BACKUP_TENANT names (or the only
 // one): on a server with several agencies and no HP_BACKUP_TENANT,

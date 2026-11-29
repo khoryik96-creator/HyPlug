@@ -113,7 +113,7 @@ func TestARestoreHoldsOutboundJobsAndResumesLocalOnes(t *testing.T) {
 	assert.Equal(t, 1, n)
 	st, _ = statusOf(t, email)
 	assert.Equal(t, "pending", st)
-	n, err = jobqueue.CancelHeld(ctx, testutil.Current.App, tenant.ID, "")
+	n, err = jobqueue.CancelHeld(ctx, testutil.Current.App, tenant.ID, "", false)
 	require.NoError(t, err)
 	assert.Equal(t, 2, n)
 	st, _ = statusOf(t, webhook)

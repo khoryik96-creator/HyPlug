@@ -11,7 +11,7 @@ from typing import Any
 import anthropic
 import httpx2
 
-from . import Completion, ProviderError
+from . import TIMED_OUT, Completion, ProviderError, ProviderTimeoutError
 from .retry import REJECTED_BEFORE_WORK, RejectedError, with_retries
 
 DEEPSEEK_URL = "https://api.deepseek.com/anthropic"
@@ -74,7 +74,7 @@ class Messages:
                     raise RejectedError(exc.response.headers.get("retry-after")) from exc
                 raise _status_error(exc, model) from exc
             except anthropic.APITimeoutError as exc:
-                raise ProviderError("the AI provider did not answer in time") from exc
+                raise ProviderTimeoutError(TIMED_OUT) from exc
             except anthropic.APIConnectionError as exc:
                 raise ProviderError("the AI provider could not be reached") from exc
 

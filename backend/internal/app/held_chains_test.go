@@ -119,3 +119,82 @@ func TestCancellingAHeldRepeatingJobKeepsItsChainGoing(t *testing.T) {
 		assert.WithinDuration(t, time.Now().Add(5*time.Minute), runs[0], 30*time.Second)
 	})
 }
+
+// holdRun holds a company's waiting run of kind, as a restore does, and
+// returns its id.
+func holdRun(t *testing.T, tenantID string, kind api.JobKind) string {
+	t.Helper()
+	var id string
+	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(), `UPDATE job SET status = 'held', held_at = now()
+		WHERE tenant_id = $1 AND status = 'pending' AND kind = $2 RETURNING id`, tenantID, string(kind)).Scan(&id))
+	return id
+}
+
+// From the review of 1.62.0: cancelling a held repeating job always queued
+// its next run, so a staging copy restored from production kept reaching
+// production's mailboxes and calendars. A held repeating job is skipped
+// (its next run queued) or stopped (no next run until the person
+// reconnects), and Settings > System says which jobs repeat.
+func TestAHeldRepeatingJobIsSkippedOrStopped(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleOwner)
+	recruiter, owner := tenant.Users[api.RoleRecruiter].Token, tenant.Users[api.RoleOwner].Token
+	setupOutlookMail(t, a, recruiter)
+	require.Equal(t, http.StatusNoContent, a.request(http.MethodPost, "/v1/outlook/mail", recruiter, nil).Status)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+
+	id := holdRun(t, tenant.ID, api.JobKindEmailOutlookSync)
+	var st api.SystemStatus
+	a.request(http.MethodGet, "/v1/settings/system", owner, nil).JSON(&st)
+	require.Len(t, st.Held, 1)
+	assert.True(t, st.Held[0].Recurring, "a mailbox's sync repeats")
+	res := a.request(http.MethodPost, "/v1/settings/system/jobs/"+id+"/cancel", owner, nil)
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	require.Len(t, waitingRuns(t, tenant.ID, api.JobKindEmailOutlookSync), 1, "skipped: its next run is queued")
+
+	id = holdRun(t, tenant.ID, api.JobKindEmailOutlookSync)
+	res = a.request(http.MethodPost, "/v1/settings/system/jobs/"+id+"/cancel?stop=true", owner, nil)
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	assert.Empty(t, waitingRuns(t, tenant.ID, api.JobKindEmailOutlookSync), "stopped: no next run")
+
+	// Connected again, it syncs again (asks within 20 seconds count as one).
+	_, err := testutil.Current.Admin.Exec(context.Background(), `UPDATE email_outlook_sync SET requested_at = now() - interval '1 minute'
+		WHERE mailbox_id IN (SELECT payload->>'mailboxId' FROM job WHERE id = $1)`, id)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusNoContent, a.request(http.MethodPost, "/v1/outlook/mail", recruiter, nil).Status)
+	assert.NotEmpty(t, waitingRuns(t, tenant.ID, api.JobKindEmailOutlookSync), "started again when the person reconnects")
+}
+
+// From the review of 1.62.0: cancelling every held job after a restore
+// from another server (a staging copy of production) stops repeating jobs;
+// after a restore of this server's own backup it skips their run. Not
+// parallel: the restore is the whole server's.
+func TestCancellingEveryHeldJobStopsRepeatingOnesAfterARestoreFromAnotherServer(t *testing.T) {
+	ctx := context.Background()
+	t.Cleanup(func() { _, _ = testutil.Current.Admin.Exec(context.Background(), `DELETE FROM restore_marker`) })
+	for _, c := range []struct {
+		source  string
+		stopped bool
+	}{{"other-server", true}, {"this-server", false}} {
+		a := newTestApp(t)
+		tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleOwner)
+		recruiter, owner := tenant.Users[api.RoleRecruiter].Token, tenant.Users[api.RoleOwner].Token
+		setupOutlook(t, a)
+		connectOutlook(t, a, recruiter)
+		runCoreJobsUntilIdle(t, a, tenant.ID)
+		_, err := testutil.Current.Admin.Exec(ctx, `INSERT INTO restore_marker (backup_name, source_server, destination_server, held)
+			VALUES ('hiringplug-20261125-023050', $1, 'this-server', 1)
+			ON CONFLICT (id) DO UPDATE SET source_server = EXCLUDED.source_server, released_at = NULL`, c.source)
+		require.NoError(t, err)
+		holdAndCancel(t, a, tenant.ID, owner, api.JobKindCalendarRefresh)
+		runs := waitingRuns(t, tenant.ID, api.JobKindCalendarRefresh)
+		if c.stopped {
+			assert.Empty(t, runs, "from another server: the calendar is no longer refreshed from here")
+		} else {
+			assert.Len(t, runs, 1, "this server's own backup: the next refresh is queued")
+		}
+	}
+}

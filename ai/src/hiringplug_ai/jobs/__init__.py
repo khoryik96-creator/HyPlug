@@ -9,15 +9,18 @@ code and easy to test.
 from __future__ import annotations
 
 import dataclasses
+import math
 import threading
 import time
+import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
 from pydantic import BaseModel
 
+from ..allowance import refuse_if_reached
 from ..contracts import (
     AiAccess,
     AiAttemptSpentJob,
@@ -45,7 +48,7 @@ from ..contracts import (
 from ..extraction import Limits, OcrEngine
 from ..meaning.model import MeaningModel
 from ..paid_switch import PAID_PAUSED, PaidAIPausedError
-from ..providers import Completion, Provider, ProviderError
+from ..providers import Completion, Provider, ProviderError, ProviderTimeoutError
 from ..queue import FollowUp
 from . import (
     ai_check,
@@ -68,6 +71,13 @@ from . import (
 )
 
 
+def estimate_tokens(text: str) -> int:
+    """A prompt's tokens, estimated locally (about four characters a token
+    in English and Malay; rounded up): what a call that timed out is
+    counted at, when the provider never said."""
+    return math.ceil(len(text) / 4)
+
+
 @dataclass
 class ProviderLog:
     """What the AI provider did on a job's calls. The worker tells the app the
@@ -77,10 +87,15 @@ class ProviderLog:
     provider: str = ""
     ok: bool | None = None  # None: the job did not call the provider
     error: str | None = None  # safe to show (a ProviderError's text)
-    # What this attempt's answered calls spent: told to the app when the
-    # attempt fails, since the provider charged them (ai.attempt_spent).
+    # What this attempt's calls spent: told to the app when the attempt
+    # fails or loses its lease, since the provider charged them
+    # (ai.attempt_spent). A call that timed out may have run: its prompt
+    # counts, estimated (estimate_tokens).
     input_tokens: int = 0
     output_tokens: int = 0
+    # This attempt's own id: the app counts each attempt once, even one of a
+    # job tried again from attempt 1 (Settings > System).
+    attempt_id: str = field(default_factory=lambda: str(uuid.uuid4()))
 
     def note(self, provider: str, error: str | None) -> None:
         self.provider, self.ok, self.error = provider, error is None, error
@@ -88,6 +103,11 @@ class ProviderLog:
     def spent(self, done: Completion) -> None:
         self.input_tokens += max(done.input_tokens, 0)
         self.output_tokens += max(done.output_tokens, 0)
+
+    def timed_out(self, system: str, user: str) -> None:
+        """A call that timed out: the provider may have read the prompt (and
+        billed it) though no answer came, so at least its input counts."""
+        self.input_tokens += estimate_tokens(system) + estimate_tokens(user)
 
     def spent_report(self, job_id: str, job_kind: str, attempt: int) -> FollowUp | None:
         """A failed attempt's spend for the app to record, or None when it spent nothing."""
@@ -99,7 +119,8 @@ class ProviderLog:
             payload=AiAttemptSpentJob(
                 jobId=job_id,
                 jobKind=job_kind,
-                attempt=max(attempt, 1),
+                attempt=min(max(attempt, 1), 100),
+                attemptId=self.attempt_id,
                 inputTokens=self.input_tokens,
                 outputTokens=self.output_tokens,
             ),
@@ -160,6 +181,8 @@ class _Watched:
         try:
             done = self.inner.complete(system, user, max_tokens=max_tokens)
         except ProviderError as exc:
+            if isinstance(exc, ProviderTimeoutError):
+                self.log.timed_out(system, user)
             self.log.note(self.name, str(exc))
             raise
         self.log.note(self.name, None)
@@ -169,17 +192,20 @@ class _Watched:
 
 @dataclass(frozen=True)
 class _Paid:
-    """A provider that asks the server's paid-AI switch before every call
-    (PaidSwitch caches it for seconds), so a job of many calls (ranking a
-    long list, a batch) stops within seconds of a pause, not at its end.
-    Outermost: a paused call never reaches _Watched (never an outage)."""
+    """A provider that asks the server's paid-AI switch and the company's
+    allowance before every call (both cached for seconds), so a job of many
+    calls (ranking a long list, a batch) stops within seconds of a pause or
+    a limit reached, not at its end. Outermost: a refused call never reaches
+    _Watched (never an outage)."""
 
     inner: Provider
     paused: Callable[[], bool]
+    reached: Callable[[], str | None] = lambda: None
 
     def complete(self, system: str, user: str, *, max_tokens: int) -> Completion:
         if self.paused():
             raise PaidAIPausedError(PAID_PAUSED)
+        refuse_if_reached(self.reached())
         return self.inner.complete(system, user, max_tokens=max_tokens)
 
 
@@ -205,6 +231,11 @@ class Deps:
     meaning: Callable[[], MeaningModel | None] = lambda: None
     # Whether the server's paid AI is paused (paid_switch.PaidSwitch.paused).
     paid_paused: Callable[[], bool] = lambda: False
+    # Which of a company's AI limits is reached for a feature
+    # (allowance.Allowance.reached; None: the AI may be asked), and, set by
+    # the worker per job, that of this job's company and feature.
+    allowance_of: Callable[[str, str], str | None] = lambda tenant, feature: None
+    allowance: Callable[[], str | None] = lambda: None
 
     def _chosen(self, access: AiAccess | None) -> Provider | None:
         if access is None:
@@ -222,6 +253,8 @@ class Deps:
         if (access is not None or self.ai is not None) and self.paid_paused():
             # Not the provider's failure: never reported as an outage.
             raise PaidAIPausedError(PAID_PAUSED)
+        if access is not None or self.ai is not None:
+            refuse_if_reached(self.allowance())
         try:
             chosen = self._chosen(access)
         except ProviderError as exc:
@@ -239,7 +272,7 @@ class Deps:
             return None
         if self.log is not None:
             chosen = _Watched(chosen, name, self.log)
-        return _Paid(chosen, self.paid_paused)
+        return _Paid(chosen, self.paid_paused, self.allowance)
 
 
 @dataclass(frozen=True)

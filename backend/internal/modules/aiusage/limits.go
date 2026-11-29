@@ -56,16 +56,29 @@ func DayStart(now time.Time, loc *time.Location) time.Time {
 
 // Within is what is left for a feature: the month's allowance left
 // (monthLeft, after work in progress), lowered by the daily limit (today's
-// use and work in progress taken off) and the feature's own monthly limit
-// (its use this month and work in progress taken off). Zero or less: no new
-// AI work for that feature now.
-func Within(monthLeft int64, s Settings, feature string, today, featureMonth Spent, pending int64) int64 {
+// use and all work in progress, pending, taken off) and the feature's own
+// monthly limit (its use this month and its own work in progress,
+// featurePending, taken off: other features' work does not hold it back).
+// Zero or less: no new AI work for that feature now.
+func Within(monthLeft int64, s Settings, feature string, today, featureMonth Spent, pending, featurePending int64) int64 {
 	left := monthLeft
 	if s.Daily != nil {
 		left = min(left, *s.Daily-today.Tokens()-pending)
 	}
 	if n, ok := s.PerFeature[feature]; ok {
-		left = min(left, n-featureMonth.Tokens()-pending)
+		left = min(left, n-featureMonth.Tokens()-featurePending)
 	}
 	return left
+}
+
+// FeaturesReached lists the features whose own monthly limit (limits) the
+// month's use (used, tokens by feature) reached, in Features' order.
+func FeaturesReached(limits, used map[string]int64) []string {
+	out := []string{}
+	for _, f := range Features {
+		if n, ok := limits[f]; ok && Limitable(f) && used[f] >= n {
+			out = append(out, f)
+		}
+	}
+	return out
 }

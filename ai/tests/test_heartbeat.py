@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import socket
 import threading
 from datetime import UTC, datetime
 from pathlib import Path
@@ -9,7 +11,7 @@ from typing import Any
 
 import psycopg
 
-from hiringplug_ai.heartbeat import NAME, Heartbeat, version
+from hiringplug_ai.heartbeat import NAME, Heartbeat, instance, version
 
 
 class FakeConn:
@@ -28,14 +30,24 @@ class FakeConn:
         self.closed = True
 
 
-def test_it_reports_its_name_version_and_start() -> None:
+def test_it_reports_its_name_instance_version_and_start() -> None:
     conn = FakeConn()
     started = datetime(2026, 11, 26, 9, 0, tzinfo=UTC)
-    beat = Heartbeat("postgres://x", "1.52.0", connect=lambda _: conn, now=lambda: started)
+    beat = Heartbeat("postgres://x", "1.52.0", connect=lambda _: conn, now=lambda: started, name="ai-host/7")
     assert beat.beat()
     assert beat.beat()
     assert conn.autocommit
-    assert conn.calls == [("SELECT server_process_seen(%s, %s, %s)", (NAME, "1.52.0", started))] * 2
+    sql = "SELECT server_process_seen(%s, %s, %s, %s)"
+    assert conn.calls == [(sql, (NAME, "ai-host/7", "1.52.0", started))] * 2
+
+
+def test_each_instance_reports_on_its_own() -> None:
+    """From the review of 1.62.0: two AI workers shared one row, so one that
+    stopped never showed: each reports its host and process id."""
+    conn = FakeConn()
+    Heartbeat("postgres://x", "1.52.0", connect=lambda _: conn).beat()
+    assert conn.calls[0][1][1] == instance()
+    assert instance() == f"{socket.gethostname()}/{os.getpid()}"
 
 
 def test_a_failed_report_is_tried_again_on_a_new_connection() -> None:

@@ -40,3 +40,4 @@ CODESPACE-SIGN-IN.txt
 # Other sites served by the server's Caddy (deploy/caddy-sites/): the server's own files.
 deploy/caddy-sites/*.caddy
 !deploy/caddy-sites/00-none.caddy
+

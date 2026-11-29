@@ -46,7 +46,9 @@ func (s *Service) Usage(ctx context.Context, p authz.Principal, months int) (Rep
 			return err
 		}
 		out.Limit, out.Currency = set.Limit(s.config.DefaultTokens), set.Currency
-		out.Status = statusOf(out.Limit, spent, now, loc)
+		if out.Status, err = s.statusWith(ctx, tx, p.TenantID, set, spent); err != nil {
+			return err
+		}
 		return database.AsSystem(ctx, tx, p.TenantID, func() error {
 			q := store.New(tx)
 			rows, err := q.UseByMonthAndFeature(ctx, store.UseByMonthAndFeatureParams{
@@ -57,7 +59,8 @@ func (s *Service) Usage(ctx context.Context, p authz.Principal, months int) (Rep
 			}
 			byMonth := make([]MonthRow, len(rows))
 			for i, r := range rows {
-				byMonth[i] = MonthRow{Month: r.Month, Feature: r.Feature, Uses: r.Uses, Spent: Spent{Input: r.InputTokens, Output: r.OutputTokens}}
+				byMonth[i] = MonthRow{Month: r.Month, Feature: r.Feature, Uses: r.Uses, FailedAttempts: r.FailedAttempts,
+					Spent: Spent{Input: r.InputTokens, Output: r.OutputTokens}}
 			}
 			out.Months = MonthsOf(MonthKeys(now, loc, months), byMonth)
 			out.People, err = s.people(ctx, tx, q, start)

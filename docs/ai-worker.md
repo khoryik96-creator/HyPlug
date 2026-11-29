@@ -457,7 +457,25 @@ Admissions count a provisional 1,000-token hold for each queued or running
 AI operation. The hold covers the Python request and its Go result until actual
 usage replaces it. One final request can use a balance under 1,000 tokens.
 Actual token use is known after the model responds, so the allowance is an
-admission limit with estimates.
+admission limit with estimates. A feature's own monthly limit is held only
+by that feature's own work in progress (`job_ai_inflight(kinds)`); the
+month's and the day's by every feature's.
+
+Before each paid call the worker asks again (`ai_allowance_reached()`,
+migration 00220, cached five seconds per company and feature; it reads
+`HP_AI_MONTHLY_TOKENS` and `HP_TIME_ZONE` to count as the API does): a job
+queued within the allowance makes no call once the month's, today's or its
+feature's own limit is reached meanwhile. A reached limit raises
+`AllowanceReachedError`, a `PaidAIPausedError`, handled as paid AI paused
+below (the rules alone, or an answer saying which limit).
+
+What a failed attempt spent is reported (`ai.attempt_spent`, with the
+attempt's own `attemptId`, so a job tried again from attempt 1 counts each
+attempt once): its answered calls' tokens, and for a call that timed out
+(`ProviderTimeoutError`: the provider may have run it) the prompt's tokens
+estimated locally (about four characters a token). An attempt that lost its
+lease, whose result and its use were rolled back, reports its spend the same
+way. A call that failed otherwise before any answer counts nothing.
 
 ## Paid AI paused, and failures for good (1.47.0)
 
@@ -477,9 +495,14 @@ it again); a 403 (the link expired, or was signed by another server) raises
 `LinkExpiredError` ("link expired": read it again; the file is fine); both
 are given up at once (`job_give_up`). A 404 or 410 from anything else (a
 wrong `HP_INTERNAL_BASE_URL`), 5xx and network errors are retried. No
-message carries the signed link. When an AI job is dead, the database tells the Go
+message carries the signed link. A link opens its file only while the job
+carrying it waits or runs (a done, failed or held job's link answers 403).
+When an AI job is dead, the database tells the Go
 worker (`background_job.ended`), which ends what it was for: a document's
-reading or PDF copy (see architecture.md, Background jobs).
+reading or PDF copy (see architecture.md, Background jobs). One whose link
+no longer works is queued again with a new link first, whatever its kind
+(a JD, a receipt, a LinkedIn PDF, a CV Studio CV too), unless the record
+already has a job of that kind under way.
 
 ## Adding a job to the AI worker
 

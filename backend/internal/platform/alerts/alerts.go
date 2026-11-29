@@ -53,6 +53,27 @@ type Checks struct {
 
 // Problems returns what needs someone now.
 func (c Checks) Problems(ctx context.Context) ([]Problem, error) {
+	out, err := c.OtherProblems(ctx)
+	if err != nil {
+		return nil, err
+	}
+	procs, err := c.Processes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return append(out, ProcessProblems(procs, c.Version)...), nil
+}
+
+// ProcessProblems are the problems of the background processes procs
+// (Processes) against version: an instance stopped, or on another version.
+func ProcessProblems(procs []ProcessState, version string) []Problem {
+	return processProblems(procs, version)
+}
+
+// OtherProblems are the problems but the processes': the backups, the
+// background jobs and the disk (Settings > System keeps them a little while:
+// they read the whole job table).
+func (c Checks) OtherProblems(ctx context.Context) ([]Problem, error) {
 	now := time.Now
 	if c.Now != nil {
 		now = c.Now
@@ -92,11 +113,16 @@ func (c Checks) Problems(ctx context.Context) ([]Problem, error) {
 	if stuck > 0 {
 		out = append(out, Problem{"jobs-stuck", fmt.Sprintf("%d background task(s) have waited over an hour: a worker may have stopped.", stuck)})
 	}
-	procs, err := c.Processes(ctx)
+	chains, err := jobqueue.StoppedChains(ctx, c.DB)
 	if err != nil {
 		return nil, err
 	}
-	out = append(out, processProblems(procs, c.Version)...)
+	for _, ch := range chains {
+		out = append(out, Problem{"chain-stopped-" + ch.Kind, fmt.Sprintf(
+			"%d repeating task(s) (%s) failed %d times in a row and are no longer run (last on %s): each runs again once "+
+				"the person reconnects or saves the setting (the failed tasks in Settings > System say why).",
+			ch.Chains, ch.Kind, jobqueue.ChainGivesUpAfter, ch.LastAt.Format(time.RFC1123))})
+	}
 	if free, total, ok := c.Space(); ok && NearlyFull(free, total) {
 		out = append(out, Problem{"disk-full", fmt.Sprintf("The disk is nearly full: %.1f GB free of %.1f GB.", gb(free), gb(total))})
 	}

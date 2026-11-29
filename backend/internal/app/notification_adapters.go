@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/aiusage"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/emails"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/notifications"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/shortlists"
@@ -121,7 +122,8 @@ func (a notificationSources) AILimits(ctx context.Context, tx pgx.Tx, now time.T
 	rows, err := a.m.AIUsage.Alerts(ctx, tx, now)
 	out := make([]notifications.AILimit, len(rows))
 	for i, r := range rows {
-		out[i] = notifications.AILimit{Level: r.Level, At: r.ReachedAt, Month: r.Month, Until: r.ResetsAt}
+		out[i] = notifications.AILimit{Level: r.Level, At: r.ReachedAt, Month: r.Month, Until: r.ResetsAt,
+			Scope: r.Scope, Feature: aiusage.FeatureLabel(r.Scope)}
 	}
 	return out, err
 }

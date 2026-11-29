@@ -101,7 +101,7 @@ export function System() {
       <ErrorMessage error={status.error ?? retry.error} />
       {st && (
         <>
-          {st.server && <ServerChecks checks={st.server} />}
+          {st.server && <ServerChecks checks={st.server} statusKey={systemKey} />}
           <Backup backup={st.backup} auto={st.backupAuto} restore={st.restore} />
           <HeldJobs held={st.held} everyCompany={st.heldEveryCompany} label={label} statusKey={systemKey} />
           <PaidAi paidAi={st.paidAi} statusKey={systemKey} />

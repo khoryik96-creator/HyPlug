@@ -1,4 +1,5 @@
-"""Settings, read once from HP_AI_* environment variables (see .env.example).
+"""Settings, read once from HP_AI_* environment variables (see .env.example),
+and HP_TIME_ZONE, HP_LOG_LEVEL and HP_MAX_UPLOAD_BYTES as the API reads them.
 
 Every problem is reported at once, and the worker refuses to start with any.
 """
@@ -7,6 +8,7 @@ from __future__ import annotations
 
 import os
 import socket
+import zoneinfo
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -47,6 +49,11 @@ class Config:
     # HP_AI_PAID=off: no paid AI call at all (company keys too), whatever
     # Settings > System says; local work goes on.
     ai_paid: bool = True
+    # The allowance asked before each paid call, as the API counts it: the
+    # monthly limit of a company that set none (HP_AI_MONTHLY_TOKENS), and
+    # the agency's time zone the month and the day are counted in.
+    monthly_tokens: int = 2_000_000
+    time_zone: str = "Asia/Kuala_Lumpur"
 
 
 class ConfigError(ValueError):
@@ -92,6 +99,15 @@ def load_config(env: Mapping[str, str]) -> Config:
         if not ai_model:
             problems.append("HP_AI_MODEL is required with an AI provider, e.g. deepseek-chat")
 
+    zone = env.get("HP_TIME_ZONE", "").strip() or "Asia/Kuala_Lumpur"
+    try:
+        zoneinfo.ZoneInfo(zone)
+    except (zoneinfo.ZoneInfoNotFoundError, ValueError):
+        problems.append(f"HP_TIME_ZONE must be a time zone name, e.g. Asia/Kuala_Lumpur, got {zone!r}")
+    monthly = number("HP_AI_MONTHLY_TOKENS", 2_000_000)
+    if monthly < 0:
+        problems.append("HP_AI_MONTHLY_TOKENS must not be negative")
+
     config = Config(
         database_url=database_url,
         worker_id=env.get("HP_AI_WORKER_ID", "").strip() or f"py:{socket.gethostname()}:{os.getpid()}",
@@ -111,6 +127,8 @@ def load_config(env: Mapping[str, str]) -> Config:
         ai_keys_secret=env.get("HP_AI_KEYS_SECRET", "").strip(),
         meaning_model_dir=default_folder(dict(env)),
         ai_paid=paid != "off",
+        monthly_tokens=int(monthly),
+        time_zone=zone,
     )
     _check_limits(config, problems)
     if problems:

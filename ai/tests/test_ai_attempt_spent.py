@@ -7,8 +7,8 @@ import pytest
 from hiringplug_ai.contracts import AiAttemptSpentJob, AiProviderCheckJob, JobKind
 from hiringplug_ai.jobs import HANDLERS, Deps, ProviderLog, ReportGate
 from hiringplug_ai.jobs import Handler as JobHandler
-from hiringplug_ai.providers import Completion
-from hiringplug_ai.queue import FollowUp
+from hiringplug_ai.providers import Completion, ProviderTimeoutError
+from hiringplug_ai.queue import ClaimedJob, FollowUp, LeaseLostError
 from hiringplug_ai.worker import process
 
 from .test_ai_providers import Fake, RecordingQueue, ai_job, deps
@@ -51,3 +51,63 @@ def test_an_attempt_that_failed_after_the_ai_answered_tells_what_it_spent() -> N
 
 def test_an_attempt_that_spent_nothing_tells_nothing() -> None:
     assert ProviderLog().spent_report("job_1", "aiprovider.check", 1) is None
+
+
+# From the review of 1.62.0: the app counted an attempt by its job and
+# number, and a job tried again in Settings > System starts at attempt 1
+# again: its spend was dropped as already counted. Each attempt has its own id.
+@pytest.mark.usefixtures("answered_then_failed")
+def test_each_attempt_has_its_own_id() -> None:
+    queue = RecordingQueue()
+    for _ in range(2):  # the same job, attempt 1 both times (tried again from the start)
+        process(queue, ai_job(), deps(company=Fake(SPENT)), gate=ReportGate())  # type: ignore[arg-type]
+    ids = [spent(f).attemptId for f in queue.enqueued if f.kind == JobKind.ai_attempt_spent]
+    assert len(ids) == 2
+    assert ids[0]
+    assert ids[1]
+    assert ids[0] != ids[1]
+
+
+class LosingQueue(RecordingQueue):
+    """Another worker took the job: completing it rolls back its results."""
+
+    def complete(self, job: ClaimedJob, follow_ups: list[FollowUp]) -> None:
+        raise LeaseLostError(job.id)
+
+
+# From the review of 1.62.0: an attempt whose lease ran out had its result,
+# and the use it carried, rolled back, and told nothing: the provider's
+# charge was never counted. It is told on its own.
+def test_an_attempt_that_lost_its_lease_tells_what_it_spent(monkeypatch: pytest.MonkeyPatch) -> None:
+    def run(payload: AiProviderCheckJob, deps: Deps) -> list[FollowUp]:
+        ai = deps.provider(payload.access)
+        assert ai is not None
+        ai.complete("s", "u", max_tokens=1)
+        return []
+
+    monkeypatch.setitem(HANDLERS, JobKind.aiprovider_check, JobHandler(AiProviderCheckJob, run))
+    queue = LosingQueue()
+    process(queue, ai_job(), deps(company=Fake(SPENT)), gate=ReportGate())  # type: ignore[arg-type]
+    assert queue.failed == [], "not a failure: another worker owns the job"
+    [r] = [spent(f) for f in queue.enqueued if f.kind == JobKind.ai_attempt_spent]
+    assert (r.inputTokens, r.outputTokens) == (1200, 300)
+
+
+# From the review of 1.62.0: a call that timed out counted nothing, though the
+# provider may have run it. Its prompt counts, estimated.
+def test_a_call_that_timed_out_counts_its_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
+    prompt = "x" * 4000  # about 1,000 tokens
+
+    def run(payload: AiProviderCheckJob, deps: Deps) -> list[FollowUp]:
+        ai = deps.provider(payload.access)
+        assert ai is not None
+        ai.complete("sys!", prompt, max_tokens=1)
+        return []
+
+    monkeypatch.setitem(HANDLERS, JobKind.aiprovider_check, JobHandler(AiProviderCheckJob, run))
+    queue = RecordingQueue()
+    timed_out = Fake(ProviderTimeoutError("the AI provider did not answer in time"))
+    process(queue, ai_job(), deps(company=timed_out), gate=ReportGate())  # type: ignore[arg-type]
+    assert len(queue.failed) == 1
+    [r] = [spent(f) for f in queue.enqueued if f.kind == JobKind.ai_attempt_spent]
+    assert (r.inputTokens, r.outputTokens) == (1001, 0), "the prompt's tokens, estimated"

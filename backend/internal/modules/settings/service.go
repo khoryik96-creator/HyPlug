@@ -28,6 +28,7 @@ type Service struct {
 	backups    BackupSetup
 	paidOff    bool // HP_AI_PAID=off
 	server     ServerSetup
+	checks     checksCache // the slow server checks, kept a little while
 }
 
 // Settings is every dropdown and every field's mandatory choice.

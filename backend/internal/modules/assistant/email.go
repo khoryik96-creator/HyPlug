@@ -75,7 +75,7 @@ func (s *Service) DraftEmail(ctx context.Context, p authz.Principal, a EmailAsk)
 	}
 	var out store.AssistantEmail
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		ai, err := s.ready(ctx, tx, p.TenantID)
+		ai, err := s.ready(ctx, tx, p.TenantID, "assistant_email")
 		if err != nil {
 			return err
 		}
@@ -116,9 +116,9 @@ func (s *Service) DraftEmail(ctx context.Context, p authz.Principal, a EmailAsk)
 	return out, err
 }
 
-// ready is the company's AI provider, when it is on and the month's allowance
-// is not used up.
-func (s *Service) ready(ctx context.Context, tx pgx.Tx, tenant string) (*api.AiAccess, error) {
+// ready is the company's AI provider, when it is on and the allowance of
+// feature (this month's, today's and the feature's own) is not used up.
+func (s *Service) ready(ctx context.Context, tx pgx.Tx, tenant, feature string) (*api.AiAccess, error) {
 	ai, on, err := s.deps.AI.Access(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -126,7 +126,7 @@ func (s *Service) ready(ctx context.Context, tx pgx.Tx, tenant string) (*api.AiA
 	if !on {
 		return nil, apperr.New(api.ErrorCodeASSISTANTOFF, "The AI assistant is switched off: no AI provider is set up yet.")
 	}
-	left, err := s.deps.Usage.Remaining(ctx, tx, tenant, "assistant_email") // work in progress held
+	left, err := s.deps.Usage.Remaining(ctx, tx, tenant, feature) // work in progress held
 	if err != nil {
 		return nil, err
 	}
