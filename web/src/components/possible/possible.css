@@ -1,0 +1,51 @@
+/* Possible candidates (layout B): tabs by the AI's verdict and a list of
+   rows (score circle, name, reasons, icons), with the AI scope check beside. */
+.pc-layout { display: flex; gap: 1rem; align-items: flex-start; }
+.pc-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.pc-tabs { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+.pc-tabs button { font: inherit; font-size: 0.82rem; color: var(--muted); background: var(--surface, #fff); border: 1px solid var(--line); border-radius: 8px; padding: 0.4rem 0.75rem; min-height: 36px; cursor: pointer; }
+.pc-tabs button[aria-selected="true"] { color: var(--accent-dark); background: var(--accent-soft); border-color: transparent; font-weight: 650; }
+.pc-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; max-height: min(40rem, 75vh); }
+.pc-list:empty { display: none; }
+.pc-row { display: flex; gap: 0.8rem; align-items: flex-start; padding: 0.8rem 0.9rem; border-top: 1px solid var(--line); }
+.pc-row:first-child { border-top: 0; }
+.pc-score { flex: none; width: 40px; height: 40px; border-radius: 999px; display: grid; place-items: center; font-weight: 700; font-size: 0.9rem; }
+.pc-strong { background: #dcf5e5; color: #11603c; }
+.pc-possible { background: #fff1d6; color: #7a4a00; }
+.pc-weak { background: #f1f0f4; color: #5f5873; }
+.pc-unchecked { border: 1.5px dashed var(--line); }
+.pc-dismissed { background: #f1f0f4; color: #5f5873; }
+.pc-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.pc-head { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+.pc-name { font-weight: 650; }
+.pc-meta { font-size: 0.82rem; color: var(--muted); }
+.pc-points { margin: 0; padding-left: 1.1rem; font-size: 0.85rem; display: flex; flex-direction: column; gap: 0.1rem; }
+.pc-points .pc-gap { color: var(--muted); list-style: "– "; }
+.pc-turned-down { align-self: flex-start; font-size: 0.78rem; background: #fde8e8; color: #9b1c1c; border-radius: 6px; padding: 0.1rem 0.5rem; }
+.pc-actions { flex: none; display: flex; gap: 0.35rem; }
+.pc-actions .icon-action { width: 40px; height: 40px; }
+.pc-why { display: flex; gap: 0.35rem; align-items: center; margin-top: 0.2rem; }
+.pc-why input { flex: 1; min-width: 0; }
+.pc-why .icon-action { width: 36px; height: 36px; flex: none; }
+.pc-scope { flex: none; width: 270px; border: 1px solid #d6c8fa; border-radius: 12px; padding: 0.9rem; display: flex; flex-direction: column; gap: 0.6rem; font-size: 0.85rem; }
+.pc-scope h3 { margin: 0; font-size: 0.95rem; display: flex; align-items: center; gap: 0.4rem; }
+.pc-scope h3 svg { color: var(--accent); }
+.pc-scope p { margin: 0; color: var(--muted); line-height: 1.4; }
+.pc-progress { display: flex; flex-direction: column; gap: 0.15rem; }
+.pc-progress span { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--ink, inherit); }
+.pc-progress .pc-failed { color: #9b1c1c; }
+.pc-counts { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.pc-counts legend { padding: 0; margin-bottom: 0.35rem; color: var(--muted); }
+.pc-counts > div { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+.pc-counts label { position: relative; border: 1px solid var(--line); border-radius: 8px; padding: 0.35rem 0.7rem; min-height: 36px; display: inline-flex; align-items: center; cursor: pointer; }
+.pc-counts label.on { color: var(--accent-dark); background: var(--accent-soft); border-color: #c9b8f5; font-weight: 650; }
+.pc-counts label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pc-counts input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.pc-estimate { font-size: 0.78rem; color: var(--muted); }
+.pc-go { font: inherit; font-weight: 650; color: #fff; background: var(--accent); border: 0; border-radius: 10px; min-height: 42px; display: flex; align-items: center; justify-content: center; gap: 0.45rem; cursor: pointer; }
+.pc-go:disabled { opacity: 0.55; cursor: default; }
+.pc-usage { border-top: 1px solid var(--line); padding-top: 0.55rem; font-size: 0.78rem; }
+@media (max-width: 900px) {
+  .pc-layout { flex-direction: column; }
+  .pc-scope { width: auto; align-self: stretch; }
+}

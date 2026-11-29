@@ -20,7 +20,7 @@ import { JobStatusSelect } from "../components/JobStatusSelect";
 import { JobSalaryPanel } from "../components/JobSalaryPanel";
 import { Owner } from "../components/Owner";
 import { PipelineBoard } from "../components/PipelineBoard";
-import { PossibleCandidates } from "../components/PossibleCandidates";
+import { PossibleCandidates } from "../components/possible/PossibleCandidates";
 import type { LinkCandidate } from "../components/shortlists/ClientLinkForm";
 import { ClientShortlists } from "../components/shortlists/ClientShortlists";
 import { type Section, SectionTabs } from "../components/SectionTabs";
