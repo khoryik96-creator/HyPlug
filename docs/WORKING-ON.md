@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### No "What to ask is set in Settings" line above the call box, 1.66.2
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/relaxed-hopper-ex7y3v
+- Touches: web/src/components/ScreeningForm.tsx, web/src/pages/ReferenceCheck.tsx (one line each)
+- Started: 29 Nov 2026    Last update: 29 Nov 2026
+- State: in progress
+- Next: remove the line on both screens, a test, screenshot, CI, merge
+
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
