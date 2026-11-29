@@ -171,13 +171,25 @@ RETURNING *;
 -- name: TryLockOutlookSendMailbox :one
 SELECT pg_try_advisory_lock(hashtextextended(@tenant_id::text || ':' || @user_id::text,0)) AS acquired;
 
--- Addresses in this mailbox's mail (from, to, cc), most used first, for To and Cc
--- as Outlook suggests them; the name is the one their own mail gave last.
+-- Addresses in this mailbox's mail, most used first, for To and Cc as Outlook
+-- suggests them; the name is the one their own mail gave last. Only people
+-- they wrote to (to, cc of their own mail) and who wrote to them (the sender),
+-- never a Reply-To someone else set, nor mail in Junk or Deleted; from the
+-- latest 5000 messages of the past year (read by the folders' index).
 -- name: OutlookAddressSuggestions :many
+WITH recent AS (
+  SELECT m.sender, m.sender_name, m.participants, m.received_at
+  FROM email_outlook_folder f
+  JOIN email_outlook_message m ON m.mailbox_id = f.mailbox_id AND m.folder_id = f.id AND m.received_at > now() - interval '1 year'
+  WHERE f.mailbox_id = @mailbox_id AND f.kind NOT IN ('junkemail', 'deleteditems')
+  ORDER BY m.received_at DESC
+  LIMIT 5000
+)
 SELECT a.address::text AS address,
   coalesce((array_agg(m.sender_name ORDER BY m.received_at DESC) FILTER (WHERE lower(m.sender) = a.address AND m.sender_name <> ''))[1], '')::text AS name
-FROM email_outlook_message m CROSS JOIN LATERAL unnest(m.participants) AS a(address)
-WHERE m.mailbox_id = @mailbox_id AND a.address <> lower(@own::text)
+FROM recent m
+CROSS JOIN LATERAL unnest(CASE WHEN lower(m.sender) = lower(@own::text) THEN m.participants ELSE ARRAY[lower(m.sender)] END) AS a(address)
+WHERE a.address <> lower(@own::text)
 GROUP BY a.address
 HAVING @typed::text = '' OR strpos(a.address, lower(@typed::text)) > 0
   OR bool_or(lower(m.sender) = a.address AND strpos(lower(m.sender_name), lower(@typed::text)) > 0)
