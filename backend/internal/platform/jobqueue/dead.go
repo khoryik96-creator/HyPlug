@@ -101,6 +101,17 @@ func (w *Worker) relinked(ctx context.Context, tx pgx.Tx, dead Job) (bool, error
 	return err == nil, err
 }
 
+// FileLinkLive reports whether an AI job waiting or running carries the
+// file link signed sig for key (job_file_link_live(), every company's: the
+// file server serves workers, signed in as no one). A link is bound to its
+// job: once the job is done, failed or held, the link no longer opens the
+// file, whatever its expiry says.
+func FileLinkLive(ctx context.Context, db Querier, key, sig string) (bool, error) {
+	var live bool
+	err := db.QueryRow(ctx, `SELECT job_file_link_live($1, $2)`, key, sig).Scan(&live)
+	return live, err
+}
+
 // Active reports whether the caller's company (the transaction's tenant)
 // has a job of one of kinds waiting, running or held after a restore (it
 // may still run) whose payload has key = value, such as a CV's reading by

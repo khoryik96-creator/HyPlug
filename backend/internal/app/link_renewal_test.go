@@ -72,6 +72,39 @@ func TestACVWhoseLinkNoLongerWorksIsReadWithANewLink(t *testing.T) {
 	assert.Equal(t, 0, activeReadingJobs(t, other.Id))
 }
 
+// From the review of 1.62.0: a file link worked for seven days whatever
+// became of its job, so one copied out of a payload or a log opened the CV
+// all week. It works only while an AI job carrying it waits or runs.
+func TestAFileLinkWorksOnlyWhileItsJobWaitsOrRuns(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	ctx := context.Background()
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	conn, err := pgx.Connect(ctx, testutil.Current.AIURL)
+	require.NoError(t, err)
+	defer func() { _ = conn.Close(ctx) }()
+	c := a.createCandidate(token, map[string]any{"firstName": "Mei"})
+	res := a.upload("/v1/candidates/"+c.Id+"/documents", token, "original", "cv.pdf", minimalPDF)
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	var doc api.Document
+	res.JSON(&doc)
+	var queued struct{ DownloadUrl string }
+	var raw []byte
+	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT payload FROM job WHERE tenant_id = $1 AND payload->>'documentId' = $2
+		AND kind = 'document.extract_text'`, tenant.ID, doc.Id).Scan(&raw))
+	require.NoError(t, json.Unmarshal(raw, &queued))
+	link, err := url.Parse(queued.DownloadUrl)
+	require.NoError(t, err)
+	get := func() int { return a.request(http.MethodGet, link.RequestURI(), "", nil).Status }
+	assert.Equal(t, http.StatusOK, get(), "its job waits")
+
+	job := claimAIJobFor(t, conn, doc.Id)
+	assert.Equal(t, http.StatusOK, get(), "its job runs")
+	answerAIJob(t, a, conn, job, api.JobKindDocumentTextExtracted, extractedText(doc.Id, "SITI AISYAH"))
+	assert.Equal(t, http.StatusForbidden, get(), "its job is done: the link is spent, though it has days to run")
+}
+
 // expireLinks signs the file links of the jobs whose payload has key = id
 // as another server would: this one refuses them.
 func expireLinks(t *testing.T, tenantID, key, id string) {

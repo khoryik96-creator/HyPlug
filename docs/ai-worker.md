@@ -495,9 +495,14 @@ it again); a 403 (the link expired, or was signed by another server) raises
 `LinkExpiredError` ("link expired": read it again; the file is fine); both
 are given up at once (`job_give_up`). A 404 or 410 from anything else (a
 wrong `HP_INTERNAL_BASE_URL`), 5xx and network errors are retried. No
-message carries the signed link. When an AI job is dead, the database tells the Go
+message carries the signed link. A link opens its file only while the job
+carrying it waits or runs (a done, failed or held job's link answers 403).
+When an AI job is dead, the database tells the Go
 worker (`background_job.ended`), which ends what it was for: a document's
-reading or PDF copy (see architecture.md, Background jobs).
+reading or PDF copy (see architecture.md, Background jobs). One whose link
+no longer works is queued again with a new link first, whatever its kind
+(a JD, a receipt, a LinkedIn PDF, a CV Studio CV too), unless the record
+already has a job of that kind under way.
 
 ## Adding a job to the AI worker
 
