@@ -58,6 +58,10 @@ export function describe(entry: Pick<ActivityEntry, "action" | "changes">): stri
     }
     case "candidate.merged_into":
       return "merged this record into another one";
+    case "candidate.word_renamed": {
+      const what = { it_skill: "the IT skill", certification: "the certification", specialization: "the specialization" }[String(entry.changes.list)] ?? "a word";
+      return `renamed ${what} ${show(entry.changes.from)} to ${show(entry.changes.to)} (in Settings, for every candidate who had it)`;
+    }
     case "candidate.filled_from_cv": {
       const fields = Object.keys(entry.changes).map(fieldName);
       return fields.length > 0 ? `filled in from their CV: ${fields.join(", ")}` : "read their CV";

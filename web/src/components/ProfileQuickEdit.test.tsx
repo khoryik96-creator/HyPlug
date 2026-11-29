@@ -1,8 +1,9 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
-import { ok, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
+import { CandidateDetail } from "../pages/CandidateDetail";
+import { ok, RECRUITER, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
 import { QuickIndustries, QuickSpecialization, QuickWords } from "./ProfileQuickEdit";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -55,15 +56,24 @@ describe("editing a profile's lists in place", () => {
   });
 
   it("only offers the list, even to an admin: the lists are changed in Settings", async () => {
-    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/settings/fields" ? ok(testFieldSettings())
-      : path === "/v1/me" ? ok({ permissions: ["settings:manage", "candidates:update"] }) : ok({ favourites: {} }))) as never);
-    renderWithClient(<QuickWords candidate={testCandidate({ skills: [] })} canEdit field="skills" />);
+    // The candidate's page as an admin sees it: their permissions passed in, as the app does.
+    const candidate = testCandidate({ skills: [] });
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => {
+      if (path === "/v1/candidates/{candidateId}") return Promise.resolve(ok(candidate));
+      if (path === "/v1/settings/fields") return Promise.resolve(ok(testFieldSettings()));
+      if (path === "/v1/me/preferences") return Promise.resolve(ok({ favourites: {} }));
+      return Promise.resolve(ok({ items: [] }));
+    }) as never);
+    renderWithClient(<CandidateDetail id={candidate.id} permissions={[...RECRUITER, "settings:manage", "candidates:update"]} />);
+    await screen.findByRole("heading", { name: candidate.fullName });
     await open("Add an IT skill");
     await screen.findByRole("button", { name: "SAP" });
-    expect(screen.queryByRole("button", { name: /^Rename / })).toBeNull();
-    expect(screen.queryByRole("button", { name: /from the list$/ })).toBeNull();
+    const menu = within(screen.getByLabelText("Find IT skills").closest(".fav-menu") as HTMLElement);
+    expect(menu.queryByRole("button", { name: /^Rename / })).toBeNull();
+    expect(menu.queryByRole("button", { name: /from the list$/ })).toBeNull();
     fireEvent.change(screen.getByLabelText("Find IT skills"), { target: { value: "Rust" } });
-    expect(screen.queryByRole("button", { name: /^\+ Add/ })).toBeNull();
+    expect(menu.queryByRole("button", { name: /^\+ Add/ })).toBeNull();
+    expect(menu.getByText("None match."), "a word not in the list cannot be added").toBeTruthy();
   });
 
   it("only shows them to someone who may not change the profile", () => {

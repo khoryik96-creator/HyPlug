@@ -3,6 +3,7 @@ package identity
 import (
 	"context"
 	"slices"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -42,6 +43,10 @@ func (h *HTTP) GetMe(ctx context.Context, _ api.GetMeRequestObject) (api.GetMeRe
 		HasPassword:     hasPassword,
 		MicrosoftSignIn: msSignIn,
 		MicrosoftLinked: msLinked,
+		TimeZone:        time.UTC.String(),
+	}
+	if h.m.zone != nil {
+		out.TimeZone = h.m.zone.String()
 	}
 	switch p.Session().Method {
 	case authn.MethodPassword:

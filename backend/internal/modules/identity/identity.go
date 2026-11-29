@@ -77,6 +77,7 @@ type Module struct {
 	now     func() time.Time
 	HTTP    *HTTP
 	outlook OutlookConnector // connects Outlook at a Microsoft sign-in (outlook_connect.go)
+	zone    *time.Location   // the agency's time zone, for the web app (UseTimeZone)
 }
 
 // New wires the module. Links in emails point to publicURL (the web app).
@@ -85,6 +86,11 @@ func New(pool *pgxpool.Pool, verifier *authn.Verifier, mailer Mailer, publicURL 
 	m.HTTP = &HTTP{m: m}
 	return m
 }
+
+// UseTimeZone sets the agency's time zone (HP_TIME_ZONE), told to the web
+// app with the signed-in user so its dates (a report's "last year") are the
+// agency's days.
+func (m *Module) UseTimeZone(loc *time.Location) { m.zone = loc }
 
 // UseClock sets the app server's clock: tests only, to show that a server
 // whose clock is off ends no session too late.

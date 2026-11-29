@@ -23,7 +23,13 @@ x-module:
         the nightly backup on or off. Only for the agency that runs the server
         (a backup holds every agency's data on it).
       roles: [owner]
-  errorCodes: {}
+  errorCodes:
+    SETTINGS_RENAME_NOT_CONFIRMED:
+      status: 409
+      description: >
+        The save renames words on candidates and was not confirmed
+        (confirmRenames). Nothing was saved. details.renamed: [{from, to,
+        records}], how many candidates each rename would change.
   jobs:
     background_job.ended:
       queue: core
@@ -100,8 +106,16 @@ paths:
         sent with its old word as its key and a new label is a rename: every
         candidate of the company who has the old word (ignoring case; whoever
         owns them, binned ones too) gets the new one, and so do everyone's
-        favourites, in the same save; each candidate gets a candidate.updated
-        entry. Removing a word leaves it on the candidates who have it.
+        favourites, in the same save. Each candidate gets a
+        candidate.word_renamed entry ({list, from, to}; not a webhook event,
+        so a rename on thousands of candidates sends no webhooks), and the
+        list's settings.list_changed entry says how many candidates
+        (records, counted over the whole company, whoever's role may see
+        them) and favourites each rename changed. A save that renames words
+        on candidates is refused with SETTINGS_RENAME_NOT_CONFIRMED, saying
+        how many, until it is sent again with confirmRenames. To change a
+        word in the list only, send the new word without a key and leave the
+        old one out. Removing a word leaves it on the candidates who have it.
       x-permission: settings:manage
       requestBody:
         required: true
@@ -694,9 +708,10 @@ components:
         builtIn: { type: boolean, description: "Comes with the app: hide it instead of removing it." }
     FieldList:
       type: object
-      required: [name, label, kind, hints, colors, options]
+      required: [name, label, kind, hints, colors, options, version]
       properties:
         name: { $ref: '#/components/schemas/FieldListName' }
+        version: { type: string, description: "Changes whenever the list does (an option added, removed, renamed, reordered, hidden or recoloured): send it back as FieldListInput.version." }
         label: { type: string }
         kind: { $ref: '#/components/schemas/FieldListKind' }
         hints: { type: boolean, description: "Its options carry a hint (what to write)." }
@@ -731,7 +746,20 @@ components:
             The keys of the list as the editor loaded it, in any order. When
             given and the list has changed since (a colleague added, renamed or
             removed an option), the save is refused (CONFLICT_STALE_VERSION)
-            instead of undoing their change.
+            instead of undoing their change. version is the stricter check.
+        version:
+          type: string
+          maxLength: 64
+          description: >
+            The list's version as the editor loaded it (FieldList.version).
+            When given and the list has changed in any way since, the save is
+            refused (CONFLICT_STALE_VERSION).
+        confirmRenames:
+          type: boolean
+          description: >
+            The renames on candidates in this save were shown and confirmed
+            (see SETTINGS_RENAME_NOT_CONFIRMED). Without it, a save that would
+            rename a word on any candidate changes nothing.
     FieldForm:
       type: string
       enum: [candidate, job]

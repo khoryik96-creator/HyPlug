@@ -19,10 +19,11 @@ type Rename struct{ From, To string }
 // holding them (industries have their own catalogue, with ids).
 var renameLists = []string{"specialization", "it_skill", "certification"}
 
-// Renamer carries a renamed word over to the records holding it, in the
-// save's transaction, and says how many changed.
+// Renamer carries a renamed word over to the records holding it and to
+// everyone's favourites, in the save's transaction, and says how many
+// records and how many people's favourites changed.
 type Renamer interface {
-	RenameOption(ctx context.Context, tx pgx.Tx, list, from, to string) (int, error)
+	RenameOption(ctx context.Context, tx pgx.Tx, list, from, to string) (records, favourites int, err error)
 	// RenamesSaved is told once the renames are committed (to forget what
 	// was remembered of the old words).
 	RenamesSaved()

@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"slices"
 
 	"github.com/jackc/pgx/v5"
@@ -97,8 +98,17 @@ func (m *Module) SetPreferences(ctx context.Context, p authz.Principal, in api.P
 			if err != nil {
 				return err
 			}
-			if err := q.SetFavourites(ctx, raw); err != nil {
+			var expected *int32
+			if v := in.FavouritesVersion; v != nil {
+				n := int32(min(*v, math.MaxInt32)) //nolint:gosec // capped
+				expected = &n
+			}
+			done, err := q.SetFavourites(ctx, store.SetFavouritesParams{Favourites: raw, ExpectedVersion: expected})
+			if err != nil {
 				return err
+			}
+			if len(done) == 0 { // changed since the version sent (another tab, or a word renamed in Settings)
+				return apperr.StaleVersion("favourites").WithDetail("currentVersion", saved.FavouritesVersion)
 			}
 			changes["favourites"] = fav
 		}
@@ -128,6 +138,8 @@ func preferencesOf(row store.GetPreferencesRow) api.Preferences {
 	}
 	fav := favouritesOf(row.Favourites)
 	out.Favourites = &fav
+	version := int(row.FavouritesVersion)
+	out.FavouritesVersion = &version
 	dismissed := row.GuideDismissed
 	out.GuideDismissed = &dismissed
 	if row.CandidateColumns != nil {

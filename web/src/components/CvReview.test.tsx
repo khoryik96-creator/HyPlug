@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../api/client";
-import { ok, renderWithClient, sentBody, testCandidate } from "../test-utils";
+import { ok, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
 import { CvReview } from "./CvReview";
 import { applyBody, noticeFrom, suggestions } from "./cvSuggestions";
 
@@ -31,6 +31,15 @@ const profile: Schemas["ParsedProfile"] = {
   education: [{ qualification: s("Bachelor of Accounting"), institution: s("Universiti Malaya"), dates: s("2015"), endYear: 2015 }],
   dropped: 1,
 };
+
+/** The CV's document, and the company's lists with these IT skills. */
+function serve(...skills: string[]) {
+  const settings = testFieldSettings() as Schemas["FieldSettings"];
+  const lists = settings.lists.map((l) => (l.name !== "it_skill" ? l
+    : { ...l, options: skills.map((w) => ({ key: w, label: w, hint: null, color: null, hidden: false, builtIn: false })) }));
+  return vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/settings/fields"
+    ? ok({ ...settings, lists }) : ok({ id: "doc_1", parsedProfile: profile }))) as never);
+}
 
 describe("suggestions from a CV", () => {
   it("offers what differs, ticking only fields the profile does not have", () => {
@@ -73,7 +82,7 @@ describe("suggestions from a CV", () => {
 
 describe("reviewing a CV", () => {
   it("saves the ticked details and new skills with the version it was opened with", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok({ id: "doc_1", parsedProfile: profile }));
+    serve("SAP FICO", "Excel");
     const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok(testCandidate({ version: 4 })));
     const put = vi.spyOn(api, "PUT").mockResolvedValue(ok(testCandidate({ version: 5 })));
     const onDone = vi.fn();
@@ -111,7 +120,7 @@ describe("reviewing a CV", () => {
   });
 
   it("never replaces existing work history unless asked", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok({ id: "doc_1", parsedProfile: profile }));
+    serve("SAP FICO", "Excel");
     const put = vi.spyOn(api, "PUT").mockResolvedValue(ok(testCandidate({ version: 4 })));
     const history = [{ title: "Clerk", company: "Kept Co", startDate: null, endDate: null, current: true, description: null }];
     const onDone = vi.fn();
@@ -123,5 +132,19 @@ describe("reviewing a CV", () => {
     fireEvent.click(screen.getByRole("button", { name: "Use ticked details" }));
     await waitFor(() => { expect(onDone).toHaveBeenCalled(); });
     expect(sentBody(put)).toMatchObject({ version: 3 }); // only the history was saved, at the opened version
+  });
+
+  it("offers only the CV's skills in the company's IT skills list, in its words", async () => {
+    serve("sap fico", "Python");
+    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok(testCandidate({ version: 4 })));
+    const onDone = vi.fn();
+    renderWithClient(<CvReview documentId="doc_1" candidate={testCandidate({ skills: [], experience: [{ title: "Clerk", company: "Kept Co",
+      startDate: null, endDate: null, current: true, description: null }], version: 3 })} onDone={onDone} />);
+    expect(await screen.findByLabelText("sap fico")).toBeTruthy();
+    expect(screen.queryByLabelText("Excel"), "not in the list: the server would refuse it").toBeNull();
+    expect(screen.getByText(/so not offered: Excel/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Use ticked details" }));
+    await waitFor(() => { expect(onDone).toHaveBeenCalled(); });
+    expect((sentBody(patch) as { skills: string[] }).skills).toEqual(["sap fico"]);
   });
 });

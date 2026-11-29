@@ -3,10 +3,11 @@ import { useState } from "react";
 
 import { api, type Candidate, type Schemas, unwrap } from "../api/client";
 import { candidateKey } from "../api/keys";
-import { applyBody, historyFromProfile, newSkills, suggestions } from "./cvSuggestions";
+import { applyBody, historyFromProfile, newSkills, suggestions, unlistedSkills } from "./cvSuggestions";
 import { ErrorMessage } from "./ErrorMessage";
 import { DuplicateEmail } from "./DuplicateEmail";
 import { SaveError } from "./SaveError";
+import { useFieldSettings } from "./useFieldSettings";
 
 /**
  * Details read from a CV, next to what the profile has now. The recruiter
@@ -21,17 +22,24 @@ export function CvReview({ documentId, candidate, onDone, onReread, canMerge = f
     refetchOnMount: "always",
   });
   const profile = doc.data?.parsedProfile;
+  const fs = useFieldSettings();
   if (doc.error) return <ErrorMessage error={doc.error} />;
   // The details as read now: a copy cached before "Read again" would offer the old ones (the review keeps what it opened with).
-  if (!doc.data || !doc.isFetchedAfterMount) return <p className="muted">Loading…</p>;
+  // The skills offered are the company's (its IT skills list), so its list is loaded first.
+  if (!doc.data || !doc.isFetchedAfterMount || !fs.loaded) return <p className="muted">Loading…</p>;
   if (!profile) return <p className="muted">No details were read from this CV.</p>;
-  return <Review profile={profile} candidate={candidate} onDone={onDone} onReread={onReread} canMerge={canMerge} />;
+  const skillList = fs.options("it_skill").map((o) => o.label);
+  return <Review profile={profile} candidate={candidate} skillList={skillList} onDone={onDone} onReread={onReread} canMerge={canMerge} />;
 }
 
-function Review({ profile, candidate, onDone, onReread, canMerge }: { profile: Schemas["ParsedProfile"]; candidate: Candidate; onDone: () => void; onReread?: () => void; canMerge: boolean }) {
+function Review({ profile, candidate, skillList, onDone, onReread, canMerge }: {
+  profile: Schemas["ParsedProfile"]; candidate: Candidate; skillList: string[]; onDone: () => void; onReread?: () => void; canMerge: boolean;
+}) {
   const queryClient = useQueryClient();
   // Captured when the review opens: a background refresh must not change what is offered.
-  const [opened] = useState(() => ({ candidate, rows: suggestions(profile, candidate), skills: newSkills(profile, candidate) }));
+  const [opened] = useState(() => ({
+    candidate, rows: suggestions(profile, candidate), skills: newSkills(profile, candidate, skillList), unlisted: unlistedSkills(profile, skillList),
+  }));
   const [ticked, setTicked] = useState(() => new Set(opened.rows.filter((r) => r.checked).map((r) => r.key)));
   const [skills, setSkills] = useState(() => new Set(opened.skills.map((s) => s.value)));
   const toggle = <T,>(set: Set<T>, value: T) => {
@@ -119,6 +127,9 @@ function Review({ profile, candidate, onDone, onReread, canMerge }: { profile: S
             ))}
           </div>
         </fieldset>
+      )}
+      {opened.unlisted.length > 0 && (
+        <p className="muted small">Not in your company&apos;s IT skills list, so not offered: {opened.unlisted.join(", ")} (Settings › Dropdowns).</p>
       )}
       <History profile={profile} />
       {hasHistory && (

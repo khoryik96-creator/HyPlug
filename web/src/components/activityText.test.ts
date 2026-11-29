@@ -33,3 +33,10 @@ group("client shortlist links in the timeline", () => {
     expect(actorOf({ ...entry("client_shortlist.created", {}), actorName: "Aina" })).toBe("Aina");
   });
 });
+
+group("a word renamed in Settings", () => {
+  it("says which word became which, on the candidate's timeline", () => {
+    expect(describe(entry("candidate.word_renamed", { list: "it_skill", from: "Golang", to: "Go" })))
+      .toBe("renamed the IT skill Golang to Go (in Settings, for every candidate who had it)");
+  });
+});

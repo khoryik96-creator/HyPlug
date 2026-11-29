@@ -39,11 +39,17 @@ func (h *HTTP) PutFieldList(ctx context.Context, req api.PutFieldListRequestObje
 			in[i].Hidden = *o.Hidden
 		}
 	}
-	var basedOn []string
+	save := ListSave{Options: in}
 	if req.Body.BasedOn != nil {
-		basedOn = *req.Body.BasedOn
+		save.BasedOn = *req.Body.BasedOn
 	}
-	l, err := h.svc.PutList(ctx, authz.MustFromContext(ctx), string(req.FieldList), in, basedOn)
+	if req.Body.Version != nil {
+		save.Version = *req.Body.Version
+	}
+	if req.Body.ConfirmRenames != nil {
+		save.ConfirmRenames = *req.Body.ConfirmRenames
+	}
+	l, err := h.svc.PutList(ctx, authz.MustFromContext(ctx), string(req.FieldList), save)
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +70,8 @@ func (h *HTTP) PutMandatoryFields(ctx context.Context, req api.PutMandatoryField
 }
 
 func listToAPI(l List) api.FieldList {
-	out := api.FieldList{Name: api.FieldListName(l.Name), Label: l.Label, Kind: api.FieldListKindOpen, Hints: l.Hints, Colors: l.Colors, Options: make([]api.FieldOption, len(l.Options))}
+	out := api.FieldList{Name: api.FieldListName(l.Name), Label: l.Label, Kind: api.FieldListKindOpen, Hints: l.Hints, Colors: l.Colors,
+		Options: make([]api.FieldOption, len(l.Options)), Version: ListVersion(l)}
 	if l.Fixed {
 		out.Kind = api.FieldListKindFixed
 	}

@@ -683,6 +683,7 @@ paths:
               schema: { $ref: '#/components/schemas/Preferences' }
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /v1/me/password:
     put:
@@ -1224,6 +1225,15 @@ components:
           description: "The candidate list's columns, in order, after the name (null: the default ones)."
           items: { $ref: '#/components/schemas/CandidateColumn' }
         favourites: { $ref: '#/components/schemas/Favourites' }
+        favouritesVersion:
+          type: integer
+          minimum: 0
+          description: >
+            Changes whenever your favourites do (from another tab, or a word
+            renamed in Settings). Send it back with favourites: a save from
+            older favourites is refused (CONFLICT_STALE_VERSION) instead of
+            undoing that change. Left out, the favourites sent are saved as
+            they are.
         guideDismissed:
           type: boolean
           description: "You hid the dashboard's getting-started checklist (false: it shows while a step you can do is left)."
@@ -1267,8 +1277,9 @@ components:
       enum: [currentRole, status, noticePeriod, currentSalary, expectedSalary, workAuthorization, nationality, residence, location, source, industry, tags, email, phone, updated]
     Me:
       type: object
-      required: [user, tenant, role, permissions, hasPassword, microsoftSignIn, microsoftLinked]
+      required: [user, tenant, role, permissions, hasPassword, microsoftSignIn, microsoftLinked, timeZone]
       properties:
+        timeZone: { type: string, example: Asia/Kuala_Lumpur, description: "The agency's time zone (IANA): what day it is for reports and targets, whatever the computer's zone." }
         microsoftSignIn: { type: boolean, description: "Your company lets the team sign in with Microsoft." }
         microsoftLinked: { type: boolean, description: "A Microsoft account is linked to you (you can sign in with it)." }
         signInMethod:

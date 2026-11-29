@@ -16,21 +16,26 @@ const (
 	SpecializationField = "specialization"
 )
 
-// RenameWord renames a word from the company's lists on every candidate of
-// the company who has it in field (ignoring case; whoever owns them, binned
-// ones too), records the change on each, and says how many changed. A
-// candidate who already has the new word keeps it once. It runs in the
-// caller's transaction, for someone who manages Settings (the database
-// checks).
-func (m *Module) RenameWord(ctx context.Context, tx pgx.Tx, field, from, to string) (int, error) {
+// WordRenamed is the action recorded on each candidate a word renamed in
+// Settings reached ({list, from, to}). It is not candidate.updated, so it is
+// not a webhook event: one rename does not send a webhook per candidate.
+const WordRenamed = "candidate.word_renamed"
+
+// RenameWord renames a word from the company's list (Settings' name for it)
+// on every candidate of the company who has it in field (ignoring case;
+// whoever owns them, binned ones too), records the change on each, and says
+// how many changed. A candidate who already has the new word keeps it once.
+// It runs in the caller's transaction, for someone who manages Settings (the
+// database checks).
+func (m *Module) RenameWord(ctx context.Context, tx pgx.Tx, list, field, from, to string) (int, error) {
 	ids, err := store.New(tx).RenameCandidateWord(ctx, store.RenameCandidateWordParams{Field: field, FromWord: from, ToWord: to})
 	if err != nil {
 		return 0, err
 	}
 	entries := make([]audit.Entry, len(ids))
 	for i, id := range ids {
-		entries[i] = audit.Entry{Action: "candidate.updated", EntityType: "candidate", EntityID: id,
-			Changes: map[string]any{field: map[string]any{"from": from, "to": to}}}
+		entries[i] = audit.Entry{Action: WordRenamed, EntityType: "candidate", EntityID: id,
+			Changes: map[string]any{"list": list, "from": from, "to": to}}
 	}
 	if err := audit.RecordAll(ctx, tx, entries); err != nil {
 		return 0, err

@@ -34,23 +34,24 @@ func (u optionUses) OptionUses(ctx context.Context, tx pgx.Tx, list, key string)
 
 // optionRenames carries a word renamed in a Settings list (specialization,
 // IT skills, certifications) over to the candidates who have it and to
-// everyone's favourites, and says how many candidates changed.
+// everyone's favourites, and says how many of each changed.
 type optionRenames struct {
 	candidates *candidates.Module
 	identity   *identity.Module
 }
 
-func (r optionRenames) RenameOption(ctx context.Context, tx pgx.Tx, list, from, to string) (int, error) {
+func (r optionRenames) RenameOption(ctx context.Context, tx pgx.Tx, list, from, to string) (records, favourites int, err error) {
 	field, kind := map[string]string{
 		"it_skill": candidates.SkillsField, "certification": candidates.CertificationsField, "specialization": candidates.SpecializationField,
 	}[list], map[string]string{"it_skill": "itSkill", "certification": "certification", "specialization": "specialization"}[list]
 	if field == "" {
-		return 0, nil
+		return 0, 0, nil
 	}
-	if _, err := r.identity.RenameFavourite(ctx, tx, kind, from, to); err != nil {
-		return 0, err
+	if favourites, err = r.identity.RenameFavourite(ctx, tx, kind, from, to); err != nil {
+		return 0, 0, err
 	}
-	return r.candidates.RenameWord(ctx, tx, field, from, to)
+	records, err = r.candidates.RenameWord(ctx, tx, list, field, from, to)
+	return records, favourites, err
 }
 
 func (r optionRenames) RenamesSaved() { r.candidates.ForgetUsedValues() }

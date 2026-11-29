@@ -5870,7 +5870,7 @@ export interface paths {
         get?: never;
         /**
          * Replace a dropdown's options (in the order given)
-         * @description In the specialization, IT skills and certifications lists, an option sent with its old word as its key and a new label is a rename: every candidate of the company who has the old word (ignoring case; whoever owns them, binned ones too) gets the new one, and so do everyone's favourites, in the same save; each candidate gets a candidate.updated entry. Removing a word leaves it on the candidates who have it.
+         * @description In the specialization, IT skills and certifications lists, an option sent with its old word as its key and a new label is a rename: every candidate of the company who has the old word (ignoring case; whoever owns them, binned ones too) gets the new one, and so do everyone's favourites, in the same save. Each candidate gets a candidate.word_renamed entry ({list, from, to}; not a webhook event, so a rename on thousands of candidates sends no webhooks), and the list's settings.list_changed entry says how many candidates (records, counted over the whole company, whoever's role may see them) and favourites each rename changed. A save that renames words on candidates is refused with SETTINGS_RENAME_NOT_CONFIRMED, saying how many, until it is sent again with confirmRenames. To change a word in the list only, send the new word without a key and leave the old one out. Removing a word leaves it on the candidates who have it.
          */
         put: operations["putFieldList"];
         post?: never;
@@ -6256,7 +6256,7 @@ export interface components {
         /** @enum {string} */
         Permission: "aiproviders:manage" | "aiusage:manage" | "aiusage:read" | "assistant:use" | "auditlog.salary_views:read" | "auditlog:read" | "automations.tasks:read" | "automations.tasks:update" | "automations:approve" | "automations:manage" | "automations:read" | "bin:manage" | "calendars:use" | "candidates.compensation:read" | "candidates.compensation:update" | "candidates.status:update" | "candidates:create" | "candidates:export" | "candidates:merge" | "candidates:read" | "candidates:update" | "claims.storage:manage" | "claims:approve" | "claims:create" | "companies.category:update" | "companies.documents:delete" | "companies:create" | "companies:export" | "companies:merge" | "companies:read" | "companies:update" | "contacts.apollo:use" | "contacts.role:update" | "contacts:create" | "contacts:export" | "contacts:merge" | "contacts:read" | "contacts:update" | "cvformats.templates:manage" | "cvformats:create" | "documents:create" | "documents:delete" | "documents:read" | "emails.apps:manage" | "emails.templates:create" | "emails.templates:manage" | "emails:read" | "emails:send" | "folders:use" | "identity.roles:manage" | "identity.team:manage" | "intake:create" | "integrations:manage" | "interview_prep:manage" | "interview_prep:read" | "interviews:feedback" | "interviews:read" | "interviews:schedule" | "jobs.documents:delete" | "jobs.salary:read" | "jobs.salary:update" | "jobs:create" | "jobs:export" | "jobs:read" | "jobs:update" | "leads:manage" | "leads:read" | "market:read" | "matching:create" | "matching:read" | "notes.activity:read" | "notes.sensitive:read" | "notes:create" | "notes:manage" | "notes:read" | "notifications:read" | "offers.salary:read" | "offers.salary:update" | "offers:approve" | "offers:manage" | "offers:read" | "pipeline.categories:manage" | "pipeline.templates:manage" | "pipeline:read" | "pipeline:update" | "placements.fees:read" | "placements.fees:update" | "placements:export" | "placements:manage" | "placements:read" | "privacy:manage" | "privacy:read" | "privacy:record" | "reports.forecast:read" | "reports.settings:manage" | "reports.team:read" | "reports:read" | "scheduling.team:read" | "scheduling:use" | "settings.backups:manage" | "settings:manage" | "settings:read" | "shortlists:share";
         /** @enum {string} */
-        ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CANDIDATE_DUPLICATE_EMAIL" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANY_DUPLICATE_NAME" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SOURCE" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
+        ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CANDIDATE_DUPLICATE_EMAIL" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANY_DUPLICATE_NAME" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SOURCE" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
         /** @enum {string} */
         JobKind: "ai.attempt_spent" | "aiprovider.check" | "aiprovider.checked" | "aiprovider.reported" | "assistant.answered" | "assistant.ask" | "assistant.email" | "assistant.emailed" | "automation.event" | "automation.run" | "background_job.ended" | "bin.purge" | "bin.remove_files" | "calendar.push" | "calendar.refresh" | "calendar.source_changed" | "claim.read_receipt" | "claim.receipt_read" | "claim.remove_upload" | "claim.upload" | "company.autofill" | "company.industried" | "company.industry" | "company.industry_ask" | "contact.apollo_lookup" | "contact.check_mailbox" | "contact.linkedin_read" | "contact.read_linkedin" | "cv.format_studio" | "cv.studio_formatted" | "document.cv_parsed" | "document.extract_text" | "document.parse_cv" | "document.pdf_rendered" | "document.render_pdf" | "document.text_extracted" | "email.bounce_scan" | "email.interview_reminder" | "email.outlook_scheduled" | "email.outlook_sync" | "email.send" | "interview.remind" | "interview_prep.write" | "interview_prep.written" | "jd.blind" | "jd.blinded" | "jd.pdf_rendered" | "jd.render_pdf" | "job.jd_read" | "job.read_jd" | "lead_source.check" | "match.score" | "match.scored" | "meaning.candidates_read" | "meaning.query_read" | "meaning.read_candidates" | "meaning.read_query" | "meaning.sweep" | "notifications.digest" | "placement.invoice" | "scheduling.refresh_calendar" | "talent.rank" | "talent.ranked" | "webhook.deliver";
         Error: {
@@ -9860,6 +9860,8 @@ export interface components {
             /** @description The candidate list's columns, in order, after the name (null: the default ones). */
             candidateColumns?: components["schemas"]["CandidateColumn"][] | null;
             favourites?: components["schemas"]["Favourites"];
+            /** @description Changes whenever your favourites do (from another tab, or a word renamed in Settings). Send it back with favourites: a save from older favourites is refused (CONFLICT_STALE_VERSION) instead of undoing that change. Left out, the favourites sent are saved as they are. */
+            favouritesVersion?: number;
             /** @description You hid the dashboard's getting-started checklist (false: it shows while a step you can do is left). */
             guideDismissed?: boolean;
         };
@@ -9886,6 +9888,11 @@ export interface components {
          */
         CandidateColumn: "currentRole" | "status" | "noticePeriod" | "currentSalary" | "expectedSalary" | "workAuthorization" | "nationality" | "residence" | "location" | "source" | "industry" | "tags" | "email" | "phone" | "updated";
         Me: {
+            /**
+             * @description The agency's time zone (IANA): what day it is for reports and targets, whatever the computer's zone.
+             * @example Asia/Kuala_Lumpur
+             */
+            timeZone: string;
             /** @description Your company lets the team sign in with Microsoft. */
             microsoftSignIn: boolean;
             /** @description A Microsoft account is linked to you (you can sign in with it). */
@@ -12497,7 +12504,7 @@ export interface components {
             /** @description Placements that stand (not fallen through or cancelled). */
             placements: number;
             fellThrough: number;
-            /** @description Fees of the placements that stand, per currency (empty when fees are hidden). */
+            /** @description Fees of the placements that stand, per currency (empty when fees are hidden). Without reports.team:read, only the fees of the placements credited to you: others' rows have none. */
             fees: components["schemas"]["MoneyTotal"][];
         };
         MoneyTotal: {
@@ -12539,11 +12546,13 @@ export interface components {
             fees: components["schemas"]["MoneyTotal"][];
         };
         PerformanceConversion: {
-            /** @description The category (StageCategory.key) candidates were moved into in the range. */
+            /** @description The category (StageCategory.key) applications (a candidate on a job) were moved into in the range. */
             from: string;
-            /** @description The next category; reached counts those who got to it or further by now. */
+            /** @description The next category; reached counts those applications that got to it or further by now. */
             to: string;
+            /** @description Applications moved into from in the range (a candidate on two jobs counts twice). */
             entered: number;
+            /** @description Of them, those that got to the next category or further by now. */
             reached: number;
             /** @description Rounded; null when none entered. */
             percent: number | null;
@@ -12566,9 +12575,9 @@ export interface components {
             /** @description Each period, in order (the first and last cut to the range). */
             rows: components["schemas"]["PerformanceRow"][];
             total: components["schemas"]["PerformanceRow"];
-            /** @description For each stage category after the first, in the company's order: of the candidates moved into the one before it in the range, how many went on. */
+            /** @description For each stage category after the first, in the company's order: of the applications moved into the one before it in the range, how many went on. */
             conversions: components["schemas"]["PerformanceConversion"][];
-            /** @description From a job being opened to its first CV sent, for jobs whose first CV was sent in the range (the chosen people's jobs). */
+            /** @description From a job being opened to its first CV sent (its first move to submitted, or its first email with a candidate's CV sent from that candidate on the job, whichever came first), for jobs whose first CV was sent in the range (the chosen people's jobs). */
             daysToFirstCv: components["schemas"]["PerformanceDays"];
             /** @description From a job being opened to its first placement, for jobs first placed in the range (the chosen people's jobs). */
             daysToFill: components["schemas"]["PerformanceDays"];
@@ -13081,6 +13090,8 @@ export interface components {
         };
         FieldList: {
             name: components["schemas"]["FieldListName"];
+            /** @description Changes whenever the list does (an option added, removed, renamed, reordered, hidden or recoloured): send it back as FieldListInput.version. */
+            version: string;
             label: string;
             kind: components["schemas"]["FieldListKind"];
             /** @description Its options carry a hint (what to write). */
@@ -13101,8 +13112,12 @@ export interface components {
         };
         FieldListInput: {
             options: components["schemas"]["FieldOptionInput"][];
-            /** @description The keys of the list as the editor loaded it, in any order. When given and the list has changed since (a colleague added, renamed or removed an option), the save is refused (CONFLICT_STALE_VERSION) instead of undoing their change. */
+            /** @description The keys of the list as the editor loaded it, in any order. When given and the list has changed since (a colleague added, renamed or removed an option), the save is refused (CONFLICT_STALE_VERSION) instead of undoing their change. version is the stricter check. */
             basedOn?: string[];
+            /** @description The list's version as the editor loaded it (FieldList.version). When given and the list has changed in any way since, the save is refused (CONFLICT_STALE_VERSION). */
+            version?: string;
+            /** @description The renames on candidates in this save were shown and confirmed (see SETTINGS_RENAME_NOT_CONFIRMED). Without it, a save that would rename a word on any candidate changes nothing. */
+            confirmRenames?: boolean;
         };
         /** @enum {string} */
         FieldForm: "candidate" | "job";
@@ -20616,6 +20631,7 @@ export interface operations {
             };
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
+            409: components["responses"]["Conflict"];
         };
     };
     changePassword: {

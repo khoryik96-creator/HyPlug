@@ -50,3 +50,19 @@ func TestBuiltInOptionsComeInPairs(t *testing.T) {
 	odd := []string{"a", "A", "job_fair"}
 	assert.Panics(t, func() { opts(odd...) }, "a key without its label is a mistake, not an option to drop")
 }
+
+func TestListVersionChangesWithAnyChange(t *testing.T) {
+	base := List{Options: []Option{{Key: "a", Label: "A"}, {Key: "b", Label: "B"}}}
+	v := ListVersion(base)
+	assert.Equal(t, v, ListVersion(List{Options: []Option{{Key: "a", Label: "A"}, {Key: "b", Label: "B"}}}), "the same list, the same version")
+	for name, changed := range map[string][]Option{
+		"relabelled": {{Key: "a", Label: "A2"}, {Key: "b", Label: "B"}},
+		"hidden":     {{Key: "a", Label: "A", Hidden: true}, {Key: "b", Label: "B"}},
+		"reordered":  {{Key: "b", Label: "B"}, {Key: "a", Label: "A"}},
+		"recoloured": {{Key: "a", Label: "A", Color: "#000000"}, {Key: "b", Label: "B"}},
+		"hinted":     {{Key: "a", Label: "A", Hint: "x"}, {Key: "b", Label: "B"}},
+		"run on":     {{Key: "a", Label: "AB"}, {Key: "", Label: "B"}},
+	} {
+		assert.NotEqual(t, v, ListVersion(List{Options: changed}), name)
+	}
+}

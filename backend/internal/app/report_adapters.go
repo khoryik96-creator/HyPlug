@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/candidates"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/emails"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobs"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/pipeline"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/placements"
@@ -59,6 +60,58 @@ func (a reportApplications) FirstCVs(ctx context.Context, tx pgx.Tx, from, to ti
 
 func (a reportApplications) FirstPlacements(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]reports.JobFirst, error) {
 	return jobFirsts(a.pipeline.FirstPlacedJobs(ctx, tx, from, to))
+}
+
+func (a reportApplications) JobsMovedToBefore(ctx context.Context, tx pgx.Tx, stage string, jobIDs []string, before time.Time) (map[string]bool, error) {
+	return a.pipeline.JobsMovedToBefore(ctx, tx, stage, jobIDs, before)
+}
+
+// reportCVEmails gives reports the CVs emailed from a candidate on a job, by
+// job (the emails module keeps the application, the pipeline its job).
+type reportCVEmails struct {
+	emails   *emails.Module
+	pipeline *pipeline.Module
+}
+
+func (a reportCVEmails) OnJobs(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]reports.JobFirst, error) {
+	sent, err := a.emails.CVsEmailedOnApplications(ctx, tx, from, to)
+	if err != nil {
+		return nil, tooMuch(err)
+	}
+	ids := make([]string, len(sent))
+	for i, s := range sent {
+		ids[i] = s.ApplicationID
+	}
+	jobOf, err := a.pipeline.JobsOf(ctx, tx, ids)
+	out := make([]reports.JobFirst, 0, len(sent))
+	for _, s := range sent {
+		if job, ok := jobOf[s.ApplicationID]; ok {
+			out = append(out, reports.JobFirst{JobID: job, At: s.At})
+		}
+	}
+	return out, err
+}
+
+func (a reportCVEmails) JobsBefore(ctx context.Context, tx pgx.Tx, jobIDs []string, before time.Time) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(jobIDs) == 0 {
+		return out, nil
+	}
+	apps, err := a.pipeline.ApplicationsOf(ctx, tx, nil, jobIDs)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, len(apps))
+	for i, app := range apps {
+		ids[i] = app.ID
+	}
+	emailed, err := a.emails.CVEmailedBefore(ctx, tx, ids, before)
+	for _, app := range apps {
+		if emailed[app.ID] {
+			out[app.JobID] = true
+		}
+	}
+	return out, err
 }
 
 func (a reportApplications) CategoriesReached(ctx context.Context, tx pgx.Tx, ids []string) (map[string][]reports.Reach, error) {

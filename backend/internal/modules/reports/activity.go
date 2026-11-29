@@ -76,6 +76,10 @@ func (s *Service) activityIn(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 	start := time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, s.loc)
 	end := time.Date(last.Year(), last.Month(), last.Day()+1, 0, 0, 0, 0, s.loc)
 	src := s.deps.Activity
+	var by []string // the database reads only the user's own unless they may see the team's
+	if !out.Team {
+		by = []string{p.UserID}
+	}
 	var f Facts
 	var err error
 	if f.ScreeningCalls, err = src.ScreeningCalls(ctx, tx, first, last); err != nil {
@@ -98,10 +102,10 @@ func (s *Service) activityIn(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 	for _, id := range linked {
 		f.ScreeningNotes[id] = true
 	}
-	if f.Submitted, err = src.Submitted(ctx, tx, start, end); err != nil {
+	if f.Submitted, err = src.Submitted(ctx, tx, start, end, by); err != nil {
 		return out, err
 	}
-	if f.Emailed, err = src.CVsEmailed(ctx, tx, start, end); err != nil {
+	if f.Emailed, err = src.CVsEmailed(ctx, tx, start, end, by); err != nil {
 		return out, err
 	}
 	if f.Interviews, err = src.Interviews(ctx, tx, start, end); err != nil {
@@ -110,7 +114,7 @@ func (s *Service) activityIn(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 	if f.Placements, err = src.Placements(ctx, tx, start, end); err != nil {
 		return out, err
 	}
-	if f.CategoryMoves, err = src.CategoryMoves(ctx, tx, start, end); err != nil {
+	if f.CategoryMoves, err = src.CategoryMoves(ctx, tx, start, end, by); err != nil {
 		return out, err
 	}
 	counts := CountActivity(f, func(t time.Time) time.Time {

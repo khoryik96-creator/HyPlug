@@ -129,6 +129,17 @@ func (q *Queries) ListRules(ctx context.Context) ([]ListRulesRow, error) {
 	return items, nil
 }
 
+const lockFieldList = `-- name: LockFieldList :exec
+SELECT pg_advisory_xact_lock(hashtextextended('field_list:' || app_current_tenant() || ':' || $1::text, 0))
+`
+
+// Saves of one list wait for each other: the second reads what the first
+// saved (and is refused when based on an older version) instead of failing.
+func (q *Queries) LockFieldList(ctx context.Context, list string) error {
+	_, err := q.db.Exec(ctx, lockFieldList, list)
+	return err
+}
+
 const markSaved = `-- name: MarkSaved :exec
 INSERT INTO field_list_saved (tenant_id, list, updated_by)
 VALUES (app_current_tenant(), $1, app_current_user())

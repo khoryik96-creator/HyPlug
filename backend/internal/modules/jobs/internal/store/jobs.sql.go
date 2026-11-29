@@ -672,10 +672,11 @@ func (q *Queries) InsertJobSalary(ctx context.Context, arg InsertJobSalaryParams
 }
 
 const jobIDsOwnedBy = `-- name: JobIDsOwnedBy :many
-SELECT id FROM job_order WHERE owner_id = ANY($1::text[]) LIMIT 20000
+SELECT id FROM job_order WHERE owner_id = ANY($1::text[])
 `
 
-// The jobs some people own, open or not (the dashboard's numbers for them).
+// The jobs some people own, open or not (the dashboard's numbers for them):
+// all of them, as a part would give wrong numbers.
 func (q *Queries) JobIDsOwnedBy(ctx context.Context, ownerIds []string) ([]string, error) {
 	rows, err := q.db.Query(ctx, jobIDsOwnedBy, ownerIds)
 	if err != nil {

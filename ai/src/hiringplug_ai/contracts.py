@@ -199,6 +199,7 @@ class ErrorCode(StrEnum):
     ROUTE_NOT_FOUND = "ROUTE_NOT_FOUND"
     SCHEDULING_NOT_SET_UP = "SCHEDULING_NOT_SET_UP"
     SERVICE_UNAVAILABLE = "SERVICE_UNAVAILABLE"
+    SETTINGS_RENAME_NOT_CONFIRMED = "SETTINGS_RENAME_NOT_CONFIRMED"
     SHORTLIST_ALREADY_ANSWERED = "SHORTLIST_ALREADY_ANSWERED"
     SHORTLIST_CLOSED = "SHORTLIST_CLOSED"
     SHORTLIST_CV_NOT_SHAREABLE = "SHORTLIST_CV_NOT_SHAREABLE"
@@ -7212,14 +7213,24 @@ class PerformanceConversion(BaseModel):
         str,
         Field(
             alias="from",
-            description="The category (StageCategory.key) candidates were moved into in the range.",
+            description="The category (StageCategory.key) applications (a candidate on a job) were moved into in the range.",
         ),
     ]
     to: Annotated[
-        str, Field(description="The next category; reached counts those who got to it or further by now.")
+        str,
+        Field(
+            description="The next category; reached counts those applications that got to it or further by now."
+        ),
     ]
-    entered: int
-    reached: int
+    entered: Annotated[
+        int,
+        Field(
+            description="Applications moved into from in the range (a candidate on two jobs counts twice)."
+        ),
+    ]
+    reached: Annotated[
+        int, Field(description="Of them, those that got to the next category or further by now.")
+    ]
     percent: Annotated[int | None, Field(description="Rounded; null when none entered.")]
 
 
@@ -7244,13 +7255,13 @@ class Performance(BaseModel):
     conversions: Annotated[
         list[PerformanceConversion],
         Field(
-            description="For each stage category after the first, in the company's order: of the candidates moved into the one before it in the range, how many went on."
+            description="For each stage category after the first, in the company's order: of the applications moved into the one before it in the range, how many went on."
         ),
     ]
     daysToFirstCv: Annotated[
         PerformanceDays,
         Field(
-            description="From a job being opened to its first CV sent, for jobs whose first CV was sent in the range (the chosen people's jobs)."
+            description="From a job being opened to its first CV sent (its first move to submitted, or its first email with a candidate's CV sent from that candidate on the job, whichever came first), for jobs whose first CV was sent in the range (the chosen people's jobs)."
         ),
     ]
     daysToFill: Annotated[
@@ -7798,6 +7809,12 @@ class FieldOption(BaseModel):
 
 class FieldList(BaseModel):
     name: FieldListName
+    version: Annotated[
+        str,
+        Field(
+            description="Changes whenever the list does (an option added, removed, renamed, reordered, hidden or recoloured): send it back as FieldListInput.version."
+        ),
+    ]
     label: str
     kind: FieldListKind
     hints: Annotated[bool, Field(description="Its options carry a hint (what to write).")]
@@ -7839,8 +7856,21 @@ class FieldListInput(BaseModel):
     basedOn: Annotated[
         list[BasedOnItem] | None,
         Field(
-            description="The keys of the list as the editor loaded it, in any order. When given and the list has changed since (a colleague added, renamed or removed an option), the save is refused (CONFLICT_STALE_VERSION) instead of undoing their change.\n",
+            description="The keys of the list as the editor loaded it, in any order. When given and the list has changed since (a colleague added, renamed or removed an option), the save is refused (CONFLICT_STALE_VERSION) instead of undoing their change. version is the stricter check.\n",
             max_length=200,
+        ),
+    ] = None
+    version: Annotated[
+        str | None,
+        Field(
+            description="The list's version as the editor loaded it (FieldList.version). When given and the list has changed in any way since, the save is refused (CONFLICT_STALE_VERSION).\n",
+            max_length=64,
+        ),
+    ] = None
+    confirmRenames: Annotated[
+        bool | None,
+        Field(
+            description="The renames on candidates in this save were shown and confirmed (see SETTINGS_RENAME_NOT_CONFIRMED). Without it, a save that would rename a word on any candidate changes nothing.\n"
         ),
     ] = None
 
@@ -9412,6 +9442,13 @@ class Favourites(BaseModel):
 
 
 class Me(BaseModel):
+    timeZone: Annotated[
+        str,
+        Field(
+            description="The agency's time zone (IANA): what day it is for reports and targets, whatever the computer's zone.",
+            examples=["Asia/Kuala_Lumpur"],
+        ),
+    ]
     microsoftSignIn: Annotated[bool, Field(description="Your company lets the team sign in with Microsoft.")]
     microsoftLinked: Annotated[
         bool, Field(description="A Microsoft account is linked to you (you can sign in with it).")
@@ -10120,7 +10157,9 @@ class RecruiterRow(BaseModel):
     fellThrough: int
     fees: Annotated[
         list[MoneyTotal],
-        Field(description="Fees of the placements that stand, per currency (empty when fees are hidden)."),
+        Field(
+            description="Fees of the placements that stand, per currency (empty when fees are hidden). Without reports.team:read, only the fees of the placements credited to you: others' rows have none.\n"
+        ),
     ]
 
 
@@ -10604,6 +10643,13 @@ class Preferences(BaseModel):
         ),
     ] = None
     favourites: Favourites | None = None
+    favouritesVersion: Annotated[
+        int | None,
+        Field(
+            description="Changes whenever your favourites do (from another tab, or a word renamed in Settings). Send it back with favourites: a save from older favourites is refused (CONFLICT_STALE_VERSION) instead of undoing that change. Left out, the favourites sent are saved as they are.\n",
+            ge=0,
+        ),
+    ] = None
     guideDismissed: Annotated[
         bool | None,
         Field(

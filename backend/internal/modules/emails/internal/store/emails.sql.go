@@ -10,6 +10,43 @@ import (
 	"time"
 )
 
+const applicationsCVEmailedBefore = `-- name: ApplicationsCVEmailedBefore :many
+SELECT e.application_id::text AS application_id FROM email e
+WHERE e.application_id = ANY($1::text[]) AND cardinality(e.cv_candidate_ids) > 0 AND e.status <> 'failed'
+  AND e.candidate_id = ANY(e.cv_candidate_ids) AND e.created_at < $2
+UNION
+SELECT c.application_id::text FROM email_candidate c JOIN email e ON e.tenant_id = c.tenant_id AND e.id = c.email_id
+WHERE c.application_id = ANY($1::text[]) AND cardinality(e.cv_candidate_ids) > 0 AND e.status <> 'failed'
+  AND c.candidate_id = ANY(e.cv_candidate_ids) AND e.created_at < $2
+`
+
+type ApplicationsCVEmailedBeforeParams struct {
+	Ids    []string
+	Before time.Time
+}
+
+// Of some applications, those whose CV was emailed from them before an
+// instant (by email_cv_application_idx and email_candidate_application_idx).
+func (q *Queries) ApplicationsCVEmailedBefore(ctx context.Context, arg ApplicationsCVEmailedBeforeParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, applicationsCVEmailedBefore, arg.Ids, arg.Before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var application_id string
+		if err := rows.Scan(&application_id); err != nil {
+			return nil, err
+		}
+		items = append(items, application_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const attachToEmail = `-- name: AttachToEmail :execrows
 UPDATE email_attachment SET email_id = $1 WHERE id = ANY($2::text[]) AND email_id IS NULL
 `
@@ -55,16 +92,62 @@ func (q *Queries) BindEmailDelivery(ctx context.Context, arg BindEmailDeliveryPa
 	return err
 }
 
+const cVEmailsOnApplicationsBetween = `-- name: CVEmailsOnApplicationsBetween :many
+SELECT e.application_id::text AS application_id, e.created_at FROM email e
+WHERE e.application_id IS NOT NULL AND cardinality(e.cv_candidate_ids) > 0 AND e.status <> 'failed'
+  AND e.candidate_id = ANY(e.cv_candidate_ids) AND e.created_at >= $1 AND e.created_at < $2
+UNION ALL
+SELECT c.application_id::text, e.created_at FROM email e JOIN email_candidate c ON c.tenant_id = e.tenant_id AND c.email_id = e.id
+WHERE c.application_id IS NOT NULL AND cardinality(e.cv_candidate_ids) > 0 AND e.status <> 'failed'
+  AND c.candidate_id = ANY(e.cv_candidate_ids) AND e.created_at >= $1 AND e.created_at < $2
+LIMIT 100000
+`
+
+type CVEmailsOnApplicationsBetweenParams struct {
+	FromTime time.Time
+	ToTime   time.Time
+}
+
+type CVEmailsOnApplicationsBetweenRow struct {
+	ApplicationID string
+	CreatedAt     time.Time
+}
+
+// CVs emailed from a candidate on a job (the email's own application, or a
+// shortlist's, whose CV it carries) between two instants (reports: a job's
+// first CV).
+func (q *Queries) CVEmailsOnApplicationsBetween(ctx context.Context, arg CVEmailsOnApplicationsBetweenParams) ([]CVEmailsOnApplicationsBetweenRow, error) {
+	rows, err := q.db.Query(ctx, cVEmailsOnApplicationsBetween, arg.FromTime, arg.ToTime)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CVEmailsOnApplicationsBetweenRow
+	for rows.Next() {
+		var i CVEmailsOnApplicationsBetweenRow
+		if err := rows.Scan(&i.ApplicationID, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const cVsEmailedBetween = `-- name: CVsEmailedBetween :many
 SELECT sent_by, created_at, cv_candidate_ids FROM email
 WHERE cardinality(cv_candidate_ids) > 0 AND status <> 'failed' AND created_at >= $1 AND created_at < $2
+  AND (coalesce(cardinality($3::text[]), 0) = 0 OR sent_by = ANY($3::text[]))
 ORDER BY created_at, id
-LIMIT 500000
+LIMIT 100000
 `
 
 type CVsEmailedBetweenParams struct {
-	FromTime time.Time
-	ToTime   time.Time
+	FromTime  time.Time
+	ToTime    time.Time
+	SenderIds []string
 }
 
 type CVsEmailedBetweenRow struct {
@@ -76,7 +159,7 @@ type CVsEmailedBetweenRow struct {
 // CVs emailed in a period, by whom (reports: each user's activity); failed
 // emails are left out.
 func (q *Queries) CVsEmailedBetween(ctx context.Context, arg CVsEmailedBetweenParams) ([]CVsEmailedBetweenRow, error) {
-	rows, err := q.db.Query(ctx, cVsEmailedBetween, arg.FromTime, arg.ToTime)
+	rows, err := q.db.Query(ctx, cVsEmailedBetween, arg.FromTime, arg.ToTime, arg.SenderIds)
 	if err != nil {
 		return nil, err
 	}
