@@ -7,7 +7,6 @@ import (
 	"net/url"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -92,7 +91,10 @@ func draftPatch(in api.OutlookDraftInput) map[string]any {
 }
 
 // maxDraftHTML is the longest formatted draft edited here (a long forwarded
-// thread), within the API's 1 MB request limit; the contract says the same.
+// thread), in bytes of UTF-8: saved, it must fit the API's 1 MiB request
+// with its plain text and JSON's escaping (500,000 characters of Chinese or
+// Tamil would not), so a draft opened here can always be saved. The
+// contract's 500,000 characters is the same limit for ASCII.
 const maxDraftHTML = 500000
 
 func draftView(row store.EmailOutlookMessage, remote outlookRemoteMessage, active *store.EmailOutlookSend) api.OutlookDraft {
@@ -101,7 +103,7 @@ func draftView(row store.EmailOutlookMessage, remote outlookRemoteMessage, activ
 	if strings.EqualFold(remote.Body.ContentType, "html") {
 		clean := sanitizeOutlookHTML(body)
 		body = TextFromHTML(clean)
-		if utf8.RuneCountInString(clean) <= maxDraftHTML {
+		if len(clean) <= maxDraftHTML {
 			rich = &clean
 		}
 	}

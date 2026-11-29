@@ -5,10 +5,18 @@ import { api } from "../api/client";
 import { ok, renderWithClient, sentBody } from "../test-utils";
 import { ClientShortlistPage, fetchCv, shortlistRoute, showsPdfInPage } from "./ClientShortlistPage";
 
+// What the browser said before a test played a phone or a computer.
+const pdfViewer = Object.getOwnPropertyDescriptor(navigator, "pdfViewerEnabled");
+function restorePdfViewer() {
+  if (pdfViewer) Object.defineProperty(navigator, "pdfViewerEnabled", pdfViewer);
+  else Reflect.deleteProperty(navigator, "pdfViewerEnabled");
+}
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  restorePdfViewer();
 });
 
 const TOKEN = "b".repeat(43);
@@ -116,4 +124,10 @@ describe("client shortlist page", () => {
     expect(await screen.findByTitle("CV of Candidate C-4F2K9Q")).toBeTruthy();
     expect(openTab).not.toHaveBeenCalled();
   });
+});
+
+// Last: the tests above played phones and computers; what comes next finds
+// the browser as they found it.
+it("leaves the browser's PDF viewer setting as it found it", () => {
+  expect(Object.getOwnPropertyDescriptor(navigator, "pdfViewerEnabled")).toEqual(pdfViewer);
 });
