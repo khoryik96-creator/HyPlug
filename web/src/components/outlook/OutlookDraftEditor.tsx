@@ -26,10 +26,12 @@ type Draft = Schemas["OutlookDraft"];
 type DraftInput = Schemas["OutlookDraftInput"];
 
 export const outlookScheduledKey = ["outlook", "scheduled"];
+/** How the draft window closed; a send or a schedule names the send queued (its id, under Scheduled). */
+export type DraftClose = (operation?: "send" | "schedule" | "discard", sendId?: string) => void;
 const draftKey = (id: string | null) => ["outlook", "draft", id];
 
 export function OutlookDraftEditor({ id, onClose, focusMessage = false, fresh = id === null, permissions = [], about = {} }: {
-  id: string | null; onClose: (operation?: "send" | "schedule" | "discard") => void; focusMessage?: boolean;
+  id: string | null; onClose: DraftClose; focusMessage?: boolean;
   /** Just created (a new message, reply or forward): the signature goes in. */
   fresh?: boolean;
   permissions?: Permission[];
@@ -86,7 +88,7 @@ type DraftAction = Operation | "reload" | { file: File | (() => Promise<File>) }
 function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permissions, about, dock }: {
   /** The button that docks the window on the right. */
   dock?: ReactNode;
-  opened?: Draft; onClose: (operation?: "send" | "schedule" | "discard") => void; setBusy: (pending: boolean) => void;
+  opened?: Draft; onClose: DraftClose; setBusy: (pending: boolean) => void;
   focusMessage: boolean; fresh: boolean; permissions: Permission[]; about: ComposeContext;
 }) {
   const client = useQueryClient();
@@ -126,6 +128,7 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
   const plan = draft?.schedule;
   const locked = plan?.status === "confirming" || plan?.status === "uncertain";
   const operationInFlight = useRef(false);
+  const queued = useRef<string | undefined>(undefined); // the send just queued
   const action = useMutation({
     onSettled: () => { operationInFlight.current = false; setBusy(false); },
     mutationFn: async (operation: DraftAction) => {
@@ -184,11 +187,11 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
       }
       if (operation === "send" || operation === "schedule") {
         if (!draft) setDraft(saved);
-        unwrap(await api.PUT("/v1/outlook/drafts/{messageId}/send", {
+        queued.current = unwrap(await api.PUT("/v1/outlook/drafts/{messageId}/send", {
           params: { path: { messageId: saved.messageId } },
           body: { draftVersion: saved.version, expectedVersion: saved.schedule?.version ?? 0, sendAt,
             changes: draft && Object.keys(changes).length ? changes : undefined },
-        }));
+        })).id;
       } else {
         setDraft(saved);
         setForm(formOf(saved));
@@ -205,7 +208,7 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
         void client.invalidateQueries({ queryKey: ["outlook", "attachments"] });
         setNotice(typeof operation === "object" ? `Attached ${operation.attached}` : "");
       } else {
-        onClose(operation);
+        onClose(operation, queued.current);
       }
     },
     onError: (_error, operation) => {

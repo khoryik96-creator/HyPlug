@@ -3,6 +3,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../api/client";
 import { ok, renderWithClient, sentBody } from "../test-utils";
+import { SEND_WATCH_MS } from "../components/outlook/OutlookSendNote";
 import { listLimit, OutlookMail } from "./OutlookMail";
 
 beforeAll(() => {
@@ -192,22 +193,61 @@ it("opens again where the person left it: their folder, message and open draft",
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-it("stays where the person was after sending, with a line that it went (not the Scheduled list)", async () => {
+function showDraftToSend(sends: Partial<Schemas["OutlookScheduledSend"]>[]) {
   window.location.hash = "#/outlook";
   const folders = [{ id: "omf_inbox", name: "Inbox", kind: "inbox" }, { id: "omf_drafts", name: "Drafts", kind: "drafts" }];
   const inbox = { id: "omg_in", folderId: "omf_inbox", conversation: "t1", subject: "Interview on Tuesday", sender: "nadia@example.test", receivedAt: "2026-11-18T01:00:00Z", isRead: true, isDraft: false };
   const drafted = { id: "omg_d", folderId: "omf_drafts", conversation: "t2", subject: "Shortlist for Grab", sender: "me@example.test", receivedAt: "2026-11-18T02:00:00Z", isRead: true, isDraft: true };
   const draft: Schemas["OutlookDraft"] = { messageId: "omg_d", version: "v", subject: "Shortlist for Grab", body: "Three profiles.", to: ["hr@grab.example"], cc: [], bcc: [],
     hasAttachments: false, bodyTruncated: false, schedule: null, scheduleNeedsReview: false, webUrl: null };
-  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(
+  const send = { id: "oms_1", messageId: "omg_d", version: 1, subject: "Shortlist for Grab", sendAt: "2026-11-18T03:00:00Z", updatedAt: "2026-11-18T03:00:00Z", error: null };
+  // The scheduled list as Outlook settles the send: one answer per check, the last one kept.
+  let check = 0;
+  const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(
     path === "/v1/outlook/mail" ? ok({ connected: true, enabled: true, folders, items: [inbox, drafted] })
-      : path === "/v1/outlook/drafts/{messageId}" ? ok(draft) : ok({ items: [], more: false, fields: [] }))) as never);
-  const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({ id: "oms_1", messageId: "omg_d", status: "queued" }));
+      : path === "/v1/outlook/drafts/{messageId}" ? ok(draft)
+        : path === "/v1/outlook/scheduled" ? ok({ items: [{ ...send, ...sends[Math.min(check++, sends.length - 1)] }], nextOffset: null })
+          : ok({ items: [], more: false, fields: [] }))) as never);
+  const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({ ...send, status: "scheduled" }));
   renderWithClient(<OutlookMail userId="usr_3" />);
+  return { get, put };
+}
+
+async function sendNow(put: ReturnType<typeof vi.spyOn>) {
   fireEvent.click(await screen.findByRole("button", { name: /Shortlist for Grab/ }));
   fireEvent.click(await screen.findByRole("button", { name: "Send now" }));
   await waitFor(() => { expect(put).toHaveBeenCalledTimes(1); });
-  expect(await screen.findByText("Sent.")).toBeTruthy();
-  expect(screen.getByRole("button", { name: /Interview on Tuesday/ })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Scheduled" }).getAttribute("aria-pressed")).not.toBe("true");
+}
+
+it("stays where the person was after sending, saying it is sending until Outlook confirms it went", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const { put } = showDraftToSend([{ status: "scheduled" }, { status: "confirming" }, { status: "sent" }]);
+    await sendNow(put);
+    expect(await screen.findByText(/Sending… It is under Scheduled \(the clock\) until Outlook confirms it went/)).toBeTruthy();
+    expect(screen.queryByText("Sent.")).toBeNull(); // queued is not sent
+    expect(screen.getByRole("button", { name: /Interview on Tuesday/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Scheduled" }).getAttribute("aria-pressed")).not.toBe("true");
+    await act(async () => { await vi.advanceTimersByTimeAsync(SEND_WATCH_MS); });
+    expect(screen.getByText(/Sending…/)).toBeTruthy(); // Outlook is confirming
+    await act(async () => { await vi.advanceTimersByTimeAsync(SEND_WATCH_MS); });
+    expect(await screen.findByText("Sent.")).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("says why when Outlook did not send it", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const { put } = showDraftToSend([{ status: "scheduled" }, { status: "needs_review", error: "Outlook refused the send. Open the draft and review it." }]);
+    await sendNow(put);
+    expect(await screen.findByText(/Sending…/)).toBeTruthy();
+    await act(async () => { await vi.advanceTimersByTimeAsync(SEND_WATCH_MS); });
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Not sent: Outlook refused the send. Open the draft and review it. See Scheduled (the clock).");
+    expect(screen.queryByText("Sent.")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
 });
