@@ -22,18 +22,29 @@ SELECT coalesce(sum(input_tokens), 0)::bigint AS input_tokens,
        coalesce(sum(output_tokens), 0)::bigint AS output_tokens
 FROM ai_use WHERE used_at >= @since AND feature = @feature;
 
--- Use per month (in the agency's time zone) and feature, since a time.
+-- Tokens per feature since a time (the start of the month): which
+-- features' own limits are reached.
+-- name: TokensByFeatureSince :many
+SELECT feature, coalesce(sum(input_tokens + output_tokens), 0)::bigint AS tokens
+FROM ai_use WHERE used_at >= @since
+GROUP BY feature;
+
+-- Use per month (in the agency's time zone) and feature, since a time. A
+-- failed attempt's tokens (run key attempt-..., ai.attempt_spent) count;
+-- the attempt is not a use, and is counted on its own.
 -- name: UseByMonthAndFeature :many
 SELECT to_char(used_at AT TIME ZONE @time_zone::text, 'YYYY-MM')::text AS month, feature,
-       count(*)::bigint AS uses,
+       count(*) FILTER (WHERE run_key NOT LIKE 'attempt-%')::bigint AS uses,
+       count(*) FILTER (WHERE run_key LIKE 'attempt-%')::bigint AS failed_attempts,
        coalesce(sum(input_tokens), 0)::bigint AS input_tokens,
        coalesce(sum(output_tokens), 0)::bigint AS output_tokens
 FROM ai_use WHERE used_at >= @since
 GROUP BY 1, 2;
 
--- Use per person (NULL: the system on its own) since a time.
+-- Use per person (NULL: the system on its own) since a time; failed
+-- attempts' tokens count, not as uses.
 -- name: UseByPerson :many
-SELECT user_id, count(*)::bigint AS uses,
+SELECT user_id, count(*) FILTER (WHERE run_key NOT LIKE 'attempt-%')::bigint AS uses,
        coalesce(sum(input_tokens), 0)::bigint AS input_tokens,
        coalesce(sum(output_tokens), 0)::bigint AS output_tokens
 FROM ai_use WHERE used_at >= @since

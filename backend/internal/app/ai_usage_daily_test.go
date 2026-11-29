@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -11,6 +12,29 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
+
+// From the review of 1.62.0: a feature's own limit had every feature's work
+// in progress taken off it (1,000 tokens each), so the assistant answering
+// held CV reading back. Only the feature's own work in progress counts
+// against its own limit.
+func TestAFeaturesOwnLimitIsHeldOnlyByItsOwnWork(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, bigAllowance)
+	aiConn := aiConnFor(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
+	owner, token := tenant.Users[api.RoleOwner].Token, tenant.Users[api.RoleRecruiter].Token
+	body := tokenLimit(nil, 0)
+	body["featureTokens"] = map[string]any{"cv_reading": 1500}
+	res := a.request(http.MethodPut, "/v1/ai-usage/settings", owner, body)
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+
+	for _, name := range []string{"Aina", "Bala", "Chen"} { // three answers in progress: 3,000 held
+		c := a.createCandidate(token, map[string]any{"firstName": name})
+		require.Equal(t, http.StatusAccepted, a.ask(token, map[string]any{"subjectType": "candidate", "subjectId": c.Id, "kind": "summary"}).Status)
+	}
+	_, _, payload := readCV(t, a, aiConn, token, "SITI AISYAH")
+	assert.True(t, *payload.UseAi, "CV reading's own 1,500 is untouched by the assistant's work")
+}
 
 // From the owner's post-migration report (P1): besides the month's limit, a
 // company caps the AI a day (all features together) and gives a feature its
@@ -91,6 +115,32 @@ func TestADailyLimitAndAFeaturesOwnLimit(t *testing.T) {
 	res = a.request(http.MethodGet, "/v1/ai-usage/settings", owner, nil)
 	saved = api.AiUsageSettings{}
 	res.JSON(&saved)
+	body = tokenLimit(nil, saved.Version)
+	body["dailyTokens"], body["featureTokens"] = nil, map[string]any{}
+
+	// From the review of 1.62.0: the notice across the app said only when the
+	// month's limit was reached. The status (and the bell) say when today's
+	// limit, or a feature's own, is.
+	body = tokenLimit(nil, saved.Version)
+	body["dailyTokens"], body["featureTokens"] = 1, map[string]any{"cv_reading": 1000}
+	res = a.request(http.MethodPut, "/v1/ai-usage/settings", owner, body)
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	saved = api.AiUsageSettings{}
+	res.JSON(&saved)
+	var st api.AiUsageStatus
+	res = a.request(http.MethodGet, "/v1/ai-usage/status", token, nil)
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	res.JSON(&st)
+	assert.False(t, st.Reached, "the month's limit is far off")
+	assert.True(t, st.DailyReached)
+	assert.Equal(t, []api.AiFeature{api.AiFeatureCvReading}, st.FeaturesReached)
+	assert.True(t, st.DayResetsAt.After(time.Now()) && st.DayResetsAt.Before(time.Now().Add(25*time.Hour)), "tomorrow")
+	var titles []string
+	for _, it := range a.aiLimitItems(owner) {
+		titles = append(titles, it.Title)
+	}
+	assert.Contains(t, titles, "Today's AI limit reached: AI features are paused until tomorrow")
+	assert.Contains(t, strings.Join(titles, "|"), "CV reading used its own AI limit: it is paused until")
 	body = tokenLimit(nil, saved.Version)
 	body["dailyTokens"], body["featureTokens"] = nil, map[string]any{}
 

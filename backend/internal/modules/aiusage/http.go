@@ -16,7 +16,7 @@ type HTTP struct{ svc *Service }
 func featuresToAPI(fs []FeatureUse, p Prices) []api.AiUsageFeature {
 	out := make([]api.AiUsageFeature, len(fs))
 	for i, f := range fs {
-		out[i] = api.AiUsageFeature{Feature: api.AiFeature(f.Feature), Uses: f.Uses, InputTokens: f.Spent.Input,
+		out[i] = api.AiUsageFeature{Feature: api.AiFeature(f.Feature), Uses: f.Uses, FailedAttempts: f.FailedAttempts, InputTokens: f.Spent.Input,
 			OutputTokens: f.Spent.Output, Cost: c.OrNull(Cost(p, f.Spent))}
 	}
 	return out
@@ -103,9 +103,14 @@ func (h *HTTP) GetAiUsageStatus(ctx context.Context, _ api.GetAiUsageStatusReque
 	if err != nil {
 		return nil, err
 	}
+	features := make([]api.AiFeature, len(st.FeaturesReached))
+	for i, f := range st.FeaturesReached {
+		features[i] = api.AiFeature(f)
+	}
 	return api.GetAiUsageStatus200JSONResponse(api.AiUsageStatus{
 		UsedPercent: int(st.UsedPercent), Warn: st.Warn, //nolint:gosec // capped by UsedPercent
 		Reached: st.Reached, ResetsAt: st.ResetsAt,
+		DailyReached: st.DailyReached, DayResetsAt: st.DayResetsAt, FeaturesReached: features,
 	}), nil
 }
 

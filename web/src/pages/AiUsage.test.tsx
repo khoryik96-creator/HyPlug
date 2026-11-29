@@ -21,8 +21,8 @@ const months = (latest: Schemas["AiUsageMonth"], october: Schemas["AiUsageMonth"
 const moneyUsage: Schemas["AiUsage"] = {
   month: "2026-11", uses: 612, inputTokens: 1_000_000, outputTokens: 210_442, cost: "3.8412",
   byFeature: [
-    { feature: "cv_reading", uses: 318, inputTokens: 402_100, outputTokens: 61_300, cost: "1.3700" },
-    { feature: "fit_score", uses: 164, inputTokens: 288_400, outputTokens: 40_200, cost: "0.9800" },
+    { feature: "cv_reading", uses: 318, failedAttempts: 4, inputTokens: 402_100, outputTokens: 61_300, cost: "1.3700" },
+    { feature: "fit_score", uses: 164, failedAttempts: 0, inputTokens: 288_400, outputTokens: 40_200, cost: "0.9800" },
   ],
   byPerson: [
     { userId: "usr_01jbz6w0m0k8q9x2r3s4t5v6w7", name: "Aina Rahman", uses: 400, tokens: 900_000, cost: "2.9000" },
@@ -31,7 +31,7 @@ const moneyUsage: Schemas["AiUsage"] = {
   months: months(
     { month: "2026-11", uses: 612, inputTokens: 1_000_000, outputTokens: 210_442, cost: "3.8412", byFeature: [] },
     { month: "2026-10", uses: 90, inputTokens: 500_000, outputTokens: 20_000, cost: "1234.5000",
-      byFeature: [{ feature: "interview_prep", uses: 90, inputTokens: 500_000, outputTokens: 20_000, cost: "1234.5000" }] },
+      byFeature: [{ feature: "interview_prep", uses: 90, failedAttempts: 0, inputTokens: 500_000, outputTokens: 20_000, cost: "1234.5000" }] },
   ),
   limit: { kind: "money", tokens: null, money: "10.00", currency: "USD", warnPercent: 80, usedPercent: 38, reached: false, resetsAt: "2026-11-30T16:00:00Z" },
   pricesSet: true,
@@ -76,6 +76,8 @@ describe("Settings › AI usage", () => {
     const table = screen.getByRole("table", { name: "This month by feature" });
     expect(within(table).getByText("CV reading")).toBeTruthy();
     expect(within(table).getByText("USD 1.3700")).toBeTruthy();
+    // From the review of 1.62.0: failed attempts counted as uses; they show apart.
+    expect(within(table).getByText(/\+ 4 failed/).getAttribute("title")).toContain("their tokens are counted, not as uses");
     expect(screen.getByText("Costs are worked out from the token counts and your prices; your provider's bill is the final word.")).toBeTruthy();
   });
 

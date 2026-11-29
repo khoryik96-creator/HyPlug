@@ -87,6 +87,12 @@ func (s *Service) remaining(ctx context.Context, tx pgx.Tx, tenantID, feature st
 	if err != nil {
 		return 0, err
 	}
+	var featurePending int64 // the feature's own work in progress, for its own limit
+	if kinds := kindsOfFeature(feature); len(kinds) > 0 {
+		if featurePending, err = jobqueue.PendingAIOf(ctx, tx, kinds); err != nil {
+			return 0, err
+		}
+	}
 	set, spent, err := s.month(ctx, tx, tenantID)
 	if err != nil {
 		return 0, err
@@ -108,7 +114,7 @@ func (s *Service) remaining(ctx context.Context, tx pgx.Tx, tenantID, feature st
 			return 0, err
 		}
 	}
-	return Within(Remaining(set.Limit(s.config.DefaultTokens), spent, pending), set, feature, today, featureMonth, pending), nil
+	return Within(Remaining(set.Limit(s.config.DefaultTokens), spent, pending), set, feature, today, featureMonth, pending, featurePending), nil
 }
 
 // featureMap is never nil, so it is saved as {} rather than null.
@@ -124,7 +130,42 @@ func (s *Service) status(ctx context.Context, tx pgx.Tx, tenantID string) (Statu
 	if err != nil {
 		return Status{}, err
 	}
-	return statusOf(set.Limit(s.config.DefaultTokens), spent, s.now(), s.loc()), nil
+	return s.statusWith(ctx, tx, tenantID, set, spent)
+}
+
+// statusWith is the month's status, with the daily limit and the features'
+// own limits it reached (read as the system).
+func (s *Service) statusWith(ctx context.Context, tx pgx.Tx, tenantID string, set Settings, spent Spent) (Status, error) {
+	now, loc := s.now(), s.loc()
+	st := statusOf(set.Limit(s.config.DefaultTokens), spent, now, loc)
+	st.DayResetsAt, st.FeaturesReached = DayStart(now, loc).AddDate(0, 0, 1), []string{}
+	if set.Daily == nil && len(set.PerFeature) == 0 {
+		return st, nil
+	}
+	err := database.AsSystem(ctx, tx, tenantID, func() error {
+		q := store.New(tx)
+		if set.Daily != nil {
+			today, err := q.UseSince(ctx, DayStart(now, loc))
+			if err != nil {
+				return err
+			}
+			st.DailyReached = today.InputTokens+today.OutputTokens >= *set.Daily
+		}
+		if len(set.PerFeature) == 0 {
+			return nil
+		}
+		rows, err := q.TokensByFeatureSince(ctx, MonthStart(now, loc))
+		if err != nil {
+			return err
+		}
+		used := map[string]int64{}
+		for _, r := range rows {
+			used[r.Feature] = r.Tokens
+		}
+		st.FeaturesReached = FeaturesReached(set.PerFeature, used)
+		return nil
+	})
+	return st, err
 }
 
 func statusOf(l Limit, spent Spent, now time.Time, loc *time.Location) Status {

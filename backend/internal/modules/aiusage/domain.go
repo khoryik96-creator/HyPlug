@@ -38,6 +38,18 @@ var Features = []string{
 	FeatureJDBlind, FeatureJDReading, FeatureIndustryPick, FeatureInterviewPrep, FeatureProviderCheck,
 }
 
+// featureLabels are the features as people call them (as Settings › AI
+// usage shows them).
+var featureLabels = map[string]string{
+	FeatureAssistant: "The AI assistant", FeatureAssistantEmail: "AI email writing", FeatureFitScore: "Fit scores",
+	FeatureTalentSearch: "AI candidate search", FeatureCVReading: "CV reading", FeatureCVStudio: "Formatted CVs",
+	FeatureJDBlind: "Blind job ads", FeatureJDReading: "Job description reading", FeatureIndustryPick: "Industry picks",
+	FeatureInterviewPrep: "Interview prep", FeatureProviderCheck: "AI provider checks",
+}
+
+// FeatureLabel is a feature as people call it ("" for none).
+func FeatureLabel(f string) string { return featureLabels[f] }
+
 // IsFeature says whether f is a known feature.
 func IsFeature(f string) bool { return slices.Contains(Features, f) }
 
@@ -357,15 +369,17 @@ func (s Settings) Limit(serverDefault int64) Limit {
 // MonthRow is what one feature used in one month (from the ledger).
 type MonthRow struct {
 	Month, Feature string
-	Uses           int64
+	Uses           int64 // results the AI gave
+	FailedAttempts int64 // attempts that failed after the AI answered: tokens counted, not uses
 	Spent          Spent
 }
 
 // FeatureUse is what one feature used.
 type FeatureUse struct {
-	Feature string
-	Uses    int64
-	Spent   Spent
+	Feature        string
+	Uses           int64
+	FailedAttempts int64
+	Spent          Spent
 }
 
 // MonthUse is what a month used, in all and per feature (most tokens first).
@@ -394,7 +408,7 @@ func MonthsOf(keys []string, rows []MonthRow) []MonthUse {
 		m.Uses += r.Uses
 		m.Spent.Input += r.Spent.Input
 		m.Spent.Output += r.Spent.Output
-		m.Features = append(m.Features, FeatureUse{Feature: r.Feature, Uses: r.Uses, Spent: r.Spent})
+		m.Features = append(m.Features, FeatureUse{Feature: r.Feature, Uses: r.Uses, FailedAttempts: r.FailedAttempts, Spent: r.Spent})
 	}
 	for i := range out {
 		slices.SortFunc(out[i].Features, func(a, b FeatureUse) int {

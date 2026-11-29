@@ -7,8 +7,9 @@ import { ok, renderWithClient } from "../test-utils";
 import { AiLimitNotice, aiUsageStatusKey, resetDay } from "./AiLimitNotice";
 
 // The agency's 1 Dec (Kuala Lumpur, 8 hours ahead of UTC).
-const reached: Schemas["AiUsageStatus"] = { usedPercent: 103, warn: false, reached: true, resetsAt: "2026-11-30T16:00:00Z" };
-const warned: Schemas["AiUsageStatus"] = { usedPercent: 85, warn: true, reached: false, resetsAt: "2026-11-30T16:00:00Z" };
+const notReached = { dailyReached: false, dayResetsAt: "2026-11-29T16:00:00Z", featuresReached: [] };
+const reached: Schemas["AiUsageStatus"] = { usedPercent: 103, warn: false, reached: true, resetsAt: "2026-11-30T16:00:00Z", ...notReached };
+const warned: Schemas["AiUsageStatus"] = { usedPercent: 85, warn: true, reached: false, resetsAt: "2026-11-30T16:00:00Z", ...notReached };
 
 /**
  * Shows once the status has loaded (it renders with the notice), so a test
@@ -69,6 +70,27 @@ describe("the notice when the company's AI limit is reached", () => {
     get.mockResolvedValue(ok({ ...reached, resetsAt: "2026-12-31T16:00:00Z" }));
     renderWithClient(<AiLimitNotice permissions={[]} />);
     expect((await screen.findByRole("alert")).textContent, "next month's limit reached").toContain("paused until 1 Jan");
+  });
+
+  // From the review of 1.62.0: the notice ignored today's limit and the
+  // features' own, so AI features stopped without a word.
+  it("says when today's limit or a feature's own limit is reached, and which", async () => {
+    const get = vi.spyOn(api, "GET").mockResolvedValue(ok({ ...warned, warn: false, dailyReached: true }));
+    renderWithClient(<AiLimitNotice permissions={[]} />);
+    expect((await screen.findByRole("alert")).textContent).toContain("Today's AI limit is reached: AI features are paused until tomorrow.");
+    cleanup();
+
+    get.mockResolvedValue(ok({ ...warned, featuresReached: ["cv_reading", "fit_score"] }));
+    renderWithClient(<AiLimitNotice permissions={[]} />);
+    const notice = await screen.findByRole("alert");
+    expect(notice.textContent).toContain("CV reading and Fit scores have used their own AI limit for this month: they are paused until 1 Dec.");
+    expect(notice.textContent).toContain("The other AI features carry on.");
+    fireEvent.click(screen.getByRole("button", { name: "Close the AI limit notice" }));
+    cleanup();
+
+    get.mockResolvedValue(ok({ ...warned, featuresReached: ["cv_reading", "fit_score", "assistant"] }));
+    renderWithClient(<AiLimitNotice permissions={[]} />);
+    expect((await screen.findByRole("alert")).textContent, "another limit reached: shown again").toContain("AI assistant");
   });
 
   it("names the first of the month whatever the agency's zone", () => {

@@ -18,7 +18,14 @@ export function FeatureTable({ rows, currency, label }: { rows: FeatureUse[]; cu
           {rows.map((r) => (
             <tr key={r.feature}>
               <td>{FEATURE[r.feature]}</td>
-              <td className="num">{allTokens(r.uses)}</td>
+              <td className="num">
+                {allTokens(r.uses)}
+                {r.failedAttempts > 0 && (
+                  <span className="muted small" title="Attempts that failed after the AI answered: their tokens are counted, not as uses">
+                    {" "}+ {allTokens(r.failedAttempts)} failed
+                  </span>
+                )}
+              </td>
               <td className="num">{allTokens(r.inputTokens)}</td>
               <td className="num">{allTokens(r.outputTokens)}</td>
               <td className="num">{costText(r.cost, currency)}</td>
