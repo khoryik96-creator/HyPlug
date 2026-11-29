@@ -19,12 +19,12 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/httpserver"
 	"github.com/stretchr/testify/require"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/app"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/config"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/httpserver"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/mail"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/mailcheck"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
