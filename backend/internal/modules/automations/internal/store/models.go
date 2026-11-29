@@ -801,6 +801,20 @@ type CvTemplate struct {
 	CreatedAt  time.Time
 }
 
+type Dictation struct {
+	ID         string
+	TenantID   string
+	CreatedBy  string
+	Status     string
+	Language   string
+	StorageKey *string
+	Text       *string
+	Error      *string
+	Seconds    *float64
+	CreatedAt  time.Time
+	FinishedAt *time.Time
+}
+
 type Document struct {
 	ID                 string
 	TenantID           string

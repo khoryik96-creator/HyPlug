@@ -147,6 +147,10 @@ x-error-codes:
     module: cvformats
     status: 422
     description: A blind CV would still show something that identifies the candidate (usually text in the template itself); nothing was saved. The message says what kind of detail.
+  DICTATION_TOO_LONG:
+    module: dictations
+    status: 400
+    description: 'The recording is longer than dictation reads at once (`details.maxSeconds`): stop and start again for the next part.'
   DOCUMENT_DUPLICATE:
     module: documents
     status: 409
@@ -3457,6 +3461,58 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/StudioCvOff'}
+  /v1/dictations:
+    post:
+      operationId: createDictation
+      tags: ["dictations"]
+      summary: Send a recording to be read into text
+      description: >
+        Returns at once with status `reading`; ask for the dictation until it is `done` (its text) or `failed` (why). WebM or Ogg (Opus), MP4/M4A, WAV, MP3 or FLAC, at most 10 MB.
+
+      x-permission: dictations:create
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                language: {$ref: '#/components/schemas/DictationLanguage'}
+      responses:
+        '202':
+          description: Accepted (being read)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Dictation'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
+  /v1/dictations/{dictationId}:
+    get:
+      operationId: getDictation
+      tags: ["dictations"]
+      summary: One of your dictations, with its text once read
+      x-permission: dictations:create
+      parameters:
+        - name: dictationId
+          in: path
+          required: true
+          schema: {$ref: '#/components/schemas/DictationId'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Dictation'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /v1/candidates/{candidateId}/documents:
     parameters:
       - $ref: '#/components/parameters/CandidateIdPath'
@@ -10132,6 +10188,7 @@ components:
         - contacts:update
         - cvformats.templates:manage
         - cvformats:create
+        - dictations:create
         - documents:create
         - documents:delete
         - documents:read
@@ -10226,6 +10283,7 @@ components:
         - CONTACT_DUPLICATE_EMAIL
         - CONTACT_LINKEDIN_CHECK_CLOSED
         - CV_NOT_BLIND
+        - DICTATION_TOO_LONG
         - DOCUMENT_DUPLICATE
         - DOCUMENT_HAS_NO_TEXT
         - DOCUMENT_LIMIT
@@ -10327,6 +10385,8 @@ components:
         - contact.read_linkedin
         - cv.format_studio
         - cv.studio_formatted
+        - dictation.transcribe
+        - dictation.transcribed
         - document.cv_parsed
         - document.extract_text
         - document.parse_cv
@@ -13900,6 +13960,72 @@ components:
       properties:
         documentId: {$ref: '#/components/schemas/DocumentId'}
         fileName: {type: string}
+    DictationId:
+      type: string
+      pattern: '^dic_[0-9a-hjkmnp-tv-z]{26}$'
+    DictationLanguage:
+      type: string
+      description: The language spoken (English unless chosen; told to the model, so a strong accent is not taken for another language).
+      enum: [en, ms, zh]
+      default: en
+    DictationStatus:
+      type: string
+      enum: [reading, done, failed]
+    Dictation:
+      type: object
+      required: [id, status, language, text, error, seconds, createdAt]
+      properties:
+        id: {$ref: '#/components/schemas/DictationId'}
+        status: {$ref: '#/components/schemas/DictationStatus'}
+        language: {$ref: '#/components/schemas/DictationLanguage'}
+        text:
+          type: string
+          nullable: true
+          description: What was said (done only).
+        error:
+          type: string
+          nullable: true
+          description: Why it could not be read (failed only).
+        seconds:
+          type: number
+          nullable: true
+          description: How long the recording was (done only).
+        createdAt: {type: string, format: date-time}
+    DictationTranscribeJob:
+      type: object
+      additionalProperties: false
+      required: [dictationId, downloadUrl, contentType, language, hints, maxSeconds]
+      properties:
+        dictationId: {$ref: '#/components/schemas/DictationId'}
+        downloadUrl:
+          type: string
+          description: Short-lived signed URL to download the recording from.
+        contentType: {type: string}
+        language: {$ref: '#/components/schemas/DictationLanguage'}
+        hints:
+          type: string
+          maxLength: 600
+          description: Words the speech model should expect (recruiting terms), so it spells them right.
+        maxSeconds:
+          type: integer
+          description: The longest recording read; longer ones fail with a message.
+    DictationTranscribedJob:
+      type: object
+      additionalProperties: false
+      required: [dictationId, text, error, seconds]
+      properties:
+        dictationId: {$ref: '#/components/schemas/DictationId'}
+        text:
+          type: string
+          nullable: true
+          maxLength: 20000
+        error:
+          type: string
+          nullable: true
+          maxLength: 500
+        seconds:
+          type: number
+          nullable: true
     DocumentMatchRequest:
       type: object
       additionalProperties: false
@@ -20283,6 +20409,11 @@ x-permissions:
     description: Make formatted CVs.
     sensitive: false
     roles: [owner, admin, recruiter, sourcer]
+  dictations:create:
+    module: dictations
+    description: 'Speak instead of typing (notes and emails): the recording is read on the company''s own server and then deleted.'
+    sensitive: false
+    roles: [owner, admin, recruiter, sourcer, hiring_manager]
   documents:create:
     module: documents
     description: Upload candidate documents.
@@ -20781,6 +20912,18 @@ x-jobs:
     payload: CvStudioFormattedJob
     priority: high
     description: Save a CV Studio formatted CV with the candidate's documents, or why it failed (Go worker).
+  dictation.transcribe:
+    module: dictations
+    queue: ai
+    payload: DictationTranscribeJob
+    priority: high
+    description: Read a recording into text with the speech model on the server (Python AI worker, its own slot so nobody waits behind a long AI job).
+  dictation.transcribed:
+    module: dictations
+    queue: core
+    payload: DictationTranscribedJob
+    priority: high
+    description: Keep the text read from a recording for the person who spoke, and delete the recording (Go worker).
   document.cv_parsed:
     module: documents
     queue: core
@@ -21012,6 +21155,8 @@ x-modules:
     description: People at companies, each with a checked email address.
   - name: cvformats
     description: 'Formatted CVs: the candidate''s profile, work history and education filled into a Word template (the built-in standard one, or the company''s own), with contact details hidden unless asked and salary only when asked by someone who may see it. Or CV Studio''s way: one of the candidate''s own CVs read by the AI and laid out by CV Studio''s rules and renderer (studio CVs). The result is saved as the candidate''s formatted CV (and compared with the original like any formatted CV).'
+  - name: dictations
+    description: 'Dictation: a person speaks instead of typing (a screening or reference call''s notes, an email) and gets the text back to edit. The recording is read by a speech model on the company''s own server (Whisper, in the Python AI worker), never sent to an AI provider, and deleted as soon as it is read. The text is kept only briefly (an hour), for the person who spoke to fetch; it goes wherever they put it.'
   - name: documents
     description: 'Files attached to candidates: JobStreet/LinkedIn CVs, the original CV and formatted CVs. Uploading a CV queues text extraction in the Python AI worker.'
   - name: emails

@@ -1,0 +1,82 @@
+package dictations
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+)
+
+// HTTP implements the dictations operations of the contract.
+type HTTP struct{ svc *Service }
+
+// CreateDictation handles POST /v1/dictations.
+func (h *HTTP) CreateDictation(ctx context.Context, r api.CreateDictationRequestObject) (api.CreateDictationResponseObject, error) {
+	var data []byte
+	var language string
+	var bad apperr.FieldErrors
+	for {
+		part, err := r.Body.NextPart()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, readError(err)
+		}
+		switch part.FormName() {
+		case "file":
+			data, err = io.ReadAll(io.LimitReader(part, MaxBytes+1))
+			if err != nil {
+				return nil, readError(err)
+			}
+			if len(data) > MaxBytes {
+				return nil, apperr.New(api.ErrorCodePAYLOADTOOLARGE, fmt.Sprintf("A recording can be at most %d MB: stop and start again for the next part.", MaxBytes>>20))
+			}
+		case "language":
+			b, err := io.ReadAll(io.LimitReader(part, 16))
+			if err != nil {
+				return nil, readError(err)
+			}
+			language = string(b)
+		default:
+			bad.Add(part.FormName(), "unexpected field; send the file and, if not English, the language")
+		}
+	}
+	if len(data) == 0 {
+		bad.Add("file", "is required and must not be empty")
+	}
+	if err := bad.Err(); err != nil {
+		return nil, err
+	}
+	d, err := h.svc.Create(ctx, authz.MustFromContext(ctx), data, language)
+	if err != nil {
+		return nil, err
+	}
+	return api.CreateDictation202JSONResponse(d), nil
+}
+
+// GetDictation handles GET /v1/dictations/{dictationId}.
+func (h *HTTP) GetDictation(ctx context.Context, r api.GetDictationRequestObject) (api.GetDictationResponseObject, error) {
+	d, err := h.svc.Get(ctx, authz.MustFromContext(ctx), r.DictationId)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetDictation200JSONResponse(d), nil
+}
+
+func readError(err error) error {
+	if _, ok := apperr.As(err); ok {
+		return err
+	}
+	// Too-large bodies surface as *http.MaxBytesError, which WriteError maps
+	// to 413; anything else is a malformed multipart body.
+	if strings.Contains(err.Error(), "request body too large") {
+		return err
+	}
+	return apperr.Validation(apperr.FieldErrors{{Field: "body", Message: "is not a valid multipart/form-data upload"}})
+}

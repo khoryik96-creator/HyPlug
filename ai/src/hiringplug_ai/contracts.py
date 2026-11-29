@@ -59,6 +59,7 @@ class Permission(StrEnum):
     contacts_update = "contacts:update"
     cvformats_templates_manage = "cvformats.templates:manage"
     cvformats_create = "cvformats:create"
+    dictations_create = "dictations:create"
     documents_create = "documents:create"
     documents_delete = "documents:delete"
     documents_read = "documents:read"
@@ -153,6 +154,7 @@ class ErrorCode(StrEnum):
     CONTACT_DUPLICATE_EMAIL = "CONTACT_DUPLICATE_EMAIL"
     CONTACT_LINKEDIN_CHECK_CLOSED = "CONTACT_LINKEDIN_CHECK_CLOSED"
     CV_NOT_BLIND = "CV_NOT_BLIND"
+    DICTATION_TOO_LONG = "DICTATION_TOO_LONG"
     DOCUMENT_DUPLICATE = "DOCUMENT_DUPLICATE"
     DOCUMENT_HAS_NO_TEXT = "DOCUMENT_HAS_NO_TEXT"
     DOCUMENT_LIMIT = "DOCUMENT_LIMIT"
@@ -254,6 +256,8 @@ class JobKind(StrEnum):
     contact_read_linkedin = "contact.read_linkedin"
     cv_format_studio = "cv.format_studio"
     cv_studio_formatted = "cv.studio_formatted"
+    dictation_transcribe = "dictation.transcribe"
+    dictation_transcribed = "dictation.transcribed"
     document_cv_parsed = "document.cv_parsed"
     document_extract_text = "document.extract_text"
     document_parse_cv = "document.parse_cv"
@@ -3013,6 +3017,62 @@ class CvStudioFormattedJob(BaseModel):
     model: Annotated[str | None, Field(...)]
     inputTokens: Annotated[int, Field(ge=0)]
     outputTokens: Annotated[int, Field(ge=0)]
+
+
+class DictationId(RootModel[str]):
+    root: Annotated[str, Field(pattern="^dic_[0-9a-hjkmnp-tv-z]{26}$")]
+
+
+class DictationLanguage(StrEnum):
+    en = "en"
+    ms = "ms"
+    zh = "zh"
+
+
+class DictationStatus(StrEnum):
+    reading = "reading"
+    done = "done"
+    failed = "failed"
+
+
+class Dictation(BaseModel):
+    id: DictationId
+    status: DictationStatus
+    language: DictationLanguage
+    text: Annotated[str | None, Field(description="What was said (done only).")]
+    error: Annotated[str | None, Field(description="Why it could not be read (failed only).")]
+    seconds: Annotated[float | None, Field(description="How long the recording was (done only).")]
+    createdAt: AwareDatetime
+
+
+class DictationTranscribeJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    dictationId: DictationId
+    downloadUrl: Annotated[str, Field(description="Short-lived signed URL to download the recording from.")]
+    contentType: str
+    language: DictationLanguage
+    hints: Annotated[
+        str,
+        Field(
+            description="Words the speech model should expect (recruiting terms), so it spells them right.",
+            max_length=600,
+        ),
+    ]
+    maxSeconds: Annotated[
+        int, Field(description="The longest recording read; longer ones fail with a message.")
+    ]
+
+
+class DictationTranscribedJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    dictationId: DictationId
+    text: Annotated[str | None, Field(max_length=20000)]
+    error: Annotated[str | None, Field(max_length=500)]
+    seconds: Annotated[float | None, Field(...)]
 
 
 class File(BaseModel):

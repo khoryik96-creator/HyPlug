@@ -28,6 +28,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/companies"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/contacts"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/cvformats"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/dictations"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/documents"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/emails"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/folders"
@@ -95,6 +96,7 @@ type Modules struct {
 	Notifications *notifications.Module
 	Shortlists    *shortlists.Module
 	AuditLog      *auditlog.Module
+	Dictations    *dictations.Module
 	// scaffold:fields
 }
 
@@ -257,6 +259,7 @@ func NewModules(d Deps) *Modules {
 	m.Shortlists = newShortlists(d, m)
 	m.AuditLog = newAuditLog(d, m)
 	recordSalaryViews(m) // every module that shows a salary counts it there
+	m.Dictations = dictations.New(d.Pool, d.Files)
 	// scaffold:constructors
 	// A merged duplicate's CVs, jobs, notes, emails, consent, requests and salary views follow it.
 	m.Candidates.MoveRecordsWith(m.Industries, m.Documents, m.Pipeline, m.Notes, m.Emails, m.Privacy, m.Scheduling, m.Cvformats, m.Intake, m.Folders, m.Claims, m.Shortlists, m.AuditLog)
@@ -320,6 +323,7 @@ type (
 	notificationsHTTP = notifications.HTTP
 	shortlistsHTTP    = shortlists.HTTP
 	auditlogHTTP      = auditlog.HTTP
+	dictationsHTTP    = dictations.HTTP
 	// scaffold:aliases
 )
 
@@ -364,6 +368,7 @@ type Server struct {
 	*notificationsHTTP
 	*shortlistsHTTP
 	*auditlogHTTP
+	*dictationsHTTP
 	// scaffold:embeds
 }
 
@@ -409,6 +414,7 @@ func (m *Modules) Server() *Server {
 		notificationsHTTP: m.Notifications.HTTP,
 		shortlistsHTTP:    m.Shortlists.HTTP,
 		auditlogHTTP:      m.AuditLog.HTTP,
+		dictationsHTTP:    m.Dictations.HTTP,
 		// scaffold:server-fields
 	}
 }
@@ -428,7 +434,7 @@ func (m *Modules) OutsideJobHandlers() jobqueue.OutsideHandlers {
 func (m *Modules) DeadJobHandlers() jobqueue.Handlers {
 	all := jobqueue.Handlers{}
 	for _, handlers := range []jobqueue.Handlers{
-		m.Emails.DeadJobHandlers(), m.Claims.DeadJobHandlers(), m.Documents.DeadJobHandlers(),
+		m.Emails.DeadJobHandlers(), m.Claims.DeadJobHandlers(), m.Documents.DeadJobHandlers(), m.Dictations.DeadJobHandlers(),
 		m.Integrations.DeadJobHandlers(), m.Calendars.DeadJobHandlers(), m.Placements.DeadJobHandlers(),
 		m.Automations.DeadJobHandlers(), m.Notifications.DeadJobHandlers(), m.Contacts.DeadJobHandlers(),
 		m.Leads.DeadJobHandlers(),
@@ -443,6 +449,7 @@ func (m *Modules) JobHandlers() (jobqueue.Handlers, error) {
 	all := jobqueue.Handlers{}
 	for _, handlers := range []jobqueue.Handlers{
 		m.Documents.JobHandlers(),
+		m.Dictations.JobHandlers(),
 		m.Cvformats.JobHandlers(),
 		m.Jobs.JobHandlers(),
 		m.Emails.JobHandlers(),

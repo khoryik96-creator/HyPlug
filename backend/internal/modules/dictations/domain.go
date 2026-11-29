@@ -1,0 +1,78 @@
+package dictations
+
+import (
+	"bytes"
+	"strings"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+)
+
+const (
+	// MaxBytes is the largest recording read: about 40 minutes of speech as
+	// a browser records it (Opus), far more than MaxSeconds.
+	MaxBytes = 10 << 20
+	// MaxSeconds is the longest recording read at once.
+	MaxSeconds = 600
+	// maxText is the most text kept from one recording.
+	maxText = 20000
+)
+
+// Hints are words the speech model should expect in a recruiter's notes, so
+// it spells them as recruiters write them (never names or figures).
+const Hints = "Recruitment notes: candidate, client, hiring manager, notice period, current salary, " +
+	"expected salary, RM, per month, bonus, AWS, allowance, reason for leaving, reference check, " +
+	"interview, offer, KPI, headcount, SAP FICO, DevSecOps, Kubernetes, MFRS, ACCA, CPA, " +
+	"Kuala Lumpur, Petaling Jaya, Penang, Johor Bahru, Singapore."
+
+// AudioKind is the kind of recording data holds, by its first bytes (what
+// browsers and phones record: WebM or Ogg with Opus, MP4/M4A, WAV, MP3,
+// FLAC), or "" when it is none of them.
+func AudioKind(data []byte) string {
+	switch {
+	case bytes.HasPrefix(data, []byte{0x1A, 0x45, 0xDF, 0xA3}):
+		return "audio/webm"
+	case bytes.HasPrefix(data, []byte("OggS")):
+		return "audio/ogg"
+	case len(data) > 12 && bytes.Equal(data[4:8], []byte("ftyp")):
+		return "audio/mp4"
+	case len(data) > 12 && bytes.Equal(data[:4], []byte("RIFF")) && bytes.Equal(data[8:12], []byte("WAVE")):
+		return "audio/wav"
+	case bytes.HasPrefix(data, []byte("fLaC")):
+		return "audio/flac"
+	case bytes.HasPrefix(data, []byte("ID3")),
+		len(data) > 2 && data[0] == 0xFF && data[1]&0xE0 == 0xE0: // an MP3 frame
+		return "audio/mpeg"
+	}
+	return ""
+}
+
+// Language is the language a recording is read in: English unless one of
+// the others was chosen.
+func Language(s string) (api.DictationLanguage, bool) {
+	switch l := api.DictationLanguage(strings.ToLower(strings.TrimSpace(s))); l {
+	case "":
+		return api.DictationLanguageEn, true
+	case api.DictationLanguageEn, api.DictationLanguageMs, api.DictationLanguageZh:
+		return l, true
+	}
+	return "", false
+}
+
+// Tidy is the text kept from a reading: trimmed, at most maxText characters
+// (cut at a word), nil when nothing was said.
+func Tidy(text *string) *string {
+	if text == nil {
+		return nil
+	}
+	t := strings.TrimSpace(*text)
+	if t == "" {
+		return nil
+	}
+	if r := []rune(t); len(r) > maxText {
+		t = string(r[:maxText])
+		if i := strings.LastIndexAny(t, " \n"); i > maxText/2 {
+			t = t[:i]
+		}
+	}
+	return &t
+}

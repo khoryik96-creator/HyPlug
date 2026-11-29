@@ -1,0 +1,154 @@
+# Module contract: dictations (speech to text for notes and emails).
+# See contracts/README.md for the format.
+x-module:
+  name: dictations
+  description: >
+    Dictation: a person speaks instead of typing (a screening or reference
+    call's notes, an email) and gets the text back to edit. The recording is
+    read by a speech model on the company's own server (Whisper, in the
+    Python AI worker), never sent to an AI provider, and deleted as soon as
+    it is read. The text is kept only briefly (an hour), for the person who
+    spoke to fetch; it goes wherever they put it.
+  permissions:
+    dictations:create:
+      description: "Speak instead of typing (notes and emails): the recording is read on the company's own server and then deleted."
+      roles: [owner, admin, recruiter, sourcer, hiring_manager]
+  errorCodes:
+    DICTATION_TOO_LONG:
+      status: 400
+      description: "The recording is longer than dictation reads at once (`details.maxSeconds`): stop and start again for the next part."
+  jobs:
+    dictation.transcribe:
+      queue: ai
+      payload: DictationTranscribeJob
+      priority: high
+      description: Read a recording into text with the speech model on the server (Python AI worker, its own slot so nobody waits behind a long AI job).
+    dictation.transcribed:
+      queue: core
+      payload: DictationTranscribedJob
+      priority: high
+      description: Keep the text read from a recording for the person who spoke, and delete the recording (Go worker).
+
+paths:
+  /v1/dictations:
+    post:
+      operationId: createDictation
+      tags: ["dictations"]
+      summary: Send a recording to be read into text
+      description: >
+        Returns at once with status `reading`; ask for the dictation until it
+        is `done` (its text) or `failed` (why). WebM or Ogg (Opus), MP4/M4A,
+        WAV, MP3 or FLAC, at most 10 MB.
+      x-permission: dictations:create
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                language: { $ref: '#/components/schemas/DictationLanguage' }
+      responses:
+        '202':
+          description: Accepted (being read)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dictation' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+  /v1/dictations/{dictationId}:
+    get:
+      operationId: getDictation
+      tags: ["dictations"]
+      summary: One of your dictations, with its text once read
+      x-permission: dictations:create
+      parameters:
+        - name: dictationId
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/DictationId' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dictation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  schemas:
+    DictationId:
+      type: string
+      pattern: '^dic_[0-9a-hjkmnp-tv-z]{26}$'
+    DictationLanguage:
+      type: string
+      description: The language spoken (English unless chosen; told to the model, so a strong accent is not taken for another language).
+      enum: [en, ms, zh]
+      default: en
+    DictationStatus:
+      type: string
+      enum: [reading, done, failed]
+    Dictation:
+      type: object
+      required: [id, status, language, text, error, seconds, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/DictationId' }
+        status: { $ref: '#/components/schemas/DictationStatus' }
+        language: { $ref: '#/components/schemas/DictationLanguage' }
+        text:
+          type: string
+          nullable: true
+          description: What was said (done only).
+        error:
+          type: string
+          nullable: true
+          description: Why it could not be read (failed only).
+        seconds:
+          type: number
+          nullable: true
+          description: How long the recording was (done only).
+        createdAt: { type: string, format: date-time }
+    DictationTranscribeJob:
+      type: object
+      additionalProperties: false
+      required: [dictationId, downloadUrl, contentType, language, hints, maxSeconds]
+      properties:
+        dictationId: { $ref: '#/components/schemas/DictationId' }
+        downloadUrl:
+          type: string
+          description: Short-lived signed URL to download the recording from.
+        contentType: { type: string }
+        language: { $ref: '#/components/schemas/DictationLanguage' }
+        hints:
+          type: string
+          maxLength: 600
+          description: Words the speech model should expect (recruiting terms), so it spells them right.
+        maxSeconds:
+          type: integer
+          description: The longest recording read; longer ones fail with a message.
+    DictationTranscribedJob:
+      type: object
+      additionalProperties: false
+      required: [dictationId, text, error, seconds]
+      properties:
+        dictationId: { $ref: '#/components/schemas/DictationId' }
+        text:
+          type: string
+          nullable: true
+          maxLength: 20000
+        error:
+          type: string
+          nullable: true
+          maxLength: 500
+        seconds:
+          type: number
+          nullable: true

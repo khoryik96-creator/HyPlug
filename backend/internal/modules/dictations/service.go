@@ -1,0 +1,141 @@
+package dictations
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/dictations/internal/store"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/blob"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
+)
+
+// recordingLinkTTL is how long the speech model may fetch a recording.
+const recordingLinkTTL = time.Hour
+
+// Service holds the dictations use cases.
+type Service struct {
+	pool  *pgxpool.Pool
+	files *blob.Store
+	now   func() time.Time
+}
+
+// Create keeps a recording until it is read and queues reading it; the
+// dictation and its job are committed together. Dictations over an hour old
+// (the company's) are deleted on the way, recordings included.
+func (s *Service) Create(ctx context.Context, p authz.Principal, data []byte, language string) (api.Dictation, error) {
+	lang, ok := Language(language)
+	if !ok {
+		return api.Dictation{}, apperr.Validation(apperr.FieldErrors{{Field: "language", Message: "must be en, ms or zh"}})
+	}
+	kind := AudioKind(data)
+	if kind == "" {
+		return api.Dictation{}, apperr.New(api.ErrorCodeUNSUPPORTEDMEDIATYPE, "Send a recording: WebM or Ogg (Opus), MP4/M4A, WAV, MP3 or FLAC.")
+	}
+	var out api.Dictation
+	var stored string
+	var old []string
+	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		var err error
+		if old, err = s.forgetOld(ctx, q); err != nil {
+			return err
+		}
+		key := p.TenantID + "/dictation_" + strings.ToLower(rand.Text()) // file names are lower case
+		if err := s.files.Put(key, data); err != nil {
+			return err
+		}
+		stored = key
+		row, err := q.InsertDictation(ctx, store.InsertDictationParams{Language: string(lang), StorageKey: &key})
+		if err != nil {
+			return err
+		}
+		if _, err := jobqueue.Enqueue(ctx, tx, p.TenantID, api.JobKindDictationTranscribe, api.DictationTranscribeJob{
+			DictationId: row.ID, DownloadUrl: s.files.SignedURL(key, recordingLinkTTL), ContentType: kind,
+			Language: lang, Hints: Hints, MaxSeconds: MaxSeconds,
+		}); err != nil {
+			return err
+		}
+		// Who dictated and when; never what was said.
+		if err := audit.Record(ctx, tx, audit.Entry{Action: "dictation.created", EntityType: "dictation", EntityID: row.ID,
+			Changes: map[string]any{"language": string(lang), "bytes": len(data)}}); err != nil {
+			return err
+		}
+		out = toAPI(row)
+		return nil
+	})
+	if err != nil {
+		if stored != "" {
+			err = errors.Join(err, s.files.Delete(stored)) // rolled back: nothing refers to it
+		}
+		return out, err
+	}
+	for _, key := range old {
+		_ = s.files.Delete(key) // gone from the database: a recording left over is only space
+	}
+	return out, nil
+}
+
+// forgetOld deletes the company's dictations over an hour old, returning
+// the recordings still kept for them (to delete once committed).
+func (s *Service) forgetOld(ctx context.Context, q *store.Queries) ([]string, error) {
+	rows, err := q.OldDictations(ctx)
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	ids := make([]string, len(rows))
+	var keys []string
+	for i, r := range rows {
+		ids[i] = r.ID
+		if r.StorageKey != nil {
+			keys = append(keys, *r.StorageKey)
+		}
+	}
+	return keys, q.DeleteDictations(ctx, ids)
+}
+
+// Get returns one of the person's own dictations.
+func (s *Service) Get(ctx context.Context, p authz.Principal, id string) (api.Dictation, error) {
+	var out api.Dictation
+	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		row, err := store.New(tx).MyDictation(ctx, id)
+		if database.IsNoRows(err) {
+			return apperr.NotFound("dictation")
+		}
+		if err != nil {
+			return err
+		}
+		out = toAPI(row)
+		return nil
+	})
+	return out, err
+}
+
+func toAPI(r store.Dictation) api.Dictation {
+	out := api.Dictation{
+		Id: r.ID, Status: api.DictationStatus(r.Status), Language: api.DictationLanguage(r.Language), CreatedAt: r.CreatedAt,
+	}
+	out.Text.SetNull()
+	out.Error.SetNull()
+	out.Seconds.SetNull()
+	if r.Text != nil {
+		out.Text.Set(*r.Text)
+	}
+	if r.Error != nil {
+		out.Error.Set(*r.Error)
+	}
+	if r.Seconds != nil {
+		out.Seconds.Set(float32(*r.Seconds))
+	}
+	return out
+}
