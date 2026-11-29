@@ -19,7 +19,7 @@ export function RecordCallPanel({ onStart, starting }: { onStart: () => void; st
         <li>Google Meet, or any call in a browser tab: <b>that tab</b>, with <b>Also share tab audio</b></li>
         <li>WhatsApp, Teams or Zoom apps (Windows): <b>Entire screen</b>, with <b>Share system audio</b></li>
       </ul>
-      <button type="button" className="record-call-start" disabled={starting} onClick={onStart}>
+      <button type="button" className="primary record-call-start" disabled={starting} onClick={onStart}>
         <RecordIcon /> {starting ? "Starting…" : "Start recording"}
       </button>
       <span className="muted small">Read on our own server; the sound is deleted once written.</span>
