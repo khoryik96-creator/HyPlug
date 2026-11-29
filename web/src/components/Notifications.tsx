@@ -19,8 +19,8 @@ type List = Schemas["NotificationList"];
 
 export const notificationsKey = ["notifications"] as const;
 
-/** Each kind as Settings and the bell show it, and who can get it. */
-export const KINDS: { kind: Kind; label: string; short: string; permission: Permission }[] = [
+/** Each kind as Settings and the bell show it, and who can get it (with any of its permissions). */
+export const KINDS: { kind: Kind; label: string; short: string; permission: Permission | Permission[] }[] = [
   { kind: "applicant", label: "New applicants on jobs you own", short: "Applicant", permission: "pipeline:read" },
   { kind: "task", label: "Your tasks due today or overdue", short: "Task", permission: "automations.tasks:read" },
   { kind: "offer_approval", label: "Offers waiting for your approval", short: "Offer", permission: "offers:approve" },
@@ -28,6 +28,9 @@ export const KINDS: { kind: Kind; label: string; short: string; permission: Perm
   { kind: "cv_formatted", label: "CVs you had formatted, ready or failed", short: "CV ready", permission: "cvformats:create" },
   { kind: "client_answer", label: "Clients' answers on shortlist links you sent", short: "Client", permission: "shortlists:share" },
   { kind: "ai_limit", label: "The company's AI use near or at this month's limit", short: "AI limit", permission: "aiusage:read" },
+  // Only in the morning email, on the 1st: never in the bell.
+  { kind: "stale_records", label: "Contacts and companies nobody touched for a year (in the morning email on the 1st)", short: "Stale",
+    permission: ["contacts:read", "companies:read"] },
 ];
 const SHORT = Object.fromEntries(KINDS.map((k) => [k.kind, k.short])) as Record<Kind, string>;
 
@@ -140,7 +143,7 @@ export function NotificationSettings({ permissions }: { permissions: Permission[
       </section>
     ) : null;
   }
-  const kinds = KINDS.filter((k) => permissions.includes(k.permission));
+  const kinds = KINDS.filter((k) => [k.permission].flat().some((p) => permissions.includes(p)));
   const put = (change: Partial<Schemas["NotificationSettings"]>) => {
     setSaved(false);
     save.mutate({ morningEmail: data.morningEmail, mutedKinds: data.mutedKinds, ...change });

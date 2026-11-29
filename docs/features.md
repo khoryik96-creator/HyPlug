@@ -921,13 +921,20 @@ for each of their jobs, with **Score fit** / **Score again**.
   since), with "Check them again too". Contact lists show how long ago each
   address was checked.
 - **Stale records** ✅ (1.55.0): a contact or company nobody touched for a
-  year (not edited, no note written on it, no email sent to the contact, no
-  job opened or changed for it; a contact touched touches their company;
-  automatic work such as the monthly email check does not count) shows "Not
-  touched in a year" beside its name. The Contacts and Companies lists filter
-  to them (the "Not touched in a year" pill; `?stale=true`, exports too), and
-  the first morning email of each month says how many there are, with links.
-  Nothing is changed or hidden: what to do with them is the recruiter's call.
+  year (not edited, no note written on it, no email sent to the contact from
+  HyPlug or from Outlook Mail (once Outlook confirms it went: its To and Cc
+  addresses, and the contact its conversation is linked to), no job opened or
+  changed for it, its owner or salary budget included; a contact touched
+  touches their company; automatic work such as the monthly email check does
+  not count) shows "Not touched in a year" beside its name. A record's touch
+  is written at most once a day, and a batch of emails touches its contacts
+  and companies once each, in order, at the end. The Contacts and Companies
+  lists filter to them (the "Not touched in a year" pill; `?stale=true`,
+  exports too), and the first morning email of each month says how many
+  there are, with links: contacts to those with `contacts:read`, companies to
+  those with `companies:read`; each person can turn the line off in Settings
+  › Your account (kind `stale_records`). Nothing is changed or hidden: what
+  to do with them is the recruiter's call.
 - **Emails that would not arrive** ✅: the composer warns about recipients who
   left or whose mailbox is gone (`POST /v1/contacts/address-check`).
   Automations do not send to them (`EMAIL_UNDELIVERABLE`): the run is skipped
