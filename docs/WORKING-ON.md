@@ -20,14 +20,6 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Mic: plain reasons it cannot be used; a tidier mic area, 1.66.1
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/relaxed-hopper-ex7y3v
-- Touches: web/src/components/dictation/* (the mic, the call box, Record call), the call screens' save hints
-- Started: 29 Nov 2026    Last update: 29 Nov 2026
-- State: in progress
-- Next: say why the mic cannot be used (none found, the computer blocking it, busy, the site blocked) and notice when it is allowed again; shorter labels, no placeholder, the share instructions in a tip
-
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
