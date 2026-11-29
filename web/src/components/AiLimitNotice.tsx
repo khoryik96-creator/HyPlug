@@ -73,7 +73,11 @@ function Message({ s }: { s: Schemas["AiUsageStatus"] }) {
 export function AiLimitNotice({ permissions }: { permissions: Permission[] }) {
   const status = useQuery({
     queryKey: aiUsageStatusKey,
-    queryFn: async () => unwrap(await api.GET("/v1/ai-usage/status")),
+    queryFn: async () => {
+      const s = unwrap(await api.GET("/v1/ai-usage/status"));
+      // An API from before the day and feature limits (mid-update) sends no list.
+      return { ...s, featuresReached: Array.isArray(s.featuresReached) ? s.featuresReached : [] };
+    },
     refetchInterval: 60_000, // it goes by itself when a new month or day starts or the limit is raised
   });
   const [hidden, setHidden] = useState(hiddenFor);

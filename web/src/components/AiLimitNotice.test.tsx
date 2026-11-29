@@ -32,6 +32,11 @@ afterEach(() => {
 });
 
 describe("the notice when the company's AI limit is reached", () => {
+  it("still works with an API from before the day and feature limits (mid-update)", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ usedPercent: 10, warn: false, reached: false, resetsAt: "2026-11-30T16:00:00Z" }));
+    await renderNotice();
+    expect(screen.queryByRole("alert"), "nothing reached: no notice, and the page does not break").toBeNull();
+  });
   it("tells everyone AI features are paused, and until when", async () => {
     const get = vi.spyOn(api, "GET").mockResolvedValue(ok(reached));
     renderWithClient(<AiLimitNotice permissions={[]} />);
