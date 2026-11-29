@@ -26,7 +26,7 @@ export function ReferenceCheck({ candidateId, permissions }: { candidateId: stri
   // A whole call is a sensitive note with the salary talk in it.
   const canKeep = permissions.includes("notes:create") && permissions.includes("notes.sensitive:read")
     && permissions.includes("candidates.compensation:read");
-  const [recordingCall, setRecordingCall] = useState(false); // nothing to save until the call has ended
+  const [busy, setBusy] = useState<string | null>(null); // why there is nothing to save yet (a call recorded or sorted)
   const [sensitive, setSensitive] = useState(false);
   const [saved, setSaved] = useState(false);
   // What was spoken and not sorted yet is kept with the other notes.
@@ -65,7 +65,7 @@ export function ReferenceCheck({ candidateId, permissions }: { candidateId: stri
       <a href={`#/candidates/${candidateId}`}>← {c.fullName}</a>
       <h2>Reference check: {c.fullName}</h2>
       {!permissions.includes("notes:create") ? <p className="muted">Your role may not write notes.</p> : (
-        <form className="panel form-grid" aria-label="Reference check" onSubmit={(e) => { e.preventDefault(); if (!recordingCall) save.mutate(); }}>
+        <form className="panel form-grid" aria-label="Reference check" onSubmit={(e) => { e.preventDefault(); if (!busy) save.mutate(); }}>
           <p className="muted small full">
             What to ask is set in Settings &gt; Reference check. The answers are saved as a reference check note on their page,
             each after its question. Several referees: save one, then the next.
@@ -73,7 +73,7 @@ export function ReferenceCheck({ candidateId, permissions }: { candidateId: stri
           {permissions.includes("dictations:create") && (
             <CallTranscript value={spoken} onValue={(v) => { setSaved(false); setSpoken(v); }} dictate onSorted={sorted}
               sections={items.map((i) => ({ key: i.key, label: i.label }))}
-              call={call} onCall={(c) => { setSaved(false); setCall(c); }} canKeep={canKeep} onRecording={setRecordingCall} />
+              call={call} onCall={(c) => { setSaved(false); setCall(c); }} canKeep={canKeep} onBusy={setBusy} />
           )}
           <CallItems list="reference_check" answers={answers} onChange={(a) => { setSaved(false); setAnswers(a); }} />
           <Field label="Other notes">
@@ -84,8 +84,8 @@ export function ReferenceCheck({ candidateId, permissions }: { candidateId: stri
           )}
           {call && <KeptCallBox call={call} onCall={setCall} canKeep={canKeep} />}
           <div className="row full">
-            <button type="submit" disabled={save.isPending || !body || recordingCall}>Save the reference check</button>
-            {recordingCall && <span className="muted small">End the call first: it is sorted into the boxes, then saved.</span>}
+            <button type="submit" disabled={save.isPending || !body || busy !== null}>Save the reference check</button>
+            {busy && <span className="muted small">{busy}</span>}
             {saved && <span role="status" className="muted">Saved to {c.fullName}&apos;s notes.</span>}
           </div>
           <ErrorMessage error={save.error} />

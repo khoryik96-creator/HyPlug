@@ -6,7 +6,7 @@ import { api } from "../../api/client";
 import { ok, renderWithClient } from "../../test-utils";
 import { mayLeave } from "../../leaveGuard";
 import { CALL_TEXT_LIMIT, CallTranscript, type SortedCall } from "./CallTranscript";
-import { type KeptCall, KeptCallBox } from "./RecordCall";
+import { type KeptCall, KeptCallBox, STOP_WAITING_AFTER_MS } from "./RecordCall";
 import { NO_CALL_SOUND, PART_MS } from "./useCallRecording";
 
 // A browser that can share a call's sound: each recorder is one part of the
@@ -59,8 +59,8 @@ function browser({ sound = true } = {}) {
   return { mic };
 }
 
-/** The server: each part read into words; with two, part 1 only once part 2 is (out of order). */
-function server(words: string[]) {
+/** The server: each part read into words (null: never read); with two, part 1 only once part 2 is (out of order). */
+function server(words: (string | null)[], outOfOrder = true) {
   let uploads = 0;
   vi.spyOn(globalThis, "fetch").mockImplementation(() => {
     uploads += 1;
@@ -75,7 +75,7 @@ function server(words: string[]) {
     }
     const id = opts.params.path.dictationId ?? "";
     const n = Number(id.replace("dic_", ""));
-    const done = n !== 1 || words.length === 1 || read.has("dic_2");
+    const done = words[n - 1] !== null && (!outOfOrder || n !== 1 || words.length === 1 || read.has("dic_2"));
     if (done) read.add(id);
     return Promise.resolve(ok({ id, status: done ? "done" : "reading", language: "en", text: done ? words[n - 1] : null, error: null, seconds: 60, createdAt: "" }));
   }) as never);
@@ -151,6 +151,31 @@ describe("recording a call, both sides", () => {
     await waitFor(() => { expect(sortAsked).toHaveBeenCalled(); }, { timeout: 8000 });
     expect(screen.queryByRole("button", { name: "End and sort" })).toBeNull();
   }, 15000);
+
+  it("offers to stop waiting when the last minutes are slow, and sorts what is in", async () => {
+    browser();
+    const { sortAsked } = server(["So what made you look?", null], false); // the speech reader stopped
+    renderWithClient(<Screen />);
+    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
+    await screen.findByRole("button", { name: "End and sort" });
+    await act(async () => { await vi.advanceTimersByTimeAsync(PART_MS); });
+    fireEvent.click(screen.getByRole("button", { name: "End and sort" }));
+    await screen.findByText("Writing in the last minute…");
+    expect(screen.queryByRole("button", { name: "Stop waiting" })).toBeNull(); // not at once: a minute takes a while
+    await act(async () => { await vi.advanceTimersByTimeAsync(STOP_WAITING_AFTER_MS); });
+    fireEvent.click(await screen.findByRole("button", { name: "Stop waiting" }));
+    await waitFor(() => { expect(screen.getByTestId("kept").textContent).toBe("So what made you look?"); }, { timeout: 8000 });
+    expect(sortAsked).toHaveBeenCalled();
+  }, 15000);
+
+  it("says so when this computer has no sound to record, and is ready to try again", async () => {
+    browser();
+    vi.stubGlobal("AudioContext", vi.fn(() => { throw new Error("NotSupportedError"); }));
+    renderWithClient(<Screen />);
+    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Sound cannot be recorded on this computer");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Start recording" }).disabled).toBe(false);
+  });
 
   it("keeps what was just typed when a minute comes in before the page shows it", async () => {
     browser();

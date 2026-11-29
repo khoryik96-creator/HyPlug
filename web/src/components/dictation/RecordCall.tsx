@@ -1,8 +1,13 @@
 // Recording a call, both sides: how to share the call's sound and the Start
 // button (before), the red bar with End and sort (during), and the whole call
 // kept as a sensitive note beside the sorted boxes (after).
+import { useEffect, useState } from "react";
+
 import { LockIcon, RecordIcon, StopIcon, WaveIcon } from "../ActionIcons";
 import type { CallRecordingState } from "./useCallRecording";
+
+/** How long the last minutes may take before Stop waiting is offered (a minute is read in under one, usually). */
+export const STOP_WAITING_AFTER_MS = 30 * 1000;
 
 /** A recorded call, kept whole (as a sensitive note) when keep is on. */
 export type KeptCall = { text: string; seconds: number; keep: boolean };
@@ -27,10 +32,16 @@ export function RecordCallPanel({ onStart, starting }: { onStart: () => void; st
   );
 }
 
-export function RecordingBar({ state, seconds, waiting, lost, onEnd }: {
-  state: CallRecordingState; seconds: number; waiting: number; lost: number; onEnd: () => void;
+export function RecordingBar({ state, seconds, waiting, lost, onEnd, onStopWaiting }: {
+  state: CallRecordingState; seconds: number; waiting: number; lost: number; onEnd: () => void; onStopWaiting: () => void;
 }) {
   const finishing = state === "finishing";
+  const [slow, setSlow] = useState(false); // the last minutes are taking long: offer to stop waiting
+  useEffect(() => {
+    if (!finishing) return undefined;
+    const t = setTimeout(() => { setSlow(true); }, STOP_WAITING_AFTER_MS);
+    return () => { clearTimeout(t); };
+  }, [finishing]);
   return (
     <div className="recording-bar" role="status">
       <span className="recording-dot" aria-hidden="true" />
@@ -43,6 +54,11 @@ export function RecordingBar({ state, seconds, waiting, lost, onEnd }: {
         </span>
       </span>
       {!finishing && <button type="button" className="recording-end" onClick={onEnd}><StopIcon /> End and sort</button>}
+      {finishing && slow && (
+        <button type="button" className="recording-end" onClick={onStopWaiting} title="The minutes not written in yet are left out">
+          Stop waiting
+        </button>
+      )}
     </div>
   );
 }
@@ -61,7 +77,7 @@ export function KeptCallBox({ call, onCall, canKeep }: { call: KeptCall; onCall:
             <input type="checkbox" checked={call.keep} onChange={(e) => { onCall({ ...call, keep: e.target.checked }); }} />
             {" "}Keep the full call with this note
           </label>
-          <p className="muted small">Saved as a sensitive note: only roles allowed sensitive notes (salary talks) can open it. It is not sent to the AI again.</p>
+          <p className="muted small">Saved as a sensitive note: only roles that see sensitive notes and salaries can open it. It is not sent to the AI again.</p>
         </>
       ) : <p className="muted small">Not kept: your role cannot save sensitive notes with salaries in them. The sorted boxes are saved.</p>}
     </details>

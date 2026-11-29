@@ -6482,7 +6482,7 @@ class NoteCreate(BaseModel):
     transcript: Annotated[
         str | None,
         Field(
-            description="The whole call this note was taken from, as recorded: saved with it as its own sensitive note (kind transcript; needs notes.sensitive:read).\n",
+            description="The whole call this note was taken from, as recorded: saved with it as its own sensitive note (kind transcript; needs notes.sensitive:read and candidates.compensation:read, as the salary talk is in it).\n",
             max_length=100000,
         ),
     ] = None
@@ -8717,7 +8717,7 @@ class ScreeningCallInput(BaseModel):
     transcript: Annotated[
         str | None,
         Field(
-            description="The whole call as recorded: kept as its own sensitive note (kind transcript; needs notes:create and notes.sensitive:read).\n",
+            description="The whole call as recorded: kept as its own sensitive note (kind transcript; needs notes:create, notes.sensitive:read and candidates.compensation:read, as the salary talk is in it).\n",
             max_length=100000,
         ),
     ] = None

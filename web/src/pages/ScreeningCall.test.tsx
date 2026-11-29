@@ -7,23 +7,10 @@ import { latestCv } from "../components/CvPane";
 import { failure, ok, RECRUITER, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
 import { ScreeningCall } from "./ScreeningCall";
 
-// A recorded call, without a browser's sharing: Start hears the call and ends.
-const CALL = "So what made you look? No growth since the merger. Expecting RM 9,500.";
-const recording = vi.hoisted(() => ({ state: "idle" }));
-vi.mock("../components/dictation/useCallRecording", async (original) => ({
-  ...await original<typeof import("../components/dictation/useCallRecording")>(),
-  canRecordCall: () => true,
-  useCallRecording: (onText: (t: string) => void, onDone: (s: number) => void) => ({
-    state: recording.state, error: null, seconds: 0, waiting: 0, lost: 0, end: () => undefined, clearError: () => undefined,
-    start: () => { onText(CALL); onDone(14 * 60); return Promise.resolve(); },
-  }),
-}));
-
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   window.location.hash = "";
-  recording.state = "idle";
 });
 
 const doc = (id: string, source: Document["source"], createdAt: string): Document => ({
@@ -190,122 +177,4 @@ it("saves the freshly applied salary when save is clicked immediately", async ()
   fireEvent.click(screen.getByRole("button",{name:"Save the call"}));
   await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
   expect(sentBody(post,1)).toMatchObject({compensation:{currentSalary:{amount:"9400"},expectedSalary:{min:"10340"}}});
-});
-
-describe("screening call spoken in any order", () => {
-  it("sorts it into the items, the salaries and the notice period, and saves what was not sorted", async () => {
-    const c = testCandidate({ id: "cand_1" });
-    reads(c);
-    const get = vi.mocked(api.GET);
-    const base = get.getMockImplementation();
-    get.mockImplementation(((path: string, init?: unknown) => path === "/v1/dictations/sorts/{sortId}"
-      ? Promise.resolve(ok({ id: "dso_1", status: "done", other: "Has a cat.", error: null, sections: [
-        { key: "rfl", text: "No growth." }, { key: "current_salary", text: "RM 8,200 with 2 months bonus." },
-        { key: "expected_salary", text: "RM 9,500." }, { key: "notice_period", text: "1 month." },
-      ] }))
-      : (base as (p: string, i?: unknown) => Promise<unknown>)(path, init)) as never);
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "dso_1", status: "sorting", sections: [], other: null, error: null }));
-    renderWithClient(<ScreeningCall candidateId={c.id} permissions={[...CALLER, "dictations:create"]} />);
-    fireEvent.change(await screen.findByLabelText(/Call notes, in any order/), { target: { value: "anything" } });
-    fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
-    await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("RFL").value).toBe("No growth."); }, { timeout: 4000 });
-    expect(screen.getByLabelText<HTMLTextAreaElement>("Current salary breakdown").value).toBe("RM 8,200 with 2 months bonus.");
-    expect(screen.getByLabelText<HTMLInputElement>("Expected salary").value).toBe("RM 9,500.");
-    expect(screen.getByLabelText<HTMLTextAreaElement>("Other notes").value).toBe("NP: 1 month.\nHas a cat.");
-    const asked = (sentBody(post) as { sections: { key: string }[] }).sections.map((x) => x.key);
-    expect(asked).toEqual(expect.arrayContaining(["rfl", "lf", "current_salary", "expected_salary", "notice_period"]));
-  });
-
-  it("keeps a recorded call whole with the call, unless unticked", async () => {
-    const c = testCandidate({ id: "cand_1" });
-    reads(c);
-    const get = vi.mocked(api.GET);
-    const base = get.getMockImplementation();
-    get.mockImplementation(((path: string, init?: unknown) => path === "/v1/dictations/sorts/{sortId}"
-      ? Promise.resolve(ok({ id: "dso_1", status: "done", other: "", error: null, sections: [{ key: "rfl", text: "No growth since the merger." }] }))
-      : (base as (p: string, i?: unknown) => Promise<unknown>)(path, init)) as never);
-    const post = vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/dictations/sorts"
-      ? { id: "dso_1", status: "sorting", sections: [], other: null, error: null }
-      : { candidate: c, noteId: "note_1", transcriptNoteId: "note_2", sourceKept: false, salaryApplied: false,
-        call: { id: "scr_1", calledOn: today, calledBy: "usr_1", calledByName: "Aina", noteId: "note_1", salaryRecorded: false, createdAt: "" } }))) as never);
-    renderWithClient(<ScreeningCall candidateId={c.id} permissions={[...CALLER, "dictations:create"]} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Start recording" }));
-    await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("RFL").value).toBe("No growth since the merger."); }, { timeout: 4000 });
-    expect(screen.getByText(/The 14-minute call is sorted/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Start recording" })).toBeNull(); // one call at a time, until saved
-    fireEvent.click(screen.getByRole("button", { name: "Save the call" }));
-    await waitFor(() => { expect(post.mock.calls.some((p) => p[0] === "/v1/candidates/{candidateId}/screening-calls")).toBe(true); });
-    const sent = sentBody(post, 1) as Record<string, unknown>; // after the sort
-    expect(post.mock.calls[1]?.[0]).toBe("/v1/candidates/{candidateId}/screening-calls");
-    expect(sent.transcript).toBe(CALL);
-    expect(sent.notes).toBe("RFL: No growth since the merger."); // the call itself is not in the notes
-    expect((await screen.findByText(/and the full call \(a sensitive note\)/)).textContent).toContain("with the notes");
-  });
-
-  it("does not send the call when unticked", async () => {
-    const c = testCandidate({ id: "cand_1" });
-    reads(c);
-    const get = vi.mocked(api.GET);
-    const base = get.getMockImplementation();
-    get.mockImplementation(((path: string, init?: unknown) => path === "/v1/dictations/sorts/{sortId}"
-      ? Promise.resolve(ok({ id: "dso_1", status: "done", other: "", error: null, sections: [{ key: "rfl", text: "No growth since the merger." }] }))
-      : (base as (p: string, i?: unknown) => Promise<unknown>)(path, init)) as never);
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "dso_1", status: "sorting", sections: [], other: null, error: null }));
-    renderWithClient(<ScreeningCall candidateId={c.id} permissions={[...CALLER, "dictations:create"]} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Start recording" }));
-    fireEvent.click(await screen.findByRole("checkbox", { name: "Keep the full call with this note" }, { timeout: 4000 }));
-    await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("RFL").value).toBe("No growth since the merger."); }, { timeout: 4000 });
-    fireEvent.click(screen.getByRole("button", { name: "Save the call" }));
-    await waitFor(() => { expect(post.mock.calls.some((p) => p[0] === "/v1/candidates/{candidateId}/screening-calls")).toBe(true); });
-    expect(post.mock.calls[1]?.[0]).toBe("/v1/candidates/{candidateId}/screening-calls");
-    expect((sentBody(post, 1) as Record<string, unknown>).transcript).toBeUndefined();
-  });
-
-  it("does not save while a call is being recorded: its words are not notes yet", async () => {
-    const c = testCandidate({ id: "cand_1" });
-    reads(c);
-    const post = vi.spyOn(api, "POST");
-    recording.state = "recording";
-    renderWithClient(<ScreeningCall candidateId={c.id} permissions={[...CALLER, "dictations:create"]} />);
-    const save = await screen.findByRole("button", { name: "Save the call" });
-    await waitFor(() => { expect(save).toHaveProperty("disabled", true); });
-    expect(screen.getByText(/End the call first/)).toBeTruthy();
-    fireEvent.submit(screen.getByRole("form", { name: "Screening call" })); // Enter in a field
-    expect(post).not.toHaveBeenCalled();
-  });
-
-  it("says plainly when only the full call was kept", async () => {
-    const c = testCandidate({ id: "cand_1" });
-    reads(c);
-    const get = vi.mocked(api.GET);
-    const base = get.getMockImplementation();
-    get.mockImplementation(((path: string, init?: unknown) => path === "/v1/dictations/sorts/{sortId}"
-      ? Promise.resolve(ok({ id: "dso_1", status: "failed", sections: [], other: null, error: "The AI is off." }))
-      : (base as (p: string, i?: unknown) => Promise<unknown>)(path, init)) as never);
-    vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/dictations/sorts"
-      ? { id: "dso_1", status: "sorting", sections: [], other: null, error: null }
-      : { candidate: c, noteId: null, transcriptNoteId: "note_2", sourceKept: false, salaryApplied: false,
-        call: { id: "scr_1", calledOn: today, calledBy: "usr_1", calledByName: "Aina", noteId: null, salaryRecorded: false, createdAt: "" } }))) as never);
-    renderWithClient(<ScreeningCall candidateId={c.id} permissions={[...CALLER, "dictations:create"]} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Start recording" }));
-    await screen.findByRole("button", { name: /Sort the call again/ }, { timeout: 4000 });
-    fireEvent.click(screen.getByRole("button", { name: "Save the call" }));
-    expect((await screen.findByText(/saved to/)).textContent).toMatch(/profile, with the full call \(a sensitive note\)\.$/);
-  });
-
-  it("does not offer to keep a call to a role that does not see salaries", async () => {
-    const c = testCandidate({ id: "cand_1" });
-    reads(c);
-    const get = vi.mocked(api.GET);
-    const base = get.getMockImplementation();
-    get.mockImplementation(((path: string, init?: unknown) => path === "/v1/dictations/sorts/{sortId}"
-      ? Promise.resolve(ok({ id: "dso_1", status: "done", other: "", error: null, sections: [{ key: "rfl", text: "No growth since the merger." }] }))
-      : (base as (p: string, i?: unknown) => Promise<unknown>)(path, init)) as never);
-    vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "dso_1", status: "sorting", sections: [], other: null, error: null }));
-    const noSalaries = CALLER.filter((p) => p !== "candidates.compensation:read" && p !== "candidates.compensation:update");
-    renderWithClient(<ScreeningCall candidateId={c.id} permissions={[...noSalaries, "dictations:create"]} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Start recording" }));
-    expect(await screen.findByText(/Not kept: your role cannot save sensitive notes/, {}, { timeout: 4000 })).toBeTruthy();
-    expect(screen.queryByRole("checkbox", { name: "Keep the full call with this note" })).toBeNull();
-  });
 });

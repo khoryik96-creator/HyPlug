@@ -12216,7 +12216,7 @@ components:
           type: string
           maxLength: 100000
           description: >
-            The whole call as recorded: kept as its own sensitive note (kind transcript; needs notes:create and notes.sensitive:read).
+            The whole call as recorded: kept as its own sensitive note (kind transcript; needs notes:create, notes.sensitive:read and candidates.compensation:read, as the salary talk is in it).
 
         nationality:
           allOf: [{$ref: '#/components/schemas/CountryCode'}]
@@ -18143,7 +18143,7 @@ components:
       enum: [candidate, job, company, contact]
     NoteKind:
       type: string
-      description: "transcript: a whole call as recorded (both sides), always sensitive, kept beside the call's own note."
+      description: "transcript: a whole call as recorded (both sides), always sensitive, kept beside the call's own note; only roles that see sensitive notes and salaries read one."
       enum: [general, screening, interview, call, reference, whatsapp, transcript]
     Note:
       type: object
@@ -18184,7 +18184,7 @@ components:
           type: string
           maxLength: 100000
           description: >
-            The whole call this note was taken from, as recorded: saved with it as its own sensitive note (kind transcript; needs notes.sensitive:read).
+            The whole call this note was taken from, as recorded: saved with it as its own sensitive note (kind transcript; needs notes.sensitive:read and candidates.compensation:read, as the salary talk is in it).
 
     ActivityEntityType:
       type: string

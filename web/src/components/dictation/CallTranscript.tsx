@@ -51,7 +51,7 @@ async function sortedCall(text: string, sections: CallSection[], kind: Kind, gon
     : "The AI is not answering: the notes stay here, and are saved with the other notes.");
 }
 
-export function CallTranscript({ value, onValue, sections, dictate, onSorted, call, onCall, canKeep = false, onRecording }: {
+export function CallTranscript({ value, onValue, sections, dictate, onSorted, call, onCall, canKeep = false, onBusy }: {
   value: string; onValue: (v: string) => void; sections: CallSection[]; dictate: boolean;
   onSorted: (s: SortedCall) => void;
   /** The recorded call, once ended (kept whole, beside the boxes); null before. */
@@ -60,8 +60,8 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
   onCall?: (c: KeptCall) => void;
   /** Whether the person may keep a whole call (a sensitive note). */
   canKeep?: boolean;
-  /** A call is being recorded (or its last minute written in): nothing to save yet. */
-  onRecording?: (busy: boolean) => void;
+  /** Why there is nothing to save yet (a call being recorded, or the notes being sorted), or null. */
+  onBusy?: (why: string | null) => void;
 }) {
   const [sorting, setSorting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -122,11 +122,14 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
   });
   const recording = rec.state === "recording" || rec.state === "finishing";
   const offerRecording = onCall && !call && !recording && canRecordCall();
-  useEffect(() => { onRecording?.(recording); }, [recording]); // eslint-disable-line react-hooks/exhaustive-deps -- told on change only
+  const busy = recording ? "End the call first: it is sorted into the boxes, then saved."
+    : sorting ? "Sorting into the boxes: save when it is done." : null;
+  useEffect(() => { onBusy?.(busy); }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps -- told on change only
 
   return (
     <div className="call-transcript full">
-      {recording && <RecordingBar state={rec.state} seconds={rec.seconds} waiting={rec.waiting} lost={rec.lost} onEnd={rec.end} />}
+      {recording && <RecordingBar state={rec.state} seconds={rec.seconds} waiting={rec.waiting} lost={rec.lost} onEnd={rec.end}
+        onStopWaiting={rec.stopWaiting} />}
       {call && callSorted !== null && !recording && ( // said until the call is saved
         <p className="call-sorted" role="status">
           <CheckIcon /> The {callSorted}-minute call is sorted into the boxes below. Check, then save.

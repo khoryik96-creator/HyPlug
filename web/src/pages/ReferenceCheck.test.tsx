@@ -24,6 +24,13 @@ function bodyFor(post: { mock: { calls: unknown[][] } }, path: string): unknown 
   return (call?.[1] as { body?: unknown } | undefined)?.body;
 }
 
+/** The save button, once enabled (it waits while the call is recorded or sorted). */
+async function saveEnabled(name: string): Promise<HTMLButtonElement> {
+  const save = screen.getByRole<HTMLButtonElement>("button", { name });
+  await waitFor(() => { expect(save.disabled).toBe(false); });
+  return save;
+}
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -86,6 +93,7 @@ describe("reference check", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
     expect((await screen.findByRole("alert", {}, { timeout: 4000 })).textContent).toContain("did not keep every number");
     expect(screen.getByLabelText<HTMLTextAreaElement>(/Call notes, in any order/).value).toBe("Notice 2 months.");
+    await saveEnabled("Save the reference check");
     fireEvent.click(screen.getByRole("button", { name: "Save the reference check" }));
     await waitFor(() => { expect(post.mock.calls.some((call) => call[0] === "/v1/notes")).toBe(true); });
     expect((bodyFor(post, "/v1/notes") as { body: string }).body).toBe("Referee: Ahmad, her manager for 3 years.\nWould you rehire them?: Yes, would rehire.\n\nNotice 2 months.\nCalls back Friday.");
@@ -112,7 +120,7 @@ describe("reference check", () => {
     expect(bodyFor(post, "/v1/dictations/sorts")).toEqual({ text: call, sections: [{ key: "rehire", label: "Would you rehire them?" }], kind: "call" });
     expect(screen.getByText(/Full call · 2 min/)).toBeTruthy();
     expect(screen.getByText(/The 2-minute call is sorted/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Save the reference check" }));
+    fireEvent.click(await saveEnabled("Save the reference check"));
     await waitFor(() => { expect(post.mock.calls.some((p) => p[0] === "/v1/notes")).toBe(true); });
     expect(bodyFor(post, "/v1/notes")).toEqual({
       subjectType: "candidate", subjectId: c.id, kind: "reference", sensitive: false,
@@ -134,9 +142,7 @@ describe("reference check", () => {
     renderWithClient(<ReferenceCheck candidateId={c.id} permissions={KEEPER} />);
     fireEvent.click(await screen.findByRole("button", { name: "Start recording" }));
     await screen.findByRole("button", { name: /Sort the call again/ }, { timeout: 4000 });
-    const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save the reference check" });
-    expect(save.disabled).toBe(false);
-    fireEvent.click(save);
+    fireEvent.click(await saveEnabled("Save the reference check")); // once the sort has ended
     await waitFor(() => { expect(post.mock.calls.some((p) => p[0] === "/v1/notes")).toBe(true); });
     expect(bodyFor(post, "/v1/notes")).toMatchObject({ kind: "reference", body: "Reference call: the whole call is kept as a sensitive note.",
       transcript: "Hi, I'm calling about Aina. Would you rehire her? Yes, without a doubt." });

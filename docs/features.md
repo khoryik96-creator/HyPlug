@@ -1806,8 +1806,11 @@ sourcers, hiring managers): speak instead of typing.
   *Keep the full call with this note* is unticked; only roles that see both
   sensitive notes and salaries can keep or open one (the database enforces
   it), and it is never sent to the AI again. Save waits until the call has
-  ended; leaving the page, or going to another page of HyPlug, during a call
-  asks first. No sound shared (a Mac desktop app's cannot be; Firefox never
+  ended and been sorted; leaving the page, or going to another page of
+  HyPlug, during a call asks first. If the last minutes are slow to come in
+  (the speech reader busy or down), **Stop waiting** appears after 30
+  seconds and sorts what is in. Merging a duplicate candidate moves its
+  kept calls too, whoever merges. No sound shared (a Mac desktop app's cannot be; Firefox never
   shares it): it says to open the call in the browser, in Chrome or Edge. At
   most an hour (or 95,000 characters). Phones cannot share another app's
   sound: the panel is not shown there.

@@ -7658,7 +7658,7 @@ export interface components {
             notes?: string;
             /** @description Make the note sensitive (needs notes.sensitive:read). Defaults to false. */
             sensitive?: boolean;
-            /** @description The whole call as recorded: kept as its own sensitive note (kind transcript; needs notes:create and notes.sensitive:read). */
+            /** @description The whole call as recorded: kept as its own sensitive note (kind transcript; needs notes:create, notes.sensitive:read and candidates.compensation:read, as the salary talk is in it). */
             transcript?: string;
             nationality?: components["schemas"]["CountryCode"] | null;
             workAuthorization?: components["schemas"]["WorkAuthorization"] | null;
@@ -11873,7 +11873,7 @@ export interface components {
         /** @enum {string} */
         NoteSubjectType: "candidate" | "job" | "company" | "contact";
         /**
-         * @description transcript: a whole call as recorded (both sides), always sensitive, kept beside the call's own note.
+         * @description transcript: a whole call as recorded (both sides), always sensitive, kept beside the call's own note; only roles that see sensitive notes and salaries read one.
          * @enum {string}
          */
         NoteKind: "general" | "screening" | "interview" | "call" | "reference" | "whatsapp" | "transcript";
@@ -11903,7 +11903,7 @@ export interface components {
             body: string;
             /** @description Needs notes.sensitive:read. Defaults to false. */
             sensitive?: boolean;
-            /** @description The whole call this note was taken from, as recorded: saved with it as its own sensitive note (kind transcript; needs notes.sensitive:read). */
+            /** @description The whole call this note was taken from, as recorded: saved with it as its own sensitive note (kind transcript; needs notes.sensitive:read and candidates.compensation:read, as the salary talk is in it). */
             transcript?: string;
         };
         /** @enum {string} */

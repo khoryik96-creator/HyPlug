@@ -1069,7 +1069,8 @@ components:
           maxLength: 100000
           description: >
             The whole call as recorded: kept as its own sensitive note (kind
-            transcript; needs notes:create and notes.sensitive:read).
+            transcript; needs notes:create, notes.sensitive:read and
+            candidates.compensation:read, as the salary talk is in it).
         nationality:
           allOf: [{ $ref: '#/components/schemas/CountryCode' }]
           nullable: true

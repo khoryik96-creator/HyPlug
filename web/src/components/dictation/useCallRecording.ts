@@ -52,6 +52,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
   const parts = useRef<{ next: number; sent: number; texts: Map<number, string>; pending: number; ending: boolean; seconds: number }>(
     { next: 0, sent: 0, texts: new Map(), pending: 0, ending: false, seconds: 0 });
   const gone = useRef(false);
+  const abandoned = useRef(false); // Stop waiting: the minutes still being read are given up
 
   // The minutes read so far, in order: one read early waits for the one before it.
   const flush = () => {
@@ -85,7 +86,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     parts.current.sent += 1;
     r.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
     r.onstop = () => {
-      if (gone.current) return;
+      if (gone.current || abandoned.current) return;
       parts.current.pending += 1;
       setWaiting(parts.current.pending);
       void send(new Blob(chunks, { type: r.mimeType || type || "audio/webm" }), index, language);
@@ -116,7 +117,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     try {
       if (blob.size === 0) throw new Error("empty");
       const d = await uploadDictation(blob, language);
-      p.texts.set(index, (await readText(d.id, () => gone.current, GIVE_UP_MS)) ?? "");
+      p.texts.set(index, (await readText(d.id, () => gone.current || abandoned.current, GIVE_UP_MS)) ?? "");
     } catch {
       p.texts.set(index, ""); // the rest of the call still comes in
       if (!gone.current && blob.size > 0) setLost((n) => n + 1);
@@ -127,15 +128,37 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     }
   };
 
+  // After End, while the last minutes are still being read (the speech reader
+  // slow or down): give them up and sort what is in.
+  const stopWaiting = () => {
+    const p = parts.current;
+    if (!p.ending) return;
+    abandoned.current = true;
+    let missed = 0;
+    for (let i = p.next; i < p.sent; i += 1) {
+      if (!p.texts.has(i)) { p.texts.set(i, ""); missed += 1; }
+    }
+    if (missed > 0) setLost((n) => n + missed);
+    flush();
+  };
+
   const start = async () => {
     if (state !== "idle") return;
     setError(null);
     setLost(0);
     setSeconds(0);
+    abandoned.current = false;
     setState("starting");
     // Made now, within the click: a sound context made after the share picker
     // may stay suspended (no longer the person's gesture), recording silence.
-    const audio = new AudioContext();
+    let audio: AudioContext;
+    try {
+      audio = new AudioContext();
+    } catch {
+      setState("idle");
+      setError("Sound cannot be recorded on this computer (no sound device was found): type the call’s notes instead.");
+      return;
+    }
     void audio.resume();
     const fail = (why: string, ...streams: MediaStream[]) => {
       stopAll(...streams);
@@ -217,5 +240,5 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     };
   }, []);
 
-  return { state, error, seconds, waiting, lost, start, end, clearError: () => { setError(null); } };
+  return { state, error, seconds, waiting, lost, start, end, stopWaiting, clearError: () => { setError(null); } };
 }

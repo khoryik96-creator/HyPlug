@@ -235,3 +235,29 @@ func TestARecordedCallMayHideMoreNumbers(t *testing.T) {
 	asCall := a.request(http.MethodPost, "/v1/dictations/sorts", token, map[string]any{"text": text, "sections": callSections, "kind": "call"})
 	require.Equal(t, http.StatusAccepted, asCall.Status, "%s", asCall.Body)
 }
+
+// Merging a duplicate moves its kept call too, even for someone who may
+// merge but not read it: it is not left on the duplicate, deleted with it.
+func TestAMergeMovesAKeptCallItsMergerCannotRead(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter, api.RoleAdmin)
+	owner, recruiter, admin := tenant.Users[api.RoleOwner], tenant.Users[api.RoleRecruiter], tenant.Users[api.RoleAdmin]
+	keep := a.createCandidate(admin.Token, map[string]any{"firstName": "Nurul", "lastName": "Hidayah"})
+	dup := a.createCandidate(admin.Token, map[string]any{"firstName": "Nurul", "lastName": "H."})
+	res := a.request(http.MethodPost, "/v1/candidates/"+dup.Id+"/screening-calls", admin.Token,
+		map[string]any{"version": dup.Version, "notes": "RFL: no growth", "transcript": "I'm on 8,200 basic."})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+
+	noSalaries := a.namedRole(owner.Token, "Merger without salaries", "recruiter",
+		withoutPerms(authz.PermissionsForRole(api.RoleRecruiter), api.PermissionCandidatesCompensationRead))
+	require.Equal(t, http.StatusOK, a.request(http.MethodPatch, "/v1/team/"+recruiter.ID, owner.Token, map[string]any{"namedRoleId": noSalaries.Id}).Status)
+	merged := a.request(http.MethodPost, "/v1/candidates/"+keep.Id+"/merge", recruiter.Token, map[string]any{"duplicateId": dup.Id, "version": keep.Version})
+	require.Equal(t, http.StatusOK, merged.Status, "%s", merged.Body)
+
+	kinds := []api.NoteKind{}
+	for _, n := range a.notesFor(admin.Token, keep.Id).Items {
+		kinds = append(kinds, n.Kind)
+	}
+	assert.ElementsMatch(t, []api.NoteKind{api.NoteKindScreening, api.NoteKindTranscript}, kinds, "the kept call came with the merge")
+}

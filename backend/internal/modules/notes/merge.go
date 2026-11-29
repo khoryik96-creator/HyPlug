@@ -8,12 +8,11 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/notes/internal/store"
 )
 
-// MoveCandidate moves this module's records about candidate fromID to toID,
-// inside the transaction merging two duplicate candidates.
+// MoveCandidate moves the notes about candidate fromID to toID (sensitive
+// ones and kept calls too, whoever merges: 00232), inside the transaction
+// merging two duplicate candidates.
 func (m *Module) MoveCandidate(ctx context.Context, tx pgx.Tx, fromID, toID string) error {
-	q := store.New(tx)
-	_, err := q.MoveCandidateNotes(ctx, store.MoveCandidateNotesParams{FromID: fromID, ToID: toID})
-	return err
+	return store.New(tx).MoveSubjectNotes(ctx, store.MoveSubjectNotesParams{SubjectType: "candidate", FromID: fromID, ToID: toID})
 }
 
 // MoveCompany moves the notes about company fromID to toID (sensitive ones
