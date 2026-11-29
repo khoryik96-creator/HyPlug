@@ -82,8 +82,15 @@ tasks:
   check:migrations:
     desc: Fail if a migration that already exists on main was edited or deleted
     cmds:
+      # MIGRATIONS_BASE (CI, on a push to main): the commit main held before
+      # the push. On main the merge-base with origin/main is HEAD itself, so
+      # it would compare nothing. Empty, all zeros (main's first push) or not
+      # in this clone: the merge-base with origin/main, as for a branch.
       - |
-        base=$(git merge-base origin/main HEAD 2>/dev/null) || { echo "no origin/main to compare with; skipping"; exit 0; }
+        base="${MIGRATIONS_BASE:-}"
+        case "$base" in *[!0]*) ;; *) base="" ;; esac
+        if [ -n "$base" ] && ! git cat-file -e "$base^{commit}" 2>/dev/null; then echo "$base is not in this clone; comparing with main"; base=""; fi
+        if [ -z "$base" ]; then base=$(git merge-base origin/main HEAD 2>/dev/null) || { echo "no origin/main to compare with; skipping"; exit 0; }; fi
         changed=$(git diff --name-only --diff-filter=MDR "$base" -- backend/db/migrations)
         if [ -n "$changed" ]; then echo "Committed migrations must never change; add a new one instead:"; echo "$changed"; exit 1; fi
 

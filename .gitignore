@@ -13,6 +13,9 @@ __pycache__/
 .ruff_cache/
 coverage/
 
+# The server binary built in place (`go build ./cmd/hp` in backend/)
+/backend/hp
+
 # Local data and secrets
 .env
 .env.*
