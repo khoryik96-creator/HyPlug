@@ -125,11 +125,30 @@ else cannot connect that person's mailbox to another account. A later disconnect
 in-flight callback before it can save credentials. An advisory lock serializes
 connection changes for one tenant/user, including initial concurrent creates.
 
-Emails about someone's account (invitations, password resets, reconnect
-links, "Microsoft sign-in connected") never use a connected mailbox: they are
-sent by nobody (`sent_by` `system`) from the server's mail, so no copy of a
-link lands in the Sent Items of whoever caused the email, and they show in no
-one's sent mail.
+Emails about someone's account (password resets, reconnect links,
+"Microsoft sign-in connected", the morning email) never use a connected
+mailbox: they are sent by nobody (`sent_by` `system`) from the server's mail,
+so no copy of a link lands in the Sent Items of whoever caused the email
+(where delegates, shared-mailbox members and mail apps can read it), and they
+show in no one's sent mail (`emails.Module.QueueNotice` refuses one with a
+sender). Invitations are the one exception (`NotifyAccountFor`), as they go
+best from the inviter's own address:
+
+- an **Outlook** mailbox sends them with Graph's JSON `sendMail` and
+  `saveToSentItems: false` (never MIME, and never the draft flow, which both
+  keep a copy), so they go from it whenever it is connected, an owner's or
+  admin's invitation too;
+- **Google** and **SMTP** mailboxes always keep a sent copy, so they send an
+  invitation only while the server's mail is not live (not set up, or a test
+  inbox), and never an owner's or admin's: that one goes from the server's mail
+  if it is live, else nobody's (delivery `none`, the link shown to pass on);
+- if the mailbox then cannot send it (signed out, refused), it goes from the
+  server's mail when that is live.
+
+The inviter is shown the link only when it is not emailed (`test_inbox` or
+`none`). How it went is kept with the link (`user_link.delivered_via`): one
+that went from a mailbox is accepted with Microsoft only by an account whose
+verified address is the one invited (see access-control.md).
 
 Each queued message records its selected mailbox identity and test/live mode.
 Disconnecting/replacing the mailbox fails pending mail for that identity; it

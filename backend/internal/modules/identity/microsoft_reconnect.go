@@ -5,8 +5,11 @@ package identity
 // unlinked, or whose sign-in name is not their HyPlug email). Signing in
 // with Microsoft from the link links the account to that person, whatever
 // its address: an account of the company's organisation, linked to nobody
-// else there. Like an invitation, a reconnect link works once, for 7 days,
-// and is emailed to the person's HyPlug address.
+// else there. The one exception is an invitation that went from the
+// inviter's own mailbox, where others may have read it: only an account of
+// the address invited accepts it (InvitationAddressMatches). Like an
+// invitation, a reconnect link works once, for 7 days, and is emailed to the
+// person's HyPlug address from the server's mail.
 
 import (
 	"context"
@@ -45,6 +48,9 @@ func (m *Module) signInThroughLink(ctx context.Context, flow store.TakeMicrosoft
 		}
 		if err != nil {
 			return err
+		}
+		if l.Kind == "invite" && !InvitationAddressMatches(l.DeliveredVia, u.Email, id.Addresses()) {
+			return microsoftFailed(ReasonOtherAddress) // it may have been read in the inviter's mailbox
 		}
 		how := map[string]string{"invite": linkedByInvitation, "reconnect": linkedByReconnect}[l.Kind]
 		holder, err := q.MicrosoftAccountHolder(ctx, store.MicrosoftAccountHolderParams{MsTenantID: id.TenantID, MsObjectID: id.ObjectID})

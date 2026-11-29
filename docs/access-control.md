@@ -78,7 +78,8 @@ sends one from the Team page
 (`POST /v1/team/{userId}/microsoft/reconnect`, `identity.team:manage`,
 audited `user.microsoft_reconnect_sent`); it is emailed to the person's
 HyPlug address only, never shown to whoever sent it, works once for 7
-days, and signing in with Microsoft from it (or from an invitation) links the
+days, and signing in with Microsoft from it (or from an invitation the
+server's mail sent, or the inviter passed on) links the
 account to that person **whatever its address**: for someone whose UPN is not
 their HyPlug email, who would otherwise be locked out once Microsoft is
 required. A sign-in started from a link keeps it (`microsoft_sign_in_flow.link_id`)
@@ -90,10 +91,20 @@ deactivated, an account is linked to them, or the company turns Microsoft
 sign-in off or changes its organisation. Every link is audited (`user.microsoft_linked`, `by`: `sign_in`,
 `invitation`, `self` or `reconnect_link`, kept as `user_microsoft.linked_by`)
 and the person is emailed ("not you? tell an owner"). Account emails
-(invitations, resets, reconnect links, "Microsoft linked") go from the
+(resets, reconnect links, "Microsoft linked", the morning email) go from the
 server's mail only, sent by nobody (`email.sent_by` `system`): never from the
 connected mailbox of whoever caused them, whose Sent Items would keep the
-link. Someone made an owner
+link. Invitations go from the inviter's Outlook with no copy in Sent Items, or
+from a Google or SMTP mailbox only while the server's mail is not live and
+never for an owner or admin (mailbox-connections.md); the inviter sees the
+link only when it is not emailed. An invitation that went from a mailbox
+(`user_link.delivered_via` `mailbox`) is accepted with Microsoft only by an
+account whose verified address (its sign-in name, or its email with
+`xms_edov`; a member's only) is the one invited (`other_address`), not
+whatever its address. Accepting with a password still proves nothing about the
+address (owners keep that even when Microsoft is required: they are the
+break-glass), so whoever holds an invitation link can still choose its
+password. Someone made an owner
 loses a link made by a sign-in's address (`user.microsoft_unlinked`, reason
 `made_owner`) and their Microsoft sessions end: owners hold only links made on
 purpose, and from then on (owner or not) one is linked to them only on
@@ -194,8 +205,10 @@ sign-in is on, only owners may change or remove the company's Microsoft app
   sends for links nobody asked for.
 
 **Invitations and resets.** Owners and admins invite people (email, name,
-role); the invitation is emailed and its link is also shown, to pass on if
-email is not set up. "Forgot your password?" emails a reset link and says the
+role); the invitation is emailed, and its link is shown to whoever invites
+only when it cannot be (no live server mail, nor a mailbox that may send it),
+to pass on themselves: an emailed link goes to the person invited only (if it
+does not arrive, send a new invitation). "Forgot your password?" emails a reset link and says the
 same whether or not the email is known. Links work once (invitations 7 days,
 resets 1 hour), a new one ends the old, and only their SHA-256 is stored. On
 the command line, `hp tenant` prints the first owner's link and

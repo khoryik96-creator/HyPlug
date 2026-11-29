@@ -34,7 +34,7 @@ func TestAnInvitationCanBeCancelled(t *testing.T) {
 		return inv
 	}
 	inv := invite(admin.Token, "recruiter")
-	link := inviteToken.FindStringSubmatch(inv.Link)[1]
+	link := inviteToken.FindStringSubmatch(*inv.Link)[1]
 	require.Equal(t, http.StatusOK, a.request(http.MethodGet, "/v1/auth/links/"+link, "", nil).Status)
 
 	path := "/v1/team/" + inv.Member.Id + "/invite"

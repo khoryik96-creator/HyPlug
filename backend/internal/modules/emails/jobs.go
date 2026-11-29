@@ -102,10 +102,13 @@ func (s *Service) deliver(ctx context.Context, tx pgx.Tx, job jobqueue.Job, payl
 				return partsErr
 			default:
 				*mayHaveDelivered = true // a panic or unknown result may follow delivery
-				provider, sendErr = s.deliverThroughMailbox(ctx, tx, e, msg)
-				if errors.Is(sendErr, mail.ErrPermanent) && e.MailboxRef != nil && e.Calendar != nil {
-					// An invitation must arrive: when the sender's mailbox cannot send
-					// it (disconnected, signed out), it goes from the server's address.
+				accountNotice := payload.AccountNotice != nil && *payload.AccountNotice
+				provider, sendErr = s.deliverThroughMailbox(ctx, tx, e, msg, accountNotice)
+				if errors.Is(sendErr, mail.ErrPermanent) && e.MailboxRef != nil && (e.Calendar != nil || accountNotice && s.serverMode() == "live") {
+					// An invitation (to an interview, or to join the team) must arrive:
+					// when the sender's mailbox cannot send it (disconnected, signed
+					// out), it goes from the server's address (a team invitation only
+					// when the server's mail is live: never to a test inbox instead).
 					logx.From(ctx).Info("invitation sent from the server: the mailbox could not send it", "email_id", e.ID)
 					provider, sendErr = "", s.sender.Send(ctx, msg)
 				}

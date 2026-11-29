@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -27,6 +28,39 @@ type outlookMailFixture struct {
 	draft    string
 	failSend bool
 	flag     string // the message's flag status ("" when never flagged)
+	// sendStatus is the answer to sendMail (0: not taken, 404); sends are
+	// the requests it took, in order.
+	sendStatus int
+	sends      []graphSend
+}
+
+// graphSend is a sendMail request the fake Graph took: MIME in base64
+// (text/plain), or a JSON message with its saveToSentItems.
+type graphSend struct {
+	contentType string
+	body        []byte
+}
+
+// message is a JSON sendMail's text and whether it asked for a copy in Sent
+// Items (Graph's default, true, when saveToSentItems is left out).
+func (s graphSend) message(t *testing.T) (content string, savedToSentItems bool) {
+	t.Helper()
+	require.Equal(t, "application/json", s.contentType, "a JSON sendMail, not MIME (which always keeps a copy)")
+	var req struct {
+		Message struct {
+			Body struct{ Content string } `json:"body"`
+		} `json:"message"`
+		SaveToSentItems *bool `json:"saveToSentItems"`
+	}
+	require.NoError(t, json.Unmarshal(s.body, &req))
+	return req.Message.Body.Content, req.SaveToSentItems == nil || *req.SaveToSentItems
+}
+
+// sent are the sendMail requests taken so far.
+func (f *outlookMailFixture) sent() []graphSend {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]graphSend(nil), f.sends...)
 }
 
 func (f *outlookMailFixture) serve(w http.ResponseWriter, r *http.Request) {
@@ -38,6 +72,10 @@ func (f *outlookMailFixture) serve(w http.ResponseWriter, r *http.Request) {
 		return map[string]any{"id": id, "displayName": map[string]string{"inbox": "Inbox", "archive": "Archive", "sentitems": "Sent Items", "drafts": "Drafts", "deleteditems": "Deleted Items", "junkemail": "Junk Email"}[id], "childFolderCount": 0}
 	}
 	switch {
+	case r.URL.Path == "/me/sendMail" && f.sendStatus != 0:
+		body, _ := io.ReadAll(r.Body)
+		f.sends = append(f.sends, graphSend{contentType: r.Header.Get("Content-Type"), body: body})
+		w.WriteHeader(f.sendStatus)
 	case r.URL.Path == "/token":
 		write(map[string]any{"access_token": "fake-outlook-token", "refresh_token": "fake-refresh", "expires_in": 3600, "token_type": "Bearer"})
 	case r.URL.Path == "/profile":

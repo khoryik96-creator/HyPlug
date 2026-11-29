@@ -134,7 +134,7 @@ func TestAnInvitationLinksWhateverTheAddress(t *testing.T) {
 	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
 	var inv api.Invitation
 	res.JSON(&inv)
-	invite := regexp.MustCompile(`[0-9a-f]{64}$`).FindString(inv.Link)
+	invite := regexp.MustCompile(`[0-9a-f]{64}$`).FindString(*inv.Link)
 
 	flow, _ := f.start(map[string]any{"invite": invite})
 	token := session(t, f.signInAs(flow, newAccount(org, "p.smith."+tenant.ID+"@contoso.test").claims(flow)))

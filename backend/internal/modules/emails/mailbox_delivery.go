@@ -21,7 +21,8 @@ var errPrivateMailboxSMTP = errors.New("SMTP server resolves to a private networ
 
 // deliverThroughMailbox sends msg from the sender's connected mailbox (or the
 // server's), and says which mailbox provider it went through ("" for none).
-func (s *Service) deliverThroughMailbox(ctx context.Context, tx pgx.Tx, email store.Email, msg mail.Message) (string, error) {
+// noCopy: an account notice, which Outlook sends with no copy in Sent Items.
+func (s *Service) deliverThroughMailbox(ctx context.Context, tx pgx.Tx, email store.Email, msg mail.Message, noCopy bool) (string, error) {
 	if email.MailboxRef == nil {
 		mode := s.serverMode()
 		if mode == "unconfigured" {
@@ -40,7 +41,7 @@ func (s *Service) deliverThroughMailbox(ctx context.Context, tx pgx.Tx, email st
 		return "", err
 	}
 	if row.Provider != "smtp" {
-		return row.Provider, s.sendOAuthMailbox(ctx, row, msg)
+		return row.Provider, s.sendOAuthMailbox(ctx, row, msg, noCopy)
 	}
 	var secret mailboxSecret
 	if err = s.openMailbox(row.TenantID, row.UserID, row.Provider, row.SealedSecret, &secret); err != nil {

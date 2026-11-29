@@ -20,7 +20,10 @@ type TeamMember = store.ListTeamRow
 
 // Invitation is a new (or renewed) invitation.
 type Invitation struct {
-	Member    TeamMember
+	Member TeamMember
+	// Link is the invitation link, only when it is not emailed (delivery
+	// test_inbox or none), for whoever invites to pass on. One emailed goes
+	// to the person invited only: whoever holds it can take the account.
 	Link      string
 	ExpiresAt time.Time
 	Emailed   bool   // on its way to them
@@ -167,14 +170,19 @@ func (m *Module) sendInvite(ctx context.Context, tx pgx.Tx, q *store.Queries, p 
 	role := strings.ReplaceAll(member.Role, "_", " ")
 	body := "Hello " + member.Name + ",\n\n" + p.Name + " invited you to join " + company.Name + " on HyPlug as " + role +
 		".\n\nChoose your password here (the link works for 7 days):\n" + link + "\n\nHyPlug"
-	delivery, emailID, err := m.mailer.Invite(ctx, tx, p.TenantID, p.UserID, []string{member.Email}, p.Name+" invited you to "+company.Name+" on HyPlug", body)
+	privileged := member.Role == string(api.RoleOwner) || member.Role == string(api.RoleAdmin)
+	delivery, emailID, err := m.mailer.Invite(ctx, tx, p.TenantID, p.UserID, privileged, []string{member.Email}, p.Name+" invited you to "+company.Name+" on HyPlug", body)
 	if err != nil {
 		return Invitation{}, err
 	}
-	if err := q.SetInviteEmail(ctx, store.SetInviteEmailParams{UserID: member.ID, EmailID: &emailID}); err != nil {
+	if err := q.SetInviteEmail(ctx, store.SetInviteEmailParams{UserID: member.ID, EmailID: &emailID, DeliveredVia: &delivery}); err != nil {
 		return Invitation{}, err
 	}
-	return Invitation{Member: member, Link: link, ExpiresAt: expires, Emailed: delivery == "server" || delivery == "mailbox", Delivery: delivery}, nil
+	out := Invitation{Member: member, ExpiresAt: expires, Emailed: delivery == "server" || delivery == "mailbox", Delivery: delivery}
+	if !out.Emailed { // theirs to pass on; an emailed link goes to the person invited only
+		out.Link = link
+	}
+	return out, nil
 }
 
 // UpdateMember changes someone's role or team, or deactivates or reactivates

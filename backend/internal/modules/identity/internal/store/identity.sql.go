@@ -496,23 +496,31 @@ func (q *Queries) HasPassword(ctx context.Context, id string) (bool, error) {
 }
 
 const holdLink = `-- name: HoldLink :one
-SELECT user_id, kind, (used_at IS NULL AND expires_at > now())::boolean AS valid FROM user_link WHERE id = $1 FOR NO KEY UPDATE
+SELECT user_id, kind, (used_at IS NULL AND expires_at > now())::boolean AS valid, coalesce(delivered_via, '')::text AS delivered_via
+FROM user_link WHERE id = $1 FOR NO KEY UPDATE
 `
 
 type HoldLinkRow struct {
-	UserID string
-	Kind   string
-	Valid  bool
+	UserID       string
+	Kind         string
+	Valid        bool
+	DeliveredVia string
 }
 
 // A link, held until the transaction ends (using it, or seeing it used,
-// waits for whoever holds it): whose, what for, and whether it still works.
+// waits for whoever holds it): whose, what for, whether it still works, and
+// how an invitation went (delivered_via; ” when not recorded).
 // FOR NO KEY UPDATE, not FOR UPDATE: a sign-in started from the link (its
 // microsoft_sign_in_flow names it) does not wait.
 func (q *Queries) HoldLink(ctx context.Context, id string) (HoldLinkRow, error) {
 	row := q.db.QueryRow(ctx, holdLink, id)
 	var i HoldLinkRow
-	err := row.Scan(&i.UserID, &i.Kind, &i.Valid)
+	err := row.Scan(
+		&i.UserID,
+		&i.Kind,
+		&i.Valid,
+		&i.DeliveredVia,
+	)
 	return i, err
 }
 
@@ -1455,17 +1463,20 @@ func (q *Queries) SetGuideDismissed(ctx context.Context, guideDismissed bool) er
 }
 
 const setInviteEmail = `-- name: SetInviteEmail :exec
-UPDATE user_link SET email_id = $1 WHERE user_id = $2 AND kind = 'invite' AND used_at IS NULL
+UPDATE user_link SET email_id = $1, delivered_via = $2
+WHERE user_id = $3 AND kind = 'invite' AND used_at IS NULL
 `
 
 type SetInviteEmailParams struct {
-	EmailID *string
-	UserID  string
+	EmailID      *string
+	DeliveredVia *string
+	UserID       string
 }
 
-// The email an invitation link was sent in (the link just made: the newest unused one).
+// The email an invitation link was sent in, and how it went (the link just
+// made: the newest unused one).
 func (q *Queries) SetInviteEmail(ctx context.Context, arg SetInviteEmailParams) error {
-	_, err := q.db.Exec(ctx, setInviteEmail, arg.EmailID, arg.UserID)
+	_, err := q.db.Exec(ctx, setInviteEmail, arg.EmailID, arg.DeliveredVia, arg.UserID)
 	return err
 }
 

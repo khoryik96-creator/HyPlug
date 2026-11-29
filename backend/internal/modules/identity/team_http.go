@@ -160,6 +160,10 @@ func memberToAPI(r TeamMember) api.TeamMember {
 }
 
 func invitationToAPI(inv Invitation) api.Invitation {
-	return api.Invitation{Member: memberToAPI(inv.Member), Link: inv.Link, ExpiresAt: inv.ExpiresAt, Emailed: inv.Emailed,
+	out := api.Invitation{Member: memberToAPI(inv.Member), ExpiresAt: inv.ExpiresAt, Emailed: inv.Emailed,
 		Delivery: api.InvitationDelivery(inv.Delivery)}
+	if inv.Link != "" {
+		out.Link = &inv.Link
+	}
+	return out
 }

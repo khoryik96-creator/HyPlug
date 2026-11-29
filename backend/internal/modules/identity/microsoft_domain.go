@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
+	"slices"
 	"strings"
 )
 
@@ -25,7 +26,22 @@ const (
 const (
 	ReasonAlreadyConnected = "already_connected"
 	ReasonLinkedElsewhere  = "linked_elsewhere"
+	// ReasonOtherAddress: an invitation that went from the inviter's own
+	// mailbox (InvitationAddressMatches) was used with another address's account.
+	ReasonOtherAddress = "other_address"
 )
+
+// InvitationAddressMatches reports whether a Microsoft account may accept
+// an invitation sent to email that went deliveredVia. One that went from
+// someone's own mailbox may have been read there (a copy kept, a delegate,
+// a mail app), so only an account whose verified addresses (entra
+// Identity.Addresses: its sign-in name, and its email when its domain is
+// verified, a member's only) include the one invited may accept it. One
+// from the server's mail, or passed on by whoever invited, links whatever
+// account opens it (someone whose sign-in name is not their HyPlug email).
+func InvitationAddressMatches(deliveredVia, email string, addresses []string) bool {
+	return deliveredVia != "mailbox" || slices.Contains(addresses, strings.ToLower(strings.TrimSpace(email)))
+}
 
 // BindingMatches reports whether binding is the value whose SHA-256 (hex)
 // the sign-in was started with, in the same browser tab.

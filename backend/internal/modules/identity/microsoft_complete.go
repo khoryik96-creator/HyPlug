@@ -26,6 +26,7 @@ var microsoftMessages = map[string]string{
 		"then use Your account › Connect Microsoft sign-in, or ask an owner to send you a link to connect it.",
 	ReasonLinkedElsewhere:  "This Microsoft account is already connected to someone else on the team. Use your own work account.",
 	ReasonAlreadyConnected: "Another Microsoft account is already connected to you. Ask an owner to unlink it on the Team page first.",
+	ReasonOtherAddress:     "This invitation is for another address. Sign in with the Microsoft work account of the address it was sent to.",
 	ReasonFailed:           "Signing in with Microsoft didn't work or has expired. Start again.",
 }
 

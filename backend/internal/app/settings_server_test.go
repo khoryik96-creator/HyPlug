@@ -122,5 +122,11 @@ func TestServerChecksSayWhenTheServersEmailCannotSend(t *testing.T) {
 	test := problems(map[string]string{"HP_SMTP_HOST": "mailpit:1025", "HP_SMTP_FROM": "no-reply@agency.test", "HP_SMTP_TLS": "none"})
 	require.Len(t, test, 1)
 	assert.Contains(t, test[0], "is a test inbox")
+	for _, p := range []string{none[0], test[0]} { // these go from the server's mail only, never a mailbox
+		for _, stopped := range []string{"password resets", "links to connect Microsoft sign-in", `"Microsoft sign-in connected" warnings`, "morning emails"} {
+			assert.Contains(t, p, stopped)
+		}
+		assert.Contains(t, p, "an owner's or admin's invitation only from an Outlook mailbox")
+	}
 	assert.Empty(t, problems(liveServerMail()), "set up: nothing to say")
 }
