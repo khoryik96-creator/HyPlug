@@ -92,7 +92,7 @@ function LinkCard({ link: l, jobId }: { link: Link; jobId: string }) {
             <a href={`#/candidates/${c.candidateId}`}>{c.candidateName}</a>
             {c.blind && <span className="muted small"> (blind: shown as {c.label})</span>}
             {c.note && <span className="client-link-note-text small">Note: {c.note}</span>}
-            {c.noteHidden && <span className="muted small">Note hidden: it includes the salary.</span>}
+            {c.noteHidden && <span className="client-link-note-text small">Note hidden: it includes the salary.</span>}
             {c.comment && <span className="client-comment">“{c.comment}”</span>}
           </li>
         ))}
