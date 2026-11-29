@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 
 from .layout import Line, is_bullet, section_of
+from .residence import is_place_name
 from .vocab import COMPANY_RE, PLACES, ROLE_RE
 
 _PARTICLES = {
@@ -83,8 +84,21 @@ _SURNAME_FIRST = re.compile(
 )
 
 
+# What follows a name after a comma without being given names: "Daniel Wong, Jr".
+_SUFFIX = re.compile(r"(?i)^(?:jr|sr|ii|iii|iv)\.?$")
+
+
+def _is_place(text: str) -> bool:
+    """ "Penang", "KUALA LUMPUR", "Shah Alam Selangor": where someone is, not
+    who (one place word alone, "Jaya" or "Alam", is also a given name)."""
+    words = text.split()
+    return is_place_name(text) or (len(words) > 1 and all(w.lower().strip(".,") in PLACES for w in words))
+
+
 def _surname_first(text: str) -> str | None:
-    """ "Koh, Siew Yee" -> "Siew Yee Koh"; None when text is not written that way."""
+    """ "Koh, Siew Yee" -> "Siew Yee Koh"; None when text is not written that
+    way: "Aina Rahman, Selangor" is a name and a place, "Daniel Wong, Jr" a
+    name and its suffix."""
     m = _SURNAME_FIRST.match(text.strip())
     if not m:
         return None
@@ -92,6 +106,8 @@ def _surname_first(text: str) -> str | None:
     if any(re.fullmatch(_LETTERS_AFTER, w.strip("."), re.I) for w in given) or (
         len(given) == 1 and given[0].isupper() and len(given[0]) <= 4
     ):
+        return None
+    if _is_place(m.group(2)) or any(_SUFFIX.match(w) for w in given):
         return None
     return f"{m.group(2)} {m.group(1)}"
 

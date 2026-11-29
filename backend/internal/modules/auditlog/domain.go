@@ -165,7 +165,7 @@ func InLockOrder(ids []string) []string {
 var KindLabels = map[string]string{
 	"candidate": "Candidate page", "candidate_list": "Candidate list or search", "export": "Export",
 	"email_fields": "Email being written", "email_sent": "Email sent", "email_read": "Email read", "cv": "Formatted CV",
-	"screening": "Screening call", "offer": "Offer", "placement": "Placement",
+	"screening": "Screening call", "offer": "Offer", "placement": "Placement", "client_link": "Client link",
 }
 
 // Grouped kinds are one line a day for many candidates (salaryview.Grouped).

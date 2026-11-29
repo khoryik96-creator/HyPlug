@@ -111,3 +111,18 @@ SELECT * FROM booking_link WHERE host_user_id= @user_id AND starts_at< @to_time:
 -- Which of these booking links are still booked (the calendar drops holds of the others).
 -- name: BookedLinkIDs :many
 SELECT id FROM booking_link WHERE id = ANY(@ids::text[]) AND status = 'booked';
+
+-- Applications with a booking link still to be used: open (not expired), or
+-- booked for a time to come.
+-- name: ApplicationsWithOpenBookings :many
+SELECT DISTINCT application_id::text FROM booking_link
+WHERE application_id = ANY(@ids::text[])
+  AND ((status = 'open' AND expires_at > now()) OR (status = 'booked' AND starts_at > now()));
+
+-- Applications taken off their job: their used booking links stay with the candidate.
+-- name: ForgetBookingApplications :exec
+UPDATE booking_link SET application_id = NULL WHERE application_id = ANY(@ids::text[]);
+
+-- A candidate's booking links, every one, newest first: for a copy of their data.
+-- name: CandidateBookingLinksForExport :many
+SELECT * FROM booking_link WHERE candidate_id = @candidate_id ORDER BY created_at DESC, id DESC;

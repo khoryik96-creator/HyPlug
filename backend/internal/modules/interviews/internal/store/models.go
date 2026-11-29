@@ -582,6 +582,7 @@ type ClientShortlistCandidate struct {
 	Decision      *string
 	Comment       *string
 	AnsweredAt    *time.Time
+	NoteHasSalary bool
 }
 
 type Company struct {

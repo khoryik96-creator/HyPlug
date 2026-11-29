@@ -6,12 +6,14 @@ package app
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/emails"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/notifications"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/shortlists"
 )
 
 type notificationSources struct{ m *Modules }
@@ -77,11 +79,42 @@ func (a notificationSources) FormattedCVs(ctx context.Context, tx pgx.Tx, userID
 
 func (a notificationSources) ClientAnswers(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]notifications.ClientAnswer, error) {
 	rows, err := a.m.Shortlists.AnswersBy(ctx, tx, userID, since)
+	if err != nil {
+		return nil, err
+	}
+	// On the jobs they own, also the answers on links whose maker is no
+	// longer on the team: someone still hears them.
+	jobs, err := a.m.Jobs.OwnedBy(ctx, tx, userID)
+	if err != nil {
+		return nil, err
+	}
+	others, err := a.m.Shortlists.AnswersOnJobsBy(ctx, tx, jobs, userID, since)
+	if err != nil || len(others) == 0 {
+		return clientAnswers(rows), err
+	}
+	makers := make([]string, 0, len(others))
+	for id := range others {
+		makers = append(makers, id)
+	}
+	active, err := a.m.Identity.ActiveUsers(ctx, tx, makers)
+	if err != nil {
+		return nil, err
+	}
+	for maker, answers := range others {
+		if _, ok := active[maker]; !ok {
+			rows = append(rows, answers...)
+		}
+	}
+	slices.SortFunc(rows, func(x, y shortlists.Answer) int { return y.At.Compare(x.At) })
+	return clientAnswers(rows), nil
+}
+
+func clientAnswers(rows []shortlists.Answer) []notifications.ClientAnswer {
 	out := make([]notifications.ClientAnswer, len(rows))
 	for i, r := range rows {
 		out[i] = notifications.ClientAnswer{ID: r.ID, ApplicationID: r.ApplicationID, JobID: r.JobID, Approved: r.Approved, Comment: r.Comment, At: r.At}
 	}
-	return out, err
+	return out
 }
 
 func (a notificationSources) AILimits(ctx context.Context, tx pgx.Tx, now time.Time) ([]notifications.AILimit, error) {

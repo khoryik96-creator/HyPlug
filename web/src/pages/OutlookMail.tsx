@@ -15,6 +15,7 @@ import { OutlookSendNote } from "../components/outlook/OutlookSendNote";
 import { OutlookReadingPane } from "../components/outlook/OutlookReadingPane";
 import { OutlookRules } from "../components/outlook/OutlookRules";
 import { messageState, useCvImports } from "../components/outlook/outlookCvImports";
+import { loadPlace, savePlace } from "../components/outlook/outlookPlace";
 import "./outlook-workspace.css";
 
 type Folder = Schemas["OutlookMailFolder"];
@@ -22,21 +23,6 @@ type Folder = Schemas["OutlookMailFolder"];
 function watchWidth(change: () => void) {
   window.addEventListener("resize", change);
   return () => { window.removeEventListener("resize", change); };
-}
-
-/** Where the person last was in their mail (folder, thread, message, open draft), kept in this browser. */
-type Place = { folder: string; thread: string; selected: string; draft: string };
-const placeKey = (userId?: string) => `hiringplug.outlook.place:${userId ?? ""}`;
-export function loadPlace(userId?: string): Place | null {
-  try {
-    const v = JSON.parse(localStorage.getItem(placeKey(userId)) ?? "null") as Partial<Place> | null;
-    if (!v || typeof v !== "object") return null;
-    const text = (x: unknown) => (typeof x === "string" ? x : "");
-    return { folder: text(v.folder), thread: text(v.thread), selected: text(v.selected), draft: text(v.draft) };
-  } catch { return null; }
-}
-function savePlace(userId: string | undefined, place: Place) {
-  try { localStorage.setItem(placeKey(userId), JSON.stringify(place)); } catch { /* private window: not kept */ }
 }
 
 /** The widest the message list may be: about half of what the folders leave, so the reading pane keeps room. */

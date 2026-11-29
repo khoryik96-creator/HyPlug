@@ -32,6 +32,12 @@ func TestADraftTooLongToEditHereIsLockedToOutlook(t *testing.T) {
 	assert.True(t, view.BodyTruncated)
 	assert.Nil(t, view.BodyHtml)
 
+	// Fewer characters than the limit, but more bytes: it could not be saved from here.
+	chinese := strings.Repeat("<p>"+strings.Repeat("陈", 100)+"</p>", 2000) // 207,000 characters, 607,000 bytes
+	wide := draftView(store.EmailOutlookMessage{ID: "msg_1"}, draftWithBody("html", chinese), nil)
+	assert.True(t, wide.BodyTruncated, "measured in bytes, as the request is")
+	assert.Nil(t, wide.BodyHtml)
+
 	text := draftView(store.EmailOutlookMessage{ID: "msg_1"}, draftWithBody("text", strings.Repeat("a", 40001)), nil)
 	assert.True(t, text.BodyTruncated, "plain text past what is shown")
 	short := draftView(store.EmailOutlookMessage{ID: "msg_1"}, draftWithBody("text", "Hi"), nil)

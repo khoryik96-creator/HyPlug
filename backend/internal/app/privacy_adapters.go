@@ -79,6 +79,7 @@ func (a privacyData) About(ctx context.Context, tx pgx.Tx, p authz.Principal, id
 			return s, err
 		}},
 		{api.PermissionEmailsRead, "Emails", func() (privacy.Section, error) { return a.emails(ctx, tx, id) }},
+		{api.PermissionSchedulingUse, "Booking links", func() (privacy.Section, error) { return a.bookings(ctx, tx, id) }},
 	} {
 		if !p.Can(x.perm) {
 			held.NotIncluded = append(held.NotIncluded, x.what+": you may not see them.")
@@ -242,6 +243,27 @@ func (a privacyData) notes(ctx context.Context, tx pgx.Tx, id string) (privacy.S
 		})
 	}
 	return s, hidden, err
+}
+
+// bookings lists the candidate's booking links, with the phone or email
+// they gave on one.
+func (a privacyData) bookings(ctx context.Context, tx pgx.Tx, id string) (privacy.Section, error) {
+	links, err := a.m.Scheduling.ForExport(ctx, tx, id)
+	s := privacy.Section{Title: "Booking links", Items: []privacy.Item{}}
+	for _, l := range links {
+		item := privacy.Item{{Label: "Meeting", Value: l.Title}, {Label: "Status", Value: l.Status}, {Label: "Sent", Value: l.CreatedAt.Format(time.DateOnly)}}
+		if l.StartsAt != nil {
+			item = append(item, privacy.Field{Label: "Booked for", Value: l.StartsAt.UTC().Format("2006-01-02 15:04 UTC")})
+		}
+		if l.GivenPhone != nil {
+			item = append(item, privacy.Field{Label: "Phone they gave", Value: *l.GivenPhone})
+		}
+		if l.GivenEmail != nil {
+			item = append(item, privacy.Field{Label: "Email they gave", Value: *l.GivenEmail})
+		}
+		s.Items = append(s.Items, item)
+	}
+	return s, err
 }
 
 func (a privacyData) emails(ctx context.Context, tx pgx.Tx, id string) (privacy.Section, error) {

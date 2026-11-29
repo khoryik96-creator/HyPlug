@@ -909,6 +909,37 @@ func (q *Queries) ListStageTemplates(ctx context.Context) ([]ListStageTemplatesR
 	return items, nil
 }
 
+const lockApplication = `-- name: LockApplication :one
+SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category FROM application WHERE id = $1 FOR UPDATE
+`
+
+// The application, held until the transaction ends: an interview, an offer
+// or a placement added meanwhile waits (its key on the application), so a
+// removal checks for them with nothing on its way.
+func (q *Queries) LockApplication(ctx context.Context, id string) (Application, error) {
+	row := q.db.QueryRow(ctx, lockApplication, id)
+	var i Application
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Version,
+		&i.JobOrderID,
+		&i.CandidateID,
+		&i.Stage,
+		&i.Reason,
+		&i.ReasonNote,
+		&i.StageChangedAt,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Channel,
+		&i.Binned,
+		&i.Step,
+		&i.Category,
+	)
+	return i, err
+}
+
 const lockStageCategories = `-- name: LockStageCategories :exec
 SELECT pg_advisory_xact_lock(hashtext('stage_category:' || app_current_tenant()))
 `

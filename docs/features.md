@@ -1462,8 +1462,12 @@ answers on a page of their own (module `shortlists`, permission
   **Client links**. For each candidate choose one of their formatted CVs
   (blind ones first) and, if you like, a note for the client (**+ Add a
   detail…** puts in their notice period, expected salary, current title and
-  the like, a line each; never their name, so a blind CV stays blind; a salary
-  is asked for only when chosen and logged as shown, as in an email); add a message
+  the like, a line each; never their name, nor their current employer with a
+  blind CV, so a blind CV stays blind; a salary is asked for only when chosen
+  and logged as shown, as in an email, and the note then says it holds one:
+  sending it counts as shown (`client_link`), and on the job's links only
+  those who may see salaries read it, others see *Note hidden: it includes
+  the salary*); add a message
   for the top of the page, and how long the link works (7 to 90 days, 14
   unless chosen). The link is shown once, to copy (only a hash of its secret
   is kept). With `emails:send`, **Also email it to <hiring contact>** sends it
@@ -1796,7 +1800,8 @@ scrolled sideways.
   of placements that asked for theirs (an application's placement, one being
   changed on the dashboard), or an invoice that prints the annual salary
   (its fee is a share of the salary) opened by a person, or sent by one when
-  it or its email prints it (`placement`). One line per
+  it or its email prints it (`placement`), a client link sent with a salary
+  in a candidate's note (`client_link`). One line per
   person, kind, candidate and day (the agency's day), with how often and the
   first and last time; a list, search or export is one line a day with the
   number of different candidates it showed. A salary is a current or
@@ -2246,8 +2251,11 @@ System's server checks say when the server's email cannot reach anyone. Under ea
 email went: waiting, sent (when), or failed with the mail server's answer.
 Password resets and Microsoft links only ever go from the server's email; everyone changes their password under their
 name. ✅ A sign-in lasts 12 hours and is renewed quietly (the same session)
-while someone is using HyPlug; after they have been away, the last five
-minutes count down with **Stay signed in** before they are signed out. ✅ **Two-step sign-in**: a code from an authenticator app after the
+while someone is using HyPlug, in its last hour and never past 24 hours from
+signing in (a fresh sign-in each day); every open tab takes the renewed
+sign-in. After they have been away, the last five minutes count down with
+**Stay signed in** before they are signed out (a tab left idle never signs
+out the others: only **Sign out** does). ✅ **Two-step sign-in**: a code from an authenticator app after the
 password (set up under Your account with a QR code, ten recovery codes);
 owners can require it for everyone, and owners and admins reset it for
 someone who lost their phone. 🟡 **Sign in with Microsoft** (1.46.0, the

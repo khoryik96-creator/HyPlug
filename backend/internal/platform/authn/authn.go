@@ -38,7 +38,24 @@ type Claims struct {
 	// AMR is how the session was signed in: MethodPassword or MethodMicrosoft
 	// (none in tokens from before 1.46.0 and from hp token).
 	AMR []string `json:"amr,omitempty"`
+	// AuthTime is when the person signed in (OpenID Connect's auth_time):
+	// carried unchanged by every renewal, so a session ends a set time after
+	// its sign-in however often it is renewed (none in tokens from before
+	// 1.62.1: their iat stands in for it).
+	AuthTime *jwt.NumericDate `json:"auth_time,omitempty"`
 	jwt.RegisteredClaims
+}
+
+// SignedInAt is when the person signed in: auth_time, else (older tokens)
+// iat; zero when the token says neither.
+func (c Claims) SignedInAt() time.Time {
+	switch {
+	case c.AuthTime != nil:
+		return c.AuthTime.Time
+	case c.IssuedAt != nil:
+		return c.IssuedAt.Time
+	}
+	return time.Time{}
 }
 
 // Method is how the session was signed in ("" when the token does not say).
@@ -99,12 +116,13 @@ func (v *Verifier) MintSession(tenantID, userID, method string, now time.Time, t
 	if _, err := rand.Read(id); err != nil {
 		return "", err
 	}
-	return v.RenewSession(tenantID, userID, method, base64.RawURLEncoding.EncodeToString(id), now, ttl)
+	return v.RenewSession(tenantID, userID, method, base64.RawURLEncoding.EncodeToString(id), now, now, ttl)
 }
 
-// RenewSession issues a session's token again, with a new expiry: the same
-// session (sessionID), so signing out still ends every token of it.
-func (v *Verifier) RenewSession(tenantID, userID, method, sessionID string, now time.Time, ttl time.Duration) (string, error) {
+// RenewSession issues a session's token again, issued at now, with a new
+// expiry: the same session (sessionID), so signing out still ends every
+// token of it, and the same sign-in time (authTime; zero leaves it out).
+func (v *Verifier) RenewSession(tenantID, userID, method, sessionID string, authTime, now time.Time, ttl time.Duration) (string, error) {
 	c := Claims{
 		TenantID: tenantID,
 		RegisteredClaims: jwt.RegisteredClaims{
@@ -118,6 +136,9 @@ func (v *Verifier) RenewSession(tenantID, userID, method, sessionID string, now 
 	}
 	if method != "" {
 		c.AMR = []string{method}
+	}
+	if !authTime.IsZero() {
+		c.AuthTime = jwt.NewNumericDate(authTime)
 	}
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, c).SignedString(v.secret)
 }

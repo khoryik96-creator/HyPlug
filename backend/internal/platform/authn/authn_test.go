@@ -54,3 +54,27 @@ func TestSessionsSayHowTheyWereSignedIn(t *testing.T) {
 	assert.Empty(t, claims.Method(), "hp token says nothing")
 	assert.Empty(t, Claims{AMR: []string{"microsoft", "pwd"}}.Method(), "only one known method counts")
 }
+
+func TestARenewalCarriesTheSignInTime(t *testing.T) {
+	signedIn := time.Now().Add(-3 * time.Hour).Truncate(time.Second)
+	token, err := verifier().MintSession(tenantID, userID, MethodPassword, signedIn, 4*time.Hour)
+	require.NoError(t, err)
+	first, err := verifier().Verify(token)
+	require.NoError(t, err)
+	assert.Equal(t, signedIn, first.SignedInAt(), "a sign-in says when it was")
+
+	token, err = verifier().RenewSession(tenantID, userID, MethodPassword, first.ID, first.SignedInAt(), time.Now(), time.Hour)
+	require.NoError(t, err)
+	renewed, err := verifier().Verify(token)
+	require.NoError(t, err)
+	assert.Equal(t, signedIn, renewed.SignedInAt(), "unchanged by a renewal")
+	assert.Equal(t, first.ID, renewed.ID)
+
+	// Tokens from before auth_time: their issue time stands in for it.
+	token, err = verifier().RenewSession(tenantID, userID, MethodPassword, "older", time.Time{}, signedIn, 4*time.Hour)
+	require.NoError(t, err)
+	older, err := verifier().Verify(token)
+	require.NoError(t, err)
+	assert.Nil(t, older.AuthTime)
+	assert.Equal(t, signedIn, older.SignedInAt())
+}

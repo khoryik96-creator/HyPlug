@@ -200,6 +200,7 @@ class ErrorCode(StrEnum):
     ROUTE_NOT_FOUND = "ROUTE_NOT_FOUND"
     SCHEDULING_NOT_SET_UP = "SCHEDULING_NOT_SET_UP"
     SERVICE_UNAVAILABLE = "SERVICE_UNAVAILABLE"
+    SESSION_NOT_RENEWABLE = "SESSION_NOT_RENEWABLE"
     SETTINGS_RENAME_NOT_CONFIRMED = "SETTINGS_RENAME_NOT_CONFIRMED"
     SHORTLIST_ALREADY_ANSWERED = "SHORTLIST_ALREADY_ANSWERED"
     SHORTLIST_CLOSED = "SHORTLIST_CLOSED"
@@ -985,6 +986,7 @@ class SalaryViewKind(StrEnum):
     screening = "screening"
     offer = "offer"
     placement = "placement"
+    client_link = "client_link"
 
 
 class AutomationId(RootModel[str]):
@@ -7965,6 +7967,12 @@ class ClientShortlistPick(BaseModel):
     note: Annotated[
         str | None, Field(description="Your words about the candidate, shown to the client.", max_length=1000)
     ] = None
+    noteHasSalary: Annotated[
+        bool | None,
+        Field(
+            description="Whether the note holds the candidate's salary (added with \"Add a detail\"): needs candidates.compensation:read; only those who may see salaries read the note on the job's links, and sending it counts as a salary shown (client_link).\n"
+        ),
+    ] = None
 
 
 class ClientShortlistCandidate(BaseModel):
@@ -7978,7 +7986,13 @@ class ClientShortlistCandidate(BaseModel):
     ]
     blind: bool
     documentId: DocumentId
-    note: Annotated[str | None, Field(...)]
+    note: Annotated[
+        str | None, Field(description="Null when there is none, or when it is hidden from you (noteHidden).")
+    ]
+    noteHidden: Annotated[
+        bool,
+        Field(description="The note holds the candidate's salary, which you may not see: it is left out."),
+    ]
     decision: Annotated[ClientShortlistDecision | None, Field(...)]
     comment: Annotated[str | None, Field(...)]
     answeredAt: Annotated[AwareDatetime | None, Field(...)]

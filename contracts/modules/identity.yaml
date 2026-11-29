@@ -52,6 +52,12 @@ x-module:
     TOO_MANY_ATTEMPTS:
       status: 429
       description: Too many attempts from this address or for this email; wait and try again.
+    SESSION_NOT_RENEWABLE:
+      status: 409
+      description: >-
+        The sign-in was not renewed. `details.reason` says why:
+        `too_early` (renewals are taken only in a sign-in's last hour: the token still works),
+        `sign_in_again` (a sign-in is renewed for at most 24 hours from when the person signed in: they sign in again).
     LINK_NOT_VALID:
       status: 410
       description: The invitation or password reset link was used, replaced or has expired.
@@ -570,12 +576,14 @@ paths:
     post:
       operationId: renewSession
       tags: [identity]
-      summary: Keep working signed in (the same session, 12 hours from now)
+      summary: Keep working signed in (the same session, 12 hours from now, at most 24 hours from signing in)
       description: >
         The web app renews its sign-in while the person is working, so a long
         day never signs them out mid-task. The session stays the one signed
         in: signing out, a password change or a deactivation still ends it.
-        Not for API keys.
+        Renewed only in the token's last hour, and never past 24 hours from
+        when the person signed in (the token's auth_time): a fresh sign-in
+        each day. Not for API keys.
       x-permission: authenticated
       responses:
         '200':
@@ -585,6 +593,12 @@ paths:
               schema: { $ref: '#/components/schemas/Session' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Not renewed (SESSION_NOT_RENEWABLE)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/TooManyAttempts' }
 
   /v1/auth/sign-out:
     post:

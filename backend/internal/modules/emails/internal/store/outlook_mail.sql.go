@@ -331,21 +331,30 @@ func (q *Queries) OutlookActiveSend(ctx context.Context, arg OutlookActiveSendPa
 }
 
 const outlookAddressSuggestions = `-- name: OutlookAddressSuggestions :many
+WITH recent AS (
+  SELECT m.sender, m.sender_name, m.participants, m.received_at
+  FROM email_outlook_folder f
+  JOIN email_outlook_message m ON m.mailbox_id = f.mailbox_id AND m.folder_id = f.id AND m.received_at > now() - interval '1 year'
+  WHERE f.mailbox_id = $3 AND f.kind NOT IN ('junkemail', 'deleteditems')
+  ORDER BY m.received_at DESC
+  LIMIT 5000
+)
 SELECT a.address::text AS address,
   coalesce((array_agg(m.sender_name ORDER BY m.received_at DESC) FILTER (WHERE lower(m.sender) = a.address AND m.sender_name <> ''))[1], '')::text AS name
-FROM email_outlook_message m CROSS JOIN LATERAL unnest(m.participants) AS a(address)
-WHERE m.mailbox_id = $1 AND a.address <> lower($2::text)
+FROM recent m
+CROSS JOIN LATERAL unnest(CASE WHEN lower(m.sender) = lower($1::text) THEN m.participants ELSE ARRAY[lower(m.sender)] END) AS a(address)
+WHERE a.address <> lower($1::text)
 GROUP BY a.address
-HAVING $3::text = '' OR strpos(a.address, lower($3::text)) > 0
-  OR bool_or(lower(m.sender) = a.address AND strpos(lower(m.sender_name), lower($3::text)) > 0)
+HAVING $2::text = '' OR strpos(a.address, lower($2::text)) > 0
+  OR bool_or(lower(m.sender) = a.address AND strpos(lower(m.sender_name), lower($2::text)) > 0)
 ORDER BY count(*) DESC, max(m.received_at) DESC, a.address
 LIMIT 8
 `
 
 type OutlookAddressSuggestionsParams struct {
-	MailboxID string
 	Own       string
 	Typed     string
+	MailboxID string
 }
 
 type OutlookAddressSuggestionsRow struct {
@@ -353,10 +362,13 @@ type OutlookAddressSuggestionsRow struct {
 	Name    string
 }
 
-// Addresses in this mailbox's mail (from, to, cc), most used first, for To and Cc
-// as Outlook suggests them; the name is the one their own mail gave last.
+// Addresses in this mailbox's mail, most used first, for To and Cc as Outlook
+// suggests them; the name is the one their own mail gave last. Only people
+// they wrote to (to, cc of their own mail) and who wrote to them (the sender),
+// never a Reply-To someone else set, nor mail in Junk or Deleted; from the
+// latest 5000 messages of the past year (read by the folders' index).
 func (q *Queries) OutlookAddressSuggestions(ctx context.Context, arg OutlookAddressSuggestionsParams) ([]OutlookAddressSuggestionsRow, error) {
-	rows, err := q.db.Query(ctx, outlookAddressSuggestions, arg.MailboxID, arg.Own, arg.Typed)
+	rows, err := q.db.Query(ctx, outlookAddressSuggestions, arg.Own, arg.Typed, arg.MailboxID)
 	if err != nil {
 		return nil, err
 	}

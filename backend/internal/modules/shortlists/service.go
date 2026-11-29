@@ -18,6 +18,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/ratelimit"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/salaryview"
 )
 
 // Service holds the shortlists use cases.
@@ -28,6 +29,8 @@ type Service struct {
 	now       func() time.Time
 	loc       *time.Location // the agency's time zone: the dates in emails
 	limiter   *ratelimit.Limiter
+	// salaryViews counts a note with the salary sent to a client (nil: not counted).
+	salaryViews salaryview.Recorder
 }
 
 // URL is the address of a link.
@@ -42,6 +45,11 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, jobID string, i
 	}
 	if in.EmailHiringContact && !p.Can(api.PermissionEmailsSend) {
 		return Shortlist{}, "", apperr.New(api.ErrorCodeFORBIDDEN, "Emailing the link needs permission to send emails: copy it instead.")
+	}
+	for _, pk := range in.Picks {
+		if pk.NoteHasSalary && !p.Can(api.PermissionCandidatesCompensationRead) {
+			return Shortlist{}, "", apperr.New(api.ErrorCodeFORBIDDEN, "A note with the salary needs permission to see salaries.")
+		}
 	}
 	token, hash, err := NewToken()
 	if err != nil {
@@ -76,8 +84,14 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, jobID string, i
 			if _, err := q.InsertShortlistCandidate(ctx, store.InsertShortlistCandidateParams{
 				ShortlistID: row.ID, Position: int16(i + 1), //nolint:gosec // at most 20
 				ApplicationID: c.ApplicationID, CandidateID: c.CandidateID, DocumentID: c.DocumentID, Blind: c.Blind, Label: c.Label, Note: c.Note,
+				NoteHasSalary: c.NoteHasSalary,
 			}); err != nil {
 				return err
+			}
+			if c.NoteHasSalary { // the salary leaves for the client
+				if err := salaryview.In(ctx, tx, s.salaryViews, salaryview.ClientLink, c.CandidateID); err != nil {
+					return err
+				}
 			}
 			if err := audit.Record(ctx, tx, audit.Entry{
 				Action: "client_shortlist.shared", EntityType: "candidate", EntityID: c.CandidateID,
@@ -103,7 +117,7 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, jobID string, i
 		if err := audit.Record(ctx, tx, audit.Entry{Action: "client_shortlist.created", EntityType: "job", EntityID: jobID, Changes: changes}); err != nil {
 			return err
 		}
-		views, err := s.views(ctx, tx, []store.ClientShortlist{row})
+		views, err := s.views(ctx, tx, p, []store.ClientShortlist{row})
 		if err == nil {
 			out = views[0]
 		}
@@ -158,7 +172,7 @@ func (s *Service) checkPicks(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 		}
 		out[i] = Candidate{
 			ApplicationID: pk.ApplicationID, CandidateID: app.CandidateID, CandidateName: app.CandidateName, DocumentID: pk.DocumentID,
-			Blind: cv.Blind, Label: Label(cv, app.CandidateName), Note: pk.Note,
+			Blind: cv.Blind, Label: Label(cv, app.CandidateName), Note: pk.Note, NoteHasSalary: pk.NoteHasSalary,
 		}
 	}
 	return out, nil
@@ -175,7 +189,7 @@ func (s *Service) List(ctx context.Context, p authz.Principal, jobID string) ([]
 		if err != nil {
 			return err
 		}
-		out, err = s.views(ctx, tx, rows)
+		out, err = s.views(ctx, tx, p, rows)
 		return err
 	})
 	return out, err
@@ -203,7 +217,7 @@ func (s *Service) Revoke(ctx context.Context, p authz.Principal, id string) (Sho
 				return err
 			}
 		}
-		views, err := s.views(ctx, tx, []store.ClientShortlist{row})
+		views, err := s.views(ctx, tx, p, []store.ClientShortlist{row})
 		if err == nil {
 			out = views[0]
 		}
@@ -213,8 +227,9 @@ func (s *Service) Revoke(ctx context.Context, p authz.Principal, id string) (Sho
 }
 
 // views adds each link's candidates (those the user may see), their names
-// and who made it.
-func (s *Service) views(ctx context.Context, tx pgx.Tx, rows []store.ClientShortlist) ([]Shortlist, error) {
+// and who made it. A note with the salary is left out for p when p may not
+// see salaries.
+func (s *Service) views(ctx context.Context, tx pgx.Tx, p authz.Principal, rows []store.ClientShortlist) ([]Shortlist, error) {
 	if len(rows) == 0 {
 		return nil, nil
 	}
@@ -238,12 +253,18 @@ func (s *Service) views(ctx context.Context, tx pgx.Tx, rows []store.ClientShort
 	if err != nil {
 		return nil, err
 	}
+	seesSalary := p.Can(api.PermissionCandidatesCompensationRead)
 	byList := map[string][]Candidate{}
 	for _, it := range items {
-		byList[it.ShortlistID] = append(byList[it.ShortlistID], Candidate{
+		c := Candidate{
 			ID: it.ID, ApplicationID: it.ApplicationID, CandidateID: it.CandidateID, CandidateName: names[it.CandidateID],
 			Label: it.Label, DocumentID: it.DocumentID, Blind: it.Blind, Note: it.Note, Decision: it.Decision, Comment: it.Comment, AnsweredAt: it.AnsweredAt,
-		})
+			NoteHasSalary: it.NoteHasSalary,
+		}
+		if c.NoteHasSalary && !seesSalary {
+			c.Note, c.NoteHidden = nil, true
+		}
+		byList[it.ShortlistID] = append(byList[it.ShortlistID], c)
 	}
 	now := s.now()
 	out := make([]Shortlist, len(rows))

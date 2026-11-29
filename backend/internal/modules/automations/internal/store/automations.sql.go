@@ -165,6 +165,15 @@ func (q *Queries) FinishRun(ctx context.Context, arg FinishRunParams) (Automatio
 	return i, err
 }
 
+const forgetTaskApplications = `-- name: ForgetTaskApplications :exec
+UPDATE recruiter_task SET application_id = NULL WHERE application_id = ANY($1::text[])
+`
+
+func (q *Queries) ForgetTaskApplications(ctx context.Context, ids []string) error {
+	_, err := q.db.Exec(ctx, forgetTaskApplications, ids)
+	return err
+}
+
 const getAutomation = `-- name: GetAutomation :one
 SELECT id, tenant_id, version, name, enabled, trigger, stage, offset_days, company_id, actions, send_mode, preset, created_by, created_at, updated_at FROM automation WHERE id = $1
 `
@@ -609,6 +618,18 @@ func (q *Queries) SetTaskDone(ctx context.Context, arg SetTaskDoneParams) (Recru
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const skipApplicationRuns = `-- name: SkipApplicationRuns :exec
+UPDATE automation_run SET status = 'skipped', detail = 'The candidate was taken off the job.', finished_at = now()
+WHERE application_id = ANY($1::text[]) AND status IN ('scheduled', 'to_approve')
+`
+
+// Applications taken off their job: their runs still to come are skipped,
+// and their tasks stay without the link.
+func (q *Queries) SkipApplicationRuns(ctx context.Context, ids []string) error {
+	_, err := q.db.Exec(ctx, skipApplicationRuns, ids)
+	return err
 }
 
 const skipScheduledRun = `-- name: SkipScheduledRun :execrows

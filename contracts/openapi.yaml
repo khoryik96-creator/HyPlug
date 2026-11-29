@@ -61,7 +61,7 @@ x-error-codes:
     module: pipeline
     status: 409
     description: |
-      The application has an interview, an offer, a placement or a client link: it is kept (move it to Withdrawn instead). The message says which.
+      The application has an interview, an offer, a placement, a client link or a booking link still to be used (open, or booked for a time to come): it is kept (move it to Withdrawn instead).
   ASSISTANT_LIMIT_REACHED:
     module: assistant
     status: 429
@@ -335,6 +335,10 @@ x-error-codes:
     module: shared
     status: 503
     description: A dependency is temporarily unavailable. Retry later.
+  SESSION_NOT_RENEWABLE:
+    module: identity
+    status: 409
+    description: 'The sign-in was not renewed. `details.reason` says why: `too_early` (renewals are taken only in a sign-in''s last hour: the token still works), `sign_in_again` (a sign-in is renewed for at most 24 hours from when the person signed in: they sign in again).'
   SETTINGS_RENAME_NOT_CONFIRMED:
     module: settings
     status: 409
@@ -5898,9 +5902,9 @@ paths:
     post:
       operationId: renewSession
       tags: [identity]
-      summary: Keep working signed in (the same session, 12 hours from now)
+      summary: Keep working signed in (the same session, 12 hours from now, at most 24 hours from signing in)
       description: >
-        The web app renews its sign-in while the person is working, so a long day never signs them out mid-task. The session stays the one signed in: signing out, a password change or a deactivation still ends it. Not for API keys.
+        The web app renews its sign-in while the person is working, so a long day never signs them out mid-task. The session stays the one signed in: signing out, a password change or a deactivation still ends it. Renewed only in the token's last hour, and never past 24 hours from when the person signed in (the token's auth_time): a fresh sign-in each day. Not for API keys.
 
       x-permission: authenticated
       responses:
@@ -5911,6 +5915,12 @@ paths:
               schema: {$ref: '#/components/schemas/Session'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: Not renewed (SESSION_NOT_RENEWABLE)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '429': {$ref: '#/components/responses/TooManyAttempts'}
   /v1/auth/sign-out:
     post:
       operationId: signOut
@@ -8250,7 +8260,7 @@ paths:
       tags: [pipeline]
       summary: Take a candidate off a job (added by mistake)
       description: >
-        The application and its stage history go; the candidate and the job stay. Refused (APPLICATION_NOT_REMOVABLE) when it has an interview, an offer, a placement or a client link: move it to Withdrawn instead. `version` must be the version you loaded.
+        The application and its stage history go; the candidate and the job stay, and so do its emails, used booking links and tasks (with the candidate); automations still to run for it are skipped, and its fit score goes. Refused (APPLICATION_NOT_REMOVABLE) when it has an interview, an offer, a placement, a client link or a booking link still to be used: move it to Withdrawn instead. `version` must be the version you loaded.
 
       x-permission: pipeline:update
       parameters:
@@ -10169,6 +10179,7 @@ components:
         - ROUTE_NOT_FOUND
         - SCHEDULING_NOT_SET_UP
         - SERVICE_UNAVAILABLE
+        - SESSION_NOT_RENEWABLE
         - SETTINGS_RENAME_NOT_CONFIRMED
         - SHORTLIST_ALREADY_ANSWERED
         - SHORTLIST_CLOSED
@@ -10838,9 +10849,9 @@ components:
     SalaryViewKind:
       type: string
       description: >
-        Where the salary was shown: candidate (their page), candidate_list (a list or search with salary), export (a file of candidates or placements with salary), email_fields (an email being written, filled with it), email_sent (an email sent with it), email_read (a sent email with it, read on a candidate's or contact's emails or in a copy of their data), cv (a formatted CV with it made, opened, downloaded or attached), screening (a screening call's salary), offer (an offer's salary), placement (a placement's salary).
+        Where the salary was shown: candidate (their page), candidate_list (a list or search with salary), export (a file of candidates or placements with salary), email_fields (an email being written, filled with it), email_sent (an email sent with it), email_read (a sent email with it, read on a candidate's or contact's emails or in a copy of their data), cv (a formatted CV with it made, opened, downloaded or attached), screening (a screening call's salary), offer (an offer's salary), placement (a placement's salary), client_link (a client link sent with it in a candidate's note).
 
-      enum: [candidate, candidate_list, export, email_fields, email_sent, email_read, cv, screening, offer, placement]
+      enum: [candidate, candidate_list, export, email_fields, email_sent, email_read, cv, screening, offer, placement, client_link]
     SalaryView:
       type: object
       required: [id, day, userId, userName, kind, candidateId, candidateName, candidates, count, firstAt, lastAt]
@@ -19590,6 +19601,11 @@ components:
           allOf: [{$ref: '#/components/schemas/DocumentId'}]
           description: One of the candidate's formatted CVs (blind or with the name).
         note: {type: string, maxLength: 1000, description: "Your words about the candidate, shown to the client."}
+        noteHasSalary:
+          type: boolean
+          description: >
+            Whether the note holds the candidate's salary (added with "Add a detail"): needs candidates.compensation:read; only those who may see salaries read the note on the job's links, and sending it counts as a salary shown (client_link).
+
     ClientShortlistCreated:
       type: object
       required: [shortlist, url]
@@ -19616,7 +19632,7 @@ components:
           items: {$ref: '#/components/schemas/ClientShortlistCandidate'}
     ClientShortlistCandidate:
       type: object
-      required: [id, applicationId, candidateId, candidateName, label, blind, documentId, note, decision, comment, answeredAt]
+      required: [id, applicationId, candidateId, candidateName, label, blind, documentId, note, noteHidden, decision, comment, answeredAt]
       properties:
         id: {$ref: '#/components/schemas/ClientShortlistCandidateId'}
         applicationId: {$ref: '#/components/schemas/ApplicationId'}
@@ -19625,7 +19641,8 @@ components:
         label: {type: string, description: 'The name the client sees: a reference ("Candidate C-4F2K9Q") with a blind CV.'}
         blind: {type: boolean}
         documentId: {$ref: '#/components/schemas/DocumentId'}
-        note: {type: string, nullable: true}
+        note: {type: string, nullable: true, description: "Null when there is none, or when it is hidden from you (noteHidden)."}
+        noteHidden: {type: boolean, description: "The note holds the candidate's salary, which you may not see: it is left out."}
         decision:
           allOf: [{$ref: '#/components/schemas/ClientShortlistDecision'}]
           nullable: true
@@ -20862,4 +20879,4 @@ x-modules:
   - name: settings
     description: 'Main settings. Dropdown lists a company can change: open lists (candidate source, notice period, industry) take new options; fixed lists (work type, work arrangement) can be renamed, reordered and hidden only, because other systems (job boards, Google for Jobs) need their values. Fields a company makes mandatory must be filled in when a person adds a record, and cannot be emptied later.'
   - name: shortlists
-    description: 'Client shortlist links. From a job''s pipeline a recruiter picks candidates, each with one of their formatted CVs (a blind one, or one with the name), and gets a link to send the client (copied, or emailed to the job''s hiring contact). The client needs no account: the link opens a page with only those candidates and CVs (never the candidate''s salary, email or phone), and they approve or reject each one with an optional comment. Approving moves the application to interview (the job''s first interview stage); rejecting moves it to rejected (client rejected, the comment as the note). Links expire (14 days unless the recruiter chooses) and can be revoked. Creating, the first opening, every answer and revoking are on the job''s and the candidate''s activity.'
+    description: 'Client shortlist links. From a job''s pipeline a recruiter picks candidates, each with one of their formatted CVs (a blind one, or one with the name), and gets a link to send the client (copied, or emailed to the job''s hiring contact). The client needs no account: the link opens a page with only those candidates and CVs (never the candidate''s email or phone, nor their salary unless the recruiter puts it in a note: then only those who may see salaries read that note on the job''s links, and sending it counts as a salary shown), and they approve or reject each one with an optional comment. Approving moves the application to interview (the job''s first interview stage); rejecting moves it to rejected (client rejected, the comment as the note). Links expire (14 days unless the recruiter chooses) and can be revoked. Creating, the first opening, every answer and revoking are on the job''s and the candidate''s activity.'

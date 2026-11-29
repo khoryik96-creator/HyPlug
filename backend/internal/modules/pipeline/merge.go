@@ -83,7 +83,7 @@ func (m *Module) MoveCandidate(ctx context.Context, tx pgx.Tx, fromID, toID stri
 			}
 			drop = append(drop, id)
 		}
-		if _, err := q.DeleteApplications(ctx, drop); err != nil {
+		if err := m.service.deleteApplications(ctx, tx, drop); err != nil {
 			return err
 		}
 	}

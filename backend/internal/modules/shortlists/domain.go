@@ -60,12 +60,16 @@ type Candidate struct {
 	Blind                          bool
 	Note, Decision, Comment        *string
 	AnsweredAt                     *time.Time
+	// NoteHasSalary: the note holds the candidate's salary; NoteHidden: it
+	// is left out (Note nil) for someone who may not see salaries.
+	NoteHasSalary, NoteHidden bool
 }
 
 // Pick is a candidate chosen for a link, with their CV.
 type Pick struct {
 	ApplicationID, DocumentID string
 	Note                      *string
+	NoteHasSalary             bool // the note holds the candidate's salary ("Add a detail")
 }
 
 // Input is a new link.
@@ -92,6 +96,7 @@ func NormalizeInput(in Input) (Input, int, apperr.FieldErrors) {
 		}
 		seen[p.ApplicationID] = true
 		in.Picks[i].Note = Tidy(p.Note)
+		in.Picks[i].NoteHasSalary = p.NoteHasSalary && in.Picks[i].Note != nil
 		if in.Picks[i].Note != nil && len([]rune(*in.Picks[i].Note)) > maxNote {
 			errs.Add(fmt.Sprintf("candidates.%d.note", i), fmt.Sprintf("at most %d characters", maxNote))
 		}

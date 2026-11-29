@@ -16,7 +16,7 @@ const JOB = "jo_01jbz6w0m0k8q9x2r3s4t5v6w7";
 const doc = (id: string, fileName: string, source: Document["source"], createdAt: string) => ({ id, fileName, source, createdAt }) as Document;
 const person = (n: string, over: Partial<Schemas["ClientShortlistCandidate"]> = {}): Schemas["ClientShortlistCandidate"] => ({
   id: `cslc_01jbz6w0m0k8q9x2r3s4t5v6w${n}`, applicationId: `appl_01jbz6w0m0k8q9x2r3s4t5v6w${n}`, candidateId: `cand_01jbz6w0m0k8q9x2r3s4t5v6w${n}`,
-  candidateName: `Person ${n}`, label: `Person ${n}`, blind: false, documentId: "doc_x", note: null, decision: null, comment: null, answeredAt: null, ...over,
+  candidateName: `Person ${n}`, label: `Person ${n}`, blind: false, documentId: "doc_x", note: null, noteHidden: false, decision: null, comment: null, answeredAt: null, ...over,
 });
 const link = (over: Partial<Schemas["ClientShortlist"]> = {}): Schemas["ClientShortlist"] => ({
   id: "csl_01jbz6w0m0k8q9x2r3s4t5v6w7", jobId: JOB, status: "open", message: null, expiresAt: "2026-12-06T02:00:00Z", revokedAt: null,
@@ -125,5 +125,39 @@ describe("client links", () => {
     expect(withDetail("", "Notice period", " 1  month ")).toBe("Notice period: 1 month");
     expect(withDetail("Strong.  ", "Lives in", "Penang")).toBe("Strong.\nLives in: Penang");
     expect(noteFields([{ token: "[Last name]", key: "candidate.lastName", label: "Last name", salary: false }])).toEqual([]);
+  });
+
+  it("never offers the current employer with a blind CV", () => {
+    const company = { token: "[Current company]", key: "candidate.currentCompany", label: "Current company", salary: false };
+    expect(noteFields([company])).toEqual([company]);
+    expect(noteFields([company], true)).toEqual([]);
+  });
+
+  it("says a note holds the salary when one was added, and hides such a note from those who may not see it", async () => {
+    const fields = [{ token: "[Expected salary]", key: "candidate.expectedSalary", label: "Expected salary", salary: true },
+      { token: "[Current company]", key: "candidate.currentCompany", label: "Current company", salary: false }];
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/email-templates"
+      ? ok({ items: [], fields, placeholders: [] })
+      : ok({ items: [doc("doc_01jbz6w0m0k8q9x2r3s4t5v6w2", "Agency CV - Candidate C-1 (Blinded).docx", "formatted", "2026-11-02")] }))) as never);
+    const post = vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(path === "/v1/email-previews"
+      ? ok({ subject: "", bodyHtml: "", missing: [], salary: true, clientEmail: null, fieldValues: { "[Expected salary]": "RM 15,000" } })
+      : ok({ url: "https://ats.test/shortlist/abc", shortlist: link() }))) as never);
+    renderWithClient(<ClientLinkForm jobId={JOB} canEmail={false} onClose={() => undefined}
+      people={[{ applicationId: "appl_1", candidateId: "cand_1", name: "Siti Tan", stage: "submitted" }]} />);
+    const add = await screen.findByRole("combobox", { name: "Add a detail of Siti Tan" });
+    await waitFor(() => { expect(within(add).getAllByRole("option").map((o) => o.textContent)).toEqual(["+ Add a detail…", "Expected salary"]); }); // blind: no employer
+    fireEvent.change(add, { target: { value: "[Expected salary]" } });
+    const note = screen.getByRole("textbox", { name: "Note for Siti Tan" });
+    await waitFor(() => { expect((note as HTMLTextAreaElement).value).toBe("Expected salary: RM 15,000"); });
+    fireEvent.click(screen.getByRole("button", { name: "Make the link" }));
+    await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/jobs/{jobId}/client-shortlists", expect.anything()); });
+    const made = (post.mock.calls as unknown[][]).find((c) => c[0] === "/v1/jobs/{jobId}/client-shortlists")?.[1] as { body: unknown };
+    expect(made.body).toMatchObject({ candidates: [{ note: "Expected salary: RM 15,000", noteHasSalary: true }] });
+    cleanup();
+
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [link({ candidates: [person("1", { noteHidden: true }), person("2", { note: "Strong on close." })] })] }));
+    renderWithClient(<ClientShortlists jobId={JOB} contactName={null} canEmail={false} />);
+    expect(await screen.findByText("Note hidden: it includes the salary.")).toBeTruthy();
+    expect(screen.getByText("Note: Strong on close.")).toBeTruthy();
   });
 });

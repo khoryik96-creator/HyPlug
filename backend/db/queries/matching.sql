@@ -62,3 +62,7 @@ UPDATE talent_search
        nice_to_haves = @nice_to_haves, suggested_boolean = sqlc.narg(suggested_boolean), error = sqlc.narg(error),
        model = sqlc.narg(model), tokens = @tokens, finished_at = now()
  WHERE id = @id AND status = 'queued';
+
+-- Applications taken off their job: their fit scores go with them.
+-- name: DeleteApplicationMatches :exec
+DELETE FROM job_match WHERE application_id = ANY(@ids::text[]);

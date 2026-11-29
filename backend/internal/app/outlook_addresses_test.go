@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -36,4 +37,37 @@ func TestOutlookSuggestsTheAddressesInYourOwnMail(t *testing.T) {
 	assert.Empty(t, suggest(token, "lina"))
 	assert.Empty(t, suggest(coworker, ""), "no one else's mail is suggested")
 	assert.Equal(t, 400, a.request("GET", "/v1/outlook/addresses?q="+strings.Repeat("a", 101), token, nil).Status)
+
+	// People they wrote to and who wrote to them: never a Reply-To someone
+	// else set, nor mail in Junk or Deleted.
+	ctx := context.Background()
+	var mailbox, own, inbox string
+	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT b.id, b.address, f.id FROM email_mailbox b
+		JOIN email_outlook_folder f ON f.mailbox_id = b.id AND f.kind = 'inbox' WHERE b.tenant_id = $1 AND b.user_id = $2`,
+		tenant.ID, tenant.Users[api.RoleRecruiter].ID).Scan(&mailbox, &own, &inbox))
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		_, err := testutil.Current.Admin.Exec(ctx, sql, args...)
+		require.NoError(t, err)
+	}
+	for _, kind := range []string{"junkemail", "deleteditems"} {
+		exec(`INSERT INTO email_outlook_folder (mailbox_id, tenant_id, user_id, remote_id, name, kind) VALUES ($1, $2, $3, 'test-' || $4, $4, $4) ON CONFLICT DO NOTHING`,
+			mailbox, tenant.ID, tenant.Users[api.RoleRecruiter].ID, kind)
+	}
+	message := func(folderKind, remote, sender string, participants []string) {
+		t.Helper()
+		exec(`INSERT INTO email_outlook_message (mailbox_id, tenant_id, user_id, folder_id, remote_id, conversation, subject, sender, participants,
+			received_at, changed_at, is_read, is_draft, has_attachments)
+			SELECT $1, $2, $3, f.id, $5, $5, 'Hello', $6, $7, now(), now(), true, false, false FROM email_outlook_folder f WHERE f.mailbox_id = $1 AND f.kind = $4 LIMIT 1`,
+			mailbox, tenant.ID, tenant.Users[api.RoleRecruiter].ID, folderKind, remote, sender, participants)
+	}
+	message("inbox", "m-reply-to", "boss@example.test", []string{"boss@example.test", strings.ToLower(own), "phish@example.test"}) // phish: its Reply-To
+	message("inbox", "m-sent", strings.ToLower(own), []string{strings.ToLower(own), "colleague@example.test"})
+	message("junkemail", "m-junk", "spam@example.test", []string{"spam@example.test", strings.ToLower(own)})
+	message("deleteditems", "m-deleted", "gone@example.test", []string{"gone@example.test", strings.ToLower(own)})
+	var got []string
+	for _, s := range suggest(token, "") {
+		got = append(got, s.Address)
+	}
+	assert.ElementsMatch(t, []string{"nadia@example.test", "boss@example.test", "colleague@example.test"}, got)
 }

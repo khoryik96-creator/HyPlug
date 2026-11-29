@@ -141,7 +141,45 @@ const (
 	// FieldInferred is a value worked out from the quote (an employer's
 	// industry from its name): only the quote must be in the CV.
 	FieldInferred = "inferred"
+	// FieldName is a person's name: its words may be reordered from the
+	// quote's ("Koh, Siew Yee" read as "Siew Yee Koh").
+	FieldName = "name"
 )
+
+// words is s split into its words, each squashed: "Koh, Siew-Yee" ->
+// [koh siew yee].
+func words(s string) []string {
+	var out []string
+	for _, w := range strings.FieldsFunc(s, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != ']' && r != '!'
+	}) {
+		if w = squash(w); w != "" {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// wordsFromQuote reports whether every word of value is a word of quote,
+// each used once: the quote's words, perhaps reordered and some left out
+// (an honorific, letters after the name).
+func wordsFromQuote(value, quote string) bool {
+	vw := words(value)
+	if len(vw) == 0 {
+		return false
+	}
+	left := map[string]int{}
+	for _, w := range words(quote) {
+		left[w]++
+	}
+	for _, w := range vw {
+		if left[w] == 0 {
+			return false
+		}
+		left[w]--
+	}
+	return true
+}
 
 // ValueFromQuote reports whether value can be read from quote: the same
 // letters and digits in order (a tidied "Siti Aisyah" from "SITI AISYAH",
@@ -157,6 +195,10 @@ func ValueFromQuote(kind, value, quote string) bool {
 		return n > 0 && n <= 100
 	case FieldURL:
 		value = urlScheme.ReplaceAllString(value, "")
+	case FieldName:
+		if wordsFromQuote(value, quote) {
+			return true
+		}
 	}
 	v := squash(value)
 	return v != "" && strings.Contains(squash(quote), v)
