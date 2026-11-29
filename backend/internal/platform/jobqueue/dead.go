@@ -17,15 +17,18 @@ import (
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/requestid"
 )
 
 // IsWorkerKind reports whether the Go worker handles kind itself (the
 // database's notice of a dead job), with no module's handler.
 func IsWorkerKind(kind api.JobKind) bool { return kind == api.JobKindBackgroundJobEnded }
 
-// jobEnded runs the dead-job handler of the job a notice names,
-// with that job as it ended (its payload and last error). Nothing to do when
-// its kind has none, or when the job is no longer dead (tried again since)
+// jobEnded queues the job a notice names again with a new link when its
+// file's link was what failed (whether or not its kind has a dead-job
+// handler: reading a receipt or a JD has none), and otherwise runs its
+// kind's dead-job handler, with that job as it ended (its payload and last
+// error). Nothing to do when the job is no longer dead (tried again since)
 // or gone (pruned).
 func (w *Worker) jobEnded(ctx context.Context, tx pgx.Tx, notice Job) error {
 	var n api.BackgroundJobEndedJob
@@ -33,7 +36,7 @@ func (w *Worker) jobEnded(ctx context.Context, tx pgx.Tx, notice Job) error {
 		return err
 	}
 	handler := w.OnDead[api.JobKind(n.Kind)]
-	if handler == nil {
+	if handler == nil && w.Relink == nil {
 		return nil
 	}
 	var dead Job
@@ -49,11 +52,15 @@ func (w *Worker) jobEnded(ctx context.Context, tx pgx.Tx, notice Job) error {
 		return err
 	}
 	dead.Kind = api.JobKind(kind)
-	if again, err := w.relinked(ctx, tx, dead); err != nil || again {
+	if again, err := w.relinked(ctx, tx, dead); err != nil || again || handler == nil {
 		return err
 	}
 	return handler(ctx, tx, dead)
 }
+
+// linkRecords are the payload fields that name the record an AI-queue job
+// with a file link works on: one job of a kind at a time per record.
+var linkRecords = []string{"documentId", "jdFileId", "claimId", "checkId", "studioCvId"}
 
 // LinkExpired starts the reason an AI-queue job gives up when the file
 // server refused its link (the Python worker records its error's name first:
@@ -65,7 +72,10 @@ const LinkExpired = "LinkExpiredError:"
 // the queue or held after a restore, or the backup came from another
 // server): the file is still there, so the work is not lost. A link that
 // still works here is not renewed, so a refusal for another reason cannot
-// go round for ever.
+// go round for ever. When the record already has a job of that kind under
+// way (asked again meanwhile), that one does the work: none is queued, and
+// the dead one's handler does not end it either. The new job keeps the dead
+// one's request id, so the logs follow the work across both.
 func (w *Worker) relinked(ctx context.Context, tx pgx.Tx, dead Job) (bool, error) {
 	if w.Relink == nil || dead.Queue != QueueAI || !strings.HasPrefix(dead.LastError, LinkExpired) {
 		return false, nil
@@ -79,8 +89,16 @@ func (w *Worker) relinked(ctx context.Context, tx pgx.Tx, dead Job) (bool, error
 	if !ok {
 		return false, nil
 	}
+	for _, key := range linkRecords {
+		if id, _ := payload[key].(string); id != "" {
+			if active, err := Active(ctx, tx, []api.JobKind{dead.Kind}, key, id); err != nil || active {
+				return active, err
+			}
+			break
+		}
+	}
 	payload["downloadUrl"] = link
-	_, err := Enqueue(ctx, tx, dead.TenantID, dead.Kind, payload)
+	_, err := Enqueue(requestid.With(ctx, dead.RequestID), tx, dead.TenantID, dead.Kind, payload)
 	return err == nil, err
 }
 
