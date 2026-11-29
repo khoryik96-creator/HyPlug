@@ -67,6 +67,11 @@ func (s *Service) resolveOutlookSend(ctx context.Context, p authz.Principal, id 
 			return err
 		}
 		out = scheduledAPI(resolved)
+		if status == "sent" {
+			if err := s.touchOutlookRecipients(ctx, tx, row.MailboxID, remote); err != nil {
+				return err
+			}
+		}
 		return audit.Record(ctx, tx, audit.Entry{Action: "outlook.send_resolved", EntityType: "outlook_send", EntityID: id,
 			Changes: map[string]any{"status": status}})
 	})

@@ -47,6 +47,10 @@ func (s *Service) SetOwner(ctx context.Context, p authz.Principal, id string, ow
 		if _, err := q.SetJobOwner(ctx, store.SetJobOwnerParams{ID: id, OwnerID: owner}); err != nil {
 			return err
 		}
+		// Someone worked on the company's job: it is touched (stale records).
+		if err := s.companies.Touch(ctx, tx, row.CompanyID); err != nil {
+			return err
+		}
 		return audit.Record(ctx, tx, audit.Entry{
 			Action: "job.owner_changed", EntityType: "job", EntityID: id,
 			Changes: map[string]any{"ownerId": map[string]any{"from": row.OwnerID, "to": owner}},

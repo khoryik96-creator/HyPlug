@@ -928,10 +928,11 @@ func (q *Queries) ListCompanyDocuments(ctx context.Context, companyID string) ([
 }
 
 const markCompanyTouched = `-- name: MarkCompanyTouched :exec
-UPDATE company SET touched_at = now() WHERE id = $1
+UPDATE company SET touched_at = now() WHERE id = $1 AND touched_at < now() - interval '1 day'
 `
 
-// Someone did something with the company or one of its people (00206).
+// Someone did something with the company or one of its people (00206). The
+// row changes at most once a day (see MarkContactTouched).
 func (q *Queries) MarkCompanyTouched(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, markCompanyTouched, id)
 	return err

@@ -156,7 +156,8 @@ func (s *Service) SetSalary(ctx context.Context, p authz.Principal, jobID string
 	var out *Salary
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		if _, err := getRow(ctx, q, jobID); err != nil {
+		job, err := getRow(ctx, q, jobID)
+		if err != nil {
 			return err
 		}
 		stale := apperr.StaleVersion("salary budget")
@@ -194,6 +195,10 @@ func (s *Service) SetSalary(ctx context.Context, p authz.Principal, jobID string
 				return err
 			}
 			out = salaryFromRow(store.GetJobSalaryRow(row))
+		}
+		// Someone worked on the company's job: it is touched (stale records).
+		if err := s.companies.Touch(ctx, tx, job.CompanyID); err != nil {
+			return err
 		}
 		// Salary values never go into the audit log, only the fact they changed.
 		return audit.Record(ctx, tx, audit.Entry{

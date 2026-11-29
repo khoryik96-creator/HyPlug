@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -62,7 +63,10 @@ func TestRecordsNobodyTouchedForAYearAreListedApart(t *testing.T) {
 	var all api.ContactPage
 	a.request(http.MethodGet, "/v1/contacts", token, nil).JSON(&all)
 	require.Len(t, all.Items, 1)
-	assert.Less(t, all.Items[0].TouchedAt.Unix(), all.Items[0].UpdatedAt.Unix()+1, "each row says when it was last touched")
+	var aged time.Time
+	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT touched_at FROM contact WHERE id = $1`, aisyah.Id).Scan(&aged))
+	assert.False(t, all.Items[0].TouchedAt.IsZero(), "each row says when it was last touched")
+	assert.WithinDuration(t, aged, all.Items[0].TouchedAt, time.Millisecond, "the aged value, not when it was updated")
 
 	// A note on the contact: they and their company are touched.
 	require.Equal(t, http.StatusCreated, a.request(http.MethodPost, "/v1/notes", token, map[string]any{
@@ -85,10 +89,19 @@ func TestRecordsNobodyTouchedForAYearAreListedApart(t *testing.T) {
 	assert.Empty(t, staleContacts())
 	assert.Empty(t, staleCompanies())
 
-	// Automatic work (a monthly email check, a sync) changes the row but is not a touch.
+	// Automatic work (the email check run when a contact is added, the
+	// monthly re-check, a sync) changes the row but is not a touch.
+	nur := a.createContact(token, map[string]any{"companyId": fresh.Id, "firstName": "Nur", "lastName": "Hassan", "email": "nur@contoh.test"})
 	age()
-	_, err := testutil.Current.Admin.Exec(ctx, `UPDATE contact SET updated_at = now() WHERE id = $1`, aisyah.Id)
+	_, err := testutil.Current.Admin.Exec(ctx, `UPDATE contact SET touched_at = now() - interval '400 days' WHERE id = $1`, nur.Id)
 	require.NoError(t, err)
-	assert.Equal(t, []string{aisyah.Id}, staleContacts())
-	assert.False(t, slices.Contains(staleCompanies(), fresh.Id))
+	_, err = testutil.Current.Admin.Exec(ctx, `UPDATE company SET touched_at = now() - interval '400 days' WHERE id = $1`, fresh.Id)
+	require.NoError(t, err)
+	runCoreJobsUntilIdle(t, a, tenant.ID) // the mailbox check of Nur's address
+	var checked int
+	require.NoError(t, testutil.Current.Admin.QueryRow(ctx,
+		`SELECT count(*) FROM contact_mailbox_check WHERE contact_id = $1 AND status <> 'checking'`, nur.Id).Scan(&checked))
+	require.Equal(t, 1, checked, "the automatic check ran")
+	assert.ElementsMatch(t, []string{aisyah.Id, nur.Id}, staleContacts())
+	assert.True(t, slices.Contains(staleCompanies(), fresh.Id), "nor is it a touch of their company")
 }

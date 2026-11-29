@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -425,14 +426,33 @@ func fields(d Details) map[string]any {
 	}
 }
 
-// touch marks the contact, and their company, as touched by someone now.
-func (s *Service) touch(ctx context.Context, tx pgx.Tx, contactID string) error {
-	companyID, err := store.New(tx).MarkContactTouched(ctx, contactID)
-	if database.IsNoRows(err) {
-		return nil // gone (binned, merged): nothing to mark
+// touch marks the contacts, and their companies, as touched by someone now:
+// the contacts in id order, then their companies in id order, so two
+// transactions touching the same records lock them in the same order (and
+// every other change locks a contact before its company).
+func (s *Service) touch(ctx context.Context, tx pgx.Tx, contactIDs ...string) error {
+	q := store.New(tx)
+	var companies []string
+	for _, id := range sortedUnique(contactIDs) {
+		companyID, err := q.MarkContactTouched(ctx, id)
+		if database.IsNoRows(err) {
+			continue // gone (binned, merged): nothing to mark
+		}
+		if err != nil {
+			return err
+		}
+		companies = append(companies, companyID)
 	}
-	if err != nil {
-		return err
+	for _, id := range sortedUnique(companies) {
+		if err := s.companies.Touch(ctx, tx, id); err != nil {
+			return err
+		}
 	}
-	return s.companies.Touch(ctx, tx, companyID)
+	return nil
+}
+
+func sortedUnique(ids []string) []string {
+	out := slices.Clone(ids)
+	slices.Sort(out)
+	return slices.Compact(out)
 }

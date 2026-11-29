@@ -228,8 +228,10 @@ func (s *Service) Send(ctx context.Context, p authz.Principal, r SendRequest) (E
 		if err != nil {
 			return err
 		}
-		if err := s.touchContact(ctx, tx, r.ContactID); err != nil {
-			return err
+		if r.ContactID != nil {
+			if err := s.touchContacts(ctx, tx, *r.ContactID); err != nil {
+				return err
+			}
 		}
 		mode, err := s.bindDelivery(ctx, tx, row.ID, p.UserID)
 		if err != nil {
@@ -399,11 +401,11 @@ func newKey() string {
 	return hex.EncodeToString(b[:])
 }
 
-// touchContact marks the contact an email is written to as touched by
+// touchContacts marks the contacts an email is written to as touched by
 // someone now (a stale contact is one nobody touched for a year: 00206).
-func (s *Service) touchContact(ctx context.Context, tx pgx.Tx, contactID *string) error {
-	if contactID == nil {
+func (s *Service) touchContacts(ctx context.Context, tx pgx.Tx, contactIDs ...string) error {
+	if len(contactIDs) == 0 || s.deps.Contacts == nil {
 		return nil
 	}
-	return s.deps.Contacts.Touch(ctx, tx, *contactID)
+	return s.deps.Contacts.Touch(ctx, tx, contactIDs...)
 }

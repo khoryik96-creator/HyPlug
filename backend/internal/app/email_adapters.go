@@ -256,9 +256,14 @@ type emailContacts struct {
 	companies *companies.Module
 }
 
-// Touch marks the contact (and their company) as touched: someone wrote to them.
-func (a emailContacts) Touch(ctx context.Context, tx pgx.Tx, id string) error {
-	return a.contacts.Touch(ctx, tx, id)
+// Touch marks the contacts (and their companies) as touched: someone wrote to them.
+func (a emailContacts) Touch(ctx context.Context, tx pgx.Tx, ids ...string) error {
+	return a.contacts.TouchAll(ctx, tx, ids)
+}
+
+// IDsByEmails finds the contacts an email sent from Outlook Mail went to.
+func (a emailContacts) IDsByEmails(ctx context.Context, tx pgx.Tx, addresses []string) ([]string, error) {
+	return a.contacts.IDsByEmails(ctx, tx, addresses)
 }
 
 func (a emailContacts) Contact(ctx context.Context, tx pgx.Tx, id string) (emails.Contact, error) {
