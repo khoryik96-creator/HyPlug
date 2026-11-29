@@ -10,8 +10,11 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 
+	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/getkin/kin-openapi/routers"
 	"github.com/getkin/kin-openapi/routers/legacy"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
@@ -32,18 +35,42 @@ type Options struct {
 	ClientIPHeader string                          // header the reverse proxy names the client in, or "" (see clientip)
 }
 
-// New returns the complete HTTP handler.
-func New(o Options) (http.Handler, error) {
+// contractRouting matches requests to the contract's operations. It is built
+// once per process: parsing the contract and building the router take a
+// noticeable moment, and both are only read afterwards, by every request of
+// every handler (tests build many handlers).
+type routing struct {
+	router routers.Router
+	spec   *openapi3.T
+}
+
+var contractRouting = sync.OnceValues(func() (routing, error) {
 	// A private copy of the contract for routing: matching ignores `servers`.
 	spec, err := api.GetSpec()
 	if err != nil {
-		return nil, fmt.Errorf("httpserver: embedded contract: %w", err)
+		return routing{}, fmt.Errorf("httpserver: embedded contract: %w", err)
 	}
 	spec.Servers = nil
 	router, err := legacy.NewRouter(spec)
 	if err != nil {
-		return nil, fmt.Errorf("httpserver: building router from contract: %w", err)
+		return routing{}, fmt.Errorf("httpserver: building router from contract: %w", err)
 	}
+	return routing{router, spec}, nil
+})
+
+// Router is the router New uses, for tests that match requests themselves.
+func Router() (routers.Router, error) {
+	r, err := contractRouting()
+	return r.router, err
+}
+
+// New returns the complete HTTP handler.
+func New(o Options) (http.Handler, error) {
+	routes, err := contractRouting()
+	if err != nil {
+		return nil, err
+	}
+	router, spec := routes.router, routes.spec
 
 	strict := api.NewStrictHandlerWithOptions(o.API, nil, api.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {

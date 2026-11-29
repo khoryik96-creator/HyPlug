@@ -100,21 +100,25 @@ func TestPhoneNumbersMatchTheWholeNumber(t *testing.T) {
 }
 
 func TestEveryCountrysMobileIsFoundHoweverItIsWritten(t *testing.T) {
+	t.Parallel()
 	for region := range phonenumbers.GetSupportedRegions() {
 		n := phonenumbers.GetExampleNumberForType(region, phonenumbers.MOBILE)
 		if n == nil {
 			continue
 		}
-		stored := phonenumbers.Format(n, phonenumbers.E164)
-		forms := []string{stored, stored[1:], phonenumbers.Format(n, phonenumbers.INTERNATIONAL), phonenumbers.GetNationalSignificantNumber(n)}
-		if region != "AR" { // the library writes Argentine mobiles "09 15-...", which nobody types (see below)
-			forms = append(forms, phonenumbers.Format(n, phonenumbers.NATIONAL))
-		}
-		for _, typed := range forms {
-			if !slices.Contains(Numbers(typed, "MY"), stored) {
-				t.Errorf("%s: %q does not find %s", region, typed, stored)
+		t.Run(region, func(t *testing.T) {
+			t.Parallel() // each number is read as every country's: share them out
+			stored := phonenumbers.Format(n, phonenumbers.E164)
+			forms := []string{stored, stored[1:], phonenumbers.Format(n, phonenumbers.INTERNATIONAL), phonenumbers.GetNationalSignificantNumber(n)}
+			if region != "AR" { // the library writes Argentine mobiles "09 15-...", which nobody types (see below)
+				forms = append(forms, phonenumbers.Format(n, phonenumbers.NATIONAL))
 			}
-		}
+			for _, typed := range forms {
+				if !slices.Contains(Numbers(typed, "MY"), stored) {
+					t.Errorf("%q does not find %s", typed, stored)
+				}
+			}
+		})
 	}
 }
 

@@ -19,7 +19,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
-	"github.com/getkin/kin-openapi/routers/legacy"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/httpserver"
 	"github.com/stretchr/testify/require"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
@@ -100,10 +100,7 @@ func newTestApp(t *testing.T, overrides ...map[string]string) *testApp {
 	handler, err := app.NewHTTPHandler(deps, modules)
 	require.NoError(t, err)
 
-	spec, err := api.GetSpec()
-	require.NoError(t, err)
-	spec.Servers = nil
-	router, err := legacy.NewRouter(spec)
+	router, err := httpserver.Router()
 	require.NoError(t, err)
 	return &testApp{t: t, handler: handler, deps: deps, modules: modules, router: router}
 }
