@@ -265,3 +265,20 @@ func AverageDays(spans []Span) (*float64, int) {
 	avg := math.Round(sum/float64(len(spans))*10) / 10
 	return &avg, len(spans)
 }
+
+// FirstOf is each job's first time among some (moves and emails alike), but
+// for jobs that had one before (earlier), in job order. Pure: unit tested.
+func FirstOf(a, b []JobFirst, earlier map[string]bool) []JobFirst {
+	first := map[string]time.Time{}
+	for _, f := range append(append([]JobFirst{}, a...), b...) {
+		if at, ok := first[f.JobID]; !earlier[f.JobID] && (!ok || f.At.Before(at)) {
+			first[f.JobID] = f.At
+		}
+	}
+	out := make([]JobFirst, 0, len(first))
+	for id, at := range first {
+		out = append(out, JobFirst{JobID: id, At: at})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].JobID < out[j].JobID })
+	return out
+}

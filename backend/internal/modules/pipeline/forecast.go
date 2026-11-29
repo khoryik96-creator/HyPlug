@@ -19,9 +19,10 @@ type MovedBy struct {
 }
 
 // MovesTo returns the moves to stage in [from, to) made by a person (not by
-// the app), in the caller's transaction.
-func (m *Module) MovesTo(ctx context.Context, tx pgx.Tx, stage string, from, to time.Time) ([]MovedBy, error) {
-	rows, err := store.New(tx).MovesToStageBetween(ctx, store.MovesToStageBetweenParams{Stage: stage, FromTime: from, ToTime: to})
+// the app): by these people, or anyone when none, in the caller's
+// transaction.
+func (m *Module) MovesTo(ctx context.Context, tx pgx.Tx, stage string, from, to time.Time, by []string) ([]MovedBy, error) {
+	rows, err := store.New(tx).MovesToStageBetween(ctx, store.MovesToStageBetweenParams{Stage: stage, FromTime: from, ToTime: to, UserIds: nonNil(by)})
 	if err == nil && len(rows) >= MaxReportMoves {
 		return nil, ErrTooManyMoves
 	}
@@ -39,11 +40,11 @@ type CategoryMove struct {
 }
 
 // MovesToCategory returns the moves into a stage category (from another
-// category or none) from one instant to another, in the caller's
-// transaction. A move recorded without a category (before categories) is in
-// its stage's first.
-func (m *Module) MovesToCategory(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]CategoryMove, error) {
-	rows, err := store.New(tx).MovesToCategoryBetween(ctx, store.MovesToCategoryBetweenParams{FromTime: from, ToTime: to})
+// category or none) from one instant to another, by these people (anyone when
+// none), in the caller's transaction. A move recorded without a category
+// (before categories) is in its stage's first.
+func (m *Module) MovesToCategory(ctx context.Context, tx pgx.Tx, from, to time.Time, by []string) ([]CategoryMove, error) {
+	rows, err := store.New(tx).MovesToCategoryBetween(ctx, store.MovesToCategoryBetweenParams{FromTime: from, ToTime: to, UserIds: nonNil(by)})
 	if err != nil {
 		return nil, err
 	}

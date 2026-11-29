@@ -14,6 +14,8 @@ describe("audit log sentences", () => {
     expect(said("company.exported", { count: 3 })).toBe("Exported companies (3)");
     expect(said("candidate.compensation_updated", { compensation: { changed: true, redacted: true } })).toBe("Changed the salary details");
     expect(said("email.queued", { salary: true })).toBe("Sent an email with salary");
+    expect(said("candidate.word_renamed", { list: "certification", from: "CISCO", to: "Cisco CCNA" }))
+      .toBe("Renamed the certification CISCO to Cisco CCNA (in Settings, for every candidate who had it)");
   });
 
   it("builds a sentence from any other action, and never breaks", () => {

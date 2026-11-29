@@ -38,7 +38,8 @@ export function draftsOf(targets: Schemas["ActivityTarget"][]): Record<string, D
 
 /**
  * The targets to save: every person and period with at least one number.
- * With categories, only those still among them (one removed since has no box).
+ * With categories, only those still among them (one removed since has no
+ * box), and no target left with none.
  */
 export function targetsOf(drafts: Record<string, Draft>, categories?: string[]): Schemas["ActivityTarget"][] {
   const out: Schemas["ActivityTarget"][] = [];
@@ -53,6 +54,8 @@ export function targetsOf(drafts: Record<string, Draft>, categories?: string[]):
       if (k.startsWith(CAT) && v.trim() !== "" && (!categories || categories.includes(cat))) byCategory[cat] = Number(v);
     }
     if (Object.keys(byCategory).length > 0) goal.categories = byCategory;
+    // Only numbers for a category removed since: no target left (it would save an empty one).
+    if (ACTIVITIES.every(([k]) => goal[k] === null) && !goal.categories) continue;
     out.push({ userId: user === EVERYONE ? null : user, period: period as Period, goal });
   }
   return out;

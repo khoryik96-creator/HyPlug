@@ -12,11 +12,12 @@ const LEGACY_STORE = "hyplug.dashboard.people";
 export const peopleStore = (meId: string | undefined) => `hyplug.dashboard.people.${meId ?? "anyone"}`;
 
 /**
- * The remembered choice (yourself when none, or when it can't be read).
- * known are the people there are to choose from: anyone no longer among them
- * is dropped from the choice (once they are known).
+ * The remembered choice (byDefault when none, or when it can't be read:
+ * yourself unless given). known are the people there are to choose from:
+ * anyone no longer among them is dropped from the choice (once they are
+ * known).
  */
-export function useRememberedPeople(meId: string | undefined, known?: string[]): [People, (p: People) => void] {
+export function useRememberedPeople(meId: string | undefined, known?: string[], byDefault?: People): [People, (p: People) => void] {
   const STORE = peopleStore(meId);
   const [people, setPeople] = useState<People | null>(() => {
     try {
@@ -36,7 +37,7 @@ export function useRememberedPeople(meId: string | undefined, known?: string[]):
     setPeople(p);
     try { localStorage.setItem(STORE, JSON.stringify(p)); } catch { /* not remembered */ }
   };
-  const fallback: People = meId ? [meId] : "team";
+  const fallback: People = byDefault ?? (meId ? [meId] : "team");
   let current = people ?? fallback;
   if (current !== "team" && known && known.length > 0) {
     const still = current.filter((id) => known.includes(id));

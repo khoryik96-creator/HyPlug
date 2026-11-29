@@ -14,7 +14,10 @@ import (
 func TestCandidateTagsAndSkills(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
-	token := testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	a.addListWords(tenant.Users[api.RoleOwner].Token, api.FieldListNameItSkill, "IFRS", "Excel", "SQL")
+	a.addListWords(tenant.Users[api.RoleOwner].Token, api.FieldListNameCertification, "AWS Certified Solutions Architect")
 	siti := a.createCandidate(token, map[string]any{
 		"firstName": "Siti", "industry": "Banking", "tags": []string{" Relocate ", "relocate", "Hot"}, "skills": []string{"IFRS", "  Excel  "},
 	})

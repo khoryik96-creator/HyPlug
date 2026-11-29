@@ -92,9 +92,10 @@ SELECT id, title, company_id, created_at, owner_id FROM job_order
 WHERE status = 'open' AND (cardinality(@owner_ids::text[]) = 0 OR owner_id = ANY(@owner_ids::text[]))
 ORDER BY id DESC LIMIT @row_limit;
 
--- The jobs some people own, open or not (the dashboard's numbers for them).
+-- The jobs some people own, open or not (the dashboard's numbers for them):
+-- all of them, as a part would give wrong numbers.
 -- name: JobIDsOwnedBy :many
-SELECT id FROM job_order WHERE owner_id = ANY(@owner_ids::text[]) LIMIT 20000;
+SELECT id FROM job_order WHERE owner_id = ANY(@owner_ids::text[]);
 
 -- Job ads.
 -- name: InsertJobAd :one

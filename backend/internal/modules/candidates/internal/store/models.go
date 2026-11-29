@@ -1985,13 +1985,14 @@ type UserMicrosoft struct {
 }
 
 type UserPreference struct {
-	TenantID         string
-	UserID           string
-	CandidateColumns []string
-	UpdatedAt        time.Time
-	DashboardBlocks  []string
-	Favourites       []byte
-	GuideDismissed   bool
+	TenantID          string
+	UserID            string
+	CandidateColumns  []string
+	UpdatedAt         time.Time
+	DashboardBlocks   []string
+	Favourites        []byte
+	GuideDismissed    bool
+	FavouritesVersion int32
 }
 
 type UserTwoStep struct {

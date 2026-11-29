@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
-import { invalidField, ok, renderWithClient, sentBody, testFieldSettings, testMe } from "../test-utils";
+import { failure, invalidField, ok, renderWithClient, sentBody, testFieldSettings, testMe } from "../test-utils";
 import { ListSettings, SalarySettings, Settings } from "./Settings";
 
 afterEach(() => {
@@ -52,12 +52,80 @@ describe("settings", () => {
     fireEvent.click(within(skills).getByRole("button", { name: "Save it skills" }));
     await waitFor(() => { expect(put).toHaveBeenCalled(); });
     expect((sentBody(put) as { options: unknown[] }).options[2]).toEqual({ key: "SAP", label: "SAP S/4HANA", hidden: false });
-    expect((sentBody(put) as { basedOn: string[] }).basedOn, "the keys it loaded, so a colleague's change is not undone").toEqual(["Java", "Python", "SAP"]);
+    expect((sentBody(put) as { version: string }).version, "the list as loaded, so a colleague's change is not undone").toBe("it_skill-v1");
     // Candidates who had it (and their versions) and everyone's favourites changed on the server.
     await waitFor(() => {
       const keys = refreshed.mock.calls.map(([f]) => JSON.stringify((f as { queryKey: unknown }).queryKey));
       expect(keys).toEqual(expect.arrayContaining(['["candidates"]', '["candidate"]', '["me","preferences"]']));
     });
+  });
+
+  it("asks before renaming a word on candidates, saying on how many", async () => {
+    answerGets();
+    const saved = (options: { key?: string; label: string }[]) => ok({ name: "it_skill", label: "IT skills", kind: "open", hints: false, colors: false, version: "it_skill-v2",
+      options: options.map((o) => ({ key: o.label, label: o.label, hint: null, color: null, hidden: false, builtIn: false })) });
+    const put = vi.spyOn(api, "PUT").mockImplementation(((_: string, init: { body: { options: { key?: string; label: string }[]; confirmRenames?: boolean } }) =>
+      Promise.resolve(init.body.confirmRenames || !init.body.options.some((o) => o.key && o.key !== o.label)
+        ? saved(init.body.options)
+        : failure("SETTINGS_RENAME_NOT_CONFIRMED", "This save renames words on candidates: confirm it to go ahead.",
+          { renamed: [{ from: "SAP", to: "SAP S/4HANA", records: 1240, favourites: 3 }] }, 409))) as never);
+    renderWithClient(<ListSettings />);
+    const skills = await screen.findByRole("region", { name: "IT skills" });
+    fireEvent.change(within(skills).getByLabelText("IT skills option 3"), { target: { value: "SAP S/4HANA" } });
+    fireEvent.click(within(skills).getByRole("button", { name: "Save it skills" }));
+    const ask = await within(skills).findByRole("alertdialog", { name: "Confirm the rename" });
+    expect(within(ask).getByText("Rename “SAP” to “SAP S/4HANA” on 1,240 candidates?")).toBeTruthy();
+    expect(ask.textContent).toContain("and in 3 people's favourites");
+    expect(screen.queryByRole("status"), "nothing saved yet").toBeNull();
+
+    fireEvent.click(within(ask).getByRole("button", { name: "Rename on candidates" }));
+    await waitFor(() => { expect(put).toHaveBeenCalledTimes(2); });
+    expect(sentBody(put, 1)).toMatchObject({ confirmRenames: true, options: expect.arrayContaining([{ key: "SAP", label: "SAP S/4HANA", hidden: false }]) as unknown });
+    expect(await within(skills).findByText("Saved.")).toBeTruthy();
+  });
+
+  it("changes a word in the list only, leaving candidates as they are, when asked", async () => {
+    answerGets();
+    const put = vi.spyOn(api, "PUT")
+      .mockResolvedValueOnce(failure("SETTINGS_RENAME_NOT_CONFIRMED", "Confirm it.", { renamed: [{ from: "SAP", to: "SAP S/4HANA", records: 1, favourites: 0 }] }, 409))
+      .mockResolvedValueOnce(ok({ name: "it_skill", label: "IT skills", kind: "open", hints: false, colors: false, version: "it_skill-v2", options: [] }));
+    renderWithClient(<ListSettings />);
+    const skills = await screen.findByRole("region", { name: "IT skills" });
+    fireEvent.change(within(skills).getByLabelText("IT skills option 3"), { target: { value: "SAP S/4HANA" } });
+    fireEvent.click(within(skills).getByRole("button", { name: "Save it skills" }));
+    const ask = await within(skills).findByRole("alertdialog");
+    expect(within(ask).getByText("Rename “SAP” to “SAP S/4HANA” on 1 candidate?")).toBeTruthy();
+    fireEvent.click(within(ask).getByRole("button", { name: "Change the list only" }));
+    await waitFor(() => { expect(put).toHaveBeenCalledTimes(2); });
+    const body = sentBody(put, 1) as { options: unknown[]; confirmRenames?: boolean };
+    expect(body.options[2], "a new word, the old one removed").toEqual({ label: "SAP S/4HANA", hidden: false });
+    expect(body.confirmRenames).toBeUndefined();
+  });
+
+  it("reloads a list a colleague changed meanwhile, instead of a dead end", async () => {
+    let version = 1;
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => {
+      if (path !== "/v1/settings/fields") return Promise.resolve(ok(path === "/v1/me" ? testMe(["settings:manage"]) : { emailSalaryVisibility: "salary_roles" }));
+      const fields = testFieldSettings() as { lists: { name: string; version: string; options: { key: string; label: string }[] }[] };
+      return Promise.resolve(ok({ ...fields, lists: fields.lists.map((l) => (l.name !== "candidate_source" || version === 1 ? l
+        : { ...l, version: "candidate_source-v2", options: [...l.options, { key: "walk_in", label: "Walk-in", hint: null, hidden: false, builtIn: false }] })) }));
+    }) as never);
+    const put = vi.spyOn(api, "PUT")
+      .mockResolvedValueOnce(failure("CONFLICT_STALE_VERSION", "This list was changed by someone else. Reload it and try again.", undefined, 409))
+      .mockResolvedValueOnce(ok({ name: "candidate_source", label: "Candidate source", kind: "open", version: "candidate_source-v3", options: [] }));
+    renderWithClient(<ListSettings />);
+    const sources = await screen.findByRole("region", { name: "Candidate source" });
+    fireEvent.change(within(sources).getByLabelText("New candidate source option"), { target: { value: "Job fair" } });
+    fireEvent.click(within(sources).getByRole("button", { name: "Add" }));
+    fireEvent.click(within(sources).getByRole("button", { name: "Save candidate source" }));
+    version = 2; // a colleague saved meanwhile
+    fireEvent.click(await within(sources).findByRole("button", { name: "Reload the list" }));
+    expect(await within(sources).findByDisplayValue("Walk-in")).toBeTruthy();
+    expect(within(sources).queryByDisplayValue("Job fair"), "the list as it is now").toBeNull();
+    expect(within(sources).queryByRole("alert")).toBeNull();
+    fireEvent.click(within(sources).getByRole("button", { name: "Save candidate source" }));
+    await waitFor(() => { expect(put).toHaveBeenCalledTimes(2); });
+    expect((sentBody(put, 1) as { version: string }).version, "based on the list reloaded").toBe("candidate_source-v2");
   });
 
   it("edits the company benefits template: items with what to write for each", async () => {

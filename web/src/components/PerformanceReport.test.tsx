@@ -44,6 +44,15 @@ describe("performance over time", () => {
     expect(rangeDates("ytd", new Date("2026-11-27T00:00:00Z"))).toEqual({ from: "", to: "" });
   });
 
+  it("works out ranges by the agency's calendar, not UTC's or the computer's", () => {
+    // 1 January 2027, 01:00 in Kuala Lumpur, still 31 December 2026 in UTC and in New York.
+    const newYear = new Date("2026-12-31T17:00:00Z");
+    expect(rangeDates("last_year", newYear, "Asia/Kuala_Lumpur")).toEqual({ from: "2026-01-01", to: "2026-12-31" });
+    expect(rangeDates("last_12", newYear, "Asia/Kuala_Lumpur")).toEqual({ from: "2026-02-01", to: "" });
+    expect(rangeDates("last_year", newYear, "America/New_York")).toEqual({ from: "2025-01-01", to: "2025-12-31" });
+    expect(rangeDates("last_12", newYear, "UTC")).toEqual({ from: "2026-01-01", to: "" });
+  });
+
   it("shows billings, CVs sent, each category and placements by period, the year to date, conversions and times", async () => {
     const get = serve(perf());
     renderWithClient(<PerformanceReport canChoose meId="usr_me" />);

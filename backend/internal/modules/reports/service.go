@@ -63,7 +63,7 @@ func (s *Service) Report(ctx context.Context, p authz.Principal, from, to *time.
 			}
 			out.SourceNames = labels["candidate_source"]
 		}
-		if out.Recruiters, out.RecruiterNames, err = s.recruiters(ctx, tx, first, last, out.FeesHidden); err != nil {
+		if out.Recruiters, out.RecruiterNames, err = s.recruiters(ctx, tx, p, first, last, out.FeesHidden); err != nil {
 			return err
 		}
 		out.TimeToFill, out.JobTitles, err = s.timeToFill(ctx, tx, start, end)
@@ -101,14 +101,19 @@ func (s *Service) applications(ctx context.Context, tx pgx.Tx, start, end time.T
 	return apps, nil
 }
 
-func (s *Service) recruiters(ctx context.Context, tx pgx.Tx, first, last time.Time, feesHidden bool) ([]RecruiterRow, map[string]string, error) {
+// recruiters are the placements per recruiter credited. Someone who may not
+// see the team's numbers (reports.team:read) sees only the fees of their own
+// placements, as in the activity and performance reports.
+func (s *Service) recruiters(ctx context.Context, tx pgx.Tx, p authz.Principal, first, last time.Time, feesHidden bool) ([]RecruiterRow, map[string]string, error) {
 	placements, err := s.deps.Placements.Facts(ctx, tx, first, last)
 	if err != nil {
 		return nil, nil, err
 	}
+	team := p.Can(api.PermissionReportsTeamRead)
 	var ids []string
 	for i := range placements {
-		if feesHidden { // the database leaves them out too
+		theirs := placements[i].RecruiterID != nil && *placements[i].RecruiterID == p.UserID
+		if feesHidden || !team && !theirs { // the database leaves them out too when hidden
 			placements[i].FeeAmount, placements[i].FeeCurrency = nil, nil
 		}
 		if placements[i].RecruiterID != nil {

@@ -354,14 +354,15 @@ func (q *Queries) GetNamedRole(ctx context.Context, id string) (NamedRole, error
 }
 
 const getPreferences = `-- name: GetPreferences :one
-SELECT candidate_columns, dashboard_blocks, favourites, guide_dismissed FROM user_preference WHERE user_id = app_current_user()
+SELECT candidate_columns, dashboard_blocks, favourites, favourites_version, guide_dismissed FROM user_preference WHERE user_id = app_current_user()
 `
 
 type GetPreferencesRow struct {
-	CandidateColumns []string
-	DashboardBlocks  []string
-	Favourites       []byte
-	GuideDismissed   bool
+	CandidateColumns  []string
+	DashboardBlocks   []string
+	Favourites        []byte
+	FavouritesVersion int32
+	GuideDismissed    bool
 }
 
 // The signed-in person's own settings (none until they change one).
@@ -372,6 +373,7 @@ func (q *Queries) GetPreferences(ctx context.Context) (GetPreferencesRow, error)
 		&i.CandidateColumns,
 		&i.DashboardBlocks,
 		&i.Favourites,
+		&i.FavouritesVersion,
 		&i.GuideDismissed,
 	)
 	return i, err
@@ -1431,15 +1433,40 @@ func (q *Queries) SetDashboardBlocks(ctx context.Context, dashboardBlocks []stri
 	return err
 }
 
-const setFavourites = `-- name: SetFavourites :exec
-INSERT INTO user_preference (tenant_id, user_id, favourites)
-VALUES (app_current_tenant(), app_current_user(), $1::jsonb)
-ON CONFLICT (tenant_id, user_id) DO UPDATE SET favourites = EXCLUDED.favourites, updated_at = now()
+const setFavourites = `-- name: SetFavourites :many
+INSERT INTO user_preference (tenant_id, user_id, favourites, favourites_version)
+VALUES (app_current_tenant(), app_current_user(), $1::jsonb, 1)
+ON CONFLICT (tenant_id, user_id) DO UPDATE SET favourites = EXCLUDED.favourites,
+  favourites_version = user_preference.favourites_version + 1, updated_at = now()
+WHERE $2::integer IS NULL OR user_preference.favourites_version = $2::integer
+RETURNING favourites_version
 `
 
-func (q *Queries) SetFavourites(ctx context.Context, favourites []byte) error {
-	_, err := q.db.Exec(ctx, setFavourites, favourites)
-	return err
+type SetFavouritesParams struct {
+	Favourites      []byte
+	ExpectedVersion *int32
+}
+
+// Saving favourites gives them a new version. With expected_version, only
+// over that version: no row back means they changed since (stale).
+func (q *Queries) SetFavourites(ctx context.Context, arg SetFavouritesParams) ([]int32, error) {
+	rows, err := q.db.Query(ctx, setFavourites, arg.Favourites, arg.ExpectedVersion)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int32
+	for rows.Next() {
+		var favourites_version int32
+		if err := rows.Scan(&favourites_version); err != nil {
+			return nil, err
+		}
+		items = append(items, favourites_version)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setGuideDismissed = `-- name: SetGuideDismissed :exec

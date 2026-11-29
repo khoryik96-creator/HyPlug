@@ -11,4 +11,5 @@ func (m *Modules) useAgencyTime(loc *time.Location) {
 	m.Jobs.UseTimeZone(loc)       // intake dates and ad closing days are the agency's
 	m.Companies.UseTimeZone(loc)  // dates in exports
 	m.Contacts.UseTimeZone(loc)   // dates in exports
+	m.Identity.UseTimeZone(loc)   // told to the web app: a report's days are the agency's
 }

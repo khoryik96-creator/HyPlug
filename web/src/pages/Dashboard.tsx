@@ -32,7 +32,8 @@ export function Dashboard({ permissions, meId }: { permissions: Permission[]; me
     enabled: canChoose,
   });
   const everyone = (team.data?.rows ?? []).map((r) => ({ id: r.userId, name: r.userName }));
-  const [chosen, choose] = useRememberedPeople(meId, team.data ? everyone.map((p) => p.id) : undefined);
+  // Whole team until they choose: an owner's dashboard is the business's, as before people could be chosen.
+  const [chosen, choose] = useRememberedPeople(meId, team.data ? everyone.map((p) => p.id) : undefined, "team");
   const people = canChoose ? chosen : undefined;
   // The team: every open job, as before; people: the jobs they own.
   const owners = people === undefined || people === "team" ? [] : people;

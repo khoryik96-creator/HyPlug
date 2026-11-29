@@ -33,3 +33,8 @@ SELECT value FROM tenant_policy WHERE key = @key;
 -- name: SetPolicy :exec
 INSERT INTO tenant_policy (tenant_id, key, value) VALUES (app_current_tenant(), @key, @value)
 ON CONFLICT (tenant_id, key) DO UPDATE SET value = EXCLUDED.value;
+
+-- Saves of one list wait for each other: the second reads what the first
+-- saved (and is refused when based on an older version) instead of failing.
+-- name: LockFieldList :exec
+SELECT pg_advisory_xact_lock(hashtextextended('field_list:' || app_current_tenant() || ':' || @list::text, 0));

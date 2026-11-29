@@ -32,6 +32,27 @@ describe("favourites", () => {
     expect(sentBody(put, 1), "Java is not lost").toEqual({ favourites: { itSkill: ["Java", "Python"] } });
   });
 
+  it("sends the favourites' version, and the next star the version the first save got", async () => {
+    let server = { favourites: { itSkill: [] as string[] }, favouritesVersion: 4 };
+    vi.spyOn(api, "GET").mockImplementation((() => Promise.resolve(ok(server))) as never);
+    const put = vi.spyOn(api, "PUT")
+      .mockResolvedValueOnce(ok({ favourites: { itSkill: ["Java"] }, favouritesVersion: 5 }))
+      .mockResolvedValueOnce(ok({ favourites: { itSkill: ["Java", "Python"] }, favouritesVersion: 6 }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { result } = renderHook(() => useFavourites(), { wrapper: withClient(client) });
+    await waitFor(() => { expect(result.current.loaded).toBe(true); });
+    act(() => { result.current.of("itSkill").toggle("Java"); });
+    await waitFor(() => { expect(put).toHaveBeenCalledTimes(1); });
+    expect(sentBody(put)).toEqual({ favourites: { itSkill: ["Java"] }, favouritesVersion: 4 });
+    await waitFor(() => { expect(client.isMutating()).toBe(0); });
+    server = { favourites: { itSkill: ["Java"] }, favouritesVersion: 4 }; // a refetch that read before the save landed
+    await act(async () => { await client.refetchQueries({ queryKey: preferencesKey }); });
+    await waitFor(() => { expect(result.current.of("itSkill").list).toEqual(["Java"]); });
+    act(() => { result.current.of("itSkill").toggle("Python"); });
+    await waitFor(() => { expect(put).toHaveBeenCalledTimes(2); });
+    expect(sentBody(put, 1)).toEqual({ favourites: { itSkill: ["Java", "Python"] }, favouritesVersion: 5 });
+  });
+
   it("says when a star could not be saved", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok({ favourites: {} }));
     vi.spyOn(api, "PUT").mockResolvedValue(failure("INTERNAL", "down", undefined, 500));

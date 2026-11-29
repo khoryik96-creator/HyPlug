@@ -18,8 +18,9 @@ func TestAdvancedSearchFindsByFiltersAndABooleanOfTheirCVs(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
 	aiConn := aiConnFor(t)
-	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleSourcer)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter, api.RoleSourcer)
 	token := tenant.Users[api.RoleRecruiter].Token
+	a.addListWords(tenant.Users[api.RoleOwner].Token, api.FieldListNameItSkill, "SAP", "ABAP", "SAP BW", "SAP BPC")
 	add := func(body map[string]any, cv string) (api.Candidate, string) {
 		c := a.createCandidate(token, body)
 		doc := ""
@@ -132,8 +133,9 @@ func TestAdvancedSearchFindsByFiltersAndABooleanOfTheirCVs(t *testing.T) {
 func TestAdvancedSearchBySpecializationAndCertifications(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
-	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
 	token := tenant.Users[api.RoleRecruiter].Token
+	a.addListWords(tenant.Users[api.RoleOwner].Token, api.FieldListNameCertification, "CISSP", "CISM", "AWS Certified Solutions Architect")
 	aina := a.createCandidate(token, map[string]any{"firstName": "Aina", "specialization": "Cybersecurity",
 		"certifications": []string{"CISSP", " CISM ", "cissp"}})
 	assert.Equal(t, []string{"CISSP", "CISM"}, aina.Certifications, "tidied, a repeat dropped")

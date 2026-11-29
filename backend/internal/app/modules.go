@@ -167,6 +167,7 @@ func NewModules(d Deps) *Modules {
 		Placements: reportPlacements{m.Placements}, Users: m.Identity,
 		Activity: reportActivity{candidates: m.Candidates, notes: m.Notes, pipeline: m.Pipeline, emails: m.Emails,
 			interviews: m.Interviews, placements: m.Placements, identity: m.Identity},
+		CVEmails: reportCVEmails{emails: m.Emails, pipeline: m.Pipeline},
 		Forecast: reportForecast{pipeline: m.Pipeline, placements: m.Placements, jobs: m.Jobs, companies: m.Companies},
 		Labels:   m.Settings,
 	}, d.Config.TimeZone)

@@ -32,7 +32,7 @@ func (a *testApp) putRenamed(token string, name api.FieldListName, from, to stri
 			options = append(options, map[string]any{"key": o.Key, "label": label, "hidden": o.Hidden})
 		}
 	}
-	return a.request(http.MethodPut, "/v1/settings/fields/lists/"+string(name), token, map[string]any{"options": options})
+	return a.request(http.MethodPut, "/v1/settings/fields/lists/"+string(name), token, map[string]any{"options": options, "confirmRenames": true})
 }
 
 // Renaming a specialization, IT skill or certification in Settings renames it
@@ -46,7 +46,10 @@ func TestRenamingAListWordRenamesItOnCandidates(t *testing.T) {
 
 	aina := a.createCandidate(recruiter, map[string]any{"firstName": "Aina", "skills": []string{"Golang", "PHP"},
 		"certifications": []string{"cisco", "ACCA"}, "specialization": "Marketing"})
-	wei := a.createCandidate(recruiter, map[string]any{"firstName": "Wei", "skills": []string{"Go (Golang)", "Python", "golang"}})
+	wei := a.createCandidate(recruiter, map[string]any{"firstName": "Wei", "skills": []string{"Python", "golang"}})
+	_, err := testutil.Current.Admin.Exec(context.Background(), // a word from before the lists
+		`UPDATE candidate SET skills = ARRAY['Go (Golang)', 'Python', 'golang'] WHERE id = $1`, wei.Id)
+	require.NoError(t, err)
 	lama := a.createCandidate(recruiter, map[string]any{"firstName": "Lama", "certifications": []string{"CISCO"}})
 	require.Equal(t, http.StatusCreated, a.bin(admin, map[string]any{"kind": "candidate", "id": lama.Id}).Status)
 
@@ -74,7 +77,7 @@ func TestRenamingAListWordRenamesItOnCandidates(t *testing.T) {
 	assert.Equal(t, []string{"Cisco CCNA"}, binned, "a binned candidate comes back with the new word")
 
 	entry := auditEntryOf(t, a.auditLog(admin, "?entityType=field_list"), "settings.list_changed", "certification")
-	assert.Equal(t, []any{map[string]any{"from": "CISCO", "to": "Cisco CCNA", "records": float64(2)}}, entry.Changes["renamed"])
+	assert.Equal(t, []any{map[string]any{"from": "CISCO", "to": "Cisco CCNA", "records": float64(2), "favourites": float64(0)}}, entry.Changes["renamed"])
 }
 
 // Two words renamed into each other in one save could go either way: it is
@@ -122,8 +125,11 @@ func TestARenameReachesEveryCandidateAndFavourite(t *testing.T) {
 	require.NotNil(t, prefs.Favourites.ItSkill)
 	assert.Equal(t, []string{"Go", "Java"}, *prefs.Favourites.ItSkill, "a colleague's star follows the word")
 
-	entry := auditEntryOf(t, a.auditLog(owner, "?entityType=candidate&entityId="+theirs.Id), "candidate.updated", theirs.Id)
-	assert.Equal(t, map[string]any{"skills": map[string]any{"from": "Golang", "to": "Go"}}, entry.Changes, "only the field, as every candidate.updated")
+	entry := auditEntryOf(t, a.auditLog(owner, "?entityType=candidate&entityId="+theirs.Id), "candidate.word_renamed", theirs.Id)
+	assert.Equal(t, map[string]any{"list": "it_skill", "from": "Golang", "to": "Go"}, entry.Changes, "the list's word, not a field's whole value")
+	listed := auditEntryOf(t, a.auditLog(owner, "?entityType=field_list"), "settings.list_changed", "it_skill")
+	assert.Equal(t, []any{map[string]any{"from": "Golang", "to": "Go", "records": float64(1), "favourites": float64(1)}}, listed.Changes["renamed"],
+		"the favourites changed are recorded too")
 	a.request(http.MethodGet, "/v1/candidates/used-values", recruiter, nil).JSON(&used)
 	assert.Contains(t, used.Skills, "Go", "suggestions have the new word at once")
 	assert.NotContains(t, used.Skills, "Golang")

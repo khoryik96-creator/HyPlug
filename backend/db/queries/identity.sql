@@ -167,7 +167,7 @@ SELECT EXISTS (SELECT 1 FROM revoked_session WHERE id = @id);
 
 -- The signed-in person's own settings (none until they change one).
 -- name: GetPreferences :one
-SELECT candidate_columns, dashboard_blocks, favourites, guide_dismissed FROM user_preference WHERE user_id = app_current_user();
+SELECT candidate_columns, dashboard_blocks, favourites, favourites_version, guide_dismissed FROM user_preference WHERE user_id = app_current_user();
 
 -- name: SetCandidateColumns :exec
 INSERT INTO user_preference (tenant_id, user_id, candidate_columns)
@@ -180,10 +180,15 @@ INSERT INTO user_preference (tenant_id, user_id, dashboard_blocks)
 VALUES (app_current_tenant(), app_current_user(), sqlc.narg(dashboard_blocks)::text[])
 ON CONFLICT (tenant_id, user_id) DO UPDATE SET dashboard_blocks = EXCLUDED.dashboard_blocks, updated_at = now();
 
--- name: SetFavourites :exec
-INSERT INTO user_preference (tenant_id, user_id, favourites)
-VALUES (app_current_tenant(), app_current_user(), @favourites::jsonb)
-ON CONFLICT (tenant_id, user_id) DO UPDATE SET favourites = EXCLUDED.favourites, updated_at = now();
+-- Saving favourites gives them a new version. With expected_version, only
+-- over that version: no row back means they changed since (stale).
+-- name: SetFavourites :many
+INSERT INTO user_preference (tenant_id, user_id, favourites, favourites_version)
+VALUES (app_current_tenant(), app_current_user(), @favourites::jsonb, 1)
+ON CONFLICT (tenant_id, user_id) DO UPDATE SET favourites = EXCLUDED.favourites,
+  favourites_version = user_preference.favourites_version + 1, updated_at = now()
+WHERE sqlc.narg(expected_version)::integer IS NULL OR user_preference.favourites_version = sqlc.narg(expected_version)::integer
+RETURNING favourites_version;
 
 -- The dashboard's getting-started checklist hidden (or shown again).
 -- name: SetGuideDismissed :exec
