@@ -1414,7 +1414,7 @@ running.
   reason exactly when closing, reopen before placing, and a placed candidate
   only goes back to offer or is withdrawn. Two people moving the same card:
   the second is told and reloads. Next: dashboard counts and conversion.
-- **Interviews:** Google and Microsoft calendar sync (4.3).
+- **Interviews:** Outlook calendar sync ✅ (4.3); Google calendar dropped.
 - **CV vs job match** ✅: a fit score per application with reasons quoting the
   job and the CV; see [3.6](#36-cv-vs-job-match--off-until-an-ai-provider-is-set-up).
 
