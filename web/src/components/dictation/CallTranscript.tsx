@@ -16,6 +16,9 @@ import { DictationTextarea } from "./Dictate";
 import { type KeptCall, minutesOf, RecordCallPanel, RecordingBar } from "./RecordCall";
 import { canRecordCall, useCallRecording } from "./useCallRecording";
 
+/** A recorded call stops by itself this close to the 100,000 characters a whole call is kept in. */
+export const CALL_TEXT_LIMIT = 95000;
+
 export type CallSection = Schemas["DictationSection"];
 export type SortedCall = { sections: Schemas["DictationSortedText"][]; other: string };
 type Kind = Schemas["DictationNotesKind"];
@@ -48,7 +51,7 @@ async function sortedCall(text: string, sections: CallSection[], kind: Kind, gon
     : "The AI is not answering: the notes stay here, and are saved with the other notes.");
 }
 
-export function CallTranscript({ value, onValue, sections, dictate, onSorted, call, onCall, canKeep = false }: {
+export function CallTranscript({ value, onValue, sections, dictate, onSorted, call, onCall, canKeep = false, onRecording }: {
   value: string; onValue: (v: string) => void; sections: CallSection[]; dictate: boolean;
   onSorted: (s: SortedCall) => void;
   /** The recorded call, once ended (kept whole, beside the boxes); null before. */
@@ -57,6 +60,8 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
   onCall?: (c: KeptCall) => void;
   /** Whether the person may keep a whole call (a sensitive note). */
   canKeep?: boolean;
+  /** A call is being recorded (or its last minute written in): nothing to save yet. */
+  onRecording?: (busy: boolean) => void;
 }) {
   const [sorting, setSorting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -105,6 +110,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
     const next = addSpoken(latest.current, text); // two minutes may come in at once
     latest.current = next;
     onValue(next);
+    return next.length >= CALL_TEXT_LIMIT; // as long as a whole call may be: ended here
   }, (seconds) => {
     // The whole call leaves the box for its own place, and is sorted.
     const whole = latest.current.trim();
@@ -116,6 +122,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
   });
   const recording = rec.state === "recording" || rec.state === "finishing";
   const offerRecording = onCall && !call && !recording && canRecordCall();
+  useEffect(() => { onRecording?.(recording); }, [recording]); // eslint-disable-line react-hooks/exhaustive-deps -- told on change only
 
   return (
     <div className="call-transcript full">
@@ -129,7 +136,8 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
         <label htmlFor={id}>
           Call notes, in any order <span className="muted small">(sorted into the boxes below{recording ? " when you end" : ""})</span>
         </label>
-        <DictationTextarea id={id} rows={recording ? 8 : 3} value={value} onValue={(v) => { setProblem(null); onValue(v); }}
+        <DictationTextarea id={id} rows={recording ? 8 : 3} value={value}
+          onValue={(v) => { latest.current = v; setProblem(null); onValue(v); }} // a minute coming in next adds to this
           dictate={dictate && !recording} what="the call notes" placeholder="Speak or type the call’s notes…"
           onDictated={(v) => { void sort(v); }} />
       </div>

@@ -24,6 +24,7 @@ import { MicrosoftSignIn } from "./pages/MicrosoftSignIn";
 import { microsoftRoute } from "./microsoft";
 import { SignIn } from "./pages/SignIn";
 import { Menu } from "./components/Menu";
+import { stayIfGuarded } from "./leaveGuard";
 import { Calendar, menu, OutlookMail, resolve, type Route } from "./routes";
 
 const newSessionQueries = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -31,7 +32,7 @@ const newSessionQueries = () => new QueryClient({ defaultOptions: { queries: { r
 function useHash(): string {
   const [hash, setHash] = useState(window.location.hash);
   useEffect(() => {
-    const onChange = () => { setHash(window.location.hash); };
+    const onChange = (e: HashChangeEvent) => { if (!stayIfGuarded(e)) setHash(window.location.hash); }; // a page may ask to stay
     window.addEventListener("hashchange", onChange);
     return () => { window.removeEventListener("hashchange", onChange); };
   }, []);

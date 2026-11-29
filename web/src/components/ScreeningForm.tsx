@@ -88,7 +88,9 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
   const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")) });
   const salaryShown = permissions.includes("candidates.compensation:update") && !candidate.restrictedFields.includes("compensation");
   const canNote = permissions.includes("notes:create");
-  const canKeep = canNote && permissions.includes("notes.sensitive:read"); // a whole call is a sensitive note
+  // A whole call is a sensitive note with the salary talk in it.
+  const canKeep = canNote && permissions.includes("notes.sensitive:read") && permissions.includes("candidates.compensation:read");
+  const [recordingCall, setRecordingCall] = useState(false); // nothing to save until the call has ended
   const startFrom = (c: Candidate) => {
     const next = baseOf(c);
     setBase(next);
@@ -118,8 +120,8 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
       setAnswers({});
       setSensitive(false); // each note is marked on its own
       const sent = !!screeningBody(draft.base, draft.profile, draft.salary, "", false, draft.salaryShown).compensation;
-      const kept = res.transcriptNoteId ? " and the full call (a sensitive note)" : "";
-      setSaved(`Call of ${formatDay(res.call.calledOn)} saved to ${res.candidate.fullName}'s profile${res.noteId ? `, with the notes${kept}` : kept ? `, with${kept}` : ""}.`
+      const parts = [res.noteId ? "the notes" : "", res.transcriptNoteId ? "the full call (a sensitive note)" : ""].filter(Boolean);
+      setSaved(`Call of ${formatDay(res.call.calledOn)} saved to ${res.candidate.fullName}'s profile${parts.length > 0 ? `, with ${parts.join(" and ")}` : ""}.`
         + (res.sourceKept ? " Their source was kept." : "")
         + (sent && !res.salaryApplied ? " The salary was not changed: a later call already set it (the salary follows the latest call)." : ""));
       window.location.hash = `#/candidates/${candidate.id}${sent && !res.salaryApplied ? "?screeningSalary=kept" : ""}`;
@@ -167,6 +169,7 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
   return (
     <form className="panel form-grid" aria-label="Screening call" onSubmit={(e) => {
       e.preventDefault();
+      if (recordingCall) return; // the call's words are not notes until it has ended and been sorted
       // What was spoken and not sorted yet is kept with the other notes.
       save.mutate({ base, profile, salary, notes: callNote(items, answers, [spoken.trim(), notes.trim()].filter(Boolean).join("\n")), sensitive, salaryShown,
         transcript: call?.keep ? call.text : "" });
@@ -177,7 +180,7 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
         <div className="full">
           <p className="muted small">What to ask is set in Settings &gt; Screening call. Each answer is saved in the notes after its label (&ldquo;RFL: &hellip;&rdquo;).</p>
           {dictate && <CallTranscript value={spoken} onValue={(v) => { setSaved(null); setSpoken(v); }} sections={sections} dictate onSorted={sorted}
-            call={call} onCall={(c) => { setSaved(null); setCall(c); }} canKeep={canKeep} />}
+            call={call} onCall={(c) => { setSaved(null); setCall(c); }} canKeep={canKeep} onRecording={setRecordingCall} />}
           <CallItems list="screening_call" answers={answers} onChange={(a) => { setSaved(null); setAnswers(a); }} />
           <Field label="Other notes" error={errors.body ?? errors.notes}>
             <textarea rows={4} value={notes}
@@ -211,7 +214,8 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
       {salaryShown && <ScreeningSalary key={base.salaryVersion} form={salary} set={setSalaryField} patch={(value) => { setSaved(null); setSalary((f) => ({ ...f, ...value })); }} errors={errors} />}
       {call && <KeptCallBox call={call} onCall={setCall} canKeep={canKeep} />}
       <div className="row full">
-        <button type="submit" disabled={save.isPending}>Save the call</button>
+        <button type="submit" disabled={save.isPending || recordingCall}>Save the call</button>
+        {recordingCall && <span className="muted small">End the call first: it is sorted into the boxes, then saved.</span>}
         {saved && <span role="status" className="muted">{saved}</span>}
       </div>
       <SaveError

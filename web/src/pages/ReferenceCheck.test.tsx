@@ -1,9 +1,12 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { api } from "../api/client";
+import { api, type Permission } from "../api/client";
 import { ok, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
 import { ReferenceCheck } from "./ReferenceCheck";
+
+// Who may keep a whole call: sensitive notes, and salaries (the salary talk is in it).
+const KEEPER: Permission[] = ["notes:create", "dictations:create", "notes.sensitive:read", "candidates.compensation:read"];
 
 // A recorded call, without a browser's sharing: Start hears one minute and ends.
 vi.mock("../components/dictation/useCallRecording", async (original) => ({
@@ -102,7 +105,7 @@ describe("reference check", () => {
     const post = vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(
       path === "/v1/dictations/sorts" ? { id: "dso_1", status: "sorting", sections: [], other: null, error: null } : { id: "note_1" },
     ))) as never);
-    renderWithClient(<ReferenceCheck candidateId={c.id} permissions={["notes:create", "dictations:create", "notes.sensitive:read"]} />);
+    renderWithClient(<ReferenceCheck candidateId={c.id} permissions={KEEPER} />);
     fireEvent.click(await screen.findByRole("button", { name: "Start recording" }));
     await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("Would you rehire them?").value).toBe("Yes, without a doubt."); }, { timeout: 4000 });
     const call = "Hi, I'm calling about Aina. Would you rehire her? Yes, without a doubt.";
@@ -116,6 +119,27 @@ describe("reference check", () => {
       body: "Would you rehire them?: Yes, without a doubt.", transcript: call,
     });
     await waitFor(() => { expect(screen.queryByText(/Full call · /)).toBeNull(); }); // saved: ready for the next referee
+  });
+
+  it("saves a kept call on its own when nothing could be sorted from it", async () => {
+    const c = testCandidate();
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+      path === "/v1/settings/fields" ? testFieldSettings()
+        : path === "/v1/dictations/sorts/{sortId}" ? { id: "dso_1", status: "failed", sections: [], other: null, error: "The AI is off." }
+          : c,
+    ))) as never);
+    const post = vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(
+      path === "/v1/dictations/sorts" ? { id: "dso_1", status: "sorting", sections: [], other: null, error: null } : { id: "note_1" },
+    ))) as never);
+    renderWithClient(<ReferenceCheck candidateId={c.id} permissions={KEEPER} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start recording" }));
+    await screen.findByRole("button", { name: /Sort the call again/ }, { timeout: 4000 });
+    const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save the reference check" });
+    expect(save.disabled).toBe(false);
+    fireEvent.click(save);
+    await waitFor(() => { expect(post.mock.calls.some((p) => p[0] === "/v1/notes")).toBe(true); });
+    expect(bodyFor(post, "/v1/notes")).toMatchObject({ kind: "reference", body: "Reference call: the whole call is kept as a sensitive note.",
+      transcript: "Hi, I'm calling about Aina. Would you rehire her? Yes, without a doubt." });
   });
 
   it("has no spoken-call box for those who may not dictate", async () => {

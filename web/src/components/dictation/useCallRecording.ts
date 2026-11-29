@@ -5,20 +5,22 @@
 import { useEffect, useRef, useState } from "react";
 
 import { uploadDictation } from "../../api/files";
+import { guardLeaving } from "../../leaveGuard";
 import { readText, recorderType, savedLanguage } from "./useDictation";
 
 export type CallRecordingState = "idle" | "starting" | "recording" | "finishing";
 
 /** How long each part sent to the server is (the server reads at most ten minutes at once). */
 export const PART_MS = 60 * 1000;
-/** The longest call recorded: a whole call is kept in at most 100,000 characters. */
-export const MAX_CALL_MS = 90 * 60 * 1000;
+/** The longest call recorded (a whole call is kept in at most 100,000 characters: fast talk is about 1,100 a minute). */
+export const MAX_CALL_MS = 60 * 60 * 1000;
 /** A minute waits behind others while the server is busy: wait longer than for one dictation. */
 const GIVE_UP_MS = 15 * 60 * 1000;
 
 export const NO_CALL_SOUND = "No call sound was shared. Start again and tick “Also share tab audio” (a call in a browser tab) "
   + "or “Share system audio” (the entire screen, on Windows). On a Mac, a desktop app’s sound cannot be shared: "
-  + "open the call in the browser instead (Teams, Zoom or Google Meet on the web).";
+  + "open the call in the browser instead (Teams, Zoom or Google Meet on the web). Firefox cannot share a call’s sound: "
+  + "use Chrome or Edge.";
 
 /** Whether this browser can record a call: share another tab's or the screen's sound, and record it. */
 export function canRecordCall(): boolean {
@@ -31,10 +33,11 @@ const stopAll = (...streams: (MediaStream | null)[]) => {
 };
 
 /**
- * onText gets each minute's words, in the call's order; onDone the call's
- * length in seconds once the last minute is written in.
+ * onText gets each minute's words, in the call's order (true back: the call
+ * is as long as it may be, end it); onDone the call's length in seconds once
+ * the last minute is written in.
  */
-export function useCallRecording(onText: (text: string) => void, onDone: (seconds: number) => void) {
+export function useCallRecording(onText: (text: string) => boolean | undefined, onDone: (seconds: number) => void) {
   const [state, setState] = useState<CallRecordingState>("idle");
   const [error, setError] = useState<string | null>(null);
   const [seconds, setSeconds] = useState(0);
@@ -53,11 +56,12 @@ export function useCallRecording(onText: (text: string) => void, onDone: (second
   // The minutes read so far, in order: one read early waits for the one before it.
   const flush = () => {
     const p = parts.current;
+    let full = false;
     while (p.texts.has(p.next)) {
       const text = p.texts.get(p.next) ?? "";
       p.texts.delete(p.next);
       p.next += 1;
-      if (text.trim() && !gone.current) handlers.current.onText(text.trim());
+      if (text.trim() && !gone.current && handlers.current.onText(text.trim())) full = true;
     }
     // Done once every part started has been written in (the last one is
     // handed over a moment after End, when its recorder stops).
@@ -66,22 +70,7 @@ export function useCallRecording(onText: (text: string) => void, onDone: (second
       setState("idle");
       handlers.current.onDone(p.seconds);
     }
-  };
-
-  const send = async (blob: Blob, index: number, language: ReturnType<typeof savedLanguage>) => {
-    const p = parts.current;
-    try {
-      if (blob.size === 0) throw new Error("empty");
-      const d = await uploadDictation(blob, language);
-      p.texts.set(index, (await readText(d.id, () => gone.current, GIVE_UP_MS)) ?? "");
-    } catch {
-      p.texts.set(index, ""); // the rest of the call still comes in
-      if (!gone.current && blob.size > 0) setLost((n) => n + 1);
-    } finally {
-      p.pending -= 1;
-      if (!gone.current) setWaiting(p.pending);
-      flush();
-    }
+    return full;
   };
 
   // Records the next part on the same mixed sound; the old part stops just
@@ -122,12 +111,38 @@ export function useCallRecording(onText: (text: string) => void, onDone: (second
     flush(); // done now if every part is in already
   };
 
+  const send = async (blob: Blob, index: number, language: ReturnType<typeof savedLanguage>) => {
+    const p = parts.current;
+    try {
+      if (blob.size === 0) throw new Error("empty");
+      const d = await uploadDictation(blob, language);
+      p.texts.set(index, (await readText(d.id, () => gone.current, GIVE_UP_MS)) ?? "");
+    } catch {
+      p.texts.set(index, ""); // the rest of the call still comes in
+      if (!gone.current && blob.size > 0) setLost((n) => n + 1);
+    } finally {
+      p.pending -= 1;
+      if (!gone.current) setWaiting(p.pending);
+      if (flush() && live.current) end(); // as long as a whole call may be
+    }
+  };
+
   const start = async () => {
     if (state !== "idle") return;
     setError(null);
     setLost(0);
     setSeconds(0);
     setState("starting");
+    // Made now, within the click: a sound context made after the share picker
+    // may stay suspended (no longer the person's gesture), recording silence.
+    const audio = new AudioContext();
+    void audio.resume();
+    const fail = (why: string, ...streams: MediaStream[]) => {
+      stopAll(...streams);
+      void audio.close();
+      setState("idle");
+      setError(why);
+    };
     let display: MediaStream;
     try {
       const share: DisplayMediaStreamOptions & { systemAudio: string; selfBrowserSurface: string } = {
@@ -138,28 +153,22 @@ export function useCallRecording(onText: (text: string) => void, onDone: (second
       };
       display = await navigator.mediaDevices.getDisplayMedia(share);
     } catch {
-      setState("idle");
-      setError("Nothing was shared: start again and pick the call (its tab, or the entire screen).");
+      fail("Nothing was shared: start again and pick the call (its tab, or the entire screen).");
       return;
     }
     if (display.getAudioTracks().length === 0) {
-      stopAll(display);
-      setState("idle");
-      setError(NO_CALL_SOUND);
+      fail(NO_CALL_SOUND, display);
       return;
     }
     let mic: MediaStream;
     try {
       mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     } catch {
-      stopAll(display);
-      setState("idle");
-      setError("The microphone is not allowed: allow it for this site in the browser, then try again.");
+      fail("The microphone is not allowed: allow it for this site in the browser, then try again.", display);
       return;
     }
-    if (gone.current) { stopAll(display, mic); return; }
+    if (gone.current) { stopAll(display, mic); void audio.close(); return; }
     // Both sides into one sound, never played back (no echo on the call).
-    const audio = new AudioContext();
     const out = audio.createMediaStreamDestination();
     audio.createMediaStreamSource(new MediaStream(display.getAudioTracks())).connect(out);
     audio.createMediaStreamSource(mic).connect(out);
@@ -180,11 +189,19 @@ export function useCallRecording(onText: (text: string) => void, onDone: (second
       setSeconds(Math.floor(ms / 1000));
       if (ms >= MAX_CALL_MS) end();
     }, 500);
-    // Leaving the page would lose the call: the browser asks first.
+    return () => { clearInterval(tick); };
+  }, [state]); // eslint-disable-line react-hooks/exhaustive-deps -- end reads refs only
+
+  // Leaving the page (or another page of HyPlug) would lose the call, until
+  // its last minute is written in: asked first.
+  const busy = state === "recording" || state === "finishing";
+  useEffect(() => {
+    if (!busy) return undefined;
     const ask = (e: BeforeUnloadEvent) => { e.preventDefault(); };
     window.addEventListener("beforeunload", ask);
-    return () => { clearInterval(tick); window.removeEventListener("beforeunload", ask); };
-  }, [state]); // eslint-disable-line react-hooks/exhaustive-deps -- end reads refs only
+    const unguard = guardLeaving(() => window.confirm("A call is being recorded here. Leave and lose it?"));
+    return () => { window.removeEventListener("beforeunload", ask); unguard(); };
+  }, [busy]);
 
   useEffect(() => {
     gone.current = false; // mounted (again: React's development mode mounts twice)

@@ -1799,15 +1799,18 @@ sourcers, hiring managers): speak instead of typing.
   sort** (or the browser's *Stop sharing*) writes in the last minute, then the
   whole call leaves the box and is sorted into **short notes per section**
   (no greetings, small talk or the recruiter's questions); amounts said in
-  words ("eight thousand two hundred", "lapan ribu", "八千五") are hidden from
-  the AI like figures. The call is kept, folded above Save, as **Full call ·
-  N min**: saved with the call as its own **sensitive note** (kind
-  *transcript*, up to 100,000 characters, about 90 minutes) unless *Keep the
-  full call with this note* is unticked; only roles that see sensitive notes
-  can keep or open one, and it is never sent to the AI again. No sound shared
-  (a Mac desktop app's cannot be): it says to open the call in the browser.
-  At most 90 minutes; leaving the page during a call asks first. Phones
-  cannot share another app's sound: the panel is not shown there.
+  words ("eight thousand two hundred", "eight to nine k", "lapan ribu",
+  "八千五") are hidden from the AI like figures. The call is kept, folded
+  above Save, as **Full call · N min**: saved with the call as its own
+  **sensitive note** (kind *transcript*, up to 100,000 characters) unless
+  *Keep the full call with this note* is unticked; only roles that see both
+  sensitive notes and salaries can keep or open one (the database enforces
+  it), and it is never sent to the AI again. Save waits until the call has
+  ended; leaving the page, or going to another page of HyPlug, during a call
+  asks first. No sound shared (a Mac desktop app's cannot be; Firefox never
+  shares it): it says to open the call in the browser, in Chrome or Edge. At
+  most an hour (or 95,000 characters). Phones cannot share another app's
+  sound: the panel is not shown there.
 - **How it is read**: by a Whisper speech model (OpenAI's, MIT licensed) run by
   the AI worker on the company's own server, on its own slot (never behind CV
   formatting). The recording never goes to an AI provider and is deleted as

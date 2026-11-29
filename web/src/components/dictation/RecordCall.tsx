@@ -14,7 +14,7 @@ export function RecordCallPanel({ onStart, starting }: { onStart: () => void; st
   return (
     <div className="record-call">
       <p className="record-call-title"><WaveIcon /> <strong>Record the call (both sides)</strong></p>
-      <p className="small">For calls on this computer: WhatsApp, Teams, Zoom or Google Meet. When you start, pick what to share:</p>
+      <p className="small">For calls on this computer (in Chrome or Edge): WhatsApp, Teams, Zoom or Google Meet. When you start, pick what to share:</p>
       <ul className="small">
         <li>Google Meet, or any call in a browser tab: <b>that tab</b>, with <b>Also share tab audio</b></li>
         <li>WhatsApp, Teams or Zoom apps (Windows): <b>Entire screen</b>, with <b>Share system audio</b></li>
@@ -63,7 +63,7 @@ export function KeptCallBox({ call, onCall, canKeep }: { call: KeptCall; onCall:
           </label>
           <p className="muted small">Saved as a sensitive note: only roles allowed sensitive notes (salary talks) can open it. It is not sent to the AI again.</p>
         </>
-      ) : <p className="muted small">Not kept: your role cannot save sensitive notes. The sorted boxes are saved.</p>}
+      ) : <p className="muted small">Not kept: your role cannot save sensitive notes with salaries in them. The sorted boxes are saved.</p>}
     </details>
   );
 }
