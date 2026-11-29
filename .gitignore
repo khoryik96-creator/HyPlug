@@ -33,3 +33,7 @@ Thumbs.db
 # Codespaces sign-in link (.devcontainer/start.sh)
 CODESPACE-SIGN-IN.txt
 .claude/worktrees/
+
+# Other sites served by the server's Caddy (deploy/caddy-sites/): the server's own files.
+deploy/caddy-sites/*.caddy
+!deploy/caddy-sites/00-none.caddy

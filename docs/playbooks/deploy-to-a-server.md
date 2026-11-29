@@ -228,6 +228,54 @@ cd /opt/hiringplug && sh deploy/update-server.sh
 
 Updates keep your data; the database is updated by itself.
 
+## Another app on the same server
+
+Only one program can answer on ports 80 and 443, and on this server that is
+HyPlug's Caddy. Another app (for example a second tool at
+`cvstudio.youragency.com`) is reached through it:
+
+1. Point the other address at this server (an `A` record, as in step 2).
+2. In the other app's compose file, put its web container on the
+   `hyplug-sites` network, and publish no ports 80 or 443:
+
+   ```yaml
+   services:
+     web:
+       networks: [default, hyplug-sites]
+   networks:
+     hyplug-sites:
+       external: true
+   ```
+
+   Start HyPlug once first: it creates that network.
+3. Add one file for that site in `deploy/caddy-sites/`, e.g.
+   `deploy/caddy-sites/cvstudio.caddy` (the container name and port are the
+   other app's):
+
+   ```
+   cvstudio.youragency.com {
+   	reverse_proxy the-other-apps-web-container:8000
+   }
+   ```
+
+4. Reload Caddy:
+
+   ```bash
+   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml exec caddy caddy reload --config /etc/caddy/Caddyfile
+   ```
+
+Caddy gets that address's certificate by itself. Files in `deploy/caddy-sites/`
+are the server's own: they are not kept in Git, and updates never change them.
+
+Do not edit `deploy/Caddyfile` on the server: the next update stops at "Your
+local changes would be overwritten". If it already has been edited, move the
+added lines into a file in `deploy/caddy-sites/`, then run
+`git checkout deploy/Caddyfile` and update again.
+
+Never run `docker compose down -v` or `docker system prune --volumes` for
+either app: `-v` deletes the volumes, and HyPlug's database, files and
+certificates live in volumes.
+
 ## What the alerts email covers
 
 The worker checks every 15 minutes and emails `HP_ALERT_EMAIL` when a problem

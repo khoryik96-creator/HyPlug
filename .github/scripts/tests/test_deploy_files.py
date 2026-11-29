@@ -71,6 +71,25 @@ class ProductionFiles(unittest.TestCase):
         self.assertIn("header_up X-Real-IP {remote_host}", CADDY, "Caddy replaces whatever the visitor sent")
         self.assertIn("Strict-Transport-Security", CADDY)
 
+    def test_other_sites_on_the_server_are_added_without_editing_tracked_files(self):
+        # The update script runs `git pull --ff-only`, which stops if the
+        # Caddyfile was edited on the server: other sites go in their own files.
+        self.assertIn("\nimport sites/*.caddy\n", CADDY)
+        self.assertIn("./caddy-sites:/etc/caddy/sites:ro", PROD)
+        self.assertRegex(PROD, r"caddy:\n(?:    .*\n)*?    networks: \[default, sites\]\n", "Caddy reaches the other apps")
+        self.assertRegex(PROD, r"\nnetworks:\n(?:  #.*\n)*  sites:\n    name: hyplug-sites\n", "a fixed name other apps can join")
+        sites = ROOT / "deploy" / "caddy-sites"
+        tracked = subprocess.run(["git", "ls-files", "deploy/caddy-sites"], cwd=ROOT, check=True,
+                                 capture_output=True, text=True).stdout.split()
+        self.assertEqual(tracked, ["deploy/caddy-sites/00-none.caddy"], "the server's own site files are not in Git")
+        self.assertTrue(all(line.startswith("#") or not line.strip()
+                            for line in (sites / "00-none.caddy").read_text(encoding="utf-8").splitlines()),
+                        "the placeholder serves nothing")
+        ignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
+        self.assertIn("deploy/caddy-sites/*.caddy\n!deploy/caddy-sites/00-none.caddy", ignore)
+        for name in ("web", "api", "db"):
+            self.assertNotRegex(PROD, rf"\n  {name}:\n(?:    .*\n)*?    networks:", f"{name} stays off the shared network")
+
     def test_production_mode_with_the_apps_https_address_and_no_mail_catcher(self):
         self.assertIn("HP_ENV: production", PROD)
         self.assertIn("HP_PUBLIC_URL: https://${HP_DOMAIN:?", PROD, "a missing address stops the start, with a message")

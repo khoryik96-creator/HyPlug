@@ -11,3 +11,10 @@
 		header_up X-Real-IP {remote_host}
 	}
 }
+
+# Other sites on this server (another app at its own address, e.g.
+# cvstudio.youragency.com): one file each in deploy/caddy-sites/, named
+# <anything>.caddy. Those files are yours: updates never change them, and
+# `git pull` never refuses to update because of them. See
+# docs/playbooks/deploy-to-a-server.md, "Another app on the same server".
+import sites/*.caddy
