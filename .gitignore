@@ -33,3 +33,6 @@ Thumbs.db
 # Codespaces sign-in link (.devcontainer/start.sh)
 CODESPACE-SIGN-IN.txt
 .claude/worktrees/
+
+# Built hp command (go build ./cmd/hp in backend)
+/backend/hp
