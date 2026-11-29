@@ -49,3 +49,9 @@
   .pc-layout { flex-direction: column; }
   .pc-scope { width: auto; align-self: stretch; }
 }
+@media (max-width: 600px) {
+  /* The icons go under the reasons, so the text keeps the row's width. */
+  .pc-row { flex-wrap: wrap; }
+  .pc-body { flex-basis: calc(100% - 52px); }
+  .pc-actions { margin-left: 52px; }
+}
