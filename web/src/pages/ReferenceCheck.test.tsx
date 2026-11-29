@@ -78,6 +78,7 @@ describe("reference check", () => {
     ))) as never);
     renderWithClient(<ReferenceCheck candidateId={c.id} permissions={["notes:create", "dictations:create"]} />);
     const spoken = await screen.findByLabelText("Call notes");
+    expect(screen.queryByText(/is set in Settings/)).toBeNull(); // the call box has no explanations above it
     fireEvent.change(spoken, { target: { value: "Yes, would rehire. Ahmad, her manager for 3 years. Calls back Friday." } });
     fireEvent.click(screen.getByRole("button", { name: "Sort" }));
     await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("Referee").value).toBe("Ahmad, her manager for 3 years."); }, { timeout: 4000 });

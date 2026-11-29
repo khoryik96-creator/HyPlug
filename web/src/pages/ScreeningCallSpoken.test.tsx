@@ -63,6 +63,7 @@ describe("screening call spoken in any order", () => {
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "dso_1", status: "sorting", sections: [], other: null, error: null }));
     renderWithClient(<ScreeningCall candidateId={c.id} permissions={[...CALLER, "dictations:create"]} />);
     fireEvent.change(await screen.findByLabelText("Call notes"), { target: { value: "anything" } });
+    expect(screen.queryByText(/is set in Settings/)).toBeNull(); // the call box has no explanations above it
     fireEvent.click(screen.getByRole("button", { name: "Sort" }));
     await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("RFL").value).toBe("No growth."); }, { timeout: 4000 });
     expect(screen.getByLabelText<HTMLTextAreaElement>("Current salary breakdown").value).toBe("RM 8,200 with 2 months bonus.");

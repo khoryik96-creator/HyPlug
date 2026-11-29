@@ -66,10 +66,6 @@ export function ReferenceCheck({ candidateId, permissions }: { candidateId: stri
       <h2>Reference check: {c.fullName}</h2>
       {!permissions.includes("notes:create") ? <p className="muted">Your role may not write notes.</p> : (
         <form className="panel form-grid" aria-label="Reference check" onSubmit={(e) => { e.preventDefault(); if (!busy) save.mutate(); }}>
-          <p className="muted small full">
-            What to ask is set in Settings &gt; Reference check. The answers are saved as a reference check note on their page,
-            each after its question. Several referees: save one, then the next.
-          </p>
           {permissions.includes("dictations:create") && (
             <CallTranscript value={spoken} onValue={(v) => { setSaved(false); setSpoken(v); }} dictate onSorted={sorted}
               sections={items.map((i) => ({ key: i.key, label: i.label }))}
