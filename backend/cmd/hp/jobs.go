@@ -7,7 +7,14 @@ package main
 //
 //	hp jobs list                          the jobs a restore held, every company's
 //	hp jobs release -yes [job_...]        let them run (all of them, or one)
-//	hp jobs cancel [-yes] [job_...]       cancel them: never run (all needs -yes)
+//	hp jobs cancel [-yes] [-stop|-skip] [job_...]
+//	                                      cancel them: never run (all needs -yes); a
+//	                                      repeating one (a mailbox's sync) is skipped
+//	                                      (-skip: its next run is queued) or stopped
+//	                                      (-stop: no more runs until the person
+//	                                      reconnects). One job: -skip unless -stop;
+//	                                      all: -stop after a restore from another
+//	                                      server, -skip after one of this server's.
 //	hp paid-ai on|off [-reason TEXT]      turn the server's paid AI back on, or pause it
 //
 // Each change is in the audit log of the company it concerns (paid AI: the
@@ -36,9 +43,11 @@ import (
 const heldListed = 100000
 
 func runJobs(ctx context.Context, args []string) error {
-	c := command{name: "jobs", synopsis: "list | release -yes [job_...] | cancel [-yes] [job_...]", min: 1, max: 2}
+	c := command{name: "jobs", synopsis: "list | release -yes [job_...] | cancel [-yes] [-stop|-skip] [job_...]", min: 1, max: 2}
 	fs := c.flags()
 	yes := fs.Bool("yes", false, "release (it may email, post or bill again: what was held may have happened before the backup was put back), or cancel every held job")
+	stopFlag := fs.Bool("stop", false, "cancel: a repeating job (a mailbox's sync, a calendar's refresh) is not run again until the person reconnects or saves the setting")
+	skipFlag := fs.Bool("skip", false, "cancel: a repeating job's next run is still queued (only this run is cancelled)")
 	names, err := c.parse(fs, args)
 	if err != nil {
 		return err
@@ -56,6 +65,10 @@ func runJobs(ctx context.Context, args []string) error {
 		return errors.New("releasing held jobs may send emails, post webhooks or update calendars a second time (they may have happened before the backup was put back): check them with hp jobs list, then run hp jobs release -yes" + withJob(jobID))
 	case action == "cancel" && jobID == "" && !*yes:
 		return errors.New("cancelling every held job means none of them ever runs: check them with hp jobs list, then run hp jobs cancel -yes")
+	case *stopFlag && *skipFlag:
+		return errors.New("hp jobs cancel takes -stop or -skip, not both")
+	case (*stopFlag || *skipFlag) && action != "cancel":
+		return errors.New("-stop and -skip go with hp jobs cancel")
 	}
 	admin, err := adminPool(ctx)
 	if err != nil {
@@ -75,17 +88,26 @@ func runJobs(ctx context.Context, args []string) error {
 			return fmt.Errorf("no held job %s (hp jobs list shows them)", jobID)
 		}
 	}
+	stop := *stopFlag
+	if action == "cancel" && jobID == "" && !*stopFlag && !*skipFlag {
+		if stop, err = jobqueue.StopsWhenAllCancelled(ctx, admin); err != nil {
+			return err
+		}
+	}
 	total := 0
 	for _, tenant := range companiesOf(held) {
-		n, err := settleCompany(ctx, admin, tenant, jobID, action == "release")
+		n, err := settleCompany(ctx, admin, tenant, jobID, action == "release", stop)
 		if err != nil {
 			return err
 		}
 		total += n
 	}
-	verb := "cancelled (never run)"
-	if action == "release" {
+	verb := "cancelled (never run; repeating ones skipped: their next run is queued)"
+	switch {
+	case action == "release":
 		verb = "released"
+	case stop:
+		verb = "cancelled (never run; repeating ones stopped: they run again once the person reconnects or saves the setting)"
 	}
 	fmt.Printf("%d held jobs %s\n", total, verb)
 	return nil
@@ -129,20 +151,26 @@ func companiesOf(held []jobqueue.HeldJob) []string {
 
 // settleCompany releases or cancels a company's held jobs (or one of
 // them), audited in its own log.
-func settleCompany(ctx context.Context, admin *pgxpool.Pool, tenant, jobID string, release bool) (int, error) {
+func settleCompany(ctx context.Context, admin *pgxpool.Pool, tenant, jobID string, release, stop bool) (int, error) {
 	var n int
 	err := database.InTx(ctx, admin, authz.System(tenant), func(tx pgx.Tx) error {
-		settle, one, all := jobqueue.CancelHeld, "settings.job_cancelled", "settings.held_jobs_cancelled"
-		if release {
-			settle, one, all = jobqueue.Release, "settings.job_released", "settings.held_jobs_released"
-		}
+		one, all := "settings.job_cancelled", "settings.held_jobs_cancelled"
 		var err error
-		if n, err = settle(ctx, tx, tenant, jobID); err != nil || n == 0 {
+		if release {
+			one, all = "settings.job_released", "settings.held_jobs_released"
+			n, err = jobqueue.Release(ctx, tx, tenant, jobID)
+		} else {
+			n, err = jobqueue.CancelHeld(ctx, tx, tenant, jobID, stop)
+		}
+		if err != nil || n == 0 {
 			return err
 		}
 		entry := audit.Entry{Action: all, EntityType: "tenant", EntityID: tenant, Changes: map[string]any{"jobs": n, "by": "hp jobs"}}
 		if jobID != "" {
 			entry = audit.Entry{Action: one, EntityType: "job", EntityID: jobID, Changes: map[string]any{"by": "hp jobs"}}
+		}
+		if !release {
+			entry.Changes["repeating"] = map[bool]string{true: "stopped", false: "skipped"}[stop]
 		}
 		return audit.Record(ctx, tx, entry)
 	})

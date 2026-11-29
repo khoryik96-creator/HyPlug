@@ -5981,7 +5981,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cancel a job held after a restore (it never runs; it shows as failed) */
+        /**
+         * Cancel a job held after a restore (it never runs; it shows as failed)
+         * @description A repeating job (recurring: a mailbox's sync, a calendar's refresh) is skipped by default: its next
+         *     run is queued. With stop, its chain ends there, until the person reconnects or saves the setting.
+         */
         post: operations["cancelHeldJob"];
         delete?: never;
         options?: never;
@@ -5998,8 +6002,32 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Release, or cancel, every job of the company held after a restore */
+        /**
+         * Release, or cancel, every job of the company held after a restore
+         * @description Cancelling every held job stops repeating ones (their chains end) after a restore from another server,
+         *     and skips their run (the next is queued) after a restore of this server's own backup.
+         */
         post: operations["settleHeldJobs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settings/system/processes/forget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a background process off the server checks (a worker removed for good stops being reported as stopped)
+         * @description Only the agency that runs the server (it sees the server checks). A process that still runs reports again within half a minute and is listed again. Audited.
+         */
+        post: operations["forgetServerProcess"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6501,6 +6529,8 @@ export interface components {
             jobId: string;
             jobKind: string;
             attempt: number;
+            /** @description Unique to this attempt (made by the AI worker): a job tried again from attempt 1 (Settings > System) still counts each attempt once. */
+            attemptId?: string;
             /** Format: int64 */
             inputTokens: number;
             /** Format: int64 */
@@ -6508,8 +6538,16 @@ export interface components {
         };
         AiUsageFeature: {
             feature: components["schemas"]["AiFeature"];
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Results the AI gave (failed attempts not counted).
+             */
             uses: number;
+            /**
+             * Format: int64
+             * @description Attempts that failed after the AI answered: their tokens are counted, not as uses.
+             */
+            failedAttempts: number;
             /** Format: int64 */
             inputTokens: number;
             /** Format: int64 */
@@ -6597,6 +6635,15 @@ export interface components {
              * @description The start of next month.
              */
             resetsAt: string;
+            /** @description Today's limit (all features together) is used: AI features wait until dayResetsAt. */
+            dailyReached: boolean;
+            /**
+             * Format: date-time
+             * @description The start of tomorrow (agency time).
+             */
+            dayResetsAt: string;
+            /** @description Features whose own monthly limit is used: each waits until resetsAt. */
+            featuresReached: components["schemas"]["AiFeature"][];
         };
         /** @example ask_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         AssistantAnswerId: string;
@@ -12844,7 +12891,7 @@ export interface components {
         ServerChecks: {
             /** @description The version of HyPlug the API runs (the VERSION file). */
             version: string;
-            /** @description The background worker and the AI worker, as each last reported (every half minute). */
+            /** @description Each instance of the background worker and of the AI worker (each replica on its own), as it last reported (every half minute); a kind with none reported is listed once, never_seen. */
             processes: components["schemas"]["ServerProcess"][];
             /** @description null: the API wrote, read back and removed a file in the files folder. Else why it could not. */
             files: string | null;
@@ -12861,11 +12908,13 @@ export interface components {
         ServerProcess: {
             /** @enum {string} */
             name: "worker" | "ai-worker";
+            /** @description Which one: its host and process id ("" for one of before 1.63.0); null for never_seen. */
+            instance: string | null;
             /**
-             * @description running; stopped (it reported before but not in the last 2 minutes); old_version (running another version than the API: restart it after an update); never_seen (it never reported: not set up here).
+             * @description running; stopped (it reported before but not in the last 2 minutes); replaced (stopped, and another of its kind started just after: a restart; not a problem, and forgotten after a week); old_version (running another version than the API: restart it after an update); never_seen (it never reported: not set up here).
              * @enum {string}
              */
-            state: "running" | "stopped" | "old_version" | "never_seen";
+            state: "running" | "stopped" | "replaced" | "old_version" | "never_seen";
             version: string | null;
             /** Format: date-time */
             startedAt: string | null;
@@ -12904,6 +12953,8 @@ export interface components {
         };
         HeldJob: {
             id: string;
+            /** @description It repeats (each run queues the next): cancelled, it is skipped (the next run is queued) or stopped (no more runs until the person reconnects or saves the setting). */
+            recurring: boolean;
             /** @description The company's name, in the list of every company's (heldEveryCompany); null otherwise. */
             company: string | null;
             /** @description e.g. email.send */
@@ -25210,7 +25261,10 @@ export interface operations {
     };
     cancelHeldJob: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description End a repeating job's chain too (Stop), not only this run (Skip this run). */
+                stop?: boolean;
+            };
             header?: never;
             path: {
                 jobId: string;
@@ -25261,6 +25315,39 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    forgetServerProcess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    name: "worker" | "ai-worker";
+                    /** @description As the server checks list it. */
+                    instance: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Forgotten; the new status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemStatus"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     setPaidAi: {

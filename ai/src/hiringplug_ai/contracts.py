@@ -633,13 +633,27 @@ class AiAttemptSpentJob(BaseModel):
     jobId: Annotated[str, Field(description="The AI job whose attempt failed.", max_length=40)]
     jobKind: Annotated[str, Field(max_length=60)]
     attempt: Annotated[int, Field(ge=1, le=100)]
+    attemptId: Annotated[
+        str | None,
+        Field(
+            description="Unique to this attempt (made by the AI worker): a job tried again from attempt 1 (Settings > System) still counts each attempt once.",
+            max_length=64,
+            pattern="^[0-9a-zA-Z-]+$",
+        ),
+    ] = None
     inputTokens: Annotated[int, Field(ge=0)]
     outputTokens: Annotated[int, Field(ge=0)]
 
 
 class AiUsageFeature(BaseModel):
     feature: AiFeature
-    uses: int
+    uses: Annotated[int, Field(description="Results the AI gave (failed attempts not counted).")]
+    failedAttempts: Annotated[
+        int,
+        Field(
+            description="Attempts that failed after the AI answered: their tokens are counted, not as uses."
+        ),
+    ]
     inputTokens: int
     outputTokens: int
     cost: Annotated[AiCost | None, Field(description="null when the prices are not set.")]
@@ -700,6 +714,17 @@ class AiUsageStatus(BaseModel):
     warn: Annotated[bool, Field(description="The warning level is reached, but not the whole limit.")]
     reached: Annotated[bool, Field(description="The whole limit is used: AI features wait until resetsAt.")]
     resetsAt: Annotated[AwareDatetime, Field(description="The start of next month.")]
+    dailyReached: Annotated[
+        bool,
+        Field(
+            description="Today's limit (all features together) is used: AI features wait until dayResetsAt."
+        ),
+    ]
+    dayResetsAt: Annotated[AwareDatetime, Field(description="The start of tomorrow (agency time).")]
+    featuresReached: Annotated[
+        list[AiFeature],
+        Field(description="Features whose own monthly limit is used: each waits until resetsAt."),
+    ]
 
 
 class AssistantAnswerId(RootModel[str]):
@@ -7581,16 +7606,23 @@ class Name(StrEnum):
 class State2(StrEnum):
     running = "running"
     stopped = "stopped"
+    replaced = "replaced"
     old_version = "old_version"
     never_seen = "never_seen"
 
 
 class ServerProcess(BaseModel):
     name: Name
+    instance: Annotated[
+        str | None,
+        Field(
+            description='Which one: its host and process id ("" for one of before 1.63.0); null for never_seen.'
+        ),
+    ]
     state: Annotated[
         State2,
         Field(
-            description="running; stopped (it reported before but not in the last 2 minutes); old_version (running another version than the API: restart it after an update); never_seen (it never reported: not set up here)."
+            description="running; stopped (it reported before but not in the last 2 minutes); replaced (stopped, and another of its kind started just after: a restart; not a problem, and forgotten after a week); old_version (running another version than the API: restart it after an update); never_seen (it never reported: not set up here)."
         ),
     ]
     version: Annotated[str | None, Field(...)]
@@ -7612,6 +7644,12 @@ class PaidAiSwitch(BaseModel):
 
 class HeldJob(BaseModel):
     id: str
+    recurring: Annotated[
+        bool,
+        Field(
+            description="It repeats (each run queues the next): cancelled, it is skipped (the next run is queued) or stopped (no more runs until the person reconnects or saves the setting)."
+        ),
+    ]
     company: Annotated[
         str | None,
         Field(
@@ -10200,7 +10238,7 @@ class ServerChecks(BaseModel):
     processes: Annotated[
         list[ServerProcess],
         Field(
-            description="The background worker and the AI worker, as each last reported (every half minute)."
+            description="Each instance of the background worker and of the AI worker (each replica on its own), as it last reported (every half minute); a kind with none reported is listed once, never_seen."
         ),
     ]
     files: Annotated[

@@ -2144,11 +2144,18 @@ or all at once, after a confirmation (audited). The agency that runs the
 server sees every company's held jobs, with a Company column, and settles
 them for all; other companies see only that some of theirs are held after a
 restore of the server, and how many. A cancelled job's record says it was not
-done (an email "Not sent: cancelled after the server was restored"); a
-repeating one skips that run and carries on at its next normal time (the
-Outlook sync a minute on, a calendar's refresh five minutes on, a job-ads
-source the next day, a contact's monthly email check next month, the morning
-email the next morning; 1.50.1). After a
+done (an email "Not sent: cancelled after the server was restored"). A
+repeating one (an Outlook sync, a calendar's refresh, a job-ads source's
+check, a contact's monthly email check) offers **Skip this run** (it carries
+on at its next normal time: the Outlook sync a minute on, a calendar's
+refresh five minutes on, a job-ads source the next day, a contact's monthly
+email check next month; 1.50.1) or **Stop** (no more runs until the person
+reconnects or saves the setting: a staging copy of production stops reaching
+production's mailboxes and calendars). **Cancel all** stops them after a
+restore from another server and skips them after a restore of this server's
+own backup. A repeating job that fails for good five times in a row waits
+twice as long after each failure and then is not run again until the
+person reconnects; the server checks say so. After a
 restore from another server the server's alert email waits until none is
 held, 72 hours at most. **Paid AI** shows whether paid AI is paused on the
 server; an owner of the agency that runs the server pauses it for every
@@ -2156,13 +2163,19 @@ company at once, company keys included, or turns it back on (audited; on the
 server, `hp paid-ai on|off`): CVs are then read by the rules alone, and the AI
 notice across the app says paid AI is paused.
 **Server checks** (1.52.0; the agency that runs the server only) say whether
-the background worker and the AI worker run (each reports every half minute;
-"Stopped" after two minutes of silence) and on the same version as the rest
-of HyPlug ("Old version": restart it after an update), whether the API
-can save and open files in the files folder (it writes, reads back and
-removes a small file each time the page loads), the disk's free space, and
-what the alert emails report now. "Not seen" is a worker that never reported:
-not running on this server, or from before 1.52.0.
+the background worker and the AI worker run, each instance (a replica: its
+host and process id) on its own row (each reports every half minute;
+"Stopped" after two minutes of silence; "Replaced" when another started
+just as it stopped, a restart, which is not a problem and is forgotten after
+a week) and on the same version as the rest of HyPlug ("Old version":
+restart it after an update), whether the API can save and open files in the
+files folder (it writes, reads back and removes a small file, and opens one
+stored file in each company's folder), the disk's free space, and what the
+alert emails report now. The checks that read every job or touch the files
+are kept for 30 seconds (the page asks every 10). **Forget this worker**
+takes a stopped one removed for good off the list, so it stops alerting
+(audited). "Not seen" is a worker that never reported: not running on this
+server, or from before 1.52.0.
 
 **Backups** (the owner of the agency that runs the server; permission
 `settings.backups:manage`) turns the nightly backup on or off, makes one now

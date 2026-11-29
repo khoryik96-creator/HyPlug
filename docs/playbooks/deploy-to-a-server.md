@@ -197,7 +197,11 @@ did:
   or all; the agency that runs the server (`HP_BACKUP_TENANT`) sees every
   company's. On the server, `... run --rm backup /app/hp jobs list` lists
   every company's, and `hp jobs release -yes` or `hp jobs cancel -yes` (add a
-  job's id for one) settles them. After a restore from another server the
+  job's id for one) settles them. A repeating job (a mailbox's sync, a
+  calendar's refresh) cancelled with `-stop` is not run again until the
+  person reconnects; with `-skip` only this run is cancelled. Cancelling them
+  all stops them after a restore from another server (a staging copy must
+  not keep reaching production's mailboxes) and skips them otherwise. After a restore from another server the
   alert email waits until none is held, 72 hours at most. Work that stays
   inside HyPlug (reading CVs, PDF copies, search by meaning) runs again
   by itself. `hp restore -yes -resume-outbound NAME` lets the outbound kinds
@@ -247,7 +251,10 @@ starts, once a day while it lasts, and once when it is fixed:
   the old version after an update (1.52.0): restart it
   (`docker compose ... up -d`)
 
-Settings › System › **Server checks** shows the same, live, with the workers'
-versions, the files folder and the free disk space.
+Settings › System › **Server checks** shows the same, live, with each
+worker instance's version, the files folder and the free disk space. A
+worker removed from the server for good shows as stopped until someone
+clicks **Forget this worker** there. A repeating task (a mailbox's sync)
+that failed five times in a row is no longer run, and is reported too.
 
 A server that is down cannot email: the uptime monitor (step 7) covers that.

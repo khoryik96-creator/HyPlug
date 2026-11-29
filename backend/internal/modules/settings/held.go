@@ -26,14 +26,24 @@ import (
 
 const heldShown = 200
 
+// settle is how held jobs are settled.
+type settle int
+
+const (
+	releaseHeld settle = iota
+	skipHeld           // cancelled; a repeating one's next run is queued
+	stopHeld           // cancelled; a repeating one's chain ends
+	cancelAll          // every one cancelled: stopped after a restore from another server, skipped after one of this server's
+)
+
 // settleHeld releases (or cancels) one held job of the company, or all of
 // them (jobID ""), and returns the new status.
-func (s *Service) settleHeld(ctx context.Context, p authz.Principal, jobID string, release bool) (SystemStatus, error) {
+func (s *Service) settleHeld(ctx context.Context, p authz.Principal, jobID string, how settle) (SystemStatus, error) {
 	var out SystemStatus
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		settle, action, all := jobqueue.CancelHeld, "settings.job_cancelled", "settings.held_jobs_cancelled"
-		if release {
-			settle, action, all = jobqueue.Release, "settings.job_released", "settings.held_jobs_released"
+		action, all := "settings.job_cancelled", "settings.held_jobs_cancelled"
+		if how == releaseHeld {
+			action, all = "settings.job_released", "settings.held_jobs_released"
 		}
 		everyCompany, err := s.runsServer(ctx, tx, p)
 		if err != nil {
@@ -43,21 +53,32 @@ func (s *Service) settleHeld(ctx context.Context, p authz.Principal, jobID strin
 		if everyCompany {
 			scope = jobqueue.Everywhere
 		}
-		n, err := settle(ctx, tx, scope, jobID)
+		stop := how == stopHeld
+		if how == cancelAll {
+			if stop, err = jobqueue.StopsWhenAllCancelled(ctx, tx); err != nil {
+				return err
+			}
+		}
+		var n int
+		if how == releaseHeld {
+			n, err = jobqueue.Release(ctx, tx, scope, jobID)
+		} else {
+			n, err = jobqueue.CancelHeld(ctx, tx, scope, jobID, stop)
+		}
 		if err != nil {
 			return err
 		}
 		if jobID != "" && n == 0 {
 			return apperr.NotFound("held job")
 		}
-		entry := audit.Entry{Action: action, EntityType: "job", EntityID: jobID}
+		entry := audit.Entry{Action: action, EntityType: "job", EntityID: jobID, Changes: map[string]any{}}
 		if jobID == "" {
 			entry = audit.Entry{Action: all, EntityType: "tenant", EntityID: p.TenantID, Changes: map[string]any{"jobs": n}}
 		}
+		if how != releaseHeld {
+			entry.Changes["repeating"] = map[bool]string{true: "stopped", false: "skipped"}[stop]
+		}
 		if everyCompany {
-			if entry.Changes == nil {
-				entry.Changes = map[string]any{}
-			}
 			entry.Changes["everyCompany"] = true
 		}
 		if n > 0 {
@@ -73,16 +94,21 @@ func (s *Service) settleHeld(ctx context.Context, p authz.Principal, jobID strin
 
 // ReleaseHeldJob handles POST /v1/settings/system/jobs/{jobId}/release.
 func (h *HTTP) ReleaseHeldJob(ctx context.Context, req api.ReleaseHeldJobRequestObject) (api.ReleaseHeldJobResponseObject, error) {
-	st, err := h.svc.settleHeld(ctx, authz.MustFromContext(ctx), req.JobId, true)
+	st, err := h.svc.settleHeld(ctx, authz.MustFromContext(ctx), req.JobId, releaseHeld)
 	if err != nil {
 		return nil, err
 	}
 	return api.ReleaseHeldJob200JSONResponse(systemToAPI(st)), nil
 }
 
-// CancelHeldJob handles POST /v1/settings/system/jobs/{jobId}/cancel.
+// CancelHeldJob handles POST /v1/settings/system/jobs/{jobId}/cancel: a
+// repeating job is skipped (its next run queued), or stopped with ?stop=true.
 func (h *HTTP) CancelHeldJob(ctx context.Context, req api.CancelHeldJobRequestObject) (api.CancelHeldJobResponseObject, error) {
-	st, err := h.svc.settleHeld(ctx, authz.MustFromContext(ctx), req.JobId, false)
+	how := skipHeld
+	if req.Params.Stop != nil && *req.Params.Stop {
+		how = stopHeld
+	}
+	st, err := h.svc.settleHeld(ctx, authz.MustFromContext(ctx), req.JobId, how)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +117,11 @@ func (h *HTTP) CancelHeldJob(ctx context.Context, req api.CancelHeldJobRequestOb
 
 // SettleHeldJobs handles POST /v1/settings/system/held.
 func (h *HTTP) SettleHeldJobs(ctx context.Context, req api.SettleHeldJobsRequestObject) (api.SettleHeldJobsResponseObject, error) {
-	st, err := h.svc.settleHeld(ctx, authz.MustFromContext(ctx), "", req.Body.Action == api.SettleHeldJobsJSONBodyActionRelease)
+	how := cancelAll
+	if req.Body.Action == api.SettleHeldJobsJSONBodyActionRelease {
+		how = releaseHeld
+	}
+	st, err := h.svc.settleHeld(ctx, authz.MustFromContext(ctx), "", how)
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +157,7 @@ func (s *Service) heldStatus(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 func heldToAPI(st SystemStatus, out *api.SystemStatus) {
 	out.Held = []api.HeldJob{}
 	for _, j := range st.Held {
-		h := api.HeldJob{Id: j.ID, Kind: j.Kind, Attempts: j.Attempts, CreatedAt: j.CreatedAt,
+		h := api.HeldJob{Id: j.ID, Kind: j.Kind, Recurring: jobqueue.IsRecurring(j.Kind), Attempts: j.Attempts, CreatedAt: j.CreatedAt,
 			HeldAt: c.OrNull(j.HeldAt), RunAfter: j.RunAfter}
 		h.Company.SetNull()
 		if st.HeldEveryCompany {

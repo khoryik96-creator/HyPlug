@@ -1,7 +1,10 @@
 // Settings > System after a restore: the jobs it held because they act
 // outside HyPlug (emails, calendar updates, webhooks, automations). They
 // were waiting in the backup, so they may have happened already: each runs
-// only once someone releases it, or never if cancelled.
+// only once someone releases it, or never if cancelled. A repeating one (a
+// mailbox's sync, a calendar's refresh) is skipped (its next run still
+// comes) or stopped (no more runs until the person reconnects or saves the
+// setting): a staging copy of production stops reaching its mailboxes.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Schemas, unwrap } from "../api/client";
@@ -45,9 +48,11 @@ export function HeldJobs({ held, everyCompany, label, statusKey }: {
   const queryClient = useQueryClient();
   const done = (st: Status) => { queryClient.setQueryData(statusKey, st); };
   const one = useMutation({
-    mutationFn: async ({ id, action }: { id: string; action: "release" | "cancel" }) => unwrap(action === "release"
+    mutationFn: async ({ id, action }: { id: string; action: "release" | "cancel" | "stop" }) => unwrap(action === "release"
       ? await api.POST("/v1/settings/system/jobs/{jobId}/release", { params: { path: { jobId: id } } })
-      : await api.POST("/v1/settings/system/jobs/{jobId}/cancel", { params: { path: { jobId: id } } })),
+      : await api.POST("/v1/settings/system/jobs/{jobId}/cancel", action === "stop"
+        ? { params: { path: { jobId: id }, query: { stop: true } } }
+        : { params: { path: { jobId: id } } })),
     onSuccess: done,
   });
   const all = useMutation({
@@ -56,6 +61,7 @@ export function HeldJobs({ held, everyCompany, label, statusKey }: {
   });
   if (held.length === 0) return null;
   const busy = one.isPending || all.isPending;
+  const repeating = held.some((j) => j.recurring);
   return (
     <section className="panel held-jobs" aria-label="Held after the restore">
       <h3>Held after the restore</h3>
@@ -64,6 +70,13 @@ export function HeldJobs({ held, everyCompany, label, statusKey }: {
         backup was put back: release only what still needs doing; cancel the rest (it shows as failed, never run).
         {everyCompany && " You run this server, so every company's are listed."}
       </p>
+      {repeating && (
+        <p className="muted">
+          A repeating job (a mailbox&apos;s sync, a calendar&apos;s refresh) is cancelled one of two ways: <strong>Skip this run</strong> (its
+          next run still comes) or <strong>Stop</strong> (no more runs until the person reconnects or saves the setting). Cancel all
+          stops them after a restore from another server, and skips them after a restore of this server&apos;s own backup.
+        </p>
+      )}
       <ErrorMessage error={one.error ?? all.error} />
       <div className="row">
         <button type="button" className="doc-btn" disabled={busy}
@@ -85,7 +98,14 @@ export function HeldJobs({ held, everyCompany, label, statusKey }: {
                 <td className="muted">{formatWhen(j.runAfter)}</td>
                 <td className="held-actions">
                   <button type="button" className="link" disabled={busy} onClick={() => { one.mutate({ id: j.id, action: "release" }); }}>Release</button>
-                  <button type="button" className="link danger" disabled={busy} onClick={() => { one.mutate({ id: j.id, action: "cancel" }); }}>Cancel</button>
+                  {j.recurring ? (
+                    <>
+                      <button type="button" className="link danger" disabled={busy} onClick={() => { one.mutate({ id: j.id, action: "cancel" }); }}>Skip this run</button>
+                      <button type="button" className="link danger" disabled={busy} onClick={() => { one.mutate({ id: j.id, action: "stop" }); }}>Stop</button>
+                    </>
+                  ) : (
+                    <button type="button" className="link danger" disabled={busy} onClick={() => { one.mutate({ id: j.id, action: "cancel" }); }}>Cancel</button>
+                  )}
                 </td>
               </tr>
             ))}

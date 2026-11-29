@@ -1322,6 +1322,16 @@ type JobAdBlindRewrite struct {
 	SourceHash *string
 }
 
+type JobChainStopped struct {
+	TenantID   string
+	Kind       string
+	ChainKey   string
+	ChainValue string
+	Deaths     int32
+	LastError  *string
+	StoppedAt  time.Time
+}
+
 type JobDescriptionFile struct {
 	ID          string
 	TenantID    string
@@ -1857,6 +1867,7 @@ type ServerProcess struct {
 	Version   string
 	StartedAt time.Time
 	SeenAt    time.Time
+	Instance  string
 }
 
 type StageCategory struct {

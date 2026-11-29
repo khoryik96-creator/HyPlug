@@ -9438,7 +9438,12 @@ paths:
       operationId: cancelHeldJob
       tags: [settings]
       summary: Cancel a job held after a restore (it never runs; it shows as failed)
+      description: |
+        A repeating job (recurring: a mailbox's sync, a calendar's refresh) is skipped by default: its next
+        run is queued. With stop, its chain ends there, until the person reconnects or saves the setting.
       x-permission: settings:manage
+      parameters:
+        - {name: stop, in: query, required: false, schema: {type: boolean, default: false}, description: "End a repeating job's chain too (Stop), not only this run (Skip this run)."}
       responses:
         '200':
           description: Cancelled; the new status
@@ -9453,6 +9458,9 @@ paths:
       operationId: settleHeldJobs
       tags: [settings]
       summary: Release, or cancel, every job of the company held after a restore
+      description: |
+        Cancelling every held job stops repeating ones (their chains end) after a restore from another server,
+        and skips their run (the next is queued) after a restore of this server's own backup.
       x-permission: settings:manage
       requestBody:
         required: true
@@ -9473,6 +9481,36 @@ paths:
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/settings/system/processes/forget:
+    post:
+      operationId: forgetServerProcess
+      tags: [settings]
+      summary: Take a background process off the server checks (a worker removed for good stops being reported as stopped)
+      description: >
+        Only the agency that runs the server (it sees the server checks). A process that still runs reports again within half a minute and is listed again. Audited.
+
+      x-permission: settings:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, instance]
+              properties:
+                name: {type: string, enum: [worker, ai-worker]}
+                instance: {type: string, maxLength: 100, description: "As the server checks list it."}
+      responses:
+        '200':
+          description: Forgotten; the new status
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SystemStatus'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /v1/settings/system/paid-ai:
     put:
       operationId: setPaidAi
@@ -10488,14 +10526,20 @@ components:
         jobId: {type: string, maxLength: 40, description: The AI job whose attempt failed.}
         jobKind: {type: string, maxLength: 60}
         attempt: {type: integer, minimum: 1, maximum: 100}
+        attemptId:
+          type: string
+          maxLength: 64
+          pattern: '^[0-9a-zA-Z-]+$'
+          description: "Unique to this attempt (made by the AI worker): a job tried again from attempt 1 (Settings > System) still counts each attempt once."
         inputTokens: {type: integer, format: int64, minimum: 0}
         outputTokens: {type: integer, format: int64, minimum: 0}
     AiUsageFeature:
       type: object
-      required: [feature, uses, inputTokens, outputTokens, cost]
+      required: [feature, uses, failedAttempts, inputTokens, outputTokens, cost]
       properties:
         feature: {$ref: '#/components/schemas/AiFeature'}
-        uses: {type: integer, format: int64}
+        uses: {type: integer, format: int64, description: "Results the AI gave (failed attempts not counted)."}
+        failedAttempts: {type: integer, format: int64, description: "Attempts that failed after the AI answered: their tokens are counted, not as uses."}
         inputTokens: {type: integer, format: int64}
         outputTokens: {type: integer, format: int64}
         cost:
@@ -10576,12 +10620,18 @@ components:
         pricesSet: {type: boolean, description: Both prices are set (costs are null otherwise).}
     AiUsageStatus:
       type: object
-      required: [usedPercent, warn, reached, resetsAt]
+      required: [usedPercent, warn, reached, resetsAt, dailyReached, dayResetsAt, featuresReached]
       properties:
         usedPercent: {type: integer, description: "The share of this month's AI limit used (can pass 100)."}
         warn: {type: boolean, description: "The warning level is reached, but not the whole limit."}
         reached: {type: boolean, description: "The whole limit is used: AI features wait until resetsAt."}
         resetsAt: {type: string, format: date-time, description: The start of next month.}
+        dailyReached: {type: boolean, description: "Today's limit (all features together) is used: AI features wait until dayResetsAt."}
+        dayResetsAt: {type: string, format: date-time, description: The start of tomorrow (agency time).}
+        featuresReached:
+          type: array
+          description: "Features whose own monthly limit is used: each waits until resetsAt."
+          items: {$ref: '#/components/schemas/AiFeature'}
     AssistantAnswerId:
       type: string
       pattern: '^ask_[0-9a-hjkmnp-tv-z]{26}$'
@@ -19212,7 +19262,8 @@ components:
         version: {type: string, description: "The version of HyPlug the API runs (the VERSION file)."}
         processes:
           type: array
-          description: The background worker and the AI worker, as each last reported (every half minute).
+          description: >-
+            Each instance of the background worker and of the AI worker (each replica on its own), as it last reported (every half minute); a kind with none reported is listed once, never_seen.
           items: {$ref: '#/components/schemas/ServerProcess'}
         files:
           type: string
@@ -19226,14 +19277,18 @@ components:
           items: {type: string}
     ServerProcess:
       type: object
-      required: [name, state, version, startedAt, seenAt]
+      required: [name, instance, state, version, startedAt, seenAt]
       properties:
         name: {type: string, enum: [worker, ai-worker]}
+        instance:
+          type: string
+          nullable: true
+          description: "Which one: its host and process id (\"\" for one of before 1.63.0); null for never_seen."
         state:
           type: string
-          enum: [running, stopped, old_version, never_seen]
+          enum: [running, stopped, replaced, old_version, never_seen]
           description: >-
-            running; stopped (it reported before but not in the last 2 minutes); old_version (running another version than the API: restart it after an update); never_seen (it never reported: not set up here).
+            running; stopped (it reported before but not in the last 2 minutes); replaced (stopped, and another of its kind started just after: a restart; not a problem, and forgotten after a week); old_version (running another version than the API: restart it after an update); never_seen (it never reported: not set up here).
         version: {type: string, nullable: true}
         startedAt: {type: string, format: date-time, nullable: true}
         seenAt: {type: string, format: date-time, nullable: true}
@@ -19285,9 +19340,10 @@ components:
         canChange: {type: boolean, description: "The person may change it (an owner of the agency that runs the server)."}
     HeldJob:
       type: object
-      required: [id, company, kind, attempts, createdAt, heldAt, runAfter]
+      required: [id, company, kind, recurring, attempts, createdAt, heldAt, runAfter]
       properties:
         id: {type: string}
+        recurring: {type: boolean, description: "It repeats (each run queues the next): cancelled, it is skipped (the next run is queued) or stopped (no more runs until the person reconnects or saves the setting)."}
         company: {type: string, nullable: true, description: "The company's name, in the list of every company's (heldEveryCompany); null otherwise."}
         kind: {type: string, description: "e.g. email.send"}
         attempts: {type: integer, description: "Tries before it was held."}

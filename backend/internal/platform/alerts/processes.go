@@ -12,11 +12,17 @@ import (
 const (
 	Running    = "running"
 	Stopped    = "stopped"     // it reported before, but not lately
+	Replaced   = "replaced"    // stopped, and another of its kind started just after (a restart): not a problem
 	OldVersion = "old_version" // running, on another version than the API's
 	NeverSeen  = "never_seen"  // never reported (not set up on this server, or before 1.52.0)
 )
 
-// ProcessState is a background process and how it is.
+// ReplacedWithin is how close to when an instance last reported another of
+// its kind must have started (just before: an update starting the new one
+// first; just after: a restart) for it to count as replaced, not stopped.
+const ReplacedWithin = 10 * time.Minute
+
+// ProcessState is an instance of a background process and how it is.
 type ProcessState struct {
 	heartbeat.Process
 	State string
@@ -33,7 +39,9 @@ func ProcessName(name string) string {
 	return "The background worker"
 }
 
-// Processes returns how each background process is, against c.Version.
+// Processes returns how each instance of each background process is,
+// against c.Version: every kind's instances, oldest started first, or the
+// kind once (never seen) when none reported.
 func (c Checks) Processes(ctx context.Context) ([]ProcessState, error) {
 	now := time.Now
 	if c.Now != nil {
@@ -43,36 +51,60 @@ func (c Checks) Processes(ctx context.Context) ([]ProcessState, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := make([]ProcessState, 0, len(processNames))
+	var out []ProcessState
 	for _, name := range processNames {
-		p, ok := seen[name]
-		st := ProcessState{Process: p, State: Running}
-		st.Name = name
-		switch {
-		case !ok:
-			st.State = NeverSeen
-		case now().Sub(p.SeenAt) > heartbeat.Stale:
-			st.State = Stopped
-		case known(c.Version) && known(p.Version) && p.Version != c.Version:
-			st.State = OldVersion
+		instances := seen[name]
+		if len(instances) == 0 {
+			out = append(out, ProcessState{Process: heartbeat.Process{Name: name}, State: NeverSeen})
+			continue
 		}
-		out = append(out, st)
+		for _, p := range instances {
+			out = append(out, ProcessState{Process: p, State: stateOf(p, instances, now(), c.Version)})
+		}
 	}
 	return out, nil
+}
+
+func stateOf(p heartbeat.Process, kind []heartbeat.Process, now time.Time, version string) string {
+	if now.Sub(p.SeenAt) > heartbeat.Stale {
+		for _, q := range kind {
+			if q.Instance != p.Instance && q.StartedAt.After(p.StartedAt) && q.StartedAt.After(p.SeenAt.Add(-ReplacedWithin)) &&
+				!q.StartedAt.After(p.SeenAt.Add(ReplacedWithin)) {
+				return Replaced
+			}
+		}
+		return Stopped
+	}
+	if known(version) && known(p.Version) && p.Version != version {
+		return OldVersion
+	}
+	return Running
 }
 
 func known(v string) bool { return v != "" && v != "unknown" }
 
 func processProblems(procs []ProcessState, version string) []Problem {
+	many := map[string]int{}
+	for _, p := range procs {
+		many[p.Name]++
+	}
 	var out []Problem
 	for _, p := range procs {
+		who, key := ProcessName(p.Name), p.Name
+		if many[p.Name] > 1 {
+			who += " (" + p.Instance + ")"
+		}
+		if p.Instance != "" {
+			key += "-" + p.Instance
+		}
 		switch p.State {
 		case Stopped:
-			out = append(out, Problem{"process-stopped-" + p.Name, fmt.Sprintf(
-				"%s has not checked in since %s: the work it does waits.", ProcessName(p.Name), p.SeenAt.Format(time.RFC1123))})
+			out = append(out, Problem{"process-stopped-" + key, fmt.Sprintf(
+				"%s has not checked in since %s: the work it does waits (if it was removed for good, forget it in Settings > System).",
+				who, p.SeenAt.Format(time.RFC1123))})
 		case OldVersion:
-			out = append(out, Problem{"process-version-" + p.Name, fmt.Sprintf(
-				"%s still runs version %s, the rest of HyPlug %s: restart it after the update.", ProcessName(p.Name), p.Version, version)})
+			out = append(out, Problem{"process-version-" + key, fmt.Sprintf(
+				"%s still runs version %s, the rest of HyPlug %s: restart it after the update.", who, p.Version, version)})
 		}
 	}
 	return out
