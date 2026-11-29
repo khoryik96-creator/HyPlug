@@ -112,6 +112,10 @@ Notes:
   On a 4 GB server put `HP_AI_DICTATION_MODEL=small` in `deploy/.env` (about
   0.5 GB, weaker with accents); the next update builds the image with it.
   Browsers allow the microphone only over https (step 2), or on localhost.
+  A recorded call is read a minute at a time, one minute after another on
+  one slot: on 4 CPUs a spoken minute takes about 30–45 seconds (silence
+  almost none), so two people recording calls at once keep up; with more,
+  the text comes in later, or choose `small` (faster, weaker with accents).
 - Every other setting is in `.env.example` with what it does.
 
 ## 5. Start it
