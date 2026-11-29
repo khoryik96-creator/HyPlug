@@ -113,7 +113,12 @@ def test_the_worker_asks_for_the_jobs_company_and_feature(monkeypatch: pytest.Mo
 
     handler = HANDLERS[JobKind.aiprovider_check]
     monkeypatch.setitem(HANDLERS, JobKind.aiprovider_check, dataclasses.replace(handler, run=run))
-    d = dataclasses.replace(deps(None, Fake()), allowance_of=lambda t, f: asked.append((t, f)) or "day")
+
+    def allowance_of(t: str, f: str) -> str:
+        asked.append((t, f))
+        return "day"
+
+    d = dataclasses.replace(deps(None, Fake()), allowance_of=allowance_of)
     process(RecordingQueue(), ai_job(), d, gate=ReportGate())  # type: ignore[arg-type]
     assert asked == [(TENANT, "provider_check")]
     assert seen == ["day"]
@@ -122,7 +127,8 @@ def test_the_worker_asks_for_the_jobs_company_and_feature(monkeypatch: pytest.Mo
 
 class FakeConn:
     def __init__(self, answers: list[Any]) -> None:
-        self.answers, self.calls, self.autocommit = answers, [], False
+        self.answers, self.autocommit = answers, False
+        self.calls: list[tuple[Any, ...]] = []
 
     def execute(self, query: str, params: tuple[Any, ...]) -> FakeConn:
         self.calls.append(params)
