@@ -193,7 +193,7 @@ func NewModules(d Deps) *Modules {
 	m.Matching = matching.New(d.Pool, matching.Deps{
 		Applications: matchingApplications{m.Pipeline}, Candidates: matchingCandidates{m.Candidates}, CVs: matchingCVs{m.Documents},
 		Jobs: matchingJobs{m.Jobs}, Consent: m.Privacy, AI: m.AIProviders, Meaning: matchingMeaning{m.Meaning},
-		Usage: aiLedger{m.AIUsage},
+		Usage: aiLedger{m.AIUsage}, Clients: matchingClients{m.Jobs, m.Pipeline}, Users: m.Identity,
 	})
 	m.Intake = intake.New(d.Pool, intake.Deps{
 		Candidates: intakeCandidates{m.Candidates}, Documents: intakeDocuments{m.Documents}, Sources: m.Settings,

@@ -67,6 +67,15 @@ type Deps struct {
 	Jobs interface {
 		ForMatching(ctx context.Context, tx pgx.Tx, p authz.Principal, id string) (Job, error)
 	}
+	// Clients says, for a client company's jobs, when its client last
+	// turned each of these candidates down (pipeline: client_rejected). Nil: never.
+	Clients interface {
+		TurnedDown(ctx context.Context, tx pgx.Tx, companyID string, candidateIDs []string) (map[string]ClientRejection, error)
+	}
+	// Users names the team's users (identity). Nil: "Someone".
+	Users interface {
+		UserNames(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error)
+	}
 	// Meaning finds possible candidates for a job by meaning (search by
 	// meaning), the job's words found in CVs counted too. Nil: by words only.
 	Meaning interface {

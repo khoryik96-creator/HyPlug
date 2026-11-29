@@ -233,6 +233,52 @@ func (q *Queries) ClearDefaultStageTemplate(ctx context.Context, keepID string) 
 	return err
 }
 
+const clientRejections = `-- name: ClientRejections :many
+SELECT candidate_id, job_order_id, stage_changed_at, reason_note FROM application
+WHERE candidate_id = ANY($1::text[]) AND job_order_id = ANY($2::text[])
+  AND stage = 'rejected' AND reason = 'client_rejected'
+ORDER BY stage_changed_at DESC
+`
+
+type ClientRejectionsParams struct {
+	CandidateIds []string
+	JobIds       []string
+}
+
+type ClientRejectionsRow struct {
+	CandidateID    string
+	JobOrderID     string
+	StageChangedAt time.Time
+	ReasonNote     *string
+}
+
+// Who a client turned down: these candidates' rejections with reason
+// client_rejected on these jobs (a client's jobs), newest first.
+func (q *Queries) ClientRejections(ctx context.Context, arg ClientRejectionsParams) ([]ClientRejectionsRow, error) {
+	rows, err := q.db.Query(ctx, clientRejections, arg.CandidateIds, arg.JobIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ClientRejectionsRow
+	for rows.Next() {
+		var i ClientRejectionsRow
+		if err := rows.Scan(
+			&i.CandidateID,
+			&i.JobOrderID,
+			&i.StageChangedAt,
+			&i.ReasonNote,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const defaultStageTemplate = `-- name: DefaultStageTemplate :one
 SELECT id, tenant_id, version, name, is_default, steps, created_by, created_at, updated_at FROM stage_template WHERE is_default
 `

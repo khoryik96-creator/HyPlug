@@ -16,18 +16,19 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/matching/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
 // maxSuggestions is how many possible candidates are shown for a job.
-const maxSuggestions = 20
 
 // Suggestion is a possible candidate for a job.
 type Suggestion struct {
 	CVHit
-	Name  string
-	Title *string
-	Why   *api.MeaningWhy // found by meaning: why
+	Name       string
+	Title      *string
+	Why        *api.MeaningWhy  // found by meaning: why
+	Scope      *ScopeResult     // the AI scope check's reading (nil: not checked)
+	TurnedDown *ClientRejection // the latest time this job's client turned them down
+	UpdatedAt  time.Time        // their profile's last change
 }
 
 // WhenAdded scores a candidate just put on a job, in the caller's
@@ -117,86 +118,6 @@ func skipIfExpected(err error) error {
 		return nil
 	}
 	return err
-}
-
-// Suggest returns possible candidates for a job: those not on it whose work
-// matches the job by meaning (its title and needs), then those whose CVs
-// share its distinctive words, best first, leaving out those who withdrew
-// consent and (by the database) those the user may not see. needsText is
-// true, with no suggestions, for a job with no text to search with yet.
-// meaning says how the job was read by meaning (nil: not asked).
-func (s *Service) Suggest(ctx context.Context, p authz.Principal, jobID string) (out []Suggestion, needsText bool, meaning *api.MeaningOutcome, err error) {
-	if !p.Can(api.PermissionCandidatesRead) || !p.Can(api.PermissionDocumentsRead) || !p.Can(api.PermissionPipelineRead) {
-		return nil, false, nil, apperr.New(api.ErrorCodeFORBIDDEN, "Finding possible candidates reads CVs and the job's pipeline, which you may not see.")
-	}
-	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		if !p.Can(api.PermissionJobsRead) {
-			return apperr.NotFound("job")
-		}
-		j, err := s.deps.Jobs.ForMatching(ctx, tx, p, jobID)
-		if err != nil {
-			return err
-		}
-		if _, ok := JobText(j); !ok {
-			needsText = true
-			return nil
-		}
-		onJob, err := s.deps.Applications.CandidatesOnJob(ctx, tx, jobID)
-		if err != nil {
-			return err
-		}
-		hits, err := s.deps.CVs.SearchCVs(ctx, tx, SearchTerms(j), onJob, 2*maxSuggestions)
-		if err != nil {
-			return err
-		}
-		var found MeaningFound
-		if s.deps.Meaning != nil {
-			if found, err = s.deps.Meaning.ForJob(ctx, tx, p, j.Title, JobMeaningText(j), onJob, hits, 2*maxSuggestions); err != nil {
-				return err
-			}
-			meaning = &found.Outcome
-		}
-		briefs, err := s.deps.Candidates.Briefs(ctx, tx, suggestionOrder(found, hits))
-		if err != nil {
-			return err
-		}
-		updated := make(map[string]time.Time, len(briefs))
-		for id, b := range briefs {
-			updated[id] = b.UpdatedAt
-		}
-		ids := rankSuggestions(found, hits, updated, s.now())
-		byWords := map[string]CVHit{}
-		for _, h := range hits {
-			byWords[h.CandidateID] = h
-		}
-		why := map[string]MeaningMatch{}
-		for _, m := range found.Matches {
-			why[m.CandidateID] = m
-		}
-		for _, id := range ids {
-			b, ok := briefs[id]
-			if !ok || len(out) == maxSuggestions {
-				continue
-			}
-			if no, err := s.consentWithdrawn(ctx, tx, id); err != nil {
-				return err
-			} else if no {
-				continue
-			}
-			hit, found := byWords[id]
-			if !found {
-				hit = CVHit{CandidateID: id}
-			}
-			sug := Suggestion{CVHit: hit, Name: b.Name, Title: b.Title}
-			if m, ok := why[id]; ok {
-				w := m.Why
-				sug.Why, sug.Rank = &w, min(1, m.Score)
-			}
-			out = append(out, sug)
-		}
-		return nil
-	})
-	return out, needsText, meaning, err
 }
 
 func (s *Service) consentWithdrawn(ctx context.Context, tx pgx.Tx, candidateID string) (bool, error) {

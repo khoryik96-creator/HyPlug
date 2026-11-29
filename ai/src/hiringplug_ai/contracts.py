@@ -5932,6 +5932,66 @@ class MatchJobResult(BaseModel):
     consentWithdrawn: Annotated[int, Field(description="Candidates who withdrew consent (left out).")]
 
 
+class ScopeResult(BaseModel):
+    fit: Annotated[int, Field(ge=0, le=100)]
+    verdict: TalentVerdict
+    reasons: list[str]
+    gaps: list[str]
+    checkedAt: AwareDatetime
+
+
+class ClientTurnedDown(BaseModel):
+    jobTitle: Annotated[str, Field(description="The client's job they were turned down for.")]
+    at: AwareDatetime
+    note: Annotated[str | None, Field(...)]
+
+
+class DismissedCandidate(BaseModel):
+    candidateId: CandidateId
+    candidateName: str
+    currentTitle: Annotated[str | None, Field(...)]
+    reason: Annotated[str | None, Field(...)]
+    byName: Annotated[str, Field(description="Who marked them (their name, or 'Someone').")]
+    at: AwareDatetime
+
+
+class ScopeCheckProgress(BaseModel):
+    checked: Annotated[int, Field(description="Candidates the AI has read for this job.", ge=0)]
+    waiting: Annotated[int, Field(description="Candidates sent and not answered yet.", ge=0)]
+    failed: Annotated[int, Field(description="Candidates in batches the AI could not answer.", ge=0)]
+
+
+class Count(IntEnum):
+    integer_30 = 30
+    integer_100 = 100
+    integer_300 = 300
+    integer_1000 = 1000
+
+
+class ScopeCheckRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    jobId: Annotated[str, Field(max_length=40)]
+    count: Annotated[Count, Field(description="How many more possible candidates to check.")]
+
+
+class ScopeCheckStarted(BaseModel):
+    sent: Annotated[
+        int, Field(description="Candidates sent to the AI (fewer than asked when fewer are left).", ge=0)
+    ]
+    batches: Annotated[int, Field(ge=0)]
+
+
+class DismissalRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    jobId: Annotated[str, Field(max_length=40)]
+    candidateId: Annotated[str, Field(max_length=40)]
+    reason: Annotated[str | None, Field(max_length=300)] = None
+
+
 class MatchScoreJob(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -9935,6 +9995,15 @@ class MatchSuggestion(BaseModel):
         MeaningWhy | None,
         Field(description="Why they match by meaning (null when found only by the job's words)."),
     ] = None
+    scope: Annotated[
+        ScopeResult | None,
+        Field(description="The AI scope check's reading of them for this job (null when not checked yet)."),
+    ] = None
+    turnedDown: Annotated[
+        ClientTurnedDown | None,
+        Field(description="The latest time this job's client turned them down (null when never)."),
+    ] = None
+    cvUpdatedAt: Annotated[AwareDatetime | None, Field(description="When their profile last changed.")] = None
 
 
 class MeaningOutcome(BaseModel):
@@ -10758,6 +10827,13 @@ class MarketPool(BaseModel):
 
 class MatchSuggestionList(BaseModel):
     items: list[MatchSuggestion]
+    dismissed: Annotated[
+        list[DismissedCandidate],
+        Field(
+            description="Those marked not for this job, newest first (the job's possible candidates leave them out)."
+        ),
+    ]
+    scopeCheck: ScopeCheckProgress
     meaning: Annotated[
         MeaningOutcome | None,
         Field(description="How the job was read by meaning (null for a job without text)."),

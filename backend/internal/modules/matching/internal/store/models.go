@@ -1353,6 +1353,15 @@ type JobDescriptionFile struct {
 	AiTokens    int32
 }
 
+type JobDismissal struct {
+	TenantID    string
+	JobID       string
+	CandidateID string
+	Reason      *string
+	DismissedBy string
+	CreatedAt   time.Time
+}
+
 type JobLead struct {
 	ID          string
 	TenantID    string
@@ -1942,6 +1951,7 @@ type TalentSearch struct {
 	Tokens           int32
 	CreatedAt        time.Time
 	FinishedAt       *time.Time
+	JobID            *string
 }
 
 type TeamGroup struct {

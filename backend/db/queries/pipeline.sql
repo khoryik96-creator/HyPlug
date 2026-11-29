@@ -327,3 +327,11 @@ SELECT
 -- removal checks for them with nothing on its way.
 -- name: LockApplication :one
 SELECT * FROM application WHERE id = @id FOR UPDATE;
+
+-- Who a client turned down: these candidates' rejections with reason
+-- client_rejected on these jobs (a client's jobs), newest first.
+-- name: ClientRejections :many
+SELECT candidate_id, job_order_id, stage_changed_at, reason_note FROM application
+WHERE candidate_id = ANY(@candidate_ids::text[]) AND job_order_id = ANY(@job_ids::text[])
+  AND stage = 'rejected' AND reason = 'client_rejected'
+ORDER BY stage_changed_at DESC;

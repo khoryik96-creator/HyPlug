@@ -4753,6 +4753,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/matches/scope-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the AI to check the scope of a job's next possible candidates (in the background)
+         * @description The next count possible candidates nobody has checked for this job yet (best first; not those on the job, marked not for it, who withdrew consent or you may not see) are read by the AI against the job's text, 20 at a time, each scored 0 to 100 with reasons and gaps on the work, not the title. Results show on the job's possible candidates as they come. Counts against the AI allowance like an AI candidate search.
+         */
+        post: operations["checkPossibleCandidatesScope"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/matches/dismissals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mark a possible candidate not for a job (left out of its possible candidates until undone) */
+        put: operations["dismissPossibleCandidate"];
+        post?: never;
+        /** Undo "not for this job" */
+        delete: operations["undismissPossibleCandidate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/matches/for-job": {
         parameters: {
             query?: never;
@@ -11415,9 +11453,72 @@ export interface components {
             snippet: string;
             /** @description Why they match by meaning (null when found only by the job's words). */
             why?: components["schemas"]["MeaningWhy"] | null;
+            /** @description The AI scope check's reading of them for this job (null when not checked yet). */
+            scope?: components["schemas"]["ScopeResult"] | null;
+            /** @description The latest time this job's client turned them down (null when never). */
+            turnedDown?: components["schemas"]["ClientTurnedDown"] | null;
+            /**
+             * Format: date-time
+             * @description When their profile last changed.
+             */
+            cvUpdatedAt?: string | null;
+        };
+        ScopeResult: {
+            fit: number;
+            verdict: components["schemas"]["TalentVerdict"];
+            reasons: string[];
+            gaps: string[];
+            /** Format: date-time */
+            checkedAt: string;
+        };
+        ClientTurnedDown: {
+            /** @description The client's job they were turned down for. */
+            jobTitle: string;
+            /** Format: date-time */
+            at: string;
+            note: string | null;
+        };
+        DismissedCandidate: {
+            candidateId: components["schemas"]["CandidateId"];
+            candidateName: string;
+            currentTitle: string | null;
+            reason: string | null;
+            /** @description Who marked them (their name, or 'Someone'). */
+            byName: string;
+            /** Format: date-time */
+            at: string;
+        };
+        ScopeCheckProgress: {
+            /** @description Candidates the AI has read for this job. */
+            checked: number;
+            /** @description Candidates sent and not answered yet. */
+            waiting: number;
+            /** @description Candidates in batches the AI could not answer. */
+            failed: number;
+        };
+        ScopeCheckRequest: {
+            jobId: string;
+            /**
+             * @description How many more possible candidates to check.
+             * @enum {integer}
+             */
+            count: 30 | 100 | 300 | 1000;
+        };
+        ScopeCheckStarted: {
+            /** @description Candidates sent to the AI (fewer than asked when fewer are left). */
+            sent: number;
+            batches: number;
+        };
+        DismissalRequest: {
+            jobId: string;
+            candidateId: string;
+            reason?: string | null;
         };
         MatchSuggestionList: {
             items: components["schemas"]["MatchSuggestion"][];
+            /** @description Those marked not for this job, newest first (the job's possible candidates leave them out). */
+            dismissed: components["schemas"]["DismissedCandidate"][];
+            scopeCheck: components["schemas"]["ScopeCheckProgress"];
             /** @description How the job was read by meaning (null for a job without text). */
             meaning?: components["schemas"]["MeaningOutcome"] | null;
             /** @description The job has no description or ad text to search with yet, so there are no suggestions (items is empty). */
@@ -23182,6 +23283,86 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["MatchingUnavailable"];
+        };
+    };
+    checkPossibleCandidatesScope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopeCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopeCheckStarted"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["MatchingUnavailable"];
+            429: components["responses"]["MatchingLimitReached"];
+        };
+    };
+    dismissPossibleCandidate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DismissalRequest"];
+            };
+        };
+        responses: {
+            /** @description Marked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    undismissPossibleCandidate: {
+        parameters: {
+            query: {
+                jobId: string;
+                candidateId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Undone */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     scoreJobApplications: {

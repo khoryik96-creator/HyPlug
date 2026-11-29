@@ -41,16 +41,33 @@ WHERE id = @id AND status = 'queued';
 
 -- AI candidate searches (CV Studio's AI Crawler). A user sees only their own.
 -- name: InsertTalentSearch :one
-INSERT INTO talent_search (tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, summary, finished_at)
+INSERT INTO talent_search (tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, summary, finished_at, job_id)
 VALUES (app_current_tenant(), app_current_user(), @status, sqlc.narg(jd), sqlc.narg(boolean), @filters, @strict, @considered, @sent,
-        sqlc.narg(summary), CASE WHEN @status::text = 'queued' THEN NULL ELSE now() END)
+        sqlc.narg(summary), CASE WHEN @status::text = 'queued' THEN NULL ELSE now() END, sqlc.narg(job_id))
 RETURNING *;
 
 -- name: GetTalentSearch :one
-SELECT * FROM talent_search WHERE id = @id AND created_by = app_current_user();
+SELECT * FROM talent_search WHERE id = @id AND created_by = app_current_user() AND job_id IS NULL;
 
 -- name: ListTalentSearches :many
-SELECT * FROM talent_search WHERE created_by = app_current_user() ORDER BY created_at DESC, id DESC LIMIT 10;
+SELECT * FROM talent_search WHERE created_by = app_current_user() AND job_id IS NULL ORDER BY created_at DESC, id DESC LIMIT 10;
+
+-- A job's AI scope check: every batch, whoever asked (newest last).
+-- name: JobScopeBatches :many
+SELECT id, status, sent, results, error, created_at, finished_at FROM talent_search
+ WHERE job_id = @job_id ORDER BY created_at, id;
+
+-- Those marked not for a job, newest first.
+-- name: JobDismissals :many
+SELECT candidate_id, reason, dismissed_by, created_at FROM job_dismissal WHERE job_id = @job_id ORDER BY created_at DESC;
+
+-- name: DismissForJob :exec
+INSERT INTO job_dismissal (tenant_id, job_id, candidate_id, reason, dismissed_by)
+VALUES (app_current_tenant(), @job_id, @candidate_id, sqlc.narg(reason), app_current_user())
+ON CONFLICT (tenant_id, job_id, candidate_id) DO UPDATE SET reason = EXCLUDED.reason, dismissed_by = EXCLUDED.dismissed_by, created_at = now();
+
+-- name: UndismissForJob :execrows
+DELETE FROM job_dismissal WHERE job_id = @job_id AND candidate_id = @candidate_id;
 
 -- The AI's answer (in the Go worker: no user, so by id).
 -- name: TalentSearchForAnswer :one

@@ -20,6 +20,23 @@ func (q *Queries) DeleteApplicationMatches(ctx context.Context, ids []string) er
 	return err
 }
 
+const dismissForJob = `-- name: DismissForJob :exec
+INSERT INTO job_dismissal (tenant_id, job_id, candidate_id, reason, dismissed_by)
+VALUES (app_current_tenant(), $1, $2, $3, app_current_user())
+ON CONFLICT (tenant_id, job_id, candidate_id) DO UPDATE SET reason = EXCLUDED.reason, dismissed_by = EXCLUDED.dismissed_by, created_at = now()
+`
+
+type DismissForJobParams struct {
+	JobID       string
+	CandidateID string
+	Reason      *string
+}
+
+func (q *Queries) DismissForJob(ctx context.Context, arg DismissForJobParams) error {
+	_, err := q.db.Exec(ctx, dismissForJob, arg.JobID, arg.CandidateID, arg.Reason)
+	return err
+}
+
 const finishTalentSearch = `-- name: FinishTalentSearch :execrows
 UPDATE talent_search
    SET status = $1, results = $2, summary = $3, must_haves = $4,
@@ -87,7 +104,7 @@ func (q *Queries) GetQueuedForUpdate(ctx context.Context, id string) (GetQueuedF
 }
 
 const getTalentSearch = `-- name: GetTalentSearch :one
-SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at FROM talent_search WHERE id = $1 AND created_by = app_current_user()
+SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id FROM talent_search WHERE id = $1 AND created_by = app_current_user() AND job_id IS NULL
 `
 
 func (q *Queries) GetTalentSearch(ctx context.Context, id string) (TalentSearch, error) {
@@ -114,6 +131,7 @@ func (q *Queries) GetTalentSearch(ctx context.Context, id string) (TalentSearch,
 		&i.Tokens,
 		&i.CreatedAt,
 		&i.FinishedAt,
+		&i.JobID,
 	)
 	return i, err
 }
@@ -186,10 +204,10 @@ func (q *Queries) InsertMatch(ctx context.Context, arg InsertMatchParams) (Inser
 }
 
 const insertTalentSearch = `-- name: InsertTalentSearch :one
-INSERT INTO talent_search (tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, summary, finished_at)
+INSERT INTO talent_search (tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, summary, finished_at, job_id)
 VALUES (app_current_tenant(), app_current_user(), $1, $2, $3, $4, $5, $6, $7,
-        $8, CASE WHEN $1::text = 'queued' THEN NULL ELSE now() END)
-RETURNING id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at
+        $8, CASE WHEN $1::text = 'queued' THEN NULL ELSE now() END, $9)
+RETURNING id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id
 `
 
 type InsertTalentSearchParams struct {
@@ -201,6 +219,7 @@ type InsertTalentSearchParams struct {
 	Considered int32
 	Sent       []string
 	Summary    *string
+	JobID      *string
 }
 
 // AI candidate searches (CV Studio's AI Crawler). A user sees only their own.
@@ -214,6 +233,7 @@ func (q *Queries) InsertTalentSearch(ctx context.Context, arg InsertTalentSearch
 		arg.Considered,
 		arg.Sent,
 		arg.Summary,
+		arg.JobID,
 	)
 	var i TalentSearch
 	err := row.Scan(
@@ -237,8 +257,90 @@ func (q *Queries) InsertTalentSearch(ctx context.Context, arg InsertTalentSearch
 		&i.Tokens,
 		&i.CreatedAt,
 		&i.FinishedAt,
+		&i.JobID,
 	)
 	return i, err
+}
+
+const jobDismissals = `-- name: JobDismissals :many
+SELECT candidate_id, reason, dismissed_by, created_at FROM job_dismissal WHERE job_id = $1 ORDER BY created_at DESC
+`
+
+type JobDismissalsRow struct {
+	CandidateID string
+	Reason      *string
+	DismissedBy string
+	CreatedAt   time.Time
+}
+
+// Those marked not for a job, newest first.
+func (q *Queries) JobDismissals(ctx context.Context, jobID string) ([]JobDismissalsRow, error) {
+	rows, err := q.db.Query(ctx, jobDismissals, jobID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobDismissalsRow
+	for rows.Next() {
+		var i JobDismissalsRow
+		if err := rows.Scan(
+			&i.CandidateID,
+			&i.Reason,
+			&i.DismissedBy,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const jobScopeBatches = `-- name: JobScopeBatches :many
+SELECT id, status, sent, results, error, created_at, finished_at FROM talent_search
+ WHERE job_id = $1 ORDER BY created_at, id
+`
+
+type JobScopeBatchesRow struct {
+	ID         string
+	Status     string
+	Sent       []string
+	Results    []byte
+	Error      *string
+	CreatedAt  time.Time
+	FinishedAt *time.Time
+}
+
+// A job's AI scope check: every batch, whoever asked (newest last).
+func (q *Queries) JobScopeBatches(ctx context.Context, jobID *string) ([]JobScopeBatchesRow, error) {
+	rows, err := q.db.Query(ctx, jobScopeBatches, jobID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []JobScopeBatchesRow
+	for rows.Next() {
+		var i JobScopeBatchesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Status,
+			&i.Sent,
+			&i.Results,
+			&i.Error,
+			&i.CreatedAt,
+			&i.FinishedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const latestForApplication = `-- name: LatestForApplication :many
@@ -374,7 +476,7 @@ func (q *Queries) LatestForJob(ctx context.Context, jobID string) ([]LatestForJo
 }
 
 const listTalentSearches = `-- name: ListTalentSearches :many
-SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at FROM talent_search WHERE created_by = app_current_user() ORDER BY created_at DESC, id DESC LIMIT 10
+SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id FROM talent_search WHERE created_by = app_current_user() AND job_id IS NULL ORDER BY created_at DESC, id DESC LIMIT 10
 `
 
 func (q *Queries) ListTalentSearches(ctx context.Context) ([]TalentSearch, error) {
@@ -407,6 +509,7 @@ func (q *Queries) ListTalentSearches(ctx context.Context) ([]TalentSearch, error
 			&i.Tokens,
 			&i.CreatedAt,
 			&i.FinishedAt,
+			&i.JobID,
 		); err != nil {
 			return nil, err
 		}
@@ -466,7 +569,7 @@ func (q *Queries) SaveScore(ctx context.Context, arg SaveScoreParams) (int64, er
 }
 
 const talentSearchForAnswer = `-- name: TalentSearchForAnswer :one
-SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at FROM talent_search WHERE id = $1
+SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id FROM talent_search WHERE id = $1
 `
 
 // The AI's answer (in the Go worker: no user, so by id).
@@ -494,6 +597,24 @@ func (q *Queries) TalentSearchForAnswer(ctx context.Context, id string) (TalentS
 		&i.Tokens,
 		&i.CreatedAt,
 		&i.FinishedAt,
+		&i.JobID,
 	)
 	return i, err
+}
+
+const undismissForJob = `-- name: UndismissForJob :execrows
+DELETE FROM job_dismissal WHERE job_id = $1 AND candidate_id = $2
+`
+
+type UndismissForJobParams struct {
+	JobID       string
+	CandidateID string
+}
+
+func (q *Queries) UndismissForJob(ctx context.Context, arg UndismissForJobParams) (int64, error) {
+	result, err := q.db.Exec(ctx, undismissForJob, arg.JobID, arg.CandidateID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

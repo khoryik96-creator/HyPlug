@@ -49,21 +49,70 @@ func (h *HTTP) ScoreJobApplications(ctx context.Context, req api.ScoreJobApplica
 
 // SuggestCandidates handles GET /v1/matches/suggestions.
 func (h *HTTP) SuggestCandidates(ctx context.Context, req api.SuggestCandidatesRequestObject) (api.SuggestCandidatesResponseObject, error) {
-	found, needsText, meaning, err := h.svc.Suggest(ctx, authz.MustFromContext(ctx), req.Params.JobId)
+	got, err := h.svc.Suggest(ctx, authz.MustFromContext(ctx), req.Params.JobId)
 	if err != nil {
 		return nil, err
 	}
-	out := api.SuggestCandidates200JSONResponse{Items: make([]api.MatchSuggestion, len(found)), NeedsText: needsText}
-	for i, s := range found {
-		out.Items[i] = api.MatchSuggestion{
+	out := api.SuggestCandidates200JSONResponse{
+		Items: make([]api.MatchSuggestion, len(got.Items)), NeedsText: got.NeedsText, Dismissed: make([]api.DismissedCandidate, len(got.Dismissed)),
+		ScopeCheck: api.ScopeCheckProgress{Checked: got.Scope.Checked, Waiting: got.Scope.Waiting, Failed: got.Scope.Failed},
+	}
+	for i, s := range got.Items {
+		item := api.MatchSuggestion{
 			CandidateId: s.CandidateID, CandidateName: s.Name, CurrentTitle: apiconv.OrNull(s.Title), Rank: float32(s.Rank), Snippet: s.Snippet,
 			Why: apiconv.OrNull(s.Why),
 		}
+		if !s.UpdatedAt.IsZero() {
+			item.CvUpdatedAt = apiconv.OrNull(&s.UpdatedAt)
+		}
+		if r := s.Scope; r != nil {
+			item.Scope = apiconv.OrNull(&api.ScopeResult{
+				Fit: r.Fit, Verdict: api.TalentVerdict(r.Verdict), Reasons: orNone(r.Reasons), Gaps: orNone(r.Gaps), CheckedAt: r.CheckedAt,
+			})
+		}
+		if t := s.TurnedDown; t != nil {
+			item.TurnedDown = apiconv.OrNull(&api.ClientTurnedDown{JobTitle: t.JobTitle, At: t.At, Note: apiconv.OrNull(t.Note)})
+		}
+		out.Items[i] = item
 	}
-	if meaning != nil {
-		out.Meaning = apiconv.OrNull(meaning)
+	for i, d := range got.Dismissed {
+		out.Dismissed[i] = api.DismissedCandidate{
+			CandidateId: d.CandidateID, CandidateName: d.Name, CurrentTitle: apiconv.OrNull(d.Title), Reason: apiconv.OrNull(d.Reason), ByName: d.ByName, At: d.At,
+		}
+	}
+	if got.Meaning != nil {
+		out.Meaning = apiconv.OrNull(got.Meaning)
 	}
 	return out, nil
+}
+
+// CheckPossibleCandidatesScope handles POST /v1/matches/scope-checks.
+func (h *HTTP) CheckPossibleCandidatesScope(ctx context.Context, req api.CheckPossibleCandidatesScopeRequestObject) (api.CheckPossibleCandidatesScopeResponseObject, error) {
+	sent, batches, err := h.svc.CheckScope(ctx, authz.MustFromContext(ctx), req.Body.JobId, int(req.Body.Count))
+	if err != nil {
+		return nil, err
+	}
+	return api.CheckPossibleCandidatesScope202JSONResponse{Sent: sent, Batches: batches}, nil
+}
+
+// DismissPossibleCandidate handles PUT /v1/matches/dismissals.
+func (h *HTTP) DismissPossibleCandidate(ctx context.Context, req api.DismissPossibleCandidateRequestObject) (api.DismissPossibleCandidateResponseObject, error) {
+	var reason *string
+	if r, err := req.Body.Reason.Get(); err == nil {
+		reason = &r
+	}
+	if err := h.svc.Dismiss(ctx, authz.MustFromContext(ctx), req.Body.JobId, req.Body.CandidateId, reason); err != nil {
+		return nil, err
+	}
+	return api.DismissPossibleCandidate204Response{}, nil
+}
+
+// UndismissPossibleCandidate handles DELETE /v1/matches/dismissals.
+func (h *HTTP) UndismissPossibleCandidate(ctx context.Context, req api.UndismissPossibleCandidateRequestObject) (api.UndismissPossibleCandidateResponseObject, error) {
+	if err := h.svc.Undismiss(ctx, authz.MustFromContext(ctx), req.Params.JobId, req.Params.CandidateId); err != nil {
+		return nil, err
+	}
+	return api.UndismissPossibleCandidate204Response{}, nil
 }
 
 func toAPI(m Match) api.Match {

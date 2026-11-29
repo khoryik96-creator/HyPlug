@@ -7814,6 +7814,62 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/MatchingUnavailable'}
+  /v1/matches/scope-checks:
+    post:
+      operationId: checkPossibleCandidatesScope
+      tags: [matching]
+      summary: Ask the AI to check the scope of a job's next possible candidates (in the background)
+      description: >
+        The next count possible candidates nobody has checked for this job yet (best first; not those on the job, marked not for it, who withdrew consent or you may not see) are read by the AI against the job's text, 20 at a time, each scored 0 to 100 with reasons and gaps on the work, not the title. Results show on the job's possible candidates as they come. Counts against the AI allowance like an AI candidate search.
+
+      x-permission: matching:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScopeCheckRequest'}
+      responses:
+        '202':
+          description: Queued
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ScopeCheckStarted'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/MatchingUnavailable'}
+        '429': {$ref: '#/components/responses/MatchingLimitReached'}
+  /v1/matches/dismissals:
+    put:
+      operationId: dismissPossibleCandidate
+      tags: [matching]
+      summary: Mark a possible candidate not for a job (left out of its possible candidates until undone)
+      x-permission: matching:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DismissalRequest'}
+      responses:
+        '204': {description: Marked}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    delete:
+      operationId: undismissPossibleCandidate
+      tags: [matching]
+      summary: Undo "not for this job"
+      x-permission: matching:create
+      parameters:
+        - {name: jobId, in: query, required: true, schema: {type: string, maxLength: 40}}
+        - {name: candidateId, in: query, required: true, schema: {type: string, maxLength: 40}}
+      responses:
+        '204': {description: Undone}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /v1/matches/for-job:
     post:
       operationId: scoreJobApplications
@@ -17481,13 +17537,81 @@ components:
           description: Why they match by meaning (null when found only by the job's words).
           allOf: [{$ref: '#/components/schemas/MeaningWhy'}]
           nullable: true
+        scope:
+          description: The AI scope check's reading of them for this job (null when not checked yet).
+          allOf: [{$ref: '#/components/schemas/ScopeResult'}]
+          nullable: true
+        turnedDown:
+          description: The latest time this job's client turned them down (null when never).
+          allOf: [{$ref: '#/components/schemas/ClientTurnedDown'}]
+          nullable: true
+        cvUpdatedAt: {type: string, format: date-time, nullable: true, description: "When their profile last changed."}
+    ScopeResult:
+      type: object
+      required: [fit, verdict, reasons, gaps, checkedAt]
+      properties:
+        fit: {type: integer, minimum: 0, maximum: 100}
+        verdict: {$ref: '#/components/schemas/TalentVerdict'}
+        reasons: {type: array, items: {type: string}}
+        gaps: {type: array, items: {type: string}}
+        checkedAt: {type: string, format: date-time}
+    ClientTurnedDown:
+      type: object
+      required: [jobTitle, at, note]
+      properties:
+        jobTitle: {type: string, description: "The client's job they were turned down for."}
+        at: {type: string, format: date-time}
+        note: {type: string, nullable: true}
+    DismissedCandidate:
+      type: object
+      required: [candidateId, candidateName, currentTitle, reason, byName, at]
+      properties:
+        candidateId: {$ref: '#/components/schemas/CandidateId'}
+        candidateName: {type: string}
+        currentTitle: {type: string, nullable: true}
+        reason: {type: string, nullable: true}
+        byName: {type: string, description: "Who marked them (their name, or 'Someone')."}
+        at: {type: string, format: date-time}
+    ScopeCheckProgress:
+      type: object
+      required: [checked, waiting, failed]
+      properties:
+        checked: {type: integer, minimum: 0, description: "Candidates the AI has read for this job."}
+        waiting: {type: integer, minimum: 0, description: "Candidates sent and not answered yet."}
+        failed: {type: integer, minimum: 0, description: "Candidates in batches the AI could not answer."}
+    ScopeCheckRequest:
+      type: object
+      additionalProperties: false
+      required: [jobId, count]
+      properties:
+        jobId: {type: string, maxLength: 40}
+        count: {type: integer, enum: [30, 100, 300, 1000], description: How many more possible candidates to check.}
+    ScopeCheckStarted:
+      type: object
+      required: [sent, batches]
+      properties:
+        sent: {type: integer, minimum: 0, description: "Candidates sent to the AI (fewer than asked when fewer are left)."}
+        batches: {type: integer, minimum: 0}
+    DismissalRequest:
+      type: object
+      additionalProperties: false
+      required: [jobId, candidateId]
+      properties:
+        jobId: {type: string, maxLength: 40}
+        candidateId: {type: string, maxLength: 40}
+        reason: {type: string, maxLength: 300, nullable: true}
     MatchSuggestionList:
       type: object
-      required: [items, needsText]
+      required: [items, needsText, dismissed, scopeCheck]
       properties:
         items:
           type: array
           items: {$ref: '#/components/schemas/MatchSuggestion'}
+        dismissed:
+          type: array
+          description: Those marked not for this job, newest first (the job's possible candidates leave them out).
+          items: {$ref: '#/components/schemas/DismissedCandidate'}
+        scopeCheck: {$ref: '#/components/schemas/ScopeCheckProgress'}
         meaning:
           description: How the job was read by meaning (null for a job without text).
           allOf: [{$ref: '#/components/schemas/MeaningOutcome'}]

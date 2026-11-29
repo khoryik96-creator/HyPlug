@@ -152,7 +152,7 @@ func (a matchingJobs) ForMatching(ctx context.Context, tx pgx.Tx, p authz.Princi
 	}
 	d := v.Details
 	j := matching.Job{
-		ID: v.ID, Title: d.Title, CompanyName: v.CompanyName, Location: d.Location, WorkType: d.WorkType,
+		ID: v.ID, Title: d.Title, CompanyName: v.CompanyName, CompanyID: d.CompanyID, Location: d.Location, WorkType: d.WorkType,
 		WorkArrangement: d.WorkArrangement, Description: d.Description,
 	} // v.Salary is never passed on
 	ad, err := a.jobs.BestAd(ctx, tx, id)
@@ -161,4 +161,37 @@ func (a matchingJobs) ForMatching(ctx context.Context, tx pgx.Tx, p authz.Princi
 	}
 	j.AdTitle, j.AdText = &ad.Details.Title, ad.Details.Description // the ad's salary line is left out too
 	return j, nil
+}
+
+// matchingClients says when a job's client last turned candidates down: the
+// client's jobs (jobs), their client_rejected applications (pipeline).
+type matchingClients struct {
+	jobs     *jobs.Module
+	pipeline *pipeline.Module
+}
+
+func (a matchingClients) TurnedDown(ctx context.Context, tx pgx.Tx, companyID string, candidateIDs []string) (map[string]matching.ClientRejection, error) {
+	jobIDs, err := a.jobs.IDsOfCompany(ctx, tx, companyID)
+	if err != nil || len(jobIDs) == 0 {
+		return nil, err
+	}
+	rows, err := a.pipeline.ClientRejections(ctx, tx, candidateIDs, jobIDs)
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	ids := make([]string, len(rows))
+	for i, r := range rows {
+		ids[i] = r.JobID
+	}
+	titles, err := a.jobs.Briefs(ctx, tx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]matching.ClientRejection{}
+	for _, r := range rows { // newest first: the first per candidate
+		if _, seen := out[r.CandidateID]; !seen {
+			out[r.CandidateID] = matching.ClientRejection{JobTitle: titles[r.JobID].Title, At: r.At, Note: r.Note}
+		}
+	}
+	return out, nil
 }

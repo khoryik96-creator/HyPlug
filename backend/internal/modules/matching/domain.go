@@ -24,7 +24,7 @@ type Candidate struct{ Name, Email, Phone string }
 
 // Job is a job as the AI sees it: never its salary budget.
 type Job struct {
-	ID, Title, CompanyName              string
+	ID, Title, CompanyName, CompanyID   string
 	Location, WorkType, WorkArrangement *string
 	Description                         *string
 	AdTitle, AdText                     *string // the job's ad, if it has one
