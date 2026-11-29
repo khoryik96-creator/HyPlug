@@ -3148,8 +3148,8 @@ class DictationSortJob(BaseModel):
     text: Annotated[
         str,
         Field(
-            description="The notes with every number replaced by a placeholder (⟨1⟩, ⟨2⟩...), which the answer keeps.",
-            max_length=20000,
+            description="The notes with every number replaced by a placeholder (⟨1⟩, ⟨2⟩...), which the answer keeps (longer than the notes).",
+            max_length=80000,
         ),
     ]
     sections: list[DictationSection]

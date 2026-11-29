@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/oapi-codegen/nullable"
@@ -127,4 +128,42 @@ func TestSortingNeedsTheAI(t *testing.T) {
 	assert.Equal(t, http.StatusConflict, res.Status, "%s", res.Body)
 	assert.Contains(t, string(res.Body), "DICTATION_SORT_AI_OFF")
 	assert.Equal(t, http.StatusForbidden, a.sortNotes(tenant.Users[api.RoleViewer].Token, "Expects 9k.").Status)
+}
+
+// A sort waiting for the AI holds its share of the AI limits, as other AI
+// work does: with room for one, a second waits until the first is answered.
+func TestASortInProgressHoldsTheAILimit(t *testing.T) {
+	t.Parallel()
+	for _, limit := range []string{"month", "feature"} {
+		t.Run(limit, func(t *testing.T) {
+			t.Parallel()
+			a := newTestApp(t, bigAllowance)
+			tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleOwner)
+			body := tokenLimit(1000, 0) // room for one AI job in progress
+			if limit == "feature" {
+				body = tokenLimit(nil, 0)
+				body["featureTokens"] = map[string]any{"call_notes": 1000}
+			}
+			res := a.request(http.MethodPut, "/v1/ai-usage/settings", tenant.Users[api.RoleOwner].Token, body)
+			require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+			token := tenant.Users[api.RoleRecruiter].Token
+			require.Equal(t, http.StatusAccepted, a.sortNotes(token, "Expects 9k.").Status)
+			assert.Equal(t, http.StatusConflict, a.sortNotes(token, "Notice 1 month.").Status, "the first is still being sorted")
+		})
+	}
+}
+
+// Notes with more numbers than a sort hides at once are refused with why, not an error.
+func TestNotesWithTooManyNumbersAreSortedInParts(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, matchingOn)
+	token := testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token
+	res := a.sortNotes(token, strings.Repeat("9 ", 501))
+	assert.Equal(t, http.StatusBadRequest, res.Status, "%s", res.Body)
+	assert.Contains(t, string(res.Body), "sort it in parts")
+	// Near the most notes there may be, with 430 numbers: longer than that once they are placeholders.
+	long := strings.TrimSpace(strings.Repeat("She led a team of 9 auditors at the big firm. ", 430))
+	require.Less(t, len(long), 20000)
+	res = a.sortNotes(token, long)
+	assert.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
 }

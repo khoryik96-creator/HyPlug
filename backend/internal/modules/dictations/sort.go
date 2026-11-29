@@ -21,6 +21,9 @@ const Feature = "call_notes"
 
 const sortGaveUp = "The notes could not be sorted: they stay as spoken."
 
+// maxAmounts is the most numbers one sort hides from the AI (and keeps until answered).
+const maxAmounts = 500
+
 // Sort asks the AI to sort a call's notes into its sections, numbers hidden.
 func (s *Service) Sort(ctx context.Context, p authz.Principal, text string, sections []Section) (api.DictationSort, error) {
 	text = strings.TrimSpace(text)
@@ -44,6 +47,9 @@ func (s *Service) Sort(ctx context.Context, p authz.Principal, text string, sect
 			return err
 		}
 		masked, amounts := Mask(text)
+		if len(amounts) > maxAmounts {
+			return apperr.Validation(apperr.FieldErrors{{Field: "text", Message: "has too many numbers to sort at once: sort it in parts"}})
+		}
 		asked, err := json.Marshal(sections)
 		if err != nil {
 			return err

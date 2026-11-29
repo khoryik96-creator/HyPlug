@@ -1774,6 +1774,33 @@ they look for; notice period and salaries have their own fields; add,
 rename, reorder or hide them): a box per item, then "Other notes"; the note reads "RFL: better
 prospects", one line per item answered.
 
+✅ **Dictation** (1.65.0, `dictations:create`: owners, admins, recruiters,
+sourcers, hiring managers): speak instead of typing.
+- **Call notes, in any order** (top of the *Screening call* and *Reference
+  check*): speak (🎤) or type the call as it went; each recording, or **Sort
+  into the boxes**, has the company's AI move every part, in the speaker's
+  words, to the box it answers: the call's items (RFL, the push factor; LF,
+  the pull factor; the reference questions), and on a screening call the
+  current and expected salary (into the salary fields) and the notice period
+  (an "NP: ..." line in Other notes); the rest goes to Other notes. **No number
+  reaches the AI**: every number is sent as a placeholder (⟨1⟩, ⟨2⟩) and put
+  back on the server; an answer that lost or invented a number is not used
+  (the notes stay as spoken). Notes not sorted (the AI off, or a failure) are
+  saved with Other notes. Counted in Settings › AI usage as *Call notes
+  sorted* (`call_notes`), within the company's limits.
+- **The email window**: a 🎤 beside *Message*; the words go in at the cursor.
+- **How it is read**: by a Whisper speech model (OpenAI's, MIT licensed) run by
+  the AI worker on the company's own server, on its own slot (never behind CV
+  formatting). The recording never goes to an AI provider and is deleted as
+  soon as it is read; the text is kept only for its speaker to fetch, an hour.
+  English unless **EN / BM / 中** says otherwise (remembered in the browser):
+  the language is told to the model, so an accent is not taken for another
+  language. About as long as the speech to read (an 11-second clip: 5–7
+  seconds on 4 CPUs), plus a few seconds the first time after 10 idle minutes.
+  At most 10 minutes (10 MB) a recording. Chrome, Edge, Firefox and Safari
+  record; a page served over plain http (other than localhost) cannot use the
+  microphone.
+
 ✅ **Reference check** (candidate page: *Reference check*): the questions set
 in **Settings > Reference check** (referee, how they worked together, role,
 strengths, areas to improve, reason for leaving, would you rehire them; all

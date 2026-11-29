@@ -9139,7 +9139,7 @@ export interface components {
         };
         DictationSortJob: {
             sortId: components["schemas"]["DictationSortId"];
-            /** @description The notes with every number replaced by a placeholder (⟨1⟩, ⟨2⟩...), which the answer keeps. */
+            /** @description The notes with every number replaced by a placeholder (⟨1⟩, ⟨2⟩...), which the answer keeps (longer than the notes). */
             text: string;
             sections: components["schemas"]["DictationSection"][];
             /** @description The provider the company chose; left out = the server's own (HP_AI_*). */

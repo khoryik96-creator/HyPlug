@@ -14138,8 +14138,8 @@ components:
         sortId: {$ref: '#/components/schemas/DictationSortId'}
         text:
           type: string
-          maxLength: 20000
-          description: The notes with every number replaced by a placeholder (⟨1⟩, ⟨2⟩...), which the answer keeps.
+          maxLength: 80000
+          description: The notes with every number replaced by a placeholder (⟨1⟩, ⟨2⟩...), which the answer keeps (longer than the notes).
         sections:
           type: array
           items: {$ref: '#/components/schemas/DictationSection'}

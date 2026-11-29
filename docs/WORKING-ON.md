@@ -20,14 +20,6 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Dictation (speech to text on the server)
-- Who: Claude (account A), the owner's main session
-- Branch: claude/relaxed-hopper-ex7y3v
-- Touches: new dictations module; AI worker (dictation slot, Whisper model); web: a mic button in screening and reference call notes and the email window
-- Started: 29 Nov 2026    Last update: 29 Nov 2026
-- State: in progress
-- Next: Python worker job (faster-whisper, large-v3-turbo, model fetch), mic button, docs, 1.65.0
-
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg

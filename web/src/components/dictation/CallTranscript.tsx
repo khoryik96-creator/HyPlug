@@ -44,6 +44,8 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted }: 
   const [problem, setProblem] = useState<string | null>(null);
   const gone = useRef(false);
   const id = useId();
+  const latest = useRef(value); // the box as it is now (more may be spoken while a sort runs)
+  useEffect(() => { latest.current = value; }, [value]);
   useEffect(() => {
     gone.current = false;
     return () => { gone.current = true; };
@@ -57,7 +59,11 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted }: 
       const got = await sortedCall(text.trim(), sections, () => gone.current);
       if (!got || gone.current) return;
       onSorted(got);
-      onValue(""); // sorted: it now reads in its sections
+      // Sorted: it now reads in its sections. Only what was sent leaves the
+      // box: words spoken or typed meanwhile stay, to sort next.
+      const now = latest.current;
+      const at = now.indexOf(text.trim());
+      onValue(at < 0 ? now : (now.slice(0, at) + now.slice(at + text.trim().length)).trim());
     } catch (e) {
       if (!gone.current) setProblem(e instanceof Error ? e.message : "The notes could not be sorted.");
     } finally {

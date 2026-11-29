@@ -104,6 +104,14 @@ Notes:
   nearest you, and a key limited to that bucket. For AWS itself, leave
   `HP_OFFSITE_S3_ENDPOINT` empty.
 - **AI (optional):** see `HP_AI_PROVIDER` in `.env.example`.
+- **Dictation (speech to text):** the AI worker's image carries a Whisper
+  speech model, read on this server (no audio leaves it). The default,
+  `HP_AI_DICTATION_MODEL=turbo`, makes the image about 1.6 GB larger and uses
+  about 2 GB of memory while people dictate (freed after
+  `HP_AI_DICTATION_IDLE_MINUTES`, 10, without use): right for 8 GB of memory.
+  On a 4 GB server put `HP_AI_DICTATION_MODEL=small` in `deploy/.env` (about
+  0.5 GB, weaker with accents); the next update builds the image with it.
+  Browsers allow the microphone only over https (step 2), or on localhost.
 - Every other setting is in `.env.example` with what it does.
 
 ## 5. Start it
