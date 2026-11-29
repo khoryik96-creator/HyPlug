@@ -1829,7 +1829,8 @@ sourcers, hiring managers): speak instead of typing.
   the browser's answer: *no microphone was found* (a laptop's own may be
   switched off in Windows' Sound settings or by its mic key); *Windows* or
   *your Mac is blocking* it (the privacy setting to change); *another app* is
-  using it; or it is *blocked for this site* (the icon left of the address,
+  using it; the browser's question was *closed unanswered* (press the mic
+  again: it asks again); or it is *blocked for this site* (the icon left of the address,
   Microphone: Allow). A site may not ask again once blocked, so HyPlug watches
   for it being allowed and clears the message: the next 🎤 or Record call
   works without reloading. HyPlug asks for the computer's default microphone,

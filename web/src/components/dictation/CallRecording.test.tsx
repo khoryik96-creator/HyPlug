@@ -146,6 +146,7 @@ describe("recording a call, both sides", () => {
     renderWithClient(<Screen />);
     const how = screen.getByRole("button", { name: "How to share the call" }); // folded: only when asked
     expect(screen.queryByText(/Also share tab audio/)).toBeNull();
+    expect(how.getAttribute("aria-controls")).toBeNull(); // nothing to point at yet
     fireEvent.click(how);
     expect(how.getAttribute("aria-expanded")).toBe("true");
     expect(document.getElementById(how.getAttribute("aria-controls") ?? "")?.textContent)

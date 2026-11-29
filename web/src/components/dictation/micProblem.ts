@@ -23,8 +23,11 @@ export function micProblem(err: unknown, userAgent = typeof navigator === "undef
       return "The microphone works only on a secure (https) page.";
     default:
   }
+  const message = field(err, "message");
+  // Chrome and Edge: the question was closed unanswered; the next press asks again.
+  if (/dismissed/i.test(message)) return "The microphone was not allowed: press the mic again and choose Allow.";
   // Chrome and Edge: "Permission denied by system" when the computer blocks the browser.
-  if (/system/i.test(field(err, "message"))) {
+  if (/system/i.test(message)) {
     return /Macintosh|Mac OS X/.test(userAgent)
       ? "Your Mac is blocking the microphone: System Settings › Privacy & Security › Microphone, turn on your browser, then reopen it."
       : "Windows is blocking the microphone: Settings › Privacy & security › Microphone, allow desktop apps, then restart the browser.";

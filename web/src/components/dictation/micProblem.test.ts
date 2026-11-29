@@ -30,6 +30,10 @@ describe("why the microphone could not be used", () => {
     expect(micProblem(refused("SecurityError"), WINDOWS)).toMatch(/secure \(https\)/);
   });
 
+  it("says to press again when the browser's question was closed unanswered (it asks again)", () => {
+    expect(micProblem(refused("NotAllowedError", "Permission dismissed"), WINDOWS)).toBe("The microphone was not allowed: press the mic again and choose Allow.");
+  });
+
   it("says it is blocked for this site, with where to allow it, when the person or the site setting refused", () => {
     expect(micProblem(refused("NotAllowedError", "Permission denied"), WINDOWS)).toBe(MIC_BLOCKED);
     expect(MIC_BLOCKED).toMatch(/click the icon left of the address and set Microphone to Allow/);

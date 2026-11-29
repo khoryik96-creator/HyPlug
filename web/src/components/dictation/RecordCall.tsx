@@ -27,7 +27,7 @@ export function RecordCallButton({ onStart, starting }: { onStart: () => void; s
           <RecordIcon /> {starting ? "Starting…" : "Record call"}
         </button>
         <button type="button" className="link record-call-how" aria-label="How to share the call" aria-expanded={how}
-          aria-controls={tip} onClick={() => { setHow(!how); }}><InfoIcon /></button>
+          aria-controls={how ? tip : undefined} onClick={() => { setHow(!how); }}><InfoIcon /></button>
       </span>
       {how && ( // under the whole row
         <span id={tip} className="record-call-tip small">
