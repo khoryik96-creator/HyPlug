@@ -85,8 +85,24 @@ func TestRecordsNobodyTouchedForAYearAreListedApart(t *testing.T) {
 
 	// A job for the company, naming the contact.
 	age()
-	a.createJob(token, map[string]any{"companyId": maju.Id, "contactId": aisyah.Id, "title": "Senior Accountant"})
+	job := a.createJob(token, map[string]any{"companyId": maju.Id, "contactId": aisyah.Id, "title": "Senior Accountant"})
 	assert.Empty(t, staleContacts())
+	assert.Empty(t, staleCompanies())
+
+	// A change to that job.
+	age()
+	res := a.request(http.MethodPatch, "/v1/jobs/"+job.Id, token, map[string]any{"version": job.Version, "status": "on_hold"})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	assert.Empty(t, staleContacts())
+	assert.Empty(t, staleCompanies())
+
+	// An edit of the company itself.
+	age()
+	var company api.Company
+	a.request(http.MethodGet, "/v1/companies/"+maju.Id, token, nil).JSON(&company)
+	res = a.request(http.MethodPatch, "/v1/companies/"+maju.Id, token, map[string]any{"version": company.Version, "city": "Kuala Lumpur"})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	assert.Equal(t, []string{aisyah.Id}, staleContacts(), "not its people")
 	assert.Empty(t, staleCompanies())
 
 	// Automatic work (the email check run when a contact is added, the
