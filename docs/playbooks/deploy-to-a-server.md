@@ -147,7 +147,11 @@ docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml ru
 ```
 
 Check the copy reads back before stopping anything (every backup is checked
-as it is made; this checks the one brought back):
+as it is made; this checks the one brought back: its database copy against
+the checksum it was made with and read to its end, and its files against
+their count and size). A backup that fails its check as it is made is set
+aside as `.failed-hiringplug-…` in the backups folder: it is not kept as a
+backup and cannot be restored.
 
 ```bash
 docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml run --rm backup /app/hp backup verify hiringplug-YYYYMMDD-HHMMSS
