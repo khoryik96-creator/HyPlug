@@ -3,7 +3,7 @@ import { StrictMode, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../../api/client";
-import { ok, renderWithClient } from "../../test-utils";
+import { fakeMicPermission, ok, renderWithClient } from "../../test-utils";
 import { DictationTextarea, insertAt } from "./Dictate";
 
 class FakeRecorder {
@@ -22,11 +22,12 @@ class FakeRecorder {
 }
 
 const stopped = vi.fn();
-function microphone(allowed = true) {
-  Object.defineProperty(navigator, "mediaDevices", {
-    configurable: true,
-    value: { getUserMedia: allowed ? vi.fn().mockResolvedValue({ getTracks: () => [{ stop: stopped }] }) : vi.fn().mockRejectedValue(new Error("NotAllowedError")) },
-  });
+/** The mic: works, or is refused with the browser's error (a DOMException). */
+function microphone(refused?: DOMException) {
+  const getUserMedia = vi.fn().mockResolvedValue({ getTracks: () => [{ stop: stopped }] });
+  if (refused) getUserMedia.mockRejectedValueOnce(refused);
+  Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia } });
+  return getUserMedia;
 }
 
 function Notes({ dictate = true }: { dictate?: boolean }) {
@@ -40,6 +41,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  Reflect.deleteProperty(navigator, "permissions");
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -88,7 +90,7 @@ describe("dictation", () => {
     await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("Notes").value).toBe("RFL: better prospects one month notice"); }, { timeout: 4000 });
   });
 
-  it("says why when the recording could not be read, and when the microphone is not allowed", async () => {
+  it("says why when the recording could not be read, and when no microphone is found", async () => {
     microphone();
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ id: "dic_2", status: "reading" }), { status: 202 }));
     vi.spyOn(api, "GET").mockResolvedValue(ok({ id: "dic_2", status: "failed", error: "Nothing was heard: check the microphone and speak again." }));
@@ -99,11 +101,26 @@ describe("dictation", () => {
     expect(screen.getByLabelText<HTMLTextAreaElement>("Notes").value).toBe("RFL: better prospects");
     cleanup();
 
-    microphone(false);
+    microphone(new DOMException("Requested device not found", "NotFoundError"));
     renderWithClient(<Notes />);
     fireEvent.click(screen.getByRole("button", { name: "Speak the notes" }));
     await act(() => Promise.resolve());
-    expect(screen.getByRole("alert").textContent).toContain("The microphone is not allowed");
+    expect(screen.getByRole("alert").textContent).toContain("No microphone was found: the laptop’s own may be switched off");
+  });
+
+  it("says the mic is blocked for this site, and clears that once it is allowed, so the next press works", async () => {
+    const site = fakeMicPermission("denied");
+    const mic = microphone(new DOMException("Permission denied", "NotAllowedError"));
+    renderWithClient(<Notes />);
+    fireEvent.click(screen.getByRole("button", { name: "Speak the notes" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("The microphone is blocked for this site");
+    await waitFor(() => { expect(site.query).toHaveBeenCalled(); });
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    act(() => { site.set("prompt"); }); // the person set it back to Ask (or Allow)
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Speak the notes" }));
+    expect(await screen.findByRole("button", { name: "Stop and write it in the notes" })).toBeTruthy();
+    expect(mic).toHaveBeenCalledTimes(2);
   });
 
   it("has no mic for those who may not dictate, or in a browser that cannot record", () => {

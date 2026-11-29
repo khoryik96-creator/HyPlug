@@ -1,5 +1,5 @@
 /* The mic in a text box's corner (or beside the email's message). */
-.dictation-box { position: relative; display: block; }
+.dictation-box { position: relative; display: block; container-type: inline-size; } /* a message in it keeps within it */
 .dictation-box > textarea { width: 100%; padding-right: 5.2rem; }
 .dictation-box > .dictate { position: absolute; right: 0.35rem; bottom: 0.45rem; }
 .dictate { display: inline-flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; }
@@ -13,28 +13,27 @@
 .dictate-reading { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; color: var(--muted); background: var(--surface, #fff); padding: 0.2rem 0.45rem; border-radius: 8px; }
 .dictate-reading .spinner { width: 12px; height: 12px; border: 2px solid var(--accent-soft); border-top-color: var(--accent); border-radius: 50%; animation: dictate-spin 0.8s linear infinite; display: inline-block; }
 .dictate-error { flex-basis: 100%; font-size: 0.78rem; color: #9b1c1c; background: #fde8e8; border-radius: 6px; padding: 0.2rem 0.45rem; max-width: 22rem; }
-.dictation-box > .dictate .dictate-error { position: absolute; right: 0; bottom: calc(100% + 0.3rem); width: max-content; }
+.dictation-box > .dictate .dictate-error { position: absolute; right: 0; bottom: calc(100% + 0.3rem); width: max-content; max-width: min(22rem, calc(100cqw - 1rem)); }
 @keyframes dictate-pulse { 50% { box-shadow: 0 0 0 4px rgba(192, 57, 43, 0.25); } }
 @keyframes dictate-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .dictate-mic.on, .dictate-reading .spinner { animation: none; } }
 .message-label { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
 .call-transcript { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.7rem; border: 1px dashed var(--accent-soft-strong, #c9b8f5); border-radius: 10px; background: var(--soft, #faf8ff); }
 .call-transcript .field { margin: 0; }
-.call-transcript-bar { justify-content: flex-end; min-height: 28px; }
+.call-transcript-bar { justify-content: flex-end; flex-wrap: wrap; min-height: 28px; }
 .call-transcript-bar .link { display: inline-flex; align-items: center; gap: 0.3rem; }
 .call-transcript-bar svg { width: 15px; height: 15px; }
 .call-transcript-bar .spinner { width: 12px; height: 12px; border: 2px solid var(--accent-soft); border-top-color: var(--accent); border-radius: 50%; animation: dictate-spin 0.8s linear infinite; display: inline-block; vertical-align: -2px; }
 /* Recording a call, both sides (before, during, after). */
-.record-call { display: flex; flex-direction: column; gap: 0.45rem; border-top: 1px solid var(--line); padding-top: 0.6rem; margin-top: 0.2rem; }
-.record-call p, .record-call ul { margin: 0; color: var(--muted); line-height: 1.45; }
-.record-call ul { padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.1rem; }
-.record-call-title { display: flex; align-items: center; gap: 0.45rem; color: var(--text, inherit) !important; }
-.record-call-title svg { color: var(--accent); }
-.record-call-start { align-self: flex-start; display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; }
-.record-call-start svg { width: 12px; height: 12px; }
+.record-call { display: flex; align-items: center; gap: 0.35rem; margin-right: auto; }
+.record-call-start { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 36px; padding: 0.3rem 0.75rem; }
+.call-transcript-bar .record-call-start svg { width: 10px; height: 10px; color: #c0392b; }
+.record-call-how { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; color: var(--muted); }
+.record-call-how[aria-expanded="true"] { color: var(--accent); }
+.record-call-tip { order: 9; flex-basis: 100%; color: var(--muted); line-height: 1.45; } /* under the row */
 .recording-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; background: #fdecea; border: 1px solid #f3c4bf; border-radius: 10px; padding: 0.55rem 0.7rem; }
 .recording-dot { width: 12px; height: 12px; border-radius: 50%; background: #c0392b; flex: none; animation: dictate-pulse 1.4s ease-in-out infinite; }
-.recording-what { flex: 1 1 13rem; display: flex; flex-direction: column; gap: 0.05rem; min-width: 0; } /* narrow: End goes below */
+.recording-what { flex: 1 1 7rem; display: flex; flex-direction: column; gap: 0.05rem; min-width: 0; } /* very narrow: End goes below */
 .recording-what strong { color: #8a2116; font-variant-numeric: tabular-nums; }
 .recording-what .small { color: #6d3a33; }
 .recording-end { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 40px; background: #c0392b; border-color: #c0392b; color: #fff; flex: none; }

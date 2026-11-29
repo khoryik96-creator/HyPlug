@@ -62,8 +62,8 @@ describe("screening call spoken in any order", () => {
       : (base as (p: string, i?: unknown) => Promise<unknown>)(path, init)) as never);
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "dso_1", status: "sorting", sections: [], other: null, error: null }));
     renderWithClient(<ScreeningCall candidateId={c.id} permissions={[...CALLER, "dictations:create"]} />);
-    fireEvent.change(await screen.findByLabelText(/Call notes, in any order/), { target: { value: "anything" } });
-    fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
+    fireEvent.change(await screen.findByLabelText("Call notes"), { target: { value: "anything" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sort" }));
     await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("RFL").value).toBe("No growth."); }, { timeout: 4000 });
     expect(screen.getByLabelText<HTMLTextAreaElement>("Current salary breakdown").value).toBe("RM 8,200 with 2 months bonus.");
     expect(screen.getByLabelText<HTMLInputElement>("Expected salary").value).toBe("RM 9,500.");
@@ -85,10 +85,10 @@ describe("screening call spoken in any order", () => {
       : { candidate: c, noteId: "note_1", transcriptNoteId: "note_2", sourceKept: false, salaryApplied: false,
         call: { id: "scr_1", calledOn: today, calledBy: "usr_1", calledByName: "Aina", noteId: "note_1", salaryRecorded: false, createdAt: "" } }))) as never);
     renderWithClient(<ScreeningCall candidateId={c.id} permissions={[...CALLER, "dictations:create"]} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Start recording" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Record call" }));
     await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("RFL").value).toBe("No growth since the merger."); }, { timeout: 4000 });
-    expect(screen.getByText(/The 14-minute call is sorted/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Start recording" })).toBeNull(); // one call at a time, until saved
+    expect(screen.getByText(/14-min call sorted/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Record call" })).toBeNull(); // one call at a time, until saved
     fireEvent.click(await saveEnabled());
     await waitFor(() => { expect(post.mock.calls.some((p) => p[0] === "/v1/candidates/{candidateId}/screening-calls")).toBe(true); });
     const sent = sentBody(post, 1) as Record<string, unknown>; // after the sort
@@ -108,8 +108,8 @@ describe("screening call spoken in any order", () => {
       : (base as (p: string, i?: unknown) => Promise<unknown>)(path, init)) as never);
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "dso_1", status: "sorting", sections: [], other: null, error: null }));
     renderWithClient(<ScreeningCall candidateId={c.id} permissions={[...CALLER, "dictations:create"]} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Start recording" }));
-    fireEvent.click(await screen.findByRole("checkbox", { name: "Keep the full call with this note" }, { timeout: 4000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Record call" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Keep the full call" }, { timeout: 4000 }));
     await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("RFL").value).toBe("No growth since the merger."); }, { timeout: 4000 });
     fireEvent.click(await saveEnabled());
     await waitFor(() => { expect(post.mock.calls.some((p) => p[0] === "/v1/candidates/{candidateId}/screening-calls")).toBe(true); });
@@ -143,7 +143,7 @@ describe("screening call spoken in any order", () => {
       : { candidate: c, noteId: null, transcriptNoteId: "note_2", sourceKept: false, salaryApplied: false,
         call: { id: "scr_1", calledOn: today, calledBy: "usr_1", calledByName: "Aina", noteId: null, salaryRecorded: false, createdAt: "" } }))) as never);
     renderWithClient(<ScreeningCall candidateId={c.id} permissions={[...CALLER, "dictations:create"]} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Start recording" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Record call" }));
     await screen.findByRole("button", { name: /Sort the call again/ }, { timeout: 4000 });
     fireEvent.click(await saveEnabled());
     expect((await screen.findByText(/saved to/)).textContent).toMatch(/profile, with the full call \(a sensitive note\)\.$/);
@@ -160,9 +160,9 @@ describe("screening call spoken in any order", () => {
     vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "dso_1", status: "sorting", sections: [], other: null, error: null }));
     const noSalaries = CALLER.filter((p) => p !== "candidates.compensation:read" && p !== "candidates.compensation:update");
     renderWithClient(<ScreeningCall candidateId={c.id} permissions={[...noSalaries, "dictations:create"]} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Start recording" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Record call" }));
     expect(await screen.findByText(/Not kept: your role cannot save sensitive notes/, {}, { timeout: 4000 })).toBeTruthy();
-    expect(screen.queryByRole("checkbox", { name: "Keep the full call with this note" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Keep the full call" })).toBeNull();
   });
 
   it("does not save while the call is still being sorted", async () => {
@@ -175,8 +175,8 @@ describe("screening call spoken in any order", () => {
       : (base as (p: string, i?: unknown) => Promise<unknown>)(path, init)) as never);
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "dso_1", status: "sorting", sections: [], other: null, error: null }));
     renderWithClient(<ScreeningCall candidateId={c.id} permissions={[...CALLER, "dictations:create"]} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Start recording" }));
-    expect(await screen.findByText("Sorting into the boxes: save when it is done.")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Record call" }));
+    expect(await screen.findByText("Sorting… save when done.")).toBeTruthy();
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save the call" }).disabled).toBe(true);
     fireEvent.submit(screen.getByRole("form", { name: "Screening call" }));
     expect(post.mock.calls.some((p) => p[0] === "/v1/candidates/{candidateId}/screening-calls")).toBe(false);

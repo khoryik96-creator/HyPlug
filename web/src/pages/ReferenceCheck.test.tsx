@@ -77,22 +77,22 @@ describe("reference check", () => {
       path === "/v1/dictations/sorts" ? { id: "dso_1", status: "sorting", sections: [], other: null, error: null } : { id: "note_1" },
     ))) as never);
     renderWithClient(<ReferenceCheck candidateId={c.id} permissions={["notes:create", "dictations:create"]} />);
-    const spoken = await screen.findByLabelText(/Call notes, in any order/);
+    const spoken = await screen.findByLabelText("Call notes");
     fireEvent.change(spoken, { target: { value: "Yes, would rehire. Ahmad, her manager for 3 years. Calls back Friday." } });
-    fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sort" }));
     await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("Referee").value).toBe("Ahmad, her manager for 3 years."); }, { timeout: 4000 });
     expect(screen.getByLabelText<HTMLTextAreaElement>("Would you rehire them?").value).toBe("Yes, would rehire.");
     expect(screen.getByLabelText<HTMLTextAreaElement>("Other notes").value).toBe("Calls back Friday.");
-    expect(screen.getByLabelText<HTMLTextAreaElement>(/Call notes, in any order/).value).toBe("");
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Call notes").value).toBe("");
     expect(bodyFor(post, "/v1/dictations/sorts")).toEqual({ text: "Yes, would rehire. Ahmad, her manager for 3 years. Calls back Friday.",
       sections: [{ key: "referee", label: "Referee" }, { key: "rehire", label: "Would you rehire them?" }], kind: "notes" });
 
     // A sort that fails leaves the call as spoken, and it is saved with the other notes.
     sortAnswer = { id: "dso_1", status: "failed", sections: [], other: null, error: "The AI did not keep every number in the notes." };
-    fireEvent.change(screen.getByLabelText(/Call notes, in any order/), { target: { value: "Notice 2 months." } });
-    fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
+    fireEvent.change(screen.getByLabelText("Call notes"), { target: { value: "Notice 2 months." } });
+    fireEvent.click(screen.getByRole("button", { name: "Sort" }));
     expect((await screen.findByRole("alert", {}, { timeout: 4000 })).textContent).toContain("did not keep every number");
-    expect(screen.getByLabelText<HTMLTextAreaElement>(/Call notes, in any order/).value).toBe("Notice 2 months.");
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Call notes").value).toBe("Notice 2 months.");
     await saveEnabled("Save the reference check");
     fireEvent.click(screen.getByRole("button", { name: "Save the reference check" }));
     await waitFor(() => { expect(post.mock.calls.some((call) => call[0] === "/v1/notes")).toBe(true); });
@@ -114,12 +114,12 @@ describe("reference check", () => {
       path === "/v1/dictations/sorts" ? { id: "dso_1", status: "sorting", sections: [], other: null, error: null } : { id: "note_1" },
     ))) as never);
     renderWithClient(<ReferenceCheck candidateId={c.id} permissions={KEEPER} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Start recording" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Record call" }));
     await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("Would you rehire them?").value).toBe("Yes, without a doubt."); }, { timeout: 4000 });
     const call = "Hi, I'm calling about Aina. Would you rehire her? Yes, without a doubt.";
     expect(bodyFor(post, "/v1/dictations/sorts")).toEqual({ text: call, sections: [{ key: "rehire", label: "Would you rehire them?" }], kind: "call" });
     expect(screen.getByText(/Full call · 2 min/)).toBeTruthy();
-    expect(screen.getByText(/The 2-minute call is sorted/)).toBeTruthy();
+    expect(screen.getByText(/2-min call sorted/)).toBeTruthy();
     fireEvent.click(await saveEnabled("Save the reference check"));
     await waitFor(() => { expect(post.mock.calls.some((p) => p[0] === "/v1/notes")).toBe(true); });
     expect(bodyFor(post, "/v1/notes")).toEqual({
@@ -140,7 +140,7 @@ describe("reference check", () => {
       path === "/v1/dictations/sorts" ? { id: "dso_1", status: "sorting", sections: [], other: null, error: null } : { id: "note_1" },
     ))) as never);
     renderWithClient(<ReferenceCheck candidateId={c.id} permissions={KEEPER} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Start recording" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Record call" }));
     await screen.findByRole("button", { name: /Sort the call again/ }, { timeout: 4000 });
     fireEvent.click(await saveEnabled("Save the reference check")); // once the sort has ended
     await waitFor(() => { expect(post.mock.calls.some((p) => p[0] === "/v1/notes")).toBe(true); });
@@ -153,6 +153,6 @@ describe("reference check", () => {
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/settings/fields" ? testFieldSettings() : c))) as never);
     renderWithClient(<ReferenceCheck candidateId={c.id} permissions={["notes:create"]} />);
     expect(await screen.findByLabelText("Other notes")).toBeTruthy();
-    expect(screen.queryByLabelText(/Call notes, in any order/)).toBeNull();
+    expect(screen.queryByLabelText("Call notes")).toBeNull();
   });
 });

@@ -164,3 +164,16 @@ export function testClaim(over: Partial<Schemas["Claim"]> = {}): Schemas["Claim"
     createdAt: "2026-11-03T01:00:00Z", updatedAt: "2026-11-03T01:00:00Z", ...over,
   };
 }
+
+/** The browser's microphone permission for this site, which the person can change while the page is open. */
+export function fakeMicPermission(state: PermissionState) {
+  const status = Object.assign(new EventTarget(), { state });
+  const query = vi.fn().mockResolvedValue(status);
+  Object.defineProperty(navigator, "permissions", { configurable: true, value: { query } });
+  return {
+    /** Asked by the page. */
+    query,
+    /** The person changes it (in the address bar's site settings). */
+    set(next: PermissionState) { status.state = next; status.dispatchEvent(new Event("change")); },
+  };
+}

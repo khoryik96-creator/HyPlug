@@ -45,6 +45,7 @@ export const MicIcon = () => <Svg><rect x="9" y="3" width="6" height="11" rx="3"
 export const StopIcon = () => <Svg><rect x="7" y="7" width="10" height="10" rx="2" /></Svg>;
 export const WaveIcon = () => <Svg><path d="M4 12h2l2-5 3 10 3-8 2 3h4" /></Svg>;
 export const LockIcon = () => <Svg><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></Svg>;
+export const InfoIcon = () => <Svg><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5m0-8.7h.01" /></Svg>;
 export const RecordIcon = () => <Svg><circle cx="12" cy="12" r="6" fill="currentColor" stroke="none" /></Svg>;
 export const CloseIcon = () => <Svg><path d="m6 6 12 12M18 6 6 18" /></Svg>;
 export const SideBySideIcon = () => <Svg><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M12 5v14" /></Svg>;

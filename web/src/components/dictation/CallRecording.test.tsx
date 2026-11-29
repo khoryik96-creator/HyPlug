@@ -3,7 +3,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../../api/client";
-import { ok, renderWithClient } from "../../test-utils";
+import { fakeMicPermission, ok, renderWithClient } from "../../test-utils";
 import { mayLeave } from "../../leaveGuard";
 import { CALL_TEXT_LIMIT, CallTranscript, type SortedCall } from "./CallTranscript";
 import { type KeptCall, KeptCallBox, STOP_WAITING_AFTER_MS } from "./RecordCall";
@@ -43,9 +43,11 @@ const track = (kind: string): Track => {
   return t;
 };
 let shared: Track[] = [];
-function browser({ sound = true } = {}) {
+/** sound: the call's sound was shared; refused: the browser's error for the mic (once). */
+function browser({ sound = true, refused }: { sound?: boolean; refused?: DOMException } = {}) {
   shared = sound ? [track("video"), track("audio")] : [track("video")];
   const mic = vi.fn().mockResolvedValue({ getTracks: () => [track("audio")] });
+  if (refused) mic.mockRejectedValueOnce(refused);
   Object.defineProperty(navigator, "mediaDevices", {
     configurable: true,
     value: {
@@ -111,13 +113,44 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  Reflect.deleteProperty(navigator, "permissions");
 });
 
 describe("recording a call, both sides", () => {
+  it("says when the computer blocks the microphone, and stops sharing", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0");
+    browser({ refused: new DOMException("Permission denied by system", "NotAllowedError") });
+    renderWithClient(<Screen />);
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Windows is blocking the microphone");
+    for (const t of shared) expect(t.stop).toHaveBeenCalled();
+  });
+
+  it("says the mic is blocked for this site, and clears that once it is allowed", async () => {
+    const site = fakeMicPermission("denied");
+    const { mic } = browser({ refused: new DOMException("Permission denied", "NotAllowedError") });
+    renderWithClient(<Screen />);
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("The microphone is blocked for this site");
+    await waitFor(() => { expect(site.query).toHaveBeenCalled(); });
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    act(() => { site.set("granted"); });
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    expect(await screen.findByRole("button", { name: "End" })).toBeTruthy();
+    expect(mic).toHaveBeenCalledTimes(2);
+  });
+
   it("says how to share the call's sound when none was shared, and asks nothing more", async () => {
     const { mic } = browser({ sound: false });
     renderWithClient(<Screen />);
-    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
+    const how = screen.getByRole("button", { name: "How to share the call" }); // folded: only when asked
+    expect(screen.queryByText(/Also share tab audio/)).toBeNull();
+    fireEvent.click(how);
+    expect(how.getAttribute("aria-expanded")).toBe("true");
+    expect(document.getElementById(how.getAttribute("aria-controls") ?? "")?.textContent)
+      .toMatch(/tab.*Also share tab audio.*Entire screen.*Share system audio/);
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
     expect((await screen.findByRole("alert")).textContent).toContain(NO_CALL_SOUND);
     expect(mic).not.toHaveBeenCalled();
     expect(shared[0]?.stop).toHaveBeenCalled(); // the screen is no longer shared
@@ -133,8 +166,8 @@ describe("recording a call, both sides", () => {
     const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
     renderWithClient(<Screen />);
     expect(mayLeave()).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
-    fireEvent.click(await screen.findByRole("button", { name: "End and sort" }));
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    fireEvent.click(await screen.findByRole("button", { name: "End" }));
     expect(mayLeave()).toBe(false); // the last minute is still being written in
     expect(ask).toHaveBeenCalledWith("A call is being recorded here. Leave and lose it?");
     await waitFor(() => { expect(screen.getByTestId("kept").textContent).toBe("Hello, is this Nurul?"); }, { timeout: 8000 });
@@ -145,22 +178,22 @@ describe("recording a call, both sides", () => {
     browser();
     const { sortAsked } = server(["word ".repeat(CALL_TEXT_LIMIT / 5 + 1)]);
     renderWithClient(<Screen />);
-    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
-    await screen.findByRole("button", { name: "End and sort" });
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    await screen.findByRole("button", { name: "End" });
     await act(async () => { await vi.advanceTimersByTimeAsync(PART_MS); }); // the first minute goes, and fills it
     await waitFor(() => { expect(sortAsked).toHaveBeenCalled(); }, { timeout: 8000 });
-    expect(screen.queryByRole("button", { name: "End and sort" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "End" })).toBeNull();
   }, 15000);
 
   it("offers to stop waiting when the last minutes are slow, and sorts what is in", async () => {
     browser();
     const { sortAsked } = server(["So what made you look?", null], false); // the speech reader stopped
     renderWithClient(<Screen />);
-    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
-    await screen.findByRole("button", { name: "End and sort" });
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    await screen.findByRole("button", { name: "End" });
     await act(async () => { await vi.advanceTimersByTimeAsync(PART_MS); });
-    fireEvent.click(screen.getByRole("button", { name: "End and sort" }));
-    await screen.findByText("Writing in the last minute…");
+    fireEvent.click(screen.getByRole("button", { name: "End" }));
+    await screen.findByText("Finishing…");
     expect(screen.queryByRole("button", { name: "Stop waiting" })).toBeNull(); // not at once: a minute takes a while
     await act(async () => { await vi.advanceTimersByTimeAsync(STOP_WAITING_AFTER_MS); });
     fireEvent.click(await screen.findByRole("button", { name: "Stop waiting" }));
@@ -172,19 +205,19 @@ describe("recording a call, both sides", () => {
     browser();
     vi.stubGlobal("AudioContext", vi.fn(() => { throw new Error("NotSupportedError"); }));
     renderWithClient(<Screen />);
-    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
     expect((await screen.findByRole("alert")).textContent).toContain("Sound cannot be recorded on this computer");
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Start recording" }).disabled).toBe(false);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Record call" }).disabled).toBe(false);
   });
 
   it("keeps what was just typed when a minute comes in before the page shows it", async () => {
     browser();
     server(["Hello, is this Nurul?"]);
     renderWithClient(<Screen slow />);
-    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
-    await screen.findByRole("button", { name: "End and sort" });
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    await screen.findByRole("button", { name: "End" });
     fireEvent.change(screen.getByRole("textbox", { name: /Call notes/ }), { target: { value: "Typed:" } });
-    fireEvent.click(screen.getByRole("button", { name: "End and sort" })); // the minute comes in at once
+    fireEvent.click(screen.getByRole("button", { name: "End" })); // the minute comes in at once
     await waitFor(() => { expect(screen.getByTestId("kept").textContent).toBe("Typed: Hello, is this Nurul?"); }, { timeout: 8000 });
   });
 
@@ -193,16 +226,16 @@ describe("recording a call, both sides", () => {
     const { sortAsked } = server(["So what made you look?", "No growth since the merger."]);
     const sorted = vi.fn();
     renderWithClient(<Screen onSorted={sorted} />);
-    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
-    expect(await screen.findByText(/Recording both sides · 0:0/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    expect(await screen.findByText(/Recording · 0:0/)).toBeTruthy();
     expect(mixed).toHaveBeenCalledTimes(2); // the call's sound and the mic, mixed
     expect(screen.queryByRole("button", { name: "Speak the call notes" })).toBeNull(); // the mic is in use
 
     await act(async () => { await vi.advanceTimersByTimeAsync(PART_MS); }); // the first minute goes
     expect(recorders).toHaveLength(2);
     expect(recorders[1]?.state).toBe("recording"); // the next minute started before the first stopped
-    fireEvent.click(screen.getByRole("button", { name: "End and sort" }));
-    expect(await screen.findByText("Writing in the last minute…")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "End" }));
+    expect(await screen.findByText("Finishing…")).toBeTruthy();
     for (const t of shared) expect(t.stop).toHaveBeenCalled();
 
     await waitFor(() => { expect(sorted).toHaveBeenCalled(); }, { timeout: 8000 });
@@ -210,10 +243,10 @@ describe("recording a call, both sides", () => {
     expect(sortAsked).toHaveBeenCalledWith("/v1/dictations/sorts", { body: { text: kept, sections: [{ key: "rfl", label: "RFL" }], kind: "call" } });
     expect(screen.getByTestId("kept").textContent).toBe(kept); // the minutes in the call's order
     expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: /Call notes/ }).value).toBe(""); // the box empties
-    expect((await screen.findByText(/call is sorted into the boxes below/)).textContent).toContain("The 1-minute call");
+    expect((await screen.findByText(/call sorted into the boxes/)).textContent).toContain("1-min call");
     expect(screen.getByText(/Full call · 1 min/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Keep the full call with this note" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Keep the full call" }));
     expect(screen.getByTestId("kept").textContent).toBe(""); // unticked: not kept
   });
 
@@ -221,8 +254,8 @@ describe("recording a call, both sides", () => {
     browser();
     server(["Hello, is this Nurul?"]);
     renderWithClient(<Screen />);
-    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
-    await screen.findByRole("button", { name: "End and sort" });
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    await screen.findByRole("button", { name: "End" });
     act(() => { shared[1]?.ended?.(); });
     await waitFor(() => { expect(screen.getByTestId("kept").textContent).toBe("Hello, is this Nurul?"); }, { timeout: 8000 });
   });
@@ -231,10 +264,10 @@ describe("recording a call, both sides", () => {
     browser();
     server(["Hello, is this Nurul?"]);
     renderWithClient(<Screen canKeep={false} />);
-    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
-    fireEvent.click(await screen.findByRole("button", { name: "End and sort" }));
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    fireEvent.click(await screen.findByRole("button", { name: "End" }));
     expect(await screen.findByText(/Not kept: your role cannot save sensitive notes/, {}, { timeout: 8000 })).toBeTruthy();
-    expect(screen.queryByRole("checkbox", { name: "Keep the full call with this note" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Keep the full call" })).toBeNull();
     expect(screen.getByTestId("kept").textContent).toBe("");
   });
 });

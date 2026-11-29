@@ -13,7 +13,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { api, type Schemas, unwrap } from "../../api/client";
 import { CheckIcon, SparkIcon } from "../ActionIcons";
 import { DictationTextarea } from "./Dictate";
-import { type KeptCall, minutesOf, RecordCallPanel, RecordingBar } from "./RecordCall";
+import { type KeptCall, minutesOf, RecordCallButton, RecordingBar } from "./RecordCall";
 import { canRecordCall, useCallRecording } from "./useCallRecording";
 
 /** A recorded call stops by itself this close to the 100,000 characters a whole call is kept in. */
@@ -122,8 +122,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
   });
   const recording = rec.state === "recording" || rec.state === "finishing";
   const offerRecording = onCall && !call && !recording && canRecordCall();
-  const busy = recording ? "End the call first: it is sorted into the boxes, then saved."
-    : sorting ? "Sorting into the boxes: save when it is done." : null;
+  const busy = recording ? "End the call first." : sorting ? "Sorting… save when done." : null;
   useEffect(() => { onBusy?.(busy); }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps -- told on change only
 
   return (
@@ -132,38 +131,33 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
         onStopWaiting={rec.stopWaiting} />}
       {call && callSorted !== null && !recording && ( // said until the call is saved
         <p className="call-sorted" role="status">
-          <CheckIcon /> The {callSorted}-minute call is sorted into the boxes below. Check, then save.
+          <CheckIcon /> {callSorted}-min call sorted into the boxes. Check, then save.
         </p>
       )}
       <div className="field">
-        <label htmlFor={id}>
-          Call notes, in any order <span className="muted small">(sorted into the boxes below{recording ? " when you end" : ""})</span>
-        </label>
+        <label htmlFor={id}>Call notes</label>
         <DictationTextarea id={id} rows={recording ? 8 : 3} value={value}
           onValue={(v) => { latest.current = v; setProblem(null); onValue(v); }} // a minute coming in next adds to this
-          dictate={dictate && !recording} what="the call notes" placeholder="Speak or type the call’s notes…"
-          onDictated={(v) => { void sort(v); }} />
+          dictate={dictate && !recording} what="the call notes" onDictated={(v) => { void sort(v); }} />
       </div>
-      <div className="row call-transcript-bar">
-        {sorting
-          ? <span className="muted small" role="status"><span className="spinner" aria-hidden="true" /> Sorting into the boxes…</span>
-          : recording
-            ? rec.state === "recording" && rec.waiting > 0 && ( // when finishing, the red bar says so
-              <span className="muted small"><span className="spinner" aria-hidden="true" /> Writing in the last minute…</span>
-            )
+      {(sorting || !recording) && ( // while recording, the red bar says how it goes
+        <div className="row call-transcript-bar">
+          {offerRecording && <RecordCallButton starting={rec.state === "starting"} onStart={() => { void rec.start(); }} />}
+          {sorting
+            ? <span className="muted small" role="status"><span className="spinner" aria-hidden="true" /> Sorting…</span>
             : (
               <>
                 {call && callFailed && (
                   <button type="button" className="link" onClick={() => { void sortCall(call.text, call.seconds); }}><SparkIcon /> Sort the call again</button>
                 )}
-                <button type="button" className="link" disabled={!value.trim()} onClick={() => { void sort(value); }}>
-                  <SparkIcon /> Sort into the boxes
+                <button type="button" className="link" title="Sort into the boxes below" disabled={!value.trim()} onClick={() => { void sort(value); }}>
+                  <SparkIcon /> Sort
                 </button>
               </>
             )}
-      </div>
+        </div>
+      )}
       {problem && <p className="warning small" role="alert">{problem}</p>}
-      {offerRecording && <RecordCallPanel starting={rec.state === "starting"} onStart={() => { void rec.start(); }} />}
       {rec.error && (
         <p className="warning small" role="alert">{rec.error} <button type="button" className="link" onClick={rec.clearError}>OK</button></p>
       )}

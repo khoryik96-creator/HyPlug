@@ -28,10 +28,10 @@ describe("call notes, in any order", () => {
     vi.spyOn(api, "GET").mockImplementation((() => Promise.resolve(ok(answer))) as never);
     const sorted = vi.fn();
     renderWithClient(<Call onSorted={sorted} />);
-    const box = screen.getByRole("textbox", { name: /Call notes, in any order/ });
+    const box = screen.getByRole("textbox", { name: "Call notes" });
     fireEvent.change(box, { target: { value: "Leaving: no growth." } });
-    fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
-    expect(await screen.findByText("Sorting into the boxes…")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Sort" }));
+    expect(await screen.findByText("Sorting…")).toBeTruthy();
     fireEvent.change(box, { target: { value: "Leaving: no growth. Notice is one month." } }); // said meanwhile
     answer = { id: "dso_1", status: "done", sections: [{ key: "rfl", text: "Leaving: no growth." }], other: "", error: null };
     await waitFor(() => { expect(sorted).toHaveBeenCalled(); }, { timeout: 4000 });

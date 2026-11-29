@@ -1776,9 +1776,9 @@ prospects", one line per item answered.
 
 ✅ **Dictation** (1.65.0, `dictations:create`: owners, admins, recruiters,
 sourcers, hiring managers): speak instead of typing.
-- **Call notes, in any order** (top of the *Screening call* and *Reference
-  check*): speak (🎤) or type the call as it went; each recording, or **Sort
-  into the boxes**, has the company's AI move every part, in the speaker's
+- **Call notes** (top of the *Screening call* and *Reference check*): speak
+  (🎤) or type the call as it went, in any order; each recording, or **✦ Sort**,
+  has the company's AI move every part, in the speaker's
   words, to the box it answers: the call's items (RFL, the push factor; LF,
   the pull factor; the reference questions), and on a screening call the
   current and expected salary (into the salary fields) and the notice period
@@ -1790,20 +1790,20 @@ sourcers, hiring managers): speak instead of typing.
   sorted* (`call_notes`), within the company's limits.
 - **The email window**: a 🎤 beside *Message*; the words go in at the cursor.
 - **Record the call, both sides** (1.66.0, in the same call box): for a call on
-  this computer (WhatsApp, Teams, Zoom, Google Meet). **Start recording** asks
-  what to share: a call in a browser tab, that tab with *Also share tab
-  audio*; a desktop app on Windows, the *Entire screen* with *Share system
-  audio*. The call's sound and the microphone are mixed (never played back)
+  this computer (WhatsApp, Teams, Zoom, Google Meet). **● Record call** asks
+  what to share (the ⓘ beside it says so): a call in a browser tab, that tab
+  with *Also share tab audio*; a desktop app on Windows, the *Entire screen*
+  with *Share system audio*. The call's sound and the microphone are mixed (never played back)
   and sent a minute at a time; each minute is written into the box in the
-  call's order (a minute read early waits for the one before). **End and
-  sort** (or the browser's *Stop sharing*) writes in the last minute, then the
+  call's order (a minute read early waits for the one before). **End** in the
+  red *Recording* bar (or the browser's *Stop sharing*) writes in the last minute, then the
   whole call leaves the box and is sorted into **short notes per section**
   (no greetings, small talk or the recruiter's questions); amounts said in
   words ("eight thousand two hundred", "eight to nine k", "lapan ribu",
   "八千五") are hidden from the AI like figures. The call is kept, folded
   above Save, as **Full call · N min**: saved with the call as its own
   **sensitive note** (kind *transcript*, up to 100,000 characters) unless
-  *Keep the full call with this note* is unticked; only roles that see both
+  *Keep the full call* is unticked; only roles that see both
   sensitive notes and salaries can keep or open one (the database enforces
   it), and it is never sent to the AI again. Save waits until the call has
   ended and been sorted; leaving the page, or going to another page of
@@ -1825,6 +1825,15 @@ sourcers, hiring managers): speak instead of typing.
   At most 10 minutes (10 MB) a recording. Chrome, Edge, Firefox and Safari
   record; a page served over plain http (other than localhost) cannot use the
   microphone.
+- **When the microphone cannot be used** (1.66.1) the message says why, from
+  the browser's answer: *no microphone was found* (a laptop's own may be
+  switched off in Windows' Sound settings or by its mic key); *Windows* or
+  *your Mac is blocking* it (the privacy setting to change); *another app* is
+  using it; or it is *blocked for this site* (the icon left of the address,
+  Microphone: Allow). A site may not ask again once blocked, so HyPlug watches
+  for it being allowed and clears the message: the next 🎤 or Record call
+  works without reloading. HyPlug asks for the computer's default microphone,
+  so with nothing plugged in it uses the laptop's own.
 
 ✅ **Reference check** (candidate page: *Reference check*): the questions set
 in **Settings > Reference check** (referee, how they worked together, role,

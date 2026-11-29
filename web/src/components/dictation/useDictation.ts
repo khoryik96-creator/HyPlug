@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../../api/client";
 import { uploadDictation } from "../../api/files";
+import { MIC_BLOCKED, micProblem, whenMicAllowed } from "./micProblem";
 
 export type DictationLanguage = Schemas["DictationLanguage"];
 export type DictationState = "idle" | "starting" | "recording" | "reading";
@@ -77,6 +78,10 @@ export function useDictation(onText: (text: string) => void) {
       if (r && r.state !== "inactive") r.stop();
     };
   }, []);
+  // Blocked for this site: the browser may not ask again, so the message goes
+  // as soon as the person allows it (the next press of the mic works).
+  useEffect(() => (error === MIC_BLOCKED ? whenMicAllowed(() => { setError(null); }) : undefined), [error]);
+
   useEffect(() => {
     if (state !== "recording") return undefined;
     const started = Date.now();
@@ -108,9 +113,9 @@ export function useDictation(onText: (text: string) => void) {
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch {
+    } catch (e) {
       setState("idle");
-      setError("The microphone is not allowed: allow it for this site in the browser, then try again.");
+      setError(micProblem(e));
       return;
     }
     const type = recorderType();

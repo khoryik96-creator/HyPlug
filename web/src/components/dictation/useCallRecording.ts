@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { uploadDictation } from "../../api/files";
 import { guardLeaving } from "../../leaveGuard";
+import { MIC_BLOCKED, micProblem, whenMicAllowed } from "./micProblem";
 import { readText, recorderType, savedLanguage } from "./useDictation";
 
 export type CallRecordingState = "idle" | "starting" | "recording" | "finishing";
@@ -186,8 +187,8 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     let mic: MediaStream;
     try {
       mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-    } catch {
-      fail("The microphone is not allowed: allow it for this site in the browser, then try again.", display);
+    } catch (e) {
+      fail(micProblem(e), display);
       return;
     }
     if (gone.current) { stopAll(display, mic); void audio.close(); return; }
@@ -214,6 +215,8 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     }, 500);
     return () => { clearInterval(tick); };
   }, [state]); // eslint-disable-line react-hooks/exhaustive-deps -- end reads refs only
+
+  useEffect(() => (error === MIC_BLOCKED ? whenMicAllowed(() => { setError(null); }) : undefined), [error]);
 
   // Leaving the page (or another page of HyPlug) would lose the call, until
   // its last minute is written in: asked first.

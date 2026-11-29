@@ -1,9 +1,9 @@
-// Recording a call, both sides: how to share the call's sound and the Start
-// button (before), the red bar with End and sort (during), and the whole call
-// kept as a sensitive note beside the sorted boxes (after).
-import { useEffect, useState } from "react";
+// Recording a call, both sides: the Record call button, with how to share the
+// call's sound behind (i) (before), the red bar with End (during), and the
+// whole call kept as a sensitive note beside the sorted boxes (after).
+import { useEffect, useId, useState } from "react";
 
-import { LockIcon, RecordIcon, StopIcon, WaveIcon } from "../ActionIcons";
+import { InfoIcon, LockIcon, RecordIcon, StopIcon } from "../ActionIcons";
 import type { CallRecordingState } from "./useCallRecording";
 
 /** How long the last minutes may take before Stop waiting is offered (a minute is read in under one, usually). */
@@ -15,20 +15,27 @@ export type KeptCall = { text: string; seconds: number; keep: boolean };
 export const clock = (s: number) => `${String(Math.floor(s / 60))}:${String(s % 60).padStart(2, "0")}`;
 export const minutesOf = (seconds: number) => Math.max(1, Math.round(seconds / 60));
 
-export function RecordCallPanel({ onStart, starting }: { onStart: () => void; starting: boolean }) {
+/** Record call, and (i) for how to share the call's sound (both sides are recorded). */
+export function RecordCallButton({ onStart, starting }: { onStart: () => void; starting: boolean }) {
+  const [how, setHow] = useState(false);
+  const tip = useId();
   return (
-    <div className="record-call">
-      <p className="record-call-title"><WaveIcon /> <strong>Record the call (both sides)</strong></p>
-      <p className="small">For calls on this computer (in Chrome or Edge): WhatsApp, Teams, Zoom or Google Meet. When you start, pick what to share:</p>
-      <ul className="small">
-        <li>Google Meet, or any call in a browser tab: <b>that tab</b>, with <b>Also share tab audio</b></li>
-        <li>WhatsApp, Teams or Zoom apps (Windows): <b>Entire screen</b>, with <b>Share system audio</b></li>
-      </ul>
-      <button type="button" className="primary record-call-start" disabled={starting} onClick={onStart}>
-        <RecordIcon /> {starting ? "Starting…" : "Start recording"}
-      </button>
-      <span className="muted small">Read on our own server; the sound is deleted once written.</span>
-    </div>
+    <>
+      <span className="record-call">
+        <button type="button" className="record-call-start" disabled={starting} onClick={onStart}
+          title="Records both sides of a call on this computer">
+          <RecordIcon /> {starting ? "Starting…" : "Record call"}
+        </button>
+        <button type="button" className="link record-call-how" aria-label="How to share the call" aria-expanded={how}
+          aria-controls={tip} onClick={() => { setHow(!how); }}><InfoIcon /></button>
+      </span>
+      {how && ( // under the whole row
+        <span id={tip} className="record-call-tip small">
+          Share the call’s <b>tab</b> with <b>Also share tab audio</b>, or for the WhatsApp, Teams or Zoom app
+          the <b>Entire screen</b> with <b>Share system audio</b>.
+        </span>
+      )}
+    </>
   );
 }
 
@@ -46,14 +53,15 @@ export function RecordingBar({ state, seconds, waiting, lost, onEnd, onStopWaiti
     <div className="recording-bar" role="status">
       <span className="recording-dot" aria-hidden="true" />
       <span className="recording-what">
-        <strong>{finishing ? "Writing in the last minute…" : `Recording both sides · ${clock(seconds)}`}</strong>
-        <span className="small">
-          {finishing ? "Then it is sorted into the boxes below." : "Your mic + the shared call · written in every minute"}
-          {waiting > 1 && !finishing ? ` · ${String(waiting)} minutes waiting to be written` : ""}
-          {lost > 0 ? ` · ${String(lost)} minute${lost === 1 ? "" : "s"} could not be written` : ""}
-        </span>
+        <strong>{finishing ? "Finishing…" : `Recording · ${clock(seconds)}`}</strong>
+        {(lost > 0 || (waiting > 1 && !finishing)) && (
+          <span className="small">
+            {[waiting > 1 && !finishing && `${String(waiting)} min waiting`,
+              lost > 0 && `${String(lost)} min could not be written`].filter(Boolean).join(" · ")}
+          </span>
+        )}
       </span>
-      {!finishing && <button type="button" className="recording-end" onClick={onEnd}><StopIcon /> End and sort</button>}
+      {!finishing && <button type="button" className="recording-end" title="End the call and sort it into the boxes" onClick={onEnd}><StopIcon /> End</button>}
       {finishing && slow && (
         <button type="button" className="recording-end" onClick={onStopWaiting} title="The minutes not written in yet are left out">
           Stop waiting
@@ -67,19 +75,16 @@ export function RecordingBar({ state, seconds, waiting, lost, onEnd, onStopWaiti
 export function KeptCallBox({ call, onCall, canKeep }: { call: KeptCall; onCall: (c: KeptCall) => void; canKeep: boolean }) {
   return (
     <details className="kept-call full" open>
-      <summary>
-        <LockIcon /> Full call · {minutesOf(call.seconds)} min <span className="muted small">sensitive note</span>
+      <summary title="A sensitive note: only roles that see sensitive notes and salaries can open it">
+        <LockIcon /> Full call · {minutesOf(call.seconds)} min
       </summary>
       <p className="kept-call-text">{call.text}</p>
       {canKeep ? (
-        <>
-          <label className="row">
-            <input type="checkbox" checked={call.keep} onChange={(e) => { onCall({ ...call, keep: e.target.checked }); }} />
-            {" "}Keep the full call with this note
-          </label>
-          <p className="muted small">Saved as a sensitive note: only roles that see sensitive notes and salaries can open it. It is not sent to the AI again.</p>
-        </>
-      ) : <p className="muted small">Not kept: your role cannot save sensitive notes with salaries in them. The sorted boxes are saved.</p>}
+        <label className="row" title="Saved as a sensitive note: only roles that see sensitive notes and salaries can open it">
+          <input type="checkbox" checked={call.keep} onChange={(e) => { onCall({ ...call, keep: e.target.checked }); }} />
+          {" "}Keep the full call
+        </label>
+      ) : <p className="muted small">Not kept: your role cannot save sensitive notes.</p>}
     </details>
   );
 }
