@@ -29,7 +29,7 @@ type Service struct {
 // was taken from when there is one (transcript: its own sensitive note).
 func (s *Service) Create(ctx context.Context, p authz.Principal, in Draft, transcript string) (Note, error) {
 	transcript = strings.TrimSpace(transcript)
-	if transcript != "" && !p.Can(api.PermissionNotesSensitiveRead) {
+	if transcript != "" && !MayKeepCall(p) {
 		return Note{}, NoTranscript()
 	}
 	var out Note
@@ -44,10 +44,16 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, in Draft, trans
 	return out, err
 }
 
-// NoTranscript is the answer to someone who may not keep a whole call: it is
-// a sensitive note.
+// MayKeepCall reports whether p may keep (and read) a whole call: a
+// sensitive note with the salary talk in it.
+func MayKeepCall(p authz.Principal) bool {
+	return p.Can(api.PermissionNotesSensitiveRead) && p.Can(api.PermissionCandidatesCompensationRead)
+}
+
+// NoTranscript is the answer to someone who may not keep a whole call.
 func NoTranscript() error {
-	return apperr.New(api.ErrorCodeFORBIDDEN, "Your role may not keep the whole call: it is a sensitive note (it needs notes.sensitive:read).")
+	return apperr.New(api.ErrorCodeFORBIDDEN,
+		"Your role may not keep the whole call: it is a sensitive note with the salary talk in it (it needs notes.sensitive:read and candidates.compensation:read).")
 }
 
 // createIn writes a note in the caller's transaction.
@@ -55,6 +61,9 @@ func (s *Service) createIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in
 	d, errs := Normalize(in, p.Can(api.PermissionNotesSensitiveRead))
 	if err := errs.Err(); err != nil {
 		return Note{}, err
+	}
+	if d.Kind == KindTranscript && !MayKeepCall(p) {
+		return Note{}, NoTranscript()
 	}
 	if err := s.requireSubject(ctx, tx, d.SubjectType, d.SubjectID); err != nil {
 		return Note{}, err

@@ -107,9 +107,9 @@ func (s *Service) RecordScreening(ctx context.Context, p authz.Principal, id str
 		return ScreeningResult{}, apperr.New(api.ErrorCodeFORBIDDEN, "Your role may not change salary details.")
 	case (notes != "" || transcript != "") && !p.Can(api.PermissionNotesCreate):
 		return ScreeningResult{}, apperr.New(api.ErrorCodeFORBIDDEN, "Your role may not write notes.")
-	case transcript != "" && !p.Can(api.PermissionNotesSensitiveRead):
+	case transcript != "" && !(p.Can(api.PermissionNotesSensitiveRead) && p.Can(api.PermissionCandidatesCompensationRead)):
 		return ScreeningResult{}, apperr.New(api.ErrorCodeFORBIDDEN,
-			"Your role may not keep the whole call: it is a sensitive note (it needs notes.sensitive:read).")
+			"Your role may not keep the whole call: it is a sensitive note with the salary talk in it (it needs notes.sensitive:read and candidates.compensation:read).")
 	}
 	if in.Salary != nil {
 		if err := ValidateCompensation(in.Salary.Current, in.Salary.Expected).Err(); err != nil {

@@ -39,6 +39,6 @@ func TestAWholeCallIsAlwaysSensitiveAndMayBeLonger(t *testing.T) {
 	assert.Error(t, errs.Err(), "only roles that see sensitive notes may keep one")
 	_, errs = Normalize(Draft{Kind: "screening", Body: long}, true)
 	assert.Error(t, errs.Err(), "other notes stay at 10,000 characters")
-	_, errs = Normalize(Draft{Kind: KindTranscript, Body: strings.Repeat("中", 100001)}, true)
+	_, errs = Normalize(Draft{Kind: KindTranscript, Body: strings.Repeat("中", 100201)}, true)
 	assert.Error(t, errs.Err(), "counted in characters, not bytes")
 }

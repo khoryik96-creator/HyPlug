@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
 
@@ -159,4 +160,78 @@ func TestAReferenceCheckKeepsItsWholeCallOrNothing(t *testing.T) {
 	require.Len(t, notes, 2)
 	kinds := []api.NoteKind{notes[0].Kind, notes[1].Kind}
 	assert.ElementsMatch(t, []api.NoteKind{api.NoteKindReference, api.NoteKindTranscript}, kinds)
+}
+
+// A kept call holds the salary talk: a role with sensitive notes but not
+// salaries neither keeps one nor sees one kept, and the database holds it so.
+func TestAKeptCallNeedsTheSalaryPermissionToo(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter, api.RoleAdmin)
+	owner, recruiter, admin := tenant.Users[api.RoleOwner], tenant.Users[api.RoleRecruiter], tenant.Users[api.RoleAdmin]
+	c := a.createCandidate(admin.Token, map[string]any{"firstName": "Nurul"})
+	res := a.request(http.MethodPost, "/v1/notes", admin.Token, map[string]any{
+		"subjectType": "candidate", "subjectId": c.Id, "kind": "screening", "body": "RFL: no growth", "transcript": "I'm on 8,200 basic.",
+	})
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+
+	noSalaries := a.namedRole(owner.Token, "Recruiter without salaries", "recruiter",
+		withoutPerms(authz.PermissionsForRole(api.RoleRecruiter), api.PermissionCandidatesCompensationRead))
+	moved := a.request(http.MethodPatch, "/v1/team/"+recruiter.ID, owner.Token, map[string]any{"namedRoleId": noSalaries.Id})
+	require.Equal(t, http.StatusOK, moved.Status, "%s", moved.Body)
+	require.Contains(t, a.me(recruiter.Token).Permissions, api.PermissionNotesSensitiveRead)
+
+	seen := a.notesFor(recruiter.Token, c.Id)
+	require.Len(t, seen.Items, 1, "the kept call is not shown")
+	assert.Equal(t, api.NoteKindScreening, seen.Items[0].Kind)
+	assert.Equal(t, 1, seen.HiddenSensitive, "and is counted as hidden")
+
+	refused := a.request(http.MethodPost, "/v1/notes", recruiter.Token, map[string]any{
+		"subjectType": "candidate", "subjectId": c.Id, "kind": "reference", "body": "Would rehire", "transcript": "Expecting 9,500.",
+	})
+	require.Equal(t, http.StatusForbidden, refused.Status, "%s", refused.Body)
+	direct := a.request(http.MethodPost, "/v1/notes", recruiter.Token, map[string]any{
+		"subjectType": "candidate", "subjectId": c.Id, "kind": "transcript", "body": "Expecting 9,500.",
+	})
+	require.Equal(t, http.StatusForbidden, direct.Status, "%s", direct.Body)
+	screened := a.request(http.MethodPost, "/v1/candidates/"+c.Id+"/screening-calls", recruiter.Token,
+		map[string]any{"version": c.Version, "notes": "Spoke again", "transcript": "Expecting 9,500."})
+	require.Equal(t, http.StatusForbidden, screened.Status, "%s", screened.Body)
+	assert.Len(t, a.notesFor(admin.Token, c.Id).Items, 2, "nothing more was saved")
+}
+
+// A call logged for a colleague keeps its whole 100,000 characters: the line
+// saying who made the call and when does not push it over.
+func TestAWholeCallAtItsLimitIsKeptWithWhoMadeIt(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleAdmin)
+	recruiter, colleague := tenant.Users[api.RoleRecruiter], tenant.Users[api.RoleAdmin]
+	c := a.createCandidate(recruiter.Token, map[string]any{"firstName": "Nurul"})
+	whole := strings.Repeat("a", 100000)
+	res := a.request(http.MethodPost, "/v1/candidates/"+c.Id+"/screening-calls", recruiter.Token,
+		map[string]any{"version": c.Version, "transcript": whole, "calledBy": colleague.ID})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	var kept api.Note
+	for _, n := range a.notesFor(recruiter.Token, c.Id).Items {
+		if n.Kind == api.NoteKindTranscript {
+			kept = n
+		}
+	}
+	assert.True(t, strings.HasPrefix(kept.Body, "Call on "), "says who made the call")
+	assert.True(t, strings.HasSuffix(kept.Body, whole))
+}
+
+// A recorded call cannot be sorted in parts, so it may hide more numbers
+// than a person's own notes.
+func TestARecordedCallMayHideMoreNumbers(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, matchingOn)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	text := strings.Repeat("Call me at 012 345 6789. ", 200) // 600 numbers
+	notes := a.request(http.MethodPost, "/v1/dictations/sorts", token, map[string]any{"text": text, "sections": callSections})
+	require.Equal(t, http.StatusBadRequest, notes.Status, "%s", notes.Body)
+	asCall := a.request(http.MethodPost, "/v1/dictations/sorts", token, map[string]any{"text": text, "sections": callSections, "kind": "call"})
+	require.Equal(t, http.StatusAccepted, asCall.Status, "%s", asCall.Body)
 }

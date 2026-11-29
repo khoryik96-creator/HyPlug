@@ -23,8 +23,10 @@ const Feature = "call_notes"
 
 const sortGaveUp = "The notes could not be sorted: they stay as spoken."
 
-// maxAmounts is the most numbers one sort hides from the AI (and keeps until answered).
-const maxAmounts = 500
+// maxAmounts is the most numbers one sort hides from the AI (and keeps until
+// answered): a recorded call cannot be sorted in parts, so it may hide more
+// (the placeholders go to ⟨999⟩).
+var maxAmounts = map[string]int{"notes": 500, "call": 999}
 
 // The longest text sorted at once, in characters: a person's own notes are
 // short; a recorded call is both sides of it (an hour is about 60,000).
@@ -61,8 +63,12 @@ func (s *Service) Sort(ctx context.Context, p authz.Principal, text string, sect
 			return err
 		}
 		masked, amounts := Mask(text)
-		if len(amounts) > maxAmounts {
-			return apperr.Validation(apperr.FieldErrors{{Field: "text", Message: "has too many numbers to sort at once: sort it in parts"}})
+		if len(amounts) > maxAmounts[kind] {
+			why := "has too many numbers to sort at once: sort it in parts"
+			if kind == string(api.DictationNotesKindCall) {
+				why = "has too many numbers to sort (more than 999): fill the boxes from the full call"
+			}
+			return apperr.Validation(apperr.FieldErrors{{Field: "text", Message: why}})
 		}
 		asked, err := json.Marshal(sections)
 		if err != nil {

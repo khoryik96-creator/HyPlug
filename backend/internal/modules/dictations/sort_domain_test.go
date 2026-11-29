@@ -83,3 +83,21 @@ func TestARecordedCallsShortNotesMayLeaveNumbersOut(t *testing.T) {
 	_, problem = Restore(asked, []SortedText{{"es", "expects ⟨3⟩k"}}, "", amounts, false)
 	assert.Equal(t, lost, problem, "a number the call did not have is never used")
 }
+
+func TestASalaryRangeOrDecimalSaidInWordsIsHiddenWhole(t *testing.T) {
+	for in, want := range map[string][]string{
+		"expecting eight to nine thousand":       {"eight to nine thousand"},
+		"eight or nine k, now eight point two k": {"eight or nine k", "eight point two k"},
+		"lapan hingga sembilan ribu":             {"lapan hingga sembilan ribu"},
+	} {
+		masked, amounts := Mask(in)
+		assert.Equal(t, want, amounts, in)
+		for _, word := range []string{"eight", "lapan"} {
+			assert.NotContains(t, masked, word, "no part of the amount reaches the AI")
+		}
+	}
+	for _, kept := range []string{"one to one, at this point", "two or three months"} {
+		masked, _ := Mask(kept)
+		assert.Equal(t, kept, masked, "not amounts: stay to read")
+	}
+}

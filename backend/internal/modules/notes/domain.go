@@ -34,13 +34,15 @@ type Draft struct {
 }
 
 // KindTranscript is a whole call as recorded (both sides), kept beside the
-// call's own note: always sensitive (salary talk is in it), and longer.
+// call's own note: always sensitive, and only for roles that see salaries
+// (the salary talk is in it); and longer.
 const KindTranscript = "transcript"
 
-// MaxBody is the longest a note of a kind may be, in characters.
+// MaxBody is the longest a note of a kind may be, in characters: a call's
+// 100,000 and room for the line saying who made it and when.
 func MaxBody(kind string) int {
 	if kind == KindTranscript {
-		return 100000 // about an hour and a half of talk
+		return 100200
 	}
 	return 10000
 }

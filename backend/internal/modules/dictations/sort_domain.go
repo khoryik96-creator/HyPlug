@@ -12,16 +12,22 @@ import (
 // A currency or "k" next to it stays, so the AI still sees which is a salary.
 // An amount said in words ("eight thousand two hundred", "lapan ribu",
 // "八千五") is hidden too: a run of number words with a hundred, thousand,
-// million (or k, grand) in it. Small ones ("two months") stay, to read.
+// million (or k, grand) in it, a range or a decimal included ("eight to nine
+// thousand", "eight point two k"). Small ones ("two months") stay, to read.
 var number = regexp.MustCompile(`\d[\d,.]*\d|\d|` +
-	`(?i:\b(?:` + numberWord + `)(?:(?:\s+and\s+|\s+dan\s+|\s*-\s*|\s+)(?:` + numberWord + `))*\b)|` +
+	`(?i:\b(?:` + numberWord + `)(?:(?:` + joiner + `)(?:` + numberWord + `))*\b)|` +
 	`[零〇一二两三四五六七八九十点半]*[一二两三四五六七八九十][零〇一二两三四五六七八九十点半]*[百千万萬亿億][零〇一二两三四五六七八九十百千万萬亿億点半]*`)
 
-// numberWord is one number word, English or Malay (longest first).
+// joiner joins number words into one amount: "and", a range ("to", "or",
+// "hingga", "sampai", "atau", "ke"), a dash, or a space.
+const joiner = `\s+(?:and|to|or|dan|hingga|sampai|atau|ke)\s+|\s*-\s*|\s+`
+
+// numberWord is one number word, English or Malay (longest first), with the
+// decimal point said ("point", "perpuluhan", "koma").
 const numberWord = `seventeen|thirteen|fourteen|eighteen|nineteen|fifteen|sixteen|thousand|hundred|million|billion|` +
 	`seventy|twenty|thirty|eleven|twelve|eighty|ninety|forty|fifty|sixty|three|seven|eight|grand|` +
-	`quarter|a\s+half|half|zero|four|five|nine|one|two|six|ten|k|` +
-	`sembilan|setengah|sepuluh|sebelas|seratus|seribu|sejuta|kosong|empat|tujuh|lapan|belas|puluh|` +
+	`quarter|a\s+half|half|point|zero|four|five|nine|one|two|six|ten|k|` +
+	`perpuluhan|sembilan|setengah|sepuluh|sebelas|seratus|seribu|sejuta|kosong|empat|tujuh|lapan|belas|puluh|koma|` +
 	`ratus|ribu|juta|satu|tiga|enam|lima|dua`
 
 // scaleWord says a run of number words is an amount (worth hiding).
