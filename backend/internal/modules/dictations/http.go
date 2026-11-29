@@ -87,7 +87,11 @@ func (h *HTTP) SortDictatedNotes(ctx context.Context, r api.SortDictatedNotesReq
 	for i, s := range r.Body.Sections {
 		sections[i] = Section{Key: s.Key, Label: strings.TrimSpace(s.Label)}
 	}
-	out, err := h.svc.Sort(ctx, authz.MustFromContext(ctx), r.Body.Text, sections)
+	kind := ""
+	if r.Body.Kind != nil {
+		kind = string(*r.Body.Kind)
+	}
+	out, err := h.svc.Sort(ctx, authz.MustFromContext(ctx), r.Body.Text, sections, kind)
 	if err != nil {
 		return nil, err
 	}

@@ -3,7 +3,9 @@ package dictations
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
@@ -24,10 +26,22 @@ const sortGaveUp = "The notes could not be sorted: they stay as spoken."
 // maxAmounts is the most numbers one sort hides from the AI (and keeps until answered).
 const maxAmounts = 500
 
+// The longest text sorted at once, in characters: a person's own notes are
+// short; a recorded call is both sides of it (an hour is about 60,000).
+const (
+	maxNotes = 20000
+	maxCall  = 100000
+)
+
 // Sort asks the AI to sort a call's notes into its sections, numbers hidden.
-func (s *Service) Sort(ctx context.Context, p authz.Principal, text string, sections []Section) (api.DictationSort, error) {
+// kind is notes (the person's own, kept in their words) or call (a recorded
+// call, both sides: short notes per section).
+func (s *Service) Sort(ctx context.Context, p authz.Principal, text string, sections []Section, kind string) (api.DictationSort, error) {
 	text = strings.TrimSpace(text)
-	if bad := sortProblems(text, sections); bad.Err() != nil {
+	if kind == "" {
+		kind = string(api.DictationNotesKindNotes)
+	}
+	if bad := sortProblems(text, sections, kind); bad.Err() != nil {
 		return api.DictationSort{}, bad.Err()
 	}
 	if s.ai == nil {
@@ -54,11 +68,12 @@ func (s *Service) Sort(ctx context.Context, p authz.Principal, text string, sect
 		if err != nil {
 			return err
 		}
-		id, err := q.InsertSort(ctx, store.InsertSortParams{Sections: asked, Amounts: append([]string{}, amounts...)})
+		id, err := q.InsertSort(ctx, store.InsertSortParams{Sections: asked, Amounts: append([]string{}, amounts...), Kind: kind})
 		if err != nil {
 			return err
 		}
-		job := api.DictationSortJob{SortId: id, Text: masked, Ai: access}
+		jobKind := api.DictationNotesKind(kind)
+		job := api.DictationSortJob{SortId: id, Text: masked, Ai: access, Kind: &jobKind}
 		for _, sec := range sections {
 			job.Sections = append(job.Sections, api.DictationSection{Key: sec.Key, Label: sec.Label})
 		}
@@ -68,9 +83,9 @@ func (s *Service) Sort(ctx context.Context, p authz.Principal, text string, sect
 		out = api.DictationSort{Id: id, Status: api.DictationSortStatusSorting, Sections: []api.DictationSortedText{}}
 		out.Other.SetNull()
 		out.Error.SetNull()
-		// Who asked and how many sections; never the notes.
+		// Who asked, what and how many sections; never the notes.
 		return audit.Record(ctx, tx, audit.Entry{Action: "dictation.sort_asked", EntityType: "dictation_sort", EntityID: id,
-			Changes: map[string]any{"sections": len(sections)}})
+			Changes: map[string]any{"sections": len(sections), "kind": kind}})
 	})
 	return out, err
 }
@@ -80,10 +95,19 @@ func aiOff() error {
 		"Sorting the notes needs the AI, which is off or has used its limit: your notes stay as spoken.")
 }
 
-func sortProblems(text string, sections []Section) apperr.FieldErrors {
+func sortProblems(text string, sections []Section, kind string) apperr.FieldErrors {
 	var bad apperr.FieldErrors
-	if text == "" {
+	longest := maxNotes
+	if kind == string(api.DictationNotesKindCall) {
+		longest = maxCall
+	}
+	switch n := utf8.RuneCountInString(text); {
+	case kind != string(api.DictationNotesKindNotes) && kind != string(api.DictationNotesKindCall):
+		bad.Add("kind", "is notes or call")
+	case n == 0:
 		bad.Add("text", "is required")
+	case n > longest:
+		bad.Add("text", fmt.Sprintf("is too long to sort at once (at most %d characters): sort it in parts", longest))
 	}
 	seen := map[string]bool{}
 	for _, s := range sections {
@@ -175,7 +199,7 @@ func (s *Service) saveSorted(ctx context.Context, tx pgx.Tx, job jobqueue.Job) e
 		if v := gotString(in.Other); v != nil {
 			other = *v
 		}
-		sorted, problem := Restore(asked, got, other, row.Amounts)
+		sorted, problem := Restore(asked, got, other, row.Amounts, row.Kind != string(api.DictationNotesKindCall))
 		if problem != "" {
 			why = &problem
 		} else {

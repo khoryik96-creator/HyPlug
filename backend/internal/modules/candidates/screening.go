@@ -42,23 +42,25 @@ type SalaryInput struct {
 // work authorization and notice period; Source is set only when the
 // candidate has none.
 type Screening struct {
-	Version   int
-	Notes     string
-	Sensitive bool
-	Patch     ProfilePatch
-	Source    *string
-	Salary    *SalaryInput
-	CalledOn  *time.Time // nil: today
-	CalledBy  *string    // nil: whoever records it
+	Version    int
+	Notes      string
+	Sensitive  bool
+	Transcript string // the whole call as recorded: its own sensitive note
+	Patch      ProfilePatch
+	Source     *string
+	Salary     *SalaryInput
+	CalledOn   *time.Time // nil: today
+	CalledBy   *string    // nil: whoever records it
 }
 
 // ScreeningResult is the candidate after the call.
 type ScreeningResult struct {
-	View          View
-	NoteID        *string
-	SourceKept    bool
-	SalaryApplied bool // false when a later call already set the salary
-	Call          ScreeningCall
+	View             View
+	NoteID           *string
+	TranscriptNoteID *string
+	SourceKept       bool
+	SalaryApplied    bool // false when a later call already set the salary
+	Call             ScreeningCall
 }
 
 // ScreeningCall is one screening call kept on a candidate.
@@ -99,12 +101,15 @@ func (s *Service) today() time.Time { return DayIn(time.Now(), s.zone) }
 // RecordScreening saves a screening call in one transaction: the profile
 // fields asked, the salary, and the notes.
 func (s *Service) RecordScreening(ctx context.Context, p authz.Principal, id string, in Screening) (ScreeningResult, error) {
-	notes := strings.TrimSpace(in.Notes)
+	notes, transcript := strings.TrimSpace(in.Notes), strings.TrimSpace(in.Transcript)
 	switch {
 	case in.Salary != nil && !p.Can(api.PermissionCandidatesCompensationUpdate):
 		return ScreeningResult{}, apperr.New(api.ErrorCodeFORBIDDEN, "Your role may not change salary details.")
-	case notes != "" && !p.Can(api.PermissionNotesCreate):
+	case (notes != "" || transcript != "") && !p.Can(api.PermissionNotesCreate):
 		return ScreeningResult{}, apperr.New(api.ErrorCodeFORBIDDEN, "Your role may not write notes.")
+	case transcript != "" && !p.Can(api.PermissionNotesSensitiveRead):
+		return ScreeningResult{}, apperr.New(api.ErrorCodeFORBIDDEN,
+			"Your role may not keep the whole call: it is a sensitive note (it needs notes.sensitive:read).")
 	}
 	if in.Salary != nil {
 		if err := ValidateCompensation(in.Salary.Current, in.Salary.Expected).Err(); err != nil {
@@ -168,20 +173,27 @@ func (s *Service) RecordScreening(ctx context.Context, p authz.Principal, id str
 				view.Compensation = &comp
 			}
 		}
+		if (notes != "" || transcript != "") && s.notes == nil {
+			return apperr.New(api.ErrorCodeINTERNAL, "notes are not available")
+		}
+		header := ""
+		if calledBy != p.UserID || !calledOn.Equal(s.today()) {
+			// Who made the call and when, when that is not the note's own author and day.
+			header = "Call on " + calledOn.Format("2 Jan 2006") + " by " + byName + "\n\n"
+		}
 		if notes != "" {
-			if s.notes == nil {
-				return apperr.New(api.ErrorCodeINTERNAL, "notes are not available")
-			}
-			body := notes
-			if calledBy != p.UserID || !calledOn.Equal(s.today()) {
-				// Who made the call and when, when that is not the note's own author and day.
-				body = "Call on " + calledOn.Format("2 Jan 2006") + " by " + byName + "\n\n" + notes
-			}
-			noteID, err := s.notes.AddNote(ctx, tx, p, "candidate", id, "screening", body, in.Sensitive)
+			noteID, err := s.notes.AddNote(ctx, tx, p, "candidate", id, "screening", header+notes, in.Sensitive)
 			if err != nil {
 				return err
 			}
 			out.NoteID = &noteID
+		}
+		if transcript != "" { // the whole call, beside its notes (sensitive: salary talk is in it)
+			noteID, err := s.notes.AddNote(ctx, tx, p, "candidate", id, "transcript", header+transcript, true)
+			if err != nil {
+				return err
+			}
+			out.TranscriptNoteID = &noteID
 		}
 		out.View = view
 		if !out.SalaryApplied { // the salary it sends back is not what they just typed in
@@ -203,7 +215,7 @@ func (s *Service) RecordScreening(ctx context.Context, p authz.Principal, id str
 		return audit.Record(ctx, tx, audit.Entry{
 			Action: "candidate.screened", EntityType: "candidate", EntityID: id,
 			Changes: map[string]any{"salary": out.SalaryApplied, "salarySentButOlder": in.Salary != nil && !out.SalaryApplied,
-				"note": out.NoteID != nil, "calledOn": calledOn.Format(time.DateOnly), "calledBy": calledBy},
+				"note": out.NoteID != nil, "transcript": out.TranscriptNoteID != nil, "calledOn": calledOn.Format(time.DateOnly), "calledBy": calledBy},
 		})
 	})
 	return out, err
@@ -279,7 +291,7 @@ func callToAPI(c ScreeningCall) api.ScreeningCallSummary {
 func (h *HTTP) RecordScreeningCall(ctx context.Context, req api.RecordScreeningCallRequestObject) (api.RecordScreeningCallResponseObject, error) {
 	b := req.Body
 	in := Screening{
-		Version: b.Version, Notes: deref(b.Notes), Sensitive: deref(b.Sensitive), Source: b.Source, CalledBy: b.CalledBy,
+		Version: b.Version, Notes: deref(b.Notes), Sensitive: deref(b.Sensitive), Transcript: deref(b.Transcript), Source: b.Source, CalledBy: b.CalledBy,
 		Patch: ProfilePatch{
 			IndustrySelections: choicesFromAPI(b.IndustrySelections),
 			Nationality:        change(b.Nationality, identity[string]),
@@ -300,6 +312,7 @@ func (h *HTTP) RecordScreeningCall(ctx context.Context, req api.RecordScreeningC
 		return nil, err
 	}
 	out := api.RecordScreeningCall200JSONResponse{Candidate: candidateToAPI(res.View), SourceKept: res.SourceKept, NoteId: orNull(res.NoteID),
-		SalaryApplied: res.SalaryApplied, Call: callToAPI(res.Call)}
+		TranscriptNoteId: orNull(res.TranscriptNoteID),
+		SalaryApplied:    res.SalaryApplied, Call: callToAPI(res.Call)}
 	return out, nil
 }

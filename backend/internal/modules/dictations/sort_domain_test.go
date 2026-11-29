@@ -15,7 +15,7 @@ func TestNumbersNeverReachTheAIAndComeBack(t *testing.T) {
 	sorted, problem := Restore(asked, []SortedText{
 		{"current_salary", "Current RM ⟨1⟩ plus ⟨2⟩ months bonus"}, {"expected_salary", "expects ⟨3⟩k"},
 		{"np", "notice <4> month"}, {"made_up", "ignored"},
-	}, "left in ⟨5⟩.", amounts)
+	}, "left in ⟨5⟩.", amounts, true)
 	assert.Empty(t, problem)
 	assert.Equal(t, []SortedText{
 		{"current_salary", "Current RM 8,500 plus 2 months bonus"}, {"expected_salary", "expects 9.5k"}, {"np", "notice 1 month"},
@@ -26,9 +26,9 @@ func TestNumbersNeverReachTheAIAndComeBack(t *testing.T) {
 func TestASortThatLosesOrInventsANumberIsNotUsed(t *testing.T) {
 	_, amounts := Mask("expects 9k, notice 1 month")
 	asked := []Section{{"es", "ES"}}
-	_, problem := Restore(asked, []SortedText{{"es", "expects ⟨1⟩k"}}, "", amounts)
+	_, problem := Restore(asked, []SortedText{{"es", "expects ⟨1⟩k"}}, "", amounts, true)
 	assert.Equal(t, lost, problem, "the notice period's number went missing")
-	_, problem = Restore(asked, []SortedText{{"es", "expects ⟨1⟩k ⟨3⟩"}}, "notice ⟨2⟩ month", amounts)
+	_, problem = Restore(asked, []SortedText{{"es", "expects ⟨1⟩k ⟨3⟩"}}, "notice ⟨2⟩ month", amounts, true)
 	assert.Equal(t, lost, problem, "a number the notes did not have")
 }
 
@@ -50,4 +50,36 @@ func TestARecordingIsKnownByItsFirstBytes(t *testing.T) {
 	assert.Equal(t, "audio/mpeg", AudioKind([]byte("ID3\x04....")))
 	assert.Equal(t, "audio/flac", AudioKind([]byte("fLaC....")))
 	assert.Empty(t, AudioKind([]byte("%PDF-1.7")))
+}
+
+func TestAnAmountSaidInWordsIsHiddenToo(t *testing.T) {
+	for in, want := range map[string]struct {
+		masked  string
+		amounts []string
+	}{
+		"expects eight thousand two hundred ringgit":  {"expects ⟨1⟩ ringgit", []string{"eight thousand two hundred"}},
+		"around nine and a half k, Nine-Thousand max": {"around ⟨1⟩, ⟨2⟩ max", []string{"nine and a half k", "Nine-Thousand"}},
+		"gaji lapan ribu lima ratus, notis sebulan":   {"gaji ⟨1⟩, notis sebulan", []string{"lapan ribu lima ratus"}},
+		"期望一万二，现在八千五":                                 {"期望⟨1⟩，现在⟨2⟩", []string{"一万二", "八千五"}},
+		"RM 9 thousand":                               {"RM ⟨1⟩ ⟨2⟩", []string{"9", "thousand"}},
+	} {
+		masked, amounts := Mask(in)
+		assert.Equal(t, want.masked, masked, in)
+		assert.Equal(t, want.amounts, amounts, in)
+	}
+	for _, kept := range []string{"one month notice, two kids", "dua bulan notis", "我们一起去", "thousands of people"} {
+		masked, amounts := Mask(kept)
+		assert.Equal(t, kept, masked, "small numbers in words, and words that are not amounts, stay to read")
+		assert.Empty(t, amounts)
+	}
+}
+
+func TestARecordedCallsShortNotesMayLeaveNumbersOut(t *testing.T) {
+	_, amounts := Mask("we spoke 2 times; expects 9k")
+	asked := []Section{{"es", "ES"}}
+	sorted, problem := Restore(asked, []SortedText{{"es", "expects ⟨2⟩k"}}, "", amounts, false)
+	assert.Empty(t, problem, "the small talk's number was left out: the call itself is kept whole")
+	assert.Equal(t, []SortedText{{"es", "expects 9k"}}, sorted.Sections)
+	_, problem = Restore(asked, []SortedText{{"es", "expects ⟨3⟩k"}}, "", amounts, false)
+	assert.Equal(t, lost, problem, "a number the call did not have is never used")
 }

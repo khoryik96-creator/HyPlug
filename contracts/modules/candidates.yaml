@@ -1064,6 +1064,12 @@ components:
           description: The candidate's version you loaded.
         notes: { type: string, maxLength: 10000, description: What was said; empty for no note. }
         sensitive: { type: boolean, description: Make the note sensitive (needs notes.sensitive:read). Defaults to false. }
+        transcript:
+          type: string
+          maxLength: 100000
+          description: >
+            The whole call as recorded: kept as its own sensitive note (kind
+            transcript; needs notes:create and notes.sensitive:read).
         nationality:
           allOf: [{ $ref: '#/components/schemas/CountryCode' }]
           nullable: true
@@ -1089,6 +1095,10 @@ components:
       properties:
         candidate: { $ref: '#/components/schemas/Candidate' }
         noteId:
+          allOf: [{ $ref: '#/components/schemas/NoteId' }]
+          nullable: true
+        transcriptNoteId:
+          description: The note keeping the whole call, when one was sent.
           allOf: [{ $ref: '#/components/schemas/NoteId' }]
           nullable: true
         sourceKept: { type: boolean, description: True when a source was sent but the candidate already had one. }

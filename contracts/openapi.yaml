@@ -3523,7 +3523,7 @@ paths:
       tags: ["dictations"]
       summary: Sort a call's notes (what was said, in any order) into its sections with the AI
       description: >
-        The AI moves each part of the notes, in the speaker's words, to the section it answers; what fits none is `other`. Numbers (salaries, notice) never reach the AI: they are sent as placeholders and put back here. Returns at once with status `sorting`; ask for it until `done` or `failed`. Counted in the AI usage as call_notes.
+        The AI moves each part of the notes, in the speaker's words, to the section it answers; what fits none is `other`. A recorded call (`kind: call`) gets short notes per section instead. Numbers (salaries, notice) never reach the AI: they are sent as placeholders and put back here. Returns at once with status `sorting`; ask for it until `done` or `failed`. Counted in the AI usage as call_notes.
 
       x-permission: dictations:create
       requestBody:
@@ -12212,6 +12212,12 @@ components:
           description: The candidate's version you loaded.
         notes: {type: string, maxLength: 10000, description: What was said; empty for no note.}
         sensitive: {type: boolean, description: 'Make the note sensitive (needs notes.sensitive:read). Defaults to false.'}
+        transcript:
+          type: string
+          maxLength: 100000
+          description: >
+            The whole call as recorded: kept as its own sensitive note (kind transcript; needs notes:create and notes.sensitive:read).
+
         nationality:
           allOf: [{$ref: '#/components/schemas/CountryCode'}]
           nullable: true
@@ -12237,6 +12243,10 @@ components:
       properties:
         candidate: {$ref: '#/components/schemas/Candidate'}
         noteId:
+          allOf: [{$ref: '#/components/schemas/NoteId'}]
+          nullable: true
+        transcriptNoteId:
+          description: The note keeping the whole call, when one was sent.
           allOf: [{$ref: '#/components/schemas/NoteId'}]
           nullable: true
         sourceKept: {type: boolean, description: True when a source was sent but the candidate already had one.}
@@ -14091,12 +14101,20 @@ components:
       properties:
         key: {type: string, minLength: 1, maxLength: 100, description: "The section's key (a Settings item's, or current_salary, expected_salary, notice_period)."}
         label: {type: string, minLength: 1, maxLength: 200, description: "What the section is about, as the person sees it (RFL, Expected salary)."}
+    DictationNotesKind:
+      type: string
+      description: >
+        notes: the speaker's own notes, kept in their words (at most 20,000 characters). call: a recorded call, both sides: each section gets short notes of what was said about it, without the small talk or the questions (at most 100,000 characters).
+
+      enum: [notes, call]
+      default: notes
     DictationSortRequest:
       type: object
       additionalProperties: false
       required: [text, sections]
       properties:
-        text: {type: string, minLength: 1, maxLength: 20000}
+        text: {type: string, minLength: 1, maxLength: 100000}
+        kind: {$ref: '#/components/schemas/DictationNotesKind'}
         sections:
           type: array
           minItems: 1
@@ -14138,8 +14156,9 @@ components:
         sortId: {$ref: '#/components/schemas/DictationSortId'}
         text:
           type: string
-          maxLength: 80000
+          maxLength: 110000
           description: The notes with every number replaced by a placeholder (⟨1⟩, ⟨2⟩...), which the answer keeps (longer than the notes).
+        kind: {$ref: '#/components/schemas/DictationNotesKind'}
         sections:
           type: array
           items: {$ref: '#/components/schemas/DictationSection'}
@@ -18124,7 +18143,8 @@ components:
       enum: [candidate, job, company, contact]
     NoteKind:
       type: string
-      enum: [general, screening, interview, call, reference, whatsapp]
+      description: "transcript: a whole call as recorded (both sides), always sensitive, kept beside the call's own note."
+      enum: [general, screening, interview, call, reference, whatsapp, transcript]
     Note:
       type: object
       required: [id, subjectType, subjectId, kind, body, sensitive, authorId, authorName, createdAt]
@@ -18160,6 +18180,12 @@ components:
           description: Defaults to general.
         body: {type: string, minLength: 1, maxLength: 10000}
         sensitive: {type: boolean, description: 'Needs notes.sensitive:read. Defaults to false.'}
+        transcript:
+          type: string
+          maxLength: 100000
+          description: >
+            The whole call this note was taken from, as recorded: saved with it as its own sensitive note (kind transcript; needs notes.sensitive:read).
+
     ActivityEntityType:
       type: string
       enum: [candidate, job, company, contact, application]

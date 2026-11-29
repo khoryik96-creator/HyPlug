@@ -3105,11 +3105,17 @@ class DictationSection(BaseModel):
     ]
 
 
+class DictationNotesKind(StrEnum):
+    notes = "notes"
+    call = "call"
+
+
 class DictationSortRequest(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    text: Annotated[str, Field(max_length=20000, min_length=1)]
+    text: Annotated[str, Field(max_length=100000, min_length=1)]
+    kind: DictationNotesKind | None = "notes"
     sections: Annotated[list[DictationSection], Field(max_length=30, min_length=1)]
 
 
@@ -3149,9 +3155,10 @@ class DictationSortJob(BaseModel):
         str,
         Field(
             description="The notes with every number replaced by a placeholder (⟨1⟩, ⟨2⟩...), which the answer keeps (longer than the notes).",
-            max_length=80000,
+            max_length=110000,
         ),
     ]
+    kind: DictationNotesKind | None = "notes"
     sections: list[DictationSection]
     ai: Annotated[
         AiAccess | None,
@@ -6439,6 +6446,7 @@ class NoteKind(StrEnum):
     call = "call"
     reference = "reference"
     whatsapp = "whatsapp"
+    transcript = "transcript"
 
 
 class Note(BaseModel):
@@ -6471,6 +6479,13 @@ class NoteCreate(BaseModel):
     sensitive: Annotated[bool | None, Field(description="Needs notes.sensitive:read. Defaults to false.")] = (
         None
     )
+    transcript: Annotated[
+        str | None,
+        Field(
+            description="The whole call this note was taken from, as recorded: saved with it as its own sensitive note (kind transcript; needs notes.sensitive:read).\n",
+            max_length=100000,
+        ),
+    ] = None
 
 
 class ActivityEntityType(StrEnum):
@@ -8699,6 +8714,13 @@ class ScreeningCallInput(BaseModel):
         bool | None,
         Field(description="Make the note sensitive (needs notes.sensitive:read). Defaults to false."),
     ] = None
+    transcript: Annotated[
+        str | None,
+        Field(
+            description="The whole call as recorded: kept as its own sensitive note (kind transcript; needs notes:create and notes.sensitive:read).\n",
+            max_length=100000,
+        ),
+    ] = None
     nationality: CountryCode | None = None
     workAuthorization: WorkAuthorization | None = None
     noticePeriod: NoticePeriod | None = None
@@ -10716,6 +10738,9 @@ class CandidateSearchPage(BaseModel):
 class ScreeningCallResult(BaseModel):
     candidate: Candidate
     noteId: Annotated[NoteId | None, Field(...)]
+    transcriptNoteId: Annotated[
+        NoteId | None, Field(description="The note keeping the whole call, when one was sent.")
+    ] = None
     sourceKept: Annotated[
         bool, Field(description="True when a source was sent but the candidate already had one.")
     ]

@@ -2125,7 +2125,7 @@ export interface paths {
         put?: never;
         /**
          * Sort a call's notes (what was said, in any order) into its sections with the AI
-         * @description The AI moves each part of the notes, in the speaker's words, to the section it answers; what fits none is `other`. Numbers (salaries, notice) never reach the AI: they are sent as placeholders and put back here. Returns at once with status `sorting`; ask for it until `done` or `failed`. Counted in the AI usage as call_notes.
+         * @description The AI moves each part of the notes, in the speaker's words, to the section it answers; what fits none is `other`. A recorded call (`kind: call`) gets short notes per section instead. Numbers (salaries, notice) never reach the AI: they are sent as placeholders and put back here. Returns at once with status `sorting`; ask for it until `done` or `failed`. Counted in the AI usage as call_notes.
          */
         post: operations["sortDictatedNotes"];
         delete?: never;
@@ -7658,6 +7658,8 @@ export interface components {
             notes?: string;
             /** @description Make the note sensitive (needs notes.sensitive:read). Defaults to false. */
             sensitive?: boolean;
+            /** @description The whole call as recorded: kept as its own sensitive note (kind transcript; needs notes:create and notes.sensitive:read). */
+            transcript?: string;
             nationality?: components["schemas"]["CountryCode"] | null;
             workAuthorization?: components["schemas"]["WorkAuthorization"] | null;
             noticePeriod?: components["schemas"]["NoticePeriod"] | null;
@@ -7676,6 +7678,8 @@ export interface components {
         ScreeningCallResult: {
             candidate: components["schemas"]["Candidate"];
             noteId: components["schemas"]["NoteId"] | null;
+            /** @description The note keeping the whole call, when one was sent. */
+            transcriptNoteId?: components["schemas"]["NoteId"] | null;
             /** @description True when a source was sent but the candidate already had one. */
             sourceKept: boolean;
             /** @description False when salary was sent but a later call (by its date) already set the salary: the salary follows the latest call. */
@@ -9117,8 +9121,15 @@ export interface components {
             /** @description What the section is about, as the person sees it (RFL, Expected salary). */
             label: string;
         };
+        /**
+         * @description notes: the speaker's own notes, kept in their words (at most 20,000 characters). call: a recorded call, both sides: each section gets short notes of what was said about it, without the small talk or the questions (at most 100,000 characters).
+         * @default notes
+         * @enum {string}
+         */
+        DictationNotesKind: "notes" | "call";
         DictationSortRequest: {
             text: string;
+            kind?: components["schemas"]["DictationNotesKind"];
             sections: components["schemas"]["DictationSection"][];
         };
         DictationSortedText: {
@@ -9141,6 +9152,7 @@ export interface components {
             sortId: components["schemas"]["DictationSortId"];
             /** @description The notes with every number replaced by a placeholder (⟨1⟩, ⟨2⟩...), which the answer keeps (longer than the notes). */
             text: string;
+            kind?: components["schemas"]["DictationNotesKind"];
             sections: components["schemas"]["DictationSection"][];
             /** @description The provider the company chose; left out = the server's own (HP_AI_*). */
             ai?: components["schemas"]["AiAccess"];
@@ -11860,8 +11872,11 @@ export interface components {
         NoteId: string;
         /** @enum {string} */
         NoteSubjectType: "candidate" | "job" | "company" | "contact";
-        /** @enum {string} */
-        NoteKind: "general" | "screening" | "interview" | "call" | "reference" | "whatsapp";
+        /**
+         * @description transcript: a whole call as recorded (both sides), always sensitive, kept beside the call's own note.
+         * @enum {string}
+         */
+        NoteKind: "general" | "screening" | "interview" | "call" | "reference" | "whatsapp" | "transcript";
         Note: {
             id: components["schemas"]["NoteId"];
             subjectType: components["schemas"]["NoteSubjectType"];
@@ -11888,6 +11903,8 @@ export interface components {
             body: string;
             /** @description Needs notes.sensitive:read. Defaults to false. */
             sensitive?: boolean;
+            /** @description The whole call this note was taken from, as recorded: saved with it as its own sensitive note (kind transcript; needs notes.sensitive:read). */
+            transcript?: string;
         };
         /** @enum {string} */
         ActivityEntityType: "candidate" | "job" | "company" | "contact" | "application";

@@ -10,7 +10,22 @@ import (
 // Numbers never reach the AI: each in the notes (a salary, a notice period, a
 // year) is sent as a placeholder, ⟨1⟩, ⟨2⟩..., and put back in the answer.
 // A currency or "k" next to it stays, so the AI still sees which is a salary.
-var number = regexp.MustCompile(`\d[\d,.]*\d|\d`)
+// An amount said in words ("eight thousand two hundred", "lapan ribu",
+// "八千五") is hidden too: a run of number words with a hundred, thousand,
+// million (or k, grand) in it. Small ones ("two months") stay, to read.
+var number = regexp.MustCompile(`\d[\d,.]*\d|\d|` +
+	`(?i:\b(?:` + numberWord + `)(?:(?:\s+and\s+|\s+dan\s+|\s*-\s*|\s+)(?:` + numberWord + `))*\b)|` +
+	`[零〇一二两三四五六七八九十点半]*[一二两三四五六七八九十][零〇一二两三四五六七八九十点半]*[百千万萬亿億][零〇一二两三四五六七八九十百千万萬亿億点半]*`)
+
+// numberWord is one number word, English or Malay (longest first).
+const numberWord = `seventeen|thirteen|fourteen|eighteen|nineteen|fifteen|sixteen|thousand|hundred|million|billion|` +
+	`seventy|twenty|thirty|eleven|twelve|eighty|ninety|forty|fifty|sixty|three|seven|eight|grand|` +
+	`quarter|a\s+half|half|zero|four|five|nine|one|two|six|ten|k|` +
+	`sembilan|setengah|sepuluh|sebelas|seratus|seribu|sejuta|kosong|empat|tujuh|lapan|belas|puluh|` +
+	`ratus|ribu|juta|satu|tiga|enam|lima|dua`
+
+// scaleWord says a run of number words is an amount (worth hiding).
+var scaleWord = regexp.MustCompile(`(?i)\b(?:hundred|thousand|million|billion|grand|k|ratus|seratus|ribu|seribu|juta|sejuta)\b|[百千万萬亿億]`)
 
 // placeholder finds ⟨n⟩ in an answer (or <n>, should the AI write it so).
 var placeholder = regexp.MustCompile(`[⟨<](\d{1,3})[⟩>]`)
@@ -19,6 +34,9 @@ var placeholder = regexp.MustCompile(`[⟨<](\d{1,3})[⟩>]`)
 func Mask(text string) (string, []string) {
 	var amounts []string
 	masked := number.ReplaceAllStringFunc(text, func(n string) string {
+		if n[0] > '9' && !scaleWord.MatchString(n) { // words, but no amount: "two months"
+			return n
+		}
 		amounts = append(amounts, n)
 		return fmt.Sprintf("⟨%d⟩", len(amounts))
 	})
@@ -63,9 +81,11 @@ type SortedText struct {
 const lost = "The AI did not keep every number in the notes: nothing was sorted, the notes stay as spoken."
 
 // Restore puts the numbers back into the AI's sorting, keeping only the
-// sections asked for, in their order. Every number must come back (at least
-// once) and none be made up; otherwise an error says the notes stay as they are.
-func Restore(asked []Section, got []SortedText, other string, amounts []string) (Sorted, string) {
+// sections asked for, in their order. None may be made up and, for a
+// person's own notes (every), every number must come back at least once;
+// otherwise an error says the notes stay as they are. A recorded call's
+// short notes leave out the small talk's numbers: the call is kept whole.
+func Restore(asked []Section, got []SortedText, other string, amounts []string, every bool) (Sorted, string) {
 	used := map[int]bool{}
 	byKey := map[string]string{}
 	for _, g := range got {
@@ -82,7 +102,7 @@ func Restore(asked []Section, got []SortedText, other string, amounts []string) 
 		}
 	}
 	rest, ok := Unmask(other, amounts, used)
-	if !ok || len(used) != len(amounts) {
+	if !ok || (every && len(used) != len(amounts)) {
 		return Sorted{}, lost
 	}
 	out.Other = rest

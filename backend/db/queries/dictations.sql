@@ -27,8 +27,8 @@ SELECT id, storage_key FROM dictation WHERE created_at < now() - interval '1 hou
 DELETE FROM dictation WHERE id = ANY(@ids::text[]);
 
 -- name: InsertSort :one
-INSERT INTO dictation_sort (tenant_id, created_by, sections, amounts)
-VALUES (app_current_tenant(), app_current_user(), @sections, @amounts)
+INSERT INTO dictation_sort (tenant_id, created_by, sections, amounts, kind)
+VALUES (app_current_tenant(), app_current_user(), @sections, @amounts, @kind)
 RETURNING id;
 
 -- name: MySort :one

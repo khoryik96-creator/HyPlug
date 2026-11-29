@@ -828,6 +828,7 @@ type DictationSort struct {
 	OutputTokens int32
 	CreatedAt    time.Time
 	FinishedAt   *time.Time
+	Kind         string
 }
 
 type Document struct {

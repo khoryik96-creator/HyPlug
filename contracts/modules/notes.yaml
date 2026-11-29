@@ -124,7 +124,8 @@ components:
       enum: [candidate, job, company, contact]
     NoteKind:
       type: string
-      enum: [general, screening, interview, call, reference, whatsapp]
+      description: "transcript: a whole call as recorded (both sides), always sensitive, kept beside the call's own note."
+      enum: [general, screening, interview, call, reference, whatsapp, transcript]
     Note:
       type: object
       required: [id, subjectType, subjectId, kind, body, sensitive, authorId, authorName, createdAt]
@@ -160,6 +161,12 @@ components:
           description: Defaults to general.
         body: { type: string, minLength: 1, maxLength: 10000 }
         sensitive: { type: boolean, description: Needs notes.sensitive:read. Defaults to false. }
+        transcript:
+          type: string
+          maxLength: 100000
+          description: >
+            The whole call this note was taken from, as recorded: saved with it as
+            its own sensitive note (kind transcript; needs notes.sensitive:read).
 
     ActivityEntityType:
       type: string

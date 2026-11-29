@@ -115,18 +115,19 @@ func (q *Queries) InsertDictation(ctx context.Context, arg InsertDictationParams
 }
 
 const insertSort = `-- name: InsertSort :one
-INSERT INTO dictation_sort (tenant_id, created_by, sections, amounts)
-VALUES (app_current_tenant(), app_current_user(), $1, $2)
+INSERT INTO dictation_sort (tenant_id, created_by, sections, amounts, kind)
+VALUES (app_current_tenant(), app_current_user(), $1, $2, $3)
 RETURNING id
 `
 
 type InsertSortParams struct {
 	Sections []byte
 	Amounts  []string
+	Kind     string
 }
 
 func (q *Queries) InsertSort(ctx context.Context, arg InsertSortParams) (string, error) {
-	row := q.db.QueryRow(ctx, insertSort, arg.Sections, arg.Amounts)
+	row := q.db.QueryRow(ctx, insertSort, arg.Sections, arg.Amounts, arg.Kind)
 	var id string
 	err := row.Scan(&id)
 	return id, err
@@ -156,7 +157,7 @@ func (q *Queries) LockDictation(ctx context.Context, id string) (Dictation, erro
 }
 
 const lockSort = `-- name: LockSort :one
-SELECT id, tenant_id, created_by, status, sections, amounts, result, error, input_tokens, output_tokens, created_at, finished_at FROM dictation_sort WHERE id = $1 FOR UPDATE
+SELECT id, tenant_id, created_by, status, sections, amounts, result, error, input_tokens, output_tokens, created_at, finished_at, kind FROM dictation_sort WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockSort(ctx context.Context, id string) (DictationSort, error) {
@@ -175,6 +176,7 @@ func (q *Queries) LockSort(ctx context.Context, id string) (DictationSort, error
 		&i.OutputTokens,
 		&i.CreatedAt,
 		&i.FinishedAt,
+		&i.Kind,
 	)
 	return i, err
 }
@@ -204,7 +206,7 @@ func (q *Queries) MyDictation(ctx context.Context, id string) (Dictation, error)
 }
 
 const mySort = `-- name: MySort :one
-SELECT id, tenant_id, created_by, status, sections, amounts, result, error, input_tokens, output_tokens, created_at, finished_at FROM dictation_sort WHERE id = $1 AND created_by = app_current_user()
+SELECT id, tenant_id, created_by, status, sections, amounts, result, error, input_tokens, output_tokens, created_at, finished_at, kind FROM dictation_sort WHERE id = $1 AND created_by = app_current_user()
 `
 
 func (q *Queries) MySort(ctx context.Context, id string) (DictationSort, error) {
@@ -223,6 +225,7 @@ func (q *Queries) MySort(ctx context.Context, id string) (DictationSort, error) 
 		&i.OutputTokens,
 		&i.CreatedAt,
 		&i.FinishedAt,
+		&i.Kind,
 	)
 	return i, err
 }

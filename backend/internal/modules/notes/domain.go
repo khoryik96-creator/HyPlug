@@ -3,8 +3,10 @@ package notes
 // The notes rules, as plain functions on plain values: no database, no HTTP.
 
 import (
+	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 )
@@ -31,16 +33,34 @@ type Draft struct {
 	Sensitive   bool
 }
 
+// KindTranscript is a whole call as recorded (both sides), kept beside the
+// call's own note: always sensitive (salary talk is in it), and longer.
+const KindTranscript = "transcript"
+
+// MaxBody is the longest a note of a kind may be, in characters.
+func MaxBody(kind string) int {
+	if kind == KindTranscript {
+		return 100000 // about an hour and a half of talk
+	}
+	return 10000
+}
+
 // Normalize trims the note and fills in the default kind. canSensitive says
 // whether the author may read (and so write) sensitive notes.
 func Normalize(d Draft, canSensitive bool) (Draft, apperr.FieldErrors) {
 	var errs apperr.FieldErrors
 	d.Body = strings.TrimSpace(d.Body)
-	if d.Body == "" {
-		errs.Add("body", "is required")
-	}
 	if d.Kind == "" {
 		d.Kind = "general"
+	}
+	if d.Kind == KindTranscript {
+		d.Sensitive = true
+	}
+	switch n := utf8.RuneCountInString(d.Body); {
+	case n == 0:
+		errs.Add("body", "is required")
+	case n > MaxBody(d.Kind):
+		errs.Add("body", fmt.Sprintf("is too long (at most %d characters)", MaxBody(d.Kind)))
 	}
 	if d.Sensitive && !canSensitive {
 		errs.Add("sensitive", "you may not write sensitive notes (they need notes.sensitive:read)")

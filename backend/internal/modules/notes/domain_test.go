@@ -1,6 +1,7 @@
 package notes
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -27,4 +28,17 @@ func TestMayDelete(t *testing.T) {
 	assert.True(t, MayDelete(n, "usr_a", false), "your own")
 	assert.False(t, MayDelete(n, "usr_b", false), "someone else's")
 	assert.True(t, MayDelete(n, "usr_b", true), "with notes:manage")
+}
+
+func TestAWholeCallIsAlwaysSensitiveAndMayBeLonger(t *testing.T) {
+	long := strings.Repeat("a", 60000)
+	d, errs := Normalize(Draft{Kind: KindTranscript, Body: long}, true)
+	assert.NoError(t, errs.Err())
+	assert.True(t, d.Sensitive, "salary talk is in a call: it is sensitive whatever was asked")
+	_, errs = Normalize(Draft{Kind: KindTranscript, Body: long}, false)
+	assert.Error(t, errs.Err(), "only roles that see sensitive notes may keep one")
+	_, errs = Normalize(Draft{Kind: "screening", Body: long}, true)
+	assert.Error(t, errs.Err(), "other notes stay at 10,000 characters")
+	_, errs = Normalize(Draft{Kind: KindTranscript, Body: strings.Repeat("中", 100001)}, true)
+	assert.Error(t, errs.Err(), "counted in characters, not bytes")
 }

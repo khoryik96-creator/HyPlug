@@ -2,6 +2,7 @@ package notes
 
 import (
 	"context"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -24,15 +25,29 @@ type Service struct {
 	touch    map[string]Touch
 }
 
-// Create writes a note on an existing record.
-func (s *Service) Create(ctx context.Context, p authz.Principal, in Draft) (Note, error) {
+// Create writes a note on an existing record, and with it the whole call it
+// was taken from when there is one (transcript: its own sensitive note).
+func (s *Service) Create(ctx context.Context, p authz.Principal, in Draft, transcript string) (Note, error) {
+	transcript = strings.TrimSpace(transcript)
+	if transcript != "" && !p.Can(api.PermissionNotesSensitiveRead) {
+		return Note{}, NoTranscript()
+	}
 	var out Note
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		var err error
-		out, err = s.createIn(ctx, tx, p, in)
+		if out, err = s.createIn(ctx, tx, p, in); err != nil || transcript == "" {
+			return err
+		}
+		_, err = s.createIn(ctx, tx, p, Draft{SubjectType: in.SubjectType, SubjectID: in.SubjectID, Kind: KindTranscript, Body: transcript})
 		return err
 	})
 	return out, err
+}
+
+// NoTranscript is the answer to someone who may not keep a whole call: it is
+// a sensitive note.
+func NoTranscript() error {
+	return apperr.New(api.ErrorCodeFORBIDDEN, "Your role may not keep the whole call: it is a sensitive note (it needs notes.sensitive:read).")
 }
 
 // createIn writes a note in the caller's transaction.

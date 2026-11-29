@@ -33,7 +33,11 @@ func (h *HTTP) CreateNote(ctx context.Context, req api.CreateNoteRequestObject) 
 	if b.Sensitive != nil {
 		d.Sensitive = *b.Sensitive
 	}
-	n, err := h.svc.Create(ctx, authz.MustFromContext(ctx), d)
+	transcript := ""
+	if b.Transcript != nil {
+		transcript = *b.Transcript
+	}
+	n, err := h.svc.Create(ctx, authz.MustFromContext(ctx), d, transcript)
 	if err != nil {
 		return nil, err
 	}
