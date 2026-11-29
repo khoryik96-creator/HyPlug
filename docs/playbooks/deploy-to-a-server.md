@@ -228,6 +228,34 @@ cd /opt/hiringplug && sh deploy/update-server.sh
 
 Updates keep your data; the database is updated by itself.
 
+### Going back to the previous version
+
+An update may change the database, and an older HyPlug does not start on a
+newer database. So going back means the old code **and** the backup taken
+just before the update. Before every update:
+
+1. In HyPlug, Settings › Backups › **Back up now**, and note the backup's name
+   (`hiringplug-YYYYMMDD-HHMMSS`).
+2. Note the version you are on (`/opt/hiringplug` is the folder from step 3;
+   use yours if it differs):
+
+   ```bash
+   cd /opt/hiringplug && git log --oneline -1
+   ```
+
+If the update goes wrong, go back to that commit and that backup:
+
+```bash
+cd /opt/hiringplug && git checkout <the commit you noted>
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml run --rm backup /app/hp restore -yes hiringplug-YYYYMMDD-HHMMSS
+```
+
+Anything added after that backup is gone, as in any restore, and outgoing
+work is held until released (see step 8). When the fixed version is out,
+return to the normal updates with `git checkout main`, then
+`sh deploy/update-server.sh`.
+
 ## Another app on the same server
 
 Only one program can answer on ports 80 and 443, and on this server that is
