@@ -100,9 +100,9 @@ Profile fields (all in the contract, `contracts/modules/candidates.yaml`):
 | Notice period | Value and unit (days, weeks, months); 0 means immediate |
 | Industry, specialization | Shared industries/subindustries catalogue in Settings, applied to both candidates and companies. Select multiple current/historical categories in profile editing or during a screening call. Go suggests the employer’s business using saved company selections and explicit employer-name rules; ambiguous employers are chosen manually. Specialization stays a separate job-function field. See [industries.md](industries.md). |
 | Skills, tags | Short labels (up to 100 skills and 50 tags, 60 characters each); spaces tidied and the same label in another case kept once. IT skills are picked from the company's IT skills list (Settings › Dropdowns); tags are typed, with labels already in use suggested. The candidate list filters by one skill and one tag (ignoring case) and shows tags next to names. |
-| Specialization, certifications | Picked from the company's Specialization and Professional certifications lists (Settings › Dropdowns: add, rename, reorder, hide or remove any item; owners and admins only; a word renamed is renamed on every candidate of the company who has it, ignoring case, whoever owns them and binned ones too, each with an entry in their history, and in everyone's ★ favourites; a word removed or hidden stays on the candidates who have it, who still save and are still found by it). The dropdowns themselves only offer the list. Up to 50 certifications of 100 characters, shown under Details. Advanced search narrows by specialization (any chosen) and certifications (every one chosen). |
+| Specialization, certifications | Picked from the company's Specialization and Professional certifications lists (Settings › Dropdowns: add, rename, reorder, hide or remove any item; owners and admins only; a word renamed is renamed on every candidate of the company who has it, ignoring case, whoever owns them and binned ones too, each with a `candidate.word_renamed` entry in their history (not a webhook event, so a rename sends no webhook per candidate), and in everyone's ★ favourites; the save first asks "Rename “Golang” to “Go” on 1,240 candidates?", or changes the word in the list only (the new word added, the old one removed, candidates keep theirs); the list's `settings.list_changed` entry records how many candidates and favourites each rename changed, counted over the whole company even when the admin's role sees only their own candidates; a word removed or hidden stays on the candidates who have it, who still save and are still found by it). The dropdowns themselves only offer the list, and the server refuses a word that is not in it (ignoring case) unless the candidate already has it; a CV's skills are offered only when in the IT skills list. Two saves of one list at once wait for each other, and a page opened before a colleague's change (any change: a word added, renamed, hidden or reordered) is refused and offers to reload the list. Up to 50 certifications of 100 characters, shown under Details. Advanced search narrows by specialization (any chosen) and certifications (every one chosen). |
 | Editing in Details | Specialization, industries, IT skills and certifications are changed right in a candidate's Details (no Edit profile): a small dropdown beside each (type to find any item), × on a chip to remove, saved at once with a short "Saved". Quick changes one after another build on each other; a change by someone else meanwhile comes back as a conflict. |
-| Favourites in dropdowns | Each person stars their own favourite specializations, industries, IT skills, certifications and countries (☆ in a dropdown, or **Settings › My dropdowns**). Favourites come first in that person's dropdowns only; the rest stay below and typing finds any item, so nothing is hidden or removed. Countries keep the order chosen (until some are chosen, the agency's usual countries come first; every country can be picked). |
+| Favourites in dropdowns | Each person stars their own favourite specializations, industries, IT skills, certifications and countries (☆ in a dropdown, or **Settings › My dropdowns**). Favourites come first in that person's dropdowns only; the rest stay below and typing finds any item, so nothing is hidden or removed. Countries keep the order chosen (until some are chosen, the agency's usual countries come first; every country can be picked). Favourites carry a version: a star saved from older favourites (another tab, or from before a word was renamed in Settings) is refused instead of undoing that change. |
 | Current title and company, location, source | Source: the company's list (Settings), picked as **icons side by side**: JobStreet, LinkedIn, referral, careers page, direct, other, and the company's own (shown by initials) |
 | **Current salary**, **expected salary** | Amount, currency (`MYR`, `SGD`, ...) and period (hour/day/month/year) per figure; expected can be a range. **Sensitive:** see [access control](access-control.md). |
 
@@ -1962,21 +1962,28 @@ history before this was rebuilt from the audit log.
   the candidates the person moves into a stage of it, each once however often
   moved back in. The activity shows a category someone shown has a target for.
 - **Whose numbers (1.59.0):** owners and admins choose on the dashboard
-  (**Showing ▾**): themselves, one or more people, or the **Whole team**.
+  (**Showing ▾**): themselves, one or more people, or the **Whole team** (the
+  whole team until they choose).
   Activity shows one person's cards, several people's rows with their total,
   or the team's total against the targets added up; **Open jobs** and the job
-  numbers (in progress, moved this week, placed in 30 days) count the jobs the
-  chosen people own (the whole team: every job). Remembered on that computer.
+  numbers (in progress, moved this week, placed in 30 days) count every job
+  the chosen people own (the whole team: every job). Remembered on that
+  computer.
 - **Performance (1.59.0, Reports):** by week, month, quarter or year over this
-  year to date, last year, the last 12 months or chosen dates, for chosen
-  people or the team (others' numbers need `reports.team:read`): **billings**
-  (fees of placements that stand, by start date, per currency; with
-  `placements.fees:read`), **placements**, **CVs sent** and each stage
-  category, with the total (year to date); **conversion** from each category
-  to the next (of the candidates moved into one in the range, how many reached
-  the next or went further by now); and the **average days** from a job
-  opening to its first CV and to its first placement (the jobs the chosen
-  people own).
+  year to date, last year, the last 12 months or chosen dates (the agency's
+  calendar, in its time zone, whatever the computer's), for chosen people or
+  the team (others' numbers need `reports.team:read`; the database reads only
+  the chosen people's moves and emails): **billings** (fees of placements
+  that stand, by start date, per currency; with `placements.fees:read`),
+  **placements**, **CVs sent** and each stage category, with the total (year
+  to date); **conversion** from each category to the next (of the
+  applications, a candidate on a job, moved into one in the range, how many
+  reached the next or went further by now); and the **average days** from a
+  job opening to its first CV (its first move to Submitted or its first CV
+  emailed from a candidate on it, whichever came first) and to its first
+  placement (the jobs the chosen people own). The summary report shows
+  someone without `reports.team:read` only the fees of their own
+  placements.
 - **Revenue forecast** (owners and admins: `reports.forecast:read` and
   `placements.fees:read`): the fees expected from candidates now at
   Submitted, Interview, Offer and Placed (a placement until it is invoiced),
