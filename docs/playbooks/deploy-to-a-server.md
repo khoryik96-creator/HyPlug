@@ -228,6 +228,16 @@ cd /opt/hiringplug && sh deploy/update-server.sh
 
 Updates keep your data; the database is updated by itself.
 
+**A large install updating past 1.55.0** (stale records, migration 00206):
+that update works out when each contact and company was last touched by
+reading every contact's and company's notes, emails and jobs, and writes every
+contact and company row once. It runs as one step as the update prepares the
+database, and the new version starts only once it is done: with hundreds of
+thousands of contacts, emails or notes it can take minutes, while contacts
+and companies cannot be changed. Take a backup first (Settings › Backups),
+update outside working hours, and let it finish: stopped half-way, nothing of
+it is kept and it starts again from the beginning next time.
+
 ### Going back to the previous version
 
 An update may change the database, and an older HyPlug does not start on a

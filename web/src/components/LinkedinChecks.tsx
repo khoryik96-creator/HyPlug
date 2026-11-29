@@ -127,7 +127,7 @@ export function useLinkedinChecks({ companyId, contactId, label = "Check employm
           <ol>
             <li><a href="#/companion">Download it and install it</a> in Chrome or Edge (Settings › LinkedIn companion shows how, step by step).</li>
             <li>Sign in to LinkedIn in this browser.</li>
-            <li>On this tab, click the companion&apos;s icon and <em>Connect this HyPlug</em>, then try again.</li>
+            <li>On this tab, click the companion&apos;s icon and <em>Connect this HyPlug</em> (<em>Connect this HiringPlug</em> on an older companion), then try again.</li>
           </ol>
         </div>
       )}

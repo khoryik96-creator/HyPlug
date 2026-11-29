@@ -187,6 +187,7 @@ class ErrorCode(StrEnum):
     NOT_FOUND = "NOT_FOUND"
     OFFER_NOT_ALLOWED = "OFFER_NOT_ALLOWED"
     OUTLOOK_ATTACHMENT_TOO_LARGE = "OUTLOOK_ATTACHMENT_TOO_LARGE"
+    OUTLOOK_DOWNLOADS_BUSY = "OUTLOOK_DOWNLOADS_BUSY"
     OUTLOOK_DRAFT_CHANGED = "OUTLOOK_DRAFT_CHANGED"
     OUTLOOK_NOT_CONNECTED = "OUTLOOK_NOT_CONNECTED"
     OUTLOOK_RULES_ACCESS = "OUTLOOK_RULES_ACCESS"
@@ -6261,6 +6262,7 @@ class NotificationKind(StrEnum):
     cv_formatted = "cv_formatted"
     client_answer = "client_answer"
     ai_limit = "ai_limit"
+    stale_records = "stale_records"
 
 
 class Notification(BaseModel):

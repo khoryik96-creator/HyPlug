@@ -12,7 +12,7 @@ afterEach(() => {
 
 const reads = () =>
   vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/cv-templates"
-    ? { items: [{ id: "standard", name: "HiringPlug standard", builtIn: true, uploadedByName: null, createdAt: null }, { id: "ctpl_1", name: "Branded", builtIn: false, uploadedByName: "Aina", createdAt: "2026-11-01T00:00:00Z" }], placeholders: [], blocks: [] }
+    ? { items: [{ id: "standard", name: "HyPlug standard", builtIn: true, uploadedByName: null, createdAt: null }, { id: "ctpl_1", name: "Branded", builtIn: false, uploadedByName: "Aina", createdAt: "2026-11-01T00:00:00Z" }], placeholders: [], blocks: [] }
     : { items: [{ id: "appl_1", jobTitle: "Finance Manager", companyName: "Contoh" }] }))) as never);
 
 const studioReads = () =>

@@ -126,8 +126,12 @@ type Deps struct {
 	// (contacts and companies modules); NOT_FOUND when missing.
 	Contacts interface {
 		Contact(ctx context.Context, tx pgx.Tx, id string) (Contact, error)
-		// Touch notes that someone wrote to the contact (and so their company).
-		Touch(ctx context.Context, tx pgx.Tx, id string) error
+		// Touch notes that someone wrote to the contacts (and so their
+		// companies): each once, contacts then companies, in id order.
+		Touch(ctx context.Context, tx pgx.Tx, ids ...string) error
+		// IDsByEmails is the contacts with these addresses (any case) the
+		// caller may see: who an email sent from Outlook Mail went to.
+		IDsByEmails(ctx context.Context, tx pgx.Tx, addresses []string) ([]string, error)
 	}
 	// Undeliverable says which addresses would not reach their contact
 	// (contacts module: they left, or the mailbox does not exist), with why
@@ -179,7 +183,7 @@ type Module struct {
 // server is set up: every email then fails with that reason); files keeps
 // banners and attachments.
 func New(pool *pgxpool.Pool, deps Deps, sender mail.Sender, files *blob.Store) *Module {
-	svc := &Service{pool: pool, deps: deps, sender: sender, files: files}
+	svc := &Service{pool: pool, deps: deps, sender: sender, files: files, zips: newZipSlots()}
 	return &Module{service: svc, HTTP: &HTTP{svc: svc}}
 }
 

@@ -133,6 +133,21 @@ describe("NotificationSettings", () => {
     expect(screen.queryByRole("switch", { name: "The company's AI use near or at this month's limit" })).toBeNull();
   });
 
+  it("offers the monthly stale-records line to those who may read contacts or companies", async () => {
+    const name = "Contacts and companies nobody touched for a year (in the morning email on the 1st)";
+    vi.spyOn(api, "GET").mockResolvedValue(ok(list()));
+    const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({ morningEmail: false, mutedKinds: ["stale_records"] }));
+    renderWithClient(<NotificationSettings permissions={["companies:read"]} />);
+    fireEvent.click(await screen.findByRole("switch", { name }));
+    await waitFor(() => { expect(put).toHaveBeenCalled(); });
+    expect(sentBody(put)).toEqual({ morningEmail: false, mutedKinds: ["stale_records"] });
+    cleanup();
+
+    renderWithClient(<NotificationSettings permissions={["pipeline:read"]} />);
+    await screen.findByRole("switch", { name: "New applicants on jobs you own" });
+    expect(screen.queryByRole("switch", { name })).toBeNull();
+  });
+
   it("turns the morning email on, keeping the kinds turned off", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok(list({ mutedKinds: ["applicant"] })));
     const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({ morningEmail: true, mutedKinds: ["applicant"] }));

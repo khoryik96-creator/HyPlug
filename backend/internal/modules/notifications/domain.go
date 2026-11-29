@@ -19,10 +19,13 @@ const (
 	KindCVFormatted   = "cv_formatted"
 	KindClientAnswer  = "client_answer"
 	KindAILimit       = "ai_limit"
+	// KindStaleRecords is the morning email's monthly line about contacts and
+	// companies nobody touched for a year (stale.go); never in the bell.
+	KindStaleRecords = "stale_records"
 )
 
 // Kinds is every kind, in the order Settings lists them.
-var Kinds = []string{KindApplicant, KindTask, KindOfferApproval, KindInterview, KindCVFormatted, KindClientAnswer, KindAILimit}
+var Kinds = []string{KindApplicant, KindTask, KindOfferApproval, KindInterview, KindCVFormatted, KindClientAnswer, KindAILimit, KindStaleRecords}
 
 // NormalizeMuted checks the kinds a user turned off and puts them in order,
 // once each.
@@ -349,6 +352,9 @@ func DigestFor(items []Item, since time.Time) []Item {
 	var out []Item
 	for _, it := range items {
 		if it.Kind == KindCVFormatted { // for the moment it is ready, in the bell; not the morning email
+			continue
+		}
+		if it.Kind == KindStaleRecords { // its own monthly line (stale.go), never an item
 			continue
 		}
 		if (it.Kind == KindApplicant || it.Kind == KindClientAnswer || it.Kind == KindAILimit) && it.At.Before(since) {

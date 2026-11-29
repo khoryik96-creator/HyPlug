@@ -28,6 +28,7 @@ type Service struct {
 	sender      mail.Sender
 	files       *blob.Store         // banners and attachments
 	salaryViews salaryview.Recorder // who was shown a salary (RecordSalaryViewsWith)
+	zips        *zipSlots           // Download all zips being made (outlook_attachments_zip.go)
 }
 
 const templateNameIndex = "email_template_name_idx"

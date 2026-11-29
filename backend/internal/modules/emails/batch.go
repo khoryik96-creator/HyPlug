@@ -114,6 +114,7 @@ func (s *Service) SendSeparately(ctx context.Context, p authz.Principal, r Batch
 		}
 		visibility := ""
 		claimed := false
+		var touched []string // the contacts written to: touched once each, at the end
 		for _, rec := range r.Recipients {
 			one, values, err := s.recipient(ctx, tx, p, rec, loc)
 			if err != nil {
@@ -144,8 +145,8 @@ func (s *Service) SendSeparately(ctx context.Context, p authz.Principal, r Batch
 			if err != nil {
 				return err
 			}
-			if err := s.touchContact(ctx, tx, rec.ContactID); err != nil {
-				return err
+			if rec.ContactID != nil {
+				touched = append(touched, *rec.ContactID)
 			}
 			// The uploads go with the first email; the others carry the same files.
 			if !claimed && len(staged) > 0 {
@@ -186,7 +187,10 @@ func (s *Service) SendSeparately(ctx context.Context, p authz.Principal, r Batch
 			out.Sent++
 			out.Recipients = append(out.Recipients, one)
 		}
-		return nil
+		// Once each and in order, after the emails: a batch to many people at
+		// one company writes the company once, and never locks records in an
+		// order an edit of them could cross (a deadlock).
+		return s.touchContacts(ctx, tx, touched...)
 	})
 	return out, err
 }

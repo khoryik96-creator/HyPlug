@@ -297,9 +297,10 @@ SELECT id, name, city, website, industry FROM company WHERE id = ANY(@ids::text[
 -- name: ShowBinnedForMerge :exec
 SELECT set_config('app.show_binned', 'on', true);
 
--- Someone did something with the company or one of its people (00206).
+-- Someone did something with the company or one of its people (00206). The
+-- row changes at most once a day (see MarkContactTouched).
 -- name: MarkCompanyTouched :exec
-UPDATE company SET touched_at = now() WHERE id = @id;
+UPDATE company SET touched_at = now() WHERE id = @id AND touched_at < now() - interval '1 day';
 
 -- How many companies nobody touched since then (the morning email's line).
 -- name: CountUntouchedCompanies :one

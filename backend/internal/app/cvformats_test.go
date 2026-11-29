@@ -100,7 +100,8 @@ func TestFormattedCvs(t *testing.T) {
 
 	var list api.CvTemplateList
 	a.request(http.MethodGet, "/v1/cv-templates", recruiter, nil).JSON(&list)
-	assert.Equal(t, "standard", list.Items[0].Id)
+	assert.Equal(t, "standard", list.Items[0].Id, "the id stored formats name")
+	assert.Equal(t, "HyPlug standard", list.Items[0].Name)
 	assert.Contains(t, list.Placeholders, "candidate.fullName")
 
 	out, text := a.formatCv(recruiter, c.Id, map[string]any{}, http.StatusCreated)
@@ -195,6 +196,7 @@ func TestFormattedCvs(t *testing.T) {
 
 		std := a.request(http.MethodGet, "/v1/cv-templates/standard/file", recruiter, nil)
 		require.Equal(t, http.StatusOK, std.Status)
+		assert.Contains(t, std.Header.Get("Content-Disposition"), `filename="HyPlug standard CV template.docx"`)
 		assert.Contains(t, docxText(t, std.Body), "{{candidate.fullName}}", "the standard template, to start your own from")
 		assert.Equal(t, http.StatusNoContent, a.request(http.MethodDelete, "/v1/cv-templates/"+tpl.Id, recruiter, nil).Status)
 		a.formatCv(recruiter, c.Id, map[string]any{"templateId": tpl.Id}, http.StatusNotFound)
