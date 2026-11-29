@@ -43,6 +43,24 @@ const (
 	OutlookScope = Scope + " offline_access User.Read Mail.Send Mail.ReadWrite Calendars.ReadWrite"
 )
 
+// OutlookScopeFor is what to ask of someone whose use of Outlook is known:
+// the mail scopes only if they send email from HyPlug, the calendar's only
+// if they use the calendar (Scope alone with neither): nobody is asked to
+// consent to what they cannot use.
+func OutlookScopeFor(mail, calendar bool) string {
+	if !mail && !calendar {
+		return Scope
+	}
+	out := Scope + " offline_access User.Read"
+	if mail {
+		out += " Mail.Send Mail.ReadWrite"
+	}
+	if calendar {
+		out += " Calendars.ReadWrite"
+	}
+	return out
+}
+
 var guidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 // NormalizeID lower-cases and trims an organisation or object ID.

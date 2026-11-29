@@ -1094,7 +1094,7 @@ components:
           items: { $ref: '#/components/schemas/Permission' }
         candidateScope: { $ref: '#/components/schemas/CandidateScope' }
         jobCandidates: { type: boolean }
-        members: { type: integer, description: How many people (active or invited) are given it. }
+        members: { type: integer, description: "How many people are given it, deactivated people too (it is not removed while anyone has it)." }
         version: { type: integer }
     NamedRoleList:
       type: object

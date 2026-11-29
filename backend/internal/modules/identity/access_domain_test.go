@@ -61,3 +61,14 @@ func TestLaterPermissionsFollowTheRolesDefault(t *testing.T) {
 	assert.Equal(t, saved, WithLaterDefaults("admin", saved, AllPermissions())[:len(saved)], "nothing new: the saved setting as it is")
 	assert.NotContains(t, WithLaterDefaults("viewer", nil, known), added, "only to roles that have it by default")
 }
+
+// Anyone but an owner gives a named role only access they have themselves.
+func TestGivingANamedRoleIsLimitedToYourOwnAccess(t *testing.T) {
+	mine := []api.Permission{api.PermissionCandidatesRead, api.PermissionIdentityTeamManage}
+	assert.Empty(t, GiveNamedRoleProblem("recruiter", mine, []api.Permission{api.PermissionCandidatesRead}))
+	assert.Empty(t, GiveNamedRoleProblem("recruiter", mine, nil))
+	problem := GiveNamedRoleProblem("recruiter", mine, []api.Permission{api.PermissionCandidatesRead, api.PermissionCandidatesCompensationRead})
+	assert.Contains(t, problem, string(api.PermissionCandidatesCompensationRead), "says what they lack")
+	assert.NotContains(t, problem, string(api.PermissionCandidatesRead), "only what they lack")
+	assert.Empty(t, GiveNamedRoleProblem("owner", nil, []api.Permission{api.PermissionCandidatesCompensationRead}), "owners give any")
+}

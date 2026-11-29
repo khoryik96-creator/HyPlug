@@ -842,7 +842,7 @@ func (q *Queries) ListActiveUsers(ctx context.Context) ([]ListActiveUsersRow, er
 }
 
 const listNamedRoles = `-- name: ListNamedRoles :many
-SELECT r.id, r.tenant_id, r.version, r.name, r.base_role, r.permissions, r.known_permissions, r.candidate_scope, r.job_candidates, r.updated_by, r.updated_at, (SELECT count(*) FROM app_user u WHERE u.named_role_id = r.id AND (u.active OR u.invited))::integer AS member_count
+SELECT r.id, r.tenant_id, r.version, r.name, r.base_role, r.permissions, r.known_permissions, r.candidate_scope, r.job_candidates, r.updated_by, r.updated_at, (SELECT count(*) FROM app_user u WHERE u.named_role_id = r.id)::integer AS member_count
 FROM named_role r ORDER BY lower(r.name) LIMIT 200
 `
 
@@ -862,7 +862,8 @@ type ListNamedRolesRow struct {
 }
 
 // Named roles (owners): roles of the company's own, each built on an
-// editable role, with their own access.
+// editable role, with their own access. Its people are everyone given it,
+// deactivated people too (it is not removed while anyone has it).
 func (q *Queries) ListNamedRoles(ctx context.Context) ([]ListNamedRolesRow, error) {
 	rows, err := q.db.Query(ctx, listNamedRoles)
 	if err != nil {
@@ -1192,10 +1193,23 @@ func (q *Queries) MyMicrosoft(ctx context.Context, userID string) (MyMicrosoftRo
 	return i, err
 }
 
-const namedRoleUsers = `-- name: NamedRoleUsers :many
-SELECT name FROM app_user WHERE named_role_id = $1 ORDER BY lower(name) LIMIT 20
+const namedRoleMemberCount = `-- name: NamedRoleMemberCount :one
+SELECT count(*)::integer FROM app_user WHERE named_role_id = $1
 `
 
+func (q *Queries) NamedRoleMemberCount(ctx context.Context, id *string) (int32, error) {
+	row := q.db.QueryRow(ctx, namedRoleMemberCount, id)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const namedRoleUsers = `-- name: NamedRoleUsers :many
+SELECT (name || CASE WHEN NOT active AND NOT invited THEN ' (deactivated)' ELSE '' END)::text AS name
+FROM app_user WHERE named_role_id = $1 ORDER BY lower(name) LIMIT 20
+`
+
+// The first people given a named role, deactivated ones marked so.
 func (q *Queries) NamedRoleUsers(ctx context.Context, id *string) ([]string, error) {
 	rows, err := q.db.Query(ctx, namedRoleUsers, id)
 	if err != nil {

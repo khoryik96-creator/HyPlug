@@ -93,6 +93,16 @@ func TestNobodyGivesARoleAboveTheirOwn(t *testing.T) {
 	assert.Equal(t, http.StatusUnprocessableEntity, patch(recruiter.Token, admin.ID, map[string]any{"role": "viewer"}), "nor demote one")
 	assert.Equal(t, http.StatusOK, patch(recruiter.Token, sourcer.ID, map[string]any{"role": "viewer"}), "a teammate's role: yes")
 
+	// Nor resets an admin's two-step sign-in (whoever signs in as them next would skip it).
+	reset := func(token, userID string) *response {
+		return a.request(http.MethodDelete, "/v1/team/"+userID+"/two-step", token, nil)
+	}
+	res = reset(recruiter.Token, admin.ID)
+	require.Equal(t, http.StatusUnprocessableEntity, res.Status, "%s", res.Body)
+	assert.Contains(t, res.Error().Error.Message, "Only an admin or owner")
+	assert.Empty(t, audited(t, tenant.ID, "user.two_step_reset"))
+	assert.Equal(t, http.StatusNoContent, reset(recruiter.Token, sourcer.ID).Status, "a teammate's: yes")
+
 	key := func(token, role string) int {
 		return a.request(http.MethodPost, "/v1/api-keys", token, map[string]any{"name": "Sync", "role": role}).Status
 	}

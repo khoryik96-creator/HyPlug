@@ -413,7 +413,7 @@ func (m *Module) DisableMyTwoStep(ctx context.Context, p authz.Principal, passwo
 }
 
 // ResetTwoStep removes someone's app (a lost phone) and signs them out; only
-// owners reset owners.
+// owners reset owners, and nobody someone whose role is above their own.
 func (m *Module) ResetTwoStep(ctx context.Context, p authz.Principal, userID string) error {
 	return database.InTx(ctx, m.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
@@ -426,8 +426,11 @@ func (m *Module) ResetTwoStep(ctx context.Context, p authz.Principal, userID str
 		if err != nil {
 			return err
 		}
-		if u.Role == string(api.RoleOwner) && p.Role != api.RoleOwner {
+		switch {
+		case u.Role == string(api.RoleOwner) && p.Role != api.RoleOwner:
 			return teamProblem("Only an owner can reset an owner's two-step sign-in.")
+		case RoleRank(u.Role) > RoleRank(string(p.Role)): // whoever signs in next as them would skip it
+			return teamProblem("Only an admin or owner can reset an admin's two-step sign-in.")
 		}
 		if _, err := q.DisableTwoStep(ctx, userID); err != nil {
 			return err

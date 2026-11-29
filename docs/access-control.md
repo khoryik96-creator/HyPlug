@@ -38,8 +38,9 @@ access, once their own is on): people without it are signed out and set it up
 at their next sign-in, before any token is issued (saving it when it is
 required already signs nobody out: Microsoft sign-ins, which skip the code,
 go on). Owners and admins can reset
-someone's two-step (a lost phone; only owners reset owners), which signs them
-out; the Team page shows who has it on.
+someone's two-step (a lost phone; only owners reset owners, and nobody resets
+someone above their own role), which signs them out; the Team page shows who
+has it on.
 
 **Sign in with Microsoft** (✅ backend, 1.46.0; the sign-in page waits for the
 owner's choice of layout): an owner turns it on in Roles and access with the
@@ -342,8 +343,14 @@ Named roles, each built on one of the five editable roles. A person given one
 keeps its base role as their role (rank: who may manage whom, and the owner
 checks), and their permissions and candidate scope are the named role's
 (`principalOf` reads it instead of the role's settings). Giving someone a plain
-role takes their named role away; a named role still given to someone is not
-removed. Single sign-on with Microsoft is built (Roles and access › Microsoft
+role takes their named role away; a role sent with a named role must be its
+base role. Giving or taking a named role is a change of role to the team rules
+(`ChangeProblem`): nobody does it to themselves or to someone above them, and
+anyone but an owner gives only a named role that may do no more than they may
+(`GiveNamedRoleProblem`); it ends any reconnect link sent the person. A named
+role counts everyone given it, deactivated people too, and is not removed while
+anyone has it. In the database, only `identity.roles:manage` writes
+`role_setting` and `named_role` (restrictive policies, migration 00214). Single sign-on with Microsoft is built (Roles and access › Microsoft
 sign-in); Google is still to come.
 
 ## Three layers of enforcement

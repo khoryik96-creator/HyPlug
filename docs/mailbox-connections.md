@@ -337,7 +337,11 @@ A company that signs in with Microsoft (Settings › Roles and access ›
 Microsoft sign-in) can tick **Also connect Outlook mail and calendar when
 people sign in with Microsoft**. The sign-in then asks Microsoft, in the same
 single approval, for `offline_access User.Read Mail.Send Mail.ReadWrite
-Calendars.ReadWrite` besides who the person is. Once they are signed in:
+Calendars.ReadWrite` besides who the person is. When the sign-in is for someone
+known as it starts (an invitation, a reconnect link, Your account › Connect
+Microsoft sign-in), it asks only for what they may use: the mail scopes if
+they may send email (`emails:send`), the calendar's if they may use it
+(`calendars:use`), neither otherwise. Once they are signed in:
 
 - their Outlook mailbox is connected (as Settings › Email connection would), or,
   if the same Outlook mailbox was connected already, its tokens are renewed;
@@ -347,7 +351,10 @@ Calendars.ReadWrite` besides who the person is. Once they are signed in:
   Google) is left as it is;
 - anything that cannot be connected (Microsoft gave no mail or calendar
   permission, another app) is skipped and logged, and the person connects it in
-  Settings as before. The sign-in itself never fails because of it.
+  Settings as before. The sign-in itself never fails because of it;
+- a mailbox is connected only for someone who may send email, a calendar only
+  for someone who may use it, and nothing at all if an owner turned the setting
+  off while they were signing in.
 
 In Microsoft Entra, on the app HyPlug uses (App registrations › your app):
 

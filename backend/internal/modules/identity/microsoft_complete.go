@@ -117,10 +117,7 @@ func (m *Module) microsoftIdentity(ctx context.Context, flow store.TakeMicrosoft
 	if err != nil {
 		return id, nil, err
 	}
-	scope := entra.Scope
-	if secret.Outlook {
-		scope = entra.OutlookScope
-	}
+	scope := secret.scope()
 	tokens, err := m.ms.entra.Tokens(ctx, entra.Exchange{Authority: flow.Authority, ClientID: app.ClientID, ClientSecret: app.ClientSecret,
 		Code: code, RedirectURI: m.microsoftCallback(), Verifier: secret.Verifier, Scope: scope})
 	if err == nil {

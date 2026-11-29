@@ -5,6 +5,7 @@ package identity
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
@@ -71,6 +72,27 @@ func WithLaterDefaults(role string, saved, known []api.Permission) []api.Permiss
 	}
 	slices.Sort(out)
 	return out
+}
+
+// GiveNamedRoleProblem says why someone of actorRole with actorPerms may not
+// give someone a named role that may do granted, or "". Owners give any;
+// anyone else only access they have themselves: being let to manage the
+// team is not being let to hand out salaries.
+func GiveNamedRoleProblem(actorRole string, actorPerms, granted []api.Permission) string {
+	if actorRole == string(api.RoleOwner) {
+		return ""
+	}
+	var missing []string
+	for _, p := range granted {
+		if !slices.Contains(actorPerms, p) {
+			missing = append(missing, string(p))
+		}
+	}
+	if len(missing) == 0 {
+		return ""
+	}
+	slices.Sort(missing)
+	return "You can only give a role what you may do yourself; this one may also: " + strings.Join(missing, ", ") + ". Ask an owner."
 }
 
 // AllPermissions is every permission there is now (what a saved setting knew).

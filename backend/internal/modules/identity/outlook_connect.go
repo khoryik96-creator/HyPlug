@@ -2,7 +2,8 @@ package identity
 
 // Connecting Outlook at sign-in: a company that signs in with Microsoft may
 // ask, in the same Microsoft consent, for each person's Outlook mail and
-// calendar too (MicrosoftSignIn.ConnectsOutlook, entra.OutlookScope). Once
+// calendar too (MicrosoftSignIn.ConnectsOutlook, entra.OutlookScope; of
+// someone known, only what they may use: flowScope). Once
 // they are signed in, the grant goes to whoever keeps mailboxes and calendars
 // (the emails and calendars modules, wired in internal/app): they connect
 // it, or refresh a connection of the same account, and leave one of another
@@ -11,7 +12,12 @@ package identity
 import (
 	"context"
 
+	"github.com/jackc/pgx/v5"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/identity/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/entra"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/logx"
 )
@@ -54,5 +60,56 @@ func (m *Module) connectOutlook(ctx context.Context, sess Session, g *OutlookGra
 		logx.From(ctx).Warn("microsoft sign-in: Outlook not connected", "error", err)
 		return
 	}
-	m.outlook.ConnectOutlook(ctx, p, *g)
+	m.handOutlook(ctx, p, *g)
+}
+
+// handOutlook hands a grant over, as p, if the company still connects
+// Outlook at sign-in: it was read when the sign-in started, and an owner may
+// have turned it off since.
+func (m *Module) handOutlook(ctx context.Context, p authz.Principal, g OutlookGrant) {
+	if m.outlook == nil {
+		return
+	}
+	var on bool
+	err := database.InTx(ctx, m.pool, p, func(tx pgx.Tx) error {
+		s, err := store.New(tx).MicrosoftSettings(ctx)
+		on = s.MicrosoftConnectsOutlook
+		return err
+	})
+	if err != nil {
+		logx.From(ctx).Warn("microsoft sign-in: Outlook not connected", "error", err)
+		return
+	}
+	if !on {
+		logx.From(ctx).Info("microsoft sign-in: Outlook not connected", "reason", "the company stopped connecting Outlook at sign-in meanwhile")
+		return
+	}
+	m.outlook.ConnectOutlook(ctx, p, g)
+}
+
+// flowScope is what a sign-in asks Microsoft for: who the person is and,
+// while the company connects Outlook at sign-in, their mail and calendar.
+// When the sign-in is for someone known (an invitation, a reconnect link,
+// connecting from Your account), only what they may use: the mail if they
+// send email, the calendar if they use it. Anyone else's sign-in asks for
+// both: who they are is known only once Microsoft answers.
+func (m *Module) flowScope(ctx context.Context, route msRoute) (string, error) {
+	if !route.outlook {
+		return entra.Scope, nil
+	}
+	if route.userID == "" || route.tenantID == "" {
+		return entra.OutlookScope, nil
+	}
+	scope := entra.Scope
+	err := database.InTx(ctx, m.pool, authz.System(route.tenantID), func(tx pgx.Tx) error {
+		q := store.New(tx)
+		u, err := q.UserAuth(ctx, route.userID)
+		if err != nil {
+			return err
+		}
+		p, err := principalOf(ctx, q, u)
+		scope = entra.OutlookScopeFor(p.Can(api.PermissionEmailsSend), p.Can(api.PermissionCalendarsUse))
+		return err
+	})
+	return scope, err
 }

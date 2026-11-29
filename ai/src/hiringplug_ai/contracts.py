@@ -3996,7 +3996,12 @@ class NamedRole(BaseModel):
     permissions: list[Permission]
     candidateScope: CandidateScope
     jobCandidates: bool
-    members: Annotated[int, Field(description="How many people (active or invited) are given it.")]
+    members: Annotated[
+        int,
+        Field(
+            description="How many people are given it, deactivated people too (it is not removed while anyone has it)."
+        ),
+    ]
     version: int
 
 

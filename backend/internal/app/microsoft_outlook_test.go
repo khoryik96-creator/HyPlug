@@ -34,7 +34,8 @@ type outlookSignIn struct {
 	*msTest
 	calendar *outlookFixture
 	mu       sync.Mutex
-	mailbox  string // the address Graph says the tokens are for
+	mailbox  string                       // the address Graph says the tokens are for
+	asked    struct{ mail, calendar int } // whose the tokens are, asked of Graph for the mailbox and the calendar
 }
 
 func newOutlookSignIn(t *testing.T) *outlookSignIn {
@@ -48,6 +49,7 @@ func newOutlookSignIn(t *testing.T) *outlookSignIn {
 		}
 		o.mu.Lock()
 		defer o.mu.Unlock()
+		o.asked.mail++
 		_ = json.NewEncoder(w).Encode(map[string]string{"id": "acct-" + o.mailbox, "mail": o.mailbox})
 	}))
 	t.Cleanup(mail.Close)
@@ -56,7 +58,14 @@ func newOutlookSignIn(t *testing.T) *outlookSignIn {
 		Microsoft: emails.OAuthApplication{ClientID: "server-client", ClientSecret: "server-secret"},
 		Providers: map[string]emails.OAuthProvider{"microsoft": {AuthorizeURL: mail.URL + "/authorize", TokenURL: mail.URL + "/token", ProfileURL: mail.URL + "/profile", SendURL: mail.URL + "/sendMail", Scope: "send"}}})
 	o.calendar = &outlookFixture{events: map[string]map[string]any{}}
-	graph := httptest.NewServer(http.HandlerFunc(o.calendar.serve))
+	graph := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/me" {
+			o.mu.Lock()
+			o.asked.calendar++
+			o.mu.Unlock()
+		}
+		o.calendar.serve(w, r)
+	}))
 	t.Cleanup(graph.Close)
 	o.a.modules.Calendars.ConnectOutlookWith(calendars.Deps{Apps: serverCalendarApp{}}, calendars.Config{
 		KeysSecret: []byte("synthetic-calendar-key-01234567890123456789"), PublicURL: "http://app.test", HTTP: graph.Client(),
@@ -64,21 +73,33 @@ func newOutlookSignIn(t *testing.T) *outlookSignIn {
 	return o
 }
 
-const outlookGranted = "openid profile email offline_access User.Read Mail.Send Mail.ReadWrite Calendars.ReadWrite"
-
 // signIn signs acc in through the company's sign-in page, Microsoft granting
 // Outlook too when the sign-in asked for it; it returns the session.
 func (o *outlookSignIn) signIn(slug string, acc account) (string, msFlow) {
 	o.t.Helper()
-	flow, res := o.start(map[string]any{"company": slug})
+	return o.signInWith(map[string]any{"company": slug}, acc)
+}
+
+// signInWith is signIn started with body (company, or invite: an invitation
+// or reconnect link).
+func (o *outlookSignIn) signInWith(body map[string]any, acc account) (string, msFlow) {
+	o.t.Helper()
+	flow, res := o.start(body)
 	require.Equal(o.t, http.StatusOK, res.Status, "%s", res.Body)
+	code := o.grant(flow, acc)
+	return session(o.t, o.complete(o.ticket(flow, code), flow.binding, "")), flow
+}
+
+// grant is Microsoft's code for flow: acc, and the Outlook it asked for.
+func (o *outlookSignIn) grant(flow msFlow, acc account) string {
+	o.t.Helper()
 	code := "code-" + randomBinding()
 	g := entratest.Grant{Claims: acc.claims(flow)}
-	if strings.Contains(flow.scope, "Mail.Send") {
-		g.AccessToken, g.RefreshToken, g.Scope = "graph-access", "graph-refresh", outlookGranted
+	if strings.Contains(flow.scope, "offline_access") {
+		g.AccessToken, g.RefreshToken, g.Scope = "graph-access", "graph-refresh", flow.scope
 	}
 	o.ms.Grant(code, g)
-	return session(o.t, o.complete(o.ticket(flow, code), flow.binding, "")), flow
+	return code
 }
 
 func mailboxOf(t *testing.T, a *testApp, token string) api.MailboxStatus {
