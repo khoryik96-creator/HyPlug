@@ -75,9 +75,25 @@ func TestValuesMustBeReadableFromTheirQuote(t *testing.T) {
 		{FieldCountry, "Malaysia", "Nationality: Malaysian", false},
 		{FieldNoticePeriod, "1 month", "Notice period: one month", true},
 		{FieldNoticePeriod, "forever", "Notice period: forever", false},
+		// A name may reorder the quote's words (written surname first), never add one.
+		{FieldName, "Siew Yee Koh", "Koh, Siew Yee", true},
+		{FieldName, "Siew Yee Koh", "Dr. KOH, SIEW YEE", true},
+		{FieldName, "Siti Aisyah", "SITI AISYAH", true},
+		{FieldName, "Siew Yee Koh Koh", "Koh, Siew Yee", false},
+		{FieldName, "Siew Yee Tan", "Koh, Siew Yee", false},
+		{FieldText, "Siew Yee Koh", "Koh, Siew Yee", false}, // other text keeps its order
 	} {
 		assert.Equal(t, c.ok, ValueFromQuote(c.kind, c.value, c.quote), "%s %q from %q", c.kind, c.value, c.quote)
 	}
+}
+
+// The reader turns "Koh, Siew Yee" (surname first) into "Siew Yee Koh": the
+// name is kept, not dropped as unreadable from its quote.
+func TestANameWrittenSurnameFirstIsKept(t *testing.T) {
+	text := "Koh, Siew Yee\nsiewyee@example.com\n"
+	got := groundProfile(text, api.ParsedProfile{FullName: nullable.NewNullableWithValue(api.SourcedText{Value: "Siew Yee Koh", Quote: "Koh, Siew Yee"})})
+	assert.Equal(t, 0, got.Dropped)
+	assert.Equal(t, "Siew Yee Koh", got.FullName.MustGet().Value)
 }
 
 func TestLengthLimitsCountCharactersNotBytes(t *testing.T) {
