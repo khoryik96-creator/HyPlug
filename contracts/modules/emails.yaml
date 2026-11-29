@@ -49,6 +49,11 @@ x-module:
     OUTLOOK_ATTACHMENT_TOO_LARGE:
       status: 413
       description: The Outlook attachment exceeds the in-app download limit.
+    OUTLOOK_DOWNLOADS_BUSY:
+      status: 429
+      description: >-
+        Too many "Download all" zips are being made at once (two per person, four on the server); try again
+        when one has finished.
     OUTLOOK_DRAFT_CHANGED:
       status: 409
       description: The reviewed Outlook draft changed or was already sent.
@@ -834,8 +839,9 @@ paths:
       summary: Download all of a message's file attachments in one .zip (as Outlook's Download all)
       description: >-
         The message's file attachments (not pictures in its text), each up to 20 MiB and 60 MiB in all;
-        two with the same name are kept apart ("CV (2).pdf"). Files too large are left out and listed in
-        "Left out.txt" inside the zip.
+        two with the same name are kept apart ("CV (2).pdf"). Files too large, or that Outlook would not
+        give, are left out and listed in "Left out.txt" inside the zip. The zip is sent as it is made, each
+        file as Outlook sends it; at most two are made at once per person and four on the server.
       x-permission: emails:send
       responses:
         '200':
@@ -853,6 +859,11 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '413':
           description: The attachments exceed 60 MiB together
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: Too many zips being made at once (OUTLOOK_DOWNLOADS_BUSY)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }

@@ -182,7 +182,7 @@ type Module struct {
 // server is set up: every email then fails with that reason); files keeps
 // banners and attachments.
 func New(pool *pgxpool.Pool, deps Deps, sender mail.Sender, files *blob.Store) *Module {
-	svc := &Service{pool: pool, deps: deps, sender: sender, files: files}
+	svc := &Service{pool: pool, deps: deps, sender: sender, files: files, zips: newZipSlots()}
 	return &Module{service: svc, HTTP: &HTTP{svc: svc}}
 }
 
