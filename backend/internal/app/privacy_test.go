@@ -208,6 +208,16 @@ func TestACopyOfACandidatesDataHasEverythingHeld(t *testing.T) {
 		map[string]any{"to": []string{"siti@example.com"}, "subject": "Your interview", "body": "See you.", "candidateId": c.Id}).Status)
 	a.setConsent(recruiter, c.Id, map[string]any{"expectedVersion": 0, "status": "given", "method": "email", "day": klDay(t, 1)}, http.StatusOK)
 	a.logRequest(recruiter, c.Id, map[string]any{"kind": "access", "receivedOn": klDay(t, 0)})
+	hours := []map[string]any{}
+	for d := 1; d <= 7; d++ {
+		hours = append(hours, map[string]any{"day": d, "start": "08:00", "end": "18:00"})
+	}
+	require.Equal(t, http.StatusOK, a.request(http.MethodPut, "/v1/scheduling/me", recruiter, map[string]any{
+		"timeZone": "Asia/Kuala_Lumpur", "hours": hours, "bufferMinutes": 0, "minNoticeHours": 2, "maxDaysAhead": 3,
+	}).Status)
+	link := a.bookingLink(recruiter, map[string]any{"candidateId": c.Id, "title": "Phone call", "durationMinutes": 15, "askFor": []string{"phone"}})
+	_, err = testutil.Current.Admin.Exec(ctx, `UPDATE booking_link SET given_phone = '+60 12 000 0001' WHERE id = $1`, link.Id)
+	require.NoError(t, err)
 
 	assert.Equal(t, http.StatusForbidden, a.request(http.MethodGet, "/v1/candidates/"+c.Id+"/data-export", recruiter, nil).Status)
 	res := a.request(http.MethodGet, "/v1/candidates/"+c.Id+"/data-export", owner, nil)
@@ -234,6 +244,8 @@ func TestACopyOfACandidatesDataHasEverythingHeld(t *testing.T) {
 	assert.Contains(t, values["Emails"], "Subject: Your interview")
 	assert.Contains(t, values["Consent"], "How: Email")
 	assert.Contains(t, values["Requests about their data"], "Request: A copy of their data")
+	assert.Contains(t, values["Booking links"], "Meeting: Phone call")
+	assert.Contains(t, values["Booking links"], "Phone they gave: +60 12 000 0001", "what they gave on a booking page")
 
 	var activity api.ActivityList
 	a.request(http.MethodGet, "/v1/activity?entityType=candidate&entityId="+c.Id, owner, nil).JSON(&activity)
