@@ -224,9 +224,17 @@ func (s *Service) Book(ctx context.Context, token string, startsAt time.Time, gi
 		if moved {
 			action = "booking_link.moved"
 		}
+		changes := map[string]any{"title": row.Title, "startsAt": startsAt.UTC()}
+		// That they gave a phone or an email here (kept for this meeting,
+		// replacing one given before), never what they gave.
+		if given.Phone != "" {
+			changes["gavePhone"] = true
+		}
+		if given.Email != "" {
+			changes["gaveEmail"] = true
+		}
 		if err := audit.Record(ctx, tx, audit.Entry{
-			Action: action, EntityType: "candidate", EntityID: row.CandidateID,
-			Changes: map[string]any{"title": row.Title, "startsAt": startsAt.UTC()},
+			Action: action, EntityType: "candidate", EntityID: row.CandidateID, Changes: changes,
 		}); err != nil {
 			return err
 		}

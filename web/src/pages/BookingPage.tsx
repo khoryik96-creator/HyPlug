@@ -120,6 +120,7 @@ function Picker({ b, busy, onPick, onCancel }: {
           {askEmail && <label className="field">Your email (for the meeting)
             <input type="email" required autoComplete="email" maxLength={254} value={email} onChange={(e) => { setEmail(e.target.value); }} />
           </label>}
+          <p className="muted small booking-privacy">Used only to arrange this meeting{askEmail ? ": the invitation goes to this email" : ""}.</p>
         </div>
       )}
       <div className="row">
