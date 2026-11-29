@@ -75,3 +75,9 @@ select.search-pill.on { background: var(--accent-soft); }
 .export-options button { all: unset; box-sizing: border-box; padding: 0.45rem 0.6rem; border-radius: 7px; font-size: 0.85rem; cursor: pointer; }
 .export-options button:hover, .export-options button:focus-visible { background: var(--soft); }
 .export .error, .export [role="alert"] { position: absolute; top: calc(100% + 4px); right: 0; z-index: 41; width: max-content; max-width: 22rem; }
+
+/* Phones: the filters wrap under the search field instead of running past the screen's edge. */
+@media (max-width: 640px) {
+  .list-top .bool-box { flex-wrap: wrap; row-gap: 0.2rem; }
+  .list-top .bool-box .bool-field { flex-basis: calc(100% - 2rem); }
+}

@@ -308,6 +308,10 @@ key check that could not run because of it is `paused`, never failed.
   signed-out one is refused until it would have expired anyway.
 - **Browser smoke tests** (`web/e2e`, Playwright, in CI's end-to-end job):
   every page and every part of Settings opens for each role without an error.
+- **Accessibility and visual checks** (`web/e2e/accessibility.spec.ts`, with the
+  smoke tests): every page, record page and part of Settings is scanned with axe
+  against WCAG 2.1 A and AA at desktop and phone width, and at phone width no
+  page may scroll sideways. A failure names the page, the rule and the element.
 
 ## Observability
 

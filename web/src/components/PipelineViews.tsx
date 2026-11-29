@@ -141,8 +141,8 @@ export function PipelineSteps(props: Shared & {
           </button>
         </div>
       )}
+      {shown.length === 0 && total === 0 && <p className="column-empty">{column?.stage === "placed" ? "Nobody placed yet" : "Nobody here"}</p>}
       <div role="list" aria-label={column ? column.label : "Everyone"} className="step-rows">
-        {shown.length === 0 && total === 0 && <p className="column-empty">{column?.stage === "placed" ? "Nobody placed yet" : "Nobody here"}</p>}
         {shown.map((a) => {
           const next = nextStep(a, columns);
           const days = daysInStage(a, now);

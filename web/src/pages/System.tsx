@@ -108,7 +108,7 @@ export function System() {
           <section className="panel" aria-label="Background jobs">
             <h3>Background jobs</h3>
             {st.jobs.length === 0 ? <p className="muted">Nothing waiting, nothing failed.</p> : (
-              <div className="table-scroll">
+              <div className="table-scroll" tabIndex={0} role="region" aria-label="Background jobs table">
                 <table>
                   <thead><tr><th>Work</th><th>Waiting</th><th>Running</th><th>Retrying</th><th>Failed (30 days)</th><th>Waiting since</th></tr></thead>
                   <tbody>
