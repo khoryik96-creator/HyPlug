@@ -33,6 +33,13 @@ const (
 	pastUnknown              = 0.8        // a past job whose end year is not known (about four years ago)
 	otherField               = 0.75       // their best title in another field: what the rest counts for
 
+	// For a job, a title counts in full only as far as the CV's work backs it
+	// up: their needs met, against the best anyone's met for this job. Below
+	// backLow of the best, the title counts for backFloor; from backHigh, in
+	// full. A "DevSecOps Engineer" patching on-premise servers falls behind a
+	// "Platform Reliability Lead" running the pipeline security the job asks for.
+	backLow, backHigh, backFloor = 0.55, 0.9, 0.5
+
 	// A typed search's own words in CVs: a CV needs two of them, or one that
 	// counts more (a code, or the search's only word: "ACCA", "S/4HANA").
 	wordWeight, codeWeight = 1, 2.5
@@ -50,6 +57,7 @@ type Query struct {
 	Exact      bool     // it names a tool, qualification or code (S/4HANA, ACCA)
 	Level      *int     // the level asked for (none when the search names only the job)
 	Needs      int      // a job's needs (its description's lines), each compared with CVs
+	BestMet    float64  // for a job: the most of its needs anyone being ranked meets (see NeedsMet)
 	Family     string   // the role's job family ("" unknown)
 	Near       []string // the families a recruiter also looks at for it
 }
@@ -146,12 +154,8 @@ func Score(q Query, e Evidence, thisYear int) Scored {
 	}
 	switch {
 	case q.Needs > 0:
-		met := 0.0
-		for _, n := range e.Needs {
-			met += n
-		}
-		met /= float64(q.Needs) // a need their CV says nothing about counts as unmet
-		out.Score = jobRole*role + jobNeeds*met + jobProfile*e.Profile
+		met := NeedsMet(q, e)
+		out.Score = jobRole*role*Backing(met, q.BestMet) + jobNeeds*met + jobProfile*e.Profile
 		out.ShowPassage = met > 0
 	case q.Describes && q.HasRole:
 		out.Score = describesPassage*e.PassageWhole + describesRole*role
@@ -181,6 +185,29 @@ func Score(q Query, e Evidence, thisYear int) Scored {
 		out.Role = nil
 	}
 	return out
+}
+
+// NeedsMet is how far a CV meets a job's needs, 0 to 1: each need against
+// their CV's nearest passage, a need their CV says nothing about unmet.
+func NeedsMet(q Query, e Evidence) float64 {
+	if q.Needs == 0 {
+		return 0
+	}
+	met := 0.0
+	for _, n := range e.Needs {
+		met += n
+	}
+	return met / float64(q.Needs)
+}
+
+// Backing is what a title counts for when the CV meets met of a job's needs
+// and the best of those being ranked meets best (backLow and backHigh above).
+func Backing(met, best float64) float64 {
+	if best <= 0 {
+		return 1
+	}
+	rel := met / best
+	return math.Max(backFloor, math.Min(1, (rel-backLow)/(backHigh-backLow)))
 }
 
 // Strength says a score in words.

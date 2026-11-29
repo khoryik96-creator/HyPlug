@@ -14,6 +14,7 @@ package candidates
 
 import (
 	"context"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -98,8 +99,9 @@ type Brief struct {
 	FirstName    string
 	Email        *string
 	CurrentTitle *string
-	Source       *string // where the candidate came from (jobstreet, linkedin, ...)
-	Availability *string // looking, passive, not_looking or placed; nil when not set
+	Source       *string   // where the candidate came from (jobstreet, linkedin, ...)
+	Availability *string   // looking, passive, not_looking or placed; nil when not set
+	UpdatedAt    time.Time // the profile's last change (a new CV read into it counts)
 }
 
 // Briefs returns name and current title of the given candidates (missing ones

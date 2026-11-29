@@ -666,10 +666,20 @@ for each of their jobs, with **Score fit** / **Score again**.
   them, their name included (a double-click, Enter or Ctrl/Cmd-click opens
   their profile); a board column's count chooses its stage, and in Steps
   "Choose all N" chooses those shown.
-- **Possible candidates** on each job's page (folded under the pipeline): first
-  those whose work matches the job **by meaning** (its title and the needs its
+- **Possible candidates** on each job's page (folded under the pipeline): those
+  whose work matches the job **by meaning** (its title and the needs its
   description lists, read as in Search by meaning; each with why, the job's
-  words in their CV counted too), then people whose CVs
+  words in their CV counted too) and people whose CVs
+  best match the job's distinctive terms, in **one ranking** (1.63.3): a CV with
+  the job's terms as strongly as the best ranks like a good meaning match, so a
+  strong keyword match is not buried under weak meaning ones, and someone found
+  both ways a little higher. **The work counts more than the title**: a title
+  counts in full only as far as the CV's work meets the job's needs (against
+  the best of those ranked), so a "Platform Reliability Lead" doing the
+  pipeline security a DevSecOps job asks for comes before a "DevSecOps
+  Engineer" patching servers (measured on niche technology roles,
+  `ai/tests/test_meaning_scope.py`). A profile nobody has changed in over two
+  years counts a little less (15% less from five years). The keyword half: people whose CVs
   best match the job's distinctive terms (a keyword search of CVs, not the
   AI, so it works without one), except those the meaning search read and
   turned down (a procurement "Strategic Sourcing Manager" shares words with a
@@ -1414,7 +1424,7 @@ running.
   reason exactly when closing, reopen before placing, and a placed candidate
   only goes back to offer or is withdrawn. Two people moving the same card:
   the second is told and reloads. Next: dashboard counts and conversion.
-- **Interviews:** Google and Microsoft calendar sync (4.3).
+- **Interviews:** Outlook calendar sync ✅ (4.3); Google calendar dropped.
 - **CV vs job match** ✅: a fit score per application with reasons quoting the
   job and the CV; see [3.6](#36-cv-vs-job-match--off-until-an-ai-provider-is-set-up).
 

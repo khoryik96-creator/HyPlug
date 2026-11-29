@@ -50,7 +50,7 @@ func (q *Queries) BinnedCandidates(ctx context.Context, ids []string) ([]string,
 }
 
 const candidateBriefs = `-- name: CandidateBriefs :many
-SELECT id, first_name, last_name, current_title, email, source, availability FROM candidate WHERE id = ANY($1::text[])
+SELECT id, first_name, last_name, current_title, email, source, availability, updated_at FROM candidate WHERE id = ANY($1::text[])
 `
 
 type CandidateBriefsRow struct {
@@ -61,6 +61,7 @@ type CandidateBriefsRow struct {
 	Email        *string
 	Source       *string
 	Availability *string
+	UpdatedAt    time.Time
 }
 
 func (q *Queries) CandidateBriefs(ctx context.Context, ids []string) ([]CandidateBriefsRow, error) {
@@ -80,6 +81,7 @@ func (q *Queries) CandidateBriefs(ctx context.Context, ids []string) ([]Candidat
 			&i.Email,
 			&i.Source,
 			&i.Availability,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}

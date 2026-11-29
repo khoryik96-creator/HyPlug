@@ -9,6 +9,7 @@ package meaning
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -219,6 +220,9 @@ func (s *Service) rankFor(ctx context.Context, tx pgx.Tx, p authz.Principal, que
 	if query.Level != nil {
 		l := int(*query.Level)
 		meta.Level = &l
+	}
+	for _, id := range ids { // the best anyone meets the job's needs: what titles are backed against
+		meta.BestMet = math.Max(meta.BestMet, NeedsMet(meta, evidence[id]))
 	}
 	year := s.now().Year()
 	var out []Ranked

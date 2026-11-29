@@ -61,7 +61,7 @@ func (a matchingCandidates) Briefs(ctx context.Context, tx pgx.Tx, ids []string)
 	briefs, err := a.candidates.Briefs(ctx, tx, ids)
 	out := make(map[string]matching.CandidateBrief, len(briefs))
 	for id, b := range briefs {
-		out[id] = matching.CandidateBrief{Name: b.Name, Title: b.CurrentTitle}
+		out[id] = matching.CandidateBrief{Name: b.Name, Title: b.CurrentTitle, UpdatedAt: b.UpdatedAt}
 	}
 	return out, err
 }

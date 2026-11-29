@@ -123,13 +123,13 @@ job. Today the app has candidates but nothing to place them into.
 | ✅ 3.2 **Careers page and apply form** | A public page per company listing open ads; applying creates the candidate (or finds them by email), attaches the CV (read and parsed) and puts them in the job's pipeline, with consent, a robot trap and a per-address limit. Choosing your own page address comes with the admin screen (1.7). |
 | 🔜 3.3 **Job boards** | ✅ Done without partner accounts: links per board for each ad (applicants are counted by board), real careers page addresses, Google for Jobs data on every ad, and an XML job feed for boards and aggregators that read one. Next, with your partner accounts: posting directly through the boards' partner programmes (SEEK/JobStreet, LinkedIn, Indeed). |
 
-### Phase 4: interviews and email 🔜
+### Phase 4: interviews and email ✅
 
 | Step | Delivers |
 |---|---|
 | ✅ 4.1 **Interviews** | Schedule interviews for an application (interviewers, time, place or link, clash check), calendar files, a feedback form per interviewer (hidden from colleagues until they give theirs), and the dashboard's upcoming interviews and feedback to give. Reminders come with calendar sync (4.3). |
 | ✅ 4.2 **Email** | Send email from a candidate's page or an interview with templates (interview invitation, submit to client, application received, unsuccessful) filled from the candidate, job, interview and sender; sent in the background through the company's mail server, with replies to the sender; every email listed on the candidate's page with its state. Needs your mail server's SMTP settings for real sending. |
-| 🔜 4.3 **Reminders, calendar and inbox sync** | ✅ Interviewers emailed a reminder the day before (moved interviews at their new time, cancelled ones not at all). Waiting on you: Google / Microsoft calendar sync for interviews; replies coming back into the app |
+| ✅ 4.3 **Reminders, calendar and inbox sync** | ✅ Interviewers emailed a reminder the day before (moved interviews at their new time, cancelled ones not at all). ✅ Outlook: interviews in each person's Outlook calendar and changes made there come back; the Outlook mailbox (replies, folders, drafts, attachments) inside HyPlug. Google calendar and Gmail replies dropped: the agency uses Microsoft |
 
 ### Phase 5: AI and formatted CVs ✅
 
@@ -178,12 +178,5 @@ sign-in (1.7).
 - **Your branded CV template** in Word (step 5.1): download the standard one
   from the CV templates page, restyle it, and upload it (the built-in one works
   meanwhile).
-- **The AI provider and hosting region** for DeepSeek (steps 5.3 and 5.4 are built and switched off until then): its address, key and model name, set as `HP_AI_PROVIDER_URL`, `HP_AI_PROVIDER_KEY`, `HP_AI_MODEL` with `HP_AI_PROVIDER=openai_compatible`.
-- **Calendar sync** (step 4.3): a Google Cloud OAuth app and/or a Microsoft
-  Entra app registration (client ID and secret), and the address people reach
-  HyPlug at (for the sign-in redirect).
-- **Replies in the app** (step 4.3): either each user connects their mailbox
-  (Google / Microsoft sign-in), or replies go to one shared inbox the app reads
-  (its IMAP settings).
-- **Your mail server's SMTP settings** (step 4.2) to send real email.
+- **Your AI provider's key**, if not set yet: Settings › AI provider (the AI features stay off without one).
 - **Job board partner accounts** (SEEK/JobStreet, LinkedIn, Indeed) to post ads directly (step 3.3); until then, ads are posted with their tracked links or picked up from the feed.
