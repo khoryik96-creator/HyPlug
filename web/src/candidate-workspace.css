@@ -30,7 +30,7 @@
 .candidate-tabs { min-width: 0; }
 .candidate-tablist { display: flex; gap: 20px; overflow-x: auto; border-bottom: 1px solid var(--line, #e2dcf5); margin-bottom: 16px; }
 .candidate-tablist [role=tab] { flex-shrink: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; padding: 10px 0; color: #6d657f; box-shadow: none; font-size: 12px; }
-.candidate-tablist [aria-selected=true] { border-bottom-color: #7653ed; color: #7653ed; }
+.candidate-tablist [aria-selected=true] { border-bottom-color: #7653ed; color: var(--accent-dark, #5d3dc2); }
 .candidate-tabs [role=tabpanel] > .panel:first-child { margin-top: 0; }
 .candidate-profile dl { display: grid; grid-template-columns: 100px minmax(0, 1fr) 100px minmax(0, 1fr); gap: 14px 16px; font-size: 13px; align-items: baseline; }
 /* A candidate's Details: one column (industries and tags under the specialization). */

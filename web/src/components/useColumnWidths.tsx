@@ -99,6 +99,7 @@ export function useColumnWidths(table: string, columns: string[], ref: RefObject
     reset: () => { save({}); },
     handle: (column, label) => (
       <span role="separator" aria-orientation="vertical" tabIndex={0} className="col-resize"
+        aria-valuenow={Math.round(widths[column] ?? 120)} aria-valuemin={MIN} aria-valuemax={2000}
         aria-label={`Width of ${label}: drag, or ← →; double-click to fit`} title="Drag to resize · double-click to fit"
         onClick={(e) => { e.stopPropagation(); }}
         onDoubleClick={(e) => { e.stopPropagation(); fit(column); }}

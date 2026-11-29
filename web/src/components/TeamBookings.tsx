@@ -40,7 +40,7 @@ export function TeamBookings() {
       {team.data && (
         <section className="panel">
           <p className="muted small">Each person sets their own hours and calendar under Your account. Calendar addresses stay private to them.</p>
-          <div className="table-scroll">
+          <div className="table-scroll" tabIndex={0} role="region" aria-label="Booking calendars table">
             <table>
               <thead><tr><th>Person</th><th>Hours for calls</th><th>Calendar</th><th>Booking links</th></tr></thead>
               <tbody>

@@ -69,7 +69,7 @@
 .settings-links { display: grid; padding: 0 0 .35rem; }
 .settings-nav a { color: var(--text); padding: .42rem .65rem .42rem 1.05rem; border-radius: 8px; text-decoration: none; }
 .settings-nav a:hover, .settings-nav summary:hover { background: var(--soft); }
-.settings-nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 650; }
+.settings-nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent-dark); font-weight: 650; }
 .settings-list-panel { padding-block: .3rem; }
 .settings-part + .settings-part { border-top: 1px solid var(--line); }
 .settings-part > summary { padding-inline: 0; }
