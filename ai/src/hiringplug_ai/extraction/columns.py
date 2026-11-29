@@ -17,11 +17,12 @@ name or heading) are kept in place, between column blocks.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
-from itertools import pairwise
 from typing import Any
 
+from .spacing import Row as _Row
+from .spacing import respaced as _respaced
 from .spacing import word_options
+from .spacing import word_rows as _rows
 from .tables import work_tables
 
 BIN = 2.0  # points
@@ -38,24 +39,6 @@ _DATE_WORD = re.compile(
     r"dec\w*|present|current|now|to|till|date)[,.]?$",
     re.IGNORECASE,
 )
-
-
-@dataclass
-class _Row:
-    top: float
-    bottom: float
-    words: list[dict[str, Any]]
-
-
-def _rows(words: list[dict[str, Any]]) -> list[_Row]:
-    rows: list[_Row] = []
-    for w in sorted(words, key=lambda w: (round(w["top"]), w["x0"])):
-        if rows and abs(rows[-1].top - w["top"]) <= 2:
-            rows[-1].words.append(w)
-            rows[-1].bottom = max(rows[-1].bottom, w["bottom"])
-        else:
-            rows.append(_Row(w["top"], w["bottom"], [w]))
-    return rows
 
 
 def find_gutter(words: list[dict[str, Any]], width: float, rows: list[_Row] | None = None) -> float | None:
@@ -111,35 +94,6 @@ def _better(
 def _covered(rows: list[_Row]) -> float:
     """How much of the page's height these rows run down (from the first to the last)."""
     return max(r.bottom for r in rows) - min(r.top for r in rows) if rows else 0.0
-
-
-def _letter_spaced(rows: list[_Row]) -> list[tuple[str, str]]:
-    """Letter-spaced lines ("N O E L L E  K H O O"), read back as words: the
-    text has one space between every letter, but the words' gap is wider than
-    the letters'. Pairs of (as the text has it, as words)."""
-    out: list[tuple[str, str]] = []
-    for row in rows:
-        run: list[dict[str, Any]] = []
-        for w in [*sorted(row.words, key=lambda w: w["x0"]), None]:
-            if w is not None and len(w["text"]) == 1 and w["text"].isalpha():
-                run.append(w)
-                continue
-            if len(run) >= 4:
-                gaps = [b["x0"] - a["x1"] for a, b in pairwise(run)]
-                usual = sorted(gaps)[len(gaps) // 2]
-                joined = run[0]["text"]
-                for gap, letter in zip(gaps, run[1:], strict=False):
-                    joined += (" " if gap > max(2 * usual, usual + 3) else "") + letter["text"]
-                if " " in joined or len(joined) >= 4:
-                    out.append((" ".join(x["text"] for x in run), joined))
-            run = []
-    return out
-
-
-def _respaced(text: str, rows: list[_Row]) -> str:
-    for spaced, joined in _letter_spaced(rows):
-        text = re.sub(rf"(?<!\S){re.escape(spaced)}(?!\S)", joined, text, count=1)
-    return text
 
 
 def page_text(page: Any) -> str:

@@ -16,7 +16,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from .spacing import word_options
+from .spacing import page_words, respaced, word_options, word_rows
 
 _ROLE = re.compile(r"^(?:role|position|designation|job\s*title|title|jawatan)$", re.I)
 _ORG = re.compile(r"^(?:organi[sz]ation|company(?:\s+name)?|employer|syarikat)$", re.I)
@@ -117,16 +117,30 @@ def _is_work_header(cells: list[str]) -> bool:
     return role and (org or any(_DATES.match(c) for c in cells))
 
 
+def _header_cell(page: Any, box: Any, text: Any, opts: dict[str, Any]) -> str:
+    """A header cell's text, a letter-spaced one ("R O L E") read as words."""
+    if box is None or not text:
+        return _plain(text)
+    words = page.crop(box, strict=False).extract_words(**opts)
+    return _plain(respaced(str(text), word_rows(words)))
+
+
 def work_tables(page: Any) -> list[WorkTable]:
-    """The page's work-history tables, top to bottom, as labelled text."""
-    if not any(_HINT.match(str(w.get("text", ""))) for w in page.extract_words(**word_options(page))):
+    """The page's work-history tables, top to bottom, as labelled text.
+
+    Words and cells are read with the page's word rules (spacing.py): on a
+    page that stores no spaces, a cell's words are told apart by their gap."""
+    opts = word_options(page)
+    if not any(_HINT.match(w) for w in page_words(page.extract_words(**opts))):
         return []
     found: list[WorkTable] = []
     for table in page.find_tables():
-        texts = table.extract()
+        texts = table.extract(**opts)
         if len(texts) < 2 or len(table.rows) != len(texts):
             continue
-        cells = [_plain(c) for c in texts[0]]
+        cells = [
+            _header_cell(page, box, c, opts) for box, c in zip(table.rows[0].cells, texts[0], strict=False)
+        ]
         if not _is_work_header([c for c in cells if c]):
             continue
         header = [
