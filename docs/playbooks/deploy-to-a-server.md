@@ -241,20 +241,25 @@ HyPlug's Caddy. Another app (for example a second tool at
    ```yaml
    services:
      web:
-       networks: [default, hyplug-sites]
+       networks:
+         default:
+         hyplug-sites:
+           aliases: [cvstudio-web]
    networks:
      hyplug-sites:
        external: true
    ```
 
-   Start HyPlug once first: it creates that network.
+   Give it a name of its own (`cvstudio-web` here), never `web`: Caddy is also
+   on HyPlug's network, where `web` is HyPlug. Start HyPlug once first: it
+   creates that network.
 3. Add one file for that site in `deploy/caddy-sites/`, e.g.
-   `deploy/caddy-sites/cvstudio.caddy` (the container name and port are the
-   other app's):
+   `deploy/caddy-sites/cvstudio.caddy` (the name from step 2 and the other
+   app's port):
 
    ```
    cvstudio.youragency.com {
-   	reverse_proxy the-other-apps-web-container:8000
+   	reverse_proxy cvstudio-web:8000
    }
    ```
 

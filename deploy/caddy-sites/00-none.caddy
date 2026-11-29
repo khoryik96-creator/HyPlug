@@ -3,8 +3,9 @@
 # cvstudio.caddy:
 #
 #   cvstudio.youragency.com {
-#   	reverse_proxy the-other-apps-web-container:8000
+#   	reverse_proxy cvstudio-web:8000
 #   }
 #
-# The other app's web container must join the "hyplug-sites" network. See
+# The other app's web container joins the "hyplug-sites" network with an alias
+# of its own (cvstudio-web here; never "web", which is HyPlug's). See
 # docs/playbooks/deploy-to-a-server.md, "Another app on the same server".
