@@ -63,6 +63,37 @@ func TestADailyLimitAndAFeaturesOwnLimit(t *testing.T) {
 	assert.Empty(t, saved.FeatureTokens)
 	assert.Equal(t, http.StatusAccepted, a.ask(token, summary).Status, "no daily limit any more")
 
+	// The assistant's own limit holds back asking it, not its emails; the
+	// emails' own limit holds back emails, not asking.
+	email := func() *response {
+		return a.request(http.MethodPost, "/v1/assistant/email-drafts", token, map[string]any{
+			"mode": "write", "recipient": "candidate", "instruction": "Invite ⟦NAME⟧ to interview.",
+		})
+	}
+	setFeature := func(limits map[string]any) {
+		res := a.request(http.MethodGet, "/v1/ai-usage/settings", owner, nil)
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		saved = api.AiUsageSettings{}
+		res.JSON(&saved)
+		body := tokenLimit(nil, saved.Version)
+		body["featureTokens"] = limits
+		res = a.request(http.MethodPut, "/v1/ai-usage/settings", owner, body)
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	}
+	setFeature(map[string]any{"assistant": 4000}) // used 4,000 above
+	res = a.ask(token, summary)
+	assert.Equal(t, http.StatusTooManyRequests, res.Status, "the assistant's own limit: %s", res.Body)
+	assert.Equal(t, http.StatusAccepted, email().Status, "emails have no limit of their own")
+	usedEarlier(t, tenant.ID, "assistant_email", "email_earlier", 900, 100, time.Now())
+	setFeature(map[string]any{"assistant_email": 1000})
+	assert.Equal(t, http.StatusAccepted, a.ask(token, summary).Status, "asking has no limit of its own now")
+	assert.Equal(t, http.StatusTooManyRequests, email().Status, "the emails' own limit")
+	res = a.request(http.MethodGet, "/v1/ai-usage/settings", owner, nil)
+	saved = api.AiUsageSettings{}
+	res.JSON(&saved)
+	body = tokenLimit(nil, saved.Version)
+	body["dailyTokens"], body["featureTokens"] = nil, map[string]any{}
+
 	// What is not a feature, or not a limit, is refused.
 	body["featureTokens"] = map[string]any{"coffee": 10}
 	body["version"] = saved.Version
