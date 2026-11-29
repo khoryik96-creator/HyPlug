@@ -5,6 +5,16 @@ import { api } from "../api/client";
 import { ok, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
 import { ReferenceCheck } from "./ReferenceCheck";
 
+// A recorded call, without a browser's sharing: Start hears one minute and ends.
+vi.mock("../components/dictation/useCallRecording", async (original) => ({
+  ...await original<typeof import("../components/dictation/useCallRecording")>(),
+  canRecordCall: () => true,
+  useCallRecording: (onText: (t: string) => void, onDone: (s: number) => void) => ({
+    state: "idle", error: null, seconds: 0, waiting: 0, lost: 0, end: () => undefined, clearError: () => undefined,
+    start: () => { onText("Hi, I'm calling about Aina. Would you rehire her? Yes, without a doubt."); onDone(130); return Promise.resolve(); },
+  }),
+}));
+
 /** What was sent to path (the call's options' body). */
 function bodyFor(post: { mock: { calls: unknown[][] } }, path: string): unknown {
   const call = post.mock.calls.find((c) => c[0] === path);
@@ -65,7 +75,7 @@ describe("reference check", () => {
     expect(screen.getByLabelText<HTMLTextAreaElement>("Other notes").value).toBe("Calls back Friday.");
     expect(screen.getByLabelText<HTMLTextAreaElement>(/Call notes, in any order/).value).toBe("");
     expect(bodyFor(post, "/v1/dictations/sorts")).toEqual({ text: "Yes, would rehire. Ahmad, her manager for 3 years. Calls back Friday.",
-      sections: [{ key: "referee", label: "Referee" }, { key: "rehire", label: "Would you rehire them?" }] });
+      sections: [{ key: "referee", label: "Referee" }, { key: "rehire", label: "Would you rehire them?" }], kind: "notes" });
 
     // A sort that fails leaves the call as spoken, and it is saved with the other notes.
     sortAnswer = { id: "dso_1", status: "failed", sections: [], other: null, error: "The AI did not keep every number in the notes." };
@@ -76,6 +86,36 @@ describe("reference check", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save the reference check" }));
     await waitFor(() => { expect(post.mock.calls.some((call) => call[0] === "/v1/notes")).toBe(true); });
     expect((bodyFor(post, "/v1/notes") as { body: string }).body).toBe("Referee: Ahmad, her manager for 3 years.\nWould you rehire them?: Yes, would rehire.\n\nNotice 2 months.\nCalls back Friday.");
+  });
+
+  it("keeps a recorded call whole, beside the reference check, as a sensitive note", async () => {
+    const c = testCandidate();
+    const settings = testFieldSettings() as unknown as { lists: { name: string; options: unknown[] }[] };
+    settings.lists.push({ name: "reference_check", label: "Reference check", kind: "open", options: [
+      { key: "rehire", label: "Would you rehire them?", hidden: false, builtIn: true },
+    ] } as never);
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+      path === "/v1/settings/fields" ? settings
+        : path === "/v1/dictations/sorts/{sortId}" ? { id: "dso_1", status: "done", sections: [{ key: "rehire", text: "Yes, without a doubt." }], other: "", error: null }
+          : c,
+    ))) as never);
+    const post = vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(
+      path === "/v1/dictations/sorts" ? { id: "dso_1", status: "sorting", sections: [], other: null, error: null } : { id: "note_1" },
+    ))) as never);
+    renderWithClient(<ReferenceCheck candidateId={c.id} permissions={["notes:create", "dictations:create", "notes.sensitive:read"]} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start recording" }));
+    await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("Would you rehire them?").value).toBe("Yes, without a doubt."); }, { timeout: 4000 });
+    const call = "Hi, I'm calling about Aina. Would you rehire her? Yes, without a doubt.";
+    expect(bodyFor(post, "/v1/dictations/sorts")).toEqual({ text: call, sections: [{ key: "rehire", label: "Would you rehire them?" }], kind: "call" });
+    expect(screen.getByText(/Full call · 2 min/)).toBeTruthy();
+    expect(screen.getByText(/The 2-minute call is sorted/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save the reference check" }));
+    await waitFor(() => { expect(post.mock.calls.some((p) => p[0] === "/v1/notes")).toBe(true); });
+    expect(bodyFor(post, "/v1/notes")).toEqual({
+      subjectType: "candidate", subjectId: c.id, kind: "reference", sensitive: false,
+      body: "Would you rehire them?: Yes, without a doubt.", transcript: call,
+    });
+    await waitFor(() => { expect(screen.queryByText(/Full call · /)).toBeNull(); }); // saved: ready for the next referee
   });
 
   it("has no spoken-call box for those who may not dictate", async () => {

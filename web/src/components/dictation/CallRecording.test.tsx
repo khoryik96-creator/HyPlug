@@ -1,0 +1,167 @@
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { api } from "../../api/client";
+import { ok, renderWithClient } from "../../test-utils";
+import { CallTranscript, type SortedCall } from "./CallTranscript";
+import { type KeptCall, KeptCallBox } from "./RecordCall";
+import { NO_CALL_SOUND, PART_MS } from "./useCallRecording";
+
+// A browser that can share a call's sound: each recorder is one part of the
+// call, handed over (as a recording) when it stops.
+const recorders: FakeRecorder[] = [];
+class FakeRecorder {
+  static isTypeSupported = (t: string) => t === "audio/webm;codecs=opus";
+  state = "inactive";
+  mimeType = "audio/webm;codecs=opus";
+  ondataavailable: ((e: { data: Blob }) => void) | null = null;
+  onstop: (() => void) | null = null;
+  constructor(public stream: unknown) { recorders.push(this); }
+  start() { this.state = "recording"; }
+  stop() {
+    this.state = "inactive";
+    this.ondataavailable?.({ data: new Blob([`part ${String(recorders.indexOf(this) + 1)}`], { type: "audio/webm" }) });
+    this.onstop?.();
+  }
+}
+const mixed = vi.fn();
+class FakeAudioContext {
+  createMediaStreamDestination() { return { stream: { getTracks: () => [] } }; }
+  createMediaStreamSource(s: unknown) { return { connect: () => { mixed(s); } }; }
+  resume() { return Promise.resolve(); }
+  close() { return Promise.resolve(); }
+}
+class FakeMediaStream { constructor(public tracks: unknown[]) {} getTracks() { return this.tracks; } }
+
+type Track = { kind: string; stop: () => void; addEventListener: (e: string, f: () => void) => void; ended?: () => void };
+const track = (kind: string): Track => {
+  const t: Track = { kind, stop: vi.fn(), addEventListener: (_e, f) => { t.ended = f; } };
+  return t;
+};
+let shared: Track[] = [];
+function browser({ sound = true } = {}) {
+  shared = sound ? [track("video"), track("audio")] : [track("video")];
+  const mic = vi.fn().mockResolvedValue({ getTracks: () => [track("audio")] });
+  Object.defineProperty(navigator, "mediaDevices", {
+    configurable: true,
+    value: {
+      getUserMedia: mic,
+      getDisplayMedia: vi.fn().mockResolvedValue({
+        getTracks: () => shared, getAudioTracks: () => shared.filter((t) => t.kind === "audio"),
+      }),
+    },
+  });
+  return { mic };
+}
+
+/** The server: each part read into words; with two, part 1 only once part 2 is (out of order). */
+function server(words: string[]) {
+  let uploads = 0;
+  vi.spyOn(globalThis, "fetch").mockImplementation(() => {
+    uploads += 1;
+    return Promise.resolve(new Response(JSON.stringify({ id: `dic_${String(uploads)}`, status: "reading", language: "en",
+      text: null, error: null, seconds: null, createdAt: "" }), { status: 202 }));
+  });
+  const read = new Set<string>();
+  const sortAsked = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "dso_1", status: "sorting", sections: [], other: null, error: null }));
+  vi.spyOn(api, "GET").mockImplementation(((path: string, opts: { params: { path: Record<string, string> } }) => {
+    if (path === "/v1/dictations/sorts/{sortId}") {
+      return Promise.resolve(ok({ id: "dso_1", status: "done", sections: [{ key: "rfl", text: "No growth since the merger." }], other: "", error: null }));
+    }
+    const id = opts.params.path.dictationId ?? "";
+    const n = Number(id.replace("dic_", ""));
+    const done = n !== 1 || words.length === 1 || read.has("dic_2");
+    if (done) read.add(id);
+    return Promise.resolve(ok({ id, status: done ? "done" : "reading", language: "en", text: done ? words[n - 1] : null, error: null, seconds: 60, createdAt: "" }));
+  }) as never);
+  return { sortAsked };
+}
+
+function Screen({ onSorted = vi.fn(), canKeep = true }: { onSorted?: (s: SortedCall) => void; canKeep?: boolean }) {
+  const [v, setV] = useState("");
+  const [call, setCall] = useState<KeptCall | null>(null);
+  return (
+    <>
+      <CallTranscript value={v} onValue={setV} sections={[{ key: "rfl", label: "RFL" }]} dictate onSorted={onSorted}
+        call={call} onCall={setCall} canKeep={canKeep} />
+      {call && <KeptCallBox call={call} onCall={setCall} canKeep={canKeep} />}
+      <output data-testid="kept">{call?.keep ? call.text : ""}</output>
+    </>
+  );
+}
+
+beforeEach(() => {
+  recorders.length = 0;
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.stubGlobal("MediaRecorder", FakeRecorder);
+  vi.stubGlobal("AudioContext", FakeAudioContext);
+  vi.stubGlobal("MediaStream", FakeMediaStream);
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe("recording a call, both sides", () => {
+  it("says how to share the call's sound when none was shared, and asks nothing more", async () => {
+    const { mic } = browser({ sound: false });
+    renderWithClient(<Screen />);
+    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(NO_CALL_SOUND);
+    expect(mic).not.toHaveBeenCalled();
+    expect(shared[0]?.stop).toHaveBeenCalled(); // the screen is no longer shared
+  });
+
+  it("writes the call in a minute at a time, in order, then sorts it and keeps it whole", async () => {
+    browser();
+    const { sortAsked } = server(["So what made you look?", "No growth since the merger."]);
+    const sorted = vi.fn();
+    renderWithClient(<Screen onSorted={sorted} />);
+    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
+    expect(await screen.findByText(/Recording both sides · 0:0/)).toBeTruthy();
+    expect(mixed).toHaveBeenCalledTimes(2); // the call's sound and the mic, mixed
+    expect(screen.queryByRole("button", { name: "Speak the call notes" })).toBeNull(); // the mic is in use
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(PART_MS); }); // the first minute goes
+    expect(recorders).toHaveLength(2);
+    expect(recorders[1]?.state).toBe("recording"); // the next minute started before the first stopped
+    fireEvent.click(screen.getByRole("button", { name: "End and sort" }));
+    expect(await screen.findByText("Writing in the last minute…")).toBeTruthy();
+    for (const t of shared) expect(t.stop).toHaveBeenCalled();
+
+    await waitFor(() => { expect(sorted).toHaveBeenCalled(); }, { timeout: 8000 });
+    const kept = "So what made you look? No growth since the merger.";
+    expect(sortAsked).toHaveBeenCalledWith("/v1/dictations/sorts", { body: { text: kept, sections: [{ key: "rfl", label: "RFL" }], kind: "call" } });
+    expect(screen.getByTestId("kept").textContent).toBe(kept); // the minutes in the call's order
+    expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: /Call notes/ }).value).toBe(""); // the box empties
+    expect((await screen.findByText(/call is sorted into the boxes below/)).textContent).toContain("The 1-minute call");
+    expect(screen.getByText(/Full call · 1 min/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Keep the full call with this note" }));
+    expect(screen.getByTestId("kept").textContent).toBe(""); // unticked: not kept
+  });
+
+  it("ends when the browser's Stop sharing is pressed", async () => {
+    browser();
+    server(["Hello, is this Nurul?"]);
+    renderWithClient(<Screen />);
+    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
+    await screen.findByRole("button", { name: "End and sort" });
+    act(() => { shared[1]?.ended?.(); });
+    await waitFor(() => { expect(screen.getByTestId("kept").textContent).toBe("Hello, is this Nurul?"); }, { timeout: 8000 });
+  });
+
+  it("does not offer to keep the call for a role that cannot save sensitive notes", async () => {
+    browser();
+    server(["Hello, is this Nurul?"]);
+    renderWithClient(<Screen canKeep={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
+    fireEvent.click(await screen.findByRole("button", { name: "End and sort" }));
+    expect(await screen.findByText(/Not kept: your role cannot save sensitive notes/, {}, { timeout: 8000 })).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: "Keep the full call with this note" })).toBeNull();
+    expect(screen.getByTestId("kept").textContent).toBe("");
+  });
+});

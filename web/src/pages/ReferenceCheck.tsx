@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api, type Permission, unwrap } from "../api/client";
 import { activityKey, candidateKey, notesKey } from "../api/keys";
 import { addTo, CallTranscript, type SortedCall } from "../components/dictation/CallTranscript";
+import { type KeptCall, KeptCallBox } from "../components/dictation/RecordCall";
 import { CallItems, type CallAnswers, callNote, useCallItems } from "../components/CallItems";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Field } from "../components/Field";
@@ -21,6 +22,8 @@ export function ReferenceCheck({ candidateId, permissions }: { candidateId: stri
   const [answers, setAnswers] = useState<CallAnswers>({});
   const [other, setOther] = useState("");
   const [spoken, setSpoken] = useState(""); // the call as spoken, until sorted into the boxes
+  const [call, setCall] = useState<KeptCall | null>(null); // a recorded call, once ended
+  const canKeep = permissions.includes("notes:create") && permissions.includes("notes.sensitive:read");
   const [sensitive, setSensitive] = useState(false);
   const [saved, setSaved] = useState(false);
   // What was spoken and not sorted yet is kept with the other notes.
@@ -37,12 +40,13 @@ export function ReferenceCheck({ candidateId, permissions }: { candidateId: stri
   };
   const save = useMutation({
     mutationFn: async () => unwrap(await api.POST("/v1/notes", {
-      body: { subjectType: "candidate", subjectId: candidateId, kind: "reference", body, sensitive },
+      body: { subjectType: "candidate", subjectId: candidateId, kind: "reference", body, sensitive, ...(call?.keep ? { transcript: call.text } : {}) },
     })),
     onSuccess: async () => {
       setAnswers({});
       setOther("");
       setSpoken("");
+      setCall(null);
       setSensitive(false);
       setSaved(true);
       await queryClient.invalidateQueries({ queryKey: notesKey("candidate", candidateId) });
@@ -63,7 +67,8 @@ export function ReferenceCheck({ candidateId, permissions }: { candidateId: stri
           </p>
           {permissions.includes("dictations:create") && (
             <CallTranscript value={spoken} onValue={(v) => { setSaved(false); setSpoken(v); }} dictate onSorted={sorted}
-              sections={items.map((i) => ({ key: i.key, label: i.label }))} />
+              sections={items.map((i) => ({ key: i.key, label: i.label }))}
+              call={call} onCall={(c) => { setSaved(false); setCall(c); }} canKeep={canKeep} />
           )}
           <CallItems list="reference_check" answers={answers} onChange={(a) => { setSaved(false); setAnswers(a); }} />
           <Field label="Other notes">
@@ -72,6 +77,7 @@ export function ReferenceCheck({ candidateId, permissions }: { candidateId: stri
           {permissions.includes("notes.sensitive:read") && (
             <label className="row full"><input type="checkbox" checked={sensitive} onChange={(e) => { setSensitive(e.target.checked); }} /> Sensitive note (only roles that see sensitive notes)</label>
           )}
+          {call && <KeptCallBox call={call} onCall={setCall} canKeep={canKeep} />}
           <div className="row full">
             <button type="submit" disabled={save.isPending || !body}>Save the reference check</button>
             {saved && <span role="status" className="muted">Saved to {c.fullName}&apos;s notes.</span>}

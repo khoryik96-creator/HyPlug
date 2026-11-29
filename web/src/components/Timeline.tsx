@@ -33,7 +33,8 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "notes", label: "Notes" }, { key: "changes", label: "Changes" },
 ];
 const isCall = (n: Note) => n.kind === "screening" || n.kind === "call";
-const filterOf = (n: Note): Filter => (isCall(n) ? "calls" : n.kind === "reference" ? "references" : "notes");
+// A kept full call (transcript) is one of the calls, but never the one pinned on top.
+const filterOf = (n: Note): Filter => (isCall(n) || n.kind === "transcript" ? "calls" : n.kind === "reference" ? "references" : "notes");
 /** A note longer than this is folded to its first lines. */
 const LONG = 220;
 
@@ -183,7 +184,8 @@ function NoteForm({ subjectType, subjectId, canSensitive }: { subjectType: Subje
           setKind(k);
           if (k === "screening" && body.trim() === "") setBody(SCREENING_TEMPLATE);
         }}>
-          {keysOf(NOTE_KIND).map((k) => <option key={k} value={k}>{NOTE_KIND[k]}</option>)}
+          {/* A full call is kept from a recorded call, never written here. */}
+          {keysOf(NOTE_KIND).filter((k) => k !== "transcript").map((k) => <option key={k} value={k}>{NOTE_KIND[k]}</option>)}
         </select>
       </Field>
       <div className="full">

@@ -24,3 +24,28 @@
 .call-transcript-bar .link { display: inline-flex; align-items: center; gap: 0.3rem; }
 .call-transcript-bar svg { width: 15px; height: 15px; }
 .call-transcript-bar .spinner { width: 12px; height: 12px; border: 2px solid var(--accent-soft); border-top-color: var(--accent); border-radius: 50%; animation: dictate-spin 0.8s linear infinite; display: inline-block; vertical-align: -2px; }
+/* Recording a call, both sides (before, during, after). */
+.record-call { display: flex; flex-direction: column; gap: 0.45rem; border-top: 1px solid var(--line); padding-top: 0.6rem; margin-top: 0.2rem; }
+.record-call p, .record-call ul { margin: 0; color: var(--muted); line-height: 1.45; }
+.record-call ul { padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.1rem; }
+.record-call-title { display: flex; align-items: center; gap: 0.45rem; color: var(--text, inherit) !important; }
+.record-call-title svg { color: var(--accent); }
+.record-call-start { align-self: flex-start; display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; }
+.record-call-start svg { width: 12px; height: 12px; }
+.recording-bar { display: flex; align-items: center; gap: 0.6rem; background: #fdecea; border: 1px solid #f3c4bf; border-radius: 10px; padding: 0.55rem 0.7rem; }
+.recording-dot { width: 12px; height: 12px; border-radius: 50%; background: #c0392b; flex: none; animation: dictate-pulse 1.4s ease-in-out infinite; }
+.recording-what { flex: 1; display: flex; flex-direction: column; gap: 0.05rem; min-width: 0; }
+.recording-what strong { color: #8a2116; font-variant-numeric: tabular-nums; }
+.recording-what .small { color: #6d3a33; }
+.recording-end { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 40px; background: #c0392b; border-color: #c0392b; color: #fff; flex: none; }
+.recording-end svg { width: 13px; height: 13px; }
+.call-sorted { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.85rem; color: #11603c; background: #dcf5e5; border-radius: 8px; padding: 0.45rem 0.6rem; }
+.call-sorted svg { width: 16px; height: 16px; flex: none; }
+.kept-call { border: 1px solid var(--line); border-radius: 10px; padding: 0.55rem 0.75rem; background: var(--soft, #fbfaff); }
+.kept-call summary { cursor: pointer; font-weight: 600; display: flex; align-items: center; gap: 0.45rem; }
+.kept-call summary svg { width: 16px; height: 16px; color: var(--muted); }
+.kept-call summary .small { font-weight: 400; }
+.kept-call-text { margin: 0.5rem 0; max-height: 14rem; overflow-y: auto; font-size: 0.88rem; line-height: 1.55; white-space: pre-wrap; }
+.kept-call .row { gap: 0.4rem; }
+.kept-call p.small { margin: 0.25rem 0 0; }
+@media (prefers-reduced-motion: reduce) { .recording-dot { animation: none; } }

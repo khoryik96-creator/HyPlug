@@ -8,6 +8,7 @@ import { api, type Candidate, type Permission, type Schemas, unwrap } from "../a
 import { activityKey, candidateKey, candidatesKey, notesKey, screeningCallsKey } from "../api/keys";
 import { formatDay, regionName } from "../labels";
 import { addTo, CallTranscript, type SortedCall } from "./dictation/CallTranscript";
+import { type KeptCall, KeptCallBox } from "./dictation/RecordCall";
 import { CallItems, type CallAnswers, callNote, useCallItems } from "./CallItems";
 import { type CandidateFormState, formFromCandidate, toUpdateBody } from "./candidateFormState";
 import { Field } from "./Field";
@@ -39,6 +40,7 @@ interface CallDraft {
   notes: string;
   sensitive: boolean;
   salaryShown: boolean;
+  transcript: string; // the whole recorded call, kept as its own sensitive note ("" for none)
 }
 const baseOf = (c: Candidate): Base => ({
   version: c.version,
@@ -78,6 +80,7 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
   const [notes, setNotes] = useState(""); // other notes, after the items
   const [answers, setAnswers] = useState<CallAnswers>({});
   const [spoken, setSpoken] = useState(""); // the call as spoken, until sorted into the boxes
+  const [call, setCall] = useState<KeptCall | null>(null); // a recorded call, once ended
   const items = useCallItems("screening_call");
   const [sensitive, setSensitive] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
@@ -85,6 +88,7 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
   const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")) });
   const salaryShown = permissions.includes("candidates.compensation:update") && !candidate.restrictedFields.includes("compensation");
   const canNote = permissions.includes("notes:create");
+  const canKeep = canNote && permissions.includes("notes.sensitive:read"); // a whole call is a sensitive note
   const startFrom = (c: Candidate) => {
     const next = baseOf(c);
     setBase(next);
@@ -94,10 +98,11 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
 
   const save = useMutation({
     mutationFn: async (draft: CallDraft) => {
-      const { base, profile, salary, notes, sensitive, salaryShown } = draft;
+      const { base, profile, salary, notes, sensitive, salaryShown, transcript } = draft;
       const problems = salaryShown ? salaryProblems(salary) : {};
       if (Object.keys(problems).length > 0) throw new FormInvalid(problems);
       const body = screeningBody(base, profile, salary, notes, sensitive, salaryShown);
+      if (transcript) body.transcript = transcript;
       return unwrap(await api.POST("/v1/candidates/{candidateId}/screening-calls", { params: { path: { candidateId: candidate.id } }, body }));
     },
     onSuccess: (res, draft) => {
@@ -109,10 +114,12 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
       startFrom(res.candidate);
       setNotes("");
       setSpoken("");
+      setCall(null);
       setAnswers({});
       setSensitive(false); // each note is marked on its own
       const sent = !!screeningBody(draft.base, draft.profile, draft.salary, "", false, draft.salaryShown).compensation;
-      setSaved(`Call of ${formatDay(res.call.calledOn)} saved to ${res.candidate.fullName}'s profile${res.noteId ? ", with the notes" : ""}.`
+      const kept = res.transcriptNoteId ? " and the full call (a sensitive note)" : "";
+      setSaved(`Call of ${formatDay(res.call.calledOn)} saved to ${res.candidate.fullName}'s profile${res.noteId ? `, with the notes${kept}` : kept ? `, with${kept}` : ""}.`
         + (res.sourceKept ? " Their source was kept." : "")
         + (sent && !res.salaryApplied ? " The salary was not changed: a later call already set it (the salary follows the latest call)." : ""));
       window.location.hash = `#/candidates/${candidate.id}${sent && !res.salaryApplied ? "?screeningSalary=kept" : ""}`;
@@ -161,14 +168,16 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
     <form className="panel form-grid" aria-label="Screening call" onSubmit={(e) => {
       e.preventDefault();
       // What was spoken and not sorted yet is kept with the other notes.
-      save.mutate({ base, profile, salary, notes: callNote(items, answers, [spoken.trim(), notes.trim()].filter(Boolean).join("\n")), sensitive, salaryShown });
+      save.mutate({ base, profile, salary, notes: callNote(items, answers, [spoken.trim(), notes.trim()].filter(Boolean).join("\n")), sensitive, salaryShown,
+        transcript: call?.keep ? call.text : "" });
     }}>
       <h3 className="full">Screening call</h3>
       <p className="full muted call-who">{formatDay(localToday())} · called by {me.data?.user.name ?? "you"}</p>
       {canNote && (
         <div className="full">
           <p className="muted small">What to ask is set in Settings &gt; Screening call. Each answer is saved in the notes after its label (&ldquo;RFL: &hellip;&rdquo;).</p>
-          {dictate && <CallTranscript value={spoken} onValue={(v) => { setSaved(null); setSpoken(v); }} sections={sections} dictate onSorted={sorted} />}
+          {dictate && <CallTranscript value={spoken} onValue={(v) => { setSaved(null); setSpoken(v); }} sections={sections} dictate onSorted={sorted}
+            call={call} onCall={(c) => { setSaved(null); setCall(c); }} canKeep={canKeep} />}
           <CallItems list="screening_call" answers={answers} onChange={(a) => { setSaved(null); setAnswers(a); }} />
           <Field label="Other notes" error={errors.body ?? errors.notes}>
             <textarea rows={4} value={notes}
@@ -200,6 +209,7 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
         {errors.source && <small className="error">{errors.source}</small>}
       </div>
       {salaryShown && <ScreeningSalary key={base.salaryVersion} form={salary} set={setSalaryField} patch={(value) => { setSaved(null); setSalary((f) => ({ ...f, ...value })); }} errors={errors} />}
+      {call && <KeptCallBox call={call} onCall={setCall} canKeep={canKeep} />}
       <div className="row full">
         <button type="submit" disabled={save.isPending}>Save the call</button>
         {saved && <span role="status" className="muted">{saved}</span>}

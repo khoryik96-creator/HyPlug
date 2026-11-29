@@ -37,7 +37,7 @@ export function canRecord(): boolean {
 }
 
 /** The recording format: WebM with Opus where the browser has it (Chrome, Edge, Firefox), else its own (Safari: MP4). */
-function recorderType(): string | undefined {
+export function recorderType(): string | undefined {
   for (const t of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"]) {
     if (MediaRecorder.isTypeSupported(t)) return t;
   }
@@ -47,8 +47,8 @@ function recorderType(): string | undefined {
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Asks for the dictation until it is read; its text, or throws why not. */
-async function readText(id: string, cancelled: () => boolean): Promise<string | null> {
-  const until = Date.now() + GIVE_UP_MS;
+export async function readText(id: string, cancelled: () => boolean, giveUpMs = GIVE_UP_MS): Promise<string | null> {
+  const until = Date.now() + giveUpMs;
   while (Date.now() < until) {
     await wait(ASK_EVERY_MS);
     if (cancelled()) return null;
