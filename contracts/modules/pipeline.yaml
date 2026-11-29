@@ -34,8 +34,8 @@ x-module:
     APPLICATION_NOT_REMOVABLE:
       status: 409
       description: >
-        The application has an interview, an offer, a placement or a client link: it is kept (move it to
-        Withdrawn instead). The message says which.
+        The application has an interview, an offer, a placement, a client link or a booking link still to
+        be used (open, or booked for a time to come): it is kept (move it to Withdrawn instead).
     STAGE_MOVE_NOT_ALLOWED:
       status: 422
       description: The move breaks a pipeline rule (the message says which), e.g. rejecting without a reason.
@@ -128,9 +128,12 @@ paths:
       summary: Take a candidate off a job (added by mistake)
       description: >
         The application and its stage history go; the candidate and the job
-        stay. Refused (APPLICATION_NOT_REMOVABLE) when it has an interview, an
-        offer, a placement or a client link: move it to Withdrawn instead.
-        `version` must be the version you loaded.
+        stay, and so do its emails, used booking links and tasks (with the
+        candidate); automations still to run for it are skipped, and its fit
+        score goes. Refused (APPLICATION_NOT_REMOVABLE) when it has an
+        interview, an offer, a placement, a client link or a booking link still
+        to be used: move it to Withdrawn instead. `version` must be the version
+        you loaded.
       x-permission: pipeline:update
       parameters:
         - name: version

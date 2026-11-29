@@ -5097,7 +5097,7 @@ export interface paths {
         post?: never;
         /**
          * Take a candidate off a job (added by mistake)
-         * @description The application and its stage history go; the candidate and the job stay. Refused (APPLICATION_NOT_REMOVABLE) when it has an interview, an offer, a placement or a client link: move it to Withdrawn instead. `version` must be the version you loaded.
+         * @description The application and its stage history go; the candidate and the job stay, and so do its emails, used booking links and tasks (with the candidate); automations still to run for it are skipped, and its fit score goes. Refused (APPLICATION_NOT_REMOVABLE) when it has an interview, an offer, a placement, a client link or a booking link still to be used: move it to Withdrawn instead. `version` must be the version you loaded.
          */
         delete: operations["removeApplication"];
         options?: never;

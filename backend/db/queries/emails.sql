@@ -245,3 +245,11 @@ RETURNING id, fees_restricted;
 -- How some emails went (the Team page: invitations).
 -- name: EmailStates :many
 SELECT id, status, error, coalesce(sent_at, created_at)::timestamptz AS at FROM email WHERE id = ANY(@ids::text[]);
+
+-- Applications taken off their job: their emails stay with the candidate
+-- (seen by whoever sees the candidate, not hidden behind a missing application).
+-- name: ForgetEmailApplications :exec
+UPDATE email SET application_id = NULL WHERE application_id = ANY(@ids::text[]);
+
+-- name: ForgetEmailCandidateApplications :exec
+UPDATE email_candidate SET application_id = NULL WHERE application_id = ANY(@ids::text[]);

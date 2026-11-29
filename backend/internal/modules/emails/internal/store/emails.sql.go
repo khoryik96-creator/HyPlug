@@ -348,6 +348,26 @@ func (q *Queries) FinishMailboxState(ctx context.Context, stateHash string) (int
 	return result.RowsAffected(), nil
 }
 
+const forgetEmailApplications = `-- name: ForgetEmailApplications :exec
+UPDATE email SET application_id = NULL WHERE application_id = ANY($1::text[])
+`
+
+// Applications taken off their job: their emails stay with the candidate
+// (seen by whoever sees the candidate, not hidden behind a missing application).
+func (q *Queries) ForgetEmailApplications(ctx context.Context, ids []string) error {
+	_, err := q.db.Exec(ctx, forgetEmailApplications, ids)
+	return err
+}
+
+const forgetEmailCandidateApplications = `-- name: ForgetEmailCandidateApplications :exec
+UPDATE email_candidate SET application_id = NULL WHERE application_id = ANY($1::text[])
+`
+
+func (q *Queries) ForgetEmailCandidateApplications(ctx context.Context, ids []string) error {
+	_, err := q.db.Exec(ctx, forgetEmailCandidateApplications, ids)
+	return err
+}
+
 const getBanners = `-- name: GetBanners :many
 SELECT id, tenant_id, name, content_type, size_bytes, storage_key, created_by, created_at, deleted_at FROM email_banner WHERE id = ANY($1::text[])
 `

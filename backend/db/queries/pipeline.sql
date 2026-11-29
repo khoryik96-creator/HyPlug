@@ -286,3 +286,9 @@ SELECT
   ((SELECT count(*) FROM stage_template t, jsonb_array_elements(t.steps) s WHERE s->>'category' = ANY(@keys::text[]))
    + (SELECT count(*) FROM job_stage_plan p, jsonb_array_elements(p.steps) s WHERE s->>'category' = ANY(@keys::text[])))::integer AS stages,
   (SELECT count(*) FROM application WHERE category = ANY(@keys::text[]) AND stage NOT IN ('rejected', 'withdrawn'))::integer AS applications;
+
+-- The application, held until the transaction ends: an interview, an offer
+-- or a placement added meanwhile waits (its key on the application), so a
+-- removal checks for them with nothing on its way.
+-- name: LockApplication :one
+SELECT * FROM application WHERE id = @id FOR UPDATE;

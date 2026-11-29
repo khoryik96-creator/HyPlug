@@ -10,6 +10,16 @@ import (
 	"time"
 )
 
+const deleteApplicationMatches = `-- name: DeleteApplicationMatches :exec
+DELETE FROM job_match WHERE application_id = ANY($1::text[])
+`
+
+// Applications taken off their job: their fit scores go with them.
+func (q *Queries) DeleteApplicationMatches(ctx context.Context, ids []string) error {
+	_, err := q.db.Exec(ctx, deleteApplicationMatches, ids)
+	return err
+}
+
 const finishTalentSearch = `-- name: FinishTalentSearch :execrows
 UPDATE talent_search
    SET status = $1, results = $2, summary = $3, must_haves = $4,

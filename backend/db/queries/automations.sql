@@ -104,3 +104,12 @@ SELECT * FROM recruiter_task
 WHERE user_id = @user_id AND done_at IS NULL AND due_on <= @day::date
 ORDER BY due_on DESC, id DESC
 LIMIT 50;
+
+-- Applications taken off their job: their runs still to come are skipped,
+-- and their tasks stay without the link.
+-- name: SkipApplicationRuns :exec
+UPDATE automation_run SET status = 'skipped', detail = 'The candidate was taken off the job.', finished_at = now()
+WHERE application_id = ANY(@ids::text[]) AND status IN ('scheduled', 'to_approve');
+
+-- name: ForgetTaskApplications :exec
+UPDATE recruiter_task SET application_id = NULL WHERE application_id = ANY(@ids::text[]);

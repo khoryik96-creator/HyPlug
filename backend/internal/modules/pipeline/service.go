@@ -24,6 +24,8 @@ type Service struct {
 	companies  Companies
 	whenAdded  []AddedHook
 	attached   []Attached // which applications carry interviews, offers, a placement
+	blockers   []Attached // what else keeps an application from being removed (an open booking link)
+	forget     []Forget   // other modules' references to applications that go
 	// whenUnplaced runs when an application is moved out of placed.
 	whenUnplaced []UnplacedHook
 	users        Users // names on the timeline of stage moves
