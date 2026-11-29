@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"testing"
 
@@ -172,4 +173,33 @@ func TestTheAIChecksTheScopeOfAJobsPossibleCandidates(t *testing.T) {
 	var mine api.TalentSearchList
 	a.request(http.MethodGet, "/v1/talent-searches", token, nil).JSON(&mine)
 	assert.Empty(t, mine.Items, "a job's scope check is not one of your own AI searches")
+}
+
+// A scope check sends no more batches of 20 than the AI limits leave room
+// for (each held until answered): near a limit, what fits.
+func TestAScopeCheckSendsWhatTheAILimitHasRoomFor(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, bigAllowance)
+	aiConn := aiConnFor(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleOwner)
+	token := tenant.Users[api.RoleRecruiter].Token
+	company := a.createCompany(token, map[string]any{"name": "Contoh Fintech"})
+	job := a.createJob(token, map[string]any{"companyId": company.Id, "title": "Statutory Auditor",
+		"description": "Statutory audit of listed groups, MFRS reporting, SAP FICO."})
+	for i := range 21 {
+		c := a.createCandidate(token, map[string]any{"firstName": fmt.Sprintf("Auditor %d", i), "currentTitle": "Auditor"})
+		withCV(t, a, aiConn, token, c.Id, "Senior auditor: statutory audit of listed groups, MFRS reporting, SAP FICO")
+	}
+	body := tokenLimit(nil, 0)
+	body["featureTokens"] = map[string]any{"talent_search": 1000} // room for one batch
+	res := a.request(http.MethodPut, "/v1/ai-usage/settings", tenant.Users[api.RoleOwner].Token, body)
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+
+	res = a.request(http.MethodPost, "/v1/matches/scope-checks", token, map[string]any{"jobId": job.Id, "count": 30})
+	require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
+	var started api.ScopeCheckStarted
+	res.JSON(&started)
+	assert.Equal(t, api.ScopeCheckStarted{Sent: 20, Batches: 1}, started, "one batch fits the limit")
+	assert.Equal(t, http.StatusTooManyRequests, a.request(http.MethodPost, "/v1/matches/scope-checks", token,
+		map[string]any{"jobId": job.Id, "count": 30}).Status, "the limit is held by the batch in progress")
 }

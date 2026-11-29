@@ -42,7 +42,10 @@ func (s *Service) CheckScope(ctx context.Context, p authz.Principal, jobID strin
 		if err != nil {
 			return err
 		}
-		if err := s.withinAllowance(ctx, tx, p.TenantID, "talent_search"); err != nil {
+		// No more batches than the AI limits leave room for (each is held
+		// until answered): a 1,000 check near a limit sends what fits.
+		slots, err := s.allowanceSlots(ctx, tx, p.TenantID, "talent_search")
+		if err != nil {
 			return err
 		}
 		j, onJob, dismissed, err := s.jobFor(ctx, tx, p, jobID)
@@ -91,7 +94,7 @@ func (s *Service) CheckScope(ctx context.Context, p authz.Principal, jobID strin
 			return nil
 		}
 		for _, id := range ids {
-			if sent+len(batch) == count {
+			if sent+len(batch) == count || (len(batch) == 0 && int64(batches) == slots) {
 				break
 			}
 			if no, err := s.consentWithdrawn(ctx, tx, id); err != nil {

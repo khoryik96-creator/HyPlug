@@ -180,7 +180,13 @@ func (s *Service) Suggest(ctx context.Context, p authz.Principal, jobID string) 
 			return nil
 		}
 		exclude := append(append([]string{}, onJob...), dismissedIDs(dismissed)...)
-		ids, found, hits, briefs, err := s.ranked(ctx, tx, p, j, exclude, 2*maxSuggestions)
+		// The checked are listed from their readings: the ranking finds the
+		// best of the rest, however many were checked.
+		rest := append([]string{}, exclude...)
+		for id := range st.results {
+			rest = append(rest, id)
+		}
+		ids, found, hits, briefs, err := s.ranked(ctx, tx, p, j, rest, 2*maxSuggestions)
 		if err != nil {
 			return err
 		}

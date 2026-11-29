@@ -691,8 +691,23 @@ for each of their jobs, with **Score fit** / **Score again**.
   word of the title's field, an acronym, a two-word term): a role or
   seniority word alone (manager, senior, executive) is never enough; best first, with where their CV has
   those words. Those who withdrew consent, and those the user may not see, are
-  left out. **Add to job** puts them on it (and scores them). A job with no
+  left out. **Add to job** (+) puts them on it (and scores them). A job with no
   description or ad yet asks for one instead.
+  **AI scope check** (1.64.0, beside the list, for those who may create
+  matches): the AI reads the next **30, 100, 300 or 1,000** closest CVs
+  against the job and judges the work, not the title, 20 CVs a request (as an
+  AI candidate search tied to the job, counted in the AI limits; never names
+  or salary). Its readings sort the list into tabs, **AI says fits**,
+  **Partly**, **Weak** and **Not checked yet**, each with its score (0-100),
+  reasons and what is missing; nobody is read twice for a job. The card shows
+  how many were read, are being read (the list asks again every few seconds)
+  or the AI did not answer, about how long the next ones take, and this
+  month's AI use. **Not for this job** (⊘, with an optional why) leaves
+  someone out of the job's list and its scope checks, in a tab of their own
+  with who marked them, when and why, until put back. Someone **this job's
+  client turned down** before, for any of its jobs, has a red tag with that
+  job, the month and the client's reason. Each shows when their profile last
+  changed.
 
 ## 1, 2. Companies and contacts
 
