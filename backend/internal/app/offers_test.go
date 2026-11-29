@@ -97,7 +97,7 @@ func TestOffers(t *testing.T) {
 		var changes string
 		require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
 			`SELECT string_agg(changes::text, ' ') FROM audit_log WHERE entity_type = 'offer' AND tenant_id = $1`, tenant.ID).Scan(&changes))
-		assert.NotContains(t, changes, "9000")
+		assertNoAmount(t, changes, "9000")
 
 		o2 = step(o2, owner.Token, "decline", http.StatusOK)
 		a.offer(http.MethodPost, "/v1/applications/"+other.Id+"/offers", recruiter.Token, map[string]any{}, http.StatusCreated) // a new one after a decline

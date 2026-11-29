@@ -143,7 +143,7 @@ func TestFormattedCvs(t *testing.T) {
 		var changes string
 		require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
 			`SELECT string_agg(changes::text, ' ') FROM audit_log WHERE entity_id = $1 AND action = 'cv.formatted'`, c.Id).Scan(&changes))
-		assert.NotContains(t, changes, "8500")
+		assertNoAmount(t, changes, "8500")
 	})
 
 	t.Run("for a job: its title and client", func(t *testing.T) {

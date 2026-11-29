@@ -146,7 +146,7 @@ func TestCandidateExport(t *testing.T) {
 		`SELECT changes::text FROM audit_log WHERE tenant_id = $1 AND action = 'candidate.exported' AND entity_type = 'user' ORDER BY created_at LIMIT 1`, tenant.ID).Scan(&changes),
 		"logged against the person who exported")
 	assert.Contains(t, changes, `"count": 3`)
-	assert.NotContains(t, changes, "8500", "never a salary in the audit log")
+	assertNoAmount(t, changes, "8500", "never a salary in the audit log")
 }
 
 func TestListExports(t *testing.T) {

@@ -131,7 +131,7 @@ func TestAScreeningCallUpdatesTheCandidate(t *testing.T) {
 		require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
 			`SELECT string_agg(changes::text, ' ') FROM audit_log WHERE entity_id = $1 AND action = 'candidate.screened'`, c.Id).Scan(&changes))
 		assert.Contains(t, changes, `"salary": true`)
-		assert.NotContains(t, changes, "8500")
-		assert.NotContains(t, changes, "9500")
+		assertNoAmount(t, changes, "8500")
+		assertNoAmount(t, changes, "9500")
 	})
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
@@ -315,4 +316,32 @@ func (f *fakeMailboxes) callsLocked(email string) []fakeMailboxCall {
 		}
 	}
 	return out
+}
+
+// assertNoAmount checks that an amount ("9123", also written "9,123") is
+// nowhere in s as a number of its own. A bare substring check is not enough:
+// a timestamp's microseconds or an id may hold the same digits (".059123Z").
+func assertNoAmount(t *testing.T, s, amount string, msgAndArgs ...any) bool {
+	t.Helper()
+	digits := strings.ReplaceAll(amount, ",", "")
+	var b strings.Builder
+	for i, r := range digits {
+		if i > 0 && (len(digits)-i)%3 == 0 {
+			b.WriteString(",?")
+		}
+		b.WriteRune(r)
+	}
+	// Before it anything but a digit or a decimal point ("RM9123" counts); after
+	// it neither a digit nor a letter (an id goes on: "x9123y").
+	return assert.NotRegexp(t, `(^|[^0-9.])`+b.String()+`([^0-9A-Za-z]|$)`, s, msgAndArgs...)
+}
+
+func TestAnAmountCheckIgnoresTimestampsAndIDs(t *testing.T) {
+	inner := &testing.T{}
+	assert.True(t, assertNoAmount(inner, `{"at":"2026-11-29T13:39:56.059123Z","id":"ofr_01m8x9123y"}`, "9123"), "a timestamp's or an id's digits are not the salary")
+	assert.False(t, assertNoAmount(inner, `{"salary":"9123.00"}`, "9123"))
+	assert.False(t, assertNoAmount(inner, `RM 9,123 a month`, "9123"))
+	assert.False(t, assertNoAmount(inner, `RM9123/month`, "9123"))
+	assert.False(t, assertNoAmount(inner, `"amount":20400}`, "20400"))
+	assert.False(t, assertNoAmount(inner, `20,400`, "20400"))
 }

@@ -89,7 +89,7 @@ func TestTheAuditLogNamesWhoDidWhatToWhich(t *testing.T) {
 		}
 	}
 	raw := a.request(http.MethodGet, "/v1/audit-log?limit=200", owner.Token, nil).Body
-	assert.NotContains(t, string(raw), "9100", "a salary is never in the log")
+	assertNoAmount(t, string(raw), "9100", "a salary is never in the log")
 
 	// Filters.
 	assert.Equal(t, []string{"company.created"}, auditActions(a.auditLog(owner.Token, "?action=company.created")))

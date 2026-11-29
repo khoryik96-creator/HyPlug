@@ -254,7 +254,7 @@ func TestSalaryIsOnlyVisibleWithPermission(t *testing.T) {
 			`SELECT changes::text FROM audit_log WHERE entity_id = $1 AND action = 'candidate.compensation_updated'`, c.Id,
 		).Scan(&changes)
 		require.NoError(t, err)
-		assert.NotContains(t, changes, "8500")
+		assertNoAmount(t, changes, "8500")
 		assert.Contains(t, changes, "redacted")
 	})
 }

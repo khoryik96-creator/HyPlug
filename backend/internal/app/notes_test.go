@@ -94,7 +94,7 @@ func TestActivityShowsWhoChangedWhat(t *testing.T) {
 	res.JSON(&activity)
 	require.Len(t, activity.Items, 3)
 	assert.Equal(t, "candidate.compensation_updated", activity.Items[0].Action, "newest first")
-	assert.NotContains(t, res.Body, "8000", "salary amounts never appear")
+	assertNoAmount(t, string(res.Body), "8000", "salary amounts never appear")
 	assert.Equal(t, "candidate.updated", activity.Items[1].Action)
 	assert.Equal(t, map[string]any{"from": "Accountant", "to": "Senior Accountant"}, activity.Items[1].Changes["currentTitle"])
 	assert.NotEqual(t, "System", activity.Items[1].ActorName)

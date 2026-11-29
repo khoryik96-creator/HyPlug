@@ -112,7 +112,7 @@ func TestNotificationsShowWhatNeedsEachUser(t *testing.T) {
 
 	body := string(a.request(http.MethodGet, "/v1/notifications", s.tenant.Users[api.RoleOwner].Token, nil).Body)
 	assert.Contains(t, body, "needs your approval", "owners approve offers")
-	assert.NotContains(t, body, "9123", "never the salary")
+	assertNoAmount(t, body, "9123", "never the salary")
 
 	other := testutil.Current.NewTenant(t, api.RoleOwner)
 	assert.Empty(t, a.notifications(other.Users[api.RoleOwner].Token).Items, "companies never see each other's")

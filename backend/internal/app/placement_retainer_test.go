@@ -78,7 +78,7 @@ func TestJobRetainer(t *testing.T) {
 		var changes string
 		require.NoError(t, testutil.Current.Admin.QueryRow(ctx,
 			`SELECT changes::text FROM audit_log WHERE entity_id = $1 AND action = 'job.retainer_set'`, job.Id).Scan(&changes))
-		assert.NotContains(t, changes, "15000", "never the amounts")
+		assertNoAmount(t, changes, "15000", "never the amounts")
 	})
 
 	place := func() api.Placement {

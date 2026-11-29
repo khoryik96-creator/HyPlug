@@ -82,8 +82,8 @@ func TestPlacements(t *testing.T) {
 		var changes string
 		require.NoError(t, testutil.Current.Admin.QueryRow(ctx,
 			`SELECT changes::text FROM audit_log WHERE entity_id = $1 AND action = 'placement.recorded'`, p.Id).Scan(&changes))
-		assert.NotContains(t, changes, "8500")
-		assert.NotContains(t, changes, "20400")
+		assertNoAmount(t, changes, "8500")
+		assertNoAmount(t, changes, "20400")
 	})
 
 	t.Run("invoiced and paid, with fee totals", func(t *testing.T) {

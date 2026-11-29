@@ -163,7 +163,7 @@ func TestClientShortlistLink(t *testing.T) {
 	assert.Contains(t, res.Header.Get("Content-Disposition"), siti.Label+" CV.docx")
 	text := docxText(t, res.Body)
 	assert.NotContains(t, text, "Siti")
-	assert.NotContains(t, text, "8513")
+	assertNoAmount(t, text, "8513")
 
 	// Approve: on to interview. Reject: closed, client rejected, the comment as the note.
 	res = a.clientAnswer(token, siti.Id, map[string]any{"decision": "approved", "comment": " Let's meet her. "})

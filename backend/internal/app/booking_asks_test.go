@@ -69,5 +69,5 @@ func TestABookingLinkAsksForTheirPhoneAndEmail(t *testing.T) {
 	assert.Contains(t, changes, `"gavePhone": true`)
 	assert.Contains(t, changes, `"gaveEmail": true`)
 	assert.NotContains(t, changes, "given.test")
-	assert.NotContains(t, changes, "6789")
+	assertNoAmount(t, changes, "6789")
 }

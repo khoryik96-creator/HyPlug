@@ -372,7 +372,7 @@ func TestASalaryFilterOrSortIsCountedWithoutSalaries(t *testing.T) {
 		t.Helper()
 		res := a.request(method, path, recruiter.Token, body)
 		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
-		assert.NotContains(t, string(res.Body), "8517", "no salary in the page")
+		assertNoAmount(t, string(res.Body), "8517", "no salary in the page")
 	}
 
 	ok(http.MethodGet, "/v1/candidates?sort=name", nil)
