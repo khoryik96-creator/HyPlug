@@ -138,7 +138,7 @@ describe("recording a call, both sides", () => {
     expect(mayLeave()).toBe(false); // the last minute is still being written in
     expect(ask).toHaveBeenCalledWith("A call is being recorded here. Leave and lose it?");
     await waitFor(() => { expect(screen.getByTestId("kept").textContent).toBe("Hello, is this Nurul?"); }, { timeout: 8000 });
-    expect(mayLeave()).toBe(true);
+    await waitFor(() => { expect(mayLeave()).toBe(true); }); // the guard goes once the page has caught up
   });
 
   it("ends by itself when the call is as long as a whole call may be", async () => {
