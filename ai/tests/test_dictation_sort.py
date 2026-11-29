@@ -100,3 +100,70 @@ def test_an_unreadable_answer_or_a_failure_says_why_and_counts_its_tokens() -> N
     off = answer(dictation_sort.run(job(), deps(None)))
     assert off.error is not None
     assert "switched off" in off.error
+
+
+@dataclass
+class TimedProvider:
+    """A provider with a timeout, as the real ones have (it notes what it was given)."""
+
+    reply: Completion
+    timeout_seconds: float = 90.0
+    calls: list[tuple[str, int, float]] = field(default_factory=list)
+
+    def complete(self, system: str, user: str, *, max_tokens: int) -> Completion:
+        self.calls.append((system, max_tokens, self.timeout_seconds))
+        return self.reply
+
+
+def test_a_recorded_call_is_noted_briefly_with_time_to_answer() -> None:
+    call = (
+        "Hi, thanks for taking the call, how was your weekend? Good. " * 400
+    ) + "No growth since the merger."
+    payload = DictationSortJob.model_validate(
+        {"sortId": SORT, "text": call, "kind": "call", "sections": [{"key": "rfl", "label": "RFL"}]}
+    )
+    reply = '{"sections": {"rfl": "No growth since the merger."}, "other": ""}'
+    ai = TimedProvider(Completion(text=reply, model="deepseek-chat", input_tokens=9000, output_tokens=40))
+    got = answer(
+        dictation_sort.run(
+            payload,
+            Deps(
+                download=lambda u, n: b"",
+                ocr=None,
+                limits=DEFAULT_LIMITS,
+                max_download_bytes=1,
+                ai=ai,
+                long_timeout_seconds=300.0,
+            ),
+        )
+    )
+    assert [(s.key, s.text) for s in got.sections] == [("rfl", "No growth since the merger.")]
+    ((system, max_tokens, timeout),) = ai.calls
+    assert "short notes" in system, "a call is noted, not moved word for word"
+    assert "small talk" in system
+    assert "push factor" in system, "the shorthand still applies"
+    assert max_tokens <= 6000, "short notes need far less room than the call"
+    assert max_tokens < len(call) // 2
+    assert timeout == 300.0, "a long call may take minutes to answer"
+
+
+def test_own_notes_are_still_moved_word_for_word() -> None:
+    ai = TimedProvider(
+        Completion(text='{"sections": {}, "other": "Has a cat."}', model="m", input_tokens=1, output_tokens=1)
+    )
+    answer(
+        dictation_sort.run(
+            job(),
+            Deps(
+                download=lambda u, n: b"",
+                ocr=None,
+                limits=DEFAULT_LIMITS,
+                max_download_bytes=1,
+                ai=ai,
+                long_timeout_seconds=300.0,
+            ),
+        )
+    )
+    ((system, _, timeout),) = ai.calls
+    assert "never add, summarise, reword" in system
+    assert timeout == 90.0
