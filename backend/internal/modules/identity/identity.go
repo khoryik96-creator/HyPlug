@@ -139,7 +139,12 @@ func (m *Module) Authenticate(ctx context.Context, token string) (authz.Principa
 			return err
 		}
 		if claims.ID != "" && claims.ExpiresAt != nil {
-			principal = principal.WithSession(authz.Session{ID: claims.ID, Expires: claims.ExpiresAt.Time, Method: claims.Method()})
+			var issued time.Time
+			if claims.IssuedAt != nil {
+				issued = claims.IssuedAt.Time
+			}
+			principal = principal.WithSession(authz.Session{ID: claims.ID, Expires: claims.ExpiresAt.Time, Method: claims.Method(),
+				Issued: issued, SignedIn: claims.SignedInAt()})
 		}
 		return nil
 	})

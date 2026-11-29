@@ -45,11 +45,15 @@ type Principal struct {
 
 // Session is the sign-in a request came with: its token's ID and expiry
 // (zero for API keys and tokens without an ID), and how the person signed in
-// ("pwd", "microsoft", or "" when the token does not say).
+// ("pwd", "microsoft", or "" when the token does not say); when its token
+// was issued, and when the person signed in (the token's auth_time, else its
+// issue time).
 type Session struct {
-	ID      string
-	Expires time.Time
-	Method  string
+	ID       string
+	Expires  time.Time
+	Method   string
+	Issued   time.Time
+	SignedIn time.Time
 }
 
 // WithSession returns p signed in with session s.

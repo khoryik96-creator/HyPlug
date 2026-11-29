@@ -2226,8 +2226,11 @@ System's server checks say when the server's email cannot reach anyone. Under ea
 email went: waiting, sent (when), or failed with the mail server's answer.
 Password resets and Microsoft links only ever go from the server's email; everyone changes their password under their
 name. ✅ A sign-in lasts 12 hours and is renewed quietly (the same session)
-while someone is using HyPlug; after they have been away, the last five
-minutes count down with **Stay signed in** before they are signed out. ✅ **Two-step sign-in**: a code from an authenticator app after the
+while someone is using HyPlug, in its last hour and never past 24 hours from
+signing in (a fresh sign-in each day); every open tab takes the renewed
+sign-in. After they have been away, the last five minutes count down with
+**Stay signed in** before they are signed out (a tab left idle never signs
+out the others: only **Sign out** does). ✅ **Two-step sign-in**: a code from an authenticator app after the
 password (set up under Your account with a QR code, ten recovery codes);
 owners can require it for everyone, and owners and admins reset it for
 someone who lost their phone. 🟡 **Sign in with Microsoft** (1.46.0, the
