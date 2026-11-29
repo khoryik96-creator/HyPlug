@@ -69,10 +69,13 @@ export function useDictation(onText: (text: string) => void) {
   const handler = useRef(onText);
   useEffect(() => { handler.current = onText; }, [onText]);
 
-  useEffect(() => () => {
-    gone.current = true; // closed meanwhile: nothing is put in
-    const r = recorder.current;
-    if (r && r.state !== "inactive") r.stop();
+  useEffect(() => {
+    gone.current = false; // mounted (again: React's development mode mounts twice)
+    return () => {
+      gone.current = true; // closed meanwhile: nothing is put in
+      const r = recorder.current;
+      if (r && r.state !== "inactive") r.stop();
+    };
   }, []);
   useEffect(() => {
     if (state !== "recording") return undefined;

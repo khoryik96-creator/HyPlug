@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import { useState } from "react";
+import { StrictMode, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../../api/client";
@@ -76,6 +76,16 @@ describe("dictation", () => {
     expect((body.get("file") as File).name).toBe("speech.webm");
     expect(localStorage.getItem("hyplug.dictation.language")).toBe("ms"); // remembered next time
     expect(screen.getByRole("button", { name: "Speak the notes" })).toBeTruthy();
+  });
+
+  it("works when mounted twice, as React's development mode does", async () => {
+    microphone();
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ id: "dic_3", status: "reading" }), { status: 202 }));
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ id: "dic_3", status: "done", text: "one month notice" }));
+    renderWithClient(<StrictMode><Notes /></StrictMode>);
+    fireEvent.click(screen.getByRole("button", { name: "Speak the notes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Stop and write it in the notes" }));
+    await waitFor(() => { expect((screen.getByLabelText("Notes") as HTMLTextAreaElement).value).toBe("RFL: better prospects one month notice"); }, { timeout: 4000 });
   });
 
   it("says why when the recording could not be read, and when the microphone is not allowed", async () => {
