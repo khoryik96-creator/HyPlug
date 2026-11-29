@@ -24,11 +24,12 @@ from . import logs
 from .allowance import FEATURE_OF_KIND, Allowance
 from .config import Config, ConfigError, load_config
 from .contracts import JobKind
+from .dictation import engine as dictation_engine
 from .download import GiveUpError, download
 from .extraction import DEFAULT_LIMITS, TesseractOcr
 from .heartbeat import Heartbeat
 from .heartbeat import version as heartbeat_version
-from .jobs import HANDLERS, MEANING_KINDS, Deps, ProviderLog, ReportGate
+from .jobs import DICTATION_KINDS, HANDLERS, MEANING_KINDS, Deps, ProviderLog, ReportGate
 from .meaning import model as meaning_model
 from .paid_switch import PaidSwitch
 from .providers import OpenAICompatible, connect
@@ -119,6 +120,12 @@ def main() -> None:
         if config.ai_provider == "openai_compatible"
         else None
     )
+    # Dictation's speech model: loaded on first use, let go when idle.
+    speech = (
+        dictation_engine.Engine(config.dictation_model_dir, idle_seconds=config.dictation_idle_minutes * 60)
+        if dictation_engine.installed(config.dictation_model_dir)
+        else None
+    )
     deps = Deps(
         download=download,
         ocr=ocr,
@@ -132,6 +139,7 @@ def main() -> None:
             else None
         ),
         meaning=lambda: meaning_model.load(config.meaning_model_dir),
+        dictation=lambda: speech,
         paid_paused=PaidSwitch(config.database_url, env_off=not config.ai_paid).paused,
         allowance_of=Allowance(
             config.database_url, default_tokens=config.monthly_tokens, time_zone=config.time_zone
@@ -142,7 +150,13 @@ def main() -> None:
             "search by meaning is off: no meaning model in %s (task setup downloads it)",
             config.meaning_model_dir,
         )
+    if speech is None:
+        log.warning(
+            "dictation is off: no speech model in %s (task setup downloads it)", config.dictation_model_dir
+        )
     stop = threading.Event()
+    if speech is not None:
+        threading.Thread(target=speech.watch, args=(stop,), name="dictation-idle", daemon=True).start()
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stop.set())
 
@@ -171,7 +185,19 @@ def main() -> None:
     meaning_queue = Queue(config.database_url, f"{config.worker_id}/meaning")
     queues.append(meaning_queue)
     slots.append(
-        threading.Thread(target=run_slot, args=(meaning_queue, deps, config, stop, True), name="slot-meaning")
+        threading.Thread(
+            target=run_slot, args=(meaning_queue, deps, config, stop, MEANING_KINDS), name="slot-meaning"
+        )
+    )
+    # And one for dictation: someone waits for their words to appear.
+    dictation_queue = Queue(config.database_url, f"{config.worker_id}/dictation")
+    queues.append(dictation_queue)
+    slots.append(
+        threading.Thread(
+            target=run_slot,
+            args=(dictation_queue, deps, config, stop, DICTATION_KINDS),
+            name="slot-dictation",
+        )
     )
     # Says every half minute that it runs, and which version (Settings > System).
     beat = Heartbeat(config.database_url, heartbeat_version())
@@ -189,16 +215,20 @@ def slot_id(worker_id: str, i: int, n: int) -> str:
     return worker_id if n == 1 else f"{worker_id}/{i + 1}"
 
 
-def run_slot(queue: Queue, deps: Deps, config: Config, stop: threading.Event, meaning: bool = False) -> None:
+def run_slot(
+    queue: Queue, deps: Deps, config: Config, stop: threading.Event, only: tuple[JobKind, ...] = ()
+) -> None:
     """Runs jobs one after another until stop is set (one of several slots):
-    the meaning slot only search by meaning's, the others all but those."""
-    kinds = [k.value for k in MEANING_KINDS]
+    a slot given kinds (search by meaning's, dictation's) only those, the
+    others all but the kinds those slots take."""
+    kinds = [k.value for k in only]
+    others = [k.value for k in (*MEANING_KINDS, *DICTATION_KINDS)]
     while not stop.is_set():
         try:
             job = (
                 queue.claim_kinds(config.lease_seconds, kinds)
-                if meaning
-                else queue.claim_except(config.lease_seconds, kinds)
+                if only
+                else queue.claim_except(config.lease_seconds, others)
             )
             if job is None:
                 queue.wait_for_work(config.poll_seconds)

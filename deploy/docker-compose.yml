@@ -111,9 +111,14 @@ services:
       bootstrap: { condition: service_completed_successfully }
 
   ai-worker:
-    build: { context: .., dockerfile: deploy/ai.Dockerfile }
+    build:
+      context: ..
+      dockerfile: deploy/ai.Dockerfile
+      # Dictation's speech model, built into the image (turbo: about 2 GB of memory while in use).
+      args: { HP_AI_DICTATION_MODEL: "${HP_AI_DICTATION_MODEL:-turbo}" }
     restart: unless-stopped
     environment:
+      HP_AI_DICTATION_IDLE_MINUTES: ${HP_AI_DICTATION_IDLE_MINUTES:-10}
       HP_AI_DATABASE_URL: postgres://hp_ai:${HP_DB_AI_PASSWORD:-hp_ai_dev}@postgres:5432/hiringplug?sslmode=disable
       HP_AI_OCR_LANGUAGES: eng
       HP_AI_PROVIDER: ${HP_AI_PROVIDER:-off}

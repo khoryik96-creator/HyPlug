@@ -16,6 +16,14 @@ COPY ai/src/hiringplug_ai/meaning/fetch.py ai/src/hiringplug_ai/meaning/folder.p
 RUN touch /tmp/fetch/hiringplug_ai/__init__.py /tmp/fetch/hiringplug_ai/meaning/__init__.py \
  && PYTHONPATH=/tmp/fetch /app/.venv/bin/python -m hiringplug_ai.meaning.fetch /app/meaning-model \
  && rm -rf /tmp/fetch
+# Dictation's speech model (HP_AI_DICTATION_MODEL: turbo, small or tiny),
+# pinned and checked the same way, part of the image.
+ARG HP_AI_DICTATION_MODEL=turbo
+ENV HP_AI_DICTATION_MODEL=${HP_AI_DICTATION_MODEL} HP_AI_DICTATION_MODEL_DIR=/app/dictation-model
+COPY ai/src/hiringplug_ai/dictation/fetch.py ai/src/hiringplug_ai/dictation/folder.py /tmp/fetch/hiringplug_ai/dictation/
+RUN touch /tmp/fetch/hiringplug_ai/__init__.py /tmp/fetch/hiringplug_ai/dictation/__init__.py \
+ && PYTHONPATH=/tmp/fetch /app/.venv/bin/python -m hiringplug_ai.dictation.fetch /app/dictation-model \
+ && rm -rf /tmp/fetch
 COPY ai/src ./src
 RUN uv sync --frozen --no-dev
 # CV Studio's engine (rules, prompts, renderer and template), unchanged.

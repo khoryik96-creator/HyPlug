@@ -32,6 +32,7 @@ from ..contracts import (
     CompanyIndustryJob,
     ContactReadLinkedinJob,
     CvFormatStudioJob,
+    DictationTranscribeJob,
     DocumentExtractTextJob,
     DocumentParseCvJob,
     DocumentRenderPdfJob,
@@ -45,6 +46,7 @@ from ..contracts import (
     MeaningReadQueryJob,
     TalentRankJob,
 )
+from ..dictation.engine import Engine as DictationEngine
 from ..extraction import Limits, OcrEngine
 from ..meaning.model import MeaningModel
 from ..paid_switch import PAID_PAUSED, PaidAIPausedError
@@ -56,6 +58,7 @@ from . import (
     assistant_email,
     blind_jd,
     company_industry,
+    dictation_transcribe,
     extract_text,
     format_studio,
     interview_prep,
@@ -229,6 +232,8 @@ class Deps:
     log: ProviderLog | None = None
     # Search by meaning's model (loaded on first use); None when not installed.
     meaning: Callable[[], MeaningModel | None] = lambda: None
+    # Dictation's speech model (loaded on first use); None when not installed.
+    dictation: Callable[[], DictationEngine | None] = lambda: None
     # Whether the server's paid AI is paused (paid_switch.PaidSwitch.paused).
     paid_paused: Callable[[], bool] = lambda: False
     # Which of a company's AI limits is reached for a feature
@@ -300,8 +305,13 @@ HANDLERS: dict[JobKind, Handler] = {
     JobKind.interview_prep_write: Handler(InterviewPrepWriteJob, interview_prep.run),
     JobKind.meaning_read_candidates: Handler(MeaningReadCandidatesJob, meaning_read.run_candidates),
     JobKind.meaning_read_query: Handler(MeaningReadQueryJob, meaning_read.run_query),
+    JobKind.dictation_transcribe: Handler(DictationTranscribeJob, dictation_transcribe.run),
 }
 
 # The jobs the worker's own meaning slot takes (searches first: a recruiter
 # waits on them), so they never wait behind a long AI call on the other slots.
 MEANING_KINDS = (JobKind.meaning_read_query, JobKind.meaning_read_candidates)
+
+# The jobs the worker's own dictation slot takes: someone waits for their
+# words, so a recording never waits behind CV formatting on the other slots.
+DICTATION_KINDS = (JobKind.dictation_transcribe,)

@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .dictation import folder as dictation_folder
 from .meaning.folder import default_folder
 
 
@@ -46,6 +47,12 @@ class Config:
     ai_keys_secret: str = field(default="", repr=False)  # never printed
     # Search by meaning's model (HP_AI_MEANING_MODEL_DIR; empty: ai/.models in a checkout).
     meaning_model_dir: Path = field(default_factory=default_folder)
+    # Dictation's speech model (HP_AI_DICTATION_MODEL: turbo, small or tiny;
+    # HP_AI_DICTATION_MODEL_DIR, empty: ai/.models in a checkout), let go of
+    # (its memory freed) after HP_AI_DICTATION_IDLE_MINUTES without use.
+    dictation_model: str = dictation_folder.DEFAULT
+    dictation_model_dir: Path = field(default_factory=dictation_folder.default_folder)
+    dictation_idle_minutes: float = 10.0
     # HP_AI_PAID=off: no paid AI call at all (company keys too), whatever
     # Settings > System says; local work goes on.
     ai_paid: bool = True
@@ -58,6 +65,18 @@ class Config:
 
 class ConfigError(ValueError):
     pass
+
+
+def _dictation(env: Mapping[str, str], idle: float, problems: list[str]) -> tuple[str, float]:
+    """Dictation's speech model and idle minutes, with what is wrong with them."""
+    name = dictation_folder.DEFAULT
+    try:
+        name = dictation_folder.model_name(dict(env))
+    except ValueError as exc:
+        problems.append(str(exc))
+    if idle < 0:
+        problems.append("HP_AI_DICTATION_IDLE_MINUTES must not be negative")
+    return name, idle
 
 
 def load_config(env: Mapping[str, str]) -> Config:
@@ -108,6 +127,8 @@ def load_config(env: Mapping[str, str]) -> Config:
     if monthly < 0:
         problems.append("HP_AI_MONTHLY_TOKENS must not be negative")
 
+    dictation_model, idle = _dictation(env, number("HP_AI_DICTATION_IDLE_MINUTES", 10.0), problems)
+
     config = Config(
         database_url=database_url,
         worker_id=env.get("HP_AI_WORKER_ID", "").strip() or f"py:{socket.gethostname()}:{os.getpid()}",
@@ -126,6 +147,11 @@ def load_config(env: Mapping[str, str]) -> Config:
         ai_long_timeout_seconds=number("HP_AI_LONG_TIMEOUT_SECONDS", 300.0),
         ai_keys_secret=env.get("HP_AI_KEYS_SECRET", "").strip(),
         meaning_model_dir=default_folder(dict(env)),
+        dictation_model=dictation_model,
+        dictation_model_dir=dictation_folder.default_folder(
+            {**env, "HP_AI_DICTATION_MODEL": dictation_model}
+        ),
+        dictation_idle_minutes=idle,
         ai_paid=paid != "off",
         monthly_tokens=int(monthly),
         time_zone=zone,

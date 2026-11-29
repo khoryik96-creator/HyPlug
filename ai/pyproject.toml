@@ -21,6 +21,8 @@ dependencies = [
   "onnxruntime>=1.20,<2; sys_platform != 'darwin' or platform_machine == 'arm64'",
   "tokenizers>=0.21,<1",
   "numpy>=2,<3",
+  "faster-whisper>=1.2,<2",
+  "av>=15,<19",
 ]
 
 [project.scripts]
@@ -74,7 +76,7 @@ mypy_path = "src"
 exclude = ["src/hiringplug_ai/contracts\\.py$"]
 
 [[tool.mypy.overrides]]
-module = ["pytesseract", "pytesseract.*", "pdfplumber", "pdfplumber.*", "pypdfium2", "pypdfium2.*", "docx", "docx.*", "reportlab", "reportlab.*", "lxml", "lxml.*"]
+module = ["pytesseract", "pytesseract.*", "pdfplumber", "pdfplumber.*", "pypdfium2", "pypdfium2.*", "docx", "docx.*", "reportlab", "reportlab.*", "lxml", "lxml.*", "faster_whisper", "faster_whisper.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

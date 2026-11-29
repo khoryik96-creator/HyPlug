@@ -1,0 +1,176 @@
+"""Dictation: a recording read into text by the speech model on the server.
+
+The real model test reads tests/fixtures/speech.webm (11 seconds of a 1961
+speech in the public domain, from OpenAI's Whisper tests, recorded as a
+browser does: WebM with Opus) with the tiny model; the others use stand-ins."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+
+from hiringplug_ai.contracts import DictationTranscribedJob, DictationTranscribeJob, JobKind
+from hiringplug_ai.dictation import fetch, folder
+from hiringplug_ai.dictation.engine import SAMPLE_RATE, Engine
+from hiringplug_ai.extraction import DEFAULT_LIMITS
+from hiringplug_ai.jobs import DICTATION_KINDS, HANDLERS, Deps, dictation_transcribe
+
+SPEECH = Path(__file__).parent / "fixtures" / "speech.webm"
+
+
+class FakeSegment:
+    def __init__(self, text: str) -> None:
+        self.text = text
+
+
+class FakeModel:
+    def __init__(self) -> None:
+        self.asked: list[dict[str, Any]] = []
+
+    def transcribe(self, audio: Any, **kwargs: Any) -> tuple[list[FakeSegment], None]:
+        self.asked.append(kwargs)
+        return [FakeSegment(" Notice period one month, "), FakeSegment("expects RM 9,000. ")], None
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def engine(seconds: float = 5.0, clock: Clock | None = None, loads: list[FakeModel] | None = None) -> Engine:
+    made = loads if loads is not None else []
+
+    def load(_folder: Path, _threads: int) -> FakeModel:
+        made.append(FakeModel())
+        return made[-1]
+
+    return Engine(
+        Path("/nowhere"),
+        idle_seconds=600,
+        clock=clock or Clock(),
+        load=load,
+        decode=lambda data: np.zeros(int(seconds * SAMPLE_RATE), dtype=np.float32),
+    )
+
+
+def test_a_recording_is_read_with_the_language_and_the_words_to_expect() -> None:
+    loads: list[FakeModel] = []
+    got = engine(loads=loads).read(b"webm", "ms", "notice period, SAP FICO", 600)
+    assert got.text == "Notice period one month, expects RM 9,000."
+    assert got.seconds == 5.0
+    assert got.error is None
+    asked = loads[0].asked[0]
+    assert asked["language"] == "ms", "told the language, so an accent is not taken for another one"
+    assert asked["initial_prompt"] == "notice period, SAP FICO"
+    assert asked["vad_filter"] is True
+
+
+def test_a_recording_too_long_or_unplayable_says_why_without_loading_the_model() -> None:
+    loads: list[FakeModel] = []
+    long = engine(seconds=601, loads=loads).read(b"webm", "en", "", 600)
+    assert long.text is None
+    assert long.error is not None
+    assert "longer than 10 minutes" in long.error
+
+    def broken(data: bytes) -> Any:
+        raise ValueError("Invalid data found when processing input")
+
+    bad = Engine(Path("/nowhere"), decode=broken, load=lambda f, t: pytest.fail("not loaded")).read(
+        b"x", "en", "", 600
+    )
+    assert bad.error == "The recording could not be played: record it again."
+    assert loads == [], "the model is not loaded for nothing"
+
+
+def test_the_model_is_loaded_once_and_let_go_when_idle() -> None:
+    clock, loads = Clock(), []  # type: ignore[var-annotated]
+    e = engine(clock=clock, loads=loads)
+    e.read(b"a", "en", "", 600)
+    e.read(b"b", "en", "", 600)
+    assert len(loads) == 1, "loaded once"
+    clock.now = 599
+    assert not e.let_go_if_idle()
+    assert e.loaded
+    clock.now = 601
+    assert e.let_go_if_idle(), "its memory freed after ten minutes without use"
+    assert not e.loaded
+    e.read(b"c", "en", "", 600)
+    assert len(loads) == 2, "loaded again when next needed"
+
+
+def payload() -> DictationTranscribeJob:
+    return DictationTranscribeJob.model_validate(
+        {
+            "dictationId": "dic_01jbz6w0m0k8q9x2r3s4t5v6w7",
+            "downloadUrl": "http://api/internal/files/x?exp=1&sig=s",
+            "contentType": "audio/webm",
+            "language": "en",
+            "hints": "notice period",
+            "maxSeconds": 600,
+        }
+    )
+
+
+def test_the_job_answers_with_the_text_and_never_without_a_model() -> None:
+    fetched: list[int] = []
+
+    def download(url: str, max_bytes: int) -> bytes:
+        fetched.append(max_bytes)
+        return b"webm"
+
+    deps = Deps(
+        download=download, ocr=None, limits=DEFAULT_LIMITS, max_download_bytes=50_000_000, dictation=engine
+    )
+    (answer,) = dictation_transcribe.run(payload(), deps)
+    assert answer.queue == "core"
+    assert answer.kind == JobKind.dictation_transcribed
+    assert isinstance(answer.payload, DictationTranscribedJob)
+    assert answer.payload.text == "Notice period one month, expects RM 9,000."
+    assert answer.payload.error is None
+    assert fetched == [10 * 1024 * 1024], "a recording is at most 10 MB"
+
+    off = Deps(
+        download=download, ocr=None, limits=DEFAULT_LIMITS, max_download_bytes=1, dictation=lambda: None
+    )
+    (answer,) = dictation_transcribe.run(payload(), off)
+    assert isinstance(answer.payload, DictationTranscribedJob)
+    assert answer.payload.text is None
+    assert answer.payload.error == dictation_transcribe.NOT_SET_UP
+
+
+def test_dictation_has_its_own_slot() -> None:
+    assert JobKind.dictation_transcribe in HANDLERS
+    assert (JobKind.dictation_transcribe,) == DICTATION_KINDS
+
+
+def test_the_model_is_chosen_by_setting() -> None:
+    assert folder.model_name({}) == "turbo"
+    assert folder.model_name({"HP_AI_DICTATION_MODEL": "Small "}) == "small"
+    with pytest.raises(ValueError, match="turbo, small, tiny"):
+        folder.model_name({"HP_AI_DICTATION_MODEL": "large"})
+    assert folder.default_folder({"HP_AI_DICTATION_MODEL": "tiny"}).name == "whisper-tiny"
+    assert set(fetch.MODELS) == set(folder.MODELS)
+
+
+def test_a_real_recording_is_read_by_the_speech_model() -> None:
+    if os.environ.get("HP_SKIP_DICTATION_TESTS") == "1":
+        pytest.skip("HP_SKIP_DICTATION_TESTS=1")
+    where = folder.default_folder({"HP_AI_DICTATION_MODEL": "tiny"})
+    if not fetch.installed(where, "tiny"):
+        pytest.fail(
+            "the tiny speech model is not installed: run "
+            "`HP_AI_DICTATION_MODEL=tiny uv run python -m hiringplug_ai.dictation.fetch` (or `task setup`)"
+        )
+    got = Engine(where, threads=2).read(SPEECH.read_bytes(), "en", "", 600)
+    assert got.error is None
+    assert got.seconds is not None
+    assert 10 < got.seconds < 12
+    assert got.text is not None
+    assert "ask not what your country can do for you" in got.text.lower()

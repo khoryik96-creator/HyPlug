@@ -185,6 +185,13 @@ jobs:
           key: meaning-model-${{ hashFiles('ai/src/hiringplug_ai/meaning/fetch.py') }}
       - name: Search by meaning's model
         run: uv run python -m hiringplug_ai.meaning.fetch
+      # Dictation's tests read a recording with the tiny speech model (75 MB).
+      - uses: actions/cache@v4
+        with:
+          path: ai/.models/whisper-tiny
+          key: dictation-model-${{ hashFiles('ai/src/hiringplug_ai/dictation/fetch.py') }}
+      - name: Dictation's speech model (tiny)
+        run: HP_AI_DICTATION_MODEL=tiny uv run python -m hiringplug_ai.dictation.fetch
       - name: Generated models are up to date
         run: task gen:py && git diff --exit-code -- src/hiringplug_ai/contracts.py
       - run: task lint:py
@@ -293,7 +300,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -f deploy/backend.Dockerfile -t hiringplug-backend .
-      - run: docker build -f deploy/ai.Dockerfile -t hiringplug-ai .
+      # The tiny speech model: the build is the same; turbo is 1.6 GB more to fetch.
+      - run: docker build -f deploy/ai.Dockerfile --build-arg HP_AI_DICTATION_MODEL=tiny -t hiringplug-ai .
       - run: docker build -f deploy/web.Dockerfile -t hiringplug-web .
       - name: The web image sends the security headers
         run: |
