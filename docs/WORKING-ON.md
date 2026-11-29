@@ -20,15 +20,6 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Accessibility and visual checks, then faster backend tests
-- Who: Claude (account A), session "Hiring Plug", at the owner's request
-- Branch: claude/relaxed-hopper-ex7y3v
-- Touches: the browser tests (web/e2e, CI), then the Go test set-up (backend/internal/app test helpers, Taskfile, CI)
-- Started: 29 Nov 2026    Last update: 29 Nov 2026
-- State: in progress (1.63.0, the review of 1.47.1 to 1.62.0, is merged)
-- Next: accessibility and visual checks in the browser tests, merged; then faster backend tests, merged.
-  Account B: please leave those two to this entry.
-
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
