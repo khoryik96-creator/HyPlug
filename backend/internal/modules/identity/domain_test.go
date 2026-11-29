@@ -31,18 +31,19 @@ func TestTeamRules(t *testing.T) {
 	owner := Member{ID: "usr_o", Role: "owner", Active: true}
 	admin := Member{ID: "usr_a", Role: "admin", Active: true}
 	recruiter := Member{ID: "usr_r", Role: "recruiter", Active: true}
+	to := func(m Member, role string, active bool) Member { m.Role, m.Active = role, active; return m }
 
-	assert.Empty(t, ChangeProblem(admin, recruiter, "sourcer", true, 1))
-	assert.Empty(t, ChangeProblem(admin, recruiter, "recruiter", false, 1), "deactivate")
-	assert.Contains(t, ChangeProblem(admin, admin, "recruiter", true, 1), "your own role")
-	assert.Contains(t, ChangeProblem(admin, admin, "admin", false, 1), "deactivate yourself")
-	assert.Empty(t, ChangeProblem(admin, admin, "admin", true, 1), "nothing changes")
-	assert.Contains(t, ChangeProblem(admin, recruiter, "owner", true, 1), "Only an owner")
-	assert.Contains(t, ChangeProblem(admin, owner, "admin", true, 2), "Only an owner")
-	assert.Empty(t, ChangeProblem(owner, recruiter, "owner", true, 1))
+	assert.Empty(t, ChangeProblem(admin, recruiter, to(recruiter, "sourcer", true), 1))
+	assert.Empty(t, ChangeProblem(admin, recruiter, to(recruiter, "recruiter", false), 1), "deactivate")
+	assert.Contains(t, ChangeProblem(admin, admin, to(admin, "recruiter", true), 1), "your own role")
+	assert.Contains(t, ChangeProblem(admin, admin, to(admin, "admin", false), 1), "deactivate yourself")
+	assert.Empty(t, ChangeProblem(admin, admin, to(admin, "admin", true), 1), "nothing changes")
+	assert.Contains(t, ChangeProblem(admin, recruiter, to(recruiter, "owner", true), 1), "Only an owner")
+	assert.Contains(t, ChangeProblem(admin, owner, to(owner, "admin", true), 2), "Only an owner")
+	assert.Empty(t, ChangeProblem(owner, recruiter, to(recruiter, "owner", true), 1))
 	second := Member{ID: "usr_o2", Role: "owner", Active: true}
-	assert.Empty(t, ChangeProblem(owner, second, "admin", true, 2))
-	assert.Contains(t, ChangeProblem(second, owner, "owner", false, 1), "at least one active owner")
+	assert.Empty(t, ChangeProblem(owner, second, to(second, "admin", true), 2))
+	assert.Contains(t, ChangeProblem(second, owner, to(owner, "owner", false), 1), "at least one active owner")
 
 	assert.Contains(t, InviteProblem("admin", "owner"), "Only an owner")
 	assert.Empty(t, InviteProblem("owner", "owner"))
@@ -53,10 +54,27 @@ func TestTeamRules(t *testing.T) {
 	assert.Empty(t, InviteProblem("recruiter", "sourcer"))
 	assert.Empty(t, InviteProblem("admin", "admin"))
 	sourcer := Member{ID: "usr_s", Role: "sourcer", Active: true}
-	assert.Contains(t, ChangeProblem(recruiter, sourcer, "admin", true, 1), "Only an admin or owner")
-	assert.Contains(t, ChangeProblem(recruiter, admin, "admin", false, 1), "Only an admin or owner")
-	assert.Empty(t, ChangeProblem(recruiter, sourcer, "viewer", true, 1))
-	assert.Empty(t, ChangeProblem(recruiter, admin, "admin", true, 1), "nothing changes (e.g. only their team)")
+	assert.Contains(t, ChangeProblem(recruiter, sourcer, to(sourcer, "admin", true), 1), "Only an admin or owner")
+	assert.Contains(t, ChangeProblem(recruiter, admin, to(admin, "admin", false), 1), "Only an admin or owner")
+	assert.Empty(t, ChangeProblem(recruiter, sourcer, to(sourcer, "viewer", true), 1))
+	assert.Empty(t, ChangeProblem(recruiter, admin, to(admin, "admin", true), 1), "nothing changes (e.g. only their team)")
+
+	// A named role given or taken away is a change of role: nobody does it
+	// to themselves, or to someone above them.
+	limited := Member{ID: "usr_a2", Role: "admin", NamedRole: "role_x", Active: true}
+	cleared := limited
+	cleared.NamedRole = ""
+	assert.Contains(t, ChangeProblem(limited, limited, cleared, 1), "your own role", "clearing your own named role")
+	assert.Contains(t, ChangeProblem(recruiter, limited, cleared, 1), "Only an admin or owner")
+	other := limited
+	other.NamedRole = "role_y"
+	assert.Contains(t, ChangeProblem(recruiter, limited, other, 1), "Only an admin or owner")
+	assert.Contains(t, ChangeProblem(recruiter, admin, Member{ID: admin.ID, Role: "admin", NamedRole: "role_x", Active: true}, 1), "Only an admin or owner")
+	assert.Empty(t, ChangeProblem(admin, limited, cleared, 1))
+	named := sourcer
+	named.NamedRole = "role_s"
+	assert.Empty(t, ChangeProblem(recruiter, sourcer, named, 1), "a teammate's: yes")
+	assert.Empty(t, ChangeProblem(limited, limited, limited, 1), "nothing changes")
 }
 
 // Someone guessing a person's password is cut off, but cannot lock that

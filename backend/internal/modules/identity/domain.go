@@ -91,10 +91,11 @@ func PasswordProblem(password, email, name string) string {
 	return ""
 }
 
-// Member is a user as the team rules see them.
+// Member is a user as the team rules see them: their role, their named role
+// ("" for none) and whether they are active.
 type Member struct {
-	ID, Role string
-	Active   bool
+	ID, Role, NamedRole string
+	Active              bool
 }
 
 // InviteProblem says why actor may not invite someone as role, or "".
@@ -122,20 +123,22 @@ func RoleRank(role string) int {
 	return 1
 }
 
-// ChangeProblem says why actor may not change target to (role, active), or
-// "". activeOwners counts the company's active owners now.
+// ChangeProblem says why actor may not change target to `to` (its role,
+// named role and whether active), or "". activeOwners counts the company's
+// active owners now. A named role given or taken away is a change of role:
 //   - nobody changes their own role or deactivates themselves (no lock-out);
 //   - only owners make, change or deactivate owners;
 //   - the last active owner stays an active owner.
-func ChangeProblem(actor, target Member, role string, active bool, activeOwners int) string {
+func ChangeProblem(actor, target, to Member, activeOwners int) string {
+	changed := to.Role != target.Role || to.NamedRole != target.NamedRole || to.Active != target.Active
 	switch {
-	case actor.ID == target.ID && (role != target.Role || !active):
+	case actor.ID == target.ID && changed:
 		return "You cannot change your own role or deactivate yourself: ask another admin or owner."
-	case (target.Role == "owner" || role == "owner") && actor.Role != "owner" && (role != target.Role || active != target.Active):
+	case (target.Role == "owner" || to.Role == "owner") && actor.Role != "owner" && changed:
 		return "Only an owner can make, change or deactivate an owner."
-	case (RoleRank(target.Role) > RoleRank(actor.Role) || RoleRank(role) > RoleRank(actor.Role)) && (role != target.Role || active != target.Active):
+	case (RoleRank(target.Role) > RoleRank(actor.Role) || RoleRank(to.Role) > RoleRank(actor.Role)) && changed:
 		return "Only an admin or owner can make, change or deactivate an admin."
-	case target.Role == "owner" && target.Active && (role != "owner" || !active) && activeOwners <= 1:
+	case target.Role == "owner" && target.Active && (to.Role != "owner" || !to.Active) && activeOwners <= 1:
 		return "The company needs at least one active owner: make someone else an owner first."
 	}
 	return ""

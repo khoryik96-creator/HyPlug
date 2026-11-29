@@ -9789,7 +9789,7 @@ export interface components {
             permissions: components["schemas"]["Permission"][];
             candidateScope: components["schemas"]["CandidateScope"];
             jobCandidates: boolean;
-            /** @description How many people (active or invited) are given it. */
+            /** @description How many people are given it, deactivated people too (it is not removed while anyone has it). */
             members: number;
             version: number;
         };

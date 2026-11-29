@@ -418,9 +418,10 @@ ORDER BY l.user_id, l.created_at DESC;
 SELECT app_rename_favourite(@kind::text, @from_word::text, @to_word::text)::integer AS changed;
 
 -- Named roles (owners): roles of the company's own, each built on an
--- editable role, with their own access.
+-- editable role, with their own access. Its people are everyone given it,
+-- deactivated people too (it is not removed while anyone has it).
 -- name: ListNamedRoles :many
-SELECT r.*, (SELECT count(*) FROM app_user u WHERE u.named_role_id = r.id AND (u.active OR u.invited))::integer AS member_count
+SELECT r.*, (SELECT count(*) FROM app_user u WHERE u.named_role_id = r.id)::integer AS member_count
 FROM named_role r ORDER BY lower(r.name) LIMIT 200;
 
 -- name: GetNamedRole :one
@@ -439,8 +440,13 @@ SET name = @name, permissions = @permissions, known_permissions = @known_permiss
 WHERE id = @id AND version = @version
 RETURNING *;
 
+-- name: NamedRoleMemberCount :one
+SELECT count(*)::integer FROM app_user WHERE named_role_id = @id;
+
+-- The first people given a named role, deactivated ones marked so.
 -- name: NamedRoleUsers :many
-SELECT name FROM app_user WHERE named_role_id = @id ORDER BY lower(name) LIMIT 20;
+SELECT (name || CASE WHEN NOT active AND NOT invited THEN ' (deactivated)' ELSE '' END)::text AS name
+FROM app_user WHERE named_role_id = @id ORDER BY lower(name) LIMIT 20;
 
 -- name: DeleteNamedRole :execrows
 DELETE FROM named_role r WHERE r.id = @id AND NOT EXISTS (SELECT 1 FROM app_user u WHERE u.named_role_id = r.id);
