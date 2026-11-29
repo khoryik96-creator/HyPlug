@@ -21,6 +21,8 @@ export const JOB_LABELS: Record<Schemas["JobKind"], string> = {
   "calendar.source_changed": "Update calendar meeting",
   "claim.read_receipt": "Reading a claim's receipt",
   "claim.receipt_read": "Filling in a claim from its receipt",
+  "dictation.transcribe": "Reading a recording into text (dictation)",
+  "dictation.transcribed": "Keeping the text read from a recording",
   "claim.upload": "Uploading a claim's receipt to the claims storage",
   "claim.remove_upload": "Removing a deleted claim's receipt from the claims storage",
   "background_job.ended": "Telling the app a job failed for good",

@@ -25,6 +25,16 @@ export async function uploadClaimReceipt(file: Blob, fileName: string): Promise<
   return await res.json() as Schemas["Claim"];
 }
 
+/** Sends a recording to be read into text (dictation); ask for it until done or failed. */
+export async function uploadDictation(file: Blob, language: Schemas["DictationLanguage"]): Promise<Schemas["Dictation"]> {
+  const body = new FormData();
+  body.append("language", language);
+  body.append("file", file, file.type.includes("mp4") ? "speech.m4a" : "speech.webm");
+  const res = await fetch("/v1/dictations", { method: "POST", body, headers: { Authorization: `Bearer ${getToken() ?? ""}` } });
+  if (!res.ok) await throwFor(res);
+  return await res.json() as Schemas["Dictation"];
+}
+
 export async function fetchDocumentFile(doc: Pick<Document, "id" | "contentType">): Promise<Blob> {
   const res = await fetch(`/v1/documents/${doc.id}/file`, { headers: { Authorization: `Bearer ${getToken() ?? ""}` } });
   if (!res.ok) await throwFor(res); // throws the API's error

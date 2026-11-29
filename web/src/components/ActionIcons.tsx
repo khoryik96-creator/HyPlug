@@ -41,6 +41,8 @@ export const MailCheckIcon = () => (
 export const PlusIcon = () => <Svg><path d="M12 5v14M5 12h14" /></Svg>;
 export const NotForThisIcon = () => <Svg><circle cx="12" cy="12" r="9" /><path d="M5.6 5.6l12.8 12.8" /></Svg>;
 export const UndoIcon = () => <Svg><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></Svg>;
+export const MicIcon = () => <Svg><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></Svg>;
+export const StopIcon = () => <Svg><rect x="7" y="7" width="10" height="10" rx="2" /></Svg>;
 export const CloseIcon = () => <Svg><path d="m6 6 12 12M18 6 6 18" /></Svg>;
 export const SideBySideIcon = () => <Svg><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M12 5v14" /></Svg>;
 export const StepsIcon = () => <Svg><path d="M8 6h12M8 12h12M8 18h12M4 6h.1M4 12h.1M4 18h.1" /></Svg>;

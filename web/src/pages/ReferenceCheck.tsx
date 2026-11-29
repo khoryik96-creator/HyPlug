@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { api, type Permission, unwrap } from "../api/client";
 import { activityKey, candidateKey, notesKey } from "../api/keys";
+import { DictationTextarea } from "../components/dictation/Dictate";
 import { CallItems, type CallAnswers, callNote, useCallItems } from "../components/CallItems";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Field } from "../components/Field";
@@ -47,9 +48,11 @@ export function ReferenceCheck({ candidateId, permissions }: { candidateId: stri
             What to ask is set in Settings &gt; Reference check. The answers are saved as a reference check note on their page,
             each after its question. Several referees: save one, then the next.
           </p>
-          <CallItems list="reference_check" answers={answers} onChange={(a) => { setSaved(false); setAnswers(a); }} />
+          <CallItems list="reference_check" answers={answers} dictate={permissions.includes("dictations:create")}
+            onChange={(a) => { setSaved(false); setAnswers(a); }} />
           <Field label="Other notes">
-            <textarea rows={4} value={other} onChange={(e) => { setSaved(false); setOther(e.target.value); }} />
+            <DictationTextarea rows={4} value={other} dictate={permissions.includes("dictations:create")} what="the other notes"
+              onValue={(v) => { setSaved(false); setOther(v); }} />
           </Field>
           {permissions.includes("notes.sensitive:read") && (
             <label className="row full"><input type="checkbox" checked={sensitive} onChange={(e) => { setSensitive(e.target.checked); }} /> Sensitive note (only roles that see sensitive notes)</label>

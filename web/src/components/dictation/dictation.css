@@ -1,0 +1,20 @@
+/* The mic in a text box's corner (or beside the email's message). */
+.dictation-box { position: relative; display: block; }
+.dictation-box > textarea { width: 100%; padding-right: 5.2rem; }
+.dictation-box > .dictate { position: absolute; right: 0.35rem; bottom: 0.45rem; }
+.dictate { display: inline-flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; }
+.dictate-mic { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 32px; min-width: 32px; padding: 0 0.45rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface, #fff); color: var(--muted); cursor: pointer; justify-content: center; }
+.dictate-mic:hover, .dictate-mic:focus-visible { color: var(--accent); background: var(--accent-soft); }
+.dictate-mic.on { color: #fff; background: #c0392b; border-color: #c0392b; animation: dictate-pulse 1.4s ease-in-out infinite; }
+.dictate-mic.on svg { width: 14px; height: 14px; }
+.dictate-time { font-size: 0.78rem; font-variant-numeric: tabular-nums; font-weight: 650; }
+.dictate-lang { min-height: 32px; min-width: 32px; padding: 0 0.3rem; border: 0; background: none; color: var(--muted); font-size: 0.72rem; font-weight: 700; cursor: pointer; border-radius: 6px; }
+.dictate-lang:hover, .dictate-lang:focus-visible { color: var(--accent-dark); background: var(--accent-soft); }
+.dictate-reading { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; color: var(--muted); background: var(--surface, #fff); padding: 0.2rem 0.45rem; border-radius: 8px; }
+.dictate-reading .spinner { width: 12px; height: 12px; border: 2px solid var(--accent-soft); border-top-color: var(--accent); border-radius: 50%; animation: dictate-spin 0.8s linear infinite; display: inline-block; }
+.dictate-error { flex-basis: 100%; font-size: 0.78rem; color: #9b1c1c; background: #fde8e8; border-radius: 6px; padding: 0.2rem 0.45rem; max-width: 22rem; }
+.dictation-box > .dictate .dictate-error { position: absolute; right: 0; bottom: calc(100% + 0.3rem); width: max-content; }
+@keyframes dictate-pulse { 50% { box-shadow: 0 0 0 4px rgba(192, 57, 43, 0.25); } }
+@keyframes dictate-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .dictate-mic.on, .dictate-reading .spinner { animation: none; } }
+.message-label { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }

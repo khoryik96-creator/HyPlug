@@ -11,6 +11,7 @@ import { LocalLinkWarning } from "./LocalLinkWarning";
 import { Attachments } from "./clientEmail/Attachments";
 import { ShortlistPanel, useShortlist } from "./clientEmail/Shortlist";
 import { useCandidatePackages } from "./clientEmail/useCandidatePackages";
+import { DictateButton } from "./dictation/Dictate";
 import { RichEditor } from "./clientEmail/RichEditor";
 import { SaveAsTemplate } from "./clientEmail/SaveAsTemplate";
 import { atCursor, editorText as textOf, fillTokens, plainToHtml, showBanners, withoutCaretMarks } from "./clientEmail/richText";
@@ -182,7 +183,9 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
           onApply={(s, h) => { if (s) setForm((f) => ({ ...f, subject: s })); setHtml(h); setReset((n) => n + 1); }} />
       </div>
       <div className="field full">
-        <span>Message</span>
+        <span className="message-label">Message
+          {permissions.includes("dictations:create") && <DictateButton what="the message" onText={insert} />}
+        </span>
         <RichEditor compact iconTools={iconTools} invalid={!!(errors.body ?? errors.bodyHtml) || unfilled.length>0 || (tried && !textOf(html))} html={html} resetKey={reset} onChange={setHtml} fields={fields} banners={banners}
           bannerUrls={urls} onUploadBanner={canManageTemplates ? (f) => { uploadBanner.mutate(f); } : undefined}
           values={values} withheld={context.withheld} inserting={packages.inserting} onFocus={() => { inSubject.current = false; }}

@@ -7,6 +7,7 @@ import { useState } from "react";
 import { api, type Candidate, type Permission, type Schemas, unwrap } from "../api/client";
 import { activityKey, candidateKey, candidatesKey, notesKey, screeningCallsKey } from "../api/keys";
 import { formatDay, regionName } from "../labels";
+import { DictationTextarea } from "./dictation/Dictate";
 import { CallItems, type CallAnswers, callNote, useCallItems } from "./CallItems";
 import { type CandidateFormState, formFromCandidate, toUpdateBody } from "./candidateFormState";
 import { Field } from "./Field";
@@ -130,10 +131,11 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
       {canNote && (
         <div className="full">
           <p className="muted small">What to ask is set in Settings &gt; Screening call. Each answer is saved in the notes after its label (&ldquo;RFL: &hellip;&rdquo;).</p>
-          <CallItems list="screening_call" answers={answers} onChange={(a) => { setSaved(null); setAnswers(a); }} />
+          <CallItems list="screening_call" answers={answers} dictate={permissions.includes("dictations:create")}
+            onChange={(a) => { setSaved(null); setAnswers(a); }} />
           <Field label="Other notes" error={errors.body ?? errors.notes}>
-            <textarea rows={4} value={notes}
-              onChange={(e) => { setSaved(null); setNotes(e.target.value); }} />
+            <DictationTextarea rows={4} value={notes} dictate={permissions.includes("dictations:create")} what="the other notes"
+              onValue={(v) => { setSaved(null); setNotes(v); }} />
           </Field>
           {permissions.includes("notes.sensitive:read") && (
             <label className="row"><input type="checkbox" checked={sensitive} onChange={(e) => { setSensitive(e.target.checked); }} /> Sensitive note (only roles that see sensitive notes)</label>
