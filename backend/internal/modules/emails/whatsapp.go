@@ -174,7 +174,7 @@ func (s *Service) WhatsAppDraft(ctx context.Context, p authz.Principal, r WhatsA
 			}
 			dc.Location = loc
 			values = Values(dc)
-			phones = append(phones, [2]string{"Phone", deref(dc.Candidate.Phone)})
+			phones = append(phones, [2]string{"Phone", deref(dc.Candidate.Phone)}, [2]string{"Alternate phone", deref(dc.Candidate.AltPhone)})
 		case r.ContactID != nil:
 			ct, err := s.deps.Contacts.Contact(ctx, tx, *r.ContactID)
 			if err != nil {

@@ -19,6 +19,14 @@ func TestScrubAndFound(t *testing.T) {
 	assert.Empty(t, IdentityOf("", "", "123").Phones, "too short to be a phone")
 }
 
+func TestAnAlternateEmailAndPhoneAreTakenOutToo(t *testing.T) {
+	id := IdentityOf("Ahmad bin Ali", "ahmad@work.example", "+60 12-345 6789").With(" Ahmad@Home.Example ", "+65 9123 4567").With("", "12")
+	assert.Equal(t, []string{"ahmad@work.example", "ahmad@home.example"}, id.Emails)
+	assert.Equal(t, []string{"60123456789", "6591234567"}, id.Phones, "too short to be a phone: left out")
+	clean := Scrub("Personal: ahmad@home.example, or WhatsApp +65 9123 4567.", id)
+	assert.Equal(t, "Personal: [email removed], or WhatsApp [phone removed].", clean)
+}
+
 // A single name word that is also a month, a noun, a place, a lineage word
 // or a verb is not the person (CV Studio's rules): a blind CV holding it must
 // not be refused, nor the text rewritten.

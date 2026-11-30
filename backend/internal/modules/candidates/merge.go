@@ -33,8 +33,24 @@ func FillFrom(keep, dup Profile) (Profile, []string) {
 			filled = append(filled, name)
 		}
 	}
-	fill("email", &keep.Email, dup.Email)
-	fill("phone", &keep.Phone, dup.Phone)
+	// The duplicate's email and phone and their alternates: one the kept
+	// candidate lacks fills their first, then their alternate, so the
+	// duplicate's other one is not lost; one they already have, as either,
+	// is not taken again (never the same number as both).
+	has := func(k *string, v string) bool { return k != nil && *k == v }
+	both := func(first, alt string, k1, k2 **string, theirs ...*string) {
+		for _, v := range theirs {
+			switch {
+			case v == nil || has(*k1, *v) || has(*k2, *v):
+			case *k1 == nil:
+				fill(first, k1, v)
+			default:
+				fill(alt, k2, v)
+			}
+		}
+	}
+	both("email", "altEmail", &keep.Email, &keep.AltEmail, dup.Email, dup.AltEmail)
+	both("phone", "altPhone", &keep.Phone, &keep.AltPhone, dup.Phone, dup.AltPhone)
 	fill("nationality", &keep.Nationality, dup.Nationality)
 	fill("residenceCountry", &keep.ResidenceCountry, dup.ResidenceCountry)
 	fill("linkedinUrl", &keep.LinkedinURL, dup.LinkedinURL)

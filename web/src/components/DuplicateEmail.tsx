@@ -37,7 +37,7 @@ export function DuplicateEmail({ error, merge }: { error: unknown; merge?: { id:
     <div className="dup-ask">
       <p>
         <a href={`#/candidates/${id}`}>{name ?? "Open that candidate"}</a>
-        {owner ? ` (owned by ${owner})` : ""} already has it. {merge ? "Merge the two, or add the CV to them instead." : "Add the CV to them instead."}
+        {owner ? ` (owned by ${owner})` : ""} already has {error.details.field === "altEmail" ? "the alternate email" : "it"}. {merge ? "Merge the two, or add the CV to them instead." : "Add the CV to them instead."}
       </p>
       {merge && <div className="row">
         <button type="button" className="doc-btn primary" disabled={join.isPending}

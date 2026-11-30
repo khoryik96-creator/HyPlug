@@ -96,7 +96,8 @@ func (s *Service) Export(ctx context.Context, p authz.Principal, f SearchFilter,
 // sources in words, the day updated in the agency's time zone.
 func CandidateTable(found []Summary, salaries bool, sources map[string]string, loc *time.Location) sheet.Table {
 	cols := []sheet.Column{
-		{Heading: "Name"}, {Heading: "Email"}, {Heading: "Phone"}, {Heading: "Current title"}, {Heading: "Current company"},
+		{Heading: "Name"}, {Heading: "Email"}, {Heading: "Phone"}, {Heading: "Alternate email"}, {Heading: "Alternate phone"},
+		{Heading: "Current title"}, {Heading: "Current company"},
 		{Heading: "Location"}, {Heading: "Nationality"}, {Heading: "Country of residence"}, {Heading: "Work authorization"},
 		{Heading: "Availability"}, {Heading: "Notice period"}, {Heading: "Source"}, {Heading: "Industry"}, {Heading: "Tags"},
 	}
@@ -114,7 +115,7 @@ func CandidateTable(found []Summary, salaries bool, sources map[string]string, l
 			auth = strings.TrimPrefix(auth+", "+basis, ", ")
 		}
 		row := []string{
-			c.FullName, str(c.Email), str(c.Phone), str(c.CurrentTitle), str(c.CurrentCompany), str(c.Location),
+			c.FullName, str(c.Email), str(c.Phone), str(c.AltEmail), str(c.AltPhone), str(c.CurrentTitle), str(c.CurrentCompany), str(c.Location),
 			str(c.Nationality), str(c.ResidenceCountry), auth, label(availabilityLabel, c.Availability), noticeText(c.NoticePeriod),
 			sheet.Label(sources, c.Source), str(c.Industry), strings.Join(c.Tags, ", "),
 		}

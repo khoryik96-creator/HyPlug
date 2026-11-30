@@ -97,7 +97,7 @@ func (a emailCandidates) Detailed(ctx context.Context, tx pgx.Tx, p authz.Princi
 	}
 	return emails.Candidate{
 		Version: v.Version, CompensationVersion: compensationVersion,
-		FullName: candidates.FullName(pr), FirstName: pr.FirstName, LastName: pr.LastName, Email: pr.Email, Phone: pr.Phone, Details: d,
+		FullName: candidates.FullName(pr), FirstName: pr.FirstName, LastName: pr.LastName, Email: pr.Email, Phone: pr.Phone, AltPhone: pr.AltPhone, Details: d,
 	}, nil
 }
 

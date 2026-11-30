@@ -42,6 +42,19 @@ describe("candidate form", () => {
     expect(screen.getByText(/owned by Aina/)).toBeTruthy();
   });
 
+  it("saves an alternate email and phone, each beside its first, and an emptied one as none", async () => {
+    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok(testCandidate()));
+    renderWithClient(<CandidateForm candidate={testCandidate({ altPhone: "+6591234567" })} onDone={vi.fn()} />);
+    const labels = [...screen.getByRole("form", { name: "Edit profile" }).querySelectorAll("label")].map((l) => l.textContent);
+    expect(labels.indexOf("Alternate email")).toBe(labels.findIndex((l) => l.startsWith("Email")) + 1);
+    expect(labels.indexOf("Alternate phone")).toBe(labels.findIndex((l) => l.startsWith("Phone")) + 1);
+    change("Alternate email", "siti.home@example.com");
+    change("Alternate phone", "");
+    save();
+    await waitFor(() => { expect(patch).toHaveBeenCalled(); });
+    expect(sentBody(patch)).toMatchObject({ altEmail: "siti.home@example.com", altPhone: null });
+  });
+
   it("closes without saving when nothing changed", async () => {
     const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok(testCandidate()));
     const onDone = vi.fn();

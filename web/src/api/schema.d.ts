@@ -7488,6 +7488,13 @@ export interface components {
             email: string | null;
             /** @description International (E.164) format, e.g. +60123456789. */
             phone: string | null;
+            /**
+             * Format: email
+             * @description A second email (alternate). One candidate per email, whichever of the two it is.
+             */
+            altEmail: string | null;
+            /** @description A second phone number (alternate, secondary), in international (E.164) format. */
+            altPhone: string | null;
             nationality: components["schemas"]["CountryCode"] | null;
             /** @description Where the candidate lives now (null = not known, shown as NA). */
             residenceCountry: components["schemas"]["CountryCode"] | null;
@@ -7530,6 +7537,13 @@ export interface components {
             email?: string | null;
             /** @description Any common format; stored in international format. */
             phone?: string | null;
+            /**
+             * Format: email
+             * @description A second email; not the same as the email.
+             */
+            altEmail?: string | null;
+            /** @description A second phone number, any common format; not the same as the phone. */
+            altPhone?: string | null;
             nationality?: components["schemas"]["CountryCode"] | null;
             /** @description Where the candidate lives now (null = not known, shown as NA). */
             residenceCountry?: components["schemas"]["CountryCode"] | null;
@@ -7559,6 +7573,9 @@ export interface components {
             /** Format: email */
             email?: string | null;
             phone?: string | null;
+            /** Format: email */
+            altEmail?: string | null;
+            altPhone?: string | null;
             nationality?: components["schemas"]["CountryCode"] | null;
             /** @description Where the candidate lives now (null = not known, shown as NA). */
             residenceCountry?: components["schemas"]["CountryCode"] | null;
@@ -7606,6 +7623,8 @@ export interface components {
             fullName: string;
             email: string | null;
             phone: string | null;
+            altEmail: string | null;
+            altPhone: string | null;
             currentTitle: string | null;
             currentCompany: string | null;
             location: string | null;
@@ -10206,7 +10225,7 @@ export interface components {
          * @description A column the candidate list can show.
          * @enum {string}
          */
-        CandidateColumn: "currentRole" | "status" | "noticePeriod" | "currentSalary" | "expectedSalary" | "workAuthorization" | "nationality" | "residence" | "location" | "source" | "industry" | "tags" | "email" | "phone" | "updated";
+        CandidateColumn: "currentRole" | "status" | "noticePeriod" | "currentSalary" | "expectedSalary" | "workAuthorization" | "nationality" | "residence" | "location" | "source" | "industry" | "tags" | "email" | "phone" | "altEmail" | "altPhone" | "updated";
         Me: {
             /**
              * @description The agency's time zone (IANA): what day it is for reports and targets, whatever the computer's zone.
@@ -15387,7 +15406,7 @@ export interface operations {
     listCandidates: {
         parameters: {
             query?: {
-                /** @description Every word must appear in the name, email, current title or company (ignoring case and accents); or a phone number, however it is written. */
+                /** @description Every word must appear in the name, either email, current title or company (ignoring case and accents); or either phone number, however it is written. */
                 q?: string;
                 /** @description With q: names like q (for typos), the closest first; no further pages. */
                 similar?: boolean;

@@ -27,7 +27,7 @@ import (
 func UpdateFrom(before Profile, history History, cv FromCV) (Profile, History) {
 	fromCV := cv.Profile
 	fromCV.Email = nil
-	after, _ := FillFrom(before, fromCV)
+	after := fillFromCV(before, fromCV)
 	if !olderThan(cv.History.Work, history.Work) {
 		replace := func(field **string, v *string) {
 			if v != nil && strings.TrimSpace(*v) != "" && !sameText(*field, v) {
@@ -127,6 +127,9 @@ func (m *Module) UpdateFromCV(ctx context.Context, tx pgx.Tx, id, documentID str
 	after, newHistory := UpdateFrom(before, history, cv)
 	if e := cv.Profile.Email; e != nil && after.Email == nil {
 		lower := strings.ToLower(strings.TrimSpace(*e))
+		if err := q.LockCandidateEmail(ctx, lower); err != nil { // as checkEmailsFree
+			return err
+		}
 		existing, err := q.FindCandidateIDByEmail(ctx, &lower)
 		switch {
 		case database.IsNoRows(err) || (err == nil && existing == id):
@@ -135,16 +138,9 @@ func (m *Module) UpdateFromCV(ctx context.Context, tx pgx.Tx, id, documentID str
 			return err
 		}
 	}
-	normal, errs := NormalizeProfile(after, m.service.phoneRegion)
-	for len(errs) > 0 { // leave out what the rules refuse, keep the rest
-		dropped := false
-		for _, e := range errs {
-			dropped = dropField(&after, before, e.Field) || dropped
-		}
-		if !dropped {
-			return errs.Err()
-		}
-		normal, errs = NormalizeProfile(after, m.service.phoneRegion)
+	normal, err := keepAllowed(after, before, m.service.phoneRegion)
+	if err != nil {
+		return err
 	}
 	changes := audit.Diff(profileFields(before), profileFields(normal))
 	if len(changes) > 0 {

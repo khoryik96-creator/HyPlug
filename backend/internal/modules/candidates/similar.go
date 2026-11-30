@@ -31,7 +31,13 @@ func (s *Service) Similar(ctx context.Context, p authz.Principal, id string) ([]
 		if err != nil {
 			return err
 		}
-		rows, err := q.SimilarCandidates(ctx, store.SimilarCandidatesParams{ID: id, Phone: c.Phone, FullName: c.FirstName + " " + c.LastName})
+		var phones []string // theirs and their alternate, against either of the others'
+		for _, p := range []*string{c.Phone, c.AltPhone} {
+			if p != nil {
+				phones = append(phones, *p)
+			}
+		}
+		rows, err := q.SimilarCandidates(ctx, store.SimilarCandidatesParams{ID: id, Phones: phones, FullName: c.FirstName + " " + c.LastName})
 		if err != nil {
 			return err
 		}
@@ -39,7 +45,7 @@ func (s *Service) Similar(ctx context.Context, p authz.Principal, id string) ([]
 		for i, r := range rows {
 			out[i] = Similar{
 				Summary: Summary{
-					ID: r.ID, FullName: FullName(Profile{FirstName: r.FirstName, LastName: r.LastName}), Email: r.Email, Phone: r.Phone,
+					ID: r.ID, FullName: FullName(Profile{FirstName: r.FirstName, LastName: r.LastName}), Email: r.Email, Phone: r.Phone, AltEmail: r.AltEmail, AltPhone: r.AltPhone,
 					CurrentTitle: r.CurrentTitle, CurrentCompany: r.CurrentCompany, Location: r.Location,
 					WorkAuthorizationStatus: r.WorkAuthorization, UpdatedAt: r.UpdatedAt,
 				},

@@ -25,7 +25,7 @@ type Identity = redact.Identity
 
 // IdentityOf gathers a candidate's names, email and phone.
 func IdentityOf(c Candidate) Identity {
-	return redact.IdentityOf(c.FirstName+" "+c.LastName, val(c.Email), val(c.Phone))
+	return redact.IdentityOf(c.FirstName+" "+c.LastName, val(c.Email), val(c.Phone)).With(val(c.AltEmail), val(c.AltPhone))
 }
 
 // Scrub takes identifying details out of free text.

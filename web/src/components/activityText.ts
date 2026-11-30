@@ -8,7 +8,7 @@ export function fieldName(field: string): string {
   const named: Record<string, string> = {
     workAuthorization: "work authorization", noticePeriod: "notice period", linkedinUrl: "LinkedIn",
     registrationNumber: "registration no.", companyId: "company", contactId: "hiring contact", workType: "work type",
-    workArrangement: "where", reasonNote: "note",
+    workArrangement: "where", reasonNote: "note", altEmail: "alternate email", altPhone: "alternate phone",
   };
   return named[field] ?? field.replace(/([A-Z])/g, " $1").toLowerCase();
 }

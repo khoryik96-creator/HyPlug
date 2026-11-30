@@ -173,7 +173,7 @@ func (s *Service) searchTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f 
 	var matched []string
 	for i, r := range rows {
 		summaries[i] = summaryOf(store.ListCandidatesRow{
-			ID: r.ID, FirstName: r.FirstName, LastName: r.LastName, Email: r.Email, Phone: r.Phone,
+			ID: r.ID, FirstName: r.FirstName, LastName: r.LastName, Email: r.Email, Phone: r.Phone, AltEmail: r.AltEmail, AltPhone: r.AltPhone,
 			CurrentTitle: r.CurrentTitle, CurrentCompany: r.CurrentCompany, Location: r.Location,
 			WorkAuthorization: r.WorkAuthorization, Tags: r.Tags, UpdatedAt: r.UpdatedAt, Availability: r.Availability,
 			AvailabilitySince: r.AvailabilitySince, NoticePeriodValue: r.NoticePeriodValue, NoticePeriodUnit: r.NoticePeriodUnit,

@@ -3,12 +3,12 @@
 
 -- name: InsertCandidate :one
 INSERT INTO candidate (
-  tenant_id, first_name, last_name, email, phone, nationality, residence_country, linkedin_url, availability,
+  tenant_id, first_name, last_name, email, phone, alt_email, alt_phone, nationality, residence_country, linkedin_url, availability,
   work_authorization, work_authorization_basis, work_authorization_note,
   notice_period_value, notice_period_unit, industry, specialization,
   current_title, current_company, location, source, tags, skills, certifications, owner_id, created_by, availability_since
 ) VALUES (
-  app_current_tenant(), @first_name, @last_name, sqlc.narg(email), sqlc.narg(phone), sqlc.narg(nationality), sqlc.narg(residence_country), sqlc.narg(linkedin_url), sqlc.narg(availability),
+  app_current_tenant(), @first_name, @last_name, sqlc.narg(email), sqlc.narg(phone), sqlc.narg(alt_email), sqlc.narg(alt_phone), sqlc.narg(nationality), sqlc.narg(residence_country), sqlc.narg(linkedin_url), sqlc.narg(availability),
   sqlc.narg(work_authorization), sqlc.narg(work_authorization_basis), sqlc.narg(work_authorization_note),
   sqlc.narg(notice_period_value), sqlc.narg(notice_period_unit), sqlc.narg(industry), sqlc.narg(specialization),
   sqlc.narg(current_title), sqlc.narg(current_company), sqlc.narg(location), sqlc.narg(source), @tags, @skills, @certifications,
@@ -22,11 +22,26 @@ SELECT * FROM candidate WHERE id = @id;
 -- name: CandidateExists :one
 SELECT EXISTS (SELECT 1 FROM candidate WHERE id = @id);
 
+-- The candidate with this email, whether it is their email or their
+-- alternate one (their email first).
 -- name: FindCandidateIDByEmail :one
-SELECT id FROM candidate WHERE email = @email;
+SELECT id FROM candidate WHERE email = @email OR alt_email = @email
+ORDER BY (email = @email) DESC, id LIMIT 1;
+
+-- Another candidate than @self_id with this email, as their email or their
+-- alternate one: one candidate per email, whichever of the two it is in,
+-- across the company, also one the user may not see (only the id).
+-- name: OtherCandidateWithEmail :one
+SELECT id::text FROM app_candidate_with_email(@email::text, @self_id::text);
+
+-- Holds an email until the transaction ends, so two saves of the same email
+-- (as the email of one and the alternate of another) cannot both pass the
+-- check above; the unique index only covers email against email.
+-- name: LockCandidateEmail :exec
+SELECT pg_advisory_xact_lock(hashtextextended('candidate email ' || app_current_tenant() || ' ' || @email::text, 0));
 
 -- name: CandidateIDsByEmails :many
-SELECT id FROM candidate WHERE binned_at IS NULL AND email = ANY(@addresses::text[]);
+SELECT id FROM candidate WHERE binned_at IS NULL AND (email = ANY(@addresses::text[]) OR alt_email = ANY(@addresses::text[]));
 
 -- Optimistic concurrency: only updates if nobody changed the row since
 -- `expected_version` was read. No row returned = stale version (or not found).
@@ -36,6 +51,8 @@ UPDATE candidate SET
   last_name = @last_name,
   email = sqlc.narg(email),
   phone = sqlc.narg(phone),
+  alt_email = sqlc.narg(alt_email),
+  alt_phone = sqlc.narg(alt_phone),
   nationality = sqlc.narg(nationality),
   residence_country = sqlc.narg(residence_country),
   linkedin_url = sqlc.narg(linkedin_url),
@@ -66,7 +83,7 @@ RETURNING *;
 -- @phones are the whole numbers a phone number typed as the query can be
 -- (findquery.Numbers): never its last digits. With @similar, names like the query (typos) instead, the closest first.
 -- name: ListCandidates :many
-SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.current_title, c.current_company,
+SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.alt_email, c.alt_phone, c.current_title, c.current_company,
        c.location, c.work_authorization, c.tags, c.updated_at,
        c.availability, c.availability_since, c.notice_period_value, c.notice_period_unit, c.work_authorization_basis,
        c.nationality, c.residence_country, c.source, c.industry
@@ -76,7 +93,7 @@ WHERE (sqlc.narg(cursor)::text IS NULL OR c.id < sqlc.narg(cursor)::text)
        OR CASE WHEN sqlc.arg(similar_names)::boolean
             THEN app_normalize_text(sqlc.narg(query)::text) <% c.name_text
             ELSE c.search_text LIKE ALL (app_search_patterns(sqlc.narg(query)::text))
-              OR c.phone = ANY (@phones::text[])
+              OR c.phone = ANY (@phones::text[]) OR c.alt_phone = ANY (@phones::text[])
           END)
   AND (sqlc.narg(tag)::text IS NULL OR app_lower_array(c.tags) @> ARRAY[lower(sqlc.narg(tag)::text)])
   AND (sqlc.narg(skill)::text IS NULL OR app_lower_array(c.skills) @> ARRAY[lower(sqlc.narg(skill)::text)])
@@ -91,7 +108,7 @@ LIMIT @row_limit;
 -- documents module). Searches with NOT evaluate the full expression over
 -- each source, checking exclusions across the candidate. Newest first.
 -- name: SearchCandidates :many
-SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.current_title, c.current_company,
+SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.alt_email, c.alt_phone, c.current_title, c.current_company,
        c.location, c.work_authorization, c.tags, c.updated_at,
        c.availability, c.availability_since, c.notice_period_value, c.notice_period_unit, c.work_authorization_basis,
        c.nationality, c.residence_country, c.source, c.industry,
@@ -107,7 +124,7 @@ LEFT JOIN app_cv_candidate_matches(
 WHERE (sqlc.narg(cursor)::text IS NULL OR c.id < sqlc.narg(cursor)::text)
   AND (sqlc.narg(query)::text IS NULL
        OR c.search_text LIKE ALL (app_search_patterns(sqlc.narg(query)::text))
-       OR c.phone = ANY (@phones::text[]))
+       OR c.phone = ANY (@phones::text[]) OR c.alt_phone = ANY (@phones::text[]))
   AND (sqlc.narg(prefilter)::text IS NULL OR c.profile_terms @@ to_tsquery('english', sqlc.narg(prefilter)::text)
        OR cv.candidate_id IS NOT NULL)
   AND (CASE WHEN sqlc.narg(boolean_plan)::jsonb IS NOT NULL THEN matches.hits <> 0
@@ -198,17 +215,19 @@ RETURNING *;
 -- name: CandidateBriefs :many
 SELECT id, first_name, last_name, current_title, email, source, availability, updated_at FROM candidate WHERE id = ANY(@ids::text[]);
 
--- Possible duplicates: the same phone, or a name at least 60% alike
+-- Possible duplicates: a phone in common (@phones: the candidate's phone and
+-- alternate phone, against either of theirs), or a name at least 60% alike
 -- (trigram similarity, ignoring case and accents). Best matches first.
 -- name: SimilarCandidates :many
-SELECT id, first_name, last_name, email, phone, current_title, current_company, location, work_authorization, updated_at,
-       (phone IS NOT NULL AND phone = sqlc.narg(phone)::text)::boolean AS same_phone,
+SELECT id, first_name, last_name, email, phone, alt_email, alt_phone, current_title, current_company, location, work_authorization, updated_at,
+       -- Neither number set is NULL, not false.
+       coalesce(phone = ANY (@phones::text[]) OR alt_phone = ANY (@phones::text[]), false)::boolean AS same_phone,
        (similarity(name_text, app_normalize_text(@full_name::text)) >= 0.6)::boolean AS similar_name
 FROM candidate
 WHERE id <> @id
   -- name_text % ... is what the name index answers (it finds names at least
   -- 30% alike); the 60% rule is then checked on those few, not on everyone.
-  AND ((phone IS NOT NULL AND phone = sqlc.narg(phone)::text)
+  AND (phone = ANY (@phones::text[]) OR alt_phone = ANY (@phones::text[])
        OR (name_text % app_normalize_text(@full_name::text)
            AND similarity(name_text, app_normalize_text(@full_name::text)) >= 0.6))
 ORDER BY similarity(name_text, app_normalize_text(@full_name::text)) DESC, id DESC
@@ -320,8 +339,8 @@ WHERE candidate_id = ANY(@ids::text[]);
 SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.current_title, c.current_company
 FROM candidate c
 WHERE CASE
-    WHEN cardinality(@phones::text[]) > 0 THEN c.phone = ANY (@phones::text[])
-    WHEN sqlc.narg(email)::text IS NOT NULL THEN c.email = lower(sqlc.narg(email)::text)
+    WHEN cardinality(@phones::text[]) > 0 THEN c.phone = ANY (@phones::text[]) OR c.alt_phone = ANY (@phones::text[])
+    WHEN sqlc.narg(email)::text IS NOT NULL THEN c.email = lower(sqlc.narg(email)::text) OR c.alt_email = lower(sqlc.narg(email)::text)
     WHEN sqlc.arg(similar_names)::boolean
       THEN app_normalize_text(@name::text) <% c.name_text OR c.name_text LIKE ANY (@probes::text[])
     ELSE c.search_text LIKE ALL (app_search_patterns(@name::text))
@@ -383,7 +402,7 @@ WITH anchor AS MATERIALIZED (
   FROM candidate a LEFT JOIN candidate_compensation ac ON ac.candidate_id = a.id
   WHERE a.id = sqlc.narg(cursor)::text
 )
-SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.current_title, c.current_company,
+SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.alt_email, c.alt_phone, c.current_title, c.current_company,
        c.location, c.work_authorization, c.tags, c.updated_at,
        c.availability, c.availability_since, c.notice_period_value, c.notice_period_unit, c.work_authorization_basis,
        c.nationality, c.residence_country, c.source, c.industry
@@ -395,7 +414,7 @@ WHERE (sqlc.narg(query)::text IS NULL
        OR CASE WHEN sqlc.arg(similar_names)::boolean
             THEN app_normalize_text(sqlc.narg(query)::text) <% c.name_text
             ELSE c.search_text LIKE ALL (app_search_patterns(sqlc.narg(query)::text))
-              OR c.phone = ANY (@phones::text[])
+              OR c.phone = ANY (@phones::text[]) OR c.alt_phone = ANY (@phones::text[])
           END)
   AND (sqlc.narg(tag)::text IS NULL OR app_lower_array(c.tags) @> ARRAY[lower(sqlc.narg(tag)::text)])
   AND (sqlc.narg(skill)::text IS NULL OR app_lower_array(c.skills) @> ARRAY[lower(sqlc.narg(skill)::text)])
@@ -421,7 +440,7 @@ WITH anchor AS MATERIALIZED (
   FROM candidate a LEFT JOIN candidate_compensation ac ON ac.candidate_id = a.id
   WHERE a.id = sqlc.narg(cursor)::text
 )
-SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.current_title, c.current_company,
+SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.alt_email, c.alt_phone, c.current_title, c.current_company,
        c.location, c.work_authorization, c.tags, c.updated_at,
        c.availability, c.availability_since, c.notice_period_value, c.notice_period_unit, c.work_authorization_basis,
        c.nationality, c.residence_country, c.source, c.industry,
@@ -439,7 +458,7 @@ LEFT JOIN app_cv_candidate_matches(
 CROSS JOIN LATERAL (SELECT app_candidate_order_key(@sort::text, c.name_text, c.notice_period_value, c.notice_period_unit, cc.current_currency, cc.current_amount, cc.current_period, cc.expected_currency, cc.expected_min, cc.expected_period) AS key) ordered
 WHERE (sqlc.narg(query)::text IS NULL
        OR c.search_text LIKE ALL (app_search_patterns(sqlc.narg(query)::text))
-       OR c.phone = ANY (@phones::text[]))
+       OR c.phone = ANY (@phones::text[]) OR c.alt_phone = ANY (@phones::text[]))
   AND (sqlc.narg(prefilter)::text IS NULL OR c.profile_terms @@ to_tsquery('english', sqlc.narg(prefilter)::text)
        OR cv.candidate_id IS NOT NULL)
   AND (CASE WHEN sqlc.narg(boolean_plan)::jsonb IS NOT NULL THEN matches.hits <> 0
@@ -494,6 +513,10 @@ RETURNING btrim(first_name || ' ' || last_name)::text AS label;
 
 -- name: RestoreCandidate :execrows
 UPDATE candidate SET binned_at = NULL WHERE id = @id AND binned_at IS NOT NULL;
+
+-- A candidate's email and alternate email (restoring one from the Bin).
+-- name: CandidateEmails :one
+SELECT email, alt_email FROM candidate WHERE id = @id;
 
 -- name: BinnedCandidates :many
 SELECT id FROM candidate WHERE id = ANY(@ids::text[]) AND binned_at IS NOT NULL;

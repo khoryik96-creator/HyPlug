@@ -90,7 +90,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         heading: "Quick search",
         points: [
           "The search on the Dashboard finds candidates, jobs, companies and contacts as you type.",
-          "Type a name, an email or a phone number in any format (012-345 6789 or +60123456789). Separate several with commas.",
+          "Type a name, an email or a phone number in any format (012-345 6789 or +60123456789); alternate ones are found too. Separate several with commas.",
           "\"name - company\" (a dash with spaces) keeps only people who work or worked at that company.",
         ],
       },
@@ -134,7 +134,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         points: [
           "The banner is coloured by the candidate's status: looking out, passive, not looking or placed. Click a status to change it.",
           "The stripe on the right shows their work rights (Local, PR, Spousal / RP-T, Needs pass, Not known); click to change.",
-          "Click an email or phone number to copy it. Notes and activity are right under the banner.",
+          "Click an email or phone number to copy it. A second email or number goes in Alternate email and Alternate phone. Notes and activity are right under the banner.",
         ],
       },
       {

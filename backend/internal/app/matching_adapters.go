@@ -140,7 +140,8 @@ func (a matchingCandidates) ForMatching(ctx context.Context, tx pgx.Tx, p authz.
 		return matching.Candidate{}, err
 	}
 	pr := v.Profile
-	return matching.Candidate{Name: pr.FirstName + " " + pr.LastName, Email: deref(pr.Email), Phone: deref(pr.Phone)}, nil
+	return matching.Candidate{Name: pr.FirstName + " " + pr.LastName, Email: deref(pr.Email), Phone: deref(pr.Phone),
+		AltEmail: deref(pr.AltEmail), AltPhone: deref(pr.AltPhone)}, nil
 }
 
 type matchingJobs struct{ jobs *jobs.Module }

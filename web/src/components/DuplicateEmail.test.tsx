@@ -23,6 +23,11 @@ describe("duplicate email", () => {
     expect(screen.queryByRole("button", { name: /Merge/ }), "only for those who may merge").toBeNull();
   });
 
+  it("says when it is their alternate email", () => {
+    renderWithClient(<DuplicateEmail error={duplicate({ ...siti, field: "altEmail" })} />);
+    expect(screen.getByText(/already has the alternate email/)).toBeTruthy();
+  });
+
   it("says nothing more about a candidate the user may not see, or another error", () => {
     renderWithClient(<><DuplicateEmail error={duplicate({})} /><DuplicateEmail error={new Error("x")} /></>);
     expect(screen.queryByRole("link")).toBeNull();

@@ -16,8 +16,8 @@ import (
 // module). There is no salary here: it is never sent to the AI.
 type Candidate struct {
 	ID string
-	// Name, Email and Phone are only used to take them out of text.
-	Name, Email, Phone string
+	// Name, Email and Phone (and the alternate ones) are only used to take them out of text.
+	Name, Email, Phone, AltEmail, AltPhone string
 
 	CurrentTitle, CurrentCompany, Location *string
 	Industry, Specialization               *string
@@ -113,7 +113,7 @@ func CleanQuestion(q *string, person redact.Identity) *string {
 // history, education and the CV's text (empty when none was read or the
 // user may not see documents), each without contact details or names.
 func CandidateSections(c Candidate, cvText string) []Section {
-	id := redact.IdentityOf(c.Name, c.Email, c.Phone)
+	id := redact.IdentityOf(c.Name, c.Email, c.Phone).With(c.AltEmail, c.AltPhone)
 	clean := func(s string) string { return redact.WithoutSalary(redact.Scrub(s, id)) }
 
 	var profile []string

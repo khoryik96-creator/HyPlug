@@ -33,7 +33,7 @@ func (a assistantCandidates) ForAssistant(ctx context.Context, tx pgx.Tx, p auth
 	}
 	pr := v.Profile
 	c := assistant.Candidate{
-		ID: v.ID, Name: pr.FirstName + " " + pr.LastName, Email: deref(pr.Email), Phone: deref(pr.Phone),
+		ID: v.ID, Name: pr.FirstName + " " + pr.LastName, Email: deref(pr.Email), Phone: deref(pr.Phone), AltEmail: deref(pr.AltEmail), AltPhone: deref(pr.AltPhone),
 		CurrentTitle: pr.CurrentTitle, CurrentCompany: pr.CurrentCompany, Location: pr.Location,
 		Industry: pr.Industry, Specialization: pr.Specialization, Skills: pr.Skills,
 	}
