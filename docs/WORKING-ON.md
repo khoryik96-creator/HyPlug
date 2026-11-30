@@ -25,8 +25,8 @@ How to write an entry (newest at the top, one per task):
 - Branch: claude/relaxed-hopper-ex7y3v
 - Touches: the Dashboard's "Your activity" (a number opens the list behind it: calls, CVs sent, interviews, placements, applied); the reports or dashboard module's API for those lists
 - Started: 30 Nov 2026    Last update: 30 Nov 2026
-- State: waiting for the owner (a mockup first); 1.74.0 merged: a candidate's alternate phone and email (migrations 00237, 00238)
-- Next: show the owner a mockup of the drill-down (calls: candidate, date called, kind, who; likewise CVs sent, interviews, placements, applied), then build it
+- State: ready to merge: 1.75.0, PR #8 (option B: the list opens under the numbers), CI running
+- Next: merge PR #8 when its checks are green, then remove this entry
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
