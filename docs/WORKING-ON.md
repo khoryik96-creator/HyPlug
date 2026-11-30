@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Mic words not coming back on the server (1.76.1), then a Word-like editor (1.77.0)
+### The mic: parallel speech readers (1.76.2), then a Word-like editor (1.77.0)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: dictation (the AI worker's dictation slot and engine, web/src/components/dictation); then for 1.77.0 the cvformats/documents modules, deploy/ compose files (an opt-in ONLYOFFICE service, memory limits per container) and web/src/components/cvEditor
+- Touches: the AI worker's dictation slot and engine (ai/src/hiringplug_ai/worker.py, dictation/); then for 1.77.0 the cvformats/documents modules, deploy/ compose files (an opt-in ONLYOFFICE service, memory limits per container) and web/src/components/cvEditor
 - Started: 30 Nov 2026    Last update: 30 Nov 2026
-- State: in progress (1.76.0 merged). The owner's mic: 30 s spoken, no words after 3 min on their server; waiting on their Settings › System screenshot
-- Next: find why no piece is read on the server, fix as 1.76.1. Then 1.77.0 (ONLYOFFICE, off unless turned on; generous memory limits, each settable in deploy/.env), then a thorough review with every finding fixed. Still waiting on the owner: keep or delete the JobAdder full-extraction and Leads workspace branches
+- State: in progress (1.76.1 merged: the speech model's arithmetic checked on the server's processor, loaded ahead, late pieces passed over)
+- Next: 1.76.2, the owner's ask: read several pieces at once (measured: 2 readers about 30% more, 4 about 50% more on 4 CPUs). Then 1.77.0, then a thorough review with every finding fixed. Still waiting on the owner: keep or delete the JobAdder full-extraction and Leads workspace branches
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
