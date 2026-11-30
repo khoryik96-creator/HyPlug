@@ -39,7 +39,7 @@ func (q *Queries) ApplicationsWithInterviews(ctx context.Context, ids []string) 
 }
 
 const arrangedBetween = `-- name: ArrangedBetween :many
-SELECT created_by, created_at FROM interview
+SELECT created_by, created_at, application_id, starts_at FROM interview
 WHERE created_at >= $1 AND created_at < $2
 LIMIT 50000
 `
@@ -50,8 +50,10 @@ type ArrangedBetweenParams struct {
 }
 
 type ArrangedBetweenRow struct {
-	CreatedBy string
-	CreatedAt time.Time
+	CreatedBy     string
+	CreatedAt     time.Time
+	ApplicationID string
+	StartsAt      time.Time
 }
 
 // Interviews arranged in a period, by whom (reports: each user's activity).
@@ -64,7 +66,12 @@ func (q *Queries) ArrangedBetween(ctx context.Context, arg ArrangedBetweenParams
 	var items []ArrangedBetweenRow
 	for rows.Next() {
 		var i ArrangedBetweenRow
-		if err := rows.Scan(&i.CreatedBy, &i.CreatedAt); err != nil {
+		if err := rows.Scan(
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.ApplicationID,
+			&i.StartsAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

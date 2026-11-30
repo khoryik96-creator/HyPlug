@@ -99,6 +99,6 @@ LIMIT 50;
 
 -- Interviews arranged in a period, by whom (reports: each user's activity).
 -- name: ArrangedBetween :many
-SELECT created_by, created_at FROM interview
+SELECT created_by, created_at, application_id, starts_at FROM interview
 WHERE created_at >= @from_time AND created_at < @to_time
 LIMIT 50000;

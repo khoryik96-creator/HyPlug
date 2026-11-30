@@ -171,6 +171,7 @@ func NewModules(d Deps) *Modules {
 			interviews: m.Interviews, placements: m.Placements, identity: m.Identity},
 		CVEmails: reportCVEmails{emails: m.Emails, pipeline: m.Pipeline},
 		Forecast: reportForecast{pipeline: m.Pipeline, placements: m.Placements, jobs: m.Jobs, companies: m.Companies},
+		Records:  reportRecords{pipeline: m.Pipeline, candidates: m.Candidates, contacts: m.Contacts, companies: m.Companies, jobs: m.Jobs},
 		Labels:   m.Settings,
 	}, d.Config.TimeZone)
 	m.Offers = offers.New(d.Pool, offerApplications{m.Pipeline}, m.Identity)

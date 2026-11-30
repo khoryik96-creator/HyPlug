@@ -11,8 +11,9 @@ import (
 
 // Arranged is an interview someone scheduled, and when they did.
 type Arranged struct {
-	By string
-	At time.Time
+	By, ApplicationID string
+	At                time.Time // when it was arranged
+	StartsAt          time.Time
 }
 
 // ArrangedBetween returns the interviews scheduled in [from, to) (whatever
@@ -21,7 +22,7 @@ func (m *Module) ArrangedBetween(ctx context.Context, tx pgx.Tx, from, to time.T
 	rows, err := store.New(tx).ArrangedBetween(ctx, store.ArrangedBetweenParams{FromTime: from, ToTime: to})
 	out := make([]Arranged, len(rows))
 	for i, r := range rows {
-		out[i] = Arranged{By: r.CreatedBy, At: r.CreatedAt}
+		out[i] = Arranged{By: r.CreatedBy, ApplicationID: r.ApplicationID, At: r.CreatedAt, StartsAt: r.StartsAt}
 	}
 	return out, err
 }

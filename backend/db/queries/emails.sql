@@ -229,7 +229,7 @@ UPDATE email SET cv_candidate_ids = @candidate_ids::text[] WHERE id = @id;
 -- CVs emailed in a period, by whom (reports: each user's activity); failed
 -- emails are left out.
 -- name: CVsEmailedBetween :many
-SELECT sent_by, created_at, cv_candidate_ids FROM email
+SELECT sent_by, created_at, cv_candidate_ids, application_id FROM email
 WHERE cardinality(cv_candidate_ids) > 0 AND status <> 'failed' AND created_at >= @from_time AND created_at < @to_time
   AND (coalesce(cardinality(@sender_ids::text[]), 0) = 0 OR sent_by = ANY(@sender_ids::text[]))
 ORDER BY created_at, id

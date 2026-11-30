@@ -1148,7 +1148,7 @@ func (q *Queries) QueueInvoiceDelivery(ctx context.Context, arg QueueInvoiceDeli
 }
 
 const recordedBetween = `-- name: RecordedBetween :many
-SELECT coalesce(recruiter_id, created_by)::text AS credited_to, created_at FROM placement
+SELECT coalesce(recruiter_id, created_by)::text AS credited_to, created_at, application_id, start_date FROM placement
 WHERE status IN ('active', 'fell_through') AND created_at >= $1 AND created_at < $2
 LIMIT 50000
 `
@@ -1159,8 +1159,10 @@ type RecordedBetweenParams struct {
 }
 
 type RecordedBetweenRow struct {
-	CreditedTo string
-	CreatedAt  time.Time
+	CreditedTo    string
+	CreatedAt     time.Time
+	ApplicationID string
+	StartDate     time.Time
 }
 
 // Placements recorded in a period that still stand or fell through later
@@ -1175,7 +1177,12 @@ func (q *Queries) RecordedBetween(ctx context.Context, arg RecordedBetweenParams
 	var items []RecordedBetweenRow
 	for rows.Next() {
 		var i RecordedBetweenRow
-		if err := rows.Scan(&i.CreditedTo, &i.CreatedAt); err != nil {
+		if err := rows.Scan(
+			&i.CreditedTo,
+			&i.CreatedAt,
+			&i.ApplicationID,
+			&i.StartDate,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

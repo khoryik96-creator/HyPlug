@@ -47,6 +47,32 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /v1/reports/activity/items:
+    get:
+      operationId: getActivityItems
+      tags: [reports]
+      summary: What is behind one activity number in a week or month, newest first (your own only, unless you may see the team's)
+      description: >
+        The calls, CVs sent, interviews arranged, placements or moves into a
+        stage category themselves, counted by the same rules as
+        /v1/reports/activity, so the list holds as many as the number says.
+        A candidate, contact, company or job the user may not see is not named.
+      x-permission: reports:read
+      parameters:
+        - { name: period, in: query, required: false, description: week (Monday to Sunday) or month; week unless given., schema: { $ref: '#/components/schemas/ActivityPeriod' } }
+        - { name: day, in: query, required: false, description: Any day in the week or month (today unless given)., schema: { type: string, format: date } }
+        - { name: activity, in: query, required: true, description: "calls, cvsSent, interviews, placements, or category: and a stage category's key (category:interview).", schema: { type: string, pattern: '^(calls|cvsSent|interviews|placements|category:[a-z0-9_]{1,40})$' } }
+        - { name: userId, in: query, required: false, description: "Whose: one person's; everyone's you may see when left out. Only your own unless you may see the team's (reports.team:read).", schema: { $ref: '#/components/schemas/UserId' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ActivityItems' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /v1/reports/settings:
     get:
       operationId: getReportSettings
@@ -379,6 +405,54 @@ components:
           type: array
           description: By name.
           items: { $ref: '#/components/schemas/ActivityRow' }
+    ActivityRecord:
+      type: object
+      required: [type, id, name, detail]
+      properties:
+        type: { type: string, enum: [candidate, contact, company, job] }
+        id: { type: string }
+        name: { type: string }
+        detail: { type: string, nullable: true, description: "A candidate's current title, a contact's or a job's company." }
+    ActivityItem:
+      type: object
+      required: [at, dayOnly, kind, by, subject, job, interviewAt, startDate]
+      properties:
+        at: { type: string, format: date-time, description: "When it was done; for a screening call (dayOnly), the start of its day." }
+        dayOnly: { type: boolean, description: A screening call is logged by its day; there is no time. }
+        kind:
+          type: string
+          nullable: true
+          description: "Calls: screening, reference (a reference check) or call. CVs sent: submitted (moved to Submitted), emailed, or both. Null for the others."
+        by:
+          type: object
+          required: [id, name]
+          properties:
+            id: { $ref: '#/components/schemas/UserId' }
+            name: { type: string }
+        subject:
+          description: Who it was about (the candidate; for a call, whoever was called); null when not yours to see, or since deleted.
+          nullable: true
+          allOf: [{ $ref: '#/components/schemas/ActivityRecord' }]
+        job:
+          description: The job, when it was on one; null when none, or not yours to see.
+          nullable: true
+          allOf: [{ $ref: '#/components/schemas/ActivityRecord' }]
+        interviewAt: { type: string, format: date-time, nullable: true, description: An interview's start. }
+        startDate: { type: string, format: date, nullable: true, description: A placement's start day. }
+    ActivityItems:
+      type: object
+      required: [period, from, to, activity, total, items]
+      properties:
+        period: { $ref: '#/components/schemas/ActivityPeriod' }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        activity: { type: string }
+        total: { type: integer, description: How many there are (the number on the dashboard). }
+        items:
+          type: array
+          maxItems: 200
+          description: Newest first; the newest 200 when there are more.
+          items: { $ref: '#/components/schemas/ActivityItem' }
     ActivityTarget:
       type: object
       additionalProperties: false

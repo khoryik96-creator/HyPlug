@@ -48,6 +48,7 @@ func (s *Service) recordCVsSent(ctx context.Context, tx pgx.Tx, emailID string, 
 type CVEmailed struct {
 	SenderID, CandidateID string
 	At                    time.Time
+	ApplicationID         *string // the email's job, when written from one
 }
 
 // ErrTooManyEmails is returned when a period holds more emails with CVs than
@@ -71,7 +72,7 @@ func (m *Module) CVsEmailed(ctx context.Context, tx pgx.Tx, from, to time.Time, 
 	var out []CVEmailed
 	for _, r := range rows {
 		for _, id := range r.CvCandidateIds {
-			out = append(out, CVEmailed{SenderID: r.SentBy, CandidateID: id, At: r.CreatedAt})
+			out = append(out, CVEmailed{SenderID: r.SentBy, CandidateID: id, At: r.CreatedAt, ApplicationID: r.ApplicationID})
 		}
 	}
 	return out, err

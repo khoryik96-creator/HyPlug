@@ -115,6 +115,12 @@ type Deps struct {
 		// JobsBefore are those of some jobs with a CV emailed before an instant.
 		JobsBefore(ctx context.Context, tx pgx.Tx, jobIDs []string, before time.Time) (map[string]bool, error)
 	}
+	// Records names what activity was about, only what the user may see
+	// (pipeline, candidates, contacts, companies and jobs modules).
+	Records interface {
+		Applications(ctx context.Context, tx pgx.Tx, ids []string) (map[string]Linked, error)
+		Names(ctx context.Context, tx pgx.Tx, refs []Ref) (map[Ref]Record, error)
+	}
 	// Forecast reads the open pipeline and what each placement would bring
 	// (pipeline, placements, jobs and companies modules).
 	Forecast ForecastSources
@@ -161,15 +167,17 @@ type ForecastSources interface {
 // ScreeningCall is a screening call made by a user on a day, with the note
 // written with it (nil when none).
 type ScreeningCall struct {
-	By     string
-	Day    time.Time
-	NoteID *string
+	ID, CandidateID string
+	By              string
+	Day             time.Time
+	NoteID          *string
 }
 
 // CallNote is a call logged as a note: kind screening, reference or call.
 type CallNote struct {
-	ID, Kind, By string
-	At           time.Time
+	ID, Kind, By           string
+	At                     time.Time
+	SubjectType, SubjectID string // who it was with: a candidate, contact, company or job
 }
 
 // CVSent is a candidate's CV sent to a client by a user: an application
@@ -177,13 +185,17 @@ type CallNote struct {
 type CVSent struct {
 	By, CandidateID string
 	At              time.Time
+	ApplicationID   string // the candidate on a job, when known ("" when not)
+	JobID           string
 }
 
 // Done is something a user did at a time (an interview arranged, a
 // placement recorded).
 type Done struct {
-	By string
-	At time.Time
+	By            string
+	At            time.Time
+	ApplicationID string    // the candidate on a job it was for
+	When          time.Time // an interview's start; a placement's start day
 }
 
 // Member is an active user.

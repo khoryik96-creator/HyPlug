@@ -11,7 +11,7 @@ import (
 )
 
 const callNotesBetween = `-- name: CallNotesBetween :many
-SELECT id, kind, author_id, created_at FROM note
+SELECT id, kind, author_id, created_at, subject_type, subject_id FROM note
 WHERE kind IN ('screening', 'reference', 'call') AND created_at >= $1 AND created_at < $2
 LIMIT 50000
 `
@@ -22,10 +22,12 @@ type CallNotesBetweenParams struct {
 }
 
 type CallNotesBetweenRow struct {
-	ID        string
-	Kind      string
-	AuthorID  string
-	CreatedAt time.Time
+	ID          string
+	Kind        string
+	AuthorID    string
+	CreatedAt   time.Time
+	SubjectType string
+	SubjectID   string
 }
 
 // Calls logged in a period (reports: each user's activity): screening calls,
@@ -44,6 +46,8 @@ func (q *Queries) CallNotesBetween(ctx context.Context, arg CallNotesBetweenPara
 			&i.Kind,
 			&i.AuthorID,
 			&i.CreatedAt,
+			&i.SubjectType,
+			&i.SubjectID,
 		); err != nil {
 			return nil, err
 		}
