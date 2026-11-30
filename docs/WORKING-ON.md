@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Recorded calls keep coming in (1.75.1, PR #9)
+### Formatted and blind CVs editable in HyPlug (1.75.1 merged)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: Record call and the mic (web/src/components/dictation/*), the dictations module and contract (Dictation.silent), the AI worker's speech engine and slots (ai/src/hiringplug_ai/dictation/*, worker.py)
+- Touches: formatted and blind CVs (the CV formats module, CV Studio's renderer, the candidate page's CVs section)
 - Started: 30 Nov 2026    Last update: 30 Nov 2026
-- State: PR #9 open, CI running (silent pieces no longer "could not be written"; a stuck piece is passed over after 20 s; 2-minute lease for speech readings; retries; read speed logged)
-- Next: merge when green. Then, from the owner's server figures (CPUs, memory, "recording read" speed): a lighter model for live pieces, or warming the model when a call starts (the first piece is the slowest)
+- State: options being drawn up for the owner (1.75.1 merged: recorded calls keep coming in)
+- Next: the owner picks how a formatted or blind CV is edited and saved in HyPlug; then build it. Also waiting on the owner: the read speed from their server (dictation), and whether to keep or close the JobAdder full-extraction and Leads workspace branches
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
