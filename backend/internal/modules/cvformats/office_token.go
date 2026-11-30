@@ -29,16 +29,18 @@ const (
 	officeCallbackTTL = 7 * 24 * time.Hour
 )
 
-// officeClaims are HyPlug's own: which company's document, and who opened it.
+// officeClaims are HyPlug's own: which company's document, the edit's key
+// in the editor, and who opened it.
 type officeClaims struct {
 	Tenant   string `json:"tid"`
 	Document string `json:"did"`
+	Key      string `json:"key"`
 	User     string `json:"uid,omitempty"`
 	jwt.RegisteredClaims
 }
 
-func signOffice(secret []byte, aud, tenant, document, user string, ttl time.Duration, now time.Time) (string, error) {
-	c := officeClaims{Tenant: tenant, Document: document, User: user, RegisteredClaims: jwt.RegisteredClaims{
+func signOffice(secret []byte, aud, tenant, document, key, user string, ttl time.Duration, now time.Time) (string, error) {
+	c := officeClaims{Tenant: tenant, Document: document, Key: key, User: user, RegisteredClaims: jwt.RegisteredClaims{
 		Issuer: officeIssuer, Audience: jwt.ClaimStrings{aud},
 		IssuedAt: jwt.NewNumericDate(now), ExpiresAt: jwt.NewNumericDate(now.Add(ttl)),
 	}}
@@ -54,7 +56,7 @@ func readOffice(secret []byte, aud, token string, now time.Time) (officeClaims, 
 	if err != nil {
 		return officeClaims{}, err
 	}
-	if c.Tenant == "" || c.Document == "" {
+	if c.Tenant == "" || c.Document == "" || c.Key == "" {
 		return officeClaims{}, errors.New("office token without its document")
 	}
 	return c, nil

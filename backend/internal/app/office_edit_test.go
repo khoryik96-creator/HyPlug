@@ -65,6 +65,11 @@ func (f *fakeOffice) links() []string {
 	return append([]string(nil), f.asked...)
 }
 
+// keyOf is the key the editor knows an edit by.
+func keyOf(editor api.OfficeEditor) string {
+	return editor.Config["document"].(map[string]any)["key"].(string)
+}
+
 // signed is a call back as the editor signs it (the token in the body), with secret.
 func signed(t *testing.T, secret string, payload map[string]any) []byte {
 	t.Helper()
@@ -150,7 +155,10 @@ func TestAFormattedCVIsEditedInTheWordEditorAndSavedInItsPlace(t *testing.T) {
 	assert.False(t, edit.Blind)
 	assert.Equal(t, "/office/web-apps/apps/api/documents/api.js", editor.ScriptUrl, "the editor on this site's own address")
 	doc := editor.Config["document"].(map[string]any)
-	assert.Equal(t, made.DocumentId, doc["key"])
+	key := keyOf(editor)
+	assert.True(t, strings.HasPrefix(key, made.DocumentId+"-"), "an edit of this document: %s", key)
+	_, again := a.openOffice(token, made.DocumentId)
+	assert.Equal(t, key, keyOf(again), "opened again while it is edited: edited together")
 	assert.Equal(t, "docx", doc["fileType"])
 	assert.True(t, strings.HasPrefix(doc["url"].(string), "http://api.test/internal/office/file?t="))
 	custom := editor.Config["editorConfig"].(map[string]any)["customization"].(map[string]any)
@@ -182,17 +190,17 @@ func TestAFormattedCVIsEditedInTheWordEditorAndSavedInItsPlace(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, a.raw(http.MethodGet, "http://api.test/internal/office/file?t="+url.QueryEscape(u.Query().Get("t")), nil).Code,
 		"the link back is not one to the file")
 
-	code, said := a.callBack(editor, signed(t, officeSecret, map[string]any{"key": made.DocumentId, "status": 1, "users": []any{"usr_1"}}))
+	code, said := a.callBack(editor, signed(t, officeSecret, map[string]any{"key": key, "status": 1, "users": []any{"usr_1"}}))
 	assert.Equal(t, http.StatusOK, code)
 	assert.JSONEq(t, `{"error":0}`, said, "being edited")
 	assert.Equal(t, api.OfficeEditStateOpen, a.officeEdit(token, made.DocumentId).State)
 
 	edited := simpleDocx(t, "Siti Aisyah | Finance Manager, edited")
 	office.serve(edited, http.StatusOK)
-	code, said = a.callBack(editor, signed(t, officeSecret, ready(made.DocumentId, output(made.DocumentId))))
+	code, said = a.callBack(editor, signed(t, officeSecret, ready(key, output(key))))
 	assert.Equal(t, http.StatusOK, code)
 	assert.JSONEq(t, `{"error":0}`, said)
-	assert.Equal(t, []string{"/cache/files/data/" + made.DocumentId + "_7/output.docx/output.docx?md5=Ab-9&expires=1900000000&filename=output.docx"},
+	assert.Equal(t, []string{"/cache/files/data/" + key + "_7/output.docx/output.docx?md5=Ab-9&expires=1900000000&filename=output.docx"},
 		office.links(), "fetched from the editor's own address, with its link's path and signature")
 
 	done := a.officeEdit(token, made.DocumentId)
@@ -210,7 +218,7 @@ func TestAFormattedCVIsEditedInTheWordEditorAndSavedInItsPlace(t *testing.T) {
 		`SELECT count(*) FROM audit_log WHERE entity_id = $1 AND action = 'cv.edited' AND changes->>'documentId' = $2`, c.Id, saved).Scan(&audited))
 	assert.Equal(t, 1, audited)
 
-	code, said = a.callBack(editor, signed(t, officeSecret, ready(made.DocumentId, output(made.DocumentId))))
+	code, said = a.callBack(editor, signed(t, officeSecret, ready(key, output(key))))
 	assert.Equal(t, http.StatusOK, code)
 	assert.JSONEq(t, `{"error":0}`, said, "said again: saved once")
 	assert.Equal(t, saved, a.officeEdit(token, made.DocumentId).SavedDocumentId.MustGet())
@@ -230,31 +238,48 @@ func TestABlindCVEditedToShowTheCandidateIsNotSavedAndTheEditIsKept(t *testing.T
 	token := testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token
 	c := a.createCandidate(token, map[string]any{"firstName": "Siti", "lastName": "Aisyah", "email": "siti@example.com"})
 	made, _ := a.formatCv(token, c.Id, map[string]any{"blind": true}, http.StatusCreated)
+	original := a.fileOf(token, made.DocumentId).Body
 	_, editor := a.openOffice(token, made.DocumentId)
+	first := keyOf(editor)
 
-	office.serve(simpleDocx(t, "Senior Accountant. Reach me at siti@example.com"), http.StatusOK)
-	code, said := a.callBack(editor, signed(t, officeSecret, ready(made.DocumentId, output(made.DocumentId))))
+	leaked := simpleDocx(t, "Senior Accountant. Reach me at siti@example.com")
+	office.serve(leaked, http.StatusOK)
+	code, said := a.callBack(editor, signed(t, officeSecret, ready(first, output(first))))
 	assert.Equal(t, http.StatusOK, code)
-	assert.JSONEq(t, `{"error":1}`, said, "the editor keeps the edit")
+	assert.JSONEq(t, `{"error":0}`, said, "kept by HyPlug: the editor may let it go")
 	got := a.officeEdit(token, made.DocumentId)
 	assert.Equal(t, api.OfficeEditStateRefused, got.State)
+	assert.True(t, got.Blind)
 	assert.Contains(t, got.Message.MustGet(), "would show the candidate's email")
-	assert.Equal(t, http.StatusOK, a.fileOf(token, made.DocumentId).Status, "the blind CV stays as it was")
+	assert.Equal(t, original, a.fileOf(token, made.DocumentId).Body, "the blind CV stays as it was")
 
 	again, editor := a.openOffice(token, made.DocumentId)
 	assert.Equal(t, api.OfficeEditStateOpen, again.State, "opened again to fix it")
-	assert.True(t, again.Blind)
-	assert.True(t, got.Blind)
 	assert.True(t, again.Message.IsNull())
+	assert.NotEqual(t, first, keyOf(editor), "a new edit, with what was kept")
+	file := a.raw(http.MethodGet, editor.Config["document"].(map[string]any)["url"].(string), nil)
+	require.Equal(t, http.StatusOK, file.Code)
+	assert.Equal(t, leaked, file.Body.Bytes(), "the edit kept, to take the email out")
+
+	_, said = a.callBack(editor, signed(t, officeSecret, map[string]any{"key": keyOf(editor), "status": 4}))
+	assert.JSONEq(t, `{"error":0}`, said)
+	got = a.officeEdit(token, made.DocumentId)
+	assert.Equal(t, api.OfficeEditStateRefused, got.State, "closed without fixing it: still not saved")
+	assert.Contains(t, got.Message.MustGet(), "still not saved")
+
+	_, editor = a.openOffice(token, made.DocumentId)
 	fixed := simpleDocx(t, "Candidate | Senior Accountant")
 	office.serve(fixed, http.StatusOK)
-	_, said = a.callBack(editor, signed(t, officeSecret, ready(made.DocumentId, output(made.DocumentId))))
+	_, said = a.callBack(editor, signed(t, officeSecret, ready(keyOf(editor), output(keyOf(editor)))))
 	assert.JSONEq(t, `{"error":0}`, said)
 	saved := a.officeEdit(token, made.DocumentId).SavedDocumentId.MustGet()
 	assert.Equal(t, fixed, a.fileOf(token, saved).Body)
-	var blind bool
+	var blind, kept bool
 	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(), `SELECT blind FROM formatted_cv WHERE document_id = $1`, saved).Scan(&blind))
 	assert.True(t, blind, "still a blind CV: checked again whenever it is edited")
+	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
+		`SELECT kept_docx IS NOT NULL FROM office_edit WHERE document_id = $1`, made.DocumentId).Scan(&kept))
+	assert.False(t, kept, "saved: nothing kept")
 }
 
 func TestASalaryCVIsEditedOnlyByThoseWhoMaySeeSalariesAndStaysOne(t *testing.T) {
@@ -275,7 +300,7 @@ func TestASalaryCVIsEditedOnlyByThoseWhoMaySeeSalariesAndStaysOne(t *testing.T) 
 	assert.Contains(t, a.seen(tenant.Users[api.RoleOwner].Token, recruiter.ID), "cv:"+c.Id, "opening it shows the salary")
 
 	office.serve(simpleDocx(t, "Siti Aisyah | Current salary: MYR 8,500 a month"), http.StatusOK)
-	_, said := a.callBack(editor, signed(t, officeSecret, ready(made.DocumentId, output(made.DocumentId))))
+	_, said := a.callBack(editor, signed(t, officeSecret, ready(keyOf(editor), output(keyOf(editor)))))
 	assert.JSONEq(t, `{"error":0}`, said)
 	saved := a.officeEdit(recruiter.Token, made.DocumentId).SavedDocumentId.MustGet()
 	assert.Equal(t, http.StatusForbidden, a.fileOf(sourcer, saved).Status, "still a CV with the salary")
@@ -289,15 +314,18 @@ func TestTheWordEditorsCallsAreRefusedUnlessSignedForTheirDocument(t *testing.T)
 	c := a.createCandidate(token, map[string]any{"firstName": "Siti", "lastName": "Aisyah"})
 	made, _ := a.formatCv(token, c.Id, map[string]any{}, http.StatusCreated)
 	other, _ := a.formatCv(token, c.Id, map[string]any{"showContact": true}, http.StatusCreated)
+	_, otherEditor := a.openOffice(token, other.DocumentId)
 	_, editor := a.openOffice(token, made.DocumentId)
+	key := keyOf(editor)
 	office.serve(simpleDocx(t, "edited"), http.StatusOK)
-	payload := ready(made.DocumentId, output(made.DocumentId))
+	payload := ready(key, output(key))
 
 	unsigned, _ := json.Marshal(payload)
 	for name, body := range map[string][]byte{
 		"unsigned":                unsigned,
 		"signed with another key": signed(t, "not-the-office-secret-0123456789abcdef", payload),
-		"for another document":    signed(t, officeSecret, ready(other.DocumentId, output(other.DocumentId))),
+		"for another document":    signed(t, officeSecret, ready(keyOf(otherEditor), output(keyOf(otherEditor)))),
+		"for an earlier edit":     signed(t, officeSecret, ready(made.DocumentId, output(made.DocumentId))),
 	} {
 		code, said := a.callBack(editor, body)
 		assert.Equal(t, http.StatusForbidden, code, name)
@@ -307,9 +335,9 @@ func TestTheWordEditorsCallsAreRefusedUnlessSignedForTheirDocument(t *testing.T)
 	assert.Equal(t, api.OfficeEditStateOpen, a.officeEdit(token, made.DocumentId).State)
 
 	// Signed in the header instead (under "payload"), as the editor may: taken.
-	header, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{"payload": map[string]any{"key": made.DocumentId, "status": 4}}).SignedString([]byte(officeSecret))
+	header, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{"payload": map[string]any{"key": key, "status": 4}}).SignedString([]byte(officeSecret))
 	require.NoError(t, err)
-	code, said := a.callBack(editor, []byte(`{"key":"`+made.DocumentId+`","status":2,"url":"https://evil.example/x"}`), "Authorization", "Bearer "+header)
+	code, said := a.callBack(editor, []byte(`{"key":"`+key+`","status":2,"url":"https://evil.example/x"}`), "Authorization", "Bearer "+header)
 	assert.Equal(t, http.StatusOK, code)
 	assert.JSONEq(t, `{"error":0}`, said)
 	assert.Equal(t, api.OfficeEditStateUnchanged, a.officeEdit(token, made.DocumentId).State, "what is signed counts, not the body")
@@ -324,14 +352,14 @@ func TestTheEditedFileIsFetchedOnlyFromTheEditor(t *testing.T) {
 	c := a.createCandidate(token, map[string]any{"firstName": "Siti", "lastName": "Aisyah"})
 	made, _ := a.formatCv(token, c.Id, map[string]any{}, http.StatusCreated)
 	_, editor := a.openOffice(token, made.DocumentId)
-	key := made.DocumentId
+	key := keyOf(editor)
 
 	for _, link := range []string{"https://evil.example/latest/meta-data/", "https://hire.example.com/office/cache/files/../../internal/x"} {
 		office.serve(simpleDocx(t, "edited"), http.StatusOK)
 		_, said := a.callBack(editor, signed(t, officeSecret, ready(key, link)))
 		assert.JSONEq(t, `{"error":1}`, said, link)
 		assert.Empty(t, office.links(), "not one of the editor's files: nothing fetched (%s)", link)
-		got := a.officeEdit(token, key)
+		got := a.officeEdit(token, made.DocumentId)
 		assert.Equal(t, api.OfficeEditStateFailed, got.State)
 		assert.Contains(t, got.Message.MustGet(), "could not be fetched")
 	}
@@ -348,12 +376,13 @@ func TestTheEditedFileIsFetchedOnlyFromTheEditor(t *testing.T) {
 	_, said = a.callBack(editor, signed(t, officeSecret, ready(key, "https://evil.example/cache/files/data/"+key+"_1/output.docx?md5=x&expires=1")))
 	assert.JSONEq(t, `{"error":0}`, said)
 	assert.Equal(t, []string{"/cache/files/data/" + key + "_1/output.docx?md5=x&expires=1"}, office.links())
-	assert.Equal(t, api.OfficeEditStateSaved, a.officeEdit(token, key).State)
+	assert.Equal(t, api.OfficeEditStateSaved, a.officeEdit(token, made.DocumentId).State)
 
-	_, editor = a.openOffice(token, a.officeEdit(token, key).SavedDocumentId.MustGet())
-	_, said = a.callBack(editor, signed(t, officeSecret, map[string]any{"key": editor.Config["document"].(map[string]any)["key"], "status": 3}))
+	saved := a.officeEdit(token, made.DocumentId).SavedDocumentId.MustGet()
+	_, editor = a.openOffice(token, saved)
+	_, said = a.callBack(editor, signed(t, officeSecret, map[string]any{"key": keyOf(editor), "status": 3}))
 	assert.JSONEq(t, `{"error":0}`, said)
-	assert.Equal(t, api.OfficeEditStateFailed, a.officeEdit(token, editor.Config["document"].(map[string]any)["key"].(string)).State)
+	assert.Equal(t, api.OfficeEditStateFailed, a.officeEdit(token, saved).State)
 }
 
 func TestWithoutTheWordEditorFormattedCVsAreEditedOnTheirPage(t *testing.T) {

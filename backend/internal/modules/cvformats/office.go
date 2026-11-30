@@ -11,6 +11,8 @@ package cvformats
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"net/http"
 	"net/url"
 	"time"
@@ -114,11 +116,14 @@ func (s *Service) OpenOfficeEdit(ctx context.Context, p authz.Principal, documen
 				return err
 			}
 		}
-		row, err := store.New(tx).OpenOfficeEdit(ctx, store.OpenOfficeEditParams{DocumentID: documentID, CandidateID: f.CandidateID})
+		opened, err := store.New(tx).OpenOfficeEdit(ctx, store.OpenOfficeEditParams{
+			DocumentID: documentID, CandidateID: f.CandidateID, DocKey: newOfficeKey(documentID),
+		})
 		if err != nil {
 			return err
 		}
-		editor, err := s.editorFor(p, documentID, f.FileName)
+		row := store.GetOfficeEditRow(opened)
+		editor, err := s.editorFor(p, documentID, row.DocKey, f.FileName)
 		if err != nil {
 			return err
 		}
@@ -155,7 +160,15 @@ func (s *Service) GetOfficeEdit(ctx context.Context, p authz.Principal, document
 	return out, err
 }
 
-func officeEditOf(row store.OfficeEdit, blind bool) (api.OfficeEdit, error) {
+// newOfficeKey is a new key for an edit of a document in the editor (it
+// keeps each document's edits under its key, so each edit has its own).
+func newOfficeKey(documentID string) string {
+	b := make([]byte, 6)
+	_, _ = rand.Read(b)
+	return documentID + "-" + hex.EncodeToString(b)
+}
+
+func officeEditOf(row store.GetOfficeEditRow, blind bool) (api.OfficeEdit, error) {
 	state := api.OfficeEditState(row.State)
 	if !state.Valid() {
 		return api.OfficeEdit{}, apperr.New(api.ErrorCodeINTERNAL, "unknown edit state "+row.State)
@@ -173,17 +186,17 @@ func officeEditOf(row store.OfficeEdit, blind bool) (api.OfficeEdit, error) {
 	return out, nil
 }
 
-// editorFor is the editor's configuration for a document, signed: the file
-// and where to send it back each carry a token of their own (the tenant and
-// document), so the editor reaches only this document.
-func (s *Service) editorFor(p authz.Principal, documentID, fileName string) (api.OfficeEditor, error) {
+// editorFor is the editor's configuration for a document's edit (key),
+// signed: the file and where to send it back each carry a token of their own
+// (the tenant, document and key), so the editor reaches only this document.
+func (s *Service) editorFor(p authz.Principal, documentID, key, fileName string) (api.OfficeEditor, error) {
 	o := s.office
 	now := o.now()
-	fileTok, err := signOffice(o.cfg.JWTSecret, audOfficeFile, p.TenantID, documentID, p.UserID, officeFileTTL, now)
+	fileTok, err := signOffice(o.cfg.JWTSecret, audOfficeFile, p.TenantID, documentID, key, p.UserID, officeFileTTL, now)
 	if err != nil {
 		return api.OfficeEditor{}, err
 	}
-	backTok, err := signOffice(o.cfg.JWTSecret, audOfficeCallback, p.TenantID, documentID, p.UserID, officeCallbackTTL, now)
+	backTok, err := signOffice(o.cfg.JWTSecret, audOfficeCallback, p.TenantID, documentID, key, p.UserID, officeCallbackTTL, now)
 	if err != nil {
 		return api.OfficeEditor{}, err
 	}
@@ -198,9 +211,9 @@ func (s *Service) editorFor(p authz.Principal, documentID, fileName string) (api
 		"documentType": "word",
 		"document": map[string]any{
 			"fileType": "docx",
-			// The editor keeps a document's edits under its key: a saved edit
-			// is a new document, so a new key.
-			"key":   documentID,
+			// The editor keeps an edit under its key: everyone editing the
+			// document at once shares it; each later edit has a new one.
+			"key":   key,
 			"title": fileName,
 			"url":   o.internalBase + officeFilePath + "?t=" + url.QueryEscape(fileTok),
 			"permissions": map[string]any{

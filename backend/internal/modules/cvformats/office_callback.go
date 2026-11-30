@@ -3,8 +3,10 @@ package cvformats
 // The Word-like editor's calls to this API, inside the server's network (the
 // site does not serve /internal/): the file it opens, and what it says about
 // the document, ending with the edited file when the last person editing
-// closes it. Each link carries a token of HyPlug's own naming the company and
-// the document; each call back is signed by the editor (office_token.go).
+// closes it. Each link carries a token of HyPlug's own naming the company, the
+// document and the edit's key; each call back is signed by the editor
+// (office_token.go). An edit not saved (a blind CV showing the candidate) is
+// kept here, and is what the editor opens the next time, to fix and save.
 
 import (
 	"context"
@@ -34,10 +36,11 @@ const docxType = "application/vnd.openxmlformats-officedocument.wordprocessingml
 
 // Why an edit was not saved, for the recruiter (office_edit.message).
 const (
-	officeGone      = "The CV was deleted or replaced while it was edited, so the edit was not saved: restore it from the Bin and open it again to save it."
-	officeNoFile    = "The editor's file could not be fetched, so the edit was not saved: open the CV again (the edit is kept there) and close it to save."
+	officeGone      = "The CV was deleted or replaced while it was edited, so the edit was not saved (it is kept): restore the CV from the Bin and open it again to save it."
+	officeNoFile    = "The Word editor's file could not be fetched, so the edit was not saved: tell your administrator (the editor keeps a backup copy of it)."
 	officeEditorErr = "The editor could not save the edit: open the CV again to check it."
 	officeNoCand    = "The candidate is gone, so the edit was not saved."
+	officeStillKept = "Your earlier edit is still not saved: open the CV again, fix it and close it to save."
 )
 
 // OfficeHandler serves the editor's calls (404 when the editor is off):
@@ -65,7 +68,17 @@ func (s *Service) serveOfficeFile(w http.ResponseWriter, r *http.Request) {
 	var data []byte
 	err = database.InTx(ctx, s.pool, authz.System(c.Tenant), func(tx pgx.Tx) error {
 		f, err := s.officeEditable(ctx, tx, c.Document)
+		if err != nil {
+			return err
+		}
 		data = f.Data
+		kept, err := store.New(tx).KeptOfficeEdit(ctx, c.Document) // an edit not saved, to fix
+		if err == nil {
+			data = kept
+		}
+		if database.IsNoRows(err) {
+			return nil
+		}
 		return err
 	})
 	if e, ok := apperr.As(err); database.IsNoRows(err) || (ok && (e.Code == api.ErrorCodeNOTFOUND || e.Code == api.ErrorCodeOFFICENOTEDITABLE)) {
@@ -82,8 +95,8 @@ func (s *Service) serveOfficeFile(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(data)
 }
 
-// errOfficeKeep: the edit was not saved here, and the editor keeps it (it is
-// told so: error 1), to be fixed or saved when the CV is opened again.
+// errOfficeKeep: the edit could not be had or kept here; the editor is told
+// (error 1) and keeps it itself.
 var errOfficeKeep = errors.New("edit kept in the editor")
 
 // officeCallback is the editor saying how a document's edit goes.
@@ -111,8 +124,8 @@ func (s *Service) officeCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cb, err := callbackFrom(secret, body, r.Header.Get("Authorization"))
-	if err == nil && cb.Key != c.Document {
-		err = errors.New("the call back names another document")
+	if err == nil && cb.Key != c.Key {
+		err = errors.New("the call back names another edit")
 	}
 	if err != nil {
 		logx.From(ctx).Info("office callback refused", "document_id", c.Document, "error", err)
@@ -138,12 +151,31 @@ func (s *Service) officeDone(ctx context.Context, c officeClaims, cb officeCallb
 	case officeReadyToSave:
 		return s.saveOfficeEdit(ctx, c, cb.URL)
 	case officeClosedAsWas:
-		return s.markOfficeEdit(ctx, c, string(api.OfficeEditStateUnchanged), "")
+		return s.closedAsWas(ctx, c)
 	case officeSaveFailed:
 		return s.markOfficeEdit(ctx, c, string(api.OfficeEditStateFailed), officeEditorErr)
 	default: // editing, or a save asked for while it is open (not offered): saved when closed
 		return nil
 	}
+}
+
+// closedAsWas: closed without a change. An edit kept from before is still
+// not saved, and says so.
+func (s *Service) closedAsWas(ctx context.Context, c officeClaims) error {
+	return database.InTx(ctx, s.pool, authz.System(c.Tenant), func(tx pgx.Tx) error {
+		q := store.New(tx)
+		edit, err := q.LockOfficeEdit(ctx, c.Document)
+		if database.IsNoRows(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if edit.Kept {
+			return setOfficeEdit(ctx, q, c.Document, string(api.OfficeEditStateRefused), nil, officeStillKept)
+		}
+		return setOfficeEdit(ctx, q, c.Document, string(api.OfficeEditStateUnchanged), nil, "")
+	})
 }
 
 // markOfficeEdit records an edit's end without a saved file.
@@ -164,7 +196,7 @@ func setOfficeEdit(ctx context.Context, q *store.Queries, documentID, state stri
 
 // saveOfficeEdit saves the edited file in place of the document it was
 // opened from (that one to the Bin); a blind CV only when it does not show
-// the candidate. When it is not saved, the editor keeps the edit.
+// the candidate. One not saved is kept, to open again in its place.
 func (s *Service) saveOfficeEdit(ctx context.Context, c officeClaims, fileURL string) error {
 	data, err := s.fetchOfficeFile(ctx, fileURL)
 	if err != nil {
@@ -186,11 +218,13 @@ func (s *Service) saveOfficeEdit(ctx context.Context, c officeClaims, fileURL st
 		if err != nil {
 			return err
 		}
-		if edit.State == string(api.OfficeEditStateSaved) {
+		if edit.State == string(api.OfficeEditStateSaved) && edit.DocKey == c.Key {
 			return nil // said again: saved already
 		}
 		notSaved := func(state, message string) error {
-			keep = true
+			if err := q.KeepOfficeEdit(ctx, store.KeepOfficeEditParams{DocumentID: c.Document, KeptDocx: data}); err != nil {
+				return err
+			}
 			return setOfficeEdit(ctx, q, c.Document, state, nil, message)
 		}
 		f, err := s.officeEditable(ctx, tx, c.Document)
@@ -215,7 +249,7 @@ func (s *Service) saveOfficeEdit(ctx context.Context, c officeClaims, fileURL st
 			}
 			if len(leaks) > 0 { // never saved
 				return notSaved(string(api.OfficeEditStateRefused),
-					"This blind CV would show the candidate's "+strings.Join(leaks, " and ")+": open it again, take it out and close it to save.")
+					"This blind CV would show the candidate's "+strings.Join(leaks, " and ")+": open it again (your edit is kept), take it out and close it to save.")
 			}
 		}
 		docID, undo, err := s.deps.Documents.ReplaceFormatted(ctx, tx, c.Tenant, edit.OpenedBy, f.CandidateID, c.Document, f.FileName, data)
@@ -230,6 +264,10 @@ func (s *Service) saveOfficeEdit(ctx context.Context, c officeClaims, fileURL st
 			return err
 		}
 		if err := setOfficeEdit(ctx, q, c.Document, string(api.OfficeEditStateSaved), &docID, ""); err != nil {
+			undo()
+			return err
+		}
+		if err := q.KeepOfficeEdit(ctx, store.KeepOfficeEditParams{DocumentID: c.Document}); err != nil { // saved: none kept
 			undo()
 			return err
 		}

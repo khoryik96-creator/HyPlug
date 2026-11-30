@@ -1718,9 +1718,11 @@ type OfficeEdit struct {
 	CandidateID     string
 	OpenedBy        string
 	OpenedAt        time.Time
+	DocKey          string
 	State           string
 	SavedDocumentID *string
 	Message         *string
+	KeptDocx        []byte
 	UpdatedAt       time.Time
 }
 
