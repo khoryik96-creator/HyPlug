@@ -17,6 +17,7 @@ import { OutlookRules } from "../components/outlook/OutlookRules";
 import { messageState, useCvImports } from "../components/outlook/outlookCvImports";
 import { loadPlace, savePlace } from "../components/outlook/outlookPlace";
 import { useInboxRefreshAsked } from "../components/outlook/inboxRefresh";
+import { usePageHidden } from "../components/keptPages";
 import "./outlook-workspace.css";
 
 type Folder = Schemas["OutlookMailFolder"];
@@ -108,11 +109,12 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
   });
   const data = result.data;
   // The Outlook icon clicked (this page opened by it, or already open): new mail is asked for.
-  const refresh = useInboxRefreshAsked();
+  // A candidate's mail (profile) or a page kept hidden leaves it to the mailbox on screen.
+  const refresh = useInboxRefreshAsked(usePageHidden() || !!profile);
   useEffect(() => {
     if (!refresh.wanted || !data) return;
-    if (data.enabled && !data.syncing && !sync.isPending) sync.mutate(false);
-    refresh.done(); // sync off: the click does not turn it on
+    // Sync off or Outlook disconnected: the click does not turn it on, nor show an error.
+    if (refresh.take() && data.connected && data.enabled && !data.syncing && !sync.isPending) sync.mutate(false);
   }, [refresh.wanted, data]); // eslint-disable-line react-hooks/exhaustive-deps -- asked once per click
   if (draftToReopen && data) {
     setDraftToReopen("");

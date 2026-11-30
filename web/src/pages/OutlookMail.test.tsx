@@ -4,7 +4,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { api, type Schemas } from "../api/client";
 import { ok, renderWithClient, sentBody } from "../test-utils";
 import { SEND_WATCH_MS } from "../components/outlook/OutlookSendNote";
-import { askInboxRefresh } from "../components/outlook/inboxRefresh";
+import { ASK_KEPT_MS, askInboxRefresh } from "../components/outlook/inboxRefresh";
 import { listLimit, OutlookMail } from "./OutlookMail";
 
 beforeAll(() => {
@@ -270,4 +270,36 @@ it("refreshes only when asked (the Outlook icon), and never turns sync on by it"
   await screen.findByRole("button", { name: "Refresh" });
   await new Promise((r) => setTimeout(r, 100));
   expect(post).not.toHaveBeenCalled();
+});
+
+it("refreshes once a click, not when Outlook is disconnected, and not for a click long past", async () => {
+  let connected = true;
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/outlook/mail"
+    ? ok({ connected, enabled: true, syncing: false, error: null, nextOffset: null, folders: [{ id: "omf_inbox", name: "Inbox", kind: "inbox" }], items: [] })
+    : ok({ items: [] }))) as never);
+  const post = vi.spyOn(api, "POST").mockResolvedValue({ response: new Response(null, { status: 204 }) });
+  renderWithClient(<><OutlookMail /><OutlookMail docked /></>); // the page and the dock: one refresh between them
+  await waitFor(() => { expect(screen.getAllByRole("button", { name: "Refresh" })).toHaveLength(2); });
+  act(() => { askInboxRefresh(); });
+  await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
+  await new Promise((r) => setTimeout(r, 100));
+  expect(post).toHaveBeenCalledTimes(1);
+  cleanup();
+
+  connected = false; // the sign-in ended: no request, no error
+  renderWithClient(<OutlookMail />);
+  await screen.findByRole("button", { name: "Refresh" });
+  act(() => { askInboxRefresh(); });
+  await new Promise((r) => setTimeout(r, 100));
+  expect(post).toHaveBeenCalledTimes(1);
+  cleanup();
+
+  connected = true; // clicked, then the mail opened long after: not refreshed for it
+  askInboxRefresh();
+  const now = Date.now();
+  vi.spyOn(Date, "now").mockReturnValue(now + ASK_KEPT_MS + 1);
+  renderWithClient(<OutlookMail />);
+  await screen.findByRole("button", { name: "Refresh" });
+  await new Promise((r) => setTimeout(r, 100));
+  expect(post).toHaveBeenCalledTimes(1);
 });
