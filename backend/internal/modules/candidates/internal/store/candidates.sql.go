@@ -93,6 +93,23 @@ func (q *Queries) CandidateBriefs(ctx context.Context, ids []string) ([]Candidat
 	return items, nil
 }
 
+const candidateEmails = `-- name: CandidateEmails :one
+SELECT email, alt_email FROM candidate WHERE id = $1
+`
+
+type CandidateEmailsRow struct {
+	Email    *string
+	AltEmail *string
+}
+
+// A candidate's email and alternate email (restoring one from the Bin).
+func (q *Queries) CandidateEmails(ctx context.Context, id string) (CandidateEmailsRow, error) {
+	row := q.db.QueryRow(ctx, candidateEmails, id)
+	var i CandidateEmailsRow
+	err := row.Scan(&i.Email, &i.AltEmail)
+	return i, err
+}
+
 const candidateExists = `-- name: CandidateExists :one
 SELECT EXISTS (SELECT 1 FROM candidate WHERE id = $1)
 `
@@ -1357,17 +1374,17 @@ func (q *Queries) MoveWorkIfNone(ctx context.Context, arg MoveWorkIfNoneParams) 
 }
 
 const otherCandidateWithEmail = `-- name: OtherCandidateWithEmail :one
-SELECT id FROM candidate WHERE (email = $1 OR alt_email = $1) AND id <> $2
-ORDER BY (email = $1) DESC, id LIMIT 1
+SELECT id::text FROM app_candidate_with_email($1::text, $2::text)
 `
 
 type OtherCandidateWithEmailParams struct {
-	Email  *string
+	Email  string
 	SelfID string
 }
 
 // Another candidate than @self_id with this email, as their email or their
-// alternate one: one candidate per email, whichever of the two it is in.
+// alternate one: one candidate per email, whichever of the two it is in,
+// across the company, also one the user may not see (only the id).
 func (q *Queries) OtherCandidateWithEmail(ctx context.Context, arg OtherCandidateWithEmailParams) (string, error) {
 	row := q.db.QueryRow(ctx, otherCandidateWithEmail, arg.Email, arg.SelfID)
 	var id string

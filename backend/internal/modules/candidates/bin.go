@@ -36,13 +36,41 @@ func (m *Module) Bin(ctx context.Context, tx pgx.Tx, id string) (string, error) 
 	return label, err
 }
 
-// Restore shows a binned candidate again.
+// Restore shows a binned candidate again, unless another candidate has
+// their email or alternate email now (as either).
 func (m *Module) Restore(ctx context.Context, tx pgx.Tx, id string) error {
-	_, err := store.New(tx).RestoreCandidate(ctx, id)
+	q := store.New(tx)
+	_, err := q.RestoreCandidate(ctx, id)
 	if database.IsUniqueViolation(err, emailUniqueIndex) {
 		return ErrEmailTaken
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	// The unique index covers email against email; the alternates are checked here.
+	emails, err := q.CandidateEmails(ctx, id)
+	if database.IsNoRows(err) {
+		return nil // not theirs to see: restored as the unique index allows
+	}
+	if err != nil {
+		return err
+	}
+	for _, e := range []*string{emails.Email, emails.AltEmail} {
+		if e == nil {
+			continue
+		}
+		if err := q.LockCandidateEmail(ctx, *e); err != nil {
+			return err
+		}
+		_, err := q.OtherCandidateWithEmail(ctx, store.OtherCandidateWithEmailParams{Email: *e, SelfID: id})
+		if err == nil {
+			return ErrEmailTaken
+		}
+		if !database.IsNoRows(err) {
+			return err
+		}
+	}
+	return nil
 }
 
 // Binned returns which of ids are in the Bin.

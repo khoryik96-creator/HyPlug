@@ -29,10 +29,10 @@ SELECT id FROM candidate WHERE email = @email OR alt_email = @email
 ORDER BY (email = @email) DESC, id LIMIT 1;
 
 -- Another candidate than @self_id with this email, as their email or their
--- alternate one: one candidate per email, whichever of the two it is in.
+-- alternate one: one candidate per email, whichever of the two it is in,
+-- across the company, also one the user may not see (only the id).
 -- name: OtherCandidateWithEmail :one
-SELECT id FROM candidate WHERE (email = @email OR alt_email = @email) AND id <> @self_id
-ORDER BY (email = @email) DESC, id LIMIT 1;
+SELECT id::text FROM app_candidate_with_email(@email::text, @self_id::text);
 
 -- Holds an email until the transaction ends, so two saves of the same email
 -- (as the email of one and the alternate of another) cannot both pass the
@@ -513,6 +513,10 @@ RETURNING btrim(first_name || ' ' || last_name)::text AS label;
 
 -- name: RestoreCandidate :execrows
 UPDATE candidate SET binned_at = NULL WHERE id = @id AND binned_at IS NOT NULL;
+
+-- A candidate's email and alternate email (restoring one from the Bin).
+-- name: CandidateEmails :one
+SELECT email, alt_email FROM candidate WHERE id = @id;
 
 -- name: BinnedCandidates :many
 SELECT id FROM candidate WHERE id = ANY(@ids::text[]) AND binned_at IS NOT NULL;

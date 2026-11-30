@@ -46,27 +46,35 @@ func (s *Service) checkEmailFree(ctx context.Context, tx pgx.Tx, email *string, 
 		return nil
 	}
 	q := store.New(tx)
-	existing, err := q.OtherCandidateWithEmail(ctx, store.OtherCandidateWithEmailParams{Email: email, SelfID: selfID})
+	existing, err := q.OtherCandidateWithEmail(ctx, store.OtherCandidateWithEmailParams{Email: *email, SelfID: selfID})
 	if database.IsNoRows(err) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	e := duplicateEmail(existing)
-	if field != "" {
-		e = e.WithDetail("field", field)
+	row, err := q.GetCandidate(ctx, existing) // only one the user may see
+	if database.IsNoRows(err) {
+		return withField(duplicateEmail(""), field) // someone they may not see: not named
 	}
-	row, err := q.GetCandidate(ctx, existing)
 	if err != nil {
 		return err
 	}
+	e := withField(duplicateEmail(existing), field)
 	c := fromRow(row)
 	e = e.WithDetail("existingCandidateName", FullName(c.Profile))
 	if owner, err := ownerName(ctx, tx, s.users, c.OwnerID); err != nil {
 		return err
 	} else if owner != nil {
 		e = e.WithDetail("existingOwnerName", *owner)
+	}
+	return e
+}
+
+// withField says which of the two the email is in, when not the email itself.
+func withField(e *apperr.Error, field string) *apperr.Error {
+	if field != "" {
+		return e.WithDetail("field", field)
 	}
 	return e
 }

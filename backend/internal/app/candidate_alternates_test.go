@@ -8,6 +8,7 @@ package app_test
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"net/url"
 	"testing"
@@ -19,6 +20,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
 
@@ -246,4 +248,59 @@ func TestASaveWaitsWhileTheSameEmailIsBeingSaved(t *testing.T) {
 	}
 	require.NoError(t, other.Rollback(ctx))
 	assert.Equal(t, http.StatusCreated, <-done, "saved once the other save let go")
+}
+
+// One candidate per email holds across the company: a recruiter who sees only
+// their own candidates cannot give one an email that a candidate they cannot
+// see has, as either of the two, and is not told who has it.
+func TestAnEmailACandidateYouCannotSeeHasIsRefusedUnnamed(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
+	owner, recruiter := tenant.Users[api.RoleOwner].Token, tenant.Users[api.RoleRecruiter].Token
+	a.setRole(owner, "recruiter", map[string]any{"version": 0, "permissions": authz.PermissionsForRole(api.RoleRecruiter), "candidateScope": "own", "jobCandidates": false}, http.StatusOK)
+	a.createCandidate(owner, map[string]any{"firstName": "Hidden", "email": "nadia@example.com", "altEmail": "nadia.home@example.com"})
+
+	for _, body := range []map[string]any{
+		{"firstName": "Nadia", "altEmail": "nadia@example.com"},   // their email as an alternate
+		{"firstName": "Nadia", "email": "nadia.home@example.com"}, // their alternate as an email
+	} {
+		res := a.request(http.MethodPost, "/v1/candidates", recruiter, body)
+		require.Equal(t, http.StatusConflict, res.Status, "%v: %s", body, res.Body)
+		assert.Equal(t, api.ErrorCodeCANDIDATEDUPLICATEEMAIL, res.Error().Error.Code)
+		if d := res.Error().Error.Details; d != nil {
+			assert.NotContains(t, *d, "existingCandidateId", "someone they may not see is not named")
+			assert.NotContains(t, *d, "existingCandidateName")
+		}
+	}
+}
+
+// A candidate in the Bin cannot be restored while another has their email or
+// alternate email, as either of the two.
+func TestABinnedCandidateWhoseEmailIsNowAnAlternateIsNotRestored(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleAdmin, api.RoleRecruiter)
+	admin, recruiter := tenant.Users[api.RoleAdmin].Token, tenant.Users[api.RoleRecruiter].Token
+	for _, c := range []struct{ theirs, now map[string]any }{
+		{map[string]any{"email": "ravi@example.com"}, map[string]any{"altEmail": "ravi@example.com"}},
+		{map[string]any{"altEmail": "ravi.home@example.com"}, map[string]any{"email": "ravi.home@example.com"}},
+	} {
+		binned := a.createCandidate(recruiter, plus(map[string]any{"firstName": "Ravi"}, c.theirs))
+		res := a.bin(admin, map[string]any{"kind": "candidate", "id": binned.Id})
+		require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+		var entry api.BinEntry
+		res.JSON(&entry)
+		a.createCandidate(recruiter, plus(map[string]any{"firstName": "Ravi", "lastName": "Shankar"}, c.now)) // free while binned
+		res = a.request(http.MethodPost, "/v1/bin/"+entry.Id+"/restore", admin, nil)
+		require.Equal(t, http.StatusConflict, res.Status, "%v: %s", c.theirs, res.Body)
+		assert.Equal(t, api.ErrorCodeBINRESTORECONFLICT, res.Error().Error.Code)
+	}
+}
+
+// plus is a copy of base with more's keys added.
+func plus(base, more map[string]any) map[string]any {
+	out := maps.Clone(base)
+	maps.Copy(out, more)
+	return out
 }
