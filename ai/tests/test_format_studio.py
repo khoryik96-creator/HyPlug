@@ -107,6 +107,10 @@ def test_a_cv_is_read_by_the_ai_and_laid_out_by_cv_studio() -> None:
     assert "Example Cloud Sdn Bhd" in text
     assert "Disaster Recovery Automation" in text
     assert (result.inputTokens, result.outputTokens, result.model) == (5000, 1500, "test-model")
+    assert result.cv is not None, "what it says comes back, to edit it on the page"
+    assert result.cv["work_experiences"]
+    assert result.bulletLevels is not None
+    assert all(level.level > 0 for level in result.bulletLevels)
     [(system, _)] = ai.calls
     assert system == cvstudio.parse_prompt(correct_language=False)
 

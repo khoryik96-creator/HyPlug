@@ -32,6 +32,7 @@ from ..contracts import (
     CompanyIndustryJob,
     ContactReadLinkedinJob,
     CvFormatStudioJob,
+    CvRenderStudioJob,
     DictationSortJob,
     DictationTranscribeJob,
     DocumentExtractTextJob,
@@ -73,6 +74,7 @@ from . import (
     read_receipt,
     render_jd_pdf,
     render_pdf,
+    render_studio,
     talent_rank,
     talent_write_search,
 )
@@ -304,6 +306,7 @@ HANDLERS: dict[JobKind, Handler] = {
     JobKind.aiprovider_check: Handler(AiProviderCheckJob, ai_check.run),
     JobKind.contact_read_linkedin: Handler(ContactReadLinkedinJob, read_linkedin.run),
     JobKind.cv_format_studio: Handler(CvFormatStudioJob, format_studio.run),
+    JobKind.cv_render_studio: Handler(CvRenderStudioJob, render_studio.run),
     JobKind.company_industry: Handler(CompanyIndustryJob, company_industry.run),
     JobKind.claim_read_receipt: Handler(ClaimReadReceiptJob, read_receipt.run),
     JobKind.interview_prep_write: Handler(InterviewPrepWriteJob, interview_prep.run),

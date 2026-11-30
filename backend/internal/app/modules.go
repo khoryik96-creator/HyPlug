@@ -438,7 +438,7 @@ func (m *Modules) DeadJobHandlers() jobqueue.Handlers {
 		m.Emails.DeadJobHandlers(), m.Claims.DeadJobHandlers(), m.Documents.DeadJobHandlers(), m.Dictations.DeadJobHandlers(),
 		m.Integrations.DeadJobHandlers(), m.Calendars.DeadJobHandlers(), m.Placements.DeadJobHandlers(),
 		m.Automations.DeadJobHandlers(), m.Notifications.DeadJobHandlers(), m.Contacts.DeadJobHandlers(),
-		m.Leads.DeadJobHandlers(), m.Matching.DeadJobHandlers(),
+		m.Leads.DeadJobHandlers(), m.Matching.DeadJobHandlers(), m.Cvformats.DeadJobHandlers(),
 	} {
 		maps.Copy(all, handlers)
 	}

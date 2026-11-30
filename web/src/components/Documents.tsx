@@ -8,6 +8,7 @@ import { CloseIcon, IconButton, ReferenceIcon, SideBySideIcon, SparkIcon, Upload
 import { CandidateCv } from "./CandidateCv";
 import { latestCv } from "./CvPane";
 import { CvCompare } from "./CvCompare";
+import { useEditCv } from "./cvEditor/useEditCv";
 import { hashParam } from "../hashQuery";
 import { CvReview } from "./CvReview";
 import { CV_TYPES, DropZone } from "./DropZone";
@@ -56,6 +57,8 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
   const [comparing, setComparing] = useState(false);
   const canFormat = permissions.includes("cvformats:create");
   const studio = useStudioRun(candidateId, canFormat);
+  // Editing a formatted CV on its page, through the CV Studio run that made it.
+  const edit = useEditCv({ candidateId, runs: studio.runs, onSaved: setPicked, onFormatAgain: () => { setFormatting(true); } });
 
   const docs = useQuery({
     queryKey: ["documents", candidateId],
@@ -303,6 +306,7 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
       )}
       {formatting && <FormatCv candidateId={candidateId} permissions={permissions} onDone={() => { setFormatting(false); }} />}
       {canFormat && <StudioProgress run={studio} />}
+      {edit.panels(selected?.id)}
       <ErrorMessage error={upload.error ?? parse.error ?? docs.error ?? remove.error ?? bin.error ?? remakePdf.error} />
       {docs.data && all.length === 0 && <p className="muted">No CV yet.{canUpload ? " Upload one to read their details from it." : ""}</p>}
       {selected && comparing && all.length >= 2 && <CvCompare docs={all} firstId={selected.id} />}
@@ -319,9 +323,11 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
             onClick={() => { setPicked(d.id); }}><strong>{d.fileName}</strong><span>{SOURCE_LABEL[d.source]} · {added(d.createdAt)} · {STATUS_NOTE[d.status] ?? "Text read"}{d.parseStatus === "failed" ? " · Details could not be read" : d.parseStatus === "queued" ? " · Reading details…" : d.parseStatus === "parsed" ? " · Details read" : ""}{d.pdfStatus === "queued" ? " · Making PDF…" : ""}</span></button>)}
         </div>)}</nav>}
         <CandidateCv candidateId={candidateId} selectedId={selected.id} unified actions={actions(selected)} highlight={hashParam("hl")}
-          toolbar={{ target: fileToolbar, details: <DetailsButton doc={selected} ready={finished(selected)} reviewing={reviewing === selected.id}
-            canReview={canEdit} canRead={canUpload && (selected.status === "extracted" || selected.status === "failed")} busy={parse.isPending}
-            onRead={() => { parse.mutate(selected.id); }} onReview={() => { review(selected.id); }} /> }} />
+          toolbar={{ target: fileToolbar, details: <>
+            {canFormat && selected.source === "formatted" && edit.button(selected)}
+            <DetailsButton doc={selected} ready={finished(selected)} reviewing={reviewing === selected.id}
+              canReview={canEdit} canRead={canUpload && (selected.status === "extracted" || selected.status === "failed")} busy={parse.isPending}
+              onRead={() => { parse.mutate(selected.id); }} onReview={() => { review(selected.id); }} /></> }} />
       </div>}
     </section>
   );

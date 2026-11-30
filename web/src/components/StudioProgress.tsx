@@ -31,6 +31,8 @@ export interface StudioRun {
   finished?: Run;
   /** Seconds since the run shown started (frozen once it finished). */
   seconds: number;
+  /** The candidate's latest runs, newest first (each names the formatted CV it made). */
+  runs: Run[];
   acknowledge: () => void;
 }
 
@@ -59,7 +61,7 @@ export function useStudioRun(candidateId: string, enabled: boolean): StudioRun {
     }
   }, [finishedId, candidateId, queryClient]);
   return {
-    running, finished,
+    running, finished, runs: runs.data ?? [],
     seconds: shown ? Math.max(0, Math.round((now - Date.parse(shown.createdAt)) / 1000)) : 0,
     acknowledge: () => { setWatched(null); },
   };

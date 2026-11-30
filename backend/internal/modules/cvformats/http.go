@@ -154,7 +154,11 @@ func (h *HTTP) StartStudioCv(ctx context.Context, req api.StartStudioCvRequestOb
 
 // ListStudioCvs handles GET /v1/candidates/{candidateId}/studio-cvs.
 func (h *HTTP) ListStudioCvs(ctx context.Context, req api.ListStudioCvsRequestObject) (api.ListStudioCvsResponseObject, error) {
-	runs, err := h.svc.ListStudio(ctx, authz.MustFromContext(ctx), req.CandidateId)
+	documentID := ""
+	if req.Params.DocumentId != nil {
+		documentID = *req.Params.DocumentId
+	}
+	runs, err := h.svc.ListStudio(ctx, authz.MustFromContext(ctx), req.CandidateId, documentID)
 	if err != nil {
 		return nil, err
 	}
@@ -170,6 +174,6 @@ func studioToAPI(r StudioCV) api.StudioCv {
 		Id: r.ID, CandidateId: r.CandidateID, SourceDocumentId: r.SourceDocumentID, Status: api.StudioCvStatus(r.Status),
 		Blind: r.Blind, CorrectLanguage: r.CorrectLanguage, Alignment: api.StudioCvAlignment(r.Alignment),
 		DocumentId: c.OrNull(r.DocumentID), FileName: c.OrNull(r.FileName), Error: c.OrNull(r.Error), Warning: c.OrNull(r.Warning),
-		PayStatementsRemoved: int(r.PayRemoved), CreatedAt: r.CreatedAt,
+		PayStatementsRemoved: int(r.PayRemoved), Editable: r.Status == "done" && r.Content != nil, CreatedAt: r.CreatedAt,
 	}
 }

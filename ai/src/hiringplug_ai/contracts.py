@@ -213,8 +213,10 @@ class ErrorCode(StrEnum):
     SIGN_IN_CHOOSE_COMPANY = "SIGN_IN_CHOOSE_COMPANY"
     SIGN_IN_FAILED = "SIGN_IN_FAILED"
     STAGE_MOVE_NOT_ALLOWED = "STAGE_MOVE_NOT_ALLOWED"
+    STUDIO_CV_NOT_EDITABLE = "STUDIO_CV_NOT_EDITABLE"
     STUDIO_CV_OFF = "STUDIO_CV_OFF"
     STUDIO_CV_RUNNING = "STUDIO_CV_RUNNING"
+    STUDIO_CV_SAVING = "STUDIO_CV_SAVING"
     STUDIO_CV_SOURCE = "STUDIO_CV_SOURCE"
     TEAM_CHANGE_NOT_ALLOWED = "TEAM_CHANGE_NOT_ALLOWED"
     TOO_MANY_ATTEMPTS = "TOO_MANY_ATTEMPTS"
@@ -256,7 +258,9 @@ class JobKind(StrEnum):
     contact_linkedin_read = "contact.linkedin_read"
     contact_read_linkedin = "contact.read_linkedin"
     cv_format_studio = "cv.format_studio"
+    cv_render_studio = "cv.render_studio"
     cv_studio_formatted = "cv.studio_formatted"
+    cv_studio_rendered = "cv.studio_rendered"
     dictation_sort = "dictation.sort"
     dictation_sorted = "dictation.sorted"
     dictation_transcribe = "dictation.transcribe"
@@ -3021,12 +3025,65 @@ class CvFormatStudioJob(BaseModel):
     ] = None
 
 
+class StudioCvBulletLevel(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    text: Annotated[
+        str,
+        Field(
+            description="A nested bullet's words as CV Studio matches them: lower case, spaces collapsed.",
+            max_length=20000,
+        ),
+    ]
+    level: Annotated[int, Field(description="How far it is indented.", ge=0, le=8)]
+
+
+class StudioCvContentInput(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    version: int
+    cv: Annotated[dict[str, Any], Field(description="The edited CV, in CV Studio's structure (as read).")]
+    bulletLevels: Annotated[list[StudioCvBulletLevel], Field(max_length=2000)]
+
+
+class StudioCvIdentity(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    name: str
+    email: str
+    phone: str
+    linkedin: str
+
+
+class CvStudioRenderedJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    studioCvId: StudioCvId
+    version: int
+    savedAt: Annotated[AwareDatetime, Field(description="The save this answers (as sent).")]
+    docxBase64: Annotated[str | None, Field(description="The Word file laid out again.")]
+    error: Annotated[
+        str | None, Field(description="Why it was not laid out (or not blind).", max_length=2000)
+    ]
+
+
 class CvStudioFormattedJob(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
     studioCvId: StudioCvId
     docxBase64: Annotated[str | None, Field(description="The formatted Word file.")]
+    cv: Annotated[
+        dict[str, Any] | None,
+        Field(
+            description="What the Word file says, in CV Studio's structure, kept so it can be edited on the page."
+        ),
+    ] = None
+    bulletLevels: list[StudioCvBulletLevel] | None = None
     error: Annotated[str | None, Field(max_length=2000)]
     warning: Annotated[str | None, Field(max_length=4000)]
     payStatementsRemoved: Annotated[int, Field(ge=0)]
@@ -9590,11 +9647,60 @@ class StudioCv(BaseModel):
     payStatementsRemoved: Annotated[
         int, Field(description="Statements of the candidate's own pay left out of the result.")
     ]
+    editable: Annotated[
+        bool,
+        Field(
+            description="What it says is kept, so it can be edited on the page (CVs formatted before 1.76.0 are not: format again to edit)."
+        ),
+    ]
     createdAt: AwareDatetime
 
 
 class StudioCvList(BaseModel):
     items: list[StudioCv]
+
+
+class StudioCvContent(BaseModel):
+    studioCvId: StudioCvId
+    candidateId: CandidateId
+    version: Annotated[int, Field(description="Goes up with each save; send it back with the next.")]
+    cv: Annotated[
+        dict[str, Any],
+        Field(
+            description="CV Studio's structure: candidate (name, current_position, current_company, notice_period, languages ...), summary_bullets, work_experiences (date_range, company, roles: title, date_range, reason_for_leaving, bullets), education, certifications, skills. A bullet is words (**bold** marked) or a heading with its own bullets."
+        ),
+    ]
+    bulletLevels: list[StudioCvBulletLevel]
+    blind: bool
+    alignment: StudioCvAlignment
+    documentId: DocumentId
+    fileName: str
+    saving: Annotated[bool, Field(description="An edit is being laid out and saved.")]
+    error: Annotated[
+        str | None,
+        Field(description="Why the last edit was not saved (it is what cv holds): fix it and save again."),
+    ]
+
+
+class CvRenderStudioJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    studioCvId: StudioCvId
+    version: Annotated[int, Field(description="The version this edit was made from.")]
+    savedAt: Annotated[
+        AwareDatetime,
+        Field(description="When this save was asked for: only the answer to the latest save is kept."),
+    ]
+    cv: dict[str, Any]
+    bulletLevels: list[StudioCvBulletLevel]
+    alignment: StudioCvAlignment
+    identity: Annotated[
+        StudioCvIdentity | None,
+        Field(
+            description="A blind CV's candidate, which must not be left in the file; null for one that is not blind."
+        ),
+    ]
 
 
 class FormattedCv(BaseModel):

@@ -1,0 +1,67 @@
+/* Editing a formatted CV on its page (1.76.0): the Hyppies layout, typed on in place. */
+.cv-editor-backdrop { place-items: stretch; padding: 1rem; }
+.cv-editor { background: var(--surface); border-radius: 14px; display: flex; flex-direction: column; max-height: calc(100vh - 2rem); overflow: hidden; width: min(100%, 1100px); margin: 0 auto; }
+.cv-editor-bar { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0.9rem; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.cv-editor-tools { display: flex; gap: 0.3rem; align-items: center; }
+.cv-tool { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; border: 1.5px solid var(--line); background: #fff; font: inherit; font-size: 0.95rem; cursor: pointer; color: var(--ink); }
+.cv-tool:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.cv-editor-name { flex: 1; min-width: 10rem; display: flex; align-items: center; gap: 0.5rem; overflow: hidden; }
+.cv-editor-name strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cv-blind { background: #1d1530; color: #fff; font-size: 0.75rem; }
+.cv-editor-actions { display: flex; align-items: center; gap: 0.5rem; }
+.cv-editor-actions .doc-btn { display: inline-flex; align-items: center; gap: 0.35rem; }
+.cv-editor-status { color: var(--muted); font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.4rem; }
+.cv-editor-status .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--accent-soft); border-top-color: var(--accent); animation: cv-editor-spin 0.8s linear infinite; }
+@keyframes cv-editor-spin { to { transform: rotate(360deg); } }
+.cv-editor-refused, .cv-editor-note { margin: 0.5rem 1rem 0; }
+.cv-editor-page { overflow: auto; padding: 1.25rem; background: #efecf6; flex: 1; }
+.cv-editor-page[aria-busy="true"] { opacity: 0.6; pointer-events: none; }
+
+/* A formatted CV made before editing came in. */
+.edit-hint { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; background: var(--accent-soft); border: 1px solid #d8cdf7; border-radius: 10px; padding: 0.45rem 0.6rem 0.45rem 0.85rem; margin: 0.5rem 0; font-size: 0.9rem; }
+.edit-hint span { flex: 1; min-width: 12rem; }
+
+/* The page, as CV Studio lays it out. */
+.cvp-page { width: min(100%, 794px); margin: 0 auto; background: #fff; box-shadow: 0 6px 24px rgb(29 21 48 / 0.12); font-family: Lato, Calibri, Arial, sans-serif; font-size: 14px; color: #222; padding: 34px 0 0; }
+.cvp-head { margin: 0 40px; border: 1px solid #c8d3e6; }
+.cvp-row { display: flex; }
+.cvp-cell { flex: 1; background: #dbe5f3; padding: 8px 11px; border-right: 1px solid #c8d3e6; border-bottom: 1px solid #c8d3e6; }
+.cvp-row:last-child .cvp-cell { border-bottom: 0; }
+.cvp-cell:last-child { border-right: 0; }
+.cvp-cell b { display: block; font-size: 12px; }
+.cvp-row:last-child .cvp-cell b { display: inline; }
+.cvp-name { flex: 2.2; font-size: 22px; font-weight: 800; text-transform: uppercase; }
+.cvp-about { margin: 18px 40px; background: #efecfa; padding: 14px 22px; }
+.cvp-section { margin: 14px 40px 4px; }
+.cvp-sec { display: flex; align-items: center; gap: 12px; color: #4b33b8; letter-spacing: 0.25em; font-size: 12px; font-weight: 800; margin: 0 0 6px; }
+.cvp-sec::after { content: ""; flex: 1; border-bottom: 1.5px solid #4b33b8; order: 1; }
+.cvp-sec .cvp-add { order: 2; letter-spacing: normal; }
+.cvp-entry { position: relative; margin: 8px 0 12px; }
+.cvp-remove { position: absolute; right: -34px; top: -2px; opacity: 0; }
+.cvp-entry:hover .cvp-remove, .cvp-remove:focus-visible { opacity: 1; }
+.cvp-line { margin: 0; font-weight: 700; }
+.cvp-role { margin-top: 6px; }
+.cvp-title { font-weight: 700; }
+.cvp-line i .cvp-field { font-weight: 400; }
+.cvp-list { margin: 4px 0 0; outline: none; border-radius: 3px; }
+.cvp-list ul { margin: 0; padding-left: 22px; }
+.cvp-list li { margin: 2px 0; font-weight: 400; }
+.cvp-list li.lvl-1 { margin-left: 22px; list-style-type: circle; }
+.cvp-list li.lvl-2 { margin-left: 44px; list-style-type: square; }
+.cvp-list li[class^="lvl-"]:not(.lvl-0):not(.lvl-1):not(.lvl-2) { margin-left: 66px; list-style-type: square; }
+.cvp-group { margin-top: 8px; }
+.cvp-heading { font-weight: 700; }
+.cvp-field { outline: none; border-radius: 3px; min-width: 1.5em; display: inline-block; }
+.cvp-field:empty::before { content: attr(data-placeholder); color: #aaa3bf; font-weight: 400; }
+.cvp-field:hover, .cvp-list:hover { background: #f6f3ff; }
+.cvp-field:focus, .cvp-list:focus { background: #f6f3ff; box-shadow: 0 0 0 2px var(--accent); }
+.cvp-foot { background: #4b33b8; color: #fff; font-size: 11px; padding: 9px 16px; display: flex; justify-content: space-between; margin-top: 24px; }
+
+@media (max-width: 720px) {
+  .cv-editor-backdrop { padding: 0; }
+  .cv-editor { max-height: 100vh; border-radius: 0; }
+  .cv-editor-page { padding: 0.5rem; }
+  .cvp-head, .cvp-about, .cvp-section { margin-left: 14px; margin-right: 14px; }
+  .cvp-row { flex-direction: column; }
+  .cvp-remove { right: 0; opacity: 1; }
+}

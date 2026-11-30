@@ -1953,6 +1953,15 @@ type StudioCv struct {
 	CreatedAt          time.Time
 	FinishedAt         *time.Time
 	ReplaceDocumentIds []string
+	Content            []byte
+	BulletLevels       []byte
+	ContentVersion     int32
+	Draft              []byte
+	DraftLevels        []byte
+	DraftSince         *time.Time
+	DraftError         *string
+	EditedBy           *string
+	EditedAt           *time.Time
 }
 
 type StudioCvAiUse struct {

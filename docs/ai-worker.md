@@ -301,6 +301,21 @@ reason, never an exception. LibreOffice cannot open a document that ends on a
 framed paragraph (CV Studio pins its closing terms that way), so the PDF step
 retries with an empty paragraph after it; the Word file is kept as made.
 
+### Laying out an edited CV (built: `cv.render_studio`, 1.76.0)
+
+What CV Studio's renderer was given for each formatted CV (its structure and
+each nested bullet's depth) comes back with the Word file
+(`cv.studio_formatted`'s `cv` and `bulletLevels`) and Go keeps it with the run,
+so the recruiter can edit the CV on its page. An edit comes as
+`cv.render_studio`: no AI is asked. `cvstudio_edit.problem` checks its shape
+against CV Studio's contract (`ai/cvstudio/contract/cv.schema.json`) and its
+size, and says where it is wrong ("Job 1, role 1, bullet 2 must be text");
+then CV Studio's renderer lays it out as in step 5, and a blind one (its
+`identity` set: the candidate's name, email and phone as HyPlug holds them) is
+swept as in step 6. The Word file, or why not, goes back as
+`cv.studio_rendered`; Go checks a blind one again and saves it in place of the
+formatted CV it was made from. What the CV says is never logged.
+
 ### Blind job ads, CV Studio's way (built: `jd.blind`)
 
 CV Studio's JD blinding is browser JavaScript; its code is vendored unchanged

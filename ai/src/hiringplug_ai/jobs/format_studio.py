@@ -19,7 +19,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from .. import cvstudio, cvstudio_summary
-from ..contracts import CvFormatStudioJob, CvStudioFormattedJob, JobKind
+from ..contracts import CvFormatStudioJob, CvStudioFormattedJob, JobKind, StudioCvBulletLevel
 from ..extraction import extract
 from ..providers import ProviderError
 from ..queue import FollowUp
@@ -53,8 +53,11 @@ def run(payload: CvFormatStudioJob, deps: Deps) -> list[FollowUp]:
         outputTokens=0,
     )
     try:
-        docx, warning, removed = _format(payload, deps, tokens, model)
+        docx, warning, removed, cv, levels = _format(payload, deps, tokens, model)
         result.docxBase64 = base64.b64encode(docx).decode("ascii")
+        # Kept by Go, so the CV can be edited on the page and laid out again.
+        result.cv = cv
+        result.bulletLevels = kept_levels(levels)
         result.warning = warning[:4000] if warning else None
         result.payStatementsRemoved = removed
     except _FailedError as exc:
@@ -77,7 +80,7 @@ def run(payload: CvFormatStudioJob, deps: Deps) -> list[FollowUp]:
 
 def _format(
     payload: CvFormatStudioJob, deps: Deps, tokens: dict[str, int], model: list[str]
-) -> tuple[bytes, str | None, int]:
+) -> tuple[bytes, str | None, int, dict[str, object], list[object]]:
     ai = deps.provider(payload.ai, long=True)  # a whole CV as JSON: minutes for a long one
     if ai is None:
         raise _FailedError("no AI provider is set up")
@@ -141,7 +144,20 @@ def _format(
             raise _FailedError(
                 f"This blind CV would still show the candidate's {' and '.join(left)}, so it was not saved."
             )
-    return docx, str(warning) if warning else None, removed
+    return docx, str(warning) if warning else None, removed, cv, list(levels)
+
+
+def kept_levels(levels: list[object]) -> list[StudioCvBulletLevel]:
+    """CV Studio's bullet depths, as kept with the CV: one per bullet, within
+    the renderer's range; a bullet at the top needs none."""
+    out: list[StudioCvBulletLevel] = []
+    for entry in levels:
+        if not isinstance(entry, dict):
+            continue
+        text, level = str(entry.get("text") or "")[:20000], entry.get("level")
+        if text and isinstance(level, int) and level > 0:
+            out.append(StudioCvBulletLevel(text=text, level=min(level, 8)))
+    return out
 
 
 def _blind(prepared: dict[str, object], answer: dict[str, object]) -> dict[str, object]:

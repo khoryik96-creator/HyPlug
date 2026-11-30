@@ -18,7 +18,7 @@ const doc = (over: Partial<Document>): Document => ({
   parseStatus: "parsed", parseError: null, pdfStatus: "failed", createdAt: "2026-11-03T00:00:00Z", updatedAt: "2026-11-03T00:00:00Z", ...over,
 });
 const run = (over: Partial<Schemas["StudioCv"]>): Schemas["StudioCv"] => ({
-  id: "scv_1", candidateId: "cand_1", sourceDocumentId: "doc_1", status: "queued", blind: false, correctLanguage: true,
+  id: "scv_1", candidateId: "cand_1", sourceDocumentId: "doc_1", status: "queued", blind: false, editable: false, correctLanguage: true,
   alignment: "left", documentId: null, fileName: null, error: null, warning: null, payStatementsRemoved: 0,
   createdAt: new Date(Date.now() - 12_000).toISOString(), ...over,
 });

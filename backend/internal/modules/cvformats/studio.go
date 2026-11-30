@@ -156,13 +156,17 @@ func (s *Service) StartStudio(ctx context.Context, p authz.Principal, candidateI
 }
 
 // ListStudio returns a candidate's latest studio CVs, newest first.
-func (s *Service) ListStudio(ctx context.Context, p authz.Principal, candidateID string) ([]StudioCV, error) {
+func (s *Service) ListStudio(ctx context.Context, p authz.Principal, candidateID, documentID string) ([]StudioCV, error) {
 	var out []StudioCV
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		if _, err := s.deps.Candidates.ForCV(ctx, tx, p, candidateID); err != nil {
 			return err
 		}
 		var err error
+		if documentID != "" { // the run that made this formatted CV, however long ago
+			out, err = store.New(tx).StudioCvsForDocument(ctx, store.StudioCvsForDocumentParams{CandidateID: candidateID, DocumentID: &documentID})
+			return err
+		}
 		out, err = store.New(tx).ListStudioCvs(ctx, candidateID)
 		return err
 	})
@@ -251,8 +255,14 @@ func (s *Service) saveStudio(ctx context.Context, tx pgx.Tx, job jobqueue.Job) e
 		w = clip(w, 4000)
 		warning = &w
 	}
+	content, levels, err := keptContent(r)
+	if err != nil {
+		undo()
+		return err
+	}
 	if _, err := q.FinishStudioCv(ctx, store.FinishStudioCvParams{
 		ID: run.ID, Status: "done", DocumentID: &docID, FileName: &name, Warning: warning, PayRemoved: int32(r.PayStatementsRemoved), //nolint:gosec // a small count
+		Content: content, BulletLevels: levels,
 	}); err != nil {
 		undo()
 		return err

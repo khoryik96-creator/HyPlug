@@ -51,6 +51,8 @@ export const JOB_LABELS: Record<Schemas["JobKind"], string> = {
   "contact.linkedin_read": "Saving contacts' LinkedIn profiles",
   "cv.format_studio": "Formatting CVs CV Studio's way",
   "cv.studio_formatted": "Saving CV Studio formatted CVs",
+  "cv.render_studio": "Laying out formatted CVs edited on the page",
+  "cv.studio_rendered": "Saving formatted CVs edited on the page",
   "document.extract_text": "Reading CVs",
   "document.text_extracted": "Saving CV text",
   "document.parse_cv": "Reading details from CVs",

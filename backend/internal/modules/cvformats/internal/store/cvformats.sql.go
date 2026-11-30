@@ -21,22 +21,42 @@ func (q *Queries) DeleteTemplate(ctx context.Context, id string) (string, error)
 	return storage_key, err
 }
 
+const failStudioCvEdit = `-- name: FailStudioCvEdit :exec
+UPDATE studio_cv SET draft_since = NULL, draft_error = $1
+ WHERE id = $2 AND draft_since IS NOT NULL AND content_version = $3
+`
+
+type FailStudioCvEditParams struct {
+	DraftError     *string
+	ID             string
+	ContentVersion int32
+}
+
+// The edit was not saved: kept, with why, to fix and save again.
+func (q *Queries) FailStudioCvEdit(ctx context.Context, arg FailStudioCvEditParams) error {
+	_, err := q.db.Exec(ctx, failStudioCvEdit, arg.DraftError, arg.ID, arg.ContentVersion)
+	return err
+}
+
 const finishStudioCv = `-- name: FinishStudioCv :one
 UPDATE studio_cv
    SET status = $1, document_id = $2, file_name = $3,
-       error = $4, warning = $5, pay_removed = $6, finished_at = now()
- WHERE id = $7 AND status = 'queued'
-RETURNING id, tenant_id, candidate_id, source_document_id, status, blind, neutral_gender, correct_language, alignment, document_id, file_name, error, warning, pay_removed, created_by, created_at, finished_at, replace_document_ids
+       error = $4, warning = $5, pay_removed = $6, finished_at = now(),
+       content = $7, bullet_levels = COALESCE($8::jsonb, '[]'::jsonb)
+ WHERE id = $9 AND status = 'queued'
+RETURNING id, tenant_id, candidate_id, source_document_id, status, blind, neutral_gender, correct_language, alignment, document_id, file_name, error, warning, pay_removed, created_by, created_at, finished_at, replace_document_ids, content, bullet_levels, content_version, draft, draft_levels, draft_since, draft_error, edited_by, edited_at
 `
 
 type FinishStudioCvParams struct {
-	Status     string
-	DocumentID *string
-	FileName   *string
-	Error      *string
-	Warning    *string
-	PayRemoved int32
-	ID         string
+	Status       string
+	DocumentID   *string
+	FileName     *string
+	Error        *string
+	Warning      *string
+	PayRemoved   int32
+	Content      []byte
+	BulletLevels []byte
+	ID           string
 }
 
 func (q *Queries) FinishStudioCv(ctx context.Context, arg FinishStudioCvParams) (StudioCv, error) {
@@ -47,6 +67,8 @@ func (q *Queries) FinishStudioCv(ctx context.Context, arg FinishStudioCvParams) 
 		arg.Error,
 		arg.Warning,
 		arg.PayRemoved,
+		arg.Content,
+		arg.BulletLevels,
 		arg.ID,
 	)
 	var i StudioCv
@@ -69,6 +91,15 @@ func (q *Queries) FinishStudioCv(ctx context.Context, arg FinishStudioCvParams) 
 		&i.CreatedAt,
 		&i.FinishedAt,
 		&i.ReplaceDocumentIds,
+		&i.Content,
+		&i.BulletLevels,
+		&i.ContentVersion,
+		&i.Draft,
+		&i.DraftLevels,
+		&i.DraftSince,
+		&i.DraftError,
+		&i.EditedBy,
+		&i.EditedAt,
 	)
 	return i, err
 }
@@ -92,7 +123,7 @@ func (q *Queries) GetFormattedCv(ctx context.Context, documentID string) (Format
 }
 
 const getStudioCv = `-- name: GetStudioCv :one
-SELECT id, tenant_id, candidate_id, source_document_id, status, blind, neutral_gender, correct_language, alignment, document_id, file_name, error, warning, pay_removed, created_by, created_at, finished_at, replace_document_ids FROM studio_cv WHERE id = $1
+SELECT id, tenant_id, candidate_id, source_document_id, status, blind, neutral_gender, correct_language, alignment, document_id, file_name, error, warning, pay_removed, created_by, created_at, finished_at, replace_document_ids, content, bullet_levels, content_version, draft, draft_levels, draft_since, draft_error, edited_by, edited_at FROM studio_cv WHERE id = $1
 `
 
 func (q *Queries) GetStudioCv(ctx context.Context, id string) (StudioCv, error) {
@@ -117,6 +148,15 @@ func (q *Queries) GetStudioCv(ctx context.Context, id string) (StudioCv, error) 
 		&i.CreatedAt,
 		&i.FinishedAt,
 		&i.ReplaceDocumentIds,
+		&i.Content,
+		&i.BulletLevels,
+		&i.ContentVersion,
+		&i.Draft,
+		&i.DraftLevels,
+		&i.DraftSince,
+		&i.DraftError,
+		&i.EditedBy,
+		&i.EditedAt,
 	)
 	return i, err
 }
@@ -142,7 +182,7 @@ func (q *Queries) GetTemplate(ctx context.Context, id string) (CvTemplate, error
 const insertStudioCv = `-- name: InsertStudioCv :one
 INSERT INTO studio_cv (id, tenant_id, candidate_id, source_document_id, blind, neutral_gender, correct_language, alignment, created_by, replace_document_ids)
 VALUES ($1, app_current_tenant(), $2, $3, $4, $5, $6, $7, app_current_user(), $8::text[])
-RETURNING id, tenant_id, candidate_id, source_document_id, status, blind, neutral_gender, correct_language, alignment, document_id, file_name, error, warning, pay_removed, created_by, created_at, finished_at, replace_document_ids
+RETURNING id, tenant_id, candidate_id, source_document_id, status, blind, neutral_gender, correct_language, alignment, document_id, file_name, error, warning, pay_removed, created_by, created_at, finished_at, replace_document_ids, content, bullet_levels, content_version, draft, draft_levels, draft_since, draft_error, edited_by, edited_at
 `
 
 type InsertStudioCvParams struct {
@@ -187,6 +227,15 @@ func (q *Queries) InsertStudioCv(ctx context.Context, arg InsertStudioCvParams) 
 		&i.CreatedAt,
 		&i.FinishedAt,
 		&i.ReplaceDocumentIds,
+		&i.Content,
+		&i.BulletLevels,
+		&i.ContentVersion,
+		&i.Draft,
+		&i.DraftLevels,
+		&i.DraftSince,
+		&i.DraftError,
+		&i.EditedBy,
+		&i.EditedAt,
 	)
 	return i, err
 }
@@ -218,7 +267,7 @@ func (q *Queries) InsertTemplate(ctx context.Context, arg InsertTemplateParams) 
 }
 
 const listStudioCvs = `-- name: ListStudioCvs :many
-SELECT id, tenant_id, candidate_id, source_document_id, status, blind, neutral_gender, correct_language, alignment, document_id, file_name, error, warning, pay_removed, created_by, created_at, finished_at, replace_document_ids FROM studio_cv WHERE candidate_id = $1 ORDER BY created_at DESC, id DESC LIMIT 10
+SELECT id, tenant_id, candidate_id, source_document_id, status, blind, neutral_gender, correct_language, alignment, document_id, file_name, error, warning, pay_removed, created_by, created_at, finished_at, replace_document_ids, content, bullet_levels, content_version, draft, draft_levels, draft_since, draft_error, edited_by, edited_at FROM studio_cv WHERE candidate_id = $1 ORDER BY created_at DESC, id DESC LIMIT 10
 `
 
 func (q *Queries) ListStudioCvs(ctx context.Context, candidateID string) ([]StudioCv, error) {
@@ -249,6 +298,15 @@ func (q *Queries) ListStudioCvs(ctx context.Context, candidateID string) ([]Stud
 			&i.CreatedAt,
 			&i.FinishedAt,
 			&i.ReplaceDocumentIds,
+			&i.Content,
+			&i.BulletLevels,
+			&i.ContentVersion,
+			&i.Draft,
+			&i.DraftLevels,
+			&i.DraftSince,
+			&i.DraftError,
+			&i.EditedBy,
+			&i.EditedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -301,6 +359,46 @@ SELECT pg_advisory_xact_lock(hashtextextended('studio_cv:' || app_current_tenant
 func (q *Queries) LockStudioCandidate(ctx context.Context, candidateID string) error {
 	_, err := q.db.Exec(ctx, lockStudioCandidate, candidateID)
 	return err
+}
+
+const lockStudioCv = `-- name: LockStudioCv :one
+SELECT id, tenant_id, candidate_id, source_document_id, status, blind, neutral_gender, correct_language, alignment, document_id, file_name, error, warning, pay_removed, created_by, created_at, finished_at, replace_document_ids, content, bullet_levels, content_version, draft, draft_levels, draft_since, draft_error, edited_by, edited_at FROM studio_cv WHERE id = $1 FOR UPDATE
+`
+
+// Editing on the page: one edit at a time per formatted CV.
+func (q *Queries) LockStudioCv(ctx context.Context, id string) (StudioCv, error) {
+	row := q.db.QueryRow(ctx, lockStudioCv, id)
+	var i StudioCv
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CandidateID,
+		&i.SourceDocumentID,
+		&i.Status,
+		&i.Blind,
+		&i.NeutralGender,
+		&i.CorrectLanguage,
+		&i.Alignment,
+		&i.DocumentID,
+		&i.FileName,
+		&i.Error,
+		&i.Warning,
+		&i.PayRemoved,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.FinishedAt,
+		&i.ReplaceDocumentIds,
+		&i.Content,
+		&i.BulletLevels,
+		&i.ContentVersion,
+		&i.Draft,
+		&i.DraftLevels,
+		&i.DraftSince,
+		&i.DraftError,
+		&i.EditedBy,
+		&i.EditedAt,
+	)
+	return i, err
 }
 
 const moveFormattedCvs = `-- name: MoveFormattedCvs :exec
@@ -392,6 +490,106 @@ func (q *Queries) RecordStudioCvAIUse(ctx context.Context, arg RecordStudioCvAIU
 	return err
 }
 
+const saveStudioCvEdit = `-- name: SaveStudioCvEdit :one
+UPDATE studio_cv
+   SET content = draft, bullet_levels = draft_levels, content_version = content_version + 1,
+       document_id = $1, draft = NULL, draft_levels = NULL, draft_since = NULL, draft_error = NULL,
+       edited_at = now()
+ WHERE id = $2 AND draft_since IS NOT NULL AND content_version = $3
+RETURNING id, tenant_id, candidate_id, source_document_id, status, blind, neutral_gender, correct_language, alignment, document_id, file_name, error, warning, pay_removed, created_by, created_at, finished_at, replace_document_ids, content, bullet_levels, content_version, draft, draft_levels, draft_since, draft_error, edited_by, edited_at
+`
+
+type SaveStudioCvEditParams struct {
+	DocumentID     *string
+	ID             string
+	ContentVersion int32
+}
+
+// The edit laid out and saved as the new formatted CV: it becomes what the CV says.
+func (q *Queries) SaveStudioCvEdit(ctx context.Context, arg SaveStudioCvEditParams) (StudioCv, error) {
+	row := q.db.QueryRow(ctx, saveStudioCvEdit, arg.DocumentID, arg.ID, arg.ContentVersion)
+	var i StudioCv
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CandidateID,
+		&i.SourceDocumentID,
+		&i.Status,
+		&i.Blind,
+		&i.NeutralGender,
+		&i.CorrectLanguage,
+		&i.Alignment,
+		&i.DocumentID,
+		&i.FileName,
+		&i.Error,
+		&i.Warning,
+		&i.PayRemoved,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.FinishedAt,
+		&i.ReplaceDocumentIds,
+		&i.Content,
+		&i.BulletLevels,
+		&i.ContentVersion,
+		&i.Draft,
+		&i.DraftLevels,
+		&i.DraftSince,
+		&i.DraftError,
+		&i.EditedBy,
+		&i.EditedAt,
+	)
+	return i, err
+}
+
+const startStudioCvEdit = `-- name: StartStudioCvEdit :one
+UPDATE studio_cv
+   SET draft = $1, draft_levels = $2, draft_since = now(), draft_error = NULL, edited_by = app_current_user()
+ WHERE id = $3
+RETURNING id, tenant_id, candidate_id, source_document_id, status, blind, neutral_gender, correct_language, alignment, document_id, file_name, error, warning, pay_removed, created_by, created_at, finished_at, replace_document_ids, content, bullet_levels, content_version, draft, draft_levels, draft_since, draft_error, edited_by, edited_at
+`
+
+type StartStudioCvEditParams struct {
+	Draft       []byte
+	DraftLevels []byte
+	ID          string
+}
+
+// An edit to lay out: kept until it is saved, or with why it was not.
+func (q *Queries) StartStudioCvEdit(ctx context.Context, arg StartStudioCvEditParams) (StudioCv, error) {
+	row := q.db.QueryRow(ctx, startStudioCvEdit, arg.Draft, arg.DraftLevels, arg.ID)
+	var i StudioCv
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CandidateID,
+		&i.SourceDocumentID,
+		&i.Status,
+		&i.Blind,
+		&i.NeutralGender,
+		&i.CorrectLanguage,
+		&i.Alignment,
+		&i.DocumentID,
+		&i.FileName,
+		&i.Error,
+		&i.Warning,
+		&i.PayRemoved,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.FinishedAt,
+		&i.ReplaceDocumentIds,
+		&i.Content,
+		&i.BulletLevels,
+		&i.ContentVersion,
+		&i.Draft,
+		&i.DraftLevels,
+		&i.DraftSince,
+		&i.DraftError,
+		&i.EditedBy,
+		&i.EditedAt,
+	)
+	return i, err
+}
+
 const studioCvRunning = `-- name: StudioCvRunning :one
 SELECT EXISTS (SELECT 1 FROM studio_cv WHERE candidate_id = $1 AND status = 'queued' AND created_at > now() - interval '15 minutes')
 `
@@ -440,6 +638,64 @@ func (q *Queries) StudioCvsFinishedBy(ctx context.Context, arg StudioCvsFinished
 			&i.Status,
 			&i.Blind,
 			&i.FinishedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const studioCvsForDocument = `-- name: StudioCvsForDocument :many
+SELECT id, tenant_id, candidate_id, source_document_id, status, blind, neutral_gender, correct_language, alignment, document_id, file_name, error, warning, pay_removed, created_by, created_at, finished_at, replace_document_ids, content, bullet_levels, content_version, draft, draft_levels, draft_since, draft_error, edited_by, edited_at FROM studio_cv WHERE candidate_id = $1 AND document_id = $2 ORDER BY created_at DESC LIMIT 1
+`
+
+type StudioCvsForDocumentParams struct {
+	CandidateID string
+	DocumentID  *string
+}
+
+// The run that made a formatted CV, however long ago (to edit it).
+func (q *Queries) StudioCvsForDocument(ctx context.Context, arg StudioCvsForDocumentParams) ([]StudioCv, error) {
+	rows, err := q.db.Query(ctx, studioCvsForDocument, arg.CandidateID, arg.DocumentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StudioCv
+	for rows.Next() {
+		var i StudioCv
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.CandidateID,
+			&i.SourceDocumentID,
+			&i.Status,
+			&i.Blind,
+			&i.NeutralGender,
+			&i.CorrectLanguage,
+			&i.Alignment,
+			&i.DocumentID,
+			&i.FileName,
+			&i.Error,
+			&i.Warning,
+			&i.PayRemoved,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.FinishedAt,
+			&i.ReplaceDocumentIds,
+			&i.Content,
+			&i.BulletLevels,
+			&i.ContentVersion,
+			&i.Draft,
+			&i.DraftLevels,
+			&i.DraftSince,
+			&i.DraftError,
+			&i.EditedBy,
+			&i.EditedAt,
 		); err != nil {
 			return nil, err
 		}

@@ -116,6 +116,17 @@ func (m *Module) AddFormatted(ctx context.Context, tx pgx.Tx, tenantID, actorID,
 	return doc.ID, undo, err
 }
 
+// ReplaceFormatted saves a formatted CV made again from one the app made (an
+// edit laid out again) in its place, in the caller's transaction: that one
+// goes to the Bin and the new one takes its slot, however many the candidate
+// has. undo removes the stored file; call it if the transaction rolls back.
+func (m *Module) ReplaceFormatted(ctx context.Context, tx pgx.Tx, tenantID, actorID, candidateID, replaceID, fileName string, data []byte) (documentID string, undo func(), err error) {
+	if err := m.service.binReplaced(ctx, tx, tenantID, actorID, []string{replaceID}); err != nil {
+		return "", func() {}, err
+	}
+	return m.AddFormatted(ctx, tx, tenantID, actorID, candidateID, fileName, data, nil)
+}
+
 // LatestCVText returns the text of the candidate's newest CV that was read
 // (uploaded, not made by the app), or "" when there is none, in the caller's
 // transaction.
