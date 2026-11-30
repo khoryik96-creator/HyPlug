@@ -1732,6 +1732,16 @@ it, and others see "2 sensitive notes are hidden". You delete your own notes;
 owners and admins any. Next: templates per company and notes on an
 application.
 
+✅ **Work status for new candidates** (1.72.0, Settings › General › *New
+candidates*; owners and admins, `settings:manage`): the work status every
+candidate uploaded or imported from then on starts with (Unknown until
+chosen, Looking out, Passive, Not looking or Placed), when the upload gives
+none: CV imports (from the moment the file is added), a new candidate,
+careers page applications. One given (an Excel column) is kept. Candidates
+already in HyPlug keep theirs, including when a new CV for one of them is
+imported (a CV says nothing about work status). Changing it is in the audit
+log.
+
 ✅ **Screening call** (candidate page: *Screening call*): the candidate's CV
 on one side (the newest one they sent; PDFs as they are, Word files as text;
 any version can be picked) and the call on the other, so the CV stays in view
@@ -1739,8 +1749,12 @@ while you take notes, with the **AI assistant** underneath (or docked to the rig
 prompting (summary, questions to ask). One *Save the call* updates the
 profile with what was asked: **salary and currency** (current and expected;
 needs `candidates.compensation:update`), **notice period** (the company's
-list), **work authorization**, **nationality**, and the **source only when the
-candidate has none** (an existing source is kept and the page says so). After
+list, as buttons, wrapping onto two rows; *Not known* clears it),
+**nationality** (type to find any country; your ★ starred countries stay on
+top), **work authorization**, and **work status** (1.72.0: Unknown, Looking
+out, Passive, Not looking, Placed, as buttons in the card's colours; needs
+`candidates.status:update`, as on the card). The source is not asked on the
+call (Import and the profile set it). After
 a successful save, the candidate profile opens; failed saves keep the form and
 its entries open. The profile explains when a later call's salary was kept. The
 notes become a screening note (sensitive if ticked). It is all or nothing: if

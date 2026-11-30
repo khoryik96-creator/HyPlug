@@ -1,8 +1,12 @@
 // Profile inputs shared by the profile form and the screening call.
 import type React from "react";
 
+import { countryName } from "../labels";
 import { WA_KIND } from "./candidateLook";
 import type { CandidateFormState } from "./candidateFormState";
+import { ChoiceButtons } from "./ChoiceButtons";
+import { FavDropdown } from "./FavDropdown";
+import { countryGroups, useFavourites } from "./favourites";
 import { Field } from "./Field";
 import { noticeKey, useFieldSettings } from "./useFieldSettings";
 
@@ -21,6 +25,34 @@ export function NoticeField({ form, onChange, label, error }: { form: CandidateF
         <option value="">—</option>
         {fs.options("notice_period", notice).map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
       </select>
+    </Field>
+  );
+}
+
+/** The notice period as buttons (the company's list, then Not known), wrapping onto more rows. */
+export function NoticeButtons({ form, onChange, label, error }: { form: CandidateFormState; onChange: Change; label: string; error?: string }) {
+  const fs = useFieldSettings();
+  const notice = form.noticeValue.trim() === "" ? "" : noticeKey(form.noticeValue.trim(), form.noticeUnit);
+  const choices = [...fs.options("notice_period", notice).map((o) => ({ key: o.key, label: o.label })), { key: "", label: "Not known" }];
+  return (
+    <ChoiceButtons label={label} choices={choices} value={notice} error={error} onChange={(key) => {
+      const [value = "", unit = "month"] = key.split("_");
+      onChange({ noticeValue: value, noticeUnit: unit as CandidateFormState["noticeUnit"] });
+    }} />
+  );
+}
+
+/** The nationality: type to find any country; starred ones stay on top (your favourites). */
+export function NationalityPick({ form, onChange, label, error }: { form: CandidateFormState; onChange: Change; label: string; error?: string }) {
+  const favs = useFavourites();
+  const fav = favs.of("country");
+  const value = form.nationality.toUpperCase();
+  const g = countryGroups(fav, value || null);
+  return (
+    <Field label={label} error={error}>
+      <FavDropdown aria-label={label} text={value ? countryName(value) : "—"} clear="—" noun="countries" fav={fav}
+        choices={[...g.top, ...g.rest].map((c) => ({ value: c, label: countryName(c) }))}
+        onPick={(v) => { onChange({ nationality: v }); }} />
     </Field>
   );
 }

@@ -211,4 +211,20 @@ describe("settings", () => {
     expect(sentBody(put)).toEqual({ emailSalaryVisibility: "everyone" });
     expect(await screen.findByText(/Saved: emails sent from now on follow it/)).toBeTruthy();
   });
+
+  it("chooses the work status new candidates start with, keeping who sees salary in emails", async () => {
+    answerGets();
+    const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({ emailSalaryVisibility: "salary_roles", newCandidateAvailability: "looking" }));
+    renderWithClient(<Settings />);
+    const part = await screen.findByRole("region", { name: "New candidates" });
+    const group = await within(part).findByRole("radiogroup", { name: "Work status new candidates start with" });
+    expect(within(group).getByRole("radio", { name: "Unknown" }).getAttribute("aria-checked")).toBe("true"); // none until chosen
+    expect(within(part).getByText(/already in HyPlug keep theirs/)).toBeTruthy();
+    fireEvent.click(within(group).getByRole("radio", { name: "Looking out" }));
+    await waitFor(() => { expect(put).toHaveBeenCalled(); });
+    expect(put.mock.calls[0]?.[0]).toBe("/v1/settings/policies");
+    expect(sentBody(put)).toEqual({ emailSalaryVisibility: "salary_roles", newCandidateAvailability: "looking" });
+    expect(await within(part).findByText("Saved: new candidates start as Looking out.")).toBeTruthy();
+    expect(within(group).getByRole("radio", { name: "Looking out" }).getAttribute("aria-checked")).toBe("true");
+  });
 });

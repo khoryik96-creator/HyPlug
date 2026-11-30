@@ -33,6 +33,16 @@ function reads(c: Candidate) {
   }) as never);
 }
 
+/** Picks a country in a nationality picker: open it, type, click the country. */
+function pickCountry(form: HTMLElement, name: string) {
+  fireEvent.click(within(form).getByRole("button", { name: "Nationality" }));
+  fireEvent.change(within(form).getByRole("searchbox", { name: "Find countries" }), { target: { value: name } });
+  fireEvent.click(within(form).getByRole("button", { name: `${name} (${name === "Singapore" ? "SG" : "ID"})` }));
+}
+const choose = (form: HTMLElement, group: string, name: string) => {
+  fireEvent.click(within(within(form).getByRole("radiogroup", { name: group })).getByRole("radio", { name }));
+};
+
 const now = new Date();
 const today = `${String(now.getFullYear())}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
@@ -58,14 +68,16 @@ describe("screening call", () => {
     expect(within(form).queryByLabelText("ES")).toBeNull(); // salary and notice have their own fields
     fireEvent.change(within(form).getByLabelText("Other notes"), { target: { value: "  Wants hybrid; open to SG.  " } });
     fireEvent.click(within(form).getByLabelText(/Sensitive note/));
-    fireEvent.change(within(form).getByLabelText("Notice period"), { target: { value: "2_week" } });
-    fireEvent.change(within(form).getByLabelText("Nationality"), { target: { value: "SG" } });
-    fireEvent.click(within(within(form).getByRole("radiogroup", { name: "Work authorization" })).getByRole("radio", { name: "Needs pass" }));
+    choose(form, "Notice period", "2 weeks");
+    pickCountry(form, "Singapore");
+    expect(within(form).getByRole("button", { name: "Nationality" }).textContent).toContain("Singapore");
+    choose(form, "Work authorization", "Needs pass");
+    choose(form, "Work status", "Passive");
     expect(within(form).queryByLabelText("Call date")).toBeNull(); // today, by whoever is signed in
     expect(within(form).queryByLabelText("Called by")).toBeNull();
     expect(within(form).queryByText(/Subindustry/)).toBeNull(); // industries come from the CV and the Details section
     expect(within(form).getByText(/called by Aina/)).toBeTruthy();
-    fireEvent.click(within(form).getByRole("button", { name: /Referral/ }));
+    expect(within(form).queryByText("Source")).toBeNull(); // not asked on the call
     fireEvent.change(within(form).getAllByLabelText("From (or the single figure)")[0] as HTMLElement, { target: { value: "9,500" } });
     fireEvent.change(within(form).getAllByLabelText("Currency")[1] as HTMLElement, { target: { value: "sgd" } });
     fireEvent.click(within(form).getByRole("button", { name: "Save the call" }));
@@ -76,7 +88,7 @@ describe("screening call", () => {
     expect(sentBody(post)).toEqual({
       version: 3, notes: "RFL: Better prospects\nLF: Audit roles in SG\n\nWants hybrid; open to SG.", sensitive: true,
       nationality: "SG", workAuthorization: { status: "requires_visa", basis: null, note: null }, noticePeriod: { value: 2, unit: "week" },
-      source: "referral",
+      availability: "passive",
       compensation: {
         expectedVersion: 0, currentSalary: null,
         expectedSalary: { min: "9500", max: null, currency: "SGD", period: "month" },
@@ -89,13 +101,13 @@ describe("screening call", () => {
     expect(within(form).getByLabelText<HTMLInputElement>(/Sensitive note/).checked).toBe(false); // each note is marked on its own
   });
 
-  it("keeps an existing source and leaves salary alone when it was not touched or may not be changed", async () => {
+  it("sends nothing it was not told, and leaves salary and work status to roles that may change them", async () => {
     const c = testCandidate({ source: "jobstreet" });
     reads(c);
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ candidate: c, noteId: null, sourceKept: false, call: { id: "scl_1", calledOn: "2026-11-09", calledBy: "usr_1", calledByName: "Aina", noteId: null, salaryRecorded: false, createdAt: "2026-11-09T00:00:00Z" }, salaryApplied: true }));
     renderWithClient(<ScreeningCall candidateId={c.id} permissions={CALLER} />);
     const form = await screen.findByRole("form", { name: "Screening call" });
-    expect(within(form).getByText(/JobStreet \(kept/)).toBeTruthy();
+    expect(within(within(form).getByRole("radiogroup", { name: "Work status" })).getByRole("radio", { name: "Unknown" }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(within(form).getByRole("button", { name: "Save the call" }));
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
     // Only what changed is sent: nothing here, so nothing a colleague changed meanwhile is sent back.
@@ -107,6 +119,7 @@ describe("screening call", () => {
     const sourcerForm = await screen.findByRole("form", { name: "Screening call" });
     expect(within(sourcerForm).queryByText("Expected salary")).toBeNull(); // salary needs its own permission
     expect(within(sourcerForm).queryByLabelText(/Sensitive note/)).toBeNull();
+    expect(within(within(sourcerForm).getByRole("radiogroup", { name: "Work status" })).getByRole("radio", { name: "Passive" })).toHaveProperty("disabled", true); // their status needs its own permission
   });
 
   it("when someone saved first, starts again from their version and keeps the notes typed", async () => {
@@ -118,7 +131,7 @@ describe("screening call", () => {
     const form = await screen.findByRole("form", { name: "Screening call" });
     fireEvent.change(within(form).getByLabelText("Other notes"), { target: { value: "Twenty minutes of notes" } });
     fireEvent.change(within(form).getByLabelText("Salary notes"), { target: { value: "Keep my pay discussion" } });
-    fireEvent.change(within(form).getByLabelText("Nationality"), { target: { value: "SG" } });
+    pickCountry(form, "Singapore");
     fireEvent.click(within(form).getByRole("button", { name: "Save the call" }));
     const reload = await within(form).findByRole("button", { name: "Reload their version (your notes are kept; other changes here are lost)" });
     expect(window.location.hash).toBe(`#/candidates/${c.id}/screening`);
@@ -126,7 +139,7 @@ describe("screening call", () => {
     get.mockRestore();
     reads(testCandidate({ ...c, version: 5, nationality: "ID" }));
     fireEvent.click(reload);
-    await waitFor(() => { expect(within(form).getByLabelText<HTMLSelectElement>("Nationality").value).toBe("ID"); });
+    await waitFor(() => { expect(within(form).getByRole("button", { name: "Nationality" }).textContent).toContain("Indonesia"); });
     expect(within(form).getByLabelText<HTMLTextAreaElement>("Other notes").value).toBe("Twenty minutes of notes");
     expect(within(form).getByLabelText<HTMLTextAreaElement>("Salary notes").value).toBe("Keep my pay discussion");
 

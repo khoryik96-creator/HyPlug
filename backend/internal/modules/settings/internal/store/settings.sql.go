@@ -18,6 +18,15 @@ func (q *Queries) DeleteOptions(ctx context.Context, list string) error {
 	return err
 }
 
+const deletePolicy = `-- name: DeletePolicy :exec
+DELETE FROM tenant_policy WHERE key = $1
+`
+
+func (q *Queries) DeletePolicy(ctx context.Context, key string) error {
+	_, err := q.db.Exec(ctx, deletePolicy, key)
+	return err
+}
+
 const getPolicy = `-- name: GetPolicy :one
 SELECT value FROM tenant_policy WHERE key = $1
 `

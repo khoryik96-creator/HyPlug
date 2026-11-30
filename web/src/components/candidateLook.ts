@@ -15,6 +15,12 @@ export const AVAILABILITY: Record<Availability, { label: string; bg: string; edg
 /** The colour a card without an availability is drawn from (slate, like a company without a category). */
 export const NO_STATUS_EDGE = "#6B7280";
 
+/** The work statuses to choose from as buttons, Unknown (none: "") first, each in its card's colour. */
+export const WORK_STATUS_CHOICES: { key: Availability | ""; label: string; color: string }[] = [
+  { key: "", label: "Unknown", color: NO_STATUS_EDGE },
+  ...(["looking", "passive", "not_looking", "placed"] as const).map((a) => ({ key: a, label: AVAILABILITY[a].label, color: AVAILABILITY[a].edge })),
+];
+
 /** A candidate's initials in their status's colours (as their page's banner): pale fill, its edge as a ring, dark letters. */
 export function statusLook(availability: Availability | null | undefined): { label: string; bg: string; edge: string } {
   return availability ? AVAILABILITY[availability] : { label: "Not set", bg: "#E5E7EB", edge: NO_STATUS_EDGE };

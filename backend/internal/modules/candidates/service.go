@@ -25,7 +25,8 @@ const emailUniqueIndex = "candidate_tenant_email_uq"
 
 // Service holds the candidate use cases.
 type Service struct {
-	labels      Labeler // the words for the company's lists (exports)
+	labels      Labeler        // the words for the company's lists (exports)
+	starting    StartingStatus // the work status new candidates start with
 	industries  IndustryCatalogue
 	pool        *pgxpool.Pool
 	phoneRegion string
@@ -69,7 +70,7 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, in Profile) (Vi
 		if err := s.checkEmailFree(ctx, tx, profile.Email, ""); err != nil {
 			return err
 		}
-		row, err := q.InsertCandidate(ctx, insertParams(profile, ownerFor(p)))
+		row, err := s.insertNew(ctx, tx, profile, ownerFor(p))
 		if database.IsUniqueViolation(err, emailUniqueIndex) {
 			return duplicateEmail("")
 		}

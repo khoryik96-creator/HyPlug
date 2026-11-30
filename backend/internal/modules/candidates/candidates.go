@@ -37,16 +37,24 @@ type Module struct {
 // New wires the module. phoneRegion is the country assumed for local phone
 // numbers, e.g. "MY".
 func New(pool *pgxpool.Pool, phoneRegion string, users Users, settings Settings) *Module {
-	svc := &Service{pool: pool, phoneRegion: phoneRegion, users: users, rules: settings, salaryRules: settings, labels: settings}
+	svc := &Service{pool: pool, phoneRegion: phoneRegion, users: users, rules: settings, salaryRules: settings, labels: settings, starting: settings}
 	return &Module{service: svc, HTTP: &HTTP{svc: svc}}
 }
 
 // Settings is what this module needs from the settings module: the
-// company's mandatory fields and lists, and its salary calculation rules.
+// company's mandatory fields and lists, its salary calculation rules, and
+// the work status new candidates start with.
 type Settings interface {
 	FieldRules
 	SalaryRules
 	Labeler
+	StartingStatus
+}
+
+// StartingStatus is the work status a new candidate starts with when nothing
+// gives one (the company's choice; "": none), in the caller's transaction.
+type StartingStatus interface {
+	NewCandidateAvailability(ctx context.Context, tx pgx.Tx) (string, error)
 }
 
 // Labeler gives the words for the company's lists (list -> key -> label),

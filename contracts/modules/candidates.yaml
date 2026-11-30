@@ -1080,6 +1080,10 @@ components:
         noticePeriod:
           allOf: [{ $ref: '#/components/schemas/NoticePeriod' }]
           nullable: true
+        availability:
+          description: Their work status as said on the call (needs candidates.status:update); null clears it.
+          allOf: [{ $ref: '#/components/schemas/CandidateAvailability' }]
+          nullable: true
         source:
           description: Set only when the candidate has no source yet.
           allOf: [{ $ref: '#/components/schemas/CandidateSource' }]

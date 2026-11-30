@@ -34,6 +34,9 @@ SELECT value FROM tenant_policy WHERE key = @key;
 INSERT INTO tenant_policy (tenant_id, key, value) VALUES (app_current_tenant(), @key, @value)
 ON CONFLICT (tenant_id, key) DO UPDATE SET value = EXCLUDED.value;
 
+-- name: DeletePolicy :exec
+DELETE FROM tenant_policy WHERE key = @key;
+
 -- Saves of one list wait for each other: the second reads what the first
 -- saved (and is refused when based on an older version) instead of failing.
 -- name: LockFieldList :exec
