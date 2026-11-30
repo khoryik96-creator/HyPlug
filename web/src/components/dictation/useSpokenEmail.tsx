@@ -82,11 +82,25 @@ export function useSpokenEmail(o: SpokenEmailOptions): { mic: ReactNode; bar: Re
   const current = useRef<string | null>(null); // the words being tidied (null: none, or given up)
   useEffect(() => () => { current.current = null; }, []);
 
+  // Words kept as said before they were drawn into the message (the AI
+  // failed at once): unmarked as soon as they are there.
+  const unmarkWhenIn = useRef(new Set<string>());
+  useEffect(() => {
+    for (const id of unmarkWhenIn.current) {
+      if (hasSpoken(o.html, id)) {
+        unmarkWhenIn.current.delete(id);
+        o.replace(unmarkSpoken(o.html, id));
+        return; // the next render looks for any other
+      }
+    }
+  }, [o]);
+
   const keepAsSaid = (id: string, why: string | null) => {
     if (current.current !== id) return;
     current.current = null;
     const html = latest.current.html;
     if (hasSpoken(html, id)) latest.current.replace(unmarkSpoken(html, id));
+    else unmarkWhenIn.current.add(id);
     setStep(why ? { kind: "kept", why } : null);
   };
 

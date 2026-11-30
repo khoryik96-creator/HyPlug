@@ -151,7 +151,17 @@ describe("speaking an email", () => {
     await speak();
     expect((await screen.findByRole("alert", {}, { timeout: 8000 })).textContent).toContain("The AI could not tidy it (the provider timed out): kept as you said it.");
     expect(message()).toBe(SAID);
-    expect(shown()).not.toContain("data-spoken");
+    await waitFor(() => { expect(shown()).not.toContain("data-spoken"); }); // the editor shows it once it has redrawn
+  });
+
+  it("keeps the words as said when the AI fails before they are in the message", async () => {
+    server();
+    vi.spyOn(api, "POST").mockRejectedValue(new Error("no AI allowance left")); // at once: before the words are drawn in
+    renderWithClient(<Email />);
+    await speak();
+    expect((await screen.findByRole("alert", {}, { timeout: 8000 })).textContent).toContain("The AI could not tidy it (no AI allowance left)");
+    await waitFor(() => { expect(message()).toBe(SAID); });
+    await waitFor(() => { expect(shown()).not.toContain("data-spoken"); }, { timeout: 3000 });
   });
 
   it("writes a whole email without a sign-off when the message has a signature, above it", async () => {
