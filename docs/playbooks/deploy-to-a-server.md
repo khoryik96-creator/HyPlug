@@ -328,9 +328,12 @@ formatted CVs are edited on their page, as before.
 
 It is its own container (about 0.5 GB of memory; 3 GB on disk for its image),
 started only when it is turned on. Browsers reach it at `/office/` on your own
-address, through the HTTPS front; HyPlug and the editor sign everything they
-send each other with a secret they share; it has no plugins (no AI or other
-outside service sees a CV). To turn it on, add to `deploy/.env`:
+address, through the HTTPS front, and only its editing pages (its admin, info
+and other pages are not found from outside). It sits on a network of its own
+with the API and the front only, with no way out to the internet. HyPlug and
+the editor sign everything they send each other with a secret they share; it
+has no plugins and runs no macros (no AI or other outside service sees a CV).
+To turn it on, add to `deploy/.env`:
 
 ```bash
 COMPOSE_PROFILES=office
@@ -350,8 +353,22 @@ Then start it (the first start downloads the editor and takes a few minutes):
 docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml up -d
 ```
 
-To turn it off again, remove those three lines and run the same command; then
-`docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml --profile office stop office`.
+While a CV is open, and for up to a day after, the editor keeps a working copy
+of it in its own storage (the volumes `office-db` and `office-files`), outside
+the backups. An edit HyPlug could not save is kept by HyPlug itself until it is
+saved or the CV is deleted, and goes with the candidate when they are deleted
+for good.
+
+To turn it off and remove what it kept, take the three lines out of
+`deploy/.env`, then:
+
+```bash
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml --profile office rm -sf office
+```
+
+```bash
+docker volume rm hiringplug_office-db hiringplug_office-files
+```
 
 ## Another app on the same server
 
