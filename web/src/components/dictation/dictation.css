@@ -46,7 +46,7 @@
 .kept-call summary { cursor: pointer; font-weight: 600; display: flex; align-items: center; gap: 0.45rem; }
 .kept-call summary svg { width: 16px; height: 16px; color: var(--muted); }
 .kept-call summary .small { font-weight: 400; }
-.kept-call-text { margin: 0.5rem 0; max-height: 14rem; overflow-y: auto; font-size: 0.88rem; line-height: 1.55; white-space: pre-wrap; }
+.kept-call-text { margin: 0.5rem 0; max-height: 14rem; overflow-y: auto; font-size: 0.88rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; } /* a long unbroken run wraps, never spills */
 .kept-call .row { gap: 0.4rem; }
 .kept-call p.small { margin: 0.25rem 0 0; }
 @media (prefers-reduced-motion: reduce) { .recording-dot { animation: none; } }

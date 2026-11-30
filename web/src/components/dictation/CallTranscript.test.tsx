@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../../api/client";
 import { ok, renderWithClient } from "../../test-utils";
-import { addTo, CallTranscript, type SortedCall } from "./CallTranscript";
+import { addTo, CallTranscript, readyToSort, type SortedCall } from "./CallTranscript";
 
 afterEach(() => {
   cleanup();
@@ -20,6 +20,15 @@ describe("call notes, in any order", () => {
   it("adds sorted text under what a box has, on a new line", () => {
     expect(addTo("", "No growth.")).toBe("No growth.");
     expect(addTo(" Wants more pay. ", "No growth.")).toBe("Wants more pay.\nNo growth.");
+  });
+
+  it("sorts as the person talks all but the questions the words end on", () => {
+    expect(readyToSort("No growth since the merger.")).toBe("No growth since the merger.");
+    expect(readyToSort(" No growth. And what are you hoping for? ")).toBe("No growth.");
+    expect(readyToSort("No growth. Why? And your notice?")).toBe("No growth.");
+    expect(readyToSort("What is your notice?")).toBe("");
+    expect(readyToSort("没有成长。你的通知期是多久？")).toBe("没有成长。");
+    expect(readyToSort("Notice? One month")).toBe("Notice? One month"); // answered
   });
 
   it("keeps what was said while it was being sorted, for the next sort", async () => {

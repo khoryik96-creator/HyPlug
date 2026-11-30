@@ -5,9 +5,16 @@
 // them and puts them back). Sorted text is added to those boxes and leaves
 // this one; what could not be sorted stays here and is saved with the notes.
 //
-// A call can be recorded too, both sides (onCall): its words come in a
-// minute at a time; on End the whole call leaves this box, is sorted into
-// short notes per section, and is handed back to be kept as a sensitive note.
+// A call can be recorded too, both sides (onCall): its words come in a few
+// seconds behind the call; on End the whole call is handed back to be kept as
+// a sensitive note.
+//
+// Sorted as you go: words spoken (said with the mic, or a recorded call's)
+// show first, as they are read, and every few seconds those not sorted yet go
+// to the boxes, while the person still talks; at the end only the last words
+// are left to sort. A question the words end on waits for its answer (a
+// piece often ends where the other person starts to answer), and after the
+// AI fails it is left alone for a minute (the end sorts it all again).
 import { useEffect, useId, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../../api/client";
@@ -27,6 +34,29 @@ export type SortedCall = { sections: Schemas["DictationSortedText"][]; other: st
 type Kind = Schemas["DictationNotesKind"];
 
 const ASK_EVERY_MS = 1000;
+/** Words spoken go to the boxes once this many are waiting (the rest at the end). */
+const AS_YOU_GO_WORDS = 12;
+/** After the AI could not sort as the call goes on, it is asked again this much later (or at the end). */
+export const AS_YOU_GO_PAUSE_MS = 60 * 1000;
+/** Whether sorting as it goes is still paused (until a moment, 0: not paused). */
+const pausedNow = (until: number) => Date.now() < until;
+/** Until when sorting as it goes pauses after the AI failed. */
+const pauseFromNow = () => Date.now() + AS_YOU_GO_PAUSE_MS;
+const HAN = /[\u3400-\u9fff\uf900-\ufaff]/g;
+/** About how many words: Chinese is written without spaces, about two characters a word. */
+export function wordsIn(text: string): number {
+  const han = text.match(HAN)?.length ?? 0;
+  return text.replace(HAN, " ").split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length + Math.ceil(han / 2);
+}
+
+/** What can be sorted while the person still talks: all but the questions it ends on, sorted with their answer later. */
+export function readyToSort(text: string): string {
+  const t = text.trim();
+  if (!/[?？]["')\]]*$/.test(t)) return t;
+  let end = 0;
+  for (const m of t.matchAll(/[.!]["')\]]*(?=\s|$)|[。！]/g)) end = m.index + m[0].length;
+  return t.slice(0, end).trim();
+}
 const GIVE_UP_MS: Record<Kind, number> = { notes: 2 * 60 * 1000, call: 6 * 60 * 1000, note: 6 * 60 * 1000 }; // a long call takes the AI minutes
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -71,6 +101,12 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
   const [callSorted, setCallSorted] = useState<number | null>(null); // the sorted call's minutes, to say so
   const [callFailed, setCallFailed] = useState(false); // the recorded call could not be sorted: offer again
   const gone = useRef(false);
+  const sortingNow = useRef(false); // one sort at a time
+  const next = useRef<{ kind: Kind; all: boolean; endCall: boolean } | null>(null); // words came in during a sort: sorted after it
+  const callWords = useRef(""); // the whole recorded call (the box loses what is sorted as it goes)
+  const callEnded = useRef<number | null>(null); // the call ended (its seconds), its last words not sorted yet
+  const callLeft = useRef(""); // a call's last words that could not be sorted (never left in the box: salary talk)
+  const pausedUntil = useRef(0); // the AI failed as the call went on: not asked again before this (the end still is)
   const id = useId();
   const latest = useRef(value); // the box as it is now (more may be spoken while a sort runs)
   useEffect(() => { latest.current = value; }, [value]);
@@ -81,7 +117,8 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
 
   /** Sorts text into the boxes; whether it was. */
   const sort = async (text: string, kind: Kind = "notes"): Promise<boolean> => {
-    if (!text.trim() || sorting) return false;
+    if (!text.trim() || sortingNow.current) return false;
+    sortingNow.current = true;
     setSorting(true);
     setProblem(null);
     try {
@@ -92,36 +129,88 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
       // box: words spoken or typed meanwhile stay, to sort next.
       const now = latest.current;
       const at = now.indexOf(text.trim());
-      onValue(at < 0 ? now : (now.slice(0, at) + now.slice(at + text.trim().length)).trim());
+      const left = at < 0 ? now : (now.slice(0, at) + now.slice(at + text.trim().length)).trim();
+      latest.current = left;
+      onValue(left);
       return true;
     } catch (e) {
       if (!gone.current) setProblem(e instanceof Error ? e.message : "The notes could not be sorted.");
       return false;
     } finally {
+      sortingNow.current = false;
       if (!gone.current) setSorting(false);
     }
   };
-  const sortCall = async (text: string, seconds: number) => {
-    setCallSorted(null);
-    const ok = await sort(text, "call");
+
+  /**
+   * The words in the box not sorted yet go to the boxes: as the person talks
+   * (all false: once there are a few), or at the end (all). endCall: the
+   * call ended, its last words go (finishCall). During a sort, all this
+   * happens right after it.
+   */
+  const sortWhenFree = (kind: Kind, all: boolean, endCall = false) => {
     if (gone.current) return;
+    if (sortingNow.current) {
+      const was = next.current;
+      next.current = { kind, all: all || (was?.all ?? false), endCall: endCall || (was?.endCall ?? false) };
+      return;
+    }
+    if (endCall) { void finishCall(); return; }
+    const text = all ? latest.current.trim() : readyToSort(latest.current);
+    if (!text || (!all && (wordsIn(text) < AS_YOU_GO_WORDS || pausedNow(pausedUntil.current)))) return;
+    void sort(text, kind).then((ok) => {
+      if (gone.current) return;
+      pausedUntil.current = ok || all ? 0 : pauseFromNow();
+      const then = next.current;
+      next.current = null;
+      if (then) sortWhenFree(then.kind, then.all, then.endCall); // typed meanwhile: left for the next Sort
+    });
+  };
+
+  /**
+   * A recorded call's end: its last words leave the box (the whole call is
+   * kept in its own place, as a sensitive note: salary talk never stays among
+   * the notes) and are sorted; again (retry) sorts those that could not be.
+   */
+  const finishCall = async (again = false) => {
+    const seconds = callEnded.current;
+    if (seconds === null) return;
+    const left = again ? callLeft.current : latest.current.trim();
+    if (!again) {
+      latest.current = "";
+      onValue("");
+    }
+    callLeft.current = left;
+    const ok = !left || await sort(left, "call");
+    if (gone.current) return;
+    callEnded.current = null;
     setCallFailed(!ok);
-    if (ok) setCallSorted(minutesOf(seconds));
+    if (ok) {
+      callLeft.current = "";
+      setCallSorted(minutesOf(seconds));
+    }
+    const then = next.current;
+    next.current = null;
+    if (then) sortWhenFree(then.kind, then.all, then.endCall);
   };
 
   const rec = useCallRecording((text) => {
-    const next = addSpoken(latest.current, text); // two minutes may come in at once
-    latest.current = next;
-    onValue(next);
-    return next.length >= CALL_TEXT_LIMIT; // as long as a whole call may be: ended here
+    const box = addSpoken(latest.current, text); // two pieces may come in at once
+    callWords.current = addSpoken(callWords.current, text);
+    latest.current = box;
+    onValue(box);
+    sortWhenFree("call", false); // to the boxes as the call goes on
+    return callWords.current.length >= CALL_TEXT_LIMIT; // as long as a whole call may be: ended here
   }, (seconds) => {
-    // The whole call leaves the box for its own place, and is sorted.
-    const whole = latest.current.trim();
+    // The whole call is kept in its own place; what is left in the box is sorted.
+    const whole = callWords.current.trim();
+    callWords.current = "";
     if (!whole) { setProblem(NOTHING_HEARD); return; }
-    latest.current = "";
-    onValue("");
     onCall?.({ text: whole, seconds, keep: canKeep });
-    void sortCall(whole, seconds);
+    setCallSorted(null);
+    setCallFailed(false);
+    callEnded.current = seconds;
+    sortWhenFree("call", true, true);
   });
   const recording = rec.state === "recording" || rec.state === "finishing";
   const sortingFor = useElapsed(sorting);
@@ -142,8 +231,10 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
       <div className="field">
         <label htmlFor={id}>Call notes</label>
         <DictationTextarea id={id} rows={recording ? 8 : 3} value={value}
-          onValue={(v) => { latest.current = v; setProblem(null); onValue(v); }} // a minute coming in next adds to this
-          dictate={dictate && !recording} what="the call notes" onDictated={(v) => { void sort(v); }} />
+          onValue={(v) => { latest.current = v; setProblem(null); onValue(v); }} // a piece coming in next adds to this
+          dictate={dictate && !recording} what="the call notes"
+          onSpoken={(v) => { latest.current = v; sortWhenFree("notes", false); }} // sorted as you speak
+          onDictated={(v) => { latest.current = v; sortWhenFree("notes", true); }} />
       </div>
       {(sorting || !recording) && ( // while recording, the red bar says how it goes
         <div className="row call-transcript-bar">
@@ -152,10 +243,12 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
             ? <span className="muted small" role="status"><span className="spinner" aria-hidden="true" /> Sorting into the boxes… {clock(sortingFor)}</span>
             : (
               <>
-                {call && callFailed && (
-                  <button type="button" className="link" onClick={() => { void sortCall(call.text, call.seconds); }}><SparkIcon /> Sort the call again</button>
+                {call && callFailed && ( // its last words, not sorted
+                  <button type="button" className="link" onClick={() => { setCallFailed(false); callEnded.current = call.seconds; void finishCall(true); }}>
+                    <SparkIcon /> Sort the call again
+                  </button>
                 )}
-                <button type="button" className="link" title="Sort into the boxes below" disabled={!value.trim()} onClick={() => { void sort(value); }}>
+                <button type="button" className="link" title="Sort into the boxes below" disabled={!value.trim()} onClick={() => { latest.current = value; sortWhenFree("notes", true); }}>
                   <SparkIcon /> Sort
                 </button>
               </>

@@ -1,0 +1,125 @@
+// A browser that records and shares a call's sound, and a server that reads
+// and sorts it, for the call tests (CallRecording, CallSortAsYouGo).
+import { cleanup } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, beforeEach, vi } from "vitest";
+
+import { api } from "../../api/client";
+import { ok } from "../../test-utils";
+import { CallTranscript, type SortedCall } from "./CallTranscript";
+import { type KeptCall, KeptCallBox } from "./RecordCall";
+
+// A browser that can share a call's sound: each recorder is one part of the
+// call, handed over (as a recording) when it stops.
+export const recorders: FakeRecorder[] = [];
+class FakeRecorder {
+  static isTypeSupported = (t: string) => t === "audio/webm;codecs=opus";
+  state = "inactive";
+  mimeType = "audio/webm;codecs=opus";
+  ondataavailable: ((e: { data: Blob }) => void) | null = null;
+  onstop: (() => void) | null = null;
+  constructor(public stream: unknown) { recorders.push(this); }
+  start() { this.state = "recording"; }
+  stop() {
+    this.state = "inactive";
+    this.ondataavailable?.({ data: new Blob([`part ${String(recorders.indexOf(this) + 1)}`], { type: "audio/webm" }) });
+    this.onstop?.();
+  }
+}
+export const mixed = vi.fn();
+export const events: string[] = []; // what happened, in order
+class FakeAudioContext {
+  constructor() { events.push("sound context"); }
+  createMediaStreamDestination() { return { stream: { getTracks: () => [] } }; }
+  createMediaStreamSource(s: unknown) { return { connect: () => { mixed(s); } }; }
+  resume() { return Promise.resolve(); }
+  close() { events.push("sound context closed"); return Promise.resolve(); }
+}
+class FakeMediaStream { constructor(public tracks: unknown[]) {} getTracks() { return this.tracks; } }
+
+type Track = { kind: string; stop: () => void; addEventListener: (e: string, f: () => void) => void; ended?: () => void };
+const track = (kind: string): Track => {
+  const t: Track = { kind, stop: vi.fn(), addEventListener: (_e, f) => { t.ended = f; } };
+  return t;
+};
+export let shared: Track[] = [];
+/** sound: the call's sound was shared; refused: the browser's error for the mic (once). */
+export function browser({ sound = true, refused }: { sound?: boolean; refused?: DOMException } = {}) {
+  shared = sound ? [track("video"), track("audio")] : [track("video")];
+  const mic = vi.fn().mockResolvedValue({ getTracks: () => [track("audio")] });
+  if (refused) mic.mockRejectedValueOnce(refused);
+  Object.defineProperty(navigator, "mediaDevices", {
+    configurable: true,
+    value: {
+      getUserMedia: mic,
+      getDisplayMedia: vi.fn().mockImplementation(() => {
+        events.push("share picked");
+        return Promise.resolve({ getTracks: () => shared, getAudioTracks: () => shared.filter((t) => t.kind === "audio") });
+      }),
+    },
+  });
+  return { mic };
+}
+
+/**
+ * The server: each part read into words (null: never read); with two, part 1
+ * only once part 2 is (out of order). sorted: how the AI's sort is going.
+ */
+export function server(words: (string | null)[], outOfOrder = true, sorted: () => "sorting" | "done" | "failed" = () => "done") {
+  let uploads = 0;
+  vi.spyOn(globalThis, "fetch").mockImplementation(() => {
+    uploads += 1;
+    return Promise.resolve(new Response(JSON.stringify({ id: `dic_${String(uploads)}`, status: "reading", language: "en",
+      text: null, error: null, seconds: null, createdAt: "" }), { status: 202 }));
+  });
+  const read = new Set<string>();
+  const sortAsked = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "dso_1", status: "sorting", sections: [], other: null, error: null }));
+  vi.spyOn(api, "GET").mockImplementation(((path: string, opts: { params: { path: Record<string, string> } }) => {
+    if (path === "/v1/dictations/sorts/{sortId}") {
+      const status = sorted();
+      return Promise.resolve(ok({ id: "dso_1", status, sections: status === "done" ? [{ key: "rfl", text: "No growth since the merger." }] : [],
+        other: status === "done" ? "" : null, error: status === "failed" ? "The AI is off." : null }));
+    }
+    const id = opts.params.path.dictationId ?? "";
+    const n = Number(id.replace("dic_", ""));
+    const done = words[n - 1] !== null && (!outOfOrder || n !== 1 || words.length === 1 || read.has("dic_2"));
+    if (done) read.add(id);
+    return Promise.resolve(ok({ id, status: done ? "done" : "reading", language: "en", text: done ? words[n - 1] : null, error: null, seconds: 60, createdAt: "" }));
+  }) as never);
+  return { sortAsked };
+}
+
+export function Screen({ onSorted = vi.fn(), canKeep = true, slow = false }: { onSorted?: (s: SortedCall) => void; canKeep?: boolean; slow?: boolean }) {
+  const [v, setV] = useState("");
+  // slow: the page takes a moment to show what was typed (a busy page)
+  const show = (x: string) => { if (slow) setTimeout(() => { setV(x); }, 30); else setV(x); };
+  const [call, setCall] = useState<KeptCall | null>(null);
+  return (
+    <>
+      <CallTranscript value={v} onValue={show} sections={[{ key: "rfl", label: "RFL" }]} dictate onSorted={onSorted}
+        call={call} onCall={setCall} canKeep={canKeep} />
+      {call && <KeptCallBox call={call} onCall={setCall} canKeep={canKeep} />}
+      <output data-testid="kept">{call?.keep ? call.text : ""}</output>
+    </>
+  );
+}
+
+/** Each test starts with a browser that can record and share a call's sound, and leaves nothing behind. */
+export function fakeCallBrowser() {
+  beforeEach(() => {
+    recorders.length = 0;
+    events.length = 0;
+    mixed.mockClear();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.stubGlobal("MediaRecorder", FakeRecorder);
+    vi.stubGlobal("AudioContext", FakeAudioContext);
+    vi.stubGlobal("MediaStream", FakeMediaStream);
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, "permissions");
+  });
+}

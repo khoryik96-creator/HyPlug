@@ -1,22 +1,25 @@
 // Recording a call, both sides: the call's sound (a shared browser tab, or the
 // whole screen's sound on Windows, for desktop apps) mixed with the
-// microphone, sent to the server a minute at a time (read by the speech model
-// there, then deleted) and written in, in order, as each minute is read.
+// microphone, sent to HyPlug's server in short pieces cut at pauses (read by
+// the speech model there, then deleted; see pieces.ts) and written in, in
+// order, as each piece is read: the words follow the call a few seconds
+// behind, and after End only the last piece is left to read.
 import { useEffect, useRef, useState } from "react";
 
 import { uploadDictation } from "../../api/files";
 import { guardLeaving } from "../../leaveGuard";
 import { useHoldPage, usePageKept } from "../keptPages";
 import { MIC_BLOCKED, micProblem, whenMicAllowed } from "./micProblem";
+import { loudness, PIECE_MAX_MS, type Recording, recordPieces } from "./pieces";
 import { readText, recorderType, savedLanguage } from "./useDictation";
 
 export type CallRecordingState = "idle" | "starting" | "recording" | "finishing";
 
-/** How long each part sent to the server is (the server reads at most ten minutes at once). */
-export const PART_MS = 60 * 1000;
+/** The longest piece sent to the server (most end sooner, at a pause). */
+export const PART_MS = PIECE_MAX_MS;
 /** The longest call recorded (a whole call is kept in at most 100,000 characters: fast talk is about 1,100 a minute). */
 export const MAX_CALL_MS = 60 * 60 * 1000;
-/** A minute waits behind others while the server is busy: wait longer than for one dictation. */
+/** A piece waits behind others while the server is busy: wait longer than for one dictation. */
 const GIVE_UP_MS = 15 * 60 * 1000;
 
 export const NO_CALL_SOUND = "No call sound was shared. Start again and tick “Also share tab audio” (a call in a browser tab) "
@@ -43,20 +46,19 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
   const [state, setState] = useState<CallRecordingState>("idle");
   const [error, setError] = useState<string | null>(null);
   const [seconds, setSeconds] = useState(0);
-  const [waiting, setWaiting] = useState(0); // minutes sent, not written in yet
-  const [lost, setLost] = useState(0); // minutes the server could not read
+  const [waiting, setWaiting] = useState(0); // pieces sent, not written in yet
+  const [lost, setLost] = useState(0); // pieces the server could not read
   const handlers = useRef({ onText, onDone });
   useEffect(() => { handlers.current = { onText, onDone }; }, [onText, onDone]);
   const live = useRef<{
-    display: MediaStream; mic: MediaStream; audio: AudioContext; mixed: MediaStream;
-    recorder: MediaRecorder | null; timer: ReturnType<typeof setTimeout> | null; started: number;
+    display: MediaStream; mic: MediaStream; audio: AudioContext; mixed: MediaStream; recording: Recording; started: number;
   } | null>(null);
   const parts = useRef<{ next: number; sent: number; texts: Map<number, string>; pending: number; ending: boolean; seconds: number }>(
     { next: 0, sent: 0, texts: new Map(), pending: 0, ending: false, seconds: 0 });
   const gone = useRef(false);
-  const abandoned = useRef(false); // Stop waiting: the minutes still being read are given up
+  const abandoned = useRef(false); // Stop waiting: the pieces still being read are given up
 
-  // The minutes read so far, in order: one read early waits for the one before it.
+  // The pieces read so far, in order: one read early waits for the one before it.
   const flush = () => {
     const p = parts.current;
     let full = false;
@@ -76,39 +78,14 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     return full;
   };
 
-  // Records the next part on the same mixed sound; the old part stops just
-  // after the new one starts, so no word falls between them.
-  const nextPart = (language: ReturnType<typeof savedLanguage>) => {
-    const l = live.current;
-    if (!l) return;
-    const type = recorderType();
-    const r = new MediaRecorder(l.mixed, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 32000 });
-    const chunks: Blob[] = [];
-    const index = parts.current.sent;
-    parts.current.sent += 1;
-    r.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
-    r.onstop = () => {
-      if (gone.current || abandoned.current) return;
-      parts.current.pending += 1;
-      setWaiting(parts.current.pending);
-      void send(new Blob(chunks, { type: r.mimeType || type || "audio/webm" }), index, language);
-    };
-    const before = l.recorder;
-    l.recorder = r;
-    r.start();
-    if (before && before.state !== "inactive") before.stop();
-    l.timer = setTimeout(() => { nextPart(language); }, PART_MS);
-  };
-
   const end = () => {
     const l = live.current;
     if (!l) return;
     live.current = null;
-    if (l.timer) clearTimeout(l.timer);
     parts.current.ending = true;
     parts.current.seconds = Math.round((Date.now() - l.started) / 1000);
     setState("finishing");
-    if (l.recorder && l.recorder.state !== "inactive") l.recorder.stop(); // the last part is sent
+    l.recording.stop(); // the last piece is sent
     stopAll(l.display, l.mic, l.mixed);
     void l.audio.close();
     flush(); // done now if every part is in already
@@ -130,7 +107,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     }
   };
 
-  // After End, while the last minutes are still being read (the speech reader
+  // After End, while the last pieces are still being read (the speech reader
   // slow or down): give them up and sort what is in.
   const stopWaiting = () => {
     const p = parts.current;
@@ -201,8 +178,21 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     // "Stop sharing" in the browser's bar ends the recording, as End does.
     for (const t of display.getTracks()) t.addEventListener("ended", () => { end(); });
     parts.current = { next: 0, sent: 0, texts: new Map(), pending: 0, ending: false, seconds: 0 };
-    live.current = { display, mic, audio, mixed: out.stream, recorder: null, timer: null, started: Date.now() };
-    nextPart(savedLanguage());
+    const language = savedLanguage();
+    const type = recorderType();
+    const recording = recordPieces(out.stream, {
+      type, bitsPerSecond: 32000, level: loudness(audio, out.stream),
+      busy: () => parts.current.pending > 0, // the last piece not read yet: the next one grows
+      onStart: () => { parts.current.sent += 1; }, // counted as it starts: End waits for it
+      onPiece: (blob, index) => {
+        if (gone.current || abandoned.current) return;
+        parts.current.pending += 1;
+        setWaiting(parts.current.pending);
+        void send(blob, index, language);
+      },
+      onEnded: () => { if (live.current?.recording === recording) end(); }, // the mixed sound ended: as End
+    });
+    live.current = { display, mic, audio, mixed: out.stream, recording, started: Date.now() };
     setState("recording");
   };
 
@@ -241,8 +231,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
       const l = live.current;
       live.current = null;
       if (!l) return;
-      if (l.timer) clearTimeout(l.timer);
-      if (l.recorder && l.recorder.state !== "inactive") l.recorder.stop();
+      l.recording.stop();
       stopAll(l.display, l.mic, l.mixed);
       void l.audio.close();
     };
