@@ -82,6 +82,8 @@ export const JOB_LABELS: Record<Schemas["JobKind"], string> = {
   "meaning.query_read": "Search by meaning: saving a search",
   "talent.rank": "AI candidate search: ranking the candidates",
   "talent.ranked": "AI candidate search: saving the ranking",
+  "talent.write_search": "Say who you want: the AI writing the search",
+  "talent.search_written": "Say who you want: saving the search written",
   "scheduling.refresh_calendar": "Reading busy times from calendars",
   "webhook.deliver": "Sending webhooks to your other systems",
 };

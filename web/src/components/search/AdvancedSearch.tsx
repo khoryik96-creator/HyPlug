@@ -11,6 +11,7 @@ import { useUsedValues } from "../useUsedValues";
 import { booleanTokens, EMPTY, NOTICE_CHOICES, type SearchState, UPDATED_CHOICES, WORK_KINDS } from "./candidateSearch";
 import { type Category, categoryLabel, useIndustries } from "../IndustryPicker";
 import { MultiSelect } from "./MultiSelect";
+import { SearchWriter } from "./SearchWriter";
 import { countryGroups, type Fav, useFavourites } from "../favourites";
 
 export function AdvancedSearch({ value, canSeeSalary, onSearch, onClose, mine }: {
@@ -22,6 +23,8 @@ export function AdvancedSearch({ value, canSeeSalary, onSearch, onClose, mine }:
   mine?: { on: boolean; set: (on: boolean) => void };
 }) {
   const [draft, setDraft] = useState(value);
+  // The search's own boolean (the AI's, say), to check and change before searching; once shown it stays.
+  const [showBoolean, setShowBoolean] = useState(value.boolean.trim() !== "");
   return (
     <form className="panel power-search-search" aria-label="Advanced search" onSubmit={(e) => { e.preventDefault(); onSearch(draft); }}>
       <div className="power-search-head">
@@ -33,6 +36,8 @@ export function AdvancedSearch({ value, canSeeSalary, onSearch, onClose, mine }:
         )}
         <button type="button" className="link" onClick={onClose}>Close</button>
       </div>
+      <SearchWriter draft={draft} onWritten={(s) => { setDraft(s); if (s.boolean.trim()) setShowBoolean(true); }} />
+      {showBoolean && <BooleanField value={draft.boolean} onChange={(boolean) => { setDraft((d) => ({ ...d, boolean })); }} />}
       <BooleanTips />
       <SearchFields draft={draft} setDraft={setDraft} canSeeSalary={canSeeSalary} />
       <div className="power-search-actions">

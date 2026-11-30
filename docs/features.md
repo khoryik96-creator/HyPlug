@@ -246,6 +246,20 @@ so and offers the word search. What was read is not in backups (it is
 read again after a restore); a job is never counted as their job now unless
 the CV says so.
 
+**Say who you want** (1.70.0, Candidates › Advanced search and AI search):
+type or say (the 🎤) who you are looking for ("finance manager or head of
+finance, ACCA or CPA, manufacturing, in KL, not from audit firms, 1 month
+notice") and **Make the search**: the company's AI writes the boolean and the
+filters, choosing specializations, IT skills, certifications and industries
+only from the company's own lists (anything else said goes in the boolean).
+It fills the search for you to check and change (*Written by AI: check it,
+then search*; **Undo** puts back the search as it was), then you search.
+Amounts of money never reach the AI: a salary cap said ("under RM 9k",
+"budget around 9,500", "120k a year") is read by HyPlug itself, and filled in
+only for roles that may see salaries. Notice and "updated" are rounded up to
+the choices offered. Counted in Settings › AI usage as *AI candidate search*
+(`matching:create`).
+
 **AI candidate search** (Candidates, "AI search"; CV Studio's AI Crawler, on
 the company's own candidates): drop the client's JD (PDF, Word or text; it is
 read as for a new job) or paste it, and/or write a boolean; the same filters

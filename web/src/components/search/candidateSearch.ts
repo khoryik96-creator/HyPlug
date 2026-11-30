@@ -212,3 +212,32 @@ export function booleanTokens(input: string): { text: string; kind: "op" | "not"
   }
   return out;
 }
+
+/** The smallest choice at least `days` (a notice of 45 days: "2 months or less"); beyond them all, the longest. */
+const roundUp = (days: number, choices: { days: number }[]): number =>
+  choices.find((c) => c.days >= days)?.days ?? choices[choices.length - 1]?.days ?? days;
+
+/**
+ * A search the AI wrote (say who you want) as the page keeps it: its
+ * industries back from their names to the catalogue's ids, notice and
+ * updated rounded up to the choices offered, a salary cap in ringgit only.
+ */
+export function fromWritten(w: Schemas["CandidateSearch"], industryId: (name: string) => string | undefined): SearchState {
+  return {
+    ...EMPTY,
+    boolean: w.boolean ?? "",
+    availability: w.availability ?? [],
+    workAuthorization: w.workAuthorization ?? [],
+    nationality: w.nationality ?? [],
+    residence: w.residence ?? [],
+    industry: (w.industry ?? []).map((name) => industryId(name) ?? name),
+    skills: w.skills ?? [],
+    skillsMatch: w.skillsMatch,
+    specialization: w.specialization ?? [],
+    certifications: w.certifications ?? [],
+    location: w.location ?? "",
+    noticeMaxDays: w.noticeMaxDays == null ? null : roundUp(w.noticeMaxDays, NOTICE_CHOICES),
+    updatedWithinDays: w.updatedWithinDays == null ? null : roundUp(w.updatedWithinDays, UPDATED_CHOICES),
+    salaryMax: w.expectedSalaryMax?.currency === "MYR" ? w.expectedSalaryMax.amount : "",
+  };
+}

@@ -465,6 +465,13 @@ select { max-width: 100%; }
 .power-search-boolean { display: grid; gap: 0.35rem; }
 .power-search-boolean input { font-size: 1rem; padding: 0.6rem 0.8rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .power-search-label { font-weight: 600; }
+/* Say who you want (1.70.0): the AI writes the search from what was said or typed. */
+.search-writer { display: grid; gap: .4rem; padding: .7rem; border: 1px dashed var(--accent-soft-strong, #c9b8f5); border-radius: 10px; background: var(--soft, #faf8ff); }
+.search-writer textarea { width: 100%; }
+.search-writer-row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.search-writer-make { display: inline-flex; align-items: center; gap: .4rem; }
+.search-writer-make svg { width: 16px; height: 16px; }
+.search-writer .spoken-bar { flex: 1 1 20rem; margin: 0; } /* beside the button, or under it when narrow */
 .power-search-help { margin: -0.3rem 0 0; }
 .bool-preview { margin: -0.3rem 0 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; white-space: pre-wrap; }
 .bool-op { color: var(--accent); font-weight: 700; }

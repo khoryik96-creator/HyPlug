@@ -8,6 +8,7 @@ import { api, type Schemas, unwrap } from "../api/client";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { JdDrop } from "../components/JdDrop";
 import { BooleanField, SearchFields } from "../components/search/AdvancedSearch";
+import { SearchWriter } from "../components/search/SearchWriter";
 import { activeChips, EMPTY, type SearchState, toBody } from "../components/search/candidateSearch";
 
 type Search = Schemas["TalentSearch"];
@@ -55,6 +56,7 @@ export function AiSearch({ canSeeSalary, canReadJd }: { canSeeSalary: boolean; c
             <textarea rows={8} required={!ready} value={jd} maxLength={20000} placeholder="Responsibilities, requirements, tech stack…" onChange={(e) => { setJd(e.target.value); }} />
             <span className="muted small">{jd.length.toLocaleString("en-MY")} characters. The AI looks at responsibilities, requirements, tech stack and nice-to-haves, not the company blurb or benefits.</span>
           </label>
+          <SearchWriter draft={draft} onWritten={setDraft} />
           <BooleanField label="Boolean rules / keywords" note="who to consider" value={draft.boolean} onChange={(boolean) => { setDraft((d) => ({ ...d, boolean })); }} />
           <details className="ai-filters">
             <summary>Filters{filterCount > 0 ? ` · ${String(filterCount)} set` : ""} <span className="muted small">status, work authorization, where they live, skills, notice…</span></summary>
