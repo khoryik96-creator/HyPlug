@@ -18,9 +18,10 @@ right again after, so one right reading proves little). The first that does,
 at no more than twice the clip's length, is kept for this worker's life: its
 environment is set here before CTranslate2 is first imported. One slower is
 kept only if none is faster. When every
-setting was tried and none reads it right, dictation says so at once instead
-of reading for minutes. When the check itself could not run (no setting's
-process finished), nothing is decided: the model reads as it always has.
+setting was tried and read it wrong, dictation says so at once instead of
+reading for minutes. A setting whose process did not finish (too slow, or
+crashed) is tried once more with longer; when one still has not and none read
+right, nothing is decided: the model reads as it always has.
 
     python -m hiringplug_ai.dictation.check <model folder>
         reads the clip with this process's environment and prints the result
@@ -28,11 +29,13 @@ process finished), nothing is decided: the model reads as it always has.
 
 from __future__ import annotations
 
+import functools
 import json
 import logging
 import os
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -49,6 +52,9 @@ SAID = "your country"
 MAX_TOKENS = 48
 # A fresh process loads the model (the first time from disk: about a minute).
 PROBE_TIMEOUT_SECONDS = 300
+# A setting that did not finish in that is tried once more, for this long
+# (full arithmetic on a slow processor reads the clip twice in minutes).
+PROBE_RETRY_SECONDS = 900
 # Read in at most this many seconds per second of speech: fast enough to keep it.
 FAST_ENOUGH = 2.0
 READINGS = 2  # each must be right
@@ -141,12 +147,44 @@ def choose(
     folder: Path,
     probe: Callable[[Path, Mapping[str, str]], Probe] | None = None,
     settings: tuple[tuple[str, dict[str, str]], ...] | None = None,
+    stop: threading.Event | None = None,
+    retry: Callable[[Path, Mapping[str, str]], Probe] | None = None,
 ) -> Choice:
-    """The first setting reading the clip right, faster than spoken; else the fastest reading it right."""
+    """The first setting reading the clip right, faster than spoken; else the
+    fastest reading it right. stop: the worker is stopping (nothing decided)."""
+    retry = retry or probe or functools.partial(_probe, timeout=PROBE_RETRY_SECONDS)
     probe = probe or _probe
+    tried = list(settings or settings_for(vendor()))
+    chosen, unfinished = _first_right(folder, tried, probe, stop)
+    if chosen is None and unfinished and not (stop and stop.is_set()):
+        log.warning(
+            "speech model check: trying again, for longer, what did not finish",
+            extra={"settings": len(unfinished)},
+        )
+        chosen, unfinished = _first_right(folder, unfinished, retry, stop)
+    if chosen is not None:
+        return chosen
+    if unfinished:
+        log.warning("the speech model check did not finish: the model reads with its own choice, unchecked")
+        return Choice("unchecked", {}, COMPUTES[0])
+    log.error("the speech model reads wrong with every setting on this processor: dictation is off")
+    return Choice("none")
+
+
+def _first_right(
+    folder: Path,
+    settings: list[tuple[str, dict[str, str]]],
+    probe: Callable[[Path, Mapping[str, str]], Probe],
+    stop: threading.Event | None,
+) -> tuple[Choice | None, list[tuple[str, dict[str, str]]]]:
+    """The setting kept of these (the first right and fast enough, else the
+    fastest right), and those whose process did not finish."""
     slow: tuple[Choice, float] | None = None
-    ran = False
-    for name, env in settings or settings_for(vendor()):
+    unfinished: list[tuple[str, dict[str, str]]] = []
+    for name, env in settings:
+        if stop is not None and stop.is_set():
+            unfinished.append((name, env))
+            continue
         started = time.monotonic()
         got = probe(folder, env)
         log.info(
@@ -158,24 +196,20 @@ def choose(
                 "duration_ms": int((time.monotonic() - started) * 1000),
             },
         )
-        ran = ran or got.ran
+        if not got.ran:
+            unfinished.append((name, env))
+            continue
         if got.compute is None:
             continue
         chosen = Choice(name, dict(env), got.compute)
         if got.speed is not None and got.speed <= FAST_ENOUGH:
-            return chosen
+            return chosen, unfinished
         if slow is None or (got.speed or float("inf")) < slow[1]:
             slow = (chosen, got.speed or float("inf"))
-    if slow is not None:
-        return slow[0]
-    if not ran:
-        log.warning("the speech model check could not run: the model reads with its own choice, unchecked")
-        return Choice("unchecked", {}, COMPUTES[0])
-    log.error("the speech model reads wrong with every setting on this processor: dictation is off")
-    return Choice("none")
+    return (slow[0] if slow is not None else None), unfinished
 
 
-def _probe(folder: Path, env: Mapping[str, str]) -> Probe:
+def _probe(folder: Path, env: Mapping[str, str], timeout: float = PROBE_TIMEOUT_SECONDS) -> Probe:
     """Reads the clip in a fresh process with env (CTranslate2 reads it as it starts)."""
     try:
         done = subprocess.run(  # noqa: S603 # this Python, this module, a folder: no shell
@@ -183,10 +217,11 @@ def _probe(folder: Path, env: Mapping[str, str]) -> Probe:
             env={**os.environ, **env},
             capture_output=True,
             text=True,
-            timeout=PROBE_TIMEOUT_SECONDS,
+            errors="replace",
+            timeout=timeout,
             check=False,
         )
-    except (OSError, subprocess.TimeoutExpired):
+    except Exception:  # did not finish (too slow, crashed, could not start): nothing learnt
         log.warning("the speech model check did not finish", exc_info=True)
         return Probe(None, ran=False)
     if done.returncode != 0:

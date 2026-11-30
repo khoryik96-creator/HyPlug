@@ -11,6 +11,7 @@ queue retries the job later (or marks it dead after its last attempt).
 from __future__ import annotations
 
 import dataclasses
+import functools
 import logging
 import os
 import signal
@@ -124,12 +125,14 @@ def main() -> None:
     )
     # Dictation's speech model: its arithmetic checked on this processor, then
     # loaded ahead (below) so the first words do not wait; let go when idle.
+    # The check stops when the worker does.
+    stop = threading.Event()
     speech = (
         dictation_engine.Engine(
             config.dictation_model_dir,
             idle_seconds=config.dictation_idle_minutes * 60,
             readers=config.dictation_readers,
-            prepare=dictation_check.choose,
+            prepare=functools.partial(dictation_check.choose, stop=stop),
         )
         if dictation_engine.installed(config.dictation_model_dir)
         else None
@@ -162,7 +165,6 @@ def main() -> None:
         log.warning(
             "dictation is off: no speech model in %s (task setup downloads it)", config.dictation_model_dir
         )
-    stop = threading.Event()
     if speech is not None:
         threading.Thread(target=speech.warm, name="dictation-warm", daemon=True).start()
         threading.Thread(target=speech.watch, args=(stop,), name="dictation-idle", daemon=True).start()
@@ -202,7 +204,7 @@ def main() -> None:
         )
     )
     # And some for dictation: someone waits for their words to appear.
-    for q, slot in dictation_slots(config, deps, stop):
+    for q, slot in dictation_slots(config, deps, stop, ready=speech.ready if speech is not None else None):
         queues.append(q)
         slots.append(slot)
     # Says every half minute that it runs, and which version (Settings > System).
@@ -217,19 +219,24 @@ def main() -> None:
 
 
 def dictation_slots(
-    config: Config, deps: Deps, stop: threading.Event, queue: Callable[[str, str], Queue] = Queue
+    config: Config,
+    deps: Deps,
+    stop: threading.Event,
+    queue: Callable[[str, str], Queue] = Queue,
+    ready: threading.Event | None = None,
 ) -> list[tuple[Queue, threading.Thread]]:
     """One slot per speech reader (HP_AI_DICTATION_READERS): that many
     recordings are read at the same time, whoever sent them, so people who
     speak at once do not wait on each other. They take only dictation's
-    jobs, on a short lease."""
+    jobs, on a short lease, once the speech model is ready (ready: its check
+    made and model loaded), so none waits minutes on it holding a job."""
     out = []
     for i in range(config.dictation_readers):
         q = queue(config.database_url, f"{config.worker_id}/dictation-{i + 1}")
         slot = threading.Thread(
             target=run_slot,
             args=(q, deps, config, stop),
-            kwargs={"only": DICTATION_KINDS, "lease_seconds": DICTATION_LEASE_SECONDS},
+            kwargs={"only": DICTATION_KINDS, "lease_seconds": DICTATION_LEASE_SECONDS, "ready": ready},
             name=f"slot-dictation-{i + 1}",
         )
         out.append((q, slot))
@@ -256,6 +263,7 @@ def run_slot(
     *,
     only: tuple[JobKind, ...] = (),
     lease_seconds: int | None = None,
+    ready: threading.Event | None = None,
 ) -> None:
     """Runs jobs one after another until stop is set (one of several slots):
     a slot given kinds (search by meaning's, dictation's) only those, the
@@ -263,6 +271,10 @@ def run_slot(
     lease, when not the usual one."""
     lease = lease_seconds or config.lease_seconds
     kinds = [k.value for k in only]
+    while (
+        ready is not None and not ready.is_set() and not stop.is_set()
+    ):  # nothing taken until it can be read
+        ready.wait(1)
     others = [k.value for k in (*MEANING_KINDS, *DICTATION_KINDS)]
     while not stop.is_set():
         try:
