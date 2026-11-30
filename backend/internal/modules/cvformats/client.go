@@ -17,8 +17,8 @@ import (
 
 // FormattedFile is one of a candidate's documents, with its file (documents module).
 type FormattedFile struct {
-	CandidateID, Source string
-	Data                []byte
+	CandidateID, Source, FileName string
+	Data                          []byte
 }
 
 // ClientCV is a formatted CV that may go to a client.

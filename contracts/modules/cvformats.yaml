@@ -31,6 +31,12 @@ x-module:
     STUDIO_CV_NOT_EDITABLE:
       status: 409
       description: This formatted CV cannot be edited on the page (made before HyPlug kept what it says, made from a Word template, deleted, or not finished); format it again to edit it.
+    OFFICE_OFF:
+      status: 409
+      description: Editing in the Word-like editor (ONLYOFFICE) is not set up on this server (HP_OFFICE_URL); edit on the page instead.
+    OFFICE_NOT_EDITABLE:
+      status: 409
+      description: Only a formatted CV that HyPlug made, as a Word file, is edited in the Word-like editor.
     STUDIO_CV_SAVING:
       status: 409
       description: A change to this CV is being laid out and saved; wait for it, then edit again.
@@ -290,8 +296,68 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/StudioCvNotEditable' }
 
+  /v1/formatted-cvs/office-editing:
+    get:
+      operationId: getOfficeEditing
+      tags: [cvformats]
+      summary: Whether formatted CVs are edited in the Word-like editor (ONLYOFFICE) on this server
+      x-permission: cvformats:create
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OfficeEditing' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/formatted-cvs/{documentId}/office-edit:
+    parameters:
+      - $ref: '#/components/parameters/FormattedCvDocumentIdPath'
+    post:
+      operationId: openOfficeEdit
+      tags: [cvformats]
+      summary: Open a formatted CV in the Word-like editor (ONLYOFFICE)
+      description: >-
+        Returns what the browser gives the editor: its script and a signed
+        configuration (the file and where to save it, for the editor on this
+        server only). When the last person editing closes it, the editor sends
+        the file back; it is saved in place of this one, the old one to the Bin
+        (a blind CV only when it does not show the candidate's name, email or
+        phone). Ask for the edit (GET) until it is saved, unchanged or refused.
+      x-permission: cvformats:create
+      responses:
+        '200':
+          description: Open for editing
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OfficeEdit' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/OfficeEditNotPossible' }
+    get:
+      operationId: getOfficeEdit
+      tags: [cvformats]
+      summary: How the last edit of a formatted CV in the Word-like editor went
+      x-permission: cvformats:create
+      responses:
+        '200':
+          description: OK (editor is null)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OfficeEdit' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
 components:
   responses:
+    OfficeEditNotPossible:
+      description: The Word-like editor is not set up on this server (OFFICE_OFF), or this is not a formatted CV HyPlug made as a Word file (OFFICE_NOT_EDITABLE).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     StudioCvNotEditable:
       description: Not one that can be edited on the page (STUDIO_CV_NOT_EDITABLE), a change being saved (STUDIO_CV_SAVING), or changed since read (CONFLICT_STALE_VERSION).
       content:
@@ -324,8 +390,62 @@ components:
       in: path
       required: true
       schema: { $ref: '#/components/schemas/StudioCvId' }
+    FormattedCvDocumentIdPath:
+      name: documentId
+      in: path
+      required: true
+      description: The formatted CV (a candidate's document).
+      schema: { $ref: '#/components/schemas/DocumentId' }
 
   schemas:
+    OfficeEditing:
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
+          description: The Word-like editor is set up on this server (otherwise CV Studio formatted CVs are edited on their page).
+    OfficeEditState:
+      type: string
+      enum: [open, saved, unchanged, refused, failed]
+      description: >-
+        open: being edited (or not closed yet); saved: the edited file replaced
+        this one (savedDocumentId); unchanged: closed without a change;
+        refused: not saved (a blind CV that would show the candidate; message
+        says what): open it again to fix it, the edit is kept there for a day;
+        failed: the editor could not send it back (message).
+    OfficeEdit:
+      type: object
+      additionalProperties: false
+      required: [documentId, state, savedDocumentId, message, updatedAt, editor]
+      properties:
+        documentId: { $ref: '#/components/schemas/DocumentId' }
+        state: { $ref: '#/components/schemas/OfficeEditState' }
+        savedDocumentId:
+          allOf: [{ $ref: '#/components/schemas/DocumentId' }]
+          nullable: true
+        message:
+          type: string
+          nullable: true
+          maxLength: 500
+        updatedAt: { type: string, format: date-time }
+        editor:
+          allOf: [{ $ref: '#/components/schemas/OfficeEditor' }]
+          nullable: true
+          description: Only when it is opened (POST).
+    OfficeEditor:
+      type: object
+      additionalProperties: false
+      required: [scriptUrl, config]
+      properties:
+        scriptUrl:
+          type: string
+          description: The editor's script on this server (its own path, e.g. /office/web-apps/apps/api/documents/api.js).
+        config:
+          type: object
+          additionalProperties: true
+          description: The editor's configuration, signed (its token) for the editor on this server.
     CvTemplateId:
       type: string
       description: standard = the built-in template.

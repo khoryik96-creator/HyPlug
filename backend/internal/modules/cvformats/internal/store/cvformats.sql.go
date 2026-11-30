@@ -122,6 +122,27 @@ func (q *Queries) GetFormattedCv(ctx context.Context, documentID string) (Format
 	return i, err
 }
 
+const getOfficeEdit = `-- name: GetOfficeEdit :one
+SELECT tenant_id, document_id, candidate_id, opened_by, opened_at, state, saved_document_id, message, updated_at FROM office_edit WHERE document_id = $1
+`
+
+func (q *Queries) GetOfficeEdit(ctx context.Context, documentID string) (OfficeEdit, error) {
+	row := q.db.QueryRow(ctx, getOfficeEdit, documentID)
+	var i OfficeEdit
+	err := row.Scan(
+		&i.TenantID,
+		&i.DocumentID,
+		&i.CandidateID,
+		&i.OpenedBy,
+		&i.OpenedAt,
+		&i.State,
+		&i.SavedDocumentID,
+		&i.Message,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getStudioCv = `-- name: GetStudioCv :one
 SELECT id, tenant_id, candidate_id, source_document_id, status, blind, neutral_gender, correct_language, alignment, document_id, file_name, error, warning, pay_removed, created_by, created_at, finished_at, replace_document_ids, content, bullet_levels, content_version, draft, draft_levels, draft_since, draft_error, edited_by, edited_at FROM studio_cv WHERE id = $1
 `
@@ -351,6 +372,27 @@ func (q *Queries) ListTemplates(ctx context.Context) ([]CvTemplate, error) {
 	return items, nil
 }
 
+const lockOfficeEdit = `-- name: LockOfficeEdit :one
+SELECT tenant_id, document_id, candidate_id, opened_by, opened_at, state, saved_document_id, message, updated_at FROM office_edit WHERE document_id = $1 FOR UPDATE
+`
+
+func (q *Queries) LockOfficeEdit(ctx context.Context, documentID string) (OfficeEdit, error) {
+	row := q.db.QueryRow(ctx, lockOfficeEdit, documentID)
+	var i OfficeEdit
+	err := row.Scan(
+		&i.TenantID,
+		&i.DocumentID,
+		&i.CandidateID,
+		&i.OpenedBy,
+		&i.OpenedAt,
+		&i.State,
+		&i.SavedDocumentID,
+		&i.Message,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const lockStudioCandidate = `-- name: LockStudioCandidate :exec
 SELECT pg_advisory_xact_lock(hashtextextended('studio_cv:' || app_current_tenant() || ':' || $1::text, 0))
 `
@@ -452,6 +494,39 @@ func (q *Queries) NewTemplateID(ctx context.Context) (string, error) {
 	return column_1, err
 }
 
+const openOfficeEdit = `-- name: OpenOfficeEdit :one
+INSERT INTO office_edit (tenant_id, document_id, candidate_id, opened_by)
+VALUES (app_current_tenant(), $1, $2, app_current_user())
+ON CONFLICT (tenant_id, document_id) DO UPDATE
+  SET opened_by = EXCLUDED.opened_by, opened_at = now(), state = 'open',
+      saved_document_id = NULL, message = NULL, updated_at = now()
+RETURNING tenant_id, document_id, candidate_id, opened_by, opened_at, state, saved_document_id, message, updated_at
+`
+
+type OpenOfficeEditParams struct {
+	DocumentID  string
+	CandidateID string
+}
+
+// A formatted CV opened in the Word-like editor (office_edit): open again
+// (an edit refused or finished before starts afresh).
+func (q *Queries) OpenOfficeEdit(ctx context.Context, arg OpenOfficeEditParams) (OfficeEdit, error) {
+	row := q.db.QueryRow(ctx, openOfficeEdit, arg.DocumentID, arg.CandidateID)
+	var i OfficeEdit
+	err := row.Scan(
+		&i.TenantID,
+		&i.DocumentID,
+		&i.CandidateID,
+		&i.OpenedBy,
+		&i.OpenedAt,
+		&i.State,
+		&i.SavedDocumentID,
+		&i.Message,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const recordFormattedCv = `-- name: RecordFormattedCv :exec
 INSERT INTO formatted_cv (tenant_id, document_id, candidate_id, blind, include_salary)
 VALUES (app_current_tenant(), $1, $2, $3, $4)
@@ -539,6 +614,29 @@ func (q *Queries) SaveStudioCvEdit(ctx context.Context, arg SaveStudioCvEditPara
 		&i.EditedAt,
 	)
 	return i, err
+}
+
+const setOfficeEdit = `-- name: SetOfficeEdit :exec
+UPDATE office_edit
+SET state = $1, saved_document_id = $2, message = $3, updated_at = now()
+WHERE document_id = $4
+`
+
+type SetOfficeEditParams struct {
+	State           string
+	SavedDocumentID *string
+	Message         *string
+	DocumentID      string
+}
+
+func (q *Queries) SetOfficeEdit(ctx context.Context, arg SetOfficeEditParams) error {
+	_, err := q.db.Exec(ctx, setOfficeEdit,
+		arg.State,
+		arg.SavedDocumentID,
+		arg.Message,
+		arg.DocumentID,
+	)
+	return err
 }
 
 const startStudioCvEdit = `-- name: StartStudioCvEdit :one

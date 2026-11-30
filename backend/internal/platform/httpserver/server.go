@@ -29,6 +29,7 @@ type Options struct {
 	API            api.StrictServerInterface // every module's handlers, composed in internal/app
 	Authenticate   Authenticator
 	Files          http.Handler                    // signed file downloads for workers
+	Office         http.Handler                    // the Word-like editor's calls (/internal/office/), or nil
 	Ready          func(ctx context.Context) error // readiness: can we serve traffic?
 	MaxBodyBytes   int64                           // JSON request limit
 	MaxUploadBytes int64                           // file upload limit
@@ -100,6 +101,9 @@ func New(o Options) (http.Handler, error) {
 		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.Handle("GET "+blob.PathPrefix, o.Files)
+	if o.Office != nil { // reached by the editor inside the server's network; the site does not serve /internal/
+		mux.Handle("/internal/office/", o.Office)
+	}
 	mux.HandleFunc("GET /openapi.json", serveContract)
 	mux.HandleFunc("GET /docs", serveDocs)
 	mux.Handle("/v1/", enforceContract(router, o.Authenticate, o.MaxBodyBytes, o.MaxUploadBytes, apiHandler))

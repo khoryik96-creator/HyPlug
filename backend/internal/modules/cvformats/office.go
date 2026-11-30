@@ -1,0 +1,229 @@
+package cvformats
+
+// Editing a formatted CV in the Word-like editor (ONLYOFFICE Docs, 1.78.0;
+// off unless HP_OFFICE_URL is set): the browser opens the real Word file in
+// the editor, with a configuration this API signs (office_token.go). The
+// editor fetches the file from this API and, when the last person editing
+// closes it, sends it back (office_callback.go): it is saved in place of the
+// one it was opened from, which goes to the Bin, as an edit on the page is. A
+// blind CV is checked for the candidate's name, email and phone first; one
+// that shows any is not saved, and the edit stays in the editor to fix.
+
+import (
+	"context"
+	"net/http"
+	"net/url"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/cvformats/internal/store"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/config"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/salaryview"
+)
+
+const (
+	officeOff         = "The Word-like editor is not set up on this server: edit the CV on its page."
+	officeNotEditable = "Only a formatted CV HyPlug made, as a Word file, opens in the Word-like editor."
+	// officeScript is the editor's script, under its path on this site.
+	officeScript = "web-apps/apps/api/documents/api.js"
+	// officeFilePath and officeCallbackPath are where the editor reaches this
+	// API (inside the server's network; the site itself does not serve them).
+	officeFilePath     = "/internal/office/file"
+	officeCallbackPath = "/internal/office/callback"
+)
+
+// office is the editor's settings, and how it reaches this API.
+type office struct {
+	cfg          config.Office
+	internalBase string // HP_INTERNAL_BASE_URL: this API, as the editor reaches it
+	client       *http.Client
+	now          func() time.Time
+}
+
+// UseOffice turns editing in the Word-like editor on (cfg.Enabled), the
+// editor reaching this API at internalBase.
+func (m *Module) UseOffice(cfg config.Office, internalBase string) {
+	m.svc.office = office{
+		cfg: cfg, internalBase: internalBase, now: time.Now,
+		client: &http.Client{
+			Timeout: 2 * time.Minute,
+			// Only the editor's own address is fetched: a redirect elsewhere is not followed.
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
+	}
+}
+
+// OfficeEditing says whether formatted CVs are edited in the Word-like editor.
+func (s *Service) OfficeEditing() api.OfficeEditing {
+	return api.OfficeEditing{Enabled: s.office.cfg.Enabled()}
+}
+
+// officeFile is a formatted CV the editor may open.
+type officeFile struct {
+	FormattedFile
+	made store.FormattedCv
+}
+
+// officeEditable checks that a document is a formatted CV HyPlug made as a
+// Word file, still there (and, through FormattedFile, one p may open: a CV
+// with the salary only for someone who may see salaries).
+func (s *Service) officeEditable(ctx context.Context, tx pgx.Tx, documentID string) (officeFile, error) {
+	f, err := s.deps.Files.FormattedFile(ctx, tx, documentID)
+	if err != nil {
+		return officeFile{}, err
+	}
+	if f.Source != "formatted" || !isDocx(f.Data) {
+		return officeFile{}, apperr.New(api.ErrorCodeOFFICENOTEDITABLE, officeNotEditable)
+	}
+	made, err := store.New(tx).GetFormattedCv(ctx, documentID)
+	if database.IsNoRows(err) {
+		return officeFile{}, apperr.New(api.ErrorCodeOFFICENOTEDITABLE, officeNotEditable)
+	}
+	if err != nil {
+		return officeFile{}, err
+	}
+	return officeFile{FormattedFile: f, made: made}, nil
+}
+
+// isDocx tells a Word (.docx) file: a zip.
+func isDocx(data []byte) bool { return len(data) > 4 && string(data[:2]) == "PK" }
+
+// OpenOfficeEdit opens a formatted CV in the Word-like editor: what the
+// browser gives the editor, signed for it.
+func (s *Service) OpenOfficeEdit(ctx context.Context, p authz.Principal, documentID string) (api.OfficeEdit, error) {
+	if !s.office.cfg.Enabled() {
+		return api.OfficeEdit{}, apperr.New(api.ErrorCodeOFFICEOFF, officeOff)
+	}
+	var out api.OfficeEdit
+	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		f, err := s.officeEditable(ctx, tx, documentID)
+		if err != nil {
+			return err
+		}
+		if _, err := s.deps.Candidates.ForCV(ctx, tx, p, f.CandidateID); err != nil {
+			return err
+		}
+		if f.made.IncludeSalary { // its content goes to the user
+			if err := salaryview.In(ctx, tx, s.salaryViews, salaryview.CV, f.CandidateID); err != nil {
+				return err
+			}
+		}
+		row, err := store.New(tx).OpenOfficeEdit(ctx, store.OpenOfficeEditParams{DocumentID: documentID, CandidateID: f.CandidateID})
+		if err != nil {
+			return err
+		}
+		editor, err := s.editorFor(p, documentID, f.FileName)
+		if err != nil {
+			return err
+		}
+		if out, err = officeEditOf(row); err != nil {
+			return err
+		}
+		out.Editor.Set(editor)
+		return audit.Record(ctx, tx, audit.Entry{Action: "cv.office_opened", EntityType: "candidate", EntityID: f.CandidateID, Changes: map[string]any{
+			"documentId": documentID, "blind": f.made.Blind,
+		}})
+	})
+	return out, err
+}
+
+// GetOfficeEdit returns how the last edit of a formatted CV in the editor went.
+func (s *Service) GetOfficeEdit(ctx context.Context, p authz.Principal, documentID string) (api.OfficeEdit, error) {
+	var out api.OfficeEdit
+	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		row, err := store.New(tx).GetOfficeEdit(ctx, documentID)
+		if database.IsNoRows(err) {
+			return apperr.NotFound("edit of this CV")
+		}
+		if err != nil {
+			return err
+		}
+		out, err = officeEditOf(row)
+		return err
+	})
+	return out, err
+}
+
+func officeEditOf(row store.OfficeEdit) (api.OfficeEdit, error) {
+	state := api.OfficeEditState(row.State)
+	if !state.Valid() {
+		return api.OfficeEdit{}, apperr.New(api.ErrorCodeINTERNAL, "unknown edit state "+row.State)
+	}
+	out := api.OfficeEdit{DocumentId: row.DocumentID, State: state, UpdatedAt: row.UpdatedAt}
+	out.Editor.SetNull()
+	out.SavedDocumentId.SetNull()
+	if row.SavedDocumentID != nil {
+		out.SavedDocumentId.Set(*row.SavedDocumentID)
+	}
+	out.Message.SetNull()
+	if row.Message != nil {
+		out.Message.Set(*row.Message)
+	}
+	return out, nil
+}
+
+// editorFor is the editor's configuration for a document, signed: the file
+// and where to send it back each carry a token of their own (the tenant and
+// document), so the editor reaches only this document.
+func (s *Service) editorFor(p authz.Principal, documentID, fileName string) (api.OfficeEditor, error) {
+	o := s.office
+	now := o.now()
+	fileTok, err := signOffice(o.cfg.JWTSecret, audOfficeFile, p.TenantID, documentID, p.UserID, officeFileTTL, now)
+	if err != nil {
+		return api.OfficeEditor{}, err
+	}
+	backTok, err := signOffice(o.cfg.JWTSecret, audOfficeCallback, p.TenantID, documentID, p.UserID, officeCallbackTTL, now)
+	if err != nil {
+		return api.OfficeEditor{}, err
+	}
+	if fileName == "" {
+		fileName = "CV.docx"
+	}
+	name := p.Name
+	if name == "" {
+		name = p.Email
+	}
+	config := map[string]any{
+		"documentType": "word",
+		"document": map[string]any{
+			"fileType": "docx",
+			// The editor keeps a document's edits under its key: a saved edit
+			// is a new document, so a new key.
+			"key":   documentID,
+			"title": fileName,
+			"url":   o.internalBase + officeFilePath + "?t=" + url.QueryEscape(fileTok),
+			"permissions": map[string]any{
+				"edit": true, "download": true, "print": true, "comment": false, "review": false,
+			},
+		},
+		"editorConfig": map[string]any{
+			"callbackUrl": o.internalBase + officeCallbackPath + "?t=" + url.QueryEscape(backTok),
+			"mode":        "edit",
+			"lang":        "en",
+			"user":        map[string]any{"id": p.UserID, "name": name},
+			"customization": map[string]any{
+				// Saved when the last person editing closes it, not before.
+				"forcesave": false,
+				// No plugins: nothing in a CV goes to an outside service (AI ones included).
+				"plugins":       false,
+				"compactHeader": true,
+				"feedback":      false,
+				"help":          false,
+				"chat":          false,
+				"comments":      false,
+			},
+		},
+	}
+	token, err := signConfig(o.cfg.JWTSecret, config)
+	if err != nil {
+		return api.OfficeEditor{}, err
+	}
+	config["token"] = token
+	return api.OfficeEditor{ScriptUrl: o.cfg.Path + officeScript, Config: config}, nil
+}

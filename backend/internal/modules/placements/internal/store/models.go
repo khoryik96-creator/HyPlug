@@ -1712,6 +1712,18 @@ type OfferSalary struct {
 	UpdatedAt time.Time
 }
 
+type OfficeEdit struct {
+	TenantID        string
+	DocumentID      string
+	CandidateID     string
+	OpenedBy        string
+	OpenedAt        time.Time
+	State           string
+	SavedDocumentID *string
+	Message         *string
+	UpdatedAt       time.Time
+}
+
 type OutlookAvailability struct {
 	TenantID     string
 	UserID       string

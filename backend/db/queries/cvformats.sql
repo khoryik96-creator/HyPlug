@@ -102,3 +102,24 @@ UPDATE formatted_cv SET candidate_id = @to_id WHERE candidate_id = @from_id;
 SELECT id, candidate_id, status, blind, finished_at FROM studio_cv
 WHERE created_by = @user_id AND status IN ('done', 'failed') AND finished_at >= @since
 ORDER BY finished_at DESC LIMIT 50;
+
+-- A formatted CV opened in the Word-like editor (office_edit): open again
+-- (an edit refused or finished before starts afresh).
+-- name: OpenOfficeEdit :one
+INSERT INTO office_edit (tenant_id, document_id, candidate_id, opened_by)
+VALUES (app_current_tenant(), @document_id, @candidate_id, app_current_user())
+ON CONFLICT (tenant_id, document_id) DO UPDATE
+  SET opened_by = EXCLUDED.opened_by, opened_at = now(), state = 'open',
+      saved_document_id = NULL, message = NULL, updated_at = now()
+RETURNING *;
+
+-- name: GetOfficeEdit :one
+SELECT * FROM office_edit WHERE document_id = @document_id;
+
+-- name: LockOfficeEdit :one
+SELECT * FROM office_edit WHERE document_id = @document_id FOR UPDATE;
+
+-- name: SetOfficeEdit :exec
+UPDATE office_edit
+SET state = @state, saved_document_id = sqlc.narg(saved_document_id), message = sqlc.narg(message), updated_at = now()
+WHERE document_id = @document_id;

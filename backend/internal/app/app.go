@@ -112,6 +112,7 @@ func NewHTTPHandler(d Deps, m *Modules) (http.Handler, error) {
 		API:            m.Server(),
 		Authenticate:   m.authenticate,
 		Files:          d.Files,
+		Office:         m.Cvformats.OfficeHandler(),
 		Ready:          func(ctx context.Context) error { return d.Pool.Ping(ctx) },
 		MaxBodyBytes:   maxJSONBodyBytes,
 		MaxUploadBytes: d.Config.MaxUploadBytes,
