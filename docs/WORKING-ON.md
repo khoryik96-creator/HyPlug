@@ -20,16 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Speech in short pieces (1.71.0, waiting for CI), then screening call form, import source buttons, alternate phone/email, activity drill-down
+### Screening call form and default work status, then import source buttons, alternate phone/email, activity drill-down (1.71.0 merged)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: first speech (web/src/components/dictation: the mic and Record call send ~10 s pieces cut at pauses, text written in as each is read; own server only); then the screening call form (web/src/components/ScreeningForm.tsx, ProfileFields, the screening call contract for work status); Import's source picker; the candidates module (an alternate phone and email); the Dashboard's "Your activity" (a number opens the list behind it)
+- Touches: the screening call form (web/src/components/ScreeningForm.tsx, ProfileFields; the screening call contract gets work status); a company setting for the work status new uploaded candidates start with (Settings, candidates module, every import path); then Import's source picker; the candidates module (an alternate phone and email); the Dashboard's "Your activity" (a number opens the list behind it)
 - Started: 30 Nov 2026    Last update: 30 Nov 2026
-- State: waiting for the owner. 1.71.0 (speech in short pieces, sorted as it goes, "!!!!" answers read again) is pushed
-  and reviewed on the branch (b2b6a7bc). No PR is open yet: the repository was renamed to HyPlug and this session
-  cannot open a PR or read CI under the new name.
-- Next: open the PR for claude/relaxed-hopper-ex7y3v, wait for green CI, fast-forward main; then the screening call
-  form, Import's source buttons, alternate phone/email, the activity drill-down, in that order
+- State: in progress (1.71.0 merged: speech in short pieces, sorted as it goes, "!!!!" answers read again)
+- Next: screening call form (work status buttons instead of Source, notice period buttons, nationality search + favourites) with the default work status setting (owners and admins; existing candidates keep theirs); then the rest in that order
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
