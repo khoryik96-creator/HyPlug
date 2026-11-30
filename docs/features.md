@@ -1855,7 +1855,10 @@ sourcers, hiring managers): speak instead of typing.
   Microphone: Allow). A site may not ask again once blocked, so HyPlug watches
   for it being allowed and clears the message: the next 🎤 or Record call
   works without reloading. HyPlug asks for the computer's default microphone,
-  so with nothing plugged in it uses the laptop's own.
+  so with nothing plugged in it uses the laptop's own. If the server's
+  security settings turn the mic off for the site (a Permissions-Policy
+  header, from HyPlug before 1.67.2 or a proxy in front), it says so instead:
+  the browser's setting cannot change that.
 
 ✅ **Reference check** (candidate page: *Reference check*): the questions set
 in **Settings > Reference check** (referee, how they worked together, role,

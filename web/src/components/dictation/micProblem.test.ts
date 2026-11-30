@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fakeMicPermission } from "../../test-utils";
-import { MIC_BLOCKED, micProblem, whenMicAllowed } from "./micProblem";
+import { MIC_BLOCKED, MIC_OFF_BY_SERVER, micProblem, siteAllowsMic, whenMicAllowed } from "./micProblem";
 
 const WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
 const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
@@ -9,7 +9,13 @@ const refused = (name: string, message = "") => new DOMException(message, name);
 
 afterEach(() => {
   Reflect.deleteProperty(navigator, "permissions");
+  Reflect.deleteProperty(document, "featurePolicy");
 });
+
+/** The page's policy, as the server's security headers set it. */
+const policy = (allows: boolean) => {
+  Object.defineProperty(document, "featurePolicy", { configurable: true, value: { allowsFeature: (f: string) => f !== "microphone" || allows } });
+};
 
 describe("why the microphone could not be used", () => {
   it("says no microphone was found, and that a laptop's own may be switched off", () => {
@@ -38,6 +44,15 @@ describe("why the microphone could not be used", () => {
     expect(micProblem(refused("NotAllowedError", "Permission denied"), WINDOWS)).toBe(MIC_BLOCKED);
     expect(MIC_BLOCKED).toMatch(/click the icon left of the address and set Microphone to Allow/);
     expect(micProblem("odd", WINDOWS)).toBe(MIC_BLOCKED);
+    policy(true);
+    expect(micProblem(refused("NotAllowedError", "Permission denied"), WINDOWS)).toBe(MIC_BLOCKED);
+  });
+
+  it("says the server turns it off, not the browser, when the site's own security settings forbid it", () => {
+    policy(false);
+    expect(siteAllowsMic()).toBe(false);
+    expect(micProblem(refused("NotAllowedError", "Permission denied"), WINDOWS)).toBe(MIC_OFF_BY_SERVER);
+    expect(MIC_OFF_BY_SERVER).not.toMatch(/icon left of the address/);
   });
 });
 

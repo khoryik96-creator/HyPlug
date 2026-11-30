@@ -1,10 +1,23 @@
 // Why the microphone could not be used, said plainly, from the browser's
 // error: none found, the computer blocking the browser, another app holding
-// it, or this site blocked in the browser (which only the person can undo: a
-// site may not ask again once blocked, so HyPlug notices when it is allowed).
+// it, the server's security settings turning it off for the site, or this
+// site blocked in the browser (which only the person can undo: a site may not
+// ask again once blocked, so HyPlug notices when it is allowed).
 
 /** The site is blocked in this browser's settings. */
 export const MIC_BLOCKED = "The microphone is blocked for this site: click the icon left of the address and set Microphone to Allow.";
+
+/** The server's security settings (a Permissions-Policy header) turn the mic off for the site, whatever the browser allows. */
+export const MIC_OFF_BY_SERVER = "The server blocks the microphone: update HyPlug, or ask whoever runs it.";
+
+type Policy = { allowsFeature: (feature: string) => boolean };
+type Page = Document & { permissionsPolicy?: Policy; featurePolicy?: Policy };
+
+/** Whether the page's own policy lets it use the mic (a browser that cannot say: yes). */
+export function siteAllowsMic(page: Page | undefined = typeof document === "undefined" ? undefined : document): boolean {
+  const policy = page?.permissionsPolicy ?? page?.featurePolicy;
+  return policy ? policy.allowsFeature("microphone") : true;
+}
 
 // The browser's error is a DOMException: read as a plain object (it is not an Error everywhere).
 const field = (err: unknown, key: "name" | "message"): string =>
@@ -23,6 +36,8 @@ export function micProblem(err: unknown, userAgent = typeof navigator === "undef
       return "The microphone works only on a secure (https) page.";
     default:
   }
+  // Refused by the page's own policy: the browser's site setting cannot change that.
+  if (!siteAllowsMic()) return MIC_OFF_BY_SERVER;
   const message = field(err, "message");
   // Chrome and Edge: the question was closed unanswered; the next press asks again.
   if (/dismissed/i.test(message)) return "The microphone was not allowed: press the mic again and choose Allow.";

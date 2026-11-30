@@ -302,8 +302,11 @@ key check that could not run because of it is `paused`, never failed.
   the app's frame.
 - **Security headers** (`deploy/security-headers.conf`, sent by nginx): a
   Content-Security-Policy that runs only the app's own scripts, no framing by
-  other sites, no MIME sniffing. The browser smoke tests serve the app with
-  the same file, so a page the policy would break fails CI.
+  other sites, no MIME sniffing; the microphone and sharing a tab's sound for
+  the app itself only (speaking notes and emails, recording calls), no camera,
+  location or payments. The browser smoke tests serve the app with the same
+  file, so a page the policy would break fails CI (`e2e/microphone.spec.ts`
+  uses the mic under it).
 - **Signing out ends the session on the server**: each token has an ID, and a
   signed-out one is refused until it would have expired anyway.
 - **Browser smoke tests** (`web/e2e`, Playwright, in CI's end-to-end job):

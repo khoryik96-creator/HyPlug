@@ -98,7 +98,7 @@ describe("speaking an email", () => {
     expect(init.body.draft).toBe("Hi ⟦NAME⟧, thanks for the call today.\nThe allowance is ⟦2⟧, call me on ⟦1⟧.");
     expect(init.body.draft).not.toMatch(/600|Nurul|012/);
 
-    expect(shown()).toBe("<p>Hi Nurul,</p><p>Thank you for the call today. The allowance is 600.</p><p>Best regards,<br>Ahmad Ali</p>");
+    await waitFor(() => { expect(shown()).toBe("<p>Hi Nurul,</p><p>Thank you for the call today. The allowance is 600.</p><p>Best regards,<br>Ahmad Ali</p>"); }); // the editor shows it once it has redrawn
     expect(screen.getByLabelText<HTMLInputElement>("Subject").value).toBe("Today's call"); // it had none
 
     fireEvent.click(screen.getByRole("button", { name: "Undo (as spoken)" }));
@@ -132,7 +132,7 @@ describe("speaking an email", () => {
     await speak();
     await waitFor(() => { expect(screen.getByText("Tidied by AI")).toBeTruthy(); }, { timeout: 8000 });
     expect((post.mock.calls[0] as unknown as [string, { body: { style: string } }])[1].body.style).toBe("spoken_part");
-    expect(shown()).toBe("<p>Dear Nurul,</p>Thank you for the call today.<br><br>The allowance is 600.");
+    await waitFor(() => { expect(shown()).toBe("<p>Dear Nurul,</p>Thank you for the call today.<br><br>The allowance is 600."); }); // the editor shows it once it has redrawn
     expect(screen.getByLabelText<HTMLInputElement>("Subject").value).toBe(""); // a passage gives no subject
   });
 
@@ -162,7 +162,7 @@ describe("speaking an email", () => {
     const { body } = (post.mock.calls[0] as unknown as [string, { body: Record<string, string> }])[1];
     expect(body.style).toBe("spoken_signed");
     expect(body.instruction).toBeUndefined(); // not told as "what the recruiter wants to say"
-    expect(shown()).toBe('<p><br></p><p>Hi Nurul,</p><p>Thank you for the call today.</p><div data-signature="">Ahmad Ali</div>');
+    await waitFor(() => { expect(shown()).toBe('<p><br></p><p>Hi Nurul,</p><p>Thank you for the call today.</p><div data-signature="">Ahmad Ali</div>'); }); // the editor shows it once it has redrawn
   });
 
   it("puts the words above the signature when no place in the message was chosen (the AI off)", async () => {

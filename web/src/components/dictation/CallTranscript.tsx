@@ -24,7 +24,7 @@ export type SortedCall = { sections: Schemas["DictationSortedText"][]; other: st
 type Kind = Schemas["DictationNotesKind"];
 
 const ASK_EVERY_MS = 1000;
-const GIVE_UP_MS: Record<Kind, number> = { notes: 2 * 60 * 1000, call: 6 * 60 * 1000 }; // a long call takes the AI minutes
+const GIVE_UP_MS: Record<Kind, number> = { notes: 2 * 60 * 1000, call: 6 * 60 * 1000, note: 6 * 60 * 1000 }; // a long call takes the AI minutes
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Adds text to a box's text, on a new line when it has some. */
