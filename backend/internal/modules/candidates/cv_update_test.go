@@ -71,3 +71,30 @@ func TestTheSameHistoryAgainIsNoChange(t *testing.T) {
 	_, changed = historyChange(History{Work: []Job{{Title: s("Finance Manager"), Current: true}}}, stored)
 	assert.True(t, changed)
 }
+
+// A CV fills the first email and phone when empty, never the alternates: its
+// number written another way, or one that is not a number, is not a second one.
+func TestACVNeverFillsTheAlternates(t *testing.T) {
+	before := Profile{FirstName: "Siti", Phone: s("+60123456789")}
+	for _, phone := range []string{"012-345 6789", "12345", "+60 19 888 7777"} {
+		after, _ := UpdateFrom(before, History{}, FromCV{Profile: Profile{Phone: s(phone), Email: s("siti@example.com")}})
+		assert.Nil(t, after.AltPhone, phone)
+		assert.Equal(t, "+60123456789", *after.Phone, phone)
+	}
+	after, _ := UpdateFrom(Profile{FirstName: "Siti"}, History{}, FromCV{Profile: Profile{Phone: s("012-345 6789")}})
+	assert.Equal(t, "012-345 6789", *after.Phone, "an empty phone is filled")
+	assert.Nil(t, after.AltPhone)
+}
+
+// Leaving out what the rules refuse always ends, even when putting a field
+// back cannot answer the rule.
+func TestKeepingWhatTheRulesAllowEnds(t *testing.T) {
+	stuck := Profile{FirstName: "Siti", Phone: s("+60123456789"), AltPhone: s("+60123456789")}
+	_, err := keepAllowed(stuck, stuck, "MY")
+	assert.Error(t, err)
+	got, err := keepAllowed(Profile{FirstName: "Siti", Phone: s("012-345 6789"), AltPhone: s("+60123456789")},
+		Profile{FirstName: "Siti", AltPhone: s("+60123456789")}, "MY")
+	assert.NoError(t, err)
+	assert.Nil(t, got.Phone, "their alternate number is not their phone too")
+	assert.Equal(t, "+60123456789", *got.AltPhone)
+}

@@ -170,35 +170,54 @@ func TestACVWithTheirAlternateEmailAndPhoneGoesToThem(t *testing.T) {
 func TestTheirNewestCVWithTheirAlternatesStillUpdatesThem(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
+	token := testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token
+	lim := a.createCandidate(token, map[string]any{"firstName": "Lim", "lastName": "Wei Jie", "altEmail": "weijie.home@example.com", "altPhone": "+60 19 888 7777"})
+	c := readOnTheirPage(t, a, token, lim.Id, "weijie.home@example.com", "+60 19 888 7777")
+	assert.Equal(t, "Senior Analyst", c.CurrentTitle.MustGet(), "the profile is brought up to date")
+	assert.True(t, c.Email.IsNull(), "their alternate email is not their email too")
+	assert.True(t, c.Phone.IsNull(), "nor their alternate phone their phone")
+	assert.Equal(t, "weijie.home@example.com", string(c.AltEmail.MustGet()))
+	assert.Equal(t, "+60198887777", c.AltPhone.MustGet())
+}
+
+// Their own number written another way on the CV (012-...) is not taken as a
+// second number, and the profile is still brought up to date.
+func TestTheirNumberWrittenAnotherWayOnTheirCVIsNotASecondOne(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	token := testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token
+	lim := a.createCandidate(token, map[string]any{"firstName": "Lim", "lastName": "Wei Jie", "phone": "+60 12 345 6789"})
+	c := readOnTheirPage(t, a, token, lim.Id, "weijie@example.com", "012-345 6789")
+	assert.Equal(t, "Senior Analyst", c.CurrentTitle.MustGet(), "the profile is brought up to date")
+	assert.Equal(t, "+60123456789", c.Phone.MustGet())
+	assert.True(t, c.AltPhone.IsNull(), "the same number is not a second one")
+	assert.Equal(t, "weijie@example.com", string(c.Email.MustGet()), "an empty email is filled")
+}
+
+// readOnTheirPage adds a CV with this email and phone and a current job
+// (Senior Analyst) on the candidate's page, reads it, and returns them after.
+func readOnTheirPage(t *testing.T, a *testApp, token, candidateID, email, phone string) api.Candidate {
+	t.Helper()
 	ctx := context.Background()
 	conn, err := pgx.Connect(ctx, testutil.Current.AIURL)
 	require.NoError(t, err)
 	defer func() { _ = conn.Close(ctx) }()
-	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
-	token := tenant.Users[api.RoleRecruiter].Token
-	lim := a.createCandidate(token, map[string]any{"firstName": "Lim", "lastName": "Wei Jie", "altEmail": "weijie.home@example.com", "altPhone": "+60 19 888 7777"})
-	res := a.upload("/v1/candidates/"+lim.Id+"/documents", token, "original", "cv.pdf", pdfWith("Lim Wei Jie"))
+	res := a.upload("/v1/candidates/"+candidateID+"/documents", token, "original", "cv.pdf", pdfWith(candidateID))
 	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
 	var doc api.Document
 	res.JSON(&doc)
-
-	text, profile := cvOf("Lim Wei Jie", "weijie.home@example.com", "linkedin.com/in/limweijie")
-	text += "\n+60 19 888 7777\nSenior Analyst | Maju Berhad"
-	profile.Phone = sourced("+60 19 888 7777", "+60 19 888 7777")
+	text, profile := cvOf("Lim Wei Jie", email, "linkedin.com/in/limweijie")
+	text += "\n" + phone + "\nSenior Analyst | Maju Berhad"
+	profile.Phone = sourced(phone, phone)
 	profile.Experience = []api.ParsedJob{{Title: sourced("Senior Analyst", "Senior Analyst"), Company: sourced("Maju Berhad", "Maju Berhad"),
 		Current: true, StartDate: nullable.NewNullableWithValue("2022")}}
 	answerAIJob(t, a, conn, claimAIJobFor(t, conn, doc.Id), api.JobKindDocumentTextExtracted, extractedText(doc.Id, text))
 	answerAIJob(t, a, conn, claimAIJobFor(t, conn, doc.Id), api.JobKindDocumentCvParsed, api.DocumentCvParsedJob{
 		DocumentId: doc.Id, Profile: nullable.NewNullableWithValue(*profile), ErrorMessage: nullable.NewNullNullable[string](),
 	})
-
 	var c api.Candidate
-	a.request(http.MethodGet, "/v1/candidates/"+lim.Id, token, nil).JSON(&c)
-	assert.Equal(t, "Senior Analyst", c.CurrentTitle.MustGet(), "the profile is brought up to date")
-	assert.True(t, c.Email.IsNull(), "their alternate email is not their email too")
-	assert.True(t, c.Phone.IsNull(), "nor their alternate phone their phone")
-	assert.Equal(t, "weijie.home@example.com", string(c.AltEmail.MustGet()))
-	assert.Equal(t, "+60198887777", c.AltPhone.MustGet())
+	a.request(http.MethodGet, "/v1/candidates/"+candidateID, token, nil).JSON(&c)
+	return c
 }
 
 // One candidate per email holds when two saves come at once (the unique index
