@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { maskNumbers, unmask } from "../aiEmail/mask";
+import { AI_WAIT_MS } from "../aiEmail/AiEmailHelp";
+import { maskNumbers, maskText, unmask } from "../aiEmail/mask";
+import { spacedAt } from "../clientEmail/richText";
 import { hasSignature, markSpoken, nothingWritten, putTidied, sentences, unmarkSpoken } from "./spokenEmail";
+import { TIDY_WAIT_MS } from "./useSpokenEmail";
 
 describe("an email said aloud", () => {
   it("is sent one sentence a line, so a line taken out keeps the rest", () => {
@@ -43,5 +46,61 @@ describe("an email said aloud", () => {
     const held = new Map([["⟦1⟧", "x"]]);
     expect(maskNumbers("⟦1⟧ at 3pm, 2 CVs, allowance 600, 1.5 months", held)).toBe("⟦1⟧ at ⟦2⟧pm, ⟦3⟧ CVs, allowance ⟦4⟧, ⟦5⟧ months");
     expect([...held.values()]).toEqual(["x", "3", "2", "600", "1.5"]);
+  });
+
+  it("keeps amounts said in words from the AI, in English, Malay and Chinese, small counts kept to read", () => {
+    const held = new Map<string, string>();
+    expect(maskNumbers("allowance six hundred, basic lapan ribu, bonus 八千五, two months notice", held))
+      .toBe("allowance ⟦1⟧, basic ⟦2⟧, bonus ⟦3⟧, two months notice");
+    expect([...held.values()]).toEqual(["six hundred", "lapan ribu", "八千五"]);
+  });
+
+  it("keeps a number right after a comma or full stop from the AI", () => {
+    const held = new Map<string, string>();
+    expect(maskNumbers("the allowance is,600 and .5", held)).toBe("the allowance is,⟦1⟧ and .⟦2⟧");
+  });
+
+  it("holds a name said aloud in any case: the speech reader writes it as it likes", () => {
+    const names = { them: "Nurul Huda", others: ["Siti Aisyah"] };
+    expect(maskText("uh hi nurul, siti is great", new Map(), names, { spoken: true })).toBe("uh hi ⟦NAME⟧, ⟦1⟧ is great");
+    expect(maskText("we will meet", new Map(), { them: "Will Tan" })).toBe("we will meet"); // typed: "will" is a word
+  });
+
+  it("puts a whole email below a banner it was said after, the banner kept", () => {
+    const html = `<p><img data-banner-id="ebn_1"><br>${markSpoken("hi", "s7")}</p>`;
+    expect(putTidied(html, "s7", "<p>Hi Nurul,</p>", true)).toBe('<p><img data-banner-id="ebn_1"><br></p><p>Hi Nurul,</p>');
+  });
+
+  it("puts a whole email above the quoted email when it was said below it", () => {
+    const html = `<p>hello</p><hr><blockquote>Their email</blockquote><p>${markSpoken("hi", "s8")}</p>`;
+    expect(nothingWritten("<p></p><hr><blockquote>Their email</blockquote>")).toBe(true);
+    expect(putTidied(html, "s8", "<p>Hi Nurul,</p>", true)).toBe("<p>hello</p><p>Hi Nurul,</p><hr><blockquote>Their email</blockquote>");
+  });
+
+  it("is put in a space apart from the words at the cursor, none at a paragraph's start", () => {
+    const editor = document.createElement("div");
+    editor.innerHTML = "<p>Thanks for the call.</p><p></p>";
+    document.body.append(editor);
+    const at = (node: Node, offset: number) => {
+      const r = document.createRange();
+      r.setStart(node, offset);
+      r.collapse(true);
+      window.getSelection()?.removeAllRanges();
+      window.getSelection()?.addRange(r);
+    };
+    const text = editor.firstChild?.firstChild as Text;
+    at(text, text.length);
+    expect(spacedAt(editor, "also")).toBe(" also");
+    at(text, 6); // "Thanks| for"
+    expect(spacedAt(editor, "so much")).toBe(" so much");
+    at(text, 0);
+    expect(spacedAt(editor, "Hi")).toBe("Hi ");
+    at(editor.lastChild as Node, 0);
+    expect(spacedAt(editor, "Hi")).toBe("Hi");
+    editor.remove();
+  });
+
+  it("waits as long for the AI as the AI email help does", () => {
+    expect(TIDY_WAIT_MS).toBe(AI_WAIT_MS);
   });
 });

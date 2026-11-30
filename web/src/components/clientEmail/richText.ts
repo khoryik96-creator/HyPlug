@@ -68,6 +68,32 @@ export function insertHtml(editor: HTMLElement, html: string): void {
   }
 }
 
+/**
+ * Words to put in at the cursor, a space apart from the words either side of
+ * it in the same paragraph ("call." + "Also" reads "call. Also"); none at a
+ * paragraph's edge or beside a space.
+ */
+export function spacedAt(editor: HTMLElement, html: string): string {
+  const sel = window.getSelection();
+  const at = sel && sel.rangeCount > 0 ? sel.getRangeAt(0) : null;
+  let before = "";
+  let after = "";
+  let block: Node | null = at && editor.contains(at.commonAncestorContainer) ? at.startContainer : null;
+  // Its paragraph; between paragraphs (or no cursor: at the end, after them), no space is needed.
+  while (block && block !== editor && block.parentNode !== editor && !(block instanceof HTMLElement && /^(P|DIV|LI|BLOCKQUOTE|H\d)$/.test(block.tagName))) block = block.parentNode;
+  if (at && block && block !== editor) {
+    const head = document.createRange();
+    head.selectNodeContents(block);
+    head.setEnd(at.startContainer, at.startOffset);
+    const tail = document.createRange();
+    tail.selectNodeContents(block);
+    tail.setStart(at.endContainer, at.endOffset);
+    before = head.toString().slice(-1);
+    after = tail.toString().slice(0, 1);
+  }
+  return `${before && !/[\s(\u00a0]/.test(before) ? " " : ""}${html}${after && !/[\s.,!?;:)\u00a0]/.test(after) ? " " : ""}`;
+}
+
 /** Point font size 7 (what the fontSize command makes) at a size in points. */
 export function setFontSize(editor: HTMLElement, pt: string): void {
   if (!exec("fontSize", "7")) return;

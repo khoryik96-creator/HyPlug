@@ -55,10 +55,13 @@ describe("emailing the client", () => {
 
   it("has the mic beside the message for those who may dictate", () => {
     vi.stubGlobal("MediaRecorder", Object.assign(vi.fn(), { isTypeSupported: () => true }));
+    const devices = Object.getOwnPropertyDescriptor(navigator, "mediaDevices"); // put back after: later tests have none
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: vi.fn() } });
     const { panel } = setup([...ALL, "dictations:create"]);
     expect(within(panel).getByRole("button", { name: "Speak the message" })).toBeTruthy();
     vi.unstubAllGlobals();
+    if (devices) Object.defineProperty(navigator, "mediaDevices", devices);
+    else Reflect.deleteProperty(navigator, "mediaDevices");
   });
 
   it("uses a template, inserts fields, and sends with cc, bcc and the attachments", async () => {

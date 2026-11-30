@@ -10924,9 +10924,9 @@ components:
     AssistantEmailStyle:
       type: string
       description: >
-        How to improve a draft. spoken = the draft was said aloud (speech to text): written as a whole email, greeting to sign-off, with a subject; spoken_part = a passage said aloud for an email already being written: that passage only, no greeting or sign-off.
+        How to improve a draft. spoken = the draft was said aloud (speech to text): written as a whole email, greeting to sign-off, with a subject; spoken_signed = the same for an email that already ends with the sender's signature (no sign-off added); spoken_part = a passage said aloud for an email already being written: that passage only, no greeting or sign-off.
 
-      enum: [grammar, rewrite, friendlier, formal, shorter, spoken, spoken_part]
+      enum: [grammar, rewrite, friendlier, formal, shorter, spoken, spoken_signed, spoken_part]
     AssistantEmailRecipient:
       type: string
       description: Who it is to.

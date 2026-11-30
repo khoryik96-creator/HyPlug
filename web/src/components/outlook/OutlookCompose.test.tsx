@@ -61,11 +61,14 @@ describe("HyPlug tools in the Outlook editor", () => {
 
   it("has the mic beside the message for those who may dictate", () => {
     vi.stubGlobal("MediaRecorder", Object.assign(vi.fn(), { isTypeSupported: () => true }));
+    const devices = Object.getOwnPropertyDescriptor(navigator, "mediaDevices"); // put back after: later tests have none
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: vi.fn() } });
     serve();
     renderWithClient(<OutlookDraftEditor id={null} onClose={vi.fn()} permissions={["candidates:read", "dictations:create"]} />);
     expect(screen.getByRole("button", { name: "Speak the message" })).toBeTruthy();
     vi.unstubAllGlobals();
+    if (devices) Object.defineProperty(navigator, "mediaDevices", devices);
+    else Reflect.deleteProperty(navigator, "mediaDevices");
   });
 
   it("uses a template with the candidate's details, salary included, and saves what was written as a template", async () => {

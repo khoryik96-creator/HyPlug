@@ -111,7 +111,7 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
   const packages = useCandidatePackages(about.candidateId ? [{ candidateId: about.candidateId, name: "This candidate" }] : []);
   /** Puts new content in the message (a template, the signature), and shows it. */
   const replaceMessage = (html: string) => { setForm((f) => ({ ...f, html })); setEditorReset((n) => n + 1); };
-  const spoken = useSpokenEmail({ recipient: candidate || about.candidateId ? "candidate" : "client", names: { them: candidate?.name }, html: form.html, // said aloud, then tidied
+  const spoken = useSpokenEmail({ recipient: candidate || about.candidateId ? "candidate" : "client", names: { them: candidate?.name ?? tools.values?.["[Full name]"] }, html: form.html, // said aloud, then tidied
     subject: form.subject, insert: packages.insertLoose, replace: replaceMessage, setSubject: (s) => { setForm((f) => ({ ...f, subject: s })); }, canSpeak: permissions.includes("dictations:create") });
   // A message just started gets the signature, once (when it has loaded), as Outlook adds it.
   const [signed, setSigned] = useState(!fresh);

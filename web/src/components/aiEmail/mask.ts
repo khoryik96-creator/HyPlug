@@ -38,8 +38,12 @@ function holdBack(held: Held, raw: string): string {
   return key;
 }
 
-/** Plain text with the private parts held back as placeholders. */
-export function maskText(text: string, held: Held, names: Names = {}): string {
+/**
+ * Plain text with the private parts held back as placeholders. Said aloud
+ * (spoken), a name's words are held in any case: the speech reader may write
+ * "nurul" for Nurul.
+ */
+export function maskText(text: string, held: Held, names: Names = {}, { spoken = false } = {}): string {
   let out = text;
   const hold = (raw: string) => holdBack(held, raw);
   for (const re of PATTERNS) out = out.replace(re, (m) => hold(m));
@@ -62,18 +66,38 @@ export function maskText(text: string, held: Held, names: Names = {}): string {
   const first = names.them?.trim().split(/\s+/)[0];
   for (const [name] of people) {
     for (const word of name.split(/\s+/).filter((w) => w.length > 1)) {
-      swap(word, "i", (m) => (m === first ? "⟦NAME⟧" : m[0] === m[0]?.toLowerCase() ? m : hold(m)));
+      swap(word, "i", (m) => (m === first || (spoken && m.toLowerCase() === first?.toLowerCase()) ? "⟦NAME⟧"
+        : !spoken && m[0] === m[0]?.toLowerCase() ? m : hold(m)));
     }
   }
   return out;
 }
 
+// An amount said in words, as the call notes' sort hides it (the server's
+// dictations module): a run of English or Malay number words with a hundred,
+// thousand, million (or k, grand) in it, a range or a decimal included; or
+// Chinese with 百, 千, 万 or 亿. Small ones ("two months") stay, to read.
+const JOINER = String.raw`\s+(?:and|to|or|dan|hingga|sampai|atau|ke)\s+|\s*-\s*|\s+`;
+const NUMBER_WORD = "seventeen|thirteen|fourteen|eighteen|nineteen|fifteen|sixteen|thousand|hundred|million|billion|" +
+  "seventy|twenty|thirty|eleven|twelve|eighty|ninety|forty|fifty|sixty|three|seven|eight|grand|" +
+  String.raw`quarter|a\s+half|half|point|zero|four|five|nine|one|two|six|ten|k|` +
+  "perpuluhan|sembilan|setengah|sepuluh|sebelas|seratus|seribu|sejuta|kosong|empat|tujuh|lapan|belas|puluh|koma|" +
+  "ratus|ribu|juta|satu|tiga|enam|lima|dua";
+const WORDS = new RegExp(String.raw`\b(?:${NUMBER_WORD})(?:(?:${JOINER})(?:${NUMBER_WORD}))*\b`, "gi");
+const CHINESE = /[零〇一二两三四五六七八九十点半]*[一二两三四五六七八九十][零〇一二两三四五六七八九十点半]*[百千万萬亿億][零〇一二两三四五六七八九十百千万萬亿億点半]*/g;
+const SCALE = /\b(?:hundred|thousand|million|billion|grand|k|ratus|seratus|ribu|seribu|juta|sejuta)\b|[百千万萬亿億]/i;
+
 /**
- * Every number still in a masked text held back as well: what was said aloud
- * may name pay as a plain number ("an allowance of 600"). Placeholders stay.
+ * Every number still in a masked text held back as well, in figures or words:
+ * what was said aloud may name pay plainly ("an allowance of 600", "lapan
+ * ribu", "八千五"). Placeholders stay as they are.
  */
 export function maskNumbers(text: string, held: Held): string {
-  return text.replace(/(?<![⟦\d.,])\d(?:[\d,.:]*\d)?(?![\d]*⟧)/g, (m) => holdBack(held, m));
+  return text
+    .replace(WORDS, (m) => (SCALE.test(m) ? holdBack(held, m) : m))
+    .replace(CHINESE, (m) => holdBack(held, m))
+    // Not inside a placeholder or a number already held ("⟦12⟧"); after a comma or full stop, yes ("is,600").
+    .replace(/(?<![⟦\d])(?<!\d[.,])\d(?:[\d,.:]*\d)?(?!\d*⟧)/g, (m) => holdBack(held, m));
 }
 
 /** The editor's HTML as plain text (paragraphs apart), private parts held back. */

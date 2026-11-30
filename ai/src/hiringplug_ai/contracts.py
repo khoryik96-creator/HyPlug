@@ -863,6 +863,7 @@ class AssistantEmailStyle(StrEnum):
     formal = "formal"
     shorter = "shorter"
     spoken = "spoken"
+    spoken_signed = "spoken_signed"
     spoken_part = "spoken_part"
 
 

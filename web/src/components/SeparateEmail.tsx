@@ -35,10 +35,10 @@ export function SeparateEmail({ people: chosen, onClose }: { people: Person[]; o
   const subjectField = useRef<HTMLInputElement>(null);
   const [html, setHtml] = useState("");
   const [reset, setReset] = useState(0);
-  const [inserting, setInserting] = useState<{ id: number; html: string } | undefined>();
+  const [inserting, setInserting] = useState<{ id: number; html: string; spaced?: boolean } | undefined>();
   const spoken = useSpokenEmail({
     recipient: people.some((p) => p.candidateId) ? "candidate" : "client", names: { others: people.map((p) => p.name), greet: "[First name]" }, html, subject,
-    insert: (h) => { setInserting((v) => ({ id: (v?.id ?? 0) + 1, html: h })); },
+    insert: (h, spaced) => { setInserting((v) => ({ id: (v?.id ?? 0) + 1, html: h, ...(spaced ? { spaced } : {}) })); },
     replace: (h) => { setHtml(h); setReset((n) => n + 1); }, setSubject,
   });
   const [uploads, setUploads] = useState<Schemas["EmailAttachment"][]>([]);

@@ -12,12 +12,13 @@ import { api, type Schemas, unwrap } from "../../api/client";
 import { assistantKey } from "../../api/keys";
 import { CheckIcon } from "../ActionIcons";
 import { maskNumbers, maskText, type Held, type Names, unmask, unmaskSubject } from "../aiEmail/mask";
-import { editorText, escapeHtml } from "../clientEmail/richText";
+import { AI_WAIT_MS } from "../aiEmail/AiEmailHelp";
+import { escapeHtml } from "../clientEmail/richText";
 import { DictateButton } from "./Dictate";
 import { hasSignature, hasSpoken, markSpoken, nothingWritten, putTidied, sentences, unmarkSpoken } from "./spokenEmail";
 
-/** How long to wait for the tidied email before keeping the words as said. */
-export const TIDY_WAIT_MS = 90 * 1000;
+/** How long to wait for the tidied email before keeping the words as said: as long as the AI email help waits. */
+export const TIDY_WAIT_MS = AI_WAIT_MS;
 const ASK_EVERY_MS = 1500;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -36,8 +37,8 @@ export interface SpokenEmailOptions {
   subject: string;
   /** About a candidate's application: the AI is told the job and client. */
   applicationId?: string;
-  /** Puts HTML in the message where the cursor is. */
-  insert: (html: string) => void;
+  /** Puts HTML in the message where the cursor is (spaced: a space apart from the words either side). */
+  insert: (html: string, spaced?: boolean) => void;
   /** Replaces the whole message (the editor shows it anew). */
   replace: (html: string) => void;
   /** Sets the subject (a whole email said aloud gets one when there is none). */
@@ -49,6 +50,13 @@ export interface SpokenEmailOptions {
 }
 
 let lastId = 0;
+
+/** HTML as the browser writes it, to tell whether it changed. */
+function sameHtml(html: string): string {
+  const div = document.createElement("div");
+  div.innerHTML = html;
+  return div.innerHTML;
+}
 
 /** Who is signed in, as far as it is known (a page may not have asked yet). */
 type Who = { permissions?: unknown; user?: { name?: string } } | undefined;
@@ -83,16 +91,17 @@ export function useSpokenEmail(o: SpokenEmailOptions): { mic: ReactNode; bar: Re
 
   const tidy = async (text: string, id: string, whole: boolean) => {
     const opts = latest.current;
-    const names: Names = { ...opts.names, me: opts.names.me ?? who?.user?.name };
-    const held: Held = new Map();
-    const mask = (s: string) => maskNumbers(maskText(s, held, names), held);
-    const body: Schemas["AssistantEmailRequest"] = {
-      mode: "improve", style: whole ? "spoken" : "spoken_part", recipient: opts.recipient, draft: mask(sentences(text)),
-    };
-    if (opts.subject.trim()) body.subject = mask(opts.subject);
-    if (whole && hasSignature(opts.html)) body.instruction = "The email already ends with the sender's signature: end it without a sign-off or name.";
-    if (opts.applicationId) body.applicationId = opts.applicationId;
     try {
+      // The sender's name is held back too: nothing goes before it is known (or cannot be).
+      const signedIn = (me.data ?? (me.isError ? undefined : (await me.refetch()).data)) as Who;
+      if (current.current !== id) return;
+      const names: Names = { ...opts.names, me: opts.names.me ?? signedIn?.user?.name };
+      const held: Held = new Map();
+      const mask = (s: string) => maskNumbers(maskText(s, held, names, { spoken: true }), held);
+      const style = !whole ? "spoken_part" : hasSignature(opts.html) ? "spoken_signed" : "spoken";
+      const body: Schemas["AssistantEmailRequest"] = { mode: "improve", style, recipient: opts.recipient, draft: mask(sentences(text)) };
+      if (opts.subject.trim()) body.subject = mask(opts.subject);
+      if (opts.applicationId) body.applicationId = opts.applicationId;
       const started = unwrap(await api.POST("/v1/assistant/email-drafts", { body }));
       const until = Date.now() + TIDY_WAIT_MS;
       for (;;) {
@@ -127,18 +136,18 @@ export function useSpokenEmail(o: SpokenEmailOptions): { mic: ReactNode; bar: Re
   const onText = (text: string) => {
     if (!text.trim()) return;
     const tidyIt = !!ai.data?.enabled && current.current === null; // one at a time: more words while tidying go in as said
-    if (!tidyIt) { o.insert(escapeHtml(text.trim())); return; }
+    if (!tidyIt) { o.insert(escapeHtml(text.trim()), true); return; }
     lastId += 1;
     const id = `s${String(lastId)}`;
     const whole = nothingWritten(o.html);
     current.current = id;
-    o.insert(markSpoken(text, id));
+    o.insert(markSpoken(text, id), true);
     setStep({ kind: "tidying", id });
     void tidy(text, id, whole);
   };
 
-  // The tidied email is kept once it is changed (Undo would lose the change).
-  const shown = step?.kind === "tidied" && editorText(o.html) !== editorText(step.tidied) ? null : step;
+  // The tidied email is kept once it is changed, its words or its look (Undo would lose the change).
+  const shown = step?.kind === "tidied" && sameHtml(o.html) !== sameHtml(step.tidied) ? null : step;
 
   const bar = !shown ? null : shown.kind === "tidying" ? (
     <p className="spoken-bar" role="status">

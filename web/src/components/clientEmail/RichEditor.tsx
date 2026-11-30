@@ -8,7 +8,7 @@ import {
   AlignCenterIcon, AlignLeftIcon, AlignRightIcon, ClearFormatIcon, IndentIcon, LinkIcon, MoreIcon, NumberedListIcon, OutdentIcon, StepsIcon,
   StrikeIcon,
 } from "../ActionIcons";
-import { exec, fillTypedFields, insertHtml, insertValue, plainToHtml, restoreRange, saveRange, setFontSize, showBanners } from "./richText";
+import { exec, fillTypedFields, insertHtml, insertValue, plainToHtml, restoreRange, saveRange, setFontSize, showBanners, spacedAt } from "./richText";
 
 const NONE: Record<string, string> = {};
 const NO_FIELDS: Schemas["EmailField"][] = [];
@@ -43,7 +43,7 @@ type Props = {
    */
   withheld?: readonly string[];
   /** Something to put in where the cursor was (a booking link); a new id puts it in. */
-  inserting?: { id: number; html: string; managed?: boolean; removeIds?:string[];order?:string[] } | undefined;
+  inserting?: { id: number; html: string; managed?: boolean; removeIds?:string[];order?:string[]; spaced?: boolean } | undefined;
   /**
    * A field picked while the cursor was last outside the message (in the
    * subject): put it there and say true; false puts it in the message.
@@ -120,10 +120,15 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
     exec(command, value);
     changed();
   };
-  const insert = (fragment: string) => {
+  const insert = (fragment: string, spaced = false) => {
     if (!box.current) return;
-    back();
-    insertHtml(box.current, fragment);
+    // No cursor yet: above the signature and the email quoted below it (a reply's), else where the cursor was (or at the end).
+    const below = cursor.current ? null : [...box.current.children].find((n) => n.matches("[data-signature], hr, blockquote") || n.querySelector(":scope > hr"));
+    if (below) below.insertAdjacentHTML("beforebegin", /^\s*<(?:p|div|ul|ol|table|h\d|blockquote)\b/i.test(fragment) ? fragment : `<p>${fragment}</p>`);
+    else {
+      back();
+      insertHtml(box.current, spaced ? spacedAt(box.current, fragment) : fragment);
+    }
     showBanners(box.current, bannerUrls);
     changed();
   };
@@ -158,7 +163,7 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
       else box.current.insertAdjacentHTML("beforeend", inserting.html);
       cursor.current=null;changed();return;
     }
-    insert(inserting.html);
+    insert(inserting.html, inserting.spaced);
     // Once per request, not when insert is made again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inserting?.id]);

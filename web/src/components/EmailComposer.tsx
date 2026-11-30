@@ -100,7 +100,7 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
   };
   // Said aloud: in at the cursor, then tidied by the AI (Undo puts it back as said).
   const spoken = useSpokenEmail({
-    recipient: contactId ? "client" : "candidate", names: { them: values?.["[Full name]"] }, html, subject: form.subject,
+    recipient: contactId ? "client" : "candidate", names: { them: values?.["[Full name]"], others: packages.people.map((p) => p.name) }, html, subject: form.subject,
     applicationId: about || undefined, insert: packages.insertLoose, canSpeak: permissions.includes("dictations:create"),
     replace: (h) => { setHtml(h); setReset((n) => n + 1); }, setSubject: (s) => { setForm((f) => ({ ...f, subject: s })); },
   });

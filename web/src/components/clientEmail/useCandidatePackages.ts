@@ -2,7 +2,8 @@ import { useState } from "react";
 import type { Schemas } from "../../api/client";
 import type { Shortlisted } from "./Shortlist";
 
-export type Insertion = { id: number; html: string; managed?: boolean; removeIds?:string[]; order?:string[] };
+/** spaced: words, a space apart from those either side of the cursor (dictated). */
+export type Insertion = { id: number; html: string; managed?: boolean; removeIds?:string[]; order?:string[]; spaced?: boolean };
 export const hasCandidateDetails = (html: string) => html.includes('data-candidate-summary="true"');
 
 /** Own one replaceable candidate section while preserving the rest of the writer's message. */
@@ -27,6 +28,6 @@ export function useCandidatePackages(initial: Shortlisted[] = []) {
  const references=(html:string):Schemas["EmailCandidate"][]=>people.map((p)=>({candidateId:p.candidateId,...(p.applicationId?{applicationId:p.applicationId}:{}),...(hasCandidateDetails(html)?{
   ...(p.candidateVersion!==undefined?{candidateVersion:p.candidateVersion}:{}),...(p.compensationVersion!==undefined?{compensationVersion:p.compensationVersion}:{})
  }: {})}));
- const insertLoose=(html:string)=>{setInserting((v)=>({id:(v?.id ?? 0)+1,html}));};
+ const insertLoose=(html:string,spaced=false)=>{setInserting((v)=>({id:(v?.id ?? 0)+1,html,...(spaced?{spaced}:{})}));};
  return {people,change,insert,clear,inserting,notice,references,insertLoose};
 }

@@ -25,27 +25,33 @@ const SAID = "Hi Nurul, thanks for the call today. The allowance is 600, call me
 
 /** The server: the speech read as SAID; the AI on (or off), writing `tidied` (or failing). */
 const TIDIED = "Hi ⟦NAME⟧,\n\nThank you for the call today. The allowance is ⟦2⟧.\n\nBest regards,\n⟦ME⟧";
-function server({ aiOn = true, tidied = TIDIED, failed = false }: { aiOn?: boolean; tidied?: string | null; failed?: boolean } = {}) {
+function server({ aiOn = true, tidied = TIDIED, failed = false, said = SAID, meAfter = 0 }: {
+  aiOn?: boolean; tidied?: string | null; failed?: boolean; said?: string;
+  /** How long the server takes to say who is signed in. */
+  meAfter?: number;
+} = {}) {
   vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ id: "dic_1", status: "reading" }), { status: 202 }));
-  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
-    path === "/v1/me" ? testMe(["dictations:create", "assistant:use"])
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => (path === "/v1/me"
+    ? new Promise((r) => { setTimeout(() => { r(ok(testMe(["dictations:create", "assistant:use"]))); }, meAfter); })
+    : Promise.resolve(ok(
+      path === "/v1/assistant" ? { enabled: aiOn, used: 0, limit: 100 }
       : path === "/v1/assistant" ? { enabled: aiOn, used: 0, limit: 100 }
         : path === "/v1/assistant/email-drafts/{draftId}"
           ? { id: "aem_1", status: failed ? "failed" : "done", subject: failed || !tidied ? null : "Today's call", body: failed ? null : tidied,
             error: failed ? "the provider timed out" : null, createdAt: "" }
-          : { id: "dic_1", status: "done", text: SAID },
-  ))) as never);
+          : { id: "dic_1", status: "done", text: said },
+    )))) as never);
   return vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "aem_1", status: "queued", subject: null, body: null, error: null, createdAt: "" }));
 }
 
-function Email({ start = "" }: { start?: string }) {
+function Email({ start = "", me = "Ahmad Ali" }: { start?: string; me?: string }) {
   const [html, setHtml] = useState(start);
   const [reset, setReset] = useState(0);
   const [subject, setSubject] = useState("");
-  const [inserting, setInserting] = useState<{ id: number; html: string } | undefined>();
+  const [inserting, setInserting] = useState<{ id: number; html: string; spaced?: boolean } | undefined>();
   const spoken = useSpokenEmail({
-    recipient: "candidate", names: { them: "Nurul Huda", me: "Ahmad Ali" }, html, subject, canSpeak: true,
-    insert: (h) => { setInserting((v) => ({ id: (v?.id ?? 0) + 1, html: h })); },
+    recipient: "candidate", names: { them: "Nurul Huda", ...(me ? { me } : {}) }, html, subject, canSpeak: true,
+    insert: (h, spaced) => { setInserting((v) => ({ id: (v?.id ?? 0) + 1, html: h, ...(spaced ? { spaced } : {}) })); },
     replace: (h) => { setHtml(h); setReset((n) => n + 1); }, setSubject,
   });
   return (
@@ -146,5 +152,43 @@ describe("speaking an email", () => {
     expect((await screen.findByRole("alert", {}, { timeout: 8000 })).textContent).toContain("The AI could not tidy it (the provider timed out): kept as you said it.");
     expect(message()).toBe(SAID);
     expect(shown()).not.toContain("data-spoken");
+  });
+
+  it("writes a whole email without a sign-off when the message has a signature, above it", async () => {
+    const post = server({ tidied: "Hi ⟦NAME⟧,\n\nThank you for the call today." });
+    renderWithClient(<Email start='<p><br></p><div data-signature="">Ahmad Ali</div>' />);
+    await speak();
+    await waitFor(() => { expect(screen.getByText("Tidied by AI")).toBeTruthy(); }, { timeout: 8000 });
+    const { body } = (post.mock.calls[0] as unknown as [string, { body: Record<string, string> }])[1];
+    expect(body.style).toBe("spoken_signed");
+    expect(body.instruction).toBeUndefined(); // not told as "what the recruiter wants to say"
+    expect(shown()).toBe('<p><br></p><p>Hi Nurul,</p><p>Thank you for the call today.</p><div data-signature="">Ahmad Ali</div>');
+  });
+
+  it("puts the words above the signature when no place in the message was chosen (the AI off)", async () => {
+    server({ aiOn: false });
+    renderWithClient(<Email start='<div data-signature="">Ahmad Ali</div>' />);
+    await speak();
+    await waitFor(() => { expect(message()).toContain(SAID); }, { timeout: 8000 });
+    expect(shown()).toBe(`<p>${SAID}</p><div data-signature="">Ahmad Ali</div>`);
+  });
+
+  it("waits to know who is signed in before sending, so their name said is kept from the AI", async () => {
+    const post = server({ said: "This is Demo from Hyppies.", meAfter: 2500 });
+    renderWithClient(<Email me="" />);
+    await speak();
+    await waitFor(() => { expect(post).toHaveBeenCalled(); }, { timeout: 8000 });
+    expect((post.mock.calls[0] as unknown as [string, { body: { draft: string } }])[1].body.draft).toBe("This is ⟦ME⟧ from Hyppies.");
+  }, 12000);
+
+  it("no longer offers Undo once the tidied email's look is changed (Undo would lose it)", async () => {
+    server();
+    renderWithClient(<Email />);
+    await speak();
+    await waitFor(() => { expect(screen.getByText("Tidied by AI")).toBeTruthy(); }, { timeout: 8000 });
+    const editor = screen.getByRole("textbox", { name: "Message" });
+    editor.innerHTML = editor.innerHTML.replace("<p>Thank you", '<p style="text-align: center">Thank you'); // centred: the same words
+    fireEvent.input(editor);
+    await waitFor(() => { expect(screen.queryByText("Tidied by AI")).toBeNull(); });
   });
 });

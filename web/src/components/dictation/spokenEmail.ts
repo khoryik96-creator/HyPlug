@@ -17,11 +17,24 @@ function parse(html: string): HTMLElement {
   return div;
 }
 
-/** The message being written: without the signature or the email quoted below it (a reply). */
+/** Where the message being written ends: the signature, or the email quoted below it (a reply). */
+const boundary = (root: HTMLElement) =>
+  [...root.children].find((n) => n.matches("[data-signature], hr, blockquote") || n.querySelector(":scope > hr")) ?? null;
+
+/** The message being written: without the signature or the email quoted below it. */
 function ownPart(root: HTMLElement): HTMLElement {
-  const below = [...root.children].findIndex((n) => n.matches("[data-signature], hr, blockquote") || n.querySelector(":scope > hr"));
-  if (below >= 0) [...root.children].slice(below).forEach((n) => { n.remove(); });
+  const end = boundary(root);
+  if (end) [end, ...[...root.children].slice([...root.children].indexOf(end) + 1)].forEach((n) => { n.remove(); });
   return root;
+}
+
+/** Whether a block holds nothing but the words said (no other text, image or banner). */
+function onlyWords(block: HTMLElement, node: HTMLElement): boolean {
+  if (block === node) return true;
+  const rest = block.cloneNode(true) as HTMLElement;
+  rest.querySelector(`[${ATTR}="${CSS.escape(node.getAttribute(ATTR) ?? "")}"]`)?.remove();
+  rest.querySelectorAll("br").forEach((br) => { br.remove(); });
+  return !rest.textContent.trim() && rest.querySelector("*:not(p, div, span)") === null;
 }
 
 /** Whether the message says nothing yet (a signature and a quoted email aside): what is said is the whole email. */
@@ -55,13 +68,25 @@ export function putTidied(html: string, id: string, tidied: string, whole: boole
   const paragraphs = parse(tidied);
   let block: HTMLElement = node;
   while (block.parentElement && block.parentElement !== root) block = block.parentElement;
-  // A whole email takes its paragraph's place, unless that holds more (the
-  // cursor was in the signature): then it goes in before it, the rest kept.
-  if (whole && block.textContent.trim() === node.textContent.trim()) {
+  const end = boundary(root);
+  const below = end !== null && (block === end || (end.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+  // A whole email takes its paragraph's place, unless that holds more (a
+  // banner, the signature): then it goes in before it, the rest kept. Said
+  // into the signature or below it (the quoted email), it goes above them.
+  if (whole && !below && onlyWords(block, node)) {
     block.replaceWith(...paragraphs.childNodes);
   } else if (whole) {
+    // Said after the rest of its paragraph (a banner): the email goes below it; else above.
+    const after = document.createRange();
+    after.setStartAfter(node);
+    after.setEnd(block, block.childNodes.length);
+    const last = !after.toString().trim() && !after.cloneContents().querySelector("img");
+    const emptied = block !== node && onlyWords(block, node);
     node.remove();
-    block.before(...paragraphs.childNodes);
+    if (emptied) block.remove();
+    if (below) end.before(...paragraphs.childNodes);
+    else if (last) block.after(...paragraphs.childNodes);
+    else block.before(...paragraphs.childNodes);
   } else {
     const inline = [...paragraphs.children].map((p) => p.innerHTML).join("<br><br>");
     node.replaceWith(...parse(inline || tidied).childNodes);
