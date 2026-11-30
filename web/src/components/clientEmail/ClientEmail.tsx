@@ -19,6 +19,7 @@ import { ErrorMessage } from "../ErrorMessage";
 
 import { Attachments, type CvChoice } from "./Attachments";
 import { RichEditor } from "./RichEditor";
+import { useSpokenEmail } from "../dictation/useSpokenEmail";
 import { atCursor, fillTokens, plainToHtml, showBanners, valuesToTokens, withoutCaretMarks } from "./richText";
 import { SaveAsTemplate } from "./SaveAsTemplate";
 import { type Shortlisted, ShortlistPanel, useShortlist } from "./Shortlist";
@@ -85,6 +86,12 @@ export function ClientEmail({ candidateId = "", applicationId, shortlist, jobId,
   const inSubject = useRef(false);
   // A template's fields in the subject show the candidate's values (the message's are filled by the editor).
   const subject = values ? fillTokens(form.subject, fields, values) : form.subject;
+  const names = { them: values?.["[Client contact]"], others: [...people.map((p) => p.name), values?.["[Full name]"] ?? ""] };
+  const spoken = useSpokenEmail({
+    recipient: "client", names, html, subject: form.subject, applicationId, insert: packages.insertLoose,
+    replace: (h) => { setHtml(h); setReset((n) => n + 1); }, setSubject: (s) => { setForm((f) => ({ ...f, subject: s })); },
+    canSpeak: permissions.includes("dictations:create"),
+  });
   const useTemplate = () => {
     if (!selected) return;
     setForm((f) => ({ ...f, subject: selected.subject }));
@@ -183,8 +190,9 @@ export function ClientEmail({ candidateId = "", applicationId, shortlist, jobId,
       )}
       <AiEmailHelp recipient="client" subject={subject} html={html}
         onApply={(sub, h) => { if (sub) setForm((f) => ({ ...f, subject: sub })); setHtml(h); setReset((n) => n + 1); }}
-        names={{ them: values?.["[Client contact]"], others: [...people.map((p) => p.name), values?.["[Full name]"] ?? ""] }} />
-      <RichEditor compact invalid={!!(errors.body ?? errors.bodyHtml) || !!preview?.missing.length} html={html} resetKey={reset} onChange={setHtml} fields={fields} banners={banners}
+        names={names} />
+      <span className="message-label">Message{spoken.mic}</span>
+      <RichEditor compact readOnly={spoken.tidying} invalid={!!(errors.body ?? errors.bodyHtml) || !!preview?.missing.length} html={html} resetKey={reset} onChange={setHtml} fields={fields} banners={banners}
         bannerUrls={urls} onUploadBanner={canManage ? (f) => { uploadBanner.mutate(f); } : undefined}
         values={values} withheld={context.withheld} inserting={packages.inserting} onFocus={() => { inSubject.current = false; }}
         insertElsewhere={(f, value) => {
@@ -192,6 +200,7 @@ export function ClientEmail({ candidateId = "", applicationId, shortlist, jobId,
           setForm((cur) => ({ ...cur, subject: atCursor(subjectBox.current, subject, value ?? f.token) }));
           return true;
         }} />
+      {spoken.bar}
       <ErrorMessage error={uploadBanner.error} />
       {!permissions.includes("candidates.compensation:read") && <p className="muted small">Salary fields need a role that may see salaries.</p>}
 
@@ -200,7 +209,7 @@ export function ClientEmail({ candidateId = "", applicationId, shortlist, jobId,
       <div className="row">
         <button type="button" disabled={show.isPending} onClick={() => { show.mutate(); }}>Preview</button>
         <LocalLinkWarning html={html} />
-        <button type="button" className="primary" disabled={uploading || send.isPending || (multi && (list.loading || !!list.error))} onClick={() => { send.mutate(); }}>Send email</button>
+        <button type="button" className="primary" disabled={spoken.tidying || uploading || send.isPending || (multi && (list.loading || !!list.error))} onClick={() => { send.mutate(); }}>Send email</button>
       </div>
       <ErrorMessage error={show.error ?? send.error} />
       {send.error instanceof ApiError && send.error.code==="CONFLICT_STALE_VERSION" && <button type="button" className="link" onClick={()=>{packages.clear();void list.refresh();send.reset();}}>Refresh candidate details (your message is kept)</button>}

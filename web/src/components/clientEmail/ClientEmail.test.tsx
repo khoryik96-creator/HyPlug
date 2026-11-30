@@ -50,6 +50,15 @@ describe("emailing the client", () => {
     const { panel } = setup();
     await waitFor(() => { expect(within(panel).getByLabelText<HTMLInputElement>("To").value).toBe("hr@client.test"); });
     expect(await within(panel).findByText(/From: Demo \(Demo company\) · replies go to demo@example.com/)).toBeTruthy();
+    expect(within(panel).queryByRole("button", { name: "Speak the message" })).toBeNull(); // a role that may not dictate
+  });
+
+  it("has the mic beside the message for those who may dictate", () => {
+    vi.stubGlobal("MediaRecorder", Object.assign(vi.fn(), { isTypeSupported: () => true }));
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: vi.fn() } });
+    const { panel } = setup([...ALL, "dictations:create"]);
+    expect(within(panel).getByRole("button", { name: "Speak the message" })).toBeTruthy();
+    vi.unstubAllGlobals();
   });
 
   it("uses a template, inserts fields, and sends with cc, bcc and the attachments", async () => {

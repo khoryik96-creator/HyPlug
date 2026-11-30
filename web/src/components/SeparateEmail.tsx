@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { LocalLinkWarning } from "./LocalLinkWarning";
 import { AiEmailHelp } from "./aiEmail/AiEmailHelp";
+import { useSpokenEmail } from "./dictation/useSpokenEmail";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { candidateEmailsKey, contactEmailsKey, emailTemplatesKey } from "../api/keys";
@@ -34,6 +35,12 @@ export function SeparateEmail({ people: chosen, onClose }: { people: Person[]; o
   const subjectField = useRef<HTMLInputElement>(null);
   const [html, setHtml] = useState("");
   const [reset, setReset] = useState(0);
+  const [inserting, setInserting] = useState<{ id: number; html: string } | undefined>();
+  const spoken = useSpokenEmail({
+    recipient: people.some((p) => p.candidateId) ? "candidate" : "client", names: { others: people.map((p) => p.name) }, html, subject,
+    insert: (h) => { setInserting((v) => ({ id: (v?.id ?? 0) + 1, html: h })); },
+    replace: (h) => { setHtml(h); setReset((n) => n + 1); }, setSubject,
+  });
   const [uploads, setUploads] = useState<Schemas["EmailAttachment"][]>([]);
   const [as, setAs] = useState(idOf(chosen[0] ?? { name: "" }));
   const message = () => ({ subject, bodyHtml: withoutCaretMarks(html), timeZone: timeZone() });
@@ -105,7 +112,10 @@ export function SeparateEmail({ people: chosen, onClose }: { people: Person[]; o
       <label className="field">Subject<input ref={subjectField} required value={subject} onChange={(e) => { setSubject(e.target.value); }} /></label>
       <AiEmailHelp recipient={people.some((p) => p.candidateId) ? "candidate" : "client"} subject={subject} html={html} names={{ others: people.map((p) => p.name) }}
         onApply={(sub, h) => { if (sub) setSubject(sub); setHtml(h); setReset((n) => n + 1); }} />
-      <RichEditor compact html={html} resetKey={reset} onChange={setHtml} fields={templates.data?.fields ?? []} banners={banners} bannerUrls={urls} />
+      <span className="message-label">Message{spoken.mic}</span>
+      <RichEditor compact readOnly={spoken.tidying} html={html} resetKey={reset} onChange={setHtml} fields={templates.data?.fields ?? []} banners={banners}
+        bannerUrls={urls} inserting={inserting} />
+      {spoken.bar}
       <Attachments candidateId="" canSeeCvs={false} cvs={[]} onCvs={() => undefined} uploads={uploads} onUploads={setUploads} />
 
       <div className="row separate-actions">
@@ -117,7 +127,7 @@ export function SeparateEmail({ people: chosen, onClose }: { people: Person[]; o
         <button type="button" disabled={preview.isPending} onClick={() => { if (filledIn(subjectField.current)) preview.mutate(); }}>Preview</button>
         <button type="button" disabled={check.isPending} onClick={() => { if (filledIn(subjectField.current)) check.mutate(); }}>Check who gets it</button>
         <LocalLinkWarning html={html} />
-        <button type="button" className="primary" disabled={send.isPending} onClick={() => { if (filledIn(subjectField.current)) send.mutate(); }}>
+        <button type="button" className="primary" disabled={spoken.tidying || send.isPending} onClick={() => { if (filledIn(subjectField.current)) send.mutate(); }}>
           Send to each separately
         </button>
       </div>

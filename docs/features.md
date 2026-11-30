@@ -1788,7 +1788,22 @@ sourcers, hiring managers): speak instead of typing.
   (the notes stay as spoken). Notes not sorted (the AI off, or a failure) are
   saved with Other notes. Counted in Settings › AI usage as *Call notes
   sorted* (`call_notes`), within the company's limits.
-- **The email window**: a 🎤 beside *Message*; the words go in at the cursor.
+- **Speak an email** (1.67.0): a 🎤 beside *Message* in every email window
+  (a candidate's or contact's, the client email about candidates, one email
+  to many, and Outlook's New mail, Reply and Forward). The words go in at the
+  cursor, then the company's AI writes them as meant (*Tidying what you
+  said…*, the message waits): said into an empty message, a whole email (a
+  greeting to the person, short paragraphs, a sign-off with the sender's name,
+  none when the message has a signature) and a subject when there is none;
+  said into an email being written, just that passage, where it was said.
+  Filler words go, self-corrections keep what was meant, spoken instructions
+  ("new paragraph") are followed; the speaker's words, tone and language stay.
+  **Undo (as spoken)** puts back the words as said (until the email is
+  changed); **Keep as said** stops waiting. Names, email addresses, phone
+  numbers, links, fields and **every number** reach the AI only as
+  placeholders and are put back. Without the AI (off, the role may not use
+  it, its limit reached or it failing) the words stay as said. Counted in
+  Settings › AI usage with the AI email help (`assistant:use`).
 - **Record the call, both sides** (1.66.0, in the same call box): for a call on
   this computer (WhatsApp, Teams, Zoom, Google Meet). **● Record call** asks
   what to share (the ⓘ beside it says so): a call in a browser tab, that tab

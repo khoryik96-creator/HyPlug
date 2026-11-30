@@ -1,0 +1,164 @@
+// Speaking an email: the words go in where the cursor is, then the company's
+// AI writes them as the person meant them (a whole email, greeting to
+// sign-off, or the passage they said) and they take their place; "Undo (as
+// spoken)" puts the words back as said. Names, contact details, links,
+// fields and every number are kept from the AI (the email AI's masking) and
+// put back. Without the AI (off, not allowed, or failing) the words stay as
+// said. Every email window uses this.
+import { useQuery } from "@tanstack/react-query";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+
+import { api, type Schemas, unwrap } from "../../api/client";
+import { assistantKey } from "../../api/keys";
+import { CheckIcon } from "../ActionIcons";
+import { maskNumbers, maskText, type Held, type Names, unmask, unmaskSubject } from "../aiEmail/mask";
+import { editorText, escapeHtml } from "../clientEmail/richText";
+import { DictateButton } from "./Dictate";
+import { hasSignature, hasSpoken, markSpoken, nothingWritten, putTidied, sentences, unmarkSpoken } from "./spokenEmail";
+
+/** How long to wait for the tidied email before keeping the words as said. */
+export const TIDY_WAIT_MS = 90 * 1000;
+const ASK_EVERY_MS = 1500;
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+type Step =
+  | { kind: "tidying"; id: string }
+  | { kind: "tidied"; spoken: string; tidied: string; subjectWas: string | null }
+  | { kind: "kept"; why: string }
+  | null;
+
+export interface SpokenEmailOptions {
+  recipient: Schemas["AssistantEmailRecipient"];
+  /** The people it names (the AI sees placeholders instead). */
+  names: Names;
+  /** The message as it is now (the editor's HTML). */
+  html: string;
+  subject: string;
+  /** About a candidate's application: the AI is told the job and client. */
+  applicationId?: string;
+  /** Puts HTML in the message where the cursor is. */
+  insert: (html: string) => void;
+  /** Replaces the whole message (the editor shows it anew). */
+  replace: (html: string) => void;
+  /** Sets the subject (a whole email said aloud gets one when there is none). */
+  setSubject?: (subject: string) => void;
+  /** What is being written, for the mic's name ("the message"). */
+  what?: string;
+  /** Whether the person may speak (their permissions, when the window has them); else read from who they are. */
+  canSpeak?: boolean;
+}
+
+let lastId = 0;
+
+/** Who is signed in, as far as it is known (a page may not have asked yet). */
+type Who = { permissions?: unknown; user?: { name?: string } } | undefined;
+const may = (me: Who, permission: string) => Array.isArray(me?.permissions) && me.permissions.includes(permission);
+
+export function useSpokenEmail(o: SpokenEmailOptions): { mic: ReactNode; bar: ReactNode; tidying: boolean } {
+  const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")) });
+  const who = me.data as Who;
+  const canSpeak = o.canSpeak ?? may(who, "dictations:create");
+  // The AI is on and the person may use it (else this says no): the words are tidied.
+  const ai = useQuery({
+    queryKey: assistantKey,
+    queryFn: async () => unwrap(await api.GET("/v1/assistant")),
+    enabled: canSpeak,
+    staleTime: 60_000,
+    retry: false,
+  });
+  const [step, setStep] = useState<Step>(null);
+  const latest = useRef(o); // the message as it is when the AI answers
+  useEffect(() => { latest.current = o; });
+  const current = useRef<string | null>(null); // the words being tidied (null: none, or given up)
+  useEffect(() => () => { current.current = null; }, []);
+
+  const keepAsSaid = (id: string, why: string | null) => {
+    if (current.current !== id) return;
+    current.current = null;
+    const html = latest.current.html;
+    if (hasSpoken(html, id)) latest.current.replace(unmarkSpoken(html, id));
+    setStep(why ? { kind: "kept", why } : null);
+  };
+
+  const tidy = async (text: string, id: string, whole: boolean) => {
+    const opts = latest.current;
+    const names: Names = { ...opts.names, me: opts.names.me ?? who?.user?.name };
+    const held: Held = new Map();
+    const mask = (s: string) => maskNumbers(maskText(s, held, names), held);
+    const body: Schemas["AssistantEmailRequest"] = {
+      mode: "improve", style: whole ? "spoken" : "spoken_part", recipient: opts.recipient, draft: mask(sentences(text)),
+    };
+    if (opts.subject.trim()) body.subject = mask(opts.subject);
+    if (whole && hasSignature(opts.html)) body.instruction = "The email already ends with the sender's signature: end it without a sign-off or name.";
+    if (opts.applicationId) body.applicationId = opts.applicationId;
+    try {
+      const started = unwrap(await api.POST("/v1/assistant/email-drafts", { body }));
+      const until = Date.now() + TIDY_WAIT_MS;
+      for (;;) {
+        if (current.current !== id) return; // kept as said meanwhile
+        if (Date.now() > until) { keepAsSaid(id, "The AI took too long: kept as you said it."); return; }
+        await wait(ASK_EVERY_MS);
+        if (current.current !== id) return;
+        const d = unwrap(await api.GET("/v1/assistant/email-drafts/{draftId}", { params: { path: { draftId: started.id } } }));
+        if (d.status === "failed") { keepAsSaid(id, `The AI could not tidy it (${d.error ?? "no reason given"}): kept as you said it.`); return; }
+        if (d.status === "done" && d.body) {
+          const now = latest.current;
+          if (!hasSpoken(now.html, id)) { keepAsSaid(id, null); return; } // the words were taken out
+          const spoken = unmarkSpoken(now.html, id);
+          const tidied = putTidied(now.html, id, unmask(d.body, held, names), whole);
+          current.current = null;
+          now.replace(tidied);
+          let subjectWas: string | null = null;
+          if (whole && !now.subject.trim() && d.subject && now.setSubject) {
+            subjectWas = now.subject;
+            now.setSubject(unmaskSubject(d.subject, held, names));
+          }
+          setStep({ kind: "tidied", spoken, tidied, subjectWas });
+          return;
+        }
+      }
+    } catch (e) {
+      keepAsSaid(id, `The AI could not tidy it (${e instanceof Error ? e.message : "it failed"}): kept as you said it.`);
+    }
+  };
+
+  const onText = (text: string) => {
+    if (!text.trim()) return;
+    const tidyIt = !!ai.data?.enabled && current.current === null; // one at a time: more words while tidying go in as said
+    if (!tidyIt) { o.insert(escapeHtml(text.trim())); return; }
+    lastId += 1;
+    const id = `s${String(lastId)}`;
+    const whole = nothingWritten(o.html);
+    current.current = id;
+    o.insert(markSpoken(text, id));
+    setStep({ kind: "tidying", id });
+    void tidy(text, id, whole);
+  };
+
+  // The tidied email is kept once it is changed (Undo would lose the change).
+  const shown = step?.kind === "tidied" && editorText(o.html) !== editorText(step.tidied) ? null : step;
+
+  const bar = !shown ? null : shown.kind === "tidying" ? (
+    <p className="spoken-bar" role="status">
+      <span className="spinner" aria-hidden="true" /> Tidying what you said…
+      <button type="button" className="link" onClick={() => { keepAsSaid(shown.id, null); }}>Keep as said</button>
+    </p>
+  ) : shown.kind === "tidied" ? (
+    <p className="spoken-bar done" role="status">
+      <CheckIcon /> Tidied by AI
+      <button type="button" className="link" onClick={() => {
+        o.replace(shown.spoken);
+        if (shown.subjectWas !== null) o.setSubject?.(shown.subjectWas);
+        setStep(null);
+      }}>Undo (as spoken)</button>
+    </p>
+  ) : (
+    <p className="warning small" role="alert">{shown.why} <button type="button" className="link" onClick={() => { setStep(null); }}>OK</button></p>
+  );
+
+  return {
+    mic: canSpeak ? <DictateButton what={o.what ?? "the message"} onText={onText} /> : null,
+    bar,
+    tidying: step?.kind === "tidying",
+  };
+}

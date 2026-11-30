@@ -48,3 +48,10 @@
 .kept-call .row { gap: 0.4rem; }
 .kept-call p.small { margin: 0.25rem 0 0; }
 @media (prefers-reduced-motion: reduce) { .recording-dot { animation: none; } }
+/* An email said aloud: being tidied by the AI, then tidied (Undo puts it back as said). */
+.spoken-bar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin: 0.4rem 0 0; font-size: 0.85rem; color: var(--muted); }
+.spoken-bar .spinner { width: 12px; height: 12px; border: 2px solid var(--accent-soft); border-top-color: var(--accent); border-radius: 50%; animation: dictate-spin 0.8s linear infinite; display: inline-block; }
+.spoken-bar.done { color: #11603c; background: #dcf5e5; border-radius: 8px; padding: 0.35rem 0.6rem; }
+.spoken-bar.done svg { width: 15px; height: 15px; flex: none; }
+.spoken-bar .link { margin-left: auto; }
+@media (prefers-reduced-motion: reduce) { .spoken-bar .spinner { animation: none; } }

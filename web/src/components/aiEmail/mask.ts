@@ -27,15 +27,19 @@ const PATTERNS = [
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** A placeholder for raw text (the same text, the same placeholder). */
+function holdBack(held: Held, raw: string): string {
+  const html = escapeHtml(raw);
+  for (const [k, v] of held) if (v === html) return k;
+  const key = `⟦${String(held.size + 1)}⟧`;
+  held.set(key, html);
+  return key;
+}
+
 /** Plain text with the private parts held back as placeholders. */
 export function maskText(text: string, held: Held, names: Names = {}): string {
   let out = text;
-  const hold = (raw: string, html = escapeHtml(raw)) => {
-    for (const [k, v] of held) if (v === html) return k; // the same thing, the same placeholder
-    const key = `⟦${String(held.size + 1)}⟧`;
-    held.set(key, html);
-    return key;
-  };
+  const hold = (raw: string) => holdBack(held, raw);
   for (const re of PATTERNS) out = out.replace(re, (m) => hold(m));
   // A name comes back exactly as it was written: the whole name (in any
   // case) and each word of it where it starts with a capital, as names do
@@ -60,6 +64,14 @@ export function maskText(text: string, held: Held, names: Names = {}): string {
     }
   }
   return out;
+}
+
+/**
+ * Every number still in a masked text held back as well: what was said aloud
+ * may name pay as a plain number ("an allowance of 600"). Placeholders stay.
+ */
+export function maskNumbers(text: string, held: Held): string {
+  return text.replace(/(?<![⟦\d.,])\d(?:[\d,.:]*\d)?(?![\d]*⟧)/g, (m) => holdBack(held, m));
 }
 
 /** The editor's HTML as plain text (paragraphs apart), private parts held back. */

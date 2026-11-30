@@ -13,6 +13,7 @@ import { RichEditor } from "../clientEmail/RichEditor";
 import { editorText, fillTokens, plainToHtml, withoutCaretMarks } from "../clientEmail/richText";
 import { mentionsField } from "../clientEmail/useFieldValues";
 import { useCandidatePackages } from "../clientEmail/useCandidatePackages";
+import { useSpokenEmail } from "../dictation/useSpokenEmail";
 import { OutlookAddressInput } from "./OutlookAddressInput";
 import { OutlookCandidateDetails } from "./OutlookCandidateDetails";
 import { type ComposeContext, OutlookComposeTools, useComposeData } from "./OutlookComposeTools";
@@ -110,6 +111,8 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
   const packages = useCandidatePackages(about.candidateId ? [{ candidateId: about.candidateId, name: "This candidate" }] : []);
   /** Puts new content in the message (a template, the signature), and shows it. */
   const replaceMessage = (html: string) => { setForm((f) => ({ ...f, html })); setEditorReset((n) => n + 1); };
+  const spoken = useSpokenEmail({ recipient: candidate || about.candidateId ? "candidate" : "client", names: { them: candidate?.name }, html: form.html, // said aloud, then tidied
+    subject: form.subject, insert: packages.insertLoose, replace: replaceMessage, setSubject: (s) => { setForm((f) => ({ ...f, subject: s })); }, canSpeak: permissions.includes("dictations:create") });
   // A message just started gets the signature, once (when it has loaded), as Outlook adds it.
   const [signed, setSigned] = useState(!fresh);
   if (!signed && tools.signatureLoaded) {
@@ -244,7 +247,7 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
   const messageText = editorText(form.html).replace(/\s+/g, " ");
   // A salary field whose value is still to come (asked for once it is in): never sent as [Expected salary].
   const salaryToCome = tools.withheld.filter((t) => mentionsField(`${subject}\n${messageText}`, [t]));
-  const readyToSend = !!form.to.trim() && !!subject.trim() && !!messageText && messageText !== originalReplyText && salaryToCome.length === 0;
+  const readyToSend = !spoken.tidying && !!form.to.trim() && !!subject.trim() && !!messageText && messageText !== originalReplyText && salaryToCome.length === 0;
   return <>
     <div className="row spread outlook-draft-head">
       <h3 id="outlook-draft-heading">{draft ? "Outlook draft" : "New Outlook message"}</h3>
@@ -272,11 +275,11 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
           onAttach={(file) => { run({ file }); }} />}
         {draft?.bodyTruncated ? <Field label="Message"><textarea readOnly rows={9} value={draft.body} /></Field> :
           <div className="field">
-            <span>Message</span>
-            <RichEditor compact iconTools plainPaste focusAtStart={focusMessage || fresh} readOnly={locked || action.isPending} html={form.html} resetKey={editorReset}
+            <span className="message-label">Message{spoken.mic}</span>
+            <RichEditor compact iconTools plainPaste focusAtStart={focusMessage || fresh} readOnly={locked || action.isPending || spoken.tidying} html={form.html} resetKey={editorReset}
               invalid={!!(errorFor("bodyHtml") ?? errorFor("body"))} onChange={(html) => { update("html", html); }}
               fields={tools.fields} values={tools.values} withheld={tools.withheld} banners={tools.banners} bannerUrls={tools.bannerUrls} inserting={packages.inserting}
-              onUploadBanner={permissions.includes("emails.templates:manage") ? (file) => { tools.uploadBanner.mutate(file); } : undefined} />
+              onUploadBanner={permissions.includes("emails.templates:manage") ? (file) => { tools.uploadBanner.mutate(file); } : undefined} />{spoken.bar}
           </div>}
       </fieldset>
       <OutlookDraftFiles draft={draft} disabled={locked || action.isPending}
@@ -302,7 +305,7 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
       {notice && <p className="full" role="status">{notice}</p>}
       {/* Kept in view at the bottom: a long reply is sent without scrolling down to it. */}
       <div className="row full outlook-actions outlook-send-bar">
-        <button type="submit" className="primary" disabled={locked || action.isPending}>Save draft</button>
+        <button type="submit" className="primary" disabled={locked || action.isPending || spoken.tidying}>Save draft</button>
         {(!plan || plan.status === "needs_review") && <button type="button" disabled={!readyToSend || action.isPending} onClick={() => { run("send"); }}>Send now</button>}
         <button type="button" disabled={locked || action.isPending} aria-expanded={later} onClick={() => { setLater(!later); }}>
           {draft?.scheduleNeedsReview ? "Review schedule" : plan ? "Change time" : "Send later"}

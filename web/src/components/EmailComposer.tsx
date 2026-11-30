@@ -11,7 +11,7 @@ import { LocalLinkWarning } from "./LocalLinkWarning";
 import { Attachments } from "./clientEmail/Attachments";
 import { ShortlistPanel, useShortlist } from "./clientEmail/Shortlist";
 import { useCandidatePackages } from "./clientEmail/useCandidatePackages";
-import { DictateButton } from "./dictation/Dictate";
+import { useSpokenEmail } from "./dictation/useSpokenEmail";
 import { RichEditor } from "./clientEmail/RichEditor";
 import { SaveAsTemplate } from "./clientEmail/SaveAsTemplate";
 import { atCursor, editorText as textOf, fillTokens, plainToHtml, showBanners, withoutCaretMarks } from "./clientEmail/richText";
@@ -98,6 +98,12 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
     packages.insertLoose(plainToHtml(text));
     setBooking(false);
   };
+  // Said aloud: in at the cursor, then tidied by the AI (Undo puts it back as said).
+  const spoken = useSpokenEmail({
+    recipient: contactId ? "client" : "candidate", names: { them: values?.["[Full name]"] }, html, subject: form.subject,
+    applicationId: about || undefined, insert: packages.insertLoose, canSpeak: permissions.includes("dictations:create"),
+    replace: (h) => { setHtml(h); setReset((n) => n + 1); }, setSubject: (s) => { setForm((f) => ({ ...f, subject: s })); },
+  });
 
   const draft = useMutation({
     mutationFn: async ({ templateId, applicationId: app }: { templateId: string; applicationId: string }) =>
@@ -148,7 +154,7 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
   const set = (field: keyof typeof form) => (e: { target: { value: string } }) => { setForm({ ...form, [field]: e.target.value }); };
 
   return (
-    <form className="panel form-grid" aria-label="Write email" onSubmit={(e) => { e.preventDefault(); setTried(true); if (unfilled.length === 0 && textOf(html)) send.mutate(); }}>
+    <form className="panel form-grid" aria-label="Write email" onSubmit={(e) => { e.preventDefault(); setTried(true); if (unfilled.length === 0 && textOf(html) && !spoken.tidying) send.mutate(); }}>
       <MailDeliveryNotice/>
       <ErrorMessage error={templates.error ?? draft.error ?? uploadBanner.error} />
       <label className="field">Template
@@ -183,10 +189,8 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
           onApply={(s, h) => { if (s) setForm((f) => ({ ...f, subject: s })); setHtml(h); setReset((n) => n + 1); }} />
       </div>
       <div className="field full">
-        <span className="message-label">Message
-          {permissions.includes("dictations:create") && <DictateButton what="the message" onText={insert} />}
-        </span>
-        <RichEditor compact iconTools={iconTools} invalid={!!(errors.body ?? errors.bodyHtml) || unfilled.length>0 || (tried && !textOf(html))} html={html} resetKey={reset} onChange={setHtml} fields={fields} banners={banners}
+        <span className="message-label">Message{spoken.mic}</span>
+        <RichEditor compact iconTools={iconTools} readOnly={spoken.tidying} invalid={!!(errors.body ?? errors.bodyHtml) || unfilled.length>0 || (tried && !textOf(html))} html={html} resetKey={reset} onChange={setHtml} fields={fields} banners={banners}
           bannerUrls={urls} onUploadBanner={canManageTemplates ? (f) => { uploadBanner.mutate(f); } : undefined}
           values={values} withheld={context.withheld} inserting={packages.inserting} onFocus={() => { inSubject.current = false; }}
           insertElsewhere={(f, value) => {
@@ -194,6 +198,7 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
             setForm((cur) => ({ ...cur, subject: atCursor(subjectBox.current, subject, value ?? f.token) }));
             return true;
           }} />
+        {spoken.bar}
       </div>
       {canBook && candidateId && (booking
         ? <div className="full"><BookingLinkForm candidateId={candidateId} applicationId={about || undefined} onInsert={insert} onCancel={() => { setBooking(false); }} /></div>
@@ -210,7 +215,7 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
       <div className="row full">
         <button type="button" disabled={show.isPending || list.loading} onClick={()=>{show.mutate();}}>Preview email</button>
         <LocalLinkWarning html={html} />
-        <button type="submit" disabled={uploading || (packages.people.length>0 && (list.loading || !!list.error)) || send.isPending || draft.isPending}>
+        <button type="submit" disabled={spoken.tidying || uploading || (packages.people.length>0 && (list.loading || !!list.error)) || send.isPending || draft.isPending}>
           Send
         </button>
         <button type="button" className="link" onClick={onDone}>Cancel</button>

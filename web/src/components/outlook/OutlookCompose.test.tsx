@@ -56,6 +56,16 @@ describe("HyPlug tools in the Outlook editor", () => {
     await waitFor(() => { expect(message.innerHTML).toContain("Nadia Aziz"); });
     expect(message.querySelectorAll("[data-signature]")).toHaveLength(1);
     expect(message.firstElementChild?.matches("p")).toBe(true);
+    expect(screen.queryByRole("button", { name: "Speak the message" })).toBeNull(); // a role that may not dictate
+  });
+
+  it("has the mic beside the message for those who may dictate", () => {
+    vi.stubGlobal("MediaRecorder", Object.assign(vi.fn(), { isTypeSupported: () => true }));
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: vi.fn() } });
+    serve();
+    renderWithClient(<OutlookDraftEditor id={null} onClose={vi.fn()} permissions={["candidates:read", "dictations:create"]} />);
+    expect(screen.getByRole("button", { name: "Speak the message" })).toBeTruthy();
+    vi.unstubAllGlobals();
   });
 
   it("uses a template with the candidate's details, salary included, and saves what was written as a template", async () => {
