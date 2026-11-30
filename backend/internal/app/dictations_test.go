@@ -136,6 +136,7 @@ func TestADictationThatCannotBeReadSaysWhy(t *testing.T) {
 	got := a.dictation(token, tooLong.Id)
 	assert.Equal(t, api.DictationStatusFailed, got.Status)
 	assert.Contains(t, got.Error.MustGet(), "longer than 10 minutes")
+	assert.False(t, got.Silent, "a recording that could not be read is not merely silent")
 
 	silent := start()
 	answerAIJob(t, a, aiConn, claimAIJobWhere(t, aiConn, "dictationId", silent.Id), api.JobKindDictationTranscribed, api.DictationTranscribedJob{
@@ -145,6 +146,7 @@ func TestADictationThatCannotBeReadSaysWhy(t *testing.T) {
 	got = a.dictation(token, silent.Id)
 	assert.Equal(t, api.DictationStatusFailed, got.Status)
 	assert.Contains(t, got.Error.MustGet(), "Nothing was heard")
+	assert.True(t, got.Silent, "nothing said: one piece of a call is empty, not lost")
 
 	given := start()
 	failAIJob(t, aiConn, claimAIJobWhere(t, aiConn, "dictationId", given.Id), true, "DownloadGoneError: link expired")
@@ -152,6 +154,7 @@ func TestADictationThatCannotBeReadSaysWhy(t *testing.T) {
 	got = a.dictation(token, given.Id)
 	assert.Equal(t, api.DictationStatusFailed, got.Status)
 	assert.Contains(t, got.Error.MustGet(), "could not be read")
+	assert.False(t, got.Silent)
 }
 
 // Dictations are kept an hour at most: the next one made deletes them.

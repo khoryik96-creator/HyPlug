@@ -91,7 +91,16 @@ class Engine:
     def loaded(self) -> bool:
         return self._model is not None
 
-    def read(self, data: bytes, language: str, hints: str, max_seconds: int) -> Reading:
+    def read(
+        self,
+        data: bytes,
+        language: str,
+        hints: str,
+        max_seconds: int,
+        alive: Callable[[], None] = lambda: None,
+    ) -> Reading:
+        """The words heard in a recording. alive is called as each stretch is
+        read: the job is still being worked on (its lease kept)."""
         try:
             audio = self._decode(data)
         except Exception:  # not a recording the decoder can play
@@ -102,19 +111,19 @@ class Engine:
             why = f"The recording is longer than {max_seconds // 60} minutes: stop and start again."
             return Reading(None, seconds, why)
         with self._lock:
-            text = self._transcribe(audio, language, hints)
+            text = self._transcribe(audio, language, hints, alive)
             if garbled(text) and self.compute != SAFE_COMPUTE:
                 log.warning(
                     "dictation model's 8-bit answer was unreadable: reading again with full arithmetic"
                 )
                 self.compute, self._model = SAFE_COMPUTE, None
-                text = self._transcribe(audio, language, hints)
+                text = self._transcribe(audio, language, hints, alive)
             self._used = self._clock()
         if garbled(text):
             return Reading(None, seconds, UNREADABLE)
         return Reading(_RUN.sub(r"\1", text), seconds, None)
 
-    def _transcribe(self, audio: Any, language: str, hints: str) -> str:
+    def _transcribe(self, audio: Any, language: str, hints: str, alive: Callable[[], None]) -> str:
         """The words heard, with the model loaded (under the lock)."""
         if self._model is None:
             started = self._clock()
@@ -123,6 +132,7 @@ class Engine:
                 "dictation model loaded",
                 extra={"duration_ms": int((self._clock() - started) * 1000), "compute": self.compute},
             )
+            alive()
         segments, _ = self._model.transcribe(
             audio,
             language=language,
@@ -131,7 +141,11 @@ class Engine:
             condition_on_previous_text=False,  # one misheard part does not repeat
             initial_prompt=hints or None,
         )
-        return " ".join(s.text.strip() for s in segments).strip()
+        words: list[str] = []
+        for s in segments:  # read stretch by stretch as they are asked for
+            words.append(s.text.strip())
+            alive()
+        return " ".join(words).strip()
 
     def let_go_if_idle(self) -> bool:
         """Frees the model's memory when unused for idle_seconds; True when it did."""

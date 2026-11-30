@@ -3057,6 +3057,12 @@ class Dictation(BaseModel):
     language: DictationLanguage
     text: Annotated[str | None, Field(description="What was said (done only).")]
     error: Annotated[str | None, Field(description="Why it could not be read (failed only).")]
+    silent: Annotated[
+        bool,
+        Field(
+            description="Failed because nothing was said in it: one piece of a longer recording (a pause in a call) is simply empty, not lost."
+        ),
+    ]
     seconds: Annotated[float | None, Field(description="How long the recording was (done only).")]
     createdAt: AwareDatetime
 

@@ -6,7 +6,10 @@ import { mayLeave } from "../../leaveGuard";
 import { browser, events, fakeCallBrowser, mixed, recorders, Screen, server, shared } from "./callFakes";
 import { CALL_TEXT_LIMIT } from "./CallTranscript";
 import { STOP_WAITING_AFTER_MS } from "./RecordCall";
-import { NO_CALL_SOUND, PART_MS } from "./useCallRecording";
+import { api } from "../../api/client";
+import { ok } from "../../test-utils";
+import { BUSY_MAX_MS } from "./pieces";
+import { LATE_MS, NO_CALL_SOUND, PART_MS } from "./useCallRecording";
 
 fakeCallBrowser();
 
@@ -95,6 +98,68 @@ describe("recording a call, both sides", () => {
     await waitFor(() => { expect(screen.getByTestId("kept").textContent).toBe("So what made you look?"); }, { timeout: 8000 });
     expect(sortAsked).toHaveBeenCalled();
   }, 15000);
+
+  it("writes newer words in when a part is stuck, and the stuck part when it comes", async () => {
+    browser();
+    server(["Part one.", "Part two."], false);
+    let partOneRead = false;
+    const get = vi.mocked(api.GET).getMockImplementation() as unknown as (p: string, o: unknown) => Promise<unknown>;
+    vi.spyOn(api, "GET").mockImplementation(((path: string, opts: { params: { path: Record<string, string> } }) => {
+      if (path === "/v1/dictations/{dictationId}" && opts.params.path.dictationId === "dic_1" && !partOneRead) {
+        return Promise.resolve(ok({ id: "dic_1", status: "reading", language: "en", text: null, error: null, seconds: null, createdAt: "" }));
+      }
+      return get(path, opts);
+    }) as never);
+    renderWithClient(<Screen />);
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    await screen.findByRole("button", { name: "End" });
+    await act(async () => { await vi.advanceTimersByTimeAsync(PART_MS + BUSY_MAX_MS + 5000); }); // two parts go (the second longer, the first unread); the second is read
+    const box = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: /Call notes/ }).value;
+    expect(box()).toBe(""); // the first is waited for a while
+    await act(async () => { await vi.advanceTimersByTimeAsync(LATE_MS); });
+    await waitFor(() => { expect(box()).toContain("Part two."); }); // not held back any longer
+    partOneRead = true;
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    await waitFor(() => { expect(box()).toContain("Part one."); }); // in when it comes
+    expect(screen.queryByText(/could not be written/)).toBeNull();
+  }, 20000);
+
+  it("asks again after a moment's trouble, rather than losing the part", async () => {
+    browser();
+    server(["So what made you look?"], false);
+    const get = vi.mocked(api.GET).getMockImplementation() as unknown as (p: string, o: unknown) => Promise<unknown>;
+    let blips = 2;
+    vi.spyOn(api, "GET").mockImplementation(((path: string, opts: unknown) => {
+      if (path === "/v1/dictations/{dictationId}" && blips > 0) { blips -= 1; return Promise.reject(new TypeError("Failed to fetch")); }
+      return get(path, opts);
+    }) as never);
+    vi.mocked(globalThis.fetch).mockRejectedValueOnce(new TypeError("Failed to fetch")); // the upload, once
+    renderWithClient(<Screen />);
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    await screen.findByRole("button", { name: "End" });
+    await act(async () => { await vi.advanceTimersByTimeAsync(PART_MS + 10000); });
+    await waitFor(() => { expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: /Call notes/ }).value).toContain("So what made you look?"); });
+    expect(screen.queryByText(/could not be written/)).toBeNull();
+  }, 20000);
+
+  it("takes a part with nothing said in it (a pause) as no words, not as a part lost", async () => {
+    browser();
+    server(["", "Part two."], false);
+    const get = vi.mocked(api.GET).getMockImplementation() as unknown as (p: string, o: unknown) => Promise<unknown>;
+    vi.spyOn(api, "GET").mockImplementation(((path: string, opts: { params: { path: Record<string, string> } }) => {
+      if (path === "/v1/dictations/{dictationId}" && opts.params.path.dictationId === "dic_1") {
+        return Promise.resolve(ok({ id: "dic_1", status: "failed", language: "en", text: null, silent: true,
+          error: "Nothing was heard: check the microphone and speak again.", seconds: null, createdAt: "" }));
+      }
+      return get(path, opts);
+    }) as never);
+    renderWithClient(<Screen />);
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    await screen.findByRole("button", { name: "End" });
+    await act(async () => { await vi.advanceTimersByTimeAsync(PART_MS * 2 + 5000); });
+    await waitFor(() => { expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: /Call notes/ }).value).toContain("Part two."); });
+    expect(screen.queryByText(/could not be written/)).toBeNull();
+  }, 20000);
 
   it("says so when this computer has no sound to record, and is ready to try again", async () => {
     browser();

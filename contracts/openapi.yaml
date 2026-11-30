@@ -14168,7 +14168,7 @@ components:
       enum: [reading, done, failed]
     Dictation:
       type: object
-      required: [id, status, language, text, error, seconds, createdAt]
+      required: [id, status, language, text, error, silent, seconds, createdAt]
       properties:
         id: {$ref: '#/components/schemas/DictationId'}
         status: {$ref: '#/components/schemas/DictationStatus'}
@@ -14181,6 +14181,10 @@ components:
           type: string
           nullable: true
           description: Why it could not be read (failed only).
+        silent:
+          type: boolean
+          description: >-
+            Failed because nothing was said in it: one piece of a longer recording (a pause in a call) is simply empty, not lost.
         seconds:
           type: number
           nullable: true

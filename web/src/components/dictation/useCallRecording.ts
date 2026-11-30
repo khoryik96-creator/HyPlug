@@ -6,12 +6,11 @@
 // behind, and after End only the last piece is left to read.
 import { useEffect, useRef, useState } from "react";
 
-import { uploadDictation } from "../../api/files";
 import { guardLeaving } from "../../leaveGuard";
 import { useHoldPage, usePageKept } from "../keptPages";
 import { MIC_BLOCKED, micProblem, whenMicAllowed } from "./micProblem";
 import { loudness, PIECE_MAX_MS, type Recording, recordPieces } from "./pieces";
-import { readText, recorderType, savedLanguage } from "./useDictation";
+import { readText, recorderType, savedLanguage, uploadPiece } from "./useDictation";
 
 export type CallRecordingState = "idle" | "starting" | "recording" | "finishing";
 
@@ -21,6 +20,12 @@ export const PART_MS = PIECE_MAX_MS;
 export const MAX_CALL_MS = 60 * 60 * 1000;
 /** A piece waits behind others while the server is busy: wait longer than for one dictation. */
 const GIVE_UP_MS = 15 * 60 * 1000;
+/**
+ * A piece still not read this long after a newer one is (its reading went
+ * wrong, or is being tried again) is passed over: the newer words go in, and
+ * its words go in when they come.
+ */
+export const LATE_MS = 20 * 1000;
 
 export const NO_CALL_SOUND = "No call sound was shared. Start again and tick “Also share tab audio” (a call in a browser tab) "
   + "or “Share system audio” (the entire screen, on Windows). On a Mac, a desktop app’s sound cannot be shared: "
@@ -32,6 +37,14 @@ export function canRecordCall(): boolean {
   return typeof window !== "undefined" && typeof window.MediaRecorder === "function" && typeof window.AudioContext === "function"
     && typeof navigator.mediaDevices === "object" && typeof navigator.mediaDevices.getDisplayMedia === "function";
 }
+
+/** The pieces of a call: how many started, which is next to write in, what each said. */
+interface Parts {
+  next: number; sent: number; texts: Map<number, string>; pending: number; ending: boolean; seconds: number;
+  late: Set<number>; // passed over (LATE_MS): written in when they come
+  behindSince: number | null; // since when a newer piece waits on the next one
+}
+const fresh = (): Parts => ({ next: 0, sent: 0, texts: new Map(), pending: 0, ending: false, seconds: 0, late: new Set(), behindSince: null });
 
 const stopAll = (...streams: (MediaStream | null)[]) => {
   for (const s of streams) for (const t of s?.getTracks() ?? []) t.stop();
@@ -53,24 +66,42 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
   const live = useRef<{
     display: MediaStream; mic: MediaStream; audio: AudioContext; mixed: MediaStream; recording: Recording; started: number;
   } | null>(null);
-  const parts = useRef<{ next: number; sent: number; texts: Map<number, string>; pending: number; ending: boolean; seconds: number }>(
-    { next: 0, sent: 0, texts: new Map(), pending: 0, ending: false, seconds: 0 });
+  const parts = useRef<Parts>(fresh());
+  const lateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const gone = useRef(false);
   const abandoned = useRef(false); // Stop waiting: the pieces still being read are given up
 
-  // The pieces read so far, in order: one read early waits for the one before it.
-  const flush = () => {
+  // The pieces read so far, in order: one read early waits for the one
+  // before it, for LATE_MS at most (then that one goes in when it comes).
+  const flush = (): boolean => {
     const p = parts.current;
     let full = false;
-    while (p.texts.has(p.next)) {
-      const text = p.texts.get(p.next) ?? "";
-      p.texts.delete(p.next);
+    const write = (i: number) => {
+      const text = (p.texts.get(i) ?? "").trim();
+      p.texts.delete(i);
+      if (text && !gone.current && handlers.current.onText(text)) full = true;
+    };
+    for (const i of [...p.late]) {
+      if (p.texts.has(i)) { p.late.delete(i); write(i); }
+    }
+    for (;;) {
+      if (p.texts.has(p.next)) { write(p.next); p.next += 1; p.behindSince = null; continue; }
+      if (![...p.texts.keys()].some((i) => i > p.next)) break; // nothing newer is waiting on it
+      p.behindSince ??= Date.now();
+      const left = p.behindSince + LATE_MS - Date.now();
+      if (left > 0) {
+        if (lateTimer.current === null) {
+          lateTimer.current = setTimeout(() => { lateTimer.current = null; if (flush() && live.current) end(); }, left);
+        }
+        break;
+      }
+      p.late.add(p.next);
       p.next += 1;
-      if (text.trim() && !gone.current && handlers.current.onText(text.trim())) full = true;
+      p.behindSince = null;
     }
     // Done once every part started has been written in (the last one is
     // handed over a moment after End, when its recorder stops).
-    if (p.ending && p.next === p.sent && !gone.current) {
+    if (p.ending && p.next === p.sent && p.late.size === 0 && !gone.current) {
       p.ending = false;
       setState("idle");
       handlers.current.onDone(p.seconds);
@@ -95,7 +126,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     const p = parts.current;
     try {
       if (blob.size === 0) throw new Error("empty");
-      const d = await uploadDictation(blob, language);
+      const d = await uploadPiece(blob, language, () => gone.current || abandoned.current);
       p.texts.set(index, (await readText(d.id, () => gone.current || abandoned.current, GIVE_UP_MS)) ?? "");
     } catch {
       p.texts.set(index, ""); // the rest of the call still comes in
@@ -114,7 +145,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     if (!p.ending) return;
     abandoned.current = true;
     let missed = 0;
-    for (let i = p.next; i < p.sent; i += 1) {
+    for (const i of [...p.late, ...Array.from({ length: Math.max(0, p.sent - p.next) }, (_, k) => p.next + k)]) {
       if (!p.texts.has(i)) { p.texts.set(i, ""); missed += 1; }
     }
     if (missed > 0) setLost((n) => n + missed);
@@ -177,7 +208,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     void audio.resume();
     // "Stop sharing" in the browser's bar ends the recording, as End does.
     for (const t of display.getTracks()) t.addEventListener("ended", () => { end(); });
-    parts.current = { next: 0, sent: 0, texts: new Map(), pending: 0, ending: false, seconds: 0 };
+    parts.current = fresh();
     const language = savedLanguage();
     const type = recorderType();
     const recording = recordPieces(out.stream, {
@@ -236,6 +267,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
       void l.audio.close();
     };
   }, []);
+  useEffect(() => () => { if (lateTimer.current) clearTimeout(lateTimer.current); }, []);
 
   return { state, error, seconds, waiting, lost, start, end, stopWaiting, clearError: () => { setError(null); } };
 }

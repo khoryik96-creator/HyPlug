@@ -186,7 +186,10 @@ def main() -> None:
     queues.append(meaning_queue)
     slots.append(
         threading.Thread(
-            target=run_slot, args=(meaning_queue, deps, config, stop, MEANING_KINDS), name="slot-meaning"
+            target=run_slot,
+            args=(meaning_queue, deps, config, stop),
+            kwargs={"only": MEANING_KINDS},
+            name="slot-meaning",
         )
     )
     # And one for dictation: someone waits for their words to appear.
@@ -195,7 +198,8 @@ def main() -> None:
     slots.append(
         threading.Thread(
             target=run_slot,
-            args=(dictation_queue, deps, config, stop, DICTATION_KINDS),
+            args=(dictation_queue, deps, config, stop),
+            kwargs={"only": DICTATION_KINDS, "lease_seconds": DICTATION_LEASE_SECONDS},
             name="slot-dictation",
         )
     )
@@ -215,25 +219,36 @@ def slot_id(worker_id: str, i: int, n: int) -> str:
     return worker_id if n == 1 else f"{worker_id}/{i + 1}"
 
 
+# A speech read is kept as long as it goes on (its lease renewed as each
+# stretch is read), so its lease is short: when the worker stops mid-read
+# (restarted, or out of memory), the piece is read again within minutes,
+# not after the usual lease, while a recorded call waits on it.
+DICTATION_LEASE_SECONDS = 120
+
+
 def run_slot(
-    queue: Queue, deps: Deps, config: Config, stop: threading.Event, only: tuple[JobKind, ...] = ()
+    queue: Queue,
+    deps: Deps,
+    config: Config,
+    stop: threading.Event,
+    *,
+    only: tuple[JobKind, ...] = (),
+    lease_seconds: int | None = None,
 ) -> None:
     """Runs jobs one after another until stop is set (one of several slots):
     a slot given kinds (search by meaning's, dictation's) only those, the
-    others all but the kinds those slots take."""
+    others all but the kinds those slots take. lease_seconds: this slot's
+    lease, when not the usual one."""
+    lease = lease_seconds or config.lease_seconds
     kinds = [k.value for k in only]
     others = [k.value for k in (*MEANING_KINDS, *DICTATION_KINDS)]
     while not stop.is_set():
         try:
-            job = (
-                queue.claim_kinds(config.lease_seconds, kinds)
-                if only
-                else queue.claim_except(config.lease_seconds, others)
-            )
+            job = queue.claim_kinds(lease, kinds) if only else queue.claim_except(lease, others)
             if job is None:
                 queue.wait_for_work(config.poll_seconds)
                 continue
-            process(queue, job, deps, config.lease_seconds)
+            process(queue, job, deps, lease)
         except psycopg.OperationalError:
             log.exception("database unavailable; retrying shortly")
             queue.close()

@@ -1916,7 +1916,13 @@ sourcers, hiring managers): speak instead of typing.
   same time, so while pieces wait to be read (a busy server) they grow, up to
   28 seconds, and the reading keeps up; the red bar says how many wait. The
   next piece starts on the same sound before the last one ends: no word falls
-  between them.
+  between them. A piece that is not back 20 seconds after a later one was
+  read is passed over (1.75.1): the words after it come in, and its own words
+  are added when they come, so one stuck piece no longer holds back the rest
+  of a call. A piece with nothing said in it (a pause) is simply empty, not
+  *could not be written*; the 🎤 says *Nothing was heard* only when nothing at
+  all was said. A moment's trouble (the server restarting, a dropped
+  connection) is tried again, twice, before a piece counts as not written.
 - **How it is read**: by a Whisper speech model (OpenAI's, MIT licensed) run by
   the AI worker on the company's own server, on its own slot (never behind CV
   formatting). The recording never goes to an AI provider and is deleted as
@@ -1929,7 +1935,10 @@ sourcers, hiring managers): speak instead of typing.
   can give) is read again in full precision (float32, about twice the memory),
   kept so until the worker restarts; if that is unreadable too, it says so
   instead of writing marks into the box (1.71.0). A long run of the same mark
-  in an answer is cut to one.
+  in an answer is cut to one. A reading the worker stops on (it restarted,
+  or ran out of memory) is taken up again within two minutes, not ten
+  (1.75.1). Each reading's time is in the AI worker's log (*recording read*,
+  `speed`: over 1, the server reads slower than people speak).
   At most 10 minutes (10 MB) a recording. Chrome, Edge, Firefox and Safari
   record; a page served over plain http (other than localhost) cannot use the
   microphone.

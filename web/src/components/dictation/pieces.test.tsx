@@ -113,6 +113,41 @@ describe("speech in short pieces", () => {
     expect(made).toBe(2);
   });
 
+  it("takes a pause with nothing said as no words, and says so only when nothing at all was said", async () => {
+    const silent = { status: "failed", text: null, error: "Nothing was heard: check the microphone and speak again.", silent: true };
+    let made = 0;
+    let said: Record<string, string | null> = { dic_1: null, dic_2: "expecting fifteen percent" };
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => {
+      made += 1;
+      return Promise.resolve(new Response(JSON.stringify({ id: `dic_${String(made)}`, status: "reading" }), { status: 202 }));
+    });
+    vi.spyOn(api, "GET").mockImplementation(((_p: string, init: { params: { path: { dictationId: string } } }) => {
+      const id = init.params.path.dictationId;
+      const text = said[id] ?? null;
+      return Promise.resolve(ok(text === null ? { id, ...silent } : { id, status: "done", text, silent: false }));
+    }) as never);
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop: vi.fn() }] }) } });
+    function Notes() {
+      const [v, setV] = useState("RFL: growth.");
+      return <DictationTextarea aria-label="Notes" value={v} onValue={setV} dictate what="the notes" />;
+    }
+    const speak = async (pieces: number) => {
+      fireEvent.click(screen.getByRole("button", { name: "Speak the notes" }));
+      await screen.findByRole("button", { name: "Stop and write it in the notes" });
+      for (let i = 1; i < pieces; i += 1) await act(async () => { await vi.advanceTimersByTimeAsync(PIECE_MAX_MS + 200); });
+      fireEvent.click(screen.getByRole("button", { name: "Stop and write it in the notes" }));
+      await screen.findByRole("button", { name: "Speak the notes" }, { timeout: 4000 });
+    };
+    renderWithClient(<Notes />);
+    await speak(2); // a pause, then words
+    await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("Notes").value).toBe("RFL: growth. expecting fifteen percent"); });
+    expect(screen.queryByRole("alert"), "a pause is not an error").toBeNull();
+
+    said = { dic_3: null, dic_4: null };
+    await speak(2); // nothing said at all
+    expect((await screen.findByRole("alert")).textContent).toContain("Nothing was heard");
+  });
+
   it("finishes when the sound ends by itself (the microphone taken away), and makes no more pieces", async () => {
     const pieces: number[] = [];
     const ended = vi.fn();
