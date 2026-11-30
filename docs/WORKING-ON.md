@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Formatted and blind CVs editable in HyPlug (1.76.0, PR #10)
+### Mic words not coming back on the server (1.76.1), then a Word-like editor (1.77.0)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: the cvformats module and contract (studio CV content, edit, cv.render_studio / cv.studio_rendered), migration 00239, documents.ReplaceFormatted, the AI worker's CV Studio jobs, web/src/components/cvEditor and Documents.tsx
+- Touches: dictation (the AI worker's dictation slot and engine, web/src/components/dictation); then for 1.77.0 the cvformats/documents modules, deploy/ compose files (an opt-in ONLYOFFICE service, memory limits per container) and web/src/components/cvEditor
 - Started: 30 Nov 2026    Last update: 30 Nov 2026
-- State: PR #10 open, CI running (type on a CV Studio CV's page; saved through CV Studio's renderer in place of the old one; blind ones checked)
-- Next: merge when green. Then 1.77.0, the owner's choice: a Word-like editor in HyPlug (ONLYOFFICE Docs on the server) for fonts, spacing, italic and the format painter on any formatted CV. Still waiting on the owner: the dictation read speed from their server, and keep or delete the JobAdder full-extraction and Leads workspace branches
+- State: in progress (1.76.0 merged). The owner's mic: 30 s spoken, no words after 3 min on their server; waiting on their Settings › System screenshot
+- Next: find why no piece is read on the server, fix as 1.76.1. Then 1.77.0 (ONLYOFFICE, off unless turned on; generous memory limits, each settable in deploy/.env), then a thorough review with every finding fixed. Still waiting on the owner: keep or delete the JobAdder full-extraction and Leads workspace branches
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
