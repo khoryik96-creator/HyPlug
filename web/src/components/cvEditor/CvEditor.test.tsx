@@ -61,6 +61,20 @@ describe("the words on a CV Studio page", () => {
     expect(matchKey("**Led** audits")).toBe("**led** audits");
   });
 
+  it("keeps a text of lines as lines, and what was not touched exactly as it was", () => {
+    // CV Studio keeps some parts as one text of lines (a skills group's awards,
+    // a school's description); the renderer prints one line each.
+    const lined = { ...cv, candidate: { ...cv.candidate, current_company: "Contoh  Berhad " },
+      education: [{ ...cv.education[0], description: "Dean's list\nDebate club" }],
+      skills: [{ category: "Awards & Achievements", items: "Award 1\nAward 2\nAward 3" }] };
+    const { container } = render(<CvPage cv={lined} levels={new Map()} actions={{ addJob: vi.fn(), removeJob: vi.fn(), addSchool: vi.fn(), removeSchool: vi.fn() }} />);
+    expect(readPage(container, lined).cv, "an untouched page is read back as it was").toEqual(lined);
+    within(screen.getByRole("textbox", { name: "Skills" })).getByText("Award 2").textContent = "Award two";
+    const read = readPage(container, lined).cv;
+    expect((read.skills as { items: unknown }[])[0]?.items).toBe("Award 1\nAward two\nAward 3");
+    expect((read.education as { description: unknown }[])[0]?.description).toBe("Dean's list\nDebate club");
+  });
+
   it("leaves out a job or school added and left blank", () => {
     const withBlank = { ...cv, work_experiences: [...cv.work_experiences, { date_range: "", company: "", roles: [{ title: "", bullets: [] }] }],
       education: [...cv.education, { date_range: "", institution: "", degree: "" }] };
@@ -108,6 +122,28 @@ describe("editing a formatted CV on its page", () => {
 
     state = content({ version: 2, documentId: "doc_2", cv: body.cv });
     await waitFor(() => { expect(saved).toHaveBeenCalledWith("doc_2"); }, { timeout: 4000 });
+  });
+
+  it("lets you close while a save is laid out, and nothing more is typed meanwhile", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok(content({ saving: true })));
+    const closed = vi.fn();
+    renderWithClient(<CvEditor studioCvId="scv_1" onClose={closed} onSaved={vi.fn()} />);
+    await screen.findByText("Led the year-end audit.");
+    expect(document.querySelector(".cv-editor-page")?.hasAttribute("inert"), "the page cannot be typed on").toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Close (it goes on being saved)" }));
+    expect(closed).toHaveBeenCalled();
+  });
+
+  it("is typed on only once read afresh, never on what was kept from before", async () => {
+    let state = content();
+    vi.spyOn(api, "GET").mockImplementation((() => Promise.resolve(ok(state))) as never);
+    const page = renderWithClient(<CvEditor key="first" studioCvId="scv_1" onClose={vi.fn()} onSaved={vi.fn()} />);
+    await screen.findByText("Led the year-end audit.");
+    page.rerender(<p>closed</p>);
+    state = content({ version: 2, cv: { ...cv, summary_bullets: ["Saved by someone else meanwhile."] } });
+    page.rerender(<CvEditor key="again" studioCvId="scv_1" onClose={vi.fn()} onSaved={vi.fn()} />);
+    expect(await screen.findByText("Saved by someone else meanwhile.")).toBeTruthy();
+    expect(screen.queryByText("Accountant with")).toBeNull();
   });
 
   it("keeps what was typed, with why, when a blind CV still names the candidate", async () => {
@@ -184,7 +220,7 @@ describe("the ✎ on a formatted CV", () => {
     renderWithClient(<Harness runs={[run(false)]} doc={doc} />);
     fireEvent.click(screen.getByRole("button", { name: "Edit this CV" }));
     await act(() => Promise.resolve());
-    expect(screen.getByRole("status").textContent).toContain("Formatted before editing came in");
+    expect(screen.getByRole("status").textContent).toContain("cannot be edited on its page");
     expect(screen.getByRole("button", { name: "Format again" })).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
   });

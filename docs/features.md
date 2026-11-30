@@ -2000,7 +2000,16 @@ sourcers, hiring managers): speak instead of typing.
   one person alone is read as fast as with one reader and people speaking at
   once do not wait on each other (measured on 4 CPUs: 3.7 s a piece alone,
   4.2 s with two readers; busy, 4.3 s a piece with one and 3.7 s with two).
-  Each reader keeps a copy of the model, about 0.5 GB for turbo.
+  They share one copy of the model. In full arithmetic (float32) recordings
+  are read one at a time: two at once each took several times as long as one
+  alone. A piece being read keeps its claim for as long as it is read (renewed
+  every half minute), so it is never read twice; the dictation slots take
+  pieces only once the speech check is done and the model loaded, and a piece
+  whose turn comes after its sender stopped waiting is passed over. A
+  setting whose check did not finish is tried again for longer, and dictation
+  is turned off only when every setting read the clip wrong. One unreadable
+  answer switches to full arithmetic only when the known clip reads wrong too
+  (music or noise can come back as marks).
   An unreadable answer all the same (a line of "!!!!") is read again in full
   precision (float32, about twice the memory), kept so until the worker
   restarts; if that is unreadable too, it says so instead of writing marks

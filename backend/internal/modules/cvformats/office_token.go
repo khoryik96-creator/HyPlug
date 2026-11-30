@@ -7,6 +7,8 @@ package cvformats
 // where to send it back), and the editor's calls back (refused unsigned).
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -27,7 +29,19 @@ const (
 	// It sends it back when the last person editing closes it (an editor
 	// left open for days included); the call itself is signed by the editor.
 	officeCallbackTTL = 7 * 24 * time.Hour
+	// The editor's configuration is taken for a day: one copied from a
+	// browser does not open the CV again later.
+	officeConfigTTL = 24 * time.Hour
 )
+
+// linkKey signs HyPlug's own links (the file, where to send it back): a key
+// of their own, made from the shared secret, so a token the editor signs is
+// never taken for one of them, nor the other way round.
+func linkKey(secret []byte) []byte {
+	m := hmac.New(sha256.New, secret)
+	_, _ = m.Write([]byte("hyplug office links"))
+	return m.Sum(nil)
+}
 
 // officeClaims are HyPlug's own: which company's document, the edit's key
 // in the editor, and who opened it.
@@ -44,13 +58,14 @@ func signOffice(secret []byte, aud, tenant, document, key, user string, ttl time
 		Issuer: officeIssuer, Audience: jwt.ClaimStrings{aud},
 		IssuedAt: jwt.NewNumericDate(now), ExpiresAt: jwt.NewNumericDate(now.Add(ttl)),
 	}}
-	return jwt.NewWithClaims(jwt.SigningMethodHS256, c).SignedString(secret)
+	return jwt.NewWithClaims(jwt.SigningMethodHS256, c).SignedString(linkKey(secret))
 }
 
 // readOffice checks one of HyPlug's own tokens for the link aud.
 func readOffice(secret []byte, aud, token string, now time.Time) (officeClaims, error) {
 	var c officeClaims
-	_, err := jwt.ParseWithClaims(token, &c, func(*jwt.Token) (any, error) { return secret, nil },
+	key := linkKey(secret)
+	_, err := jwt.ParseWithClaims(token, &c, func(*jwt.Token) (any, error) { return key, nil },
 		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithIssuer(officeIssuer),
 		jwt.WithAudience(aud), jwt.WithExpirationRequired(), jwt.WithTimeFunc(func() time.Time { return now }))
 	if err != nil {
@@ -62,10 +77,14 @@ func readOffice(secret []byte, aud, token string, now time.Time) (officeClaims, 
 	return c, nil
 }
 
-// signConfig signs the editor's configuration: the editor opens only a
-// configuration whose token says the same.
-func signConfig(secret []byte, config map[string]any) (string, error) {
-	return jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims(config)).SignedString(secret)
+// signConfig signs the editor's configuration, for a day: the editor opens
+// only a configuration whose token says the same.
+func signConfig(secret []byte, config map[string]any, now time.Time) (string, error) {
+	claims := jwt.MapClaims{"iat": now.Unix(), "exp": now.Add(officeConfigTTL).Unix()}
+	for k, v := range config {
+		claims[k] = v
+	}
+	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(secret)
 }
 
 // officeCallback is what the editor says about a document it edits.
@@ -88,8 +107,9 @@ const (
 
 // callbackFrom reads the editor's call back from its signature, never from
 // the unsigned body: the token in the body (signing the call itself), or
-// the one in the Authorization header (signing it under "payload").
-func callbackFrom(secret []byte, body []byte, authorization string) (officeCallback, error) {
+// the one in the Authorization header (signing it under "payload"); a token
+// with no expiry is not taken (the editor's last a few minutes).
+func callbackFrom(secret []byte, body []byte, authorization string, now time.Time) (officeCallback, error) {
 	var raw struct {
 		Token string `json:"token"`
 	}
@@ -103,7 +123,8 @@ func callbackFrom(secret []byte, body []byte, authorization string) (officeCallb
 	}
 	claims := jwt.MapClaims{}
 	if _, err := jwt.ParseWithClaims(token, claims, func(*jwt.Token) (any, error) { return secret, nil },
-		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()})); err != nil {
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithExpirationRequired(),
+		jwt.WithTimeFunc(func() time.Time { return now })); err != nil {
 		return officeCallback{}, fmt.Errorf("the editor's call back: %w", err)
 	}
 	var signed any = map[string]any(claims)

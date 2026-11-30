@@ -207,5 +207,6 @@ def test_the_check_reads_the_clip_right_in_a_fresh_process() -> None:
             "`HP_AI_DICTATION_MODEL=tiny uv run python -m hiringplug_ai.dictation.fetch` (or `task setup`)"
         )
     got = check.choose(where)
+    assert got.name != "unchecked", "the check ran (a broken probe passes unnoticed otherwise)"
     assert got.compute in check.COMPUTES, "this processor reads it right with one of the settings"
     assert check.CLIP.is_file(), "the clip ships with the worker"

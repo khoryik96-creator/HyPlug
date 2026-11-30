@@ -5,12 +5,15 @@ never logged."""
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
+from types import TracebackType
 from typing import TYPE_CHECKING
 
 from ..contracts import DictationTranscribedJob, DictationTranscribeJob, JobKind
+from ..dictation.engine import TooLate
 from ..queue import FollowUp
 
 if TYPE_CHECKING:
@@ -27,21 +30,81 @@ MAX_RECORDING_BYTES = 10 * 1024 * 1024
 # Reached after its sender stopped waiting (readBy): not fetched or read, so a
 # backlog nobody waits for is passed in moments and new recordings are read.
 TOO_LATE = "Not read in time: the speech reader was busy. Speak it again, or type it."
+# The job's lease is renewed this often while it is read (a reading in full
+# arithmetic says nothing for longer than the lease).
+KEEP_ALIVE_SECONDS = 30.0
+
+
+class KeptAlive:
+    """Renews a job's lease every `every` seconds while it is worked on (a
+    reading may say nothing for minutes). A lease lost meanwhile (another
+    worker took the job) is raised at the next alive() and on leaving."""
+
+    def __init__(self, keep: Callable[[], None], every: float = KEEP_ALIVE_SECONDS) -> None:
+        self._keep = keep
+        self._every = every
+        self._done = threading.Event()
+        self.lost: BaseException | None = None
+        self._thread = threading.Thread(target=self._run, name="dictation-lease", daemon=True)
+
+    def _run(self) -> None:
+        while not self._done.wait(self._every):
+            try:
+                self._keep()
+            except Exception as e:  # noqa: BLE001 # kept to raise in the job's own thread
+                self.lost = e
+                return
+
+    def alive(self) -> None:
+        """Renews it now (as each stretch is read), or raises the lease lost meanwhile."""
+        if self.lost is not None:
+            raise self.lost
+        self._keep()
+
+    def __enter__(self) -> KeptAlive:
+        self._thread.start()
+        return self
+
+    def __exit__(
+        self, kind: type[BaseException] | None, value: BaseException | None, tb: TracebackType | None
+    ) -> None:
+        self._done.set()
+        self._thread.join()
+        if kind is None and self.lost is not None:
+            raise self.lost
 
 
 def run(
     payload: DictationTranscribeJob, deps: Deps, now: Callable[[], datetime] = lambda: datetime.now(UTC)
 ) -> list[FollowUp]:
     dictation = payload.dictationId
-    if payload.readBy is not None and now() > payload.readBy:
+
+    def too_late() -> bool:
+        return payload.readBy is not None and now() > payload.readBy
+
+    def passed() -> list[FollowUp]:
         log.info("recording passed over: its sender stopped waiting", extra={"dictation_id": dictation.root})
         return [_answer(dictation, None, None, TOO_LATE)]
+
+    if too_late():
+        return passed()
     engine = deps.dictation()
     if engine is None:
         return [_answer(dictation, None, None, NOT_SET_UP)]
-    data = deps.download(payload.downloadUrl, min(deps.max_download_bytes, MAX_RECORDING_BYTES))
-    started = time.monotonic()
-    read = engine.read(data, payload.language.value, payload.hints, payload.maxSeconds, deps.keep_alive)
+    with KeptAlive(deps.keep_alive) as lease:
+        data = deps.download(payload.downloadUrl, min(deps.max_download_bytes, MAX_RECORDING_BYTES))
+        started = time.monotonic()
+        try:
+            read = engine.read(
+                data,
+                payload.language.value,
+                payload.hints,
+                payload.maxSeconds,
+                lease.alive,
+                too_late=too_late,
+            )
+        except TooLate:  # waited for its turn past its sender's wait
+            return passed()
     took = time.monotonic() - started
     log.info(
         "recording read",

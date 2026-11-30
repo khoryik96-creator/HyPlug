@@ -25,9 +25,13 @@ services:
     environment:
       HP_DOMAIN: ${HP_DOMAIN:?set HP_DOMAIN in deploy/.env, e.g. app.youragency.com}
     volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, ./caddy-sites:/etc/caddy/sites:ro, caddy-data:/data, caddy-config:/config]
+    # The Caddyfile's own fingerprint (a test keeps it current): a changed
+    # Caddyfile changes this, so an update starts Caddy again with it (a file
+    # mounted alone is otherwise kept as it was when Caddy started).
+    labels: [hyplug.caddyfile=e095f080d586]
     # "sites": a network other apps on this server join to be reached by this
     # Caddy (deploy/caddy-sites/). HyPlug's own services are not on it.
-    networks: [default, sites]
+    networks: [default, sites, office]
     depends_on: [web]
 
   web:

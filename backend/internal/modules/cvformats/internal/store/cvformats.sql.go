@@ -124,7 +124,7 @@ func (q *Queries) GetFormattedCv(ctx context.Context, documentID string) (Format
 
 const getOfficeEdit = `-- name: GetOfficeEdit :one
 SELECT tenant_id, document_id, candidate_id, opened_by, opened_at, doc_key, state, saved_document_id, message, updated_at,
-  (kept_docx IS NOT NULL)::boolean AS kept
+  (kept_docx IS NOT NULL)::boolean AS kept, saved_key
 FROM office_edit WHERE document_id = $1
 `
 
@@ -140,6 +140,7 @@ type GetOfficeEditRow struct {
 	Message         *string
 	UpdatedAt       time.Time
 	Kept            bool
+	SavedKey        *string
 }
 
 func (q *Queries) GetOfficeEdit(ctx context.Context, documentID string) (GetOfficeEditRow, error) {
@@ -157,6 +158,7 @@ func (q *Queries) GetOfficeEdit(ctx context.Context, documentID string) (GetOffi
 		&i.Message,
 		&i.UpdatedAt,
 		&i.Kept,
+		&i.SavedKey,
 	)
 	return i, err
 }
@@ -418,7 +420,7 @@ func (q *Queries) ListTemplates(ctx context.Context) ([]CvTemplate, error) {
 
 const lockOfficeEdit = `-- name: LockOfficeEdit :one
 SELECT tenant_id, document_id, candidate_id, opened_by, opened_at, doc_key, state, saved_document_id, message, updated_at,
-  (kept_docx IS NOT NULL)::boolean AS kept
+  (kept_docx IS NOT NULL)::boolean AS kept, saved_key
 FROM office_edit WHERE document_id = $1 FOR UPDATE
 `
 
@@ -434,6 +436,7 @@ type LockOfficeEditRow struct {
 	Message         *string
 	UpdatedAt       time.Time
 	Kept            bool
+	SavedKey        *string
 }
 
 func (q *Queries) LockOfficeEdit(ctx context.Context, documentID string) (LockOfficeEditRow, error) {
@@ -451,6 +454,7 @@ func (q *Queries) LockOfficeEdit(ctx context.Context, documentID string) (LockOf
 		&i.Message,
 		&i.UpdatedAt,
 		&i.Kept,
+		&i.SavedKey,
 	)
 	return i, err
 }
@@ -519,6 +523,20 @@ func (q *Queries) MoveFormattedCvs(ctx context.Context, arg MoveFormattedCvsPara
 	return err
 }
 
+const moveOfficeEdits = `-- name: MoveOfficeEdits :exec
+UPDATE office_edit SET candidate_id = $1 WHERE candidate_id = $2
+`
+
+type MoveOfficeEditsParams struct {
+	ToID   string
+	FromID string
+}
+
+func (q *Queries) MoveOfficeEdits(ctx context.Context, arg MoveOfficeEditsParams) error {
+	_, err := q.db.Exec(ctx, moveOfficeEdits, arg.ToID, arg.FromID)
+	return err
+}
+
 const moveStudioCvs = `-- name: MoveStudioCvs :exec
 UPDATE studio_cv SET candidate_id = $1 WHERE candidate_id = $2
 `
@@ -556,22 +574,41 @@ func (q *Queries) NewTemplateID(ctx context.Context) (string, error) {
 	return column_1, err
 }
 
+const officeEditSaved = `-- name: OfficeEditSaved :exec
+UPDATE office_edit SET state = 'saved', saved_document_id = $1, saved_key = $2, message = NULL,
+  kept_docx = NULL, updated_at = now()
+WHERE document_id = $3
+`
+
+type OfficeEditSavedParams struct {
+	SavedDocumentID *string
+	DocKey          *string
+	DocumentID      string
+}
+
+// The edit doc_key saved in place of the document (the same answer again is saved once).
+func (q *Queries) OfficeEditSaved(ctx context.Context, arg OfficeEditSavedParams) error {
+	_, err := q.db.Exec(ctx, officeEditSaved, arg.SavedDocumentID, arg.DocKey, arg.DocumentID)
+	return err
+}
+
 const openOfficeEdit = `-- name: OpenOfficeEdit :one
-INSERT INTO office_edit (tenant_id, document_id, candidate_id, opened_by, doc_key)
-VALUES (app_current_tenant(), $1, $2, app_current_user(), $3)
+INSERT INTO office_edit (tenant_id, document_id, candidate_id, opened_by, doc_key, include_salary)
+VALUES (app_current_tenant(), $1, $2, app_current_user(), $3, $4)
 ON CONFLICT (tenant_id, document_id) DO UPDATE
-  SET opened_by = EXCLUDED.opened_by, opened_at = now(),
-      doc_key = CASE WHEN office_edit.state = 'open' AND office_edit.opened_at > now() - interval '12 hours'
-                     THEN office_edit.doc_key ELSE EXCLUDED.doc_key END,
+  SET opened_by = EXCLUDED.opened_by, opened_at = now(), candidate_id = EXCLUDED.candidate_id,
+      include_salary = EXCLUDED.include_salary,
+      doc_key = CASE WHEN office_edit.state = 'open' THEN office_edit.doc_key ELSE EXCLUDED.doc_key END,
       state = 'open', saved_document_id = NULL, message = NULL, updated_at = now()
 RETURNING tenant_id, document_id, candidate_id, opened_by, opened_at, doc_key, state, saved_document_id, message, updated_at,
-  (kept_docx IS NOT NULL)::boolean AS kept
+  (kept_docx IS NOT NULL)::boolean AS kept, saved_key
 `
 
 type OpenOfficeEditParams struct {
-	DocumentID  string
-	CandidateID string
-	DocKey      string
+	DocumentID    string
+	CandidateID   string
+	DocKey        string
+	IncludeSalary bool
 }
 
 type OpenOfficeEditRow struct {
@@ -586,13 +623,20 @@ type OpenOfficeEditRow struct {
 	Message         *string
 	UpdatedAt       time.Time
 	Kept            bool
+	SavedKey        *string
 }
 
 // A formatted CV opened in the Word-like editor (office_edit).
-// Opened again while it is being edited (by someone else, at most 12 hours
-// ago): the same doc_key, so they edit it together; else a new one.
+// Opened again while it is being edited (by someone else): the same doc_key,
+// so they edit it together; else a new one (the editor takes an edit's key
+// once).
 func (q *Queries) OpenOfficeEdit(ctx context.Context, arg OpenOfficeEditParams) (OpenOfficeEditRow, error) {
-	row := q.db.QueryRow(ctx, openOfficeEdit, arg.DocumentID, arg.CandidateID, arg.DocKey)
+	row := q.db.QueryRow(ctx, openOfficeEdit,
+		arg.DocumentID,
+		arg.CandidateID,
+		arg.DocKey,
+		arg.IncludeSalary,
+	)
 	var i OpenOfficeEditRow
 	err := row.Scan(
 		&i.TenantID,
@@ -606,6 +650,7 @@ func (q *Queries) OpenOfficeEdit(ctx context.Context, arg OpenOfficeEditParams) 
 		&i.Message,
 		&i.UpdatedAt,
 		&i.Kept,
+		&i.SavedKey,
 	)
 	return i, err
 }
@@ -885,4 +930,15 @@ func (q *Queries) StudioCvsForDocument(ctx context.Context, arg StudioCvsForDocu
 		return nil, err
 	}
 	return items, nil
+}
+
+const unlinkStudioCv = `-- name: UnlinkStudioCv :exec
+UPDATE studio_cv SET document_id = NULL WHERE document_id = $1
+`
+
+// A run's formatted CV replaced by an edit in the Word-like editor: the run no
+// longer says what it does (what it kept is cleared with it: 00241).
+func (q *Queries) UnlinkStudioCv(ctx context.Context, documentID *string) error {
+	_, err := q.db.Exec(ctx, unlinkStudioCv, documentID)
+	return err
 }

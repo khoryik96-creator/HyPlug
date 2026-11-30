@@ -148,7 +148,11 @@ def test_the_worker_has_a_dictation_slot_per_reader() -> None:
     assert len(slots) == 3
     assert len(set(names)) == 3, "each slot holds its own leases"
     for _q, slot in slots:
-        assert slot._kwargs == {"only": DICTATION_KINDS, "lease_seconds": worker.DICTATION_LEASE_SECONDS}  # type: ignore[attr-defined]
+        assert slot._kwargs == {  # type: ignore[attr-defined]
+            "only": DICTATION_KINDS,
+            "lease_seconds": worker.DICTATION_LEASE_SECONDS,
+            "ready": None,
+        }
 
 
 def test_readers_are_two_unless_set_and_one_to_eight() -> None:

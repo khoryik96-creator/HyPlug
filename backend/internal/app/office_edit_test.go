@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/assert"
@@ -32,6 +33,7 @@ type fakeOffice struct {
 	file   []byte
 	status int
 	asked  []string
+	gate   chan struct{} // when set, a fetch waits for it (a save in progress)
 	srv    *httptest.Server
 }
 
@@ -40,10 +42,15 @@ func newFakeOffice(t *testing.T) *fakeOffice {
 	f := &fakeOffice{status: http.StatusOK}
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
-		defer f.mu.Unlock()
+		gate := f.gate
 		f.asked = append(f.asked, r.URL.RequestURI())
-		w.WriteHeader(f.status)
-		_, _ = w.Write(f.file)
+		status, file := f.status, f.file
+		f.mu.Unlock()
+		if gate != nil {
+			<-gate
+		}
+		w.WriteHeader(status)
+		_, _ = w.Write(file)
 	}))
 	t.Cleanup(f.srv.Close)
 	return f
@@ -70,10 +77,15 @@ func keyOf(editor api.OfficeEditor) string {
 	return editor.Config["document"].(map[string]any)["key"].(string)
 }
 
-// signed is a call back as the editor signs it (the token in the body), with secret.
+// signed is a call back as the editor signs it (the token in the body, for
+// five minutes), with secret.
 func signed(t *testing.T, secret string, payload map[string]any) []byte {
 	t.Helper()
-	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims(payload)).SignedString([]byte(secret))
+	claims := jwt.MapClaims{"exp": time.Now().Add(5 * time.Minute).Unix()}
+	for k, v := range payload {
+		claims[k] = v
+	}
+	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(secret))
 	require.NoError(t, err)
 	body := map[string]any{"token": token}
 	for k, v := range payload {
@@ -175,6 +187,12 @@ func TestAFormattedCVIsEditedInTheWordEditorAndSavedInItsPlace(t *testing.T) {
 			unsigned[k] = v
 		}
 	}
+	exp, err := claims.GetExpirationTime()
+	require.NoError(t, err)
+	require.NotNil(t, exp, "taken for a day: a configuration copied from a browser does not open the CV later")
+	assert.WithinDuration(t, time.Now().Add(24*time.Hour), exp.Time, time.Minute)
+	delete(claims, "exp")
+	delete(claims, "iat")
 	want, _ := json.Marshal(unsigned)
 	got, _ := json.Marshal(map[string]any(claims))
 	assert.JSONEq(t, string(want), string(got))
@@ -335,7 +353,7 @@ func TestTheWordEditorsCallsAreRefusedUnlessSignedForTheirDocument(t *testing.T)
 	assert.Equal(t, api.OfficeEditStateOpen, a.officeEdit(token, made.DocumentId).State)
 
 	// Signed in the header instead (under "payload"), as the editor may: taken.
-	header, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{"payload": map[string]any{"key": key, "status": 4}}).SignedString([]byte(officeSecret))
+	header, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{"exp": time.Now().Add(time.Minute).Unix(), "payload": map[string]any{"key": key, "status": 4}}).SignedString([]byte(officeSecret))
 	require.NoError(t, err)
 	code, said := a.callBack(editor, []byte(`{"key":"`+key+`","status":2,"url":"https://evil.example/x"}`), "Authorization", "Bearer "+header)
 	assert.Equal(t, http.StatusOK, code)
@@ -381,8 +399,25 @@ func TestTheEditedFileIsFetchedOnlyFromTheEditor(t *testing.T) {
 	saved := a.officeEdit(token, made.DocumentId).SavedDocumentId.MustGet()
 	_, editor = a.openOffice(token, saved)
 	_, said = a.callBack(editor, signed(t, officeSecret, map[string]any{"key": keyOf(editor), "status": 3}))
-	assert.JSONEq(t, `{"error":0}`, said)
+	assert.JSONEq(t, `{"error":0}`, said, "the editor could not save, and sent nothing")
 	assert.Equal(t, api.OfficeEditStateFailed, a.officeEdit(token, saved).State)
+
+	// The editor's own copy of an edit it could not save is kept, never let go.
+	_, editor = a.openOffice(token, saved)
+	troubled := simpleDocx(t, "edited, then the editor had trouble")
+	office.serve(troubled, http.StatusOK)
+	_, said = a.callBack(editor, signed(t, officeSecret, map[string]any{"key": keyOf(editor), "status": 3, "url": output(keyOf(editor))}))
+	assert.JSONEq(t, `{"error":0}`, said)
+	got := a.officeEdit(token, saved)
+	assert.Equal(t, api.OfficeEditStateFailed, got.State)
+	assert.Contains(t, got.Message.MustGet(), "it is kept")
+	_, editor = a.openOffice(token, saved)
+	assert.Equal(t, troubled, a.raw(http.MethodGet, editor.Config["document"].(map[string]any)["url"].(string), nil).Body.Bytes(), "opened again as it was left")
+
+	// A link that is not quite a path to its files never brings the server down.
+	office.serve(simpleDocx(t, "edited"), http.StatusOK)
+	_, said = a.callBack(editor, signed(t, officeSecret, ready(keyOf(editor), "https://hire.example.com/office/cache/fil%65s/data/x/output.docx")))
+	assert.JSONEq(t, `{"error":1}`, said)
 }
 
 func TestWithoutTheWordEditorFormattedCVsAreEditedOnTheirPage(t *testing.T) {

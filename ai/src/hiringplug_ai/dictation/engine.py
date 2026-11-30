@@ -2,8 +2,10 @@
 8-bit weights). The model is loaded on first use and let go after a while
 without use, so its memory (about 2 GB for turbo) is held only while people
 dictate. Several recordings are read at once (readers: the worker's
-dictation slots), each with all the processor's threads: one person alone
-is read as fast as before, and many people at once keep up better.
+dictation slots, sharing one copy of the model), each with all the
+processor's threads, in 8-bit arithmetic; in full arithmetic one at a time
+(two at once each took several times as long as one alone, and passed their
+leases).
 
 Given prepare (the worker gives check.choose), the processor settings and
 arithmetic that read a known clip right are found before the model is first
@@ -13,9 +15,10 @@ start), so the first words do not wait for it.
 
 On some processors the 8-bit arithmetic goes wrong and the model writes
 nothing but "!!!!" (its token 0) instead of words. Such an answer is never
-handed back: the recording is read again with full 32-bit arithmetic (twice
-the memory, slower), which is then kept for this worker's life; if that is
-unreadable too, the recording is said to be unreadable."""
+handed back. The known clip is read again with the same model: read right,
+it was this recording (music, noise) and it is said to be unreadable; read
+wrong, the recording is read again with full 32-bit arithmetic (twice the
+memory, slower), which is then kept for this worker's life."""
 
 from __future__ import annotations
 
@@ -31,6 +34,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from . import check
 from .check import NOT_ON_THIS_PROCESSOR, Choice
 
 log = logging.getLogger(__name__)
@@ -53,6 +57,10 @@ def garbled(text: str) -> bool:
     return sum(ch.isalnum() for ch in marks) / len(marks) < 0.4
 
 
+class TooLate(Exception):  # noqa: N818 # what it is, not an error
+    """Its turn came after its sender stopped waiting: not read."""
+
+
 @dataclass(frozen=True)
 class Reading:
     """What a recording said (text), how long it was, or why it could not be read."""
@@ -65,8 +73,8 @@ class Reading:
 def _load(folder: Path, threads: int, compute: str, readers: int = 1) -> Any:
     from faster_whisper import WhisperModel  # noqa: PLC0415 # heavy: imported only when dictation is used
 
-    # num_workers: that many recordings read at the same time (a copy of the
-    # model's weights each, about 0.5 GB for turbo in 8-bit).
+    # num_workers: that many recordings read at the same time (the weights
+    # shared; each reading at once adds its working memory).
     return WhisperModel(
         str(folder), device="cpu", compute_type=compute, cpu_threads=threads, num_workers=readers
     )
@@ -110,8 +118,12 @@ class Engine:
         self._used = 0.0
         self._reading = 0  # recordings being read now (the model is not let go under them)
         # Guards the model and the settings; the reading itself is outside
-        # it, so recordings are read at the same time.
-        self._lock = threading.Lock()
+        # it, so recordings are read at the same time. Readings wait on it
+        # for their turn (one at a time in full arithmetic).
+        self._lock = threading.Condition()
+        # Set once ready (the check made and the model loaded, or tried):
+        # dictation slots take recordings only then.
+        self.ready = threading.Event()
 
     @property
     def loaded(self) -> bool:
@@ -124,9 +136,13 @@ class Engine:
         hints: str,
         max_seconds: int,
         alive: Callable[[], None] = lambda: None,
+        *,
+        too_late: Callable[[], bool] = lambda: False,
     ) -> Reading:
         """The words heard in a recording. alive is called as each stretch is
-        read: the job is still being worked on (its lease kept)."""
+        read: the job is still being worked on (its lease kept). too_late:
+        asked when its turn comes; TooLate is raised when its sender stopped
+        waiting meanwhile."""
         with self._lock:
             self._get_ready()  # before anything imports CTranslate2 (decoding does)
         if not self.usable:
@@ -140,8 +156,10 @@ class Engine:
         if seconds > max_seconds:
             why = f"The recording is longer than {max_seconds // 60} minutes: stop and start again."
             return Reading(None, seconds, why)
-        text, compute = self._transcribe(audio, language, hints, alive)
+        text, compute = self._transcribe(audio, language, hints, alive, too_late)
         if garbled(text) and compute != SAFE_COMPUTE:
+            if self._reads_clip_right(alive):
+                return Reading(None, seconds, UNREADABLE)  # this recording, not the arithmetic
             with self._lock:
                 if self.compute == compute:  # not switched yet by another reading
                     log.warning(
@@ -153,11 +171,25 @@ class Engine:
             return Reading(None, seconds, UNREADABLE)
         return Reading(_RUN.sub(r"\1", text), seconds, None)
 
+    def _reads_clip_right(self, alive: Callable[[], None]) -> bool:
+        """Whether the model, as it is, still reads the known clip right."""
+        try:
+            clip = self._decode(check.CLIP.read_bytes())
+        except Exception:  # cannot tell: as if not
+            log.warning("the known clip could not be decoded", exc_info=True)
+            return False
+        text, _ = self._transcribe(clip, "en", "", alive)
+        return check.read_right(text)
+
     def _get_ready(self) -> None:
         """Finds the settings that read right on this processor, once (under the lock)."""
         if self._prepared or self._prepare is None:
             return
-        choice = self._prepare(self.folder)
+        try:
+            choice = self._prepare(self.folder)
+        except Exception:  # the check itself broke: nothing learnt
+            log.exception("the speech model check failed: the model reads with its own choice, unchecked")
+            choice = Choice("unchecked", {}, "int8")
         self._prepared = True
         if choice.compute is None:
             self.usable = False
@@ -181,10 +213,21 @@ class Engine:
                     )
         except Exception:  # the first recording tries again
             log.exception("the speech model could not be loaded ahead")
+        finally:
+            self.ready.set()
 
-    def _in_use(self, alive: Callable[[], None]) -> tuple[Any, str]:
-        """The model (loaded when it is not) and its arithmetic, counted as reading until _done."""
+    def _limit(self) -> int:
+        """How many recordings are read at once: in full arithmetic one."""
+        return 1 if self.compute == SAFE_COMPUTE else max(1, self.readers)
+
+    def _in_use(self, alive: Callable[[], None], too_late: Callable[[], bool]) -> tuple[Any, str]:
+        """The model (loaded when it is not) and its arithmetic once it is this
+        reading's turn, counted as reading until _done."""
         with self._lock:
+            while self._reading >= self._limit():
+                self._lock.wait(timeout=5)
+            if too_late():
+                raise TooLate
             if self._model is None:
                 started = self._clock()
                 self._model = self._load(self.folder, self.threads, self.compute)
@@ -200,12 +243,18 @@ class Engine:
         with self._lock:
             self._reading -= 1
             self._used = self._clock()
+            self._lock.notify_all()
 
     def _transcribe(
-        self, audio: Any, language: str, hints: str, alive: Callable[[], None]
+        self,
+        audio: Any,
+        language: str,
+        hints: str,
+        alive: Callable[[], None],
+        too_late: Callable[[], bool] = lambda: False,
     ) -> tuple[str, str]:
         """The words heard, and the arithmetic they were read with (other readings go on meanwhile)."""
-        model, compute = self._in_use(alive)
+        model, compute = self._in_use(alive, too_late)
         try:
             segments, _ = model.transcribe(
                 audio,

@@ -111,6 +111,44 @@ describe("a formatted CV in the Word-like editor", () => {
     expect(onSaved).not.toHaveBeenCalled();
   });
 
+  it("shows this edit's outcome, never the last one's", async () => {
+    serve(edit({ editor }));
+    const onSaved = await openIt();
+    now = edit({ state: "unchanged" });
+    fireEvent.click(screen.getByRole("button", { name: "Close and save" }));
+    await waitFor(() => { expect(screen.queryByRole("status")).toBeNull(); });
+
+    now = edit(); // the server: open again
+    fireEvent.click(screen.getByRole("button", { name: "Edit this CV" }));
+    await waitFor(() => { expect(made).toHaveLength(2); });
+    fireEvent.click(screen.getByRole("button", { name: "Close and save" }));
+    expect((await screen.findByRole("status")).textContent, "not the last edit's 'unchanged'").toContain("Saving your changes");
+    expect(screen.getByRole("button", { name: "Edit this CV" })).toHaveProperty("disabled", true);
+    now = edit({ state: "saved", savedDocumentId: "doc_2" });
+    await waitFor(() => { expect(onSaved).toHaveBeenCalledWith("doc_2"); }, { timeout: 4000 });
+  });
+
+  it("shows nothing to wait for when the editor never opened the file", async () => {
+    serve(edit({ editor }));
+    window.DocsAPI = { DocEditor: class { destroyEditor() { destroyed(); } } };
+    renderWithClient(<Harness onSaved={vi.fn()} />);
+    await act(() => Promise.resolve());
+    fireEvent.click(screen.getByRole("button", { name: "Edit this CV" }));
+    await screen.findByRole("dialog");
+    fireEvent.click(await screen.findByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("status"), "no endless 'Saving your changes'").toBeNull();
+  });
+
+  it("tries the editor's script again after it loaded without the editor", async () => {
+    delete window.DocsAPI;
+    const got = loadOffice("/office/broken.js");
+    document.head.querySelector<HTMLScriptElement>('script[src="/office/broken.js"]')?.onload?.(new Event("load"));
+    await expect(got).rejects.toThrow("did not load");
+    window.DocsAPI = { DocEditor };
+    await expect(loadOffice("/office/broken.js")).resolves.toBeTruthy();
+  });
+
   it("says so when the editor cannot be reached", async () => {
     delete window.DocsAPI;
     const got = loadOffice("/office/missing.js");

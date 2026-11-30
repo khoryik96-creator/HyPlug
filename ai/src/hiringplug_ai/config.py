@@ -54,8 +54,9 @@ class Config:
     dictation_model_dir: Path = field(default_factory=dictation_folder.default_folder)
     dictation_idle_minutes: float = 10.0
     # How many recordings are read at the same time (HP_AI_DICTATION_READERS):
-    # more people speak at once without waiting on each other; each reader
-    # holds a copy of the model (about 0.5 GB for turbo).
+    # more people speak at once without waiting on each other. They share the
+    # model; each reading at once adds its working memory. In full arithmetic
+    # (a processor whose 8-bit maths goes wrong) one is read at a time.
     dictation_readers: int = 2
     # HP_AI_PAID=off: no paid AI call at all (company keys too), whatever
     # Settings > System says; local work goes on.

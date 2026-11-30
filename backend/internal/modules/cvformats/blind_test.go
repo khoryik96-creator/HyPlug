@@ -1,6 +1,8 @@
 package cvformats
 
 import (
+	"archive/zip"
+	"bytes"
 	"strings"
 	"testing"
 	"time"
@@ -68,4 +70,41 @@ func TestLeaksReadTheFileAsWordShowsIt(t *testing.T) {
 	leaks, err = Leaks(docx(t, `<w:p><w:r><w:t>Auditor</w:t><w:tab/><w:t>Siew</w:t></w:r></w:p>`), id)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"name"}, leaks, "a tab between words is a space")
+}
+
+// docxParts is a Word file with these parts besides an empty body.
+func docxParts(t *testing.T, parts map[string]string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	parts["word/document.xml"] += ""
+	for name, body := range parts {
+		w, err := zw.Create(name)
+		require.NoError(t, err)
+		_, err = w.Write([]byte(body))
+		require.NoError(t, err)
+	}
+	require.NoError(t, zw.Close())
+	return buf.Bytes()
+}
+
+// Since 1.78.0 people write blind CVs anywhere the Word-like editor lets
+// them: a picture's description, a chart or diagram, a link's tooltip.
+func TestLeaksAreFoundWhereverTheEditorWrites(t *testing.T) {
+	id := IdentityOf(siti)
+	body := func(inner string) string {
+		return `<w:document xmlns:w="x"><w:body>` + inner + `</w:body></w:document>`
+	}
+	for name, parts := range map[string]map[string]string{
+		"a picture's description": {"word/document.xml": body(`<w:p><w:r><w:drawing><wp:docPr id="1" name="Picture 1" descr="Photo of Siti Aisyah"/></w:drawing></w:r></w:p>`)},
+		"a picture's title":       {"word/document.xml": body(`<w:p><w:r><w:drawing><wp:docPr id="1" name="Picture 1" title="siti@example.com"/></w:drawing></w:r></w:p>`)},
+		"a link's tooltip":        {"word/document.xml": body(`<w:p><w:hyperlink r:id="rId9" w:tooltip="Call 6012 345 6789"><w:r><w:t>Contact</w:t></w:r></w:hyperlink></w:p>`)},
+		"a shape's text":          {"word/document.xml": body(`<w:p><w:r><mc:AlternateContent><wps:txbx><a:p><a:r><a:t>Siti Aisyah</a:t></a:r></a:p></wps:txbx></mc:AlternateContent></w:r></w:p>`)},
+		"a chart":                 {"word/document.xml": body(""), "word/charts/chart1.xml": `<c:chartSpace><c:title><c:tx><c:rich><a:p><a:r><a:t>Siti's sales</a:t></a:r></a:p></c:rich></c:tx></c:title><c:v>siti@example.com</c:v></c:chartSpace>`},
+		"a diagram":               {"word/document.xml": body(""), "word/diagrams/data1.xml": `<dgm:dataModel><dgm:ptLst><dgm:pt><dgm:t><a:p><a:r><a:t>Siti Aisyah</a:t></a:r></a:p></dgm:t></dgm:pt></dgm:ptLst></dgm:dataModel>`},
+	} {
+		leaks, err := Leaks(docxParts(t, parts), id)
+		require.NoError(t, err, name)
+		assert.NotEmpty(t, leaks, "%s shows the candidate", name)
+	}
 }

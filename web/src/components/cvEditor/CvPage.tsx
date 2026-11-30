@@ -29,10 +29,22 @@ function itemsHtml(items: unknown[], levels: Levels): string {
   }).join("");
 }
 
-/** An editable box holding a real list (so its lines are still read out as a list). */
-function Lines({ path, items, levels, label }: { path?: string; items: unknown[]; levels: Levels; label: string }) {
+/**
+ * An editable box holding a real list (so its lines are still read out as a
+ * list). joined: the value is one text of lines (CV Studio keeps some parts so,
+ * e.g. a skills group's awards one per line), read back as lines again.
+ */
+function Lines({ path, items, levels, label, joined = false }: { path?: string; items: unknown[]; levels: Levels; label: string; joined?: boolean }) {
   return <div className="cvp-list" contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label={label}
-    data-list={path} dangerouslySetInnerHTML={{ __html: `<ul>${itemsHtml(items, levels)}</ul>` }} />;
+    data-list={path} data-joined={joined ? "true" : undefined} dangerouslySetInnerHTML={{ __html: `<ul>${itemsHtml(items, levels)}</ul>` }} />;
+}
+
+/** A text value: on one line, or as its lines when it has several (kept as lines). */
+function Text({ path, cv, label, levels, className = "" }: { path: string; cv: Cv; label: string; levels: Levels; className?: string }) {
+  const value = text(getPath(cv, path));
+  return value.includes("\n")
+    ? <Lines path={path} items={value.split("\n").filter((l) => l.trim() !== "")} levels={levels} label={label} joined />
+    : <p className="cvp-line"><Field path={path} cv={cv} label={label} className={className} /></p>;
 }
 
 /** A role's bullets: runs of lines, and headings with their own lines (a project). */
@@ -123,7 +135,7 @@ export function CvPage({ cv, levels, actions }: { cv: Cv; levels: Levels; action
               <p className="cvp-line"><Field path={`${at}.date_range`} cv={cv} label="Dates" /> | <Field path={`${at}.institution`} cv={cv} label="School" /></p>
               <p className="cvp-line"><Field path={`${at}.degree`} cv={cv} label="Degree" className="cvp-title" /></p>
               {["major", "cgpa", "honors", "description"].filter((k) => text(getPath(cv, `${at}.${k}`)) !== "").map((k) =>
-                <p key={k} className="cvp-line"><Field path={`${at}.${k}`} cv={cv} label={k === "cgpa" ? "CGPA" : k.charAt(0).toUpperCase() + k.slice(1)} /></p>)}
+                <Text key={k} path={`${at}.${k}`} cv={cv} levels={levels} label={k === "cgpa" ? "CGPA" : k.charAt(0).toUpperCase() + k.slice(1)} />)}
             </div>
           );
         })}
@@ -139,7 +151,7 @@ export function CvPage({ cv, levels, actions }: { cv: Cv; levels: Levels; action
               <p className="cvp-line"><Field path={`skills.${String(i)}.category`} cv={cv} label="Skill group" className="cvp-title" /></p>
               {Array.isArray(items)
                 ? <Lines path={`skills.${String(i)}.items`} items={items} levels={levels} label="Skills" />
-                : <p className="cvp-line"><Field path={`skills.${String(i)}.items`} cv={cv} label="Skills" /></p>}
+                : <Text path={`skills.${String(i)}.items`} cv={cv} levels={levels} label="Skills" />}
             </div>
           );
         })}

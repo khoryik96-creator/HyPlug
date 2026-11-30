@@ -58,7 +58,7 @@ func (h *HTTP) CreateDictation(ctx context.Context, r api.CreateDictationRequest
 			}
 			wait = time.Duration(n) * time.Second
 		default:
-			bad.Add(part.FormName(), "unexpected field; send the file and, if not English, the language")
+			bad.Add(part.FormName(), "unexpected field; send the file and, if not English, the language (and waitSeconds, how long you wait for the words)")
 		}
 	}
 	if len(data) == 0 {

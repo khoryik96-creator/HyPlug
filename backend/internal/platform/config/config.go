@@ -147,14 +147,10 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	c.Office = Office{
 		URL:       strings.TrimRight(r.url("HP_OFFICE_URL", ""), "/"),
-		Path:      r.str("HP_OFFICE_PATH", "/office/"),
 		JWTSecret: []byte(r.str("HP_OFFICE_JWT_SECRET", "")),
 	}
 	if c.Office.URL != "" && len(c.Office.JWTSecret) < 32 {
 		r.fail("HP_OFFICE_JWT_SECRET must be at least 32 characters when HP_OFFICE_URL is set (the same as the editor's)")
-	}
-	if !strings.HasPrefix(c.Office.Path, "/") || !strings.HasSuffix(c.Office.Path, "/") {
-		r.fail("HP_OFFICE_PATH must start and end with /, e.g. /office/")
 	}
 	c.LogLevel = r.level("HP_LOG_LEVEL", slog.LevelInfo)
 	c.AllowPrivateNetworks = r.oneOf("HP_ALLOW_PRIVATE_NETWORKS", "false", "false", "true") == "true"

@@ -7,7 +7,8 @@ package cvformats
 // closes it, sends it back (office_callback.go): it is saved in place of the
 // one it was opened from, which goes to the Bin, as an edit on the page is. A
 // blind CV is checked for the candidate's name, email and phone first; one
-// that shows any is not saved, and the edit stays in the editor to fix.
+// that shows any is not saved: HyPlug keeps it (office_edit.kept_docx) until
+// it is saved or the CV is deleted, and it is what opens the next time, to fix.
 
 import (
 	"context"
@@ -32,7 +33,10 @@ import (
 const (
 	officeOff         = "The Word-like editor is not set up on this server: edit the CV on its page."
 	officeNotEditable = "Only a formatted CV HyPlug made, as a Word file, opens in the Word-like editor."
-	// officeScript is the editor's script, under its path on this site.
+	officeBeingSaved  = "Its last edit is being saved: open it again in a moment."
+	// officePath is where browsers reach the editor on this site (the HTTPS
+	// front passes it on: deploy/Caddyfile); officeScript its script there.
+	officePath   = "/office/"
 	officeScript = "web-apps/apps/api/documents/api.js"
 	// officeFilePath and officeCallbackPath are where the editor reaches this
 	// API (inside the server's network; the site itself does not serve them).
@@ -116,8 +120,16 @@ func (s *Service) OpenOfficeEdit(ctx context.Context, p authz.Principal, documen
 				return err
 			}
 		}
-		opened, err := store.New(tx).OpenOfficeEdit(ctx, store.OpenOfficeEditParams{
-			DocumentID: documentID, CandidateID: f.CandidateID, DocKey: newOfficeKey(documentID),
+		q := store.New(tx)
+		was, err := q.LockOfficeEdit(ctx, documentID)
+		if err == nil && was.State == officeStateSaving {
+			return apperr.New(api.ErrorCodeOFFICESAVING, officeBeingSaved)
+		}
+		if err != nil && !database.IsNoRows(err) {
+			return err
+		}
+		opened, err := q.OpenOfficeEdit(ctx, store.OpenOfficeEditParams{
+			DocumentID: documentID, CandidateID: f.CandidateID, DocKey: newOfficeKey(documentID), IncludeSalary: f.made.IncludeSalary,
 		})
 		if err != nil {
 			return err
@@ -168,8 +180,15 @@ func newOfficeKey(documentID string) string {
 	return documentID + "-" + hex.EncodeToString(b)
 }
 
+// officeStateSaving: closed, its file being fetched and saved. Shown as open
+// (the browser waits on); a new edit waits for it (OFFICE_SAVING).
+const officeStateSaving = "saving"
+
 func officeEditOf(row store.GetOfficeEditRow, blind bool) (api.OfficeEdit, error) {
 	state := api.OfficeEditState(row.State)
+	if row.State == officeStateSaving {
+		state = api.OfficeEditStateOpen
+	}
 	if !state.Valid() {
 		return api.OfficeEdit{}, apperr.New(api.ErrorCodeINTERNAL, "unknown edit state "+row.State)
 	}
@@ -229,7 +248,10 @@ func (s *Service) editorFor(p authz.Principal, documentID, key, fileName string)
 				// Saved when the last person editing closes it, not before.
 				"forcesave": false,
 				// No plugins: nothing in a CV goes to an outside service (AI ones included).
-				"plugins":       false,
+				"plugins": false,
+				// No macros: a document's code never runs in the editor.
+				"macros":        false,
+				"macrosMode":    "disable",
 				"compactHeader": true,
 				"feedback":      false,
 				"help":          false,
@@ -238,10 +260,10 @@ func (s *Service) editorFor(p authz.Principal, documentID, key, fileName string)
 			},
 		},
 	}
-	token, err := signConfig(o.cfg.JWTSecret, config)
+	token, err := signConfig(o.cfg.JWTSecret, config, now)
 	if err != nil {
 		return api.OfficeEditor{}, err
 	}
 	config["token"] = token
-	return api.OfficeEditor{ScriptUrl: o.cfg.Path + officeScript, Config: config}, nil
+	return api.OfficeEditor{ScriptUrl: officePath + officeScript, Config: config}, nil
 }

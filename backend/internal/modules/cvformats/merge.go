@@ -16,5 +16,8 @@ func (m *Module) MoveCandidate(ctx context.Context, tx pgx.Tx, fromID, toID stri
 	if err := q.MoveStudioCvs(ctx, store.MoveStudioCvsParams{FromID: fromID, ToID: toID}); err != nil {
 		return err
 	}
-	return q.MoveFormattedCvs(ctx, store.MoveFormattedCvsParams{FromID: fromID, ToID: toID})
+	if err := q.MoveFormattedCvs(ctx, store.MoveFormattedCvsParams{FromID: fromID, ToID: toID}); err != nil {
+		return err
+	}
+	return q.MoveOfficeEdits(ctx, store.MoveOfficeEditsParams{FromID: fromID, ToID: toID})
 }

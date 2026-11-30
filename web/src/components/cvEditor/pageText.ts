@@ -50,6 +50,11 @@ function collect(node: Node): string {
   return out;
 }
 
+/** A value as the page shows it on one line. */
+const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
+/** A text of lines as the page shows it: its lines, blank ones left out. */
+const oneLines = (v: unknown) => (typeof v === "string" ? v.split("\n").map(oneLine).filter(Boolean).join("\n") : "");
+
 /** What a part of the page says, bold kept as **bold**, on one line. */
 export function fromNode(node: Node): string {
   return collect(node).replace(/\s+/g, " ").trim();
@@ -106,12 +111,20 @@ export function readPage(root: HTMLElement, base: Cv): { cv: Cv; levels: Level[]
   const cv = structuredClone(base);
   const levels: Level[] = [];
   root.querySelectorAll<HTMLElement>("[data-field]").forEach((el) => {
-    // A part left blank that the CV never had stays out of it.
+    // A part left blank that the CV never had stays out of it; one not
+    // changed keeps its value exactly as it was.
     const path = el.dataset.field ?? "";
     const value = fromNode(el);
-    if (value !== "" || getPath(base, path) !== undefined) setPath(cv, path, value);
+    const was = getPath(base, path);
+    if (typeof was === "string" && value === oneLine(was)) return;
+    if (value !== "" || was !== undefined) setPath(cv, path, value);
   });
-  root.querySelectorAll<HTMLElement>("[data-list]").forEach((el) => { setPath(cv, el.dataset.list ?? "", items(el, levels)); });
+  root.querySelectorAll<HTMLElement>("[data-list]").forEach((el) => {
+    const path = el.dataset.list ?? "";
+    const lines = items(el, levels);
+    if (el.dataset.joined !== "true") setPath(cv, path, lines);
+    else if (lines.join("\n") !== oneLines(getPath(base, path))) setPath(cv, path, lines.join("\n")); // lines of one text
+  });
   root.querySelectorAll<HTMLElement>("[data-bullets]").forEach((el) => {
     const out: unknown[] = [];
     Array.from(el.children).forEach((part) => {

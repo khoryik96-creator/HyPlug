@@ -3,7 +3,7 @@
 // site's own address. Closing it sends it back: the server saves it in this
 // one's place (a blind CV only when it does not show the candidate) and says
 // how it went; this shows that, and offers to open it again when it was not
-// saved (the edit is kept in the editor).
+// saved (HyPlug keeps that edit, and it is what opens next).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
@@ -29,22 +29,40 @@ export function useOfficeEditing(enabled: boolean) {
 }
 
 let loading: Promise<DocsAPI> | null = null;
-/** The editor's script, from the server (loaded once). */
-export function loadOffice(scriptUrl: string): Promise<DocsAPI> {
+const LOAD_MS = 60_000;
+/** The editor's script, from the server (loaded once; tried again after a failure). */
+export function loadOffice(scriptUrl: string, waitMs = LOAD_MS): Promise<DocsAPI> {
   if (window.DocsAPI) return Promise.resolve(window.DocsAPI);
   loading ??= new Promise<DocsAPI>((resolve, reject) => {
     const script = document.createElement("script");
+    const failed = (message: string) => {
+      window.clearTimeout(timer);
+      loading = null;
+      script.remove();
+      reject(new Error(message));
+    };
+    const timer = window.setTimeout(() => { failed("The Word editor did not answer: is it running on the server?"); }, waitMs);
     script.src = scriptUrl;
     script.async = true;
-    script.onload = () => { if (window.DocsAPI) resolve(window.DocsAPI); else reject(new Error("The editor did not load.")); };
-    script.onerror = () => { loading = null; script.remove(); reject(new Error("The Word editor could not be reached: is it running on the server?")); };
+    script.onload = () => {
+      window.clearTimeout(timer);
+      if (window.DocsAPI) resolve(window.DocsAPI);
+      else failed("The Word editor did not load.");
+    };
+    script.onerror = () => { failed("The Word editor could not be reached: is it running on the server?"); };
     document.head.appendChild(script);
   });
   return loading;
 }
 
-/** The editor, over the page; ✕ closes it (the server then saves it). */
-export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: () => void }) {
+/**
+ * The editor, over the page; ✕ (or Escape) closes it, and the server then
+ * saves it. onClose says whether the editor had opened the file (only then is
+ * there anything to save).
+ */
+export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: (opened: boolean) => void }) {
+  const queryClient = useQueryClient();
+  const dialog = useRef<HTMLElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const editor = useRef<DocEditor | null>(null);
   const [problem, setProblem] = useState<unknown>(null);
@@ -59,6 +77,8 @@ export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: () => v
         const opened = unwrap(await api.POST("/v1/formatted-cvs/{documentId}/office-edit", { params: { path: { documentId: doc.id } } }));
         const given: OfficeEditor | null = opened.editor;
         if (!given) throw new Error("The editor was not given.");
+        // This edit, from now: never how an earlier one went.
+        queryClient.setQueryData(officeEditKey(doc.id), { ...opened, editor: null });
         if (!life.gone) setBlind(opened.blind);
         const docs = await loadOffice(given.scriptUrl);
         if (life.gone || !frame.current) return;
@@ -76,16 +96,20 @@ export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: () => v
       editor.current?.destroyEditor();
       editor.current = null;
     };
-  }, [doc.id, id]);
+  }, [doc.id, id, queryClient]);
+
+  useEffect(() => { dialog.current?.focus(); }, []);
+  const close = () => { onClose(ready); };
 
   return (
     <div className="dialog-backdrop cv-editor-backdrop" role="presentation">
-      <section className="cv-editor office-editor" role="dialog" aria-modal="true" aria-label={`Edit ${doc.fileName}`}>
+      <section ref={dialog} tabIndex={-1} className="cv-editor office-editor" role="dialog" aria-modal="true" aria-label={`Edit ${doc.fileName}`}
+        onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
         <header className="cv-editor-bar">
           <div className="cv-editor-name"><strong>{doc.fileName}</strong>{blind && <span className="chip cv-blind">Blind</span>}</div>
           <div className="cv-editor-actions">
             {!ready && !problem && <span className="cv-editor-status" role="status"><span className="spinner" aria-hidden="true" /> Opening…</span>}
-            <IconButton label="Close and save" icon={<CloseIcon />} onClick={onClose} />
+            <IconButton label={ready ? "Close and save" : "Close"} icon={<CloseIcon />} onClick={close} />
           </div>
         </header>
         <ErrorMessage error={problem} />
@@ -97,6 +121,7 @@ export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: () => v
 }
 
 const SLOW_MS = 3 * 60_000;
+const GIVE_UP_MS = 15 * 60_000;
 
 /**
  * How an edit went, after the editor is closed: saving, then gone when it
@@ -106,15 +131,19 @@ export function OfficeSaving({ documentId, candidateId, onSaved, onOpenAgain, on
   documentId: string; candidateId: string; onSaved: (documentId: string) => void; onOpenAgain: () => void; onDone: () => void;
 }) {
   const queryClient = useQueryClient();
-  const [slow, setSlow] = useState(false); // the editor still has it after a few minutes (others editing it too)
+  // The editor still has it after a few minutes (others editing it too), or
+  // long after: then it is no longer asked (it shows in the list once saved).
+  const [slow, setSlow] = useState(false);
+  const [givenUp, setGivenUp] = useState(false);
   useEffect(() => {
-    const timer = window.setTimeout(() => { setSlow(true); }, SLOW_MS);
-    return () => { window.clearTimeout(timer); };
+    const timers = [window.setTimeout(() => { setSlow(true); }, SLOW_MS), window.setTimeout(() => { setGivenUp(true); }, GIVE_UP_MS)];
+    return () => { timers.forEach((t) => { window.clearTimeout(t); }); };
   }, []);
   const edit = useQuery({
     queryKey: officeEditKey(documentId),
     queryFn: async () => unwrap(await api.GET("/v1/formatted-cvs/{documentId}/office-edit", { params: { path: { documentId } } })),
-    refetchInterval: (q) => (q.state.data?.state === "open" || !q.state.data ? (slow ? 10_000 : 1500) : false),
+    refetchOnMount: "always",
+    refetchInterval: (q) => (givenUp ? false : q.state.data?.state === "open" || !q.state.data ? (slow ? 10_000 : 1500) : false),
   });
   const state = edit.data?.state;
   const saved = edit.data?.savedDocumentId ?? null;
@@ -137,6 +166,9 @@ export function OfficeSaving({ documentId, candidateId, onSaved, onOpenAgain, on
   }
   if (state === "saved" || state === "unchanged") return null;
   return <div className="edit-hint" role="status">
-    <span className="cv-editor-status"><span className="spinner" aria-hidden="true" /> {slow ? "Still being saved by the editor: it shows here once it is." : "Saving your changes…"}</span>
+    <span className="cv-editor-status">{!givenUp && <span className="spinner" aria-hidden="true" />} {givenUp
+      ? "The editor has not saved it yet (someone may still be editing it): it shows in the list once it does."
+      : slow ? "Still being saved by the editor: it shows here once it is." : "Saving your changes…"}</span>
+    <IconButton label="Close" icon={<CloseIcon />} onClick={onDone} />
   </div>;
 }

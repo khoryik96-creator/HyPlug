@@ -1724,6 +1724,8 @@ type OfficeEdit struct {
 	Message         *string
 	KeptDocx        []byte
 	UpdatedAt       time.Time
+	SavedKey        *string
+	IncludeSalary   bool
 }
 
 type OutlookAvailability struct {

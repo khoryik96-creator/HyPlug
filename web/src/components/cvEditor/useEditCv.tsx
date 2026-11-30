@@ -37,14 +37,15 @@ export function useEditCv({ candidateId, runs, canEdit, onSaved, onFormatAgain }
     }
     if (run?.editable) setEditing(run.id); else setHint(doc.id);
   };
-  const button = (doc: Document) => <IconButton label="Edit this CV" icon={<EditIcon />} onClick={() => { void open(doc); }} />;
+  // Not while an edit in the Word editor is being saved: the next opens on the saved CV.
+  const button = (doc: Document) => <IconButton label="Edit this CV" icon={<EditIcon />} disabled={closed?.id === doc.id} onClick={() => { void open(doc); }} />;
   const panels = (selectedId: string | undefined) => <>
     <ErrorMessage error={problem} />
-    {inOffice && <OfficeEditor doc={inOffice} onClose={() => { setClosed(inOffice); setInOffice(null); }} />}
+    {inOffice && <OfficeEditor doc={inOffice} onClose={(opened) => { if (opened) setClosed(inOffice); setInOffice(null); }} />}
     {closed && <OfficeSaving key={closed.id} documentId={closed.id} candidateId={candidateId} onSaved={onSaved}
       onOpenAgain={() => { setInOffice(closed); setClosed(null); }} onDone={() => { setClosed(null); }} />}
     {hint !== null && hint === selectedId && <div className="edit-hint" role="status">
-      <span>Formatted before editing came in: format it again to edit it.</span>
+      <span>This CV cannot be edited on its page (formatted before editing came in, made from a Word template, or edited as a Word file): format it again with CV Studio to edit it here.</span>
       <button type="button" className="doc-btn" onClick={() => { setHint(null); onFormatAgain(); }}>Format again</button>
       <IconButton label="Close" icon={<CloseIcon />} onClick={() => { setHint(null); }} />
     </div>}

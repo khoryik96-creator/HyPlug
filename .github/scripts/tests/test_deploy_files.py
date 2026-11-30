@@ -40,7 +40,8 @@ class DeployFiles(unittest.TestCase):
     def test_every_container_has_a_memory_limit_that_deploy_env_can_change(self):
         # A container that runs away is restarted alone, instead of starving
         # the database, the app and the other sites on the server.
-        services = re.findall(r"^  ([a-z-]+):\n((?:    .*\n|\n)+)", COMPOSE, re.M)
+        services_part = COMPOSE[COMPOSE.index("\nservices:\n"):COMPOSE.index("\nvolumes:\n")]
+        services = re.findall(r"^  ([a-z-]+):\n((?:    .*\n|\n)+)", services_part, re.M)
         names = [name for name, _ in services]
         self.assertGreaterEqual(set(names), {"postgres", "bootstrap", "api", "worker", "ai-worker", "backup", "mailpit", "web"})
         example = (ROOT / ".env.example").read_text(encoding="utf-8")
@@ -113,7 +114,7 @@ class ProductionFiles(unittest.TestCase):
         # Caddyfile was edited on the server: other sites go in their own files.
         self.assertIn("\nimport sites/*.caddy\n", CADDY)
         self.assertIn("./caddy-sites:/etc/caddy/sites:ro", PROD)
-        self.assertRegex(PROD, r"caddy:\n(?:    .*\n)*?    networks: \[default, sites\]\n", "Caddy reaches the other apps")
+        self.assertRegex(PROD, r"caddy:\n(?:    .*\n)*?    networks: \[default, sites, office\]\n", "Caddy reaches the other apps")
         self.assertRegex(PROD, r"\nnetworks:\n(?:  #.*\n)*  sites:\n    name: hyplug-sites\n", "a fixed name other apps can join")
         sites = ROOT / "deploy" / "caddy-sites"
         tracked = subprocess.run(["git", "ls-files", "deploy/caddy-sites"], cwd=ROOT, check=True,
@@ -177,24 +178,44 @@ class WordEditor(unittest.TestCase):
                          "edits not yet saved are kept across a restart")
 
     def test_browsers_reach_its_editing_pages_and_nothing_else(self):
+        # An allowlist: the editor's own nginx takes ".", "-" and "|" between a
+        # version and a path (/10.0.0|x/converter), so a list of what to block
+        # is passed round; what is not the editor's pages is never passed on.
         block = re.search(r"\thandle_path /office/\* \{\n(.*?)\n\t\}\n", CADDY, re.S).group(1)
-        closed = re.compile(re.search(r"@closed path_regexp (\S+)", block).group(1))
-        for path in ("/example/", "/info/info.json", "/internal/cluster/inactive", "/ai-proxy", "/ai-proxy/x",
-                     "/coauthoring/CommandService.ashx", "/ConvertService.ashx", "/converter", "/docbuilder", "/command",
-                     "/admin", "/admin/", "/10.0.0-abc/info/x", "/10.0.0.123/internal/x", "/hosting/discovery"):
-            self.assertIsNotNone(closed.match(path), f"{path} is not passed on")
+        allowed = re.compile(re.search(r"@outside not path_regexp (\S+)", block).group(1))
         for path in ("/web-apps/apps/api/documents/api.js", "/10.0.0-abc/web-apps/apps/documenteditor/main/index.html",
-                     "/cache/files/data/doc_1_7/output.docx/output.docx", "/doc/doc_1/c/", "/healthcheck",
+                     "/cache/files/data/doc_1_7/output.docx/output.docx", "/doc/doc_1/c/", "/10.0.0-abc/doc/doc_1/c/",
                      "/downloadas/doc_1", "/savefile/doc_1", "/upload/doc_1", "/plugins.json", "/sdkjs/word/sdk-all.js",
-                     "/fonts/000", "/printfile/doc_1", "/themes.json", "/welcome/", "/meta/formats", "/information"):
-            self.assertIsNone(closed.match(path), f"{path}: the editor needs it")
-        self.assertIn("respond @closed 404", block)
+                     "/fonts/000", "/printfile/doc_1", "/themes.json", "/meta/formats", "/dictionaries/en_US.dic",
+                     "/document_editor_service_worker.js", "/10.0.0.123/sdkjs-plugins/x"):
+            self.assertIsNotNone(allowed.match(path), f"{path}: the editor needs it")
+        for path in ("/", "/index.html", "/welcome/", "/healthcheck", "/example/", "/info/info.json", "/internal/cluster/inactive",
+                     "/ai-proxy", "/coauthoring/CommandService.ashx", "/ConvertService.ashx", "/converter", "/docbuilder",
+                     "/command", "/admin", "/hosting/discovery", "/10.0.0|x/converter", "/10.0.0|x/coauthoring/CommandService.ashx",
+                     "/10.0.0-x/info/info.json", "/10.0.0-x/internal/x", "/Converter", "/docbuilder/x", "/fontsx", "/documents"):
+            self.assertIsNone(allowed.match(path), f"{path} is not passed on")
+        self.assertIn("respond @outside 404", block)
         self.assertIn("reverse_proxy office:80 {", block)
         self.assertIn("header_up X-Forwarded-Prefix /office", block, "its links are on this site, under /office/")
         self.assertRegex(CADDY, r"\n\thandle \{\n\t\treverse_proxy web:80 \{", "everything else goes to the web app, as before")
         self.assertIn("location /internal/ { return 404; }", NGINX, "the API's /internal/office/ is reached inside Docker only")
-        example = (ROOT / ".env.example").read_text(encoding="utf-8")
-        self.assertIn("\nHP_OFFICE_PATH=/office/\n", example, "the same path the API gives browsers")
+
+    def test_it_reaches_the_api_and_nothing_on_the_internet(self):
+        body = self.office()
+        self.assertIn("    networks: [office]\n", body, "on its own network only")
+        self.assertNotIn("ALLOW_PRIVATE_IP_ADDRESS", body, "it fetches only what HyPlug's signed configuration names")
+        self.assertRegex(COMPOSE, r"\nnetworks:\n(?:  #.*\n)*  office:\n    internal: true\n", "no way out to the internet")
+        api = re.search(r"^  api:\n((?:    .*\n|\n)+)", COMPOSE, re.M).group(1)
+        self.assertIn("    networks: [default, office]\n", api)
+        self.assertRegex(PROD, r"caddy:\n(?:    .*\n)*?    networks: \[default, sites, office\]\n", "the HTTPS front reaches it")
+
+    def test_a_changed_caddyfile_is_used_after_an_update(self):
+        # Caddy reads the Caddyfile it started with (a file mounted alone stays
+        # as it was): its fingerprint on the service makes an update start it again.
+        import hashlib
+        print_ = hashlib.sha256((ROOT / "deploy" / "Caddyfile").read_bytes()).hexdigest()[:12]
+        self.assertIn(f"    labels: [hyplug.caddyfile={print_}]\n", PROD,
+                      "the Caddyfile changed: set the label in docker-compose.prod.yml to its new fingerprint")
 
 
 class EnvValues(unittest.TestCase):

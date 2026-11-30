@@ -107,6 +107,9 @@ services:
       HP_BACKUP_DIR: /backups # Settings > Backups: list, download, delete
     ports: ["127.0.0.1:8080:8080"] # this machine only: people use the web app, which reaches the API itself
     volumes: [files:/data/files, ../backups:/backups]
+    # "office": the Word-like editor's own network (it fetches CVs from the
+    # API and sends them back); nothing else reaches the editor.
+    networks: [default, office]
     depends_on:
       bootstrap: { condition: service_completed_successfully }
 
@@ -215,13 +218,13 @@ services:
       # Everything between it and HyPlug is signed with this secret.
       JWT_ENABLED: "true"
       JWT_SECRET: ${HP_OFFICE_JWT_SECRET:-}
-      # It fetches CVs from the API (http://api:8080) and sends them back
-      # there: addresses on this server's own network.
-      ALLOW_PRIVATE_IP_ADDRESS: "true"
       # No plugins (its AI ones included): nothing in a CV goes elsewhere.
       PLUGINS_ENABLED: "false"
     # Edits not yet saved are kept here across restarts (its own database and cache).
     volumes: [office-db:/var/lib/postgresql, office-files:/var/lib/onlyoffice]
+    # Only on its own network, which has no way out: it reaches the API and
+    # is reached by the HTTPS front, and nothing on the internet.
+    networks: [office]
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost/healthcheck | grep -q true"]
       interval: 30s
@@ -234,3 +237,9 @@ volumes:
   files:
   office-db:
   office-files:
+
+networks:
+  # The Word-like editor's network (the "office" service): the API and the
+  # HTTPS front only, and no way out to the internet.
+  office:
+    internal: true

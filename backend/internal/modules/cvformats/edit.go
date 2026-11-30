@@ -57,19 +57,20 @@ func saving(run StudioCV, now time.Time) bool {
 	return run.DraftSince != nil && now.Sub(*run.DraftSince) < savingFor
 }
 
-// editable checks that a run's formatted CV can be edited, and is still there.
+// editable checks that a run's formatted CV can be edited, and is still there
+// (its file is not read: the page asks this every moment while it saves).
 func (s *Service) editable(ctx context.Context, tx pgx.Tx, run StudioCV) error {
 	if run.Status != "done" || run.Content == nil || run.DocumentID == nil {
 		return apperr.New(api.ErrorCodeSTUDIOCVNOTEDITABLE, notEditable)
 	}
-	f, err := s.deps.Files.FormattedFile(ctx, tx, *run.DocumentID)
+	candidateID, source, err := s.deps.Files.FormattedOwner(ctx, tx, *run.DocumentID)
 	if e, ok := apperr.As(err); database.IsNoRows(err) || (ok && e.Code == api.ErrorCodeNOTFOUND) {
 		return apperr.New(api.ErrorCodeSTUDIOCVNOTEDITABLE, notEditable)
 	}
 	if err != nil {
 		return err
 	}
-	if f.Source != "formatted" || f.CandidateID != run.CandidateID {
+	if source != "formatted" || candidateID != run.CandidateID {
 		return apperr.New(api.ErrorCodeSTUDIOCVNOTEDITABLE, notEditable)
 	}
 	return nil
@@ -187,7 +188,7 @@ func (s *Service) SaveStudioContent(ctx context.Context, p authz.Principal, id s
 
 // identityFor is a blind CV's candidate as the AI worker's check takes them.
 func identityFor(c Candidate) api.StudioCvIdentity {
-	return api.StudioCvIdentity{Name: strings.TrimSpace(c.FirstName + " " + c.LastName), Email: val(c.Email), Phone: val(c.Phone)}
+	return api.StudioCvIdentity{Name: strings.TrimSpace(c.FirstName + " " + c.LastName), Email: val(c.Email), Phone: val(c.Phone), Linkedin: val(c.LinkedIn)}
 }
 
 // saveRendered handles cv.studio_rendered: the edited CV, laid out again,
@@ -226,7 +227,10 @@ func (s *Service) saveRendered(ctx context.Context, tx pgx.Tx, job jobqueue.Job)
 	}
 	p := authz.System(job.TenantID)
 	if err := s.editable(ctx, tx, run); err != nil {
-		return fail("The formatted CV was deleted meanwhile, so the change was not saved.")
+		if e, ok := apperr.As(err); ok && e.Code == api.ErrorCodeSTUDIOCVNOTEDITABLE {
+			return fail("The formatted CV was deleted meanwhile, so the change was not saved.")
+		}
+		return err // tried again
 	}
 	cand, err := s.deps.Candidates.ForCV(ctx, tx, p, run.CandidateID)
 	if e, ok := apperr.As(err); database.IsNoRows(err) || (ok && e.Code == api.ErrorCodeNOTFOUND) {
@@ -236,9 +240,9 @@ func (s *Service) saveRendered(ctx context.Context, tx pgx.Tx, job jobqueue.Job)
 		return err
 	}
 	if run.Blind {
-		leaks, err := Leaks(docx, IdentityOf(cand))
+		leaks, err := LeaksOf(docx, cand)
 		if err != nil {
-			return err
+			return fail("The laid-out file could not be read.")
 		}
 		if len(leaks) > 0 { // never save it
 			return fail("This blind CV would show the candidate's " + strings.Join(leaks, " and ") + ": take it out and save again.")
@@ -258,7 +262,14 @@ func (s *Service) saveRendered(ctx context.Context, tx pgx.Tx, job jobqueue.Job)
 		undo()
 		return err
 	}
-	if err := q.RecordFormattedCv(ctx, store.RecordFormattedCvParams{DocumentID: docID, CandidateID: run.CandidateID, Blind: run.Blind}); err != nil {
+	was, err := q.GetFormattedCv(ctx, old) // the new CV is what the old one was (blind, with the salary or not)
+	if err != nil && !database.IsNoRows(err) {
+		undo()
+		return err
+	}
+	if err := q.RecordFormattedCv(ctx, store.RecordFormattedCvParams{
+		DocumentID: docID, CandidateID: run.CandidateID, Blind: run.Blind || was.Blind, IncludeSalary: was.IncludeSalary,
+	}); err != nil {
 		undo()
 		return err
 	}
@@ -287,4 +298,26 @@ func (s *Service) renderDead(ctx context.Context, tx pgx.Tx, job jobqueue.Job) e
 	}
 	msg := "It could not be laid out: save again."
 	return q.FailStudioCvEdit(ctx, store.FailStudioCvEditParams{ID: r.StudioCvId, DraftError: &msg, ContentVersion: int32(r.Version)}) //nolint:gosec // a small count
+}
+
+// savedDead handles a cv.studio_rendered job given up (saving the laid-out
+// file kept failing): the edit is kept, with why.
+func (s *Service) savedDead(ctx context.Context, tx pgx.Tx, job jobqueue.Job) error {
+	var r api.CvStudioRenderedJob
+	if err := job.Decode(&r); err != nil {
+		return nil //nolint:nilerr // an invalid job names no CV to mark
+	}
+	q := store.New(tx)
+	run, err := q.LockStudioCv(ctx, r.StudioCvId)
+	if database.IsNoRows(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if run.DraftSince == nil || int(run.ContentVersion) != r.Version || !run.DraftSince.Equal(r.SavedAt) {
+		return nil // saved, or a save made again since
+	}
+	msg := "It was laid out but could not be saved: save again."
+	return q.FailStudioCvEdit(ctx, store.FailStudioCvEditParams{ID: r.StudioCvId, DraftError: &msg, ContentVersion: run.ContentVersion})
 }
