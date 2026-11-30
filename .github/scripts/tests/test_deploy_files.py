@@ -61,12 +61,16 @@ class DeployFiles(unittest.TestCase):
         # What each used on the owner's server (docker stats, Nov 2026), with
         # room for peaks: a limit too low would restart it in the middle of work.
         used_mb = {"postgres": 175, "api": 55, "worker": 34, "ai-worker": 3700, "backup": 13, "web": 8}
+        # The AI worker's peak, measured: two recordings read at once in full
+        # precision (the AMD server's) with the meaning model loaded, 6.8 GB.
+        peak_mb = {"ai-worker": 6821}
         for name, mb in used_mb.items():
             with self.subTest(service=name):
                 body = re.search(rf"^  {name}:\n((?:    .*\n|\n)+)", COMPOSE, re.M).group(1)
                 size = re.search(r"mem_limit: \$\{HP_MEM_[A-Z_]+:-(\d+)([mg])\}", body)
                 limit_mb = int(size.group(1)) * (1024 if size.group(2) == "g" else 1)
                 self.assertGreaterEqual(limit_mb, max(mb * 2.5, 256), f"{name}: {limit_mb} MB for {mb} MB in use")
+                self.assertGreaterEqual(limit_mb, peak_mb.get(name, 0) * 1.5, f"{name}: room above its measured peak")
 
     def test_the_api_docs_page_is_not_served_on_the_apps_address(self):
         self.assertIn("location = /docs { return 404; }", NGINX, "the docs page loads an outside script: only on the API's own port")

@@ -123,9 +123,10 @@ services:
       # Dictation's speech model, built into the image (turbo: about 2 GB of memory while in use).
       args: { HP_AI_DICTATION_MODEL: "${HP_AI_DICTATION_MODEL:-turbo}" }
     restart: unless-stopped
-    # The speech model (two readers, full precision on some processors), the
-    # meaning model, LibreOffice and CV Studio's renderer: about 3.5 GB in use.
-    mem_limit: ${HP_MEM_AI_WORKER:-10g}
+    # The speech model, the meaning model, LibreOffice and CV Studio's renderer:
+    # about 3.5 GB in use; 7 GB at peak with two people speaking at once in full
+    # precision (a processor whose 8-bit maths goes wrong, as on an AMD server).
+    mem_limit: ${HP_MEM_AI_WORKER:-12g}
     environment:
       HP_AI_DICTATION_IDLE_MINUTES: ${HP_AI_DICTATION_IDLE_MINUTES:-10}
       # Recordings read at the same time (people speaking at once): 0.5 GB each.
