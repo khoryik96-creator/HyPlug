@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Speak a note or a call on any record, 1.68.0 (next; speak an email 1.67.0 and 1.67.1 merged)
+### Calendar: search past invites, 1.69.0 (next; 1.67.2 mic fix and 1.68.0 speak a note merged)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: web/src/components/Timeline.tsx (Add a note), web/src/components/dictation/*; notes module if a contact's call transcript needs it
+- Touches: web/src/pages/Calendar.tsx and the calendar module (searching events), contracts/modules/calendar.yaml if the API needs it
 - Started: 30 Nov 2026    Last update: 30 Nov 2026
 - State: about to start
-- Next: the mic in "Add a note" on candidates, contacts, companies and jobs, tidied into short notes (Undo); Record call for kind Call; then 1.69.0 say who you want and get the boolean
+- Next: a search bar on the calendar that finds past invites (title, who, notes); then say who you want and get the boolean plus filters (Candidates › Advanced search and AI search); maybe: a record opened with right-click "Open in new tab" tinted in the window it came from
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
