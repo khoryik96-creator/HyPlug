@@ -86,6 +86,7 @@ type Candidate struct {
 	FirstName, LastName                       string
 	Email, Phone, Nationality, Location       *string
 	AltEmail, AltPhone                        *string // only taken out of a blind CV, never shown
+	LinkedIn                                  *string // their profile's address: never in a blind CV
 	CurrentTitle, CurrentCompany              *string
 	NoticeValue                               *int
 	NoticeUnit                                string

@@ -105,30 +105,37 @@ ORDER BY finished_at DESC LIMIT 50;
 
 -- A formatted CV opened in the Word-like editor (office_edit).
 -- name: OpenOfficeEdit :one
--- Opened again while it is being edited (by someone else, at most 12 hours
--- ago): the same doc_key, so they edit it together; else a new one.
-INSERT INTO office_edit (tenant_id, document_id, candidate_id, opened_by, doc_key)
-VALUES (app_current_tenant(), @document_id, @candidate_id, app_current_user(), @doc_key)
+-- Opened again while it is being edited (by someone else): the same doc_key,
+-- so they edit it together; else a new one (the editor takes an edit's key
+-- once).
+INSERT INTO office_edit (tenant_id, document_id, candidate_id, opened_by, doc_key, include_salary)
+VALUES (app_current_tenant(), @document_id, @candidate_id, app_current_user(), @doc_key, @include_salary)
 ON CONFLICT (tenant_id, document_id) DO UPDATE
-  SET opened_by = EXCLUDED.opened_by, opened_at = now(),
-      doc_key = CASE WHEN office_edit.state = 'open' AND office_edit.opened_at > now() - interval '12 hours'
-                     THEN office_edit.doc_key ELSE EXCLUDED.doc_key END,
+  SET opened_by = EXCLUDED.opened_by, opened_at = now(), candidate_id = EXCLUDED.candidate_id,
+      include_salary = EXCLUDED.include_salary,
+      doc_key = CASE WHEN office_edit.state = 'open' THEN office_edit.doc_key ELSE EXCLUDED.doc_key END,
       state = 'open', saved_document_id = NULL, message = NULL, updated_at = now()
 RETURNING tenant_id, document_id, candidate_id, opened_by, opened_at, doc_key, state, saved_document_id, message, updated_at,
-  (kept_docx IS NOT NULL)::boolean AS kept;
+  (kept_docx IS NOT NULL)::boolean AS kept, saved_key;
 
 -- name: GetOfficeEdit :one
 SELECT tenant_id, document_id, candidate_id, opened_by, opened_at, doc_key, state, saved_document_id, message, updated_at,
-  (kept_docx IS NOT NULL)::boolean AS kept
+  (kept_docx IS NOT NULL)::boolean AS kept, saved_key
 FROM office_edit WHERE document_id = @document_id;
 
 -- name: LockOfficeEdit :one
 SELECT tenant_id, document_id, candidate_id, opened_by, opened_at, doc_key, state, saved_document_id, message, updated_at,
-  (kept_docx IS NOT NULL)::boolean AS kept
+  (kept_docx IS NOT NULL)::boolean AS kept, saved_key
 FROM office_edit WHERE document_id = @document_id FOR UPDATE;
 
 -- name: SetOfficeEdit :exec
 UPDATE office_edit SET state = @state, saved_document_id = sqlc.narg(saved_document_id), message = sqlc.narg(message), updated_at = now()
+WHERE document_id = @document_id;
+
+-- The edit doc_key saved in place of the document (the same answer again is saved once).
+-- name: OfficeEditSaved :exec
+UPDATE office_edit SET state = 'saved', saved_document_id = @saved_document_id, saved_key = @doc_key, message = NULL,
+  kept_docx = NULL, updated_at = now()
 WHERE document_id = @document_id;
 
 -- An edit not saved, kept to open again in its place (NULL: none kept).
@@ -137,3 +144,11 @@ UPDATE office_edit SET kept_docx = sqlc.narg(kept_docx) WHERE document_id = @doc
 
 -- name: KeptOfficeEdit :one
 SELECT kept_docx FROM office_edit WHERE document_id = @document_id AND kept_docx IS NOT NULL;
+
+-- name: MoveOfficeEdits :exec
+UPDATE office_edit SET candidate_id = @to_id WHERE candidate_id = @from_id;
+
+-- A run's formatted CV replaced by an edit in the Word-like editor: the run no
+-- longer says what it does (what it kept is cleared with it: 00241).
+-- name: UnlinkStudioCv :exec
+UPDATE studio_cv SET document_id = NULL WHERE document_id = @document_id;

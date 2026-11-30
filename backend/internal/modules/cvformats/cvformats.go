@@ -71,6 +71,8 @@ type Deps struct {
 	// (documents module; NOT_FOUND when the user may not see it).
 	Files interface {
 		FormattedFile(ctx context.Context, tx pgx.Tx, documentID string) (FormattedFile, error)
+		// FormattedOwner is whose a document is and its source, without its file.
+		FormattedOwner(ctx context.Context, tx pgx.Tx, documentID string) (candidateID, source string, err error)
 	}
 	// AI is the company's AI provider, if it has one and allowance left this
 	// month, and the company's AI use, where each run's tokens are recorded
@@ -116,7 +118,7 @@ func (m *Module) JobHandlers() jobqueue.Handlers {
 
 // DeadJobHandlers keep an edit, with why, when laying it out was given up.
 func (m *Module) DeadJobHandlers() jobqueue.Handlers {
-	return jobqueue.Handlers{api.JobKindCvRenderStudio: m.svc.renderDead}
+	return jobqueue.Handlers{api.JobKindCvRenderStudio: m.svc.renderDead, api.JobKindCvStudioRendered: m.svc.savedDead}
 }
 
 // New wires the module. Templates are kept in files, up to maxUploadBytes.

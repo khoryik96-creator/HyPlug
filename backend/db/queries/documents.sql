@@ -4,8 +4,9 @@
 SELECT new_id('doc')::text AS id;
 
 -- name: InsertDocument :one
+-- created_by: who added it (the person whose edit or formatting it is, when a worker saves it).
 INSERT INTO document (id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, created_by)
-VALUES (@id, app_current_tenant(), @candidate_id, @source, @file_name, @content_type, @size_bytes, @sha256, @storage_key, app_current_user())
+VALUES (@id, app_current_tenant(), @candidate_id, @source, @file_name, @content_type, @size_bytes, @sha256, @storage_key, @created_by)
 RETURNING *;
 
 -- name: GetDocument :one

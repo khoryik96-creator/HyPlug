@@ -37,6 +37,9 @@ x-module:
     OFFICE_NOT_EDITABLE:
       status: 409
       description: Only a formatted CV that HyPlug made, as a Word file, is edited in the Word-like editor.
+    OFFICE_SAVING:
+      status: 409
+      description: The last edit of this CV in the Word-like editor is being saved; open it again in a moment (it may then be the saved one).
     STUDIO_CV_SAVING:
       status: 409
       description: A change to this CV is being laid out and saved; wait for it, then edit again.
@@ -354,7 +357,7 @@ paths:
 components:
   responses:
     OfficeEditNotPossible:
-      description: The Word-like editor is not set up on this server (OFFICE_OFF), or this is not a formatted CV HyPlug made as a Word file (OFFICE_NOT_EDITABLE).
+      description: The Word-like editor is not set up on this server (OFFICE_OFF), this is not a formatted CV HyPlug made as a Word file (OFFICE_NOT_EDITABLE), or its last edit is being saved (OFFICE_SAVING).
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -410,11 +413,12 @@ components:
       type: string
       enum: [open, saved, unchanged, refused, failed]
       description: >-
-        open: being edited (or not closed yet); saved: the edited file replaced
-        this one (savedDocumentId); unchanged: closed without a change;
-        refused: not saved (a blind CV that would show the candidate; message
-        says what): open it again to fix it, the edit is kept there for a day;
-        failed: the editor could not send it back (message).
+        open: being edited, or closed and being saved; saved: the edited file
+        replaced this one (savedDocumentId); unchanged: closed without a
+        change; refused: not saved (a blind CV that would show the candidate;
+        message says what); failed: not saved (message says why). An edit not
+        saved is kept by HyPlug, until it is saved or the CV is deleted, and is
+        what opens the next time, to fix and save.
     OfficeEdit:
       type: object
       additionalProperties: false

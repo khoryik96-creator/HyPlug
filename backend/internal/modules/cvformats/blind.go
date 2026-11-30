@@ -63,15 +63,21 @@ var (
 	tagRe = regexp.MustCompile(`<[^>]*>`)
 	// In document order: a run's text, or where a line or space falls
 	// (a paragraph's end, a text box's start, a tab, a break).
-	textTokenRe = regexp.MustCompile(`<w:(?:t|delText|instrText)(?: [^>]*)?>([^<]*)</w:(?:t|delText|instrText)>|</w:p>|<w:p/>|<w:txbxContent[ >]|<w:(?:tab|br|cr)(?: [^>]*)?/>`)
+	// Drawing text (a:t: shapes, charts, diagrams) and chart values (c:v)
+	// count as runs; a:p ends a paragraph like w:p.
+	textTokenRe = regexp.MustCompile(`<(?:w:t|w:delText|w:instrText|a:t|c:v)(?: [^>]*)?>([^<]*)</(?:w:t|w:delText|w:instrText|a:t|c:v)>|</[wa]:p>|<[wa]:p/>|<w:txbxContent[ >]|<w:(?:tab|br|cr)(?: [^>]*)?/>`)
 	targetRe    = regexp.MustCompile(`Target="([^"]*)"`)
+	// What a reader sees besides the text: a picture's description and
+	// title, a link's tooltip.
+	shownAttrRe = regexp.MustCompile(`\s(?:descr|title|w:tooltip|tooltip)="([^"]*)"`)
 )
 
 // fileText is a Word file's text as a reader sees it: each paragraph's runs
 // joined (Word splits words across runs: "Ali" + "ce" is Alice), paragraphs
 // and text boxes on their own lines (a text box sits inside a paragraph,
-// whose text goes on after it), tabs and breaks as spaces; then its
-// properties and every link's address.
+// whose text goes on after it), tabs and breaks as spaces, shapes', charts'
+// and diagrams' text with it; pictures' descriptions and links' tooltips;
+// then its properties and every link's address.
 func fileText(contents map[string][]byte) string {
 	var all strings.Builder
 	for name, b := range contents {
@@ -83,7 +89,8 @@ func fileText(contents map[string][]byte) string {
 		case strings.HasPrefix(name, "word/") && strings.HasSuffix(name, ".xml"):
 			for _, m := range textTokenRe.FindAllSubmatch(b, -1) {
 				switch tok := string(m[0]); {
-				case strings.HasPrefix(tok, "</w:p") || strings.HasPrefix(tok, "<w:p/") || strings.HasPrefix(tok, "<w:txbxContent"):
+				case strings.HasPrefix(tok, "</w:p") || strings.HasPrefix(tok, "<w:p/") || strings.HasPrefix(tok, "</a:p") ||
+					strings.HasPrefix(tok, "<a:p/") || strings.HasPrefix(tok, "<w:txbxContent"):
 					all.WriteString("\n")
 				case strings.HasPrefix(tok, "<w:tab") || strings.HasPrefix(tok, "<w:br") || strings.HasPrefix(tok, "<w:cr"):
 					all.WriteString(" ")
@@ -92,11 +99,43 @@ func fileText(contents map[string][]byte) string {
 				}
 			}
 			all.WriteString("\n")
+			for _, m := range shownAttrRe.FindAllSubmatch(b, -1) {
+				all.WriteString(html.UnescapeString(string(m[1])) + "\n")
+			}
 		case strings.HasSuffix(name, ".xml"): // properties: author, title, company...
 			all.WriteString(html.UnescapeString(tagRe.ReplaceAllString(string(b), "\n")) + "\n")
 		}
 	}
 	return all.String()
+}
+
+// LeaksOf is Leaks for a candidate: their name, emails and phones, and their
+// LinkedIn profile ("linkedin").
+func LeaksOf(docx []byte, c Candidate) ([]string, error) {
+	_, contents, err := readParts(docx)
+	if err != nil {
+		return nil, err
+	}
+	text := fileText(contents)
+	leaks := redact.Found(text, IdentityOf(c))
+	if handle := linkedInHandle(val(c.LinkedIn)); handle != "" && strings.Contains(strings.ToLower(text), "/in/"+handle) {
+		leaks = append(leaks, "LinkedIn profile")
+	}
+	return leaks, nil
+}
+
+// linkedInHandle is a LinkedIn profile address's own part, lower case
+// ("siti-aisyah-123" of linkedin.com/in/siti-aisyah-123/), or "".
+func linkedInHandle(address string) string {
+	i := strings.Index(strings.ToLower(address), "/in/")
+	if i < 0 {
+		return ""
+	}
+	handle := strings.ToLower(address[i+len("/in/"):])
+	if j := strings.IndexAny(handle, "/?#"); j >= 0 {
+		handle = handle[:j]
+	}
+	return handle
 }
 
 // Leaks returns what kinds of identifying detail a finished file still holds

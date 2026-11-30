@@ -442,7 +442,7 @@ func (q *Queries) HighlightDocumentText(ctx context.Context, arg HighlightDocume
 
 const insertDocument = `-- name: InsertDocument :one
 INSERT INTO document (id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, created_by)
-VALUES ($1, app_current_tenant(), $2, $3, $4, $5, $6, $7, $8, app_current_user())
+VALUES ($1, app_current_tenant(), $2, $3, $4, $5, $6, $7, $8, $9)
 RETURNING id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, status, extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at, parse_status, parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at
 `
 
@@ -455,8 +455,10 @@ type InsertDocumentParams struct {
 	SizeBytes   int64
 	Sha256      string
 	StorageKey  string
+	CreatedBy   string
 }
 
+// created_by: who added it (the person whose edit or formatting it is, when a worker saves it).
 func (q *Queries) InsertDocument(ctx context.Context, arg InsertDocumentParams) (Document, error) {
 	row := q.db.QueryRow(ctx, insertDocument,
 		arg.ID,
@@ -467,6 +469,7 @@ func (q *Queries) InsertDocument(ctx context.Context, arg InsertDocumentParams) 
 		arg.SizeBytes,
 		arg.Sha256,
 		arg.StorageKey,
+		arg.CreatedBy,
 	)
 	var i Document
 	err := row.Scan(

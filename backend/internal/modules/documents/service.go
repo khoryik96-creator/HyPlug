@@ -143,7 +143,7 @@ func (s *Service) add(ctx context.Context, tx pgx.Tx, tenantID, actorID, candida
 	}
 	row, err := q.InsertDocument(ctx, store.InsertDocumentParams{
 		ID: id, CandidateID: candidateID, Source: source, FileName: CleanFileName(fileName),
-		ContentType: contentType, SizeBytes: int64(len(data)), Sha256: SumOf(data), StorageKey: key,
+		ContentType: contentType, SizeBytes: int64(len(data)), Sha256: SumOf(data), StorageKey: key, CreatedBy: addedBy(actorID),
 	})
 	if err != nil {
 		return Document{}, key, err
@@ -320,4 +320,13 @@ func fromRow(r store.Document) Document {
 		d.PageCount = &n
 	}
 	return d
+}
+
+// addedBy is who added a document: the person, or the system when none is
+// named (a CV that came in by email).
+func addedBy(actorID string) string {
+	if actorID == "" {
+		return authz.SystemUserID
+	}
+	return actorID
 }
