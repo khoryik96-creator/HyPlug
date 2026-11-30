@@ -3111,6 +3111,7 @@ class DictationSection(BaseModel):
 class DictationNotesKind(StrEnum):
     notes = "notes"
     call = "call"
+    note = "note"
 
 
 class DictationSortRequest(BaseModel):
@@ -3119,7 +3120,13 @@ class DictationSortRequest(BaseModel):
     )
     text: Annotated[str, Field(max_length=100000, min_length=1)]
     kind: DictationNotesKind | None = "notes"
-    sections: Annotated[list[DictationSection], Field(max_length=30, min_length=1)]
+    sections: Annotated[
+        list[DictationSection],
+        Field(
+            description="The sections to sort into (at least one); none for a note (kind note).",
+            max_length=30,
+        ),
+    ]
 
 
 class DictationSortedText(BaseModel):

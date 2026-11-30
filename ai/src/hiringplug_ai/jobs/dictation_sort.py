@@ -6,7 +6,9 @@ the AI; Go puts the numbers back and checks none was lost.
 
 A recorded call (kind call: both sides, as the speech model wrote them) is
 not moved word for word: each section gets short notes of what was said
-about it, without the small talk or the questions."""
+about it, without the small talk or the questions. A note said aloud on any
+record, or a call recorded into one (kind note), has no sections: it comes
+back as short notes, one point a line, in "other"."""
 
 from __future__ import annotations
 
@@ -59,7 +61,22 @@ SYSTEM_CALL = (
 )
 
 
+SYSTEM_NOTE = (
+    "You write a recruiter's note for a record in their recruitment system (a candidate, a contact at a "
+    "client, a company or a job). It was said aloud and written down by a speech model, so it may have "
+    "filler words, repeats, corrections and misheard words; it may be the recruiter's own words or a "
+    "recorded phone call, both sides run together without names. Write it as short clear notes: one point "
+    'a line, each starting with "- ", correct grammar and punctuation, in the order it matters. Keep every '
+    "fact, name, date and commitment said; leave out filler, greetings, small talk and questions; never "
+    "add, guess or translate (keep the language spoken). Placeholders such as ⟨1⟩ stand for numbers: copy "
+    "each one you use exactly as written, and never write a figure yourself.\n"
+    'Answer with JSON only: {"sections": {}, "other": "<the notes>"}.'
+)
+
+
 def prompt(payload: DictationSortJob) -> str:
+    if is_note(payload):
+        return "Said:\n" + payload.text
     lines = ["Sections (key: what it is about):"]
     lines.extend(f"- {s.key}: {s.label}" for s in payload.sections)
     lines.append("")
@@ -72,9 +89,19 @@ def is_call(payload: DictationSortJob) -> bool:
     return payload.kind == DictationNotesKind.call
 
 
+def is_note(payload: DictationSortJob) -> bool:
+    return payload.kind == DictationNotesKind.note
+
+
+def is_long(payload: DictationSortJob) -> bool:
+    """A recorded call takes the AI longer: a call, or a note longer than notes are."""
+    return is_call(payload) or (is_note(payload) and len(payload.text) > 20000)
+
+
 def instructions(payload: DictationSortJob) -> tuple[str, str]:
-    """The system prompt and the request: a recorded call is noted, notes are moved."""
-    return (SYSTEM_CALL if is_call(payload) else SYSTEM), prompt(payload)
+    """The system prompt and the request: a recorded call is noted, notes are moved, a note is written."""
+    system = SYSTEM_NOTE if is_note(payload) else SYSTEM_CALL if is_call(payload) else SYSTEM
+    return system, prompt(payload)
 
 
 def budget(payload: DictationSortJob) -> int:
@@ -82,6 +109,8 @@ def budget(payload: DictationSortJob) -> int:
     a call comes back as short notes, far shorter than the call."""
     if is_call(payload):
         return min(6000, 800 + len(payload.text) // 8)
+    if is_note(payload):
+        return min(6000, 400 + len(payload.text) // 3)
     return min(8000, 400 + len(payload.text) // 2)
 
 
@@ -100,7 +129,7 @@ def run(payload: DictationSortJob, deps: Deps) -> list[FollowUp]:
     error = model = None
     input_tokens = output_tokens = 0
     try:
-        ai = deps.provider(payload.ai, long=is_call(payload))
+        ai = deps.provider(payload.ai, long=is_long(payload))
         if ai is None:
             error = "the AI is switched off in the AI worker (HP_AI_PROVIDER is off)"
         else:

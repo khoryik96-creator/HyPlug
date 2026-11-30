@@ -167,3 +167,26 @@ def test_own_notes_are_still_moved_word_for_word() -> None:
     ((system, _, timeout),) = ai.calls
     assert "never add, summarise, reword" in system
     assert timeout == 90.0
+
+
+def test_a_note_said_aloud_is_written_as_short_notes_without_sections() -> None:
+    payload = DictationSortJob.model_validate(
+        {
+            "sortId": SORT,
+            "text": "uh so spoke to siti at acme, they want ⟨1⟩ CVs by friday",
+            "kind": "note",
+            "sections": [],
+        }
+    )
+    reply = '{"sections": {}, "other": "- Spoke to Siti at Acme.\\n- They want ⟨1⟩ CVs by Friday."}'
+    ai = FakeProvider(Completion(text=reply, model="m", input_tokens=10, output_tokens=10))
+    got = answer(dictation_sort.run(payload, deps(ai)))
+    assert got.sections == []
+    assert got.other == "- Spoke to Siti at Acme.\n- They want ⟨1⟩ CVs by Friday."
+    ((system, user),) = ai.calls
+    assert "short clear notes" in system
+    assert 'one point a line, each starting with "- "' in system
+    assert "Keep every fact, name, date and commitment said" in system
+    assert "never write a figure yourself" in system
+    assert user == "Said:\nuh so spoke to siti at acme, they want ⟨1⟩ CVs by friday"
+    assert "Sections" not in user

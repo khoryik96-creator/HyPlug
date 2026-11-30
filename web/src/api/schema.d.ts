@@ -9122,14 +9122,15 @@ export interface components {
             label: string;
         };
         /**
-         * @description notes: the speaker's own notes, kept in their words (at most 20,000 characters). call: a recorded call, both sides: each section gets short notes of what was said about it, without the small talk or the questions (at most 100,000 characters).
+         * @description notes: the speaker's own notes, kept in their words (at most 20,000 characters). call: a recorded call, both sides: each section gets short notes of what was said about it, without the small talk or the questions (at most 100,000 characters). note: a note said aloud, or a call recorded into a note on any record, written as short notes, one point a line, in "other" (no sections; at most 100,000 characters).
          * @default notes
          * @enum {string}
          */
-        DictationNotesKind: "notes" | "call";
+        DictationNotesKind: "notes" | "call" | "note";
         DictationSortRequest: {
             text: string;
             kind?: components["schemas"]["DictationNotesKind"];
+            /** @description The sections to sort into (at least one); none for a note (kind note). */
             sections: components["schemas"]["DictationSection"][];
         };
         DictationSortedText: {
