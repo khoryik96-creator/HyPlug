@@ -1,0 +1,146 @@
+"""cv.render_studio: a CV edited on the page laid out again by CV Studio's
+renderer (no AI), refused with where it is wrong, and a blind one never sent
+while it still shows the candidate. CV Studio's synthetic example only."""
+
+from __future__ import annotations
+
+import base64
+import copy
+import io
+import json
+import zipfile
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from hiringplug_ai import cvstudio_edit
+from hiringplug_ai.contracts import CvRenderStudioJob, CvStudioRenderedJob, JobKind
+from hiringplug_ai.extraction import DEFAULT_LIMITS
+from hiringplug_ai.jobs import Deps, render_studio
+
+EXAMPLES = Path(__file__).resolve().parents[1] / "cvstudio" / "examples"
+CV: dict[str, Any] = json.loads((EXAMPLES / "normalized-result.json").read_text(encoding="utf-8"))["data"]
+ID = "scv_01jbz6w0m0k8q9x2r3s4t5v6w7"
+
+
+def deps() -> Deps:
+    def no_download(_u: str, _m: int) -> bytes:
+        raise AssertionError("laying out an edit downloads nothing")
+
+    return Deps(download=no_download, ocr=None, limits=DEFAULT_LIMITS, max_download_bytes=1, ai=None)
+
+
+def laid_out(
+    cv: object, identity: dict[str, str] | None = None, levels: list[dict[str, Any]] | None = None
+) -> CvStudioRenderedJob:
+    payload = CvRenderStudioJob.model_validate(
+        {
+            "studioCvId": ID,
+            "version": 3,
+            "cv": cv,
+            "bulletLevels": levels or [],
+            "alignment": "left",
+            "identity": identity,
+        }
+    )
+    [follow_up] = render_studio.run(payload, deps())
+    assert (follow_up.queue, follow_up.kind) == ("core", JobKind.cv_studio_rendered)
+    assert isinstance(follow_up.payload, CvStudioRenderedJob)
+    assert follow_up.payload.version == 3, "the answer names the version it was made from"
+    return follow_up.payload
+
+
+def word_text(b64: str) -> str:
+    with zipfile.ZipFile(io.BytesIO(base64.b64decode(b64))) as z:
+        return z.read("word/document.xml").decode()
+
+
+def edited(**changes: Any) -> dict[str, Any]:
+    cv = copy.deepcopy(CV)
+    cv.update(changes)
+    return cv
+
+
+def test_an_edited_cv_is_laid_out_again_by_cv_studio() -> None:
+    cv = edited(
+        summary_bullets=["Led **cloud operations** for 3 data centres.", "Cut recovery time by half."]
+    )
+    cv["work_experiences"][0]["roles"][0]["bullets"][0] = "Ran hybrid cloud for 40 teams."
+    result = laid_out(cv)
+    assert result.error is None
+    assert result.docxBase64 is not None
+    text = word_text(result.docxBase64)
+    for words in (
+        "cloud operations",
+        "Cut recovery time by half.",
+        "Ran hybrid cloud for 40 teams.",
+        "Example Cloud Sdn Bhd",
+    ):
+        assert words in text
+    assert "Managed hybrid cloud infrastructure." not in text, "the edit replaces what it said"
+
+
+def test_a_nested_bullet_keeps_its_depth() -> None:
+    cv = edited()
+    cv["work_experiences"][0]["roles"][0]["bullets"] = ["Ran the platform.", "Sub point under it."]
+    flat = laid_out(cv)
+    nested = laid_out(cv, levels=[{"text": "sub point under it.", "level": 1}])
+    assert flat.docxBase64 is not None
+    assert nested.docxBase64 is not None
+    assert word_text(nested.docxBase64) != word_text(flat.docxBase64), "the level changes how it is laid out"
+
+
+@pytest.mark.parametrize(
+    ("change", "said"),
+    [
+        ({"work_experiences": None}, "Work experiences must be a list"),
+        ({"candidate": "Avery"}, "the header must be an entry"),
+        ({"summary_bullets": ["fine", 7]}, "About Him / Her, bullet 2 must be text"),
+        ({"certifications": ["x" * 20_001]}, "Certification 1 is too long"),
+        ({"skills": [{"category": "Tools", "items": ["Linux", {"x": 1}]}]}, "Skills 1 must be text"),
+    ],
+)
+def test_an_edit_that_cannot_be_laid_out_says_where(change: dict[str, Any], said: str) -> None:
+    assert cvstudio_edit.problem(edited(**change)) == said
+    result = laid_out(edited(**change))
+    assert result.docxBase64 is None
+    assert result.error == said
+
+
+def test_bullets_nested_too_deep_or_too_many_words_are_refused() -> None:
+    deep: Any = "words"
+    for _ in range(5):
+        deep = {"heading": "Project", "bullets": [deep]}
+    cv = edited()
+    cv["work_experiences"][0]["roles"][0]["bullets"] = [deep]
+    assert cvstudio_edit.problem(cv) is not None
+    assert "nested too deep" in str(cvstudio_edit.problem(cv))
+    many = edited(certifications=["y" * 19_000] * 20)
+    assert cvstudio_edit.problem(many) == "the CV is too long"
+    assert cvstudio_edit.problem(CV) is None, "CV Studio's own example is fine"
+
+
+def test_a_blind_edit_still_showing_the_candidate_is_not_sent() -> None:
+    avery = {
+        "name": "Avery Lim",
+        "email": "avery.lim@example.invalid",
+        "phone": "+60 10 000 0000",
+        "linkedin": "",
+    }
+    named = edited()
+    named["summary_bullets"] = ["Avery Lim led cloud operations."]
+    named["candidate"] = {**named["candidate"], "name": "Candidate C-4F2K9Q", "email": "", "phone": ""}
+    result = laid_out(named, identity=avery)
+    assert result.docxBase64 is None
+    assert result.error is not None
+    assert "name" in result.error
+
+    blind = copy.deepcopy(named)
+    blind["summary_bullets"] = ["The candidate led cloud operations."]
+    assert laid_out(blind, identity=avery).docxBase64 is not None
+
+
+def test_an_identity_with_nothing_in_it_looks_for_nothing() -> None:
+    blank = {"name": " ", "email": "", "phone": "", "linkedin": ""}
+    assert laid_out(edited(), identity=blank).docxBase64 is not None

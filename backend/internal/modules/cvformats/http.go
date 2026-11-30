@@ -170,6 +170,6 @@ func studioToAPI(r StudioCV) api.StudioCv {
 		Id: r.ID, CandidateId: r.CandidateID, SourceDocumentId: r.SourceDocumentID, Status: api.StudioCvStatus(r.Status),
 		Blind: r.Blind, CorrectLanguage: r.CorrectLanguage, Alignment: api.StudioCvAlignment(r.Alignment),
 		DocumentId: c.OrNull(r.DocumentID), FileName: c.OrNull(r.FileName), Error: c.OrNull(r.Error), Warning: c.OrNull(r.Warning),
-		PayStatementsRemoved: int(r.PayRemoved), CreatedAt: r.CreatedAt,
+		PayStatementsRemoved: int(r.PayRemoved), Editable: r.Status == "done" && r.Content != nil, CreatedAt: r.CreatedAt,
 	}
 }

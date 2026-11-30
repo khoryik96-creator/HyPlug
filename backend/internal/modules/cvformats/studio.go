@@ -251,8 +251,14 @@ func (s *Service) saveStudio(ctx context.Context, tx pgx.Tx, job jobqueue.Job) e
 		w = clip(w, 4000)
 		warning = &w
 	}
+	content, levels, err := keptContent(r)
+	if err != nil {
+		undo()
+		return err
+	}
 	if _, err := q.FinishStudioCv(ctx, store.FinishStudioCvParams{
 		ID: run.ID, Status: "done", DocumentID: &docID, FileName: &name, Warning: warning, PayRemoved: int32(r.PayStatementsRemoved), //nolint:gosec // a small count
+		Content: content, BulletLevels: levels,
 	}); err != nil {
 		undo()
 		return err

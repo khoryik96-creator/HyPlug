@@ -109,7 +109,12 @@ func (m *Module) FinishedBy(ctx context.Context, tx pgx.Tx, userID string, since
 
 // JobHandlers returns the handlers for this module's jobs on the core queue.
 func (m *Module) JobHandlers() jobqueue.Handlers {
-	return jobqueue.Handlers{api.JobKindCvStudioFormatted: m.svc.saveStudio}
+	return jobqueue.Handlers{api.JobKindCvStudioFormatted: m.svc.saveStudio, api.JobKindCvStudioRendered: m.svc.saveRendered}
+}
+
+// DeadJobHandlers keep an edit, with why, when laying it out was given up.
+func (m *Module) DeadJobHandlers() jobqueue.Handlers {
+	return jobqueue.Handlers{api.JobKindCvRenderStudio: m.svc.renderDead}
 }
 
 // New wires the module. Templates are kept in files, up to maxUploadBytes.

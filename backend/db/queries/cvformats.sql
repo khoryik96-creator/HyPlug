@@ -42,9 +42,35 @@ SELECT * FROM studio_cv WHERE candidate_id = @candidate_id ORDER BY created_at D
 -- name: FinishStudioCv :one
 UPDATE studio_cv
    SET status = @status, document_id = sqlc.narg(document_id), file_name = sqlc.narg(file_name),
-       error = sqlc.narg(error), warning = sqlc.narg(warning), pay_removed = @pay_removed, finished_at = now()
+       error = sqlc.narg(error), warning = sqlc.narg(warning), pay_removed = @pay_removed, finished_at = now(),
+       content = sqlc.narg(content), bullet_levels = COALESCE(sqlc.narg(bullet_levels)::jsonb, '[]'::jsonb)
  WHERE id = @id AND status = 'queued'
 RETURNING *;
+
+-- Editing on the page: one edit at a time per formatted CV.
+-- name: LockStudioCv :one
+SELECT * FROM studio_cv WHERE id = @id FOR UPDATE;
+
+-- An edit to lay out: kept until it is saved, or with why it was not.
+-- name: StartStudioCvEdit :one
+UPDATE studio_cv
+   SET draft = @draft, draft_levels = @draft_levels, draft_since = now(), draft_error = NULL, edited_by = app_current_user()
+ WHERE id = @id
+RETURNING *;
+
+-- The edit laid out and saved as the new formatted CV: it becomes what the CV says.
+-- name: SaveStudioCvEdit :one
+UPDATE studio_cv
+   SET content = draft, bullet_levels = draft_levels, content_version = content_version + 1,
+       document_id = @document_id, draft = NULL, draft_levels = NULL, draft_since = NULL, draft_error = NULL,
+       edited_at = now()
+ WHERE id = @id AND draft_since IS NOT NULL AND content_version = @content_version
+RETURNING *;
+
+-- The edit was not saved: kept, with why, to fix and save again.
+-- name: FailStudioCvEdit :exec
+UPDATE studio_cv SET draft_since = NULL, draft_error = @draft_error
+ WHERE id = @id AND draft_since IS NOT NULL AND content_version = @content_version;
 
 -- name: RecordStudioCvAIUse :exec
 INSERT INTO studio_cv_ai_use (tenant_id, studio_cv_id, tokens) VALUES (app_current_tenant(), @studio_cv_id, @tokens);

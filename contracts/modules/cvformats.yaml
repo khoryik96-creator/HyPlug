@@ -28,6 +28,12 @@ x-module:
     STUDIO_CV_RUNNING:
       status: 409
       description: One of this candidate's CVs is being formatted already; one run at a time, so a double click never makes two.
+    STUDIO_CV_NOT_EDITABLE:
+      status: 409
+      description: This formatted CV cannot be edited on the page (made before HyPlug kept what it says, made from a Word template, deleted, or not finished); format it again to edit it.
+    STUDIO_CV_SAVING:
+      status: 409
+      description: A change to this CV is being laid out and saved; wait for it, then edit again.
     STUDIO_CV_SOURCE:
       status: 422
       description: The chosen document cannot be formatted (not this candidate's, not a CV they sent, or not a PDF or Word file).
@@ -42,6 +48,16 @@ x-module:
       payload: CvStudioFormattedJob
       priority: high
       description: Save a CV Studio formatted CV with the candidate's documents, or why it failed (Go worker).
+    cv.render_studio:
+      queue: ai
+      payload: CvRenderStudioJob
+      priority: high
+      description: Lay an edited CV Studio CV out again with CV Studio's renderer and template, checking a blind one for the candidate's identity (Python AI worker; no AI is asked).
+    cv.studio_rendered:
+      queue: core
+      payload: CvStudioRenderedJob
+      priority: high
+      description: Save an edited CV Studio CV in place of the one it was made from (that one goes to the Bin), or why it was not saved (Go worker).
 
 paths:
   /v1/cv-templates:
@@ -216,8 +232,65 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/StudioCvOff' }
 
+  /v1/studio-cvs/{studioCvId}/content:
+    parameters:
+      - $ref: '#/components/parameters/StudioCvIdPath'
+    get:
+      operationId: getStudioCvContent
+      tags: [cvformats]
+      summary: What a CV Studio formatted CV says, section by section, to edit it on the page
+      description: >-
+        CV Studio's structure of the CV (its header, About Him / Her, work
+        experiences, education, certifications and skills) and how deep each
+        nested bullet sits. While an edit is being laid out (saving), or when the
+        last one could not be saved (error), it is that edit, so nothing typed is
+        lost.
+      x-permission: cvformats:create
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StudioCvContent' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/StudioCvNotEditable' }
+    put:
+      operationId: saveStudioCvContent
+      tags: [cvformats]
+      summary: Save an edited CV Studio CV (laid out again in the background; it replaces the Word file and its PDF)
+      description: >-
+        The CV is laid out again by CV Studio's renderer and template, so it
+        looks as formatted. A blind CV is checked again for the candidate's name,
+        email and phone and is not saved if any is left. The new file replaces
+        the old one, which goes to the Bin. `version` is the one read: a newer
+        save meanwhile gives CONFLICT_STALE_VERSION.
+      x-permission: cvformats:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StudioCvContentInput' }
+      responses:
+        '202':
+          description: Being laid out
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StudioCvContent' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/StudioCvNotEditable' }
+
 components:
   responses:
+    StudioCvNotEditable:
+      description: Not one that can be edited on the page (STUDIO_CV_NOT_EDITABLE), a change being saved (STUDIO_CV_SAVING), or changed since read (CONFLICT_STALE_VERSION).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     StudioCvOff:
       description: No AI for it (STUDIO_CV_OFF), or one is being made already (STUDIO_CV_RUNNING).
       content:
@@ -240,6 +313,11 @@ components:
       in: path
       required: true
       schema: { $ref: '#/components/schemas/CvTemplateId' }
+    StudioCvIdPath:
+      name: studioCvId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/StudioCvId' }
 
   schemas:
     CvTemplateId:
@@ -371,7 +449,7 @@ components:
       enum: [queued, done, failed]
     StudioCv:
       type: object
-      required: [id, candidateId, sourceDocumentId, status, blind, correctLanguage, alignment, documentId, fileName, error, warning, payStatementsRemoved, createdAt]
+      required: [id, candidateId, sourceDocumentId, status, blind, correctLanguage, alignment, documentId, fileName, error, warning, payStatementsRemoved, editable, createdAt]
       properties:
         id: { $ref: '#/components/schemas/StudioCvId' }
         candidateId: { $ref: '#/components/schemas/CandidateId' }
@@ -388,6 +466,7 @@ components:
         error: { type: string, nullable: true, description: Why it failed. }
         warning: { type: string, nullable: true, description: "CV Studio's check found something in the CV that the result may have lost or changed: compare them before sending it." }
         payStatementsRemoved: { type: integer, description: "Statements of the candidate's own pay left out of the result." }
+        editable: { type: boolean, description: "What it says is kept, so it can be edited on the page (CVs formatted before 1.76.0 are not: format again to edit)." }
         createdAt: { type: string, format: date-time }
     StudioCvList:
       type: object
@@ -416,6 +495,81 @@ components:
         ai:
           allOf: [{ $ref: '#/components/schemas/AiAccess' }]
           description: The provider the company chose; left out = the server's own (HP_AI_*).
+    StudioCvBulletLevel:
+      type: object
+      additionalProperties: false
+      required: [text, level]
+      properties:
+        text: { type: string, maxLength: 20000, description: "A nested bullet's words as CV Studio matches them: lower case, spaces collapsed." }
+        level: { type: integer, minimum: 0, maximum: 8, description: How far it is indented. }
+    StudioCvContent:
+      type: object
+      required: [studioCvId, candidateId, version, cv, bulletLevels, blind, alignment, documentId, fileName, saving, error]
+      properties:
+        studioCvId: { $ref: '#/components/schemas/StudioCvId' }
+        candidateId: { $ref: '#/components/schemas/CandidateId' }
+        version: { type: integer, description: Goes up with each save; send it back with the next. }
+        cv:
+          type: object
+          additionalProperties: true
+          description: "CV Studio's structure: candidate (name, current_position, current_company, notice_period, languages ...), summary_bullets, work_experiences (date_range, company, roles: title, date_range, reason_for_leaving, bullets), education, certifications, skills. A bullet is words (**bold** marked) or a heading with its own bullets."
+        bulletLevels:
+          type: array
+          items: { $ref: '#/components/schemas/StudioCvBulletLevel' }
+        blind: { type: boolean }
+        alignment: { $ref: '#/components/schemas/StudioCvAlignment' }
+        documentId: { $ref: '#/components/schemas/DocumentId' }
+        fileName: { type: string }
+        saving: { type: boolean, description: An edit is being laid out and saved. }
+        error: { type: string, nullable: true, description: "Why the last edit was not saved (it is what cv holds): fix it and save again." }
+    StudioCvContentInput:
+      type: object
+      additionalProperties: false
+      required: [version, cv, bulletLevels]
+      properties:
+        version: { type: integer }
+        cv:
+          type: object
+          additionalProperties: true
+          description: The edited CV, in CV Studio's structure (as read).
+        bulletLevels:
+          type: array
+          maxItems: 2000
+          items: { $ref: '#/components/schemas/StudioCvBulletLevel' }
+    CvRenderStudioJob:
+      type: object
+      additionalProperties: false
+      required: [studioCvId, version, cv, bulletLevels, alignment, identity]
+      properties:
+        studioCvId: { $ref: '#/components/schemas/StudioCvId' }
+        version: { type: integer, description: The version this edit was made from. }
+        cv: { type: object, additionalProperties: true }
+        bulletLevels:
+          type: array
+          items: { $ref: '#/components/schemas/StudioCvBulletLevel' }
+        alignment: { $ref: '#/components/schemas/StudioCvAlignment' }
+        identity:
+          nullable: true
+          allOf: [{ $ref: '#/components/schemas/StudioCvIdentity' }]
+          description: A blind CV's candidate, which must not be left in the file; null for one that is not blind.
+    StudioCvIdentity:
+      type: object
+      additionalProperties: false
+      required: [name, email, phone, linkedin]
+      properties:
+        name: { type: string }
+        email: { type: string }
+        phone: { type: string }
+        linkedin: { type: string }
+    CvStudioRenderedJob:
+      type: object
+      additionalProperties: false
+      required: [studioCvId, version, docxBase64, error]
+      properties:
+        studioCvId: { $ref: '#/components/schemas/StudioCvId' }
+        version: { type: integer }
+        docxBase64: { type: string, nullable: true, description: The Word file laid out again. }
+        error: { type: string, nullable: true, maxLength: 2000, description: Why it was not laid out (or not blind). }
     CvStudioFormattedJob:
       type: object
       additionalProperties: false
@@ -423,6 +577,14 @@ components:
       properties:
         studioCvId: { $ref: '#/components/schemas/StudioCvId' }
         docxBase64: { type: string, nullable: true, description: The formatted Word file. }
+        cv:
+          type: object
+          nullable: true
+          additionalProperties: true
+          description: What the Word file says, in CV Studio's structure, kept so it can be edited on the page.
+        bulletLevels:
+          type: array
+          items: { $ref: '#/components/schemas/StudioCvBulletLevel' }
         error: { type: string, nullable: true, maxLength: 2000 }
         warning: { type: string, nullable: true, maxLength: 4000 }
         payStatementsRemoved: { type: integer, minimum: 0 }
