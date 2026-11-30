@@ -648,3 +648,61 @@ func (q *Queries) StudioCvsFinishedBy(ctx context.Context, arg StudioCvsFinished
 	}
 	return items, nil
 }
+
+const studioCvsForDocument = `-- name: StudioCvsForDocument :many
+SELECT id, tenant_id, candidate_id, source_document_id, status, blind, neutral_gender, correct_language, alignment, document_id, file_name, error, warning, pay_removed, created_by, created_at, finished_at, replace_document_ids, content, bullet_levels, content_version, draft, draft_levels, draft_since, draft_error, edited_by, edited_at FROM studio_cv WHERE candidate_id = $1 AND document_id = $2 ORDER BY created_at DESC LIMIT 1
+`
+
+type StudioCvsForDocumentParams struct {
+	CandidateID string
+	DocumentID  *string
+}
+
+// The run that made a formatted CV, however long ago (to edit it).
+func (q *Queries) StudioCvsForDocument(ctx context.Context, arg StudioCvsForDocumentParams) ([]StudioCv, error) {
+	rows, err := q.db.Query(ctx, studioCvsForDocument, arg.CandidateID, arg.DocumentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StudioCv
+	for rows.Next() {
+		var i StudioCv
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.CandidateID,
+			&i.SourceDocumentID,
+			&i.Status,
+			&i.Blind,
+			&i.NeutralGender,
+			&i.CorrectLanguage,
+			&i.Alignment,
+			&i.DocumentID,
+			&i.FileName,
+			&i.Error,
+			&i.Warning,
+			&i.PayRemoved,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.FinishedAt,
+			&i.ReplaceDocumentIds,
+			&i.Content,
+			&i.BulletLevels,
+			&i.ContentVersion,
+			&i.Draft,
+			&i.DraftLevels,
+			&i.DraftSince,
+			&i.DraftError,
+			&i.EditedBy,
+			&i.EditedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

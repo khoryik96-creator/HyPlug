@@ -29,8 +29,8 @@ export function toHtml(text: unknown): string {
     part.startsWith("**") && part.endsWith("**") && part.length > 4 ? `<b>${escape(part.slice(2, -2))}</b>` : escape(part)).join("");
 }
 
-/** What a part of the page says, bold kept as **bold**, on one line. */
-export function fromNode(node: Node): string {
+/** What a node says as typed: bold marked, line breaks as spaces, spacing kept for now. */
+function collect(node: Node): string {
   let out = "";
   node.childNodes.forEach((child) => {
     if (child.nodeType === Node.TEXT_NODE) out += child.textContent ?? "";
@@ -38,12 +38,21 @@ export function fromNode(node: Node): string {
       const tag = child.tagName;
       if (tag === "BR") out += " ";
       else if (tag === "B" || tag === "STRONG" || child.style.fontWeight === "bold" || Number(child.style.fontWeight) >= 600) {
-        const inner = fromNode(child).trim();
-        if (inner) out += `**${inner.replace(/\*\*/g, "")}**`;
-      } else out += (tag === "DIV" || tag === "P" ? " " : "") + fromNode(child);
+        // The spaces at the edges stay outside the marks: "**cloud** operations", never "**cloud**operations".
+        const inner = collect(child).replace(/\*\*/g, "");
+        const words = inner.trim();
+        const lead = /^\s/.test(inner) ? " " : "";
+        const trail = /\s$/.test(inner) ? " " : "";
+        out += words ? `${lead}**${words}**${trail}` : inner;
+      } else out += (tag === "DIV" || tag === "P" ? " " : "") + collect(child);
     }
   });
-  return out.replace(/\s+/g, " ").trim();
+  return out;
+}
+
+/** What a part of the page says, bold kept as **bold**, on one line. */
+export function fromNode(node: Node): string {
+  return collect(node).replace(/\s+/g, " ").trim();
 }
 
 const segments = (path: string) => path.split(".").map((p) => (/^\d+$/.test(p) ? Number(p) : p));

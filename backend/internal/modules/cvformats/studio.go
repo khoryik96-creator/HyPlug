@@ -156,13 +156,17 @@ func (s *Service) StartStudio(ctx context.Context, p authz.Principal, candidateI
 }
 
 // ListStudio returns a candidate's latest studio CVs, newest first.
-func (s *Service) ListStudio(ctx context.Context, p authz.Principal, candidateID string) ([]StudioCV, error) {
+func (s *Service) ListStudio(ctx context.Context, p authz.Principal, candidateID, documentID string) ([]StudioCV, error) {
 	var out []StudioCV
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		if _, err := s.deps.Candidates.ForCV(ctx, tx, p, candidateID); err != nil {
 			return err
 		}
 		var err error
+		if documentID != "" { // the run that made this formatted CV, however long ago
+			out, err = store.New(tx).StudioCvsForDocument(ctx, store.StudioCvsForDocumentParams{CandidateID: candidateID, DocumentID: &documentID})
+			return err
+		}
 		out, err = store.New(tx).ListStudioCvs(ctx, candidateID)
 		return err
 	})

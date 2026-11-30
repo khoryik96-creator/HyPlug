@@ -2066,7 +2066,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** The candidate's latest CV Studio formatting runs, newest first */
+        /**
+         * The candidate's latest CV Studio formatting runs, newest first
+         * @description With `documentId`, the run that made that formatted CV (however long ago), to edit it.
+         */
         get: operations["listStudioCvs"];
         put?: never;
         /** Format one of the candidate's CVs CV Studio's way (the AI reads it; done in the background) */
@@ -18082,7 +18085,9 @@ export interface operations {
     };
     listStudioCvs: {
         parameters: {
-            query?: never;
+            query?: {
+                documentId?: components["schemas"]["DocumentId"];
+            };
             header?: never;
             path: {
                 candidateId: components["parameters"]["CandidateIdPath"];

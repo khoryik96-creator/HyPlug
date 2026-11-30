@@ -3448,7 +3448,13 @@ paths:
       operationId: listStudioCvs
       tags: [cvformats]
       summary: The candidate's latest CV Studio formatting runs, newest first
+      description: With `documentId`, the run that made that formatted CV (however long ago), to edit it.
       x-permission: cvformats:create
+      parameters:
+        - name: documentId
+          in: query
+          required: false
+          schema: {$ref: '#/components/schemas/DocumentId'}
       responses:
         '200':
           description: OK

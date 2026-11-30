@@ -33,6 +33,9 @@ describe("the words on a CV Studio page", () => {
     const el = document.createElement("li");
     el.innerHTML = "Led <b>3 audits</b> <strong> a year</strong><br>and <span style=\"font-weight: bold\">more</span>";
     expect(fromNode(el), "two bold runs keep the space between them").toBe("Led **3 audits** **a year** and **more**");
+    const edge = document.createElement("li");
+    edge.innerHTML = "<b>cloud </b>operations and <span>audit </span>work";
+    expect(fromNode(edge), "a space at a run's edge never joins two words").toBe("**cloud** operations and audit work");
   });
 
   it("reads the page back into CV Studio's structure, headings and indents kept", () => {
@@ -127,6 +130,17 @@ describe("editing a formatted CV on its page", () => {
     expect(saved).not.toHaveBeenCalled();
   });
 
+  it("waits for a save made earlier that is still being laid out, then shows the new CV", async () => {
+    let state = content({ saving: true });
+    vi.spyOn(api, "GET").mockImplementation((() => Promise.resolve(ok(state))) as never);
+    const saved = vi.fn();
+    renderWithClient(<CvEditor studioCvId="scv_1" onClose={vi.fn()} onSaved={saved} />);
+    expect((await screen.findByRole("status")).textContent).toContain("Laying it out");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: /Save/ }).disabled, "no second save meanwhile").toBe(true);
+    state = content({ version: 2, documentId: "doc_2" });
+    await waitFor(() => { expect(saved).toHaveBeenCalledWith("doc_2"); }, { timeout: 4000 });
+  });
+
   it("asks before leaving with changes not saved", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok(content()));
     const closed = vi.fn();
@@ -156,7 +170,17 @@ describe("the ✎ on a formatted CV", () => {
     expect(await screen.findByRole("dialog", { name: /Edit Hyppies CV/ })).toBeTruthy();
   });
 
+  it("finds the run of a CV formatted long ago, by the CV", async () => {
+    const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+      path === "/v1/candidates/{candidateId}/studio-cvs" ? { items: [run(true)] } : content()))) as never);
+    renderWithClient(<Harness runs={[]} doc={doc} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit this CV" }));
+    expect(await screen.findByRole("dialog", { name: /Edit Hyppies CV/ })).toBeTruthy();
+    expect(get).toHaveBeenCalledWith("/v1/candidates/{candidateId}/studio-cvs", { params: { path: { candidateId: "cand_1" }, query: { documentId: "doc_1" } } });
+  });
+
   it("offers to format again a CV formatted before HyPlug kept what it says", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [] }));
     renderWithClient(<Harness runs={[run(false)]} doc={doc} />);
     fireEvent.click(screen.getByRole("button", { name: "Edit this CV" }));
     await act(() => Promise.resolve());

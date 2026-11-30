@@ -57,7 +57,10 @@ export function CvEditor({ studioCvId, onClose, onSaved }: { studioCvId: string;
     refetchInterval: (q) => (q.state.data?.saving ? 1500 : false),
   });
   const data: Content | undefined = content.data;
-  if (data && !base) setBase({ cv: data.cv, levels: data.bulletLevels, version: data.version });
+  if (data && !base) {
+    setBase({ cv: data.cv, levels: data.bulletLevels, version: data.version });
+    if (data.saving) setSent(data.version); // a save made earlier is being laid out: wait for it here too
+  }
 
   // A save laid out: the new CV is saved in this one's place. One refused
   // (data.error) leaves the page as typed, to fix and save again.

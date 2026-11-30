@@ -39,6 +39,10 @@ SELECT * FROM studio_cv WHERE id = @id;
 -- name: ListStudioCvs :many
 SELECT * FROM studio_cv WHERE candidate_id = @candidate_id ORDER BY created_at DESC, id DESC LIMIT 10;
 
+-- The run that made a formatted CV, however long ago (to edit it).
+-- name: StudioCvsForDocument :many
+SELECT * FROM studio_cv WHERE candidate_id = @candidate_id AND document_id = @document_id ORDER BY created_at DESC LIMIT 1;
+
 -- name: FinishStudioCv :one
 UPDATE studio_cv
    SET status = @status, document_id = sqlc.narg(document_id), file_name = sqlc.narg(file_name),

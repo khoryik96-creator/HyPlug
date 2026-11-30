@@ -235,6 +235,24 @@ func TestOnlyAFormattedCVKeptWithWhatItSaysCanBeEdited(t *testing.T) {
 	res = a.request(http.MethodGet, "/v1/studio-cvs/"+kept.Id+"/content", token, nil)
 	assert.Equal(t, api.ErrorCodeSTUDIOCVNOTEDITABLE, res.Error().Error.Code, "its formatted CV was deleted")
 	assert.Equal(t, http.StatusNotFound, a.request(http.MethodGet, "/v1/studio-cvs/scv_01jbz6w0m0k8q9x2r3s4t5v6w7/content", token, nil).Status)
+
+	// Formatted long ago: ten runs since. Its run is still found by its CV, to edit it.
+	old := formattedForEditing(t, a, aiConn, token, c.Id, false, studioContent("Kept a while."))
+	_, err := testutil.Current.Admin.Exec(context.Background(), `INSERT INTO studio_cv
+		(tenant_id, candidate_id, source_document_id, blind, correct_language, alignment, created_by, status, created_at)
+		SELECT tenant_id, candidate_id, source_document_id, false, false, 'left', created_by, 'failed', now() + make_interval(secs => g)
+		FROM studio_cv, generate_series(1, 10) g WHERE id = $1`, old.Id)
+	require.NoError(t, err)
+	for _, r := range a.studioCvs(token, c.Id) {
+		require.NotEqual(t, old.Id, r.Id, "not among the latest ten")
+	}
+	var found api.StudioCvList
+	res = a.request(http.MethodGet, "/v1/candidates/"+c.Id+"/studio-cvs?documentId="+old.DocumentId.MustGet(), token, nil)
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	res.JSON(&found)
+	require.Len(t, found.Items, 1)
+	assert.Equal(t, old.Id, found.Items[0].Id)
+	assert.True(t, found.Items[0].Editable)
 }
 
 func TestOnlyTheAnswerToTheLatestSaveIsKept(t *testing.T) {
