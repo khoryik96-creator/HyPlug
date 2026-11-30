@@ -1344,7 +1344,8 @@ dialog.hr-apollo-dialog { width: min(29rem, calc(100% - 2rem)); max-height: calc
   border-radius: 999px; background: var(--surface); color: var(--text, inherit); font-size: 0.82rem; font-weight: 600; }
 .wa-console button i { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--wa); }
 .wa-console button:hover { border-color: var(--wa); }
-.wa-console button.on { border-color: var(--wa); background: color-mix(in srgb, var(--wa) 12%, var(--surface)); color: var(--wa); }
+/* The chosen one: its colour's border and tint; its words darker, readable whatever the colour (WCAG AA). */
+.wa-console button.on { border-color: var(--wa); background: color-mix(in srgb, var(--wa) 12%, var(--surface)); color: color-mix(in srgb, var(--wa) 55%, #000); }
 
 /* Job details: the uploaded job description, shown like a CV */
 .jd-preview { display: grid; gap: 0.4rem; }
