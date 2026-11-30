@@ -34,17 +34,19 @@ class Probes:
 
 
 def test_settings_are_tried_in_turn_and_the_first_reading_right_and_fast_is_kept() -> None:
-    probes = Probes(Probe(None), Probe("float32", 0.4), Probe("int8", 0.1))
+    probes = Probes(Probe(None), Probe("float32", 1.9), Probe("int8", 0.1))
     got = check.choose(Path("/model"), probes)
-    assert got == Choice("Intel MKL", {"CT2_USE_MKL": "1"}, "float32")
-    assert probes.asked == [{}, {"CT2_USE_MKL": "1"}], "no more are tried once one reads right and fast"
+    assert got == Choice("its own choice", {}, "float32")
+    assert probes.asked == [{"CT2_USE_MKL": "1"}, {}], (
+        "Intel MKL first; no more once one reads right and fast enough"
+    )
 
 
 def test_one_reading_right_but_slower_than_spoken_is_kept_only_when_none_is_faster() -> None:
     slow_then_fast = Probes(Probe("int8", 3.0), Probe(None), Probe("int8", 0.5))
     assert check.choose(Path("/m"), slow_then_fast).name == "AVX2 with Intel MKL"
 
-    only_slow = Probes(Probe(None), Probe("int8", 4.0), Probe(None), Probe("float32", 2.0), Probe(None))
+    only_slow = Probes(Probe(None), Probe("int8", 4.0), Probe(None), Probe("float32", 2.5), Probe(None))
     got = check.choose(Path("/m"), only_slow)
     assert (got.name, got.compute) == ("AVX2 without Intel MKL", "float32"), "the fastest that reads right"
     assert len(only_slow.asked) == len(check.SETTINGS)

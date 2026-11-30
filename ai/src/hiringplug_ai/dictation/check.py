@@ -10,11 +10,13 @@ with AVX-512, while an Intel one with AVX-512 reads right).
 
 So before the model is first loaded, a known clip (check.webm: 11 seconds of
 a 1961 speech in the public domain, "ask not what your country can do for
-you") is read in a fresh process with each of SETTINGS in turn (they take
-effect only when CTranslate2 starts), 8-bit arithmetic then full. The first
-that reads it right, and faster than it was spoken, is kept for this worker's
-life: its environment is set here before CTranslate2 is first imported. One
-that reads right but slower is kept only if none is faster. When every
+you") is read twice in a fresh process with each of SETTINGS in turn (they
+take effect only when CTranslate2 starts), 8-bit arithmetic then full: both
+readings must be right (the code without MKL once read it wrong here, and
+right again after, so one right reading proves little). The first that does,
+at no more than twice the clip's length, is kept for this worker's life: its
+environment is set here before CTranslate2 is first imported. One slower is
+kept only if none is faster. When every
 setting was tried and none reads it right, dictation says so at once instead
 of reading for minutes. When the check itself could not run (no setting's
 process finished), nothing is decided: the model reads as it always has.
@@ -45,14 +47,19 @@ SAID = "your country"
 MAX_TOKENS = 64
 # A fresh process loads the model (the first time from disk: about a minute).
 PROBE_TIMEOUT_SECONDS = 300
+# Read in at most this many seconds per second of speech: fast enough to keep it.
+FAST_ENOUGH = 2.0
+READINGS = 2  # each must be right
 COMPUTES = ("int8", "float32")
 
-# name, the environment CTranslate2 reads when it starts. Its own choice
-# first; then Intel MKL (what an Intel processor gets, and reads right with);
-# then no wider than AVX2, with MKL and without; then none wider than SSE4.2.
+# name, the environment CTranslate2 reads when it starts. Intel MKL first:
+# what an Intel processor gets by itself and has always read right with
+# (others get the code without it, which went wrong on an AMD server); then
+# CTranslate2's own choice; then no wider than AVX2, with MKL and without;
+# then none wider than SSE4.2.
 SETTINGS: tuple[tuple[str, dict[str, str]], ...] = (
-    ("its own choice", {}),
     ("Intel MKL", {"CT2_USE_MKL": "1"}),
+    ("its own choice", {}),
     (
         "AVX2 with Intel MKL",
         {"CT2_USE_MKL": "1", "CT2_FORCE_CPU_ISA": "AVX2", "MKL_ENABLE_INSTRUCTIONS": "AVX2"},
@@ -110,7 +117,7 @@ def choose(folder: Path, probe: Callable[[Path, Mapping[str, str]], Probe] | Non
         if got.compute is None:
             continue
         chosen = Choice(name, dict(env), got.compute)
-        if got.speed is not None and got.speed <= 1.0:
+        if got.speed is not None and got.speed <= FAST_ENOUGH:
             return chosen
         if slow is None or (got.speed or float("inf")) < slow[1]:
             slow = (chosen, got.speed or float("inf"))
@@ -172,14 +179,17 @@ def main(argv: list[str]) -> int:
     audio = decode_audio(str(CLIP), sampling_rate=16000)
     for compute in COMPUTES:
         model = WhisperModel(str(folder), device="cpu", compute_type=compute, cpu_threads=os.cpu_count() or 2)
-        started = time.monotonic()
-        segments, _ = model.transcribe(
-            audio, language="en", beam_size=1, max_new_tokens=MAX_TOKENS, condition_on_previous_text=False
-        )
-        text = " ".join(s.text for s in segments)
-        took = time.monotonic() - started
+        right, took = True, 0.0
+        for _ in range(READINGS):
+            started = time.monotonic()
+            segments, _ = model.transcribe(
+                audio, language="en", beam_size=1, max_new_tokens=MAX_TOKENS, condition_on_previous_text=False
+            )
+            text = " ".join(s.text for s in segments)  # read as it is asked for
+            took = time.monotonic() - started
+            right = right and read_right(text)
         del model
-        if read_right(text):
+        if right:
             print(json.dumps({"compute": compute, "speed": round(took / CLIP_SECONDS, 2)}))
             return 0
     print(json.dumps({"compute": None}))

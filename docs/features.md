@@ -1961,11 +1961,25 @@ sourcers, hiring managers): speak instead of typing.
   English unless **EN / BM / 中** says otherwise (remembered in the browser):
   the language is told to the model, so an accent is not taken for another
   language. About as long as the speech to read (an 11-second clip: 5–7
-  seconds on 4 CPUs), plus a few seconds the first time after 10 idle minutes.
-  An unreadable answer (a line of "!!!!", which a CPU's fast int8 arithmetic
-  can give) is read again in full precision (float32, about twice the memory),
-  kept so until the worker restarts; if that is unreadable too, it says so
-  instead of writing marks into the box (1.71.0). A long run of the same mark
+  seconds on 4 CPUs). The model is loaded as the AI worker starts (1.76.1);
+  on a server it stays loaded for a day unused (`HP_AI_DICTATION_IDLE_MINUTES`
+  1440 in docker-compose.prod.yml), on a laptop 10 minutes.
+  **Checked on the server's processor first (1.76.1)**: on an 8-CPU AMD server
+  the speech code's own choice of arithmetic gave wrong numbers, so the model
+  wrote "!!!!" for every word, in 8-bit and full precision, and kept writing to
+  its length limit: minutes a piece, nothing written. Before the model is first
+  loaded, a known 11-second clip (`dictation/check.webm`) is read twice in a
+  fresh process with each setting in turn (Intel MKL, the code's own choice,
+  AVX2 with and without MKL, no wide instructions), 8-bit then full
+  precision; the first that reads it right both times, at no more than twice
+  the clip's length, is kept. If none does, the 🎤 says at once that dictation
+  cannot read on this server's processor. A check that could not run decides
+  nothing (the model reads as before). The AI worker's log says what was
+  chosen (*speech model checked*, *speech model settings chosen*).
+  An unreadable answer all the same (a line of "!!!!") is read again in full
+  precision (float32, about twice the memory), kept so until the worker
+  restarts; if that is unreadable too, it says so instead of writing marks
+  into the box (1.71.0). A long run of the same mark
   in an answer is cut to one. A reading the worker stops on (it restarted,
   or ran out of memory) is taken up again within two minutes, not ten
   (1.75.1). Each reading's time is in the AI worker's log (*recording read*,
