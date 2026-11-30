@@ -5,33 +5,16 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
 )
 
 // Numbers never reach the AI: each in the notes (a salary, a notice period, a
 // year) is sent as a placeholder, ⟨1⟩, ⟨2⟩..., and put back in the answer.
 // A currency or "k" next to it stays, so the AI still sees which is a salary.
 // An amount said in words ("eight thousand two hundred", "lapan ribu",
-// "八千五") is hidden too: a run of number words with a hundred, thousand,
-// million (or k, grand) in it, a range or a decimal included ("eight to nine
-// thousand", "eight point two k"). Small ones ("two months") stay, to read.
-var number = regexp.MustCompile(`\d[\d,.]*\d|\d|` +
-	`(?i:\b(?:` + numberWord + `)(?:(?:` + joiner + `)(?:` + numberWord + `))*\b)|` +
-	`[零〇一二两三四五六七八九十点半]*[一二两三四五六七八九十][零〇一二两三四五六七八九十点半]*[百千万萬亿億][零〇一二两三四五六七八九十百千万萬亿億点半]*`)
-
-// joiner joins number words into one amount: "and", a range ("to", "or",
-// "hingga", "sampai", "atau", "ke"), a dash, or a space.
-const joiner = `\s+(?:and|to|or|dan|hingga|sampai|atau|ke)\s+|\s*-\s*|\s+`
-
-// numberWord is one number word, English or Malay (longest first), with the
-// decimal point said ("point", "perpuluhan", "koma").
-const numberWord = `seventeen|thirteen|fourteen|eighteen|nineteen|fifteen|sixteen|thousand|hundred|million|billion|` +
-	`seventy|twenty|thirty|eleven|twelve|eighty|ninety|forty|fifty|sixty|three|seven|eight|grand|` +
-	`quarter|a\s+half|half|point|zero|four|five|nine|one|two|six|ten|k|` +
-	`perpuluhan|sembilan|setengah|sepuluh|sebelas|seratus|seribu|sejuta|kosong|empat|tujuh|lapan|belas|puluh|koma|` +
-	`ratus|ribu|juta|satu|tiga|enam|lima|dua`
-
-// scaleWord says a run of number words is an amount (worth hiding).
-var scaleWord = regexp.MustCompile(`(?i)\b(?:hundred|thousand|million|billion|grand|k|ratus|seratus|ribu|seribu|juta|sejuta)\b|[百千万萬亿億]`)
+// "八千五") is hidden too (redact.Number); small ones ("two months") stay,
+// to read.
 
 // placeholder finds ⟨n⟩ in an answer (or <n>, should the AI write it so).
 var placeholder = regexp.MustCompile(`[⟨<](\d{1,3})[⟩>]`)
@@ -39,8 +22,8 @@ var placeholder = regexp.MustCompile(`[⟨<](\d{1,3})[⟩>]`)
 // Mask replaces every number in text with a placeholder, returning the numbers in order.
 func Mask(text string) (string, []string) {
 	var amounts []string
-	masked := number.ReplaceAllStringFunc(text, func(n string) string {
-		if n[0] > '9' && !scaleWord.MatchString(n) { // words, but no amount: "two months"
+	masked := redact.Number.ReplaceAllStringFunc(text, func(n string) string {
+		if !redact.SaysAmount(n) { // words, but no amount: "two months"
 			return n
 		}
 		amounts = append(amounts, n)

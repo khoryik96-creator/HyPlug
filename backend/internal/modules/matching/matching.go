@@ -110,6 +110,12 @@ func New(pool *pgxpool.Pool, deps Deps) *Module {
 	return &Module{service: svc, HTTP: &HTTP{svc: svc}}
 }
 
+// DeadJobHandlers say a written search failed when its AI job, or the
+// answer, was given up: it is not "writing" until it is deleted a day later.
+func (m *Module) DeadJobHandlers() jobqueue.Handlers {
+	return jobqueue.Handlers{api.JobKindTalentWriteSearch: m.service.writingDead, api.JobKindTalentSearchWritten: m.service.writingDead}
+}
+
 // JobHandlers returns the handlers for this module's jobs on the core queue.
 func (m *Module) JobHandlers() jobqueue.Handlers {
 	return jobqueue.Handlers{api.JobKindMatchScored: m.service.scored, api.JobKindTalentRanked: m.service.talentRanked,

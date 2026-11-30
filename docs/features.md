@@ -254,9 +254,12 @@ filters, choosing specializations, IT skills, certifications and industries
 only from the company's own lists (anything else said goes in the boolean).
 It fills the search for you to check and change (*Written by AI: check it,
 then search*; **Undo** puts back the search as it was), then you search.
-Amounts of money never reach the AI: a salary cap said ("under RM 9k",
-"budget around 9,500", "120k a year") is read by HyPlug itself, and filled in
-only for roles that may see salaries. Notice and "updated" are rounded up to
+Amounts of money never reach the AI, however said (figures, "12 thousand",
+"lapan ribu"; counts and years stay): a salary cap said ("under RM 9k",
+"budget around 9,500", "8-9k", "max 6000 SGD", "120k a year") is read by
+HyPlug itself, and filled in only for roles that may see salaries ("max 1500
+headcount" is not one). A boolean the search could not read is left out; a
+writing whose AI job dies says so. Notice and "updated" are rounded up to
 the choices offered. Counted in Settings › AI usage as *AI candidate search*
 (`matching:create`).
 

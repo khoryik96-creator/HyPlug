@@ -38,7 +38,7 @@ export function AdvancedSearch({ value, canSeeSalary, onSearch, onClose, mine }:
       </div>
       <SearchWriter draft={draft} onWritten={(s) => { setDraft(s); if (s.boolean.trim()) setShowBoolean(true); }} />
       {showBoolean && <BooleanField value={draft.boolean} onChange={(boolean) => { setDraft((d) => ({ ...d, boolean })); }} />}
-      <BooleanTips />
+      {!showBoolean && <BooleanTips />}{/* the boolean box has its own */}
       <SearchFields draft={draft} setDraft={setDraft} canSeeSalary={canSeeSalary} />
       <div className="power-search-actions">
         <button type="submit">Search</button>

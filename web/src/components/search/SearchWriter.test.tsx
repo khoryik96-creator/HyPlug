@@ -17,21 +17,35 @@ const WRITTEN = {
   location: "Kuala Lumpur", noticeMaxDays: 45, expectedSalaryMax: { amount: "9000", currency: "MYR" }, skillsMatch: "all", limit: 25,
 } satisfies Schemas["CandidateSearch"];
 
-/** The server: the lists, and the AI writing WRITTEN (or failing). */
-function server({ may = ["matching:create", "dictations:create"] as Permission[], failed = false } = {}) {
-  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
-    path === "/v1/me" ? testMe(may)
-      : path === "/v1/settings/fields" ? { lists: [{ name: "certification", options: [{ key: "acca", label: "ACCA" }, { key: "cpa", label: "CPA" }] }], mandatory: [] }
-        : path === "/v1/candidates/used-values" ? { tags: [], skills: ["SAP FICO"], industries: [], specializations: ["Finance & Accounting"], certifications: ["acca"] }
-            : failed ? { id: "tsw_1", status: "failed", search: null, error: "The AI found nothing to search by: say a job title, skills, an industry or where they are." }
-              : { id: "tsw_1", status: "done", search: WRITTEN, error: null },
-  ))) as never);
-  return vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "tsw_1", status: "writing", search: null, error: null }));
+const LONG = "A specialization named at such length that it is longer than the hundred characters a choice may be, so left out";
+
+/** The server: the lists, and the AI writing WRITTEN (or failing; or still writing while `writing()` says so). */
+type Server = { may?: Permission[]; failed?: boolean; writing?: () => boolean; usedPending?: boolean; search?: Schemas["CandidateSearch"] };
+function server({ may = ["matching:create", "dictations:create"], failed = false, writing = () => false, usedPending = false, search = WRITTEN }: Server = {}) {
+  const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => (path === "/v1/candidates/used-values" && usedPending
+    ? new Promise(() => {}) // the lists never come
+    : Promise.resolve(ok(
+      path === "/v1/me" ? testMe(may)
+        : path === "/v1/settings/fields" ? { lists: [{ name: "certification", options: [{ key: "acca", label: "ACCA" }, { key: "cpa", label: "CPA" }] }], mandatory: [] }
+          : path === "/v1/candidates/used-values" ? { tags: [], skills: ["SAP FICO"], industries: [], specializations: ["Finance & Accounting", LONG], certifications: ["acca"] }
+            : writing() ? { id: "tsw_1", status: "writing", search: null, error: null }
+              : failed ? { id: "tsw_1", status: "failed", search: null, error: "The AI found nothing to search by: say a job title, skills, an industry or where they are." }
+                : { id: "tsw_1", status: "done", search, error: null },
+    )))) as never);
+  const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "tsw_1", status: "writing", search: null, error: null }));
+  return Object.assign(post, { get });
 }
+const writingsAsked = (get: { mock: { calls: unknown[][] } }) => get.mock.calls.filter((c) => c[0] === "/v1/talent-searches/writings/{writingId}").length;
 
 function Page({ start = EMPTY }: { start?: SearchState }) {
   const [draft, setDraft] = useState(start);
-  return <><SearchWriter draft={draft} onWritten={setDraft} /><output data-testid="draft">{JSON.stringify(draft)}</output></>;
+  return (
+    <>
+      <SearchWriter draft={draft} onWritten={setDraft} />
+      <button type="button" onClick={() => { setDraft((d) => ({ ...d, nationality: ["MY"] })); }}>Pick Malaysian</button>
+      <output data-testid="draft">{JSON.stringify(draft)}</output>
+    </>
+  );
 }
 const draft = () => JSON.parse(screen.getByTestId("draft").textContent) as SearchState;
 
@@ -70,6 +84,7 @@ describe("say who you want", () => {
     expect(body.options.certifications).toEqual(["ACCA", "CPA"]); // the Settings list, each once
     expect(body.options.specialization).toEqual(["Finance & Accounting"]);
     expect(body.options.industry).toContain("Financial Services / FSI – Banking"); // by name, as people say them
+    expect(body.options.specialization).not.toContain(LONG); // longer than a choice may be: the request would be refused
 
     await waitFor(() => { expect(screen.getByText(/Written by AI/)).toBeTruthy(); }, { timeout: 5000 });
     expect(draft()).toMatchObject({
@@ -127,5 +142,61 @@ describe("say who you want", () => {
     expect(fromWritten(w({ noticeMaxDays: 45, updatedWithinDays: 10, expectedSalaryMax: { amount: "6000", currency: "SGD" } }), () => undefined))
       .toMatchObject({ noticeMaxDays: 60, updatedWithinDays: 30, salaryMax: "" });
     expect(fromWritten(w({ noticeMaxDays: 200, industry: ["Unknown"] }), () => undefined)).toMatchObject({ noticeMaxDays: 90, industry: ["Unknown"] });
+  });
+
+  it("keeps the source and tags chosen (the AI does not write them) and All skills when none are written", async () => {
+    // As the server sends it with no skills written: no skillsMatch either.
+    server({ search: { boolean: WRITTEN.boolean, certifications: WRITTEN.certifications, limit: 25 } as Schemas["CandidateSearch"] });
+    renderWithClient(<Page start={{ ...EMPTY, source: ["linkedin"], tags: ["relocate"], skillsMatch: "any" }} />);
+    fireEvent.change(await screen.findByLabelText("Who are you looking for?"), { target: { value: SAID } });
+    await waitFor(() => { expect(screen.getByRole<HTMLButtonElement>("button", { name: /Make the search/ }).disabled).toBe(false); });
+    fireEvent.click(screen.getByRole("button", { name: /Make the search/ }));
+    await waitFor(() => { expect(screen.getByText(/Written by AI/)).toBeTruthy(); }, { timeout: 5000 });
+    expect(draft()).toMatchObject({ source: ["linkedin"], tags: ["relocate"], skillsMatch: "all" });
+  });
+
+  it("Undo puts back what was chosen while the AI was writing, too", async () => {
+    let still = true;
+    server({ writing: () => still });
+    renderWithClient(<Page />);
+    fireEvent.change(await screen.findByLabelText("Who are you looking for?"), { target: { value: SAID } });
+    await waitFor(() => { expect(screen.getByRole<HTMLButtonElement>("button", { name: /Make the search/ }).disabled).toBe(false); });
+    fireEvent.click(screen.getByRole("button", { name: /Make the search/ }));
+    await screen.findByText("Writing the search…");
+    fireEvent.click(screen.getByRole("button", { name: "Pick Malaysian" })); // chosen meanwhile
+    still = false;
+    await waitFor(() => { expect(screen.getByText(/Written by AI/)).toBeTruthy(); }, { timeout: 5000 });
+    expect(draft().nationality).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(draft().nationality).toEqual(["MY"]);
+  });
+
+  it("stops asking once closed while the AI writes", async () => {
+    const post = server({ writing: () => true });
+    const view = renderWithClient(<Page />);
+    fireEvent.change(await screen.findByLabelText("Who are you looking for?"), { target: { value: SAID } });
+    await waitFor(() => { expect(screen.getByRole<HTMLButtonElement>("button", { name: /Make the search/ }).disabled).toBe(false); });
+    fireEvent.click(screen.getByRole("button", { name: /Make the search/ }));
+    await waitFor(() => { expect(writingsAsked(post.get)).toBeGreaterThan(0); }, { timeout: 4000 });
+    view.rerender(<p>Closed</p>); // Advanced search shut
+    const asked = writingsAsked(post.get);
+    await new Promise((r) => setTimeout(r, 3500));
+    expect(writingsAsked(post.get)).toBe(asked);
+  }, 15000);
+
+  it("asks only once the company's lists are in", async () => {
+    server({ usedPending: true });
+    renderWithClient(<Page />);
+    fireEvent.change(await screen.findByLabelText("Who are you looking for?"), { target: { value: SAID } });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: /Make the search/ }).disabled).toBe(true);
+  });
+
+  it("shows the boolean tips once in Advanced search, when the boolean written is cleared too", async () => {
+    server();
+    renderWithClient(<AdvancedSearch value={{ ...EMPTY, boolean: "SAP" }} canSeeSalary onSearch={vi.fn()} onClose={vi.fn()} />);
+    const boolean = await screen.findByRole<HTMLInputElement>("textbox", { name: /Boolean search/ });
+    fireEvent.change(boolean, { target: { value: "" } });
+    expect(screen.getAllByText(/any ending/)).toHaveLength(1);
   });
 });

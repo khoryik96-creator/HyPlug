@@ -13,6 +13,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/boolsearch"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
 )
 
 // The most choices of each list sent to the AI, and the longest a choice may be.
@@ -21,41 +23,109 @@ const (
 	writingSaidMax    = 2000
 )
 
-// capSaid is a salary cap said: a word that caps it, then an amount ("under
-// RM 8k", "budget 9,500", "max SGD 6000", "up to 120k a year").
-var capSaid = regexp.MustCompile(`(?i)\b(?:under|below|less\s+than|lower\s+than|max(?:imum)?|up\s*to|not\s+more\s+than|no\s+more\s+than|within|budget(?:\s+(?:of|is|around|about|roughly))*|cap(?:ped)?\s+at)\s*:?\s*` +
-	`(RM|MYR|SGD|S\$|USD|US\$|\$)?\s*(\d[\d,]*(?:\.\d+)?)\s*(k|thousand)?\b` +
-	`(\s*(?:a|per|/)\s*(?:year|yr|annum)|\s*p\.?\s?a\.?|\s+annual(?:ly)?)?`)
+// capSaid is a salary cap said: a word that caps it, then an amount or a
+// range ("under RM 8k", "budget 9,500", "max SGD 6000", "8-9k", "up to 120k a
+// year", "max 6000 SGD"). Groups: 1 the word, 2 a currency before, 3 the
+// amount (or a range's start), 4 its k, 5 a range's end, 6 its k, 7 a
+// currency after, 8 per year, 9 per month.
+var capSaid = regexp.MustCompile(`(?i)\b(under|below|less\s+than|lower\s+than|max(?:imum)?|up\s*to|not\s+more\s+than|no\s+more\s+than|within|budget(?:\s+(?:of|is|around|about|roughly))*|cap(?:ped)?\s+at)\s*:?\s*` +
+	`(RM|MYR|SGD|S\$|USD|US\$|\$)?\s*(\d(?:[\d,]*\d)?(?:\.\d+)?)\s*(k|thousand)?` +
+	`(?:\s*(?:-|–|to)\s*(?:RM|MYR|SGD|S\$|USD|US\$|\$)?\s*(\d(?:[\d,]*\d)?(?:\.\d+)?)\s*(k|thousand)?)?\b` +
+	`(?:\s*(RM|MYR|ringgit|SGD|S\$|sing(?:apore)?\s+dollars?|USD|US\$|US\s+dollars?))?` +
+	`(?:(\s*(?:a|per|/)\s*(?:year|yr|annum)|\s*p\.?\s?a\.?|\s+annual(?:ly)?)|(\s*(?:a|per|/)\s*(?:month|mth|mo)\b))?`)
 
-// SalaryCapFrom is the expected salary cap said, per month (a yearly one
-// divided by 12), or nil when none was said. An amount below 1,000 is not a
-// salary ("within 2 weeks", "max 5 years").
-func SalaryCapFrom(said string) *api.SalaryCap {
-	m := capSaid.FindStringSubmatch(said)
-	if m == nil {
-		return nil
+// moneySaid says a request is about money (a cap said bare, "under 8000", is a
+// salary then; "max 1500 headcount" is not).
+var moneySaid = regexp.MustCompile(`(?i)\b(?:salary|salaries|pay|package|gaji|remuneration|ctc|ringgit|budget|expect(?:s|ed|ing)?)\b`)
+
+// saidCap is a salary cap said, where it was said.
+type saidCap struct {
+	from, to int
+	cap      api.SalaryCap
+}
+
+// capsSaid is every salary cap said, per month (a yearly one divided by 12):
+// an amount after a word that caps it, with a currency, a k, a per month or
+// year, a budget, or money talked about; of 1,000 or more ("within 2 weeks",
+// "max 5 years" are not salaries). A range's end is the cap.
+func capsSaid(said string) []saidCap {
+	money := moneySaid.MatchString(said)
+	var out []saidCap
+	for _, m := range capSaid.FindAllStringSubmatchIndex(said, -1) {
+		part := func(i int) string {
+			if m[2*i] < 0 {
+				return ""
+			}
+			return said[m[2*i]:m[2*i+1]]
+		}
+		word := strings.ToLower(part(1))
+		start, end := amountOf(part(3)), amountOf(part(5))
+		if part(4) != "" {
+			start *= 1000
+		}
+		if part(6) != "" {
+			end *= 1000
+			if part(4) == "" && start < 1000 {
+				start *= 1000 // "8-9k": both thousands
+			}
+		}
+		n := start
+		if part(5) != "" {
+			n = end
+		}
+		if !(money || part(2) != "" || part(7) != "" || part(4) != "" || part(6) != "" || part(8) != "" || part(9) != "" ||
+			strings.HasPrefix(word, "budget") || strings.HasPrefix(word, "cap")) {
+			continue // a count, not money: "max 1500 headcount"
+		}
+		if part(8) != "" {
+			n /= 12
+		}
+		if n < 1000 || n > 1e9 {
+			continue
+		}
+		out = append(out, saidCap{from: m[0], to: m[1], cap: api.SalaryCap{Amount: strconv.FormatInt(int64(math.Round(n)), 10), Currency: currencyOf(part(2), part(7))}})
 	}
-	n, err := strconv.ParseFloat(strings.ReplaceAll(m[2], ",", ""), 64)
+	return out
+}
+
+func amountOf(s string) float64 {
+	n, err := strconv.ParseFloat(strings.ReplaceAll(s, ",", ""), 64)
 	if err != nil {
-		return nil
+		return 0
 	}
-	if m[3] != "" {
-		n *= 1000
+	return n
+}
+
+// currencyOf is the currency said before or after an amount (ringgit when none).
+func currencyOf(before, after string) string {
+	c := strings.ToUpper(strings.Join(strings.Fields(before+after), " "))
+	switch {
+	case strings.HasPrefix(c, "SGD"), strings.HasPrefix(c, "S$"), strings.HasPrefix(c, "SING"):
+		return "SGD"
+	case strings.HasPrefix(c, "USD"), strings.HasPrefix(c, "US"), c == "$":
+		return "USD"
 	}
-	if m[4] != "" {
-		n /= 12
+	return "MYR"
+}
+
+// SalaryCapFrom is the expected salary cap said, per month, or nil when none
+// was said (the first, when several were).
+func SalaryCapFrom(said string) *api.SalaryCap {
+	if caps := capsSaid(said); len(caps) > 0 {
+		return &caps[0].cap
 	}
-	if n < 1000 || n > 1e9 {
-		return nil
+	return nil
+}
+
+// ForTheAI is what was said as the AI is given it: every salary cap said
+// taken out whole ("budget is around 9,500 a month"), then every other
+// amount that may be money (redact.WithoutAmounts); counts and years stay.
+func ForTheAI(said string) string {
+	caps := capsSaid(said)
+	for i := len(caps) - 1; i >= 0; i-- {
+		said = said[:caps[i].from] + redact.AmountRemoved + said[caps[i].to:]
 	}
-	currency := "MYR"
-	switch strings.ToUpper(m[1]) {
-	case "SGD", "S$":
-		currency = "SGD"
-	case "USD", "US$", "$":
-		currency = "USD"
-	}
-	return &api.SalaryCap{Amount: strconv.FormatInt(int64(math.Round(n)), 10), Currency: currency}
+	return redact.WithoutAmounts(said)
 }
 
 // cleanChoices is a list of choices trimmed, each once, the longest left out.
@@ -142,7 +212,9 @@ func countries(got *[]string) *[]api.CountryCode {
 func WrittenSearch(boolean string, f api.TalentWrittenFilters, opts api.SearchWritingOptions, cap *api.SalaryCap) api.CandidateSearch {
 	var out api.CandidateSearch
 	if b := firstRunes(strings.Join(strings.Fields(boolean), " "), 1000); b != "" {
-		out.Boolean = &b
+		if _, err := boolsearch.Parse(b); err == nil { // one that cannot be read is left out: searching would fail
+			out.Boolean = &b
+		}
 	}
 	if f.Availability != nil {
 		var av []api.CandidateAvailability

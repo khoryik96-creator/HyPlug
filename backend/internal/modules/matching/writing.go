@@ -20,7 +20,6 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
 )
 
 // StartSearchWriting asks the AI to write a candidate search from what was said.
@@ -62,7 +61,7 @@ func (s *Service) StartSearchWriting(ctx context.Context, p authz.Principal, in 
 			return err
 		}
 		if _, err := jobqueue.Enqueue(ctx, tx, p.TenantID, api.JobKindTalentWriteSearch, api.TalentWriteSearchJob{
-			WritingId: row.ID, Said: firstRunes(redact.WithoutMoney(said), writingSaidMax), Options: opts, Ai: ai,
+			WritingId: row.ID, Said: firstRunes(ForTheAI(said), writingSaidMax), Options: opts, Ai: ai,
 		}); err != nil {
 			return err
 		}
@@ -163,4 +162,23 @@ func (s *Service) searchWritten(ctx context.Context, tx pgx.Tx, job jobqueue.Job
 	}
 	return audit.Record(ctx, tx, audit.Entry{Action: "talent_search.written", EntityType: "talent_search_writing", EntityID: row.ID,
 		Changes: map[string]any{"status": status}})
+}
+
+// writingGaveUp is what a written search says when its AI job, or its
+// answer, was given up.
+const writingGaveUp = "The AI could not write the search: try again, or fill in the search yourself."
+
+// writingDead marks a written search failed when its job was given up. The
+// writing is read from the payload loosely: an answer that could not be read
+// (the reason it died) still names it.
+func (s *Service) writingDead(ctx context.Context, tx pgx.Tx, job jobqueue.Job) error {
+	var in struct {
+		WritingID string `json:"writingId"`
+	}
+	if json.Unmarshal(job.Payload, &in) != nil || in.WritingID == "" {
+		return nil //nolint:nilerr // names no writing to mark
+	}
+	why := writingGaveUp
+	_, err := store.New(tx).FinishSearchWriting(ctx, store.FinishSearchWritingParams{ID: in.WritingID, Status: "failed", Error: &why})
+	return err
 }

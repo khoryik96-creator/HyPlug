@@ -181,3 +181,16 @@ func TestAnAIJobThatFailsForGoodRunsItsDeadJobHandler(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, found, "one notice per job")
 }
+
+// Every job that asks a paid AI (it holds part of the allowance while it
+// waits) is held after a restore: the backup may hold work already asked
+// and billed once.
+func TestEveryPaidAIJobIsHeldAfterARestore(t *testing.T) {
+	held := map[api.JobKind]bool{}
+	for _, k := range append(append([]api.JobKind{}, jobqueue.PaidAI...), jobqueue.PaidAIIfUsed...) {
+		held[k] = true
+	}
+	for kind := range jobqueue.AIResultOf {
+		assert.True(t, held[kind], "%s asks a paid AI but is not held after a restore", kind)
+	}
+}

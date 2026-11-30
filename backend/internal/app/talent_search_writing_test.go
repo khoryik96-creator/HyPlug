@@ -103,3 +103,57 @@ func TestAWrittenSearchWithNothingToSearchBySaysSo(t *testing.T) {
 	assert.Equal(t, api.SearchWritingStatusFailed, w.Status)
 	assert.Contains(t, w.Error.MustGet(), "nothing to search by")
 }
+
+// A writing whose AI job was given up says so: it is not "writing" for a day.
+func TestAWrittenSearchWhoseAIJobDiedSaysSo(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, matchingOn)
+	aiConn := aiConnFor(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	res := a.request(http.MethodPost, "/v1/talent-searches/writings", token, map[string]any{"said": "finance manager in KL"})
+	require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
+	var w api.SearchWriting
+	res.JSON(&w)
+	failAIJob(t, aiConn, claimAIJobWhere(t, aiConn, "writingId", w.Id), true, "RuntimeError: the worker fell over")
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	a.request(http.MethodGet, "/v1/talent-searches/writings/"+w.Id, token, nil).JSON(&w)
+	assert.Equal(t, api.SearchWritingStatusFailed, w.Status)
+	assert.Contains(t, w.Error.MustGet(), "could not write the search")
+}
+
+// Amounts said bare, in words or after "salary" never reach the AI; the rest
+// of what was asked does.
+func TestNoAmountSaidAnyWayReachesTheAI(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, matchingOn)
+	aiConn := aiConnFor(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	for said, want := range map[string]struct{ gone, kept []string }{
+		"finance manager, salary up to 12 thousand, ACCA, in KL":    {[]string{"12"}, []string{"finance manager", "ACCA, in KL"}},
+		"budget 9500, head of finance, manufacturing":               {[]string{"9500"}, []string{"head of finance, manufacturing"}},
+		"accountant, gaji lapan ribu, 5 years in audit, Penang":     {[]string{"lapan ribu"}, []string{"5 years in audit, Penang"}},
+		"finance manager, budget around nine thousand five hundred": {[]string{"nine thousand", "five hundred"}, []string{"finance manager"}},
+	} {
+		res := a.request(http.MethodPost, "/v1/talent-searches/writings", token, map[string]any{"said": said})
+		require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
+		var w api.SearchWriting
+		res.JSON(&w)
+		var asked api.TalentWriteSearchJob
+		require.NoError(t, json.Unmarshal(claimAIJobWhere(t, aiConn, "writingId", w.Id).Payload, &asked))
+		for _, g := range want.gone {
+			assert.NotContains(t, asked.Said, g, said)
+		}
+		for _, k := range want.kept {
+			assert.Contains(t, asked.Said, k, "the rest of what was asked reaches it: %s", said)
+		}
+	}
+	res := a.request(http.MethodPost, "/v1/talent-searches/writings", token, map[string]any{"said": "accountant, salary under RM 8k, ACCA, in KL, 5 years"})
+	require.Equal(t, http.StatusAccepted, res.Status)
+	var w api.SearchWriting
+	res.JSON(&w)
+	var asked api.TalentWriteSearchJob
+	require.NoError(t, json.Unmarshal(claimAIJobWhere(t, aiConn, "writingId", w.Id).Payload, &asked))
+	assert.Equal(t, "accountant, salary [amount removed], ACCA, in KL, 5 years", asked.Said, "after the word salary, the request goes on")
+}

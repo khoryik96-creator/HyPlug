@@ -222,9 +222,13 @@ const roundUp = (days: number, choices: { days: number }[]): number =>
  * industries back from their names to the catalogue's ids, notice and
  * updated rounded up to the choices offered, a salary cap in ringgit only.
  */
-export function fromWritten(w: Schemas["CandidateSearch"], industryId: (name: string) => string | undefined): SearchState {
+/** The server leaves skillsMatch out when no skills are written (the type says it is always there). */
+const allUnlessSaid = (m: SearchState["skillsMatch"] | undefined): SearchState["skillsMatch"] => m ?? "all";
+
+export function fromWritten(w: Schemas["CandidateSearch"], industryId: (name: string) => string | undefined, keep: SearchState = EMPTY): SearchState {
   return {
     ...EMPTY,
+    source: keep.source, tags: keep.tags, // the AI does not write these: kept as chosen
     boolean: w.boolean ?? "",
     availability: w.availability ?? [],
     workAuthorization: w.workAuthorization ?? [],
@@ -232,7 +236,7 @@ export function fromWritten(w: Schemas["CandidateSearch"], industryId: (name: st
     residence: w.residence ?? [],
     industry: (w.industry ?? []).map((name) => industryId(name) ?? name),
     skills: w.skills ?? [],
-    skillsMatch: w.skillsMatch,
+    skillsMatch: allUnlessSaid(w.skillsMatch),
     specialization: w.specialization ?? [],
     certifications: w.certifications ?? [],
     location: w.location ?? "",
