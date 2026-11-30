@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Import source buttons, then alternate phone/email, activity drill-down (1.72.0 merged)
+### Alternate phone and email, then the activity drill-down (1.73.0 merged)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: Import's source picker (web: the CV drop and Import page, its keyboard shortcuts); then the candidates module (an alternate phone and email: profile, list columns, search, duplicate checks); the Dashboard's "Your activity" (a number opens the list behind it)
+- Touches: the candidates module (an alternate phone and email: profile, list columns, search, duplicate checks; contract, a migration); then the Dashboard's "Your activity" (a number opens the list behind it)
 - Started: 30 Nov 2026    Last update: 30 Nov 2026
-- State: in progress (1.72.0 merged: screening call as buttons; Settings › General › New candidates)
-- Next: Import's Source as buttons, each showing its shortcut key; then alternate phone/email; then the activity drill-down (mockup first)
+- State: in progress (1.73.0 merged: Import's source as a compact row of logos)
+- Next: a candidate's alternate phone and alternate email (profile fields, list columns, searchable, duplicate checks); then the activity drill-down (mockup first)
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
