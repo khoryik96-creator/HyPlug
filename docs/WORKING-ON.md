@@ -20,14 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### The Dashboard's activity drill-down (1.74.0 merged)
+### Call transcription speed (1.75.0 merged)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: the Dashboard's "Your activity" (a number opens the list behind it: calls, CVs sent, interviews, placements, applied); the reports or dashboard module's API for those lists
+- Touches: Record call and the mic (web/src/components/dictation/*), the dictations module, the AI worker's speech engine (ai/src/hiringplug_ai/dictation/*)
 - Started: 30 Nov 2026    Last update: 30 Nov 2026
-- State: ready to merge: 1.75.0, PR #8 (option B: the list opens under the numbers), CI running
-- Next: merge PR #8 when its checks are green, then remove this entry
-
+- State: in progress (1.75.0 merged: the list behind each number in Your activity)
+- Next: a 10-minute recorded call wrote nothing into the call notes for minutes and lost parts. Pieces are written strictly in order (one slow piece holds the rest, up to 15 minutes) and the server reads one at a time with the turbo model; write each piece as soon as it is read, a faster model while the call is on, say how far behind it is
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
