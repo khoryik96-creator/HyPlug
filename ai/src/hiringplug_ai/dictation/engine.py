@@ -1,7 +1,9 @@
 """Reads recordings into text with a Whisper model on the CPU (faster-whisper,
 8-bit weights). The model is loaded on first use and let go after a while
 without use, so its memory (about 2 GB for turbo) is held only while people
-dictate. One recording is read at a time.
+dictate. Several recordings are read at once (readers: the worker's
+dictation slots), each with all the processor's threads: one person alone
+is read as fast as before, and many people at once keep up better.
 
 Given prepare (the worker gives check.choose), the processor settings and
 arithmetic that read a known clip right are found before the model is first
@@ -17,6 +19,7 @@ unreadable too, the recording is said to be unreadable."""
 
 from __future__ import annotations
 
+import functools
 import io
 import logging
 import os
@@ -59,10 +62,14 @@ class Reading:
     error: str | None
 
 
-def _load(folder: Path, threads: int, compute: str) -> Any:
+def _load(folder: Path, threads: int, compute: str, readers: int = 1) -> Any:
     from faster_whisper import WhisperModel  # noqa: PLC0415 # heavy: imported only when dictation is used
 
-    return WhisperModel(str(folder), device="cpu", compute_type=compute, cpu_threads=threads)
+    # num_workers: that many recordings read at the same time (a copy of the
+    # model's weights each, about 0.5 GB for turbo in 8-bit).
+    return WhisperModel(
+        str(folder), device="cpu", compute_type=compute, cpu_threads=threads, num_workers=readers
+    )
 
 
 def _decode(data: bytes) -> Any:
@@ -80,8 +87,9 @@ class Engine:
         *,
         idle_seconds: float = 600.0,
         threads: int | None = None,
+        readers: int = 1,
         clock: Callable[[], float] = time.monotonic,
-        load: Callable[[Path, int, str], Any] = _load,
+        load: Callable[[Path, int, str], Any] | None = None,
         decode: Callable[[bytes], Any] = _decode,
         prepare: Callable[[Path], Choice] | None = None,
     ) -> None:
@@ -91,12 +99,18 @@ class Engine:
         self.usable = True  # False: no setting reads right on this processor
         self.idle_seconds = idle_seconds
         self.threads = threads or os.cpu_count() or 2
+        self.readers = readers
         self._clock = clock
-        self._load = load
+        self._load: Callable[[Path, int, str], Any] = (
+            load if load is not None else functools.partial(_load, readers=readers)
+        )
         self._decode = decode
         self._model: Any = None
         self.compute = "int8"  # 8-bit, unless it went wrong on this processor
         self._used = 0.0
+        self._reading = 0  # recordings being read now (the model is not let go under them)
+        # Guards the model and the settings; the reading itself is outside
+        # it, so recordings are read at the same time.
         self._lock = threading.Lock()
 
     @property
@@ -126,15 +140,15 @@ class Engine:
         if seconds > max_seconds:
             why = f"The recording is longer than {max_seconds // 60} minutes: stop and start again."
             return Reading(None, seconds, why)
-        with self._lock:
-            text = self._transcribe(audio, language, hints, alive)
-            if garbled(text) and self.compute != SAFE_COMPUTE:
-                log.warning(
-                    "dictation model's 8-bit answer was unreadable: reading again with full arithmetic"
-                )
-                self.compute, self._model = SAFE_COMPUTE, None
-                text = self._transcribe(audio, language, hints, alive)
-            self._used = self._clock()
+        text, compute = self._transcribe(audio, language, hints, alive)
+        if garbled(text) and compute != SAFE_COMPUTE:
+            with self._lock:
+                if self.compute == compute:  # not switched yet by another reading
+                    log.warning(
+                        "dictation model's 8-bit answer was unreadable: reading again with full arithmetic"
+                    )
+                    self.compute, self._model = SAFE_COMPUTE, None
+            text, _ = self._transcribe(audio, language, hints, alive)
         if garbled(text):
             return Reading(None, seconds, UNREADABLE)
         return Reading(_RUN.sub(r"\1", text), seconds, None)
@@ -168,34 +182,51 @@ class Engine:
         except Exception:  # the first recording tries again
             log.exception("the speech model could not be loaded ahead")
 
-    def _transcribe(self, audio: Any, language: str, hints: str, alive: Callable[[], None]) -> str:
-        """The words heard, with the model loaded (under the lock)."""
-        if self._model is None:
-            started = self._clock()
-            self._model = self._load(self.folder, self.threads, self.compute)
-            log.info(
-                "dictation model loaded",
-                extra={"duration_ms": int((self._clock() - started) * 1000), "compute": self.compute},
+    def _in_use(self, alive: Callable[[], None]) -> tuple[Any, str]:
+        """The model (loaded when it is not) and its arithmetic, counted as reading until _done."""
+        with self._lock:
+            if self._model is None:
+                started = self._clock()
+                self._model = self._load(self.folder, self.threads, self.compute)
+                log.info(
+                    "dictation model loaded",
+                    extra={"duration_ms": int((self._clock() - started) * 1000), "compute": self.compute},
+                )
+                alive()
+            self._reading += 1
+            return self._model, self.compute
+
+    def _done(self) -> None:
+        with self._lock:
+            self._reading -= 1
+            self._used = self._clock()
+
+    def _transcribe(
+        self, audio: Any, language: str, hints: str, alive: Callable[[], None]
+    ) -> tuple[str, str]:
+        """The words heard, and the arithmetic they were read with (other readings go on meanwhile)."""
+        model, compute = self._in_use(alive)
+        try:
+            segments, _ = model.transcribe(
+                audio,
+                language=language,
+                beam_size=1,
+                vad_filter=True,  # silences skipped: quicker, and nothing made up in them
+                condition_on_previous_text=False,  # one misheard part does not repeat
+                initial_prompt=hints or None,
             )
-            alive()
-        segments, _ = self._model.transcribe(
-            audio,
-            language=language,
-            beam_size=1,
-            vad_filter=True,  # silences skipped: quicker, and nothing made up in them
-            condition_on_previous_text=False,  # one misheard part does not repeat
-            initial_prompt=hints or None,
-        )
-        words: list[str] = []
-        for s in segments:  # read stretch by stretch as they are asked for
-            words.append(s.text.strip())
-            alive()
-        return " ".join(words).strip()
+            words: list[str] = []
+            for s in segments:  # read stretch by stretch as they are asked for
+                words.append(s.text.strip())
+                alive()
+            return " ".join(words).strip(), compute
+        finally:
+            self._done()
 
     def let_go_if_idle(self) -> bool:
         """Frees the model's memory when unused for idle_seconds; True when it did."""
         with self._lock:
-            if self._model is None or self._clock() - self._used < self.idle_seconds:
+            if self._model is None or self._reading or self._clock() - self._used < self.idle_seconds:
                 return False
             self._model = None
         log.info("dictation model let go (idle)")

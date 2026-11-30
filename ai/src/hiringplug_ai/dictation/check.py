@@ -10,8 +10,9 @@ with AVX-512, while an Intel one with AVX-512 reads right).
 
 So before the model is first loaded, a known clip (check.webm: 11 seconds of
 a 1961 speech in the public domain, "ask not what your country can do for
-you") is read twice in a fresh process with each of SETTINGS in turn (they
-take effect only when CTranslate2 starts), 8-bit arithmetic then full: both
+you") is read twice in a fresh process with each setting in turn (they
+take effect only when CTranslate2 starts; their order depends on the
+processor's maker: settings_for), 8-bit arithmetic then full: both
 readings must be right (the code without MKL once read it wrong here, and
 right again after, so one right reading proves little). The first that does,
 at no more than twice the clip's length, is kept for this worker's life: its
@@ -43,8 +44,9 @@ CLIP = Path(__file__).with_name("check.webm")
 CLIP_SECONDS = 11.0
 # What the clip says (any model, tiny to turbo, reads at least this right).
 SAID = "your country"
-# A wrong reading writes marks to the model's limit: the check stops it soon.
-MAX_TOKENS = 64
+# A wrong reading writes marks to the model's limit, slowly: the check stops
+# it soon (the clip's words are about 30 of the model's tokens).
+MAX_TOKENS = 48
 # A fresh process loads the model (the first time from disk: about a minute).
 PROBE_TIMEOUT_SECONDS = 300
 # Read in at most this many seconds per second of speech: fast enough to keep it.
@@ -52,25 +54,64 @@ FAST_ENOUGH = 2.0
 READINGS = 2  # each must be right
 COMPUTES = ("int8", "float32")
 
-# name, the environment CTranslate2 reads when it starts. Intel MKL first:
-# what an Intel processor gets by itself and has always read right with
-# (others get the code without it, which went wrong on an AMD server); then
-# CTranslate2's own choice; then no wider than AVX2, with MKL and without;
-# then none wider than SSE4.2.
-SETTINGS: tuple[tuple[str, dict[str, str]], ...] = (
-    ("Intel MKL", {"CT2_USE_MKL": "1"}),
-    ("its own choice", {}),
-    (
-        "AVX2 with Intel MKL",
-        {"CT2_USE_MKL": "1", "CT2_FORCE_CPU_ISA": "AVX2", "MKL_ENABLE_INSTRUCTIONS": "AVX2"},
-    ),
-    ("AVX2 without Intel MKL", {"CT2_USE_MKL": "0", "CT2_FORCE_CPU_ISA": "AVX2"}),
-    # Last: no wide instructions at all (slower, about half the speed).
-    (
-        "no wide instructions",
-        {"CT2_USE_MKL": "1", "CT2_FORCE_CPU_ISA": "GENERIC", "MKL_ENABLE_INSTRUCTIONS": "SSE4_2"},
-    ),
+# name, the environment CTranslate2 and its maths libraries read when they
+# start. Without Intel MKL (other makers' processors get that by itself),
+# 8-bit maths is oneDNN's, with the widest instructions the processor has
+# (AVX-512 with VNNI on an AMD server, where it came back as "!!!!"):
+# CT2_FORCE_CPU_ISA does not reach it, ONEDNN_MAX_CPU_ISA does.
+MKL = ("Intel MKL", {"CT2_USE_MKL": "1"})
+ONEDNN_AVX2 = (
+    "oneDNN no wider than AVX2",
+    {"CT2_USE_MKL": "0", "CT2_FORCE_CPU_ISA": "AVX2", "ONEDNN_MAX_CPU_ISA": "AVX2"},
 )
+ONEDNN_AVX512 = (
+    "oneDNN AVX-512 without VNNI",
+    {"CT2_USE_MKL": "0", "ONEDNN_MAX_CPU_ISA": "AVX512_CORE"},
+)
+OWN: tuple[str, dict[str, str]] = ("its own choice", {})
+MKL_AVX2 = (
+    "AVX2 with Intel MKL",
+    {"CT2_USE_MKL": "1", "CT2_FORCE_CPU_ISA": "AVX2", "MKL_ENABLE_INSTRUCTIONS": "AVX2"},
+)
+# Last: no wide instructions at all (slower, about half the speed).
+NARROW = (
+    "no wide instructions",
+    {
+        "CT2_USE_MKL": "1",
+        "CT2_FORCE_CPU_ISA": "GENERIC",
+        "MKL_ENABLE_INSTRUCTIONS": "SSE4_2",
+        "ONEDNN_MAX_CPU_ISA": "SSE41",
+    },
+)
+# An Intel processor: MKL first, what it gets by itself and has always read
+# right with. Any other: oneDNN capped at AVX2 first (MKL read right on the
+# AMD server in full precision only, at a quarter of the speed of speech).
+SETTINGS: tuple[tuple[str, dict[str, str]], ...] = (MKL, OWN, ONEDNN_AVX2, ONEDNN_AVX512, MKL_AVX2, NARROW)
+OTHER_SETTINGS: tuple[tuple[str, dict[str, str]], ...] = (
+    ONEDNN_AVX2,
+    ONEDNN_AVX512,
+    MKL,
+    MKL_AVX2,
+    OWN,
+    NARROW,
+)
+
+
+def settings_for(vendor: str) -> tuple[tuple[str, dict[str, str]], ...]:
+    """The settings to try, in turn, on this maker's processor."""
+    return SETTINGS if vendor == "GenuineIntel" else OTHER_SETTINGS
+
+
+def vendor(cpuinfo: Path = Path("/proc/cpuinfo")) -> str:
+    """The processor's maker (vendor_id), or "" when it cannot be told."""
+    try:
+        for line in cpuinfo.read_text(encoding="utf-8", errors="replace").splitlines():
+            if line.startswith("vendor_id"):
+                return line.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    return ""
+
 
 NOT_ON_THIS_PROCESSOR = (
     "Dictation cannot read on this server's processor (the speech model's arithmetic goes wrong there): "
@@ -96,12 +137,16 @@ class Choice:
     compute: str | None = None
 
 
-def choose(folder: Path, probe: Callable[[Path, Mapping[str, str]], Probe] | None = None) -> Choice:
+def choose(
+    folder: Path,
+    probe: Callable[[Path, Mapping[str, str]], Probe] | None = None,
+    settings: tuple[tuple[str, dict[str, str]], ...] | None = None,
+) -> Choice:
     """The first setting reading the clip right, faster than spoken; else the fastest reading it right."""
     probe = probe or _probe
     slow: tuple[Choice, float] | None = None
     ran = False
-    for name, env in SETTINGS:
+    for name, env in settings or settings_for(vendor()):
         started = time.monotonic()
         got = probe(folder, env)
         log.info(
@@ -187,7 +232,9 @@ def main(argv: list[str]) -> int:
             )
             text = " ".join(s.text for s in segments)  # read as it is asked for
             took = time.monotonic() - started
-            right = right and read_right(text)
+            if not read_right(text):
+                right = False
+                break  # one wrong reading is enough: the next setting, without waiting
         del model
         if right:
             print(json.dumps({"compute": compute, "speed": round(took / CLIP_SECONDS, 2)}))

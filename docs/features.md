@@ -1969,13 +1969,23 @@ sourcers, hiring managers): speak instead of typing.
   wrote "!!!!" for every word, in 8-bit and full precision, and kept writing to
   its length limit: minutes a piece, nothing written. Before the model is first
   loaded, a known 11-second clip (`dictation/check.webm`) is read twice in a
-  fresh process with each setting in turn (Intel MKL, the code's own choice,
-  AVX2 with and without MKL, no wide instructions), 8-bit then full
-  precision; the first that reads it right both times, at no more than twice
-  the clip's length, is kept. If none does, the 🎤 says at once that dictation
+  fresh process with each setting in turn, 8-bit then full precision; the
+  first that reads it right both times, at no more than twice the clip's
+  length, is kept. On an Intel processor Intel MKL is tried first; on any
+  other, oneDNN (which does the 8-bit maths without MKL, and on the AMD
+  server used AVX-512 with VNNI: "!!!!") capped at AVX2 first, then at
+  AVX-512 without VNNI, then MKL (which read right there in full precision
+  only, at a quarter of the speed of speech), and the rest (1.76.2). A
+  setting is dropped at its first wrong reading. If none does, the 🎤 says at once that dictation
   cannot read on this server's processor. A check that could not run decides
   nothing (the model reads as before). The AI worker's log says what was
   chosen (*speech model checked*, *speech model settings chosen*).
+  **Several recordings are read at once (1.76.2)**: `HP_AI_DICTATION_READERS`
+  (2 unless set, 1 to 8) dictation slots, each reading with all the CPUs, so
+  one person alone is read as fast as with one reader and people speaking at
+  once do not wait on each other (measured on 4 CPUs: 3.7 s a piece alone,
+  4.2 s with two readers; busy, 4.3 s a piece with one and 3.7 s with two).
+  Each reader keeps a copy of the model, about 0.5 GB for turbo.
   An unreadable answer all the same (a line of "!!!!") is read again in full
   precision (float32, about twice the memory), kept so until the worker
   restarts; if that is unreadable too, it says so instead of writing marks

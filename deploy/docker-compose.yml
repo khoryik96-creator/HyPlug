@@ -119,6 +119,8 @@ services:
     restart: unless-stopped
     environment:
       HP_AI_DICTATION_IDLE_MINUTES: ${HP_AI_DICTATION_IDLE_MINUTES:-10}
+      # Recordings read at the same time (people speaking at once): 0.5 GB each.
+      HP_AI_DICTATION_READERS: ${HP_AI_DICTATION_READERS:-2}
       HP_AI_DATABASE_URL: postgres://hp_ai:${HP_DB_AI_PASSWORD:-hp_ai_dev}@postgres:5432/hiringplug?sslmode=disable
       HP_AI_OCR_LANGUAGES: eng
       HP_AI_PROVIDER: ${HP_AI_PROVIDER:-off}

@@ -17,6 +17,7 @@ import signal
 import sys
 import threading
 import time
+from collections.abc import Callable
 
 import psycopg
 
@@ -127,6 +128,7 @@ def main() -> None:
         dictation_engine.Engine(
             config.dictation_model_dir,
             idle_seconds=config.dictation_idle_minutes * 60,
+            readers=config.dictation_readers,
             prepare=dictation_check.choose,
         )
         if dictation_engine.installed(config.dictation_model_dir)
@@ -199,17 +201,10 @@ def main() -> None:
             name="slot-meaning",
         )
     )
-    # And one for dictation: someone waits for their words to appear.
-    dictation_queue = Queue(config.database_url, f"{config.worker_id}/dictation")
-    queues.append(dictation_queue)
-    slots.append(
-        threading.Thread(
-            target=run_slot,
-            args=(dictation_queue, deps, config, stop),
-            kwargs={"only": DICTATION_KINDS, "lease_seconds": DICTATION_LEASE_SECONDS},
-            name="slot-dictation",
-        )
-    )
+    # And some for dictation: someone waits for their words to appear.
+    for q, slot in dictation_slots(config, deps, stop):
+        queues.append(q)
+        slots.append(slot)
     # Says every half minute that it runs, and which version (Settings > System).
     beat = Heartbeat(config.database_url, heartbeat_version())
     threading.Thread(target=beat.run, args=(stop,), name="heartbeat", daemon=True).start()
@@ -219,6 +214,26 @@ def main() -> None:
         for t in slots:
             t.join(timeout=0.5)  # wakes for signals
     log.info("worker stopped")
+
+
+def dictation_slots(
+    config: Config, deps: Deps, stop: threading.Event, queue: Callable[[str, str], Queue] = Queue
+) -> list[tuple[Queue, threading.Thread]]:
+    """One slot per speech reader (HP_AI_DICTATION_READERS): that many
+    recordings are read at the same time, whoever sent them, so people who
+    speak at once do not wait on each other. They take only dictation's
+    jobs, on a short lease."""
+    out = []
+    for i in range(config.dictation_readers):
+        q = queue(config.database_url, f"{config.worker_id}/dictation-{i + 1}")
+        slot = threading.Thread(
+            target=run_slot,
+            args=(q, deps, config, stop),
+            kwargs={"only": DICTATION_KINDS, "lease_seconds": DICTATION_LEASE_SECONDS},
+            name=f"slot-dictation-{i + 1}",
+        )
+        out.append((q, slot))
+    return out
 
 
 def slot_id(worker_id: str, i: int, n: int) -> str:
