@@ -11901,6 +11901,7 @@ export interface components {
             subjectId: string;
             /** @description Defaults to general. */
             kind?: components["schemas"]["NoteKind"];
+            /** @description At most 10,000 characters; a call note 100,000 (a call recorded into it). */
             body: string;
             /** @description Needs notes.sensitive:read. Defaults to false. */
             sensitive?: boolean;

@@ -6485,7 +6485,14 @@ class NoteCreate(BaseModel):
     subjectType: NoteSubjectType
     subjectId: Annotated[str, Field(max_length=40, min_length=1)]
     kind: Annotated[NoteKind | None, Field(description="Defaults to general.")] = None
-    body: Annotated[str, Field(max_length=10000, min_length=1)]
+    body: Annotated[
+        str,
+        Field(
+            description="At most 10,000 characters; a call note 100,000 (a call recorded into it).",
+            max_length=100000,
+            min_length=1,
+        ),
+    ]
     sensitive: Annotated[bool | None, Field(description="Needs notes.sensitive:read. Defaults to false.")] = (
         None
     )

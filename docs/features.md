@@ -1810,6 +1810,20 @@ sourcers, hiring managers): speak instead of typing.
   name is known. Without the AI (off, the role may not use it, its limit
   reached or it failing) the words stay as said. Counted in Settings › AI
   usage with the AI email help (`assistant:use`).
+- **Speak a note, or record a call into one, on any record** (1.68.0): *Add a
+  note* on a candidate, contact, company or job has the 🎤 in its box. The
+  words go in where the cursor was, then the company's AI writes them as short
+  notes, one point a line ("- "), keeping every fact, name, date and
+  commitment and leaving out filler and small talk (*Tidying what you said…*;
+  **Undo (as spoken)** puts back the words as said; **Keep as said** stops
+  waiting). Kind *Call* also offers **● Record call** (both sides, as on the
+  screening call, the (i) says how to share the call's sound): the call is
+  written in a minute at a time, then, on **End**, written as short notes the
+  same way. Every number and amount said in words is hidden from the AI (the
+  call notes' sort, kind *note*); without the AI the words stay as said. A
+  call note may hold up to 100,000 characters (a whole call the AI could not
+  shorten); other notes 10,000. Counted in Settings › AI usage as *Call notes
+  sorted* (`dictations:create`).
 - **Record the call, both sides** (1.66.0, in the same call box): for a call on
   this computer (WhatsApp, Teams, Zoom, Google Meet). **● Record call** asks
   what to share (the ⓘ beside it says so): a call in a browser tab, that tab

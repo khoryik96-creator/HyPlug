@@ -6,6 +6,7 @@ package app_test
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/oapi-codegen/nullable"
@@ -53,4 +54,21 @@ func TestANoteSaidAloudIsWrittenAsShortNotesWithoutItsAmounts(t *testing.T) {
 	got := a.notesSort(token, started.Id)
 	require.Equal(t, api.DictationSortStatusDone, got.Status, "the CVs' number was left out of the short notes: still written")
 	assert.Equal(t, "- Spoke to Siti at Acme.\n- Budget around lapan ribu, maybe RM 9,000.", got.Other.MustGet())
+}
+
+// A call note may hold a call recorded into it (when the AI cannot write it
+// shorter): up to 100,000 characters; other notes stay at 10,000.
+func TestACallNoteMayHoldAWholeRecordedCall(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	company := a.createCompany(token, map[string]any{"name": "Contoh Logistik Sdn Bhd"})
+	call := strings.Repeat("They want two CVs by Friday and the interviews next week. ", 1000) // 59,000 characters
+	note := func(kind, body string) int {
+		return a.request(http.MethodPost, "/v1/notes", token, map[string]any{"subjectType": "company", "subjectId": company.Id, "kind": kind, "body": body}).Status
+	}
+	assert.Equal(t, http.StatusCreated, note("call", call), "a call recorded into a call note is kept")
+	assert.Equal(t, http.StatusBadRequest, note("general", call), "other notes stay at 10,000 characters")
+	assert.Equal(t, http.StatusBadRequest, note("call", strings.Repeat("x", 100001)), "a call note at most 100,000")
 }

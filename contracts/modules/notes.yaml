@@ -159,7 +159,7 @@ components:
         kind:
           allOf: [{ $ref: '#/components/schemas/NoteKind' }]
           description: Defaults to general.
-        body: { type: string, minLength: 1, maxLength: 10000 }
+        body: { type: string, minLength: 1, maxLength: 100000, description: "At most 10,000 characters; a call note 100,000 (a call recorded into it)." }
         sensitive: { type: boolean, description: Needs notes.sensitive:read. Defaults to false. }
         transcript:
           type: string

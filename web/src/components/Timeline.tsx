@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { activityKey, notesKey, screeningCallsKey } from "../api/keys";
@@ -11,6 +11,10 @@ import { CallQA } from "./callLines";
 import { ScreeningCalls } from "./ScreeningCalls";
 import { fieldErrors } from "./forms";
 import { callsShowSalary } from "../api/salaryShown";
+import { DictationTextarea } from "./dictation/Dictate";
+import { RecordCallButton, RecordingBar } from "./dictation/RecordCall";
+import { canRecordCall, useCallRecording } from "./dictation/useCallRecording";
+import { useSpokenNote } from "./dictation/useSpokenNote";
 
 type Subject = Schemas["NoteSubjectType"];
 
@@ -47,6 +51,7 @@ const LONG = 220;
 export function Timeline({ subjectType, subjectId, permissions, compact = false }: { subjectType: Subject; subjectId: string; permissions: Permission[]; compact?: boolean }) {
   const canWrite = permissions.includes("notes:create");
   const canSensitive = permissions.includes("notes.sensitive:read");
+  const canSpeak = permissions.includes("dictations:create");
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -101,8 +106,8 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
   return (
     <section className="panel" aria-label="Notes and activity">
       <h3>Notes and activity</h3>
-      {canWrite && (compact ? <details><summary>Add a note</summary><NoteForm subjectType={subjectType} subjectId={subjectId} canSensitive={canSensitive} /></details>
-        : <NoteForm subjectType={subjectType} subjectId={subjectId} canSensitive={canSensitive} />)}
+      {canWrite && (compact ? <details><summary>Add a note</summary><NoteForm subjectType={subjectType} subjectId={subjectId} canSensitive={canSensitive} canSpeak={canSpeak} /></details>
+        : <NoteForm subjectType={subjectType} subjectId={subjectId} canSensitive={canSensitive} canSpeak={canSpeak} />)}
       <ErrorMessage error={notes.error ?? activity.error} />
       {notes.data && notes.data.hiddenSensitive > 0 && (
         <p className="muted">🔒 {String(notes.data.hiddenSensitive)} sensitive note{notes.data.hiddenSensitive === 1 ? " is" : "s are"} hidden for your role.</p>
@@ -162,11 +167,28 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
   );
 }
 
-function NoteForm({ subjectType, subjectId, canSensitive }: { subjectType: Subject; subjectId: string; canSensitive: boolean }) {
+/**
+ * Add a note: typed, or said aloud (the 🎤) and written by the AI as short
+ * notes (Undo puts back the words as said); a call (kind Call) can be
+ * recorded, both sides, into the note and written the same way.
+ */
+function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { subjectType: Subject; subjectId: string; canSensitive: boolean; canSpeak: boolean }) {
   const queryClient = useQueryClient();
   const [kind, setKind] = useState<Schemas["NoteKind"]>("general");
   const [body, setBody] = useState("");
   const [sensitive, setSensitive] = useState(false);
+  const spoken = useSpokenNote(body, setBody);
+  const latest = useRef(body); // the note as it is (a call's minutes come in between renders)
+  useEffect(() => { latest.current = body; });
+  const callFrom = useRef(0); // where a recorded call's words begin in the note
+  const rec = useCallRecording((text) => {
+    const next = latest.current.trim() ? `${latest.current.trim()} ${text}` : text;
+    latest.current = next;
+    setBody(next);
+    return next.length >= 95000; // as long as a note may be: ended here
+  }, () => { spoken.tidy(latest.current, callFrom.current, latest.current.length); });
+  const recording = rec.state === "recording" || rec.state === "finishing";
+  const busy = spoken.tidying || recording;
   const save = useMutation({
     mutationFn: async () => unwrap(await api.POST("/v1/notes", { body: { subjectType, subjectId, kind, body, sensitive } })),
     onSuccess: () => {
@@ -177,7 +199,7 @@ function NoteForm({ subjectType, subjectId, canSensitive }: { subjectType: Subje
   });
   const errors = fieldErrors(save.error);
   return (
-    <form className="form-grid" aria-label="Add a note" onSubmit={(e) => { e.preventDefault(); if (body.trim()) save.mutate(); }}>
+    <form className="form-grid" aria-label="Add a note" onSubmit={(e) => { e.preventDefault(); if (body.trim() && !busy) save.mutate(); }}>
       <Field label="Kind">
         <select value={kind} onChange={(e) => {
           const k = e.target.value as Schemas["NoteKind"];
@@ -189,16 +211,23 @@ function NoteForm({ subjectType, subjectId, canSensitive }: { subjectType: Subje
         </select>
       </Field>
       <div className="full">
+        {recording && <RecordingBar state={rec.state} seconds={rec.seconds} waiting={rec.waiting} lost={rec.lost} onEnd={rec.end} onStopWaiting={rec.stopWaiting} />}
         <Field label="Note" error={errors.body}>
-          <textarea required rows={kind === "screening" ? 7 : 3} value={body} onChange={(e) => { setBody(e.target.value); }} />
+          <DictationTextarea required rows={kind === "screening" || recording ? 7 : 3} value={body} onValue={setBody} readOnly={busy}
+            dictate={canSpeak && !recording} what="the note" onDictated={(v, said) => { spoken.tidy(v, said.from, said.to); }} />
         </Field>
+        {spoken.bar}
+        {rec.error && <p className="warning small" role="alert">{rec.error} <button type="button" className="link" onClick={rec.clearError}>OK</button></p>}
       </div>
-      <div className="row full">
-        <button type="submit" disabled={save.isPending}>Add note</button>
+      <div className="row full note-actions">
+        <button type="submit" disabled={save.isPending || busy}>Add note</button>
         {canSensitive && (
           <label className="row">
             <input type="checkbox" checked={sensitive} onChange={(e) => { setSensitive(e.target.checked); }} /> Sensitive (only roles that see salaries)
           </label>
+        )}
+        {canSpeak && kind === "call" && !recording && canRecordCall() && (
+          <RecordCallButton starting={rec.state === "starting"} onStart={() => { callFrom.current = latest.current.trim().length; void rec.start(); }} />
         )}
       </div>
       {Object.keys(errors).length === 0 && <div className="full"><ErrorMessage error={save.error} /></div>}
