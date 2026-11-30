@@ -12,7 +12,7 @@ import { exec } from "../clientEmail/richText";
 import { ErrorMessage } from "../ErrorMessage";
 import { CvPage } from "./CvPage";
 import { type Cv, type Level, levelsByKey, readPage } from "./pageText";
-import "./cvEditor.css";
+import "./editor.css";
 
 type Content = Schemas["StudioCvContent"];
 const listOf = (v: unknown): unknown[] => (Array.isArray(v) ? (v as unknown[]) : []);
