@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Screening call form and default work status, then import source buttons, alternate phone/email, activity drill-down (1.71.0 merged)
+### Import source buttons, then alternate phone/email, activity drill-down (1.72.0 merged)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: the screening call form (web/src/components/ScreeningForm.tsx, ProfileFields; the screening call contract gets work status); a company setting for the work status new uploaded candidates start with (Settings, candidates module, every import path); then Import's source picker; the candidates module (an alternate phone and email); the Dashboard's "Your activity" (a number opens the list behind it)
+- Touches: Import's source picker (web: the CV drop and Import page, its keyboard shortcuts); then the candidates module (an alternate phone and email: profile, list columns, search, duplicate checks); the Dashboard's "Your activity" (a number opens the list behind it)
 - Started: 30 Nov 2026    Last update: 30 Nov 2026
-- State: in progress (1.71.0 merged: speech in short pieces, sorted as it goes, "!!!!" answers read again)
-- Next: screening call form (work status buttons instead of Source, notice period buttons, nationality search + favourites) with the default work status setting (owners and admins; existing candidates keep theirs); then the rest in that order
+- State: in progress (1.72.0 merged: screening call as buttons; Settings › General › New candidates)
+- Next: Import's Source as buttons, each showing its shortcut key; then alternate phone/email; then the activity drill-down (mockup first)
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
