@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Speak an email: the mic in every email window, tidied by AI (Undo), 1.67.0
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/relaxed-hopper-ex7y3v
+- Touches: web/src/components/dictation/*, EmailComposer, clientEmail/ClientEmail, SeparateEmail, outlook/OutlookDraftEditor, aiEmail/*; the assistant module's email AI (contract, Python job)
+- Started: 30 Nov 2026    Last update: 30 Nov 2026
+- State: in progress
+- Next: then 1.68.0 speak a note or call on any record, 1.69.0 say who you want and get the boolean
+
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
