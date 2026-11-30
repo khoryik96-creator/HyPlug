@@ -55,7 +55,8 @@ type Who = { permissions?: unknown; user?: { name?: string } } | undefined;
 const may = (me: Who, permission: string) => Array.isArray(me?.permissions) && me.permissions.includes(permission);
 
 export function useSpokenEmail(o: SpokenEmailOptions): { mic: ReactNode; bar: ReactNode; tidying: boolean } {
-  const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")) });
+  // Who is signed in: whether they may speak (unless the window says), and their name for the sign-off.
+  const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")), enabled: o.canSpeak !== false });
   const who = me.data as Who;
   const canSpeak = o.canSpeak ?? may(who, "dictations:create");
   // The AI is on and the person may use it (else this says no): the words are tidied.

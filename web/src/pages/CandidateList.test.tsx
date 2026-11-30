@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
-import { ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
+import { ok, RECRUITER, renderWithClient, sentBody, testFieldSettings, testMe } from "../test-utils";
 import { CandidateList } from "./CandidateList";
 
 afterEach(() => {
@@ -25,6 +25,8 @@ function answer(items: unknown[], columns: string[] | null | (() => string[] | n
     if (path === "/v1/candidates") return Promise.resolve(ok({ items, nextCursor: null }));
     if (path === "/v1/me/preferences") return Promise.resolve(ok({ candidateColumns: typeof columns === "function" ? columns() : columns }));
     if (path === "/v1/settings/fields") return Promise.resolve(ok(testFieldSettings()));
+    if (path === "/v1/me") return Promise.resolve(ok(testMe(RECRUITER)));
+    if (path === "/v1/email-templates") return Promise.resolve(ok({ items: [], fields: [] }));
     return Promise.resolve(ok({ tags: ["relocate"], skills: ["SAP"], industries: [], specializations: [], certifications: [] }));
   }) as never;
 }

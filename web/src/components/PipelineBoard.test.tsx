@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Application } from "../api/client";
-import { failure, ok, renderWithClient, sentBody } from "../test-utils";
+import { failure, ok, RECRUITER, renderWithClient, sentBody, testMe } from "../test-utils";
 import { PipelineBoard } from "./PipelineBoard";
 
 afterEach(() => {
@@ -22,12 +22,16 @@ const wei: Application = { ...base, id: "appl_01jbz6w0m0k8q9x2r3s4t5v6w2", candi
 
 /** Clicking a card (not its name) ticks it. */
 /** A candidate's card on the board, by their name. */
+/** The board's requests: its candidates; who is signed in, and no email templates or banners (an email window asks). */
+const board = (items: unknown[]) => ((path: string) => Promise.resolve(ok(
+  path === "/v1/me" ? testMe(RECRUITER) : path.startsWith("/v1/email-") ? { items: [], fields: [] } : { items },
+))) as never;
 const cardOf = (name: string) => { const card = screen.getByRole("link", { name }).closest<HTMLElement>(".board-line"); if (!card) throw new Error("no card"); return card; };
 const choose = (name: string) => { fireEvent.click(cardOf(name)); };
 const moveChosen = (stage: string) => { fireEvent.change(screen.getByRole("combobox", { name: "Move the chosen candidates" }), { target: { value: stage } }); };
 
 async function showBoard(canUpdate = true) {
-  vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [siti, wei] }));
+  vi.spyOn(api, "GET").mockImplementation(board([siti, wei]));
   renderWithClient(<PipelineBoard jobId={base.jobId} canUpdate={canUpdate} />);
   await screen.findByRole("link", { name: "Siti Aisyah" });
 }
@@ -103,7 +107,7 @@ describe("pipeline board", () => {
 
   it("asks each batch's reason afresh, and moves the chosen cards together", async () => {
     const aina: Application = { ...siti, id: "appl_01jbz6w0m0k8q9x2r3s4t5v6w3", candidateId: "cand_01jbz6w0m0k8q9x2r3s4t5v6w3", candidateName: "Aina Yusof" };
-    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [siti, aina, wei] }));
+    vi.spyOn(api, "GET").mockImplementation(board([siti, aina, wei]));
     const post = vi.spyOn(api, "POST").mockImplementation(((_: string, init: { params: { path: { applicationId: string } } }) =>
       Promise.resolve(ok({ ...siti, id: init.params.path.applicationId, stage: "rejected", version: 4 }))) as never);
     renderWithClient(<PipelineBoard jobId={base.jobId} canUpdate />);
@@ -131,7 +135,7 @@ describe("pipeline board", () => {
 
   it("emails the client about one ticked candidate with that candidate's own fields", async () => {
     vi.spyOn(api, "POST").mockResolvedValue(ok({ subject: "", bodyHtml: "", missing: [], salary: false, clientEmail: null, fieldValues: {} }));
-    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [siti, wei] }));
+    vi.spyOn(api, "GET").mockImplementation(board([siti, wei]));
     renderWithClient(<PipelineBoard jobId={base.jobId} canUpdate permissions={["pipeline:read", "emails:send"]} />);
     await screen.findByRole("link", { name: "Siti Aisyah" });
     choose("Siti Aisyah");
@@ -141,7 +145,7 @@ describe("pipeline board", () => {
   });
 
   it("starts a client link for the chosen candidates", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [siti, wei] }));
+    vi.spyOn(api, "GET").mockImplementation(board([siti, wei]));
     const onClientLink = vi.fn();
     renderWithClient(<PipelineBoard jobId={base.jobId} canUpdate={false} permissions={["pipeline:read"]} onClientLink={onClientLink} />);
     await screen.findByRole("link", { name: "Siti Aisyah" });
@@ -152,7 +156,7 @@ describe("pipeline board", () => {
   });
 
   it("formats the chosen candidates' CVs together, only for those who may format CVs", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [siti, wei] }));
+    vi.spyOn(api, "GET").mockImplementation(board([siti, wei]));
     renderWithClient(<PipelineBoard jobId={base.jobId} canUpdate={false} permissions={["pipeline:read", "cvformats:create"]} />);
     await screen.findByRole("link", { name: "Siti Aisyah" });
     choose("Siti Aisyah");
@@ -162,7 +166,7 @@ describe("pipeline board", () => {
     expect(screen.queryByText(/chosen$/), "the bar makes way for the form").toBeNull();
     cleanup();
 
-    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [siti, wei] }));
+    vi.spyOn(api, "GET").mockImplementation(board([siti, wei]));
     renderWithClient(<PipelineBoard jobId={base.jobId} canUpdate permissions={["pipeline:read"]} />);
     await screen.findByRole("link", { name: "Siti Aisyah" });
     choose("Siti Aisyah");
@@ -170,7 +174,7 @@ describe("pipeline board", () => {
   });
 
   it("gives each bar icon its tip", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [siti, wei] }));
+    vi.spyOn(api, "GET").mockImplementation(board([siti, wei]));
     renderWithClient(<PipelineBoard jobId={base.jobId} canUpdate={false} permissions={["pipeline:read"]} onClientLink={vi.fn()} />);
     await screen.findByRole("link", { name: "Siti Aisyah" });
     choose("Siti Aisyah");
@@ -199,7 +203,7 @@ describe("pipeline board", () => {
 
   it("emails the client about the candidates ticked, in the board's order", async () => {
     const aina: Application = { ...base, id: "appl_01jbz6w0m0k8q9x2r3s4t5v6w3", candidateId: "cand_01jbz6w0m0k8q9x2r3s4t5v6w3", candidateName: "Aina Yusof", stage: "interview" };
-    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [aina, siti, wei] }));
+    vi.spyOn(api, "GET").mockImplementation(board([aina, siti, wei]));
     vi.spyOn(api, "POST").mockResolvedValue(ok({ subject: "", bodyHtml: "", missing: [], salary: false, clientEmail: null, fieldValues: {} }));
     renderWithClient(<PipelineBoard jobId={base.jobId} canUpdate permissions={["pipeline:read", "emails:send"]} />);
     await screen.findByRole("link", { name: "Aina Yusof" });
@@ -246,7 +250,7 @@ describe("pipeline board", () => {
 
 it("chooses a column with its count; the toolbar has no All / None", async () => {
  const applied = { ...siti, id: "appl_applied", candidateId: "cand_applied", candidateName: "Applied Person", stage: "applied" as const };
- vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [siti, applied, wei] }));
+ vi.spyOn(api, "GET").mockImplementation(board([siti, applied, wei]));
  renderWithClient(<PipelineBoard jobId={base.jobId} canUpdate permissions={["pipeline:read", "emails:send"]} />);
  fireEvent.click(await screen.findByRole("button", { name: "Choose all 1 in Applied" }));
  fireEvent.click(screen.getByRole("button", { name: "Choose all 1 in Screening" }));
@@ -261,7 +265,7 @@ it("chooses a column with its count; the toolbar has no All / None", async () =>
 
 it("chooses everyone in the Steps view's stage, and unchooses them again", async () => {
  const applied = { ...siti, id: "appl_applied", candidateId: "cand_applied", candidateName: "Applied Person", stage: "applied" as const };
- vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [siti, applied, wei] }));
+ vi.spyOn(api, "GET").mockImplementation(board([siti, applied, wei]));
  renderWithClient(<PipelineBoard jobId={base.jobId} canUpdate permissions={["pipeline:read", "emails:send"]} />);
  await screen.findByRole("button", { name: "Choose all 1 in Applied" });
  fireEvent.click(screen.getByRole("button", { name: "Steps" }));
