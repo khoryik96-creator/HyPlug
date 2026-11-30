@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Screening call form, then import source buttons and alternate phone/email (next; 1.70.0 merged)
+### Salary ranges, screening call form, import source buttons, alternate phone/email, activity drill-down (next; 1.70.1 merged)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: first the Outlook icon (a click refreshes the inbox; web/src/App.tsx, web/src/pages/OutlookMail.tsx); then the screening call form (web/src/components/ScreeningForm.tsx, ProfileFields); then Import's source picker; then the candidates module (an alternate phone and email: contract, migration, form, list column)
+- Touches: first the salary calculator (candidates module, internal/salary: a current-salary range uses the higher figure); then the screening call form (web/src/components/ScreeningForm.tsx, ProfileFields); Import's source picker; the candidates module (an alternate phone and email); the Dashboard's "Your activity" (a number opens the list behind it)
 - Started: 30 Nov 2026    Last update: 30 Nov 2026
-- State: in progress (1.70.0 merged: say who you want, and calls keep going across mini tabs)
-- Next: the Outlook icon refreshes the inbox; then a mockup of the screening call form (no Source; work status as buttons; notice period as buttons; nationality with search and favourites on top) for the owner to choose; then Import's source as buttons showing each shortcut key; then the alternate phone and email
+- State: in progress (1.70.1 merged: every click on the Outlook icon asks for new mail)
+- Next: salary range uses the higher figure (owner's choice); then a mockup of the screening call form for the owner; then the rest in that order
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
