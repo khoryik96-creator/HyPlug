@@ -53,6 +53,10 @@ class Config:
     dictation_model: str = dictation_folder.DEFAULT
     dictation_model_dir: Path = field(default_factory=dictation_folder.default_folder)
     dictation_idle_minutes: float = 10.0
+    # How many recordings are read at the same time (HP_AI_DICTATION_READERS):
+    # more people speak at once without waiting on each other; each reader
+    # holds a copy of the model (about 0.5 GB for turbo).
+    dictation_readers: int = 2
     # HP_AI_PAID=off: no paid AI call at all (company keys too), whatever
     # Settings > System says; local work goes on.
     ai_paid: bool = True
@@ -152,6 +156,7 @@ def load_config(env: Mapping[str, str]) -> Config:
             {**env, "HP_AI_DICTATION_MODEL": dictation_model}
         ),
         dictation_idle_minutes=idle,
+        dictation_readers=int(number("HP_AI_DICTATION_READERS", 2)),
         ai_paid=paid != "off",
         monthly_tokens=int(monthly),
         time_zone=zone,
@@ -174,5 +179,7 @@ def _check_limits(config: Config, problems: list[str]) -> None:
         )
     if not 1 <= config.concurrency <= 16:
         problems.append("HP_AI_CONCURRENCY must be 1 to 16")
+    if not 1 <= config.dictation_readers <= 8:
+        problems.append("HP_AI_DICTATION_READERS must be 1 to 8")
     if config.lease_seconds < 30:
         problems.append("HP_AI_LEASE_SECONDS must be at least 30")

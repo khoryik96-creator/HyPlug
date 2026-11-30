@@ -35,7 +35,7 @@ class Probes:
 
 def test_settings_are_tried_in_turn_and_the_first_reading_right_and_fast_is_kept() -> None:
     probes = Probes(Probe(None), Probe("float32", 1.9), Probe("int8", 0.1))
-    got = check.choose(Path("/model"), probes)
+    got = check.choose(Path("/model"), probes, check.SETTINGS)
     assert got == Choice("its own choice", {}, "float32")
     assert probes.asked == [{"CT2_USE_MKL": "1"}, {}], (
         "Intel MKL first; no more once one reads right and fast enough"
@@ -44,12 +44,35 @@ def test_settings_are_tried_in_turn_and_the_first_reading_right_and_fast_is_kept
 
 def test_one_reading_right_but_slower_than_spoken_is_kept_only_when_none_is_faster() -> None:
     slow_then_fast = Probes(Probe("int8", 3.0), Probe(None), Probe("int8", 0.5))
-    assert check.choose(Path("/m"), slow_then_fast).name == "AVX2 with Intel MKL"
+    assert check.choose(Path("/m"), slow_then_fast, check.SETTINGS).name == "oneDNN no wider than AVX2"
 
-    only_slow = Probes(Probe(None), Probe("int8", 4.0), Probe(None), Probe("float32", 2.5), Probe(None))
-    got = check.choose(Path("/m"), only_slow)
-    assert (got.name, got.compute) == ("AVX2 without Intel MKL", "float32"), "the fastest that reads right"
-    assert len(only_slow.asked) == len(check.SETTINGS)
+    # The AMD server's: Intel MKL read right only in full precision, at 3.69.
+    only_slow = Probes(Probe(None), Probe(None), Probe("float32", 3.69), Probe("int8", 2.5), Probe(None))
+    got = check.choose(Path("/m"), only_slow, check.OTHER_SETTINGS)
+    assert (got.name, got.compute) == ("AVX2 with Intel MKL", "int8"), "the fastest that reads right"
+    assert len(only_slow.asked) == len(check.OTHER_SETTINGS)
+
+
+def test_an_intel_processor_tries_intel_mkl_first_and_any_other_onednn_capped_at_avx2(tmp_path: Path) -> None:
+    # Without MKL, 8-bit maths is oneDNN's, with every instruction the
+    # processor has (AVX-512 with VNNI went wrong on an AMD server): only
+    # ONEDNN_MAX_CPU_ISA caps it, CT2_FORCE_CPU_ISA does not reach it.
+    assert check.settings_for("GenuineIntel")[0] == ("Intel MKL", {"CT2_USE_MKL": "1"})
+    for maker in ("AuthenticAMD", "HygonGenuine", ""):
+        _name, env = check.settings_for(maker)[0]
+        assert env == {"CT2_USE_MKL": "0", "CT2_FORCE_CPU_ISA": "AVX2", "ONEDNN_MAX_CPU_ISA": "AVX2"}, maker
+    for settings in (check.SETTINGS, check.OTHER_SETTINGS):
+        names = [name for name, _ in settings]
+        assert sorted(names) == sorted({*names}), "each once"
+        assert names[-1] == "no wide instructions", "the slowest last"
+        assert all(
+            env.get("CT2_USE_MKL") == "1" or "ONEDNN_MAX_CPU_ISA" in env or not env for _, env in settings
+        )
+
+    info = tmp_path / "cpuinfo"
+    info.write_text("processor\t: 0\nvendor_id\t: AuthenticAMD\ncpu family\t: 25\n", encoding="utf-8")
+    assert check.vendor(info) == "AuthenticAMD"
+    assert check.vendor(tmp_path / "missing") == ""
 
 
 def test_when_every_setting_reads_wrong_nothing_is_chosen() -> None:
