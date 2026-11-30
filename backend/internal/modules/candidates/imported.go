@@ -47,7 +47,7 @@ func (m *Module) CreatePlaceholder(ctx context.Context, tx pgx.Tx, fileName, sou
 		}
 	}
 	p := Profile{FirstName: PlaceholderName(fileName), Source: &source}
-	row, err := store.New(tx).InsertCandidate(ctx, insertParams(p, owner))
+	row, err := m.service.insertNew(ctx, tx, p, owner)
 	if err != nil {
 		return "", err
 	}

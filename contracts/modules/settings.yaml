@@ -158,7 +158,7 @@ paths:
     get:
       operationId: getPolicies
       tags: [settings]
-      summary: The company's choices on how the app treats sensitive information
+      summary: The company's choices on how the app treats sensitive information, and new candidates' work status
       x-permission: settings:read
       responses:
         '200':
@@ -719,6 +719,14 @@ components:
       required: [emailSalaryVisibility]
       properties:
         emailSalaryVisibility: { $ref: '#/components/schemas/EmailSalaryVisibility' }
+        newCandidateAvailability:
+          description: >
+            The work status every new candidate starts with when the upload,
+            import or application gives none; null: none (Unknown).
+            Candidates already in HyPlug keep theirs. Always in an answer; left
+            out of a change, it stays as it is.
+          allOf: [{ $ref: '#/components/schemas/CandidateAvailability' }]
+          nullable: true
     FieldListName:
       type: string
       description: >

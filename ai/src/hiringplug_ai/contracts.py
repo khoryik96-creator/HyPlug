@@ -8179,6 +8179,12 @@ class Policies(BaseModel):
         extra="forbid",
     )
     emailSalaryVisibility: EmailSalaryVisibility
+    newCandidateAvailability: Annotated[
+        CandidateAvailability | None,
+        Field(
+            description="The work status every new candidate starts with when the upload, import or application gives none; null: none (Unknown). Candidates already in HyPlug keep theirs. Always in an answer; left out of a change, it stays as it is.\n"
+        ),
+    ] = None
 
 
 class FieldListName(StrEnum):
@@ -8860,6 +8866,12 @@ class ScreeningCallInput(BaseModel):
     nationality: CountryCode | None = None
     workAuthorization: WorkAuthorization | None = None
     noticePeriod: NoticePeriod | None = None
+    availability: Annotated[
+        CandidateAvailability | None,
+        Field(
+            description="Their work status as said on the call (needs candidates.status:update); null clears it."
+        ),
+    ] = None
     source: Annotated[
         CandidateSource | None, Field(description="Set only when the candidate has no source yet.")
     ] = None

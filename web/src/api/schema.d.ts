@@ -6073,7 +6073,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The company's choices on how the app treats sensitive information */
+        /** The company's choices on how the app treats sensitive information, and new candidates' work status */
         get: operations["getPolicies"];
         /** Change those choices */
         put: operations["putPolicies"];
@@ -7726,6 +7726,8 @@ export interface components {
             nationality?: components["schemas"]["CountryCode"] | null;
             workAuthorization?: components["schemas"]["WorkAuthorization"] | null;
             noticePeriod?: components["schemas"]["NoticePeriod"] | null;
+            /** @description Their work status as said on the call (needs candidates.status:update); null clears it. */
+            availability?: components["schemas"]["CandidateAvailability"] | null;
             /** @description Set only when the candidate has no source yet. */
             source?: components["schemas"]["CandidateSource"];
             /** @description Current and expected salary, replacing both (needs candidates.compensation:update). */
@@ -13510,6 +13512,8 @@ export interface components {
         EmailSalaryVisibility: "salary_roles" | "everyone";
         Policies: {
             emailSalaryVisibility: components["schemas"]["EmailSalaryVisibility"];
+            /** @description The work status every new candidate starts with when the upload, import or application gives none; null: none (Unknown). Candidates already in HyPlug keep theirs. Always in an answer; left out of a change, it stays as it is. */
+            newCandidateAvailability?: components["schemas"]["CandidateAvailability"] | null;
         };
         /**
          * @description candidate_source (a candidate's source), notice_period (keys like 1_month), industry (candidates and companies), work_type and work_arrangement (jobs and ads; fixed), screening_call and reference_check (what to ask on those calls, in order: each label is written before its answer in the call's note, e.g. "RFL: better prospects"; screening starts with RFL and LF, as notice period and salaries have their own fields on the call), company_benefits and pre_offer_process (the template for a client's benefits and its steps before an offer, on the company page; each item may carry a hint), company_category (a company's category, e.g. Signed client or VIP client, each with its colour), contact_role (what a contact does in hiring, e.g. Hiring manager or HR, each with its colour), specialization, it_skill and certification (the choices for a candidate's specialization, skills and certifications; stored as their words, like industries), claim_receipt_type (what a receipt is for, e.g. Grab fare, food, drinks: read from receipts, each with its colour) and claim_type (what an expense claim is, e.g. travel or client entertainment).

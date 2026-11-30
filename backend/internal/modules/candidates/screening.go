@@ -39,8 +39,8 @@ type SalaryInput struct {
 }
 
 // Screening is what a screening call records. Patch holds only nationality,
-// work authorization and notice period; Source is set only when the
-// candidate has none.
+// work authorization, notice period and work status (availability: needs
+// candidates.status:update); Source is set only when the candidate has none.
 type Screening struct {
 	Version    int
 	Notes      string
@@ -297,6 +297,7 @@ func (h *HTTP) RecordScreeningCall(ctx context.Context, req api.RecordScreeningC
 			Nationality:        change(b.Nationality, identity[string]),
 			WorkAuthorization:  Change[*WorkAuthorization]{Set: b.WorkAuthorization.IsSpecified(), Value: workAuthorizationFromAPI(b.WorkAuthorization)},
 			NoticePeriod:       Change[*NoticePeriod]{Set: b.NoticePeriod.IsSpecified(), Value: noticePeriodFromAPI(b.NoticePeriod)},
+			Availability:       change(b.Availability, func(a api.CandidateAvailability) string { return string(a) }),
 		},
 	}
 	if c := b.Compensation; c != nil {

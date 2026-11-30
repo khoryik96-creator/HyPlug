@@ -207,6 +207,9 @@ func (m *Module) MergeInto(ctx context.Context, tx pgx.Tx, keepID, dupID string)
 	if err != nil {
 		return err
 	}
+	// A CV says nothing about work status: the one an import started with
+	// is the company's default, not news about the candidate kept.
+	dupRow.Availability, dupRow.AvailabilitySince = nil, nil
 	_, err = m.service.mergeRows(ctx, tx, keepRow, dupRow, int(keepRow.Version))
 	return err
 }

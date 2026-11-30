@@ -3,6 +3,8 @@ import { useState, type ReactNode } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { fieldSettingsKey, policiesKey } from "../api/keys";
+import { type Availability, WORK_STATUS_CHOICES } from "../components/candidateLook";
+import { ChoiceButtons } from "../components/ChoiceButtons";
 import { SalaryCalculationSettings } from "../components/SalaryCalculationSettings";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { useSettingsAnchor } from "../components/useSettingsAnchor";
@@ -18,6 +20,7 @@ export function Settings() {
       <h2>General</h2>
       <ErrorMessage error={settings.error} />
       <AgencyName />
+      <NewCandidateStatus />
       {settings.data && <MandatoryFields fields={settings.data.mandatory} />}
     </main>
   );
@@ -139,6 +142,34 @@ function Policies() {
         </select>
       )}
       {save.isSuccess && <span role="status" className="muted"> Saved: emails sent from now on follow it.</span>}
+    </section>
+  );
+}
+
+/** The work status every new candidate starts with when the upload, import or application gives none. */
+function NewCandidateStatus() {
+  const target = useSettingsAnchor("new-candidates");
+  const queryClient = useQueryClient();
+  const policies = useQuery({ queryKey: policiesKey, queryFn: async () => unwrap(await api.GET("/v1/settings/policies")) });
+  const save = useMutation({
+    mutationFn: async (status: Availability | null) => {
+      // Who sees salary in emails goes along unchanged: as it is now, not as this page last saw it.
+      const now = unwrap(await api.GET("/v1/settings/policies"));
+      return unwrap(await api.PUT("/v1/settings/policies", { body: { emailSalaryVisibility: now.emailSalaryVisibility, newCandidateAvailability: status } }));
+    },
+    onSuccess: (p) => { queryClient.setQueryData(policiesKey, p); },
+  });
+  const current = policies.data?.newCandidateAvailability ?? null;
+  return (
+    <section className="panel" aria-label="New candidates" id="new-candidates" ref={target} tabIndex={-1}>
+      <h3>New candidates</h3>
+      <p className="muted">Work status for every candidate uploaded or imported from now on. Candidates already in HyPlug keep theirs.</p>
+      <ErrorMessage error={policies.error ?? save.error} />
+      {policies.data && (
+        <ChoiceButtons label="Work status new candidates start with" hideLabel choices={WORK_STATUS_CHOICES} value={current ?? ""} disabled={save.isPending}
+          onChange={(k) => { save.mutate((k || null) as Availability | null); }} />
+      )}
+      {save.isSuccess && <span role="status" className="muted">Saved: new candidates start as {WORK_STATUS_CHOICES.find((c) => c.key === (current ?? ""))?.label}.</span>}
     </section>
   );
 }
