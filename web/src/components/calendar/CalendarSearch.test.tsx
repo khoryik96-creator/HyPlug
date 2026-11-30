@@ -46,7 +46,8 @@ describe("searching the calendar for invites", () => {
     fireEvent.change(box(), { target: { value: "contoh" } });
     await waitFor(() => { expect(cards()).toHaveLength(2); });
     expect(get).toHaveBeenCalledWith("/v1/calendar/events/search", { params: { query: { q: "contoh" } } });
-    expect(screen.getByRole("status").textContent).toContain("2 invites");
+    expect(screen.getByRole("status").textContent).toBe("2 invites"); // the count alone is read out
+    expect(screen.getByRole("region", { name: "Invites found" })).toBeTruthy();
     const first = cards()[0];
     if (!first) throw new Error("no card");
     expect(first.textContent).toContain("Outlook");
@@ -91,6 +92,29 @@ describe("searching the calendar for invites", () => {
     fireEvent.change(box(), { target: { value: "nobody" } });
     expect(await screen.findByText(/No invites match “nobody”/)).toBeTruthy();
     expect(screen.getByText(/Outlook invites since you connected Outlook/)).toBeTruthy();
+  });
+
+  it("marks an invite cancelled in HyPlug (Outlook not yet told) as cancelled", async () => {
+    server([event("cev_3", "Contoh lunch", 2, { status: "cancelled", syncStatus: "pending" })]);
+    renderWithClient(<Calendar />);
+    await screen.findByRole("button", { name: "Month" });
+    fireEvent.change(box(), { target: { value: "lunch" } });
+    await waitFor(() => { expect(cards()).toHaveLength(1); });
+    expect(cards()[0]?.className).toContain("cancelled");
+    expect(cards()[0]?.textContent).toContain("Cancelled");
+  });
+
+  it("goes back to the calendar with the clear button, or by going to a period or a view", async () => {
+    server();
+    renderWithClient(<Calendar />);
+    await screen.findByRole("button", { name: "Month" });
+    for (const leave of ["Clear the search", "Today", "Week", "Next period"]) {
+      fireEvent.change(box(), { target: { value: "contoh" } });
+      await waitFor(() => { expect(cards()).toHaveLength(2); });
+      fireEvent.click(screen.getByRole("button", { name: leave }));
+      expect(box().value, leave).toBe("");
+      expect(screen.queryByRole("region", { name: "Invites found" }), leave).toBeNull();
+    }
   });
 
   it("marks every word typed, whatever its letters", () => {

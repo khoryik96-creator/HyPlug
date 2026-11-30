@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../../api/client";
-import { CalendarIcon } from "../ActionIcons";
+import { CalendarIcon, CloseIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
 import { useDebounced } from "../useDebounced";
 
@@ -27,6 +27,7 @@ export function CalendarSearchBox({ value, onChange }: { value: string; onChange
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
       <input type="search" aria-label="Search invites" placeholder="Search invites" value={value} maxLength={100}
         onChange={(e) => { onChange(e.target.value); }} onKeyDown={(e) => { if (e.key === "Escape" && value) { e.stopPropagation(); onChange(""); } }} />
+      {value && <button type="button" className="calendar-search-clear" aria-label="Clear the search" title="Clear the search" onClick={() => { onChange(""); }}><CloseIcon /></button>}
     </span>
   );
 }
@@ -63,10 +64,10 @@ export function CalendarSearchResults({ search, onOpen, onShowDay }: {
   const shown = all.filter((e) => when === "all" || (when === "past") === (new Date(e.endsAt).getTime() < now));
   const settling = q !== search.trim() || found.isPending;
   return (
-    <div className="calendar-search-results" aria-label="Invites found">
+    <div className="calendar-search-results" role="region" aria-label="Invites found">
       <ErrorMessage error={found.error} />
-      <div className="calendar-search-count" role="status">
-        {settling ? "Searching…" : `${String(all.length)}${found.data?.more ? "+" : ""} invite${all.length === 1 ? "" : "s"}`}
+      <div className="calendar-search-count">
+        <span role="status">{settling ? "Searching…" : `${String(all.length)}${found.data?.more ? "+" : ""} invite${all.length === 1 ? "" : "s"}`}</span>
         <span className="calendar-search-when" role="group" aria-label="Which invites">
           {(["all", "past", "upcoming"] as const).map((w) => (
             <button key={w} type="button" aria-pressed={when === w} onClick={() => { setWhen(w); }}>{w.charAt(0).toUpperCase() + w.slice(1)}</button>
@@ -80,10 +81,11 @@ export function CalendarSearchResults({ search, onOpen, onShowDay }: {
       <div className="calendar-hits">
         {shown.map((e) => {
           const past = new Date(e.endsAt).getTime() < now;
+          const cancelled = e.status === "cancelled"; // in HyPlug, Outlook not yet told
           const people = e.attendees.map((a) => a.name?.trim() || a.email);
           return (
-            <article key={e.id} className={`calendar-hit calendar-hit-${e.source}${past ? " past" : ""}`}>
-              <div className="calendar-hit-when"><span>{whenLabel(e)}</span><span className="calendar-hit-kind">{KIND[e.source] ?? e.source}</span></div>
+            <article key={e.id} className={`calendar-hit calendar-hit-${e.source}${past ? " past" : ""}${cancelled ? " cancelled" : ""}`}>
+              <div className="calendar-hit-when"><span>{whenLabel(e)}</span><span className="calendar-hit-kind">{cancelled ? "Cancelled" : KIND[e.source] ?? e.source}</span></div>
               <button type="button" className="calendar-hit-open" onClick={() => { onOpen(e); }}><Marked text={e.title} words={words} /></button>
               {(people.length > 0 || e.location) && (
                 <div className="calendar-hit-people">

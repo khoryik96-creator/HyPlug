@@ -64,7 +64,9 @@ func TestSearchFindsEveryWordTypedWithItsWildcardsKeptAsTyped(t *testing.T) {
 	assert.Equal(t, []string{"%Contoh%", `%50\%\_off\\%`}, got)
 	_, err = searchPatterns(" a ")
 	require.Error(t, err, "one letter finds everything: at least 2")
-	many, err := searchPatterns("a b c d e f g h i j")
+	eight, err := searchPatterns("aa b c d e f g h")
 	require.NoError(t, err)
-	assert.Len(t, many, searchWords)
+	assert.Len(t, eight, searchWords)
+	_, err = searchPatterns("aa b c d e f g h i")
+	require.Error(t, err, "a ninth word is refused, never quietly left out")
 }

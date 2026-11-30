@@ -123,7 +123,7 @@ func searchPatterns(q string) ([]string, error) {
 		return nil, apperr.Validation(apperr.FieldErrors{{Field: "q", Message: "type at least 2 letters"}})
 	}
 	if len(words) > searchWords {
-		words = words[:searchWords]
+		return nil, apperr.Validation(apperr.FieldErrors{{Field: "q", Message: fmt.Sprintf("use at most %d words", searchWords)}})
 	}
 	escape := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 	out := make([]string, 0, len(words))

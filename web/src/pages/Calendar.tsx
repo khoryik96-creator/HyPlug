@@ -26,13 +26,14 @@ export function Calendar({ docked = false, userId }: { docked?: boolean; userId?
       return views.find((view) => view === saved) ?? defaultView;
     } catch { return defaultView; }
   });
+  const [search, setSearch] = useState(""); // invites past and upcoming: cards in place of the calendar
+  const searching = search.trim().length >= SEARCH_FROM;
   function chooseView(view: CalendarView) {
+    setSearch(""); // going to a view leaves the search
     setMode(view);
     try { if (viewKey) localStorage.setItem(viewKey, view); } catch { /* storage may be unavailable */ }
   }
   const [slot, setSlot] = useState<Date>();
-  const [search, setSearch] = useState(""); // invites past and upcoming: cards in place of the calendar
-  const searching = search.trim().length >= SEARCH_FROM;
   const [selected, setSelected] = useState<Event | null>(null), [form, setForm] = useState(false), [editing, setEditing] = useState<Event | undefined>();
   const days = daysFor(date, mode), first = days[0] ?? date, end = addDays(days[days.length - 1] ?? date, 1);
   const query = useQuery({ queryKey: ["calendar", first.toISOString(), end.toISOString()], queryFn: async () => unwrap(await api.GET("/v1/calendar/events", { params: { query: { from: first.toISOString(), to: end.toISOString() } } })), refetchInterval: 15000 });
@@ -50,7 +51,7 @@ export function Calendar({ docked = false, userId }: { docked?: boolean; userId?
     started.current = true; window.history.replaceState(null, "", "#/calendar"); finish.mutate(ticket);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  function move(direction: number) { setDate((d) => mode === "month" ? new Date(d.getFullYear(), d.getMonth() + direction, 1) : addDays(d, direction * (mode === "day" ? 1 : 7))); }
+  function move(direction: number) { setSearch(""); setDate((d) => mode === "month" ? new Date(d.getFullYear(), d.getMonth() + direction, 1) : addDays(d, direction * (mode === "day" ? 1 : 7))); }
   function newAppointment(start?: Date) {
     setSlot(start);
     setEditing(undefined);
@@ -80,7 +81,7 @@ export function Calendar({ docked = false, userId }: { docked?: boolean; userId?
       {connection && <details className="calendar-dock-connection"><summary>Outlook connection</summary>{connection}</details>}
       <IconButton label="New appointment" icon={<PlusIcon />} disabled={!status} onClick={() => { newAppointment(); }} />
     </div> : connection}
-    <section className="panel calendar-workspace"><div className="calendar-heading calendar-toolbar"><div className="row"><button aria-label="Previous period" onClick={() => { move(-1); }}>‹</button><button onClick={() => { setDate(new Date()); }}>Today</button><button aria-label="Next period" onClick={() => { move(1); }}>›</button><h3>{title}</h3></div><CalendarSearchBox value={search} onChange={setSearch} /><div className="row" aria-label="Calendar view">{views.map((view) => <button key={view} aria-pressed={mode === view} onClick={() => { chooseView(view); }}>{view.charAt(0).toUpperCase() + view.slice(1)}</button>)}</div></div>
+    <section className="panel calendar-workspace"><div className="calendar-heading calendar-toolbar"><div className="row"><button aria-label="Previous period" onClick={() => { move(-1); }}>‹</button><button onClick={() => { setSearch(""); setDate(new Date()); }}>Today</button><button aria-label="Next period" onClick={() => { move(1); }}>›</button><h3>{title}</h3></div><CalendarSearchBox value={search} onChange={setSearch} /><div className="row" aria-label="Calendar view">{views.map((view) => <button key={view} aria-pressed={mode === view} onClick={() => { chooseView(view); }}>{view.charAt(0).toUpperCase() + view.slice(1)}</button>)}</div></div>
       <p className="muted small">{Intl.DateTimeFormat().resolvedOptions().timeZone}{status?.connected ? " · Outlook shows the past 31 days and next 94 days. Refreshes every 5 minutes." : ""}</p>
       {outsideOutlookWindow && <p role="status" className="warning small">This period extends beyond the synced Outlook window. Appointments outside it may be missing.</p>}
       {searching ? <CalendarSearchResults search={search} onOpen={setSelected} onShowDay={(day) => { setSearch(""); setDate(day); chooseView("day"); }} />

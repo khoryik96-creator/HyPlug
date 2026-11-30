@@ -15079,7 +15079,7 @@ export interface operations {
     searchCalendarEvents: {
         parameters: {
             query: {
-                /** @description The words to find (at least 2 letters). */
+                /** @description The words to find (at least 2 letters, at most 8 words). */
                 q: string;
             };
             header?: never;

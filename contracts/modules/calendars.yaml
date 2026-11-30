@@ -209,7 +209,7 @@ paths:
       - name: q
         in: query
         required: true
-        description: The words to find (at least 2 letters).
+        description: The words to find (at least 2 letters, at most 8 words).
         schema:
           type: string
           minLength: 2

@@ -2507,7 +2507,9 @@ The matches show as cards in place of the calendar, newest first, coloured by
 kind (Interview, Booking, Outlook, Appointment), the words marked; *All*,
 *Past* and *Upcoming* narrow them. A card opens the invite (Join, Open in
 Outlook, Edit as before); its calendar icon shows that day in the calendar,
-the search cleared. The newest 50 are listed; more words narrow them. Your
+the search cleared. The × in the box, Today, the arrows or a view also go back
+to the calendar; an invite cancelled in HyPlug (Outlook not yet told) shows
+*Cancelled*. The newest 50 are listed; more words narrow them (up to 8). Your
 calendar only (`calendars:use`).
 
 ## Expense claims ✅

@@ -89,6 +89,10 @@
 .calendar-search:focus-within { border-color:var(--accent, #6d4ae0); box-shadow:0 0 0 2px var(--accent-soft, #efe9fb); }
 .calendar-search svg { width:15px; height:15px; flex:none; fill:none; stroke:currentColor; stroke-width:2; color:var(--muted, #6b6880); }
 .calendar-search input { flex:1; min-width:0; border:0; padding:.3rem 0; background:transparent; box-shadow:none; outline:none; }
+.calendar-search input::-webkit-search-cancel-button { display:none; } /* HyPlug's own clear button, in every browser */
+.calendar-search-clear { display:inline-grid; place-items:center; width:26px; height:26px; min-height:0; padding:0; border:0; border-radius:6px; background:none; box-shadow:none; color:var(--muted, #6b6880); }
+.calendar-search-clear:hover, .calendar-search-clear:focus-visible { background:#f0eafb; color:var(--accent, #6d4ae0); }
+.calendar-search-clear svg { width:15px; height:15px; }
 .calendar-search-results { display:grid; gap:.6rem; }
 .calendar-search-count { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; color:var(--muted, #6b6880); font-size:.85rem; }
 .calendar-search-when { display:inline-flex; gap:.3rem; }
@@ -114,4 +118,6 @@
 .calendar-hit-day { position:absolute; z-index:1; top:.45rem; right:.4rem; display:inline-grid; place-items:center; width:30px; height:30px; min-height:0; padding:0; border:0; border-radius:8px; background:none; box-shadow:none; color:var(--muted, #6b6880); }
 .calendar-hit-day:hover, .calendar-hit-day:focus-visible { background:var(--kind-soft); color:var(--kind); }
 .calendar-hit-day svg { width:17px; height:17px; }
+.calendar-hit.cancelled { --kind:#8a879c; --kind-soft:#eeedf2; }
+.calendar-hit.cancelled .calendar-hit-open { text-decoration:line-through; color:#6b6880; }
 .calendar-hit mark { background:#fff1a8; color:inherit; border-radius:3px; padding:0 1px; }
