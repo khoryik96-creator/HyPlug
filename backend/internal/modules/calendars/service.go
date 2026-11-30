@@ -84,30 +84,61 @@ func (s *Service) list(ctx context.Context, p authz.Principal, from, to time.Tim
 		if len(rows) > 1000 {
 			return apperr.Validation(apperr.FieldErrors{{Field: "to", Message: "this range has more than 1,000 events; choose fewer days"}})
 		}
-		keys := []sourceKey{}
-		for _, row := range rows {
-			if row.SourceID != nil && row.Status == "active" {
-				keys = append(keys, sourceOf(row.Source, *row.SourceID))
-			}
-		}
-		gone, err := s.gone(ctx, tx, keys, false) // hide stale holds while the worker reconciles them
-		if err != nil {
+		if out.Items, err = s.shown(ctx, tx, rows); err != nil {
 			return err
-		}
-		for _, row := range rows {
-			if row.SourceID != nil && gone[sourceOf(row.Source, *row.SourceID)] {
-				continue
-			}
-			item, err := eventAPI(row)
-			if err != nil {
-				return err
-			}
-			out.Items = append(out.Items, item)
 		}
 		out.Connection, err = s.statusIn(ctx, tx, p)
 		return err
 	})
 	return out, err
+}
+
+// search finds your invites with every word typed, newest first.
+func (s *Service) search(ctx context.Context, p authz.Principal, q string) (api.CalendarEventSearch, error) {
+	out := api.CalendarEventSearch{Items: []api.CalendarEvent{}}
+	patterns, err := searchPatterns(q)
+	if err != nil {
+		return out, err
+	}
+	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		rows, err := store.New(tx).SearchCalendarEvents(ctx, store.SearchCalendarEventsParams{Patterns: patterns, MaxRows: searchMax + 1})
+		if err != nil {
+			return err
+		}
+		if len(rows) > searchMax {
+			out.More, rows = true, rows[:searchMax]
+		}
+		out.Items, err = s.shown(ctx, tx, rows)
+		return err
+	})
+	return out, err
+}
+
+// shown is the events as the calendar shows them: holds whose interview or
+// booking is gone are hidden while the worker reconciles them.
+func (s *Service) shown(ctx context.Context, tx pgx.Tx, rows []store.CalendarEvent) ([]api.CalendarEvent, error) {
+	keys := []sourceKey{}
+	for _, row := range rows {
+		if row.SourceID != nil && row.Status == "active" {
+			keys = append(keys, sourceOf(row.Source, *row.SourceID))
+		}
+	}
+	gone, err := s.gone(ctx, tx, keys, false)
+	if err != nil {
+		return nil, err
+	}
+	out := []api.CalendarEvent{}
+	for _, row := range rows {
+		if row.SourceID != nil && gone[sourceOf(row.Source, *row.SourceID)] {
+			continue
+		}
+		item, err := eventAPI(row)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, item)
+	}
+	return out, nil
 }
 func eventAPI(row store.CalendarEvent) (api.CalendarEvent, error) {
 	people := []api.CalendarAttendee{}

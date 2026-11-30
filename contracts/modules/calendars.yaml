@@ -196,6 +196,37 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CalendarEventInput'
+  /v1/calendar/events/search:
+    get:
+      operationId: searchCalendarEvents
+      tags:
+      - calendars
+      summary: Find your invites, past and upcoming, by words in their title, people (names and emails), place or notes
+      description: Searches HyPlug's copy of your calendar (everything made in HyPlug, and Outlook invites since
+        Outlook was connected), newest first. Every word must be found somewhere in the invite.
+      x-permission: calendars:use
+      parameters:
+      - name: q
+        in: query
+        required: true
+        description: The words to find (at least 2 letters).
+        schema:
+          type: string
+          minLength: 2
+          maxLength: 100
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarEventSearch'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /v1/calendar/events/{eventId}:
     put:
       operationId: updateCalendarEvent
@@ -578,6 +609,20 @@ components:
           format: date-time
           nullable: true
           description: When HyPlug last took a change made in Outlook to this HyPlug-sent meeting.
+    CalendarEventSearch:
+      type: object
+      required:
+      - items
+      - more
+      properties:
+        items:
+          type: array
+          description: The invites found, newest first (at most 50).
+          items:
+            $ref: '#/components/schemas/CalendarEvent'
+        more:
+          type: boolean
+          description: More invites match than are listed; more words narrow them.
     CalendarEventList:
       type: object
       required:

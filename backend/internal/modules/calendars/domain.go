@@ -108,3 +108,27 @@ func bounded(s string, n int) string {
 	}
 	return s
 }
+
+// The most invites one search lists, and the most words it looks for.
+const (
+	searchMax   = 50
+	searchWords = 8
+)
+
+// searchPatterns turns what was typed into one pattern a word (ILIKE, its
+// wildcards escaped): an invite is found when it has every word.
+func searchPatterns(q string) ([]string, error) {
+	words := strings.Fields(q)
+	if len([]rune(strings.Join(words, " "))) < 2 {
+		return nil, apperr.Validation(apperr.FieldErrors{{Field: "q", Message: "type at least 2 letters"}})
+	}
+	if len(words) > searchWords {
+		words = words[:searchWords]
+	}
+	escape := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	out := make([]string, 0, len(words))
+	for _, w := range words {
+		out = append(out, "%"+escape.Replace(w)+"%")
+	}
+	return out, nil
+}

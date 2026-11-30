@@ -1939,6 +1939,82 @@ func (q *Queries) SaveOutlookAvailability(ctx context.Context, arg SaveOutlookAv
 	return err
 }
 
+const searchCalendarEvents = `-- name: SearchCalendarEvents :many
+SELECT id, tenant_id, user_id, version, title, notes, location, starts_at, ends_at, time_zone, all_day, teams, attendees, source, source_id, source_version, status, sync_status, sync_error, remote_generation, remote_id, remote_key, remote_connection, sent_version, web_url, join_url, remote_snapshot, created_at, updated_at, invitation_calendar, invitation_subject, reminder_minutes, candidate_response, candidate_reminder, candidate_reminder_version, candidate_reminder_queued_for, candidate_reminder_sent_for, notes_html, body_dirty, candidate_email, outlook_body, outlook_changed_at FROM calendar_event e WHERE user_id=app_current_user() AND (status='active' OR sync_status IN ('pending','failed','conflict'))
+  AND NOT EXISTS (SELECT 1 FROM unnest($1::text[]) w(p) WHERE NOT (e.title ILIKE w.p OR e.location ILIKE w.p OR e.notes ILIKE w.p
+    OR EXISTS (SELECT 1 FROM jsonb_array_elements(e.attendees) a WHERE a->>'name' ILIKE w.p OR a->>'email' ILIKE w.p)))
+ORDER BY starts_at DESC, id LIMIT $2
+`
+
+type SearchCalendarEventsParams struct {
+	Patterns []string
+	MaxRows  int32
+}
+
+// Your invites with every word (a pattern each) in the title, place, notes or a person's name or email; newest first.
+func (q *Queries) SearchCalendarEvents(ctx context.Context, arg SearchCalendarEventsParams) ([]CalendarEvent, error) {
+	rows, err := q.db.Query(ctx, searchCalendarEvents, arg.Patterns, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CalendarEvent
+	for rows.Next() {
+		var i CalendarEvent
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.UserID,
+			&i.Version,
+			&i.Title,
+			&i.Notes,
+			&i.Location,
+			&i.StartsAt,
+			&i.EndsAt,
+			&i.TimeZone,
+			&i.AllDay,
+			&i.Teams,
+			&i.Attendees,
+			&i.Source,
+			&i.SourceID,
+			&i.SourceVersion,
+			&i.Status,
+			&i.SyncStatus,
+			&i.SyncError,
+			&i.RemoteGeneration,
+			&i.RemoteID,
+			&i.RemoteKey,
+			&i.RemoteConnection,
+			&i.SentVersion,
+			&i.WebUrl,
+			&i.JoinUrl,
+			&i.RemoteSnapshot,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.InvitationCalendar,
+			&i.InvitationSubject,
+			&i.ReminderMinutes,
+			&i.CandidateResponse,
+			&i.CandidateReminder,
+			&i.CandidateReminderVersion,
+			&i.CandidateReminderQueuedFor,
+			&i.CandidateReminderSentFor,
+			&i.NotesHtml,
+			&i.BodyDirty,
+			&i.CandidateEmail,
+			&i.OutlookBody,
+			&i.OutlookChangedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setCandidateReminder = `-- name: SetCandidateReminder :one
 UPDATE calendar_event SET candidate_reminder= $1, candidate_reminder_version=candidate_reminder_version+1,
  candidate_reminder_queued_for=NULL

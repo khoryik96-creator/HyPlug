@@ -578,6 +578,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/calendar/events/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find your invites, past and upcoming, by words in their title, people (names and emails), place or notes
+         * @description Searches HyPlug's copy of your calendar (everything made in HyPlug, and Outlook invites since Outlook was connected), newest first. Every word must be found somewhere in the invite.
+         */
+        get: operations["searchCalendarEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/calendar/events/{eventId}": {
         parameters: {
             query?: never;
@@ -7278,6 +7298,12 @@ export interface components {
              * @description When HyPlug last took a change made in Outlook to this HyPlug-sent meeting.
              */
             outlookChangedAt: string | null;
+        };
+        CalendarEventSearch: {
+            /** @description The invites found, newest first (at most 50). */
+            items: components["schemas"]["CalendarEvent"][];
+            /** @description More invites match than are listed; more words narrow them. */
+            more: boolean;
         };
         CalendarEventList: {
             items: components["schemas"]["CalendarEvent"][];
@@ -15043,6 +15069,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CalendarEvent"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    searchCalendarEvents: {
+        parameters: {
+            query: {
+                /** @description The words to find (at least 2 letters). */
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarEventSearch"];
                 };
             };
             400: components["responses"]["ValidationFailed"];

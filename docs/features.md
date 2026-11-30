@@ -2498,6 +2498,18 @@ candidate invitations retain their existing flow. Attendee invitations on ordina
 appointments are explicit. See [calendar.md](calendar.md) for setup, privacy,
 synchronization behavior and the sync window.
 
+**Search invites** (1.69.0): the box in the calendar's toolbar finds your
+invites, past and upcoming, by every word typed (at least 2 letters) in the
+title, the people (names and emails), the place or the notes, in HyPlug's
+copy of your calendar: everything made in HyPlug, and Outlook invites since
+Outlook was connected (Outlook-only invites from before then are not in it).
+The matches show as cards in place of the calendar, newest first, coloured by
+kind (Interview, Booking, Outlook, Appointment), the words marked; *All*,
+*Past* and *Upcoming* narrow them. A card opens the invite (Join, Open in
+Outlook, Edit as before); its calendar icon shows that day in the calendar,
+the search cleared. The newest 50 are listed; more words narrow them. Your
+calendar only (`calendars:use`).
+
 ## Expense claims ✅
 
 **More > Claims** is where consultants claim expenses. Drop receipts (photos or

@@ -73,6 +73,14 @@ func (h *HTTP) ListCalendarEvents(ctx context.Context, r api.ListCalendarEventsR
 	v, err := h.svc.list(ctx, p, r.Params.From, r.Params.To)
 	return api.ListCalendarEvents200JSONResponse(v), err
 }
+func (h *HTTP) SearchCalendarEvents(ctx context.Context, r api.SearchCalendarEventsRequestObject) (api.SearchCalendarEventsResponseObject, error) {
+	p, err := personal(ctx)
+	if err != nil {
+		return nil, err
+	}
+	v, err := h.svc.search(ctx, p, r.Params.Q)
+	return api.SearchCalendarEvents200JSONResponse(v), err
+}
 func (h *HTTP) CreateCalendarEvent(ctx context.Context, r api.CreateCalendarEventRequestObject) (api.CreateCalendarEventResponseObject, error) {
 	p, err := personal(ctx)
 	if err != nil {

@@ -84,3 +84,34 @@
 .calendar-more { border:0; background:none; box-shadow:none; padding:0 .3rem; min-height:0; font-size:.72rem; color:var(--accent-dark); }
 .calendar-more:hover { text-decoration:underline; }
 @media(max-width:700px) { .calendar-day-view { --day-label-width: 65px; } .calendar-time-labels > time { font-size:.68rem; padding-inline:.3rem; } }
+/* Searching invites (1.69.0): a box in the toolbar; the matches as cards, coloured by kind. */
+.calendar-search { display:flex; align-items:center; gap:.4rem; flex:1 1 13rem; max-width:20rem; margin-left:auto; padding:.15rem .55rem; border:1px solid #d9d0f0; border-radius:9px; background:#fff; }
+.calendar-search:focus-within { border-color:var(--accent, #6d4ae0); box-shadow:0 0 0 2px var(--accent-soft, #efe9fb); }
+.calendar-search svg { width:15px; height:15px; flex:none; fill:none; stroke:currentColor; stroke-width:2; color:var(--muted, #6b6880); }
+.calendar-search input { flex:1; min-width:0; border:0; padding:.3rem 0; background:transparent; box-shadow:none; outline:none; }
+.calendar-search-results { display:grid; gap:.6rem; }
+.calendar-search-count { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; color:var(--muted, #6b6880); font-size:.85rem; }
+.calendar-search-when { display:inline-flex; gap:.3rem; }
+.calendar-search-when button { min-height:0; padding:.12rem .6rem; border-radius:999px; font-size:.78rem; }
+.calendar-search-when button[aria-pressed="true"] { border-color:var(--accent, #6d4ae0); color:var(--accent, #6d4ae0); background:var(--accent-soft, #efe9fb); font-weight:600; }
+.calendar-hits { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap:.6rem; }
+.calendar-hit { --kind:#8560dc; --kind-soft:#f0eafb; position:relative; display:grid; gap:.35rem; align-content:start; padding:.6rem 2.4rem .65rem .75rem; border:1px solid #e4dcf6; border-left:4px solid var(--kind); border-radius:10px; background:#fff; }
+.calendar-hit:hover, .calendar-hit:focus-within { border-color:var(--kind); border-left-color:var(--kind); box-shadow:0 2px 8px rgba(53,39,76,.08); }
+.calendar-hit.past { background:#fcfbfe; }
+.calendar-hit.past .calendar-hit-open { color:#4d4560; }
+.calendar-hit-outlook { --kind:#3182c5; --kind-soft:#eaf4fd; }
+.calendar-hit-booking { --kind:#3a9270; --kind-soft:#edf6f1; }
+.calendar-hit-local { --kind:#b45309; --kind-soft:#fbeedd; }
+.calendar-hit-when { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.25rem .5rem; font-size:.78rem; color:var(--muted, #6b6880); font-variant-numeric:tabular-nums; }
+.calendar-hit-when > span:first-child { white-space:nowrap; }
+.calendar-hit-kind { flex:none; padding:.05rem .5rem; border-radius:999px; background:var(--kind-soft); color:var(--kind); font-weight:600; font-size:.72rem; line-height:1.5; white-space:nowrap; }
+.calendar-hit-open { all:unset; cursor:pointer; font-weight:600; line-height:1.35; overflow-wrap:anywhere; }
+.calendar-hit-open::after { content:""; position:absolute; inset:0; border-radius:10px; } /* the whole card opens the invite */
+.calendar-hit-open:focus-visible::after { outline:2px solid var(--kind); outline-offset:2px; }
+.calendar-hit-people { display:flex; flex-wrap:wrap; align-items:center; gap:.25rem; font-size:.8rem; color:var(--muted, #6b6880); min-width:0; }
+.calendar-hit-people > span:last-child { min-width:0; overflow-wrap:anywhere; }
+.calendar-hit-face { display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--kind-soft); color:var(--kind); font-size:.62rem; font-weight:700; }
+.calendar-hit-day { position:absolute; z-index:1; top:.45rem; right:.4rem; display:inline-grid; place-items:center; width:30px; height:30px; min-height:0; padding:0; border:0; border-radius:8px; background:none; box-shadow:none; color:var(--muted, #6b6880); }
+.calendar-hit-day:hover, .calendar-hit-day:focus-visible { background:var(--kind-soft); color:var(--kind); }
+.calendar-hit-day svg { width:17px; height:17px; }
+.calendar-hit mark { background:#fff1a8; color:inherit; border-radius:3px; padding:0 1px; }

@@ -32,6 +32,12 @@ DELETE FROM calendar_oauth_state WHERE state_hash= @state_hash AND consumed AND 
 DELETE FROM calendar_oauth_state WHERE user_id=app_current_user();
 -- name: ListCalendarEvents :many
 SELECT * FROM calendar_event WHERE user_id=app_current_user() AND (status='active' OR sync_status IN ('pending','failed','conflict')) AND starts_at< @to_time::timestamptz AND ends_at> @from_time::timestamptz ORDER BY starts_at,id LIMIT 1001;
+-- name: SearchCalendarEvents :many
+-- Your invites with every word (a pattern each) in the title, place, notes or a person's name or email; newest first.
+SELECT * FROM calendar_event e WHERE user_id=app_current_user() AND (status='active' OR sync_status IN ('pending','failed','conflict'))
+  AND NOT EXISTS (SELECT 1 FROM unnest(@patterns::text[]) w(p) WHERE NOT (e.title ILIKE w.p OR e.location ILIKE w.p OR e.notes ILIKE w.p
+    OR EXISTS (SELECT 1 FROM jsonb_array_elements(e.attendees) a WHERE a->>'name' ILIKE w.p OR a->>'email' ILIKE w.p)))
+ORDER BY starts_at DESC, id LIMIT @max_rows;
 -- name: CalendarEvent :one
 SELECT * FROM calendar_event WHERE id= @id;
 -- name: InsertCalendarEvent :one

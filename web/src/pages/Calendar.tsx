@@ -7,6 +7,7 @@ import { ErrorMessage } from "../components/ErrorMessage";
 import { EventForm } from "../components/calendar/EventForm";
 import { EventDetails } from "../components/calendar/EventDetails";
 import { CalendarTimeGrid } from "../components/calendar/CalendarTimeGrid";
+import { CalendarSearchBox, CalendarSearchResults, SEARCH_FROM } from "../components/calendar/CalendarSearch";
 import { addDays, daysFor, dateLabel, sameDay, type CalendarView } from "../components/calendar/dates";
 import "./calendar-workspace.css";
 
@@ -30,6 +31,8 @@ export function Calendar({ docked = false, userId }: { docked?: boolean; userId?
     try { if (viewKey) localStorage.setItem(viewKey, view); } catch { /* storage may be unavailable */ }
   }
   const [slot, setSlot] = useState<Date>();
+  const [search, setSearch] = useState(""); // invites past and upcoming: cards in place of the calendar
+  const searching = search.trim().length >= SEARCH_FROM;
   const [selected, setSelected] = useState<Event | null>(null), [form, setForm] = useState(false), [editing, setEditing] = useState<Event | undefined>();
   const days = daysFor(date, mode), first = days[0] ?? date, end = addDays(days[days.length - 1] ?? date, 1);
   const query = useQuery({ queryKey: ["calendar", first.toISOString(), end.toISOString()], queryFn: async () => unwrap(await api.GET("/v1/calendar/events", { params: { query: { from: first.toISOString(), to: end.toISOString() } } })), refetchInterval: 15000 });
@@ -77,10 +80,11 @@ export function Calendar({ docked = false, userId }: { docked?: boolean; userId?
       {connection && <details className="calendar-dock-connection"><summary>Outlook connection</summary>{connection}</details>}
       <IconButton label="New appointment" icon={<PlusIcon />} disabled={!status} onClick={() => { newAppointment(); }} />
     </div> : connection}
-    <section className="panel calendar-workspace"><div className="calendar-heading calendar-toolbar"><div className="row"><button aria-label="Previous period" onClick={() => { move(-1); }}>‹</button><button onClick={() => { setDate(new Date()); }}>Today</button><button aria-label="Next period" onClick={() => { move(1); }}>›</button><h3>{title}</h3></div><div className="row" aria-label="Calendar view">{views.map((view) => <button key={view} aria-pressed={mode === view} onClick={() => { chooseView(view); }}>{view.charAt(0).toUpperCase() + view.slice(1)}</button>)}</div></div>
+    <section className="panel calendar-workspace"><div className="calendar-heading calendar-toolbar"><div className="row"><button aria-label="Previous period" onClick={() => { move(-1); }}>‹</button><button onClick={() => { setDate(new Date()); }}>Today</button><button aria-label="Next period" onClick={() => { move(1); }}>›</button><h3>{title}</h3></div><CalendarSearchBox value={search} onChange={setSearch} /><div className="row" aria-label="Calendar view">{views.map((view) => <button key={view} aria-pressed={mode === view} onClick={() => { chooseView(view); }}>{view.charAt(0).toUpperCase() + view.slice(1)}</button>)}</div></div>
       <p className="muted small">{Intl.DateTimeFormat().resolvedOptions().timeZone}{status?.connected ? " · Outlook shows the past 31 days and next 94 days. Refreshes every 5 minutes." : ""}</p>
       {outsideOutlookWindow && <p role="status" className="warning small">This period extends beyond the synced Outlook window. Appointments outside it may be missing.</p>}
-      {query.isPending ? <p role="status">Loading calendar…</p> : mode === "day" || mode === "week"
+      {searching ? <CalendarSearchResults search={search} onOpen={setSelected} onShowDay={(day) => { setSearch(""); setDate(day); chooseView("day"); }} />
+        : query.isPending ? <p role="status">Loading calendar…</p> : mode === "day" || mode === "week"
         ? <CalendarTimeGrid days={days} events={events} onOpen={setSelected} onCreate={status ? newAppointment : undefined}/>
         : mode === "agenda" ? <div className="calendar-agenda">{days.map((day) => <div key={day.toISOString()} className="calendar-agenda-day"><strong>{dateLabel(day)}</strong><div>{onDay(day).length ? onDay(day).map((event) => <EventButton key={event.id} event={event} onClick={() => { setSelected(event); }}/>) : <span className="muted small">No appointments</span>}</div></div>)}</div> : <div className="calendar-month-scroll">
         <div className="calendar-weekdays">{days.slice(0, 7).map((day) => <span key={day.toISOString()}>{day.toLocaleDateString(undefined, { weekday: "short" })}</span>)}</div>

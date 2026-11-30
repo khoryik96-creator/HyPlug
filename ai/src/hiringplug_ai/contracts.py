@@ -1336,6 +1336,11 @@ class CalendarEvent(BaseModel):
     ]
 
 
+class CalendarEventSearch(BaseModel):
+    items: Annotated[list[CalendarEvent], Field(description="The invites found, newest first (at most 50).")]
+    more: Annotated[bool, Field(description="More invites match than are listed; more words narrow them.")]
+
+
 class CalendarEventList(BaseModel):
     items: list[CalendarEvent]
     connection: OutlookConnection

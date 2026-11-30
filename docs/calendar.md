@@ -37,7 +37,9 @@ shared/delegated calendars are not included.
 - Outlook refreshes every five minutes, covering 31 days before the current UTC
   day through 94 days after it. Manual Refresh queues another read. The screen
   labels this window and warns when navigating beyond it. A full Outlook history
-  import and webhook subscriptions are not part of this integration.
+  import and webhook subscriptions are not part of this integration. Events
+  read once are kept after they leave the window, so **Search invites**
+  (1.69.0) finds Outlook invites back to when Outlook was connected.
 - Outlook events are read-only in HyPlug; **Open in Outlook** opens them at
   their source. Recurring occurrences come from Microsoft's calendarView.
 - **New appointment** and **Schedule interview** open the same Outlook-style

@@ -66,6 +66,7 @@ export const RefreshIcon = () => <Svg><path d="M20 5v5h-5m5 0a8 8 0 1 0 .1 4" />
 export const FileIcon = () => <Svg><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9ZM14 3v6h6" /></Svg>;
 export const TextIcon = () => <Svg><path d="M4 6h16M4 10h16M4 14h16M4 18h10" /></Svg>;
 export const ComposeIcon = () => <Svg><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M13 7l4 4m-7 3 3-.5 7-7-2.5-2.5-7 7z" /></Svg>;
+export const CalendarIcon = () => <Svg><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4m6-4v4" /></Svg>;
 export const ClockIcon = () => <Svg><circle cx="12" cy="12" r="8" /><path d="M12 7v5l3 2" /></Svg>;
 export const PaperclipIcon = () => <Svg><path d="m9 13 6-6a2.2 2.2 0 0 1 3 3l-8 8a4 4 0 0 1-5.7-5.7l8-8" /></Svg>;
 export const ReplyIcon = () => <Svg><path d="m10 5-6 6 6 6v-4c5 0 8 2 10 5 0-7-3-9-10-9z" /></Svg>;

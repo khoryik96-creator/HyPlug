@@ -57,3 +57,14 @@ func TestCalendarURLsAndStableIdentity(t *testing.T) {
 	assert.True(t, s.validNext("https://graph.microsoft.com/v1.0/me/calendars/abc/calendarView?$skiptoken=1", "/me/calendars/abc/calendarView"))
 	assert.False(t, s.validNext("https://evil.test/v1.0/me/calendars/abc/calendarView", "/me/calendars/abc/calendarView"))
 }
+
+func TestSearchFindsEveryWordTypedWithItsWildcardsKeptAsTyped(t *testing.T) {
+	got, err := searchPatterns("  Contoh   50%_off\\ ")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"%Contoh%", `%50\%\_off\\%`}, got)
+	_, err = searchPatterns(" a ")
+	require.Error(t, err, "one letter finds everything: at least 2")
+	many, err := searchPatterns("a b c d e f g h i j")
+	require.NoError(t, err)
+	assert.Len(t, many, searchWords)
+}
