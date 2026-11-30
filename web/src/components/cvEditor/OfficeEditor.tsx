@@ -3,7 +3,7 @@
 // site's own address. Closing it sends it back: the server saves it in this
 // one's place (a blind CV only when it does not show the candidate) and says
 // how it went; this shows that, and offers to open it again when it was not
-// saved (the edit is kept in the editor).
+// saved (HyPlug keeps that edit, and it is what opens next).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 

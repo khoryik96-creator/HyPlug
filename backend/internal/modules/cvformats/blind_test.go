@@ -92,7 +92,9 @@ func docxParts(t *testing.T, parts map[string]string) []byte {
 // them: a picture's description, a chart or diagram, a link's tooltip.
 func TestLeaksAreFoundWhereverTheEditorWrites(t *testing.T) {
 	id := IdentityOf(siti)
-	body := func(inner string) string { return `<w:document xmlns:w="x"><w:body>` + inner + `</w:body></w:document>` }
+	body := func(inner string) string {
+		return `<w:document xmlns:w="x"><w:body>` + inner + `</w:body></w:document>`
+	}
 	for name, parts := range map[string]map[string]string{
 		"a picture's description": {"word/document.xml": body(`<w:p><w:r><w:drawing><wp:docPr id="1" name="Picture 1" descr="Photo of Siti Aisyah"/></w:drawing></w:r></w:p>`)},
 		"a picture's title":       {"word/document.xml": body(`<w:p><w:r><w:drawing><wp:docPr id="1" name="Picture 1" title="siti@example.com"/></w:drawing></w:r></w:p>`)},

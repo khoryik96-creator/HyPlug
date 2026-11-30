@@ -46,6 +46,8 @@ function Tool({ label, disabled, onUse, children }: { label: string; disabled: b
 export function CvEditor({ studioCvId, onClose, onSaved }: { studioCvId: string; onClose: () => void; onSaved: (documentId: string) => void }) {
   const queryClient = useQueryClient();
   const page = useRef<HTMLDivElement>(null);
+  const dialog = useRef<HTMLElement>(null);
+  useEffect(() => { dialog.current?.focus(); }, []);
   const [base, setBase] = useState<{ cv: Cv; levels: Level[]; version: number } | null>(null);
   const [rev, setRev] = useState(0); // redraws the page (after adding or removing a whole part)
   const [sent, setSent] = useState<number | null>(null); // the version a save was made from, while it is laid out
@@ -54,10 +56,12 @@ export function CvEditor({ studioCvId, onClose, onSaved }: { studioCvId: string;
   const content = useQuery({
     queryKey: studioContentKey(studioCvId),
     queryFn: async () => unwrap(await api.GET("/v1/studio-cvs/{studioCvId}/content", { params: { path: { studioCvId } } })),
+    refetchOnMount: "always",
     refetchInterval: (q) => (q.state.data?.saving ? 1500 : false),
   });
   const data: Content | undefined = content.data;
-  if (data && !base) {
+  // Typed on only once read afresh (never what was kept from an earlier visit).
+  if (data && !base && content.isFetchedAfterMount) {
     setBase({ cv: data.cv, levels: data.bulletLevels, version: data.version });
     if (data.saving) setSent(data.version); // a save made earlier is being laid out: wait for it here too
   }
@@ -103,7 +107,7 @@ export function CvEditor({ studioCvId, onClose, onSaved }: { studioCvId: string;
 
   return (
     <div className="dialog-backdrop cv-editor-backdrop" role="presentation">
-      <section className="cv-editor" role="dialog" aria-modal="true" aria-label={`Edit ${data?.fileName ?? "the formatted CV"}`}>
+      <section ref={dialog} tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape") { if (saving) onClose(); else close(); } }} className="cv-editor" role="dialog" aria-modal="true" aria-label={`Edit ${data?.fileName ?? "the formatted CV"}`}>
         <header className="cv-editor-bar">
           <div className="cv-editor-tools" role="toolbar" aria-label="Formatting">
             <Tool label="Bold" disabled={saving} onUse={() => { exec("bold"); setDirty(true); }}><b>B</b></Tool>
@@ -114,7 +118,7 @@ export function CvEditor({ studioCvId, onClose, onSaved }: { studioCvId: string;
           <div className="cv-editor-name"><strong>{data?.fileName}</strong>{data?.blind && <span className="chip cv-blind">Blind</span>}</div>
           <div className="cv-editor-actions">
             {saving && <span className="cv-editor-status" role="status"><span className="spinner" aria-hidden="true" /> Laying it out…</span>}
-            <IconButton label="Cancel" icon={<CloseIcon />} disabled={saving} onClick={close} />
+            <IconButton label={saving ? "Close (it goes on being saved)" : "Cancel"} icon={<CloseIcon />} onClick={saving ? onClose : close} />
             <button type="button" className="doc-btn primary" disabled={saving || !base} onClick={() => { void save(); }}><CheckIcon /> Save</button>
           </div>
         </header>
@@ -122,7 +126,7 @@ export function CvEditor({ studioCvId, onClose, onSaved }: { studioCvId: string;
         {refused && <p className="warning cv-editor-refused" role="alert">Not saved: {refused}</p>}
         {data?.blind && <p className="muted small cv-editor-note">A blind CV: it is checked for the candidate's name, email and phone before it is saved.</p>}
         {base && (
-          <div ref={page} key={rev} className="cv-editor-page" onInput={() => { setDirty(true); }} onPaste={plainPaste} aria-busy={saving}>
+          <div ref={page} key={rev} className="cv-editor-page" onInput={() => { setDirty(true); }} onPaste={plainPaste} aria-busy={saving} inert={saving}>
             <CvPage cv={base.cv} levels={levelsByKey(base.levels)} actions={{
               addJob: () => { redraw((cv) => { cv.work_experiences = [...listOf(cv.work_experiences), { date_range: "", company: "", roles: [{ title: "", bullets: [] }] }]; }); },
               removeJob: (i) => { redraw((cv) => { cv.work_experiences = listOf(cv.work_experiences).filter((_, at) => at !== i); }); },
