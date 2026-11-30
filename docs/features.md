@@ -2586,7 +2586,10 @@ again, and connecting uploads what was waiting. See
 ## Outlook Mail
 
 The Outlook icon beside Calendar opens Outlook Mail. It indexes a recruiter's
-own Outlook folders on request.
+own Outlook folders on request. Every click on the Outlook icon (opening the
+mail, or already on it), and opening the mail dock, asks Outlook for new mail
+as **Refresh** does (1.70.1): only when sync is on (the icon never turns it
+on) and none is already running.
 It looks and works like Outlook: folders with unread counts, a list showing
 each sender, subject and date, and a reading pane showing the message in its
 own formatting (tables, colours, signature logos and banners; in Junk Email,

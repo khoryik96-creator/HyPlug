@@ -4,6 +4,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { api, type Schemas } from "../api/client";
 import { ok, renderWithClient, sentBody } from "../test-utils";
 import { SEND_WATCH_MS } from "../components/outlook/OutlookSendNote";
+import { askInboxRefresh } from "../components/outlook/inboxRefresh";
 import { listLimit, OutlookMail } from "./OutlookMail";
 
 beforeAll(() => {
@@ -250,4 +251,23 @@ it("says why when Outlook did not send it", async () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("refreshes only when asked (the Outlook icon), and never turns sync on by it", async () => {
+  let enabled = false;
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/outlook/mail"
+    ? ok({ connected: true, enabled, syncing: false, error: null, nextOffset: null, folders: enabled ? [{ id: "omf_inbox", name: "Inbox", kind: "inbox" }] : [], items: [] })
+    : ok({ items: [] }))) as never);
+  const post = vi.spyOn(api, "POST").mockResolvedValue({ response: new Response(null, { status: 204 }) });
+  renderWithClient(<OutlookMail />);
+  await screen.findByRole("button", { name: "Enable sync" });
+  act(() => { askInboxRefresh(); });
+  await new Promise((r) => setTimeout(r, 100));
+  expect(post).not.toHaveBeenCalled(); // sync is off: the icon does not turn it on
+  cleanup();
+  enabled = true;
+  renderWithClient(<OutlookMail />); // opened without the icon: no refresh
+  await screen.findByRole("button", { name: "Refresh" });
+  await new Promise((r) => setTimeout(r, 100));
+  expect(post).not.toHaveBeenCalled();
 });

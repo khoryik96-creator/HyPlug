@@ -9,6 +9,7 @@ import { CloseIcon, DockRightIcon, IconActions, IconButton, IconLink, OutlookIco
 import { ErrorMessage } from "./components/ErrorMessage";
 import { CvImportIndicator } from "./components/outlook/CvImportIndicator";
 import { forgetPlace } from "./components/outlook/outlookPlace";
+import { askInboxRefresh } from "./components/outlook/inboxRefresh";
 import { NotificationBell } from "./components/Notifications";
 import { careersRoute } from "./careersRoute";
 import { PageErrorBoundary } from "./components/PageErrorBoundary";
@@ -96,8 +97,7 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
   const inSettings = route.menu?.in === "settings";
   // Links to editors within a settings page should keep its forms mounted.
   const pageKey = inSettings ? hash.split("#", 2).join("#") : hash;
-  const canUseCalendar = permissions.includes("calendars:use");
-  const onCalendar = route.section === "calendar";
+  const canUseCalendar = permissions.includes("calendars:use"), onCalendar = route.section === "calendar";
   const canUseMail = permissions.includes("emails:send");
   const showCalendarDock = canUseCalendar && dock === "calendar" && !onCalendar;
   // The mail beside other pages; on the mail page itself, the page is the mail.
@@ -124,10 +124,10 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
         <MainMenu routes={menu("main", permissions)} current={route.section} />
         <div className="topbar-tools">
           {canUseMail && <a className="settings-link topbar-shortcut" href="#/outlook" aria-label="Outlook" title="Outlook"
-            aria-current={route.section === "outlook" ? "page" : undefined} onClick={() => { if (dock === "mail") setDock(null); }}><OutlookIcon /></a>}
+            aria-current={route.section === "outlook" ? "page" : undefined} onClick={() => { askInboxRefresh(); if (dock === "mail") setDock(null); }}><OutlookIcon /></a>}
           {canUseMail && route.section !== "outlook" && <button type="button" ref={mailDockButton} className="settings-link topbar-shortcut calendar-dock-toggle"
             aria-label="Dock mail" title={showMailDock ? "Close mail dock" : "Dock mail: your inbox beside any page"} aria-pressed={showMailDock}
-            aria-controls={showMailDock ? "mail-dock" : undefined} onClick={() => { setDock(showMailDock ? null : "mail"); }}><DockRightIcon /></button>}
+            aria-controls={showMailDock ? "mail-dock" : undefined} onClick={() => { if (!showMailDock) askInboxRefresh(); setDock(showMailDock ? null : "mail"); }}><DockRightIcon /></button>}
           {canUseCalendar && <a className="settings-link topbar-shortcut" href="#/calendar" aria-label="Calendar" title="Calendar"
             aria-current={onCalendar ? "page" : undefined} onClick={() => { setCalendarDocked(false); }}>
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
