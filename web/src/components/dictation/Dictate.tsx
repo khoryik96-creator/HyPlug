@@ -65,26 +65,39 @@ export function DictationTextarea({ value, onValue, dictate, what, onDictated, o
   const box = useRef<HTMLTextAreaElement>(null);
   const latest = useRef(value); // the box as it is (words come in between renders)
   useEffect(() => { latest.current = value; }, [value]);
-  const said = useRef<{ from: number; to: number } | null>(null); // where this dictation's words are going
+  const said = useRef<{ from: number; to: number; text: string } | null>(null); // this dictation's words, and where they are
+  // Where the words said so far are now (the box may have been changed around them); null when they were changed.
+  const whereSaid = (now: string) => {
+    const at = said.current;
+    if (!at || now.slice(at.from, at.to) === at.text) return at;
+    let best = -1; // where they are now, the nearest to where they were
+    for (let i = now.indexOf(at.text); i >= 0; i = now.indexOf(at.text, i + 1)) {
+      if (best < 0 || Math.abs(i - at.from) < Math.abs(best - at.from)) best = i;
+    }
+    return best < 0 ? null : { from: best, to: best + at.text.length, text: at.text };
+  };
   // The next words read: where the cursor was for the first, then after the words before.
   const piece = (text: string) => {
     const el = box.current;
     const now = latest.current;
-    const at = said.current;
+    const at = whereSaid(now);
     const start = at ? at.to : el && document.activeElement === el ? el.selectionStart : now.length;
     const end = at ? at.to : el && document.activeElement === el ? el.selectionEnd : now.length;
     const next = insertAt(now, start, end, text);
     latest.current = next.value;
-    said.current = { from: at ? at.from : next.caret - text.length, to: next.caret };
+    const from = at ? at.from : next.caret - text.length;
+    said.current = { from, to: next.caret, text: next.value.slice(from, next.caret) };
     onValue(next.value);
     onSpoken?.(next.value);
     requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(next.caret, next.caret); });
   };
   // All of it read: what was said is tidied or sorted once, as a whole.
   const done = () => {
-    const at = said.current;
+    if (!said.current) return;
+    const now = latest.current;
+    const at = whereSaid(now) ?? { from: now.length, to: now.length }; // changed since: nothing to tidy
     said.current = null;
-    if (at) onDictated?.(latest.current, at);
+    onDictated?.(now, { from: at.from, to: at.to });
   };
   return (
     <span className={dictate ? "dictation-box" : undefined}>

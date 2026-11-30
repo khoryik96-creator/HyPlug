@@ -190,6 +190,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
         setWaiting(parts.current.pending);
         void send(blob, index, language);
       },
+      onEnded: () => { if (live.current?.recording === recording) end(); }, // the mixed sound ended: as End
     });
     live.current = { display, mic, audio, mixed: out.stream, recording, started: Date.now() };
     setState("recording");

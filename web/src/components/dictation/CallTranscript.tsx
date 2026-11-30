@@ -42,7 +42,12 @@ export const AS_YOU_GO_PAUSE_MS = 60 * 1000;
 const pausedNow = (until: number) => Date.now() < until;
 /** Until when sorting as it goes pauses after the AI failed. */
 const pauseFromNow = () => Date.now() + AS_YOU_GO_PAUSE_MS;
-const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
+const HAN = /[\u3400-\u9fff\uf900-\ufaff]/g;
+/** About how many words: Chinese is written without spaces, about two characters a word. */
+export function wordsIn(text: string): number {
+  const han = text.match(HAN)?.length ?? 0;
+  return text.replace(HAN, " ").split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length + Math.ceil(han / 2);
+}
 
 /** What can be sorted while the person still talks: all but the questions it ends on, sorted with their answer later. */
 export function readyToSort(text: string): string {
@@ -152,7 +157,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
     }
     if (endCall) { void finishCall(); return; }
     const text = all ? latest.current.trim() : readyToSort(latest.current);
-    if (!text || (!all && (wordCount(text) < AS_YOU_GO_WORDS || pausedNow(pausedUntil.current)))) return;
+    if (!text || (!all && (wordsIn(text) < AS_YOU_GO_WORDS || pausedNow(pausedUntil.current)))) return;
     void sort(text, kind).then((ok) => {
       if (gone.current) return;
       pausedUntil.current = ok || all ? 0 : pauseFromNow();

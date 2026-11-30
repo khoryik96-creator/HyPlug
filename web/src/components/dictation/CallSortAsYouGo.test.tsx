@@ -87,4 +87,17 @@ describe("sorting a call as it goes", () => {
     await waitFor(() => { expect(sortAsked).toHaveBeenCalledTimes(2); }, { timeout: 8000 });
     expect(sentBody(sortAsked, 1)).toMatchObject({ text: "Notice is one month, can negotiate.", kind: "notes" });
   }, 20000);
+
+  it("sorts Chinese as the call goes on too (written without spaces)", async () => {
+    browser();
+    const said = "他说公司合并以后没有成长空间。团队一直在缩小，所以想换工作。";
+    const { sortAsked } = server([said, ""], false);
+    renderWithClient(<Screen />);
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    await screen.findByRole("button", { name: "End" });
+    await act(async () => { await vi.advanceTimersByTimeAsync(PART_MS); });
+    await waitFor(() => { expect(sortAsked).toHaveBeenCalledTimes(1); }, { timeout: 8000 });
+    expect(screen.getByRole("button", { name: "End" })).toBeTruthy(); // while the call goes on
+    expect(sentBody(sortAsked, 0)).toMatchObject({ text: said, kind: "call" });
+  }, 20000);
 });

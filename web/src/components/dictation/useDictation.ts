@@ -211,6 +211,7 @@ export function useDictation(onText: (text: string) => void, onPiece?: (text: st
       busy: () => r.reading > 0, // the last piece not read yet: the next one grows
       onStart: () => { r.sent += 1; },
       onPiece: (blob, index) => { if (!gone.current) void send(r, blob, index, lang); },
+      onEnded: () => { if (run.current === r) stop(); }, // the microphone taken away: what was said is written in
     });
     live.current = { stream, audio, recording };
     setState("recording");

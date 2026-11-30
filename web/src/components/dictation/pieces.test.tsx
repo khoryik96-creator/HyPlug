@@ -112,4 +112,61 @@ describe("speech in short pieces", () => {
     expect(dictated).toHaveBeenCalledWith("RFL: growth. notice is one month expecting fifteen percent", { from: 13, to: 58 });
     expect(made).toBe(2);
   });
+
+  it("finishes when the sound ends by itself (the microphone taken away), and makes no more pieces", async () => {
+    const pieces: number[] = [];
+    const ended = vi.fn();
+    recordPieces({} as MediaStream, { level: null, onPiece: (_b, i) => pieces.push(i), onEnded: ended });
+    act(() => { recorders[0]?.stop(); }); // stopped by the browser, not here
+    await act(async () => { await vi.advanceTimersByTimeAsync(PIECE_MAX_MS * 2); });
+    expect(pieces).toEqual([0]); // its words still go
+    expect(ended).toHaveBeenCalledTimes(1);
+    expect(recorders).toHaveLength(1); // no recorder started on the ended sound
+  });
+
+  it("writes in what was said and stops recording when the microphone is taken away", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ id: "dic_1", status: "reading" }), { status: 202 }));
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ id: "dic_1", status: "done", text: "notice is one month" }));
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop: vi.fn() }] }) } });
+    const dictated = vi.fn();
+    function Notes() {
+      const [v, setV] = useState("");
+      return <DictationTextarea aria-label="Notes" value={v} onValue={setV} dictate what="the notes" onDictated={dictated} />;
+    }
+    renderWithClient(<Notes />);
+    fireEvent.click(screen.getByRole("button", { name: "Speak the notes" }));
+    await screen.findByRole("button", { name: "Stop and write it in the notes" });
+    act(() => { recorders[0]?.stop(); }); // the browser took the microphone away
+    await waitFor(() => { expect(dictated).toHaveBeenCalledWith("notice is one month", { from: 0, to: 19 }); }, { timeout: 4000 });
+    expect(await screen.findByRole("button", { name: "Speak the notes" })).toBeTruthy(); // not stuck recording
+    expect(recorders).toHaveLength(1);
+  });
+
+  it("keeps writing after the words said when text is typed before them meanwhile", async () => {
+    const said: Record<string, string> = { dic_1: "notice is one month", dic_2: "salary is negotiable" };
+    let made = 0;
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => {
+      made += 1;
+      return Promise.resolve(new Response(JSON.stringify({ id: `dic_${String(made)}`, status: "reading" }), { status: 202 }));
+    });
+    vi.spyOn(api, "GET").mockImplementation(((_p: string, init: { params: { path: { dictationId: string } } }) =>
+      Promise.resolve(ok({ id: init.params.path.dictationId, status: "done", text: said[init.params.path.dictationId] }))) as never);
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop: vi.fn() }] }) } });
+    const dictated = vi.fn();
+    function Notes() {
+      const [v, setV] = useState("");
+      return <DictationTextarea aria-label="Notes" value={v} onValue={setV} dictate what="the notes" onDictated={dictated} />;
+    }
+    renderWithClient(<Notes />);
+    const box = () => screen.getByLabelText<HTMLTextAreaElement>("Notes");
+    fireEvent.click(screen.getByRole("button", { name: "Speak the notes" }));
+    await screen.findByRole("button", { name: "Stop and write it in the notes" });
+    await act(async () => { await vi.advanceTimersByTimeAsync(PIECE_MAX_MS + 200); });
+    await waitFor(() => { expect(box().value).toBe("notice is one month"); }, { timeout: 4000 });
+    fireEvent.change(box(), { target: { value: "RFL: growth. notice is one month" } }); // typed before the words
+    fireEvent.click(screen.getByRole("button", { name: "Stop and write it in the notes" }));
+    await waitFor(() => { expect(dictated).toHaveBeenCalledTimes(1); }, { timeout: 4000 });
+    expect(box().value).toBe("RFL: growth. notice is one month salary is negotiable");
+    expect(dictated).toHaveBeenCalledWith("RFL: growth. notice is one month salary is negotiable", { from: 13, to: 53 }); // only the words said
+  });
 });

@@ -40,6 +40,10 @@ export function loudness(audio: AudioContext | null, stream: MediaStream): (() =
   }
 }
 
+// The sound can end by itself (the microphone taken away, or unplugged): the
+// recorder stops on its own, its piece is handed over, and onEnded says no
+// more will come (the recording is finished as if stopped).
+
 export type Recording = {
   /** Ends the last piece (handed over a moment later) and stops cutting. */
   stop: () => void;
@@ -48,9 +52,10 @@ export type Recording = {
 /**
  * Records stream in pieces: onStart(index) as each begins, onPiece(blob,
  * index) when it ends (pieces end in order). level, when the sound can be
- * heard, lets a piece end at a pause.
+ * heard, lets a piece end at a pause. onEnded: the sound ended by itself
+ * (told a moment later, never during this call).
  */
-export function recordPieces(stream: MediaStream, { type, bitsPerSecond, level, busy, onStart, onPiece }: {
+export function recordPieces(stream: MediaStream, { type, bitsPerSecond, level, busy, onStart, onPiece, onEnded }: {
   type?: string;
   bitsPerSecond?: number;
   level: (() => number) | null;
@@ -58,6 +63,7 @@ export function recordPieces(stream: MediaStream, { type, bitsPerSecond, level, 
   busy?: () => boolean;
   onStart?: (index: number) => void;
   onPiece: (blob: Blob, index: number) => void;
+  onEnded?: () => void;
 }): Recording {
   let next = 0;
   let current: MediaRecorder | null = null;
@@ -65,19 +71,39 @@ export function recordPieces(stream: MediaStream, { type, bitsPerSecond, level, 
   let quietSince = 0;
   let stopped = false;
 
+  // No more pieces: the sound ended by itself, or a recorder could not start on it.
+  const ended = () => {
+    if (stopped) return;
+    stopped = true;
+    clearInterval(look);
+    current = null;
+    queueMicrotask(() => { onEnded?.(); });
+  };
+
   const begin = () => {
-    const r = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), ...(bitsPerSecond ? { audioBitsPerSecond: bitsPerSecond } : {}) });
     const index = next;
-    next += 1;
     const chunks: Blob[] = [];
-    r.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
-    r.onstop = () => { onPiece(new Blob(chunks, { type: r.mimeType || type || "audio/webm" }), index); };
+    let r: MediaRecorder;
+    try {
+      r = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), ...(bitsPerSecond ? { audioBitsPerSecond: bitsPerSecond } : {}) });
+      r.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+      r.onstop = () => {
+        onPiece(new Blob(chunks, { type: r.mimeType || type || "audio/webm" }), index);
+        if (current === r) ended(); // stopped by itself, not cut or stopped here
+      };
+      r.start();
+    } catch {
+      const last = current;
+      ended(); // the sound is gone: the piece before (if any) ends as usual
+      if (last && last.state !== "inactive") last.stop();
+      return;
+    }
+    next += 1;
+    onStart?.(index);
     const before = current;
     current = r;
     startedAt = Date.now();
     quietSince = 0;
-    onStart?.(index);
-    r.start();
     if (before && before.state !== "inactive") before.stop();
   };
 
@@ -97,8 +123,9 @@ export function recordPieces(stream: MediaStream, { type, bitsPerSecond, level, 
       if (stopped) return;
       stopped = true;
       clearInterval(look);
-      if (current && current.state !== "inactive") current.stop();
-      current = null;
+      const last = current;
+      current = null; // its piece ends as usual, not as an end by itself
+      if (last && last.state !== "inactive") last.stop();
     },
   };
 }
