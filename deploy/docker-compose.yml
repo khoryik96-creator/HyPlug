@@ -68,6 +68,9 @@ services:
     # PostgreSQL 16 with pgvector (search by meaning compares vectors in the database).
     image: pgvector/pgvector:pg16
     restart: unless-stopped
+    # The most memory it may use (see HP_MEM_* in .env.example): a runaway
+    # container is restarted alone instead of starving the server.
+    mem_limit: ${HP_MEM_POSTGRES:-4g}
     environment:
       POSTGRES_PASSWORD: ${HP_DB_ADMIN_PASSWORD:-postgres}
       POSTGRES_DB: hiringplug
@@ -85,6 +88,7 @@ services:
   bootstrap:
     build: { context: .., dockerfile: deploy/backend.Dockerfile }
     command: ["/app/hp", "bootstrap"]
+    mem_limit: ${HP_MEM_BOOTSTRAP:-1g}
     environment: *backend-env
     depends_on:
       postgres: { condition: service_healthy }
@@ -93,6 +97,7 @@ services:
     build: { context: .., dockerfile: deploy/backend.Dockerfile }
     command: ["/app/api"]
     restart: unless-stopped
+    mem_limit: ${HP_MEM_API:-2g}
     environment:
       <<: *backend-env
       HP_BACKUP_DIR: /backups # Settings > Backups: list, download, delete
@@ -105,6 +110,7 @@ services:
     build: { context: .., dockerfile: deploy/backend.Dockerfile }
     command: ["/app/worker"]
     restart: unless-stopped
+    mem_limit: ${HP_MEM_WORKER:-2g}
     environment: *backend-env
     volumes: [files:/data/files]
     depends_on:
@@ -117,6 +123,9 @@ services:
       # Dictation's speech model, built into the image (turbo: about 2 GB of memory while in use).
       args: { HP_AI_DICTATION_MODEL: "${HP_AI_DICTATION_MODEL:-turbo}" }
     restart: unless-stopped
+    # The speech model (two readers, full precision on some processors), the
+    # meaning model, LibreOffice and CV Studio's renderer: about 3.5 GB in use.
+    mem_limit: ${HP_MEM_AI_WORKER:-10g}
     environment:
       HP_AI_DICTATION_IDLE_MINUTES: ${HP_AI_DICTATION_IDLE_MINUTES:-10}
       # Recordings read at the same time (people speaking at once): 0.5 GB each.
@@ -148,6 +157,7 @@ services:
   backup:
     build: { context: .., dockerfile: deploy/backup.Dockerfile }
     restart: unless-stopped
+    mem_limit: ${HP_MEM_BACKUP:-2g}
     environment:
       <<: *backend-env
       HP_BACKUP_DIR: /backups
@@ -176,11 +186,13 @@ services:
   mailpit:
     image: axllent/mailpit:v1.21
     restart: unless-stopped
+    mem_limit: 256m
     ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
 
   web:
     build: { context: .., dockerfile: deploy/web.Dockerfile }
     restart: unless-stopped
+    mem_limit: ${HP_MEM_WEB:-256m}
     ports: ["3000:80"]
     depends_on: [api]
 

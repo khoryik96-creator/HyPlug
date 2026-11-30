@@ -20,6 +20,7 @@ services:
   caddy:
     image: caddy:2.8.4-alpine
     restart: unless-stopped
+    mem_limit: ${HP_MEM_CADDY:-512m}
     ports: ["80:80", "443:443", "443:443/udp"]
     environment:
       HP_DOMAIN: ${HP_DOMAIN:?set HP_DOMAIN in deploy/.env, e.g. app.youragency.com}
