@@ -73,8 +73,9 @@ func capsSaid(said string) []saidCap {
 		if part(5) != "" {
 			n = end
 		}
-		if !(money || part(2) != "" || part(7) != "" || part(4) != "" || part(6) != "" || part(8) != "" || part(9) != "" ||
-			strings.HasPrefix(word, "budget") || strings.HasPrefix(word, "cap")) {
+		saysMoney := money || part(2) != "" || part(7) != "" || part(4) != "" || part(6) != "" || part(8) != "" || part(9) != "" ||
+			strings.HasPrefix(word, "budget") || strings.HasPrefix(word, "cap")
+		if !saysMoney {
 			continue // a count, not money: "max 1500 headcount"
 		}
 		if part(8) != "" {
