@@ -242,6 +242,9 @@ input[type="file"]::file-selector-button:hover { background: var(--soft); }
 .calendar-docked > .topbar { box-sizing:border-box; }
 .calendar-docked .shell-content { display:grid; grid-template-columns:minmax(0,1fr) clamp(320px,29vw,420px); align-items:start; }
 .shell-page { min-width:0; }
+/* A page kept behind the one shown (its call still recorded or sorted) is hidden, its work going on. */
+.page-slot { display: contents; }
+.page-slot[hidden] { display: none; }
 .calendar-dock { position:sticky; top:var(--calendar-dock-top); height:calc(100dvh - var(--calendar-dock-top)); overflow:auto; z-index:9; background:var(--surface); border-left:1px solid var(--line); }
 .calendar-dock-head { position:sticky; top:0; z-index:5; display:flex; justify-content:space-between; align-items:center; gap:.5rem; padding:.45rem .75rem; background:var(--soft); border-bottom:1px solid var(--line); }
 .calendar-dock-head h2 { margin:0; font-size:1rem; }
@@ -1656,7 +1659,10 @@ button.whatsapp-send:hover:not(:disabled) { background: #0e7a40; }
 .open-tab-dot.new { background: var(--kind); animation: tab-new 1.6s ease-in-out 3; }
 .open-tab-more > summary.unseen { box-shadow: 0 0 0 2px var(--kind); }
 @keyframes tab-new { 50% { transform: scale(1.6); opacity: .55; } }
-@media (prefers-reduced-motion: reduce) { .open-tab-dot.new { animation: none; } }
+/* Its page kept behind the one shown, a call still recorded or sorted there: a red dot that pulses. */
+.open-tab.live { box-shadow: 0 0 0 2px #c0392b; }
+.open-tab-dot.live { background: #c0392b; animation: tab-new 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .open-tab-dot.new, .open-tab-dot.live { animation: none; } }
 .open-tab-close { flex: 0 0 auto; width: 22px; height: 22px; min-height: 0; padding: 0; border: 0; border-radius: 6px; background: none; box-shadow: none;
   color: var(--muted, #6b6680); font-size: 1rem; line-height: 1; cursor: pointer; }
 .open-tab-close:hover, .open-tab-close:focus-visible { background: #fee2e2; color: #b91c1c; }

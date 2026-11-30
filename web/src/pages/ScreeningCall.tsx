@@ -8,6 +8,7 @@ import { ErrorMessage } from "../components/ErrorMessage";
 import { ScreeningCalls } from "../components/ScreeningCalls";
 import { ScreeningForm } from "../components/ScreeningForm";
 import { candidateShowsSalary } from "../api/salaryShown";
+import { useTabName } from "../components/openRecords";
 
 /** A screening call: the CV on one side, the call's notes and questions on the other, with the AI assistant. */
 export function ScreeningCall({ candidateId, permissions }: { candidateId: string; permissions: Permission[] }) {
@@ -17,6 +18,7 @@ export function ScreeningCall({ candidateId, permissions }: { candidateId: strin
     refetchOnWindowFocus: (q) => !candidateShowsSalary(q.state.data),
   });
   const { docs, list, selected, setPicked, doc } = useCandidateCv(candidateId, permissions.includes("documents:read"));
+  useTabName(`#/candidates/${candidateId}`, candidate.data?.fullName); // opened here first, its tab is named too
 
   const c = candidate.data;
   if (!c) return candidate.error ? <ErrorMessage error={candidate.error} /> : <p className="muted">Loading…</p>;

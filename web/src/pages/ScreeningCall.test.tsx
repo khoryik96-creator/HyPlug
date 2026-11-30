@@ -5,6 +5,7 @@ import { candidateKey } from "../api/keys";
 import { api, type Candidate, type Document, type Permission } from "../api/client";
 import { latestCv } from "../components/CvPane";
 import { failure, ok, RECRUITER, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
+import { openTab, resetTabs, useOpenTabs } from "../components/openRecords";
 import { ScreeningCall } from "./ScreeningCall";
 
 afterEach(() => {
@@ -177,4 +178,14 @@ it("saves the freshly applied salary when save is clicked immediately", async ()
   fireEvent.click(screen.getByRole("button",{name:"Save the call"}));
   await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
   expect(sentBody(post,1)).toMatchObject({compensation:{currentSalary:{amount:"9400"},expectedSalary:{min:"10340"}}});
+});
+
+it("names the candidate's tab when the call is opened first (the tab shows who, even with the call kept behind another page)", async () => {
+  resetTabs();
+  const c = testCandidate({ fullName: "Aina Lee" });
+  openTab(`#/candidates/${c.id}`, "candidate");
+  reads(c);
+  function Tabs() { return <output data-testid="tabs">{useOpenTabs().map((t) => t.label).join(",")}</output>; }
+  renderWithClient(<><Tabs /><ScreeningCall candidateId={c.id} permissions={CALLER} /></>);
+  await waitFor(() => { expect(screen.getByTestId("tabs").textContent).toBe("Aina Lee"); });
 });

@@ -1859,8 +1859,15 @@ sourcers, hiring managers): speak instead of typing.
   *Keep the full call* is unticked; only roles that see both
   sensitive notes and salaries can keep or open one (the database enforces
   it), and it is never sent to the AI again. Save waits until the call has
-  ended and been sorted; leaving the page, or going to another page of
-  HyPlug, during a call asks first. If the last minutes are slow to come in
+  ended and been sorted; the red bar says what it waits on and for how long
+  (*Reading the call… 0:12*, then *Sorting into the boxes… 0:05*). Going to
+  another page of HyPlug (another mini tab) while a call is recorded, read
+  or sorted, or before a recorded call is saved, keeps its page behind
+  (1.70.0): the call goes on, the record's tab is marked red, and turns
+  green once it is done (*Finished: open it to check and save*); the tab
+  goes back to the page as you left it. Closing that tab asks first, and so
+  does closing the browser tab during a call. The same holds for words being
+  read or tidied (the 🎤 anywhere on a record's page). If the last minutes are slow to come in
   (the speech reader busy or down), **Stop waiting** appears after 30
   seconds and sorts what is in. Merging a duplicate candidate moves its
   kept calls too, whoever merges. No sound shared (a Mac desktop app's cannot be; Firefox never

@@ -15,6 +15,18 @@ export type KeptCall = { text: string; seconds: number; keep: boolean };
 export const clock = (s: number) => `${String(Math.floor(s / 60))}:${String(s % 60).padStart(2, "0")}`;
 export const minutesOf = (seconds: number) => Math.max(1, Math.round(seconds / 60));
 
+/** Seconds since on became true (0 while off): how long a step is taking, said beside it. */
+export function useElapsed(on: boolean): number {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (!on) return undefined;
+    const started = Date.now();
+    const tick = setInterval(() => { setSeconds(Math.floor((Date.now() - started) / 1000)); }, 1000);
+    return () => { clearInterval(tick); setSeconds(0); };
+  }, [on]);
+  return seconds;
+}
+
 /** Record call, and (i) for how to share the call's sound (both sides are recorded). */
 export function RecordCallButton({ onStart, starting }: { onStart: () => void; starting: boolean }) {
   const [how, setHow] = useState(false);
@@ -43,6 +55,7 @@ export function RecordingBar({ state, seconds, waiting, lost, onEnd, onStopWaiti
   state: CallRecordingState; seconds: number; waiting: number; lost: number; onEnd: () => void; onStopWaiting: () => void;
 }) {
   const finishing = state === "finishing";
+  const reading = useElapsed(finishing); // the last minutes being read on the server
   const [slow, setSlow] = useState(false); // the last minutes are taking long: offer to stop waiting
   useEffect(() => {
     if (!finishing) return undefined;
@@ -53,7 +66,7 @@ export function RecordingBar({ state, seconds, waiting, lost, onEnd, onStopWaiti
     <div className="recording-bar" role="status">
       <span className="recording-dot" aria-hidden="true" />
       <span className="recording-what">
-        <strong>{finishing ? "Finishing…" : `Recording · ${clock(seconds)}`}</strong>
+        <strong>{finishing ? `Reading the call… ${clock(reading)}` : `Recording · ${clock(seconds)}`}</strong>
         {(lost > 0 || (waiting > 1 && !finishing)) && (
           <span className="small">
             {[waiting > 1 && !finishing && `${String(waiting)} min waiting`,

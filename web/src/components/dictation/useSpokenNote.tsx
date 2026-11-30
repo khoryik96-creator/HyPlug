@@ -8,6 +8,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { api, ApiError, unwrap } from "../../api/client";
 import { CheckIcon } from "../ActionIcons";
 import { AI_WAIT_MS } from "../aiEmail/AiEmailHelp";
+import { useHoldPage } from "../keptPages";
 
 const ASK_EVERY_MS = 1000;
 /** How long to wait for the notes: a long text (a recorded call) takes the AI minutes, as long as a call's notes. */
@@ -122,5 +123,6 @@ export function useSpokenNote(value: string, onValue: (v: string) => void): {
     <p className="warning small" role="alert">{shown.why} <button type="button" className="link" onClick={() => { setStep(null); }}>OK</button></p>
   );
   const reset = () => { if (!run.current) setStep(null); };
+  useHoldPage(step?.kind === "tidying" ? "The note is being written" : null); // going elsewhere keeps the page meanwhile
   return { tidy, reset, bar, tidying: step?.kind === "tidying" };
 }

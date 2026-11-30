@@ -16,6 +16,7 @@ import { RecordCallButton, RecordingBar } from "./dictation/RecordCall";
 import { canRecordCall, useCallRecording } from "./dictation/useCallRecording";
 import { useSpokenNote } from "./dictation/useSpokenNote";
 import { CALL_TEXT_LIMIT, NOTHING_HEARD } from "./dictation/CallTranscript";
+import { useHoldPage } from "./keptPages";
 
 type Subject = Schemas["NoteSubjectType"];
 
@@ -183,6 +184,8 @@ function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { subjectT
   useEffect(() => { latest.current = body; });
   const callFrom = useRef(0); // where a recorded call's words begin in the note
   const [callSays, setCallSays] = useState<string | null>(null);
+  const [recorded, setRecorded] = useState(false); // a call recorded into the note, not saved yet
+  useHoldPage(recorded && body.trim() ? "A recorded call is not saved yet" : null); // going elsewhere keeps the page, the call in it
   const rec = useCallRecording((text) => {
     const next = latest.current.trim() ? `${latest.current.trim()} ${text}` : text;
     latest.current = next;
@@ -201,6 +204,7 @@ function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { subjectT
     onSuccess: () => {
       setBody("");
       setSensitive(false);
+      setRecorded(false);
       spoken.reset();
       void queryClient.invalidateQueries({ queryKey: notesKey(subjectType, subjectId) });
     },
@@ -236,7 +240,7 @@ function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { subjectT
           </label>
         )}
         {canSpeak && kind === "call" && !busy && canRecordCall() && (
-          <RecordCallButton starting={rec.state === "starting"} onStart={() => { callFrom.current = latest.current.trim().length; setCallSays(null); void rec.start(); }} />
+          <RecordCallButton starting={rec.state === "starting"} onStart={() => { callFrom.current = latest.current.trim().length; setCallSays(null); setRecorded(true); void rec.start(); }} />
         )}
       </div>
       {Object.keys(errors).length === 0 && <div className="full"><ErrorMessage error={save.error} /></div>}

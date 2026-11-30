@@ -19,6 +19,7 @@ import { SaveError } from "./SaveError";
 import { SourcePicker } from "./SourcePicker";
 import { NoticeField, WorkAuthFields } from "./ProfileFields";
 import { useFieldSettings } from "./useFieldSettings";
+import { useHoldPage } from "./keptPages";
 
 /** Today's date where the recruiter is (YYYY-MM-DD). */
 const localToday = () => {
@@ -91,6 +92,7 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
   // A whole call is a sensitive note with the salary talk in it.
   const canKeep = canNote && permissions.includes("notes.sensitive:read") && permissions.includes("candidates.compensation:read");
   const [busy, setBusy] = useState<string | null>(null); // why there is nothing to save yet (a call recorded or sorted)
+  useHoldPage(call ? "A recorded call is not saved yet" : null); // going elsewhere keeps the page, the call in it
   const startFrom = (c: Candidate) => {
     const next = baseOf(c);
     setBase(next);

@@ -8,6 +8,7 @@ import { assistantAnswersKey, assistantKey, candidateApplicationsKey } from "../
 import { ASSISTANT_KIND, formatWhen } from "../labels";
 import { AdText } from "./AdText";
 import { ErrorMessage } from "./ErrorMessage";
+import { usePageHidden } from "./keptPages";
 import { type DockState, useDock } from "./useDock";
 
 type SubjectType = Schemas["AssistantSubjectType"];
@@ -35,7 +36,8 @@ export function Assistant({ subjectType, subjectId, permissions }: { subjectType
   const [chosen, setChosen] = useState(own.id);
   const subject = subjects.find((s) => s.id === chosen) ?? own;
 
-  const dock = useDock("assistant");
+  const hidden = usePageHidden(); // its page kept behind another: no dock over that one
+  const dock = useDock("assistant", hidden);
   if (!allowed) return null;
   const s = status.data;
   const body = (
@@ -61,15 +63,15 @@ export function Assistant({ subjectType, subjectId, permissions }: { subjectType
       )}
     </>
   );
-  return <Docked state={dock.state} onState={dock.setState} width={dock.width} onWidth={dock.setWidth}>{body}</Docked>;
+  return <Docked state={dock.state} onState={dock.setState} width={dock.width} onWidth={dock.setWidth} hidden={hidden}>{body}</Docked>;
 }
 
 /**
  * The assistant in the page, docked to the right of the screen (the page
  * makes room; drag its edge to resize), or tucked away as a tab.
  */
-function Docked({ state, onState, width, onWidth, children }: {
-  state: DockState; onState: (s: DockState) => void; width: number; onWidth: (w: number) => void; children: ReactNode;
+function Docked({ state, onState, width, onWidth, hidden, children }: {
+  state: DockState; onState: (s: DockState) => void; width: number; onWidth: (w: number) => void; hidden: boolean; children: ReactNode;
 }) {
   const head = (
     <header className="assistant-head">
@@ -95,6 +97,7 @@ function Docked({ state, onState, width, onWidth, children }: {
       <button type="button" className="link" onClick={() => { onState("inline"); }}>Show it here</button>
     </p>
   );
+  if (hidden) return note; // kept behind another page: nothing over it
   if (state === "min") {
     return (
       <>

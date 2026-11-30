@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { uploadDictation } from "../../api/files";
 import { guardLeaving } from "../../leaveGuard";
+import { useHoldPage, usePageKept } from "../keptPages";
 import { MIC_BLOCKED, micProblem, whenMicAllowed } from "./micProblem";
 import { readText, recorderType, savedLanguage } from "./useDictation";
 
@@ -218,16 +219,20 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
 
   useEffect(() => (error === MIC_BLOCKED ? whenMicAllowed(() => { setError(null); }) : undefined), [error]);
 
-  // Leaving the page (or another page of HyPlug) would lose the call, until
-  // its last minute is written in: asked first.
+  // Going to another page of HyPlug keeps this one, hidden, the call going
+  // on; leaving HyPlug (closing the browser tab) would lose the call, until
+  // its last minute is written in: asked first. Outside HyPlug's pages
+  // (nothing keeps it), leaving is asked too.
   const busy = state === "recording" || state === "finishing";
+  const kept = usePageKept();
+  useHoldPage(state === "recording" ? "A call is being recorded" : state === "finishing" ? "The call is being read" : null);
   useEffect(() => {
     if (!busy) return undefined;
     const ask = (e: BeforeUnloadEvent) => { e.preventDefault(); };
     window.addEventListener("beforeunload", ask);
-    const unguard = guardLeaving(() => window.confirm("A call is being recorded here. Leave and lose it?"));
+    const unguard = kept ? () => {} : guardLeaving(() => window.confirm("A call is being recorded here. Leave and lose it?"));
     return () => { window.removeEventListener("beforeunload", ask); unguard(); };
-  }, [busy]);
+  }, [busy, kept]);
 
   useEffect(() => {
     gone.current = false; // mounted (again: React's development mode mounts twice)

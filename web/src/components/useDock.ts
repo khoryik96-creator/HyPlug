@@ -16,7 +16,8 @@ function write(key: string, value: string) {
   try { window.localStorage.setItem(key, value); } catch { /* only a convenience */ }
 }
 
-export function useDock(name: string) {
+/** hidden: its page is kept behind the one shown, so the page shown keeps all its room. */
+export function useDock(name: string, hidden = false) {
   const stateKey = `hiringplug.dock.${name}`;
   const widthKey = `hiringplug.dock.${name}.width`;
   const [state, setStateRaw] = useState<DockState>(() => {
@@ -30,10 +31,11 @@ export function useDock(name: string) {
   // The page makes room for the dock (the topbar too), and gives it back when it goes.
   useEffect(() => {
     const body = document.body;
+    if (hidden) return undefined;
     body.classList.toggle("dock-right", state === "right");
     body.style.setProperty("--dock-w", `${String(width)}px`);
     return () => { body.classList.remove("dock-right"); };
-  }, [state, width]);
+  }, [state, width, hidden]);
 
   return { state, setState, width, setWidth };
 }

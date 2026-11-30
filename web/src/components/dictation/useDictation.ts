@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../../api/client";
 import { uploadDictation } from "../../api/files";
+import { useHoldPage } from "../keptPages";
 import { MIC_BLOCKED, micProblem, whenMicAllowed } from "./micProblem";
 
 export type DictationLanguage = Schemas["DictationLanguage"];
@@ -62,6 +63,8 @@ export async function readText(id: string, cancelled: () => boolean, giveUpMs = 
 
 export function useDictation(onText: (text: string) => void) {
   const [state, setState] = useState<DictationState>("idle");
+  // Going elsewhere keeps the page while the words are recorded or read (kept until looked at).
+  useHoldPage(state === "recording" ? "Your words are being recorded" : state === "reading" ? "Your words are being read" : null);
   const [error, setError] = useState<string | null>(null);
   const [seconds, setSeconds] = useState(0);
   const [language, setLanguage] = useState<DictationLanguage>(savedLanguage);

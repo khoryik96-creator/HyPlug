@@ -10,10 +10,13 @@
 // tab here, behind the page you are on, never as a browser tab; middle-click
 // on a tab here goes to it (dragging a link or a tab out of the window still
 // makes a browser tab). The strip stays at the
-// top as the page scrolls.
+// top as the page scrolls. A record's page kept behind the one shown (a call
+// still recorded or sorted there) is marked red on its tab, which goes back
+// to it; closing that tab asks first.
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 
 import { useNotifications } from "./Notifications";
+import { dropPages, useKeptPages } from "./keptPages";
 import { closeTabs, markTabDone, nameTab, openTab, recordOf, seenTab, type TabKind, useOpenTabs } from "./openRecords";
 import { useCan } from "./useCan";
 
@@ -32,7 +35,10 @@ function goTo(href: string) { window.location.hash = href; }
 
 export function OpenTabs({ hash }: { hash: string }) {
   const tabs = useOpenTabs();
+  const kept = useKeptPages();
   const here = recordOf(hash);
+  /** The page kept on a record (the latest), if any. */
+  const keptOn = (href: string) => kept.filter((k) => recordOf(k.key)?.href === href).at(-1);
   const [selected, setSelected] = useState<string[]>([]);
   const [anchor, setAnchor] = useState<string | null>(null);
   const [find, setFind] = useState("");
@@ -104,7 +110,11 @@ export function OpenTabs({ hash }: { hash: string }) {
 
   const close = (hrefs: string[]) => {
     const leaving = !!here && hrefs.includes(here.href);
-    if (leaving && typed.current && !window.confirm("Close this page? What you typed on it is not saved.")) return;
+    const working = kept.filter((k) => hrefs.includes(recordOf(k.key)?.href ?? ""));
+    if (working.length > 0) {
+      if (!window.confirm(`${working.map((k) => k.why).join(". ")}. Close and lose it?`)) return;
+      dropPages(working.map((k) => k.key));
+    } else if (leaving && typed.current && !window.confirm("Close this page? What you typed on it is not saved.")) return;
     closeTabs(hrefs);
     setSelected((s) => s.filter((h) => !hrefs.includes(h)));
     if (!here || !leaving) return;
@@ -136,14 +146,18 @@ export function OpenTabs({ hash }: { hash: string }) {
     const current = here?.href === t.href;
     const name = t.label || `${KIND[t.kind].word}…`;
     const isPicked = picked.includes(t.href);
-    const done = t.done && !current;
+    const work = keptOn(t.href); // goes back to the page kept, as it was left
+    const away = work && work.key !== hash ? work : undefined; // kept behind the page shown
+    const live = away && !away.done ? away : undefined; // its work going on: red
+    const done = (t.done && !current) || !!away?.done; // finished unseen: green
     const unseen = t.unseen && !current && !done;
     return (
-      <span key={t.href} className={`open-tab${current ? " current" : ""}${isPicked ? " picked" : ""}${done ? " done" : ""}${unseen ? " unseen" : ""}`}>
-        <a href={t.href} aria-current={current ? "page" : undefined}
+      <span key={t.href} className={`open-tab${current ? " current" : ""}${isPicked ? " picked" : ""}${done ? " done" : ""}${unseen ? " unseen" : ""}${live ? " live" : ""}`}>
+        <a href={work?.key ?? t.href} aria-current={current ? "page" : undefined}
           onClick={(e) => { click(e, t.href); if (inMenu && !e.defaultPrevented) e.currentTarget.closest("details")?.removeAttribute("open"); }}
-          title={done ? `${name}: finished (a CV is formatted)` : unseen ? `${name}: not opened yet` : `${KIND[t.kind].word}: ${name}`}>
-          {done && <span className="open-tab-dot" aria-label="finished" />}
+          title={away ? `${name}: ${away.why.charAt(0).toLowerCase()}${away.why.slice(1)}` : done ? `${name}: finished (a CV is formatted)` : unseen ? `${name}: not opened yet` : `${KIND[t.kind].word}: ${name}`}>
+          {live && <span className="open-tab-dot live" aria-label={live.why} />}
+          {done && <span className="open-tab-dot" aria-label={away?.done ? away.why : "finished"} />}
           {unseen && <span className="open-tab-dot new" aria-label="not opened yet" />}
           <span className="open-tab-name">{name}</span>
           {isPicked && <span className="visually-hidden"> (selected)</span>}

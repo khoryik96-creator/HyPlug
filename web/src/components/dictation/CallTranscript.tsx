@@ -13,8 +13,9 @@ import { useEffect, useId, useRef, useState } from "react";
 import { api, type Schemas, unwrap } from "../../api/client";
 import { CheckIcon, SparkIcon } from "../ActionIcons";
 import { DictationTextarea } from "./Dictate";
-import { type KeptCall, minutesOf, RecordCallButton, RecordingBar } from "./RecordCall";
+import { clock, type KeptCall, minutesOf, RecordCallButton, RecordingBar, useElapsed } from "./RecordCall";
 import { canRecordCall, useCallRecording } from "./useCallRecording";
+import { useHoldPage } from "../keptPages";
 
 /** A recorded call stops by itself this close to the 100,000 characters a whole call is kept in. */
 export const CALL_TEXT_LIMIT = 95000;
@@ -123,8 +124,10 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
     void sortCall(whole, seconds);
   });
   const recording = rec.state === "recording" || rec.state === "finishing";
+  const sortingFor = useElapsed(sorting);
   const offerRecording = onCall && !call && !recording && canRecordCall();
   const busy = recording ? "End the call first." : sorting ? "Sorting… save when done." : null;
+  useHoldPage(sorting ? "The call is being sorted" : null); // going elsewhere keeps the page, the sort going on
   useEffect(() => { onBusy?.(busy); }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps -- told on change only
 
   return (
@@ -146,7 +149,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
         <div className="row call-transcript-bar">
           {offerRecording && <RecordCallButton starting={rec.state === "starting"} onStart={() => { void rec.start(); }} />}
           {sorting
-            ? <span className="muted small" role="status"><span className="spinner" aria-hidden="true" /> Sorting…</span>
+            ? <span className="muted small" role="status"><span className="spinner" aria-hidden="true" /> Sorting into the boxes… {clock(sortingFor)}</span>
             : (
               <>
                 {call && callFailed && (

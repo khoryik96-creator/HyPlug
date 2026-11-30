@@ -194,7 +194,7 @@ describe("recording a call, both sides", () => {
     await screen.findByRole("button", { name: "End" });
     await act(async () => { await vi.advanceTimersByTimeAsync(PART_MS); });
     fireEvent.click(screen.getByRole("button", { name: "End" }));
-    await screen.findByText("Finishing…");
+    await screen.findByText(/Reading the call…/);
     expect(screen.queryByRole("button", { name: "Stop waiting" })).toBeNull(); // not at once: a minute takes a while
     await act(async () => { await vi.advanceTimersByTimeAsync(STOP_WAITING_AFTER_MS); });
     fireEvent.click(await screen.findByRole("button", { name: "Stop waiting" }));
@@ -236,7 +236,7 @@ describe("recording a call, both sides", () => {
     expect(recorders).toHaveLength(2);
     expect(recorders[1]?.state).toBe("recording"); // the next minute started before the first stopped
     fireEvent.click(screen.getByRole("button", { name: "End" }));
-    expect(await screen.findByText("Finishing…")).toBeTruthy();
+    expect(await screen.findByText(/Reading the call…/)).toBeTruthy();
     for (const t of shared) expect(t.stop).toHaveBeenCalled();
 
     await waitFor(() => { expect(sorted).toHaveBeenCalled(); }, { timeout: 8000 });

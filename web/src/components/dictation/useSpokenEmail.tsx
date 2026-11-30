@@ -13,6 +13,7 @@ import { assistantKey } from "../../api/keys";
 import { CheckIcon } from "../ActionIcons";
 import { maskNumbers, maskText, type Held, type Names, unmask, unmaskSubject } from "../aiEmail/mask";
 import { AI_WAIT_MS } from "../aiEmail/AiEmailHelp";
+import { useHoldPage } from "../keptPages";
 import { escapeHtml } from "../clientEmail/richText";
 import { DictateButton } from "./Dictate";
 import { hasSignature, hasSpoken, markSpoken, nothingWritten, putTidied, sentences, unmarkSpoken } from "./spokenEmail";
@@ -149,6 +150,7 @@ export function useSpokenEmail(o: SpokenEmailOptions): { mic: ReactNode; bar: Re
   // The tidied email is kept once it is changed, its words or its look (Undo would lose the change).
   const shown = step?.kind === "tidied" && sameHtml(o.html) !== sameHtml(step.tidied) ? null : step;
 
+  useHoldPage(step?.kind === "tidying" ? "The email is being written" : null); // going elsewhere keeps the page meanwhile
   const bar = !shown ? null : shown.kind === "tidying" ? (
     <p className="spoken-bar" role="status">
       <span className="spinner" aria-hidden="true" /> Tidying what you said…

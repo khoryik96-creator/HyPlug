@@ -14,6 +14,8 @@ import { careersRoute } from "./careersRoute";
 import { PageErrorBoundary } from "./components/PageErrorBoundary";
 import { OpenTabs } from "./components/OpenTabs";
 import { forgetTabs, setTabsOwner } from "./components/openRecords";
+import { forgetPages } from "./components/keptPages";
+import { PageSlots } from "./components/PageSlots";
 import { SessionKeeper } from "./components/SessionKeeper";
 import { SettingsLayout } from "./components/SettingsLayout";
 import { BookingPage, bookingRoute } from "./pages/BookingPage";
@@ -173,15 +175,12 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
           <AiNotice permissions={permissions} />
           <AiLimitNotice permissions={permissions} />
           <OpenTabs hash={hash} />
-          <PageErrorBoundary key={pageKey}>
-            <Suspense fallback={<p className="muted page-loading">Loading…</p>}>
-              {route.menu?.in === "settings" ? (
-                <SettingsLayout section={route.section} pages={settingsPages} permissions={permissions}>
-                  {route.render({ permissions, me: me.data, id })}
-                </SettingsLayout>
-              ) : route.render({ permissions, me: me.data, id })}
-            </Suspense>
-          </PageErrorBoundary>
+          <PageSlots shown={pageKey} render={(key) => {
+            const page = key === pageKey ? { route, id } : resolve(key, permissions), content = page.route.render({ permissions, me: me.data, id: page.id });
+            return page.route.menu?.in === "settings"
+              ? <SettingsLayout section={page.route.section} pages={settingsPages} permissions={permissions}>{content}</SettingsLayout>
+              : content;
+          }} />
         </div>
         {calendarModal && <div className="calendar-dock-backdrop" aria-hidden="true" />}
         {showCalendarDock && <CalendarDock userId={me.data.user.id} modal={calendarModal} onClose={closeCalendarDock} />}
@@ -281,6 +280,7 @@ export function App() {
     // Pending mutations retain their original client. Give the next sign-in
     // a separate client so late responses cannot populate its cache.
     queryClient.clear();
+    forgetPages(); // before the pages close: none is kept for the next sign-in
     setQueryClient(newSessionQueries());
     setSignedIn(signedIn);
   };

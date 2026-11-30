@@ -9,6 +9,8 @@ import { CallItems, type CallAnswers, callNote, useCallItems } from "../componen
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Field } from "../components/Field";
 import { candidateShowsSalary } from "../api/salaryShown";
+import { useHoldPage } from "../components/keptPages";
+import { useTabName } from "../components/openRecords";
 
 /** A reference check: the questions set in Settings > Reference check, saved as a note on the candidate. */
 export function ReferenceCheck({ candidateId, permissions }: { candidateId: string; permissions: Permission[] }) {
@@ -18,11 +20,13 @@ export function ReferenceCheck({ candidateId, permissions }: { candidateId: stri
     queryFn: async () => unwrap(await api.GET("/v1/candidates/{candidateId}", { params: { path: { candidateId } } })),
     refetchOnWindowFocus: (q) => !candidateShowsSalary(q.state.data),
   });
+  useTabName(`#/candidates/${candidateId}`, candidate.data?.fullName); // opened here first, its tab is named too
   const items = useCallItems("reference_check");
   const [answers, setAnswers] = useState<CallAnswers>({});
   const [other, setOther] = useState("");
   const [spoken, setSpoken] = useState(""); // the call as spoken, until sorted into the boxes
   const [call, setCall] = useState<KeptCall | null>(null); // a recorded call, once ended
+  useHoldPage(call ? "A recorded call is not saved yet" : null); // going elsewhere keeps the page, the call in it
   // A whole call is a sensitive note with the salary talk in it.
   const canKeep = permissions.includes("notes:create") && permissions.includes("notes.sensitive:read")
     && permissions.includes("candidates.compensation:read");
