@@ -275,9 +275,15 @@ func higherOfRange(part string) (string, string, bool) {
 	if hiMag == "" {
 		hiMag = loMag
 	}
+	if yearRE.MatchString(at(1)) && yearRE.MatchString(at(3)) && loMag == "" {
+		return "", "", false // a span of years, not pay
+	}
 	lo, hi = mul(lo, magnitude(loMag)), mul(hi, magnitude(hiMag))
 	if lo.Cmp(hi) > 0 {
 		lo, hi = hi, lo
+	}
+	if hi.Cmp(mul(lo, big.NewRat(2, 1))) > 0 {
+		return "", "", false // ends far apart ("9-10000"): which was meant is asked
 	}
 	said := grouped(lo) + "–" + grouped(hi)
 	return part[:loc[0]] + plain(hi) + part[loc[1]:], said, true
@@ -352,6 +358,7 @@ func percentWords(raw string) string {
 }
 
 var (
+	yearRE            = regexp.MustCompile(`^(?:19|20)\d\d$`)
 	bareDecimalRE     = regexp.MustCompile(`(^|[^0-9])\.(\d)`)
 	letterDigitRE     = regexp.MustCompile(`([A-Za-z])(\d)`)
 	indianWordFirstRE = regexp.MustCompile(`(?i)\b(lpa|lakhs?|lacs?|crores?|cr)\s+(\d+(?:\.\d+)?)`)

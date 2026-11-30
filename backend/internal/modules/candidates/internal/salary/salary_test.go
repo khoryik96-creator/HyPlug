@@ -144,7 +144,7 @@ func TestACurrentSalaryRangeUsesItsHigherFigure(t *testing.T) {
 		assert.False(t, got.ReviewRequired, "%s: %v", raw, got.Warnings)
 		assert.Equal(t, want, got.Monthly.Float64(), raw)
 	}
-	for _, raw := range []string{"16k + 1.5-2 months contractual bonus", "10k + 300-500 fixed allowance"} {
-		assert.True(t, Calculate(raw, "", DefaultRules()).ReviewRequired, "%s: a bonus or allowance range needs one figure", raw)
+	for _, raw := range []string{"16k + 1.5-2 months contractual bonus", "10k + 300-500 fixed allowance", "2019-2024", "9-10000"} {
+		assert.True(t, Calculate(raw, "", DefaultRules()).ReviewRequired, "%s: a bonus or allowance range, years, or far-apart ends need one figure", raw)
 	}
 }
