@@ -40,7 +40,7 @@ export function useEditCv({ candidateId, runs, canEdit, onSaved, onFormatAgain }
   const button = (doc: Document) => <IconButton label="Edit this CV" icon={<EditIcon />} onClick={() => { void open(doc); }} />;
   const panels = (selectedId: string | undefined) => <>
     <ErrorMessage error={problem} />
-    {inOffice && <OfficeEditor doc={inOffice} onClose={() => { setClosed(inOffice); setInOffice(null); }} />}
+    {inOffice && <OfficeEditor doc={inOffice} onClose={(opened) => { if (opened) setClosed(inOffice); setInOffice(null); }} />}
     {closed && <OfficeSaving key={closed.id} documentId={closed.id} candidateId={candidateId} onSaved={onSaved}
       onOpenAgain={() => { setInOffice(closed); setClosed(null); }} onDone={() => { setClosed(null); }} />}
     {hint !== null && hint === selectedId && <div className="edit-hint" role="status">

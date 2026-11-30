@@ -61,6 +61,20 @@ describe("the words on a CV Studio page", () => {
     expect(matchKey("**Led** audits")).toBe("**led** audits");
   });
 
+  it("keeps a text of lines as lines, and what was not touched exactly as it was", () => {
+    // CV Studio keeps some parts as one text of lines (a skills group's awards,
+    // a school's description); the renderer prints one line each.
+    const lined = { ...cv, candidate: { ...cv.candidate, current_company: "Contoh  Berhad " },
+      education: [{ ...cv.education[0], description: "Dean's list\nDebate club" }],
+      skills: [{ category: "Awards & Achievements", items: "Award 1\nAward 2\nAward 3" }] };
+    const { container } = render(<CvPage cv={lined} levels={new Map()} actions={{ addJob: vi.fn(), removeJob: vi.fn(), addSchool: vi.fn(), removeSchool: vi.fn() }} />);
+    expect(readPage(container, lined).cv, "an untouched page is read back as it was").toEqual(lined);
+    within(screen.getByRole("textbox", { name: "Skills" })).getByText("Award 2").textContent = "Award two";
+    const read = readPage(container, lined).cv;
+    expect((read.skills as { items: unknown }[])[0]?.items).toBe("Award 1\nAward two\nAward 3");
+    expect((read.education as { description: unknown }[])[0]?.description).toBe("Dean's list\nDebate club");
+  });
+
   it("leaves out a job or school added and left blank", () => {
     const withBlank = { ...cv, work_experiences: [...cv.work_experiences, { date_range: "", company: "", roles: [{ title: "", bullets: [] }] }],
       education: [...cv.education, { date_range: "", institution: "", degree: "" }] };
