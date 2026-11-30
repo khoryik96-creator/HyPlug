@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Salary ranges, screening call form, import source buttons, alternate phone/email, activity drill-down (next; 1.70.1 merged)
+### Speech in short pieces, then screening call form, import source buttons, alternate phone/email, activity drill-down (next; 1.70.2 merged)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: first the salary calculator (candidates module, internal/salary: a current-salary range uses the higher figure); then the screening call form (web/src/components/ScreeningForm.tsx, ProfileFields); Import's source picker; the candidates module (an alternate phone and email); the Dashboard's "Your activity" (a number opens the list behind it)
+- Touches: first speech (web/src/components/dictation: the mic and Record call send ~10 s pieces cut at pauses, text written in as each is read; own server only); then the screening call form (web/src/components/ScreeningForm.tsx, ProfileFields, the screening call contract for work status); Import's source picker; the candidates module (an alternate phone and email); the Dashboard's "Your activity" (a number opens the list behind it)
 - Started: 30 Nov 2026    Last update: 30 Nov 2026
-- State: in progress (1.70.1 merged: every click on the Outlook icon asks for new mail)
-- Next: salary range uses the higher figure (owner's choice); then a mockup of the screening call form for the owner; then the rest in that order
+- State: in progress (1.70.2 merged: a current salary range uses its higher figure)
+- Next: speech in short pieces (owner's choice: own server, no browser captions); then the rest in that order
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
