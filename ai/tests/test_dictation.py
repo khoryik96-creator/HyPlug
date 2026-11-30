@@ -1,6 +1,6 @@
 """Dictation: a recording read into text by the speech model on the server.
 
-The real model test reads tests/fixtures/speech.webm (11 seconds of a 1961
+The real model test reads dictation/check.webm (11 seconds of a 1961
 speech in the public domain, from OpenAI's Whisper tests, recorded as a
 browser does: WebM with Opus) with the tiny model; the others use stand-ins."""
 
@@ -17,12 +17,12 @@ import numpy as np
 import pytest
 
 from hiringplug_ai.contracts import DictationTranscribedJob, DictationTranscribeJob, JobKind
-from hiringplug_ai.dictation import fetch, folder
+from hiringplug_ai.dictation import check, fetch, folder
 from hiringplug_ai.dictation.engine import SAMPLE_RATE, Engine, garbled
 from hiringplug_ai.extraction import DEFAULT_LIMITS
 from hiringplug_ai.jobs import DICTATION_KINDS, HANDLERS, Deps, dictation_transcribe
 
-SPEECH = Path(__file__).parent / "fixtures" / "speech.webm"
+SPEECH = check.CLIP
 
 
 class FakeSegment:

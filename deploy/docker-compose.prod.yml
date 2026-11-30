@@ -41,6 +41,12 @@ services:
     environment: *production
   backup:
     environment: *production
+  # The speech model stays loaded on a server (it is loaded as the AI worker
+  # starts), so words come back seconds after someone stops speaking, the
+  # first time of the day too. About 1.5 GB; let go after a day unused.
+  ai-worker:
+    environment:
+      HP_AI_DICTATION_IDLE_MINUTES: ${HP_AI_DICTATION_IDLE_MINUTES:-1440}
 
   # Not on a server: it would hold every email instead of sending it.
   mailpit:

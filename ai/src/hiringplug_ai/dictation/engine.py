@@ -3,6 +3,12 @@
 without use, so its memory (about 2 GB for turbo) is held only while people
 dictate. One recording is read at a time.
 
+Given prepare (the worker gives check.choose), the processor settings and
+arithmetic that read a known clip right are found before the model is first
+loaded (dictation/check.py); none: every reading says so at once. warm()
+does that and loads the model ahead of the first recording (at the worker's
+start), so the first words do not wait for it.
+
 On some processors the 8-bit arithmetic goes wrong and the model writes
 nothing but "!!!!" (its token 0) instead of words. Such an answer is never
 handed back: the recording is read again with full 32-bit arithmetic (twice
@@ -21,6 +27,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from .check import NOT_ON_THIS_PROCESSOR, Choice
 
 log = logging.getLogger(__name__)
 
@@ -75,8 +83,12 @@ class Engine:
         clock: Callable[[], float] = time.monotonic,
         load: Callable[[Path, int, str], Any] = _load,
         decode: Callable[[bytes], Any] = _decode,
+        prepare: Callable[[Path], Choice] | None = None,
     ) -> None:
         self.folder = folder
+        self._prepare = prepare
+        self._prepared = prepare is None
+        self.usable = True  # False: no setting reads right on this processor
         self.idle_seconds = idle_seconds
         self.threads = threads or os.cpu_count() or 2
         self._clock = clock
@@ -101,6 +113,10 @@ class Engine:
     ) -> Reading:
         """The words heard in a recording. alive is called as each stretch is
         read: the job is still being worked on (its lease kept)."""
+        with self._lock:
+            self._get_ready()  # before anything imports CTranslate2 (decoding does)
+        if not self.usable:
+            return Reading(None, None, NOT_ON_THIS_PROCESSOR)
         try:
             audio = self._decode(data)
         except Exception:  # not a recording the decoder can play
@@ -122,6 +138,35 @@ class Engine:
         if garbled(text):
             return Reading(None, seconds, UNREADABLE)
         return Reading(_RUN.sub(r"\1", text), seconds, None)
+
+    def _get_ready(self) -> None:
+        """Finds the settings that read right on this processor, once (under the lock)."""
+        if self._prepared or self._prepare is None:
+            return
+        choice = self._prepare(self.folder)
+        self._prepared = True
+        if choice.compute is None:
+            self.usable = False
+            return
+        os.environ.update(choice.env)  # read by CTranslate2 when it starts: it has not yet
+        self.compute = choice.compute
+        log.info("speech model settings chosen", extra={"setting": choice.name, "compute": choice.compute})
+
+    def warm(self) -> None:
+        """Gets ready and loads the model before the first recording (the worker's start)."""
+        try:
+            with self._lock:
+                self._get_ready()
+                if self.usable and self._model is None:
+                    started = self._clock()
+                    self._model = self._load(self.folder, self.threads, self.compute)
+                    self._used = self._clock()
+                    log.info(
+                        "dictation model loaded ahead",
+                        extra={"duration_ms": int((self._clock() - started) * 1000), "compute": self.compute},
+                    )
+        except Exception:  # the first recording tries again
+            log.exception("the speech model could not be loaded ahead")
 
     def _transcribe(self, audio: Any, language: str, hints: str, alive: Callable[[], None]) -> str:
         """The words heard, with the model loaded (under the lock)."""

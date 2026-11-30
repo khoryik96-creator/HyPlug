@@ -97,6 +97,12 @@ class ProductionFiles(unittest.TestCase):
             self.assertRegex(PROD, rf"  {service}:\n    environment: \*production", f"{service} runs in production mode")
         self.assertRegex(PROD, r"mailpit:\n    profiles: \[laptop-only\]", "the mail catcher is not started on a server")
 
+    def test_the_speech_model_stays_loaded_on_a_server(self):
+        # Loaded as the AI worker starts and kept: the mic's words come back
+        # seconds after someone stops speaking, not after a model load.
+        self.assertRegex(PROD, r"\n  ai-worker:\n    environment:\n      HP_AI_DICTATION_IDLE_MINUTES: \$\{HP_AI_DICTATION_IDLE_MINUTES:-1440\}\n")
+        self.assertIn("HP_AI_DICTATION_IDLE_MINUTES: ${HP_AI_DICTATION_IDLE_MINUTES:-10}", COMPOSE, "a laptop frees it sooner")
+
 
     def test_every_setting_the_server_files_read_is_in_the_env_example(self):
         example = (ROOT / ".env.example").read_text(encoding="utf-8")
