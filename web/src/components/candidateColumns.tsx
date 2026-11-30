@@ -49,6 +49,8 @@ export const COLUMNS: Record<Column, { header: string; cell: (c: Summary, look: 
   tags: { header: "Tags", cell: (c) => c.tags.length > 0 && <Chips labels={c.tags} /> },
   email: { header: "Email", cell: (c) => c.email ?? "" },
   phone: { header: "Phone", cell: (c) => c.phone ?? "" },
+  altEmail: { header: "Alternate email", cell: (c) => c.altEmail ?? "" },
+  altPhone: { header: "Alternate phone", cell: (c) => c.altPhone ?? "" },
   updated: { header: "Updated", cell: (c) => new Date(c.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) },
 };
 

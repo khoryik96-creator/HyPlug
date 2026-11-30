@@ -121,7 +121,7 @@ func (s *Service) sections(ctx context.Context, tx pgx.Tx, p authz.Principal, q 
 			return Candidate{}, "", apperr.NotFound("candidate")
 		}
 		c, err := s.deps.Candidates.ForAssistant(ctx, tx, p, id)
-		person = redact.IdentityOf(c.Name, c.Email, c.Phone)
+		person = redact.IdentityOf(c.Name, c.Email, c.Phone).With(c.AltEmail, c.AltPhone)
 		if err != nil || !p.Can(api.PermissionDocumentsRead) {
 			return c, "", err
 		}

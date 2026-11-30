@@ -1590,6 +1590,8 @@ class CandidateSummary(BaseModel):
     fullName: str
     email: Annotated[str | None, Field(...)]
     phone: Annotated[str | None, Field(...)]
+    altEmail: Annotated[str | None, Field(...)]
+    altPhone: Annotated[str | None, Field(...)]
     currentTitle: Annotated[str | None, Field(...)]
     currentCompany: Annotated[str | None, Field(...)]
     location: Annotated[str | None, Field(...)]
@@ -4347,6 +4349,8 @@ class CandidateColumn(StrEnum):
     tags = "tags"
     email = "email"
     phone = "phone"
+    altEmail = "altEmail"
+    altPhone = "altPhone"
     updated = "updated"
 
 
@@ -8594,6 +8598,14 @@ class Candidate(BaseModel):
     fullName: str
     email: Annotated[EmailStr | None, Field(...)]
     phone: Annotated[str | None, Field(description="International (E.164) format, e.g. +60123456789.")]
+    altEmail: Annotated[
+        EmailStr | None,
+        Field(description="A second email (alternate). One candidate per email, whichever of the two it is."),
+    ]
+    altPhone: Annotated[
+        str | None,
+        Field(description="A second phone number (alternate, secondary), in international (E.164) format."),
+    ]
     nationality: Annotated[CountryCode | None, Field(...)]
     residenceCountry: Annotated[
         CountryCode | None,
@@ -8660,6 +8672,15 @@ class CandidateCreate(BaseModel):
     phone: Annotated[
         str | None, Field(description="Any common format; stored in international format.", max_length=40)
     ] = None
+    altEmail: Annotated[
+        EmailStr | None, Field(description="A second email; not the same as the email.", max_length=254)
+    ] = None
+    altPhone: Annotated[
+        str | None,
+        Field(
+            description="A second phone number, any common format; not the same as the phone.", max_length=40
+        ),
+    ] = None
     nationality: CountryCode | None = None
     residenceCountry: Annotated[
         CountryCode | None,
@@ -8705,6 +8726,8 @@ class CandidateUpdate(BaseModel):
     lastName: Annotated[str | None, Field(max_length=100)] = None
     email: Annotated[EmailStr | None, Field(max_length=254)] = None
     phone: Annotated[str | None, Field(max_length=40)] = None
+    altEmail: Annotated[EmailStr | None, Field(max_length=254)] = None
+    altPhone: Annotated[str | None, Field(max_length=40)] = None
     nationality: CountryCode | None = None
     residenceCountry: Annotated[
         CountryCode | None,

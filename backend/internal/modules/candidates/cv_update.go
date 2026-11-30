@@ -127,6 +127,9 @@ func (m *Module) UpdateFromCV(ctx context.Context, tx pgx.Tx, id, documentID str
 	after, newHistory := UpdateFrom(before, history, cv)
 	if e := cv.Profile.Email; e != nil && after.Email == nil {
 		lower := strings.ToLower(strings.TrimSpace(*e))
+		if err := q.LockCandidateEmail(ctx, lower); err != nil { // as checkEmailsFree
+			return err
+		}
 		existing, err := q.FindCandidateIDByEmail(ctx, &lower)
 		switch {
 		case database.IsNoRows(err) || (err == nil && existing == id):

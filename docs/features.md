@@ -3,8 +3,9 @@
 **Candidate workspace.** The FIFA card keeps its status colours and work-rights
 stripe, with an availability dropdown, expandable plain skills and a slim inline
 notice/salary ribbon. Its contact plate, on the right, has nationality and
-where they live, then email, phone and LinkedIn: clicking the email or number
-copies it ("Copied"). The source is under Details. Work rights are edited in the existing Work authorization
+where they live, then email, phone and LinkedIn, with an alternate email and
+an alternate phone under them when the candidate has a second one: clicking an
+email or number copies it ("Copied"). WhatsApp offers both numbers. The source is under Details. Work rights are edited in the existing Work authorization
 field under Details. Details opens first, followed by CV & files, Jobs, Activity,
 Salary and Email; document, pipeline and email tabs follow their permissions.
 Tabs load on first visit and keep forms and drafts mounted until the candidate
@@ -125,7 +126,8 @@ when, notice period, current and expected salary ("Restricted" for roles
 without salary access, enforced by the database), work authorization (the
 pass for an expat: RP-T, Spouse visa) and email. "Columns" lets each person
 choose and order their own from these and nationality, residence, location,
-source, industry, tags, phone and last updated; the choice is saved for them
+source, industry, tags, phone, alternate email, alternate phone and last
+updated; the choice is saved for them
 (`/v1/me/preferences`, readable only by them) and "Back to the default"
 undoes it.
 
@@ -300,8 +302,11 @@ kept candidate's history, or takes the duplicate's when it has none.
 
 **Possible duplicates** ✅: a candidate's page warns about others with the
 same phone number or a very similar name ("Siti Aisyah" and "Siti Aishah",
-at least 60% alike ignoring case and accents). The same email is refused when
-adding. **Merge** a duplicate into the candidate you keep (owners, admins and
+at least 60% alike ignoring case and accents); a candidate's alternate phone
+counts too. The same email is refused when adding, whether it is the email or
+the alternate email of either of them, and search and the home search find a
+candidate by either. Merging keeps the duplicate's other email and number as
+the alternates. **Merge** a duplicate into the candidate you keep (owners, admins and
 recruiters, who can see salaries, so nothing is lost unseen): its CVs, jobs
 and notes move over, empty fields are filled from it (and its salary, if the
 kept candidate has none), and it is deleted, in one transaction. If both were

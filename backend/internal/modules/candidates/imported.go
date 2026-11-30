@@ -84,6 +84,9 @@ func (m *Module) FillFromCV(ctx context.Context, tx pgx.Tx, id string, cv FromCV
 	}
 	if e := cv.Profile.Email; e != nil && after.Email == nil {
 		lower := strings.ToLower(strings.TrimSpace(*e))
+		if err := q.LockCandidateEmail(ctx, lower); err != nil { // as checkEmailsFree
+			return "", err
+		}
 		existing, err := q.FindCandidateIDByEmail(ctx, &lower)
 		switch {
 		case err == nil && existing != id:
@@ -139,6 +142,12 @@ func dropField(p *Profile, before Profile, field string) bool {
 		p.FirstName, p.LastName = before.FirstName, before.LastName
 	case strings.HasPrefix(field, "skills"):
 		p.Skills = before.Skills
+	// A CV's email or phone that is the candidate's alternate one stays only
+	// the alternate (the same is refused as both).
+	case field == "altEmail":
+		p.Email = before.Email
+	case field == "altPhone":
+		p.Phone = before.Phone
 	default:
 		return false
 	}

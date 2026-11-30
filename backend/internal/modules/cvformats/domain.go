@@ -85,6 +85,7 @@ type Candidate struct {
 	ID                                        string
 	FirstName, LastName                       string
 	Email, Phone, Nationality, Location       *string
+	AltEmail, AltPhone                        *string // only taken out of a blind CV, never shown
 	CurrentTitle, CurrentCompany              *string
 	NoticeValue                               *int
 	NoticeUnit                                string

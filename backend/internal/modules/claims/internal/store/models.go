@@ -421,7 +421,6 @@ type Candidate struct {
 	ResidenceCountry       *string
 	LinkedinUrl            *string
 	Availability           *string
-	SearchText             *string
 	NameText               *string
 	PhoneDigits            *string
 	AvailabilitySince      *time.Time
@@ -429,6 +428,9 @@ type Candidate struct {
 	ProfileTerms           interface{}
 	BinnedAt               *time.Time
 	WaSuggestion           []byte
+	AltEmail               *string
+	AltPhone               *string
+	SearchText             *string
 }
 
 type CandidateCompensation struct {

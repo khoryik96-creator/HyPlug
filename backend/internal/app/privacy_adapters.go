@@ -104,6 +104,8 @@ func profileSection(v candidates.View) privacy.Section {
 	}
 	add("Email", pr.Email)
 	add("Phone", pr.Phone)
+	add("Alternate email", pr.AltEmail)
+	add("Alternate phone", pr.AltPhone)
 	add("Nationality", pr.Nationality)
 	if w := pr.WorkAuthorization; w != nil {
 		s := w.Status

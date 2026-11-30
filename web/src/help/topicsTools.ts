@@ -120,7 +120,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
         needs: ["candidates:read"],
         points: [
           "Two candidates cannot have the same email: adding one names the candidate who has it.",
-          "A candidate's page warns about others with the same phone or a very similar name.",
+          "A candidate's page warns about others with the same phone (or alternate phone) or a very similar name.",
           "Merge moves the duplicate's CVs, jobs and notes into the one you keep and fills its empty fields.",
         ],
       },

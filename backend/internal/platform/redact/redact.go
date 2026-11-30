@@ -44,6 +44,18 @@ func IdentityOf(name, email, phone string) Identity {
 	return id
 }
 
+// With adds another email and phone (a person's alternate ones; empty ones
+// are left out).
+func (id Identity) With(email, phone string) Identity {
+	if e := strings.ToLower(strings.TrimSpace(email)); e != "" && !slices.Contains(id.Emails, e) {
+		id.Emails = append(id.Emails, e)
+	}
+	if d := digits(phone); len(d) >= 7 && !slices.Contains(id.Phones, d) {
+		id.Phones = append(id.Phones, d)
+	}
+	return id
+}
+
 func digits(s string) string {
 	return strings.Map(func(r rune) rune {
 		if unicode.IsDigit(r) {

@@ -45,6 +45,7 @@ type Candidate struct {
 	FullName, FirstName, LastName string
 	Email                         *string
 	Phone                         *string  // for a WhatsApp chat; nil when only a brief was read
+	AltPhone                      *string  // their alternate number, offered for a WhatsApp chat too
 	Details                       *Details // for fields; nil when only a brief was read
 }
 

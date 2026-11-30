@@ -49,7 +49,7 @@ func (h *HTTP) ListCandidates(ctx context.Context, req api.ListCandidatesRequest
 
 func summaryToAPI(s Summary) api.CandidateSummary {
 	out := api.CandidateSummary{
-		Id: s.ID, FullName: s.FullName, Email: orNull(s.Email), Phone: orNull(s.Phone),
+		Id: s.ID, FullName: s.FullName, Email: orNull(s.Email), Phone: orNull(s.Phone), AltEmail: orNull(s.AltEmail), AltPhone: orNull(s.AltPhone),
 		CurrentTitle: orNull(s.CurrentTitle), CurrentCompany: orNull(s.CurrentCompany), Location: orNull(s.Location),
 		WorkAuthorizationStatus: orNull(convertPtr[api.WorkAuthorizationStatus](s.WorkAuthorizationStatus)),
 		WorkAuthorizationBasis:  orNull(convertPtr[api.WorkAuthorizationBasis](s.WorkAuthorizationBasis)),
@@ -99,6 +99,8 @@ func (h *HTTP) CreateCandidate(ctx context.Context, req api.CreateCandidateReque
 		LastName:           deref(b.LastName),
 		Email:              emailPtr(b.Email),
 		Phone:              valueOrNil(b.Phone),
+		AltEmail:           emailPtr(b.AltEmail),
+		AltPhone:           valueOrNil(b.AltPhone),
 		Nationality:        valueOrNil(b.Nationality),
 		ResidenceCountry:   valueOrNil(b.ResidenceCountry),
 		LinkedinURL:        valueOrNil(b.LinkedinUrl),
@@ -140,6 +142,8 @@ func (h *HTTP) UpdateCandidate(ctx context.Context, req api.UpdateCandidateReque
 		LastName:           Change[string]{Set: b.LastName != nil, Value: deref(b.LastName)},
 		Email:              change(b.Email, func(e openapi_types.Email) string { return string(e) }),
 		Phone:              change(b.Phone, identity[string]),
+		AltEmail:           change(b.AltEmail, func(e openapi_types.Email) string { return string(e) }),
+		AltPhone:           change(b.AltPhone, identity[string]),
 		Nationality:        change(b.Nationality, identity[string]),
 		ResidenceCountry:   change(b.ResidenceCountry, identity[string]),
 		LinkedinURL:        change(b.LinkedinUrl, identity[string]),
@@ -196,6 +200,8 @@ func candidateToAPI(v View) api.Candidate {
 		FullName:           FullName(p),
 		Email:              orNull(convertPtr[openapi_types.Email](p.Email)),
 		Phone:              orNull(p.Phone),
+		AltEmail:           orNull(convertPtr[openapi_types.Email](p.AltEmail)),
+		AltPhone:           orNull(p.AltPhone),
 		Nationality:        orNull(p.Nationality),
 		ResidenceCountry:   orNull(p.ResidenceCountry),
 		LinkedinUrl:        orNull(p.LinkedinURL),

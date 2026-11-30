@@ -105,7 +105,7 @@ func (q *Queries) CandidateExists(ctx context.Context, id string) (bool, error) 
 }
 
 const candidateIDsByEmails = `-- name: CandidateIDsByEmails :many
-SELECT id FROM candidate WHERE binned_at IS NULL AND email = ANY($1::text[])
+SELECT id FROM candidate WHERE binned_at IS NULL AND (email = ANY($1::text[]) OR alt_email = ANY($1::text[]))
 `
 
 func (q *Queries) CandidateIDsByEmails(ctx context.Context, addresses []string) ([]string, error) {
@@ -182,9 +182,12 @@ func (q *Queries) DeleteWork(ctx context.Context, candidateID string) error {
 }
 
 const findCandidateIDByEmail = `-- name: FindCandidateIDByEmail :one
-SELECT id FROM candidate WHERE email = $1
+SELECT id FROM candidate WHERE email = $1 OR alt_email = $1
+ORDER BY (email = $1) DESC, id LIMIT 1
 `
 
+// The candidate with this email, whether it is their email or their
+// alternate one (their email first).
 func (q *Queries) FindCandidateIDByEmail(ctx context.Context, email *string) (string, error) {
 	row := q.db.QueryRow(ctx, findCandidateIDByEmail, email)
 	var id string
@@ -196,8 +199,8 @@ const findCandidates = `-- name: FindCandidates :many
 SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.current_title, c.current_company
 FROM candidate c
 WHERE CASE
-    WHEN cardinality($1::text[]) > 0 THEN c.phone = ANY ($1::text[])
-    WHEN $2::text IS NOT NULL THEN c.email = lower($2::text)
+    WHEN cardinality($1::text[]) > 0 THEN c.phone = ANY ($1::text[]) OR c.alt_phone = ANY ($1::text[])
+    WHEN $2::text IS NOT NULL THEN c.email = lower($2::text) OR c.alt_email = lower($2::text)
     WHEN $3::boolean
       THEN app_normalize_text($4::text) <% c.name_text OR c.name_text LIKE ANY ($5::text[])
     ELSE c.search_text LIKE ALL (app_search_patterns($4::text))
@@ -274,7 +277,7 @@ func (q *Queries) FindCandidates(ctx context.Context, arg FindCandidatesParams) 
 }
 
 const getCandidate = `-- name: GetCandidate :one
-SELECT id, tenant_id, version, first_name, last_name, email, phone, nationality, work_authorization, work_authorization_basis, work_authorization_note, notice_period_value, notice_period_unit, industry, specialization, current_title, current_company, location, source, created_by, created_at, updated_at, tags, skills, owner_id, residence_country, linkedin_url, availability, search_text, name_text, phone_digits, availability_since, certifications, profile_terms, binned_at, wa_suggestion FROM candidate WHERE id = $1
+SELECT id, tenant_id, version, first_name, last_name, email, phone, nationality, work_authorization, work_authorization_basis, work_authorization_note, notice_period_value, notice_period_unit, industry, specialization, current_title, current_company, location, source, created_by, created_at, updated_at, tags, skills, owner_id, residence_country, linkedin_url, availability, name_text, phone_digits, availability_since, certifications, profile_terms, binned_at, wa_suggestion, alt_email, alt_phone, search_text FROM candidate WHERE id = $1
 `
 
 func (q *Queries) GetCandidate(ctx context.Context, id string) (Candidate, error) {
@@ -309,7 +312,6 @@ func (q *Queries) GetCandidate(ctx context.Context, id string) (Candidate, error
 		&i.ResidenceCountry,
 		&i.LinkedinUrl,
 		&i.Availability,
-		&i.SearchText,
 		&i.NameText,
 		&i.PhoneDigits,
 		&i.AvailabilitySince,
@@ -317,6 +319,9 @@ func (q *Queries) GetCandidate(ctx context.Context, id string) (Candidate, error
 		&i.ProfileTerms,
 		&i.BinnedAt,
 		&i.WaSuggestion,
+		&i.AltEmail,
+		&i.AltPhone,
+		&i.SearchText,
 	)
 	return i, err
 }
@@ -351,18 +356,18 @@ func (q *Queries) GetCompensation(ctx context.Context, candidateID string) (Cand
 const insertCandidate = `-- name: InsertCandidate :one
 
 INSERT INTO candidate (
-  tenant_id, first_name, last_name, email, phone, nationality, residence_country, linkedin_url, availability,
+  tenant_id, first_name, last_name, email, phone, alt_email, alt_phone, nationality, residence_country, linkedin_url, availability,
   work_authorization, work_authorization_basis, work_authorization_note,
   notice_period_value, notice_period_unit, industry, specialization,
   current_title, current_company, location, source, tags, skills, certifications, owner_id, created_by, availability_since
 ) VALUES (
-  app_current_tenant(), $1, $2, $3, $4, $5, $6, $7, $8,
-  $9, $10, $11,
-  $12, $13, $14, $15,
-  $16, $17, $18, $19, $20, $21, $22,
-  $23, app_current_user(), CASE WHEN $8::text IS NULL THEN NULL ELSE now() END
+  app_current_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+  $11, $12, $13,
+  $14, $15, $16, $17,
+  $18, $19, $20, $21, $22, $23, $24,
+  $25, app_current_user(), CASE WHEN $10::text IS NULL THEN NULL ELSE now() END
 )
-RETURNING id, tenant_id, version, first_name, last_name, email, phone, nationality, work_authorization, work_authorization_basis, work_authorization_note, notice_period_value, notice_period_unit, industry, specialization, current_title, current_company, location, source, created_by, created_at, updated_at, tags, skills, owner_id, residence_country, linkedin_url, availability, search_text, name_text, phone_digits, availability_since, certifications, profile_terms, binned_at, wa_suggestion
+RETURNING id, tenant_id, version, first_name, last_name, email, phone, nationality, work_authorization, work_authorization_basis, work_authorization_note, notice_period_value, notice_period_unit, industry, specialization, current_title, current_company, location, source, created_by, created_at, updated_at, tags, skills, owner_id, residence_country, linkedin_url, availability, name_text, phone_digits, availability_since, certifications, profile_terms, binned_at, wa_suggestion, alt_email, alt_phone, search_text
 `
 
 type InsertCandidateParams struct {
@@ -370,6 +375,8 @@ type InsertCandidateParams struct {
 	LastName               string
 	Email                  *string
 	Phone                  *string
+	AltEmail               *string
+	AltPhone               *string
 	Nationality            *string
 	ResidenceCountry       *string
 	LinkedinUrl            *string
@@ -399,6 +406,8 @@ func (q *Queries) InsertCandidate(ctx context.Context, arg InsertCandidateParams
 		arg.LastName,
 		arg.Email,
 		arg.Phone,
+		arg.AltEmail,
+		arg.AltPhone,
 		arg.Nationality,
 		arg.ResidenceCountry,
 		arg.LinkedinUrl,
@@ -449,7 +458,6 @@ func (q *Queries) InsertCandidate(ctx context.Context, arg InsertCandidateParams
 		&i.ResidenceCountry,
 		&i.LinkedinUrl,
 		&i.Availability,
-		&i.SearchText,
 		&i.NameText,
 		&i.PhoneDigits,
 		&i.AvailabilitySince,
@@ -457,6 +465,9 @@ func (q *Queries) InsertCandidate(ctx context.Context, arg InsertCandidateParams
 		&i.ProfileTerms,
 		&i.BinnedAt,
 		&i.WaSuggestion,
+		&i.AltEmail,
+		&i.AltPhone,
+		&i.SearchText,
 	)
 	return i, err
 }
@@ -672,7 +683,7 @@ func (q *Queries) LegacyIndustries(ctx context.Context) ([]LegacyIndustriesRow, 
 }
 
 const listCandidates = `-- name: ListCandidates :many
-SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.current_title, c.current_company,
+SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.alt_email, c.alt_phone, c.current_title, c.current_company,
        c.location, c.work_authorization, c.tags, c.updated_at,
        c.availability, c.availability_since, c.notice_period_value, c.notice_period_unit, c.work_authorization_basis,
        c.nationality, c.residence_country, c.source, c.industry
@@ -682,7 +693,7 @@ WHERE ($1::text IS NULL OR c.id < $1::text)
        OR CASE WHEN $3::boolean
             THEN app_normalize_text($2::text) <% c.name_text
             ELSE c.search_text LIKE ALL (app_search_patterns($2::text))
-              OR c.phone = ANY ($4::text[])
+              OR c.phone = ANY ($4::text[]) OR c.alt_phone = ANY ($4::text[])
           END)
   AND ($5::text IS NULL OR app_lower_array(c.tags) @> ARRAY[lower($5::text)])
   AND ($6::text IS NULL OR app_lower_array(c.skills) @> ARRAY[lower($6::text)])
@@ -710,6 +721,8 @@ type ListCandidatesRow struct {
 	LastName               string
 	Email                  *string
 	Phone                  *string
+	AltEmail               *string
+	AltPhone               *string
 	CurrentTitle           *string
 	CurrentCompany         *string
 	Location               *string
@@ -755,6 +768,8 @@ func (q *Queries) ListCandidates(ctx context.Context, arg ListCandidatesParams) 
 			&i.LastName,
 			&i.Email,
 			&i.Phone,
+			&i.AltEmail,
+			&i.AltPhone,
 			&i.CurrentTitle,
 			&i.CurrentCompany,
 			&i.Location,
@@ -787,7 +802,7 @@ WITH anchor AS MATERIALIZED (
   FROM candidate a LEFT JOIN candidate_compensation ac ON ac.candidate_id = a.id
   WHERE a.id = $9::text
 )
-SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.current_title, c.current_company,
+SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.alt_email, c.alt_phone, c.current_title, c.current_company,
        c.location, c.work_authorization, c.tags, c.updated_at,
        c.availability, c.availability_since, c.notice_period_value, c.notice_period_unit, c.work_authorization_basis,
        c.nationality, c.residence_country, c.source, c.industry
@@ -798,7 +813,7 @@ WHERE ($2::text IS NULL
        OR CASE WHEN $3::boolean
             THEN app_normalize_text($2::text) <% c.name_text
             ELSE c.search_text LIKE ALL (app_search_patterns($2::text))
-              OR c.phone = ANY ($4::text[])
+              OR c.phone = ANY ($4::text[]) OR c.alt_phone = ANY ($4::text[])
           END)
   AND ($5::text IS NULL OR app_lower_array(c.tags) @> ARRAY[lower($5::text)])
   AND ($6::text IS NULL OR app_lower_array(c.skills) @> ARRAY[lower($6::text)])
@@ -836,6 +851,8 @@ type ListCandidatesSortedRow struct {
 	LastName               string
 	Email                  *string
 	Phone                  *string
+	AltEmail               *string
+	AltPhone               *string
 	CurrentTitle           *string
 	CurrentCompany         *string
 	Location               *string
@@ -884,6 +901,8 @@ func (q *Queries) ListCandidatesSorted(ctx context.Context, arg ListCandidatesSo
 			&i.LastName,
 			&i.Email,
 			&i.Phone,
+			&i.AltEmail,
+			&i.AltPhone,
 			&i.CurrentTitle,
 			&i.CurrentCompany,
 			&i.Location,
@@ -1093,6 +1112,18 @@ func (q *Queries) ListWorkCompanies(ctx context.Context, candidateIds []string) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockCandidateEmail = `-- name: LockCandidateEmail :exec
+SELECT pg_advisory_xact_lock(hashtextextended('candidate email ' || app_current_tenant() || ' ' || $1::text, 0))
+`
+
+// Holds an email until the transaction ends, so two saves of the same email
+// (as the email of one and the alternate of another) cannot both pass the
+// check above; the unique index only covers email against email.
+func (q *Queries) LockCandidateEmail(ctx context.Context, email string) error {
+	_, err := q.db.Exec(ctx, lockCandidateEmail, email)
+	return err
 }
 
 const marketPay = `-- name: MarketPay :many
@@ -1325,6 +1356,25 @@ func (q *Queries) MoveWorkIfNone(ctx context.Context, arg MoveWorkIfNoneParams) 
 	return err
 }
 
+const otherCandidateWithEmail = `-- name: OtherCandidateWithEmail :one
+SELECT id FROM candidate WHERE (email = $1 OR alt_email = $1) AND id <> $2
+ORDER BY (email = $1) DESC, id LIMIT 1
+`
+
+type OtherCandidateWithEmailParams struct {
+	Email  *string
+	SelfID string
+}
+
+// Another candidate than @self_id with this email, as their email or their
+// alternate one: one candidate per email, whichever of the two it is in.
+func (q *Queries) OtherCandidateWithEmail(ctx context.Context, arg OtherCandidateWithEmailParams) (string, error) {
+	row := q.db.QueryRow(ctx, otherCandidateWithEmail, arg.Email, arg.SelfID)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
 const purgeCandidate = `-- name: PurgeCandidate :execrows
 DELETE FROM candidate WHERE id = $1 AND binned_at IS NOT NULL
 `
@@ -1438,7 +1488,7 @@ func (q *Queries) ScreeningSalarySnapshots(ctx context.Context, callIds []string
 }
 
 const searchCandidates = `-- name: SearchCandidates :many
-SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.current_title, c.current_company,
+SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.alt_email, c.alt_phone, c.current_title, c.current_company,
        c.location, c.work_authorization, c.tags, c.updated_at,
        c.availability, c.availability_since, c.notice_period_value, c.notice_period_unit, c.work_authorization_basis,
        c.nationality, c.residence_country, c.source, c.industry,
@@ -1454,7 +1504,7 @@ LEFT JOIN app_cv_candidate_matches(
 WHERE ($4::text IS NULL OR c.id < $4::text)
   AND ($5::text IS NULL
        OR c.search_text LIKE ALL (app_search_patterns($5::text))
-       OR c.phone = ANY ($6::text[]))
+       OR c.phone = ANY ($6::text[]) OR c.alt_phone = ANY ($6::text[]))
   AND ($3::text IS NULL OR c.profile_terms @@ to_tsquery('english', $3::text)
        OR cv.candidate_id IS NOT NULL)
   AND (CASE WHEN $1::jsonb IS NOT NULL THEN matches.hits <> 0
@@ -1529,6 +1579,8 @@ type SearchCandidatesRow struct {
 	LastName               string
 	Email                  *string
 	Phone                  *string
+	AltEmail               *string
+	AltPhone               *string
 	CurrentTitle           *string
 	CurrentCompany         *string
 	Location               *string
@@ -1595,6 +1647,8 @@ func (q *Queries) SearchCandidates(ctx context.Context, arg SearchCandidatesPara
 			&i.LastName,
 			&i.Email,
 			&i.Phone,
+			&i.AltEmail,
+			&i.AltPhone,
 			&i.CurrentTitle,
 			&i.CurrentCompany,
 			&i.Location,
@@ -1629,7 +1683,7 @@ WITH anchor AS MATERIALIZED (
   FROM candidate a LEFT JOIN candidate_compensation ac ON ac.candidate_id = a.id
   WHERE a.id = $26::text
 )
-SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.current_title, c.current_company,
+SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.alt_email, c.alt_phone, c.current_title, c.current_company,
        c.location, c.work_authorization, c.tags, c.updated_at,
        c.availability, c.availability_since, c.notice_period_value, c.notice_period_unit, c.work_authorization_basis,
        c.nationality, c.residence_country, c.source, c.industry,
@@ -1646,7 +1700,7 @@ LEFT JOIN app_cv_candidate_matches(
 CROSS JOIN LATERAL (SELECT app_candidate_order_key($4::text, c.name_text, c.notice_period_value, c.notice_period_unit, cc.current_currency, cc.current_amount, cc.current_period, cc.expected_currency, cc.expected_min, cc.expected_period) AS key) ordered
 WHERE ($5::text IS NULL
        OR c.search_text LIKE ALL (app_search_patterns($5::text))
-       OR c.phone = ANY ($6::text[]))
+       OR c.phone = ANY ($6::text[]) OR c.alt_phone = ANY ($6::text[]))
   AND ($3::text IS NULL OR c.profile_terms @@ to_tsquery('english', $3::text)
        OR cv.candidate_id IS NOT NULL)
   AND (CASE WHEN $1::jsonb IS NOT NULL THEN matches.hits <> 0
@@ -1731,6 +1785,8 @@ type SearchCandidatesSortedRow struct {
 	LastName               string
 	Email                  *string
 	Phone                  *string
+	AltEmail               *string
+	AltPhone               *string
 	CurrentTitle           *string
 	CurrentCompany         *string
 	Location               *string
@@ -1798,6 +1854,8 @@ func (q *Queries) SearchCandidatesSorted(ctx context.Context, arg SearchCandidat
 			&i.LastName,
 			&i.Email,
 			&i.Phone,
+			&i.AltEmail,
+			&i.AltPhone,
 			&i.CurrentTitle,
 			&i.CurrentCompany,
 			&i.Location,
@@ -1892,14 +1950,15 @@ func (q *Queries) SetWorkAuthSuggestion(ctx context.Context, arg SetWorkAuthSugg
 }
 
 const similarCandidates = `-- name: SimilarCandidates :many
-SELECT id, first_name, last_name, email, phone, current_title, current_company, location, work_authorization, updated_at,
-       (phone IS NOT NULL AND phone = $1::text)::boolean AS same_phone,
+SELECT id, first_name, last_name, email, phone, alt_email, alt_phone, current_title, current_company, location, work_authorization, updated_at,
+       -- Neither number set is NULL, not false.
+       coalesce(phone = ANY ($1::text[]) OR alt_phone = ANY ($1::text[]), false)::boolean AS same_phone,
        (similarity(name_text, app_normalize_text($2::text)) >= 0.6)::boolean AS similar_name
 FROM candidate
 WHERE id <> $3
   -- name_text % ... is what the name index answers (it finds names at least
   -- 30% alike); the 60% rule is then checked on those few, not on everyone.
-  AND ((phone IS NOT NULL AND phone = $1::text)
+  AND (phone = ANY ($1::text[]) OR alt_phone = ANY ($1::text[])
        OR (name_text % app_normalize_text($2::text)
            AND similarity(name_text, app_normalize_text($2::text)) >= 0.6))
 ORDER BY similarity(name_text, app_normalize_text($2::text)) DESC, id DESC
@@ -1907,7 +1966,7 @@ LIMIT 10
 `
 
 type SimilarCandidatesParams struct {
-	Phone    *string
+	Phones   []string
 	FullName string
 	ID       string
 }
@@ -1918,6 +1977,8 @@ type SimilarCandidatesRow struct {
 	LastName          string
 	Email             *string
 	Phone             *string
+	AltEmail          *string
+	AltPhone          *string
 	CurrentTitle      *string
 	CurrentCompany    *string
 	Location          *string
@@ -1927,10 +1988,11 @@ type SimilarCandidatesRow struct {
 	SimilarName       bool
 }
 
-// Possible duplicates: the same phone, or a name at least 60% alike
+// Possible duplicates: a phone in common (@phones: the candidate's phone and
+// alternate phone, against either of theirs), or a name at least 60% alike
 // (trigram similarity, ignoring case and accents). Best matches first.
 func (q *Queries) SimilarCandidates(ctx context.Context, arg SimilarCandidatesParams) ([]SimilarCandidatesRow, error) {
-	rows, err := q.db.Query(ctx, similarCandidates, arg.Phone, arg.FullName, arg.ID)
+	rows, err := q.db.Query(ctx, similarCandidates, arg.Phones, arg.FullName, arg.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -1944,6 +2006,8 @@ func (q *Queries) SimilarCandidates(ctx context.Context, arg SimilarCandidatesPa
 			&i.LastName,
 			&i.Email,
 			&i.Phone,
+			&i.AltEmail,
+			&i.AltPhone,
 			&i.CurrentTitle,
 			&i.CurrentCompany,
 			&i.Location,
@@ -1965,7 +2029,7 @@ func (q *Queries) SimilarCandidates(ctx context.Context, arg SimilarCandidatesPa
 const touchCandidate = `-- name: TouchCandidate :one
 UPDATE candidate SET version = version + 1, updated_at = now()
 WHERE id = $1 AND version = $2
-RETURNING id, tenant_id, version, first_name, last_name, email, phone, nationality, work_authorization, work_authorization_basis, work_authorization_note, notice_period_value, notice_period_unit, industry, specialization, current_title, current_company, location, source, created_by, created_at, updated_at, tags, skills, owner_id, residence_country, linkedin_url, availability, search_text, name_text, phone_digits, availability_since, certifications, profile_terms, binned_at, wa_suggestion
+RETURNING id, tenant_id, version, first_name, last_name, email, phone, nationality, work_authorization, work_authorization_basis, work_authorization_note, notice_period_value, notice_period_unit, industry, specialization, current_title, current_company, location, source, created_by, created_at, updated_at, tags, skills, owner_id, residence_country, linkedin_url, availability, name_text, phone_digits, availability_since, certifications, profile_terms, binned_at, wa_suggestion, alt_email, alt_phone, search_text
 `
 
 type TouchCandidateParams struct {
@@ -2007,7 +2071,6 @@ func (q *Queries) TouchCandidate(ctx context.Context, arg TouchCandidateParams) 
 		&i.ResidenceCountry,
 		&i.LinkedinUrl,
 		&i.Availability,
-		&i.SearchText,
 		&i.NameText,
 		&i.PhoneDigits,
 		&i.AvailabilitySince,
@@ -2015,6 +2078,9 @@ func (q *Queries) TouchCandidate(ctx context.Context, arg TouchCandidateParams) 
 		&i.ProfileTerms,
 		&i.BinnedAt,
 		&i.WaSuggestion,
+		&i.AltEmail,
+		&i.AltPhone,
+		&i.SearchText,
 	)
 	return i, err
 }
@@ -2025,31 +2091,33 @@ UPDATE candidate SET
   last_name = $2,
   email = $3,
   phone = $4,
-  nationality = $5,
-  residence_country = $6,
-  linkedin_url = $7,
-  availability = $8,
-  availability_since = CASE WHEN availability IS DISTINCT FROM $8 THEN
-                         CASE WHEN $8::text IS NULL THEN NULL ELSE now() END
+  alt_email = $5,
+  alt_phone = $6,
+  nationality = $7,
+  residence_country = $8,
+  linkedin_url = $9,
+  availability = $10,
+  availability_since = CASE WHEN availability IS DISTINCT FROM $10 THEN
+                         CASE WHEN $10::text IS NULL THEN NULL ELSE now() END
                        ELSE availability_since END,
-  work_authorization = $9,
-  work_authorization_basis = $10,
-  work_authorization_note = $11,
-  notice_period_value = $12,
-  notice_period_unit = $13,
-  industry = $14,
-  specialization = $15,
-  current_title = $16,
-  current_company = $17,
-  location = $18,
-  source = $19,
-  tags = $20,
-  skills = $21,
-  certifications = $22,
+  work_authorization = $11,
+  work_authorization_basis = $12,
+  work_authorization_note = $13,
+  notice_period_value = $14,
+  notice_period_unit = $15,
+  industry = $16,
+  specialization = $17,
+  current_title = $18,
+  current_company = $19,
+  location = $20,
+  source = $21,
+  tags = $22,
+  skills = $23,
+  certifications = $24,
   version = version + 1,
   updated_at = now()
-WHERE id = $23 AND version = $24
-RETURNING id, tenant_id, version, first_name, last_name, email, phone, nationality, work_authorization, work_authorization_basis, work_authorization_note, notice_period_value, notice_period_unit, industry, specialization, current_title, current_company, location, source, created_by, created_at, updated_at, tags, skills, owner_id, residence_country, linkedin_url, availability, search_text, name_text, phone_digits, availability_since, certifications, profile_terms, binned_at, wa_suggestion
+WHERE id = $25 AND version = $26
+RETURNING id, tenant_id, version, first_name, last_name, email, phone, nationality, work_authorization, work_authorization_basis, work_authorization_note, notice_period_value, notice_period_unit, industry, specialization, current_title, current_company, location, source, created_by, created_at, updated_at, tags, skills, owner_id, residence_country, linkedin_url, availability, name_text, phone_digits, availability_since, certifications, profile_terms, binned_at, wa_suggestion, alt_email, alt_phone, search_text
 `
 
 type UpdateCandidateParams struct {
@@ -2057,6 +2125,8 @@ type UpdateCandidateParams struct {
 	LastName               string
 	Email                  *string
 	Phone                  *string
+	AltEmail               *string
+	AltPhone               *string
 	Nationality            *string
 	ResidenceCountry       *string
 	LinkedinUrl            *string
@@ -2087,6 +2157,8 @@ func (q *Queries) UpdateCandidate(ctx context.Context, arg UpdateCandidateParams
 		arg.LastName,
 		arg.Email,
 		arg.Phone,
+		arg.AltEmail,
+		arg.AltPhone,
 		arg.Nationality,
 		arg.ResidenceCountry,
 		arg.LinkedinUrl,
@@ -2138,7 +2210,6 @@ func (q *Queries) UpdateCandidate(ctx context.Context, arg UpdateCandidateParams
 		&i.ResidenceCountry,
 		&i.LinkedinUrl,
 		&i.Availability,
-		&i.SearchText,
 		&i.NameText,
 		&i.PhoneDigits,
 		&i.AvailabilitySince,
@@ -2146,6 +2217,9 @@ func (q *Queries) UpdateCandidate(ctx context.Context, arg UpdateCandidateParams
 		&i.ProfileTerms,
 		&i.BinnedAt,
 		&i.WaSuggestion,
+		&i.AltEmail,
+		&i.AltPhone,
+		&i.SearchText,
 	)
 	return i, err
 }

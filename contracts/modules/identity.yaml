@@ -1288,7 +1288,7 @@ components:
     CandidateColumn:
       type: string
       description: A column the candidate list can show.
-      enum: [currentRole, status, noticePeriod, currentSalary, expectedSalary, workAuthorization, nationality, residence, location, source, industry, tags, email, phone, updated]
+      enum: [currentRole, status, noticePeriod, currentSalary, expectedSalary, workAuthorization, nationality, residence, location, source, industry, tags, email, phone, altEmail, altPhone, updated]
     Me:
       type: object
       required: [user, tenant, role, permissions, hasPassword, microsoftSignIn, microsoftLinked, timeZone]

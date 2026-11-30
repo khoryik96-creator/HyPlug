@@ -25,6 +25,8 @@ export const FIELDS: Record<ImportKind, FieldDef[]> = {
     ...NAME_FIELDS,
     { key: "email", label: "Email", headers: ["email", "e-mail", "email address"] },
     { key: "phone", label: "Phone", headers: ["phone", "mobile", "mobile number", "contact number", "phone number", "tel", "hp"] },
+    { key: "altEmail", label: "Alternate email", headers: ["alternate email", "alt email", "second email", "secondary email", "other email", "email 2"] },
+    { key: "altPhone", label: "Alternate phone", headers: ["alternate phone", "alt phone", "second phone", "secondary phone", "secondary number", "alternate number", "other phone", "phone 2", "mobile 2"] },
     { key: "nationality", label: "Nationality", headers: ["nationality", "citizenship", "country"] },
     { key: "currentTitle", label: "Current title", headers: ["current title", "title", "job title", "position", "current position", "designation"] },
     { key: "currentCompany", label: "Current company", headers: ["current company", "company", "employer", "current employer"] },
@@ -143,7 +145,7 @@ function names(v: Record<string, string>): { firstName: string; lastName: string
 export function candidateBody(v: Record<string, string>) {
   return {
     ...names(v),
-    email: v.email ?? null, phone: v.phone ?? null,
+    email: v.email ?? null, phone: v.phone ?? null, altEmail: v.altEmail ?? null, altPhone: v.altPhone ?? null,
     nationality: v.nationality ? countryCode(v.nationality) : null,
     currentTitle: v.currentTitle ?? null, currentCompany: v.currentCompany ?? null, location: v.location ?? null,
     industry: v.industry ?? null, specialization: v.specialization ?? null,

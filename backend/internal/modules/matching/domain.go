@@ -20,7 +20,7 @@ import (
 
 // Candidate is what identifies a candidate, only to take it out of their
 // CV's text. Salary is never here.
-type Candidate struct{ Name, Email, Phone string }
+type Candidate struct{ Name, Email, Phone, AltEmail, AltPhone string }
 
 // Job is a job as the AI sees it: never its salary budget.
 type Job struct {
@@ -146,7 +146,7 @@ func CVText(c Candidate, text string) string {
 	if text == "" {
 		return ""
 	}
-	return clip(redact.WithoutSalary(redact.Scrub(text, redact.IdentityOf(c.Name, c.Email, c.Phone))), maxCVText)
+	return clip(redact.WithoutSalary(redact.Scrub(text, redact.IdentityOf(c.Name, c.Email, c.Phone).With(c.AltEmail, c.AltPhone))), maxCVText)
 }
 
 // personal finds requirements about who a person is rather than what they

@@ -214,4 +214,18 @@ describe("the candidate's card", () => {
     expect(within(plate).getByRole("link", { name: "Profile ↗" }).getAttribute("href")).toBe("https://www.linkedin.com/in/farah");
     expect(screen.queryByRole("complementary", { name: "Contact summary" }), "no second contact box").toBeNull();
   });
+
+  it("shows an alternate email and phone under the first ones, copied the same way, and WhatsApps a second number alone", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const view = await show(testCandidate({ email: "farah@example.com", altEmail: "farah.home@example.com", phone: null, altPhone: "+6591234567" }), RECRUITER);
+    view.client.setQueryData(["me"], { permissions: ["emails:send", "notes:create"] }); // what WhatsApp needs
+    const plate = within(screen.getByRole("region", { name: "Candidate" })).getByLabelText("Contact");
+    expect([...plate.querySelectorAll("dt")].map((d) => d.textContent)).toEqual(["Nationality", "Lives in", "Email", "Alt. email", "Phone", "Alt. phone", "LinkedIn"]);
+    fireEvent.click(within(plate).getByRole("button", { name: "farah.home@example.com: copy alternate email" }));
+    await waitFor(() => { expect(writeText).toHaveBeenLastCalledWith("farah.home@example.com"); });
+    fireEvent.click(within(plate).getByRole("button", { name: "+6591234567: copy alternate phone number" }));
+    await waitFor(() => { expect(writeText).toHaveBeenLastCalledWith("+6591234567"); });
+    expect((await within(plate).findByRole<HTMLButtonElement>("button", { name: "WhatsApp" })).disabled, "the second number is enough").toBe(false);
+  });
 });

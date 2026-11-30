@@ -34,6 +34,9 @@ func (m *Module) FindOrCreateApplicant(ctx context.Context, tx pgx.Tx, a Applica
 		return "", false, err
 	}
 	q := store.New(tx)
+	if err := q.LockCandidateEmail(ctx, *profile.Email); err != nil { // as checkEmailsFree
+		return "", false, err
+	}
 	existing, err := q.FindCandidateIDByEmail(ctx, profile.Email)
 	if err == nil {
 		return existing, false, nil

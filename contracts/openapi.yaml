@@ -1454,7 +1454,7 @@ paths:
       parameters:
         - name: q
           in: query
-          description: "Every word must appear in the name, email, current title or company (ignoring case and accents); or a phone number, however it is written."
+          description: "Every word must appear in the name, either email, current title or company (ignoring case and accents); or either phone number, however it is written."
           schema: {type: string, minLength: 1, maxLength: 200}
         - name: similar
           in: query
@@ -11921,6 +11921,8 @@ components:
         - fullName
         - email
         - phone
+        - altEmail
+        - altPhone
         - nationality
         - residenceCountry
         - linkedinUrl
@@ -11962,6 +11964,11 @@ components:
           type: string
           nullable: true
           description: International (E.164) format, e.g. +60123456789.
+        altEmail: {type: string, format: email, nullable: true, description: "A second email (alternate). One candidate per email, whichever of the two it is."}
+        altPhone:
+          type: string
+          nullable: true
+          description: A second phone number (alternate, secondary), in international (E.164) format.
         nationality:
           allOf: [{$ref: '#/components/schemas/CountryCode'}]
           nullable: true
@@ -12023,6 +12030,8 @@ components:
           maxLength: 40
           nullable: true
           description: Any common format; stored in international format.
+        altEmail: {type: string, format: email, maxLength: 254, nullable: true, description: A second email; not the same as the email.}
+        altPhone: {type: string, maxLength: 40, nullable: true, description: "A second phone number, any common format; not the same as the phone."}
         nationality:
           allOf: [{$ref: '#/components/schemas/CountryCode'}]
           nullable: true
@@ -12076,6 +12085,8 @@ components:
         lastName: {type: string, maxLength: 100}
         email: {type: string, format: email, maxLength: 254, nullable: true}
         phone: {type: string, maxLength: 40, nullable: true}
+        altEmail: {type: string, format: email, maxLength: 254, nullable: true}
+        altPhone: {type: string, maxLength: 40, nullable: true}
         nationality:
           allOf: [{$ref: '#/components/schemas/CountryCode'}]
           nullable: true
@@ -12118,7 +12129,7 @@ components:
           items: {type: string, minLength: 1, maxLength: 100}
     CandidateSummary:
       type: object
-      required: [tags, id, fullName, email, phone, currentTitle, currentCompany, location, workAuthorizationStatus, updatedAt, availability, availabilitySince, noticePeriod, currentSalary, expectedSalary, salaryRestricted, workAuthorizationBasis, nationality, residenceCountry, source, industry]
+      required: [tags, id, fullName, email, phone, altEmail, altPhone, currentTitle, currentCompany, location, workAuthorizationStatus, updatedAt, availability, availabilitySince, noticePeriod, currentSalary, expectedSalary, salaryRestricted, workAuthorizationBasis, nationality, residenceCountry, source, industry]
       properties:
         nationality: {type: string, nullable: true, description: ISO country code.}
         residenceCountry: {type: string, nullable: true, description: ISO country code.}
@@ -12148,6 +12159,8 @@ components:
         fullName: {type: string}
         email: {type: string, nullable: true}
         phone: {type: string, nullable: true}
+        altEmail: {type: string, nullable: true}
+        altPhone: {type: string, nullable: true}
         currentTitle: {type: string, nullable: true}
         currentCompany: {type: string, nullable: true}
         location: {type: string, nullable: true}
@@ -16023,7 +16036,7 @@ components:
     CandidateColumn:
       type: string
       description: A column the candidate list can show.
-      enum: [currentRole, status, noticePeriod, currentSalary, expectedSalary, workAuthorization, nationality, residence, location, source, industry, tags, email, phone, updated]
+      enum: [currentRole, status, noticePeriod, currentSalary, expectedSalary, workAuthorization, nationality, residence, location, source, industry, tags, email, phone, altEmail, altPhone, updated]
     Me:
       type: object
       required: [user, tenant, role, permissions, hasPassword, microsoftSignIn, microsoftLinked, timeZone]

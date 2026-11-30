@@ -31,6 +31,8 @@ type Profile struct {
 	LastName           string
 	Email              *string
 	Phone              *string
+	AltEmail           *string // a second email (alternate); never the same as Email
+	AltPhone           *string // a second phone number (alternate, secondary)
 	Nationality        *string
 	ResidenceCountry   *string // ISO code; nil = not known (NA)
 	LinkedinURL        *string // https://www.linkedin.com/in/...
@@ -127,6 +129,8 @@ type ProfilePatch struct {
 	LastName           Change[string]
 	Email              Change[*string]
 	Phone              Change[*string]
+	AltEmail           Change[*string]
+	AltPhone           Change[*string]
 	Nationality        Change[*string]
 	ResidenceCountry   Change[*string]
 	LinkedinURL        Change[*string]
@@ -151,6 +155,8 @@ func (pp ProfilePatch) Apply(p Profile) Profile {
 	apply(&p.LastName, pp.LastName)
 	apply(&p.Email, pp.Email)
 	apply(&p.Phone, pp.Phone)
+	apply(&p.AltEmail, pp.AltEmail)
+	apply(&p.AltPhone, pp.AltPhone)
 	apply(&p.Nationality, pp.Nationality)
 	apply(&p.ResidenceCountry, pp.ResidenceCountry)
 	apply(&p.LinkedinURL, pp.LinkedinURL)
@@ -189,23 +195,13 @@ func NormalizeProfile(p Profile, phoneRegion string) (Profile, apperr.FieldError
 		errs.Add("firstName", "is required")
 	}
 
-	p.Email = trimmedOrNil(p.Email)
-	if p.Email != nil {
-		email := strings.ToLower(*p.Email)
-		if addr, err := mail.ParseAddress(email); err != nil || addr.Address != email {
-			errs.Add("email", "is not a valid email address")
-		}
-		p.Email = &email
+	p.Email, p.AltEmail = normalEmail(p.Email, "email", &errs), normalEmail(p.AltEmail, "altEmail", &errs)
+	p.Phone, p.AltPhone = normalPhone(p.Phone, "phone", phoneRegion, &errs), normalPhone(p.AltPhone, "altPhone", phoneRegion, &errs)
+	if p.AltEmail != nil && p.Email != nil && *p.AltEmail == *p.Email {
+		errs.Add("altEmail", "is the same as the email")
 	}
-
-	p.Phone = trimmedOrNil(p.Phone)
-	if p.Phone != nil {
-		e164, ok := NormalizePhone(*p.Phone, phoneRegion)
-		if !ok {
-			errs.Add("phone", "is not a valid phone number; include the country code, e.g. +60 12 345 6789")
-		} else {
-			p.Phone = &e164
-		}
+	if p.AltPhone != nil && p.Phone != nil && *p.AltPhone == *p.Phone {
+		errs.Add("altPhone", "is the same as the phone")
 	}
 
 	if l := trimmedOrNil(p.LinkedinURL); l != nil {
@@ -253,6 +249,7 @@ func checkLengths(p Profile, errs *apperr.FieldErrors) {
 	long("firstName", &p.FirstName, 100)
 	long("lastName", &p.LastName, 100)
 	long("email", p.Email, 254)
+	long("altEmail", p.AltEmail, 254)
 	long("linkedinUrl", p.LinkedinURL, 300)
 	long("industry", p.Industry, 100)
 	long("specialization", p.Specialization, 100)
@@ -469,4 +466,33 @@ func validYearMonth(s string) bool {
 	}
 	month, err := strconv.Atoi(s[5:])
 	return err == nil && s[4] == '-' && month >= 1 && month <= 12
+}
+
+// normalEmail is an email trimmed and lower case (nil when empty); one that
+// is not an address is said for field.
+func normalEmail(v *string, field string, errs *apperr.FieldErrors) *string {
+	v = trimmedOrNil(v)
+	if v == nil {
+		return nil
+	}
+	email := strings.ToLower(*v)
+	if addr, err := mail.ParseAddress(email); err != nil || addr.Address != email {
+		errs.Add(field, "is not a valid email address")
+	}
+	return &email
+}
+
+// normalPhone is a phone number in international (E.164) form (nil when
+// empty); one that cannot be read is said for field, as typed.
+func normalPhone(v *string, field, region string, errs *apperr.FieldErrors) *string {
+	v = trimmedOrNil(v)
+	if v == nil {
+		return nil
+	}
+	e164, ok := NormalizePhone(*v, region)
+	if !ok {
+		errs.Add(field, "is not a valid phone number; include the country code, e.g. +60 12 345 6789")
+		return v
+	}
+	return &e164
 }

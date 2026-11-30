@@ -22,6 +22,8 @@ type Summary struct {
 	FullName                string
 	Email                   *string
 	Phone                   *string
+	AltEmail                *string
+	AltPhone                *string
 	CurrentTitle            *string
 	CurrentCompany          *string
 	Location                *string
@@ -194,7 +196,7 @@ func attachCompensation(ctx context.Context, tx pgx.Tx, p authz.Principal, items
 func summaryOf(r store.ListCandidatesRow, salaryRestricted bool) Summary {
 	out := Summary{
 		ID: r.ID, FullName: FullName(Profile{FirstName: r.FirstName, LastName: r.LastName}),
-		Email: r.Email, Phone: r.Phone, CurrentTitle: r.CurrentTitle, CurrentCompany: r.CurrentCompany,
+		Email: r.Email, Phone: r.Phone, AltEmail: r.AltEmail, AltPhone: r.AltPhone, CurrentTitle: r.CurrentTitle, CurrentCompany: r.CurrentCompany,
 		Location: r.Location, WorkAuthorizationStatus: r.WorkAuthorization, WorkAuthorizationBasis: r.WorkAuthorizationBasis,
 		Nationality: r.Nationality, ResidenceCountry: r.ResidenceCountry, Source: r.Source, Industry: r.Industry,
 		Tags: r.Tags, UpdatedAt: r.UpdatedAt,

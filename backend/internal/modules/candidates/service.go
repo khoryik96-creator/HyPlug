@@ -67,7 +67,7 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, in Profile) (Vi
 		if err := s.checkFields(ctx, tx, nil, profile); err != nil {
 			return err
 		}
-		if err := s.checkEmailFree(ctx, tx, profile.Email, ""); err != nil {
+		if err := s.checkEmailsFree(ctx, tx, profile, ""); err != nil {
 			return err
 		}
 		row, err := s.insertNew(ctx, tx, profile, ownerFor(p))
@@ -188,7 +188,7 @@ func (s *Service) updateIn(ctx context.Context, tx pgx.Tx, p authz.Principal, id
 	if err := s.checkFields(ctx, tx, &before, after); err != nil {
 		return View{}, err
 	}
-	if err := s.checkEmailFree(ctx, tx, after.Email, id); err != nil {
+	if err := s.checkEmailsFree(ctx, tx, after, id); err != nil {
 		return View{}, err
 	}
 	_, err = q.UpdateCandidate(ctx, updateParams(id, expectedVersion, after))
@@ -338,50 +338,13 @@ func (s *Service) loadView(ctx context.Context, tx pgx.Tx, users Users, p authz.
 	return view, nil
 }
 
-// checkEmailFree refuses an email another candidate has (one candidate per
-// email), naming that candidate and who owns them when the user may see
-// them; one they may not see is not named.
-func (s *Service) checkEmailFree(ctx context.Context, tx pgx.Tx, email *string, selfID string) error {
-	if email == nil {
-		return nil
-	}
-	q := store.New(tx)
-	existing, err := q.FindCandidateIDByEmail(ctx, email)
-	if database.IsNoRows(err) || (err == nil && existing == selfID) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	e := duplicateEmail(existing)
-	row, err := q.GetCandidate(ctx, existing)
-	if err != nil {
-		return err
-	}
-	c := fromRow(row)
-	e = e.WithDetail("existingCandidateName", FullName(c.Profile))
-	if owner, err := ownerName(ctx, tx, s.users, c.OwnerID); err != nil {
-		return err
-	} else if owner != nil {
-		e = e.WithDetail("existingOwnerName", *owner)
-	}
-	return e
-}
-
-func duplicateEmail(existingID string) *apperr.Error {
-	e := apperr.New(api.ErrorCodeCANDIDATEDUPLICATEEMAIL, "Another candidate already has this email.")
-	if existingID != "" {
-		e = e.WithDetail("existingCandidateId", existingID)
-	}
-	return e
-}
-
 // --- conversions between store rows and domain values ---
 
 func fromRow(r store.Candidate) Candidate {
 	p := Profile{
 		FirstName: r.FirstName, LastName: r.LastName,
-		Email: r.Email, Phone: r.Phone, Nationality: r.Nationality, ResidenceCountry: r.ResidenceCountry, LinkedinURL: r.LinkedinUrl, Availability: r.Availability,
+		Email: r.Email, Phone: r.Phone, AltEmail: r.AltEmail, AltPhone: r.AltPhone,
+		Nationality: r.Nationality, ResidenceCountry: r.ResidenceCountry, LinkedinURL: r.LinkedinUrl, Availability: r.Availability,
 		Industry: r.Industry, Specialization: r.Specialization,
 		CurrentTitle: r.CurrentTitle, CurrentCompany: r.CurrentCompany,
 		Location: r.Location, Source: r.Source, Tags: r.Tags, Skills: r.Skills, Certifications: r.Certifications,
@@ -401,7 +364,7 @@ func fromRow(r store.Candidate) Candidate {
 func insertParams(p Profile, owner *string) store.InsertCandidateParams {
 	u := updateParams("", 0, p)
 	return store.InsertCandidateParams{
-		FirstName: u.FirstName, LastName: u.LastName, Email: u.Email, Phone: u.Phone, Nationality: u.Nationality,
+		FirstName: u.FirstName, LastName: u.LastName, Email: u.Email, Phone: u.Phone, AltEmail: u.AltEmail, AltPhone: u.AltPhone, Nationality: u.Nationality,
 		ResidenceCountry: u.ResidenceCountry, LinkedinUrl: u.LinkedinUrl, Availability: u.Availability,
 		WorkAuthorization: u.WorkAuthorization, WorkAuthorizationBasis: u.WorkAuthorizationBasis,
 		WorkAuthorizationNote: u.WorkAuthorizationNote, NoticePeriodValue: u.NoticePeriodValue,
@@ -414,7 +377,7 @@ func insertParams(p Profile, owner *string) store.InsertCandidateParams {
 func updateParams(id string, expectedVersion int, p Profile) store.UpdateCandidateParams {
 	u := store.UpdateCandidateParams{
 		ID: id, ExpectedVersion: int32(expectedVersion), //nolint:gosec // versions are small positive integers
-		FirstName: p.FirstName, LastName: p.LastName, Email: p.Email, Phone: p.Phone, Nationality: p.Nationality,
+		FirstName: p.FirstName, LastName: p.LastName, Email: p.Email, Phone: p.Phone, AltEmail: p.AltEmail, AltPhone: p.AltPhone, Nationality: p.Nationality,
 		ResidenceCountry: p.ResidenceCountry, LinkedinUrl: p.LinkedinURL, Availability: p.Availability,
 		Industry: p.Industry, Specialization: p.Specialization, CurrentTitle: p.CurrentTitle,
 		CurrentCompany: p.CurrentCompany, Location: p.Location, Source: p.Source,
@@ -433,7 +396,7 @@ func updateParams(id string, expectedVersion int, p Profile) store.UpdateCandida
 // profileFields flattens a profile for the audit diff.
 func profileFields(p Profile) map[string]any {
 	m := map[string]any{
-		"firstName": p.FirstName, "lastName": p.LastName, "email": p.Email, "phone": p.Phone,
+		"firstName": p.FirstName, "lastName": p.LastName, "email": p.Email, "phone": p.Phone, "altEmail": p.AltEmail, "altPhone": p.AltPhone,
 		"nationality": p.Nationality, "residenceCountry": p.ResidenceCountry, "linkedinUrl": p.LinkedinURL, "availability": p.Availability, "industry": p.Industry, "specialization": p.Specialization,
 		"currentTitle": p.CurrentTitle, "currentCompany": p.CurrentCompany, "location": p.Location,
 		"source": p.Source, "workAuthorization": nil, "noticePeriod": nil,

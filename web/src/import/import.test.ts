@@ -31,6 +31,13 @@ describe("mapping", () => {
       .toEqual(["company", "firstName", "lastName", "title", "email"]);
   });
 
+  it("reads a second email and a second number into the alternates", () => {
+    const fields = autoMap("candidates", ["Name", "Email", "Mobile", "Secondary Email", "Alternate Number", "Personal Email"]);
+    expect(fields).toEqual(["fullName", "email", "phone", "altEmail", "altPhone", ""]);
+    expect(candidateBody({ fullName: "Siti Aminah", altEmail: "siti.home@example.com", altPhone: "+65 9123 4567" }))
+      .toMatchObject({ email: null, phone: null, altEmail: "siti.home@example.com", altPhone: "+65 9123 4567" });
+  });
+
   it("asks for the columns it needs", () => {
     expect(mappingProblems("candidates", ["email"])).toEqual(["Choose the column with the first name or the full name."]);
     expect(mappingProblems("contacts", ["fullName"])).toEqual(["Choose the column with company name."]);
