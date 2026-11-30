@@ -33,8 +33,10 @@ type Service struct {
 
 // Create keeps a recording until it is read and queues reading it; the
 // dictation and its job are committed together. Dictations over an hour old
-// (the company's) are deleted on the way, recordings included.
-func (s *Service) Create(ctx context.Context, p authz.Principal, data []byte, language string) (api.Dictation, error) {
+// (the company's) are deleted on the way, recordings included. wait is how
+// long the sender waits for the words: one not read by then is not read at
+// all, so a backlog nobody waits for never holds up new recordings.
+func (s *Service) Create(ctx context.Context, p authz.Principal, data []byte, language string, wait time.Duration) (api.Dictation, error) {
 	code, ok := Language(language)
 	lang := api.DictationLanguage(code)
 	if !ok {
@@ -64,7 +66,7 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, data []byte, la
 		}
 		if _, err := jobqueue.Enqueue(ctx, tx, p.TenantID, api.JobKindDictationTranscribe, api.DictationTranscribeJob{
 			DictationId: row.ID, DownloadUrl: s.files.SignedURL(key, recordingLinkTTL), ContentType: kind,
-			Language: lang, Hints: Hints, MaxSeconds: MaxSeconds,
+			Language: lang, Hints: Hints, MaxSeconds: MaxSeconds, ReadBy: new(s.now().Add(wait).UTC()),
 		}); err != nil {
 			return err
 		}

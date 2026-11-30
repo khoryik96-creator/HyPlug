@@ -3,6 +3,7 @@ package dictations
 import (
 	"bytes"
 	"strings"
+	"time"
 )
 
 const (
@@ -11,6 +12,13 @@ const (
 	MaxBytes = 10 << 20
 	// MaxSeconds is the longest recording read at once.
 	MaxSeconds = 600
+	// MinWaitSeconds and MaxWaitSeconds bound how long a sender may say it
+	// waits for the words (waitSeconds).
+	MinWaitSeconds = 30
+	MaxWaitSeconds = 3600
+	// DefaultWait is how long a sender waits for the words when it does not
+	// say (the mic's: it gives up after three minutes).
+	DefaultWait = 3 * time.Minute
 	// maxText is the most text kept from one recording.
 	maxText = 20000
 )

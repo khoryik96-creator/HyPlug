@@ -9318,6 +9318,11 @@ export interface components {
             hints: string;
             /** @description The longest recording read; longer ones fail with a message. */
             maxSeconds: number;
+            /**
+             * Format: date-time
+             * @description When the sender stops waiting for the words: a recording reached after this is not read (it fails at once, without being fetched), so a backlog nobody waits for never holds up new recordings.
+             */
+            readBy?: string;
         };
         DictationTranscribedJob: {
             dictationId: components["schemas"]["DictationId"];
@@ -18240,6 +18245,8 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     language?: components["schemas"]["DictationLanguage"];
+                    /** @description How long the sender waits for the words (180 when not given): a recording not read by then is not read at all (nobody waits for it any more), so it never holds up the ones after it. */
+                    waitSeconds?: number;
                 };
             };
         };

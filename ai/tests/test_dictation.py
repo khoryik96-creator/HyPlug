@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import threading
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -145,6 +146,46 @@ def test_the_job_answers_with_the_text_and_never_without_a_model() -> None:
     assert isinstance(answer.payload, DictationTranscribedJob)
     assert answer.payload.text is None
     assert answer.payload.error == dictation_transcribe.NOT_SET_UP
+
+
+def test_a_recording_its_sender_stopped_waiting_for_is_passed_over_unread() -> None:
+    # A backlog (a slow reader, a long call) must not hold up new recordings:
+    # one reached after its readBy is answered at once, never fetched (its
+    # link may be spent) nor read.
+    fetched: list[str] = []
+
+    def download(url: str, max_bytes: int) -> bytes:
+        fetched.append(url)
+        return b"webm"
+
+    late = payload().model_copy(update={"readBy": datetime(2026, 11, 30, 10, 0, tzinfo=UTC)})
+    deps = Deps(
+        download=download,
+        ocr=None,
+        limits=DEFAULT_LIMITS,
+        max_download_bytes=1,
+        dictation=lambda: pytest.fail("the speech model is not asked"),
+    )
+    after = lambda: datetime(2026, 11, 30, 10, 0, 1, tzinfo=UTC)  # noqa: E731
+    (answer,) = dictation_transcribe.run(late, deps, now=after)
+    assert isinstance(answer.payload, DictationTranscribedJob)
+    assert answer.payload.error == dictation_transcribe.TOO_LATE
+    assert answer.payload.text is None
+    assert fetched == []
+
+    # Still waited for: read as usual (and one with no readBy, from before, too).
+    deps = Deps(
+        download=lambda url, n: b"webm",
+        ocr=None,
+        limits=DEFAULT_LIMITS,
+        max_download_bytes=1,
+        dictation=engine,
+    )
+    before = lambda: datetime(2026, 11, 30, 9, 59, 59, tzinfo=UTC)  # noqa: E731
+    for job in (late, payload()):
+        (answer,) = dictation_transcribe.run(job, deps, now=before)
+        assert isinstance(answer.payload, DictationTranscribedJob)
+        assert answer.payload.text == "Notice period one month, expects RM 9,000."
 
 
 def test_the_job_is_kept_while_each_stretch_is_read() -> None:

@@ -1948,6 +1948,12 @@ sourcers, hiring managers): speak instead of typing.
   *could not be written*; the 🎤 says *Nothing was heard* only when nothing at
   all was said. A moment's trouble (the server restarting, a dropped
   connection) is tried again, twice, before a piece counts as not written.
+  Each piece says how long its words are waited for (the 🎤 three minutes, a
+  recorded call a quarter of an hour; 1.76.1): one the speech model reaches
+  later is passed over at once, not fetched or read, so a backlog nobody
+  waits for any more (a slow server, an abandoned call) never holds up new
+  words, and its pieces no longer pile up in Settings › System as *link
+  expired*.
 - **How it is read**: by a Whisper speech model (OpenAI's, MIT licensed) run by
   the AI worker on the company's own server, on its own slot (never behind CV
   formatting). The recording never goes to an AI provider and is deleted as

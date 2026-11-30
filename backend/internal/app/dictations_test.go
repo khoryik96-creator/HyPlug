@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/oapi-codegen/nullable"
 	"github.com/stretchr/testify/assert"
@@ -24,10 +25,19 @@ var webmRecording = append([]byte{0x1A, 0x45, 0xDF, 0xA3}, []byte("…opus audio
 
 func (a *testApp) dictate(token string, recording []byte, language string) *response {
 	a.t.Helper()
+	if language == "" {
+		return a.dictateWith(token, recording)
+	}
+	return a.dictateWith(token, recording, "language", language)
+}
+
+// dictateWith sends a recording with these form fields (name, value, ...).
+func (a *testApp) dictateWith(token string, recording []byte, fields ...string) *response {
+	a.t.Helper()
 	var buf bytes.Buffer
 	w := multipart.NewWriter(&buf)
-	if language != "" {
-		require.NoError(a.t, w.WriteField("language", language))
+	for i := 0; i+1 < len(fields); i += 2 {
+		require.NoError(a.t, w.WriteField(fields[i], fields[i+1]))
 	}
 	part, err := w.CreateFormFile("file", "speech.webm")
 	require.NoError(a.t, err)
@@ -108,6 +118,36 @@ func TestADictationIsReadIntoTextAndItsRecordingDeleted(t *testing.T) {
 	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
 		`SELECT changes::text FROM audit_log WHERE entity_id = $1 AND action = 'dictation.created'`, d.Id).Scan(&changes))
 	assert.NotContains(t, string(changes), "9,000", "what was said is never audited")
+}
+
+// A recording carries when its sender stops waiting for the words (the mic
+// three minutes, a recorded call longer), so the speech model passes over a
+// backlog nobody waits for instead of reading it while new words wait.
+func TestARecordingSaysWhenItsSenderStopsWaiting(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	aiConn := aiConnFor(t)
+	token := testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token
+
+	for _, bad := range []string{"10", "7200", "soon"} {
+		res := a.dictateWith(token, webmRecording, "waitSeconds", bad)
+		assert.Equal(t, http.StatusBadRequest, res.Status, "waitSeconds %q: %s", bad, res.Body)
+	}
+
+	readBy := func(fields ...string) time.Duration {
+		t.Helper()
+		sent := time.Now()
+		res := a.dictateWith(token, webmRecording, fields...)
+		require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
+		var d api.Dictation
+		res.JSON(&d)
+		var asked api.DictationTranscribeJob
+		require.NoError(t, json.Unmarshal(claimAIJobWhere(t, aiConn, "dictationId", d.Id).Payload, &asked))
+		require.NotNil(t, asked.ReadBy, "the speech model is told when nobody waits any more")
+		return asked.ReadBy.Sub(sent)
+	}
+	assert.InDelta(t, (3 * time.Minute).Seconds(), readBy().Seconds(), 5, "the mic waits three minutes")
+	assert.InDelta(t, (15 * time.Minute).Seconds(), readBy("waitSeconds", "900", "language", "en").Seconds(), 5, "a recorded call longer")
 }
 
 // A recording the speech model could not read says why, the person is told
