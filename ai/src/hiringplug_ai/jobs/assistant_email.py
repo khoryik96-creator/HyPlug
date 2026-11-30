@@ -1,5 +1,7 @@
 """assistant.email: write an email from a short ask, improve a draft, or
-reply to an email someone sent, for a recruiter.
+reply to an email someone sent, for a recruiter. A draft can also be what
+the recruiter said aloud (speech to text, styles spoken and spoken_part):
+it is written as they meant it, a whole email or a passage of one.
 
 The browser sends names, email addresses, phone numbers, amounts, links and
 merge fields as placeholders (⟦1⟧, ⟦2⟧...) and puts them back in what comes
@@ -65,12 +67,37 @@ STYLE = {
     AssistantEmailStyle.shorter: "Make it shorter and easier to read, keeping every point that matters.",
 }
 
+# Said aloud: a speech reader wrote it down as heard, one sentence a line.
+HEARD = (
+    "The draft is what the recruiter said aloud, written down by a speech reader: it may have filler words "
+    "(uh, um, so, okay), repeated or corrected words, missing punctuation and misheard words. "
+    "Drop the filler words; where they corrected themselves, keep what they meant last; "
+    "a word that is plainly misheard may be put right from the sense. "
+    "Where they spoke to you rather than to the reader ('new paragraph', 'make it formal'), "
+    "do that instead of writing it. "
+    "Keep their meaning, every point, their tone and the language they spoke; add nothing they did not say."
+)
+SPOKEN = {
+    AssistantEmailStyle.spoken: (
+        f"{HEARD} Write it as the whole email: a greeting to ⟦NAME⟧, short clear paragraphs, correct grammar "
+        "and punctuation, and a short sign-off with ⟦ME⟧ (unless the information below says not to). "
+        "Give it a short subject line."
+    ),
+    AssistantEmailStyle.spoken_part: (
+        f"{HEARD} It is one passage for an email the recruiter is already writing: write only that passage, "
+        "with correct grammar and punctuation, a new paragraph where the subject changes, and no greeting, "
+        "sign-off or name. Still begin your answer with a Subject line."
+    ),
+}
+
 
 def prompt(p: AssistantEmailJob) -> str:
     """The user message: the task, then what the recruiter gave."""
     to = RECIPIENT[p.recipient]
     if p.mode == AssistantEmailMode.write:
         task = f"Write an email to {to}, saying what the recruiter asks."
+    elif p.mode == AssistantEmailMode.improve and p.style in SPOKEN:
+        task = f"Write the recruiter's email to {to} from what they said. {SPOKEN[p.style]}"
     elif p.mode == AssistantEmailMode.improve:
         style = STYLE[p.style] if p.style else STYLE[AssistantEmailStyle.rewrite]
         task = f"Improve the recruiter's draft email to {to}. {style}"

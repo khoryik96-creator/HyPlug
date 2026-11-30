@@ -6843,10 +6843,10 @@ export interface components {
          */
         AssistantEmailMode: "write" | "improve" | "reply";
         /**
-         * @description How to improve a draft.
+         * @description How to improve a draft. spoken = the draft was said aloud (speech to text): written as a whole email, greeting to sign-off, with a subject; spoken_part = a passage said aloud for an email already being written: that passage only, no greeting or sign-off.
          * @enum {string}
          */
-        AssistantEmailStyle: "grammar" | "rewrite" | "friendlier" | "formal" | "shorter";
+        AssistantEmailStyle: "grammar" | "rewrite" | "friendlier" | "formal" | "shorter" | "spoken" | "spoken_part";
         /**
          * @description Who it is to.
          * @enum {string}

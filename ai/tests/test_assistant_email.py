@@ -91,6 +91,34 @@ def test_a_draft_is_improved_in_the_style_chosen() -> None:
     assert "<<< The recruiter's draft >>>\ndear ⟦NAME⟧ thank you" in user
 
 
+def test_what_was_said_aloud_is_written_as_a_whole_email_or_as_a_passage() -> None:
+    said = "uh hi ⟦NAME⟧ thanks for your time today\nso let me know if Tuesday ⟦1⟧ works"
+    ai = FakeProvider(
+        Completion(
+            text="Subject: Tuesday\n\nHi ⟦NAME⟧,\n\nThank you.\n\nBest regards,\n⟦ME⟧",
+            model="m",
+            input_tokens=1,
+            output_tokens=1,
+        )
+    )
+    done = result(assistant_email.run(job(mode="improve", style="spoken", draft=said), deps(ai)))
+    _, user = ai.calls[0]
+    assert "from what they said" in user
+    assert "Drop the filler words" in user
+    assert "a greeting to ⟦NAME⟧" in user
+    assert "sign-off with ⟦ME⟧" in user
+    assert f"<<< The recruiter's draft >>>\n{said}" in user
+    assert done.subject == "Tuesday"
+    assert done.body is not None
+    assert done.body.startswith("Hi ⟦NAME⟧,")
+
+    assistant_email.run(job(mode="improve", style="spoken_part", draft=said), deps(ai))
+    _, user = ai.calls[1]
+    assert "write only that passage" in user
+    assert "no greeting, sign-off or name" in user
+    assert "a greeting to ⟦NAME⟧" not in user
+
+
 def test_a_reply_answers_their_email() -> None:
     ai = FakeProvider(
         Completion(text="Hi ⟦NAME⟧,\n\nThanks, noted.", model="m", input_tokens=1, output_tokens=1)

@@ -107,6 +107,31 @@ func TestTheAIWritesEmailsWithoutSeeingPay(t *testing.T) {
 		assert.Equal(t, api.AssistantEmailStatusFailed, got.Status)
 		assert.Equal(t, "the AI provider timed out", got.Error.MustGet())
 	})
+
+	t.Run("what was said aloud is written as an email, one sentence a line", func(t *testing.T) {
+		said := "uh hi ⟦NAME⟧ thanks for your time today\nso let me know if Tuesday at ⟦1⟧ works"
+		res := a.request(http.MethodPost, "/v1/assistant/email-drafts", token, map[string]any{
+			"mode": "improve", "recipient": "candidate", "style": "spoken", "draft": said,
+		})
+		require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
+		var q api.AssistantEmailDraft
+		res.JSON(&q)
+		asked := aiWritesEmail(t, a, aiConn, q.Id, api.AssistantEmailedJob{
+			Subject: nullable.NewNullableWithValue("Tuesday"), Body: nullable.NewNullableWithValue("Hi ⟦NAME⟧,\n\nThank you."),
+			Error: nullable.NewNullNullable[string](), Model: nullable.NewNullableWithValue("m"),
+		})
+		assert.Equal(t, api.AssistantEmailStyleSpoken, *asked.Style)
+		assert.Equal(t, said, asked.Draft.MustGet())
+		var got api.AssistantEmailDraft
+		a.request(http.MethodGet, "/v1/assistant/email-drafts/"+q.Id, token, nil).JSON(&got)
+		assert.Equal(t, api.AssistantEmailStatusDone, got.Status)
+		assert.Equal(t, "Hi ⟦NAME⟧,\n\nThank you.", got.Body.MustGet())
+
+		res = a.request(http.MethodPost, "/v1/assistant/email-drafts", token, map[string]any{
+			"mode": "improve", "recipient": "client", "style": "spoken_part", "draft": "also the CVs are attached",
+		})
+		require.Equal(t, http.StatusAccepted, res.Status, "a passage said aloud: %s", res.Body)
+	})
 }
 
 func TestTheAIEmailHelpIsOffUntilAProviderIsSetUp(t *testing.T) {

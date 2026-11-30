@@ -862,6 +862,8 @@ class AssistantEmailStyle(StrEnum):
     friendlier = "friendlier"
     formal = "formal"
     shorter = "shorter"
+    spoken = "spoken"
+    spoken_part = "spoken_part"
 
 
 class AssistantEmailRecipient(StrEnum):
