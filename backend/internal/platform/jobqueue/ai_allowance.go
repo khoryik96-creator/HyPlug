@@ -33,7 +33,7 @@ var AIResultOf = map[api.JobKind]api.JobKind{
 	api.JobKindJdBlind: api.JobKindJdBlinded, api.JobKindCvFormatStudio: api.JobKindCvStudioFormatted,
 	api.JobKindInterviewPrepWrite: api.JobKindInterviewPrepWritten, api.JobKindCompanyIndustry: api.JobKindCompanyIndustried,
 	api.JobKindJobReadJd: api.JobKindJobJdRead, api.JobKindDocumentParseCv: api.JobKindDocumentCvParsed,
-	api.JobKindDictationSort: api.JobKindDictationSorted,
+	api.JobKindDictationSort: api.JobKindDictationSorted, api.JobKindTalentWriteSearch: api.JobKindTalentSearchWritten,
 }
 
 // PendingAIOf is PendingAI for some kinds only (one feature's AI jobs and

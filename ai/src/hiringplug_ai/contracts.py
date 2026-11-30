@@ -294,6 +294,8 @@ class JobKind(StrEnum):
     scheduling_refresh_calendar = "scheduling.refresh_calendar"
     talent_rank = "talent.rank"
     talent_ranked = "talent.ranked"
+    talent_search_written = "talent.search_written"
+    talent_write_search = "talent.write_search"
     webhook_deliver = "webhook.deliver"
 
 
@@ -5930,6 +5932,118 @@ class TalentSearchId(RootModel[str]):
     ]
 
 
+class SearchWritingId(RootModel[str]):
+    root: Annotated[
+        str, Field(examples=["tsw_01jbz6w0m0k8q9x2r3s4t5v6w7"], pattern="^tsw_[0-9a-hjkmnp-tv-z]{26}$")
+    ]
+
+
+class IndustryItem2(RootModel[str]):
+    root: Annotated[str, Field(max_length=100, min_length=1)]
+
+
+class SearchWritingOptions(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    specialization: Annotated[list[SpecializationItem] | None, Field(max_length=500)] = None
+    skills: Annotated[list[Skill] | None, Field(max_length=500)] = None
+    certifications: Annotated[list[Certification] | None, Field(max_length=500)] = None
+    industry: Annotated[list[IndustryItem2] | None, Field(max_length=500)] = None
+
+
+class SearchWritingInput(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    said: Annotated[str, Field(description="Who you want, said or typed.", max_length=2000, min_length=2)]
+    options: SearchWritingOptions | None = None
+
+
+class SearchWritingStatus(StrEnum):
+    writing = "writing"
+    done = "done"
+    failed = "failed"
+
+
+class TalentWriteSearchJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    writingId: SearchWritingId
+    said: Annotated[
+        str, Field(description="What was said or typed, amounts of money taken out.", max_length=2000)
+    ]
+    options: SearchWritingOptions
+    ai: Annotated[
+        AiAccess | None,
+        Field(description="The provider the company chose; left out = the server's own (HP_AI_*)."),
+    ] = None
+
+
+class AvailabilityItem(RootModel[str]):
+    root: Annotated[str, Field(max_length=40)]
+
+
+class WorkAuthorizationItem(RootModel[str]):
+    root: Annotated[str, Field(max_length=40)]
+
+
+class NationalityItem(RootModel[str]):
+    root: Annotated[str, Field(max_length=10)]
+
+
+class ResidenceItem(RootModel[str]):
+    root: Annotated[str, Field(max_length=10)]
+
+
+class IndustryItem3(RootModel[str]):
+    root: Annotated[str, Field(max_length=100)]
+
+
+class Skill4(RootModel[str]):
+    root: Annotated[str, Field(max_length=100)]
+
+
+class SpecializationItem2(RootModel[str]):
+    root: Annotated[str, Field(max_length=100)]
+
+
+class Certification4(RootModel[str]):
+    root: Annotated[str, Field(max_length=100)]
+
+
+class TalentWrittenFilters(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    availability: Annotated[list[AvailabilityItem] | None, Field(max_length=10)] = None
+    workAuthorization: Annotated[list[WorkAuthorizationItem] | None, Field(max_length=10)] = None
+    nationality: Annotated[list[NationalityItem] | None, Field(max_length=50)] = None
+    residence: Annotated[list[ResidenceItem] | None, Field(max_length=50)] = None
+    industry: Annotated[list[IndustryItem3] | None, Field(max_length=30)] = None
+    skills: Annotated[list[Skill4] | None, Field(max_length=20)] = None
+    skillsMatch: Annotated[str | None, Field(max_length=10)] = None
+    specialization: Annotated[list[SpecializationItem2] | None, Field(max_length=30)] = None
+    certifications: Annotated[list[Certification4] | None, Field(max_length=20)] = None
+    location: Annotated[str | None, Field(max_length=100)] = None
+    noticeMaxDays: int | None = None
+    updatedWithinDays: int | None = None
+
+
+class TalentSearchWrittenJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    writingId: SearchWritingId
+    boolean: Annotated[str | None, Field(max_length=1000)]
+    filters: TalentWrittenFilters
+    error: Annotated[str | None, Field(max_length=2000)]
+    model: Annotated[str | None, Field(max_length=200)]
+    inputTokens: Annotated[int, Field(ge=0)]
+    outputTokens: Annotated[int, Field(ge=0)]
+
+
 class TalentSearchStatus(StrEnum):
     queued = "queued"
     done = "done"
@@ -10098,6 +10212,18 @@ class MarketPay(BaseModel):
     period: PayPeriod
     current: Annotated[MarketRange | None, Field(...)]
     expected: Annotated[MarketRange | None, Field(...)]
+
+
+class SearchWriting(BaseModel):
+    id: SearchWritingId
+    status: SearchWritingStatus
+    search: Annotated[
+        CandidateSearch | None,
+        Field(
+            description="Once done, the search written (a boolean and filters) to check, then search with."
+        ),
+    ]
+    error: Annotated[str | None, Field(...)]
 
 
 class TalentSearchInput(BaseModel):

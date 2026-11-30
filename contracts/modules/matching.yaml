@@ -49,6 +49,14 @@ x-module:
       queue: core
       payload: TalentRankedJob
       description: Save the AI's ranking and sourcing notes on the search (Go worker).
+    talent.write_search:
+      queue: ai
+      payload: TalentWriteSearchJob
+      description: "Write a candidate search, a boolean and the advanced search's filters, from what a recruiter said or typed; amounts of money are taken out first (Python AI worker)."
+    talent.search_written:
+      queue: core
+      payload: TalentSearchWrittenJob
+      description: Keep the filters to the company's own lists and the searches' values, add the salary cap read from what was said, and save the search written (Go worker).
 
 paths:
   /v1/matches:
@@ -263,6 +271,57 @@ paths:
         '409': { $ref: '#/components/responses/MatchingUnavailable' }
         '429': { $ref: '#/components/responses/MatchingLimitReached' }
 
+  /v1/talent-searches/writings:
+    post:
+      operationId: startSearchWriting
+      tags: [matching]
+      summary: Say who you want - the AI writes the search (a boolean and the filters)
+      description: >
+        From what you said or typed ("finance manager or head of finance, ACCA
+        or CPA, manufacturing, in KL, not from audit firms") the AI writes an
+        advanced candidate search: a boolean, and the filters, using only the
+        company's own lists given (specializations, IT skills, certifications,
+        industries). Amounts of money never reach the AI; a salary cap said
+        ("under RM 8k") is read here, and kept only for roles that may see
+        salaries. Nothing is searched: you check the search, then search. Uses
+        the monthly AI allowance (as an AI candidate search). Follow GET
+        /v1/talent-searches/writings/{writingId}.
+      x-permission: matching:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SearchWritingInput' }
+      responses:
+        '202':
+          description: Started
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SearchWriting' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/MatchingUnavailable' }
+        '429': { $ref: '#/components/responses/MatchingLimitReached' }
+
+  /v1/talent-searches/writings/{writingId}:
+    get:
+      operationId: getSearchWriting
+      tags: [matching]
+      summary: A search being written by the AI, and once done the search
+      x-permission: matching:read
+      parameters:
+        - { name: writingId, in: path, required: true, schema: { $ref: '#/components/schemas/SearchWritingId' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SearchWriting' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /v1/talent-searches/{searchId}:
     get:
       operationId: getTalentSearch
@@ -299,6 +358,80 @@ components:
       type: string
       pattern: '^tsr_[0-9a-hjkmnp-tv-z]{26}$'
       example: tsr_01jbz6w0m0k8q9x2r3s4t5v6w7
+    SearchWritingId:
+      type: string
+      pattern: '^tsw_[0-9a-hjkmnp-tv-z]{26}$'
+      example: tsw_01jbz6w0m0k8q9x2r3s4t5v6w7
+    SearchWritingOptions:
+      type: object
+      additionalProperties: false
+      description: The company's own lists the filters may use (the dropdowns' choices); a value not listed goes in the boolean.
+      properties:
+        specialization: { type: array, maxItems: 500, items: { type: string, minLength: 1, maxLength: 100 } }
+        skills: { type: array, maxItems: 500, items: { type: string, minLength: 1, maxLength: 60 } }
+        certifications: { type: array, maxItems: 500, items: { type: string, minLength: 1, maxLength: 100 } }
+        industry: { type: array, maxItems: 500, items: { type: string, minLength: 1, maxLength: 100 } }
+    SearchWritingInput:
+      type: object
+      additionalProperties: false
+      required: [said]
+      properties:
+        said: { type: string, minLength: 2, maxLength: 2000, description: "Who you want, said or typed." }
+        options: { $ref: '#/components/schemas/SearchWritingOptions' }
+    SearchWritingStatus:
+      type: string
+      enum: [writing, done, failed]
+    SearchWriting:
+      type: object
+      required: [id, status, search, error]
+      properties:
+        id: { $ref: '#/components/schemas/SearchWritingId' }
+        status: { $ref: '#/components/schemas/SearchWritingStatus' }
+        search:
+          allOf: [{ $ref: '#/components/schemas/CandidateSearch' }]
+          nullable: true
+          description: Once done, the search written (a boolean and filters) to check, then search with.
+        error: { type: string, nullable: true }
+    TalentWriteSearchJob:
+      type: object
+      additionalProperties: false
+      required: [writingId, said, options]
+      properties:
+        writingId: { $ref: '#/components/schemas/SearchWritingId' }
+        said: { type: string, maxLength: 2000, description: "What was said or typed, amounts of money taken out." }
+        options: { $ref: '#/components/schemas/SearchWritingOptions' }
+        ai:
+          allOf: [{ $ref: '#/components/schemas/AiAccess' }]
+          description: The provider the company chose; left out = the server's own (HP_AI_*).
+    TalentWrittenFilters:
+      type: object
+      additionalProperties: false
+      description: The filters as the AI wrote them; the Go worker keeps only values the search takes.
+      properties:
+        availability: { type: array, maxItems: 10, items: { type: string, maxLength: 40 } }
+        workAuthorization: { type: array, maxItems: 10, items: { type: string, maxLength: 40 } }
+        nationality: { type: array, maxItems: 50, items: { type: string, maxLength: 10 } }
+        residence: { type: array, maxItems: 50, items: { type: string, maxLength: 10 } }
+        industry: { type: array, maxItems: 30, items: { type: string, maxLength: 100 } }
+        skills: { type: array, maxItems: 20, items: { type: string, maxLength: 100 } }
+        skillsMatch: { type: string, nullable: true, maxLength: 10 }
+        specialization: { type: array, maxItems: 30, items: { type: string, maxLength: 100 } }
+        certifications: { type: array, maxItems: 20, items: { type: string, maxLength: 100 } }
+        location: { type: string, nullable: true, maxLength: 100 }
+        noticeMaxDays: { type: integer, nullable: true }
+        updatedWithinDays: { type: integer, nullable: true }
+    TalentSearchWrittenJob:
+      type: object
+      additionalProperties: false
+      required: [writingId, boolean, filters, error, model, inputTokens, outputTokens]
+      properties:
+        writingId: { $ref: '#/components/schemas/SearchWritingId' }
+        boolean: { type: string, nullable: true, maxLength: 1000 }
+        filters: { $ref: '#/components/schemas/TalentWrittenFilters' }
+        error: { type: string, nullable: true, maxLength: 2000 }
+        model: { type: string, nullable: true, maxLength: 200 }
+        inputTokens: { type: integer, minimum: 0 }
+        outputTokens: { type: integer, minimum: 0 }
     TalentSearchInput:
       type: object
       additionalProperties: false

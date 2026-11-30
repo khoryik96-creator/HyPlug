@@ -112,5 +112,6 @@ func New(pool *pgxpool.Pool, deps Deps) *Module {
 
 // JobHandlers returns the handlers for this module's jobs on the core queue.
 func (m *Module) JobHandlers() jobqueue.Handlers {
-	return jobqueue.Handlers{api.JobKindMatchScored: m.service.scored, api.JobKindTalentRanked: m.service.talentRanked}
+	return jobqueue.Handlers{api.JobKindMatchScored: m.service.scored, api.JobKindTalentRanked: m.service.talentRanked,
+		api.JobKindTalentSearchWritten: m.service.searchWritten}
 }

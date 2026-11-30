@@ -1984,6 +1984,21 @@ type TalentSearch struct {
 	JobID            *string
 }
 
+type TalentSearchWriting struct {
+	ID         string
+	TenantID   string
+	CreatedBy  string
+	Status     string
+	Options    []byte
+	SalaryCap  []byte
+	Search     []byte
+	Error      *string
+	Model      *string
+	Tokens     int32
+	CreatedAt  time.Time
+	FinishedAt *time.Time
+}
+
 type TeamGroup struct {
 	ID        string
 	TenantID  string

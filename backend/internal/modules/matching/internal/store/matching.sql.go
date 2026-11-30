@@ -20,6 +20,16 @@ func (q *Queries) DeleteApplicationMatches(ctx context.Context, ids []string) er
 	return err
 }
 
+const deleteOldSearchWritings = `-- name: DeleteOldSearchWritings :exec
+DELETE FROM talent_search_writing WHERE created_at < now() - interval '1 day'
+`
+
+// Written searches are kept a day: what was asked is in the search people go on with.
+func (q *Queries) DeleteOldSearchWritings(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteOldSearchWritings)
+	return err
+}
+
 const dismissForJob = `-- name: DismissForJob :exec
 INSERT INTO job_dismissal (tenant_id, job_id, candidate_id, reason, dismissed_by)
 VALUES (app_current_tenant(), $1, $2, $3, app_current_user())
@@ -35,6 +45,36 @@ type DismissForJobParams struct {
 func (q *Queries) DismissForJob(ctx context.Context, arg DismissForJobParams) error {
 	_, err := q.db.Exec(ctx, dismissForJob, arg.JobID, arg.CandidateID, arg.Reason)
 	return err
+}
+
+const finishSearchWriting = `-- name: FinishSearchWriting :execrows
+UPDATE talent_search_writing
+   SET status = $1, search = $2, error = $3, model = $4, tokens = $5, finished_at = now()
+ WHERE id = $6 AND status = 'writing'
+`
+
+type FinishSearchWritingParams struct {
+	Status string
+	Search []byte
+	Error  *string
+	Model  *string
+	Tokens int32
+	ID     string
+}
+
+func (q *Queries) FinishSearchWriting(ctx context.Context, arg FinishSearchWritingParams) (int64, error) {
+	result, err := q.db.Exec(ctx, finishSearchWriting,
+		arg.Status,
+		arg.Search,
+		arg.Error,
+		arg.Model,
+		arg.Tokens,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const finishTalentSearch = `-- name: FinishTalentSearch :execrows
@@ -99,6 +139,30 @@ func (q *Queries) GetQueuedForUpdate(ctx context.Context, id string) (GetQueuedF
 		&i.SentJob,
 		&i.SentCv,
 		&i.CreatedBy,
+	)
+	return i, err
+}
+
+const getSearchWriting = `-- name: GetSearchWriting :one
+SELECT id, tenant_id, created_by, status, options, salary_cap, search, error, model, tokens, created_at, finished_at FROM talent_search_writing WHERE id = $1 AND created_by = app_current_user()
+`
+
+func (q *Queries) GetSearchWriting(ctx context.Context, id string) (TalentSearchWriting, error) {
+	row := q.db.QueryRow(ctx, getSearchWriting, id)
+	var i TalentSearchWriting
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CreatedBy,
+		&i.Status,
+		&i.Options,
+		&i.SalaryCap,
+		&i.Search,
+		&i.Error,
+		&i.Model,
+		&i.Tokens,
+		&i.CreatedAt,
+		&i.FinishedAt,
 	)
 	return i, err
 }
@@ -199,6 +263,38 @@ func (q *Queries) InsertMatch(ctx context.Context, arg InsertMatchParams) (Inser
 		&i.Dimensions,
 		&i.Strengths,
 		&i.Gaps,
+	)
+	return i, err
+}
+
+const insertSearchWriting = `-- name: InsertSearchWriting :one
+INSERT INTO talent_search_writing (tenant_id, created_by, options, salary_cap)
+VALUES (app_current_tenant(), app_current_user(), $1, $2)
+RETURNING id, tenant_id, created_by, status, options, salary_cap, search, error, model, tokens, created_at, finished_at
+`
+
+type InsertSearchWritingParams struct {
+	Options   []byte
+	SalaryCap []byte
+}
+
+// A search written by the AI from what a recruiter said (1.70.0): the person's own.
+func (q *Queries) InsertSearchWriting(ctx context.Context, arg InsertSearchWritingParams) (TalentSearchWriting, error) {
+	row := q.db.QueryRow(ctx, insertSearchWriting, arg.Options, arg.SalaryCap)
+	var i TalentSearchWriting
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CreatedBy,
+		&i.Status,
+		&i.Options,
+		&i.SalaryCap,
+		&i.Search,
+		&i.Error,
+		&i.Model,
+		&i.Tokens,
+		&i.CreatedAt,
+		&i.FinishedAt,
 	)
 	return i, err
 }
@@ -566,6 +662,31 @@ func (q *Queries) SaveScore(ctx context.Context, arg SaveScoreParams) (int64, er
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const searchWritingForAnswer = `-- name: SearchWritingForAnswer :one
+SELECT id, tenant_id, created_by, status, options, salary_cap, search, error, model, tokens, created_at, finished_at FROM talent_search_writing WHERE id = $1
+`
+
+// The AI's answer (in the Go worker: no user, so by id).
+func (q *Queries) SearchWritingForAnswer(ctx context.Context, id string) (TalentSearchWriting, error) {
+	row := q.db.QueryRow(ctx, searchWritingForAnswer, id)
+	var i TalentSearchWriting
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CreatedBy,
+		&i.Status,
+		&i.Options,
+		&i.SalaryCap,
+		&i.Search,
+		&i.Error,
+		&i.Model,
+		&i.Tokens,
+		&i.CreatedAt,
+		&i.FinishedAt,
+	)
+	return i, err
 }
 
 const talentSearchForAnswer = `-- name: TalentSearchForAnswer :one

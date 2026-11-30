@@ -83,3 +83,25 @@ UPDATE talent_search
 -- Applications taken off their job: their fit scores go with them.
 -- name: DeleteApplicationMatches :exec
 DELETE FROM job_match WHERE application_id = ANY(@ids::text[]);
+
+-- A search written by the AI from what a recruiter said (1.70.0): the person's own.
+-- name: InsertSearchWriting :one
+INSERT INTO talent_search_writing (tenant_id, created_by, options, salary_cap)
+VALUES (app_current_tenant(), app_current_user(), @options, sqlc.narg(salary_cap))
+RETURNING *;
+
+-- name: GetSearchWriting :one
+SELECT * FROM talent_search_writing WHERE id = @id AND created_by = app_current_user();
+
+-- Written searches are kept a day: what was asked is in the search people go on with.
+-- name: DeleteOldSearchWritings :exec
+DELETE FROM talent_search_writing WHERE created_at < now() - interval '1 day';
+
+-- The AI's answer (in the Go worker: no user, so by id).
+-- name: SearchWritingForAnswer :one
+SELECT * FROM talent_search_writing WHERE id = @id;
+
+-- name: FinishSearchWriting :execrows
+UPDATE talent_search_writing
+   SET status = @status, search = sqlc.narg(search), error = sqlc.narg(error), model = sqlc.narg(model), tokens = @tokens, finished_at = now()
+ WHERE id = @id AND status = 'writing';

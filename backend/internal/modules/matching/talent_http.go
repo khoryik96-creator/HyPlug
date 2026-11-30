@@ -38,3 +38,21 @@ func (h *HTTP) ListTalentSearches(ctx context.Context, _ api.ListTalentSearchesR
 	}
 	return api.ListTalentSearches200JSONResponse{Items: items}, nil
 }
+
+// StartSearchWriting handles POST /v1/talent-searches/writings.
+func (h *HTTP) StartSearchWriting(ctx context.Context, req api.StartSearchWritingRequestObject) (api.StartSearchWritingResponseObject, error) {
+	out, err := h.svc.StartSearchWriting(ctx, authz.MustFromContext(ctx), *req.Body)
+	if err != nil {
+		return nil, err
+	}
+	return api.StartSearchWriting202JSONResponse(out), nil
+}
+
+// GetSearchWriting handles GET /v1/talent-searches/writings/{writingId}.
+func (h *HTTP) GetSearchWriting(ctx context.Context, req api.GetSearchWritingRequestObject) (api.GetSearchWritingResponseObject, error) {
+	out, err := h.svc.SearchWriting(ctx, authz.MustFromContext(ctx), req.WritingId)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetSearchWriting200JSONResponse(out), nil
+}

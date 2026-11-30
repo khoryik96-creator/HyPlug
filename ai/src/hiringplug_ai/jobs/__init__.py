@@ -46,6 +46,7 @@ from ..contracts import (
     MeaningReadCandidatesJob,
     MeaningReadQueryJob,
     TalentRankJob,
+    TalentWriteSearchJob,
 )
 from ..dictation.engine import Engine as DictationEngine
 from ..extraction import Limits, OcrEngine
@@ -73,6 +74,7 @@ from . import (
     render_jd_pdf,
     render_pdf,
     talent_rank,
+    talent_write_search,
 )
 
 
@@ -309,6 +311,7 @@ HANDLERS: dict[JobKind, Handler] = {
     JobKind.meaning_read_query: Handler(MeaningReadQueryJob, meaning_read.run_query),
     JobKind.dictation_transcribe: Handler(DictationTranscribeJob, dictation_transcribe.run),
     JobKind.dictation_sort: Handler(DictationSortJob, dictation_sort.run),
+    JobKind.talent_write_search: Handler(TalentWriteSearchJob, talent_write_search.run),
 }
 
 # The jobs the worker's own meaning slot takes (searches first: a recruiter
