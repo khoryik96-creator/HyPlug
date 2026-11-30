@@ -132,6 +132,7 @@ func (s *Service) named(ctx context.Context, tx pgx.Tx, p authz.Principal, items
 	}
 	var refs []Ref
 	users := map[string]bool{}
+	may := mayRead(p)
 	for i := range items {
 		it := &items[i]
 		if l, ok := links[it.ApplicationID]; ok {
@@ -142,10 +143,10 @@ func (s *Service) named(ctx context.Context, tx pgx.Tx, p authz.Principal, items
 				it.JobID = l.JobID
 			}
 		}
-		if it.Subject.ID != "" {
+		if it.Subject.ID != "" && may[it.Subject.Type] {
 			refs = append(refs, it.Subject)
 		}
-		if it.JobID != "" {
+		if it.JobID != "" && may["job"] {
 			refs = append(refs, Ref{"job", it.JobID})
 		}
 		users[it.By] = true
@@ -177,4 +178,15 @@ func (s *Service) named(ctx context.Context, tx pgx.Tx, p authz.Principal, items
 		out[i] = v
 	}
 	return out, nil
+}
+
+// mayRead is which kinds of record the user may read, so a list names only
+// those: reports alone do not open candidates, contacts, companies or jobs.
+func mayRead(p authz.Principal) map[string]bool {
+	return map[string]bool{
+		"candidate": p.Can(api.PermissionCandidatesRead),
+		"contact":   p.Can(api.PermissionContactsRead),
+		"company":   p.Can(api.PermissionCompaniesRead),
+		"job":       p.Can(api.PermissionJobsRead),
+	}
 }

@@ -146,6 +146,27 @@ func TestTheListBehindEachActivityNumber(t *testing.T) {
 		}
 	})
 
+	t.Run("records your role may not read are not named", func(t *testing.T) {
+		var reportsOnly []api.Permission // a role that may read reports, not candidates, contacts, companies or jobs
+		for _, perm := range authz.PermissionsForRole(api.RoleRecruiter) {
+			switch perm {
+			case api.PermissionCandidatesRead, api.PermissionContactsRead, api.PermissionCompaniesRead, api.PermissionJobsRead:
+			default:
+				reportsOnly = append(reportsOnly, perm)
+			}
+		}
+		require.Contains(t, reportsOnly, api.PermissionReportsRead)
+		other := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
+		boss, rec := other.Users[api.RoleOwner].Token, other.Users[api.RoleRecruiter].Token
+		siti := a.createCandidate(rec, map[string]any{"firstName": "Siti", "lastName": "Aminah"})
+		res := a.request(http.MethodPost, "/v1/notes", rec, map[string]any{"subjectType": "candidate", "subjectId": siti.Id, "kind": "call", "body": "Called"})
+		require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+		a.setRole(boss, "recruiter", map[string]any{"version": 0, "permissions": reportsOnly, "candidateScope": "all", "jobCandidates": true}, http.StatusOK)
+		items := a.activityItems(rec, today+"&activity=calls").Items
+		require.Len(t, items, 1, "still counted")
+		assert.True(t, items[0].Subject.IsNull(), "but not named")
+	})
+
 	t.Run("a candidate you may no longer see is not named", func(t *testing.T) {
 		res := a.request(http.MethodPut, "/v1/candidates/"+farid.Id+"/owner", owner.Token, map[string]any{"ownerId": owner.ID})
 		require.Equal(t, http.StatusNoContent, res.Status, "%s", res.Body)
