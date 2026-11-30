@@ -60,7 +60,9 @@ class DeployFiles(unittest.TestCase):
     def test_the_limits_are_well_above_what_each_container_uses(self):
         # What each used on the owner's server (docker stats, Nov 2026), with
         # room for peaks: a limit too low would restart it in the middle of work.
-        used_mb = {"postgres": 175, "api": 55, "worker": 34, "ai-worker": 3700, "backup": 13, "web": 8}
+        used_mb = {"postgres": 175, "api": 55, "worker": 34, "ai-worker": 3700, "backup": 13, "web": 8,
+                   # The Word-like editor after a few edits (measured in Docker, Nov 2026).
+                   "office": 541}
         # The AI worker's peak, measured: two recordings read at once in full
         # precision (the AMD server's) with the meaning model loaded, 6.8 GB.
         peak_mb = {"ai-worker": 6821}

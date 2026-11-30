@@ -416,6 +416,21 @@ bullets they were made from, even where blinding changed their words.
 Word file under its own name; the preview of a Word file is a PDF copy and
 hides the viewer's own download, which would save the copy under a made-up name.
 
+**Editing a formatted CV as a Word file ✅ (1.78.0, when the server has the
+Word-like editor)**: ✎ on any formatted or blind CV HyPlug made opens the Word
+file itself in ONLYOFFICE Docs, inside HyPlug (fonts, tables, layout: what
+Word would show), for anyone who may format CVs (a CV with the salary only for
+those who may see salaries; opening one is counted as seeing the salary).
+People who open the same CV at once edit it together. ✕ closes it: the edited
+file is saved in the CV's place, the old one to the Bin (*Saving your
+changes…*, then the new CV is picked). A blind CV is checked for the
+candidate's name, email and phone first; one that shows any is not saved
+(*Not saved: …* says what), and the edit is kept: **Open again** opens it as it
+was left, to take it out and close it to save. A CV with the salary stays one,
+a blind CV stays blind. The editor has no plugins, so nothing in a CV goes to an
+outside service. Without the editor on the server, ✎ opens the page editor
+below. Server set-up: [deploy guide](playbooks/deploy-to-a-server.md#the-word-like-editor-for-formatted-cvs-optional).
+
 **Editing a formatted CV on its page ✅ (1.76.0)**: ✎ on a formatted or blind
 CV made CV Studio's way opens it as its page, the agency's layout (the header
 table, ABOUT HIM / HER, work experiences, education, certifications, skills),
