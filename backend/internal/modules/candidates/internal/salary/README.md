@@ -35,8 +35,9 @@ Bug-review guarantees: percentages are separated from literal amounts before
 parsing; bonus clauses cannot change the pay period of expected base salary.
 Annual fixed allowances are divided by 12. Mixed-currency components and
 relative expectations require a known matching base currency or a reviewed
-converted amount. Negative amounts, ambiguous current ranges and malformed
-grouping cannot be applied automatically. Expected-only and known zero salaries
+converted amount. Negative amounts, bonus or allowance ranges and malformed
+grouping cannot be applied automatically; a basic salary given as a range
+uses its higher figure, with a note (the owner's rule, 1.70.2). Expected-only and known zero salaries
 are distinct from a missing current salary. Review status is an explicit API
 boolean, not inferred by the web app from English warning text.
 

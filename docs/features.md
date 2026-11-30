@@ -1751,7 +1751,10 @@ audit log records that a call was saved, never the salary.
 Salary notes are separate from calculation input and remain when figures are applied or an older API client updates pay. New screening calls keep an immutable, salary-protected snapshot of the reviewed figures, original descriptions and notes, shown under **Salary history** on the candidate profile. Backdated calls keep their supplied figures without replacing a later profile salary. Older calls whose original amounts were never stored cannot be reconstructed.
 
 Salary descriptions on a screening call accept shorthand such as `16k`, `10% lateral`,
-AWS and contractual/13th-month bonuses. **Calculate** previews fixed monthly cash;
+AWS and contractual/13th-month bonuses. A basic salary given as a range
+("RM 9500-10,000", "9.5-10k") uses its higher figure, with a note saying so
+(1.70.2), so "25-30%" works out from it; a bonus or allowance range still needs
+one figure. **Calculate** previews fixed monthly cash;
 **Use these figures** applies it to the form, and **Save the call** saves both the
 reviewed amounts and original wording in the protected compensation record. The
 candidate card shows the fixed figure, excluding performance pay, employer EPF and

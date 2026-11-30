@@ -118,3 +118,33 @@ func TestCurrencyOnlyFromExplicitSalaryText(t *testing.T) {
 	}
 	assert.Equal(t, 16000000.0, Calculate("Basic IDR 15.5mil nett, 16mil gross, THR bonus", "", DefaultRules()).Monthly.Float64())
 }
+
+// The owner's rule: a basic salary said as a range uses its higher figure,
+// with a note, so a percentage expectation still works. A bonus or allowance
+// range still needs one figure.
+func TestACurrentSalaryRangeUsesItsHigherFigure(t *testing.T) {
+	got := Calculate("RM 9500-10,000", "25-30%", DefaultRules())
+	assert.False(t, got.ReviewRequired, "%v", got.Warnings)
+	assert.Equal(t, 10000.0, got.Base.Float64())
+	require.NotNil(t, got.ExpectedMin)
+	require.NotNil(t, got.ExpectedMax)
+	assert.Equal(t, 12500.0, got.ExpectedMin.Float64())
+	assert.Equal(t, 13000.0, got.ExpectedMax.Float64())
+	assert.Contains(t, got.Warnings, "Current salary given as a range (9,500–10,000): the higher figure is used.")
+	assert.Equal(t, "MYR", got.CurrentCurrency)
+
+	for raw, want := range map[string]float64{
+		"9.5-10k":                       10000,
+		"9.5k to 10k":                   10000,
+		"RM 10,000 - 9,500":             10000, // said the other way round
+		"16k-18k + 500 fixed allowance": 18500,
+		"120k-132k per annum":           11000,
+	} {
+		got := Calculate(raw, "", DefaultRules())
+		assert.False(t, got.ReviewRequired, "%s: %v", raw, got.Warnings)
+		assert.Equal(t, want, got.Monthly.Float64(), raw)
+	}
+	for _, raw := range []string{"16k + 1.5-2 months contractual bonus", "10k + 300-500 fixed allowance"} {
+		assert.True(t, Calculate(raw, "", DefaultRules()).ReviewRequired, "%s: a bonus or allowance range needs one figure", raw)
+	}
+}

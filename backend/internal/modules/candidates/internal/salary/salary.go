@@ -132,8 +132,15 @@ func Calculate(current, expected string, rules Rules, currency ...string) (out R
 			continue
 		}
 		if rangeRE.MatchString(part) {
-			review(&out, "Choose one fixed salary or guaranteed bonus figure, not a range.")
-			continue
+			// The basic salary said as a range: its higher figure (the owner's rule).
+			// A bonus or allowance range still needs one figure.
+			higher, said, ok := higherOfRange(part)
+			if !ok || baseFound || allowanceRE.MatchString(part) || bonusRE.MatchString(part) || guaranteedRE.MatchString(part) {
+				review(&out, "Choose one fixed salary or guaranteed bonus figure, not a range.")
+				continue
+			}
+			part = higher
+			inform(&out, "Current salary given as a range ("+said+"): the higher figure is used.")
 		}
 		months, isBonus, known := bonusMonths(part)
 		if isBonus {
@@ -239,6 +246,53 @@ func Calculate(current, expected string, rules Rules, currency ...string) (out R
 	out.Bonus = moneyOf(rounded(bonus, rules.Cents))
 	calculateExpected(&out, expected, rules)
 	return out
+}
+
+// higherOfRange is part with its one range ("9500-10000", "9.5-10k", "9.5k to
+// 10k") replaced by the higher figure, and the range as said (9,500–10,000).
+// A k (or million, lakh) said once counts for both ends.
+func higherOfRange(part string) (string, string, bool) {
+	all := rangeRE.FindAllStringSubmatchIndex(part, -1)
+	if len(all) != 1 {
+		return "", "", false
+	}
+	loc := all[0]
+	at := func(i int) string {
+		if loc[2*i] < 0 {
+			return ""
+		}
+		return part[loc[2*i]:loc[2*i+1]]
+	}
+	lo, okLo := decimal(at(1))
+	hi, okHi := decimal(at(3))
+	if !okLo || !okHi {
+		return "", "", false
+	}
+	loMag, hiMag := at(2), at(4)
+	if loMag == "" {
+		loMag = hiMag
+	}
+	if hiMag == "" {
+		hiMag = loMag
+	}
+	lo, hi = mul(lo, magnitude(loMag)), mul(hi, magnitude(hiMag))
+	if lo.Cmp(hi) > 0 {
+		lo, hi = hi, lo
+	}
+	said := grouped(lo) + "–" + grouped(hi)
+	return part[:loc[0]] + plain(hi) + part[loc[1]:], said, true
+}
+
+// grouped is a number with thousands commas ("10,000").
+func grouped(n *big.Rat) string {
+	whole, frac, _ := strings.Cut(plain(n), ".")
+	for i := len(whole) - 3; i > 0; i -= 3 {
+		whole = whole[:i] + "," + whole[i:]
+	}
+	if frac != "" {
+		return whole + "." + frac
+	}
+	return whole
 }
 
 // bonusMonths: the months paid in a year (13.5 for "13.5th month bonus"),
