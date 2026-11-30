@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### A thorough review of 1.76.0 to 1.78.0, then the mic last
+### The mic on the owner's AMD server (whisper.cpp)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: what the review finds (deploy/, cvformats, documents, dictations, the AI worker's dictation, web/src/components/cvEditor and dictation); the mic (dictation engine) last
+- Touches: the AI worker's dictation (ai/src/hiringplug_ai/dictation, jobs/dictation_transcribe.py), its image (ai/Dockerfile), deploy settings for dictation
 - Started: 30 Nov 2026    Last update: 30 Nov 2026
-- State: review of 1.76.0 to 1.78.0 done, every finding fixed with tests (1.78.1, PR khoryik96-creator/HyPlug#15); waiting for CI
-- Next: merge 1.78.1 when CI is green; then the mic on the owner's AMD server (every CTranslate2 setting but MKL full precision reads wrong there: likely a different speech engine). Still waiting on the owner: keep or delete the JobAdder full-extraction and Leads workspace branches
+- State: 1.78.1 merged (review of 1.76.0 to 1.78.0, every finding fixed). Mic: plan is the same Whisper model run by whisper.cpp instead of CTranslate2 (Intel MKL runs its slow code on AMD; int8 and oneDNN read wrong there). Waiting on the owner's OK to build whisper.cpp locally and compare speeds
+- Next: with the owner's OK, build whisper.cpp v1.8.7 (portable: GGML_NATIVE=OFF, GGML_BACKEND_DL=ON, GGML_CPU_ALL_VARIANTS=ON), compare it with today's engine on the known clip, then switch the engine (pinned, checked model files) as 1.79.0. Still waiting on the owner: keep or delete the JobAdder full-extraction and Leads workspace branches
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
