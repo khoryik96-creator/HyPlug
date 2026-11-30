@@ -12,7 +12,9 @@
 // Sorted as you go: words spoken (said with the mic, or a recorded call's)
 // show first, as they are read, and every few seconds those not sorted yet go
 // to the boxes, while the person still talks; at the end only the last words
-// are left to sort.
+// are left to sort. A question the words end on waits for its answer (a
+// piece often ends where the other person starts to answer), and after the
+// AI fails it is left alone for a minute (the end sorts it all again).
 import { useEffect, useId, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../../api/client";
@@ -34,7 +36,22 @@ type Kind = Schemas["DictationNotesKind"];
 const ASK_EVERY_MS = 1000;
 /** Words spoken go to the boxes once this many are waiting (the rest at the end). */
 const AS_YOU_GO_WORDS = 12;
+/** After the AI could not sort as the call goes on, it is asked again this much later (or at the end). */
+export const AS_YOU_GO_PAUSE_MS = 60 * 1000;
+/** Whether sorting as it goes is still paused (until a moment, 0: not paused). */
+const pausedNow = (until: number) => Date.now() < until;
+/** Until when sorting as it goes pauses after the AI failed. */
+const pauseFromNow = () => Date.now() + AS_YOU_GO_PAUSE_MS;
 const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
+
+/** What can be sorted while the person still talks: all but the questions it ends on, sorted with their answer later. */
+export function readyToSort(text: string): string {
+  const t = text.trim();
+  if (!/[?？]["')\]]*$/.test(t)) return t;
+  let end = 0;
+  for (const m of t.matchAll(/[.!]["')\]]*(?=\s|$)|[。！]/g)) end = m.index + m[0].length;
+  return t.slice(0, end).trim();
+}
 const GIVE_UP_MS: Record<Kind, number> = { notes: 2 * 60 * 1000, call: 6 * 60 * 1000, note: 6 * 60 * 1000 }; // a long call takes the AI minutes
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -84,6 +101,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
   const callWords = useRef(""); // the whole recorded call (the box loses what is sorted as it goes)
   const callEnded = useRef<number | null>(null); // the call ended (its seconds), its last words not sorted yet
   const callLeft = useRef(""); // a call's last words that could not be sorted (never left in the box: salary talk)
+  const pausedUntil = useRef(0); // the AI failed as the call went on: not asked again before this (the end still is)
   const id = useId();
   const latest = useRef(value); // the box as it is now (more may be spoken while a sort runs)
   useEffect(() => { latest.current = value; }, [value]);
@@ -133,14 +151,14 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
       return;
     }
     if (endCall) { void finishCall(); return; }
-    const text = latest.current.trim();
-    if (!text || (!all && wordCount(text) < AS_YOU_GO_WORDS)) return;
+    const text = all ? latest.current.trim() : readyToSort(latest.current);
+    if (!text || (!all && (wordCount(text) < AS_YOU_GO_WORDS || pausedNow(pausedUntil.current)))) return;
     void sort(text, kind).then((ok) => {
       if (gone.current) return;
+      pausedUntil.current = ok || all ? 0 : pauseFromNow();
       const then = next.current;
       next.current = null;
-      if (then) sortWhenFree(then.kind, then.all, then.endCall);
-      else if (ok && all) sortWhenFree(kind, true); // said meanwhile: sorted too
+      if (then) sortWhenFree(then.kind, then.all, then.endCall); // typed meanwhile: left for the next Sort
     });
   };
 
@@ -225,7 +243,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
                     <SparkIcon /> Sort the call again
                   </button>
                 )}
-                <button type="button" className="link" title="Sort into the boxes below" disabled={!value.trim()} onClick={() => { void sort(value); }}>
+                <button type="button" className="link" title="Sort into the boxes below" disabled={!value.trim()} onClick={() => { latest.current = value; sortWhenFree("notes", true); }}>
                   <SparkIcon /> Sort
                 </button>
               </>

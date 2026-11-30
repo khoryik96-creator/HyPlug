@@ -1885,9 +1885,15 @@ sourcers, hiring managers): speak instead of typing.
 - **Words while you speak** (1.71.0): the 🎤 and **● Record call** send what
   is said to the company's own server in short pieces, ended at a pause once
   8 seconds long (at 15 seconds whatever is said), so the words come into the
-  box about 10 to 20 seconds behind the speaker, not all at the end; stopping
+  box about 10 to 20 seconds behind the speaker, not all at the end (in an
+  email window, when you stop: the email is written from all of it); stopping
   leaves only the last piece to read. What the 🎤 heard is tidied (or sorted)
-  once, whole, after it stops. The speech model reads any piece in about the
+  once, whole, after it stops; in the call notes it is sorted as you speak,
+  like a recorded call. Sorting as it goes leaves a question the words end on
+  for its answer (a piece often ends where the other person starts to
+  answer); if the AI fails meanwhile, it is asked again a minute later or at
+  the end, not with every piece. Each sort as it goes counts in Settings ›
+  AI usage. The speech model reads any piece in about the
   same time, so while pieces wait to be read (a busy server) they grow, up to
   28 seconds, and the reading keeps up; the red bar says how many wait. The
   next piece starts on the same sound before the last one ends: no word falls
