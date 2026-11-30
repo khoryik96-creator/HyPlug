@@ -135,6 +135,7 @@ func toAPI(r store.Dictation) api.Dictation {
 	}
 	if r.Error != nil {
 		out.Error.Set(*r.Error)
+		out.Silent = r.Status == "failed" && *r.Error == nothingHeard
 	}
 	if r.Seconds != nil {
 		out.Seconds.Set(float32(*r.Seconds))

@@ -5,7 +5,7 @@
 // last piece is left to read. One recording at a time, at most ten minutes.
 import { useEffect, useRef, useState } from "react";
 
-import { api, type Schemas, unwrap } from "../../api/client";
+import { api, ApiError, type Schemas, unwrap } from "../../api/client";
 import { uploadDictation } from "../../api/files";
 import { useHoldPage } from "../keptPages";
 import { MIC_BLOCKED, micProblem, whenMicAllowed } from "./micProblem";
@@ -17,6 +17,8 @@ export type DictationState = "idle" | "starting" | "recording" | "reading";
 const MAX_MS = 10 * 60 * 1000; // the server reads at most ten minutes at once
 const ASK_EVERY_MS = 1000;
 const GIVE_UP_MS = 3 * 60 * 1000; // a recording takes seconds to read: the worker is likely down
+/** Every piece of a recording was silent. */
+export const NOTHING_HEARD_MIC = "Nothing was heard: check the microphone and speak again.";
 const LANGUAGE_KEY = "hyplug.dictation.language";
 export const LANGUAGES: { code: DictationLanguage; short: string; name: string }[] = [
   { code: "en", short: "EN", name: "English" },
@@ -52,13 +54,41 @@ export function recorderType(): string | undefined {
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Asks for the dictation until it is read; its text, or throws why not. */
+/**
+ * A moment's trouble, asked again rather than given up: the network, or the
+ * server restarting or overloaded (not a recording it refused).
+ */
+export function passing(e: unknown): boolean {
+  if (e instanceof ApiError) return e.code === "INTERNAL" || e.code === "SERVICE_UNAVAILABLE";
+  return !(e instanceof Error && e.message.startsWith("The file is too large"));
+}
+
+/** A piece sent to be read, sent again (up to three times) after a moment's trouble. */
+export async function uploadPiece(blob: Blob, language: DictationLanguage, cancelled: () => boolean): Promise<Schemas["Dictation"]> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await uploadDictation(blob, language);
+    } catch (e) {
+      if (attempt >= 3 || !passing(e) || cancelled()) throw e;
+      await wait(2000 * attempt);
+    }
+  }
+}
+
 export async function readText(id: string, cancelled: () => boolean, giveUpMs = GIVE_UP_MS): Promise<string | null> {
   const until = Date.now() + giveUpMs;
   while (Date.now() < until) {
     await wait(ASK_EVERY_MS);
     if (cancelled()) return null;
-    const d = unwrap(await api.GET("/v1/dictations/{dictationId}", { params: { path: { dictationId: id } } }));
+    let d: Schemas["Dictation"];
+    try {
+      d = unwrap(await api.GET("/v1/dictations/{dictationId}", { params: { path: { dictationId: id } } }));
+    } catch (e) {
+      if (passing(e)) continue; // asked again in a moment
+      throw e;
+    }
     if (d.status === "done") return d.text ?? "";
+    if (d.status === "failed" && d.silent) return ""; // nothing said in it: a pause, not a loss
     if (d.status === "failed") throw new Error(d.error ?? "The recording could not be read: try again, or type it.");
   }
   throw new Error("The speech reader is not answering (is the AI worker running?): type it for now.");
@@ -139,9 +169,10 @@ export function useDictation(onText: (text: string) => void, onPiece?: (text: st
     if (!r.stopped || r.next !== r.sent) return;
     run.current = null;
     setState("idle");
+    const whole = r.said.join(" ");
     if (r.bytes === 0) setError("Nothing was recorded: check the microphone.");
     else if (r.error) setError(r.error);
-    const whole = r.said.join(" ");
+    else if (!whole) setError(NOTHING_HEARD_MIC);
     if (whole) handler.current.onText(whole);
   };
 
@@ -150,7 +181,7 @@ export function useDictation(onText: (text: string) => void, onPiece?: (text: st
     try {
       r.bytes += blob.size;
       if (blob.size === 0) { r.texts.set(index, ""); return; }
-      const d = await uploadDictation(blob, lang);
+      const d = await uploadPiece(blob, lang, () => gone.current || run.current !== r);
       r.texts.set(index, (await readText(d.id, () => gone.current || run.current !== r)) ?? "");
     } catch (e) {
       r.texts.set(index, ""); // the rest still comes in

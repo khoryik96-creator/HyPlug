@@ -116,6 +116,11 @@ Notes:
   one slot: on 4 CPUs a spoken minute takes about 30–45 seconds (silence
   almost none), so two people recording calls at once keep up; with more,
   the text comes in later, or choose `small` (faster, weaker with accents).
+  To see how fast this server reads, record a short call and look for
+  *recording read* in the AI worker's log
+  (`docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml logs ai-worker | grep "recording read"`):
+  a `speed` over 1 means it reads slower than people speak, so calls fall
+  behind; choose `small`, or a server with more CPUs.
 - Every other setting is in `.env.example` with what it does.
 
 ## 5. Start it

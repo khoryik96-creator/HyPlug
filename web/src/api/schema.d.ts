@@ -9196,6 +9196,8 @@ export interface components {
             text: string | null;
             /** @description Why it could not be read (failed only). */
             error: string | null;
+            /** @description Failed because nothing was said in it: one piece of a longer recording (a pause in a call) is simply empty, not lost. */
+            silent: boolean;
             /** @description How long the recording was (done only). */
             seconds: number | null;
             /** Format: date-time */

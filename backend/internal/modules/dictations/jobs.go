@@ -15,6 +15,11 @@ import (
 // recording on any attempt.
 const gaveUp = "The recording could not be read: try again, or type it."
 
+// nothingHeard is the answer for a recording with no words in it. The API
+// marks it silent, so one piece of a longer recording (a pause in a call)
+// is taken as empty rather than lost.
+const nothingHeard = "Nothing was heard: check the microphone and speak again."
+
 // saveTranscribed handles dictation.transcribed: the text read (or why not)
 // is kept for the person who spoke, and the recording is deleted.
 func (s *Service) saveTranscribed(ctx context.Context, tx pgx.Tx, job jobqueue.Job) error {
@@ -28,7 +33,7 @@ func (s *Service) saveTranscribed(ctx context.Context, tx pgx.Tx, job jobqueue.J
 	if why != nil || text == nil {
 		status = "failed"
 		if why == nil {
-			w := "Nothing was heard: check the microphone and speak again."
+			w := nothingHeard
 			why = &w
 		}
 		text = nil

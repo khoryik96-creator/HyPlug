@@ -5,6 +5,7 @@ never logged."""
 from __future__ import annotations
 
 import logging
+import time
 from typing import TYPE_CHECKING
 
 from ..contracts import DictationTranscribedJob, DictationTranscribeJob, JobKind
@@ -29,7 +30,9 @@ def run(payload: DictationTranscribeJob, deps: Deps) -> list[FollowUp]:
     if engine is None:
         return [_answer(dictation, None, None, NOT_SET_UP)]
     data = deps.download(payload.downloadUrl, min(deps.max_download_bytes, MAX_RECORDING_BYTES))
-    read = engine.read(data, payload.language.value, payload.hints, payload.maxSeconds)
+    started = time.monotonic()
+    read = engine.read(data, payload.language.value, payload.hints, payload.maxSeconds, deps.keep_alive)
+    took = time.monotonic() - started
     log.info(
         "recording read",
         extra={
@@ -37,6 +40,10 @@ def run(payload: DictationTranscribeJob, deps: Deps) -> list[FollowUp]:
             "seconds": read.seconds,
             "read": read.error is None,
             "chars": len(read.text or ""),
+            # How long it took, and for how long a recording: over 1 the
+            # server reads slower than people speak, and a call falls behind.
+            "read_ms": int(took * 1000),
+            "speed": round(took / read.seconds, 2) if read.seconds else None,
         },
     )
     return [_answer(dictation, read.text, read.seconds, read.error)]

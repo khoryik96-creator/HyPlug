@@ -7,7 +7,9 @@ browser does: WebM with Opus) with the tiny model; the others use stand-ins."""
 from __future__ import annotations
 
 import os
+import threading
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -143,6 +145,50 @@ def test_the_job_answers_with_the_text_and_never_without_a_model() -> None:
     assert isinstance(answer.payload, DictationTranscribedJob)
     assert answer.payload.text is None
     assert answer.payload.error == dictation_transcribe.NOT_SET_UP
+
+
+def test_the_job_is_kept_while_each_stretch_is_read() -> None:
+    kept: list[int] = []
+    deps = Deps(
+        download=lambda url, n: b"webm",
+        ocr=None,
+        limits=DEFAULT_LIMITS,
+        max_download_bytes=1,
+        dictation=engine,
+        keep_alive=lambda: kept.append(1),
+    )
+    dictation_transcribe.run(payload(), deps)
+    assert len(kept) == 3, "once the model is loaded, then once per stretch read (two)"
+
+
+def test_the_dictation_slot_takes_its_jobs_on_a_short_lease() -> None:
+    from hiringplug_ai import worker  # noqa: PLC0415
+
+    leases: list[int] = []
+    stop = threading.Event()
+
+    class OneClaim:
+        def claim_kinds(self, lease: int, kinds: list[str]) -> None:
+            leases.append(lease)
+            stop.set()
+
+        def wait_for_work(self, seconds: float) -> None:
+            pass
+
+        def close(self) -> None:
+            pass
+
+    config = SimpleNamespace(lease_seconds=600, poll_seconds=0.01)
+    worker.run_slot(
+        OneClaim(),  # type: ignore[arg-type]
+        None,  # type: ignore[arg-type]
+        config,  # type: ignore[arg-type]
+        stop,
+        only=DICTATION_KINDS,
+        lease_seconds=worker.DICTATION_LEASE_SECONDS,
+    )
+    assert leases == [worker.DICTATION_LEASE_SECONDS]
+    assert worker.DICTATION_LEASE_SECONDS <= 180, "a read cut short is read again within minutes"
 
 
 def test_dictation_has_its_own_slot() -> None:
