@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Calendar: search past invites, 1.69.0 (next; 1.67.2 mic fix and 1.68.0 speak a note merged)
+### Say who you want, get the boolean and filters, 1.70.0 (next; 1.69.0 calendar search merged)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: web/src/pages/Calendar.tsx and the calendar module (searching events), contracts/modules/calendar.yaml if the API needs it
+- Touches: Candidates › Advanced search and AI search (web/src/pages/CandidateList*, candidate search components); the AI worker (a new job) and its contract if the AI writes it
 - Started: 30 Nov 2026    Last update: 30 Nov 2026
 - State: about to start
-- Next: a search bar on the calendar that finds past invites (title, who, notes); then say who you want and get the boolean plus filters (Candidates › Advanced search and AI search); maybe: a record opened with right-click "Open in new tab" tinted in the window it came from
+- Next: say or type who you want; the AI writes the boolean plus the filters (amounts masked from it), shown for you to check before searching; maybe: a record opened with right-click "Open in new tab" tinted in the window it came from
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
