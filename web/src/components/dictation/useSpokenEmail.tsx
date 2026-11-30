@@ -23,7 +23,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type Step =
   | { kind: "tidying"; id: string }
-  | { kind: "tidied"; spoken: string; tidied: string; subjectWas: string | null }
+  | { kind: "tidied"; spoken: string; tidied: string; subject: { was: string; set: string } | null }
   | { kind: "kept"; why: string }
   | null;
 
@@ -101,6 +101,7 @@ export function useSpokenEmail(o: SpokenEmailOptions): { mic: ReactNode; bar: Re
         if (current.current !== id) return;
         const d = unwrap(await api.GET("/v1/assistant/email-drafts/{draftId}", { params: { path: { draftId: started.id } } }));
         if (d.status === "failed") { keepAsSaid(id, `The AI could not tidy it (${d.error ?? "no reason given"}): kept as you said it.`); return; }
+        if (d.status === "done" && !d.body) { keepAsSaid(id, "The AI wrote nothing: kept as you said it."); return; }
         if (d.status === "done" && d.body) {
           const now = latest.current;
           if (!hasSpoken(now.html, id)) { keepAsSaid(id, null); return; } // the words were taken out
@@ -108,12 +109,12 @@ export function useSpokenEmail(o: SpokenEmailOptions): { mic: ReactNode; bar: Re
           const tidied = putTidied(now.html, id, unmask(d.body, held, names), whole);
           current.current = null;
           now.replace(tidied);
-          let subjectWas: string | null = null;
+          let subject: { was: string; set: string } | null = null;
           if (whole && !now.subject.trim() && d.subject && now.setSubject) {
-            subjectWas = now.subject;
-            now.setSubject(unmaskSubject(d.subject, held, names));
+            subject = { was: now.subject, set: unmaskSubject(d.subject, held, names) };
+            now.setSubject(subject.set);
           }
-          setStep({ kind: "tidied", spoken, tidied, subjectWas });
+          setStep({ kind: "tidied", spoken, tidied, subject });
           return;
         }
       }
@@ -148,7 +149,8 @@ export function useSpokenEmail(o: SpokenEmailOptions): { mic: ReactNode; bar: Re
       <CheckIcon /> Tidied by AI
       <button type="button" className="link" onClick={() => {
         o.replace(shown.spoken);
-        if (shown.subjectWas !== null) o.setSubject?.(shown.subjectWas);
+        // The subject the AI gave goes too, unless it has been changed since.
+        if (shown.subject && o.subject === shown.subject.set) o.setSubject?.(shown.subject.was);
         setStep(null);
       }}>Undo (as spoken)</button>
     </p>

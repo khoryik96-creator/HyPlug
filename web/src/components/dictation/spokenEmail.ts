@@ -53,10 +53,15 @@ export function putTidied(html: string, id: string, tidied: string, whole: boole
   const node = marked(root, id);
   if (!node) return html;
   const paragraphs = parse(tidied);
-  if (whole) {
-    let block: HTMLElement = node;
-    while (block.parentElement && block.parentElement !== root) block = block.parentElement;
+  let block: HTMLElement = node;
+  while (block.parentElement && block.parentElement !== root) block = block.parentElement;
+  // A whole email takes its paragraph's place, unless that holds more (the
+  // cursor was in the signature): then it goes in before it, the rest kept.
+  if (whole && block.textContent.trim() === node.textContent.trim()) {
     block.replaceWith(...paragraphs.childNodes);
+  } else if (whole) {
+    node.remove();
+    block.before(...paragraphs.childNodes);
   } else {
     const inline = [...paragraphs.children].map((p) => p.innerHTML).join("<br><br>");
     node.replaceWith(...parse(inline || tidied).childNodes);

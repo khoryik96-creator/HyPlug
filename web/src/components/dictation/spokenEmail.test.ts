@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { maskNumbers } from "../aiEmail/mask";
+import { maskNumbers, unmask } from "../aiEmail/mask";
 import { hasSignature, markSpoken, nothingWritten, putTidied, sentences, unmarkSpoken } from "./spokenEmail";
 
 describe("an email said aloud", () => {
@@ -26,6 +26,17 @@ describe("an email said aloud", () => {
       .toBe("<p>Dear Nurul, Also, the CVs are attached.<br><br>More soon.</p>");
     expect(unmarkSpoken(part, "s2")).toBe("<p>Dear Nurul, also the cvs &lt;attached&gt;</p>");
     expect(putTidied("<p>gone</p>", "s3", tidied, true)).toBe("<p>gone</p>"); // nothing to replace
+  });
+
+  it("keeps the signature when a whole email was said with the cursor in it", () => {
+    const inSignature = `<div data-signature="">${markSpoken("hi nurul thanks", "s4")}Ahmad Ali</div>`;
+    expect(putTidied(inSignature, "s4", "<p>Hi Nurul,</p><p>Thanks.</p>", true))
+      .toBe('<p>Hi Nurul,</p><p>Thanks.</p><div data-signature="">Ahmad Ali</div>');
+  });
+
+  it("greets each of many by their own first name, a field filled for each", () => {
+    expect(unmask("Hi ⟦NAME⟧,", new Map(), { greet: "[First name]" })).toBe("<p>Hi [First name],</p>");
+    expect(unmask("Hi ⟦NAME⟧,", new Map(), { them: "Nurul Huda" })).toBe("<p>Hi Nurul,</p>");
   });
 
   it("has every number kept from the AI, placeholders left as they are", () => {

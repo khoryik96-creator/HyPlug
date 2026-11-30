@@ -37,7 +37,7 @@ export function SeparateEmail({ people: chosen, onClose }: { people: Person[]; o
   const [reset, setReset] = useState(0);
   const [inserting, setInserting] = useState<{ id: number; html: string } | undefined>();
   const spoken = useSpokenEmail({
-    recipient: people.some((p) => p.candidateId) ? "candidate" : "client", names: { others: people.map((p) => p.name) }, html, subject,
+    recipient: people.some((p) => p.candidateId) ? "candidate" : "client", names: { others: people.map((p) => p.name), greet: "[First name]" }, html, subject,
     insert: (h) => { setInserting((v) => ({ id: (v?.id ?? 0) + 1, html: h })); },
     replace: (h) => { setHtml(h); setReset((n) => n + 1); }, setSubject,
   });
@@ -110,7 +110,7 @@ export function SeparateEmail({ people: chosen, onClose }: { people: Person[]; o
         }}>Use selected template</button>
       </div>
       <label className="field">Subject<input ref={subjectField} required value={subject} onChange={(e) => { setSubject(e.target.value); }} /></label>
-      <AiEmailHelp recipient={people.some((p) => p.candidateId) ? "candidate" : "client"} subject={subject} html={html} names={{ others: people.map((p) => p.name) }}
+      <AiEmailHelp recipient={people.some((p) => p.candidateId) ? "candidate" : "client"} subject={subject} html={html} names={{ others: people.map((p) => p.name), greet: "[First name]" }}
         onApply={(sub, h) => { if (sub) setSubject(sub); setHtml(h); setReset((n) => n + 1); }} />
       <span className="message-label">Message{spoken.mic}</span>
       <RichEditor compact readOnly={spoken.tidying} html={html} resetKey={reset} onChange={setHtml} fields={templates.data?.fields ?? []} banners={banners}

@@ -30,7 +30,7 @@ function server({ aiOn = true, tidied = "Hi ⟦NAME⟧,\n\nThank you for the cal
     path === "/v1/me" ? testMe(["dictations:create", "assistant:use"])
       : path === "/v1/assistant" ? { enabled: aiOn, used: 0, limit: 100 }
         : path === "/v1/assistant/email-drafts/{draftId}"
-          ? { id: "aem_1", status: failed ? "failed" : "done", subject: failed ? null : "Today's call", body: failed ? null : tidied,
+          ? { id: "aem_1", status: failed ? "failed" : "done", subject: failed || !tidied ? null : "Today's call", body: failed ? null : tidied,
             error: failed ? "the provider timed out" : null, createdAt: "" }
           : { id: "dic_1", status: "done", text: SAID },
   ))) as never);
@@ -98,6 +98,25 @@ describe("speaking an email", () => {
     expect(message()).toBe(SAID);
     expect(screen.getByLabelText<HTMLInputElement>("Subject").value).toBe("");
     expect(screen.queryByText("Tidied by AI")).toBeNull();
+  });
+
+  it("keeps a subject typed after the AI gave one when Undo is pressed", async () => {
+    server();
+    renderWithClient(<Email />);
+    await speak();
+    await waitFor(() => { expect(screen.getByText("Tidied by AI")).toBeTruthy(); }, { timeout: 8000 });
+    fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Finance Manager role" } });
+    fireEvent.click(screen.getByRole("button", { name: "Undo (as spoken)" }));
+    expect(message()).toBe(SAID);
+    expect(screen.getByLabelText<HTMLInputElement>("Subject").value).toBe("Finance Manager role");
+  });
+
+  it("says at once when the AI wrote nothing, keeping the words as said", async () => {
+    server({ tidied: null });
+    renderWithClient(<Email />);
+    await speak();
+    expect((await screen.findByRole("alert", {}, { timeout: 5000 })).textContent).toContain("The AI wrote nothing: kept as you said it.");
+    expect(message()).toBe(SAID);
   });
 
   it("tidies a passage said into an email being written, without a greeting, where it was said", async () => {

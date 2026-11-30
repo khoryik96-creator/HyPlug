@@ -12,6 +12,8 @@ export interface Names {
   me?: string;
   /** Other people the email names (candidates in a shortlist, those it goes to). */
   others?: string[];
+  /** What the greeting names (⟦NAME⟧) when not their first name: "[First name]" in an email to each of many. */
+  greet?: string;
 }
 
 /** What each ⟦n⟧ stands for, as HTML. */
@@ -98,7 +100,7 @@ export function unmask(text: string, held: Held, names: Names = {}): string {
   const first = names.them?.trim().split(/\s+/)[0] ?? "";
   const back = (s: string) => escapeHtml(s)
     .replace(/⟦(\d+)⟧/g, (m) => held.get(m) ?? m)
-    .replace(/⟦NAME⟧/g, escapeHtml(first || "there"))
+    .replace(/⟦NAME⟧/g, escapeHtml(names.greet ?? (first || "there")))
     .replace(/⟦ME⟧/g, escapeHtml(names.me?.trim() ?? ""));
   return text.trim().split(/\n{2,}/).map((p) => `<p>${back(p).replace(/\n/g, "<br>")}</p>`).join("");
 }
