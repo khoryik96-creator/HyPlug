@@ -152,8 +152,11 @@ function NewCandidateStatus() {
   const queryClient = useQueryClient();
   const policies = useQuery({ queryKey: policiesKey, queryFn: async () => unwrap(await api.GET("/v1/settings/policies")) });
   const save = useMutation({
-    mutationFn: async ({ email, status }: { email: Schemas["EmailSalaryVisibility"]; status: Availability | null }) =>
-      unwrap(await api.PUT("/v1/settings/policies", { body: { emailSalaryVisibility: email, newCandidateAvailability: status } })),
+    mutationFn: async (status: Availability | null) => {
+      // Who sees salary in emails goes along unchanged: as it is now, not as this page last saw it.
+      const now = unwrap(await api.GET("/v1/settings/policies"));
+      return unwrap(await api.PUT("/v1/settings/policies", { body: { emailSalaryVisibility: now.emailSalaryVisibility, newCandidateAvailability: status } }));
+    },
     onSuccess: (p) => { queryClient.setQueryData(policiesKey, p); },
   });
   const current = policies.data?.newCandidateAvailability ?? null;
@@ -164,7 +167,7 @@ function NewCandidateStatus() {
       <ErrorMessage error={policies.error ?? save.error} />
       {policies.data && (
         <ChoiceButtons label="Work status new candidates start with" hideLabel choices={WORK_STATUS_CHOICES} value={current ?? ""} disabled={save.isPending}
-          onChange={(k) => { save.mutate({ email: policies.data.emailSalaryVisibility, status: (k || null) as Availability | null }); }} />
+          onChange={(k) => { save.mutate((k || null) as Availability | null); }} />
       )}
       {save.isSuccess && <span role="status" className="muted">Saved: new candidates start as {WORK_STATUS_CHOICES.find((c) => c.key === (current ?? ""))?.label}.</span>}
     </section>

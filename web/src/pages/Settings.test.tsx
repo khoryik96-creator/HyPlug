@@ -212,18 +212,20 @@ describe("settings", () => {
     expect(await screen.findByText(/Saved: emails sent from now on follow it/)).toBeTruthy();
   });
 
-  it("chooses the work status new candidates start with, keeping who sees salary in emails", async () => {
-    answerGets();
+  it("chooses the work status new candidates start with, keeping who sees salary in emails as it is now", async () => {
+    const get = answerGets();
     const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({ emailSalaryVisibility: "salary_roles", newCandidateAvailability: "looking" }));
     renderWithClient(<Settings />);
     const part = await screen.findByRole("region", { name: "New candidates" });
     const group = await within(part).findByRole("radiogroup", { name: "Work status new candidates start with" });
     expect(within(group).getByRole("radio", { name: "Unknown" }).getAttribute("aria-checked")).toBe("true"); // none until chosen
     expect(within(part).getByText(/already in HyPlug keep theirs/)).toBeTruthy();
+    get.mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/settings/policies" // another admin changed it meanwhile
+      ? { emailSalaryVisibility: "everyone", newCandidateAvailability: null } : path === "/v1/me" ? testMe(["settings:manage"]) : testFieldSettings()))) as never);
     fireEvent.click(within(group).getByRole("radio", { name: "Looking out" }));
     await waitFor(() => { expect(put).toHaveBeenCalled(); });
     expect(put.mock.calls[0]?.[0]).toBe("/v1/settings/policies");
-    expect(sentBody(put)).toEqual({ emailSalaryVisibility: "salary_roles", newCandidateAvailability: "looking" });
+    expect(sentBody(put)).toEqual({ emailSalaryVisibility: "everyone", newCandidateAvailability: "looking" }); // not put back
     expect(await within(part).findByText("Saved: new candidates start as Looking out.")).toBeTruthy();
     expect(within(group).getByRole("radio", { name: "Looking out" }).getAttribute("aria-checked")).toBe("true");
   });
