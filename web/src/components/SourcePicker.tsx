@@ -1,5 +1,5 @@
 // A candidate's source as a row of icons side by side, instead of a dropdown.
-import { type ReactElement, useEffect, useId, useRef } from "react";
+import { type ReactElement, useId } from "react";
 
 import { useFieldSettings } from "./useFieldSettings";
 
@@ -41,58 +41,25 @@ export function SourcePicker({ value, onChange, label = "Source", invalid = fals
   );
 }
 
-/** The keys that pick a source on Import: 1 to 9, then 0. */
-export const SOURCE_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
-
-/** Whether a key press is someone typing (in a box, a list or editable text), or is for a window open on top. */
-function elsewhere(target: EventTarget | null, box: HTMLElement): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  const dialog = target.closest('[role="dialog"], dialog');
-  return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || (dialog !== null && !dialog.contains(box));
-}
-
 /**
- * The source on Import, as buttons side by side, each with the key that
- * picks it (1, 2, 3…): pressing it chooses that source while the buttons are
- * on the page and nothing is being typed.
+ * The source on Import, as a compact row of logos side by side: each named
+ * in a tooltip on hover (and to screen readers); the chosen one is outlined.
  */
 export function SourceButtons({ value, onChange, label = "Source", invalid = false, disabled = false }: {
   value: string; onChange: (v: string) => void; label?: string; invalid?: boolean; disabled?: boolean;
 }) {
   const fs = useFieldSettings();
-  const options = fs.options("candidate_source", value || null);
-  const box = useRef<HTMLDivElement>(null);
   const id = useId();
-  const latest = useRef({ options, onChange, disabled });
-  useEffect(() => { latest.current = { options, onChange, disabled }; });
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const now = latest.current;
-      const here = box.current;
-      if (now.disabled || e.ctrlKey || e.metaKey || e.altKey || e.repeat || !here || elsewhere(e.target, here)) return;
-      const o = now.options[SOURCE_KEYS.indexOf(e.key)];
-      if (!o || !here.isConnected || here.closest("[hidden]")) return; // on a page kept out of sight: not this one's
-      e.preventDefault();
-      now.onChange(o.key);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("keydown", onKey); };
-  }, []);
   return (
     <div className="source-buttons">
       <span className="source-select-label" id={id}>{label}</span>
-      <div ref={box} className="source-picker" role="group" aria-labelledby={id} aria-invalid={invalid || undefined}>
-        {options.map((o, i) => {
-          const key = SOURCE_KEYS[i];
-          return (
-            <button key={o.key} type="button" aria-pressed={value === o.key} disabled={disabled} aria-keyshortcuts={key}
-              title={key ? `${o.label}: press ${key}` : o.label} onClick={() => { onChange(o.key); }}>
-              <SourceIcon source={o.key} label={o.label} />
-              <span>{o.label}</span>
-              {key && <kbd aria-hidden="true">{key}</kbd>}
-            </button>
-          );
-        })}
+      <div className="source-logos" role="group" aria-labelledby={id} aria-invalid={invalid || undefined}>
+        {fs.options("candidate_source", value || null).map((o) => (
+          <button key={o.key} type="button" aria-pressed={value === o.key} disabled={disabled} aria-label={o.label} data-tip={o.label}
+            onClick={() => { onChange(o.key); }}>
+            <SourceIcon source={o.key} label={o.label} />
+          </button>
+        ))}
       </div>
     </div>
   );

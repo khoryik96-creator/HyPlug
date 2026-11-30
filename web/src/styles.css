@@ -1106,13 +1106,18 @@ tr.bounces td:first-child { box-shadow: inset 3px 0 0 #dc2626; }
 .recipient-warnings p { margin: 0.15rem 0; }
 .email-suggestion { margin: 0.5rem 0; padding: 0.5rem 0.75rem; border-radius: 8px; background: #f5f3ff; border: 1px solid #ddd6fe; }
 
-/* Import profiles: the source as buttons, each with the key that picks it. */
-.source-buttons { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin: 0.25rem 0 0.75rem; }
+/* Import profiles: the source as a compact row of logos, each named in a tooltip. */
+.source-buttons { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin: 0.25rem 0 0.75rem; }
 .import-line .source-buttons { margin: 0; }
-.source-buttons .source-picker[aria-invalid="true"] button { border-color: var(--danger, #b42318); }
-.source-picker kbd { min-width: 1.15rem; padding: 0 0.25rem; border: 1px solid #d1d5db; border-bottom-width: 2px; border-radius: 4px; background: #f9fafb;
-  color: #4b5563; font: 600 0.72rem/1.25 ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center; }
-.source-picker button[aria-pressed="true"] kbd { border-color: var(--accent); color: var(--accent-dark); background: #fff; }
+.source-logos { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.source-logos button { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0;
+  border: 1px solid #d1d5db; border-radius: 8px; background: #fff; color: #374151; }
+.source-logos button:hover { border-color: var(--accent); }
+.source-logos button[aria-pressed="true"] { border: 2px solid var(--accent); background: var(--accent-soft); color: var(--accent-dark); }
+.source-logos[aria-invalid="true"] button { border-color: var(--danger, #b42318); }
+.source-logos button[data-tip]::after { content: attr(data-tip); position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 3px 8px;
+  border-radius: 6px; background: #1f2937; color: #fff; font-size: 12px; font-weight: 500; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.12s; z-index: 30; }
+.source-logos button[data-tip]:hover::after, .source-logos button[data-tip]:focus-visible::after { opacity: 1; }
 .source-select-label { font-weight: 600; }
 
 /* Jobs list: each job's pipeline, how long it is open, its owner, and why it needs attention. */

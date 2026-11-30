@@ -135,30 +135,18 @@ describe("importing CVs and LinkedIn PDFs", () => {
     expect(within(remaining).getByText("Nadia.pdf")).toBeTruthy();
   });
 
-  it("shows each source as a button with its key, and the key picks it unless something is being typed", async () => {
+  it("shows each source as its logo alone, named on hover, and picks it with a click", async () => {
     reads([]);
     renderWithClient(<CvImports />);
     const sources = screen.getByRole("group", { name: "Source" });
-    const referral = await within(sources).findByRole("button", { name: /Referral/ });
+    const referral = await within(sources).findByRole("button", { name: "Referral" });
     const buttons = within(sources).getAllByRole("button");
-    expect(buttons.map((b) => b.querySelector("kbd")?.textContent)).toEqual(["1", "2", "3", "4", "5", "6"]); // the key on each
-    expect(referral.getAttribute("aria-keyshortcuts")).toBe("3");
+    expect(buttons.map((b) => b.getAttribute("data-tip"))).toEqual(["JobStreet", "LinkedIn", "Referral", "Careers page", "Direct", "Other"]); // the tooltips
+    expect(buttons.map((b) => b.textContent)).toEqual(["JS", "in", "", "", "", ""]); // logos only: no names, no numbers
     fireEvent.keyDown(document.body, { key: "3" });
+    expect(referral.getAttribute("aria-pressed"), "no keys: only a click picks").toBe("false");
+    fireEvent.click(referral);
     expect(referral.getAttribute("aria-pressed")).toBe("true");
-    const search = document.body.appendChild(document.createElement("input"));
-    fireEvent.keyDown(search, { key: "1" }); // typing a 1 in a box
-    expect(referral.getAttribute("aria-pressed")).toBe("true");
-    fireEvent.keyDown(document.body, { key: "1", ctrlKey: true }); // the browser's own shortcut
-    expect(referral.getAttribute("aria-pressed")).toBe("true");
-    const dialog = document.body.appendChild(document.createElement("div"));
-    dialog.setAttribute("role", "dialog");
-    const inDialog = dialog.appendChild(document.createElement("button"));
-    fireEvent.keyDown(inDialog, { key: "1" }); // for a window open on top (an email), not the import behind it
-    expect(referral.getAttribute("aria-pressed")).toBe("true");
-    dialog.remove();
-    fireEvent.keyDown(document.body, { key: "1" });
-    expect(within(sources).getByRole("button", { name: /JobStreet/ }).getAttribute("aria-pressed")).toBe("true");
-    search.remove();
   });
 
   it("takes CVs dropped on it, in several drops, skipping other files and the same file twice", async () => {
