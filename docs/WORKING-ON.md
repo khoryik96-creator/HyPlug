@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Alternate phone and email, then the activity drill-down (1.73.0 merged)
+### The Dashboard's activity drill-down (1.74.0 merged)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: the candidates module (an alternate phone and email: profile, list columns, search, duplicate checks; contract, a migration); then the Dashboard's "Your activity" (a number opens the list behind it)
+- Touches: the Dashboard's "Your activity" (a number opens the list behind it: calls, CVs sent, interviews, placements, applied); the reports or dashboard module's API for those lists
 - Started: 30 Nov 2026    Last update: 30 Nov 2026
-- State: in progress (1.73.0 merged: Import's source as a compact row of logos)
-- Next: a candidate's alternate phone and alternate email (profile fields, list columns, searchable, duplicate checks); then the activity drill-down (mockup first)
+- State: waiting for the owner (a mockup first); 1.74.0 merged: a candidate's alternate phone and email (migrations 00237, 00238)
+- Next: show the owner a mockup of the drill-down (calls: candidate, date called, kind, who; likewise CVs sent, interviews, placements, applied), then build it
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
