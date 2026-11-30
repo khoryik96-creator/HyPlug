@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
@@ -19,6 +21,7 @@ type HTTP struct{ svc *Service }
 func (h *HTTP) CreateDictation(ctx context.Context, r api.CreateDictationRequestObject) (api.CreateDictationResponseObject, error) {
 	var data []byte
 	var language string
+	wait := DefaultWait
 	var bad apperr.FieldErrors
 	for {
 		part, err := r.Body.NextPart()
@@ -43,6 +46,17 @@ func (h *HTTP) CreateDictation(ctx context.Context, r api.CreateDictationRequest
 				return nil, readError(err)
 			}
 			language = string(b)
+		case "waitSeconds":
+			b, err := io.ReadAll(io.LimitReader(part, 16))
+			if err != nil {
+				return nil, readError(err)
+			}
+			n, err := strconv.Atoi(strings.TrimSpace(string(b)))
+			if err != nil || n < MinWaitSeconds || n > MaxWaitSeconds {
+				bad.Add("waitSeconds", fmt.Sprintf("must be a whole number of seconds from %d to %d", MinWaitSeconds, MaxWaitSeconds))
+				continue
+			}
+			wait = time.Duration(n) * time.Second
 		default:
 			bad.Add(part.FormName(), "unexpected field; send the file and, if not English, the language")
 		}
@@ -53,7 +67,7 @@ func (h *HTTP) CreateDictation(ctx context.Context, r api.CreateDictationRequest
 	if err := bad.Err(); err != nil {
 		return nil, err
 	}
-	d, err := h.svc.Create(ctx, authz.MustFromContext(ctx), data, language)
+	d, err := h.svc.Create(ctx, authz.MustFromContext(ctx), data, language, wait)
 	if err != nil {
 		return nil, err
 	}

@@ -3142,6 +3142,12 @@ class DictationTranscribeJob(BaseModel):
     maxSeconds: Annotated[
         int, Field(description="The longest recording read; longer ones fail with a message.")
     ]
+    readBy: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="When the sender stops waiting for the words: a recording reached after this is not read (it fails at once, without being fetched), so a backlog nobody waits for never holds up new recordings.\n"
+        ),
+    ] = None
 
 
 class DictationTranscribedJob(BaseModel):

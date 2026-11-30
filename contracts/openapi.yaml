@@ -3573,6 +3573,13 @@ paths:
                   type: string
                   format: binary
                 language: {$ref: '#/components/schemas/DictationLanguage'}
+                waitSeconds:
+                  type: integer
+                  minimum: 30
+                  maximum: 3600
+                  description: >
+                    How long the sender waits for the words (180 when not given): a recording not read by then is not read at all (nobody waits for it any more), so it never holds up the ones after it.
+
       responses:
         '202':
           description: Accepted (being read)
@@ -14360,6 +14367,12 @@ components:
         maxSeconds:
           type: integer
           description: The longest recording read; longer ones fail with a message.
+        readBy:
+          type: string
+          format: date-time
+          description: >
+            When the sender stops waiting for the words: a recording reached after this is not read (it fails at once, without being fetched), so a backlog nobody waits for never holds up new recordings.
+
     DictationTranscribedJob:
       type: object
       additionalProperties: false

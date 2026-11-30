@@ -26,9 +26,15 @@ export async function uploadClaimReceipt(file: Blob, fileName: string): Promise<
 }
 
 /** Sends a recording to be read into text (dictation); ask for it until done or failed. */
-export async function uploadDictation(file: Blob, language: Schemas["DictationLanguage"]): Promise<Schemas["Dictation"]> {
+/**
+ * Sends a recording to be read. waitSeconds: how long the sender waits for
+ * the words; one the server reaches later is not read (nobody waits for it),
+ * so a backlog never holds up new recordings.
+ */
+export async function uploadDictation(file: Blob, language: Schemas["DictationLanguage"], waitSeconds: number): Promise<Schemas["Dictation"]> {
   const body = new FormData();
   body.append("language", language);
+  body.append("waitSeconds", String(Math.round(waitSeconds)));
   body.append("file", file, file.type.includes("mp4") ? "speech.m4a" : "speech.webm");
   const res = await fetch("/v1/dictations", { method: "POST", body, headers: { Authorization: `Bearer ${getToken() ?? ""}` } });
   if (!res.ok) await throwFor(res);

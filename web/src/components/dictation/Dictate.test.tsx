@@ -75,6 +75,7 @@ describe("dictation", () => {
     const body = sent.mock.calls[0]?.[1]?.body as FormData;
     expect(sent.mock.calls[0]?.[0]).toBe("/v1/dictations");
     expect(body.get("language")).toBe("ms");
+    expect(body.get("waitSeconds")).toBe("180"); // not read after the mic stops waiting: a backlog never holds up new words
     expect((body.get("file") as File).name).toBe("speech.webm");
     expect(localStorage.getItem("hyplug.dictation.language")).toBe("ms"); // remembered next time
     expect(screen.getByRole("button", { name: "Speak the notes" })).toBeTruthy();

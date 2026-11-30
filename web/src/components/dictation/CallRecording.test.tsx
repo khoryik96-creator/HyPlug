@@ -124,6 +124,17 @@ describe("recording a call, both sides", () => {
     expect(screen.queryByText(/could not be written/)).toBeNull();
   }, 20000);
 
+  it("says the server may read each part for a quarter of an hour (a call's parts wait behind each other)", async () => {
+    browser();
+    server(["Part one."]);
+    renderWithClient(<Screen />);
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    await screen.findByRole("button", { name: "End" });
+    await act(async () => { await vi.advanceTimersByTimeAsync(PART_MS + 1000); });
+    const upload = vi.mocked(globalThis.fetch).mock.calls.find(([url]) => url === "/v1/dictations");
+    expect((upload?.[1]?.body as FormData).get("waitSeconds")).toBe("900");
+  }, 15000);
+
   it("asks again after a moment's trouble, rather than losing the part", async () => {
     browser();
     server(["So what made you look?"], false);

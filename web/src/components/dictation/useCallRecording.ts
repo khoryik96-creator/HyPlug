@@ -126,7 +126,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     const p = parts.current;
     try {
       if (blob.size === 0) throw new Error("empty");
-      const d = await uploadPiece(blob, language, () => gone.current || abandoned.current);
+      const d = await uploadPiece(blob, language, () => gone.current || abandoned.current, GIVE_UP_MS);
       p.texts.set(index, (await readText(d.id, () => gone.current || abandoned.current, GIVE_UP_MS)) ?? "");
     } catch {
       p.texts.set(index, ""); // the rest of the call still comes in

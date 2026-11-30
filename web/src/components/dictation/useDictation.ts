@@ -63,11 +63,15 @@ export function passing(e: unknown): boolean {
   return !(e instanceof Error && e.message.startsWith("The file is too large"));
 }
 
-/** A piece sent to be read, sent again (up to three times) after a moment's trouble. */
-export async function uploadPiece(blob: Blob, language: DictationLanguage, cancelled: () => boolean): Promise<Schemas["Dictation"]> {
+/**
+ * A piece sent to be read, sent again (up to three times) after a moment's
+ * trouble. giveUpMs: how long its words are waited for (the server does not
+ * read it after that).
+ */
+export async function uploadPiece(blob: Blob, language: DictationLanguage, cancelled: () => boolean, giveUpMs = GIVE_UP_MS): Promise<Schemas["Dictation"]> {
   for (let attempt = 1; ; attempt += 1) {
     try {
-      return await uploadDictation(blob, language);
+      return await uploadDictation(blob, language, giveUpMs / 1000);
     } catch (e) {
       if (attempt >= 3 || !passing(e) || cancelled()) throw e;
       await wait(2000 * attempt);

@@ -24,6 +24,7 @@ from . import logs
 from .allowance import FEATURE_OF_KIND, Allowance
 from .config import Config, ConfigError, load_config
 from .contracts import JobKind
+from .dictation import check as dictation_check
 from .dictation import engine as dictation_engine
 from .download import GiveUpError, download
 from .extraction import DEFAULT_LIMITS, TesseractOcr
@@ -120,9 +121,14 @@ def main() -> None:
         if config.ai_provider == "openai_compatible"
         else None
     )
-    # Dictation's speech model: loaded on first use, let go when idle.
+    # Dictation's speech model: its arithmetic checked on this processor, then
+    # loaded ahead (below) so the first words do not wait; let go when idle.
     speech = (
-        dictation_engine.Engine(config.dictation_model_dir, idle_seconds=config.dictation_idle_minutes * 60)
+        dictation_engine.Engine(
+            config.dictation_model_dir,
+            idle_seconds=config.dictation_idle_minutes * 60,
+            prepare=dictation_check.choose,
+        )
         if dictation_engine.installed(config.dictation_model_dir)
         else None
     )
@@ -156,6 +162,7 @@ def main() -> None:
         )
     stop = threading.Event()
     if speech is not None:
+        threading.Thread(target=speech.warm, name="dictation-warm", daemon=True).start()
         threading.Thread(target=speech.watch, args=(stop,), name="dictation-idle", daemon=True).start()
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stop.set())
