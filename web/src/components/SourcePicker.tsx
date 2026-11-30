@@ -41,20 +41,26 @@ export function SourcePicker({ value, onChange, label = "Source", invalid = fals
   );
 }
 
-/** One line: "Preset the source [LinkedIn ▾]", with the chosen source's icon. */
-export function SourceSelect({ value, onChange, label = "Preset the source", invalid = false, disabled = false }: { value: string; onChange: (v: string) => void; label?: string; invalid?: boolean; disabled?: boolean }) {
+/**
+ * The source on Import, as a compact row of logos side by side: each named
+ * in a tooltip on hover (and to screen readers); the chosen one is outlined.
+ */
+export function SourceButtons({ value, onChange, label = "Source", invalid = false, disabled = false }: {
+  value: string; onChange: (v: string) => void; label?: string; invalid?: boolean; disabled?: boolean;
+}) {
   const fs = useFieldSettings();
-  const options = fs.options("candidate_source", value || null);
-  const chosen = options.find((o) => o.key === value);
   const id = useId();
   return (
-    <div className="source-select">
-      <label className="source-select-label" htmlFor={id}>{label}</label>
-      {chosen && <span aria-hidden="true"><SourceIcon source={chosen.key} label={chosen.label} /></span>}
-      <select id={id} value={value} aria-invalid={invalid || undefined} required disabled={disabled} onChange={(e) => { onChange(e.target.value); }}>
-        <option value="">Choose a source…</option>
-        {options.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
-      </select>
+    <div className="source-buttons">
+      <span className="source-select-label" id={id}>{label}</span>
+      <div className="source-logos" role="group" aria-labelledby={id} aria-invalid={invalid || undefined}>
+        {fs.options("candidate_source", value || null).map((o) => (
+          <button key={o.key} type="button" aria-pressed={value === o.key} disabled={disabled} aria-label={o.label} data-tip={o.label}
+            onClick={() => { onChange(o.key); }}>
+            <SourceIcon source={o.key} label={o.label} />
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

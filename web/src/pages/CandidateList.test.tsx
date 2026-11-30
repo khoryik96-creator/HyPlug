@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
@@ -113,8 +113,8 @@ describe("candidate list", () => {
     fireEvent.drop(anywhere, { dataTransfer: { types: ["Files"], files: [cv] } });
     const panel = await screen.findByRole("region", { name: "CV import" });
     expect(panel.textContent).toContain("nurul-cv.pdf");
-    const source = screen.getByLabelText<HTMLSelectElement>("Preset the source");
-    expect(source.value, "dropped without seeing the source: it must be picked").toBe("");
+    const source = screen.getByRole("group", { name: "Source" });
+    expect(within(source).queryByRole("button", { pressed: true }), "dropped without seeing the source: it must be picked").toBeNull();
     const post = vi.spyOn(api, "POST");
     fireEvent.click(screen.getByRole("button", { name: "Import 1 file" }));
     expect(source.getAttribute("aria-invalid")).toBe("true");

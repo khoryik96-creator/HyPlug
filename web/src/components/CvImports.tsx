@@ -8,7 +8,7 @@ import { getToken, signInChangedSince } from "../auth";
 import { candidatesKey, cvImportsKey } from "../api/keys";
 import { CV_TYPES, DropZone } from "./DropZone";
 import { findMatches, matchText } from "./duplicateCvs";
-import { SourceSelect } from "./SourcePicker";
+import { SourceButtons } from "./SourcePicker";
 import { useFieldSettings } from "./useFieldSettings";
 
 type Item = Schemas["CvImportItem"];
@@ -151,7 +151,7 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
     <section className="panel" aria-label="CV import">
       <div className={foldedHistory ? "import-line" : undefined}>
       <h3>Import profiles {!foldedHistory && <span className="muted small">CVs and LinkedIn PDFs</span>}</h3>
-      <SourceSelect value={source} onChange={setSource} invalid={tried && source === ""} disabled={busy} />
+      <SourceButtons value={source} onChange={setSource} invalid={tried && source === ""} disabled={busy} />
       </div>
       {/* Under the source, roomy enough to aim at. */}
       <DropZone accept={CV_TYPES} multiple disabled={busy} label="Drop CVs here"

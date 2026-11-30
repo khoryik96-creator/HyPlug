@@ -48,7 +48,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
           "PDF, Word (.docx and .doc), text, RTF, OpenDocument and photos or scans of a CV are read; scans are read with OCR.",
           "Each CV becomes a candidate owned by you, filled in from the CV: name, email, phone, location, nationality, current job, skills, work history and education.",
           "One candidate per email: when the CV's email belongs to someone already there, the CV is added to that candidate instead.",
-          "Choose the source first (\"Preset the source\"), e.g. LinkedIn or JobStreet. The import shows each file's progress with a link to each candidate.",
+          "Choose the source first: click its logo beside Source (hover over a logo to see its name), e.g. LinkedIn or JobStreet. The import shows each file's progress with a link to each candidate.",
         ],
       },
       {
