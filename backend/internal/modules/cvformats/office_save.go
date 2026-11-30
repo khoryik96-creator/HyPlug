@@ -116,7 +116,7 @@ func (s *Service) saveOfficeFile(ctx context.Context, tx pgx.Tx, c officeClaims,
 		return nil, err
 	}
 	if edit.SavedKey != nil && *edit.SavedKey == c.Key {
-		return nil, nil // said again: saved already
+		return func() {}, nil // said again: saved already (nothing to undo)
 	}
 	notSaved := func(state, message, why string) (func(), error) {
 		return nil, keepOfficeIn(ctx, tx, q, c, edit, data, state, message, why)
