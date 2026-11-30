@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Say who you want, get the boolean and filters, 1.70.0 (next; 1.69.0 calendar search merged)
+### Screening call form, then import source buttons and alternate phone/email (next; 1.70.0 merged)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: Candidates › Advanced search and AI search (web/src/pages/CandidateList*, candidate search components); the AI worker (a new job) and its contract if the AI writes it
+- Touches: first the Outlook icon (a click refreshes the inbox; web/src/App.tsx, web/src/pages/OutlookMail.tsx); then the screening call form (web/src/components/ScreeningForm.tsx, ProfileFields); then Import's source picker; then the candidates module (an alternate phone and email: contract, migration, form, list column)
 - Started: 30 Nov 2026    Last update: 30 Nov 2026
-- State: about to start
-- Next: say or type who you want; the AI writes the boolean plus the filters (amounts masked from it), shown for you to check before searching; maybe: a record opened with right-click "Open in new tab" tinted in the window it came from
+- State: in progress (1.70.0 merged: say who you want, and calls keep going across mini tabs)
+- Next: the Outlook icon refreshes the inbox; then a mockup of the screening call form (no Source; work status as buttons; notice period as buttons; nationality with search and favourites on top) for the owner to choose; then Import's source as buttons showing each shortcut key; then the alternate phone and email
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
