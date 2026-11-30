@@ -1,0 +1,122 @@
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { api, type Schemas } from "../../api/client";
+import { ok, renderWithClient } from "../../test-utils";
+import { loadOffice } from "./OfficeEditor";
+import { useEditCv } from "./useEditCv";
+
+const doc = { id: "doc_1", fileName: "Hyppies CV - Siti Aisyah.docx", source: "formatted" } as Schemas["Document"];
+const edit = (over: Partial<Schemas["OfficeEdit"]> = {}): Schemas["OfficeEdit"] => ({
+  documentId: "doc_1", blind: false, state: "open", savedDocumentId: null, message: null, updatedAt: "2026-11-30T09:00:00Z", editor: null, ...over,
+});
+const editor: Schemas["OfficeEditor"] = {
+  scriptUrl: "/office/web-apps/apps/api/documents/api.js",
+  config: { document: { key: "doc_1", title: "Hyppies CV - Siti Aisyah.docx" }, editorConfig: { mode: "edit" }, token: "signed" },
+};
+
+const made: { id: string; config: Record<string, unknown> }[] = [];
+const destroyed = vi.fn();
+class DocEditor {
+  constructor(id: string, config: Record<string, unknown>) {
+    made.push({ id, config });
+    (config.events as { onAppReady: () => void }).onAppReady();
+  }
+  destroyEditor() { destroyed(); }
+}
+
+let now = edit();
+function serve(opened: Schemas["OfficeEdit"]) {
+  const post = vi.spyOn(api, "POST").mockResolvedValue(ok(opened));
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+    path === "/v1/formatted-cvs/office-editing" ? { enabled: true } : now))) as never);
+  return post;
+}
+
+function Harness({ onSaved }: { onSaved: (id: string) => void }) {
+  const e = useEditCv({ candidateId: "cand_1", runs: [], canEdit: true, onSaved, onFormatAgain: vi.fn() });
+  return <>{e.button(doc)}{e.panels(doc.id)}</>;
+}
+
+beforeEach(() => {
+  made.length = 0;
+  destroyed.mockReset();
+  window.DocsAPI = { DocEditor };
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  delete window.DocsAPI;
+});
+
+async function openIt(onSaved = vi.fn()) {
+  renderWithClient(<Harness onSaved={onSaved} />);
+  await act(() => Promise.resolve());
+  fireEvent.click(screen.getByRole("button", { name: "Edit this CV" }));
+  await screen.findByRole("dialog", { name: "Edit Hyppies CV - Siti Aisyah.docx" });
+  await waitFor(() => { expect(made).toHaveLength(1); });
+  return onSaved;
+}
+
+describe("a formatted CV in the Word-like editor", () => {
+  it("opens the Word file in the editor, signed as the server gave it", async () => {
+    const post = serve(edit({ editor }));
+    await openIt();
+    expect(post).toHaveBeenCalledWith("/v1/formatted-cvs/{documentId}/office-edit", { params: { path: { documentId: "doc_1" } } });
+    expect(made[0]?.id).toBe("office-doc_1");
+    expect(made[0]?.config).toMatchObject({ ...editor.config, width: "100%", height: "100%" });
+    expect(screen.queryByText("Blind")).toBeNull();
+    expect(screen.queryByRole("status", { name: /Opening/ })).toBeNull();
+  });
+
+  it("says a blind CV is checked before it is saved", async () => {
+    serve(edit({ editor, blind: true }));
+    await openIt();
+    expect(screen.getByText("Blind")).toBeTruthy();
+    expect(screen.getByText(/checked for the candidate's name, email and phone/)).toBeTruthy();
+  });
+
+  it("saves it on close, and shows the saved one", async () => {
+    serve(edit({ editor }));
+    const onSaved = await openIt();
+    now = edit();
+    fireEvent.click(screen.getByRole("button", { name: "Close and save" }));
+    expect(destroyed).toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect((await screen.findByRole("status")).textContent).toContain("Saving your changes");
+    now = edit({ state: "saved", savedDocumentId: "doc_2" });
+    await waitFor(() => { expect(onSaved).toHaveBeenCalledWith("doc_2"); }, { timeout: 4000 });
+    await waitFor(() => { expect(screen.queryByRole("status")).toBeNull(); });
+  });
+
+  it("says why it was not saved, and opens it again to fix it", async () => {
+    const post = serve(edit({ editor, blind: true }));
+    const onSaved = await openIt();
+    now = edit({ blind: true, state: "refused", message: "This blind CV would show the candidate's email: open it again, take it out and close it to save." });
+    fireEvent.click(screen.getByRole("button", { name: "Close and save" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Not saved: This blind CV would show the candidate's email");
+    fireEvent.click(screen.getByRole("button", { name: "Open again" }));
+    await waitFor(() => { expect(made).toHaveLength(2); });
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it("shows nothing more when it was closed unchanged", async () => {
+    serve(edit({ editor }));
+    const onSaved = await openIt();
+    now = edit({ state: "unchanged" });
+    fireEvent.click(screen.getByRole("button", { name: "Close and save" }));
+    await waitFor(() => { expect(screen.queryByRole("status")).toBeNull(); });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it("says so when the editor cannot be reached", async () => {
+    delete window.DocsAPI;
+    const got = loadOffice("/office/missing.js");
+    const script = document.head.querySelector<HTMLScriptElement>('script[src="/office/missing.js"]');
+    script?.onerror?.(new Event("error"));
+    await expect(got).rejects.toThrow("could not be reached");
+    expect(document.head.querySelector('script[src="/office/missing.js"]')).toBeNull();
+  });
+});

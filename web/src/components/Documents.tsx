@@ -58,7 +58,7 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
   const canFormat = permissions.includes("cvformats:create");
   const studio = useStudioRun(candidateId, canFormat);
   // Editing a formatted CV on its page, through the CV Studio run that made it.
-  const edit = useEditCv({ candidateId, runs: studio.runs, onSaved: setPicked, onFormatAgain: () => { setFormatting(true); } });
+  const edit = useEditCv({ candidateId, runs: studio.runs, canEdit: canFormat, onSaved: setPicked, onFormatAgain: () => { setFormatting(true); } });
 
   const docs = useQuery({
     queryKey: ["documents", candidateId],

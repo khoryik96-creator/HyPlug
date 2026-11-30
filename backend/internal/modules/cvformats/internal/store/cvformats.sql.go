@@ -122,6 +122,45 @@ func (q *Queries) GetFormattedCv(ctx context.Context, documentID string) (Format
 	return i, err
 }
 
+const getOfficeEdit = `-- name: GetOfficeEdit :one
+SELECT tenant_id, document_id, candidate_id, opened_by, opened_at, doc_key, state, saved_document_id, message, updated_at,
+  (kept_docx IS NOT NULL)::boolean AS kept
+FROM office_edit WHERE document_id = $1
+`
+
+type GetOfficeEditRow struct {
+	TenantID        string
+	DocumentID      string
+	CandidateID     string
+	OpenedBy        string
+	OpenedAt        time.Time
+	DocKey          string
+	State           string
+	SavedDocumentID *string
+	Message         *string
+	UpdatedAt       time.Time
+	Kept            bool
+}
+
+func (q *Queries) GetOfficeEdit(ctx context.Context, documentID string) (GetOfficeEditRow, error) {
+	row := q.db.QueryRow(ctx, getOfficeEdit, documentID)
+	var i GetOfficeEditRow
+	err := row.Scan(
+		&i.TenantID,
+		&i.DocumentID,
+		&i.CandidateID,
+		&i.OpenedBy,
+		&i.OpenedAt,
+		&i.DocKey,
+		&i.State,
+		&i.SavedDocumentID,
+		&i.Message,
+		&i.UpdatedAt,
+		&i.Kept,
+	)
+	return i, err
+}
+
 const getStudioCv = `-- name: GetStudioCv :one
 SELECT id, tenant_id, candidate_id, source_document_id, status, blind, neutral_gender, correct_language, alignment, document_id, file_name, error, warning, pay_removed, created_by, created_at, finished_at, replace_document_ids, content, bullet_levels, content_version, draft, draft_levels, draft_since, draft_error, edited_by, edited_at FROM studio_cv WHERE id = $1
 `
@@ -266,6 +305,32 @@ func (q *Queries) InsertTemplate(ctx context.Context, arg InsertTemplateParams) 
 	return i, err
 }
 
+const keepOfficeEdit = `-- name: KeepOfficeEdit :exec
+UPDATE office_edit SET kept_docx = $1 WHERE document_id = $2
+`
+
+type KeepOfficeEditParams struct {
+	KeptDocx   []byte
+	DocumentID string
+}
+
+// An edit not saved, kept to open again in its place (NULL: none kept).
+func (q *Queries) KeepOfficeEdit(ctx context.Context, arg KeepOfficeEditParams) error {
+	_, err := q.db.Exec(ctx, keepOfficeEdit, arg.KeptDocx, arg.DocumentID)
+	return err
+}
+
+const keptOfficeEdit = `-- name: KeptOfficeEdit :one
+SELECT kept_docx FROM office_edit WHERE document_id = $1 AND kept_docx IS NOT NULL
+`
+
+func (q *Queries) KeptOfficeEdit(ctx context.Context, documentID string) ([]byte, error) {
+	row := q.db.QueryRow(ctx, keptOfficeEdit, documentID)
+	var kept_docx []byte
+	err := row.Scan(&kept_docx)
+	return kept_docx, err
+}
+
 const listStudioCvs = `-- name: ListStudioCvs :many
 SELECT id, tenant_id, candidate_id, source_document_id, status, blind, neutral_gender, correct_language, alignment, document_id, file_name, error, warning, pay_removed, created_by, created_at, finished_at, replace_document_ids, content, bullet_levels, content_version, draft, draft_levels, draft_since, draft_error, edited_by, edited_at FROM studio_cv WHERE candidate_id = $1 ORDER BY created_at DESC, id DESC LIMIT 10
 `
@@ -349,6 +414,45 @@ func (q *Queries) ListTemplates(ctx context.Context) ([]CvTemplate, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockOfficeEdit = `-- name: LockOfficeEdit :one
+SELECT tenant_id, document_id, candidate_id, opened_by, opened_at, doc_key, state, saved_document_id, message, updated_at,
+  (kept_docx IS NOT NULL)::boolean AS kept
+FROM office_edit WHERE document_id = $1 FOR UPDATE
+`
+
+type LockOfficeEditRow struct {
+	TenantID        string
+	DocumentID      string
+	CandidateID     string
+	OpenedBy        string
+	OpenedAt        time.Time
+	DocKey          string
+	State           string
+	SavedDocumentID *string
+	Message         *string
+	UpdatedAt       time.Time
+	Kept            bool
+}
+
+func (q *Queries) LockOfficeEdit(ctx context.Context, documentID string) (LockOfficeEditRow, error) {
+	row := q.db.QueryRow(ctx, lockOfficeEdit, documentID)
+	var i LockOfficeEditRow
+	err := row.Scan(
+		&i.TenantID,
+		&i.DocumentID,
+		&i.CandidateID,
+		&i.OpenedBy,
+		&i.OpenedAt,
+		&i.DocKey,
+		&i.State,
+		&i.SavedDocumentID,
+		&i.Message,
+		&i.UpdatedAt,
+		&i.Kept,
+	)
+	return i, err
 }
 
 const lockStudioCandidate = `-- name: LockStudioCandidate :exec
@@ -452,6 +556,60 @@ func (q *Queries) NewTemplateID(ctx context.Context) (string, error) {
 	return column_1, err
 }
 
+const openOfficeEdit = `-- name: OpenOfficeEdit :one
+INSERT INTO office_edit (tenant_id, document_id, candidate_id, opened_by, doc_key)
+VALUES (app_current_tenant(), $1, $2, app_current_user(), $3)
+ON CONFLICT (tenant_id, document_id) DO UPDATE
+  SET opened_by = EXCLUDED.opened_by, opened_at = now(),
+      doc_key = CASE WHEN office_edit.state = 'open' AND office_edit.opened_at > now() - interval '12 hours'
+                     THEN office_edit.doc_key ELSE EXCLUDED.doc_key END,
+      state = 'open', saved_document_id = NULL, message = NULL, updated_at = now()
+RETURNING tenant_id, document_id, candidate_id, opened_by, opened_at, doc_key, state, saved_document_id, message, updated_at,
+  (kept_docx IS NOT NULL)::boolean AS kept
+`
+
+type OpenOfficeEditParams struct {
+	DocumentID  string
+	CandidateID string
+	DocKey      string
+}
+
+type OpenOfficeEditRow struct {
+	TenantID        string
+	DocumentID      string
+	CandidateID     string
+	OpenedBy        string
+	OpenedAt        time.Time
+	DocKey          string
+	State           string
+	SavedDocumentID *string
+	Message         *string
+	UpdatedAt       time.Time
+	Kept            bool
+}
+
+// A formatted CV opened in the Word-like editor (office_edit).
+// Opened again while it is being edited (by someone else, at most 12 hours
+// ago): the same doc_key, so they edit it together; else a new one.
+func (q *Queries) OpenOfficeEdit(ctx context.Context, arg OpenOfficeEditParams) (OpenOfficeEditRow, error) {
+	row := q.db.QueryRow(ctx, openOfficeEdit, arg.DocumentID, arg.CandidateID, arg.DocKey)
+	var i OpenOfficeEditRow
+	err := row.Scan(
+		&i.TenantID,
+		&i.DocumentID,
+		&i.CandidateID,
+		&i.OpenedBy,
+		&i.OpenedAt,
+		&i.DocKey,
+		&i.State,
+		&i.SavedDocumentID,
+		&i.Message,
+		&i.UpdatedAt,
+		&i.Kept,
+	)
+	return i, err
+}
+
 const recordFormattedCv = `-- name: RecordFormattedCv :exec
 INSERT INTO formatted_cv (tenant_id, document_id, candidate_id, blind, include_salary)
 VALUES (app_current_tenant(), $1, $2, $3, $4)
@@ -539,6 +697,28 @@ func (q *Queries) SaveStudioCvEdit(ctx context.Context, arg SaveStudioCvEditPara
 		&i.EditedAt,
 	)
 	return i, err
+}
+
+const setOfficeEdit = `-- name: SetOfficeEdit :exec
+UPDATE office_edit SET state = $1, saved_document_id = $2, message = $3, updated_at = now()
+WHERE document_id = $4
+`
+
+type SetOfficeEditParams struct {
+	State           string
+	SavedDocumentID *string
+	Message         *string
+	DocumentID      string
+}
+
+func (q *Queries) SetOfficeEdit(ctx context.Context, arg SetOfficeEditParams) error {
+	_, err := q.db.Exec(ctx, setOfficeEdit,
+		arg.State,
+		arg.SavedDocumentID,
+		arg.Message,
+		arg.DocumentID,
+	)
+	return err
 }
 
 const startStudioCvEdit = `-- name: StartStudioCvEdit :one

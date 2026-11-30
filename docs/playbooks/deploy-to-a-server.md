@@ -308,13 +308,50 @@ docker stats --no-stream --format "table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}"
 A container near 100% of its limit, or restarting by itself (`docker ps`
 shows *Up* a few minutes while the others show hours), needs a higher limit.
 The limits are `HP_MEM_POSTGRES`, `HP_MEM_API`, `HP_MEM_WORKER`,
-`HP_MEM_AI_WORKER`, `HP_MEM_BACKUP`, `HP_MEM_WEB`, `HP_MEM_CADDY` and
-`HP_MEM_BOOTSTRAP` (sizes like `512m` or `4g`; `0` removes a limit). Add the one
+`HP_MEM_AI_WORKER`, `HP_MEM_BACKUP`, `HP_MEM_WEB`, `HP_MEM_CADDY`,
+`HP_MEM_OFFICE` and `HP_MEM_BOOTSTRAP` (sizes like `512m` or `4g`; `0` removes a limit). Add the one
 to change to `deploy/.env`, for example `HP_MEM_AI_WORKER=12g`, then apply it:
 
 ```bash
 docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml up -d
 ```
+
+## The Word-like editor for formatted CVs (optional)
+
+Formatted and blind CVs can be edited as Word files, in the browser, inside
+HyPlug (1.78.0): ✎ on a formatted CV opens it in ONLYOFFICE Docs (free
+Community Edition, up to 20 people editing at once), and closing it saves the
+edited file in the CV's place, the old one to the Bin. A blind CV is checked
+for the candidate's name, email and phone first; one that shows any is not
+saved, and the edit is kept to open again and fix. Without it, CV Studio's
+formatted CVs are edited on their page, as before.
+
+It is its own container (about 0.5 GB of memory; 3 GB on disk for its image),
+started only when it is turned on. Browsers reach it at `/office/` on your own
+address, through the HTTPS front; HyPlug and the editor sign everything they
+send each other with a secret they share; it has no plugins (no AI or other
+outside service sees a CV). To turn it on, add to `deploy/.env`:
+
+```bash
+COMPOSE_PROFILES=office
+HP_OFFICE_URL=http://office
+HP_OFFICE_JWT_SECRET=
+```
+
+and put a long random secret after `HP_OFFICE_JWT_SECRET=`, for example from:
+
+```bash
+openssl rand -hex 32
+```
+
+Then start it (the first start downloads the editor and takes a few minutes):
+
+```bash
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml up -d
+```
+
+To turn it off again, remove those three lines and run the same command; then
+`docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml --profile office stop office`.
 
 ## Another app on the same server
 

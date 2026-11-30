@@ -189,6 +189,8 @@ class ErrorCode(StrEnum):
     MICROSOFT_SIGN_IN_UNAVAILABLE = "MICROSOFT_SIGN_IN_UNAVAILABLE"
     NOT_FOUND = "NOT_FOUND"
     OFFER_NOT_ALLOWED = "OFFER_NOT_ALLOWED"
+    OFFICE_NOT_EDITABLE = "OFFICE_NOT_EDITABLE"
+    OFFICE_OFF = "OFFICE_OFF"
     OUTLOOK_ATTACHMENT_TOO_LARGE = "OUTLOOK_ATTACHMENT_TOO_LARGE"
     OUTLOOK_DOWNLOADS_BUSY = "OUTLOOK_DOWNLOADS_BUSY"
     OUTLOOK_DRAFT_CHANGED = "OUTLOOK_DRAFT_CHANGED"
@@ -2935,6 +2937,42 @@ class ContactReadLinkedinJob(BaseModel):
     downloadUrl: Annotated[str, Field(description="Short-lived signed URL to download the PDF from.")]
     fileName: str
     sizeBytes: int
+
+
+class OfficeEditing(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    enabled: Annotated[
+        bool,
+        Field(
+            description="The Word-like editor is set up on this server (otherwise CV Studio formatted CVs are edited on their page)."
+        ),
+    ]
+
+
+class OfficeEditState(StrEnum):
+    open = "open"
+    saved = "saved"
+    unchanged = "unchanged"
+    refused = "refused"
+    failed = "failed"
+
+
+class OfficeEditor(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    scriptUrl: Annotated[
+        str,
+        Field(
+            description="The editor's script on this server (its own path, e.g. /office/web-apps/apps/api/documents/api.js)."
+        ),
+    ]
+    config: Annotated[
+        dict[str, Any],
+        Field(description="The editor's configuration, signed (its token) for the editor on this server."),
+    ]
 
 
 class CvTemplateId(RootModel[str]):
@@ -9536,6 +9574,24 @@ class ContactLinkedinReadJob(BaseModel):
         Field(description="What the rules read from the profile (no AI); null when it could not be read."),
     ]
     errorMessage: Annotated[str | None, Field(...)]
+
+
+class OfficeEdit(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    documentId: DocumentId
+    blind: Annotated[
+        bool,
+        Field(
+            description="A blind CV (checked for the candidate's name, email and phone before it is saved)."
+        ),
+    ]
+    state: OfficeEditState
+    savedDocumentId: Annotated[DocumentId | None, Field(...)]
+    message: Annotated[str | None, Field(max_length=500)]
+    updatedAt: AwareDatetime
+    editor: Annotated[OfficeEditor | None, Field(description="Only when it is opened (POST).")]
 
 
 class FormatCvInput(BaseModel):

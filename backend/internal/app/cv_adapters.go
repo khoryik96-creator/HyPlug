@@ -67,7 +67,7 @@ type cvFiles struct{ documents *documents.Module }
 
 func (a cvFiles) FormattedFile(ctx context.Context, tx pgx.Tx, id string) (cvformats.FormattedFile, error) {
 	d, data, err := a.documents.CVFile(ctx, tx, id, false)
-	return cvformats.FormattedFile{CandidateID: d.CandidateID, Source: d.Source, Data: data}, err
+	return cvformats.FormattedFile{CandidateID: d.CandidateID, Source: d.Source, FileName: d.FileName, Data: data}, err
 }
 
 // cvSources gives cvformats a CV to format CV Studio's way (documents module).

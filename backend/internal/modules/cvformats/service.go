@@ -25,6 +25,7 @@ type Service struct {
 	deps        Deps
 	files       *blob.Store
 	salaryViews salaryview.Recorder // who was shown a salary (RecordSalaryViewsWith)
+	office      office              // the Word-like editor (UseOffice); off when not set
 }
 
 // TemplateView is a template as listed.

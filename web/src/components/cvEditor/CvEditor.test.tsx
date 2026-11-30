@@ -155,7 +155,7 @@ describe("editing a formatted CV on its page", () => {
 });
 
 function Harness({ runs, doc }: { runs: Schemas["StudioCv"][]; doc: Schemas["Document"] }) {
-  const edit = useEditCv({ candidateId: "cand_1", runs, onSaved: vi.fn(), onFormatAgain: vi.fn() });
+  const edit = useEditCv({ candidateId: "cand_1", runs, canEdit: true, onSaved: vi.fn(), onFormatAgain: vi.fn() });
   return <>{edit.button(doc)}{edit.panels(doc.id)}</>;
 }
 
