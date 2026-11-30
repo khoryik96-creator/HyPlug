@@ -19655,7 +19655,7 @@ components:
       type: object
       required: [at, dayOnly, kind, by, subject, job, interviewAt, startDate]
       properties:
-        at: {type: string, format: date-time, description: "When it was done; for a screening call (dayOnly), the start of its day."}
+        at: {type: string, format: date-time, description: "When it was done; for a screening call (dayOnly), its day as midnight UTC (a date, whatever the viewer's time zone)."}
         dayOnly: {type: boolean, description: A screening call is logged by its day; there is no time.}
         kind:
           type: string

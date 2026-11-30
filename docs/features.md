@@ -2179,6 +2179,16 @@ history before this was rebuilt from the audit log.
   Reports page; owners and admins (`reports.team:read`) see everyone who
   recruits (roles that may move candidates) in a table. Emails sent before
   1.36.0 did not record their CVs, so they count only from then on.
+- **What is behind a number (1.75.0):** click a number on the cards and the
+  list behind it opens right under them (click again to close), newest first:
+  calls (whoever was called, with their title or company, when, the kind and
+  who), CVs sent (candidate, job, when, moved to Submitted or emailed, who),
+  interviews (candidate, job, when the interview is, when arranged, who),
+  placements (candidate, job, start date, when recorded, who) and moves into a
+  stage category. The lists are counted by the same rules as the numbers, so
+  they always match; a name opens the record, and a candidate, contact or job
+  the user may not see is not named. The newest 200 are listed
+  (`/v1/reports/activity/items`).
 - **Targets** are set in **Settings, Targets & forecast** by owners and admins
   (`reports.settings:manage`): per week and per month, one row for everyone
   and a row per person (a person's own target replaces everyone's); an empty

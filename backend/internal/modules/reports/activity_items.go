@@ -105,9 +105,8 @@ func (s *Service) ActivityItems(ctx context.Context, p authz.Principal, period s
 	return out, tooMuch(err)
 }
 
-// newestFirst sorts items newest first; a screening call (a day) comes at the
-// end of its day. A screening call's At becomes the start of its day in the
-// company's time zone.
+// newestFirst sorts items newest first; a screening call (a day, kept as its
+// date at midnight UTC) comes at the end of its day in the company's time zone.
 func (s *Service) newestFirst(items []Item) {
 	key := func(it Item) time.Time {
 		if it.DayOnly {
@@ -116,11 +115,6 @@ func (s *Service) newestFirst(items []Item) {
 		return it.At
 	}
 	sort.SliceStable(items, func(i, j int) bool { return key(items[i]).After(key(items[j])) })
-	for i, it := range items {
-		if it.DayOnly {
-			items[i].At = time.Date(it.At.Year(), it.At.Month(), it.At.Day(), 0, 0, 0, 0, s.loc)
-		}
-	}
 }
 
 // named gives each item its candidate (from its application when it has

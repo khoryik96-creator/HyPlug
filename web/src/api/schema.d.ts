@@ -13126,7 +13126,7 @@ export interface components {
         ActivityItem: {
             /**
              * Format: date-time
-             * @description When it was done; for a screening call (dayOnly), the start of its day.
+             * @description When it was done; for a screening call (dayOnly), its day as midnight UTC (a date, whatever the viewer's time zone).
              */
             at: string;
             /** @description A screening call is logged by its day; there is no time. */

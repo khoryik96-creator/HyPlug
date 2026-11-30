@@ -7772,7 +7772,9 @@ class By(BaseModel):
 class ActivityItem(BaseModel):
     at: Annotated[
         AwareDatetime,
-        Field(description="When it was done; for a screening call (dayOnly), the start of its day."),
+        Field(
+            description="When it was done; for a screening call (dayOnly), its day as midnight UTC (a date, whatever the viewer's time zone)."
+        ),
     ]
     dayOnly: Annotated[bool, Field(description="A screening call is logged by its day; there is no time.")]
     kind: Annotated[
