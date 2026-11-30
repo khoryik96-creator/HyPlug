@@ -249,12 +249,9 @@ func (s *Service) saveRendered(ctx context.Context, tx pgx.Tx, job jobqueue.Job)
 		actor = *run.EditedBy
 	}
 	old := *run.DocumentID
-	docID, undo, err := s.deps.Documents.AddFormatted(ctx, tx, job.TenantID, actor, run.CandidateID, val(run.FileName), docx, []string{old})
+	docID, undo, err := s.deps.Documents.ReplaceFormatted(ctx, tx, job.TenantID, actor, run.CandidateID, old, val(run.FileName), docx)
 	if err != nil {
 		undo()
-		if e, ok := apperr.As(err); ok && e.Code == api.ErrorCodeDOCUMENTLIMIT {
-			return fail("The formatted CV list changed meanwhile: save again.")
-		}
 		return err
 	}
 	if _, err := q.SaveStudioCvEdit(ctx, store.SaveStudioCvEditParams{ID: run.ID, DocumentID: &docID, ContentVersion: run.ContentVersion}); err != nil {
