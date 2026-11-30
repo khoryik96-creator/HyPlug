@@ -416,6 +416,31 @@ bullets they were made from, even where blinding changed their words.
 Word file under its own name; the preview of a Word file is a PDF copy and
 hides the viewer's own download, which would save the copy under a made-up name.
 
+**Editing a formatted CV on its page ✅ (1.76.0)**: ✎ on a formatted or blind
+CV made CV Studio's way opens it as its page, the agency's layout (the header
+table, ABOUT HIM / HER, work experiences, education, certifications, skills),
+and every word on it is typed on in place: a header value, a summary point, a
+job's dates or company, a role's title or reason for leaving, a bullet, a
+project heading. Enter starts the next bullet; **B** makes the selection bold;
+the indent buttons move a bullet in or out; ＋ adds a job or school and the bin
+beside one removes it; pasting keeps only the words. **Save** sends what the
+page says, in CV Studio's own structure, to the AI worker, which lays it out
+again with CV Studio's renderer and template (no AI is asked, nothing counts in
+the AI allowance), so the result looks exactly as formatted; the page shows
+*Laying it out…* meanwhile. The new Word file (and its PDF, made again)
+replaces the one edited, under the same name; that one goes to the Bin. A blind
+CV is checked again, by CV Studio's sweep and HyPlug's own, for the candidate's
+name, email and phone (the alternate ones too) and is not saved while any is
+left: the page keeps what was typed and says why, to fix and save again. The
+same happens when the save could not be laid out, or the worker gave it up (a
+save not back in 15 minutes is taken as lost, so it never blocks editing).
+Saving from a page opened before someone else's save is refused (reload).
+Pay statements typed into the summary are taken out, as when it was made. A
+formatted CV is editable once HyPlug keeps what it says: those formatted
+before 1.76.0 say so and offer **Format again** (it can replace the old one).
+Who may format CVs (`cvformats:create`) may edit them; the candidate scope
+applies. Each save is in the audit log (*cv.edit_saving*, *cv.edited*).
+
 **Formatting several CVs at once ✅ (1.38.0)**: choose candidates on a job's
 pipeline (or rows on the candidate list) and press **Format CVs** in the bar
 that appears (on the pipeline the bar's actions are icons with a tip on hover:

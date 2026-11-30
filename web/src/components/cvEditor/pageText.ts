@@ -62,7 +62,12 @@ export function getPath(cv: Cv, path: string): unknown {
 /** A list's items with words in them, and the indent of each that has one. */
 function items(list: Element, levels: Level[]): string[] {
   const out: string[] = [];
-  list.querySelectorAll(":scope > li").forEach((li) => {
+  const lines = list.querySelectorAll(":scope > li, :scope > ul > li");
+  if (lines.length === 0) { // the list emptied, then typed into: the words are kept
+    const text = fromNode(list);
+    return text ? [text] : [];
+  }
+  lines.forEach((li) => {
     const text = fromNode(li);
     if (!text) return;
     out.push(text);
@@ -89,10 +94,10 @@ export function readPage(root: HTMLElement, base: Cv): { cv: Cv; levels: Level[]
   root.querySelectorAll<HTMLElement>("[data-bullets]").forEach((el) => {
     const out: unknown[] = [];
     Array.from(el.children).forEach((part) => {
-      if (part.tagName === "UL") out.push(...items(part, levels));
+      if (!part.classList.contains("cvp-group")) out.push(...items(part, levels));
       else {
         const heading = part.querySelector("[data-heading]");
-        const list = part.querySelector("ul");
+        const list = part.querySelector(".cvp-list");
         const under = list ? items(list, levels) : [];
         const text = heading ? fromNode(heading) : "";
         if (text || under.length) out.push({ heading: text, bullets: under });

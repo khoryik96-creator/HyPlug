@@ -29,9 +29,10 @@ function itemsHtml(items: unknown[], levels: Levels): string {
   }).join("");
 }
 
+/** An editable box holding a real list (so its lines are still read out as a list). */
 function Lines({ path, items, levels, label }: { path?: string; items: unknown[]; levels: Levels; label: string }) {
-  return <ul className="cvp-list" contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label={label}
-    data-list={path} dangerouslySetInnerHTML={{ __html: itemsHtml(items, levels) }} />;
+  return <div className="cvp-list" contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label={label}
+    data-list={path} dangerouslySetInnerHTML={{ __html: `<ul>${itemsHtml(items, levels)}</ul>` }} />;
 }
 
 /** A role's bullets: runs of lines, and headings with their own lines (a project). */

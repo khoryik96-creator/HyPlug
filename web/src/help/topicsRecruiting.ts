@@ -151,6 +151,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         points: [
           "\"Make formatted CV\" lays the CV out in your agency's template, from their CV (with the AI) or from their profile (with a Word template).",
           "Blind leaves out the name and contact details and describes employers instead of naming them.",
+          "✎ on a formatted CV opens it as its page: type on it, bold, indent, add or remove a job, then Save. It is laid out again in the same template; a blind one is checked for the candidate first.",
           "A candidate keeps up to three formatted and four other CVs; adding one more asks which to replace.",
         ],
       },

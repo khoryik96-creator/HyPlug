@@ -52,6 +52,12 @@ describe("the words on a CV Studio page", () => {
     expect(role?.bullets).toEqual(["Led the year-end audit.", { heading: "Project: ERP", bullets: ["Moved ledgers to SAP."] }, "Trained two juniors."]);
     expect((read.cv.skills as { items: unknown }[] | undefined)?.[0]?.items).toEqual(["SAP", "Excel"]);
   });
+  it("keeps words typed into a list emptied of its lines", () => {
+    const { container } = render(<CvPage cv={cv} levels={new Map()} actions={{ addJob: vi.fn(), removeJob: vi.fn(), addSchool: vi.fn(), removeSchool: vi.fn() }} />);
+    const certs = screen.getByRole("textbox", { name: "Certifications" });
+    certs.innerHTML = "CPA Australia";
+    expect(readPage(container, cv).cv.certifications).toEqual(["CPA Australia"]);
+  });
 });
 
 describe("editing a formatted CV on its page", () => {
@@ -139,7 +145,7 @@ describe("the ✎ on a formatted CV", () => {
     renderWithClient(<Harness runs={[run(false)]} doc={doc} />);
     fireEvent.click(screen.getByRole("button", { name: "Edit this CV" }));
     await act(() => Promise.resolve());
-    expect(screen.getByRole("status").textContent).toContain("formatted before HyPlug kept what it says");
+    expect(screen.getByRole("status").textContent).toContain("Formatted before editing came in");
     expect(screen.getByRole("button", { name: "Format again" })).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
   });

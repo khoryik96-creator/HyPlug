@@ -19,8 +19,8 @@ export function useEditCv({ candidateId, runs, onSaved, onFormatAgain }: {
     if (run?.editable) setEditing(run.id); else setHint(doc.id);
   }} />;
   const panels = (selectedId: string | undefined) => <>
-    {hint !== null && hint === selectedId && <div className="notice small edit-hint" role="status">
-      This CV was formatted before HyPlug kept what it says. Format it again (it can replace this one), then edit it.
+    {hint !== null && hint === selectedId && <div className="edit-hint" role="status">
+      <span>Formatted before editing came in: format it again to edit it.</span>
       <button type="button" className="doc-btn" onClick={() => { setHint(null); onFormatAgain(); }}>Format again</button>
       <IconButton label="Close" icon={<CloseIcon />} onClick={() => { setHint(null); }} />
     </div>}

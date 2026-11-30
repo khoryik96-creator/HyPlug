@@ -17,6 +17,10 @@
 .cv-editor-page { overflow: auto; padding: 1.25rem; background: #efecf6; flex: 1; }
 .cv-editor-page[aria-busy="true"] { opacity: 0.6; pointer-events: none; }
 
+/* A formatted CV made before editing came in. */
+.edit-hint { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; background: var(--accent-soft); border: 1px solid #d8cdf7; border-radius: 10px; padding: 0.45rem 0.6rem 0.45rem 0.85rem; margin: 0.5rem 0; font-size: 0.9rem; }
+.edit-hint span { flex: 1; min-width: 12rem; }
+
 /* The page, as CV Studio lays it out. */
 .cvp-page { width: min(100%, 794px); margin: 0 auto; background: #fff; box-shadow: 0 6px 24px rgb(29 21 48 / 0.12); font-family: Lato, Calibri, Arial, sans-serif; font-size: 14px; color: #222; padding: 34px 0 0; }
 .cvp-head { margin: 0 40px; border: 1px solid #c8d3e6; }
@@ -39,7 +43,8 @@
 .cvp-role { margin-top: 6px; }
 .cvp-title { font-weight: 700; }
 .cvp-line i .cvp-field { font-weight: 400; }
-.cvp-list { margin: 4px 0 0; padding-left: 22px; outline: none; }
+.cvp-list { margin: 4px 0 0; outline: none; border-radius: 3px; }
+.cvp-list ul { margin: 0; padding-left: 22px; }
 .cvp-list li { margin: 2px 0; font-weight: 400; }
 .cvp-list li.lvl-1 { margin-left: 22px; list-style-type: circle; }
 .cvp-list li.lvl-2 { margin-left: 44px; list-style-type: square; }
