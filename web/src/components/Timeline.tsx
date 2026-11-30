@@ -15,6 +15,7 @@ import { DictationTextarea } from "./dictation/Dictate";
 import { RecordCallButton, RecordingBar } from "./dictation/RecordCall";
 import { canRecordCall, useCallRecording } from "./dictation/useCallRecording";
 import { useSpokenNote } from "./dictation/useSpokenNote";
+import { CALL_TEXT_LIMIT, NOTHING_HEARD } from "./dictation/CallTranscript";
 
 type Subject = Schemas["NoteSubjectType"];
 
@@ -181,12 +182,18 @@ function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { subjectT
   const latest = useRef(body); // the note as it is (a call's minutes come in between renders)
   useEffect(() => { latest.current = body; });
   const callFrom = useRef(0); // where a recorded call's words begin in the note
+  const [callSays, setCallSays] = useState<string | null>(null);
   const rec = useCallRecording((text) => {
     const next = latest.current.trim() ? `${latest.current.trim()} ${text}` : text;
     latest.current = next;
     setBody(next);
-    return next.length >= 95000; // as long as a note may be: ended here
-  }, () => { spoken.tidy(latest.current, callFrom.current, latest.current.length); });
+    if (next.length < CALL_TEXT_LIMIT) return false;
+    setCallSays("The note is as long as it may be: the recording ended here.");
+    return true;
+  }, () => {
+    if (!latest.current.slice(callFrom.current).trim()) { setCallSays(NOTHING_HEARD); return; }
+    spoken.tidy(latest.current, callFrom.current, latest.current.length);
+  });
   const recording = rec.state === "recording" || rec.state === "finishing";
   const busy = spoken.tidying || recording;
   const save = useMutation({
@@ -194,6 +201,7 @@ function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { subjectT
     onSuccess: () => {
       setBody("");
       setSensitive(false);
+      spoken.reset();
       void queryClient.invalidateQueries({ queryKey: notesKey(subjectType, subjectId) });
     },
   });
@@ -201,7 +209,7 @@ function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { subjectT
   return (
     <form className="form-grid" aria-label="Add a note" onSubmit={(e) => { e.preventDefault(); if (body.trim() && !busy) save.mutate(); }}>
       <Field label="Kind">
-        <select value={kind} onChange={(e) => {
+        <select value={kind} disabled={busy} onChange={(e) => {
           const k = e.target.value as Schemas["NoteKind"];
           setKind(k);
           if (k === "screening" && body.trim() === "") setBody(SCREENING_TEMPLATE);
@@ -218,6 +226,7 @@ function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { subjectT
         </Field>
         {spoken.bar}
         {rec.error && <p className="warning small" role="alert">{rec.error} <button type="button" className="link" onClick={rec.clearError}>OK</button></p>}
+        {callSays && <p className="warning small" role="alert">{callSays} <button type="button" className="link" onClick={() => { setCallSays(null); }}>OK</button></p>}
       </div>
       <div className="row full note-actions">
         <button type="submit" disabled={save.isPending || busy}>Add note</button>
@@ -226,8 +235,8 @@ function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { subjectT
             <input type="checkbox" checked={sensitive} onChange={(e) => { setSensitive(e.target.checked); }} /> Sensitive (only roles that see salaries)
           </label>
         )}
-        {canSpeak && kind === "call" && !recording && canRecordCall() && (
-          <RecordCallButton starting={rec.state === "starting"} onStart={() => { callFrom.current = latest.current.trim().length; void rec.start(); }} />
+        {canSpeak && kind === "call" && !busy && canRecordCall() && (
+          <RecordCallButton starting={rec.state === "starting"} onStart={() => { callFrom.current = latest.current.trim().length; setCallSays(null); void rec.start(); }} />
         )}
       </div>
       {Object.keys(errors).length === 0 && <div className="full"><ErrorMessage error={save.error} /></div>}

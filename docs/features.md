@@ -1816,10 +1816,14 @@ sourcers, hiring managers): speak instead of typing.
   notes, one point a line ("- "), keeping every fact, name, date and
   commitment and leaving out filler and small talk (*Tidying what you said…*;
   **Undo (as spoken)** puts back the words as said; **Keep as said** stops
-  waiting). Kind *Call* also offers **● Record call** (both sides, as on the
+  waiting; more said meanwhile stays as said, and the first words still become
+  notes; the Kind stays as it is until the AI answers; a long call is waited
+  for up to 6 minutes). Kind *Call* also offers **● Record call** (both sides, as on the
   screening call, the (i) says how to share the call's sound): the call is
   written in a minute at a time, then, on **End**, written as short notes the
-  same way. Every number and amount said in words is hidden from the AI (the
+  same way (a call that heard nothing, or fills the note, says so). The
+  recruiter's own open questions and things to do are kept as notes; on a
+  call, the questions asked are left out. Every number and amount said in words is hidden from the AI (the
   call notes' sort, kind *note*); without the AI the words stay as said. A
   call note may hold up to 100,000 characters (a whole call the AI could not
   shorten); other notes 10,000. Counted in Settings › AI usage as *Call notes

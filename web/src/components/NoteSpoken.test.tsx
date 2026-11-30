@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Permission } from "../api/client";
 import { failure, ok, renderWithClient, sentBody } from "../test-utils";
-import { putNotes } from "./dictation/useSpokenNote";
+import { AI_WAIT_MS } from "./aiEmail/AiEmailHelp";
+import { placeNotes, putNotes, tidyWaitMs } from "./dictation/useSpokenNote";
 import { Timeline } from "./Timeline";
 
 class FakeRecorder {
@@ -42,21 +43,35 @@ afterEach(() => {
   else Reflect.deleteProperty(navigator, "mediaDevices");
 });
 
-/** The server: the speech read as SAID; the AI writing NOTES (or off). */
-function server({ aiOff = false } = {}) {
-  vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ id: "dic_1", status: "reading" }), { status: 202 }));
-  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
-    path === "/v1/notes" ? { items: [], hiddenSensitive: 0 }
-      : path === "/v1/dictations/sorts/{sortId}" ? { id: "dso_1", status: "done", sections: [], other: NOTES, error: null }
+const done = (other: string, status = "done") => ok({ id: "dso", status, sections: [], other, error: status === "failed" ? "the provider timed out" : null });
+
+/** The server: the speech read as SAID; the AI writing NOTES (or off; or as `sort` answers for each sort). */
+function server({ aiOff = false, sort = () => Promise.resolve(done(NOTES)) }: { aiOff?: boolean; sort?: (id: string) => Promise<unknown> } = {}) {
+  vi.spyOn(globalThis, "fetch").mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ id: "dic_1", status: "reading" }), { status: 202 })));
+  vi.spyOn(api, "GET").mockImplementation(((path: string, o?: { params: { path: Record<string, string> } }) => (
+    path === "/v1/dictations/sorts/{sortId}" ? sort(o?.params.path.sortId ?? "") : Promise.resolve(ok(
+      path === "/v1/notes" ? { items: [], hiddenSensitive: 0 }
         : path === "/v1/dictations/{dictationId}" ? { id: "dic_1", status: "done", text: SAID }
           : { items: [] },
-  ))) as never);
-  return vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(
-    path === "/v1/dictations/sorts"
-      ? aiOff ? failure("DICTATION_SORT_AI_OFF", "Sorting the notes needs the AI", undefined, 409) : ok({ id: "dso_1", status: "sorting", sections: [], other: null, error: null })
-      : ok({ id: "note_1" }),
-  )) as never);
+    )))) as never);
+  let sorts = 0;
+  return vi.spyOn(api, "POST").mockImplementation(((path: string) => {
+    if (path !== "/v1/dictations/sorts") return Promise.resolve(ok({ id: "note_1" }));
+    sorts += 1;
+    return Promise.resolve(aiOff ? failure("DICTATION_SORT_AI_OFF", "Sorting the notes needs the AI", undefined, 409)
+      : ok({ id: `dso_${String(sorts)}`, status: "sorting", sections: [], other: null, error: null }));
+  }) as never);
 }
+
+/** An answer held back until released (the AI still writing). */
+function held() {
+  let release: (v: unknown) => void = () => undefined;
+  const answer = new Promise((r) => { release = r; });
+  return { answer, release };
+}
+const sortsAsked = (post: { mock: { calls: unknown[][] } }) => post.mock.calls.filter(([path]) => path === "/v1/dictations/sorts").length;
+const asked = (id: string) => (api.GET as unknown as { mock: { calls: unknown[][] } }).mock.calls
+  .some(([path, o]) => path === "/v1/dictations/sorts/{sortId}" && (o as { params: { path: { sortId: string } } }).params.path.sortId === id);
 
 const note = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Note" });
 
@@ -106,5 +121,69 @@ describe("a note said aloud", () => {
   it("puts short notes on lines of their own where the words were", () => {
     expect(putNotes("Called. said this. Then more", 8, 18, "- Point.")).toBe("Called.\n- Point.\nThen more");
     expect(putNotes("said", 0, 4, "- Point.")).toBe("- Point.");
+    // More said or typed before or after the words meanwhile stays; the words themselves changed: none.
+    expect(placeNotes("A. said", "A. said. B.", 3, 7, "- P.")).toBe("A.\n- P.\n. B.");
+    expect(placeNotes("A. said", "Z. A. said", 3, 7, "- P.")).toBe("Z. A.\n- P.");
+    expect(placeNotes("A. said", "A. sad", 3, 7, "- P.")).toBeNull();
+  });
+
+  it("writes the first words as notes even when more were said meanwhile (those stay as said)", async () => {
+    const first = held();
+    const post = server({ sort: () => first.answer });
+    renderWithClient(<Timeline subjectType="contact" subjectId="ctc_1" permissions={MAY} />);
+    await speak();
+    await waitFor(() => { expect(asked("dso_1")).toBe(true); }, { timeout: 5000 });
+    await speak(); // while the first are tidied
+    await waitFor(() => { expect(note().value).toBe(`${SAID} ${SAID}`); }, { timeout: 5000 }); // read back in a second or so
+    expect(sortsAsked(post)).toBe(1);
+    first.release(done(NOTES));
+    await waitFor(() => { expect(screen.getByText("Tidied by AI")).toBeTruthy(); }, { timeout: 8000 });
+    expect(note().value).toBe(`${NOTES}\n${SAID}`);
+    fireEvent.click(screen.getByRole("button", { name: "Undo (as spoken)" }));
+    expect(note().value).toBe(`${SAID} ${SAID}`);
+  }, 15000);
+
+  it("lets the next words be tidied after Keep as said, whatever the given-up one answers", async () => {
+    const first = held();
+    const post = server({ sort: (id) => (id === "dso_1" ? first.answer : Promise.resolve(done(NOTES))) });
+    renderWithClient(<Timeline subjectType="contact" subjectId="ctc_1" permissions={MAY} />);
+    await speak();
+    await waitFor(() => { expect(asked("dso_1")).toBe(true); }, { timeout: 5000 });
+    fireEvent.click(screen.getByRole("button", { name: "Keep as said" }));
+    await speak();
+    await waitFor(() => { expect(sortsAsked(post)).toBe(2); }, { timeout: 5000 });
+    first.release(done("- Given up."));
+    await waitFor(() => { expect(screen.getByText("Tidied by AI")).toBeTruthy(); }, { timeout: 8000 });
+    expect(note().value).toBe(`${SAID}\n${NOTES}`);
+  }, 15000);
+
+  it("keeps the Kind and Record call as they are while the words are tidied", async () => {
+    const first = held();
+    server({ sort: () => first.answer });
+    vi.stubGlobal("AudioContext", vi.fn());
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: {
+      getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop: vi.fn() }] }), getDisplayMedia: vi.fn() } });
+    renderWithClient(<Timeline subjectType="contact" subjectId="ctc_1" permissions={MAY} />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Kind" }), { target: { value: "call" } });
+    await speak();
+    await screen.findByText(/Tidying what you said/, {}, { timeout: 5000 });
+    expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Kind" }).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Record call" })).toBeNull();
+  });
+
+  it("takes the 'kept as you said it' away once the note is added", async () => {
+    server({ sort: () => Promise.resolve(done("", "failed")) });
+    renderWithClient(<Timeline subjectType="contact" subjectId="ctc_1" permissions={MAY} />);
+    await speak();
+    expect((await screen.findByRole("alert", {}, { timeout: 8000 })).textContent).toContain("could not tidy it");
+    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+    await waitFor(() => { expect(note().value).toBe(""); });
+    fireEvent.change(note(), { target: { value: "Next note" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("waits as long as for a call's notes when a recorded call is written", () => {
+    expect(tidyWaitMs("short")).toBe(AI_WAIT_MS);
+    expect(tidyWaitMs("x".repeat(20001))).toBe(6 * 60 * 1000);
   });
 });

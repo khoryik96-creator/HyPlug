@@ -18,6 +18,8 @@ import { canRecordCall, useCallRecording } from "./useCallRecording";
 
 /** A recorded call stops by itself this close to the 100,000 characters a whole call is kept in. */
 export const CALL_TEXT_LIMIT = 95000;
+/** A call recorded with no words heard. */
+export const NOTHING_HEARD = "Nothing was heard on the call: check that its sound was shared, and the microphone.";
 
 export type CallSection = Schemas["DictationSection"];
 export type SortedCall = { sections: Schemas["DictationSortedText"][]; other: string };
@@ -114,7 +116,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
   }, (seconds) => {
     // The whole call leaves the box for its own place, and is sorted.
     const whole = latest.current.trim();
-    if (!whole) { setProblem("Nothing was heard on the call: check that its sound was shared, and the microphone."); return; }
+    if (!whole) { setProblem(NOTHING_HEARD); return; }
     latest.current = "";
     onValue("");
     onCall?.({ text: whole, seconds, keep: canKeep });

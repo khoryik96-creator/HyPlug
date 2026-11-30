@@ -67,7 +67,8 @@ SYSTEM_NOTE = (
     "filler words, repeats, corrections and misheard words; it may be the recruiter's own words or a "
     "recorded phone call, both sides run together without names. Write it as short clear notes: one point "
     'a line, each starting with "- ", correct grammar and punctuation, in the order it matters. Keep every '
-    "fact, name, date and commitment said; leave out filler, greetings, small talk and questions; never "
+    "fact, name, date and commitment said, and the recruiter's own open questions and things to do; on a "
+    "call, leave out the questions asked; always leave out filler, greetings and small talk; never "
     "add, guess or translate (keep the language spoken). Placeholders such as ⟨1⟩ stand for numbers: copy "
     "each one you use exactly as written, and never write a figure yourself.\n"
     'Answer with JSON only: {"sections": {}, "other": "<the notes>"}.'

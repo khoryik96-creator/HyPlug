@@ -187,6 +187,8 @@ def test_a_note_said_aloud_is_written_as_short_notes_without_sections() -> None:
     assert "short clear notes" in system
     assert 'one point a line, each starting with "- "' in system
     assert "Keep every fact, name, date and commitment said" in system
+    assert "the recruiter's own open questions and things to do" in system  # a note's questions are kept
+    assert "small talk and questions" not in system
     assert "never write a figure yourself" in system
     assert user == "Said:\nuh so spoke to siti at acme, they want ⟨1⟩ CVs by friday"
     assert "Sections" not in user

@@ -38,6 +38,9 @@ type Draft struct {
 // (the salary talk is in it); and longer.
 const KindTranscript = "transcript"
 
+// KindCall is a note about a call; one may hold a call recorded into it.
+const KindCall = "call"
+
 // MaxBody is the longest a note of a kind may be, in characters: a kept
 // call's 100,000 and room for the line saying who made it and when; a call
 // note may hold a call recorded into it (when the AI cannot write it shorter).
@@ -45,7 +48,7 @@ func MaxBody(kind string) int {
 	switch kind {
 	case KindTranscript:
 		return 100200
-	case "call":
+	case KindCall:
 		return 100000
 	}
 	return 10000
