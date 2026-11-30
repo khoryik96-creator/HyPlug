@@ -25,8 +25,8 @@ How to write an entry (newest at the top, one per task):
 - Branch: claude/relaxed-hopper-ex7y3v
 - Touches: what the review finds (deploy/, cvformats, documents, dictations, the AI worker's dictation, web/src/components/cvEditor and dictation); the mic (dictation engine) last
 - Started: 30 Nov 2026    Last update: 30 Nov 2026
-- State: 1.78.0 merged (formatted CVs edited as Word files in the optional ONLYOFFICE editor). Now: the thorough review of 1.76.0 to 1.78.0 (containers especially), every finding to be fixed
-- Next: fix the review's findings (tests first), one PR; then the mic on the owner's AMD server (every CTranslate2 setting but MKL full precision reads wrong there: likely a different speech engine). Still waiting on the owner: keep or delete the JobAdder full-extraction and Leads workspace branches
+- State: review of 1.76.0 to 1.78.0 done, every finding fixed with tests (1.78.1, PR khoryik96-creator/HyPlug#15); waiting for CI
+- Next: merge 1.78.1 when CI is green; then the mic on the owner's AMD server (every CTranslate2 setting but MKL full precision reads wrong there: likely a different speech engine). Still waiting on the owner: keep or delete the JobAdder full-extraction and Leads workspace branches
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
