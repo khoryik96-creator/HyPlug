@@ -24,7 +24,8 @@ class FakeRecorder {
 const SAID = "Hi Nurul, thanks for the call today. The allowance is 600, call me on 012-345 6789.";
 
 /** The server: the speech read as SAID; the AI on (or off), writing `tidied` (or failing). */
-function server({ aiOn = true, tidied = "Hi ⟦NAME⟧,\n\nThank you for the call today. The allowance is ⟦2⟧.\n\nBest regards,\n⟦ME⟧", failed = false } = {}) {
+const TIDIED = "Hi ⟦NAME⟧,\n\nThank you for the call today. The allowance is ⟦2⟧.\n\nBest regards,\n⟦ME⟧";
+function server({ aiOn = true, tidied = TIDIED, failed = false }: { aiOn?: boolean; tidied?: string | null; failed?: boolean } = {}) {
   vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ id: "dic_1", status: "reading" }), { status: 202 }));
   vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
     path === "/v1/me" ? testMe(["dictations:create", "assistant:use"])
