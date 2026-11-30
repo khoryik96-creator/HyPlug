@@ -1,14 +1,29 @@
 # The HTTPS front for a server (deploy/docker-compose.prod.yml): it gets and
 # renews the certificate for your web address (HP_DOMAIN) on its own, sends
-# plain http:// visitors to https://, and passes everything to the web app.
+# plain http:// visitors to https://, and passes everything to the web app
+# (and /office/ to the Word-like editor, when it is turned on).
 {$HP_DOMAIN} {
 	encode zstd gzip
 	# Browsers use https:// only, for a year, once they have seen this.
 	header Strict-Transport-Security "max-age=31536000"
-	reverse_proxy web:80 {
-		# The visitor's own address, for sign-in limits and the audit trail
-		# (the web app trusts it only behind this front: real-ip.conf).
-		header_up X-Real-IP {remote_host}
+	# The Word-like editor formatted CVs are edited in (ONLYOFFICE Docs: the
+	# "office" service, when it is turned on), on this address under /office/.
+	# What only HyPlug's server calls, its example, admin and AI pages are not
+	# passed on: a browser needs none of them.
+	handle_path /office/* {
+		@closed path_regexp (?i)^(/\d+\.\d+\.\d+[.-]\w+)?/(example|admin|info|internal|ai-proxy|converter|docbuilder|command|hosting|coauthoring/commandservice\.ashx|convertservice\.ashx)(/|$)
+		respond @closed 404
+		reverse_proxy office:80 {
+			# It names its own links with this site's address and this path.
+			header_up X-Forwarded-Prefix /office
+		}
+	}
+	handle {
+		reverse_proxy web:80 {
+			# The visitor's own address, for sign-in limits and the audit trail
+			# (the web app trusts it only behind this front: real-ip.conf).
+			header_up X-Real-IP {remote_host}
+		}
 	}
 }
 

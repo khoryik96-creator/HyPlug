@@ -9108,6 +9108,8 @@ export interface components {
         OfficeEditState: "open" | "saved" | "unchanged" | "refused" | "failed";
         OfficeEdit: {
             documentId: components["schemas"]["DocumentId"];
+            /** @description A blind CV (checked for the candidate's name, email and phone before it is saved). */
+            blind: boolean;
             state: components["schemas"]["OfficeEditState"];
             savedDocumentId: components["schemas"]["DocumentId"] | null;
             message: string | null;

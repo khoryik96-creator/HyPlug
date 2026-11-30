@@ -14114,9 +14114,12 @@ components:
     OfficeEdit:
       type: object
       additionalProperties: false
-      required: [documentId, state, savedDocumentId, message, updatedAt, editor]
+      required: [documentId, blind, state, savedDocumentId, message, updatedAt, editor]
       properties:
         documentId: {$ref: '#/components/schemas/DocumentId'}
+        blind:
+          type: boolean
+          description: A blind CV (checked for the candidate's name, email and phone before it is saved).
         state: {$ref: '#/components/schemas/OfficeEditState'}
         savedDocumentId:
           allOf: [{$ref: '#/components/schemas/DocumentId'}]

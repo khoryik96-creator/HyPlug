@@ -9581,6 +9581,12 @@ class OfficeEdit(BaseModel):
         extra="forbid",
     )
     documentId: DocumentId
+    blind: Annotated[
+        bool,
+        Field(
+            description="A blind CV (checked for the candidate's name, email and phone before it is saved)."
+        ),
+    ]
     state: OfficeEditState
     savedDocumentId: Annotated[DocumentId | None, Field(...)]
     message: Annotated[str | None, Field(max_length=500)]

@@ -147,6 +147,7 @@ func TestAFormattedCVIsEditedInTheWordEditorAndSavedInItsPlace(t *testing.T) {
 
 	edit, editor := a.openOffice(token, made.DocumentId)
 	assert.Equal(t, api.OfficeEditStateOpen, edit.State)
+	assert.False(t, edit.Blind)
 	assert.Equal(t, "/office/web-apps/apps/api/documents/api.js", editor.ScriptUrl, "the editor on this site's own address")
 	doc := editor.Config["document"].(map[string]any)
 	assert.Equal(t, made.DocumentId, doc["key"])
@@ -242,6 +243,8 @@ func TestABlindCVEditedToShowTheCandidateIsNotSavedAndTheEditIsKept(t *testing.T
 
 	again, editor := a.openOffice(token, made.DocumentId)
 	assert.Equal(t, api.OfficeEditStateOpen, again.State, "opened again to fix it")
+	assert.True(t, again.Blind)
+	assert.True(t, got.Blind)
 	assert.True(t, again.Message.IsNull())
 	fixed := simpleDocx(t, "Candidate | Senior Accountant")
 	office.serve(fixed, http.StatusOK)

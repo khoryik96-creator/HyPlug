@@ -150,6 +150,51 @@ class ProductionFiles(unittest.TestCase):
                     self.assertIn(setting, listed, f"{name} reads {setting}: add it to .env.example")
 
 
+class WordEditor(unittest.TestCase):
+    """The Word-like editor formatted CVs are edited in (ONLYOFFICE Docs): off
+    unless turned on, signed with the secret the API shares, and reached by
+    browsers only at /office/ through the HTTPS front, for its editing pages."""
+
+    def office(self):
+        return re.search(r"^  office:\n((?:    .*\n|\n)+)", COMPOSE, re.M).group(1)
+
+    def test_it_starts_only_when_turned_on(self):
+        body = self.office()
+        self.assertIn("    profiles: [office]\n", body, "a server without COMPOSE_PROFILES=office runs as before")
+        self.assertRegex(body, r"    image: onlyoffice/documentserver:\d+\.\d+\.\d+\n", "a fixed version")
+        self.assertNotIn("ports:", body, "never reached directly: through the HTTPS front only")
+        self.assertIn("HP_OFFICE_URL: ${HP_OFFICE_URL:-}", COMPOSE, "the API leaves it off unless it is set")
+
+    def test_what_goes_between_it_and_the_api_is_signed_and_nothing_leaves(self):
+        body = self.office()
+        self.assertIn('JWT_ENABLED: "true"', body)
+        self.assertIn("JWT_SECRET: ${HP_OFFICE_JWT_SECRET:-}", body)
+        self.assertIn("HP_OFFICE_JWT_SECRET: ${HP_OFFICE_JWT_SECRET:-}", COMPOSE, "the API signs with the same secret")
+        self.assertIn('PLUGINS_ENABLED: "false"', body, "no plugins (AI ones included): nothing in a CV goes elsewhere")
+        self.assertRegex(body, r"volumes: \[office-db:/var/lib/postgresql, office-files:/var/lib/onlyoffice\]",
+                         "edits not yet saved are kept across a restart")
+
+    def test_browsers_reach_its_editing_pages_and_nothing_else(self):
+        block = re.search(r"\thandle_path /office/\* \{\n(.*?)\n\t\}\n", CADDY, re.S).group(1)
+        closed = re.compile(re.search(r"@closed path_regexp (\S+)", block).group(1))
+        for path in ("/example/", "/info/info.json", "/internal/cluster/inactive", "/ai-proxy", "/ai-proxy/x",
+                     "/coauthoring/CommandService.ashx", "/ConvertService.ashx", "/converter", "/docbuilder", "/command",
+                     "/admin", "/admin/", "/10.0.0-abc/info/x", "/10.0.0.123/internal/x", "/hosting/discovery"):
+            self.assertIsNotNone(closed.match(path), f"{path} is not passed on")
+        for path in ("/web-apps/apps/api/documents/api.js", "/10.0.0-abc/web-apps/apps/documenteditor/main/index.html",
+                     "/cache/files/data/doc_1_7/output.docx/output.docx", "/doc/doc_1/c/", "/healthcheck",
+                     "/downloadas/doc_1", "/savefile/doc_1", "/upload/doc_1", "/plugins.json", "/sdkjs/word/sdk-all.js",
+                     "/fonts/000", "/printfile/doc_1", "/themes.json", "/welcome/", "/meta/formats", "/information"):
+            self.assertIsNone(closed.match(path), f"{path}: the editor needs it")
+        self.assertIn("respond @closed 404", block)
+        self.assertIn("reverse_proxy office:80 {", block)
+        self.assertIn("header_up X-Forwarded-Prefix /office", block, "its links are on this site, under /office/")
+        self.assertRegex(CADDY, r"\n\thandle \{\n\t\treverse_proxy web:80 \{", "everything else goes to the web app, as before")
+        self.assertIn("location /internal/ { return 404; }", NGINX, "the API's /internal/office/ is reached inside Docker only")
+        example = (ROOT / ".env.example").read_text(encoding="utf-8")
+        self.assertIn("\nHP_OFFICE_PATH=/office/\n", example, "the same path the API gives browsers")
+
+
 class EnvValues(unittest.TestCase):
     """deploy/env-value.sh reads deploy/.env the way Docker Compose does, so the
     update script asks the right address whatever editor wrote the file."""

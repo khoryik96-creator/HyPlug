@@ -62,6 +62,10 @@ x-backend-env: &backend-env
   # Seals webhook signing secrets in the database (empty: kept as they are).
   HP_WEBHOOK_KEYS_SECRET: ${HP_WEBHOOK_KEYS_SECRET:-}
   HP_AI_MONTHLY_TOKENS: ${HP_AI_MONTHLY_TOKENS:-2000000}
+  # The Word-like editor for formatted CVs (the "office" service below): off
+  # unless HP_OFFICE_URL is set (see .env.example).
+  HP_OFFICE_URL: ${HP_OFFICE_URL:-}
+  HP_OFFICE_JWT_SECRET: ${HP_OFFICE_JWT_SECRET:-}
 
 services:
   postgres:
@@ -197,6 +201,36 @@ services:
     ports: ["3000:80"]
     depends_on: [api]
 
+  # The Word-like editor formatted CVs are edited in (ONLYOFFICE Docs, free
+  # Community Edition: up to 20 people editing at once). Off unless turned on:
+  # COMPOSE_PROFILES=office in deploy/.env, with HP_OFFICE_URL and
+  # HP_OFFICE_JWT_SECRET (docs/playbooks/deploy-to-a-server.md). Browsers reach
+  # it at /office/ on the site's own address, through the HTTPS front.
+  office:
+    image: onlyoffice/documentserver:10.0.0
+    profiles: [office]
+    restart: unless-stopped
+    mem_limit: ${HP_MEM_OFFICE:-4g}
+    environment:
+      # Everything between it and HyPlug is signed with this secret.
+      JWT_ENABLED: "true"
+      JWT_SECRET: ${HP_OFFICE_JWT_SECRET:-}
+      # It fetches CVs from the API (http://api:8080) and sends them back
+      # there: addresses on this server's own network.
+      ALLOW_PRIVATE_IP_ADDRESS: "true"
+      # No plugins (its AI ones included): nothing in a CV goes elsewhere.
+      PLUGINS_ENABLED: "false"
+    # Edits not yet saved are kept here across restarts (its own database and cache).
+    volumes: [office-db:/var/lib/postgresql, office-files:/var/lib/onlyoffice]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost/healthcheck | grep -q true"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 3m
+
 volumes:
   pgdata:
   files:
+  office-db:
+  office-files:

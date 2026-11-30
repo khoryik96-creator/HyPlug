@@ -122,7 +122,7 @@ func (s *Service) OpenOfficeEdit(ctx context.Context, p authz.Principal, documen
 		if err != nil {
 			return err
 		}
-		if out, err = officeEditOf(row); err != nil {
+		if out, err = officeEditOf(row, f.made.Blind); err != nil {
 			return err
 		}
 		out.Editor.Set(editor)
@@ -137,25 +137,30 @@ func (s *Service) OpenOfficeEdit(ctx context.Context, p authz.Principal, documen
 func (s *Service) GetOfficeEdit(ctx context.Context, p authz.Principal, documentID string) (api.OfficeEdit, error) {
 	var out api.OfficeEdit
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		row, err := store.New(tx).GetOfficeEdit(ctx, documentID)
+		q := store.New(tx)
+		row, err := q.GetOfficeEdit(ctx, documentID)
 		if database.IsNoRows(err) {
 			return apperr.NotFound("edit of this CV")
 		}
 		if err != nil {
 			return err
 		}
-		out, err = officeEditOf(row)
+		made, err := q.GetFormattedCv(ctx, documentID)
+		if err != nil && !database.IsNoRows(err) {
+			return err
+		}
+		out, err = officeEditOf(row, made.Blind)
 		return err
 	})
 	return out, err
 }
 
-func officeEditOf(row store.OfficeEdit) (api.OfficeEdit, error) {
+func officeEditOf(row store.OfficeEdit, blind bool) (api.OfficeEdit, error) {
 	state := api.OfficeEditState(row.State)
 	if !state.Valid() {
 		return api.OfficeEdit{}, apperr.New(api.ErrorCodeINTERNAL, "unknown edit state "+row.State)
 	}
-	out := api.OfficeEdit{DocumentId: row.DocumentID, State: state, UpdatedAt: row.UpdatedAt}
+	out := api.OfficeEdit{DocumentId: row.DocumentID, Blind: blind, State: state, UpdatedAt: row.UpdatedAt}
 	out.Editor.SetNull()
 	out.SavedDocumentId.SetNull()
 	if row.SavedDocumentID != nil {
