@@ -291,6 +291,31 @@ work is held until released (see step 8). When the fixed version is out,
 return to the normal updates with `git checkout main`, then
 `sh deploy/update-server.sh`.
 
+## Memory: each container's limit
+
+Each of HyPlug's containers may use at most a set amount of memory (1.77.0).
+One that goes over (a runaway import, a fault) is stopped and restarted on its
+own by Docker, and the rest go on: the database, the app and any other site on
+the server keep their memory. The limits are several times what each uses at
+work, and a limit is only a ceiling: memory is not set aside for it.
+
+See what each uses against its limit:
+
+```bash
+docker stats --no-stream --format "table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}"
+```
+
+A container near 100% of its limit, or restarting by itself (`docker ps`
+shows *Up* a few minutes while the others show hours), needs a higher limit.
+The limits are `HP_MEM_POSTGRES`, `HP_MEM_API`, `HP_MEM_WORKER`,
+`HP_MEM_AI_WORKER`, `HP_MEM_BACKUP`, `HP_MEM_WEB`, `HP_MEM_CADDY` and
+`HP_MEM_BOOTSTRAP` (sizes like `512m` or `4g`; `0` removes a limit). Add the one
+to change to `deploy/.env`, for example `HP_MEM_AI_WORKER=12g`, then apply it:
+
+```bash
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml up -d
+```
+
 ## Another app on the same server
 
 Only one program can answer on ports 80 and 443, and on this server that is

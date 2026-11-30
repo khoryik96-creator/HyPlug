@@ -37,6 +37,41 @@ class DeployFiles(unittest.TestCase):
                 self.assertRegex(line, r"://\w+:\$\{HP_DB_\w+_PASSWORD:-", "database passwords come from deploy/.env when set")
         self.assertIn("POSTGRES_PASSWORD: ${HP_DB_ADMIN_PASSWORD:-", COMPOSE)
 
+    def test_every_container_has_a_memory_limit_that_deploy_env_can_change(self):
+        # A container that runs away is restarted alone, instead of starving
+        # the database, the app and the other sites on the server.
+        services = re.findall(r"^  ([a-z-]+):\n((?:    .*\n|\n)+)", COMPOSE, re.M)
+        names = [name for name, _ in services]
+        self.assertGreaterEqual(set(names), {"postgres", "bootstrap", "api", "worker", "ai-worker", "backup", "mailpit", "web"})
+        example = (ROOT / ".env.example").read_text(encoding="utf-8")
+        for name, body in services:
+            with self.subTest(service=name):
+                limit = re.search(r"^    mem_limit: (.+)$", body, re.M)
+                self.assertIsNotNone(limit, f"{name} has a memory limit")
+                if name == "mailpit":  # a laptop's mail catcher only
+                    continue
+                setting = "HP_MEM_" + name.upper().replace("-", "_")
+                m = re.fullmatch(r"\$\{(HP_MEM_[A-Z_]+):-(\d+[mg])\}", limit.group(1))
+                self.assertIsNotNone(m, f"{name}: mem_limit: ${{{setting}:-<size>}}")
+                self.assertEqual(m.group(1), setting)
+                self.assertIn(f"\n{setting}={m.group(2)}\n", example, "the same default in .env.example")
+        self.assertRegex(PROD, r"caddy:\n    image: [^\n]+\n    restart: unless-stopped\n    mem_limit: \$\{HP_MEM_CADDY:-512m\}\n")
+
+    def test_the_limits_are_well_above_what_each_container_uses(self):
+        # What each used on the owner's server (docker stats, Nov 2026), with
+        # room for peaks: a limit too low would restart it in the middle of work.
+        used_mb = {"postgres": 175, "api": 55, "worker": 34, "ai-worker": 3700, "backup": 13, "web": 8}
+        # The AI worker's peak, measured: two recordings read at once in full
+        # precision (the AMD server's) with the meaning model loaded, 6.8 GB.
+        peak_mb = {"ai-worker": 6821}
+        for name, mb in used_mb.items():
+            with self.subTest(service=name):
+                body = re.search(rf"^  {name}:\n((?:    .*\n|\n)+)", COMPOSE, re.M).group(1)
+                size = re.search(r"mem_limit: \$\{HP_MEM_[A-Z_]+:-(\d+)([mg])\}", body)
+                limit_mb = int(size.group(1)) * (1024 if size.group(2) == "g" else 1)
+                self.assertGreaterEqual(limit_mb, max(mb * 2.5, 256), f"{name}: {limit_mb} MB for {mb} MB in use")
+                self.assertGreaterEqual(limit_mb, peak_mb.get(name, 0) * 1.5, f"{name}: room above its measured peak")
+
     def test_the_api_docs_page_is_not_served_on_the_apps_address(self):
         self.assertIn("location = /docs { return 404; }", NGINX, "the docs page loads an outside script: only on the API's own port")
         self.assertIn("location = /openapi.json { return 404; }", NGINX)
