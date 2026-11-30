@@ -273,7 +273,7 @@ LIMIT 50;
 -- anyone when empty), with the candidate (reports: CVs sent are moves to
 -- submitted).
 -- name: MovesToStageBetween :many
-SELECT c.changed_by::text AS changed_by, c.changed_at, a.candidate_id
+SELECT c.changed_by::text AS changed_by, c.changed_at, a.candidate_id, c.application_id, a.job_order_id AS job_id
 FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
 WHERE c.to_stage = @stage AND c.from_stage IS DISTINCT FROM c.to_stage AND c.changed_at >= @from_time AND c.changed_at < @to_time AND c.changed_by IS NOT NULL
   AND (coalesce(cardinality(@user_ids::text[]), 0) = 0 OR c.changed_by = ANY(@user_ids::text[]))
@@ -284,7 +284,7 @@ LIMIT 200000;
 -- when empty), with the candidate (reports: targets per category). The caller works out each side's category: a move recorded
 -- without one (before categories) is in its stage's first.
 -- name: MovesToCategoryBetween :many
-SELECT c.changed_by::text AS changed_by, c.changed_at, c.application_id, a.candidate_id,
+SELECT c.changed_by::text AS changed_by, c.changed_at, c.application_id, a.candidate_id, a.job_order_id AS job_id,
   c.from_stage, c.from_category, c.to_stage, c.to_category
 FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
 WHERE c.changed_at >= @from_time AND c.changed_at < @to_time AND c.changed_by IS NOT NULL
@@ -335,3 +335,7 @@ SELECT candidate_id, job_order_id, stage_changed_at, reason_note FROM applicatio
 WHERE candidate_id = ANY(@candidate_ids::text[]) AND job_order_id = ANY(@job_ids::text[])
   AND stage = 'rejected' AND reason = 'client_rejected'
 ORDER BY stage_changed_at DESC;
+
+-- The candidate and job of some applications (reports: what an activity was about).
+-- name: ApplicationLinks :many
+SELECT id, candidate_id, job_order_id AS job_id FROM application WHERE id = ANY(@ids::text[]);

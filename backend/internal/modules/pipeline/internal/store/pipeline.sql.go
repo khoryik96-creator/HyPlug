@@ -104,6 +104,37 @@ func (q *Queries) ApplicationFacts(ctx context.Context, arg ApplicationFactsPara
 	return items, nil
 }
 
+const applicationLinks = `-- name: ApplicationLinks :many
+SELECT id, candidate_id, job_order_id AS job_id FROM application WHERE id = ANY($1::text[])
+`
+
+type ApplicationLinksRow struct {
+	ID          string
+	CandidateID string
+	JobID       string
+}
+
+// The candidate and job of some applications (reports: what an activity was about).
+func (q *Queries) ApplicationLinks(ctx context.Context, ids []string) ([]ApplicationLinksRow, error) {
+	rows, err := q.db.Query(ctx, applicationLinks, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ApplicationLinksRow
+	for rows.Next() {
+		var i ApplicationLinksRow
+		if err := rows.Scan(&i.ID, &i.CandidateID, &i.JobID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const applicationsAtStages = `-- name: ApplicationsAtStages :many
 SELECT id, tenant_id, version, job_order_id, candidate_id, stage, reason, reason_note, stage_changed_at, created_by, created_at, updated_at, channel, binned, step, category FROM application WHERE stage = ANY($1::text[]) ORDER BY id LIMIT 5000
 `
@@ -1071,7 +1102,7 @@ func (q *Queries) MoveApplicationsToCandidate(ctx context.Context, arg MoveAppli
 }
 
 const movesToCategoryBetween = `-- name: MovesToCategoryBetween :many
-SELECT c.changed_by::text AS changed_by, c.changed_at, c.application_id, a.candidate_id,
+SELECT c.changed_by::text AS changed_by, c.changed_at, c.application_id, a.candidate_id, a.job_order_id AS job_id,
   c.from_stage, c.from_category, c.to_stage, c.to_category
 FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
 WHERE c.changed_at >= $1 AND c.changed_at < $2 AND c.changed_by IS NOT NULL
@@ -1091,6 +1122,7 @@ type MovesToCategoryBetweenRow struct {
 	ChangedAt     time.Time
 	ApplicationID string
 	CandidateID   string
+	JobID         string
 	FromStage     *string
 	FromCategory  *string
 	ToStage       string
@@ -1114,6 +1146,7 @@ func (q *Queries) MovesToCategoryBetween(ctx context.Context, arg MovesToCategor
 			&i.ChangedAt,
 			&i.ApplicationID,
 			&i.CandidateID,
+			&i.JobID,
 			&i.FromStage,
 			&i.FromCategory,
 			&i.ToStage,
@@ -1130,7 +1163,7 @@ func (q *Queries) MovesToCategoryBetween(ctx context.Context, arg MovesToCategor
 }
 
 const movesToStageBetween = `-- name: MovesToStageBetween :many
-SELECT c.changed_by::text AS changed_by, c.changed_at, a.candidate_id
+SELECT c.changed_by::text AS changed_by, c.changed_at, a.candidate_id, c.application_id, a.job_order_id AS job_id
 FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
 WHERE c.to_stage = $1 AND c.from_stage IS DISTINCT FROM c.to_stage AND c.changed_at >= $2 AND c.changed_at < $3 AND c.changed_by IS NOT NULL
   AND (coalesce(cardinality($4::text[]), 0) = 0 OR c.changed_by = ANY($4::text[]))
@@ -1146,9 +1179,11 @@ type MovesToStageBetweenParams struct {
 }
 
 type MovesToStageBetweenRow struct {
-	ChangedBy   string
-	ChangedAt   time.Time
-	CandidateID string
+	ChangedBy     string
+	ChangedAt     time.Time
+	CandidateID   string
+	ApplicationID string
+	JobID         string
 }
 
 // Moves to a stage in a period by a person (by some people: user_ids, or
@@ -1168,7 +1203,13 @@ func (q *Queries) MovesToStageBetween(ctx context.Context, arg MovesToStageBetwe
 	var items []MovesToStageBetweenRow
 	for rows.Next() {
 		var i MovesToStageBetweenRow
-		if err := rows.Scan(&i.ChangedBy, &i.ChangedAt, &i.CandidateID); err != nil {
+		if err := rows.Scan(
+			&i.ChangedBy,
+			&i.ChangedAt,
+			&i.CandidateID,
+			&i.ApplicationID,
+			&i.JobID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

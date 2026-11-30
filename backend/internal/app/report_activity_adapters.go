@@ -39,7 +39,7 @@ func (a reportActivity) ScreeningCalls(ctx context.Context, tx pgx.Tx, fromDay, 
 	calls, err := a.candidates.ScreeningCallsBetween(ctx, tx, fromDay, toDay)
 	out := make([]reports.ScreeningCall, len(calls))
 	for i, c := range calls {
-		out[i] = reports.ScreeningCall{By: c.CalledBy, Day: c.CalledOn, NoteID: c.NoteID}
+		out[i] = reports.ScreeningCall{ID: c.ID, CandidateID: c.CandidateID, By: c.CalledBy, Day: c.CalledOn, NoteID: c.NoteID}
 	}
 	return out, err
 }
@@ -48,7 +48,7 @@ func (a reportActivity) CallNotes(ctx context.Context, tx pgx.Tx, from, to time.
 	logged, err := a.notes.CallsLogged(ctx, tx, from, to)
 	out := make([]reports.CallNote, len(logged))
 	for i, n := range logged {
-		out[i] = reports.CallNote{ID: n.ID, Kind: n.Kind, By: n.AuthorID, At: n.At}
+		out[i] = reports.CallNote{ID: n.ID, Kind: n.Kind, By: n.AuthorID, At: n.At, SubjectType: n.SubjectType, SubjectID: n.SubjectID}
 	}
 	return out, err
 }
@@ -70,7 +70,7 @@ func (a reportActivity) Submitted(ctx context.Context, tx pgx.Tx, from, to time.
 	err = tooMuch(err)
 	out := make([]reports.CVSent, len(moves))
 	for i, m := range moves {
-		out[i] = reports.CVSent{By: m.By, CandidateID: m.CandidateID, At: m.At}
+		out[i] = reports.CVSent{By: m.By, CandidateID: m.CandidateID, At: m.At, ApplicationID: m.ApplicationID, JobID: m.JobID}
 	}
 	return out, err
 }
@@ -81,6 +81,9 @@ func (a reportActivity) CVsEmailed(ctx context.Context, tx pgx.Tx, from, to time
 	out := make([]reports.CVSent, len(sent))
 	for i, s := range sent {
 		out[i] = reports.CVSent{By: s.SenderID, CandidateID: s.CandidateID, At: s.At}
+		if s.ApplicationID != nil { // the job is the application's, once its candidate is known to be this one
+			out[i].ApplicationID = *s.ApplicationID
+		}
 	}
 	return out, err
 }
@@ -89,7 +92,7 @@ func (a reportActivity) Interviews(ctx context.Context, tx pgx.Tx, from, to time
 	arranged, err := a.interviews.ArrangedBetween(ctx, tx, from, to)
 	out := make([]reports.Done, len(arranged))
 	for i, d := range arranged {
-		out[i] = reports.Done{By: d.By, At: d.At}
+		out[i] = reports.Done{By: d.By, At: d.At, ApplicationID: d.ApplicationID, When: d.StartsAt}
 	}
 	return out, err
 }
@@ -98,7 +101,7 @@ func (a reportActivity) Placements(ctx context.Context, tx pgx.Tx, from, to time
 	recorded, err := a.placements.RecordedBetween(ctx, tx, from, to)
 	out := make([]reports.Done, len(recorded))
 	for i, d := range recorded {
-		out[i] = reports.Done{By: d.CreditedTo, At: d.At}
+		out[i] = reports.Done{By: d.CreditedTo, At: d.At, ApplicationID: d.ApplicationID, When: d.StartDate}
 	}
 	return out, err
 }
@@ -108,7 +111,7 @@ func (a reportActivity) CategoryMoves(ctx context.Context, tx pgx.Tx, from, to t
 	err = tooMuch(err)
 	out := make([]reports.CategoryMove, len(moves))
 	for i, m := range moves {
-		out[i] = reports.CategoryMove{By: m.By, ApplicationID: m.ApplicationID, CandidateID: m.CandidateID, Category: m.Category, At: m.At}
+		out[i] = reports.CategoryMove{By: m.By, ApplicationID: m.ApplicationID, CandidateID: m.CandidateID, JobID: m.JobID, Category: m.Category, At: m.At}
 	}
 	return out, err
 }

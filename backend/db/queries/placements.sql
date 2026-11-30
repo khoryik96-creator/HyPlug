@@ -263,7 +263,7 @@ LIMIT 10001;
 -- (not cancelled or backed out), and who they are credited to: the
 -- recruiter, else who recorded them (reports: each user's activity).
 -- name: RecordedBetween :many
-SELECT coalesce(recruiter_id, created_by)::text AS credited_to, created_at FROM placement
+SELECT coalesce(recruiter_id, created_by)::text AS credited_to, created_at, application_id, start_date FROM placement
 WHERE status IN ('active', 'fell_through') AND created_at >= @from_time AND created_at < @to_time
 LIMIT 50000;
 

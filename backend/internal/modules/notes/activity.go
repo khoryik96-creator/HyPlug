@@ -12,8 +12,9 @@ import (
 // CallNote is a call logged as a note (a screening call, a reference check or
 // a note of a call), for each user's activity in reports.
 type CallNote struct {
-	ID, Kind, AuthorID string // kind: screening, reference or call
-	At                 time.Time
+	ID, Kind, AuthorID     string // kind: screening, reference or call
+	At                     time.Time
+	SubjectType, SubjectID string // who it was with: a candidate, contact, company or job
 }
 
 // CallsLogged returns the calls logged as notes in [from, to), in the
@@ -22,7 +23,7 @@ func (m *Module) CallsLogged(ctx context.Context, tx pgx.Tx, from, to time.Time)
 	rows, err := store.New(tx).CallNotesBetween(ctx, store.CallNotesBetweenParams{FromTime: from, ToTime: to})
 	out := make([]CallNote, len(rows))
 	for i, r := range rows {
-		out[i] = CallNote{ID: r.ID, Kind: r.Kind, AuthorID: r.AuthorID, At: r.CreatedAt}
+		out[i] = CallNote{ID: r.ID, Kind: r.Kind, AuthorID: r.AuthorID, At: r.CreatedAt, SubjectType: r.SubjectType, SubjectID: r.SubjectID}
 	}
 	return out, err
 }

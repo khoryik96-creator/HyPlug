@@ -14,8 +14,8 @@ import (
 
 // MovedBy is an application moved to a stage by a person.
 type MovedBy struct {
-	By, CandidateID string
-	At              time.Time
+	By, CandidateID, ApplicationID, JobID string
+	At                                    time.Time
 }
 
 // MovesTo returns the moves to stage in [from, to) made by a person (not by
@@ -28,15 +28,15 @@ func (m *Module) MovesTo(ctx context.Context, tx pgx.Tx, stage string, from, to 
 	}
 	out := make([]MovedBy, len(rows))
 	for i, r := range rows {
-		out[i] = MovedBy{By: r.ChangedBy, CandidateID: r.CandidateID, At: r.ChangedAt}
+		out[i] = MovedBy{By: r.ChangedBy, CandidateID: r.CandidateID, ApplicationID: r.ApplicationID, JobID: r.JobID, At: r.ChangedAt}
 	}
 	return out, err
 }
 
 // CategoryMove is a user moving an application into a stage of a category.
 type CategoryMove struct {
-	By, ApplicationID, CandidateID, Category string
-	At                                       time.Time
+	By, ApplicationID, CandidateID, JobID, Category string
+	At                                              time.Time
 }
 
 // MovesToCategory returns the moves into a stage category (from another
@@ -66,7 +66,7 @@ func (m *Module) MovesToCategory(ctx context.Context, tx pgx.Tx, from, to time.T
 		if into == "" || into == was {
 			continue
 		}
-		out = append(out, CategoryMove{By: r.ChangedBy, ApplicationID: r.ApplicationID, CandidateID: r.CandidateID, Category: into, At: r.ChangedAt})
+		out = append(out, CategoryMove{By: r.ChangedBy, ApplicationID: r.ApplicationID, CandidateID: r.CandidateID, JobID: r.JobID, Category: into, At: r.ChangedAt})
 	}
 	return out, nil
 }

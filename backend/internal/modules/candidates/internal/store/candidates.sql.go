@@ -1443,7 +1443,7 @@ func (q *Queries) ScreeningCallNoteIDs(ctx context.Context, noteIds []string) ([
 }
 
 const screeningCallsBetween = `-- name: ScreeningCallsBetween :many
-SELECT called_by, called_on, note_id FROM screening_call
+SELECT id, candidate_id, called_by, called_on, note_id FROM screening_call
 WHERE called_on >= $1 AND called_on <= $2
 LIMIT 50000
 `
@@ -1454,9 +1454,11 @@ type ScreeningCallsBetweenParams struct {
 }
 
 type ScreeningCallsBetweenRow struct {
-	CalledBy string
-	CalledOn pgtype.Date
-	NoteID   *string
+	ID          string
+	CandidateID string
+	CalledBy    string
+	CalledOn    pgtype.Date
+	NoteID      *string
 }
 
 // Screening calls made between two days (reports: each user's activity).
@@ -1469,7 +1471,13 @@ func (q *Queries) ScreeningCallsBetween(ctx context.Context, arg ScreeningCallsB
 	var items []ScreeningCallsBetweenRow
 	for rows.Next() {
 		var i ScreeningCallsBetweenRow
-		if err := rows.Scan(&i.CalledBy, &i.CalledOn, &i.NoteID); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.CandidateID,
+			&i.CalledBy,
+			&i.CalledOn,
+			&i.NoteID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

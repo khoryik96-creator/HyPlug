@@ -40,3 +40,14 @@ func nonNil(ids []string) []string {
 	}
 	return ids
 }
+
+// Links returns the candidate and job of some applications (left out when
+// missing or not the user's to see), in the caller's transaction.
+func (m *Module) Links(ctx context.Context, tx pgx.Tx, ids []string) (map[string]Linked, error) {
+	rows, err := store.New(tx).ApplicationLinks(ctx, nonNil(ids))
+	out := make(map[string]Linked, len(rows))
+	for _, r := range rows {
+		out[r.ID] = Linked{ID: r.ID, CandidateID: r.CandidateID, JobID: r.JobID}
+	}
+	return out, err
+}

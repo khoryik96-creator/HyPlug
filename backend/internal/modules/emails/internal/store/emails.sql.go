@@ -137,7 +137,7 @@ func (q *Queries) CVEmailsOnApplicationsBetween(ctx context.Context, arg CVEmail
 }
 
 const cVsEmailedBetween = `-- name: CVsEmailedBetween :many
-SELECT sent_by, created_at, cv_candidate_ids FROM email
+SELECT sent_by, created_at, cv_candidate_ids, application_id FROM email
 WHERE cardinality(cv_candidate_ids) > 0 AND status <> 'failed' AND created_at >= $1 AND created_at < $2
   AND (coalesce(cardinality($3::text[]), 0) = 0 OR sent_by = ANY($3::text[]))
 ORDER BY created_at, id
@@ -154,6 +154,7 @@ type CVsEmailedBetweenRow struct {
 	SentBy         string
 	CreatedAt      time.Time
 	CvCandidateIds []string
+	ApplicationID  *string
 }
 
 // CVs emailed in a period, by whom (reports: each user's activity); failed
@@ -167,7 +168,12 @@ func (q *Queries) CVsEmailedBetween(ctx context.Context, arg CVsEmailedBetweenPa
 	var items []CVsEmailedBetweenRow
 	for rows.Next() {
 		var i CVsEmailedBetweenRow
-		if err := rows.Scan(&i.SentBy, &i.CreatedAt, &i.CvCandidateIds); err != nil {
+		if err := rows.Scan(
+			&i.SentBy,
+			&i.CreatedAt,
+			&i.CvCandidateIds,
+			&i.ApplicationID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

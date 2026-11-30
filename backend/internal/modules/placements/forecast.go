@@ -16,8 +16,9 @@ import (
 // Recorded is a placement recorded, credited to its recruiter (else to who
 // recorded it).
 type Recorded struct {
-	CreditedTo string
-	At         time.Time
+	CreditedTo, ApplicationID string
+	At                        time.Time // when it was recorded
+	StartDate                 time.Time
 }
 
 // RecordedBetween returns the placements recorded in [from, to) that were
@@ -26,7 +27,7 @@ func (m *Module) RecordedBetween(ctx context.Context, tx pgx.Tx, from, to time.T
 	rows, err := store.New(tx).RecordedBetween(ctx, store.RecordedBetweenParams{FromTime: from, ToTime: to})
 	out := make([]Recorded, len(rows))
 	for i, r := range rows {
-		out[i] = Recorded{CreditedTo: r.CreditedTo, At: r.CreatedAt}
+		out[i] = Recorded{CreditedTo: r.CreditedTo, ApplicationID: r.ApplicationID, At: r.CreatedAt, StartDate: r.StartDate}
 	}
 	return out, err
 }

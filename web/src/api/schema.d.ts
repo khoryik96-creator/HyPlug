@@ -5805,6 +5805,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports/activity/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is behind one activity number in a week or month, newest first (your own only, unless you may see the team's)
+         * @description The calls, CVs sent, interviews arranged, placements or moves into a stage category themselves, counted by the same rules as /v1/reports/activity, so the list holds as many as the number says. A candidate, contact, company or job the user may not see is not named.
+         */
+        get: operations["getActivityItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reports/settings": {
         parameters: {
             query?: never;
@@ -13094,6 +13114,55 @@ export interface components {
             team: boolean;
             /** @description By name. */
             rows: components["schemas"]["ActivityRow"][];
+        };
+        ActivityRecord: {
+            /** @enum {string} */
+            type: "candidate" | "contact" | "company" | "job";
+            id: string;
+            name: string;
+            /** @description A candidate's current title, a contact's or a job's company. */
+            detail: string | null;
+        };
+        ActivityItem: {
+            /**
+             * Format: date-time
+             * @description When it was done; for a screening call (dayOnly), its day as midnight UTC (a date, whatever the viewer's time zone).
+             */
+            at: string;
+            /** @description A screening call is logged by its day; there is no time. */
+            dayOnly: boolean;
+            /** @description Calls: screening, reference (a reference check) or call. CVs sent: submitted (moved to Submitted), emailed, or both. Null for the others. */
+            kind: string | null;
+            by: {
+                id: components["schemas"]["UserId"];
+                name: string;
+            };
+            /** @description Who it was about (the candidate; for a call, whoever was called); null when not yours to see, or since deleted. */
+            subject: components["schemas"]["ActivityRecord"] | null;
+            /** @description The job, when it was on one; null when none, or not yours to see. */
+            job: components["schemas"]["ActivityRecord"] | null;
+            /**
+             * Format: date-time
+             * @description An interview's start.
+             */
+            interviewAt: string | null;
+            /**
+             * Format: date
+             * @description A placement's start day.
+             */
+            startDate: string | null;
+        };
+        ActivityItems: {
+            period: components["schemas"]["ActivityPeriod"];
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            activity: string;
+            /** @description How many there are (the number on the dashboard). */
+            total: number;
+            /** @description Newest first; the newest 200 when there are more. */
+            items: components["schemas"]["ActivityItem"][];
         };
         ActivityTarget: {
             /** @description The user it is for; null for everyone without their own. */
@@ -25355,6 +25424,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityReport"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getActivityItems: {
+        parameters: {
+            query: {
+                /** @description week (Monday to Sunday) or month; week unless given. */
+                period?: components["schemas"]["ActivityPeriod"];
+                /** @description Any day in the week or month (today unless given). */
+                day?: string;
+                /** @description calls, cvsSent, interviews, placements, or category: and a stage category's key (category:interview). */
+                activity: string;
+                /** @description Whose: one person's; everyone's you may see when left out. Only your own unless you may see the team's (reports.team:read). */
+                userId?: components["schemas"]["UserId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityItems"];
                 };
             };
             400: components["responses"]["ValidationFailed"];

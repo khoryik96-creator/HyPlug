@@ -31,6 +31,6 @@ SELECT app_move_subject_notes(@subject_type::text, @from_id::text, @to_id::text)
 -- Calls logged in a period (reports: each user's activity): screening calls,
 -- reference checks and notes of a call.
 -- name: CallNotesBetween :many
-SELECT id, kind, author_id, created_at FROM note
+SELECT id, kind, author_id, created_at, subject_type, subject_id FROM note
 WHERE kind IN ('screening', 'reference', 'call') AND created_at >= @from_time AND created_at < @to_time
 LIMIT 50000;

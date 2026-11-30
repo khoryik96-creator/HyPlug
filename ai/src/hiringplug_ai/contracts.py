@@ -7748,6 +7748,68 @@ class ActivityReport(BaseModel):
     rows: Annotated[list[ActivityRow], Field(description="By name.")]
 
 
+class Type(StrEnum):
+    candidate = "candidate"
+    contact = "contact"
+    company = "company"
+    job = "job"
+
+
+class ActivityRecord(BaseModel):
+    type: Type
+    id: str
+    name: str
+    detail: Annotated[
+        str | None, Field(description="A candidate's current title, a contact's or a job's company.")
+    ]
+
+
+class By(BaseModel):
+    id: UserId
+    name: str
+
+
+class ActivityItem(BaseModel):
+    at: Annotated[
+        AwareDatetime,
+        Field(
+            description="When it was done; for a screening call (dayOnly), its day as midnight UTC (a date, whatever the viewer's time zone)."
+        ),
+    ]
+    dayOnly: Annotated[bool, Field(description="A screening call is logged by its day; there is no time.")]
+    kind: Annotated[
+        str | None,
+        Field(
+            description="Calls: screening, reference (a reference check) or call. CVs sent: submitted (moved to Submitted), emailed, or both. Null for the others."
+        ),
+    ]
+    by: By
+    subject: Annotated[
+        ActivityRecord | None,
+        Field(
+            description="Who it was about (the candidate; for a call, whoever was called); null when not yours to see, or since deleted."
+        ),
+    ]
+    job: Annotated[
+        ActivityRecord | None,
+        Field(description="The job, when it was on one; null when none, or not yours to see."),
+    ]
+    interviewAt: Annotated[AwareDatetime | None, Field(description="An interview's start.")]
+    startDate: Annotated[date | None, Field(description="A placement's start day.")]
+
+
+class ActivityItems(BaseModel):
+    period: ActivityPeriod
+    from_: Annotated[date, Field(alias="from")]
+    to: date
+    activity: str
+    total: Annotated[int, Field(description="How many there are (the number on the dashboard).")]
+    items: Annotated[
+        list[ActivityItem],
+        Field(description="Newest first; the newest 200 when there are more.", max_length=200),
+    ]
+
+
 class ActivityTarget(BaseModel):
     model_config = ConfigDict(
         extra="forbid",

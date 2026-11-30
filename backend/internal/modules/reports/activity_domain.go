@@ -6,6 +6,7 @@ package reports
 
 import (
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
@@ -60,65 +61,34 @@ type Facts struct {
 // CategoryMove is a user moving an application (a candidate on a job) into a
 // stage of a category.
 type CategoryMove struct {
-	By, ApplicationID, CandidateID, Category string
-	At                                       time.Time
+	By, ApplicationID, CandidateID, JobID, Category string
+	At                                              time.Time
 }
 
-// CountActivity adds up each user's activity. A screening call counts once
-// (its note is the call); a CV sent counts once per candidate per day for the
-// same user, however it was sent (moved to submitted and emailed). day gives
-// the company's day of an instant.
+// CountActivity adds up each user's activity: the items ItemsOf lists, so
+// each number is its list's length.
 func CountActivity(f Facts, day func(time.Time) time.Time) map[string]*Counts {
 	out := map[string]*Counts{}
-	of := func(user string) *Counts {
-		if out[user] == nil {
-			out[user] = &Counts{}
+	for _, it := range ItemsOf(f, day) {
+		c := out[it.By]
+		if c == nil {
+			c = &Counts{}
+			out[it.By] = c
 		}
-		return out[user]
-	}
-	for _, c := range f.ScreeningCalls {
-		of(c.By).Calls++
-	}
-	for _, n := range f.CallNotes {
-		if n.Kind == "screening" && f.ScreeningNotes[n.ID] {
-			continue
-		}
-		of(n.By).Calls++
-	}
-	seen := map[string]bool{}
-	for _, cv := range append(append([]CVSent{}, f.Submitted...), f.Emailed...) {
-		key := cv.By + "|" + cv.CandidateID + "|" + day(cv.At).Format(time.DateOnly)
-		if seen[key] {
-			continue
-		}
-		seen[key] = true
-		of(cv.By).CVsSent++
-	}
-	for _, d := range f.Interviews {
-		of(d.By).Interviews++
-	}
-	for _, d := range f.Placements {
-		of(d.By).Placements++
-	}
-	// A candidate counts once per category however often they are moved back
-	// into it, and on however many jobs.
-	moved := map[string]bool{}
-	for _, m := range f.CategoryMoves {
-		key := m.By + "|" + m.CandidateID + "|" + m.Category
-		if moved[key] {
-			continue
-		}
-		moved[key] = true
-		c := of(m.By)
-		if c.Categories == nil {
-			c.Categories = map[string]int{}
-		}
-		c.Categories[m.Category]++
-	}
-	// The app's own work (a worker, an accepted offer) is no one's activity.
-	for user := range out {
-		if !isPerson(user) {
-			delete(out, user)
+		switch it.Activity {
+		case ActCalls:
+			c.Calls++
+		case ActCVsSent:
+			c.CVsSent++
+		case ActInterviews:
+			c.Interviews++
+		case ActPlacements:
+			c.Placements++
+		default:
+			if c.Categories == nil {
+				c.Categories = map[string]int{}
+			}
+			c.Categories[strings.TrimPrefix(it.Activity, categoryPrefix)]++
 		}
 	}
 	return out

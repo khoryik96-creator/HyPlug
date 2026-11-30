@@ -73,20 +73,37 @@ func (s *Service) Activity(ctx context.Context, p authz.Principal, period string
 // reports.team:read, else only p.
 func (s *Service) activityIn(ctx context.Context, tx pgx.Tx, p authz.Principal, first, last time.Time) (ActivityReport, error) {
 	out := ActivityReport{From: first, To: last, Team: p.Can(api.PermissionReportsTeamRead)}
-	start := time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, s.loc)
-	end := time.Date(last.Year(), last.Month(), last.Day()+1, 0, 0, 0, 0, s.loc)
-	src := s.deps.Activity
 	var by []string // the database reads only the user's own unless they may see the team's
 	if !out.Team {
 		by = []string{p.UserID}
 	}
+	f, err := s.readFacts(ctx, tx, first, last, by)
+	if err != nil {
+		return out, err
+	}
+	counts := CountActivity(f, s.dayOf)
+	return s.rowsOf(ctx, tx, p, out, counts)
+}
+
+// dayOf is the company's day of an instant.
+func (s *Service) dayOf(t time.Time) time.Time {
+	t = t.In(s.loc)
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+}
+
+// readFacts reads what users did from first to last (days), in tx: by these
+// people where a source can narrow it (everyone when none).
+func (s *Service) readFacts(ctx context.Context, tx pgx.Tx, first, last time.Time, by []string) (Facts, error) {
+	start := time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, s.loc)
+	end := time.Date(last.Year(), last.Month(), last.Day()+1, 0, 0, 0, 0, s.loc)
+	src := s.deps.Activity
 	var f Facts
 	var err error
 	if f.ScreeningCalls, err = src.ScreeningCalls(ctx, tx, first, last); err != nil {
-		return out, err
+		return f, err
 	}
 	if f.CallNotes, err = src.CallNotes(ctx, tx, start, end); err != nil {
-		return out, err
+		return f, err
 	}
 	var screening []string
 	for _, n := range f.CallNotes {
@@ -96,31 +113,33 @@ func (s *Service) activityIn(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 	}
 	linked, err := src.ScreeningCallNotes(ctx, tx, screening)
 	if err != nil {
-		return out, err
+		return f, err
 	}
 	f.ScreeningNotes = map[string]bool{}
 	for _, id := range linked {
 		f.ScreeningNotes[id] = true
 	}
 	if f.Submitted, err = src.Submitted(ctx, tx, start, end, by); err != nil {
-		return out, err
+		return f, err
 	}
 	if f.Emailed, err = src.CVsEmailed(ctx, tx, start, end, by); err != nil {
-		return out, err
+		return f, err
 	}
 	if f.Interviews, err = src.Interviews(ctx, tx, start, end); err != nil {
-		return out, err
+		return f, err
 	}
 	if f.Placements, err = src.Placements(ctx, tx, start, end); err != nil {
-		return out, err
+		return f, err
 	}
 	if f.CategoryMoves, err = src.CategoryMoves(ctx, tx, start, end, by); err != nil {
-		return out, err
+		return f, err
 	}
-	counts := CountActivity(f, func(t time.Time) time.Time {
-		t = t.In(s.loc)
-		return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
-	})
+	return f, nil
+}
+
+// rowsOf names each user's counts: everyone listed when out.Team, else only p.
+func (s *Service) rowsOf(ctx context.Context, tx pgx.Tx, p authz.Principal, out ActivityReport, counts map[string]*Counts) (ActivityReport, error) {
+	src := s.deps.Activity
 	names := map[string]string{}
 	if out.Team {
 		members, err := src.Members(ctx, tx)

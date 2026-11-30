@@ -182,7 +182,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
     id: "reports",
     title: "Dashboard and reports",
     summary: "This week's numbers, who waits too long, conversion, sources, placements and time to fill.",
-    words: "report reports dashboard numbers kpi conversion sources time to fill placements per recruiter stats statistics market map",
+    words: "report reports dashboard numbers kpi conversion sources time to fill placements per recruiter stats statistics market map activity calls cvs sent list",
     needs: ["pipeline:read", "reports:read"],
     links: [{ label: "Dashboard", href: "#/" }, { label: "Reports", href: "#/reports" }],
     sections: [
@@ -193,6 +193,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
           "The week's numbers, what needs you today, your tasks, upcoming interviews and your open jobs with how many are at each stage.",
           "Drag a block by its handle to put it where you want it; \"Reset order\" puts them back.",
           "Click a number in the open jobs to open that job at that stage.",
+          "Click a number in Your activity (calls, CVs sent, interviews, placements) to see what is behind it, right under it: who, which job, when and how. Click it again to close.",
         ],
       },
       {

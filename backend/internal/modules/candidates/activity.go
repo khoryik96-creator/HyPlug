@@ -13,9 +13,10 @@ import (
 // CallMade is a screening call as reports count it: who made it, the day
 // it was, and the note written with it (nil when none).
 type CallMade struct {
-	CalledBy string
-	CalledOn time.Time
-	NoteID   *string
+	ID, CandidateID string
+	CalledBy        string
+	CalledOn        time.Time
+	NoteID          *string
 }
 
 // ScreeningCallsBetween returns the screening calls made between two days
@@ -26,7 +27,7 @@ func (m *Module) ScreeningCallsBetween(ctx context.Context, tx pgx.Tx, fromDay, 
 	})
 	out := make([]CallMade, len(rows))
 	for i, r := range rows {
-		out[i] = CallMade{CalledBy: r.CalledBy, CalledOn: r.CalledOn.Time, NoteID: r.NoteID}
+		out[i] = CallMade{ID: r.ID, CandidateID: r.CandidateID, CalledBy: r.CalledBy, CalledOn: r.CalledOn.Time, NoteID: r.NoteID}
 	}
 	return out, err
 }

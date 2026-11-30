@@ -3,10 +3,11 @@
 // own; owners and admins see everyone's (the Reports page) or their own (the
 // dashboard).
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { formatDay } from "../labels";
+import { ActivityItems } from "./ActivityItems";
 import { ErrorMessage } from "./ErrorMessage";
 import type { People } from "./PeoplePicker";
 import { targetCategories, useStageCategories } from "./stages/categories";
@@ -88,6 +89,8 @@ export function sumRows(rows: Schemas["ActivityRow"][], userName: string): Schem
 export function ActivityProgress({ onlyUser, people, title = "Activity against targets" }: { onlyUser?: string; people?: People; title?: string }) {
   const chosen: People | undefined = people ?? (onlyUser ? [onlyUser] : undefined);
   const [period, setPeriod] = useState<Period>("week");
+  const [open, setOpen] = useState<string | null>(null); // the number whose list is open
+  const listId = useId();
   const activity = useQuery({
     queryKey: activityKey(period),
     queryFn: async () => unwrap(await api.GET("/v1/reports/activity", { params: { query: { period } } })),
@@ -118,16 +121,22 @@ export function ActivityProgress({ onlyUser, people, title = "Activity against t
         <div className="activity-cards">
           {measures.map(({ key, label, done, target: targetOf }) => {
             const target = targetOf(me);
+            const shown = open === key;
             return (
-              <div className="activity-card" key={key}>
-                <span className="kpi-label">{label}</span>
+              <button type="button" className="activity-card" key={key} aria-expanded={shown} aria-controls={shown ? listId : undefined}
+                title={shown ? "Hide the list" : `See the ${label.toLowerCase()}`} onClick={() => { setOpen(shown ? null : key); }}>
+                <span className="kpi-label">{label}<span className="card-chevron" aria-hidden="true">{shown ? "⌃" : "⌄"}</span></span>
                 <strong>{done(me)}</strong>
                 <Meter label={`${label}: progress`} done={done(me)} target={target} bare />
                 <small className="muted">{target === null || target === undefined ? "No target set" : `of ${String(target)}`}</small>
-              </div>
+              </button>
             );
           })}
         </div>
+      )}
+      {me && open && measures.some((m) => m.key === open) && (
+        <ActivityItems id={listId} period={period} label={`${measures.find((m) => m.key === open)?.label ?? ""} list`}
+          activity={open} userId={me.userId === "total" ? undefined : me.userId} />
       )}
       {!me && rows.length > 0 && (
         <div className="table-scroll"><table>

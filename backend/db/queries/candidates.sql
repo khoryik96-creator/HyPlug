@@ -533,7 +533,7 @@ UPDATE candidate SET wa_suggestion = sqlc.narg(suggestion)::jsonb WHERE id = @id
 
 -- Screening calls made between two days (reports: each user's activity).
 -- name: ScreeningCallsBetween :many
-SELECT called_by, called_on, note_id FROM screening_call
+SELECT id, candidate_id, called_by, called_on, note_id FROM screening_call
 WHERE called_on >= @from_day AND called_on <= @to_day
 LIMIT 50000;
 
