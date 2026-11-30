@@ -25,8 +25,8 @@ How to write an entry (newest at the top, one per task):
 - Branch: claude/relaxed-hopper-ex7y3v
 - Touches: the cvformats/documents modules and contracts, a new opt-in ONLYOFFICE service in deploy/ (compose profile, Caddy route), web/src/components/cvEditor; then the review touches what it finds; the mic (dictation engine) last
 - Started: 30 Nov 2026    Last update: 30 Nov 2026
-- State: 1.77.0 merged (a memory limit for each container, HP_MEM_*). Starting 1.78.0
-- Next: 1.78.0 ONLYOFFICE (off unless turned on), tested with the real image in Docker; then a thorough review with every finding fixed; then the mic on the owner's AMD server (every CTranslate2 setting but MKL full precision reads wrong there: likely a different speech engine). Still waiting on the owner: keep or delete the JobAdder full-extraction and Leads workspace branches
+- State: 1.78.0 ready to merge (PR khoryik96-creator/HyPlug#14: formatted CVs edited as Word files in the optional ONLYOFFICE editor, checked end to end with the real image in Docker); waiting for CI
+- Next: merge 1.78.0 when CI is green; then a thorough review with every finding fixed; then the mic on the owner's AMD server (every CTranslate2 setting but MKL full precision reads wrong there: likely a different speech engine). Still waiting on the owner: keep or delete the JobAdder full-extraction and Leads workspace branches
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
