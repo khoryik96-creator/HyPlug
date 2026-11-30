@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Formatted and blind CVs editable in HyPlug (1.75.1 merged)
+### Formatted and blind CVs editable in HyPlug (1.76.0, PR #10)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: formatted and blind CVs (the CV formats module, CV Studio's renderer, the candidate page's CVs section)
+- Touches: the cvformats module and contract (studio CV content, edit, cv.render_studio / cv.studio_rendered), migration 00239, documents.ReplaceFormatted, the AI worker's CV Studio jobs, web/src/components/cvEditor and Documents.tsx
 - Started: 30 Nov 2026    Last update: 30 Nov 2026
-- State: options being drawn up for the owner (1.75.1 merged: recorded calls keep coming in)
-- Next: the owner picks how a formatted or blind CV is edited and saved in HyPlug; then build it. Also waiting on the owner: the read speed from their server (dictation), and whether to keep or close the JobAdder full-extraction and Leads workspace branches
+- State: PR #10 open, CI running (type on a CV Studio CV's page; saved through CV Studio's renderer in place of the old one; blind ones checked)
+- Next: merge when green. Then 1.77.0, the owner's choice: a Word-like editor in HyPlug (ONLYOFFICE Docs on the server) for fonts, spacing, italic and the format painter on any formatted CV. Still waiting on the owner: the dictation read speed from their server, and keep or delete the JobAdder full-extraction and Leads workspace branches
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
