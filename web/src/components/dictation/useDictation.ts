@@ -1,12 +1,15 @@
-// Speaking instead of typing: records from the microphone, sends the
-// recording to the server (read by the speech model there, then deleted),
-// and hands back the text. One recording at a time, at most ten minutes.
+// Speaking instead of typing: records from the microphone in short pieces
+// cut at pauses (pieces.ts), sends each to HyPlug's server as it ends (read
+// by the speech model there, then deleted), and hands back the words as each
+// is read, in order, while the person still speaks; once stopped, only the
+// last piece is left to read. One recording at a time, at most ten minutes.
 import { useEffect, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../../api/client";
 import { uploadDictation } from "../../api/files";
 import { useHoldPage } from "../keptPages";
 import { MIC_BLOCKED, micProblem, whenMicAllowed } from "./micProblem";
+import { loudness, type Recording, recordPieces } from "./pieces";
 
 export type DictationLanguage = Schemas["DictationLanguage"];
 export type DictationState = "idle" | "starting" | "recording" | "reading";
@@ -61,29 +64,113 @@ export async function readText(id: string, cancelled: () => boolean, giveUpMs = 
   throw new Error("The speech reader is not answering (is the AI worker running?): type it for now.");
 }
 
-export function useDictation(onText: (text: string) => void) {
+/** A sound context to hear the pauses (made within the click: one made later may stay silent); null when there is none. */
+function hearing(): AudioContext | null {
+  try {
+    return typeof AudioContext === "function" ? new AudioContext() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Closes a sound context (one already closed, or a browser's that cannot, is left be). */
+function letGo(audio: AudioContext | null) {
+  try {
+    void audio?.close().catch(() => undefined);
+  } catch {
+    // nothing to close
+  }
+}
+
+/** One recording's pieces: how many started, which is next to hand over, what each said. */
+type Run = { sent: number; next: number; texts: Map<number, string>; said: string[]; bytes: number; reading: number; stopped: boolean; error: string | null };
+
+/**
+ * onText gets the whole of what was said once it is all read; onPiece, when
+ * given, gets the words as they are read (each call the next words, in
+ * order), while the person still speaks.
+ */
+export function useDictation(onText: (text: string) => void, onPiece?: (text: string) => void) {
   const [state, setState] = useState<DictationState>("idle");
   // Going elsewhere keeps the page while the words are recorded or read (kept until looked at).
   useHoldPage(state === "recording" ? "Your words are being recorded" : state === "reading" ? "Your words are being read" : null);
   const [error, setError] = useState<string | null>(null);
   const [seconds, setSeconds] = useState(0);
   const [language, setLanguage] = useState<DictationLanguage>(savedLanguage);
-  const recorder = useRef<MediaRecorder | null>(null);
+  const live = useRef<{ stream: MediaStream; audio: AudioContext | null; recording: Recording } | null>(null);
+  const run = useRef<Run | null>(null);
   const gone = useRef(false);
-  const handler = useRef(onText);
-  useEffect(() => { handler.current = onText; }, [onText]);
+  const handler = useRef({ onText, onPiece });
+  useEffect(() => { handler.current = { onText, onPiece }; }, [onText, onPiece]);
 
+  const release = (l: { stream: MediaStream; audio: AudioContext | null; recording: Recording }) => {
+    l.recording.stop(); // the last piece is handed over
+    for (const t of l.stream.getTracks()) t.stop(); // the microphone light goes off
+    letGo(l.audio);
+  };
   useEffect(() => {
     gone.current = false; // mounted (again: React's development mode mounts twice)
     return () => {
       gone.current = true; // closed meanwhile: nothing is put in
-      const r = recorder.current;
-      if (r && r.state !== "inactive") r.stop();
+      const l = live.current;
+      live.current = null;
+      if (l) release(l);
     };
   }, []);
   // Blocked for this site: the browser may not ask again, so the message goes
   // as soon as the person allows it (the next press of the mic works).
   useEffect(() => (error === MIC_BLOCKED ? whenMicAllowed(() => { setError(null); }) : undefined), [error]);
+
+  // The pieces read so far, in order (one read early waits for the one
+  // before it); once stopped and all are read, the whole is handed over.
+  const flush = (r: Run) => {
+    if (gone.current || run.current !== r) return;
+    const ready: string[] = [];
+    while (r.texts.has(r.next)) {
+      const text = (r.texts.get(r.next) ?? "").trim();
+      r.texts.delete(r.next);
+      r.next += 1;
+      if (text) ready.push(text);
+    }
+    if (ready.length > 0) {
+      r.said.push(...ready);
+      handler.current.onPiece?.(ready.join(" ")); // together: words read at once go in at once
+    }
+    if (!r.stopped || r.next !== r.sent) return;
+    run.current = null;
+    setState("idle");
+    if (r.bytes === 0) setError("Nothing was recorded: check the microphone.");
+    else if (r.error) setError(r.error);
+    const whole = r.said.join(" ");
+    if (whole) handler.current.onText(whole);
+  };
+
+  const send = async (r: Run, blob: Blob, index: number, lang: DictationLanguage) => {
+    r.reading += 1;
+    try {
+      r.bytes += blob.size;
+      if (blob.size === 0) { r.texts.set(index, ""); return; }
+      const d = await uploadDictation(blob, lang);
+      r.texts.set(index, (await readText(d.id, () => gone.current || run.current !== r)) ?? "");
+    } catch (e) {
+      r.texts.set(index, ""); // the rest still comes in
+      r.error ??= e instanceof Error ? e.message : "The recording could not be read.";
+    } finally {
+      r.reading -= 1;
+      flush(r);
+    }
+  };
+
+  const stop = () => {
+    const l = live.current;
+    const r = run.current;
+    if (!l || !r) return;
+    live.current = null;
+    r.stopped = true;
+    setState("reading");
+    release(l);
+    flush(r); // done now if every piece is in already
+  };
 
   useEffect(() => {
     if (state !== "recording") return undefined;
@@ -91,54 +178,43 @@ export function useDictation(onText: (text: string) => void) {
     const tick = setInterval(() => {
       const ms = Date.now() - started;
       setSeconds(Math.floor(ms / 1000));
-      if (ms >= MAX_MS) recorder.current?.stop();
+      if (ms >= MAX_MS) stop();
     }, 250);
     return () => { clearInterval(tick); };
-  }, [state]);
-
-  const send = async (blob: Blob, lang: DictationLanguage) => {
-    setState("reading");
-    try {
-      const d = await uploadDictation(blob, lang);
-      const text = await readText(d.id, () => gone.current);
-      if (text && !gone.current) handler.current(text.trim());
-    } catch (e) {
-      if (!gone.current) setError(e instanceof Error ? e.message : "The recording could not be read.");
-    } finally {
-      if (!gone.current) setState("idle");
-    }
-  };
+  }, [state]); // eslint-disable-line react-hooks/exhaustive-deps -- stop reads refs only
 
   const start = async () => {
     setError(null);
     setSeconds(0);
     setState("starting");
+    // Made within the click (one made later may stay silent): it hears the pauses.
+    const audio = hearing();
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (e) {
+      letGo(audio);
       setState("idle");
       setError(micProblem(e));
       return;
     }
-    const type = recorderType();
-    const r = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
-    const chunks: Blob[] = [];
-    r.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
-    r.onstop = () => {
-      for (const t of stream.getTracks()) t.stop(); // the microphone light goes off
-      recorder.current = null;
-      if (gone.current) return;
-      const blob = new Blob(chunks, { type: r.mimeType || type || "audio/webm" });
-      if (blob.size === 0) { setState("idle"); setError("Nothing was recorded: check the microphone."); return; }
-      void send(blob, language);
-    };
-    recorder.current = r;
-    r.start();
+    if (gone.current) {
+      for (const t of stream.getTracks()) t.stop();
+      letGo(audio);
+      return;
+    }
+    const r: Run = { sent: 0, next: 0, texts: new Map(), said: [], bytes: 0, reading: 0, stopped: false, error: null };
+    run.current = r;
+    const lang = language;
+    const recording = recordPieces(stream, {
+      type: recorderType(), level: loudness(audio, stream),
+      busy: () => r.reading > 0, // the last piece not read yet: the next one grows
+      onStart: () => { r.sent += 1; },
+      onPiece: (blob, index) => { if (!gone.current) void send(r, blob, index, lang); },
+    });
+    live.current = { stream, audio, recording };
     setState("recording");
   };
-
-  const stop = () => { recorder.current?.stop(); };
 
   const pickLanguage = (l: DictationLanguage) => { setLanguage(l); saveLanguage(l); };
 

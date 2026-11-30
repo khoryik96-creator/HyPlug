@@ -67,10 +67,10 @@ export function RecordingBar({ state, seconds, waiting, lost, onEnd, onStopWaiti
       <span className="recording-dot" aria-hidden="true" />
       <span className="recording-what">
         <strong>{finishing ? `Reading the call… ${clock(reading)}` : `Recording · ${clock(seconds)}`}</strong>
-        {(lost > 0 || (waiting > 1 && !finishing)) && (
+        {(lost > 0 || (waiting > 2 && !finishing)) && (
           <span className="small">
-            {[waiting > 1 && !finishing && `${String(waiting)} min waiting`,
-              lost > 0 && `${String(lost)} min could not be written`].filter(Boolean).join(" · ")}
+            {[waiting > 2 && !finishing && `${String(waiting)} parts waiting to be read`,
+              lost > 0 && `${String(lost)} ${lost === 1 ? "part" : "parts"} could not be written`].filter(Boolean).join(" · ")}
           </span>
         )}
       </span>

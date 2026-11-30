@@ -15,7 +15,7 @@ import pytest
 
 from hiringplug_ai.contracts import DictationTranscribedJob, DictationTranscribeJob, JobKind
 from hiringplug_ai.dictation import fetch, folder
-from hiringplug_ai.dictation.engine import SAMPLE_RATE, Engine
+from hiringplug_ai.dictation.engine import SAMPLE_RATE, Engine, garbled
 from hiringplug_ai.extraction import DEFAULT_LIMITS
 from hiringplug_ai.jobs import DICTATION_KINDS, HANDLERS, Deps, dictation_transcribe
 
@@ -47,7 +47,7 @@ class Clock:
 def engine(seconds: float = 5.0, clock: Clock | None = None, loads: list[FakeModel] | None = None) -> Engine:
     made = loads if loads is not None else []
 
-    def load(_folder: Path, _threads: int) -> FakeModel:
+    def load(_folder: Path, _threads: int, _compute: str) -> FakeModel:
         made.append(FakeModel())
         return made[-1]
 
@@ -82,7 +82,7 @@ def test_a_recording_too_long_or_unplayable_says_why_without_loading_the_model()
     def broken(data: bytes) -> Any:
         raise ValueError("Invalid data found when processing input")
 
-    bad = Engine(Path("/nowhere"), decode=broken, load=lambda f, t: pytest.fail("not loaded")).read(
+    bad = Engine(Path("/nowhere"), decode=broken, load=lambda f, t, c: pytest.fail("not loaded")).read(
         b"x", "en", "", 600
     )
     assert bad.error == "The recording could not be played: record it again."
@@ -174,3 +174,55 @@ def test_a_real_recording_is_read_by_the_speech_model() -> None:
     assert 10 < got.seconds < 12
     assert got.text is not None
     assert "ask not what your country can do for you" in got.text.lower()
+
+
+class BangModel(FakeModel):
+    """A model whose arithmetic goes wrong in 8-bit on this processor: "!!!!" (its token 0) for words."""
+
+    def __init__(self, compute: str, always: bool = False) -> None:
+        super().__init__()
+        self.compute = compute
+        self.always = always
+
+    def transcribe(self, audio: Any, **kwargs: Any) -> tuple[list[FakeSegment], None]:
+        self.asked.append(kwargs)
+        if self.compute == "int8" or self.always:
+            return [FakeSegment("!" * 120), FakeSegment(", In"), FakeSegment("!" * 90)], None
+        return [FakeSegment(" Based in Kuala Lumpur, notice one month. ")], None
+
+
+def test_exclamation_marks_are_read_again_in_full_arithmetic_and_never_handed_back() -> None:
+    loads: list[BangModel] = []
+
+    def load(_folder: Path, _threads: int, compute: str) -> BangModel:
+        loads.append(BangModel(compute))
+        return loads[-1]
+
+    eng = Engine(
+        Path("/nowhere"), load=load, decode=lambda data: np.zeros(SAMPLE_RATE * 60, dtype=np.float32)
+    )
+    got = eng.read(b"webm", "en", "", 600)
+    assert got.text == "Based in Kuala Lumpur, notice one month."
+    assert [m.compute for m in loads] == ["int8", "float32"]
+    assert eng.compute == "float32"
+    eng.read(b"webm", "en", "", 600)
+    assert len(loads) == 2, "full arithmetic is kept: no 8-bit try again"
+
+    stuck: list[BangModel] = []
+
+    def broken(_folder: Path, _threads: int, compute: str) -> BangModel:
+        stuck.append(BangModel(compute, always=True))
+        return stuck[-1]
+
+    bad = Engine(Path("/nowhere"), load=broken, decode=lambda data: np.zeros(SAMPLE_RATE, dtype=np.float32))
+    got = bad.read(b"webm", "en", "", 600)
+    assert got.text is None, "never !!!! in the notes"
+    assert got.error is not None
+    assert "could not make out words" in got.error
+
+
+def test_a_few_stray_marks_among_words_are_tidied() -> None:
+    assert garbled("!" * 40 + ", In " + "!" * 40)
+    assert not garbled("Notice is one month!!!! Really?")
+    assert not garbled("她的通知期是一个月")
+    assert not garbled("ok")

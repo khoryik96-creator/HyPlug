@@ -1,0 +1,115 @@
+// Speech goes to HyPlug's server in short pieces cut at pauses, and the words
+// come back into the box while the person still speaks; stopping leaves only
+// the last piece to read, and what was said is tidied or sorted once, whole.
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { api } from "../../api/client";
+import { ok, renderWithClient } from "../../test-utils";
+import { DictationTextarea } from "./Dictate";
+import { BUSY_MAX_MS, PIECE_MAX_MS, PIECE_MIN_MS, recordPieces } from "./pieces";
+
+const recorders: FakeRecorder[] = [];
+class FakeRecorder {
+  static isTypeSupported = () => true;
+  state = "inactive";
+  mimeType = "audio/webm";
+  ondataavailable: ((e: { data: Blob }) => void) | null = null;
+  onstop: (() => void) | null = null;
+  constructor() { recorders.push(this); }
+  start() { this.state = "recording"; }
+  stop() {
+    this.state = "inactive";
+    this.ondataavailable?.({ data: new Blob([`piece ${String(recorders.indexOf(this))}`], { type: "audio/webm" }) });
+    this.onstop?.();
+  }
+}
+
+beforeEach(() => {
+  recorders.length = 0;
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.stubGlobal("MediaRecorder", FakeRecorder);
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe("speech in short pieces", () => {
+  it("ends a piece at the first pause once it is long enough, and at the longest whatever is said", async () => {
+    let loud = 0.2;
+    const pieces: number[] = [];
+    const started: number[] = [];
+    const rec = recordPieces({} as MediaStream, { level: () => loud, onStart: (i) => started.push(i), onPiece: (_b, i) => pieces.push(i) });
+    loud = 0.001; // a pause too early: no cut
+    await act(async () => { await vi.advanceTimersByTimeAsync(PIECE_MIN_MS - 1000); });
+    expect(pieces).toEqual([]);
+    loud = 0.2;
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+    loud = 0.001; // a pause after 8 s: cut there
+    await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    expect(pieces).toEqual([0]);
+    loud = 0.2; // talking on and on: cut at the longest
+    await act(async () => { await vi.advanceTimersByTimeAsync(PIECE_MAX_MS); });
+    expect(pieces).toEqual([0, 1]);
+    rec.stop();
+    expect(pieces).toEqual([0, 1, 2]); // the last piece, at stop
+    expect(started).toEqual([0, 1, 2]);
+    await act(async () => { await vi.advanceTimersByTimeAsync(PIECE_MAX_MS * 2); });
+    expect(pieces).toEqual([0, 1, 2]); // stopped: no more
+  });
+
+  it("lets pieces grow while earlier ones wait to be read, so a slow server keeps up", async () => {
+    let busy = true;
+    const pieces: number[] = [];
+    const rec = recordPieces({} as MediaStream, { level: () => 0.2, busy: () => busy, onPiece: (_b, i) => pieces.push(i) });
+    await act(async () => { await vi.advanceTimersByTimeAsync(PIECE_MAX_MS + 500); });
+    expect(pieces).toEqual([]); // still reading the last: no 15-second cut
+    await act(async () => { await vi.advanceTimersByTimeAsync(BUSY_MAX_MS - PIECE_MAX_MS); });
+    expect(pieces).toEqual([0]); // at most 28 seconds
+    busy = false; // caught up: short pieces again
+    await act(async () => { await vi.advanceTimersByTimeAsync(PIECE_MAX_MS + 200); });
+    expect(pieces).toEqual([0, 1]);
+    rec.stop();
+  });
+
+  it("writes the words into the box while still speaking, in order, then tidies the whole once", async () => {
+    const said: Record<string, string> = { dic_1: "notice is one month", dic_2: "expecting fifteen percent" };
+    let made = 0;
+    let firstReady = false; // the first piece is read only after the second
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => {
+      made += 1;
+      return Promise.resolve(new Response(JSON.stringify({ id: `dic_${String(made)}`, status: "reading" }), { status: 202 }));
+    });
+    vi.spyOn(api, "GET").mockImplementation(((_p: string, init: { params: { path: { dictationId: string } } }) => {
+      const id = init.params.path.dictationId;
+      const ready = id !== "dic_1" || firstReady;
+      return Promise.resolve(ok({ id, status: ready ? "done" : "reading", text: ready ? said[id] : null }));
+    }) as never);
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop: vi.fn() }] }) } });
+    const dictated = vi.fn();
+    function Notes() {
+      const [v, setV] = useState("RFL: growth.");
+      return <DictationTextarea aria-label="Notes" value={v} onValue={setV} dictate what="the notes" onDictated={dictated} />;
+    }
+    renderWithClient(<Notes />);
+    const box = () => screen.getByLabelText<HTMLTextAreaElement>("Notes");
+    fireEvent.click(screen.getByRole("button", { name: "Speak the notes" }));
+    await screen.findByRole("button", { name: "Stop and write it in the notes" });
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(PIECE_MAX_MS + 200); }); // the first piece goes
+    firstReady = true;
+    await waitFor(() => { expect(box().value).toBe("RFL: growth. notice is one month"); }, { timeout: 4000 });
+    expect(screen.getByRole("button", { name: "Stop and write it in the notes" })).toBeTruthy(); // still speaking
+    expect(dictated).not.toHaveBeenCalled(); // not tidied piece by piece
+
+    fireEvent.click(screen.getByRole("button", { name: "Stop and write it in the notes" }));
+    await waitFor(() => { expect(box().value).toBe("RFL: growth. notice is one month expecting fifteen percent"); }, { timeout: 4000 });
+    await waitFor(() => { expect(dictated).toHaveBeenCalledTimes(1); });
+    expect(dictated).toHaveBeenCalledWith("RFL: growth. notice is one month expecting fifteen percent", { from: 13, to: 58 });
+    expect(made).toBe(2);
+  });
+});

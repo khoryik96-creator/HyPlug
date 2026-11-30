@@ -1,13 +1,20 @@
 """Reads recordings into text with a Whisper model on the CPU (faster-whisper,
 8-bit weights). The model is loaded on first use and let go after a while
 without use, so its memory (about 2 GB for turbo) is held only while people
-dictate. One recording is read at a time."""
+dictate. One recording is read at a time.
+
+On some processors the 8-bit arithmetic goes wrong and the model writes
+nothing but "!!!!" (its token 0) instead of words. Such an answer is never
+handed back: the recording is read again with full 32-bit arithmetic (twice
+the memory, slower), which is then kept for this worker's life; if that is
+unreadable too, the recording is said to be unreadable."""
 
 from __future__ import annotations
 
 import io
 import logging
 import os
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -18,6 +25,21 @@ from typing import Any
 log = logging.getLogger(__name__)
 
 SAMPLE_RATE = 16000  # what Whisper hears
+SAFE_COMPUTE = "float32"  # full arithmetic, when 8-bit goes wrong on this processor
+UNREADABLE = (
+    "The speech model could not make out words in this recording (its answer was unreadable): "
+    "try again, or type it."
+)
+_RUN = re.compile(r"([^\w\s])\1{3,}")  # one mark repeated: !!!!
+
+
+def garbled(text: str) -> bool:
+    """An answer of mostly one punctuation mark ("!!!!!!, In !!!!"): the
+    model's arithmetic went wrong, not words heard. Letters in any script count."""
+    marks = re.sub(r"\s+", "", text)
+    if len(marks) < 12:
+        return False
+    return sum(ch.isalnum() for ch in marks) / len(marks) < 0.4
 
 
 @dataclass(frozen=True)
@@ -29,10 +51,10 @@ class Reading:
     error: str | None
 
 
-def _load(folder: Path, threads: int) -> Any:
+def _load(folder: Path, threads: int, compute: str) -> Any:
     from faster_whisper import WhisperModel  # noqa: PLC0415 # heavy: imported only when dictation is used
 
-    return WhisperModel(str(folder), device="cpu", compute_type="int8", cpu_threads=threads)
+    return WhisperModel(str(folder), device="cpu", compute_type=compute, cpu_threads=threads)
 
 
 def _decode(data: bytes) -> Any:
@@ -51,7 +73,7 @@ class Engine:
         idle_seconds: float = 600.0,
         threads: int | None = None,
         clock: Callable[[], float] = time.monotonic,
-        load: Callable[[Path, int], Any] = _load,
+        load: Callable[[Path, int, str], Any] = _load,
         decode: Callable[[bytes], Any] = _decode,
     ) -> None:
         self.folder = folder
@@ -61,6 +83,7 @@ class Engine:
         self._load = load
         self._decode = decode
         self._model: Any = None
+        self.compute = "int8"  # 8-bit, unless it went wrong on this processor
         self._used = 0.0
         self._lock = threading.Lock()
 
@@ -79,23 +102,36 @@ class Engine:
             why = f"The recording is longer than {max_seconds // 60} minutes: stop and start again."
             return Reading(None, seconds, why)
         with self._lock:
-            if self._model is None:
-                started = self._clock()
-                self._model = self._load(self.folder, self.threads)
-                log.info(
-                    "dictation model loaded", extra={"duration_ms": int((self._clock() - started) * 1000)}
+            text = self._transcribe(audio, language, hints)
+            if garbled(text) and self.compute != SAFE_COMPUTE:
+                log.warning(
+                    "dictation model's 8-bit answer was unreadable: reading again with full arithmetic"
                 )
-            segments, _ = self._model.transcribe(
-                audio,
-                language=language,
-                beam_size=1,
-                vad_filter=True,  # silences skipped: quicker, and nothing made up in them
-                condition_on_previous_text=False,  # one misheard part does not repeat
-                initial_prompt=hints or None,
-            )
-            text = " ".join(s.text.strip() for s in segments).strip()
+                self.compute, self._model = SAFE_COMPUTE, None
+                text = self._transcribe(audio, language, hints)
             self._used = self._clock()
-        return Reading(text, seconds, None)
+        if garbled(text):
+            return Reading(None, seconds, UNREADABLE)
+        return Reading(_RUN.sub(r"\1", text), seconds, None)
+
+    def _transcribe(self, audio: Any, language: str, hints: str) -> str:
+        """The words heard, with the model loaded (under the lock)."""
+        if self._model is None:
+            started = self._clock()
+            self._model = self._load(self.folder, self.threads, self.compute)
+            log.info(
+                "dictation model loaded",
+                extra={"duration_ms": int((self._clock() - started) * 1000), "compute": self.compute},
+            )
+        segments, _ = self._model.transcribe(
+            audio,
+            language=language,
+            beam_size=1,
+            vad_filter=True,  # silences skipped: quicker, and nothing made up in them
+            condition_on_previous_text=False,  # one misheard part does not repeat
+            initial_prompt=hints or None,
+        )
+        return " ".join(s.text.strip() for s in segments).strip()
 
     def let_go_if_idle(self) -> bool:
         """Frees the model's memory when unused for idle_seconds; True when it did."""

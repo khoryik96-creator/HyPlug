@@ -3,7 +3,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../../api/client";
-import { fakeMicPermission, ok, renderWithClient } from "../../test-utils";
+import { fakeMicPermission, ok, renderWithClient, sentBody } from "../../test-utils";
 import { mayLeave } from "../../leaveGuard";
 import { CALL_TEXT_LIMIT, CallTranscript, type SortedCall } from "./CallTranscript";
 import { type KeptCall, KeptCallBox, STOP_WAITING_AFTER_MS } from "./RecordCall";
@@ -211,15 +211,17 @@ describe("recording a call, both sides", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Record call" }).disabled).toBe(false);
   });
 
-  it("keeps what was just typed when a minute comes in before the page shows it", async () => {
+  it("keeps what was just typed when a piece comes in before the page shows it, and sorts it with the call", async () => {
     browser();
-    server(["Hello, is this Nurul?"]);
+    const { sortAsked } = server(["Hello, is this Nurul?"]);
     renderWithClient(<Screen slow />);
     fireEvent.click(screen.getByRole("button", { name: "Record call" }));
     await screen.findByRole("button", { name: "End" });
     fireEvent.change(screen.getByRole("textbox", { name: /Call notes/ }), { target: { value: "Typed:" } });
-    fireEvent.click(screen.getByRole("button", { name: "End" })); // the minute comes in at once
-    await waitFor(() => { expect(screen.getByTestId("kept").textContent).toBe("Typed: Hello, is this Nurul?"); }, { timeout: 8000 });
+    fireEvent.click(screen.getByRole("button", { name: "End" })); // the piece comes in at once
+    await waitFor(() => { expect(screen.getByTestId("kept").textContent).toBe("Hello, is this Nurul?"); }, { timeout: 8000 }); // the call's words
+    await waitFor(() => { expect(sortAsked).toHaveBeenCalled(); }, { timeout: 8000 });
+    expect((sentBody(sortAsked, 0) as { text: string }).text).toBe("Typed: Hello, is this Nurul?"); // the typed words too
   });
 
   it("writes the call in a minute at a time, in order, then sorts it and keeps it whole", async () => {
@@ -271,4 +273,25 @@ describe("recording a call, both sides", () => {
     expect(screen.queryByRole("checkbox", { name: "Keep the full call" })).toBeNull();
     expect(screen.getByTestId("kept").textContent).toBe("");
   });
+
+  it("sorts the call into the boxes as it goes, keeps the whole call, and sorts only what is left at End", async () => {
+    browser();
+    const first = "So what made you look for a move? There has been no growth since the merger and the team keeps shrinking.";
+    const { sortAsked } = server([first, "Notice is one month."], false);
+    const onSorted = vi.fn();
+    renderWithClient(<Screen onSorted={onSorted} />);
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    await screen.findByRole("button", { name: "End" });
+    await act(async () => { await vi.advanceTimersByTimeAsync(PART_MS); }); // the first piece goes
+    await waitFor(() => { expect(sortAsked).toHaveBeenCalledTimes(1); }, { timeout: 8000 });
+    expect(screen.getByRole("button", { name: "End" })).toBeTruthy(); // sorted while the call goes on
+    expect(sentBody(sortAsked, 0)).toMatchObject({ text: first, kind: "call" });
+    await waitFor(() => { expect(onSorted).toHaveBeenCalledTimes(1); }, { timeout: 4000 });
+
+    fireEvent.click(screen.getByRole("button", { name: "End" }));
+    await waitFor(() => { expect(sortAsked).toHaveBeenCalledTimes(2); }, { timeout: 8000 });
+    expect((sentBody(sortAsked, 1) as { text: string }).text).toBe("Notice is one month."); // only what was left
+    await waitFor(() => { expect(screen.getByTestId("kept").textContent).toBe(`${first} Notice is one month.`); }); // the whole call
+    expect(await screen.findByText(/call sorted into the boxes/, {}, { timeout: 4000 })).toBeTruthy();
+  }, 20000);
 });

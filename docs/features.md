@@ -1840,7 +1840,7 @@ sourcers, hiring managers): speak instead of typing.
   notes; the Kind stays as it is until the AI answers; a long call is waited
   for up to 6 minutes). Kind *Call* also offers **● Record call** (both sides, as on the
   screening call, the (i) says how to share the call's sound): the call is
-  written in a minute at a time, then, on **End**, written as short notes the
+  written in a few seconds behind you, then, on **End**, written as short notes the
   same way (a call that heard nothing, or fills the note, says so). The
   recruiter's own open questions and things to do are kept as notes; on a
   call, the questions asked are left out. Every number and amount said in words is hidden from the AI (the
@@ -1853,10 +1853,12 @@ sourcers, hiring managers): speak instead of typing.
   what to share (the ⓘ beside it says so): a call in a browser tab, that tab
   with *Also share tab audio*; a desktop app on Windows, the *Entire screen*
   with *Share system audio*. The call's sound and the microphone are mixed (never played back)
-  and sent a minute at a time; each minute is written into the box in the
-  call's order (a minute read early waits for the one before). **End** in the
-  red *Recording* bar (or the browser's *Stop sharing*) writes in the last minute, then the
-  whole call leaves the box and is sorted into **short notes per section**
+  and sent in short pieces (see *Words while you speak*); each is written
+  into the box in the call's order (a piece read early waits for the one
+  before), and once a dozen words are in, they are **sorted into the boxes
+  while the call goes on** (1.71.0), the box keeping only what came in since.
+  **End** in the red *Recording* bar (or the browser's *Stop sharing*) writes in
+  the last piece, then the rest of the call leaves the box and is sorted into **short notes per section**
   (no greetings, small talk or the recruiter's questions); amounts said in
   words ("eight thousand two hundred", "eight to nine k", "lapan ribu",
   "八千五") are hidden from the AI like figures. The call is kept, folded
@@ -1880,6 +1882,16 @@ sourcers, hiring managers): speak instead of typing.
   shares it): it says to open the call in the browser, in Chrome or Edge. At
   most an hour (or 95,000 characters). Phones cannot share another app's
   sound: the panel is not shown there.
+- **Words while you speak** (1.71.0): the 🎤 and **● Record call** send what
+  is said to the company's own server in short pieces, ended at a pause once
+  8 seconds long (at 15 seconds whatever is said), so the words come into the
+  box about 10 to 20 seconds behind the speaker, not all at the end; stopping
+  leaves only the last piece to read. What the 🎤 heard is tidied (or sorted)
+  once, whole, after it stops. The speech model reads any piece in about the
+  same time, so while pieces wait to be read (a busy server) they grow, up to
+  28 seconds, and the reading keeps up; the red bar says how many wait. The
+  next piece starts on the same sound before the last one ends: no word falls
+  between them.
 - **How it is read**: by a Whisper speech model (OpenAI's, MIT licensed) run by
   the AI worker on the company's own server, on its own slot (never behind CV
   formatting). The recording never goes to an AI provider and is deleted as
@@ -1888,6 +1900,11 @@ sourcers, hiring managers): speak instead of typing.
   the language is told to the model, so an accent is not taken for another
   language. About as long as the speech to read (an 11-second clip: 5–7
   seconds on 4 CPUs), plus a few seconds the first time after 10 idle minutes.
+  An unreadable answer (a line of "!!!!", which a CPU's fast int8 arithmetic
+  can give) is read again in full precision (float32, about twice the memory),
+  kept so until the worker restarts; if that is unreadable too, it says so
+  instead of writing marks into the box (1.71.0). A long run of the same mark
+  in an answer is cut to one.
   At most 10 minutes (10 MB) a recording. Chrome, Edge, Firefox and Safari
   record; a page served over plain http (other than localhost) cannot use the
   microphone.
