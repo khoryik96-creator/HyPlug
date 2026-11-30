@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Call transcription speed (1.75.0 merged)
+### Recorded calls keep coming in (1.75.1, PR #9)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: Record call and the mic (web/src/components/dictation/*), the dictations module, the AI worker's speech engine (ai/src/hiringplug_ai/dictation/*)
+- Touches: Record call and the mic (web/src/components/dictation/*), the dictations module and contract (Dictation.silent), the AI worker's speech engine and slots (ai/src/hiringplug_ai/dictation/*, worker.py)
 - Started: 30 Nov 2026    Last update: 30 Nov 2026
-- State: in progress (1.75.0 merged: the list behind each number in Your activity)
-- Next: a 10-minute recorded call wrote nothing into the call notes for minutes and lost parts. Pieces are written strictly in order (one slow piece holds the rest, up to 15 minutes) and the server reads one at a time with the turbo model; write each piece as soon as it is read, a faster model while the call is on, say how far behind it is
+- State: PR #9 open, CI running (silent pieces no longer "could not be written"; a stuck piece is passed over after 20 s; 2-minute lease for speech readings; retries; read speed logged)
+- Next: merge when green. Then, from the owner's server figures (CPUs, memory, "recording read" speed): a lighter model for live pieces, or warming the model when a call starts (the first piece is the slowest)
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
