@@ -164,7 +164,7 @@ func (s *Service) SaveStudioContent(ctx context.Context, p authz.Principal, id s
 			return err
 		}
 		job := api.CvRenderStudioJob{
-			StudioCvId: id, Version: in.Version, Cv: in.Cv, BulletLevels: cleanLevels(in.BulletLevels),
+			StudioCvId: id, Version: in.Version, SavedAt: *run.DraftSince, Cv: in.Cv, BulletLevels: cleanLevels(in.BulletLevels),
 			Alignment: api.StudioCvAlignment(run.Alignment),
 		}
 		job.Identity.SetNull()
@@ -205,8 +205,8 @@ func (s *Service) saveRendered(ctx context.Context, tx pgx.Tx, job jobqueue.Job)
 	if err != nil {
 		return err
 	}
-	if run.DraftSince == nil || int(run.ContentVersion) != r.Version {
-		return nil // a repeated or late answer
+	if run.DraftSince == nil || int(run.ContentVersion) != r.Version || !run.DraftSince.Equal(r.SavedAt) {
+		return nil // a repeated answer, or one to a save taken as lost and made again since
 	}
 	fail := func(msg string) error {
 		msg = clip(msg, 2000)
@@ -274,6 +274,17 @@ func (s *Service) renderDead(ctx context.Context, tx pgx.Tx, job jobqueue.Job) e
 	if err := job.Decode(&r); err != nil {
 		return nil //nolint:nilerr // an invalid job names no CV to mark
 	}
+	q := store.New(tx)
+	run, err := q.LockStudioCv(ctx, r.StudioCvId)
+	if database.IsNoRows(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if run.DraftSince == nil || !run.DraftSince.Equal(r.SavedAt) {
+		return nil // a save made again since
+	}
 	msg := "It could not be laid out: save again."
-	return store.New(tx).FailStudioCvEdit(ctx, store.FailStudioCvEditParams{ID: r.StudioCvId, DraftError: &msg, ContentVersion: int32(r.Version)}) //nolint:gosec // a small count
+	return q.FailStudioCvEdit(ctx, store.FailStudioCvEditParams{ID: r.StudioCvId, DraftError: &msg, ContentVersion: int32(r.Version)}) //nolint:gosec // a small count
 }

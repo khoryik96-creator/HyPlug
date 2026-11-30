@@ -5,8 +5,20 @@
 export type Cv = Record<string, unknown>;
 export interface Level { text: string; level: number }
 
-/** A bullet as CV Studio's renderer matches it to its indent: lower case, spaces collapsed. */
-export const matchKey = (text: string) => text.replace(/\s+/g, " ").trim().toLowerCase();
+// CV Studio's renderer (generate.js) takes a leading list marker off a bullet
+// before matching it to its indent: the same pattern, so the keys agree.
+const MARKER = /^\s*(?:[•●▪◦‣∙·▶►➤⁃»›]|\((?:[ivxlcdmIVXLCDM]{1,7}|[a-zA-Z]|\d{1,3})\)|\d{1,3}[.)](?=\s|[^\W\d_])|\d{1,3}-(?=\s)|(?:[a-z]|[ivxlcdm]{2,7})[.)-](?=\s)|[*‐-―-](?=\s|[^\W\d_]))\s*/;
+
+/** A bullet as CV Studio's renderer matches it to its indent: its marker off, lower case, spaces collapsed. */
+export function matchKey(text: string): string {
+  let value = text;
+  for (let i = 0; i < 5; i += 1) {
+    const stripped = value.replace(MARKER, "");
+    if (stripped === value) break;
+    value = stripped;
+  }
+  return value.replace(/\s+/g, " ").trim().toLowerCase();
+}
 
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
@@ -105,7 +117,20 @@ export function readPage(root: HTMLElement, base: Cv): { cv: Cv; levels: Level[]
     });
     setPath(cv, el.dataset.bullets ?? "", out);
   });
+  dropBlank(cv);
   return { cv, levels };
+}
+
+const blank = (v: unknown): boolean => v === undefined || v === null || v === ""
+  || (Array.isArray(v) && v.every(blank))
+  || (typeof v === "object" && !Array.isArray(v) && Object.values(v).every(blank));
+
+/** A job or school added and left blank stays out of the CV (it would print as an empty line). */
+function dropBlank(cv: Cv) {
+  for (const key of ["work_experiences", "education"]) {
+    const list = cv[key];
+    if (Array.isArray(list)) cv[key] = (list as unknown[]).filter((entry) => !blank(entry));
+  }
 }
 
 /** The level each bullet starts at, by its words. */

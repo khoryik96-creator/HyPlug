@@ -3064,6 +3064,7 @@ class CvStudioRenderedJob(BaseModel):
     )
     studioCvId: StudioCvId
     version: int
+    savedAt: Annotated[AwareDatetime, Field(description="The save this answers (as sent).")]
     docxBase64: Annotated[str | None, Field(description="The Word file laid out again.")]
     error: Annotated[
         str | None, Field(description="Why it was not laid out (or not blind).", max_length=2000)
@@ -9687,6 +9688,10 @@ class CvRenderStudioJob(BaseModel):
     )
     studioCvId: StudioCvId
     version: Annotated[int, Field(description="The version this edit was made from.")]
+    savedAt: Annotated[
+        AwareDatetime,
+        Field(description="When this save was asked for: only the answer to the latest save is kept."),
+    ]
     cv: dict[str, Any]
     bulletLevels: list[StudioCvBulletLevel]
     alignment: StudioCvAlignment

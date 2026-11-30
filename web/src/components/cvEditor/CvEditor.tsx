@@ -4,7 +4,7 @@
 // saved in place of this CV, the old one to the Bin. A blind CV is checked for
 // the candidate first; a refusal keeps what was typed, with why.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ClipboardEvent, useEffect, useRef, useState } from "react";
+import { type ClipboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../../api/client";
 import { CheckIcon, CloseIcon, IconButton, IndentIcon, OutdentIcon, UndoIcon } from "../ActionIcons";
@@ -32,6 +32,15 @@ function indent(root: HTMLElement | null, by: number) {
   const level = Math.max(0, Math.min(8, Number(li.dataset.level ?? 0) + by));
   li.dataset.level = String(level);
   li.className = `lvl-${String(level)}`;
+}
+
+/**
+ * A toolbar button that acts on the page without taking the caret from it
+ * (on mouse down), and from the keyboard as usual.
+ */
+function Tool({ label, disabled, onUse, children }: { label: string; disabled: boolean; onUse: () => void; children: ReactNode }) {
+  return <button type="button" className="cv-tool" aria-label={label} data-tip={label} disabled={disabled}
+    onMouseDown={(e) => { e.preventDefault(); onUse(); }} onClick={(e) => { if (e.detail === 0) onUse(); }}>{children}</button>;
 }
 
 export function CvEditor({ studioCvId, onClose, onSaved }: { studioCvId: string; onClose: () => void; onSaved: (documentId: string) => void }) {
@@ -94,11 +103,10 @@ export function CvEditor({ studioCvId, onClose, onSaved }: { studioCvId: string;
       <section className="cv-editor" role="dialog" aria-modal="true" aria-label={`Edit ${data?.fileName ?? "the formatted CV"}`}>
         <header className="cv-editor-bar">
           <div className="cv-editor-tools" role="toolbar" aria-label="Formatting">
-            <button type="button" className="cv-tool" aria-label="Bold" title="Bold" disabled={saving}
-              onMouseDown={(e) => { e.preventDefault(); exec("bold"); setDirty(true); }}><b>B</b></button>
-            <IconButton label="Indent the bullet" icon={<IndentIcon />} disabled={saving} onClick={() => { indent(page.current, 1); setDirty(true); }} />
-            <IconButton label="Outdent the bullet" icon={<OutdentIcon />} disabled={saving} onClick={() => { indent(page.current, -1); setDirty(true); }} />
-            <IconButton label="Undo" icon={<UndoIcon />} disabled={saving} onClick={() => { exec("undo"); }} />
+            <Tool label="Bold" disabled={saving} onUse={() => { exec("bold"); setDirty(true); }}><b>B</b></Tool>
+            <Tool label="Indent the bullet" disabled={saving} onUse={() => { indent(page.current, 1); setDirty(true); }}><IndentIcon /></Tool>
+            <Tool label="Outdent the bullet" disabled={saving} onUse={() => { indent(page.current, -1); setDirty(true); }}><OutdentIcon /></Tool>
+            <Tool label="Undo" disabled={saving} onUse={() => { exec("undo"); }}><UndoIcon /></Tool>
           </div>
           <div className="cv-editor-name"><strong>{data?.fileName}</strong>{data?.blind && <span className="chip cv-blind">Blind</span>}</div>
           <div className="cv-editor-actions">

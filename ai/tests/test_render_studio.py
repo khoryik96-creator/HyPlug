@@ -22,6 +22,7 @@ from hiringplug_ai.jobs import Deps, render_studio
 EXAMPLES = Path(__file__).resolve().parents[1] / "cvstudio" / "examples"
 CV: dict[str, Any] = json.loads((EXAMPLES / "normalized-result.json").read_text(encoding="utf-8"))["data"]
 ID = "scv_01jbz6w0m0k8q9x2r3s4t5v6w7"
+SAVED_AT = "2026-11-30T12:00:00.123456Z"
 
 
 def deps() -> Deps:
@@ -38,6 +39,7 @@ def laid_out(
         {
             "studioCvId": ID,
             "version": 3,
+            "savedAt": SAVED_AT,
             "cv": cv,
             "bulletLevels": levels or [],
             "alignment": "left",
@@ -48,6 +50,9 @@ def laid_out(
     assert (follow_up.queue, follow_up.kind) == ("core", JobKind.cv_studio_rendered)
     assert isinstance(follow_up.payload, CvStudioRenderedJob)
     assert follow_up.payload.version == 3, "the answer names the version it was made from"
+    assert follow_up.payload.savedAt.isoformat().startswith("2026-11-30T12:00:00.123456"), (
+        "and the save it answers"
+    )
     return follow_up.payload
 
 

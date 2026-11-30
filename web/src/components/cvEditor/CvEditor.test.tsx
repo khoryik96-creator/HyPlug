@@ -5,7 +5,7 @@ import { api, type Schemas } from "../../api/client";
 import { ok, renderWithClient } from "../../test-utils";
 import { CvEditor } from "./CvEditor";
 import { CvPage } from "./CvPage";
-import { fromNode, readPage, toHtml } from "./pageText";
+import { fromNode, matchKey, readPage, toHtml } from "./pageText";
 import { useEditCv } from "./useEditCv";
 
 afterEach(() => {
@@ -52,6 +52,21 @@ describe("the words on a CV Studio page", () => {
     expect(role?.bullets).toEqual(["Led the year-end audit.", { heading: "Project: ERP", bullets: ["Moved ledgers to SAP."] }, "Trained two juniors."]);
     expect((read.cv.skills as { items: unknown }[] | undefined)?.[0]?.items).toEqual(["SAP", "Excel"]);
   });
+  it("matches a bullet to its indent as CV Studio does, list marker off", () => {
+    expect(matchKey("  1. Closed   the BOOKS. ")).toBe("closed the books.");
+    expect(matchKey("• Led audits")).toBe("led audits");
+    expect(matchKey("**Led** audits")).toBe("**led** audits");
+  });
+
+  it("leaves out a job or school added and left blank", () => {
+    const withBlank = { ...cv, work_experiences: [...cv.work_experiences, { date_range: "", company: "", roles: [{ title: "", bullets: [] }] }],
+      education: [...cv.education, { date_range: "", institution: "", degree: "" }] };
+    const { container } = render(<CvPage cv={withBlank} levels={new Map()} actions={{ addJob: vi.fn(), removeJob: vi.fn(), addSchool: vi.fn(), removeSchool: vi.fn() }} />);
+    const read = readPage(container, withBlank).cv;
+    expect(read.work_experiences).toHaveLength(1);
+    expect(read.education).toHaveLength(1);
+  });
+
   it("keeps words typed into a list emptied of its lines", () => {
     const { container } = render(<CvPage cv={cv} levels={new Map()} actions={{ addJob: vi.fn(), removeJob: vi.fn(), addSchool: vi.fn(), removeSchool: vi.fn() }} />);
     const certs = screen.getByRole("textbox", { name: "Certifications" });

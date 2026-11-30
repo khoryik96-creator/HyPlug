@@ -72,8 +72,13 @@ func (a *testApp) studioContent(token, id string) api.StudioCvContent {
 	return out
 }
 
-func rendered(id string, version int, docx []byte, reason string) api.CvStudioRenderedJob {
-	r := api.CvStudioRenderedJob{StudioCvId: id, Version: version, DocxBase64: nullable.NewNullNullable[string](), Error: nullable.NewNullNullable[string]()}
+// rendered answers a cv.render_studio job (its save, as sent).
+func rendered(t *testing.T, job claimedJob, docx []byte, reason string) api.CvStudioRenderedJob {
+	t.Helper()
+	var asked api.CvRenderStudioJob
+	require.NoError(t, json.Unmarshal(job.Payload, &asked))
+	r := api.CvStudioRenderedJob{StudioCvId: asked.StudioCvId, Version: asked.Version, SavedAt: asked.SavedAt,
+		DocxBase64: nullable.NewNullNullable[string](), Error: nullable.NewNullNullable[string]()}
 	if docx != nil {
 		r.DocxBase64 = nullable.NewNullableWithValue(base64.StdEncoding.EncodeToString(docx))
 	}
@@ -135,7 +140,7 @@ func TestAFormattedCVIsEditedOnThePageAndSavedInItsPlace(t *testing.T) {
 	assert.Equal(t, []api.StudioCvBulletLevel{{Text: "sub point under it.", Level: 2}}, payload.BulletLevels, "matched as CV Studio matches them")
 	assert.True(t, payload.Identity.IsNull(), "nothing to sweep for in one that is not blind")
 
-	answerAIJob(t, a, aiConn, job, api.JobKindCvStudioRendered, rendered(run.Id, 1, simpleDocx(t, "Siti Aisyah | 3 audits"), ""))
+	answerAIJob(t, a, aiConn, job, api.JobKindCvStudioRendered, rendered(t, job, simpleDocx(t, "Siti Aisyah | 3 audits"), ""))
 	saved := a.studioContent(token, run.Id)
 	require.False(t, saved.Error.IsSpecified() && !saved.Error.IsNull(), "not saved: %v", saved.Error)
 	assert.Equal(t, 2, saved.Version)
@@ -186,7 +191,7 @@ func TestABlindEditStillShowingTheCandidateIsNotSavedAndIsKept(t *testing.T) {
 	assert.Equal(t, "siti.aisyah@example.invalid", who.Email)
 
 	// The worker's sweep missed it: HyPlug's own check still refuses the file.
-	answerAIJob(t, a, aiConn, job, api.JobKindCvStudioRendered, rendered(run.Id, 1, simpleDocx(t, "Siti Aisyah led the audits."), ""))
+	answerAIJob(t, a, aiConn, job, api.JobKindCvStudioRendered, rendered(t, job, simpleDocx(t, "Siti Aisyah led the audits."), ""))
 	got := a.studioContent(token, run.Id)
 	assert.Equal(t, 1, got.Version, "not saved")
 	assert.Equal(t, run.DocumentId.MustGet(), got.DocumentId)
@@ -196,8 +201,9 @@ func TestABlindEditStillShowingTheCandidateIsNotSavedAndIsKept(t *testing.T) {
 
 	res = a.request(http.MethodPut, "/v1/studio-cvs/"+run.Id+"/content", token, map[string]any{"version": 1, "cv": edit, "bulletLevels": []any{}})
 	require.Equal(t, http.StatusAccepted, res.Status, "saved again after a refusal: %s", res.Body)
-	answerAIJob(t, a, aiConn, claimAIJobWhere(t, aiConn, "studioCvId", run.Id), api.JobKindCvStudioRendered,
-		rendered(run.Id, 1, nil, "this blind CV would show the candidate's name: take it out and save again"))
+	again := claimAIJobWhere(t, aiConn, "studioCvId", run.Id)
+	answerAIJob(t, a, aiConn, again, api.JobKindCvStudioRendered,
+		rendered(t, again, nil, "this blind CV would show the candidate's name: take it out and save again"))
 	assert.Equal(t, "It was not saved: this blind CV would show the candidate's name: take it out and save again", a.studioContent(token, run.Id).Error.MustGet())
 
 	res = a.request(http.MethodPut, "/v1/studio-cvs/"+run.Id+"/content", token, map[string]any{"version": 1, "cv": edit, "bulletLevels": []any{}})
@@ -229,4 +235,36 @@ func TestOnlyAFormattedCVKeptWithWhatItSaysCanBeEdited(t *testing.T) {
 	res = a.request(http.MethodGet, "/v1/studio-cvs/"+kept.Id+"/content", token, nil)
 	assert.Equal(t, api.ErrorCodeSTUDIOCVNOTEDITABLE, res.Error().Error.Code, "its formatted CV was deleted")
 	assert.Equal(t, http.StatusNotFound, a.request(http.MethodGet, "/v1/studio-cvs/scv_01jbz6w0m0k8q9x2r3s4t5v6w7/content", token, nil).Status)
+}
+
+func TestOnlyTheAnswerToTheLatestSaveIsKept(t *testing.T) {
+	t.Parallel()
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	aiConn := aiConnection(t)
+	a := newTestApp(t, matchingOn)
+	c := a.createCandidate(token, map[string]any{"firstName": "Aina", "lastName": "Zulkifli"})
+	run := formattedForEditing(t, a, aiConn, token, c.Id, false, studioContent("Analyst."))
+
+	first := studioContent("First edit.")
+	require.Equal(t, http.StatusAccepted, a.request(http.MethodPut, "/v1/studio-cvs/"+run.Id+"/content", token,
+		map[string]any{"version": 1, "cv": first, "bulletLevels": []any{}}).Status)
+	slow := claimAIJobWhere(t, aiConn, "studioCvId", run.Id)
+	// The worker took too long: the save is taken as lost, and made again.
+	_, err := testutil.Current.Admin.Exec(context.Background(), `UPDATE studio_cv SET draft_since = draft_since - interval '20 minutes' WHERE id = $1`, run.Id)
+	require.NoError(t, err)
+	assert.Contains(t, a.studioContent(token, run.Id).Error.MustGet(), "not laid out in time")
+	second := studioContent("Second edit.")
+	require.Equal(t, http.StatusAccepted, a.request(http.MethodPut, "/v1/studio-cvs/"+run.Id+"/content", token,
+		map[string]any{"version": 1, "cv": second, "bulletLevels": []any{}}).Status)
+	latest := claimAIJobWhere(t, aiConn, "studioCvId", run.Id)
+
+	answerAIJob(t, a, aiConn, slow, api.JobKindCvStudioRendered, rendered(t, slow, simpleDocx(t, "First edit."), ""))
+	got := a.studioContent(token, run.Id)
+	assert.Equal(t, 1, got.Version, "the late answer to the first save is not kept")
+	assert.True(t, got.Saving, "the second is still being laid out")
+	answerAIJob(t, a, aiConn, latest, api.JobKindCvStudioRendered, rendered(t, latest, simpleDocx(t, "Second edit."), ""))
+	got = a.studioContent(token, run.Id)
+	assert.Equal(t, 2, got.Version)
+	assert.Equal(t, []any{"Second edit."}, got.Cv["summary_bullets"])
 }

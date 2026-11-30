@@ -14241,10 +14241,11 @@ components:
     CvRenderStudioJob:
       type: object
       additionalProperties: false
-      required: [studioCvId, version, cv, bulletLevels, alignment, identity]
+      required: [studioCvId, version, savedAt, cv, bulletLevels, alignment, identity]
       properties:
         studioCvId: {$ref: '#/components/schemas/StudioCvId'}
         version: {type: integer, description: The version this edit was made from.}
+        savedAt: {type: string, format: date-time, description: "When this save was asked for: only the answer to the latest save is kept."}
         cv: {type: object, additionalProperties: true}
         bulletLevels:
           type: array
@@ -14266,10 +14267,11 @@ components:
     CvStudioRenderedJob:
       type: object
       additionalProperties: false
-      required: [studioCvId, version, docxBase64, error]
+      required: [studioCvId, version, savedAt, docxBase64, error]
       properties:
         studioCvId: {$ref: '#/components/schemas/StudioCvId'}
         version: {type: integer}
+        savedAt: {type: string, format: date-time, description: The save this answers (as sent).}
         docxBase64: {type: string, nullable: true, description: The Word file laid out again.}
         error: {type: string, nullable: true, maxLength: 2000, description: Why it was not laid out (or not blind).}
     CvStudioFormattedJob:

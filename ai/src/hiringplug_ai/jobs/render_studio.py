@@ -25,7 +25,11 @@ RESULT_QUEUE = "core"  # checked against the contract by tests/test_contract_wir
 
 def run(payload: CvRenderStudioJob, deps: Deps) -> list[FollowUp]:  # no AI, no download: deps unused
     result = CvStudioRenderedJob(
-        studioCvId=payload.studioCvId, version=payload.version, docxBase64=None, error=None
+        studioCvId=payload.studioCvId,
+        version=payload.version,
+        savedAt=payload.savedAt,
+        docxBase64=None,
+        error=None,
     )
     problem = cvstudio_edit.problem(payload.cv)
     if problem is not None:

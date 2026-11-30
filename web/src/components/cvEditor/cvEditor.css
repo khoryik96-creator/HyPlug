@@ -3,7 +3,7 @@
 .cv-editor { background: var(--surface); border-radius: 14px; display: flex; flex-direction: column; max-height: calc(100vh - 2rem); overflow: hidden; width: min(100%, 1100px); margin: 0 auto; }
 .cv-editor-bar { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0.9rem; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .cv-editor-tools { display: flex; gap: 0.3rem; align-items: center; }
-.cv-tool { width: 34px; height: 34px; border-radius: 9px; border: 1.5px solid var(--line); background: #fff; font: inherit; font-size: 0.95rem; cursor: pointer; color: var(--ink); }
+.cv-tool { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; border: 1.5px solid var(--line); background: #fff; font: inherit; font-size: 0.95rem; cursor: pointer; color: var(--ink); }
 .cv-tool:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .cv-editor-name { flex: 1; min-width: 10rem; display: flex; align-items: center; gap: 0.5rem; overflow: hidden; }
 .cv-editor-name strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -9229,6 +9229,11 @@ export interface components {
             studioCvId: components["schemas"]["StudioCvId"];
             /** @description The version this edit was made from. */
             version: number;
+            /**
+             * Format: date-time
+             * @description When this save was asked for: only the answer to the latest save is kept.
+             */
+            savedAt: string;
             cv: {
                 [key: string]: unknown;
             };
@@ -9246,6 +9251,11 @@ export interface components {
         CvStudioRenderedJob: {
             studioCvId: components["schemas"]["StudioCvId"];
             version: number;
+            /**
+             * Format: date-time
+             * @description The save this answers (as sent).
+             */
+            savedAt: string;
             /** @description The Word file laid out again. */
             docxBase64: string | null;
             /** @description Why it was not laid out (or not blind). */
