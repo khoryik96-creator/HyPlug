@@ -43,8 +43,8 @@ describe("importing an Outlook attachment", () => {
     expect(within(pending).getByText("Nadia – CV.pdf")).toBeTruthy();
     expect(fetchFile).toHaveBeenCalledWith("/v1/outlook/messages/omg_message/attachments/cvFile/file",
       "application/octet-stream", expect.any(AbortSignal));
-    const source = screen.getByRole<HTMLSelectElement>("combobox", { name: "Preset the source" });
-    expect(source.value).toBe("");
+    const source = screen.getByRole("group", { name: "Source" });
+    expect(within(source).queryByRole("button", { pressed: true })).toBeNull(); // none chosen
     fireEvent.click(screen.getByRole("button", { name: "Import 1 file" }));
     expect(source.getAttribute("aria-invalid")).toBe("true");
     expect(post).not.toHaveBeenCalled();
@@ -83,7 +83,7 @@ describe("importing CVs and LinkedIn PDFs", () => {
     reads([]);
     renderWithClient(<CvImports foldedHistory />);
     const panel = await screen.findByRole("region", { name: "CV import" });
-    const source = within(panel).getByLabelText("Preset the source").closest(".source-select");
+    const source = within(panel).getByRole("group", { name: "Source" }).closest(".source-buttons");
     const drop = panel.querySelector(".drop-zone");
     expect(drop?.className, "not the small one-line box").not.toContain("compact");
     expect(source?.parentElement?.className).toBe("import-line");
@@ -101,10 +101,10 @@ describe("importing CVs and LinkedIn PDFs", () => {
     vi.stubGlobal("fetch", send);
     renderWithClient(<CvImports />);
 
-    const preset = screen.getByRole("combobox", { name: "Preset the source" });
-    await within(preset).findByRole("option", { name: "JobStreet" });
-    expect((preset as HTMLSelectElement).value).toBe("linkedin");
-    fireEvent.change(preset, { target: { value: "jobstreet" } });
+    const preset = screen.getByRole("group", { name: "Source" });
+    await within(preset).findByRole("button", { name: /JobStreet/ });
+    expect(within(preset).getByRole("button", { name: /LinkedIn/ }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(within(preset).getByRole("button", { name: /JobStreet/ }));
     fireEvent.change(screen.getByLabelText("Drop CVs here"), {
       target: { files: [new File(["%PDF"], "Siti Aisyah.pdf"), new File(["%PDF"], "huge.pdf")] },
     });
@@ -133,6 +133,32 @@ describe("importing CVs and LinkedIn PDFs", () => {
     expect(await screen.findByText("Pick a valid source.")).toBeTruthy();
     const remaining = screen.getByRole("list", { name: "Files to import" });
     expect(within(remaining).getByText("Nadia.pdf")).toBeTruthy();
+  });
+
+  it("shows each source as a button with its key, and the key picks it unless something is being typed", async () => {
+    reads([]);
+    renderWithClient(<CvImports />);
+    const sources = screen.getByRole("group", { name: "Source" });
+    const referral = await within(sources).findByRole("button", { name: /Referral/ });
+    const buttons = within(sources).getAllByRole("button");
+    expect(buttons.map((b) => b.querySelector("kbd")?.textContent)).toEqual(["1", "2", "3", "4", "5", "6"]); // the key on each
+    expect(referral.getAttribute("aria-keyshortcuts")).toBe("3");
+    fireEvent.keyDown(document.body, { key: "3" });
+    expect(referral.getAttribute("aria-pressed")).toBe("true");
+    const search = document.body.appendChild(document.createElement("input"));
+    fireEvent.keyDown(search, { key: "1" }); // typing a 1 in a box
+    expect(referral.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.keyDown(document.body, { key: "1", ctrlKey: true }); // the browser's own shortcut
+    expect(referral.getAttribute("aria-pressed")).toBe("true");
+    const dialog = document.body.appendChild(document.createElement("div"));
+    dialog.setAttribute("role", "dialog");
+    const inDialog = dialog.appendChild(document.createElement("button"));
+    fireEvent.keyDown(inDialog, { key: "1" }); // for a window open on top (an email), not the import behind it
+    expect(referral.getAttribute("aria-pressed")).toBe("true");
+    dialog.remove();
+    fireEvent.keyDown(document.body, { key: "1" });
+    expect(within(sources).getByRole("button", { name: /JobStreet/ }).getAttribute("aria-pressed")).toBe("true");
+    search.remove();
   });
 
   it("takes CVs dropped on it, in several drops, skipping other files and the same file twice", async () => {
@@ -183,7 +209,7 @@ describe("importing CVs and LinkedIn PDFs", () => {
     const send = vi.fn().mockImplementation(() => Promise.resolve(new Response(JSON.stringify(item({ status: "reading" })), { status: 201 })));
     vi.stubGlobal("fetch", send);
     renderWithClient(<CvImports />);
-    await within(screen.getByRole("combobox", { name: "Preset the source" })).findByRole("option", { name: "LinkedIn" });
+    await within(screen.getByRole("group", { name: "Source" })).findByRole("button", { name: /LinkedIn/ });
     fireEvent.change(screen.getByLabelText("Drop CVs here"), {
       target: { files: [new File(["one"], "same.pdf"), new File(["two"], "Nurul CV.pdf"), new File(["three"], "new.pdf")] },
     });

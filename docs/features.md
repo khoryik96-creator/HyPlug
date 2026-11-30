@@ -2063,7 +2063,10 @@ scrolled sideways.
 
 ✅ **CVs and LinkedIn PDFs** (menu: Import; permission `intake:create`): pick
 one file or many (PDF, .docx, .doc; on LinkedIn: *More → Save to PDF*) and
-their source (**Preset the source**, a dropdown: LinkedIn to start). Each file becomes a candidate named after
+their **Source** (1.73.0: a row of buttons, LinkedIn to start, each showing the key
+that picks it: 1 for the first, 2 for the second, up to 9 then 0; a key
+works while the import is on the page and nothing is being typed, and not
+with Ctrl, Alt or ⌘). Each file becomes a candidate named after
 the file, owned by whoever imported it, and is read like any CV; when the
 reading is done the candidate is filled in from it: name, email, phone,
 location, nationality, country of residence, LinkedIn link, current title and

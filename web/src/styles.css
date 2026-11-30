@@ -1106,11 +1106,14 @@ tr.bounces td:first-child { box-shadow: inset 3px 0 0 #dc2626; }
 .recipient-warnings p { margin: 0.15rem 0; }
 .email-suggestion { margin: 0.5rem 0; padding: 0.5rem 0.75rem; border-radius: 8px; background: #f5f3ff; border: 1px solid #ddd6fe; }
 
-/* Import profiles: "Preset the source [LinkedIn ▾]" on one line. */
-.source-select { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin: 0.25rem 0 0.75rem; }
+/* Import profiles: the source as buttons, each with the key that picks it. */
+.source-buttons { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin: 0.25rem 0 0.75rem; }
+.import-line .source-buttons { margin: 0; }
+.source-buttons .source-picker[aria-invalid="true"] button { border-color: var(--danger, #b42318); }
+.source-picker kbd { min-width: 1.15rem; padding: 0 0.25rem; border: 1px solid #d1d5db; border-bottom-width: 2px; border-radius: 4px; background: #f9fafb;
+  color: #4b5563; font: 600 0.72rem/1.25 ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center; }
+.source-picker button[aria-pressed="true"] kbd { border-color: var(--accent); color: var(--accent-dark); background: #fff; }
 .source-select-label { font-weight: 600; }
-.source-select select { width: auto; min-width: 12rem; }
-.source-select > span { display: inline-flex; flex: none; }
 
 /* Jobs list: each job's pipeline, how long it is open, its owner, and why it needs attention. */
 .job-views { margin: 0.25rem 0 0.75rem; }
@@ -1183,7 +1186,6 @@ tr.bounces td:first-child { box-shadow: inset 3px 0 0 #dc2626; }
 .todo.warn { background: #fffaf0; border-color: #f5dfae; } .todo.warn .dot { background: #e8a317; }
 .import-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
 .import-line h3 { margin: 0; }
-.import-line .source-select { margin: 0; }
 .heat-table th:not(:first-child), .heat-table td:not(:first-child) { text-align: center; }
 .heat-table .job-company { display: block; font-size: 0.85rem; margin-top: 0.1rem; }
 .heat-table .last { text-align: right; white-space: nowrap; font-size: 0.82rem; color: var(--muted); }
