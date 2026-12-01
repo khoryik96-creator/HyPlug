@@ -10,13 +10,13 @@ import { CvName } from "./CvName";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-function show(onRenamed = vi.fn(), onEscape = vi.fn()) {
-  renderWithClient(
+function show(onRenamed = vi.fn(), onEscape = vi.fn(), name = "Hyppies CV - Siti Aisyah.docx") {
+  const { client } = renderWithClient(
     <div onKeyDown={(e) => { if (e.key === "Escape") onEscape(); }}>
-      <CvName documentId="doc_1" candidateId="cand_1" name="Hyppies CV - Siti Aisyah.docx" blind={false} onRenamed={onRenamed} />
+      <CvName documentId="doc_1" candidateId="cand_1" name={name} blind={false} onRenamed={onRenamed} />
     </div>,
   );
-  return { onRenamed, onEscape };
+  return { onRenamed, onEscape, client };
 }
 
 describe("renaming a formatted CV", () => {
@@ -51,5 +51,42 @@ describe("renaming a formatted CV", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save the name" }));
     expect(await screen.findByText(/may not show the candidate's name/)).toBeTruthy();
     expect(screen.getByRole("textbox", { name: "The CV's name" })).toBeTruthy();
+  });
+
+  it("refreshes the CV where its pane shows and downloads it, not only the candidate's list", async () => {
+    vi.spyOn(api, "PUT").mockResolvedValue(ok({ fileName: "Siti for ACME.docx" }));
+    const { client, onRenamed } = show();
+    const refreshed = vi.spyOn(client, "invalidateQueries");
+    fireEvent.click(screen.getByRole("button", { name: "Rename the CV" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "The CV's name" }), { target: { value: "Siti for ACME" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the name" }));
+    await waitFor(() => { expect(onRenamed).toHaveBeenCalled(); });
+    expect(refreshed).toHaveBeenCalledWith({ queryKey: ["document", "doc_1"] });
+    expect(refreshed).toHaveBeenCalledWith({ queryKey: ["documents", "cand_1"] });
+  });
+
+  it("keeps the name on Escape from its buttons too, and leaves the editor open", () => {
+    const { onEscape } = show();
+    fireEvent.click(screen.getByRole("button", { name: "Rename the CV" }));
+    fireEvent.keyDown(screen.getByRole("button", { name: "Keep the name it had" }), { key: "Escape" });
+    expect(screen.queryByRole("textbox", { name: "The CV's name" })).toBeNull();
+    expect(onEscape).not.toHaveBeenCalled();
+  });
+
+  it("does not save on the Enter that picks a character in an input method", () => {
+    const put = vi.spyOn(api, "PUT");
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Rename the CV" }));
+    const field = screen.getByRole("textbox", { name: "The CV's name" });
+    fireEvent.change(field, { target: { value: "西蒂" } });
+    fireEvent.keyDown(field, { key: "Enter", isComposing: true });
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it("shows the extension the file has: a formatted CV uploaded as a PDF stays one", () => {
+    show(vi.fn(), vi.fn(), "Siti formatted.pdf");
+    fireEvent.click(screen.getByRole("button", { name: "Rename the CV" }));
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "The CV's name" }).value).toBe("Siti formatted");
+    expect(screen.getByText(".pdf")).toBeTruthy();
   });
 });

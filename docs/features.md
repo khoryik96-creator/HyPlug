@@ -417,15 +417,24 @@ Word file under its own name; the preview of a Word file is a PDF copy and
 hides the viewer's own download, which would save the copy under a made-up name.
 **As PDF too ✅ (1.85.0)**: once a Word CV's PDF copy is made (a formatted
 CV's always is), the PDF button beside the download, and *Download as PDF* in
-the CV's ⋯ menu, save it under the Word file's name ending .pdf (a CV made
-before the server had the right fonts may look different from the Word file).
+the CV's ⋯ menu, save it under the Word file's name ending .pdf. **The PDF
+looks like the Word file ✅ (1.86.0)**: it is drawn in fonts with the same
+letter widths as the template's (Liberation for Arial and Times New Roman,
+Carlito for Calibri, Caladea for Cambria, and Quattrocento Sans), so lines
+break where Word breaks them; before, the server had none of them and drew
+every PDF in a wider font, cutting off the name and overflowing the About box.
+A PDF made before 1.86.0 is made again when its CV is next edited or formatted.
 
 **Renaming a formatted CV ✅ (1.85.0)**: the pencil beside the CV's name in its
 editor's bar (the Word-like editor's or the page editor's) renames it: the
 name it is downloaded and attached under. Enter or ✓ saves it, Escape keeps the
-name it had. It stays a Word file (.docx is kept), slashes and control
-characters are taken out; a blind CV's name may not show the candidate's name,
-email or phone (it is refused, saying which). A later edit on the page is saved
+name it had. It keeps the kind of file it is (.docx, or .pdf for a formatted CV
+uploaded as a PDF); slashes, control and unseen characters are taken out. A
+blind CV's name always ends "(Blinded)" (the app tells blind CVs by it, e.g.
+which CV goes to a client first) and another CV's never does; a blind CV's name
+may not show the candidate's name, however it is written (siti_aisyah,
+SitiAisyah), email, phone or LinkedIn address (it is refused, saying which,
+1.85.1). A later edit on the page is saved
 under the new name, and a CV open in the Word-like editor shows it in the
 editor's own title at once. Only formatted CVs are renamed (the candidate's
 own keep the name they came with); who may format CVs may rename them; in the
@@ -2917,7 +2926,12 @@ puts the editor on the right, below the top bar, so mail can be read beside it
 (it opens there again). A forward of a long thread stays editable, so its
 quoted part can be cut (only a draft over 500,000 characters of formatting is
 edited in Outlook), and a forward's attachments are listed while Outlook is
-still copying them.
+still copying them. **The window ✅ (1.86.0)** opens 1200 wide (a little
+narrower than a smaller screen) and never scrolls sideways: a signature's
+wide banner or table shrinks to the message box, keeping its shape (only as it
+is shown: the email goes as it was), and the hints of its buttons keep inside
+it. A CV attached from **Candidate details & CVs** opens in the viewer from the
+draft's attachments, a Word CV too (from HyPlug's PDF copy of it).
 
 Use **New message** or **Drafts** in Outlook Mail to edit a personal draft or
 queue it for immediate or scheduled send. **Scheduled** shows send status,

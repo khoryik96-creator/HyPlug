@@ -183,6 +183,9 @@ LIMIT @row_limit;
 
 -- A formatted CV renamed: the name it had, or no row (not a formatted CV, or
 -- not one the user may see).
+-- name: FormattedDocumentName :one
+SELECT file_name FROM document WHERE id = @id AND source = 'formatted';
+
 -- name: RenameFormattedDocument :one
 WITH was AS (
   SELECT w.id AS doc_id, w.file_name AS old_name FROM document w

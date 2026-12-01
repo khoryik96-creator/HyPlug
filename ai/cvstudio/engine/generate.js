@@ -919,9 +919,10 @@ const mcEnd = bodyContent.indexOf('</mc:AlternateContent>') + '</mc:AlternateCon
 const outerParaEnd = bodyContent.indexOf('</w:p>', mcEnd) + '</w:p>'.length;
 const drawingPara = bodyContent.slice(0, outerParaEnd);
 const summaryBox = fillSummaryBox(drawingPara, cv.summary_bullets || [], docXml);
+// With or without a summary: a click in the box never lands in an unseen one.
+summaryBox.xml = dropEmptySummaryTextBoxes(summaryBox.xml);
 let summaryBoxMode = 'fixed';
 if (summaryBox.filled) {
-  summaryBox.xml = dropEmptySummaryTextBoxes(summaryBox.xml);
   summaryBoxMode = summaryBoxAutoFitMode(
     cv.summary_bullets || [],
     cv._summary_box_autofit !== false
