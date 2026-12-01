@@ -4,8 +4,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, type Schemas } from "../api/client";
 import { failure, ok, renderWithClient, sentBody } from "../test-utils";
 import { NotificationBell, NotificationSettings } from "./Notifications";
+import { resetCvImports } from "./outlook/outlookCvImports";
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); resetCvImports(); window.localStorage.removeItem("hiringplug.outlook.cvImports"); });
 
 const noContent = () => ({ data: undefined, error: undefined, response: new Response(null, { status: 204 }) }) as never;
 
@@ -37,6 +38,71 @@ describe("NotificationBell", () => {
     expect(applicant?.className).toContain("new"); // still marked while open
     expect(within(menu).getByText("Call Wei back").closest("a")?.getAttribute("href")).toBe("#/");
     await screen.findByTitle("Notifications"); // the count is gone
+  });
+
+  it("lists the CVs imported from Outlook first, counts them until opened, and lights red when one failed", async () => {
+    vi.spyOn(api, "GET").mockImplementation((path) => Promise.resolve(path === "/v1/notifications" ? ok(list()) : ok({ items: [] })));
+    vi.spyOn(api, "POST").mockResolvedValue(noContent());
+    window.localStorage.setItem("hiringplug.outlook.cvImports", JSON.stringify([{ userId: "usr_me", messageId: "omg_1", attachmentId: "att1",
+      fileName: "Nadia.PDF", status: "failed", error: "Not a CV.", at: "2026-11-22T01:00:00Z", seen: false }]));
+    renderWithClient(<NotificationBell cvImportsFor="usr_me" />);
+    const bell = await screen.findByLabelText("Notifications: 2 new, 1 CV failed to import");
+    expect(bell.className).toContain("cv-failed");
+    expect(within(bell).getByText("2")).toBeTruthy(); // the notification and the CV
+
+    fireEvent.click(bell);
+    const menu = screen.getByRole("dialog", { name: "Notifications" });
+    const imports = within(menu).getByRole("region", { name: "CV imports from Outlook" });
+    expect(within(imports).getByText("Nadia.PDF").closest("li")?.className).toBe("cv-failed");
+    expect(imports.compareDocumentPosition(within(menu).getByText("Siti Aminah applied")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // first
+    expect(within(imports).getByRole("link", { name: "All imports" }).getAttribute("href")).toBe("#/import");
+
+    fireEvent.click(bell); // closed: the CV looked at, no longer counted
+    await waitFor(() => { expect(bell.getAttribute("aria-label")).not.toContain("CV"); });
+    expect(bell.className).not.toContain("cv-failed");
+  });
+
+  it("stays orange while a CV imports, though one failed before; waits for the notifications; closes on a CV's link", async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    vi.spyOn(api, "GET").mockImplementation((path) => (path === "/v1/notifications"
+      ? new Promise((resolve) => { answer = resolve; }) as never : Promise.resolve(ok({ items: [] }))));
+    vi.spyOn(api, "POST").mockResolvedValue(noContent());
+    window.localStorage.setItem("hiringplug.outlook.cvImports", JSON.stringify([
+      { userId: "usr_me", messageId: "omg_1", attachmentId: "att1", fileName: "Old.PDF", status: "failed", error: "Not a CV.", at: "2026-11-22T01:00:00Z", seen: false },
+      { userId: "usr_me", messageId: "omg_2", attachmentId: "att2", fileName: "New.PDF", status: "uploading", at: new Date().toISOString(), seen: false },
+    ]));
+    renderWithClient(<NotificationBell cvImportsFor="usr_me" />);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(document.querySelector(".bell"), "not before the notifications are here (they would never be marked seen)").toBeNull();
+    answer(ok(list()));
+    const bell = await screen.findByLabelText(/^Notifications: 2 new, 1 CV importing, 1 CV failed to import$/);
+    expect(bell.className).toContain("cv-importing"); // under way: orange, as the CV-imports icon showed it
+    expect(bell.className).not.toContain("cv-failed");
+
+    fireEvent.click(bell);
+    const details = bell.closest("details") as HTMLDetailsElement;
+    expect(details.open).toBe(true);
+    fireEvent.click(within(screen.getByRole("region", { name: "CV imports from Outlook" })).getByRole("link", { name: "All imports" }));
+    expect(details.open, "closed on following a link, as the notifications' links do").toBe(false);
+  });
+
+  it("shows only CV imports to someone who gets no notifications, and nothing without any", async () => {
+    const get = vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [] }));
+    renderWithClient(<NotificationBell notifications={false} cvImportsFor="usr_me" />);
+    expect(document.querySelector(".bell"), "nothing to show: no bell").toBeNull();
+    cleanup();
+    window.localStorage.setItem("hiringplug.outlook.cvImports", JSON.stringify([{ userId: "usr_me", messageId: "omg_1", attachmentId: "att1",
+      fileName: "Nadia.PDF", status: "created", candidateId: "cand_1", at: "2026-11-22T01:00:00Z", seen: false }]));
+    resetCvImports(); // read what was saved, as on a new page
+    window.localStorage.setItem("hiringplug.outlook.cvImports", JSON.stringify([{ userId: "usr_me", messageId: "omg_1", attachmentId: "att1",
+      fileName: "Nadia.PDF", status: "created", candidateId: "cand_1", at: "2026-11-22T01:00:00Z", seen: false }]));
+    renderWithClient(<NotificationBell notifications={false} cvImportsFor="usr_me" />);
+    const bell = await screen.findByLabelText("Notifications: 1 new, 1 CV imported");
+    fireEvent.click(bell);
+    const menu = screen.getByRole("dialog", { name: "Notifications" });
+    expect(within(menu).getByText("Nadia.PDF")).toBeTruthy();
+    expect(within(menu).queryByRole("link", { name: "Choose what you get" })).toBeNull();
+    expect((get.mock.calls as unknown as [string][]).some(([path]) => path === "/v1/notifications")).toBe(false);
   });
 
   it("lights green the moment a CV is formatted, naming the candidate", async () => {

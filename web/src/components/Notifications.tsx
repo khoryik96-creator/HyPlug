@@ -2,15 +2,17 @@
 // offers waiting for your approval, your interviews today and tomorrow, the
 // CVs you had formatted (green the moment one is ready) and, for those who
 // may see the company's AI use, this month's use reaching its warning level
-// or its limit, with how many are new since you last opened it. Open, it is
-// marked as the one clicked, and it closes by itself after 30 seconds. And
-// their settings in Settings › Your account: which kinds you get, and the
-// morning email.
+// or its limit, with how many are new since you last opened it; and the CVs
+// you import from Outlook (CvImportsInBell). Open, it is marked as the one
+// clicked, and it closes by itself after 30 seconds. And their settings in
+// Settings › Your account: which kinds you get, and the morning email.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { ErrorMessage } from "./ErrorMessage";
+import { CvImportList, cvImportsSaid, useCvImportCounts } from "./outlook/CvImportsInBell";
+import { markCvImportsSeen } from "./outlook/outlookCvImports";
 import { SaveError } from "./SaveError";
 import { useTopbarPanel } from "./topbarPanel";
 
@@ -53,9 +55,11 @@ function BellIcon() {
   );
 }
 
-export function NotificationBell() {
+/** notifications: whether the person gets them; cvImportsFor: whose CV imports from Outlook it shows too. */
+export function NotificationBell({ notifications = true, cvImportsFor }: { notifications?: boolean; cvImportsFor?: string }) {
   const queryClient = useQueryClient();
-  const list = useNotifications();
+  const list = useNotifications(notifications);
+  const imports = useCvImportCounts(cvImportsFor);
   const menu = useRef<HTMLDetailsElement>(null);
   // What was new when it was opened stays marked while it is open.
   const [shown, setShown] = useState<List | null>(null);
@@ -72,30 +76,39 @@ export function NotificationBell() {
   });
   // Marked while open; a click elsewhere or 30 seconds closes it.
   const { open, track } = useTopbarPanel(menu);
-  const data = list.data;
-  if (!data) return null;
-  const unseen = data.unseen;
+  const data = notifications ? list.data : undefined;
+  // Nothing to show yet; and the notifications first, when the person gets them, so the bell is never opened without them.
+  if ((!data && imports.views.length === 0) || (notifications && list.isPending)) return null;
+  // New: notifications, and CVs imported or failed since last looked at.
+  const unseen = (data?.unseen ?? 0) + imports.done + imports.failed;
   const view = shown ?? data;
-  // A CV formatted since last looked lights the bell green.
-  const cvReady = data.items.some((i) => i.kind === "cv_formatted" && i.new);
-  const label = unseen > 0 ? `Notifications: ${String(unseen)} new${cvReady ? ", a CV is formatted" : ""}` : "Notifications";
+  // As the CV-imports icon did: one importing, orange (it is under way); else one failed, red; else a CV
+  // imported or formatted since last looked, green.
+  const cvReady = (data?.items.some((i) => i.kind === "cv_formatted" && i.new) ?? false) || imports.done > 0;
+  const cvState = imports.importing > 0 ? " cv-importing" : imports.failed > 0 ? " cv-failed" : cvReady ? " cv-ready" : "";
+  const said = [unseen > 0 && `${String(unseen)} new`, data?.items.some((i) => i.kind === "cv_formatted" && i.new) && "a CV is formatted",
+    cvImportsSaid(imports)].filter(Boolean).join(", ");
+  const label = said ? `Notifications: ${said}` : "Notifications";
   return (
     <details ref={menu} className="bell" onToggle={(e) => {
       track(e);
       if (e.currentTarget.open) {
-        setShown(data);
-        if (unseen > 0) seen.mutate(data.asOf);
+        if (data) setShown(data);
+        if (data && data.unseen > 0) seen.mutate(data.asOf);
       } else {
         setShown(null);
-        void queryClient.invalidateQueries({ queryKey: notificationsKey });
+        if (cvImportsFor) markCvImportsSeen(cvImportsFor);
+        if (notifications) void queryClient.invalidateQueries({ queryKey: notificationsKey });
       }
     }}>
-      <summary className={`settings-link topbar-shortcut bell-button${unseen > 0 ? " has-new" : ""}${cvReady ? " cv-ready" : ""}`}
+      <summary className={`settings-link topbar-shortcut bell-button${unseen > 0 ? " has-new" : ""}${cvState}`}
         aria-label={label} title={label} aria-expanded={open}>
         <BellIcon />
         {unseen > 0 && <span className="bell-count" aria-hidden="true">{unseen > 9 ? "9+" : unseen}</span>}
       </summary>
       <div className="bell-menu" role="dialog" aria-label="Notifications">
+        {imports.views.length > 0 && <CvImportList views={imports.views} onOpen={() => { if (menu.current) menu.current.open = false; }} />}
+        {view && <>
         <div className="bell-head">
           <strong>Notifications</strong>
           <a href="#/account" onClick={() => { if (menu.current) menu.current.open = false; }}>Choose what you get</a>
@@ -115,6 +128,7 @@ export function NotificationBell() {
             ))}
           </ul>
         )}
+        </>}
       </div>
     </details>
   );

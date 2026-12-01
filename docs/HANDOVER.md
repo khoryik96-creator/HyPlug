@@ -7,7 +7,7 @@ agency system for recruiters in Malaysia. Read in this order:
 2. [README.md](README.md): the docs' reading order (architecture first).
 3. [WORKING-ON.md](WORKING-ON.md): who is changing what right now.
 4. [features.md](features.md): what every screen does (long; search it).
-   The app's own **Help** (the ? in the top bar, `web/src/help/`) is the
+   The app's own **Help** (under your name in the top bar, `web/src/help/`) is the
    short, plain-words version for users.
 
 ## What is built

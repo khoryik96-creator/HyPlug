@@ -48,6 +48,7 @@ describe("open-record tabs and signing out", () => {
     window.location.hash = "#/dashboard";
     render(<App />);
     expect(await screen.findByRole("link", { name: /Alice Tan/ })).toBeTruthy(); // their tab
+    fireEvent.click(screen.getByLabelText(/^Your account:/));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     expect(await screen.findByRole("form", { name: "Sign in" })).toBeTruthy();
     expect(localStorage.getItem(tabsKey)).toBeNull();
@@ -65,7 +66,8 @@ describe("open-record tabs and signing out", () => {
     try {
       window.location.hash = "#/dashboard";
       render(<App />);
-      fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+      fireEvent.click(await screen.findByLabelText(/^Your account:/));
+      fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
       expect(await screen.findByRole("form", { name: "Sign in" })).toBeTruthy();
       expect(localStorage.getItem(placeKey)).toBeNull();
       await waitFor(() => { expect(heard).toContainEqual({ kind: "signed-out", session: "sess_1" }); });

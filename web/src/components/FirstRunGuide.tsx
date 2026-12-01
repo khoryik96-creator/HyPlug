@@ -64,7 +64,7 @@ export function FirstRunGuide({ permissions }: { permissions: readonly Permissio
           </li>
         ))}
       </ol>
-      <p className="small muted first-run-foot">Questions? <a href="#/help">Open the help</a> (the ? in the top bar).</p>
+      <p className="small muted first-run-foot">Questions? <a href="#/help">Open the help</a> (also under your name, top right).</p>
     </section>
   );
 }

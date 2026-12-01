@@ -1,4 +1,4 @@
-// A panel opened from an icon in the top bar (the bell, CV imports): while
+// A panel opened from the top bar (the bell, the person's menu): while
 // open its icon is marked as the one clicked; a click elsewhere closes it,
 // and so does leaving it open for 30 seconds.
 import { type RefObject, type SyntheticEvent, useEffect, useState } from "react";

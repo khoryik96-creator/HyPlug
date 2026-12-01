@@ -24,9 +24,10 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         heading: "Finding your way",
         points: [
           "The top bar has the main pages: Dashboard, Jobs, Candidates, Companies, Contacts and Placements; Leads, Reports, Import and Claims are under More.",
-          "The icons on the right open Outlook Mail, the Calendar, your notifications (the bell), this help (?) and Settings.",
+          "The icons on the right open Outlook Mail, the Calendar and your notifications (the bell), CVs you import from Outlook among them.",
+          "Your name, at the right, opens Your account, Settings, this help and Sign out.",
           "Settings has a search box: type what you want to do, such as \"connect Outlook\" or \"who can see salary\".",
-          "On a phone, the pages, your account and Sign out are under the Menu button.",
+          "On a phone, the pages and your name (Settings, Help, Sign out) are under the Menu button.",
           "Your version of HyPlug is shown beside its name in the top bar.",
         ],
       },

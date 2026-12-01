@@ -5,7 +5,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { api, type Schemas } from "../../api/client";
 import * as files from "../../api/files";
 import { ok, renderWithClient, testMe } from "../../test-utils";
-import { CvImportIndicator, titleWithCounts } from "./CvImportIndicator";
+import { NotificationBell } from "../Notifications";
+import { titleWithCounts } from "./CvImportsInBell";
 import { OutlookAttachments } from "./OutlookAttachments";
 import { OutlookMessageRow } from "./OutlookMessageList";
 import { resetCvImports } from "./outlookCvImports";
@@ -103,18 +104,18 @@ it("shows a failed import in red, with why and Try again", async () => {
   expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
 });
 
-it("outlines the message a CV came from, and counts imports beside Settings", async () => {
+it("outlines the message a CV came from, and counts imports in the bell", async () => {
   serveImport(importItem("created"));
   const message: Schemas["OutlookMessage"] = { id: "omg_test", folderId: "omf_inbox", conversation: "t", subject: "My CV", sender: "nadia@example.test",
     receivedAt: "2026-11-18T01:00:00Z", isRead: true, isDraft: false, hasAttachments: true, participants: [], webUrl: null, senderName: "Nadia", flagged: false };
-  renderWithClient(<><CvImportIndicator userId={me.user.id} /><OutlookAttachments messageId="omg_test" canImportCv userId={me.user.id} />
+  renderWithClient(<><NotificationBell notifications={false} cvImportsFor={me.user.id} /><OutlookAttachments messageId="omg_test" canImportCv userId={me.user.id} />
     <OutlookMessageRow item={message} selected={false} folders={[]} cvImport="done" onOpen={vi.fn()} onMove={vi.fn()} onFlag={vi.fn()} /></>);
   expect(document.querySelector(".outlook-row.cv-done")).not.toBeNull();
   const start = await screen.findByRole("button", { name: "Import Nadia.PDF as a candidate" });
   fireEvent.click(start);
-  await screen.findByLabelText("CV imports from Outlook: 1 importing");
-  const indicator = await screen.findByLabelText("CV imports from Outlook: 1 imported", {}, { timeout: 5000 });
-  expect(indicator.className).toContain("done");
+  expect((await screen.findByLabelText("Notifications: 1 CV importing")).className).toContain("cv-importing");
+  const bell = await screen.findByLabelText("Notifications: 1 new, 1 CV imported", {}, { timeout: 5000 });
+  expect(bell.className).toContain("cv-ready"); // green
   expect(document.title.startsWith("(1✓) ")).toBe(true);
 });
 
@@ -155,10 +156,10 @@ it("reads finished imports once, not on every page", async () => {
   window.localStorage.setItem("hiringplug.outlook.cvImports", JSON.stringify([{ userId: me.user.id, messageId: "omg_test", attachmentId: "cvFile",
     fileName: "Nadia.PDF", status: "created", importId: "cvi_1", itemId: "cvit_1", candidateId: "cand_nadia", at: "2026-11-20T05:00:00Z", seen: true }]));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const view = render(<QueryClientProvider client={client}><CvImportIndicator userId={me.user.id} /></QueryClientProvider>);
+  const view = render(<QueryClientProvider client={client}><NotificationBell notifications={false} cvImportsFor={me.user.id} /></QueryClientProvider>);
   await waitFor(() => { expect(get).toHaveBeenCalledTimes(1); });
   view.unmount();
-  render(<QueryClientProvider client={client}><CvImportIndicator userId={me.user.id} /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><NotificationBell notifications={false} cvImportsFor={me.user.id} /></QueryClientProvider>);
   window.dispatchEvent(new Event("focus"));
   await new Promise((r) => setTimeout(r, 50));
   expect(get, "nothing being read: not fetched again").toHaveBeenCalledTimes(1);
@@ -169,7 +170,7 @@ it("takes the counts out of the tab's title when the badge goes (signed out)", a
   document.title = "HyPlug";
   window.localStorage.setItem("hiringplug.outlook.cvImports", JSON.stringify([{ userId: me.user.id, messageId: "omg_test", attachmentId: "cvFile",
     fileName: "Nadia.PDF", status: "failed", error: "Not a CV.", at: "2026-11-20T05:00:00Z", seen: false }]));
-  const view = render(<QueryClientProvider client={new QueryClient()}><CvImportIndicator userId={me.user.id} /></QueryClientProvider>);
+  const view = render(<QueryClientProvider client={new QueryClient()}><NotificationBell notifications={false} cvImportsFor={me.user.id} /></QueryClientProvider>);
   await waitFor(() => { expect(document.title).toBe("(1✗) HyPlug"); });
   view.unmount();
   expect(document.title).toBe("HyPlug");

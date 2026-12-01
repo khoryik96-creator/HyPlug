@@ -881,8 +881,9 @@ for each of their jobs, with **Score fit** / **Score again**.
   would start a formula is written as text (phone numbers are left as they are); dates are the agency's, and list keys are shown as Settings' words. Reports come one sheet each.
   **Import** reads Excel (.xlsx, its first sheet; dates as dates) as well as
   CSV; an old .xls is asked to be saved as .xlsx.
-- **In-app help and a getting-started checklist** ✅ (1.37.0): the **?** in
-  the top bar opens **Help** (`#/help`, also found by Settings' search): short
+- **In-app help and a getting-started checklist** ✅ (1.37.0): **Help**, under
+  the person's name in the top bar (1.90.0; it was a **?**), opens `#/help`
+  (also found by Settings' search): short
   topics in plain words on adding and importing candidates (CVs, LinkedIn
   PDFs, CSV and Excel), searching (quick, boolean, advanced, AI), jobs and the
   pipeline, interviews and the calendar, offers, placements and invoices,
@@ -904,9 +905,13 @@ for each of their jobs, with **Score fit** / **Score again**.
   disappears once all are done, so an agency already set up never sees it.
   **Hide checklist** hides it for that person (`guideDismissed` in
   `/v1/me/preferences`); "Show the getting-started checklist" at the foot of
-  Help brings it back. On laptop widths (701 to 1500px) Settings in the top
-  bar is its gear alone (named for screen readers and in a tooltip) and the
-  page links sit closer, so More fits on a 1366px screen.
+  Help brings it back. On laptop widths (701 to 1500px) the page links sit
+  closer, so More fits on a 1366px screen.
+- **The person's menu** ✅ (1.90.0): clicking one's name (and role) at the
+  right of the top bar opens **Your account**, **Settings**, **Help** and
+  **Sign out**, which had places of their own on the bar; the page shown is
+  marked, and choosing, Escape, a click elsewhere or 30 seconds closes it
+  (`web/src/components/ProfileMenu.tsx`).
 - **Benefits & pre-offer process** ✅: on a client's page, under its details,
   what it offers and what it checks before an offer, recorded from the
   agency's template (Hyppies' Benefits & Pre-Offer Process to start with:
@@ -2773,9 +2778,10 @@ sent by HyPlug itself, so no WhatsApp Business account is needed.
 
 ## On a phone ✅
 
-Below 700px wide the top bar is one row: HyPlug, Outlook, Calendar,
-Settings and a **Menu** button, which opens the pages, your account and
-Sign out (it closes on going to a page). The candidate, company and contact
+Below 700px wide the top bar is one row: HyPlug, Outlook, Calendar, the
+bell and a **Menu** button, which opens the pages and one's name, whose menu
+(Your account, Settings, Help, Sign out) opens in place under it (it closes
+on going to a page). The candidate, company and contact
 lists become cards (the name, then what is filled in); the jobs grid keeps
 its job column in view while the stages scroll; a job's pipeline rows stack
 their actions under the name; tables in reports scroll inside their panel.
@@ -2943,9 +2949,11 @@ in place (source Direct and CV parsing; the same file is not imported twice and
 a CV with a candidate's email joins them): orange
 while importing, a green outline and **Uploaded** when done (click it for the
 candidate), red and **Failed** with the reason and **Try again**. The message
-in the list gets the same outline, and an icon beside Settings counts what was
-imported and what failed (the browser tab's title too), with the candidate each
-became.
+in the list gets the same outline, and the notifications bell (an icon of
+their own until 1.90.0) counts what was imported and what failed until it is
+opened, lit orange while one imports, else red when one failed, else green
+(the browser tab's title shows the counts too); open, it lists them first,
+with the candidate each became.
 Save reply drafts in Outlook or open a message there to see linked attachments. **My Outlook conversations** on candidate and contact Email
 tabs links private threads after the recruiter confirms an exact email match.
 **Inbox rules** can move incoming messages to a selected Outlook folder based
