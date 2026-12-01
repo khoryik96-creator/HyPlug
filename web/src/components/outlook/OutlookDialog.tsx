@@ -1,10 +1,12 @@
 // The Outlook editors' window: wide, and as wide as the person drags either
-// side (kept in this browser); its content scrolls inside it. Docked, it sits
+// side (kept in this browser); its content scrolls inside it. An attachment
+// opened in it shows beside the message, the window then as wide as the screen. Docked, it sits
 // on the right below the top bar, as wide as dragged from its left edge, and
 // the mail beside it stays usable (the choice is kept in this browser).
 import { type ReactNode, type RefObject, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { Splitter, useStoredWidth } from "../Splitter";
+import { WithPreviewBeside } from "./AttachmentPreview";
 
 function watchWidth(change: () => void) {
   window.addEventListener("resize", change);
@@ -37,7 +39,9 @@ export function OutlookDialog({ className, labelledBy, onCancel, dialogRef, dock
   const min = Math.min(480, max);
   const [stored, setWidth] = useStoredWidth("hiringplug.outlook.editorWidth", 1200, 480, 2400);
   const [dockedStored, setDockedWidth] = useStoredWidth("hiringplug.outlook.dockedWidth", 640, 420, 1600);
-  const width = docked ? Math.min(dockedStored, Math.max(320, screen - 360)) : Math.min(stored, max);
+  // An attachment previewed beside the message: as wide as the screen allows while it shows.
+  const [previewing, setPreviewing] = useState(false);
+  const width = docked ? Math.min(dockedStored, Math.max(320, screen - 360)) : previewing ? max : Math.min(stored, max);
   // Open before the content's own effects run, so the message editor can take the
   // focus (opening focuses the first control in the window). Docked, it is not
   // modal: what is beside it stays usable.
@@ -59,7 +63,7 @@ export function OutlookDialog({ className, labelledBy, onCancel, dialogRef, dock
     <dialog ref={dialog} className={`panel outlook-dialog ${className}${docked ? " docked" : ""}`} aria-labelledby={labelledBy}
       style={docked ? { width: `${String(width)}px`, top: `${String(top)}px`, height: `calc(100dvh - ${String(top)}px)` } : { width: `${String(width)}px` }}
       onCancel={(event) => { event.preventDefault(); onCancel(); }}>
-      <div className="outlook-dialog-body">{children}</div>
+      <div className="outlook-dialog-body"><WithPreviewBeside enabled={!docked} onShowing={setPreviewing}>{children}</WithPreviewBeside></div>
       {/* After the content: never the control that opening the window focuses. */}
       {docked
         ? <Splitter label="Editor width" className="outlook-dialog-edge start" edge="start" value={width} min={420} max={Math.max(420, screen - 360)} onChange={setDockedWidth} />

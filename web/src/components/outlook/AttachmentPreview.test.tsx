@@ -1,0 +1,62 @@
+// An attachment opened from an email shows beside it, as Outlook shows it:
+// the file on the left, the message still there on the right; Close or Escape
+// gives the message its width back. Without room beside it, the viewer opens
+// over the page as before.
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+
+import { api } from "../../api/client";
+import * as files from "../../api/files";
+import { ok, renderWithClient } from "../../test-utils";
+import { WithPreviewBeside } from "./AttachmentPreview";
+import { OutlookAttachments } from "./OutlookAttachments";
+
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+function mail() {
+  vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [
+    { id: "att1", fileName: "Pre-employment Medical Check.pdf", sizeBytes: 168000, downloadable: true, savable: false },
+  ], more: false }));
+  vi.spyOn(files, "fetchFile").mockResolvedValue(new Blob(["%PDF"], { type: "application/pdf" }));
+  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:file", revokeObjectURL: vi.fn() }));
+  if (typeof HTMLDialogElement.prototype.showModal !== "function") {
+    Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value(this: HTMLDialogElement) { this.open = true; } });
+  }
+}
+
+const message = <article aria-label="The message"><p>Please find the attached.</p><OutlookAttachments messageId="omg_1" /></article>;
+
+it("opens an attachment beside the message, and Close or Escape gives the message back its width", async () => {
+  mail();
+  const download = vi.spyOn(files, "downloadFrom").mockResolvedValue(undefined);
+  const showing = vi.fn();
+  renderWithClient(<WithPreviewBeside enabled onShowing={showing}>{message}</WithPreviewBeside>);
+  fireEvent.click(await screen.findByRole("button", { name: "Pre-employment Medical Check.pdf" }));
+
+  const preview = await screen.findByRole("region", { name: "Preview of Pre-employment Medical Check.pdf" });
+  await waitFor(() => { expect(preview.querySelector("iframe")?.getAttribute("src")).toMatch(/^blob:file/); }); // the PDF itself
+  expect(screen.queryByRole("dialog")).toBeNull(); // not over the page
+  expect(screen.getByRole("article", { name: "The message" })).toBeTruthy(); // still there, beside it
+  expect(preview.compareDocumentPosition(screen.getByRole("article")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // the file on the left
+  await waitFor(() => { expect(showing).toHaveBeenLastCalledWith(true); });
+  expect(document.activeElement).toBe(preview);
+
+  fireEvent.click(within(preview).getByRole("button", { name: "Download Pre-employment Medical Check.pdf" }));
+  await waitFor(() => { expect(download).toHaveBeenCalledWith("/v1/outlook/messages/omg_1/attachments/att1/file", "Pre-employment Medical Check.pdf", "application/octet-stream"); });
+
+  fireEvent.keyDown(preview, { key: "Escape" });
+  expect(screen.queryByRole("region", { name: /Preview of/ })).toBeNull();
+  await waitFor(() => { expect(showing).toHaveBeenLastCalledWith(false); });
+
+  fireEvent.click(screen.getByRole("button", { name: "Pre-employment Medical Check.pdf" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Close the preview" }));
+  expect(screen.queryByRole("region", { name: /Preview of/ })).toBeNull();
+});
+
+it("opens it in the viewer over the page where there is no room beside the message", async () => {
+  mail();
+  renderWithClient(<WithPreviewBeside enabled={false}>{message}</WithPreviewBeside>);
+  fireEvent.click(await screen.findByRole("button", { name: "Pre-employment Medical Check.pdf" }));
+  expect(await screen.findByRole("dialog", { name: "Pre-employment Medical Check.pdf" })).toBeTruthy();
+  expect(screen.queryByRole("region", { name: /Preview of/ })).toBeNull();
+});

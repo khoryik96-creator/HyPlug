@@ -5,6 +5,7 @@ import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { ClockIcon, FileIcon, IconActions, IconButton, IconLink, PowerIcon, RefreshIcon, StepsIcon } from "../components/ActionIcons";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Splitter, useStoredWidth } from "../components/Splitter";
+import { WithPreviewBeside } from "../components/outlook/AttachmentPreview";
 import { OutlookATSComposer } from "../components/outlook/OutlookATSComposer";
 import { OutlookCommandBar, useOutlookChange } from "../components/outlook/OutlookCommandBar";
 import { OutlookFolderPane, OutlookMessageRow } from "../components/outlook/OutlookMessageList";
@@ -68,6 +69,7 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
   const [folder, setFolder] = useState(last?.folder ?? "");
   const [thread, setThread] = useState(last?.thread || initialThread);
   const [offset, setOffset] = useState(0);
+  const [previewing, setPreviewing] = useState(false); // an attachment beside the message: the folders and list make room
   const [selected, setSelected] = useState<string | undefined>(last?.selected || undefined);
   // The draft that was open: opened again once the mail shows it is still there.
   const [draftToReopen, setDraftToReopen] = useState(last?.draft ?? "");
@@ -200,7 +202,7 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
     {!scheduled && data?.enabled && <>
       {data.error && <p className="warning" role="alert">{data.error}</p>}
       {data.syncing && <p className="muted" role="status">Syncing Outlook folders…</p>}
-      <section className="panel outlook-workspace" style={{ "--outlook-folders": `${String(foldersWidth)}px`, "--outlook-list": `${String(listWidth)}px` } as CSSProperties}>
+      <section className={`panel outlook-workspace${previewing ? " previewing" : ""}`} style={{ "--outlook-folders": `${String(foldersWidth)}px`, "--outlook-list": `${String(listWidth)}px` } as CSSProperties}>
         {!docked && <>
           <OutlookFolderPane folders={folders} active={activeFolder} onChoose={chooseFolder} />
           <Splitter label="Folder pane width" value={foldersWidth} min={140} max={360} onChange={setFoldersWidth} />
@@ -237,10 +239,11 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
               </div>}
             </div>
             {!docked && <Splitter label="Message list width" value={listWidth} min={260} max={listMax} onChange={(w) => { setListWidth(Math.min(w, listMax)); }} />}
-            {active ? <OutlookReadingPane key={active.id} message={active} folders={folders} profile={profile} linked={linked}
-              canImportCv={canImportCv} userId={userId} onOpenDraft={openDraft}
-              onThread={() => { setThread(active.conversation); setSearch(""); setFolder(""); setOffset(0); }} />
-              : <p className="outlook-empty muted">Select a message to read it.</p>}
+            {active ? <WithPreviewBeside key={active.id} enabled={!docked} onShowing={setPreviewing}>
+              <OutlookReadingPane message={active} folders={folders} profile={profile} linked={linked}
+                canImportCv={canImportCv} userId={userId} onOpenDraft={openDraft}
+                onThread={() => { setThread(active.conversation); setSearch(""); setFolder(""); setOffset(0); }} />
+            </WithPreviewBeside> : <p className="outlook-empty muted">Select a message to read it.</p>}
           </div>
         </div>
       </section>

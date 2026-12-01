@@ -8,6 +8,7 @@ import { isCvFileName } from "../DropZone";
 import { ErrorMessage } from "../ErrorMessage";
 import { FileViewer } from "../FileViewer";
 import { useCan } from "../useCan";
+import { usePreviewBeside } from "./AttachmentPreview";
 import { CreateJobButton, isJdFileName } from "./CreateJobButton";
 import { ImportCvButton } from "./ImportCvButton";
 
@@ -69,6 +70,13 @@ export function OutlookAttachments({ messageId, canImportCv = false, userId, rem
     return file.downloadable && type ? { path: outlookAttachmentFilePath(messageId, file.id), type } : null;
   };
   const view = viewing && viewOf(viewing);
+  // Beside the message where there is room (as Outlook shows it), else in the viewer over the page.
+  const beside = usePreviewBeside();
+  const open = (file: Attachment) => {
+    const seen = viewOf(file);
+    if (beside && seen) beside({ title: file.fileName, ...seen, download: () => { download.mutate(file); } });
+    else setViewing(file);
+  };
   const [showAll, setShowAll] = useState(false);
   const files = attachments.data?.items ?? [];
   const shown = showAll ? files : files.slice(0, FIRST_FILES);
@@ -88,7 +96,7 @@ export function OutlookAttachments({ messageId, canImportCv = false, userId, rem
     {shown.length > 0 && <ul>
       {shown.map((file) => <li key={file.id}>
         <span>{viewOf(file)
-          ? <button type="button" className="link outlook-attachment-open" title="Open to view" onClick={() => { setViewing(file); }}><strong>{file.fileName}</strong></button>
+          ? <button type="button" className="link outlook-attachment-open" title="Open to view" onClick={() => { open(file); }}><strong>{file.fileName}</strong></button>
           : <strong>{file.fileName}</strong>} <small className="muted">{attachmentSize(file.sizeBytes)}</small></span>
         <div className="row outlook-attachment-buttons">
           {file.downloadable ? <>
