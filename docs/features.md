@@ -2895,7 +2895,16 @@ them in one .zip (60 MiB in all; files too large, or that Outlook would not
 give, listed in "Left out.txt"), sent as it is made, each file as Outlook
 sends it; two at once per person, four on the server (`OUTLOOK_DOWNLOADS_BUSY`
 beyond). Clicking a PDF's or picture's name opens it to view, with Download
-beside Close (1.54.0). After Send the mail stays where it was, with a short
+beside Close (1.54.0); **beside the email ✅ (1.87.0)**, as Outlook shows it:
+the file large on the left, the message still on the right (the folders and
+the list make room meanwhile; in the draft window too, which widens to the
+screen); Close or Escape gives the message its width back. Where there is no
+room beside it (the mail dock, a docked draft) it opens over the page.
+**Opening an email ✅ (1.87.0)** takes no wait for the mailbox's sync (which
+holds the mailbox while it fetches from Microsoft, up to 45 seconds; reading
+used to wait behind it); its pictures load four at a time; the message below
+the open one, and one the pointer rests on, load ahead of the click; and a
+message shown is kept five minutes, so going back to it is instant. After Send the mail stays where it was, with a short
 line that it is sending (it waits under Scheduled until Outlook confirms it),
 then "Sent." or why it was not; after Schedule, that it is scheduled;
 scheduled mail is under the clock icon. **Create job** on a job description (PDF, Word or
