@@ -49,11 +49,14 @@ def _frames(frames: Iterator[Any], av: Any) -> Iterator[Any]:
         yield frame
 
 
-def write_wav(path: Path, audio: np.ndarray) -> None:
-    """The sound as a 16-bit WAV file (what whisper.cpp reads)."""
+def wav(audio: np.ndarray) -> bytes:
+    """The sound as a 16-bit WAV file, in memory (what whisper.cpp reads; it
+    is never written to disk)."""
     pcm = (np.clip(audio, -1.0, 1.0) * 32767.0).astype("<i2")
-    with wave.open(str(path), "wb") as f:
+    out = io.BytesIO()
+    with wave.open(out, "wb") as f:
         f.setnchannels(1)
         f.setsampwidth(2)
         f.setframerate(SAMPLE_RATE)
         f.writeframes(pcm.tobytes())
+    return out.getvalue()

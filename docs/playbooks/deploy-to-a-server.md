@@ -106,7 +106,8 @@ Notes:
 - **AI (optional):** see `HP_AI_PROVIDER` in `.env.example`.
 - **Dictation (speech to text):** the AI worker's image carries a Whisper
   speech model, read on this server (no audio leaves it). The default,
-  `HP_AI_DICTATION_MODEL=turbo`, makes the image about 1.6 GB larger and uses
+  `HP_AI_DICTATION_MODEL=turbo`, makes the image about 2.2 GB larger (the
+  model for both speech engines) and uses
   about 2 GB of memory while people dictate (freed after
   `HP_AI_DICTATION_IDLE_MINUTES`, 10, without use): right for 8 GB of memory.
   On a 4 GB server put `HP_AI_DICTATION_MODEL=small` in `deploy/.env` (about
@@ -121,8 +122,9 @@ Notes:
   (`docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml logs ai-worker | grep "recording read"`):
   a `speed` over 1 means it reads slower than people speak, so calls fall
   behind; choose `small`, or a server with more CPUs.
-  The image also carries whisper.cpp (built when the image is, a few minutes
-  more): the same model read at full speed on AMD processors. As it starts,
+  The image also carries whisper.cpp (built once when the image is, a few
+  minutes more, with half the CPUs and at most 4, so the app goes on
+  serving): the same model read at full speed on AMD processors. As it starts,
   the AI worker checks which way reads right and fastest on this server's
   processor (*speech model checked* in its log, with each one's `speed`, and
   *speech model settings chosen*). To try whisper.cpp yourself:

@@ -194,8 +194,6 @@ jobs:
         run: HP_AI_DICTATION_MODEL=tiny uv run python -m hiringplug_ai.dictation.fetch
       # whisper.cpp, dictation's other engine: built by the same script as the
       # AI worker's image, kept between runs until the script changes.
-      - name: OpenBLAS (whisper.cpp)
-        run: sudo apt-get install -y --no-install-recommends libopenblas-dev
       - uses: actions/cache@v4
         with:
           path: ai/.whisper.cpp

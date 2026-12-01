@@ -250,5 +250,65 @@ class EnvValues(unittest.TestCase):
         self.assertIn("sh deploy/env-value.sh HP_DOMAIN deploy/.env", script)
 
 
+
+class WhisperCppBuild(unittest.TestCase):
+    """deploy/whisper-cpp.sh builds whisper.cpp on the server while it serves."""
+
+    SCRIPT = ROOT / "deploy" / "whisper-cpp.sh"
+
+    def run_script(self, target: pathlib.Path) -> subprocess.CompletedProcess:
+        """Runs it with a git that only says it was asked: no network, no build."""
+        bin_dir = target.parent / "fakebin"
+        bin_dir.mkdir(exist_ok=True)
+        git = bin_dir / "git"
+        git.write_text("#!/bin/sh\necho 'would fetch whisper.cpp' >&2\nexit 3\n", encoding="utf-8")
+        git.chmod(0o755)
+        env = {"PATH": f"{bin_dir}:/usr/bin:/bin"}
+        return subprocess.run(
+            ["bash", str(self.SCRIPT), str(target)], env=env, capture_output=True, text=True, check=False
+        )
+
+    def built(self, folder: pathlib.Path, stamp: str) -> pathlib.Path:
+        target = folder / "whisper.cpp"
+        for part in ("bin", "all", "avx2"):
+            (target / part).mkdir(parents=True)
+        cli = target / "bin" / "whisper-cli"
+        cli.write_text("#!/bin/sh\n", encoding="utf-8")
+        cli.chmod(0o755)
+        (target / "VERSION").write_text(stamp + "\n", encoding="utf-8")
+        return target
+
+    def stamp(self) -> str:
+        commit = re.search(r"^COMMIT=(\w+)$", self.SCRIPT.read_text(encoding="utf-8"), re.M)
+        assert commit
+        digest = subprocess.run(
+            ["sha256sum", str(self.SCRIPT)], capture_output=True, text=True, check=True
+        ).stdout.split()[0]
+        return f"{commit.group(1)} {digest}"
+
+    def test_a_whole_build_of_this_script_is_kept(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = self.built(pathlib.Path(tmp), self.stamp())
+            done = self.run_script(target)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn("already in", done.stdout)
+
+    def test_a_missing_part_or_a_changed_script_builds_it_again(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = self.built(pathlib.Path(tmp), self.stamp())
+            (target / "avx2").rmdir()
+            done = self.run_script(target)
+            self.assertEqual(done.returncode, 3, "built again: avx2/ was missing")
+        with tempfile.TemporaryDirectory() as tmp:
+            commit_only = self.stamp().split()[0]
+            done = self.run_script(self.built(pathlib.Path(tmp), commit_only))
+            self.assertEqual(done.returncode, 3, "built again: by another version of this script")
+
+    def test_it_builds_with_half_the_cpus_and_at_most_4(self):
+        script = self.SCRIPT.read_text(encoding="utf-8")
+        self.assertIn('jobs=${WHISPER_CPP_JOBS:-$((half < 4 ? half : 4))}', script)
+        self.assertIn('-j "$jobs"', script)
+        self.assertNotIn("_NPROCESSORS_ONLN)\" >/dev/null", script, "never every CPU of a serving server")
+
 if __name__ == "__main__":
     unittest.main()
