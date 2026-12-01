@@ -169,14 +169,22 @@ def test_the_about_box_has_no_empty_text_box_for_a_click_to_land_in(long: bool) 
     """Two invisible, empty text boxes covered the About Him / Her box: a click
     beside the summary's words put the cursor in one of them (in the Word
     editor), and what was typed went there, in the middle of the picture."""
-    bullets = [f"Point {n} about the candidate's cloud work, written out at some length." for n in range(14 if long else 2)]
+    bullets = [
+        f"Point {n} about the candidate's cloud work, written out at some length."
+        for n in range(14 if long else 2)
+    ]
     result = laid_out(edited(summary_bullets=bullets))
     assert result.docxBase64 is not None
     drawing, vml = _about_box(word_text(result.docxBase64))
     boxes = re.findall(r"<wps:wsp>.*?</wps:wsp>", drawing, re.S)
-    assert [_shown(b) for b in boxes if "<wps:txbx>" in b and not _shown(b)] == [], "every text box holds text"
+    assert [_shown(b) for b in boxes if "<wps:txbx>" in b and not _shown(b)] == [], (
+        "every text box holds text"
+    )
     shown = [_shown(b) for b in boxes]
-    assert any("ABOUT HIM / HER" in s for s in shown) and any("Point 1 about" in s for s in shown), "title and summary kept"
+    assert any("ABOUT HIM / HER" in s for s in shown), "its title kept"
+    assert any("Point 1 about" in s for s in shown), "its summary kept"
     assert "<pic:pic" in drawing, "its picture kept"
     old = re.findall(r"<v:(?:shape|rect)\s.*?</v:(?:shape|rect)>", vml, re.S)
-    assert [o[:60] for o in old if "<v:textbox" in o and not _shown(o)] == [], "nor in Word's older copy of it"
+    assert [o[:60] for o in old if "<v:textbox" in o and not _shown(o)] == [], (
+        "nor in Word's older copy of it"
+    )
