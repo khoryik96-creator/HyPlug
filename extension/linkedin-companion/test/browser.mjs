@@ -1,5 +1,6 @@
 // A fake browser for the companion's service worker (worker.js and the
-// scripts it loads): its tabs, scripting, storage, downloads and network.
+// scripts it loads): its tabs, scripting, storage, downloads, network,
+// keyboard shortcuts, tab and screen capture, and the HyPlug pages' answers.
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
@@ -9,8 +10,12 @@ export const profile = 'https://www.linkedin.com/in/ana-lim-example';
 export const company = 'https://www.linkedin.com/company/maju-logistik/';
 export const op = 'clc_01jbz6w0m0k8q9x2r3s4t5v6w7';
 
-export function browser({page = () => ({joined: '2019-04', left: '2025-08', current: false}), origins = [app], grouping = true, fast = false, fetch = undefined, downloads = true} = {}) {
-  const listeners = {message: [], activated: [], removed: [], updated: [], download: []};
+/** A copy made in this realm: what the worker returns is made in the sandbox's. */
+export const plain = value => (value === undefined ? value : JSON.parse(JSON.stringify(value)));
+
+export function browser({page = () => ({joined: '2019-04', left: '2025-08', current: false}), origins = [app], grouping = true, fast = false, fetch = undefined, downloads = true,
+  hyplug = () => undefined, screen = {streamId: 'screen-stream', audio: true}} = {}) {
+  const listeners = {message: [], activated: [], removed: [], updated: [], download: [], command: []};
   const tabs = new Map([[1, {id: 1, url: app + '/#/companies/comp_1', status: 'complete', active: true, windowId: 7, groupId: -1}]]);
   const groups = new Map();
   let nextGroup = 100;
@@ -62,6 +67,43 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
       erase: async ({id}) => { done.erased.push(id); return [id]; },
     };
   }
+  // Shortcuts, capture and the toolbar icon. hyplug(tabId, ask) is the HyPlug
+  // page's answer through bridge.js (undefined: no bridge in that tab).
+  const calls = {asked: [], captured: [], chosen: [], focused: []};
+  const icon = {text: '', title: '', color: ''};
+  chrome.action = {
+    setBadgeText: async ({text}) => { icon.text = text; },
+    setBadgeBackgroundColor: async ({color}) => { icon.color = color; },
+    setTitle: async ({title}) => { icon.title = title; },
+  };
+  chrome.commands = {
+    onCommand: {addListener: f => listeners.command.push(f)},
+    getAll: async () => [{name: '_execute_action', shortcut: ''}, {name: 'record-call-tab', shortcut: 'Ctrl+Shift+8'}, {name: 'record-call-screen', shortcut: 'Ctrl+Shift+9'}],
+  };
+  chrome.tabs.query = async ({url}) => [...tabs.values()].filter(t => url.some(u => t.url.startsWith(u.replace(/\*$/, '')))).map(t => ({...t}));
+  chrome.tabs.sendMessage = async (id, message, options) => {
+    calls.asked.push({tabId: id, frameId: options?.frameId, ...message.ask});
+    const answer = hyplug(id, message.ask);
+    if (answer === undefined) throw Error('Could not establish connection. Receiving end does not exist.');
+    return answer;
+  };
+  chrome.tabs.update = async (id, props) => { Object.assign(tabs.get(id), props); calls.focused.push({tabId: id}); return {...tabs.get(id)}; };
+  chrome.windows = {update: async id => { calls.focused.push({windowId: id}); }};
+  // Chrome lets the companion hear only a tab it was invoked on (the shortcut pressed there).
+  chrome.tabCapture = {
+    getMediaStreamId: async ({targetTabId, consumerTabId}) => {
+      calls.captured.push({targetTabId, consumerTabId});
+      if (!tabs.get(targetTabId)?.invoked) throw Error('Extension has not been invoked for the current page (see activeTab permission).');
+      return 'tab-stream';
+    },
+  };
+  chrome.desktopCapture = {
+    chooseDesktopMedia: (sources, tab, done) => {
+      calls.chosen.push({sources: [...sources], tabId: tab.id});
+      setTimeout(() => done(screen.streamId, {canRequestAudioTrack: screen.audio}), 0);
+      return 1;
+    },
+  };
   const context = vm.createContext({chrome, setTimeout: fast ? f => setTimeout(f, 0) : setTimeout, URL, globalThis: {}, btoa, atob, fetch});
   context.globalThis = context;
   // Like a classic service worker's importScripts: the other scripts share its globals.
@@ -74,6 +116,11 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
   // The browser starting a download (LinkedIn handing over a file) or a tab going to an address.
   const download = item => { listeners.download.forEach(f => f(item)); };
   const navigate = (id, url) => { const t = tabs.get(id); t.url = url; listeners.updated.forEach(f => f(id, {url}, {...t})); };
-  return {send, tabs, groups, look, context, done, download, navigate};
+  // A shortcut pressed with tab in front (invoking the companion on it, as Chrome does).
+  const press = (command, tab) => {
+    if (tab) tabs.get(tab.id).invoked = true;
+    return context.hiringplugCompanion.callShortcut(command, tab && {...tabs.get(tab.id)}).then(plain);
+  };
+  return {send, tabs, groups, look, context, done, download, navigate, press, calls, icon, listeners};
 }
 

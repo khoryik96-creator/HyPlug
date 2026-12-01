@@ -120,7 +120,7 @@ describe("importing a profile from its LinkedIn link", () => {
     companionIs(null, false);
     renderWithClient(<CvImports />);
     paste(link);
-    expect(screen.getByRole("link", { name: "set it up" }).getAttribute("href")).toBe("#/settings/companion");
+    expect(screen.getByRole("link", { name: "set it up" }).getAttribute("href")).toBe("#/companion");
     expect(screen.getByRole<HTMLButtonElement>("button", { name: /Get PDF/ }).disabled).toBe(true);
     cleanup();
     companionIs("1.7.2");

@@ -1941,6 +1941,22 @@ sourcers, hiring managers): speak instead of typing.
   shares it): it says to open the call in the browser, in Chrome or Edge. At
   most an hour (or 95,000 characters). Phones cannot share another app's
   sound: the panel is not shown there.
+- **A WhatsApp call recorded with a shortcut** (1.81.0, LinkedIn companion 1.9.0):
+  with a candidate's notes or call open in HyPlug, **Ctrl+Shift+8** pressed on
+  the call's tab (WhatsApp Web, or any call in a tab) starts recording at once,
+  with no share window: the companion hands HyPlug that tab's sound (Chrome
+  lets it hear only the tab the shortcut was pressed on), which is played back
+  to the recruiter (a tab heard this way goes quiet otherwise) and mixed with
+  the microphone, as **● Record call** does. **Ctrl+Shift+9**, pressed anywhere,
+  even with the WhatsApp app in front, brings HyPlug's tab forward with Chrome's
+  share window for the screen and its sound (Chrome always asks: pick the
+  screen, tick *Share system audio*, Share). **The same key again ends the
+  call** (as **End** does); the companion's icon says **REC** while it records,
+  and **!** with the reason when it cannot (no call open in HyPlug, HyPlug's tab
+  never clicked so Chrome keeps its sound off, the microphone not yet allowed).
+  The call goes to the call screen in front that offers Record call, the one
+  opened last (a note is set to kind *Call*); the ⓘ beside **● Record call**
+  shows the keys as set in this browser (`chrome://extensions/shortcuts`).
 - **Words while you speak** (1.71.0): the 🎤 and **● Record call** send what
   is said to the company's own server in short pieces, ended at a pause once
   8 seconds long (at 15 seconds whatever is said), so the words come into the

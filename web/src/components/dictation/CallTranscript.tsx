@@ -211,7 +211,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
     setCallFailed(false);
     callEnded.current = seconds;
     sortWhenFree("call", true, true);
-  });
+  }, { offered: Boolean(onCall) && !call && canRecordCall() }); // the companion's shortcut records here too
   const recording = rec.state === "recording" || rec.state === "finishing";
   const sortingFor = useElapsed(sorting);
   const offerRecording = onCall && !call && !recording && canRecordCall();

@@ -3,11 +3,14 @@
 // microphone, sent to HyPlug's server in short pieces cut at pauses (read by
 // the speech model there, then deleted; see pieces.ts) and written in, in
 // order, as each piece is read: the words follow the call a few seconds
-// behind, and after End only the last piece is left to read.
+// behind, and after End only the last piece is left to read. The call's
+// sound can also come from the LinkedIn companion's shortcuts (a call's tab
+// with no share window, or the screen's): see callShortcuts.ts.
 import { useEffect, useRef, useState } from "react";
 
 import { guardLeaving } from "../../leaveGuard";
-import { useHoldPage, usePageKept } from "../keptPages";
+import { useHoldPage, usePageHidden, usePageKept } from "../keptPages";
+import { CLICK_FIRST, type CallSource, registerRecorder, tellCallEnded } from "./callShortcuts";
 import { MIC_BLOCKED, micProblem, whenMicAllowed } from "./micProblem";
 import { loudness, PIECE_MAX_MS, type Recording, recordPieces } from "./pieces";
 import { readText, recorderType, savedLanguage, uploadPiece } from "./useDictation";
@@ -32,6 +35,16 @@ export const NO_CALL_SOUND = "No call sound was shared. Start again and tick “
   + "open the call in the browser instead (Teams, Zoom or Google Meet on the web). Firefox cannot share a call’s sound: "
   + "use Chrome or Edge.";
 
+export const NO_SCREEN_SOUND = "No call sound was shared. Press the shortcut again and tick “Share system audio” in Chrome’s share window.";
+
+/** Chrome's way to take the sound the companion handed over: a tab's, or the screen's (asked with its picture, never recorded). */
+export function captureConstraints({ kind, streamId }: CallSource): MediaStreamConstraints {
+  const from = { chromeMediaSource: kind === "tab" ? "tab" : "desktop", chromeMediaSourceId: streamId };
+  return (kind === "tab"
+    ? { audio: { mandatory: from } }
+    : { audio: { mandatory: from }, video: { mandatory: { ...from, maxFrameRate: 1 } } }) as unknown as MediaStreamConstraints;
+}
+
 /** Whether this browser can record a call: share another tab's or the screen's sound, and record it. */
 export function canRecordCall(): boolean {
   return typeof window !== "undefined" && typeof window.MediaRecorder === "function" && typeof window.AudioContext === "function"
@@ -53,9 +66,11 @@ const stopAll = (...streams: (MediaStream | null)[]) => {
 /**
  * onText gets each minute's words, in the call's order (true back: the call
  * is as long as it may be, end it); onDone the call's length in seconds once
- * the last minute is written in.
+ * the last minute is written in. shortcut: whether the companion's shortcut
+ * may record here now (where Record call is offered), and what to do first.
  */
-export function useCallRecording(onText: (text: string) => boolean | undefined, onDone: (seconds: number) => void) {
+export function useCallRecording(onText: (text: string) => boolean | undefined, onDone: (seconds: number) => void,
+  shortcut?: { offered: boolean; before?: () => void }) {
   const [state, setState] = useState<CallRecordingState>("idle");
   const [error, setError] = useState<string | null>(null);
   const [seconds, setSeconds] = useState(0);
@@ -65,6 +80,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
   useEffect(() => { handlers.current = { onText, onDone }; }, [onText, onDone]);
   const live = useRef<{
     display: MediaStream; mic: MediaStream; audio: AudioContext; mixed: MediaStream; recording: Recording; started: number;
+    shortcut: boolean; // started by the companion's shortcut: it is told when the call ends
   } | null>(null);
   const parts = useRef<Parts>(fresh());
   const lateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -119,6 +135,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     l.recording.stop(); // the last piece is sent
     stopAll(l.display, l.mic, l.mixed);
     void l.audio.close();
+    if (l.shortcut) tellCallEnded();
     flush(); // done now if every part is in already
   };
 
@@ -152,8 +169,10 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     flush();
   };
 
-  const start = async () => {
-    if (state !== "idle") return;
+  // Record call (source null: the share window, within the click), or the
+  // sound a shortcut handed over. The reason it did not start, or null.
+  const begin = async (source: CallSource | null): Promise<string | null> => {
+    if (state !== "idle") return "A call is being recorded already.";
     setError(null);
     setLost(0);
     setSeconds(0);
@@ -165,9 +184,10 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     try {
       audio = new AudioContext();
     } catch {
+      const why = "Sound cannot be recorded on this computer (no sound device was found): type the call’s notes instead.";
       setState("idle");
-      setError("Sound cannot be recorded on this computer (no sound device was found): type the call’s notes instead.");
-      return;
+      setError(why);
+      return why;
     }
     void audio.resume();
     const fail = (why: string, ...streams: MediaStream[]) => {
@@ -175,9 +195,20 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
       void audio.close();
       setState("idle");
       setError(why);
+      return why;
     };
     let display: MediaStream;
-    try {
+    if (source) {
+      // Without a click on this page first, Chrome keeps its sound off: the call would be recorded silent.
+      await Promise.race([audio.resume(), new Promise((r) => setTimeout(r, 1000))]);
+      if (audio.state !== "running") return fail(CLICK_FIRST);
+      if (!source.audio) return fail(NO_SCREEN_SOUND);
+      try {
+        display = await navigator.mediaDevices.getUserMedia(captureConstraints(source));
+      } catch {
+        return fail("The call’s sound could not be taken: press the shortcut again.");
+      }
+    } else try {
       const share: DisplayMediaStreamOptions & { systemAudio: string; selfBrowserSurface: string } = {
         video: { frameRate: { ideal: 1, max: 5 } }, // needed to share; never recorded
         audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
@@ -186,24 +217,22 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
       };
       display = await navigator.mediaDevices.getDisplayMedia(share);
     } catch {
-      fail("Nothing was shared: start again and pick the call (its tab, or the entire screen).");
-      return;
+      return fail("Nothing was shared: start again and pick the call (its tab, or the entire screen).");
     }
-    if (display.getAudioTracks().length === 0) {
-      fail(NO_CALL_SOUND, display);
-      return;
-    }
+    if (display.getAudioTracks().length === 0) return fail(source ? NO_SCREEN_SOUND : NO_CALL_SOUND, display);
     let mic: MediaStream;
     try {
       mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     } catch (e) {
-      fail(micProblem(e), display);
-      return;
+      return fail(micProblem(e), display);
     }
-    if (gone.current) { stopAll(display, mic); void audio.close(); return; }
-    // Both sides into one sound, never played back (no echo on the call).
+    if (gone.current) { stopAll(display, mic); void audio.close(); return "Closed."; }
+    // Both sides into one sound; the microphone never played back (no echo on the call).
     const out = audio.createMediaStreamDestination();
-    audio.createMediaStreamSource(new MediaStream(display.getAudioTracks())).connect(out);
+    const call = audio.createMediaStreamSource(new MediaStream(display.getAudioTracks()));
+    call.connect(out);
+    // A tab the companion hears goes silent for the recruiter: its sound is played here instead.
+    if (source?.kind === "tab") call.connect(audio.destination);
     audio.createMediaStreamSource(mic).connect(out);
     void audio.resume();
     // "Stop sharing" in the browser's bar ends the recording, as End does.
@@ -223,9 +252,23 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
       },
       onEnded: () => { if (live.current?.recording === recording) end(); }, // the mixed sound ended: as End
     });
-    live.current = { display, mic, audio, mixed: out.stream, recording, started: Date.now() };
+    live.current = { display, mic, audio, mixed: out.stream, recording, started: Date.now(), shortcut: source !== null };
     setState("recording");
+    return null;
   };
+  const start = async () => { await begin(null); };
+
+  // The companion's shortcuts record into this call screen while it is in front and offers Record call.
+  const hidden = usePageHidden();
+  const now = useRef({ hidden, shortcut, state, begin, end });
+  useEffect(() => { now.current = { hidden, shortcut, state, begin, end }; });
+  useEffect(() => registerRecorder({
+    visible: () => !now.current.hidden,
+    offered: () => now.current.shortcut?.offered === true,
+    state: () => now.current.state,
+    start: (source) => { now.current.shortcut?.before?.(); return now.current.begin(source); },
+    end: () => { now.current.end(); },
+  }), []);
 
   useEffect(() => {
     if (state !== "recording") return undefined;
@@ -265,6 +308,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
       l.recording.stop();
       stopAll(l.display, l.mic, l.mixed);
       void l.audio.close();
+      if (l.shortcut) tellCallEnded();
     };
   }, []);
   useEffect(() => () => { if (lateTimer.current) clearTimeout(lateTimer.current); }, []);

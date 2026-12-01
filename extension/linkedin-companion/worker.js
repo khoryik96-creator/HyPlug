@@ -23,6 +23,10 @@
  * - No AI, no LinkedIn messages, nothing sent anywhere but back to the page.
  *   A profile's PDF is taken before it reaches the Downloads folder and goes
  *   only to the HyPlug page that asked for it.
+ * - Two keyboard shortcuts start or end recording a call in HyPlug: the call's
+ *   tab (WhatsApp Web) or the screen's sound (the WhatsApp app); see
+ *   callshortcuts.js. The HyPlug page records; the companion only hands it
+ *   the sound the recruiter chose.
  */
 const ORIGINS_KEY = 'hiringplugOrigins';
 const TABS_KEY = 'hiringplugTabs';
@@ -365,6 +369,8 @@ async function handle(message, sender) {
     await chrome.tabs.create({url: chrome.runtime.getURL('update.html'), windowId: sender.tab.windowId, index: sender.tab.index + 1});
     return true;
   }
+  if (action === 'callEnded') { callEnded(); return true; } // the call recorded by a shortcut was ended in HyPlug
+  if (action === 'callShortcuts') return await callShortcutKeys();
   if (action === 'cancel') {
     if (current && current.operation === args.operation_id) current.cancelled = true;
     return true;
@@ -391,7 +397,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   return true;
 });
 
-// A profile's PDF, for a new candidate (profilePdf).
-importScripts('profilepdf.js');
+// A profile's PDF, for a new candidate (profilePdf); a call recorded with a shortcut.
+importScripts('profilepdf.js', 'callshortcuts.js');
 
-globalThis.hiringplugCompanion = {handle, owned, viewed}; // for tests
+globalThis.hiringplugCompanion = {handle, owned, viewed, callShortcut}; // for tests

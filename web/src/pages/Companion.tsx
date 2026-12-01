@@ -37,7 +37,7 @@ export function Companion({ latest = COMPANION_LATEST }: { latest?: string }) {
       <p className="muted">
         A small add-on for Chrome or Edge. It reads LinkedIn in your own browser, with your own LinkedIn sign-in, to check
         whether contacts still work at a company, to fill a new company in from its LinkedIn page and to save a profile as
-        LinkedIn&apos;s PDF for import. HyPlug&apos;s server
+        LinkedIn&apos;s PDF for import. It also gives Record call two shortcuts for WhatsApp calls. HyPlug&apos;s server
         never reads LinkedIn, and the companion sends no messages.
       </p>
       <section className="panel companion-card" aria-label="Download">
@@ -57,9 +57,15 @@ export function Companion({ latest = COMPANION_LATEST }: { latest?: string }) {
           <li>Turn on <strong>Developer mode</strong> (top right in Chrome, left side in Edge), then click <strong>Load unpacked</strong> and choose the unzipped folder.</li>
           <li>Click the puzzle-piece icon beside the address bar and <strong>pin</strong> HiringPlug LinkedIn Companion (its name in the browser&apos;s list, for now; later versions say HyPlug LinkedIn Companion), so its icon stays in view.</li>
           <li>Sign in to LinkedIn in this browser. Then come back to this HyPlug tab, click the companion&apos;s icon and <strong>Connect this HyPlug</strong> (<strong>Connect this HiringPlug</strong> on an older companion); allow it when the browser asks. The status above turns to “Connected”.</li>
-          <li>To <strong>update</strong> it later: <strong>Update the companion</strong> here (it shows when a newer version is ready), or <em>Check for an update</em> under the companion&apos;s icon. The first time, choose the companion&apos;s folder and allow editing it; after that it is one click, and it restarts by itself. (A companion older than {SELF_UPDATING}: download it again, replace the folder&apos;s contents and click ↻ on its card in the extensions page, this last time. The same when an update asks for more access, as 1.8.0 does to save LinkedIn&apos;s PDF: the browser then shows what it asks for.)</li>
+          <li>To <strong>update</strong> it later: <strong>Update the companion</strong> here (it shows when a newer version is ready), or <em>Check for an update</em> under the companion&apos;s icon. The first time, choose the companion&apos;s folder and allow editing it; after that it is one click, and it restarts by itself. (A companion older than {SELF_UPDATING}: download it again, replace the folder&apos;s contents and click ↻ on its card in the extensions page, this last time. The same when an update asks for more access, as 1.8.0 does to save LinkedIn&apos;s PDF and 1.9.0 to hear a call: the browser then shows what it asks for.)</li>
         </ol>
         <p className="muted small">Once connected: on a company&apos;s contacts, <em>Check employment on LinkedIn</em>; adding a company with its LinkedIn page, <em>Fill in from LinkedIn</em>; in Import, paste a profile&apos;s link and <em>Get PDF</em>.</p>
+        <p className="muted small">
+          Recording a call (from 1.9.0), with a candidate&apos;s notes or call open in HyPlug: <kbd>Ctrl+Shift+8</kbd> on the
+          WhatsApp Web tab records it at once; <kbd>Ctrl+Shift+9</kbd>, even with the WhatsApp app in front, opens the share
+          window here (pick the screen, tick <em>Share system audio</em>, Share). Press it again to end the call. To change the
+          keys, open <code>chrome://extensions/shortcuts</code> (in Edge, <code>edge://extensions/shortcuts</code>).
+        </p>
       </section>
     </main>
   );
