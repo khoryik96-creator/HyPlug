@@ -8,7 +8,9 @@ rename statuses, infer employers or run AI enrichment during migration.
 
 ## Implemented: external source extraction
 
-`tools/jobadder-migrator` is an independent Go module with an embedded local
+The extraction tool lives in its own repository,
+[khoryik96-creator/MigratorX](https://github.com/khoryik96-creator/MigratorX)
+(source in `source/`, the Windows build at its root). It is a Go module with an embedded local
 browser interface, Windows x64 build and encrypted SQLite/object workspace.
 It needs no Docker, Python or HyPlug database. Discovery remains available;
 full extraction adds durable list/detail/file tasks, original byte preservation,
@@ -24,7 +26,7 @@ All observed representations are retained; no person/company deduplication,
 salary rewriting, CV parsing, enrichment or source writes occur.
 
 `Pilot.bat` runs a bounded pilot in its own `pilot-v2` workspace: up to 20
-candidates chosen by JobAdder ID, with their CVs, notes and note attachments,
+candidates chosen by JobAdder ID or candidate page link, with their CVs, notes and note attachments,
 exported as a manifest plus object parts for a first staging import. The
 workspace passphrase must be 8–1024 characters (scrypt-derived AES-GCM key).
 
@@ -52,12 +54,12 @@ connection controls, without provider descriptions, codes or credentials.
 
 OAuth refresh rotation, persistent provider cooldowns, source binding, private
 loopback sessions, exclusive workspace locks, pause/resume, synthetic demo and
-Linux/Windows CI are retained. Encrypted objects use independently authenticated
+Linux/Windows CI (in MigratorX) are retained. Encrypted objects use independently authenticated
 1 MiB frames with a final size/hash commitment, detecting tampering/truncation.
 Operational IDs/statuses/paths remain plaintext SQLite metadata; sensitive
 record bodies, credentials and original filename/header metadata are encrypted.
 
-See [operating instructions](../tools/jobadder-migrator/README.md) and the
+See [operating instructions](https://github.com/khoryik96-creator/MigratorX#readme) and the
 [full-account scope and source limits](jobadder-extraction-scope.md).
 The bundled `extraction_routes.json` is a snapshot of the
 [public v2 specification](https://api.jobadder.com/v2/openapi.json), not evidence
