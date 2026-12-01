@@ -110,6 +110,7 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
       if (disabled) {
         setSelected(undefined);
         client.removeQueries({ queryKey: ["outlook", "body"] });
+        void localMail.forget(); // nor kept in this browser
       }
       await client.invalidateQueries({ queryKey: ["outlook"] });
     },
@@ -117,7 +118,8 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
   const data = result.data;
   // The Outlook icon clicked (this page opened by it, or already open): new mail is asked for.
   // A candidate's mail (profile) or a page kept hidden leaves it to the mailbox on screen.
-  const refresh = useInboxRefreshAsked(usePageHidden() || !!profile);
+  const keptBehind = usePageHidden(); // kept behind another page of HyPlug: nothing is loaded ahead
+  const refresh = useInboxRefreshAsked(keptBehind || !!profile);
   useEffect(() => {
     if (!refresh.wanted || !data) return;
     // Sync off or Outlook disconnected: the click does not turn it on, nor show an error.
@@ -139,10 +141,11 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
   const belowId = below && !below.isDraft ? below.id : undefined;
   useEffect(() => { if (belowId) client.query(outlookBodyQuery(belowId)).catch(() => undefined); }, [client, belowId]);
   // The newest of the list saved to this browser's copy meanwhile, one at a
-  // time and only while the page is seen, so they open at once (localMail).
+  // time and only while the page is seen (the tab, and in HyPlug), so they
+  // open at once (localMail).
   const newest = (data?.items ?? []).filter((m) => !m.isDraft).slice(0, SAVED_AHEAD).map((m) => m.id).join(",");
   useEffect(() => {
-    if (!localMail.available || !newest) return;
+    if (!localMail.available || !newest || keptBehind) return;
     let stopped = false;
     const start = window.setTimeout(() => {
       void (async () => {
@@ -153,7 +156,7 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
       })();
     }, 2000);
     return () => { stopped = true; window.clearTimeout(start); };
-  }, [client, newest]);
+  }, [client, newest, keptBehind]);
   const resting = useRef<number | undefined>(undefined);
   const aboutToOpen = (item: Schemas["OutlookMessage"]) => {
     window.clearTimeout(resting.current);

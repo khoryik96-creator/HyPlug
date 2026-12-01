@@ -153,6 +153,12 @@ func (s *Service) saveOfficeFile(ctx context.Context, tx pgx.Tx, c officeClaims,
 	if err != nil {
 		return nil, err
 	}
+	// A CV Studio run of the replaced CV no longer says what the CV does.
+	// Unlinked before the document is replaced: every save and a rename lock
+	// the page editor's copy before the document (edit.go, rename.go).
+	if err := q.UnlinkStudioCv(ctx, &c.Document); err != nil {
+		return nil, err
+	}
 	docID, undo, err := s.deps.Documents.ReplaceFormatted(ctx, tx, c.Tenant, editor, f.CandidateID, c.Document, f.FileName, data)
 	if err != nil {
 		return undo, err
@@ -163,10 +169,6 @@ func (s *Service) saveOfficeFile(ctx context.Context, tx pgx.Tx, c officeClaims,
 		return undo, err
 	}
 	if err := q.OfficeEditSaved(ctx, store.OfficeEditSavedParams{DocumentID: c.Document, SavedDocumentID: &docID, DocKey: &c.Key}); err != nil {
-		return undo, err
-	}
-	// A CV Studio run of the replaced CV no longer says what the CV does.
-	if err := q.UnlinkStudioCv(ctx, &c.Document); err != nil {
 		return undo, err
 	}
 	logx.From(ctx).Info("cv edited in the office editor", "document_id", docID, "replaced", c.Document)

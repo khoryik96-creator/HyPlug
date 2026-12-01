@@ -3,6 +3,7 @@ package emails
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"net/http"
 	"net/url"
 	"path"
@@ -75,7 +76,9 @@ func (s *Service) outlookBody(ctx context.Context, p authz.Principal, id string)
 	body := remote.Body.Content
 	if strings.EqualFold(remote.Body.ContentType, "html") {
 		if len(body) <= readingHTMLLimit {
-			shown, blocked := readableHTML(body, s.inlineImages(ctx, token, path, contentIDs(body)))
+			pictures, missing := s.inlineImages(ctx, token, path, contentIDs(body))
+			out.MissingPictures = missing
+			shown, blocked := readableHTML(body, pictures)
 			if shown != "" {
 				out.Html = apiconv.OrNull(&shown)
 				out.BlockedImages = blocked
@@ -105,22 +108,24 @@ func person(r outlookRecipient) api.OutlookPerson {
 }
 
 // inlineImagesAtOnce is how many pictures sent with a message are fetched
-// from Outlook at the same time (a signature's logo, banner and icons).
-const inlineImagesAtOnce = 4
+// from Outlook at the same time: two, as Microsoft lets a mailbox answer only
+// four requests at once and the sync and the page's loading ahead use it too.
+const inlineImagesAtOnce = 2
 
 // inlineImages are the pictures sent with a message that its HTML shows
-// (content id -> data: URI), within limits; one that cannot be had is left
-// out (the message shows its alt text). Those marked inline are fetched
-// several at once; then, for any still missing, pictures some mail apps send
-// unmarked (or as a plain file type), one by one until all are found.
-func (s *Service) inlineImages(ctx context.Context, token, path string, wanted map[string]bool) map[string]string {
+// (content id -> data: URI), within limits, and how many Outlook did not give
+// this time (busy, a timeout). One that cannot be had is left out (the message
+// shows its alt text). Those marked inline are fetched two at a time until all
+// are found; then, for any still missing, pictures some mail apps send
+// unmarked (or as a plain file type), one by one.
+func (s *Service) inlineImages(ctx context.Context, token, path string, wanted map[string]bool) (map[string]string, int) {
 	out := map[string]string{}
 	if len(wanted) == 0 {
-		return out
+		return out, 0
 	}
 	var page outlookPage[outlookAttachment]
 	if s.outlookRequest(ctx, token, http.MethodGet, path+"/attachments?$select=id,name,size,isInline,contentType&$top=50", nil, &page) != nil || page.Value == nil {
-		return out
+		return out, len(wanted)
 	}
 	var marked, unmarked []outlookAttachment
 	for _, a := range *page.Value {
@@ -133,63 +138,81 @@ func (s *Service) inlineImages(ctx context.Context, token, path string, wanted m
 			unmarked = append(unmarked, a)
 		}
 	}
-	marked = marked[:min(len(marked), inlineImagesAtMost)]
 	var mu sync.Mutex
-	total := 0
-	keep := func(id, uri string, size int) {
+	total, failed := 0, 0
+	keep := func(p inlinePicture) {
 		mu.Lock()
 		defer mu.Unlock()
-		if out[id] == "" && total+size <= inlineImagesLimit {
-			total += size
-			out[id] = uri
+		switch {
+		case p.failed:
+			failed++
+		case p.uri != "" && out[p.id] == "" && total+p.size <= inlineImagesLimit:
+			total += p.size
+			out[p.id] = p.uri
 		}
 	}
-	var wg sync.WaitGroup
-	slots := make(chan struct{}, inlineImagesAtOnce)
-	for _, a := range marked {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			slots <- struct{}{}
-			defer func() { <-slots }()
-			if id, uri, size := s.inlineImage(ctx, token, path, a.ID, wanted); uri != "" {
-				keep(id, uri, size)
-			}
-		}()
+	found := func() bool { mu.Lock(); defer mu.Unlock(); return len(out) >= len(wanted) }
+	tried := 0
+	for start := 0; start < len(marked) && tried < inlineImagesAtMost && !found(); start += inlineImagesAtOnce {
+		batch := marked[start:min(start+inlineImagesAtOnce, len(marked))]
+		var wg sync.WaitGroup
+		for _, a := range batch {
+			tried++
+			wg.Add(1)
+			go func() { defer wg.Done(); keep(s.inlineImage(ctx, token, path, a.ID, wanted)) }()
+		}
+		wg.Wait()
 	}
-	wg.Wait()
-	for i, a := range unmarked {
-		if len(out) >= len(wanted) || len(marked)+i >= inlineImagesAtMost {
+	for _, a := range unmarked {
+		if found() || tried >= inlineImagesAtMost {
 			break
 		}
-		if id, uri, size := s.inlineImage(ctx, token, path, a.ID, wanted); uri != "" {
-			keep(id, uri, size)
-		}
+		tried++
+		keep(s.inlineImage(ctx, token, path, a.ID, wanted))
 	}
-	return out
+	return out, failed
 }
 
-// inlineImage is one picture sent with a message, if its HTML shows it: its
-// content id, as a data: URI, and its size; "" for anything else.
-func (s *Service) inlineImage(ctx context.Context, token, path, attachmentID string, wanted map[string]bool) (string, string, int) {
+// inlinePicture is one picture fetched for a message: its content id and data:
+// URI when its HTML shows it, or that Outlook did not give it.
+type inlinePicture struct {
+	id, uri string
+	size    int
+	failed  bool
+}
+
+// inlineImage is one picture sent with a message, if its HTML shows it. A
+// "too busy" answer is tried once more after the wait Outlook asks (at most 2 s).
+func (s *Service) inlineImage(ctx context.Context, token, path, attachmentID string, wanted map[string]bool) inlinePicture {
 	var file struct {
 		ContentID, ContentType, ContentBytes string
 	}
-	if s.outlookRequest(ctx, token, http.MethodGet, path+"/attachments/"+url.PathEscape(attachmentID), nil, &file) != nil {
-		return "", "", 0
+	err := s.outlookRequest(ctx, token, http.MethodGet, path+"/attachments/"+url.PathEscape(attachmentID), nil, &file)
+	var graph *outlookGraphError
+	if errors.As(err, &graph) && graph.status == http.StatusTooManyRequests {
+		wait := min(max(time.Until(graph.retry), 200*time.Millisecond), 2*time.Second)
+		select {
+		case <-ctx.Done():
+			return inlinePicture{failed: true}
+		case <-time.After(wait):
+		}
+		err = s.outlookRequest(ctx, token, http.MethodGet, path+"/attachments/"+url.PathEscape(attachmentID), nil, &file)
+	}
+	if err != nil {
+		return inlinePicture{failed: true}
 	}
 	id := contentID(file.ContentID)
 	if !wanted[id] {
-		return "", "", 0
+		return inlinePicture{}
 	}
 	data, err := base64.StdEncoding.DecodeString(file.ContentBytes)
 	if err != nil || len(data) > inlineImageLimit {
-		return "", "", 0
+		return inlinePicture{}
 	}
 	// The type the bytes are, whatever the file says it is.
 	kind := strings.SplitN(http.DetectContentType(data), ";", 2)[0]
 	if !imageTypes[kind] {
-		return "", "", 0
+		return inlinePicture{}
 	}
-	return id, "data:" + kind + ";base64," + base64.StdEncoding.EncodeToString(data), len(data)
+	return inlinePicture{id: id, uri: "data:" + kind + ";base64," + base64.StdEncoding.EncodeToString(data), size: len(data)}
 }

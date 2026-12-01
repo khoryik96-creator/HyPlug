@@ -18,7 +18,7 @@ import { OutlookAddressInput } from "./OutlookAddressInput";
 import { OutlookCandidateDetails } from "./OutlookCandidateDetails";
 import { type ComposeContext, OutlookComposeTools, useComposeData } from "./OutlookComposeTools";
 import { OutlookDialog, useOutlookDock } from "./OutlookDialog";
-import { maxDraftFileSize, OutlookDraftFiles } from "./OutlookDraftFiles";
+import { maxDraftFileSize, OutlookDraftFiles, useCvViews } from "./OutlookDraftFiles";
 import { hasSignature, withSignature } from "./outlookSignature";
 import { useFileDrop } from "./useFileDrop";
 import { outlookAddresses } from "./outlookAddresses";
@@ -84,7 +84,7 @@ const formOf = (draft?: Draft) => draft ? {
   to: draft.to.join(", "), cc: draft.cc.join(", "), bcc: draft.bcc.join(", "), subject: draft.subject, html: markupOf(draft),
 } : emptyDraft;
 type Operation = "save" | "send" | "schedule" | "discard";
-type DraftAction = Operation | "reload" | { file: File | (() => Promise<File>) } | { remove: string };
+type DraftAction = Operation | "reload" | { file: File | (() => Promise<File>); onAttached?: (name: string) => void } | { remove: string };
 
 function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permissions, about, dock }: {
   /** The button that docks the window on the right. */
@@ -101,7 +101,7 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
   const [form, setForm] = useState(() => formOf(opened));
   const [originalReplyText, setOriginalReplyText] = useState(() => focusMessage ? editorText(form.html).replace(/\s+/g, " ") : undefined);
   const [editorReset, setEditorReset] = useState(0);
-  const [cvViews, setCvViews] = useState<Record<string, string>>({}); // CVs attached from HyPlug: their PDF, by name
+  const [cvViews, viewOf] = useCvViews(); // CVs attached from HyPlug: their PDF, by name
   const [candidate, setCandidate] = useState<{ id: string; name: string } | null>(null);
   const [aboutPage, setAboutPage] = useState(about);
   const tools = useComposeData(candidate ? { candidateId: candidate.id } : aboutPage, form);
@@ -159,7 +159,7 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
             opened = unwrap(await api.POST("/v1/outlook/drafts", { body: inputOf(filled) }));
             setDraft(opened);
           }
-          setDraft(await uploadOutlookDraftFile(opened.messageId, opened.version, file));
+          setDraft(await uploadOutlookDraftFile(opened.messageId, opened.version, file)); operation.onAttached?.(file.name); // then its preview, or none
           return { attached: file.name };
         } else if (opened) {
           setDraft(unwrap(await api.DELETE("/v1/outlook/drafts/{messageId}/attachments/{attachmentId}", {
@@ -272,7 +272,7 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
           onInsert={replaceMessage} onSubject={(s) => { update("subject", s); }}
           onSignature={() => { replaceMessage(withSignature(form.html, tools.signature)); }}
           disabled={locked || action.isPending} />}
-        {!draft?.bodyTruncated && permissions.includes("candidates:read") && <OutlookCandidateDetails packages={packages} permissions={permissions} onAttach={(file, view) => { if (view) setCvViews((v) => ({ ...v, [view.fileName]: view.path })); run({ file }); }} />}
+        {!draft?.bodyTruncated && permissions.includes("candidates:read") && <OutlookCandidateDetails packages={packages} permissions={permissions} onAttach={(file, view) => { run({ file, onAttached: (name) => { viewOf(name, view?.path); } }); }} />}
         {draft?.bodyTruncated ? <Field label="Message"><textarea readOnly rows={9} value={draft.body} /></Field> :
           <div className="field">
             <span className="message-label">Message{spoken.mic}</span>
@@ -283,7 +283,7 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
           </div>}
       </fieldset>
       <OutlookDraftFiles draft={draft} disabled={locked || action.isPending} views={cvViews}
-        onAdd={(file) => { run({ file }); }} onRemove={(attachment) => { run({ remove: attachment.id }); }} />
+        onAdd={(file) => { run({ file, onAttached: (name) => { viewOf(name); } }); }} onRemove={(attachment) => { viewOf(attachment.fileName); run({ remove: attachment.id }); }} />
       {(draft?.bodyTruncated || draft?.webUrl) && <div className="full row outlook-actions small">
         {draft.bodyTruncated && <span className="muted">Edit the full message in Outlook.</span>}
         {draft.webUrl && <a href={draft.webUrl} target="_blank" rel="noreferrer">Open in Outlook</a>}

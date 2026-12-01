@@ -223,6 +223,7 @@ func (id Identity) replaceNames(text, label string) string {
 // the whole name.
 func (id Identity) InFileName(name string) bool {
 	tokens := fileWords(name)
+	joined := strings.Join(tokens, "")
 	for _, n := range id.Names {
 		if everyday(n) && len(id.Full) > 1 {
 			continue
@@ -230,14 +231,18 @@ func (id Identity) InFileName(name string) bool {
 		if slices.Contains(tokens, strings.ToLower(n)) {
 			return true
 		}
+		// "O'Brien" written "obrien" or "OBrien": its letters run together.
+		if squashed := strings.Join(fileWords(n), ""); squashed != strings.ToLower(n) && utf8.RuneCountInString(squashed) >= 4 &&
+			strings.Contains(joined, squashed) {
+			return true
+		}
 	}
-	joined := strings.Join(tokens, "")
 	for i := 0; i+1 < len(id.Full); i++ {
 		first, second := id.Full[i], id.Full[i+1]
 		if isParticle(first) || isParticle(second) {
 			continue
 		}
-		if pair := strings.ToLower(first + second); utf8.RuneCountInString(pair) >= 6 && strings.Contains(joined, pair) {
+		if pair := strings.Join(fileWords(first+" "+second), ""); utf8.RuneCountInString(pair) >= 6 && strings.Contains(joined, pair) {
 			return true // "sitiaisyah"
 		}
 	}

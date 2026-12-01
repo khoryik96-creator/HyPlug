@@ -18,11 +18,15 @@ export const KEEP_LARGEST = 2 << 20; // characters of an email's body
 
 interface Row { key: string; owner: string; savedAt: number; value: string }
 
-/** Where the copy lives: the browser's IndexedDB, or (tests) memory. */
+/** Where the copy lives: the browser's IndexedDB, or (tests) memory. Kept
+ * emails are counted and found by age without reading them back. */
 export interface Shelf {
   get(key: string): Promise<Row | undefined>;
   put(row: Row): Promise<void>;
-  owned(owner: string): Promise<Row[]>;
+  /** How many a person has kept. */
+  count(owner: string): Promise<number>;
+  /** The keys of a person's oldest, at most n; with before, only those kept before it. */
+  oldest(owner: string, n: number, before?: number): Promise<string[]>;
   remove(keys: string[]): Promise<void>;
   clear(): Promise<void>;
 }
@@ -52,15 +56,19 @@ export class LocalMail {
     if (text.length > KEEP_LARGEST) return;
     try {
       await this.shelf.put({ key: `${owner}|${kind}|${messageId}`, owner, savedAt: this.now(), value: text });
-      const rows = await this.shelf.owned(owner);
-      const old = this.now() - KEEP_DAYS * 86_400_000;
-      const newestFirst = rows.sort((a, b) => b.savedAt - a.savedAt);
-      const gone = newestFirst.filter((r, i) => i >= KEEP_AT_MOST * 2 || r.savedAt < old).map((r) => r.key); // a body and its files each
+      // Old ones go once a visit; past the most kept (a body and its files
+      // each), the oldest go. Counted and found by age, never read back.
+      const gone = this.swept ? [] : await this.shelf.oldest(owner, KEEP_AT_MOST * 2, this.now() - KEEP_DAYS * 86_400_000);
+      this.swept = true;
+      const over = (await this.shelf.count(owner)) - gone.length - KEEP_AT_MOST * 2;
+      if (over > 0) gone.push(...(await this.shelf.oldest(owner, over + gone.length)).filter((k) => !gone.includes(k)).slice(0, over));
       if (gone.length) await this.shelf.remove(gone);
     } catch {
       // A full or closed store: the email is read from the server next time.
     }
   }
+
+  private swept = false;
 
   async forget(): Promise<void> {
     try { await this.shelf?.clear(); } catch { /* nothing kept */ }
@@ -69,6 +77,7 @@ export class LocalMail {
 
 const DB = "hyplug-mail";
 const STORE = "kept";
+const AGE = "age"; // [owner, savedAt]
 
 function request<T>(r: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => { r.onsuccess = () => { resolve(r.result); }; r.onerror = () => { reject(r.error ?? new Error("IndexedDB")); }; });
@@ -80,18 +89,23 @@ export function browserShelf(): Shelf | null {
   let opened: Promise<IDBDatabase> | null = null;
   const db = () => {
     opened ??= new Promise((resolve, reject) => {
-      const r = indexedDB.open(DB, 1);
-      r.onupgradeneeded = () => { r.result.createObjectStore(STORE, { keyPath: "key" }).createIndex("owner", "owner"); };
+      const r = indexedDB.open(DB, 2);
+      r.onupgradeneeded = () => {
+        const store = r.result.objectStoreNames.contains(STORE) ? r.transaction?.objectStore(STORE) : r.result.createObjectStore(STORE, { keyPath: "key" });
+        if (store && !store.indexNames.contains(AGE)) store.createIndex(AGE, ["owner", "savedAt"]);
+      };
       r.onsuccess = () => { resolve(r.result); };
       r.onerror = () => { opened = null; reject(r.error ?? new Error("IndexedDB")); };
     });
     return opened;
   };
   const store = async (mode: IDBTransactionMode) => (await db()).transaction(STORE, mode).objectStore(STORE);
+  const ages = (owner: string, before = Number.MAX_SAFE_INTEGER) => IDBKeyRange.bound([owner, 0], [owner, before], false, true);
   return {
     get: async (key) => request((await store("readonly")).get(key) as IDBRequest<Row | undefined>),
     put: async (row) => { await request((await store("readwrite")).put(row)); },
-    owned: async (owner) => request((await store("readonly")).index("owner").getAll(owner) as IDBRequest<Row[]>),
+    count: async (owner) => request((await store("readonly")).index(AGE).count(ages(owner))),
+    oldest: async (owner, n, before) => (await request((await store("readonly")).index(AGE).getAllKeys(ages(owner, before), n))).map(String),
     remove: async (keys) => { const s = await store("readwrite"); await Promise.all(keys.map((k) => request(s.delete(k)))); },
     clear: async () => { await request((await store("readwrite")).clear()); },
   };

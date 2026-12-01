@@ -34,15 +34,16 @@ export function WithPreviewBeside({ enabled, onShowing, children }: {
     onShowing?.(showing);
     return () => { if (showing) onShowing?.(false); };
   }, [showing, onShowing]);
-  if (!enabled) return <>{children}</>;
   // Escape closes the preview, not the window it is in.
   const escape = (event: KeyboardEvent) => {
-    if (event.key === "Escape" && file) { event.preventDefault(); event.stopPropagation(); setFile(null); }
+    if (event.key === "Escape" && showing) { event.preventDefault(); event.stopPropagation(); setFile(null); }
   };
+  // The same elements whether or not there is room beside (docking the window
+  // switches it): the message is never drawn afresh, so nothing typed is lost.
   return (
-    <Beside.Provider value={setFile}>
+    <Beside.Provider value={enabled ? setFile : null}>
       <div className={showing ? "preview-beside showing" : "preview-beside"} onKeyDownCapture={escape}>
-        {file && <AttachmentPreview key={file.path} file={file} onClose={() => { setFile(null); }} />}
+        {showing && <AttachmentPreview key={file.path} file={file} onClose={() => { setFile(null); }} />}
         <div className="preview-beside-main">{children}</div>
       </div>
     </Beside.Provider>

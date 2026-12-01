@@ -383,11 +383,11 @@ func (q *Queries) FailExtraction(ctx context.Context, arg FailExtractionParams) 
 }
 
 const formattedDocumentName = `-- name: FormattedDocumentName :one
-SELECT file_name FROM document WHERE id = $1 AND source = 'formatted'
+SELECT file_name FROM document WHERE id = $1 AND source = 'formatted' AND binned_at IS NULL
 `
 
-// A formatted CV renamed: the name it had, or no row (not a formatted CV, or
-// not one the user may see).
+// A formatted CV's file name, or no row (not a formatted CV, one in the Bin
+// (replaced by a saved edit meanwhile), or not one the user may see).
 func (q *Queries) FormattedDocumentName(ctx context.Context, id string) (string, error) {
 	row := q.db.QueryRow(ctx, formattedDocumentName, id)
 	var file_name string
@@ -1052,7 +1052,7 @@ func (q *Queries) RecordAIUse(ctx context.Context, arg RecordAIUseParams) error 
 const renameFormattedDocument = `-- name: RenameFormattedDocument :one
 WITH was AS (
   SELECT w.id AS doc_id, w.file_name AS old_name FROM document w
-  WHERE w.id = $2 AND w.source = 'formatted' FOR UPDATE
+  WHERE w.id = $2 AND w.source = 'formatted' AND w.binned_at IS NULL FOR UPDATE
 )
 UPDATE document d SET file_name = $1, updated_at = now()
 FROM was WHERE d.id = was.doc_id
@@ -1064,6 +1064,8 @@ type RenameFormattedDocumentParams struct {
 	ID       string
 }
 
+// A formatted CV renamed: the name it had, or no row (not a formatted CV, one
+// in the Bin, or not one the user may see).
 func (q *Queries) RenameFormattedDocument(ctx context.Context, arg RenameFormattedDocumentParams) (string, error) {
 	row := q.db.QueryRow(ctx, renameFormattedDocument, arg.FileName, arg.ID)
 	var old_name string

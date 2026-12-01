@@ -100,6 +100,10 @@ func TestARenamedCVStudioCVKeepsItsNameWhenEditedOnThePage(t *testing.T) {
 	var doc api.Document
 	a.request(http.MethodGet, "/v1/documents/"+saved.DocumentId, token, nil).JSON(&doc)
 	assert.Equal(t, "Siti for ACME.docx", doc.FileName, "the saved edit keeps the new name")
+
+	// The copy that edit replaced (in the Bin) is never renamed: the name would be lost on it.
+	res = a.request(http.MethodPut, "/v1/formatted-cvs/"+run.DocumentId.MustGet()+"/name", token, map[string]any{"fileName": "Too late"})
+	assert.Equal(t, http.StatusNotFound, res.Status, "%s", res.Body)
 }
 
 func TestACVRenamedWhileOpenInTheWordEditorGetsItsNewTitleThereToo(t *testing.T) {

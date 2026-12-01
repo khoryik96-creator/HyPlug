@@ -5,6 +5,8 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
 import { ok, renderWithClient } from "../test-utils";
+import { localMail } from "../components/outlook/localMail";
+import { outlookBodyQuery } from "../components/outlook/OutlookReadingPane";
 import { OutlookMail } from "./OutlookMail";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); window.location.hash = ""; localStorage.clear(); });
@@ -32,4 +34,25 @@ it("loads a message ahead of the click, as Outlook does, and keeps one it showed
   fireEvent.click(screen.getByRole("button", { name: /First/ }));
   expect(await screen.findByText("Body of omg_1")).toBeTruthy();
   expect(bodies().filter((id) => id === "omg_1")).toHaveLength(1); // kept, not fetched again
+});
+
+it("never keeps in this browser an email Outlook gave without all its pictures", async () => {
+  const kept = vi.spyOn(localMail, "keep").mockResolvedValue(undefined);
+  vi.spyOn(localMail, "read").mockResolvedValue(null);
+  const answer = { text: "", truncated: false, html: "<p>Hi</p>", blockedImages: 0, from: null, to: [], cc: [], sentAt: null, importance: "normal" };
+  vi.spyOn(api, "GET").mockResolvedValueOnce(ok({ ...answer, missingPictures: 1 })).mockResolvedValueOnce(ok({ ...answer, missingPictures: 0 }));
+  await outlookBodyQuery("omg_1").queryFn();
+  expect(kept).not.toHaveBeenCalled(); // read again next time
+  await outlookBodyQuery("omg_2").queryFn();
+  expect(kept).toHaveBeenCalledWith("body", "omg_2", expect.anything());
+});
+
+it("forgets the emails kept in this browser when Outlook sync is turned off", async () => {
+  const forget = vi.spyOn(localMail, "forget").mockResolvedValue(undefined);
+  vi.spyOn(api, "GET").mockResolvedValue(ok({ connected: true, enabled: true, folders: [{ id: "omf_inbox", name: "Inbox", kind: "inbox" }], items: [] }));
+  vi.spyOn(api, "DELETE").mockResolvedValue({ response: new Response(null, { status: 204 }) });
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  renderWithClient(<OutlookMail/>);
+  fireEvent.click(await screen.findByRole("button", { name: "Turn off sync" }));
+  await waitFor(() => { expect(forget).toHaveBeenCalled(); });
 });

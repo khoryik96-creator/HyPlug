@@ -9923,6 +9923,12 @@ class OutlookMessageBody(BaseModel):
         int,
         Field(description="How many pictures from the web are held back (shown only when the person asks)."),
     ]
+    missingPictures: Annotated[
+        int,
+        Field(
+            description="Pictures sent with it that Outlook did not give this time (busy, or a timeout): 0 when every one was had. A message with any missing is read again next time, never kept in the browser's copy."
+        ),
+    ]
     from_: Annotated[OutlookPerson | None, Field(alias="from")]
     to: list[OutlookPerson]
     cc: list[OutlookPerson]

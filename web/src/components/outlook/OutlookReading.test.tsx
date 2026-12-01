@@ -31,7 +31,7 @@ const folders: Schemas["OutlookMailFolder"][] = [
 
 const body: Schemas["OutlookMessageBody"] = {
   text: "Hi Samuel & Henk,", truncated: false, html: `<p>Hi <b>Samuel</b> &amp; Henk,</p><img data-hp-src="https://hyppies.test/logo.png" alt="Hyppies">`,
-  blockedImages: 1, from: { name: "Leander Natasha", address: "natasha@hyppies.test" },
+  blockedImages: 1, missingPictures: 0, from: { name: "Leander Natasha", address: "natasha@hyppies.test" },
   to: [{ name: "Samuel", address: "samuel@client.test" }], cc: [{ name: "", address: "henk@client.test" }],
   sentAt: "2026-11-19T06:49:00Z", importance: "high",
 };

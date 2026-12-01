@@ -36,7 +36,7 @@ export function outlookBodyQuery(messageId: string) {
       const kept = await localMail.read("body", messageId);
       if (kept && "body" in kept) return kept.body;
       const body = unwrap(await api.GET("/v1/outlook/messages/{messageId}", { params: { path: { messageId } } }));
-      void localMail.keep("body", messageId, { body });
+      if (!body.missingPictures) void localMail.keep("body", messageId, { body }); // one missing a picture is read again
       return body;
     },
     staleTime: 5 * 60_000,

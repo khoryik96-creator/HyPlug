@@ -3,6 +3,7 @@
 // gives the message its width back. Without room beside it, the viewer opens
 // over the page as before.
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { useEffect, useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { api } from "../../api/client";
@@ -59,4 +60,19 @@ it("opens it in the viewer over the page where there is no room beside the messa
   fireEvent.click(await screen.findByRole("button", { name: "Pre-employment Medical Check.pdf" }));
   expect(await screen.findByRole("dialog", { name: "Pre-employment Medical Check.pdf" })).toBeTruthy();
   expect(screen.queryByRole("region", { name: /Preview of/ })).toBeNull();
+});
+
+it("keeps the message as it is when the window is docked or undocked (nothing typed is lost)", () => {
+  let mounted = 0;
+  function Message() {
+    const [typed, setTyped] = useState("");
+    useEffect(() => { mounted++; }, []);
+    return <textarea aria-label="Message" value={typed} onChange={(e) => { setTyped(e.target.value); }} />;
+  }
+  const { rerender } = renderWithClient(<WithPreviewBeside enabled><Message /></WithPreviewBeside>);
+  fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Dear Jordan," } });
+  rerender(<WithPreviewBeside enabled={false}><Message /></WithPreviewBeside>);
+  rerender(<WithPreviewBeside enabled><Message /></WithPreviewBeside>);
+  expect(mounted).toBe(1);
+  expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" }).value).toBe("Dear Jordan,");
 });

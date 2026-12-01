@@ -113,3 +113,65 @@ func TestAMessagesPicturesLoadTogether(t *testing.T) {
 	defer mu.Unlock()
 	assert.Greater(t, most, 1, "fetched together")
 }
+
+// A picture Outlook is too busy to give is asked for once more; the fetching
+// stops once every picture the message shows is found; and a picture that
+// cannot be had is counted, so the browser does not keep the message without it.
+func TestAMessagesPictureIsAskedForAgainWhenOutlookIsBusy(t *testing.T) {
+	t.Parallel()
+	for _, always := range []bool{false, true} {
+		a := newTestApp(t)
+		tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+		token := tenant.Users[api.RoleRecruiter].Token
+		f := &outlookMailFixture{folder: "inbox", flag: "flagged"}
+		var mu sync.Mutex
+		asked := map[string]int{}
+		attached := []string{"logo", "other-1", "other-2", "other-3", "other-4"}
+		connectTestOutlook(t, a, token, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			write := func(v any) { w.Header().Set("Content-Type", "application/json"); _ = json.NewEncoder(w).Encode(v) }
+			switch {
+			case r.URL.Path == "/me/messages/remote-message" && r.Method == http.MethodGet:
+				write(map[string]any{"body": map[string]string{"contentType": "html", "content": `<p>Hi</p><img src="cid:logo@sig" alt="logo">`}})
+			case r.URL.Path == "/me/messages/remote-message/attachments":
+				list := []any{}
+				for _, p := range attached {
+					list = append(list, map[string]any{"@odata.type": "#microsoft.graph.fileAttachment", "id": p, "name": p + ".png", "isInline": true, "size": len(outlookLogo), "contentType": "image/png"})
+				}
+				write(map[string]any{"value": list})
+			case strings.HasPrefix(r.URL.Path, "/me/messages/remote-message/attachments/"):
+				id := strings.TrimPrefix(r.URL.Path, "/me/messages/remote-message/attachments/")
+				mu.Lock()
+				asked[id]++
+				n := asked[id]
+				mu.Unlock()
+				if id == "logo" && (always || n == 1) {
+					w.Header().Set("Retry-After", "0")
+					w.WriteHeader(http.StatusTooManyRequests)
+					return
+				}
+				write(map[string]any{"@odata.type": "#microsoft.graph.fileAttachment", "id": id, "contentId": id + "@sig",
+					"contentType": "image/png", "contentBytes": base64.StdEncoding.EncodeToString(outlookLogo)})
+			default:
+				f.serve(w, r)
+			}
+		}))
+		require.Equal(t, 204, a.request("POST", "/v1/outlook/mail", token, nil).Status)
+		runCoreJobsUntilIdle(t, a, tenant.ID)
+		var mail api.OutlookMailPage
+		a.request("GET", "/v1/outlook/mail", token, nil).JSON(&mail)
+		require.Len(t, mail.Items, 1)
+		var body api.OutlookMessageBody
+		a.request(http.MethodGet, "/v1/outlook/messages/"+mail.Items[0].Id, token, nil).JSON(&body)
+		mu.Lock()
+		if always {
+			assert.Equal(t, 1, body.MissingPictures, "the logo Outlook would not give")
+			assert.NotContains(t, body.Html.MustGet(), "data:image/png")
+		} else {
+			assert.Equal(t, 0, body.MissingPictures)
+			assert.Contains(t, body.Html.MustGet(), "data:image/png", "given when asked again")
+			assert.Equal(t, 2, asked["logo"])
+			assert.Zero(t, asked["other-3"]+asked["other-4"], "no more fetched once the logo was found")
+		}
+		mu.Unlock()
+	}
+}

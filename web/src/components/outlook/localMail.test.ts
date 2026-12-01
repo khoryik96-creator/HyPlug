@@ -12,13 +12,15 @@ function memoryShelf(): Shelf & { rows: Map<string, Row> } {
     rows,
     get: (key) => Promise.resolve(rows.get(key)),
     put: (row) => { rows.set(row.key, row); return Promise.resolve(); },
-    owned: (owner) => Promise.resolve([...rows.values()].filter((r) => r.owner === owner)),
+    count: (owner) => Promise.resolve([...rows.values()].filter((r) => r.owner === owner).length),
+    oldest: (owner, n, before = Number.MAX_SAFE_INTEGER) => Promise.resolve([...rows.values()]
+      .filter((r) => r.owner === owner && r.savedAt < before).sort((a, b) => a.savedAt - b.savedAt).slice(0, n).map((r) => r.key)),
     remove: (keys) => { for (const k of keys) rows.delete(k); return Promise.resolve(); },
     clear: () => { rows.clear(); return Promise.resolve(); },
   };
 }
 
-const body = (text: string) => ({ body: { text, truncated: false, html: null, blockedImages: 0, from: null, to: [], cc: [], sentAt: null, importance: "normal" as const } });
+const body = (text: string) => ({ body: { text, truncated: false, html: null, blockedImages: 0, missingPictures: 0, from: null, to: [], cc: [], sentAt: null, importance: "normal" as const } });
 
 describe("the emails kept in this browser", () => {
   it("gives back an email kept, only to whoever kept it, and only for 14 days", async () => {
@@ -72,7 +74,7 @@ describe("the emails kept in this browser", () => {
   it("reads from the server when the browser's store fails", async () => {
     const broken: Shelf = {
       get: () => Promise.reject(new Error("closed")), put: () => Promise.reject(new Error("full")),
-      owned: () => Promise.resolve([]), remove: () => Promise.resolve(), clear: () => Promise.reject(new Error("closed")),
+      count: () => Promise.resolve(0), oldest: () => Promise.resolve([]), remove: () => Promise.resolve(), clear: () => Promise.reject(new Error("closed")),
     };
     const mail = new LocalMail(broken, () => "t1:avery");
     await mail.keep("body", "omg_1", body("Hi"));

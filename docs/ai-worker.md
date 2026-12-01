@@ -154,9 +154,13 @@ old .doc files):
   range; never joined across lines; bare 8-digit runs only as Singapore
   mobiles; never an IC, NRIC or passport number); LinkedIn; location;
   nationality; notice period. Never a referee's email, phone or LinkedIn:
-  lines under a References / Referees heading (until the next section) and
-  lines naming a referee are skipped, and none is taken rather than theirs
-  (rules@4, 1.87.0; the AI reader is told the same).
+  lines under a References / Referees heading are skipped until the next
+  heading (a known one, or a short line naming a part of a CV such as
+  "Contact Me"), for a dozen lines at most, and not at all when the referees
+  are "available upon request"; so are lines labelled "Referee:" (not one that
+  only mentions refereeing). None is taken rather than a referee's (rules@4,
+  1.87.0; the AI reader is told the same). An IC, NRIC or passport number is
+  never a phone; a phone on the same line still is.
 - `dates.py`: "Jan 2020 – Present", "03/2019 - 12/2021", "2015 to 2018",
   year-first "2022-Oct", days of the month, "Dec – Jan 2026", two-digit
   years, "till date", Malay months. CV Studio's date cases are the test.

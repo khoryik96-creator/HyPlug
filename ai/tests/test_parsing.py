@@ -235,6 +235,31 @@ def test_an_identity_card_number_is_not_a_phone() -> None:
     assert parse_cv("Avery Tan\nIC No.: 820205-14-5678\n").phone is None
 
 
+def test_a_phone_beside_an_identity_card_number_is_still_read() -> None:
+    p = parse_cv("Avery Tan\nIC No: 900101-14-5555 | H/P: 012-345 6789\n")
+    assert v(p.phone) == "012-345 6789"
+    p = parse_cv("Avery Tan\nPassport: A1234567    Mobile: +60 12-345 6789\n")
+    assert v(p.phone) == "+60 12-345 6789"
+
+
+def test_a_references_section_ends_where_the_candidates_details_begin() -> None:
+    work = "Avery Tan\nEXPERIENCE\nAccountant\n" + "Duties.\n" * 45
+    p = parse_cv(
+        work + "References\nAvailable upon request.\nPhone: +60 12-345 6789\nEmail: avery.tan@example.com\n"
+    )
+    assert v(p.email) == "avery.tan@example.com"
+    assert v(p.phone) == "+60 12-345 6789"
+    p = parse_cv(work + "References\nMr Lim, lim@example.org\nContact Me\nMobile: 017-222 3333\n")
+    assert v(p.phone) == "017-222 3333"
+    assert p.email is None, "the referee's, the only email"
+
+
+def test_a_line_that_only_mentions_refereeing_keeps_its_contacts() -> None:
+    p = parse_cv("Avery Tan | Certified Football Referee | avery@example.com | 012-345 6789\n")
+    assert v(p.email) == "avery@example.com"
+    assert v(p.phone) == "012-345 6789"
+
+
 def test_a_labelled_email_wins_over_one_in_the_work_history() -> None:
     text = "Avery Tan\nEXPERIENCE\nAccountant\n" + "Duties.\n" * 45
     text += "Handled the support@contoh.example mailbox.\nCONTACT\nE-mail: avery@example.com\n"

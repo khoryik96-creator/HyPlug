@@ -58,15 +58,19 @@ func RenamedFile(typed, ext string, blind bool) string {
 	if blind {
 		mark = " " + blindMark
 	}
-	if room := maxNameRunes - utf8.RuneCountInString(mark+ext); utf8.RuneCountInString(name) > room {
+	if room := max(1, maxNameRunes-utf8.RuneCountInString(mark+ext)); utf8.RuneCountInString(name) > room {
 		name = strings.TrimRight(string([]rune(name)[:room]), " .")
 	}
 	return name + mark + ext
 }
 
+// fileExtRe is what an extension looks like (".docx", ".pdf"), not the end
+// of a name with a dot in it ("Siti_A.Rahman", "CV v1.2").
+var fileExtRe = regexp.MustCompile(`^\.[A-Za-z][A-Za-z0-9]{1,4}$`)
+
 // fileExt is a file name's extension, ".docx" when it has none.
 func fileExt(name string) string {
-	if ext := path.Ext(name); ext != "" && !strings.ContainsRune(ext, ' ') {
+	if ext := path.Ext(name); fileExtRe.MatchString(ext) {
 		return ext
 	}
 	return ".docx"
@@ -88,9 +92,17 @@ func (s *Service) RenameFormatted(ctx context.Context, p authz.Principal, docume
 		if source != "formatted" {
 			return apperr.New(api.ErrorCodeCVNOTRENAMABLE, "Only formatted CVs are renamed; the candidate's own CVs keep the name they came with.")
 		}
+		// Locks in the order every save takes them: the Word editor's edit,
+		// the page editor's copy, then the document (office_save.go, edit.go).
+		q := store.New(tx)
+		if edit, err := q.LockOfficeEdit(ctx, documentID); err == nil && edit.State == officeStateOpen {
+			openKey = edit.DocKey
+		} else if err != nil && !database.IsNoRows(err) {
+			return err
+		}
 		old, err := s.deps.Documents.FormattedName(ctx, tx, documentID)
 		if err != nil {
-			return err
+			return err // replaced by an edit saved meanwhile: NOT_FOUND
 		}
 		blind, err := isBlind(ctx, tx, documentID, old)
 		if err != nil {
@@ -110,18 +122,11 @@ func (s *Service) RenameFormatted(ctx context.Context, p authz.Principal, docume
 				return err
 			}
 		}
-		// The page editor's copy first, then the document: saving a page edit
-		// locks them in that order too (saveRendered), so the two never wait
-		// on each other. An edit saved from the page later keeps this name.
-		if err := store.New(tx).RenameStudioCvFile(ctx, store.RenameStudioCvFileParams{DocumentID: &documentID, FileName: &name}); err != nil {
+		// An edit saved from the page later keeps this name.
+		if err := q.RenameStudioCvFile(ctx, store.RenameStudioCvFileParams{DocumentID: &documentID, FileName: &name}); err != nil {
 			return err
 		}
 		if _, err := s.deps.Documents.RenameFormatted(ctx, tx, documentID, name); err != nil {
-			return err
-		}
-		if edit, err := store.New(tx).GetOfficeEdit(ctx, documentID); err == nil && edit.State == officeStateOpen {
-			openKey = edit.DocKey
-		} else if err != nil && !database.IsNoRows(err) {
 			return err
 		}
 		return audit.Record(ctx, tx, audit.Entry{Action: "document.renamed", EntityType: "document", EntityID: documentID,
