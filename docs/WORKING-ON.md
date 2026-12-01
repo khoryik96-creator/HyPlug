@@ -23,18 +23,19 @@ How to write an entry (newest at the top, one per task):
 ### The LinkedIn companion on the Chrome Web Store
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: web/src/pages/Companion.tsx (an Add to Chrome link, later), a store upload from GitHub (later)
+- Touches: nothing now (store publishing is in .github/workflows/companion-store.yml)
 - Started: 1 Dec 2026    Last update: 1 Dec 2026
-- State: waiting for the owner: 1.83.0 merged (store package at /linkedin-companion-store.zip, privacy page, listing text, playbook docs/playbooks/chrome-web-store.md); the owner uploads the first version in the developer dashboard
-- Next: once the store gives the item's link, an Add to Chrome button on the companion page; optionally, uploads from GitHub with the store's API (publisher and item ids as repository variables, the Google sign-in as secrets)
+- State: waiting for the owner: 1.84.0 merged (Add to Chrome on the companion page; a push to main that raises the companion's version sends it to the store by itself). The owner submits 1.10.1 for review in the developer dashboard; Google approves it
+- Next: once approved, recruiters use Add to Chrome and remove the downloaded copy; then remove this entry
 
 ### The mic on the owner's AMD server (whisper.cpp)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
 - Touches: the AI worker's dictation (ai/src/hiringplug_ai/dictation, jobs/dictation_transcribe.py), its image (ai/Dockerfile), deploy settings for dictation
 - Started: 30 Nov 2026    Last update: 1 Dec 2026
-- State: 1.79.1 merged (whisper.cpp in the AI worker's image, tried by the speech check, today's engine kept as the fallback; its review's findings fixed). Waiting on the owner to update the server and report the speed (the worker's log: speech model checked; or python -m hiringplug_ai.dictation.cpp in the ai-worker container)
-- Next: with the owner's numbers from the AMD server, tune if needed (e.g. threads, or a smaller model when it is still slower than speech). Still waiting on the owner: keep or delete the JobAdder full-extraction and Leads workspace branches
+- State: in progress: 1.84.1, faster whisper.cpp reads (the owner's server reads 1.46 s per second of speech with CV Studio's staging worker stopped; on this machine each piece read at its own length, OpenBLAS letting go of the CPUs between steps and one CPU left to the server read 2.4 times faster)
+- Next: merge 1.84.1; the owner updates the server and runs python -m hiringplug_ai.dictation.cpp in the ai-worker container (it should be under 1). Still waiting on the owner: keep or delete the JobAdder full-extraction and Leads workspace branches
+
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
