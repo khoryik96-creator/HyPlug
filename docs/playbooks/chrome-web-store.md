@@ -57,11 +57,32 @@ The version in the package must be higher than the store's: raise
 `extension/linkedin-companion/manifest.json`'s version with every companion
 change, as the download already needs.
 
-Later, uploads can be made from GitHub with the store's API
-([v2](https://developer.chrome.com/docs/webstore/using-api)): it needs the
-publisher id and the item id (repository variables), and a Google sign-in
-for the API (an OAuth client and refresh token, kept as repository secrets,
-never in the code).
+### From GitHub, by itself (from 1.84.0)
+
+A push to main that raises the companion's version runs the workflow
+**Companion to the Chrome Web Store** (`.github/workflows/companion-store.yml`):
+it builds the store package as the web app does and sends it for review with
+`.github/scripts/companion-store-publish.sh` (the store's API v2, signed in as
+the publisher's service account). Actions › that workflow › **Run workflow**
+sends the current version by hand. It needs, once:
+
+1. Google Cloud: a project with the **Chrome Web Store API** enabled, and in it
+   a **service account** with no roles, with a **JSON key**.
+2. The developer dashboard › **Settings**: that service account's email added
+   (a publisher has one).
+3. The repository › Settings › Secrets and variables › Actions: the secret
+   `CWS_SERVICE_ACCOUNT_KEY` (the whole JSON key) and the variables
+   `CWS_PUBLISHER_ID` and `CWS_ITEM_ID`.
+
+Without them the workflow sends nothing. A version still in review when the
+next is sent fails that run: Run workflow again once the review is done.
+
+## Add to Chrome
+
+HyPlug's companion page offers **Add to Chrome** first, linking the item's
+store page (`COMPANION_STORE_URL` in web/src/pages/Companion.tsx), with the
+download folded under it. Until the store approves the item, that page is not
+found: recruiters use the download meanwhile.
 
 ## Things to know
 

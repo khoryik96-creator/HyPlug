@@ -995,7 +995,9 @@ for each of their jobs, with **Score fit** / **Score again**.
   its folder, chosen once, and restarts it, with no download; from 1.83.0 it
   can be put on the **Chrome Web Store**, unlisted, as *HyPlug Companion for
   LinkedIn*: each HyPlug build packages it and serves its privacy page, and
-  Chrome then updates it, docs/playbooks/chrome-web-store.md): **Check employment on
+  Chrome then updates it, docs/playbooks/chrome-web-store.md; from 1.84.0 the
+  companion page offers **Add to Chrome** first, and a companion update merged
+  into main goes to the store for review by itself): **Check employment on
   LinkedIn** on a company's contacts (or **Check on LinkedIn now** on one
   contact). The companion, a browser extension connected to this HyPlug
   only, reads each contact's LinkedIn profile in the recruiter's own browser
