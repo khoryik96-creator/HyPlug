@@ -18,12 +18,12 @@ func response(code int, body string) *http.Response {
 	return &http.Response{StatusCode: code, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body))}
 }
 func TestAPIAddressRestriction(t *testing.T) {
-	for _, address := range []string{"http://api.jobadder.com/v2", "https://evil.example/v2", "https://api.jobadder.com.evil.example/v2", "https://api.jobadder.com@evil.example/v2", "https://api.jobadder.com:4433/v2", "https://api.jobadder.com/v2?access_token=private", "https://api.jobadder.com/v2/../other"} {
+	for _, address := range []string{"http://api.jobadder.com/v2", "https://evil.example/v2", "https://api.jobadder.com.evil.example/v2", "https://api.jobadder.com@evil.example/v2", "https://api.jobadder.com:4433/v2", "https://api.jobadder.com/v2?access_token=private", "https://api.jobadder.com/v2/../other", "https://id.jobadder.com/v2", "https://jobadder.com/v2", "https://ap1api.jobadder.com.evil.example/v2", "https://evilapi.example/v2"} {
 		if validateAPI(address) == nil {
 			t.Errorf("unsafe URL allowed: %s", address)
 		}
 	}
-	for _, address := range []string{"https://api.jobadder.com/v2", "https://api.au1.jobadder.com/v2/"} {
+	for _, address := range []string{"https://api.jobadder.com/v2", "https://api.au1.jobadder.com/v2/", "https://sandboxapi.jobadder.com/v2/", "https://ap1api.jobadder.com/v2", "https://us1api.jobadder.com/v2", "https://APIAP1.JobAdder.com/v2"} {
 		if err := validateAPI(address); err != nil {
 			t.Fatal(err)
 		}

@@ -51,7 +51,10 @@ func wait(ctx context.Context, d time.Duration) error {
 	}
 }
 
-var apiHost = regexp.MustCompile(`^api(?:\.[a-z0-9-]+)*\.jobadder\.com$`)
+// apiHost matches the regional API host JobAdder returns with a token. Its
+// first label contains "api" (api, sandboxapi, ap1api, ...) and it is under
+// jobadder.com, so a bearer token can only go to a JobAdder API host.
+var apiHost = regexp.MustCompile(`^[a-z0-9-]*api[a-z0-9-]*(?:\.[a-z0-9-]+)*\.jobadder\.com$`)
 
 func validateAPI(raw string) error {
 	u, err := url.Parse(raw)
