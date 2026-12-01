@@ -5,8 +5,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { api, type Document, unwrap } from "../api/client";
-import { downloadDocument, fetchDocumentFile, fetchDocumentPdf } from "../api/files";
-import { DownloadIcon, FileIcon, IconButton, TextIcon } from "./ActionIcons";
+import { downloadDocument, downloadDocumentPdf, fetchDocumentFile, fetchDocumentPdf, pdfName } from "../api/files";
+import { DownloadIcon, FileIcon, IconButton, PdfDownloadIcon, TextIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 
 export const SOURCE: Record<Document["source"], string> = {
@@ -71,9 +71,14 @@ export function CvPane({ docs, doc, selected, onSelect, title, highlight = "", u
     <IconButton label={isWord(doc) ? `Download the Word file, ${doc.fileName}` : `Download ${doc.fileName}`}
       tip={isWord(doc) ? "Download the Word file" : "Download"} icon={<DownloadIcon />} onClick={() => { void downloadDocument(doc); }} />
   );
+  // A Word CV's PDF copy too (a formatted CV to send as PDF), named after it.
+  const pdfButton = unified && doc && isWord(doc) && doc.pdfStatus === "ready" && (
+    <IconButton label={`Download as PDF, ${pdfName(doc.fileName)}`} tip="Download as PDF" icon={<PdfDownloadIcon />}
+      onClick={() => { void downloadDocumentPdf(doc); }} />
+  );
   return (
     <section className="panel" aria-label={doc ? label(doc) : "CV"}>
-      {toolbar?.target && createPortal(<>{viewButton}{downloadButton}{toolbar.details}</>, toolbar.target)}
+      {toolbar?.target && createPortal(<>{viewButton}{downloadButton}{pdfButton}{toolbar.details}</>, toolbar.target)}
       <div className="row">
         {title && <h3 className="cv-pane-title">{title}</h3>}
         {unified && doc && <strong className="cv-selected-name">{doc.fileName}</strong>}
@@ -82,6 +87,7 @@ export function CvPane({ docs, doc, selected, onSelect, title, highlight = "", u
         </select>}
         {!toolbar && viewButton}
         {!toolbar && downloadButton}
+        {!toolbar && pdfButton}
         {!unified && doc && <button type="button" className="link" onClick={() => { void downloadDocument(doc); }}>Download</button>}
         {actions}
       </div>

@@ -693,6 +693,22 @@ func (q *Queries) RecordStudioCvAIUse(ctx context.Context, arg RecordStudioCvAIU
 	return err
 }
 
+const renameStudioCvFile = `-- name: RenameStudioCvFile :exec
+UPDATE studio_cv SET file_name = $1 WHERE document_id = $2
+`
+
+type RenameStudioCvFileParams struct {
+	FileName   *string
+	DocumentID *string
+}
+
+// A formatted CV renamed: the CV Studio run that made it keeps the name, so an
+// edit saved from the page later is saved under it.
+func (q *Queries) RenameStudioCvFile(ctx context.Context, arg RenameStudioCvFileParams) error {
+	_, err := q.db.Exec(ctx, renameStudioCvFile, arg.FileName, arg.DocumentID)
+	return err
+}
+
 const saveStudioCvEdit = `-- name: SaveStudioCvEdit :one
 UPDATE studio_cv
    SET content = draft, bullet_levels = draft_levels, content_version = content_version + 1,

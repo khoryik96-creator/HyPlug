@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import { api, ApiError, type Candidate, type Document, type Permission, type Schemas, unwrap } from "../api/client";
-import { downloadDocument, uploadCandidateDocument } from "../api/files";
+import { downloadDocument, downloadDocumentPdf, uploadCandidateDocument } from "../api/files";
 import { candidateKey } from "../api/keys";
 import { CloseIcon, IconButton, ReferenceIcon, SideBySideIcon, SparkIcon, UploadIcon } from "./ActionIcons";
 import { CandidateCv } from "./CandidateCv";
@@ -216,6 +216,7 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
             {fromMenu && <button type="button" role="menuitem" onClick={(e) => { void downloadDocument(d); e.currentTarget.closest("details")?.removeAttribute("open"); }}>
               {word ? "Download the Word file" : "Download the file"}
             </button>}
+            {word && d.pdfStatus === "ready" && <button type="button" role="menuitem" onClick={(e) => { void downloadDocumentPdf(d); e.currentTarget.closest("details")?.removeAttribute("open"); }}>Download as PDF</button>}
             {rereadFormatted && <button type="button" role="menuitem" disabled={parse.isPending}
               onClick={(e) => { parse.mutate(d.id); e.currentTarget.closest("details")?.removeAttribute("open"); }}>
               Read details again (for comparing)

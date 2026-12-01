@@ -147,6 +147,10 @@ x-error-codes:
     module: cvformats
     status: 422
     description: A blind CV would still show something that identifies the candidate (usually text in the template itself); nothing was saved. The message says what kind of detail.
+  CV_NOT_RENAMABLE:
+    module: cvformats
+    status: 409
+    description: Only formatted CVs (made by HyPlug) are renamed; the candidate's own CVs keep the name they came with.
   DICTATION_SORT_AI_OFF:
     module: dictations
     status: 409
@@ -3584,6 +3588,37 @@ paths:
               schema: {$ref: '#/components/schemas/OfficeEditing'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/formatted-cvs/{documentId}/name:
+    parameters:
+      - $ref: '#/components/parameters/FormattedCvDocumentIdPath'
+    put:
+      operationId: renameFormattedCv
+      tags: [cvformats]
+      summary: Rename a formatted CV (the Word file's name, as downloaded and attached)
+      description: >-
+        Keeps its extension (added back when left out); slashes and control characters are taken out. A blind CV's name may not show the candidate's name, email or phone (CV_NOT_BLIND). Recorded in the audit log, with the name it had.
+      x-permission: cvformats:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FormattedCvName'}
+      responses:
+        '200':
+          description: Renamed (the name saved)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FormattedCvName'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: Not a formatted CV (CV_NOT_RENAMABLE).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '422': {$ref: '#/components/responses/CvNotBlind'}
   /v1/formatted-cvs/{documentId}/office-edit:
     parameters:
       - $ref: '#/components/parameters/FormattedCvDocumentIdPath'
@@ -10570,6 +10605,7 @@ components:
         - CONTACT_DUPLICATE_EMAIL
         - CONTACT_LINKEDIN_CHECK_CLOSED
         - CV_NOT_BLIND
+        - CV_NOT_RENAMABLE
         - DICTATION_SORT_AI_OFF
         - DICTATION_TOO_LONG
         - DOCUMENT_DUPLICATE
@@ -14109,6 +14145,12 @@ components:
           allOf: [{$ref: '#/components/schemas/ParsedProfile'}]
           nullable: true
         errorMessage: {type: string, nullable: true}
+    FormattedCvName:
+      type: object
+      additionalProperties: false
+      required: [fileName]
+      properties:
+        fileName: {type: string, minLength: 1, maxLength: 200, description: "The Word file's name, e.g. Hyppies CV - Avery Example.docx"}
     OfficeEditing:
       type: object
       additionalProperties: false

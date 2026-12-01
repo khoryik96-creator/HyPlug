@@ -10,6 +10,7 @@ import { api, type Schemas, unwrap } from "../../api/client";
 import { CheckIcon, CloseIcon, IconButton, IndentIcon, OutdentIcon, UndoIcon } from "../ActionIcons";
 import { exec } from "../clientEmail/richText";
 import { ErrorMessage } from "../ErrorMessage";
+import { CvName } from "./CvName";
 import { CvPage } from "./CvPage";
 import { type Cv, flatGroups, type Level, levelsByKey, readPage } from "./pageText";
 import "./editor.css";
@@ -115,7 +116,8 @@ export function CvEditor({ studioCvId, onClose, onSaved }: { studioCvId: string;
             <Tool label="Outdent the bullet" disabled={saving} onUse={() => { indent(page.current, -1); setDirty(true); }}><OutdentIcon /></Tool>
             <Tool label="Undo" disabled={saving} onUse={() => { exec("undo"); }}><UndoIcon /></Tool>
           </div>
-          <div className="cv-editor-name"><strong>{data?.fileName}</strong>{data?.blind && <span className="chip cv-blind">Blind</span>}</div>
+          {data && <CvName documentId={data.documentId} candidateId={data.candidateId} name={data.fileName} blind={data.blind}
+            onRenamed={(fileName) => { queryClient.setQueryData<typeof data>(studioContentKey(studioCvId), (c) => (c ? { ...c, fileName } : c)); }} />}
           <div className="cv-editor-actions">
             {saving && <span className="cv-editor-status" role="status"><span className="spinner" aria-hidden="true" /> Laying it out…</span>}
             <IconButton label={saving ? "Close (it goes on being saved)" : "Cancel"} icon={<CloseIcon />} onClick={saving ? onClose : close} />

@@ -181,6 +181,17 @@ GROUP BY s.candidate_id
 ORDER BY rank DESC, s.candidate_id
 LIMIT @row_limit;
 
+-- A formatted CV renamed: the name it had, or no row (not a formatted CV, or
+-- not one the user may see).
+-- name: RenameFormattedDocument :one
+WITH was AS (
+  SELECT w.id AS doc_id, w.file_name AS old_name FROM document w
+  WHERE w.id = @id AND w.source = 'formatted' FOR UPDATE
+)
+UPDATE document d SET file_name = @file_name, updated_at = now()
+FROM was WHERE d.id = was.doc_id
+RETURNING was.old_name;
+
 -- A formatted CV deleted (the service checks it is one); its files are
 -- removed after the transaction.
 -- name: DeleteFormattedDocument :one
