@@ -2008,9 +2008,13 @@ sourcers, hiring managers): speak instead of typing.
   other, first; when one reads the clip right and fast enough, the other is
   read too and the faster kept. Each recording is read by whisper-cli in a
   process of its own, one at a time with every CPU (the soonest done first;
-  nothing held in memory between readings): silences are skipped by Silero's
-  speech finder (nothing made up in them) and noises are not written, as
-  faster-whisper does. Should its answers go wrong, or it stop, while the
+  nothing held in memory between readings). The recording reaches it in
+  memory, never on disk, and it is given none of the worker's settings (keys,
+  passwords). Silences are skipped by Silero's speech finder (nothing made up
+  in them) with faster-whisper's margins (speech split only at a 2-second
+  pause, 0.4 seconds kept either side, so no word's edge is cut), and noises
+  are not written, as faster-whisper does. Its lease is renewed every 15
+  seconds while it reads (1.79.1). Should its answers go wrong, or it stop, while the
   known clip no longer reads right either, the check is made again without
   it. Measured on 4 Intel CPUs: an 11-second clip in about 10 seconds (Intel
   MKL in 8-bit: 4 seconds, kept there). `docker compose exec ai-worker

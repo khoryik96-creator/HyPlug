@@ -7,10 +7,13 @@ last test reads the known clip with the real one (deploy/whisper-cpp.sh)."""
 
 from __future__ import annotations
 
+import functools
 import json
 import logging
 import os
 import sys
+import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -18,28 +21,55 @@ from typing import Any
 import numpy as np
 import pytest
 
+from hiringplug_ai import worker
+from hiringplug_ai.config import load_config
 from hiringplug_ai.dictation import audio, check, cpp, fetch, folder
 from hiringplug_ai.dictation.check import Choice, Probe
 from hiringplug_ai.dictation.cpp import Cpp, CppError
 from hiringplug_ai.dictation.engine import SAMPLE_RATE, UNREADABLE, Engine
 
 FAKE_CLI = """#!{python}
-import json, os, sys, time, wave
+import io, json, os, sys, time, wave
 args = sys.argv[1:]
-with wave.open(args[args.index("--file") + 1]) as w:
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fake.json")) as f:
+    how = json.load(f)
+given = args[args.index("--file") + 1]
+data = sys.stdin.buffer.read() if given == "-" else open(given, "rb").read()
+with wave.open(io.BytesIO(data)) as w:
     heard = [w.getnchannels(), w.getsampwidth(), w.getframerate(), w.getnframes()]
-with open(os.environ["FAKE_CLI_RECORD"], "a") as f:
+with open(how["record"], "a") as f:
     f.write(json.dumps({{"argv": args, "cwd": os.getcwd(), "pid": os.getpid(), "wav": heard,
-        "threads": os.environ.get("OPENBLAS_NUM_THREADS")}}) + "\\n")
-time.sleep(float(os.environ.get("FAKE_CLI_SLEEP", "0")))
+        "env": sorted(os.environ), "threads": os.environ.get("OPENBLAS_NUM_THREADS")}}) + "\\n")
+time.sleep(how.get("sleep", 0))
 sys.stderr.write("whisper_init_from_file: loading model\\n")
-sys.stdout.write(os.environ.get("FAKE_CLI_SAY", ""))
-sys.exit(int(os.environ.get("FAKE_CLI_EXIT", "0")))
+# As whisper-cli: reading standard input, it writes its words only as an output asked for.
+if given != "-" or "--output-txt" in args:
+    sys.stdout.buffer.write(how.get("say", "").encode("utf-8"))
+sys.exit(how.get("exit", 0))
 """
 
 
+class Fake:
+    """How the stand-in whisper-cli answers (a file beside it: it gets none of
+    the worker's environment), and each time it was run."""
+
+    def __init__(self, folder: Path, record: Path) -> None:
+        self.folder, self.record = folder, record
+        self.set()
+
+    def set(self, **how: Any) -> None:
+        (self.folder / "fake.json").write_text(
+            json.dumps({"record": str(self.record), **how}), encoding="utf-8"
+        )
+
+    def runs(self) -> list[dict[str, Any]]:
+        if not self.record.exists():
+            return []
+        return [json.loads(line) for line in self.record.read_text(encoding="utf-8").splitlines()]
+
+
 @pytest.fixture
-def built(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Cpp, Path]:
+def built(tmp_path: Path) -> tuple[Cpp, Fake]:
     """whisper.cpp built in a folder (its whisper-cli a stand-in) and the model beside it."""
     home, models = tmp_path / "whisper.cpp", tmp_path / "models"
     for sub in ("bin", "all", "avx2"):
@@ -50,29 +80,34 @@ def built(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Cpp, Path]:
     models.mkdir()
     (models / fetch.GGML["tiny"][0]).write_bytes(b"model")
     (models / fetch.VAD[0]).write_bytes(b"vad")
-    record = tmp_path / "runs.jsonl"
-    monkeypatch.setenv("FAKE_CLI_RECORD", str(record))
     found = Cpp.found(home, models, "tiny")
     assert found is not None
-    return found, record
-
-
-def runs(record: Path) -> list[dict[str, Any]]:
-    return [json.loads(line) for line in record.read_text(encoding="utf-8").splitlines()]
+    return found, Fake(home / "bin", tmp_path / "runs.jsonl")
 
 
 def sound(seconds: float) -> np.ndarray:
     return np.zeros(int(SAMPLE_RATE * seconds), dtype=np.float32)
 
 
+def nothing_on_disk(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fails whatever writes a temporary file: the recording must not be on disk."""
+
+    def refused(*_a: Any, **_kw: Any) -> Any:
+        pytest.fail("the recording was written to disk")
+
+    for name in ("TemporaryDirectory", "NamedTemporaryFile", "mkstemp", "mkdtemp"):
+        monkeypatch.setattr(tempfile, name, refused)
+
+
 def test_a_recording_is_read_by_whisper_cli_as_faster_whisper_reads_it(
-    built: tuple[Cpp, Path], monkeypatch: pytest.MonkeyPatch
+    built: tuple[Cpp, Fake], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    whisper, record = built
-    monkeypatch.setenv("FAKE_CLI_SAY", " Notice period one month.\n Expected salary negotiable.\n")
+    whisper, fake = built
+    fake.set(say=" Notice period one month.\n Expected salary negotiable.\n")
+    nothing_on_disk(monkeypatch)
     text = whisper.read(sound(3), "ms", "Siti Aisyah", threads=6, code="avx2")
     assert text == "Notice period one month. Expected salary negotiable."
-    (run,) = runs(record)
+    (run,) = fake.runs()
     args = run["argv"]
 
     def value(flag: str) -> str:
@@ -86,23 +121,46 @@ def test_a_recording_is_read_by_whisper_cli_as_faster_whisper_reads_it(
     assert {"--vad", "--suppress-nst", "--no-timestamps", "--no-prints"} <= set(args), (
         "silences skipped and nothing but speech written, as faster-whisper does"
     )
+    assert (value("--vad-min-silence-duration-ms"), value("--vad-speech-pad-ms")) == ("2000", "400"), (
+        "faster-whisper's margins: no word's edge cut at a short pause"
+    )
+    assert value("--file") == "-", "the recording on its standard input, never on disk"
     assert run["cwd"] == str(whisper.home / "avx2"), "the processor code is the folder it runs in"
     assert run["wav"] == [1, 2, SAMPLE_RATE, SAMPLE_RATE * 3], "16-bit mono at 16 kHz, all of it"
     assert Path(value("--model")).is_absolute()
-    assert Path(whisper.command(Path("x.wav"), "en", "", 1)[0]).is_absolute(), "it runs in another folder"
+    assert Path(whisper.command("en", "", 1)[0]).is_absolute(), "it runs in another folder"
 
     whisper.read(sound(1), "en", "", threads=2, code="all")
-    assert "--prompt" not in runs(record)[1]["argv"], "no hints, no prompt"
+    assert "--prompt" not in fake.runs()[1]["argv"], "no hints, no prompt"
     with pytest.raises(ValueError, match="processor code"):
         whisper.read(sound(1), "en", "", threads=2, code="../bin")
 
 
-def test_a_lease_lost_while_whisper_cli_reads_stops_it(
-    built: tuple[Cpp, Path], monkeypatch: pytest.MonkeyPatch
+def test_whisper_cli_gets_none_of_the_workers_settings(
+    built: tuple[Cpp, Fake], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    whisper, record = built
-    monkeypatch.setenv("FAKE_CLI_SLEEP", "60")
-    monkeypatch.setattr(cpp, "POLL_SECONDS", 0.2)
+    whisper, fake = built
+    monkeypatch.setenv("HP_AI_PROVIDER_KEY", "sk-not-for-whisper")
+    monkeypatch.setenv("HP_AI_DATABASE_URL", "postgres://hp_ai:secret@db/hiringplug")
+    whisper.read(sound(1), "en", "", threads=3, code="all")
+    (run,) = fake.runs()
+    assert not [k for k in run["env"] if k.startswith("HP_")], "no key or password reaches it"
+    assert {"OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS"} <= set(run["env"])
+
+
+def test_its_words_are_read_as_utf8(built: tuple[Cpp, Fake]) -> None:
+    whisper, fake = built
+    fake.set(say=" 通知期一个月。\n Tempoh notis sebulan.\n")
+    assert whisper.read(sound(1), "zh", "", threads=2, code="all") == "通知期一个月。 Tempoh notis sebulan."
+
+
+def test_a_lease_lost_while_whisper_cli_reads_stops_it(
+    built: tuple[Cpp, Fake], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    whisper, fake = built
+    fake.set(sleep=60)
+    monkeypatch.setattr(cpp, "POLL_SECONDS", 0.1)
+    monkeypatch.setattr(cpp, "ALIVE_SECONDS", 0.2)
     kept: list[float] = []
 
     def alive() -> None:
@@ -116,27 +174,40 @@ def test_a_lease_lost_while_whisper_cli_reads_stops_it(
     assert time.monotonic() - started < 10, "stopped at once, not read to the end"
     assert len(kept) == 3, "the lease was kept while it read"
     with pytest.raises(ProcessLookupError):
-        os.kill(runs(record)[0]["pid"], 0)  # gone
+        os.kill(fake.runs()[0]["pid"], 0)  # gone
+
+
+def test_the_lease_is_renewed_now_and_then_not_at_every_look(
+    built: tuple[Cpp, Fake], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    whisper, fake = built
+    fake.set(sleep=1.2)
+    monkeypatch.setattr(cpp, "POLL_SECONDS", 0.05)
+    monkeypatch.setattr(cpp, "ALIVE_SECONDS", 0.5)
+    kept: list[float] = []
+    whisper.read(sound(1), "en", "", lambda: kept.append(time.monotonic()), threads=2, code="all")
+    assert 1 <= len(kept) <= 3, (
+        f"a write to the database every half second here, not at each look ({len(kept)})"
+    )
 
 
 def test_a_reading_that_takes_too_long_is_stopped(
-    built: tuple[Cpp, Path], monkeypatch: pytest.MonkeyPatch
+    built: tuple[Cpp, Fake], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    whisper, record = built
-    monkeypatch.setenv("FAKE_CLI_SLEEP", "60")
+    whisper, fake = built
+    fake.set(sleep=60)
     monkeypatch.setattr(cpp, "POLL_SECONDS", 0.2)
     with pytest.raises(CppError, match="took over 1 seconds"):
         whisper.read(sound(1), "en", "", threads=2, code="all", timeout=0.5)
     with pytest.raises(ProcessLookupError):
-        os.kill(runs(record)[0]["pid"], 0)
+        os.kill(fake.runs()[0]["pid"], 0)
 
 
 def test_whisper_cli_stopping_is_an_error_and_what_was_said_is_never_logged(
-    built: tuple[Cpp, Path], monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    built: tuple[Cpp, Fake], caplog: pytest.LogCaptureFixture
 ) -> None:
-    whisper, _ = built
-    monkeypatch.setenv("FAKE_CLI_EXIT", "132")  # an instruction this processor does not have
-    monkeypatch.setenv("FAKE_CLI_SAY", "her salary is eight thousand")
+    whisper, fake = built
+    fake.set(exit=132, say="her salary is eight thousand")  # 132: an instruction this processor lacks
     with caplog.at_level(logging.DEBUG), pytest.raises(CppError, match="exit code 132"):
         whisper.read(sound(1), "en", "", threads=2, code="all")
     logged = " ".join(f"{r.getMessage()} {r.__dict__}" for r in caplog.records)
@@ -176,7 +247,7 @@ class Probes:
 
 
 def test_on_an_amd_processor_whisper_cpp_is_tried_first_and_its_faster_code_kept(
-    built: tuple[Cpp, Path],
+    built: tuple[Cpp, Fake],
 ) -> None:
     whisper, _ = built
     probes = Probes(Probe(cpp.COMPUTE, 0.9), Probe(cpp.COMPUTE, 0.6))
@@ -189,7 +260,21 @@ def test_on_an_amd_processor_whisper_cpp_is_tried_first_and_its_faster_code_kept
     assert (got.name, got.compute) == ("oneDNN no wider than AVX2", "int8"), "it read wrong: the next setting"
 
 
-def test_on_an_intel_processor_mkl_is_kept_before_whisper_cpp_is_tried(built: tuple[Cpp, Path]) -> None:
+def test_a_whisper_cpp_slower_than_speech_does_not_end_the_search(built: tuple[Cpp, Fake]) -> None:
+    whisper, _ = built
+    # Slower than speech: CTranslate2's settings are tried too (oneDNN may
+    # read right, and faster, on another AMD server), the fastest kept.
+    probes = Probes(Probe(cpp.COMPUTE, 1.6), Probe(cpp.COMPUTE, 1.7), Probe("int8", 0.4))
+    got = check.choose(Path("/m"), probes, check.OTHER_SETTINGS, cpp=whisper)
+    assert (got.name, got.compute) == ("oneDNN no wider than AVX2", "int8")
+    assert probes.asked == ["all", "avx2", "ct2"]
+
+    slower = Probes(Probe(cpp.COMPUTE, 1.6), Probe(cpp.COMPUTE, 1.7), Probe("int8", 1.9))
+    got = check.choose(Path("/m"), slower, check.OTHER_SETTINGS, cpp=whisper)
+    assert got.name == "whisper.cpp", "the fastest that reads right, whichever came first"
+
+
+def test_on_an_intel_processor_mkl_is_kept_before_whisper_cpp_is_tried(built: tuple[Cpp, Fake]) -> None:
     whisper, _ = built
     probes = Probes(Probe("int8", 0.3))
     assert check.choose(Path("/m"), probes, check.SETTINGS, cpp=whisper).name == "Intel MKL"
@@ -236,7 +321,6 @@ def decoded(data: bytes) -> np.ndarray:
 
 
 def test_with_whisper_cpp_chosen_recordings_are_read_by_it_one_at_a_time_with_every_thread() -> None:
-    import threading  # noqa: PLC0415
 
     says = Says("Notice period one month.")
     eng = Engine(
@@ -328,3 +412,30 @@ def test_whisper_cpp_reads_the_known_clip_right() -> None:
     got = check.choose(where, settings=check.OTHER_SETTINGS, cpp=whisper)
     assert got.name.startswith("whisper.cpp")
     assert got.compute == cpp.COMPUTE
+
+
+def test_the_worker_gives_whisper_cpp_to_the_check_and_to_the_engine(
+    built: tuple[Cpp, Fake], tmp_path: Path
+) -> None:
+    whisper, _ = built
+    (whisper.model.parent / "model.bin").write_bytes(b"faster-whisper's")
+    env = {
+        "HP_AI_DATABASE_URL": "postgresql://ai@localhost/hp",
+        "HP_AI_DICTATION_MODEL": "tiny",
+        "HP_AI_DICTATION_MODEL_DIR": str(whisper.model.parent),
+        "HP_AI_DICTATION_CPP": str(whisper.home),
+    }
+    stop = threading.Event()
+    eng = worker.speech_engine(load_config(env), stop)
+    assert eng is not None
+    assert eng.cpp == whisper, "the engine reads with it once chosen"
+    assert isinstance(eng._prepare, functools.partial)
+    assert eng._prepare.keywords == {"stop": stop, "cpp": whisper}, "the check may choose it"
+
+    eng = worker.speech_engine(load_config({**env, "HP_AI_DICTATION_CPP": str(tmp_path / "none")}), stop)
+    assert eng is not None
+    assert eng.cpp is None
+    assert eng._prepare.keywords["cpp"] is None  # type: ignore[union-attr]
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert worker.speech_engine(load_config({**env, "HP_AI_DICTATION_MODEL_DIR": str(empty)}), stop) is None

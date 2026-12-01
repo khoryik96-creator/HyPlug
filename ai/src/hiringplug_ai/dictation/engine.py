@@ -151,7 +151,7 @@ class Engine:
         asked when its turn comes; TooLate is raised when its sender stopped
         waiting meanwhile."""
         with self._lock:
-            self._get_ready()  # before anything imports CTranslate2 (decoding does)
+            self._get_ready()  # before the model is loaded: CTranslate2 takes its settings as it starts
         if not self.usable:
             return Reading(None, None, NOT_ON_THIS_PROCESSOR)
         try:

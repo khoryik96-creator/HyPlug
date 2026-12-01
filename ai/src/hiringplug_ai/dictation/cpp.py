@@ -8,11 +8,15 @@ OpenBLAS run at full speed on any x86-64 processor.
 Built by deploy/whisper-cpp.sh into a folder (HP_AI_DICTATION_CPP): its
 whisper-cli is run once per recording, in a process of its own, so a reading
 that goes wrong (or a lease lost meanwhile) is stopped without touching the
-worker. It runs in one of two folders of processor code: "all" (the best this
+worker. The recording reaches it on its standard input (never written to
+disk), and it gets no setting of the worker's (keys, the database's
+password). It runs in one of two folders of processor code: "all" (the best this
 processor has) or "avx2" (none wider): the speech check (check.py) reads a
 known clip with each and keeps what reads it right. Silences are skipped by
-Silero's speech finder (nothing is made up in them), and what is not speech
-(music, noises) is not written. What was said is never logged.
+Silero's speech finder (nothing is made up in them), with faster-whisper's
+margins (a pause splits speech only after 2 seconds, and 0.4 seconds are kept
+either side, so no word's edge is cut), and what is not speech (music,
+noises) is not written. What was said is never logged.
 
     python -m hiringplug_ai.dictation.cpp
         reads the known clip with each processor code, says how it went and
@@ -26,7 +30,6 @@ import logging
 import math
 import os
 import subprocess
-import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -34,7 +37,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .audio import SAMPLE_RATE, write_wav
+from .audio import SAMPLE_RATE, wav
 from .fetch import GGML, VAD
 
 log = logging.getLogger(__name__)
@@ -43,7 +46,8 @@ COMPUTE = "whisper.cpp"  # the engine.compute of a model read by whisper.cpp
 CODE = "WHISPER_CPP_CODE"  # in a speech check setting: the folder of processor code it runs in
 CODES = ("all", "avx2")
 CLI = Path("bin") / "whisper-cli"
-POLL_SECONDS = 2.0  # how often a reading's lease is kept while whisper-cli works
+POLL_SECONDS = 2.0  # how often a reading is looked at while whisper-cli works (stuck, lease lost)
+ALIVE_SECONDS = 15.0  # how often its lease is renewed meanwhile (a write to the database)
 # A reading stopped after this long (a stuck one): far slower than speech.
 MIN_TIMEOUT_SECONDS = 120.0
 TIMEOUT_PER_SECOND = 10.0
@@ -79,14 +83,17 @@ class Cpp:
             and self.vad.is_file()
         )
 
-    def command(self, wav: Path, language: str, hints: str, threads: int) -> list[str]:
+    def command(self, language: str, hints: str, threads: int) -> list[str]:
         # As faster-whisper reads (engine.py): one candidate at a time
         # (greedy), no earlier text carried into the next stretch (one
-        # misheard part does not repeat), the hints as its prompt.
+        # misheard part does not repeat), the hints as its prompt, its speech
+        # finder's margins. The recording comes on standard input ("-"); its
+        # words go to standard output as text (only when asked for, then).
         cmd = [
             str(self.home / CLI),
             "--model", str(self.model),
-            "--file", str(wav),
+            "--file", "-",
+            "--output-txt",
             "--language", language,
             "--threads", str(threads),
             "--beam-size", "1",
@@ -97,6 +104,8 @@ class Cpp:
             "--suppress-nst",
             "--vad",
             "--vad-model", str(self.vad),
+            "--vad-min-silence-duration-ms", "2000",
+            "--vad-speech-pad-ms", "400",
         ]  # fmt: skip
         if hints:
             cmd += ["--prompt", hints]
@@ -119,12 +128,8 @@ class Cpp:
             raise ValueError(f"no whisper.cpp processor code {code!r}")
         seconds = len(audio) / SAMPLE_RATE
         limit = timeout if timeout is not None else max(MIN_TIMEOUT_SECONDS, TIMEOUT_PER_SECOND * seconds)
-        with tempfile.TemporaryDirectory(prefix="hp-dictation-") as folder:
-            wav = Path(folder) / "piece.wav"
-            write_wav(wav, audio)
-            env = {**os.environ, "OPENBLAS_NUM_THREADS": str(threads), "OMP_NUM_THREADS": str(threads)}
-            cmd = self.command(wav, language, hints, threads)
-            out, err, exit_code = _run(cmd, self.home / code, env, alive, limit)
+        cmd = self.command(language, hints, threads)
+        out, err, exit_code = _run(cmd, self.home / code, _env(threads), wav(audio), alive=alive, limit=limit)
         if exit_code != 0:
             # Its own messages (what it loaded, why it stopped), never the words heard.
             last = err.strip().splitlines()[-1] if err.strip() else ""
@@ -133,24 +138,38 @@ class Cpp:
         return " ".join(line.strip() for line in out.splitlines() if line.strip())
 
 
+def _env(threads: int) -> dict[str, str]:
+    """What whisper-cli is given: where programs are, the language of its
+    messages and its threads; none of the worker's settings (keys, passwords)."""
+    env = {k: v for k, v in os.environ.items() if k in ("PATH", "LANG", "LC_ALL", "TMPDIR")}
+    return {**env, "OPENBLAS_NUM_THREADS": str(threads), "OMP_NUM_THREADS": str(threads)}
+
+
 def _run(
-    cmd: list[str], cwd: Path, env: dict[str, str], alive: Callable[[], None], limit: float
+    cmd: list[str], cwd: Path, env: dict[str, str], data: bytes, *, alive: Callable[[], None], limit: float
 ) -> tuple[str, str, int]:
-    """Runs cmd in cwd, keeping the lease every few seconds; stopped when too slow or alive raises."""
-    started = time.monotonic()
+    """Runs cmd in cwd with data on its standard input; its lease is kept now
+    and then. Stopped when too slow, or when alive raises."""
+    started = kept = time.monotonic()
     proc = subprocess.Popen(  # noqa: S603 # whisper-cli, its arguments a list: no shell
-        cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace"
+        cmd, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE
     )
+    pending: bytes | None = data  # sent once: communicate goes on sending it after a timeout
     try:
         while True:
             try:
-                out, err = proc.communicate(timeout=POLL_SECONDS)
+                out, err = proc.communicate(pending, timeout=POLL_SECONDS)
             except subprocess.TimeoutExpired:
-                if time.monotonic() - started > limit:
+                pending = None
+                now = time.monotonic()
+                if now - started > limit:
                     raise CppError(f"whisper.cpp took over {math.ceil(limit)} seconds") from None
-                alive()
+                if now - kept >= ALIVE_SECONDS:
+                    kept = now
+                    alive()
             else:
-                return out, err, proc.returncode
+                # Its words in UTF-8, whatever this machine's language setting.
+                return out.decode("utf-8", "replace"), err.decode("utf-8", "replace"), proc.returncode
     except BaseException:
         proc.kill()
         proc.communicate()

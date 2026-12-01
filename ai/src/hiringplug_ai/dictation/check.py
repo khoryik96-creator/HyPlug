@@ -67,6 +67,10 @@ PROBE_TIMEOUT_SECONDS = 300
 PROBE_RETRY_SECONDS = 900
 # Read in at most this many seconds per second of speech: fast enough to keep it.
 FAST_ENOUGH = 2.0
+# whisper.cpp ends the search only when it keeps up with speech: tried first
+# on other makers' processors, a slower reading of it leaves CTranslate2's
+# settings to be tried (one may read right and faster there).
+KEEPS_UP = 1.0
 READINGS = 2  # each must be right
 COMPUTES = ("int8", "float32")
 
@@ -205,15 +209,15 @@ def _first_right(
     probe: Callable[[Path, Mapping[str, str]], Probe],
     stop: threading.Event | None,
 ) -> tuple[Choice | None, list[tuple[str, dict[str, str]]]]:
-    """The setting kept of these (the first right and fast enough, else the
-    fastest right), and those whose process did not finish. whisper.cpp's
-    other processor code is read too when one is fast enough (the narrower
-    can be the faster), and the faster kept."""
-    slow: tuple[Choice, float] | None = None
-    fast: tuple[Choice, float] | None = None
+    """The setting kept of these, and those whose process did not finish. The
+    settings are read in turn until one is right and fast enough (whisper.cpp:
+    keeps up with speech; its other processor code is read too, the narrower
+    can be the faster); the fastest read right so far is kept."""
+    best: tuple[Choice, float] | None = None
+    enough = False
     unfinished: list[tuple[str, dict[str, str]]] = []
     for name, env in settings:
-        if fast is not None and CPP_CODE not in env:
+        if enough and CPP_CODE not in env:
             break
         if stop is not None and stop.is_set():
             unfinished.append((name, env))
@@ -234,17 +238,14 @@ def _first_right(
             continue
         if got.compute is None:
             continue
-        chosen = Choice(name, dict(env), got.compute)
         speed = got.speed if got.speed is not None else float("inf")
-        if speed <= FAST_ENOUGH:
-            if fast is None or speed < fast[1]:
-                fast = (chosen, speed)
+        if best is None or speed < best[1]:
+            best = (Choice(name, dict(env), got.compute), speed)
+        if speed <= (KEEPS_UP if CPP_CODE in env else FAST_ENOUGH):
+            enough = True
             if CPP_CODE not in env:
-                break  # the first fast enough is kept
-        elif slow is None or speed < slow[1]:
-            slow = (chosen, speed)
-    kept = fast or slow
-    return (kept[0] if kept is not None else None), unfinished
+                break
+    return (best[0] if best is not None else None), unfinished
 
 
 def _probe(

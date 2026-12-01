@@ -2,3 +2,5 @@ tesseract-ocr
 tesseract-ocr-eng
 antiword
 libreoffice-writer-nogui
+libopenblas-dev
+pkgconf

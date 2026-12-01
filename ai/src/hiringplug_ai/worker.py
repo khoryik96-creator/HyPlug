@@ -127,20 +127,8 @@ def main() -> None:
     # Dictation's speech model: its arithmetic checked on this processor, then
     # loaded ahead (below) so the first words do not wait; let go when idle.
     # The check stops when the worker does.
-    # whisper.cpp, when built, is tried by the check too (cpp.py).
     stop = threading.Event()
-    cpp = dictation_cpp.Cpp.found(config.dictation_cpp, config.dictation_model_dir, config.dictation_model)
-    speech = (
-        dictation_engine.Engine(
-            config.dictation_model_dir,
-            idle_seconds=config.dictation_idle_minutes * 60,
-            readers=config.dictation_readers,
-            prepare=functools.partial(dictation_check.choose, stop=stop, cpp=cpp),
-            cpp=cpp,
-        )
-        if dictation_engine.installed(config.dictation_model_dir)
-        else None
-    )
+    speech = speech_engine(config, stop)
     deps = Deps(
         download=download,
         ocr=ocr,
@@ -169,7 +157,7 @@ def main() -> None:
         log.warning(
             "dictation is off: no speech model in %s (task setup downloads it)", config.dictation_model_dir
         )
-    if speech is not None and cpp is None:
+    if speech is not None and speech.cpp is None:
         log.info(
             "whisper.cpp is not built (HP_AI_DICTATION_CPP: %s): the speech check tries faster-whisper only",
             config.dictation_cpp,
@@ -225,6 +213,23 @@ def main() -> None:
         for t in slots:
             t.join(timeout=0.5)  # wakes for signals
     log.info("worker stopped")
+
+
+def speech_engine(config: Config, stop: threading.Event) -> dictation_engine.Engine | None:
+    """Dictation's speech model, None when it is not installed. whisper.cpp,
+    when built with the model's files (cpp.py), is given to the check (which
+    may choose it) and to the engine (which reads with it then). The check
+    stops when the worker does."""
+    if not dictation_engine.installed(config.dictation_model_dir):
+        return None
+    cpp = dictation_cpp.Cpp.found(config.dictation_cpp, config.dictation_model_dir, config.dictation_model)
+    return dictation_engine.Engine(
+        config.dictation_model_dir,
+        idle_seconds=config.dictation_idle_minutes * 60,
+        readers=config.dictation_readers,
+        prepare=functools.partial(dictation_check.choose, stop=stop, cpp=cpp),
+        cpp=cpp,
+    )
 
 
 def dictation_slots(

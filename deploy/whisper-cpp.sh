@@ -15,7 +15,10 @@
 #   avx2/   only the processor code no wider than AVX2
 #
 # whisper-cli finds its processor code in the folder it runs in, so running
-# it in all/ or avx2/ chooses it. Needs git, cmake, a C++ compiler,
+# it in all/ or avx2/ chooses it. It is built while the server goes on
+# serving (an update builds it once): with half the CPUs, at most 4
+# (WHISPER_CPP_JOBS, when set, instead), so the running app keeps CPUs and memory
+# (each compiler takes several hundred MB). Needs git, cmake, a C++ compiler,
 # pkg-config (it finds OpenBLAS) and OpenBLAS (Debian/Ubuntu: apt-get install
 # git cmake g++ pkgconf libopenblas-dev).
 set -euo pipefail
@@ -26,10 +29,17 @@ COMMIT=48f628a84833905ee4a0658ee6d4a5c915ce1997
 target=${1:?usage: deploy/whisper-cpp.sh <folder>}
 mkdir -p "$target"
 target=$(cd "$target" && pwd)
-if [[ -f "$target/VERSION" && "$(cat "$target/VERSION")" == "$COMMIT" ]]; then
+# What was built: the release and this script (its settings). Built again
+# when either changed, or a part of it is missing.
+stamp="$COMMIT $(sha256sum "${BASH_SOURCE[0]}" | cut -d' ' -f1)"
+if [[ -f "$target/VERSION" && "$(cat "$target/VERSION")" == "$stamp" && -x "$target/bin/whisper-cli" &&
+  -d "$target/all" && -d "$target/avx2" ]]; then
   echo "whisper.cpp $VERSION already in $target"
   exit 0
 fi
+cpus=$(getconf _NPROCESSORS_ONLN)
+half=$(((cpus + 1) / 2))
+jobs=${WHISPER_CPP_JOBS:-$((half < 4 ? half : 4))}
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -52,7 +62,7 @@ cmake -S "$work/src" -B "$work/build" -DCMAKE_BUILD_TYPE=Release \
   -DGGML_BLAS="$blas" -DGGML_BLAS_VENDOR=OpenBLAS \
   -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH='$ORIGIN' \
   -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF -DWHISPER_SDL2=OFF >/dev/null
-cmake --build "$work/build" --config Release -j "$(getconf _NPROCESSORS_ONLN)" >/dev/null
+cmake --build "$work/build" --config Release -j "$jobs" >/dev/null
 
 built=$work/build/bin
 rm -rf "${target:?}/bin" "${target:?}/all" "${target:?}/avx2"
@@ -71,5 +81,5 @@ if [[ -f "$built/libggml-blas.so" ]]; then
   cp "$built/libggml-blas.so" "$target/all/"
   cp "$built/libggml-blas.so" "$target/avx2/"
 fi
-echo "$COMMIT" >"$target/VERSION"
+echo "$stamp" >"$target/VERSION"
 echo "whisper.cpp $VERSION built in $target"
