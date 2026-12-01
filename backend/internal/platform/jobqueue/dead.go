@@ -59,7 +59,7 @@ func (w *Worker) jobEnded(ctx context.Context, tx pgx.Tx, notice Job) error {
 
 // linkRecords are the payload fields that name the record an AI-queue job
 // with a file link works on: one job of a kind at a time per record.
-var linkRecords = []string{"documentId", "jdFileId", "claimId", "checkId", "studioCvId"}
+var linkRecords = []string{"documentId", "jdFileId", "claimId", "checkId", "studioCvId", "previewId"}
 
 // LinkExpired starts the reason an AI-queue job gives up when the file
 // server refused its link (the Python worker records its error's name first:

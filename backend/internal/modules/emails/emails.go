@@ -192,6 +192,7 @@ func New(pool *pgxpool.Pool, deps Deps, sender mail.Sender, files *blob.Store) *
 func (m *Module) JobHandlers() jobqueue.Handlers {
 	return jobqueue.Handlers{
 		api.JobKindEmailBounceScan: m.service.scanBounces, api.JobKindEmailOutlookSync: m.service.syncOutlook,
+		api.JobKindEmailAttachmentPdfRendered: m.service.savePreviewPdf, api.JobKindEmailAttachmentPdfsExpire: m.service.expirePreviews,
 	}
 }
 

@@ -20,7 +20,8 @@ func outlookDisconnected() error {
 }
 
 func (s *Service) requestOutlook(ctx context.Context, p authz.Principal, disable bool) error {
-	return database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+	var gone []string // PDFs of its attachments
+	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		if err := q.LockMailboxUser(ctx); err != nil {
 			return err
@@ -29,7 +30,8 @@ func (s *Service) requestOutlook(ctx context.Context, p authz.Principal, disable
 			if err := q.CancelOutlookSendsForMailbox(ctx); err != nil {
 				return err
 			}
-			if err := q.RemoveOutlookSync(ctx); err != nil {
+			var err error
+			if gone, err = dropOutlookIndex(ctx, q); err != nil {
 				return err
 			}
 			return audit.Record(ctx, tx, audit.Entry{Action: "outlook.sync_disabled", EntityType: "user", EntityID: p.UserID})
@@ -59,6 +61,10 @@ func (s *Service) requestOutlook(ctx context.Context, p authz.Principal, disable
 		}
 		return audit.Record(ctx, tx, audit.Entry{Action: "outlook.sync_requested", EntityType: "user", EntityID: p.UserID})
 	})
+	if err == nil {
+		s.deleteFiles(ctx, gone)
+	}
+	return err
 }
 
 func (s *Service) profileAddress(ctx context.Context, tx pgx.Tx, p authz.Principal, candidate, contact *string) (*string, error) {

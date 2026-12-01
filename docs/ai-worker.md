@@ -222,6 +222,8 @@ monthly allowance. The parser records `rules@1+ai` when AI added evidence.
   for Arial and Times New Roman, Carlito for Calibri, Caladea for Cambria, and
   Quattrocento Sans from deploy/fonts), so lines break where Word breaks them.
   `python -m hiringplug_ai.fonts` checks them (CI runs it in the image).
+  The same conversion makes the PDF a Word file attached to an Outlook email
+  or draft is previewed as (`email.attachment_render_pdf`, 1.89.0).
 - **Blind CVs** leave identity fields out of the data before rendering (name,
   contacts, photo, address, optionally current employer). An automatic leak
   check then searches the rendered text for the candidate's name, email, phone

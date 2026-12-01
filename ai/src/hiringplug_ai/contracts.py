@@ -275,6 +275,9 @@ class JobKind(StrEnum):
     document_pdf_rendered = "document.pdf_rendered"
     document_render_pdf = "document.render_pdf"
     document_text_extracted = "document.text_extracted"
+    email_attachment_pdf_rendered = "email.attachment_pdf_rendered"
+    email_attachment_pdfs_expire = "email.attachment_pdfs_expire"
+    email_attachment_render_pdf = "email.attachment_render_pdf"
     email_bounce_scan = "email.bounce_scan"
     email_interview_reminder = "email.interview_reminder"
     email_outlook_scheduled = "email.outlook_scheduled"
@@ -3759,6 +3762,36 @@ class OutlookAttachment(BaseModel):
     savable: Annotated[
         bool, Field(description="Downloadable and within the upload limit for a candidate's CV & files.")
     ]
+
+
+class OutlookAttachmentPdf(BaseModel):
+    status: PdfStatus
+    error: Annotated[str | None, Field(description="Why no PDF could be made (failed only).")]
+
+
+class OutlookAttachmentRenderPdfJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    previewId: Annotated[str, Field(pattern="^omp_[0-9a-z]{26}$")]
+    downloadUrl: Annotated[str, Field(description="A short-lived link to a copy of the attachment.")]
+
+
+class OutlookAttachmentPdfRenderedJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    previewId: Annotated[str, Field(pattern="^omp_[0-9a-z]{26}$")]
+    pdfBase64: Annotated[
+        str | None, Field(description="The PDF (base64); null when it failed.", max_length=28000000)
+    ]
+    error: Annotated[str | None, Field(max_length=1000)]
+
+
+class OutlookAttachmentPdfsExpireJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
 
 
 class OutlookMessageChange(BaseModel):

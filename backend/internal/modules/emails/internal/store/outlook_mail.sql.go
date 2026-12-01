@@ -10,6 +10,45 @@ import (
 	"time"
 )
 
+const addOutlookPreview = `-- name: AddOutlookPreview :one
+INSERT INTO email_outlook_preview(message_id, attachment, file_name, source_key)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (tenant_id, user_id, message_id, attachment) DO NOTHING
+RETURNING id, tenant_id, user_id, message_id, attachment, file_name, status, source_key, pdf_key, error, created_at
+`
+
+type AddOutlookPreviewParams struct {
+	MessageID  string
+	Attachment string
+	FileName   string
+	SourceKey  *string
+}
+
+// A PDF asked for the first time; none when it was asked for at the same moment elsewhere.
+func (q *Queries) AddOutlookPreview(ctx context.Context, arg AddOutlookPreviewParams) (EmailOutlookPreview, error) {
+	row := q.db.QueryRow(ctx, addOutlookPreview,
+		arg.MessageID,
+		arg.Attachment,
+		arg.FileName,
+		arg.SourceKey,
+	)
+	var i EmailOutlookPreview
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.UserID,
+		&i.MessageID,
+		&i.Attachment,
+		&i.FileName,
+		&i.Status,
+		&i.SourceKey,
+		&i.PdfKey,
+		&i.Error,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const cancelOutlookSend = `-- name: CancelOutlookSend :one
 UPDATE email_outlook_send SET status='cancelled',version=version+1,updated_at=now(),error=NULL
 WHERE id= $1 AND status IN ('scheduled','needs_review') AND version= $2 RETURNING id, tenant_id, user_id, mailbox_id, message_id, remote_id, draft_version, candidate_id, subject, send_at, version, status, attempted_at, updated_at, error
@@ -146,6 +185,45 @@ func (q *Queries) DelayOutlookFolder(ctx context.Context, arg DelayOutlookFolder
 	return err
 }
 
+const expireOutlookPreviews = `-- name: ExpireOutlookPreviews :many
+DELETE FROM email_outlook_preview
+WHERE id IN (SELECT o.id FROM email_outlook_preview o WHERE o.created_at < $1 ORDER BY o.created_at LIMIT 500)
+RETURNING id, tenant_id, user_id, message_id, attachment, file_name, status, source_key, pdf_key, error, created_at
+`
+
+// The company's PDFs kept a day (the expiry job, as the system): at most 500 at a time.
+func (q *Queries) ExpireOutlookPreviews(ctx context.Context, before time.Time) ([]EmailOutlookPreview, error) {
+	rows, err := q.db.Query(ctx, expireOutlookPreviews, before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EmailOutlookPreview
+	for rows.Next() {
+		var i EmailOutlookPreview
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.UserID,
+			&i.MessageID,
+			&i.Attachment,
+			&i.FileName,
+			&i.Status,
+			&i.SourceKey,
+			&i.PdfKey,
+			&i.Error,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const finishOutlookSend = `-- name: FinishOutlookSend :execrows
 UPDATE email_outlook_send SET status= $1,error=$2,updated_at=now()
 WHERE id= $3 AND version= $4 AND status= $5
@@ -171,6 +249,74 @@ func (q *Queries) FinishOutlookSend(ctx context.Context, arg FinishOutlookSendPa
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const forgetOutlookPreviews = `-- name: ForgetOutlookPreviews :many
+DELETE FROM email_outlook_preview WHERE user_id = app_current_user() RETURNING id, tenant_id, user_id, message_id, attachment, file_name, status, source_key, pdf_key, error, created_at
+`
+
+// The mailbox's index dropped (Outlook sync turned off, another mailbox connected): all its PDFs go.
+func (q *Queries) ForgetOutlookPreviews(ctx context.Context) ([]EmailOutlookPreview, error) {
+	rows, err := q.db.Query(ctx, forgetOutlookPreviews)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EmailOutlookPreview
+	for rows.Next() {
+		var i EmailOutlookPreview
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.UserID,
+			&i.MessageID,
+			&i.Attachment,
+			&i.FileName,
+			&i.Status,
+			&i.SourceKey,
+			&i.PdfKey,
+			&i.Error,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const forgetSlowOutlookPreview = `-- name: ForgetSlowOutlookPreview :one
+DELETE FROM email_outlook_preview
+WHERE user_id = app_current_user() AND id = $1 AND status = 'queued' AND created_at < $2
+RETURNING id, tenant_id, user_id, message_id, attachment, file_name, status, source_key, pdf_key, error, created_at
+`
+
+type ForgetSlowOutlookPreviewParams struct {
+	ID     string
+	Before time.Time
+}
+
+// A PDF still not made long after it was asked for (the worker was down): forgotten, to make again.
+func (q *Queries) ForgetSlowOutlookPreview(ctx context.Context, arg ForgetSlowOutlookPreviewParams) (EmailOutlookPreview, error) {
+	row := q.db.QueryRow(ctx, forgetSlowOutlookPreview, arg.ID, arg.Before)
+	var i EmailOutlookPreview
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.UserID,
+		&i.MessageID,
+		&i.Attachment,
+		&i.FileName,
+		&i.Status,
+		&i.SourceKey,
+		&i.PdfKey,
+		&i.Error,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const listOutlookMessages = `-- name: ListOutlookMessages :many
@@ -240,6 +386,19 @@ func (q *Queries) ListOutlookMessages(ctx context.Context, arg ListOutlookMessag
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockOutlookPreviewMessage = `-- name: LockOutlookPreviewMessage :one
+SELECT id FROM email_outlook_message WHERE id = $1 AND user_id = app_current_user() FOR KEY SHARE
+`
+
+// The email or draft a PDF is asked for, held until the PDF's row is added: dropping
+// the mailbox's index (Outlook sync turned off) waits for it, then forgets it too.
+func (q *Queries) LockOutlookPreviewMessage(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, lockOutlookPreviewMessage, id)
+	var id_2 string
+	err := row.Scan(&id_2)
+	return id_2, err
 }
 
 const markOutlookFolders = `-- name: MarkOutlookFolders :exec
@@ -603,6 +762,36 @@ func (q *Queries) OutlookMessage(ctx context.Context, arg OutlookMessageParams) 
 		&i.WebUrl,
 		&i.SenderName,
 		&i.Flagged,
+	)
+	return i, err
+}
+
+const outlookPreview = `-- name: OutlookPreview :one
+SELECT id, tenant_id, user_id, message_id, attachment, file_name, status, source_key, pdf_key, error, created_at FROM email_outlook_preview
+WHERE user_id = app_current_user() AND message_id = $1 AND attachment = $2
+`
+
+type OutlookPreviewParams struct {
+	MessageID  string
+	Attachment string
+}
+
+// The PDF made of one attachment of a person's email or draft, if asked for.
+func (q *Queries) OutlookPreview(ctx context.Context, arg OutlookPreviewParams) (EmailOutlookPreview, error) {
+	row := q.db.QueryRow(ctx, outlookPreview, arg.MessageID, arg.Attachment)
+	var i EmailOutlookPreview
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.UserID,
+		&i.MessageID,
+		&i.Attachment,
+		&i.FileName,
+		&i.Status,
+		&i.SourceKey,
+		&i.PdfKey,
+		&i.Error,
+		&i.CreatedAt,
 	)
 	return i, err
 }
@@ -1083,6 +1272,38 @@ func (q *Queries) SaveOutlookMessage(ctx context.Context, arg SaveOutlookMessage
 		arg.Flagged,
 	)
 	return err
+}
+
+const saveOutlookPreview = `-- name: SaveOutlookPreview :one
+WITH waited AS (
+  SELECT w.id AS waited_id, w.source_key AS waited_key FROM email_outlook_preview w
+  WHERE w.id = $4 AND w.status = 'queued' FOR UPDATE
+)
+UPDATE email_outlook_preview p
+SET status = $1, pdf_key = $2, error = $3, source_key = NULL
+FROM waited WHERE p.id = waited.waited_id
+RETURNING waited.waited_key
+`
+
+type SaveOutlookPreviewParams struct {
+	Status string
+	PdfKey *string
+	Error  *string
+	ID     string
+}
+
+// The AI worker's PDF (or why there is none), for one still waited for; returns the
+// attachment's copy it was made from, which is no longer needed.
+func (q *Queries) SaveOutlookPreview(ctx context.Context, arg SaveOutlookPreviewParams) (*string, error) {
+	row := q.db.QueryRow(ctx, saveOutlookPreview,
+		arg.Status,
+		arg.PdfKey,
+		arg.Error,
+		arg.ID,
+	)
+	var waited_key *string
+	err := row.Scan(&waited_key)
+	return waited_key, err
 }
 
 const setOutlookFlag = `-- name: SetOutlookFlag :exec

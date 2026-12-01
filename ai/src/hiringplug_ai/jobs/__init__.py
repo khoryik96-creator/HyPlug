@@ -46,6 +46,7 @@ from ..contracts import (
     MatchScoreJob,
     MeaningReadCandidatesJob,
     MeaningReadQueryJob,
+    OutlookAttachmentRenderPdfJob,
     TalentRankJob,
     TalentWriteSearchJob,
 )
@@ -72,6 +73,7 @@ from . import (
     read_jd,
     read_linkedin,
     read_receipt,
+    render_attachment_pdf,
     render_jd_pdf,
     render_pdf,
     render_studio,
@@ -297,6 +299,7 @@ HANDLERS: dict[JobKind, Handler] = {
     JobKind.document_parse_cv: Handler(DocumentParseCvJob, parse_cv.run),
     JobKind.document_render_pdf: Handler(DocumentRenderPdfJob, render_pdf.run),
     JobKind.jd_render_pdf: Handler(JdRenderPdfJob, render_jd_pdf.run),
+    JobKind.email_attachment_render_pdf: Handler(OutlookAttachmentRenderPdfJob, render_attachment_pdf.run),
     JobKind.assistant_ask: Handler(AssistantAskJob, assistant_ask.run),
     JobKind.assistant_email: Handler(AssistantEmailJob, assistant_email.run),
     JobKind.match_score: Handler(MatchScoreJob, match_score.run),

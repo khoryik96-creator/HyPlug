@@ -288,7 +288,8 @@ func (s *Service) finishMailbox(ctx context.Context, p authz.Principal, ticket s
 	if err != nil {
 		return err
 	}
-	return database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+	var gone []string // PDFs of the old mailbox's attachments
+	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		if err := store.New(tx).LockMailboxUser(ctx); err != nil {
 			return err
 		}
@@ -323,7 +324,7 @@ func (s *Service) finishMailbox(ctx context.Context, p authz.Principal, ticket s
 		if err := q.CancelOutlookSendsForMailbox(ctx); err != nil {
 			return err
 		}
-		if err := q.RemoveOutlookSync(ctx); err != nil {
+		if gone, err = dropOutlookIndex(ctx, q); err != nil {
 			return err
 		}
 		_, err = q.SaveMailbox(ctx, store.SaveMailboxParams{Provider: saved.Provider, Address: address, SealedSecret: sealed})
@@ -332,6 +333,10 @@ func (s *Service) finishMailbox(ctx context.Context, p authz.Principal, ticket s
 		}
 		return audit.Record(ctx, tx, audit.Entry{Action: "mailbox.connected", EntityType: "user", EntityID: p.UserID, Changes: map[string]any{"provider": saved.Provider}})
 	})
+	if err == nil {
+		s.deleteFiles(ctx, gone)
+	}
+	return err
 }
 
 func (s *Service) sameOutlookMailbox(box store.EmailMailbox, provider string, profile verifiedMailbox) bool {

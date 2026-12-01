@@ -175,7 +175,7 @@ it("takes the counts out of the tab's title when the badge goes (signed out)", a
   expect(document.title).toBe("HyPlug");
 });
 
-it("downloads every file at once with two or more, and opens a PDF to view instead of downloading it", async () => {
+it("downloads every file at once with two or more, and opens a PDF or Word file to view instead of downloading it", async () => {
   vi.spyOn(api, "GET").mockResolvedValue(ok({
     items: [
       { id: "cv", fileName: "Nadia – CV.pdf", sizeBytes: 4400, downloadable: true, savable: true },
@@ -193,10 +193,10 @@ it("downloads every file at once with two or more, and opens a PDF to view inste
   fireEvent.click(await screen.findByRole("button", { name: "Download all" }));
   await waitFor(() => { expect(download).toHaveBeenCalledWith("/v1/outlook/messages/omg_test/attachments/zip", "Attachments.zip", "application/zip"); });
 
-  expect(screen.queryByRole("button", { name: "Role.docx" }), "a Word file is downloaded, not viewed").toBeNull();
+  expect(screen.getByRole("button", { name: "Role.docx" }), "a Word file is viewed too, as the PDF made of it").toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Nadia – CV.pdf" }));
   const viewer = await screen.findByRole("dialog", { name: "Nadia – CV.pdf" });
-  expect(fetched).toHaveBeenCalledWith("/v1/outlook/messages/omg_test/attachments/cv/file", "application/pdf");
+  expect(fetched).toHaveBeenCalledWith("/v1/outlook/messages/omg_test/attachments/cv/file", "application/pdf", expect.any(AbortSignal));
   expect(await within(viewer).findByTitle("Nadia – CV.pdf")).toBeTruthy();
   fireEvent.click(within(viewer).getByRole("button", { name: "Download" }));
   await waitFor(() => { expect(download).toHaveBeenLastCalledWith("/v1/outlook/messages/omg_test/attachments/cv/file", "Nadia – CV.pdf", "application/octet-stream"); });

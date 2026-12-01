@@ -2901,6 +2901,17 @@ the file large on the left, the message still on the right (the folders and
 the list make room meanwhile; in the draft window too, which widens to the
 screen); Close or Escape gives the message its width back. Where there is no
 room beside it (the mail dock, a docked draft) it opens over the page.
+**A Word file ✅ (1.89.0)** (.docx, .doc, .rtf or .odt) attached to an email
+or a draft opens the same way, as the PDF the AI worker makes of it with
+LibreOffice (as for CVs and job descriptions): "Making the preview…" for a
+few seconds, then the file as it looks. The server copies it from Outlook
+once; the PDF is the person's own, kept a day (it may be in that night's
+backup), then forgotten by a job queued with it, and at once when Outlook
+sync is turned off or another mailbox is connected (`email_outlook_preview`,
+outlook_previews.go). A file larger than a candidate's upload limit (what the
+AI worker takes) is not previewed: download it. If no PDF can be made, the
+preview says so. A CV attached from HyPlug still shows HyPlug's own PDF copy
+at once.
 **Opening an email ✅ (1.87.0)** takes no wait for the mailbox's sync (which
 holds the mailbox while it fetches from Microsoft, up to 45 seconds; reading
 used to wait behind it); its pictures load two at a time (Microsoft answers a

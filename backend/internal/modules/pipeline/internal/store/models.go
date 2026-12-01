@@ -1014,6 +1014,20 @@ type EmailOutlookMessage struct {
 	Flagged        bool
 }
 
+type EmailOutlookPreview struct {
+	ID         string
+	TenantID   string
+	UserID     string
+	MessageID  string
+	Attachment string
+	FileName   string
+	Status     string
+	SourceKey  *string
+	PdfKey     *string
+	Error      *string
+	CreatedAt  time.Time
+}
+
 type EmailOutlookSend struct {
 	ID           string
 	TenantID     string
