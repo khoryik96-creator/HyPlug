@@ -39,7 +39,8 @@ queue. Every module's API is a contract in `contracts/modules/*.yaml`.
   1.35 (client shortlist link) and 1.36 (activity targets and revenue
   forecast) were being built alongside 1.37; see WORKING-ON.md and the
   roadmap for whether they are merged.
-- The JobAdder migration tool (`tools/jobadder-migrator`) is separate. It
+- The JobAdder migration tool is separate: its source and Windows build live in
+  [khoryik96-creator/MigratorX](https://github.com/khoryik96-creator/MigratorX) (1.84.2 moved it out of this repository). It
   extracts records, native files and provider exports into an encrypted local
   workspace (with a 20-candidate pilot), but nothing imports them into HyPlug
   yet: see [jobadder-migration.md](jobadder-migration.md) and

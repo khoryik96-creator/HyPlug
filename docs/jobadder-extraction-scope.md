@@ -13,7 +13,8 @@ reactivation, unarchiving or other JobAdder record changes are permitted.
 
 The published v2 specification contains 240 GET operations. Some are aliases,
 lookup helpers or per-record routes; this is not 240 separate data types.
-The tool bundles those routes in `tools/jobadder-migrator/extraction_routes.json`.
+The tool bundles those routes in `source/extraction_routes.json` in
+[khoryik96-creator/MigratorX](https://github.com/khoryik96-creator/MigratorX).
 Its coverage report distinguishes actual queued/saved/unresolved requests from
 bulk equivalents and routes awaiting source identifiers. Full-record/native-file
 extraction and provider-original intake are implemented; discovery remains a
@@ -21,7 +22,7 @@ separate 47-resource count/definition workflow.
 
 All live-account access remains unverified. Automated validation uses synthetic
 records and responses. A finished API pass is not verified full-account coverage.
-See [operation and format limits](../tools/jobadder-migrator/README.md).
+See [operation and format limits](https://github.com/khoryik96-creator/MigratorX#readme).
 
 ## Required scope
 
