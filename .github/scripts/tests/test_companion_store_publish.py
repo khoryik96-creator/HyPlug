@@ -15,6 +15,7 @@ import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "companion-store-publish.sh"
+RAISED = Path(__file__).resolve().parents[1] / "version-raised.sh"
 API = "https://store.example.test"
 TOKEN_URL = "https://token.example.test/token"
 TOKEN = "ya29.invented-token"
@@ -36,6 +37,9 @@ for key, answer in answers.items():
         if isinstance(answer, list):  # one answer per call, the last repeated
             n = sum(1 for line in open(os.environ["CALLS"]) if key in next(a for a in json.loads(line)["args"] if a.startswith("http")))
             answer = answer[min(n, len(answer)) - 1]
+        if isinstance(answer, dict) and "refused" in answer:  # as curl --fail-with-body: the body, then 22
+            print(json.dumps(answer["refused"]))
+            sys.exit(22)
         print(json.dumps(answer))
         break
 '''
@@ -129,16 +133,55 @@ class CompanionStorePublish(unittest.TestCase):
         self.assertFalse(any(url(c).endswith(":publish") for c in self.calls()))
 
     def test_without_the_stores_keys_it_sends_nothing(self) -> None:
-        result = self.run_script(self.GOOD, CWS_SERVICE_ACCOUNT_KEY="")
+        result = self.run_script(self.GOOD, CWS_SERVICE_ACCOUNT_KEY="", CWS_PUBLISHER_ID="", CWS_ITEM_ID="")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("not set up", result.stdout)
         self.assertEqual(self.calls(), [])
+
+    def test_half_set_up_it_fails_and_names_what_is_missing(self) -> None:
+        result = self.run_script(self.GOOD, CWS_PUBLISHER_ID="")
+        self.assertNotEqual(result.returncode, 0, "a name mistyped must not pass as a green run")
+        self.assertIn("CWS_PUBLISHER_ID", result.stderr)
+        self.assertEqual(self.calls(), [])
+
+    def test_googles_refusal_says_why(self) -> None:
+        refused = {**self.GOOD, ":upload": {"refused": {"error": {"message": "The version must be higher."}}}}
+        result = self.run_script(refused)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("The version must be higher.", result.stderr)
+        self.assertFalse(any(url(c).endswith(":publish") for c in self.calls()))
+        sign_in = {**self.GOOD, "token": {"refused": {"error": "invalid_grant", "error_description": "Invalid JWT Signature."}}}
+        result = self.run_script(sign_in)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Invalid JWT Signature.", result.stderr)
+        for step in (":fetchStatus", ":publish"):
+            answers = {**self.GOOD, ":upload": {"uploadState": "IN_PROGRESS"},
+                       ":fetchStatus": {"lastAsyncUploadState": "SUCCEEDED"}, step: {"refused": {"error": f"{step} refused"}}}
+            result = self.run_script(answers)
+            self.assertNotEqual(result.returncode, 0, step)
+            self.assertIn(f"{step} refused", result.stderr)
 
     def test_a_key_that_is_not_a_service_accounts_stops_it(self) -> None:
         result = self.run_script(self.GOOD, CWS_SERVICE_ACCOUNT_KEY='{"web": {"client_id": "x"}}')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("not a service account", result.stderr)
         self.assertEqual(self.calls(), [])
+
+
+
+class VersionRaised(unittest.TestCase):
+    """The store takes only a higher version: sent when raised, not when the same or lower (a bump reverted)."""
+
+    def raised(self, before: str, now: str) -> int:
+        return subprocess.run(["bash", str(RAISED), before, now], capture_output=True).returncode
+
+    def test_only_a_higher_version_is_sent(self) -> None:
+        self.assertEqual(self.raised("1.10.1", "1.10.2"), 0)
+        self.assertEqual(self.raised("1.9.9", "1.10.0"), 0, "compared as versions, not as text")
+        self.assertEqual(self.raised("1.10.1", "1.10.1"), 1)
+        self.assertEqual(self.raised("1.10.2", "1.10.1"), 1, "a bump reverted")
+        self.assertEqual(self.raised("", "1.10.1"), 2, "the version before unknown: not guessed")
+        self.assertEqual(self.raised("null", "1.10.1"), 2)
 
 
 if __name__ == "__main__":

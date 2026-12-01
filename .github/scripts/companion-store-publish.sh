@@ -10,8 +10,9 @@
 #   CWS_SERVICE_ACCOUNT_KEY  the service account's JSON key (a secret)
 #   CWS_PUBLISHER_ID         the publisher's id
 #   CWS_ITEM_ID              the item's id (32 letters)
-# Without them it says so and does nothing. CWS_API and CWS_TOKEN_URL
-# point it elsewhere (its tests).
+# Without any of them it says so and does nothing; with only some, it fails
+# (a name mistyped would otherwise pass unseen). Google's answer is shown
+# when it refuses. CWS_API and CWS_TOKEN_URL point it elsewhere (its tests).
 set -euo pipefail
 
 zip=${1:?usage: companion-store-publish.sh <linkedin-companion-store.zip>}
@@ -19,9 +20,17 @@ api=${CWS_API:-https://chromewebstore.googleapis.com}
 token_url=${CWS_TOKEN_URL:-https://oauth2.googleapis.com/token}
 scope=https://www.googleapis.com/auth/chromewebstore
 
-if [[ -z ${CWS_SERVICE_ACCOUNT_KEY:-} || -z ${CWS_PUBLISHER_ID:-} || -z ${CWS_ITEM_ID:-} ]]; then
+missing=()
+for name in CWS_SERVICE_ACCOUNT_KEY CWS_PUBLISHER_ID CWS_ITEM_ID; do
+  [[ -n ${!name:-} ]] || missing+=("$name")
+done
+if ((${#missing[@]} == 3)); then
   echo "The Chrome Web Store is not set up for this repository (CWS_SERVICE_ACCOUNT_KEY, CWS_PUBLISHER_ID, CWS_ITEM_ID): nothing sent."
   exit 0
+fi
+if ((${#missing[@]})); then
+  echo "The Chrome Web Store is half set up: ${missing[*]} missing (the repository's Actions secrets and variables)." >&2
+  exit 1
 fi
 [[ -f $zip ]] || { echo "No package at $zip" >&2; exit 1; }
 item="$api/v2/publishers/$CWS_PUBLISHER_ID/items/$CWS_ITEM_ID"
@@ -43,21 +52,31 @@ header=$(printf '{"alg":"RS256","typ":"JWT"}' | b64url)
 claims=$(jq -cn --arg iss "$email" --arg scope "$scope" --arg aud "$token_url" --argjson iat "$now" \
   '{iss: $iss, scope: $scope, aud: $aud, iat: $iat, exp: ($iat + 600)}' | tr -d '\n' | b64url)
 signature=$(printf '%s.%s' "$header" "$claims" | openssl dgst -sha256 -sign "$work/key.pem" | b64url)
-token=$(curl -sS --fail-with-body -X POST "$token_url" \
+if ! answer=$(curl -sS --fail-with-body -X POST "$token_url" \
   --data-urlencode 'grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer' \
-  --data-urlencode "assertion=$header.$claims.$signature" | jq -r '.access_token // empty')
+  --data-urlencode "assertion=$header.$claims.$signature"); then
+  echo "Google refused the service account's sign-in: $answer" >&2 # its error, never a token
+  exit 1
+fi
+token=$(jq -r '.access_token // empty' <<<"$answer")
 [[ -n $token ]] || { echo "Google gave no token for the service account." >&2; exit 1; }
 printf 'header = "Authorization: Bearer %s"\n' "$token" >"$work/auth" # kept out of the command line
 
 # Upload, waiting while the store reads it.
 echo "Uploading $(basename "$zip") to item $CWS_ITEM_ID…"
-reply=$(curl -sS --fail-with-body -K "$work/auth" -X POST -H 'Content-Type: application/zip' \
-  --data-binary "@$zip" "$api/upload/v2/publishers/$CWS_PUBLISHER_ID/items/$CWS_ITEM_ID:upload")
+if ! reply=$(curl -sS --fail-with-body -K "$work/auth" -X POST -H 'Content-Type: application/zip' \
+  --data-binary "@$zip" "$api/upload/v2/publishers/$CWS_PUBLISHER_ID/items/$CWS_ITEM_ID:upload"); then
+  echo "The store refused the package: $reply" >&2
+  exit 1
+fi
 state=$(jq -r '.uploadState // empty' <<<"$reply")
 for _ in $(seq 1 20); do
   [[ $state == IN_PROGRESS ]] || break
   sleep "${CWS_POLL_SECONDS:-15}"
-  reply=$(curl -sS --fail-with-body -K "$work/auth" "$item:fetchStatus")
+  if ! reply=$(curl -sS --fail-with-body -K "$work/auth" "$item:fetchStatus"); then
+    echo "The store could not say how the package is: $reply" >&2
+    exit 1
+  fi
   state=$(jq -r '.lastAsyncUploadState // .uploadState // empty' <<<"$reply")
 done
 if [[ $state != SUCCEEDED ]]; then
@@ -68,6 +87,9 @@ fi
 
 # Submit it for review; published once approved.
 echo "Submitting it for review…"
-curl -sS --fail-with-body -K "$work/auth" -X POST -H 'Content-Type: application/json' -d '{}' "$item:publish"
-echo
+if ! reply=$(curl -sS --fail-with-body -K "$work/auth" -X POST -H 'Content-Type: application/json' -d '{}' "$item:publish"); then
+  echo "The store refused to submit it for review: $reply" >&2
+  exit 1
+fi
+echo "$reply"
 echo "Sent: Google reviews it, then Chrome updates every companion from the store."

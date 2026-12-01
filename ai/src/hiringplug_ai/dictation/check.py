@@ -49,7 +49,7 @@ from pathlib import Path
 from .audio import decode
 from .cpp import CODE as CPP_CODE
 from .cpp import COMPUTE as CPP_COMPUTE
-from .cpp import Cpp
+from .cpp import Cpp, cpus, reading_threads
 
 log = logging.getLogger(__name__)
 
@@ -301,7 +301,7 @@ def _probe_cpp(cpp: Cpp, code: str, timeout: float) -> Probe:
         took = 0.0
         for _ in range(READINGS):
             started = time.monotonic()
-            text = cpp.read(audio, "en", "", threads=os.cpu_count() or 2, code=code, timeout=timeout)
+            text = cpp.read(audio, "en", "", threads=reading_threads(cpus()), code=code, timeout=timeout)
             took = time.monotonic() - started
             if not read_right(text):
                 return Probe(None)  # one wrong reading is enough

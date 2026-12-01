@@ -129,7 +129,10 @@ Notes:
   processor (*speech model checked* in its log, with each one's `speed`, and
   *speech model settings chosen*). To try whisper.cpp yourself:
   `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml exec ai-worker /app/.venv/bin/python -m hiringplug_ai.dictation.cpp`
-  (each line: *read it right*, and the seconds per second of speech).
+  (each line: *read it right*, and the seconds per second of speech; under 1
+  keeps up with a call). It uses all the CPUs but one; another app busy on
+  the same server still slows it, so stop what is not needed there (a staging
+  copy's worker, say: `docker stop <its container>`).
 - Every other setting is in `.env.example` with what it does.
 
 ## 5. Start it

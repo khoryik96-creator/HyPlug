@@ -51,6 +51,40 @@ ALIVE_SECONDS = 15.0  # how often its lease is renewed meanwhile (a write to the
 # A reading stopped after this long (a stuck one): far slower than speech.
 MIN_TIMEOUT_SECONDS = 120.0
 TIMEOUT_PER_SECOND = 10.0
+# Whisper hears 30 seconds at a time (1500 steps of its audio context). A piece
+# is read at its own length, from 10 s, with 2 s to spare (the speech finder's
+# margins), instead of padded to 30 s: about 1.7 times as fast for a 10 s
+# piece. The context is rounded up to whisper.cpp's blocks of 256: its
+# attention reads whole blocks, and steps beyond the context in the last one
+# are empty (unmasked), which would thin out what the model hears; within the
+# context the rest is silence, as in a 30 s window.
+WINDOW_SECONDS = 30.0
+CONTEXT_PER_SECOND = 50
+FULL_CONTEXT = 1500
+CONTEXT_BLOCK = 256
+SHORTEST_SECONDS = 10.0
+SPARE_SECONDS = 2.0
+
+
+def audio_context(seconds: float) -> int | None:
+    """whisper-cli's --audio-ctx for a recording this long; None: the whole window."""
+    steps = math.ceil((max(seconds, SHORTEST_SECONDS) + SPARE_SECONDS) * CONTEXT_PER_SECOND)
+    blocks = math.ceil(steps / CONTEXT_BLOCK) * CONTEXT_BLOCK
+    return None if blocks >= FULL_CONTEXT else blocks
+
+
+def cpus() -> int:
+    """The CPUs this process may use (its container's, not the whole host's)."""
+    count: Callable[[], int | None] = getattr(os, "process_cpu_count", os.cpu_count)  # Python 3.13: affinity
+    return count() or 2
+
+
+def reading_threads(cpus: int) -> int:
+    """whisper.cpp's threads, one CPU left to the rest of the server (from 3).
+    Its threads wait for each other at every step, so one held up by another
+    program holds up the whole reading: with one CPU busy elsewhere, all of
+    them read 1.8 times slower than all but one."""
+    return cpus - 1 if cpus >= 3 else cpus
 
 
 class CppError(Exception):
@@ -83,7 +117,7 @@ class Cpp:
             and self.vad.is_file()
         )
 
-    def command(self, language: str, hints: str, threads: int) -> list[str]:
+    def command(self, language: str, hints: str, threads: int, seconds: float = WINDOW_SECONDS) -> list[str]:
         # As faster-whisper reads (engine.py): one candidate at a time
         # (greedy), no earlier text carried into the next stretch (one
         # misheard part does not repeat), the hints as its prompt, its speech
@@ -107,6 +141,9 @@ class Cpp:
             "--vad-min-silence-duration-ms", "2000",
             "--vad-speech-pad-ms", "400",
         ]  # fmt: skip
+        context = audio_context(seconds)
+        if context is not None:
+            cmd += ["--audio-ctx", str(context)]
         if hints:
             cmd += ["--prompt", hints]
         return cmd
@@ -128,7 +165,7 @@ class Cpp:
             raise ValueError(f"no whisper.cpp processor code {code!r}")
         seconds = len(audio) / SAMPLE_RATE
         limit = timeout if timeout is not None else max(MIN_TIMEOUT_SECONDS, TIMEOUT_PER_SECOND * seconds)
-        cmd = self.command(language, hints, threads)
+        cmd = self.command(language, hints, threads, seconds)
         out, err, exit_code = _run(cmd, self.home / code, _env(threads), wav(audio), alive=alive, limit=limit)
         if exit_code != 0:
             # Its own messages (what it loaded, why it stopped), never the words heard.
@@ -140,9 +177,16 @@ class Cpp:
 
 def _env(threads: int) -> dict[str, str]:
     """What whisper-cli is given: where programs are, the language of its
-    messages and its threads; none of the worker's settings (keys, passwords)."""
+    messages and its threads; none of the worker's settings (keys, passwords).
+    OpenBLAS's threads sleep as soon as their sum is done (by default they
+    spin a while, taking the CPUs whisper.cpp's own threads need next)."""
     env = {k: v for k, v in os.environ.items() if k in ("PATH", "LANG", "LC_ALL", "TMPDIR")}
-    return {**env, "OPENBLAS_NUM_THREADS": str(threads), "OMP_NUM_THREADS": str(threads)}
+    return {
+        **env,
+        "OPENBLAS_NUM_THREADS": str(threads),
+        "OMP_NUM_THREADS": str(threads),
+        "OPENBLAS_THREAD_TIMEOUT": "4",
+    }
 
 
 def _run(
@@ -190,12 +234,13 @@ def main() -> int:
     from .audio import decode  # noqa: PLC0415
 
     clip = decode(check.CLIP)
-    print(f"whisper.cpp in {found.home}, model {found.model.name}, {os.cpu_count()} CPUs")
+    threads = reading_threads(cpus())
+    print(f"whisper.cpp in {found.home}, model {found.model.name}, {threads} of {cpus()} CPUs")
     wrong = 0
     for code in CODES:
         started = time.monotonic()
         try:
-            right = check.read_right(found.read(clip, "en", "", threads=os.cpu_count() or 2, code=code))
+            right = check.read_right(found.read(clip, "en", "", threads=threads, code=code))
             how = "read it right" if right else "read it WRONG"
         except CppError as e:
             right, how = False, f"did not read it ({e})"

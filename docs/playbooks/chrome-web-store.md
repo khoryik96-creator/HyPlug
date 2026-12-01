@@ -72,17 +72,28 @@ sends the current version by hand. It needs, once:
    (a publisher has one).
 3. The repository › Settings › Secrets and variables › Actions: the secret
    `CWS_SERVICE_ACCOUNT_KEY` (the whole JSON key) and the variables
-   `CWS_PUBLISHER_ID` and `CWS_ITEM_ID`.
+   `CWS_PUBLISHER_ID` and `CWS_ITEM_ID`. The item's id is
+   `hdpdlaacbimdiahppddhdeidfnjdmdil`, the same as in `COMPANION_STORE_URL`
+   (web/src/pages/Companion.tsx; a test checks the two agree).
 
-Without them the workflow sends nothing. A version still in review when the
-next is sent fails that run: Run workflow again once the review is done.
+Without any of them the workflow sends nothing; with only some it fails,
+naming what is missing. It sends only from main, and only a higher version
+than before (the store takes nothing else); when it cannot tell the version
+before the push it sends nothing and says so. When Google refuses (a version
+still in review, a version not higher, the service account not added in
+the dashboard), the run fails with Google's answer: Run workflow again once
+the review is done.
 
 ## Add to Chrome
 
-HyPlug's companion page offers **Add to Chrome** first, linking the item's
-store page (`COMPANION_STORE_URL` in web/src/pages/Companion.tsx), with the
-download folded under it. Until the store approves the item, that page is not
-found: recruiters use the download meanwhile.
+Until the store approves and publishes the item, its page is not found, so
+HyPlug's companion page keeps the download first and says the store is
+reviewing it (`COMPANION_STORE_LIVE = false` in web/src/pages/Companion.tsx).
+Once it is published, a release with `COMPANION_STORE_LIVE = true` offers
+**Add to Chrome** first, linking the item's store page
+(`COMPANION_STORE_URL`), with the download folded under it (and opened for a
+companion too old to update itself). A recruiter whose companion is loaded
+by hand sees Add to Chrome as the second choice, beside its update.
 
 ## Things to know
 
