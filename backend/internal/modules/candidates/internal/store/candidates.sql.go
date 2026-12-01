@@ -148,6 +148,7 @@ func (q *Queries) CandidateIDsByEmails(ctx context.Context, addresses []string) 
 const candidateIDsByLinkedin = `-- name: CandidateIDsByLinkedin :many
 SELECT id FROM candidate
 WHERE lower(rtrim(linkedin_url, '/')) = lower(rtrim($1::text, '/'))
+   OR app_linkedin_profile(linkedin_url) = app_linkedin_profile($1::text)
 ORDER BY id DESC
 LIMIT 100
 `
@@ -156,7 +157,8 @@ LIMIT 100
 // @phones are the whole numbers a phone number typed as the query can be
 // (findquery.Numbers): never its last digits. With @similar, names like the query (typos) instead, the closest first.
 // The candidates with this LinkedIn profile (an address as linkedin.Normalize
-// writes it), however it was written: case and a last slash aside.
+// writes it), however it was written: case and a last slash aside, and for a
+// linkedin.com/in/ address, whatever follows the person's part (00243).
 func (q *Queries) CandidateIDsByLinkedin(ctx context.Context, linkedinUrl string) ([]string, error) {
 	rows, err := q.db.Query(ctx, candidateIDsByLinkedin, linkedinUrl)
 	if err != nil {

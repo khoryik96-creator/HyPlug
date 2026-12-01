@@ -131,3 +131,41 @@ test('the shortcuts in the manifest: the app one works with WhatsApp in front (g
     assert.match(c.suggested_key.default, /^Ctrl\+Shift\+[0-9]$/, 'a global shortcut must be Ctrl+Shift and a digit');
   }
 });
+
+test('every HyPlug tab is asked at once: one slow to answer does not hold up the others', async () => {
+  let tellSecond;
+  const secondAsked = new Promise(resolve => { tellSecond = resolve; });
+  const b = browser({hyplug: (tabId, ask) => {
+    if (tabId === 2 && ask.step === 'ask') {
+      // Answers once the other tab was asked too (asked one after another, it gives up first).
+      return Promise.race([secondAsked.then(() => ({ready: true})), new Promise(resolve => { setTimeout(() => resolve(null), 500); })]);
+    }
+    if (tabId === 1 && ask.step === 'ask') { tellSecond(); return {why: 'no call here'}; }
+    return tabId === 2 ? {started: true} : undefined;
+  }});
+  b.tabs.get(1).lastAccessed = 100;
+  b.tabs.set(2, {id: 2, url: app + '/#/candidates/cand_1', windowId: 7, groupId: -1, lastAccessed: 200});
+  b.tabs.set(20, {...whatsapp});
+  assert.deepEqual(await b.press('record-call-tab', whatsapp), {started: true});
+  assert.deepEqual(b.calls.captured, [{targetTabId: 20, consumerTabId: 2}]);
+});
+
+test('a call tab whose address Chrome does not show is still heard: Chrome decides', async () => {
+  const b = browser({hyplug: page()});
+  b.tabs.set(22, {id: 22, url: '', windowId: 7, groupId: -1});
+  assert.deepEqual(await b.press('record-call-tab', {id: 22}), {started: true});
+  assert.deepEqual(b.calls.captured, [{targetTabId: 22, consumerTabId: 1}]);
+});
+
+test('the HyPlug tab recording the call closed: the icon stops saying REC', async () => {
+  const b = browser({hyplug: page()});
+  b.tabs.set(20, {...whatsapp});
+  b.tabs.set(23, {id: 23, url: 'https://example.test/', windowId: 7, groupId: -1});
+  await b.press('record-call-tab', whatsapp);
+  await b.context.chrome.tabs.remove(23); // another tab: the call goes on
+  await new Promise(resolve => { setTimeout(resolve, 0); });
+  assert.equal(b.icon.text, 'REC');
+  await b.context.chrome.tabs.remove(1);
+  await new Promise(resolve => { setTimeout(resolve, 0); });
+  assert.equal(b.icon.text, '');
+});

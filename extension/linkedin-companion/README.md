@@ -75,6 +75,11 @@ and records and sends nothing itself. The toolbar icon says **REC** while a
 call it started is recorded, or **!** with the reason it could not start. The
 keys can be changed at `chrome://extensions/shortcuts`. This needs the
 `tabCapture` and `desktopCapture` permissions, so 1.9.0 is loaded by hand once.
+Every HyPlug tab is asked at once; the page is given two minutes to start
+recording (it may first ask for the microphone). The icon stops saying REC
+when the HyPlug tab recording the call is closed (from 1.9.1). The PDF of a
+profile is taken only from a download about that profile (its referrer), not
+from another LinkedIn tab saving someone else's PDF meanwhile.
 
 ## What it does, and does not
 

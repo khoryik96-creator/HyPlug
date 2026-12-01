@@ -29,14 +29,28 @@ function linkedinPdf(url, mime = '', filename = '') {
   return pdfHost.test(url) && (/pdf/i.test(mime) || /\.pdf$/i.test(filename) || /\/ambry\/|\.pdf(?:$|\?)/i.test(url));
 }
 
+// A link's part as written, or as given when it is not well formed ("%E0").
+const decoded = text => { try { return decodeURIComponent(text); } catch { return text; } };
+// The person a LinkedIn address is about (linkedin.com/in/<them>/…), or ''.
+function profileOf(url) {
+  try {
+    const u = new URL(url);
+    const m = u.hostname === 'www.linkedin.com' ? /^\/in\/([^/]+)/.exec(u.pathname) : null;
+    return m ? decoded(m[1]).toLowerCase() : '';
+  } catch { return ''; }
+}
+
 // Watches, while a profile's "Save to PDF" runs, for the PDF LinkedIn hands
 // the browser: a download (stopped and taken off the Downloads list: HyPlug
-// keeps it, not the Downloads folder), or a tab LinkedIn opens with it.
-function catchPdf() {
+// keeps it, not the Downloads folder), or a tab LinkedIn opens with it. A
+// download from a page about someone else (another LinkedIn tab saving its
+// own PDF meanwhile) is left alone.
+function catchPdf(profileUrl) {
   const caught = {url: '', tabId: null};
   const onDownload = item => {
     const url = item?.finalUrl || item?.url;
     if (caught.url || !linkedinPdf(url, item.mime, item.filename)) return;
+    if (item.referrer && profileOf(item.referrer) !== profileOf(profileUrl)) return;
     caught.url = url;
     const id = item.id;
     chrome.downloads.cancel(id).catch(() => {})
@@ -107,7 +121,7 @@ async function profilePdf(op, args) {
   if (typeof chrome.downloads?.onCreated?.addListener !== 'function') {
     throw safeError('This companion cannot take a PDF from LinkedIn: download it again from Settings › LinkedIn companion and load it in place of this one.');
   }
-  const watch = catchPdf();
+  const watch = catchPdf(args.url);
   let name = '', clicked = false, pdf = '';
   try {
     await withTab(op, args.url + '/', async tabId => {
@@ -134,6 +148,6 @@ async function profilePdf(op, args) {
     await closePdfTab(watch.caught.tabId, watch.caught.url);
   }
   const clean = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
-  const slug = decodeURIComponent(args.url.slice(args.url.lastIndexOf('/') + 1)).replace(/[^\p{L}\p{N}_-]+/gu, '-').slice(0, 100);
+  const slug = decoded(args.url.slice(args.url.lastIndexOf('/') + 1)).replace(/[^\p{L}\p{N}_-]+/gu, '-').slice(0, 100);
   return {url: args.url, name: clean, file_name: `LinkedIn - ${clean || slug}.pdf`, pdf};
 }

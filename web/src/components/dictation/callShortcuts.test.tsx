@@ -2,18 +2,23 @@
 // answers, records the tab's sound (played back to the recruiter) or the
 // screen's with no share window here, and the same shortcut ends it.
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, type MockInstance, vi } from "vitest";
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 
 import * as companion from "../../companion";
 import type { CompanionAsk } from "../../companion";
 import { events, fakeCallBrowser, mixed, played, browser as callBrowser, Screen, server, sound } from "./callFakes";
-import { answerShortcut, CLICK_FIRST, MIC_FIRST, OPEN_A_CALL, registerRecorder } from "./callShortcuts";
+import { SectionTabs } from "../SectionTabs";
+import { answerCallShortcuts, answerShortcut, CLICK_FIRST, MIC_FIRST, OPEN_A_CALL, registerRecorder } from "./callShortcuts";
 import { RecordCallButton } from "./RecordCall";
-import { NO_SCREEN_SOUND } from "./useCallRecording";
+import { ENDED_STARTING, NO_SCREEN_SOUND, useCallRecording } from "./useCallRecording";
 
 fakeCallBrowser();
 let spy: MockInstance<typeof window.postMessage> | null = null;
+let stopAnswering = () => {};
+beforeEach(() => { stopAnswering = answerCallShortcuts(); }); // as App does once signed in
 afterEach(() => {
+  stopAnswering();
   Reflect.deleteProperty(navigator, "userActivation");
   spy = null; // restored with the other mocks
 });
@@ -106,11 +111,33 @@ describe("recording a call with the companion's shortcut", () => {
   it("with no call screen open, it says to open one", async () => {
     callBrowser();
     render(<p>Candidates</p>);
-    const off = registerRecorder({ visible: () => true, offered: () => false, state: () => "idle", start: vi.fn(), end: vi.fn() });
     expect(await ask({ step: "ask", kind: "tab" })).toEqual({ why: OPEN_A_CALL });
+    const off = registerRecorder({ visible: () => true, offered: () => false, state: () => "idle", start: vi.fn(), end: vi.fn() });
+    expect(await ask({ step: "ask", kind: "tab" })).toEqual({ why: OPEN_A_CALL }); // a call already sorted there
     off();
   });
+
+  it("pressed again while the call is still starting (the microphone asked for), it ends as soon as it starts", async () => {
+    const { mic } = callBrowser();
+    let allow!: () => void;
+    mic.mockImplementationOnce(() => new Promise((resolve) => { allow = () => { resolve({ getTracks: () => [] }); }; }));
+    render(<Screen />);
+    const started = ask({ step: "record", kind: "tab", streamId: "tab-stream", audio: true });
+    await waitFor(() => { expect(mic).toHaveBeenCalled(); });
+    expect(await ask({ step: "ask", kind: "tab" })).toEqual({ recording: true });
+    expect(await ask({ step: "stop" })).toEqual({ stopped: true });
+    allow(); // the microphone allowed after all
+    expect(await started).toEqual({ error: ENDED_STARTING });
+    expect(screen.queryByText(/Recording ·/)).toBeNull();
+    expect(await ask({ step: "ask", kind: "tab" })).toEqual({ ready: true }); // ready for the next call
+  });
 });
+
+/** A call screen: whether a shortcut recorded into it. */
+function Notes({ name, started }: { name: string; started: string[] }) {
+  useCallRecording(() => undefined, () => undefined, { offered: true, before: () => { started.push(name); } });
+  return <p>{name}</p>;
+}
 
 describe("which call screen a shortcut records into", () => {
   const recorder = (o: { visible?: boolean; offered?: boolean }) => {
@@ -128,6 +155,23 @@ describe("which call screen a shortcut records into", () => {
     expect(call.start).toHaveBeenCalledWith({ kind: "tab", streamId: "s", audio: true });
     for (const r of [notes, hidden, done]) expect(r.start).not.toHaveBeenCalled();
     for (const r of [notes, call, hidden, done]) r.off();
+  });
+
+  it("a call screen in a section tab not shown (kept, with its draft) is passed over", async () => {
+    callBrowser();
+    const started: string[] = [];
+    function Record() {
+      const [tab, setTab] = useState<"notes" | "call">("notes");
+      return <SectionTabs name="candidate" label="Candidate sections" active={tab} onChange={setTab} sections={[
+        { id: "notes", label: "Notes", content: <Notes name="notes" started={started} /> },
+        { id: "call", label: "Call", content: <Notes name="call" started={started} /> },
+      ]} />;
+    }
+    render(<Record />);
+    fireEvent.click(screen.getByRole("tab", { name: "Call" })); // opened last, then left for Notes
+    fireEvent.click(screen.getByRole("tab", { name: "Notes" }));
+    await answerShortcut({ step: "record", kind: "tab", streamId: "s", audio: true });
+    expect(started).toEqual(["notes"]);
   });
 
   it("no sound handed over: nothing starts", async () => {

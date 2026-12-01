@@ -1,4 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
+
+import { TabHiddenContext } from "./tabHidden";
 
 /** keep: mounted from the start, not on first opening (the AI assistant, which may be docked on the right whatever tab is open). */
 export type Section<T extends string> = { id: T; label: string; content: ReactNode; keep?: boolean };
@@ -15,6 +17,7 @@ export function SectionTabs<T extends string>({ name, label, sections, active, o
   const [visited, setVisited] = useState<Set<T>>(new Set<T>(current ? [current] : []));
   if (current && !visited.has(current)) setVisited(new Set([...visited, current]));
   const select = (id: T) => { setVisited(old => new Set([...old, id])); onChange(id); };
+  const outerHidden = useContext(TabHiddenContext); // these tabs inside another tab not shown
   return <div className="candidate-tabs">
     <div role="tablist" aria-label={label} className="candidate-tablist">
       {sections.map((section, index) => <button key={section.id} type="button" role="tab" id={`${name}-tab-${section.id}`}
@@ -26,6 +29,8 @@ export function SectionTabs<T extends string>({ name, label, sections, active, o
         }}>{section.label}</button>)}
     </div>
     {sections.filter(s => s.id === current || visited.has(s.id) || s.keep).map(s => <div key={s.id} role="tabpanel" id={`${name}-panel-${s.id}`}
-      aria-labelledby={`${name}-tab-${s.id}`} hidden={s.id !== current} tabIndex={0}>{s.content}</div>)}
+      aria-labelledby={`${name}-tab-${s.id}`} hidden={s.id !== current} tabIndex={0}>
+      <TabHiddenContext.Provider value={outerHidden || s.id !== current}>{s.content}</TabHiddenContext.Provider>
+    </div>)}
   </div>;
 }

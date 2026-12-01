@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "HiringPlug LinkedIn Companion",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "description": "Checks on LinkedIn, in your own browser, whether HyPlug contacts still work at their company, reads a new company's About page, saves a profile as LinkedIn's PDF for a new candidate, and records a call into HyPlug with a shortcut. No AI, no messages.",
   "minimum_chrome_version": "116",
   "permissions": ["activeTab", "scripting", "storage", "tabGroups", "downloads", "tabCapture", "desktopCapture"],

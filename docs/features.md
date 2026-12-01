@@ -1974,8 +1974,11 @@ sourcers, hiring managers): speak instead of typing.
   and **!** with the reason when it cannot (no call open in HyPlug, HyPlug's tab
   never clicked so Chrome keeps its sound off, the microphone not yet allowed).
   The call goes to the call screen in front that offers Record call, the one
-  opened last (a note is set to kind *Call*); the ⓘ beside **● Record call**
+  opened last (a note is set to kind *Call*), never one in a section tab or
+  page left behind (1.82.1); the ⓘ beside **● Record call**
   shows the keys as set in this browser (`chrome://extensions/shortcuts`).
+  Pressed again while the call is still starting (the microphone being asked
+  for), it ends as soon as it starts, recording nothing (1.82.1).
 - **Words while you speak** (1.71.0): the 🎤 and **● Record call** send what
   is said to the company's own server in short pieces, ended at a pause once
   8 seconds long (at 15 seconds whatever is said), so the words come into the
@@ -2225,10 +2228,13 @@ the recruiter's own browser, with their LinkedIn sign-in, clicks LinkedIn's own
 *More → Save to PDF* once, takes the PDF LinkedIn hands the browser (only from
 LinkedIn, only a PDF, at most 10 MB; the download is stopped and taken off the
 browser's Downloads list) and closes the tab. The PDF, named *LinkedIn - Their
-Name.pdf*, joins the files to import, with the source set to LinkedIn, and is
-read like any LinkedIn PDF. HyPlug's server never reads LinkedIn. Before that,
+Name.pdf*, joins the files to import and is imported as LinkedIn; CVs dropped
+beside it keep the source chosen for them (each source its own import, 1.82.1).
+Only that profile's PDF is taken, not one another LinkedIn tab saves meanwhile.
+It is read like any LinkedIn PDF. HyPlug's server never reads LinkedIn. Before that,
 HyPlug looks for a candidate already holding that LinkedIn profile, however
-its address is written (`GET /v1/candidates?linkedin=`, within what the
+its address is written, with anything after the person's part too ("/en",
+"/details/…"; `GET /v1/candidates?linkedin=`, within what the
 recruiter may see), and shows them instead, with **Import anyway** (a LinkedIn
 PDF rarely has an email to join them by). At a sign-in or check page, on
 another profile, or when LinkedIn shows no Save to PDF, it stops and says so,
@@ -2816,7 +2822,8 @@ by their icon, a folder of one's own by its first letters (*Jobstreet* is
 **Jo**, *Key Clients* **KC**), each named when the pointer rests on it, its
 unread count in a small badge (99+ above 99), the one shown marked. The dock's
 actions (write with HyPlug, scheduled, refresh) sit at the rail's foot, so no
-row above the mail is needed.
+row above the mail is needed. Before the first folders are synced there is no
+rail: the mail takes the whole dock, its actions in a row above (1.82.1).
 It looks and works like Outlook: folders with unread counts, a list showing
 each sender, subject and date, and a reading pane showing the message in its
 own formatting (tables, colours, signature logos and banners; in Junk Email,

@@ -78,6 +78,9 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
   // The files this round of importing covers (checked, skipped, asked about):
   // those dropped while it runs are not among them, and stay to import next.
   const round = useRef<File[]>([]);
+  // LinkedIn's PDFs saved from a pasted link: imported as LinkedIn whatever
+  // source the CVs dropped beside them have.
+  const fromLink = useRef(new Set<File>());
 
   const imports = useQuery({
     queryKey: cvImportsKey,
@@ -117,20 +120,29 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
       setFailures([]);
       if (signInChanged()) throw new Error("Your sign-in changed. Open the page again before importing.");
       if (request.files.length === 0) return [];
-      const imp = unwrap(await api.POST("/v1/cv-imports", { body: { source: request.source } }));
       setHistoryOpen(true); // follow this import's files
       const failed: File[] = [];
-      setProgress({ processed: 0, total: request.files.length });
-      for (const [i, f] of request.files.entries()) {
-        try {
-          if (signInChanged()) throw new Error("Your sign-in changed. Open the page again before importing.");
-          await sendFile(imp.id, f);
-        } catch (e) {
-          failed.push(f);
-          setFailures((fl) => [...fl, `${f.name}: ${e instanceof Error ? e.message : String(e)}`]);
+      let processed = 0;
+      setProgress({ processed, total: request.files.length });
+      // One import per source: the CVs dropped under the source chosen, LinkedIn's PDFs under LinkedIn.
+      const linked = request.files.filter((f) => fromLink.current.has(f));
+      const groups = [{ source: request.source, files: request.files.filter((f) => !fromLink.current.has(f)) },
+        { source: "linkedin", files: linked }].filter((g) => g.files.length > 0);
+      for (const group of groups) {
+        const imp = unwrap(await api.POST("/v1/cv-imports", { body: { source: group.source } }));
+        for (const f of group.files) {
+          try {
+            if (signInChanged()) throw new Error("Your sign-in changed. Open the page again before importing.");
+            await sendFile(imp.id, f);
+            fromLink.current.delete(f);
+          } catch (e) {
+            failed.push(f);
+            setFailures((fl) => [...fl, `${f.name}: ${e instanceof Error ? e.message : String(e)}`]);
+          }
+          processed += 1;
+          setProgress({ processed, total: request.files.length });
+          void queryClient.invalidateQueries({ queryKey: cvImportsKey });
         }
-        setProgress({ processed: i + 1, total: request.files.length });
-        void queryClient.invalidateQueries({ queryKey: cvImportsKey });
       }
       return failed;
     },
@@ -165,7 +177,9 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
       {/* Or a LinkedIn profile's link: the companion saves LinkedIn's PDF of it, imported as a LinkedIn PDF. */}
       <LinkedInImport disabled={busy} onFile={(file) => {
         setReview(null);
-        setSource("linkedin");
+        fromLink.current.add(file);
+        // Nothing else to import: LinkedIn is shown as the source. CVs dropped already keep theirs.
+        if (files.every((f) => fromLink.current.has(f))) setSource("linkedin");
         setFiles((had) => withNew(had, [file]));
       }} />
       {files.length > 0 && (

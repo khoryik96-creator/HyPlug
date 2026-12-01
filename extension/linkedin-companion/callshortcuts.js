@@ -30,7 +30,16 @@ function warn(reason) {
   warnTimer = setTimeout(() => { warnTimer = null; badge('', IDLE_TITLE); }, 15000);
   return {warned: reason};
 }
-function callEnded() { badge('', IDLE_TITLE); }
+// The HyPlug tab recording a call a shortcut started (kept while the worker
+// sleeps): closing it ends the call, and the icon stops saying REC.
+const CALL_TAB = 'hyplugCallTab';
+function callEnded() {
+  badge('', IDLE_TITLE);
+  void chrome.storage.session.set({[CALL_TAB]: null}).catch(() => {});
+}
+chrome.tabs.onRemoved.addListener(tabId => {
+  void chrome.storage.session.get(CALL_TAB).then(s => { if (s?.[CALL_TAB] === tabId) callEnded(); }).catch(() => {});
+});
 
 /** The connected HyPlug tabs, the one used last first. */
 async function hyplugTabs() {
@@ -66,8 +75,8 @@ async function callShortcut(command, tab) {
   if (!kind) return null;
   const pages = await hyplugTabs();
   if (!pages.length) return warn('Open HyPlug, and the candidate\'s notes or call, first.');
-  const answers = [];
-  for (const page of pages) answers.push({page, answer: await askPage(page.id, {step: 'ask', kind})});
+  // Every HyPlug tab at once (one that does not answer takes a few seconds).
+  const answers = await Promise.all(pages.map(async page => ({page, answer: await askPage(page.id, {step: 'ask', kind})})));
   // A call being recorded anywhere: the shortcut ends it.
   const recording = answers.filter(a => a.answer?.recording);
   if (recording.length) {
@@ -81,7 +90,9 @@ async function callShortcut(command, tab) {
   const target = ready.page;
   let source;
   if (kind === 'tab') {
-    if (!tab || !isWeb(tab.url || '') || pages.some(p => p.id === tab.id)) {
+    // An address Chrome does not show is let through: Chrome itself refuses a tab it will not hand over.
+    const url = tab?.url || tab?.pendingUrl || '';
+    if (!tab || (url && !isWeb(url)) || pages.some(p => p.id === tab.id)) {
       return warn('Press it on the call\'s tab (WhatsApp Web), not on HyPlug.');
     }
     try {
@@ -99,6 +110,7 @@ async function callShortcut(command, tab) {
   const started = await askPage(target.id, {step: 'record', kind, streamId: source.streamId, audio: source.audio});
   if (!started?.started) return warn(started?.error || 'HyPlug did not start recording. Try Record call in HyPlug.');
   badge('REC', 'Recording the call into HyPlug: press the shortcut again to end it.');
+  await chrome.storage.session.set({[CALL_TAB]: target.id}).catch(() => {});
   return {started: true};
 }
 
