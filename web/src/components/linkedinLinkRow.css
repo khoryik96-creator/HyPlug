@@ -1,0 +1,13 @@
+/* The import box's LinkedIn link row (LinkedInImport.tsx). */
+.linkedin-import { margin: 0 0 0.75rem; }
+.linkedin-import-row { display: flex; align-items: center; gap: 0.5rem; }
+.linkedin-import-row input { flex: 1; min-width: 0; }
+.linkedin-import-row .pill-btn { white-space: nowrap; display: inline-flex; align-items: center; gap: 0.35rem; }
+.linkedin-import-logo {
+  display: inline-grid; place-items: center; flex: none; width: 1.7rem; height: 1.7rem; border-radius: 5px;
+  background: #0a66c2; color: #fff; font: 700 0.95rem/1 system-ui, sans-serif; letter-spacing: -0.02em;
+}
+.linkedin-import-status { display: flex; flex-wrap: wrap; gap: 0.75rem; min-height: 0; margin-top: 0.3rem; }
+.linkedin-import-status:empty { display: none; }
+.linkedin-import-status .ok { color: var(--ok, #1a7f37); }
+.linkedin-import-already { display: inline-flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }

@@ -82,6 +82,14 @@ RETURNING *;
 -- Newest first, keyset pagination on id (IDs sort by creation time).
 -- @phones are the whole numbers a phone number typed as the query can be
 -- (findquery.Numbers): never its last digits. With @similar, names like the query (typos) instead, the closest first.
+-- The candidates with this LinkedIn profile (an address as linkedin.Normalize
+-- writes it), however it was written: case and a last slash aside.
+-- name: CandidateIDsByLinkedin :many
+SELECT id FROM candidate
+WHERE lower(rtrim(linkedin_url, '/')) = lower(rtrim(@linkedin_url::text, '/'))
+ORDER BY id DESC
+LIMIT 100;
+
 -- name: ListCandidates :many
 SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.alt_email, c.alt_phone, c.current_title, c.current_company,
        c.location, c.work_authorization, c.tags, c.updated_at,

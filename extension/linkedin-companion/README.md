@@ -50,6 +50,16 @@ yet (from 1.6.0) runs a LinkedIn companies search for the company's name and
 lists up to five companies it shows, each with its own LinkedIn page
 (`linkedin.com/company/…`), its name and the line under it; links to anything
 else (a school, a showcase page, a person) are left out.
+In the import box, a pasted profile link becomes LinkedIn's own PDF of the
+profile (from 1.8.0): the companion opens the profile in a background tab,
+opens its **More** menu and clicks **Save to PDF** once (`pdf.js`), then takes
+the PDF LinkedIn hands the browser (`profilepdf.js`): the download is stopped
+and taken off the Downloads list, and the file fetched with the recruiter's
+LinkedIn sign-in, only from `www.linkedin.com` or `*.licdn.com` (or a
+`blob:` the LinkedIn page made, read in its own tab), only if it is a PDF of
+10 MB or less. It goes only to the HyPlug page that asked. This needs the
+`downloads` permission and LinkedIn's file host (`*.licdn.com`), so 1.8.0 is
+loaded by hand once (the self-update refuses an update that asks for more).
 
 ## What it does, and does not
 
@@ -75,6 +85,10 @@ else (a school, a showcase page, a person) are left out.
 
 - `reader.js`: CV Studio's LinkedIn reader (v24.6.585), unchanged
   (`readHRJoined`, `readHRCompany`): what is read and how dates are judged.
+- `pdf.js`: on a profile, its own More menu opened and Save to PDF clicked,
+  once; never on another profile, nor at a sign-in or check page.
+- `profilepdf.js`: the PDF LinkedIn hands the browser after that click,
+  caught, checked and sent back (loaded by `worker.js`).
 - `roles.js`: HyPlug's own small reader (in the same style): when a
   contact's time at the company ended, the roles shown as current at other
   companies, with each company's LinkedIn page: where they work now.

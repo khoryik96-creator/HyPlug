@@ -1,0 +1,141 @@
+// The import box's LinkedIn link: the companion saves LinkedIn's PDF of the
+// profile, and it joins the files to import as a LinkedIn PDF; someone
+// already in HyPlug with that profile is shown first.
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { api } from "../api/client";
+import * as companion from "../companion";
+import { ok, renderWithClient, testFieldSettings } from "../test-utils";
+import { CvImports } from "./CvImports";
+import { pdfFile } from "./LinkedInImport";
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const link = "https://my.linkedin.com/in/ana-lim-example?originalSubdomain=my";
+const pdfBytes = "%PDF-1.4\n% an invented profile\n%%EOF\n";
+const saved = { url: "https://www.linkedin.com/in/ana-lim-example", name: "Ana Lim", file_name: "LinkedIn - Ana Lim.pdf", pdf: btoa(pdfBytes) };
+
+/** The API: who already has that profile (none unless given). */
+function serve(already: { id: string; fullName: string }[] = []) {
+  return vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+    path === "/v1/settings/fields" ? testFieldSettings() : { items: path === "/v1/candidates" ? already : [], nextCursor: null },
+  ))) as never);
+}
+const companionIs = (version: string | null, ready: boolean | null = true) =>
+  vi.spyOn(companion, "useCompanion").mockReturnValue({ ready, version });
+const filesListed = () => within(screen.getByRole("list", { name: "Files to import" })).getAllByRole("listitem").map((li) => li.textContent);
+const paste = (value: string) => { fireEvent.change(screen.getByRole("textbox", { name: "LinkedIn profile link" }), { target: { value } }); };
+const getPdf = () => { fireEvent.click(screen.getByRole("button", { name: /Get PDF/ })); };
+
+describe("importing a profile from its LinkedIn link", () => {
+  it("saves LinkedIn's PDF of it and lists it to import as a LinkedIn PDF", async () => {
+    const get = serve();
+    companionIs("1.8.0");
+    const call = vi.spyOn(companion, "companionCall").mockResolvedValue(saved);
+    renderWithClient(<CvImports initialSource="jobstreet" />);
+    paste(link);
+    getPdf();
+    expect(await screen.findByText(/LinkedIn - Ana Lim.pdf is ready to import below/)).toBeTruthy();
+    expect(filesListed()).toEqual(["LinkedIn - Ana Lim.pdf×"]);
+    expect(screen.getByRole("button", { name: "LinkedIn" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "LinkedIn profile link" }).value).toBe("");
+    // Looked for by the profile's own address, then saved by the companion.
+    expect(get).toHaveBeenCalledWith("/v1/candidates", { params: { query: { linkedin: "https://www.linkedin.com/in/ana-lim-example", limit: 1 } } });
+    expect(call).toHaveBeenCalledWith("profilePdf", expect.objectContaining({ url: "https://www.linkedin.com/in/ana-lim-example" }), 180_000);
+  });
+
+  it("shows who is already in HyPlug with that profile, and imports anyway when asked", async () => {
+    serve([{ id: "cand_7", fullName: "Ana Lim" }]);
+    companionIs("1.8.0");
+    const call = vi.spyOn(companion, "companionCall").mockResolvedValue(saved);
+    renderWithClient(<CvImports />);
+    paste(link);
+    getPdf();
+    const there = await screen.findByRole("link", { name: "Ana Lim" });
+    expect(there.getAttribute("href")).toBe("#/candidates/cand_7");
+    expect(call).not.toHaveBeenCalled();
+    expect(screen.queryByRole("list", { name: "Files to import" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Import anyway" }));
+    expect(await screen.findByText(/is ready to import below/)).toBeTruthy();
+    expect(call).toHaveBeenCalledTimes(1);
+  });
+
+  it("says what went wrong, and lists nothing", async () => {
+    serve();
+    companionIs("1.8.0");
+    vi.spyOn(companion, "companionCall").mockRejectedValue(new Error("LinkedIn showed no Save to PDF on this profile. Save it yourself (More › Save to PDF) and drop it here."));
+    renderWithClient(<CvImports />);
+    paste(link);
+    getPdf();
+    expect((await screen.findByRole("alert")).textContent).toMatch(/no Save to PDF.*drop it here/);
+    expect(screen.queryByRole("list", { name: "Files to import" })).toBeNull();
+  });
+
+  it("Stop frees the field at once, and what the companion sends later is not added", async () => {
+    serve();
+    companionIs("1.8.0");
+    let answer!: (r: typeof saved) => void;
+    const pending = (action: string): Promise<unknown> => (action === "profilePdf"
+      ? new Promise<typeof saved>((resolve) => { answer = resolve; }) : Promise.resolve({}));
+    const call = vi.spyOn(companion, "companionCall").mockImplementation(pending);
+    renderWithClient(<CvImports />);
+    paste(link);
+    getPdf();
+    fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
+    expect(call).toHaveBeenCalledWith("cancel", expect.objectContaining({ operation_id: expect.stringMatching(/^[0-9a-f]{32}$/) as unknown }), 10_000);
+    const field = screen.getByRole<HTMLInputElement>("textbox", { name: "LinkedIn profile link" });
+    expect(field.disabled).toBe(false);
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+    answer(saved); // the companion answers after all
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByRole("list", { name: "Files to import" })).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("takes a link pasted without https://, as LinkedIn's share box gives it", () => {
+    serve();
+    companionIs("1.8.0");
+    renderWithClient(<CvImports />);
+    paste("linkedin.com/in/ana-lim-example");
+    const field = screen.getByRole<HTMLInputElement>("textbox", { name: "LinkedIn profile link" });
+    expect(field.form?.checkValidity()).toBe(true); // the browser would otherwise refuse it ("Please enter a URL")
+  });
+
+  it("takes only a profile's link", () => {
+    serve();
+    companionIs("1.8.0");
+    renderWithClient(<CvImports />);
+    paste("https://www.linkedin.com/company/maju-bank/");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: /Get PDF/ }).disabled).toBe(true);
+    paste(link);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: /Get PDF/ }).disabled).toBe(false);
+  });
+
+  it("asks for the companion when this browser has none, or an older one", () => {
+    serve();
+    companionIs(null, false);
+    renderWithClient(<CvImports />);
+    paste(link);
+    expect(screen.getByRole("link", { name: "set it up" }).getAttribute("href")).toBe("#/settings/companion");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: /Get PDF/ }).disabled).toBe(true);
+    cleanup();
+    companionIs("1.7.2");
+    renderWithClient(<CvImports />);
+    paste(link);
+    expect(screen.getByText(/Load the LinkedIn companion 1.8.0/)).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: /Get PDF/ }).disabled).toBe(true);
+  });
+});
+
+describe("the PDF the companion sends", () => {
+  it("is the same bytes, as a PDF file named after the person", async () => {
+    const file = pdfFile(saved);
+    expect(file.name).toBe("LinkedIn - Ana Lim.pdf");
+    expect(file.type).toBe("application/pdf");
+    expect(new TextDecoder().decode(await file.arrayBuffer())).toBe(pdfBytes);
+  });
+});

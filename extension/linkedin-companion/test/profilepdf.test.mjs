@@ -1,0 +1,113 @@
+// A profile saved as LinkedIn's own PDF, for a new candidate (profilepdf.js):
+// Save to PDF clicked in a background tab, the browser's download of it
+// stopped and taken off the list, the file fetched with the recruiter's
+// sign-in, only from LinkedIn, and only a PDF.
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+
+import {browser, op, profile} from './browser.mjs';
+
+const ambry = 'https://www.linkedin.com/ambry/?x-li-ambry-ep=AQ-example&x-ambry-um-filename=Profile.pdf';
+const pdf = new TextEncoder().encode('%PDF-1.4\n% a LinkedIn profile\n%%EOF\n');
+const ask = (args = {}) => ({action: 'profilePdf', args: {operation_id: op, url: profile, ...args}});
+const bytesOf = base64 => Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+
+// LinkedIn's page: More opened, then Save to PDF clicked; after the click,
+// LinkedIn hands the browser its PDF (handOver).
+function linkedin(handOver) {
+  let steps = 0;
+  return (tab, args) => {
+    if (String(args[0]).startsWith('blob:')) return btoa(String.fromCharCode(...pdf)); // a page's own file, read in it
+    steps++;
+    if (steps === 1) return {loading: true, step: 'menu', name: 'Ana Lim'};
+    if (steps === 2) { setTimeout(() => handOver(tab), 0); return {clicked: true, name: 'Ana Lim'}; }
+    throw Error('Save to PDF was clicked once only');
+  };
+}
+
+const served = (body = pdf, headers = {}) => async (url, options) => {
+  served.asked.push({url, credentials: options?.credentials});
+  return {ok: true, headers: {get: name => headers[name.toLowerCase()] ?? null}, arrayBuffer: async () => body.buffer.slice(0)};
+};
+served.asked = [];
+
+test("saves a profile as LinkedIn's PDF: the download stopped, the file fetched with the sign-in, the tab closed", async () => {
+  served.asked = [];
+  const b = browser({fast: true, fetch: served(), page: linkedin(() => {
+    b.download({id: 5, url: ambry, finalUrl: ambry, mime: 'application/pdf', filename: ''});
+  })});
+  const {result} = await b.send(ask());
+  assert.equal(result.name, 'Ana Lim');
+  assert.equal(result.file_name, 'LinkedIn - Ana Lim.pdf', 'named after the person, not Profile.pdf (one name for every profile)');
+  assert.deepEqual(bytesOf(result.pdf), pdf);
+  assert.deepEqual(served.asked, [{url: ambry, credentials: 'include'}], "fetched from LinkedIn with the recruiter's sign-in");
+  assert.deepEqual(b.done.cancelled, [5], 'not saved in Downloads');
+  assert.deepEqual(b.done.erased, [5], 'and not on the Downloads list');
+  assert.equal(b.tabs.size, 1, 'its tab is closed (the HyPlug tab stays)');
+});
+
+test('a download already finished is deleted from the Downloads folder', async () => {
+  const b = browser({fast: true, fetch: served(), page: linkedin(() => {
+    b.done.states.set(6, 'complete');
+    b.download({id: 6, url: ambry, mime: 'application/pdf'});
+  })});
+  assert.ok((await b.send(ask())).result.pdf);
+  assert.deepEqual(b.done.removed, [6]);
+});
+
+test('a PDF the page made itself is read in its tab', async () => {
+  const b = browser({fast: true, page: linkedin(() => {
+    b.download({id: 7, url: 'blob:https://www.linkedin.com/0b1c2d3e', mime: 'application/pdf'});
+  })});
+  assert.deepEqual(bytesOf((await b.send(ask())).result.pdf), pdf);
+});
+
+test('a PDF LinkedIn shows in a tab of its own is taken, and that tab closed', async () => {
+  const b = browser({fast: true, fetch: served(), page: linkedin(tab => {
+    b.tabs.set(30, {id: 30, url: 'about:blank', status: 'complete', active: false, windowId: 7, openerTabId: tab.id, groupId: -1});
+    b.navigate(30, ambry);
+  })});
+  assert.ok((await b.send(ask())).result.pdf);
+  assert.equal(b.tabs.has(30), false, 'its tab closed');
+  assert.equal(b.tabs.size, 1);
+});
+
+test("only LinkedIn's PDF is taken: another site's download is left alone", async () => {
+  const b = browser({fast: true, fetch: served(), page: linkedin(() => {
+    b.download({id: 8, url: 'https://evil.test/Profile.pdf', mime: 'application/pdf'});
+    b.download({id: 9, url: 'https://www.linkedin.com/in/ana-lim-example/', mime: 'text/html'});
+  })});
+  assert.match((await b.send(ask())).error, /did not hand over the PDF.*save it yourself/);
+  assert.deepEqual(b.done.cancelled, [], 'not ours to stop');
+  assert.equal(b.tabs.size, 1);
+});
+
+test('what LinkedIn hands over must be a PDF, and not larger than HyPlug takes', async () => {
+  const page = () => linkedin(() => { b.download({id: 10, url: ambry, mime: 'application/pdf'}); });
+  let b = browser({fast: true, fetch: served(new TextEncoder().encode('<html>Sign in</html>')), page: page()});
+  assert.match((await b.send(ask())).error, /did not hand over a PDF/);
+  b = browser({fast: true, fetch: served(pdf, {'content-length': String(11 * 1024 * 1024)}), page: page()});
+  assert.match((await b.send(ask())).error, /larger than HyPlug takes/);
+});
+
+test('says when LinkedIn shows no Save to PDF, and how to do it by hand', async () => {
+  const b = browser({fast: true, page: () => ({loading: true, step: 'more', name: 'Ana Lim'})});
+  assert.match((await b.send(ask())).error, /no Save to PDF on this profile.*More › Save to PDF/);
+  assert.equal(b.tabs.size, 1);
+});
+
+test('a sign-in or check page, another profile, or a link that is not a profile stops it', async () => {
+  let b = browser({fast: true, page: () => ({blocked: 'LinkedIn needs you to sign in or complete a check. Nothing was saved.'})});
+  assert.match((await b.send(ask())).error, /sign in/);
+  b = browser({fast: true, page: () => ({failed: true})});
+  assert.match((await b.send(ask())).error, /could not be confirmed/);
+  for (const url of ['https://evil.test/in/ana', 'https://www.linkedin.com/in/ana/details', 'https://www.linkedin.com/company/maju/']) {
+    assert.match((await browser().send(ask({url}))).error, /Paste their LinkedIn profile link/, url);
+  }
+});
+
+test('a companion installed without the right to stop downloads says to load it again', async () => {
+  const b = browser({downloads: false});
+  assert.match((await b.send(ask())).error, /download it again from Settings › LinkedIn companion/);
+  assert.equal(b.tabs.size, 1, 'no tab opened');
+});

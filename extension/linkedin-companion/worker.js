@@ -3,8 +3,9 @@
  * contact's LinkedIn profile the dates of their time at one company, from
  * a company's About page its name, industry, size and website, and pages of
  * a people search at a company (Find HR), the companies a companies search
- * shows for a name (Find HR for a lead), and a person's name and current
- * roles (a new contact), for the
+ * shows for a name (Find HR for a lead), a person's name and current
+ * roles (a new contact), and a person's profile as LinkedIn's own PDF (a new
+ * candidate: More > Save to PDF, as the recruiter would), for the
  * HyPlug address the recruiter connected (and no other site). Adapted
  * from CV Studio's LinkedIn companion (its employment check); reader.js is
  * CV Studio's reader, unchanged.
@@ -20,6 +21,8 @@
  * - The identity of the profile and the company is checked before and after
  *   reading; a name or job title alone is never evidence.
  * - No AI, no LinkedIn messages, nothing sent anywhere but back to the page.
+ *   A profile's PDF is taken before it reaches the Downloads folder and goes
+ *   only to the HyPlug page that asked for it.
  */
 const ORIGINS_KEY = 'hiringplugOrigins';
 const TABS_KEY = 'hiringplugTabs';
@@ -366,7 +369,7 @@ async function handle(message, sender) {
     if (current && current.operation === args.operation_id) current.cancelled = true;
     return true;
   }
-  if (!['companyId', 'employment', 'companyAbout', 'companySearch', 'peoplePage', 'profile'].includes(action)) throw safeError('The companion does not know this action. Update it.');
+  if (!['companyId', 'employment', 'companyAbout', 'companySearch', 'peoplePage', 'profile', 'profilePdf'].includes(action)) throw safeError('The companion does not know this action. Update it.');
   if (!operationRe.test(args.operation_id || '')) throw safeError('Start the check from HyPlug.');
   if (current) throw safeError('The companion is busy with another check. Wait for it, or stop it.');
   const op = {operation: args.operation_id, cancelled: false, rolePolls: 0, source: {id: sender.tab.id, windowId: sender.tab.windowId}};
@@ -376,6 +379,7 @@ async function handle(message, sender) {
     if (action === 'companySearch') return await companySearch(op, args);
     if (action === 'peoplePage') return await peoplePage(op, args);
     if (action === 'profile') return await profile(op, args);
+    if (action === 'profilePdf') return await profilePdf(op, args);
     return action === 'companyId' ? await companyId(op, args) : await employment(op, args);
   } finally {
     if (current === op) current = null;
@@ -386,5 +390,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   handle(message, sender).then(result => reply({result}), error => reply(publicError(error)));
   return true;
 });
+
+// A profile's PDF, for a new candidate (profilePdf).
+importScripts('profilepdf.js');
 
 globalThis.hiringplugCompanion = {handle, owned, viewed}; // for tests

@@ -1496,6 +1496,12 @@ paths:
           in: query
           description: Only the records in this folder (yours, or shared with you).
           schema: {type: string, pattern: '^fld_[0-9a-hjkmnp-tv-z]{26}$'}
+        - name: linkedin
+          in: query
+          description: >
+            Only the candidates with this LinkedIn profile, however its address is written (my.linkedin.com/in/Siti/ is linkedin.com/in/siti). A value that is not a LinkedIn profile address is refused.
+
+          schema: {type: string, minLength: 1, maxLength: 300}
         - name: limit
           in: query
           schema: {type: integer, minimum: 1, maximum: 100, default: 25}
