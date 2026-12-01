@@ -55,6 +55,15 @@ describe("the words on a CV Studio page", () => {
     expect(role?.bullets).toEqual(["Led the year-end audit.", { heading: "Project: ERP", bullets: ["Moved ledgers to SAP."] }, "Trained two juniors."]);
     expect((read.cv.skills as { items: unknown }[] | undefined)?.[0]?.items).toEqual(["SAP", "Excel"]);
   });
+  it("offers a reason for leaving under every job title: typed in, it is kept; left blank, the CV has none", () => {
+    const noReason = { ...cv, work_experiences: [{ date_range: "2021 to Present", company: "Contoh Berhad", roles: [{ title: "Senior Accountant", bullets: ["Led the year-end audit."] }] }] };
+    const { container } = render(<CvPage cv={noReason} levels={new Map()} actions={{ addJob: vi.fn(), removeJob: vi.fn(), addSchool: vi.fn(), removeSchool: vi.fn() }} />);
+    expect(readPage(container, noReason).cv).toEqual(noReason);
+    screen.getByRole("textbox", { name: "Reason for leaving" }).textContent = "Relocating to Penang";
+    const role = (readPage(container, noReason).cv.work_experiences as { roles: Record<string, unknown>[] }[])[0]?.roles[0];
+    expect(role?.reason_for_leaving).toBe("Relocating to Penang");
+  });
+
   it("matches a bullet to its indent as CV Studio does, list marker off", () => {
     expect(matchKey("  1. Closed   the BOOKS. ")).toBe("closed the books.");
     expect(matchKey("• Led audits")).toBe("led audits");
@@ -122,6 +131,27 @@ describe("editing a formatted CV on its page", () => {
 
     state = content({ version: 2, documentId: "doc_2", cv: body.cv });
     await waitFor(() => { expect(saved).toHaveBeenCalledWith("doc_2"); }, { timeout: 4000 });
+  });
+
+  it("shows projects listed under a project label, and Save keeps them (a CV formatted before 1.81.1)", async () => {
+    const nested = { ...cv, work_experiences: [{ date_range: "2021 to Present", company: "Contoh Berhad", roles: [
+      { title: "Senior Accountant", bullets: ["Led the year-end audit.", { heading: "Project / Assignment", bullets: [
+        { heading: "Ledger Migration", bullets: ["Moved twelve entities onto one ledger."] }, "Trained two juniors."] }] },
+    ] }] };
+    vi.spyOn(api, "GET").mockImplementation((() => Promise.resolve(ok(content({ cv: nested })))) as never);
+    const put = vi.spyOn(api, "PUT").mockImplementation(((_p: string, init: { body: { cv: Record<string, unknown> } }) =>
+      Promise.resolve(ok(content({ saving: true, cv: init.body.cv })))) as never);
+    renderWithClient(<CvEditor studioCvId="scv_1" onClose={vi.fn()} onSaved={vi.fn()} />);
+    const dialog = await screen.findByRole("dialog", { name: "Edit Hyppies CV - Siti Aisyah.docx" });
+    expect(within(dialog).getByText("Moved twelve entities onto one ledger.")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: /Save/ }));
+    await waitFor(() => { expect(put).toHaveBeenCalledTimes(1); });
+    const body = (put.mock.calls[0]?.[1] as unknown as { body: { cv: typeof nested } }).body;
+    expect(body.cv.work_experiences[0]?.roles[0]?.bullets).toEqual([
+      "Led the year-end audit.",
+      { heading: "Project / Assignment", bullets: [] },
+      { heading: "Ledger Migration", bullets: ["Moved twelve entities onto one ledger.", "Trained two juniors."] },
+    ]);
   });
 
   it("lets you close while a save is laid out, and nothing more is typed meanwhile", async () => {

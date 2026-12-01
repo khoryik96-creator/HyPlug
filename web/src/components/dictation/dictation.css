@@ -32,6 +32,7 @@
 .record-call-how { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; color: var(--muted); }
 .record-call-how[aria-expanded="true"] { color: var(--accent); }
 .record-call-tip { order: 9; flex-basis: 100%; color: var(--muted); line-height: 1.45; } /* under the row */
+.record-call-keys kbd { font: 600 0.75em ui-monospace, Menlo, monospace; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 4px; padding: 0 0.3em; background: var(--surface); color: var(--text); white-space: nowrap; }
 .note-actions { flex-wrap: wrap; }
 .note-actions .record-call { margin: 0 0 0 auto; } /* a note's actions first; recording the call at the end */
 .recording-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; background: #fdecea; border: 1px solid #f3c4bf; border-radius: 10px; padding: 0.55rem 0.7rem; }

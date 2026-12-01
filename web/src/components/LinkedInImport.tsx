@@ -99,11 +99,11 @@ export function LinkedInImport({ disabled, onFile }: { disabled: boolean; onFile
         )}
         {error && <span className="warning small" role="alert">{error}</span>}
         {companion.ready === false && (
-          <span className="muted small">Needs the LinkedIn companion in this browser: <a href="#/settings/companion">set it up</a>.</span>
+          <span className="muted small">Needs the LinkedIn companion in this browser: <a href="#/companion">set it up</a>.</span>
         )}
         {companion.ready === true && !ready && (
           <span className="muted small">
-            Load the LinkedIn companion {PDF_COMPANION} (<a href="#/settings/companion">download it again</a>: it now saves LinkedIn&apos;s PDF, which needs your browser&apos;s OK once).
+            Load the LinkedIn companion {PDF_COMPANION} (<a href="#/companion">download it again</a>: it now saves LinkedIn&apos;s PDF, which needs your browser&apos;s OK once).
           </span>
         )}
       </div>

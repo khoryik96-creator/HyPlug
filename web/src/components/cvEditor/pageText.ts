@@ -159,3 +159,46 @@ function dropBlank(cv: Cv) {
 export function levelsByKey(levels: readonly Level[]): Map<string, number> {
   return new Map(levels.map((l) => [l.text, l.level]));
 }
+
+type Group = Record<string, unknown> & { bullets: unknown[] };
+const headingOf = (g: Record<string, unknown>) => (typeof g.heading === "string" ? g.heading : typeof g.title === "string" ? g.title : "").trim();
+const groupLines = (g: Record<string, unknown>): unknown[] => (Array.isArray(g.bullets) ? g.bullets : Array.isArray(g.items) ? g.items : []) as unknown[];
+
+/** A group, then each group inside it, one after another (as the AI worker's cvstudio_shape lifts them). */
+function lift(group: Record<string, unknown>, out: unknown[]) {
+  const rest = Object.fromEntries(Object.entries(group).filter(([k]) => k !== "bullets" && k !== "items"));
+  let current: Group = { ...rest, bullets: [] };
+  out.push(current);
+  for (const sub of groupLines(group)) {
+    if (sub !== null && typeof sub === "object" && !Array.isArray(sub)) {
+      const g = sub as Record<string, unknown>;
+      if (headingOf(g)) {
+        lift(g, out);
+        current = out[out.length - 1] as Group;
+      } else current.bullets.push(...groupLines(g).filter((l) => typeof l === "string"));
+    } else if (typeof sub === "string") current.bullets.push(sub);
+  }
+}
+
+/**
+ * The CV with every role's bullets as lines and named groups of lines only: a
+ * group inside a group (projects under a project label, in a CV formatted
+ * before 1.81.1) is lifted out, so the page shows it and Save keeps it.
+ */
+export function flatGroups(cv: Cv): Cv {
+  const out = structuredClone(cv);
+  for (const exp of Array.isArray(out.work_experiences) ? out.work_experiences as unknown[] : []) {
+    const roles = (exp as Record<string, unknown> | null)?.roles;
+    for (const role of Array.isArray(roles) ? roles as unknown[] : []) {
+      const r = role as Record<string, unknown> | null;
+      if (!r || !Array.isArray(r.bullets)) continue;
+      const flat: unknown[] = [];
+      for (const item of r.bullets as unknown[]) {
+        if (item !== null && typeof item === "object" && !Array.isArray(item) && headingOf(item as Record<string, unknown>)) lift(item as Record<string, unknown>, flat);
+        else flat.push(item);
+      }
+      r.bullets = flat;
+    }
+  }
+  return out;
+}

@@ -4,6 +4,7 @@
 import { useEffect, useId, useState } from "react";
 
 import { InfoIcon, LockIcon, RecordIcon, StopIcon } from "../ActionIcons";
+import { useCallShortcutKeys } from "./callShortcuts";
 import type { CallRecordingState } from "./useCallRecording";
 
 /** How long the last minutes may take before Stop waiting is offered (a minute is read in under one, usually). */
@@ -30,6 +31,7 @@ export function useElapsed(on: boolean): number {
 /** Record call, and (i) for how to share the call's sound (both sides are recorded). */
 export function RecordCallButton({ onStart, starting }: { onStart: () => void; starting: boolean }) {
   const [how, setHow] = useState(false);
+  const keys = useCallShortcutKeys(); // the companion's shortcuts, as set in this browser
   const tip = useId();
   return (
     <>
@@ -45,6 +47,13 @@ export function RecordCallButton({ onStart, starting }: { onStart: () => void; s
         <span id={tip} className="record-call-tip small">
           Share the call’s <b>tab</b> with <b>Also share tab audio</b>, or for the WhatsApp, Teams or Zoom app
           the <b>Entire screen</b> with <b>Share system audio</b>.
+          {keys && (keys.tab || keys.screen) && (
+            <span className="record-call-keys">
+              {" "}Or with a shortcut{keys.tab && <>: <kbd>{keys.tab}</kbd> on the WhatsApp Web tab</>}
+              {keys.screen && <>{keys.tab ? "," : ":"} <kbd>{keys.screen}</kbd> for the WhatsApp app (then Share)</>}.
+              {" "}The same key ends the call.
+            </span>
+          )}
         </span>
       )}
     </>
@@ -74,7 +83,7 @@ export function RecordingBar({ state, seconds, waiting, lost, onEnd, onStopWaiti
           </span>
         )}
       </span>
-      {!finishing && <button type="button" className="recording-end" title="End the call and sort it into the boxes" onClick={onEnd}><StopIcon /> End</button>}
+      {!finishing && <button type="button" className="recording-end" title="End the call and sort it into the boxes (or press its shortcut again)" onClick={onEnd}><StopIcon /> End</button>}
       {finishing && slow && (
         <button type="button" className="recording-end" onClick={onStopWaiting} title="The minutes not written in yet are left out">
           Stop waiting

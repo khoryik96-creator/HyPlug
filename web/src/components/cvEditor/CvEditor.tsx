@@ -11,7 +11,7 @@ import { CheckIcon, CloseIcon, IconButton, IndentIcon, OutdentIcon, UndoIcon } f
 import { exec } from "../clientEmail/richText";
 import { ErrorMessage } from "../ErrorMessage";
 import { CvPage } from "./CvPage";
-import { type Cv, type Level, levelsByKey, readPage } from "./pageText";
+import { type Cv, flatGroups, type Level, levelsByKey, readPage } from "./pageText";
 import "./editor.css";
 
 type Content = Schemas["StudioCvContent"];
@@ -62,7 +62,7 @@ export function CvEditor({ studioCvId, onClose, onSaved }: { studioCvId: string;
   const data: Content | undefined = content.data;
   // Typed on only once read afresh (never what was kept from an earlier visit).
   if (data && !base && content.isFetchedAfterMount) {
-    setBase({ cv: data.cv, levels: data.bulletLevels, version: data.version });
+    setBase({ cv: flatGroups(data.cv), levels: data.bulletLevels, version: data.version }); // projects under a label shown, and kept
     if (data.saving) setSent(data.version); // a save made earlier is being laid out: wait for it here too
   }
 

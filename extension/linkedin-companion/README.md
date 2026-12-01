@@ -61,6 +61,21 @@ LinkedIn sign-in, only from `www.linkedin.com` or `*.licdn.com` (or a
 `downloads` permission and LinkedIn's file host (`*.licdn.com`), so 1.8.0 is
 loaded by hand once (the self-update refuses an update that asks for more).
 
+Recording a call into HyPlug (from 1.9.0, `callshortcuts.js`), with a
+candidate's notes or call open in HyPlug: **Ctrl+Shift+8** on the call's tab
+(WhatsApp Web) gets that tab's sound for the HyPlug page with
+`tabCapture.getMediaStreamId` (Chrome allows it only for the tab the shortcut
+was pressed on), with no share window; **Ctrl+Shift+9** (a global shortcut:
+it works with the WhatsApp app in front) brings the HyPlug tab forward and
+opens Chrome's share window for the screen and its sound
+(`desktopCapture.chooseDesktopMedia`). Either one again ends the call. The
+HyPlug page does the recording, with the microphone, as its **Record call**
+does: the companion asks it through `bridge.js` which page has a call open,
+and records and sends nothing itself. The toolbar icon says **REC** while a
+call it started is recorded, or **!** with the reason it could not start. The
+keys can be changed at `chrome://extensions/shortcuts`. This needs the
+`tabCapture` and `desktopCapture` permissions, so 1.9.0 is loaded by hand once.
+
 ## What it does, and does not
 
 - For each contact HyPlug asks about, it opens their LinkedIn Experience
@@ -87,6 +102,8 @@ loaded by hand once (the self-update refuses an update that asks for more).
   (`readHRJoined`, `readHRCompany`): what is read and how dates are judged.
 - `pdf.js`: on a profile, its own More menu opened and Save to PDF clicked,
   once; never on another profile, nor at a sign-in or check page.
+- `callshortcuts.js`: the two shortcuts that record a call into HyPlug
+  (loaded by `worker.js`); `bridge.js` passes its questions to the page.
 - `profilepdf.js`: the PDF LinkedIn hands the browser after that click,
   caught, checked and sent back (loaded by `worker.js`).
 - `roles.js`: HyPlug's own small reader (in the same style): when a
