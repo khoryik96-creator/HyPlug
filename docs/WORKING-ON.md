@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Outlook: preview Word attachments (drafts and emails received)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/relaxed-hopper-ex7y3v
+- Touches: Outlook attachments (backend emails module: outlook_attachments*, a new outlook preview table and its jobs; contracts/modules/emails.yaml), the AI worker's PDF job (ai/src/hiringplug_ai/jobs), web/src/components/outlook/OutlookAttachments*, AttachmentPreview, FileViewer
+- Started: 1 Dec 2026    Last update: 1 Dec 2026
+- State: in progress: the server makes a PDF of a Word attachment (doc, docx, rtf, odt) when it is opened, shown beside the email or draft; kept 14 days, removed when Outlook is disconnected
+- Next: contract and migration, Go service and jobs, Python job, web, tests, screenshots, review, CI, merge as 1.89.0
+
 ### The LinkedIn companion on the Chrome Web Store
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
