@@ -45,7 +45,6 @@ func (s *Service) syncOutlook(ctx context.Context, tx pgx.Tx, job jobqueue.Job) 
 	if err != nil || !active || !p.Can(api.PermissionEmailsSend) {
 		return err
 	}
-	s.forgetOldPreviews(ctx, p)
 
 	// Keep the mailbox checkpoint independent of queue acknowledgement. A
 	// generation prevents a stale job from polling again after it has advanced.

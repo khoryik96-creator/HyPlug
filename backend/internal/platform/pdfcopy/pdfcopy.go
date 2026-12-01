@@ -1,12 +1,14 @@
 // Package pdfcopy saves the PDF copy the Python worker makes of a Word file
 // (a CV, a job description), the same way for every module: checked to be a
-// PDF, stored under a key of its own for each job that made it, so a late or
-// repeated result can be dropped (its own file deleted) without touching the
-// copy another result already made live.
+// PDF, stored under a key of its own for each run of the job that made it, so
+// a late or repeated result can be dropped (its own file deleted) without
+// touching the copy another result already made live.
 package pdfcopy
 
 import (
+	"crypto/rand"
 	"encoding/base64"
+	"encoding/hex"
 	"strings"
 
 	"github.com/oapi-codegen/nullable"
@@ -47,7 +49,13 @@ func Save(files Putter, tenantID, id, jobID string, pdfBase64, workerError nulla
 		out.Error = &msg
 		return out, nil
 	}
-	key := tenantID + "/" + id + "_pdf_" + jobID
+	// Its own name each run: a job run twice at once (its lease ran out) never
+	// deletes, as the late one's own, the file the first one made live.
+	var run [6]byte
+	if _, err := rand.Read(run[:]); err != nil {
+		return out, err
+	}
+	key := tenantID + "/" + id + "_pdf_" + jobID + "_" + hex.EncodeToString(run[:])
 	if err := files.Put(key, pdf); err != nil {
 		return out, err
 	}

@@ -61,6 +61,7 @@ export const JOB_LABELS: Record<Schemas["JobKind"], string> = {
   "document.pdf_rendered": "Saving PDF copies",
   "email.attachment_render_pdf": "Making previews of Word files attached to emails",
   "email.attachment_pdf_rendered": "Saving previews of Word files attached to emails",
+  "email.attachment_pdfs_expire": "Forgetting previews of attachments kept a day",
   "email.outlook_scheduled": "Send scheduled Outlook draft",
   "email.outlook_sync": "Sync Outlook Mail",
   "email.send": "Sending emails",

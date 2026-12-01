@@ -5,9 +5,10 @@ package emails
 // of it goes to the AI worker, which makes a PDF of it with LibreOffice, as it
 // does for CVs and job descriptions (email.attachment_render_pdf); the
 // browser asks until it is ready, then shows it. The PDF is the person's own,
-// like their mailbox index: kept a day (previewKept), and forgotten with its
-// email or draft, or when Outlook sync is turned off or the mailbox changed
-// (forgetOldPreviews runs with each sync; dropOutlookIndex).
+// like their mailbox index: kept a day (email.attachment_pdfs_expire, queued
+// with it), and forgotten at once when Outlook sync is turned off or another
+// mailbox is connected (dropOutlookIndex). A file larger than the AI worker
+// takes (a candidate's upload limit) is refused before it is fetched.
 
 import (
 	"context"
@@ -15,6 +16,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"os"
@@ -39,7 +41,24 @@ const (
 	previewKept    = 24 * time.Hour     // a PDF is made again after this
 	previewTooLong = 30 * time.Minute   // still not made (the worker was down): made again
 	previewLinkTTL = 7 * 24 * time.Hour // the worker's link to the copy (it works only while its job waits or runs)
+	previewNotMade = "No PDF could be made of this file."
 )
+
+// previewLimit is the largest attachment previewed: what the AI worker
+// downloads (a candidate's upload limit).
+func (s *Service) previewLimit() int64 {
+	if s.deps.Documents != nil {
+		return s.deps.Documents.MaxUploadBytes()
+	}
+	return outlookAttachmentLimit
+}
+
+func previewTooLarge(limit int64) func() error {
+	return func() error {
+		return apperr.New(api.ErrorCodeOUTLOOKATTACHMENTTOOLARGE, fmt.Sprintf(
+			"This file is over %d MB, too large to preview. Download it to open it in Word.", limit>>20))
+	}
+}
 
 // previewKey is how an attachment is known in the table: its Outlook id is
 // long, so its hash.
@@ -98,7 +117,8 @@ func (s *Service) makeOutlookPreview(ctx context.Context, p authz.Principal, mes
 	if err != nil || found {
 		return previewOut(row), err
 	}
-	data, name, err := s.downloadOutlookAttachment(ctx, p, messageID, attachmentID)
+	limit := s.previewLimit()
+	data, name, err := s.downloadOutlookAttachmentUpTo(ctx, p, messageID, attachmentID, limit, previewTooLarge(limit))
 	if err != nil {
 		return api.OutlookAttachmentPdf{}, err
 	}
@@ -118,6 +138,12 @@ func (s *Service) makeOutlookPreview(ctx context.Context, p authz.Principal, mes
 		if _, _, err := loadOutlookMessage(ctx, q, p.UserID, messageID); err != nil {
 			return err // gone, or Outlook disconnected, while the copy was fetched
 		}
+		// Held until committed, so turning Outlook sync off now waits, then forgets this PDF too.
+		if _, err := q.LockOutlookPreviewMessage(ctx, messageID); database.IsNoRows(err) {
+			return apperr.NotFound("Outlook message")
+		} else if err != nil {
+			return err
+		}
 		row, err := q.AddOutlookPreview(ctx, store.AddOutlookPreviewParams{MessageID: messageID, Attachment: key, FileName: name, SourceKey: &source})
 		if database.IsNoRows(err) { // asked for at the same moment elsewhere: that one makes it
 			row, err = q.OutlookPreview(ctx, store.OutlookPreviewParams{MessageID: messageID, Attachment: key})
@@ -131,6 +157,10 @@ func (s *Service) makeOutlookPreview(ctx context.Context, p authz.Principal, mes
 		if _, err := jobqueue.Enqueue(ctx, tx, p.TenantID, api.JobKindEmailAttachmentRenderPdf, api.OutlookAttachmentRenderPdfJob{
 			PreviewId: row.ID, DownloadUrl: s.files.SignedURL(source, previewLinkTTL),
 		}); err != nil {
+			return err
+		}
+		if _, err := jobqueue.EnqueueAt(ctx, tx, p.TenantID, api.JobKindEmailAttachmentPdfsExpire, api.OutlookAttachmentPdfsExpireJob{},
+			row.CreatedAt.Add(previewKept+time.Minute)); err != nil {
 			return err
 		}
 		out = previewOut(row)
@@ -166,7 +196,8 @@ func (s *Service) outlookPreview(ctx context.Context, p authz.Principal, message
 			gone, err := q.ForgetSlowOutlookPreview(ctx, store.ForgetSlowOutlookPreviewParams{ID: r.ID, Before: time.Now().Add(-previewTooLong)})
 			if err == nil {
 				stale = previewFiles([]store.EmailOutlookPreview{gone})
-				return nil // made again
+				return audit.Record(ctx, tx, audit.Entry{Action: "outlook.attachment_pdf_forgotten", EntityType: "outlook_preview", EntityID: gone.ID,
+					Changes: map[string]any{"why": "not made in time"}}) // made again
 			}
 			if !database.IsNoRows(err) {
 				return err
@@ -250,35 +281,65 @@ func (s *Service) savePreviewPdf(ctx context.Context, tx pgx.Tx, job jobqueue.Jo
 		Changes: map[string]any{"status": saved.Status}})
 }
 
-// forgetOldPreviews forgets the person's PDFs kept a day, or whose email or
-// draft has left the mailbox's index (run with each sync).
-func (s *Service) forgetOldPreviews(ctx context.Context, p authz.Principal) {
-	var gone []store.EmailOutlookPreview
-	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		var err error
-		gone, err = store.New(tx).ForgetOldOutlookPreviews(ctx, time.Now().Add(-previewKept))
-		if err != nil || len(gone) == 0 {
+// expirePreviews handles email.attachment_pdfs_expire: the company's PDFs
+// kept a day go, with their files (as the system: whoever asked for them,
+// even someone since gone or no longer allowed Outlook).
+func (s *Service) expirePreviews(ctx context.Context, tx pgx.Tx, job jobqueue.Job) error {
+	gone, err := store.New(tx).ExpireOutlookPreviews(ctx, time.Now().Add(-previewKept))
+	if err != nil || len(gone) == 0 {
+		return err
+	}
+	if len(gone) == 500 { // more than one batch: the rest next
+		if _, err := jobqueue.Enqueue(ctx, tx, job.TenantID, api.JobKindEmailAttachmentPdfsExpire, api.OutlookAttachmentPdfsExpireJob{}); err != nil {
 			return err
 		}
-		return audit.Record(ctx, tx, audit.Entry{Action: "outlook.attachment_pdfs_forgotten", EntityType: "user", EntityID: p.UserID,
-			Changes: map[string]any{"count": len(gone)}})
-	})
-	if err != nil {
-		logx.From(ctx).Warn("outlook preview: could not forget old PDFs", "error", err)
-		return
+	}
+	if err := audit.Record(ctx, tx, audit.Entry{Action: "outlook.attachment_pdfs_expired", EntityType: "outlook_preview", EntityID: gone[0].ID,
+		Changes: map[string]any{"count": len(gone)}}); err != nil {
+		return err
 	}
 	s.deleteFiles(ctx, previewFiles(gone))
+	return nil
+}
+
+// previewDied ends a PDF whose AI job ended without a result (failed for
+// good, or cancelled after a restore): it is failed, not waited for, unless
+// another job for it is under way.
+func (s *Service) previewDied(ctx context.Context, tx pgx.Tx, job jobqueue.Job) error {
+	var p api.OutlookAttachmentRenderPdfJob
+	if err := job.Decode(&p); err != nil {
+		return err
+	}
+	kinds := []api.JobKind{api.JobKindEmailAttachmentRenderPdf, api.JobKindEmailAttachmentPdfRendered}
+	if active, err := jobqueue.Active(ctx, tx, kinds, "previewId", p.PreviewId); err != nil || active {
+		return err
+	}
+	failed, msg := string(api.PdfStatusFailed), previewNotMade
+	source, err := store.New(tx).SaveOutlookPreview(ctx, store.SaveOutlookPreviewParams{ID: p.PreviewId, Status: failed, Error: &msg})
+	if database.IsNoRows(err) {
+		return nil // forgotten, or no longer waited for
+	}
+	if err != nil {
+		return err
+	}
+	if source != nil {
+		s.deleteFiles(ctx, []string{*source})
+	}
+	return audit.Record(ctx, tx, audit.Entry{Action: "outlook.attachment_pdf_failed", EntityType: "outlook_preview", EntityID: p.PreviewId,
+		Changes: map[string]any{"why": string(job.Kind)}})
 }
 
 // dropOutlookIndex forgets the mailbox's index (Outlook sync turned off, or
 // another mailbox connected) and the PDFs of its attachments, whose files
 // the caller deletes once committed.
 func dropOutlookIndex(ctx context.Context, q *store.Queries) ([]string, error) {
-	gone, err := q.ForgetOutlookPreviews(ctx)
-	if err != nil {
+	// The index first: removing its emails waits for a PDF being asked for
+	// (LockOutlookPreviewMessage) to be added, so the next statement sees it.
+	if err := q.RemoveOutlookSync(ctx); err != nil {
 		return nil, err
 	}
-	return previewFiles(gone), q.RemoveOutlookSync(ctx)
+	gone, err := q.ForgetOutlookPreviews(ctx)
+	return previewFiles(gone), err
 }
 
 // MakeOutlookAttachmentPdf handles POST /v1/outlook/messages/{messageId}/attachments/{attachmentId}/pdf.

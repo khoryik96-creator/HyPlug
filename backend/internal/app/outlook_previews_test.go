@@ -35,10 +35,11 @@ func (m *wordMailbox) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	word := map[string]any{"@odata.type": "#microsoft.graph.fileAttachment", "id": "word-1", "name": "Offer letter.docx", "size": len(m.docx)}
 	pdf := map[string]any{"@odata.type": "#microsoft.graph.fileAttachment", "id": "pdf-1", "name": "CV.pdf", "size": len(outlookFixtureCV)}
+	big := map[string]any{"@odata.type": "#microsoft.graph.fileAttachment", "id": "big-1", "name": "Scanned contract.docx", "size": 1 << 20} // over the test upload limit (256 KiB)
 	write := func(v any) { w.Header().Set("Content-Type", "application/json"); _ = json.NewEncoder(w).Encode(v) }
 	switch strings.TrimPrefix(r.URL.Path, root) {
 	case "":
-		write(map[string]any{"value": []any{word, pdf}})
+		write(map[string]any{"value": []any{word, pdf, big}})
 	case "/word-1":
 		write(word)
 	case "/word-1/$value":
@@ -48,6 +49,11 @@ func (m *wordMailbox) serve(w http.ResponseWriter, r *http.Request) {
 		write(pdf)
 	case "/pdf-1/$value":
 		_, _ = w.Write([]byte(outlookFixtureCV))
+	case "/big-1":
+		write(big)
+	case "/big-1/$value":
+		m.fetched.Add(1)
+		_, _ = w.Write(make([]byte, 1<<20))
 	default:
 		w.WriteHeader(http.StatusNotFound)
 	}
@@ -63,6 +69,7 @@ type previewSetup struct {
 	ai         *pgx.Conn
 	wordPath   string
 	pdfFileURL string
+	bigPath    string
 }
 
 func newPreviewSetup(t *testing.T) *previewSetup {
@@ -85,11 +92,14 @@ func newPreviewSetup(t *testing.T) *previewSetup {
 	attachment := func(id string) string {
 		return "/v1/outlook/messages/" + s.messageID + "/attachments/" + base64.RawURLEncoding.EncodeToString([]byte(id)) + "/pdf"
 	}
-	s.wordPath, s.pdfFileURL = attachment("word-1"), attachment("pdf-1")
+	s.wordPath, s.pdfFileURL, s.bigPath = attachment("word-1"), attachment("pdf-1"), attachment("big-1")
 	ctx := context.Background()
 	conn, err := pgx.Connect(ctx, testutil.Current.AIURL)
 	require.NoError(t, err)
-	t.Cleanup(func() { _ = conn.Close(ctx) })
+	t.Cleanup(func() {
+		_ = conn.Close(ctx)
+		_, _ = testutil.Current.Admin.Exec(context.Background(), `DELETE FROM job WHERE queue = 'ai' AND tenant_id = $1`, tenant.ID)
+	})
 	s.ai = conn
 	return s
 }
@@ -174,6 +184,14 @@ func TestAWordAttachmentIsPreviewedAsAPdf(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, res.Status, "%s", res.Body)
 	})
 
+	t.Run("a file larger than the AI worker takes is refused before it is fetched", func(t *testing.T) {
+		res := a.request(http.MethodPost, s.bigPath, s.recruiter, nil)
+		require.Equal(t, http.StatusRequestEntityTooLarge, res.Status, "%s", res.Body)
+		assert.Equal(t, api.ErrorCodeOUTLOOKATTACHMENTTOOLARGE, res.Error().Error.Code)
+		assert.Contains(t, res.Error().Error.Message, "too large to preview")
+		assert.EqualValues(t, 1, s.mailbox.fetched.Load(), "only the Word file asked for before was fetched")
+	})
+
 	t.Run("turning Outlook sync off forgets the PDFs and their files", func(t *testing.T) {
 		key, _ := row["pdf_key"].(string)
 		require.NotEmpty(t, key)
@@ -184,10 +202,11 @@ func TestAWordAttachmentIsPreviewedAsAPdf(t *testing.T) {
 	})
 }
 
-// A PDF that could not be made says why; one still not made long after it
-// was asked for (the worker was down) is made again; a day on, or once its
-// email has left the mailbox, it is forgotten.
-func TestAnAttachmentPdfIsMadeAgainOrForgottenInTime(t *testing.T) {
+// One still not made long after it was asked for (the worker was down) is
+// made again; one whose AI job ended without a result is failed, saying so,
+// not waited for; a day on, the job queued with it forgets it and its file,
+// whoever asked for it.
+func TestAnAttachmentPdfIsMadeAgainFailedOrForgottenInTime(t *testing.T) {
 	t.Parallel()
 	s := newPreviewSetup(t)
 	ctx := context.Background()
@@ -202,31 +221,32 @@ func TestAnAttachmentPdfIsMadeAgainOrForgottenInTime(t *testing.T) {
 	assert.EqualValues(t, 2, s.mailbox.fetched.Load(), "fetched again: the first is taken as lost")
 	require.Len(t, s.previews(t), 1)
 
-	s.answer(t, nil)
+	// The worker gave up on both (the file could not be read).
+	_, err = admin.Exec(ctx, `UPDATE job SET status = 'dead', finished_at = now(), last_error = 'GiveUpError: the file could not be read'
+		WHERE tenant_id = $1 AND kind = $2 AND status = 'pending'`, s.tenant.ID, string(api.JobKindEmailAttachmentRenderPdf))
+	require.NoError(t, err)
+	runCoreJobsUntilIdle(t, s.a, s.tenant.ID)
 	status, made = s.ask(t, s.recruiter)
 	require.Equal(t, http.StatusAccepted, status)
 	assert.Equal(t, api.PdfStatusFailed, made.Status)
-	assert.Equal(t, "LibreOffice could not turn this document into a PDF", made.Error.MustGet())
+	assert.Equal(t, "No PDF could be made of this file.", made.Error.MustGet())
 	assert.EqualValues(t, 2, s.mailbox.fetched.Load(), "a file that cannot be made into a PDF is not tried on every look")
+	rows := s.previews(t)
+	require.Len(t, rows, 1)
+	assert.Nil(t, rows[0]["source_key"], "the attachment's copy is deleted")
 
-	sync := func() {
-		t.Helper()
-		_, err := admin.Exec(ctx, `UPDATE job SET run_after = now() WHERE tenant_id = $1 AND kind = $2 AND status = 'pending'`,
-			s.tenant.ID, string(api.JobKindEmailOutlookSync))
-		require.NoError(t, err)
-		runCoreJobsUntilIdle(t, s.a, s.tenant.ID)
-	}
-	sync()
-	require.Len(t, s.previews(t), 1, "kept while young and its email is there")
-	_, err = admin.Exec(ctx, `UPDATE email_outlook_preview SET created_at = now() - interval '25 hours' WHERE tenant_id = $1`, s.tenant.ID)
+	// A day on, it is forgotten with its file, whoever asked (as the system, by the job queued with it).
+	key := s.tenant.ID + "/omp_test_pdf"
+	require.NoError(t, s.a.deps.Files.Put(key, []byte("%PDF-1.4 kept a day")))
+	_, err = admin.Exec(ctx, `UPDATE email_outlook_preview SET status = 'ready', error = NULL, pdf_key = $2, created_at = now() - interval '25 hours'
+		WHERE tenant_id = $1`, s.tenant.ID, key)
 	require.NoError(t, err)
-	sync()
+	tag, err := admin.Exec(ctx, `UPDATE job SET run_after = now() WHERE tenant_id = $1 AND kind = $2 AND status = 'pending'`,
+		s.tenant.ID, string(api.JobKindEmailAttachmentPdfsExpire))
+	require.NoError(t, err)
+	require.Positive(t, tag.RowsAffected(), "an expiry is queued with each PDF")
+	runCoreJobsUntilIdle(t, s.a, s.tenant.ID)
 	assert.Empty(t, s.previews(t), "forgotten a day on")
-
-	_, _ = s.ask(t, s.recruiter)
-	s.answer(t, []byte("%PDF-1.4 again"))
-	_, err = admin.Exec(ctx, `DELETE FROM email_outlook_message WHERE id = $1`, s.messageID)
-	require.NoError(t, err)
-	sync()
-	assert.Empty(t, s.previews(t), "forgotten with its email")
+	_, err = s.a.deps.Files.Open(key)
+	assert.Error(t, err, "its file too")
 }

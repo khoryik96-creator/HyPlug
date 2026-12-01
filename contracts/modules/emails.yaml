@@ -96,6 +96,11 @@ x-module:
       payload: OutlookAttachmentPdfRenderedJob
       priority: high
       description: Keep the PDF of an Outlook attachment for its preview, or why there is none (Go worker).
+    email.attachment_pdfs_expire:
+      queue: core
+      payload: OutlookAttachmentPdfsExpireJob
+      priority: low
+      description: "Forget the company's PDFs of Outlook attachments kept a day, and their files (Go worker; queued with each PDF, to run a day later)."
 
 paths:
   /v1/outlook/drafts:
@@ -939,7 +944,8 @@ paths:
         A Word file (.docx or .doc, or .rtf, .odt) attached to an email or draft is turned into a PDF by the AI
         worker with LibreOffice, as Word files are elsewhere in HyPlug. The first call starts it; later calls say
         how it is going. The PDF is kept for a day for the person whose mailbox it is, and forgotten when Outlook
-        is disconnected; one that is taking far too long is made again.
+        sync is turned off or the mailbox disconnected; one that is taking far too long is made again. A file
+        over the upload limit for a candidate's files (what the AI worker takes) is refused with 413.
       x-permission: emails:send
       responses:
         '202':
@@ -953,7 +959,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '413':
-          description: The attachment exceeds 20 MiB
+          description: The attachment is too large to preview (OUTLOOK_ATTACHMENT_TOO_LARGE)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -980,6 +986,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /v1/outlook/messages/{messageId}/reply:
     post:
       operationId: replyOutlookMessage
@@ -2297,6 +2304,11 @@ components:
         previewId: { type: string, pattern: '^omp_[0-9a-z]{26}$' }
         pdfBase64: { type: string, nullable: true, maxLength: 28000000, description: The PDF (base64); null when it failed. }
         error: { type: string, nullable: true, maxLength: 1000 }
+    OutlookAttachmentPdfsExpireJob:
+      type: object
+      additionalProperties: false
+      description: The company is the job's own; every PDF kept a day goes.
+      properties: {}
     OutlookMessageChange:
       type: object
       description: One change at a time - read status, flag or folder.

@@ -83,7 +83,8 @@ export function OutlookAttachments({ messageId, canImportCv = false, userId, rem
     if (!file.downloadable) return null;
     const type = viewableType(file.fileName);
     if (type) return { path: outlookAttachmentFilePath(messageId, file.id), type };
-    return isWordFileName(file.fileName) ? { path: outlookAttachmentPdfPath(messageId, file.id), type: "application/pdf", made: true } : null;
+    // A Word file the AI worker takes (savable: within a candidate's upload limit).
+    return file.savable && isWordFileName(file.fileName) ? { path: outlookAttachmentPdfPath(messageId, file.id), type: "application/pdf", made: true } : null;
   };
   const view = viewing && viewOf(viewing);
   // Beside the message where there is room (as Outlook shows it), else in the viewer over the page.

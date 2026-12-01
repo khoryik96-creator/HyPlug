@@ -32,10 +32,11 @@ func (m *Module) OutsideJobHandlers() jobqueue.OutsideHandlers {
 // mailbox's Outlook sync going (each run queues the next).
 func (m *Module) DeadJobHandlers() jobqueue.Handlers {
 	return jobqueue.Handlers{
-		api.JobKindEmailOutlookSync:       outlookSyncDied,
-		api.JobKindEmailOutlookScheduled:  outlookSendDead,
-		api.JobKindEmailSend:              m.service.sendDied,
-		api.JobKindEmailInterviewReminder: m.service.sendDied,
+		api.JobKindEmailOutlookSync:         outlookSyncDied,
+		api.JobKindEmailOutlookScheduled:    outlookSendDead,
+		api.JobKindEmailSend:                m.service.sendDied,
+		api.JobKindEmailInterviewReminder:   m.service.sendDied,
+		api.JobKindEmailAttachmentRenderPdf: m.service.previewDied,
 	}
 }
 

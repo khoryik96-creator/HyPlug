@@ -276,6 +276,7 @@ class JobKind(StrEnum):
     document_render_pdf = "document.render_pdf"
     document_text_extracted = "document.text_extracted"
     email_attachment_pdf_rendered = "email.attachment_pdf_rendered"
+    email_attachment_pdfs_expire = "email.attachment_pdfs_expire"
     email_attachment_render_pdf = "email.attachment_render_pdf"
     email_bounce_scan = "email.bounce_scan"
     email_interview_reminder = "email.interview_reminder"
@@ -3785,6 +3786,12 @@ class OutlookAttachmentPdfRenderedJob(BaseModel):
         str | None, Field(description="The PDF (base64); null when it failed.", max_length=28000000)
     ]
     error: Annotated[str | None, Field(max_length=1000)]
+
+
+class OutlookAttachmentPdfsExpireJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
 
 
 class OutlookMessageChange(BaseModel):

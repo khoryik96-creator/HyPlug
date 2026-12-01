@@ -226,17 +226,16 @@ SET status = @status, pdf_key = sqlc.narg(pdf_key), error = sqlc.narg(error), so
 FROM waited WHERE p.id = waited.waited_id
 RETURNING waited.waited_key;
 
--- name: ForgetOldOutlookPreviews :many
--- PDFs kept long enough, or whose email or draft is no longer in the mailbox's index
--- (deleted, moved away, sent): at most 50 at a time.
+-- name: ExpireOutlookPreviews :many
+-- The company's PDFs kept a day (the expiry job, as the system): at most 500 at a time.
 DELETE FROM email_outlook_preview
-WHERE id IN (
-  SELECT o.id FROM email_outlook_preview o
-  WHERE o.user_id = app_current_user()
-    AND (o.created_at < @before OR NOT EXISTS (SELECT 1 FROM email_outlook_message m WHERE m.id = o.message_id))
-  ORDER BY o.created_at LIMIT 50
-)
+WHERE id IN (SELECT o.id FROM email_outlook_preview o WHERE o.created_at < @before ORDER BY o.created_at LIMIT 500)
 RETURNING *;
+
+-- name: LockOutlookPreviewMessage :one
+-- The email or draft a PDF is asked for, held until the PDF's row is added: dropping
+-- the mailbox's index (Outlook sync turned off) waits for it, then forgets it too.
+SELECT id FROM email_outlook_message WHERE id = @id AND user_id = app_current_user() FOR KEY SHARE;
 
 -- name: ForgetOutlookPreviews :many
 -- The mailbox's index dropped (Outlook sync turned off, another mailbox connected): all its PDFs go.

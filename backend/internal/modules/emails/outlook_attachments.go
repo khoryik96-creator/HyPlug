@@ -128,6 +128,13 @@ func attachmentFailure(err error) error {
 }
 
 func (s *Service) downloadOutlookAttachment(ctx context.Context, p authz.Principal, messageID, attachmentID string) ([]byte, string, error) {
+	return s.downloadOutlookAttachmentUpTo(ctx, p, messageID, attachmentID, outlookAttachmentLimit, attachmentTooLarge)
+}
+
+// downloadOutlookAttachmentUpTo reads one file attachment of the person's
+// own email or draft, refusing (with tooLarge) one over limit bytes: its size
+// is checked before its bytes are fetched.
+func (s *Service) downloadOutlookAttachmentUpTo(ctx context.Context, p authz.Principal, messageID, attachmentID string, limit int64, tooLarge func() error) ([]byte, string, error) {
 	id, err := base64.RawURLEncoding.Strict().DecodeString(attachmentID)
 	if err != nil || !outlookGraphID.Match(id) {
 		return nil, "", apperr.NotFound("Outlook attachment")
@@ -144,16 +151,16 @@ func (s *Service) downloadOutlookAttachment(ctx context.Context, p authz.Princip
 	if !attachment.file() || attachment.IsInline || attachment.ID != string(id) || attachment.Size < 0 {
 		return nil, "", apperr.NotFound("Outlook file attachment")
 	}
-	if attachment.Size > outlookAttachmentLimit {
-		return nil, "", attachmentTooLarge()
+	if attachment.Size > limit {
+		return nil, "", tooLarge()
 	}
-	data, err := s.attachmentBytes(ctx, token, target)
+	data, err := s.attachmentBytes(ctx, token, target, limit, tooLarge)
 	return data, outlookAttachmentName(attachment.Name), err
 }
 
 // attachmentBytes reads one file attachment's bytes (target is its Graph
-// path), refusing more than outlookAttachmentLimit.
-func (s *Service) attachmentBytes(ctx context.Context, token, target string) ([]byte, error) {
+// path), refusing (with tooLarge) more than limit.
+func (s *Service) attachmentBytes(ctx context.Context, token, target string, limit int64, tooLarge func() error) ([]byte, error) {
 	response, err := s.openOutlookResponse(ctx, token, http.MethodGet, target+"/$value", nil, "")
 	if err != nil {
 		return nil, attachmentFailure(err)
@@ -162,15 +169,15 @@ func (s *Service) attachmentBytes(ctx context.Context, token, target string) ([]
 	if response.StatusCode != http.StatusOK {
 		return nil, outlookFailure(&outlookGraphError{status: http.StatusBadGateway}, false)
 	}
-	if response.ContentLength > outlookAttachmentLimit {
-		return nil, attachmentTooLarge()
+	if response.ContentLength > limit {
+		return nil, tooLarge()
 	}
-	data, err := io.ReadAll(io.LimitReader(response.Body, outlookAttachmentLimit+1))
+	data, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
 	if err != nil {
 		return nil, outlookFailure(err, false)
 	}
-	if len(data) > outlookAttachmentLimit {
-		return nil, attachmentTooLarge()
+	if int64(len(data)) > limit {
+		return nil, tooLarge()
 	}
 	return data, nil
 }
