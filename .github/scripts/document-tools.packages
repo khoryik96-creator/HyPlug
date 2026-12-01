@@ -2,5 +2,8 @@ tesseract-ocr
 tesseract-ocr-eng
 antiword
 libreoffice-writer-nogui
+fonts-liberation
+fonts-crosextra-carlito
+fonts-crosextra-caladea
 libopenblas-dev
 pkgconf

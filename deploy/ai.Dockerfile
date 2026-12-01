@@ -1,5 +1,6 @@
 # The Python AI worker, with Tesseract for OCR, LibreOffice for old Word files
-# and PDFs, Node for CV Studio's Word renderer, and whisper.cpp for dictation.
+# and PDFs (with the CV templates' fonts), Node for CV Studio's Word renderer,
+# and whisper.cpp for dictation.
 
 # whisper.cpp, built on the same base by deploy/whisper-cpp.sh (a pinned
 # release, for any x86-64 processor, with OpenBLAS): only what it built is
@@ -12,10 +13,15 @@ COPY deploy/whisper-cpp.sh /tmp/whisper-cpp.sh
 RUN bash /tmp/whisper-cpp.sh /opt/whisper.cpp
 
 FROM python:3.13-slim
+# The fonts: look-alikes of those the CV templates use (Arial, Times New Roman,
+# Calibri, Cambria, Quattrocento Sans), the same width letter for letter, so a
+# CV's PDF breaks its lines where Word does (hiringplug_ai/fonts.py).
 RUN apt-get update \
  && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng antiword libreoffice-writer-nogui nodejs npm \
-    libopenblas0-pthread libgomp1 \
+    libopenblas0-pthread libgomp1 fontconfig fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea \
  && rm -rf /var/lib/apt/lists/*
+COPY deploy/fonts/quattrocento-sans/ /usr/local/share/fonts/hyplug/quattrocento-sans/
+RUN fc-cache -f
 COPY --from=whisper-cpp /opt/whisper.cpp /opt/whisper.cpp
 ENV HP_AI_DICTATION_CPP=/opt/whisper.cpp
 COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /usr/local/bin/uv

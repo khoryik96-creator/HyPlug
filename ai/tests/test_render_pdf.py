@@ -9,7 +9,7 @@ from pathlib import Path
 import docx
 import pytest
 
-from hiringplug_ai import office
+from hiringplug_ai import fonts, office
 from hiringplug_ai.contracts import (
     DocumentPdfRenderedJob,
     DocumentRenderPdfJob,
@@ -54,6 +54,19 @@ def test_a_formatted_cv_becomes_a_pdf() -> None:
     assert result.error is None
     assert result.pdfBase64 is not None
     assert base64.b64decode(result.pdfBase64).startswith(b"%PDF-")
+
+
+def test_a_formatted_cv_pdf_is_drawn_in_look_alikes_of_its_word_fonts() -> None:
+    """Each font the CV templates use is drawn in one with the same letter
+    widths, so the PDF breaks its lines where Word does (not in DejaVu)."""
+    assert office.available(), "LibreOffice is needed to make PDFs (see AGENTS.md)"
+    pdf, error = render_pdf.make_pdf(fonts.sample())
+    assert pdf is not None, error
+    drawn = fonts.pdf_fonts(pdf)
+    for font, alike in fonts.LOOK_ALIKES.items():
+        assert alike in drawn, f"{font} is not drawn in {alike} (see AGENTS.md): {sorted(drawn)}"
+    assert not any(name.startswith("DejaVu") for name in drawn), sorted(drawn)
+    assert fonts.missing() == []
 
 
 def test_an_old_word_doc_becomes_a_pdf_too() -> None:

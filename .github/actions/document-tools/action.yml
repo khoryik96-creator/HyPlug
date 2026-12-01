@@ -16,6 +16,10 @@ runs:
     - name: Install OCR and document tools
       shell: bash
       run: sudo bash "$GITHUB_WORKSPACE/.github/scripts/install-document-tools.sh" "$RUNNER_TEMP/document-tools"
+    # The CV templates' font that no Ubuntu package has, as the AI worker's image has it.
+    - name: Fonts kept in the repository
+      shell: bash
+      run: sudo install -D -m 644 -t /usr/local/share/fonts/hyplug "$GITHUB_WORKSPACE"/deploy/fonts/*/*.ttf && sudo fc-cache -f
     # Publish immediately: a later test failure must not discard valid packages.
     - name: Save document-tool packages
       if: steps.packages.outputs.cache-hit != 'true'

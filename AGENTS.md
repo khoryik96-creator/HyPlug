@@ -19,7 +19,7 @@ checked in review.
   [the efficient development workflow](docs/playbooks/development-workflow.md).
 - `task gen` after editing anything in `contracts/` or `backend/db/`.
 - `task new:module -- name=<plural> entity=<singular>` to start a module.
-- `task test` needs PostgreSQL with pgvector (`task db:up`) and its client tools of the same version (pg_dump, for backups), rclone (off-site backups), Tesseract, antiword, LibreOffice (old .doc files), Node (CV Studio's renderer; `task setup` installs its package), the meaning model (`task setup` downloads it) and whisper.cpp (`task setup` builds it: needs git, cmake, a C++ compiler, pkg-config and OpenBLAS, e.g. `apt-get install cmake g++ pkgconf libopenblas-dev`).
+- `task test` needs PostgreSQL with pgvector (`task db:up`) and its client tools of the same version (pg_dump, for backups), rclone (off-site backups), Tesseract, antiword, LibreOffice (old .doc files and PDFs) with the CV templates' fonts (deploy/fonts/README.md), Node (CV Studio's renderer; `task setup` installs its package), the meaning model (`task setup` downloads it) and whisper.cpp (`task setup` builds it: needs git, cmake, a C++ compiler, pkg-config and OpenBLAS, e.g. `apt-get install cmake g++ pkgconf libopenblas-dev`).
   Tests never skip silently.
 
 ## Where things go

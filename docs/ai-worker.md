@@ -208,7 +208,11 @@ monthly allowance. The parser records `rules@1+ai` when AI added evidence.
   built-in template filled by code.
 - The formatted CV is generated **from the structured, recruiter-checked
   profile**, not by editing the original file, and saved as a `formatted`
-  document. PDF versions come from LibreOffice running headless.
+  document. PDF versions come from LibreOffice running headless, drawn in
+  look-alikes of the template's fonts with the same letter widths (Liberation
+  for Arial and Times New Roman, Carlito for Calibri, Caladea for Cambria, and
+  Quattrocento Sans from deploy/fonts), so lines break where Word breaks them.
+  `python -m hiringplug_ai.fonts` checks them (CI runs it in the image).
 - **Blind CVs** leave identity fields out of the data before rendering (name,
   contacts, photo, address, optionally current employer). An automatic leak
   check then searches the rendered text for the candidate's name, email, phone
