@@ -54,6 +54,7 @@ for (const role of ["owner", "recruiter", "viewer"] as const) {
     const errors = await signIn(page, role);
     for (const [hash, heading] of MAIN) await opens(page, hash, heading);
     // Every part of Settings this role has, from the Settings menu itself.
+    await page.getByLabel(/^Your account:/).click(); // Settings is under the person's name
     await page.getByRole("link", { name: "Settings" }).click();
     const menu = page.getByRole("navigation", { name: "Settings" });
     await expect(menu).toBeVisible();

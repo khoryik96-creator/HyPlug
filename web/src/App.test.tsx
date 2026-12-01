@@ -92,12 +92,13 @@ describe("app", () => {
     expect(firstSession).toBeInstanceOf(QueryClient);
     await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/contacts/apollo", { body: { action: "start" } }); });
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByLabelText(/^Your account:/)); // the person's menu
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     const signIn = await screen.findByRole("form", { name: "Sign in" });
     fireEvent.change(within(signIn).getByLabelText("Email"), { target: { value: "second@example.test" } });
     fireEvent.change(within(signIn).getByLabelText("Password"), { target: { value: "fixture-password" } });
     fireEvent.submit(signIn);
-    await screen.findByRole("link", { name: "Your account: Second recruiter" });
+    await screen.findByLabelText("Your account: Second recruiter");
     await openApollo();
     expect(mounted.mock.contexts.at(-1)).not.toBe(firstSession);
     await act(async () => {
@@ -167,7 +168,8 @@ describe("top bar", () => {
 
   it("has one Settings button, leading to every part of Settings the user may open", async () => {
     signedIn([...RECRUITER, "settings:manage", "aiproviders:manage", "identity.team:manage"]);
-    const button = await screen.findByRole("link", { name: "Settings" });
+    fireEvent.click(await screen.findByLabelText(/^Your account:/)); // under the person's name
+    const button = screen.getByRole("link", { name: "Settings" });
     expect(button.getAttribute("href")).toBe("#/settings");
     expect(button.getAttribute("aria-current")).toBe("page"); // the account is part of Settings
     const menu = () => screen.getByRole("navigation", { name: "Settings" });
@@ -221,12 +223,11 @@ describe("top bar", () => {
     await waitFor(() => { expect(screen.queryByRole("navigation", { name: "Settings" })).toBeNull(); });
   });
 
-  it("has Help (?) in the header for everyone, just before Settings", async () => {
-    signedIn(RECRUITER);
-    const help = await screen.findByRole("link", { name: "Help" });
-    expect(help.getAttribute("href")).toBe("#/help");
-    expect(help.nextElementSibling?.getAttribute("href")).toBe("#/settings");
-    expect(screen.getByRole("link", { name: "Settings" }).getAttribute("title"), "a tooltip when only its gear shows").toBe("Settings");
+  it("keeps Settings and Help under the person's name (ProfileMenu), not on the bar", async () => {
+    signedIn(RECRUITER, "#/help");
+    const tools = (await screen.findByLabelText("Your account: Demo")).closest("header")?.querySelector(".topbar-tools") as HTMLElement;
+    expect(within(tools).queryByRole("link", { name: /^(Settings|Help)$/ })).toBeNull();
+    expect(within(screen.getByRole("navigation", { name: "Your account" })).getByRole("link", { name: "Help" }).getAttribute("aria-current")).toBe("page");
   });
 
   it("places Outlook beside Calendar in the header for permitted users", async () => {
@@ -315,7 +316,8 @@ describe("top bar", () => {
   it("ends the session on the server when signing out", async () => {
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(undefined));
     signedIn(RECRUITER);
-    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    fireEvent.click(await screen.findByLabelText(/^Your account:/));
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/auth/sign-out"); });
     expect(await screen.findByRole("button", { name: "Sign in" })).toBeTruthy();
   });
