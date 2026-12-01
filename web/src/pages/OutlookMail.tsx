@@ -8,6 +8,7 @@ import { Splitter, useStoredWidth } from "../components/Splitter";
 import { OutlookATSComposer } from "../components/outlook/OutlookATSComposer";
 import { OutlookCommandBar, useOutlookChange } from "../components/outlook/OutlookCommandBar";
 import { OutlookFolderPane, OutlookMessageRow } from "../components/outlook/OutlookMessageList";
+import { OutlookFolderRail } from "../components/outlook/OutlookFolderRail";
 import type { OutlookProfile } from "../components/outlook/OutlookProfileMail";
 import { OutlookDraftEditor } from "../components/outlook/OutlookDraftEditor";
 import { OutlookScheduledList } from "../components/outlook/OutlookScheduledList";
@@ -163,27 +164,27 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
   }
 
   const Root = docked ? "div" : "main";
+  // Docked with its folders shown: the folders as a rail of icons, these actions at its foot (no row above).
+  const railed = docked && !scheduled && data?.enabled === true && folders.length > 0;
+  const actions = (
+  <IconActions label="Outlook actions">
+    {data?.enabled && <IconButton label="Write with HyPlug" icon={<FileIcon />} onClick={() => { setATSComposer(true); }} />}
+    <IconButton label={scheduled ? "Back to mail" : "Scheduled"} icon={<ClockIcon />} pressed={scheduled}
+      onClick={() => { setScheduled(!scheduled); }} />
+    {data?.enabled && <>
+      {!docked && <IconLink label="Inbox rules" icon={<StepsIcon />} href="#/outlook?rules=1" />}
+      <IconButton label="Refresh" icon={<RefreshIcon />} disabled={sync.isPending} onClick={() => { sync.mutate(false); }} />
+      {!docked && <IconButton label="Turn off sync" icon={<PowerIcon />} danger disabled={sync.isPending} onClick={() => {
+        if (window.confirm("Turn off Outlook sync? Pending sends will be cancelled and HyPlug’s profile links removed. Mail and drafts stay in Outlook.")) sync.mutate(true);
+      }} />}
+    </>}
+  </IconActions>
+  );
   return <Root className={docked ? "outlook-page outlook-docked" : "outlook-page"}>
-    <div className="row spread">
+    {!railed && <div className="row spread">
       {!docked && <h2>Outlook Mail</h2>}
-      {docked && folders.length > 0 && <select className="outlook-folder-select" aria-label="Folder" value={activeFolder ?? ""}
-        onChange={(e) => { const f = folders.find((x) => x.id === e.target.value); if (f) chooseFolder(f); }}>
-        {!activeFolder && <option value="">{search ? "Search results" : "Messages"}</option>}
-        {folders.map((f) => <option key={f.id} value={f.id}>{f.name}{f.unread > 0 ? ` (${String(f.unread)})` : ""}</option>)}
-      </select>}
-      <IconActions label="Outlook actions">
-        {data?.enabled && <IconButton label="Write with HyPlug" icon={<FileIcon />} onClick={() => { setATSComposer(true); }} />}
-        <IconButton label={scheduled ? "Back to mail" : "Scheduled"} icon={<ClockIcon />} pressed={scheduled}
-          onClick={() => { setScheduled(!scheduled); }} />
-        {data?.enabled && <>
-          {!docked && <IconLink label="Inbox rules" icon={<StepsIcon />} href="#/outlook?rules=1" />}
-          <IconButton label="Refresh" icon={<RefreshIcon />} disabled={sync.isPending} onClick={() => { sync.mutate(false); }} />
-          {!docked && <IconButton label="Turn off sync" icon={<PowerIcon />} danger disabled={sync.isPending} onClick={() => {
-            if (window.confirm("Turn off Outlook sync? Pending sends will be cancelled and HyPlug’s profile links removed. Mail and drafts stay in Outlook.")) sync.mutate(true);
-          }} />}
-        </>}
-      </IconActions>
-    </div>
+      {actions}
+    </div>}
     <ErrorMessage error={result.error ?? sync.error}/>
     {sentNote && <OutlookSendNote key={sentNote.sendId} operation={sentNote.operation} sendId={sentNote.sendId}
       onDismiss={() => { setSentNote(null); }} />}
@@ -204,6 +205,8 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
           <OutlookFolderPane folders={folders} active={activeFolder} onChoose={chooseFolder} />
           <Splitter label="Folder pane width" value={foldersWidth} min={140} max={360} onChange={setFoldersWidth} />
         </>}
+        {/* Docked beside a page: the folders as a narrow rail of icons, named on hover. */}
+        {railed && <OutlookFolderRail folders={folders} active={activeFolder} onChoose={chooseFolder} footer={actions} />}
         <div className="outlook-content">
           <div className="outlook-topbar">
           <OutlookCommandBar message={active} folders={folders} busy={change.isPending}

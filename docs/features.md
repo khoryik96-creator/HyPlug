@@ -2810,6 +2810,13 @@ own Outlook folders on request. Every click on the Outlook icon (opening the
 mail, or already on it), and opening the mail dock, asks Outlook for new mail
 as **Refresh** does (1.70.1): only when sync is on (the icon never turns it
 on) and none is already running.
+In the **mail dock** (beside any page) the folders are a narrow **rail of
+icons** on its left (1.82.0), in place of a dropdown: Outlook's own folders
+by their icon, a folder of one's own by its first letters (*Jobstreet* is
+**Jo**, *Key Clients* **KC**), each named when the pointer rests on it, its
+unread count in a small badge (99+ above 99), the one shown marked. The dock's
+actions (write with HyPlug, scheduled, refresh) sit at the rail's foot, so no
+row above the mail is needed.
 It looks and works like Outlook: folders with unread counts, a list showing
 each sender, subject and date, and a reading pane showing the message in its
 own formatting (tables, colours, signature logos and banners; in Junk Email,
