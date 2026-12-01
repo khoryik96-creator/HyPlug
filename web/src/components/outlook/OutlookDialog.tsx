@@ -35,7 +35,7 @@ export function OutlookDialog({ className, labelledBy, onCancel, dialogRef, dock
   const screen = useSyncExternalStore(watchWidth, () => window.innerWidth);
   const max = Math.max(320, screen - 32);
   const min = Math.min(480, max);
-  const [stored, setWidth] = useStoredWidth("hiringplug.outlook.editorWidth", 1000, 480, 2400);
+  const [stored, setWidth] = useStoredWidth("hiringplug.outlook.editorWidth", 1200, 480, 2400);
   const [dockedStored, setDockedWidth] = useStoredWidth("hiringplug.outlook.dockedWidth", 640, 420, 1600);
   const width = docked ? Math.min(dockedStored, Math.max(320, screen - 360)) : Math.min(stored, max);
   // Open before the content's own effects run, so the message editor can take the

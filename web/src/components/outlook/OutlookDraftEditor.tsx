@@ -55,7 +55,7 @@ export function OutlookDraftEditor({ id, onClose, focusMessage = false, fresh = 
   return <OutlookDialog className="outlook-draft-dialog" dialogRef={dialog} labelledBy="outlook-draft-heading" docked={docked}
     onCancel={() => { if (!busy.current) onClose(); }}>
     {id && !query.data ? <>
-      <div className="row spread">
+      <div className="row spread outlook-draft-head">
         <h3 id="outlook-draft-heading">Outlook draft</h3>
         <span className="row">{dock}<IconButton label="Close" icon={<CloseIcon />} onClick={() => { onClose(); }} /></span>
       </div>
@@ -101,6 +101,7 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
   const [form, setForm] = useState(() => formOf(opened));
   const [originalReplyText, setOriginalReplyText] = useState(() => focusMessage ? editorText(form.html).replace(/\s+/g, " ") : undefined);
   const [editorReset, setEditorReset] = useState(0);
+  const [cvViews, setCvViews] = useState<Record<string, string>>({}); // CVs attached from HyPlug: their PDF, by name
   const [candidate, setCandidate] = useState<{ id: string; name: string } | null>(null);
   const [aboutPage, setAboutPage] = useState(about);
   const tools = useComposeData(candidate ? { candidateId: candidate.id } : aboutPage, form);
@@ -271,8 +272,7 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
           onInsert={replaceMessage} onSubject={(s) => { update("subject", s); }}
           onSignature={() => { replaceMessage(withSignature(form.html, tools.signature)); }}
           disabled={locked || action.isPending} />}
-        {!draft?.bodyTruncated && permissions.includes("candidates:read") && <OutlookCandidateDetails packages={packages} permissions={permissions}
-          onAttach={(file) => { run({ file }); }} />}
+        {!draft?.bodyTruncated && permissions.includes("candidates:read") && <OutlookCandidateDetails packages={packages} permissions={permissions} onAttach={(file, view) => { if (view) setCvViews((v) => ({ ...v, [view.fileName]: view.path })); run({ file }); }} />}
         {draft?.bodyTruncated ? <Field label="Message"><textarea readOnly rows={9} value={draft.body} /></Field> :
           <div className="field">
             <span className="message-label">Message{spoken.mic}</span>
@@ -282,7 +282,7 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
               onUploadBanner={permissions.includes("emails.templates:manage") ? (file) => { tools.uploadBanner.mutate(file); } : undefined} />{spoken.bar}
           </div>}
       </fieldset>
-      <OutlookDraftFiles draft={draft} disabled={locked || action.isPending}
+      <OutlookDraftFiles draft={draft} disabled={locked || action.isPending} views={cvViews}
         onAdd={(file) => { run({ file }); }} onRemove={(attachment) => { run({ remove: attachment.id }); }} />
       {(draft?.bodyTruncated || draft?.webUrl) && <div className="full row outlook-actions small">
         {draft.bodyTruncated && <span className="muted">Edit the full message in Outlook.</span>}

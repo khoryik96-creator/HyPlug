@@ -6,8 +6,8 @@ import { OutlookAttachments } from "./OutlookAttachments";
 
 export const maxDraftFileSize = 10 << 20;
 
-export function OutlookDraftFiles({ draft, disabled, onAdd, onRemove }: {
-  draft?: Schemas["OutlookDraft"]; disabled: boolean;
+export function OutlookDraftFiles({ draft, disabled, onAdd, onRemove, views }: {
+  draft?: Schemas["OutlookDraft"]; disabled: boolean; views?: Record<string, string>;
   onAdd: (file: File) => void; onRemove: (attachment: Schemas["OutlookAttachment"]) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -24,7 +24,7 @@ export function OutlookDraftFiles({ draft, disabled, onAdd, onRemove }: {
   // Listed whenever the draft exists: Outlook can say a forward has no attachments
   // while it is still copying them, so the flag alone would hide them.
   return <section className="full outlook-draft-files" aria-label="Draft attachments">
-    {draft ? <OutlookAttachments messageId={draft.messageId} tools={picker} quietWhenEmpty remove={{
+    {draft ? <OutlookAttachments messageId={draft.messageId} tools={picker} quietWhenEmpty views={views} remove={{
       disabled, onPick: (file) => { if (window.confirm(`Remove ${file.fileName} from this Outlook draft?`)) onRemove(file); },
     }} /> : <div className="row outlook-draft-file-head">{picker}</div>}
   </section>;
