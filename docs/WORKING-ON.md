@@ -23,10 +23,10 @@ How to write an entry (newest at the top, one per task):
 ### The LinkedIn companion on the Chrome Web Store
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: extension/linkedin-companion (manifest, icons, updater for store installs), web/companionZip.ts and the Companion page, a store package in CI
+- Touches: web/src/pages/Companion.tsx (an Add to Chrome link, later), a store upload from GitHub (later)
 - Started: 1 Dec 2026    Last update: 1 Dec 2026
-- State: starting; 1.82.1 (review fixes, companion 1.9.1) merged
-- Next: store-ready companion (icons, listing text, privacy page, permission reasons, no self-update in store installs), a store zip; the owner uploads the first version in the developer dashboard
+- State: waiting for the owner: 1.83.0 merged (store package at /linkedin-companion-store.zip, privacy page, listing text, playbook docs/playbooks/chrome-web-store.md); the owner uploads the first version in the developer dashboard
+- Next: once the store gives the item's link, an Add to Chrome button on the companion page; optionally, uploads from GitHub with the store's API (publisher and item ids as repository variables, the Google sign-in as secrets)
 
 ### The mic on the owner's AMD server (whisper.cpp)
 - Who: Claude (account A), session "relaxed-hopper"
