@@ -1,0 +1,52 @@
+// @vitest-environment node
+// The companion packaged for the Chrome Web Store: the download's files at the
+// zip's root, under the store's name with its icons, without the self-update.
+import { readFileSync } from "node:fs";
+
+import { describe, expect, it } from "vitest";
+
+import { companionFiles, zip } from "./companionZip";
+import { STORE_NAME, storeFiles } from "./companionStore";
+
+const dir = new URL("../extension/linkedin-companion/", import.meta.url).pathname;
+const storeDir = new URL("../extension/store/", import.meta.url).pathname;
+
+interface Manifest { name?: string; version?: string; icons?: Record<string, string>; action?: { default_title?: string; default_icon?: Record<string, string> } }
+
+describe("the companion for the Chrome Web Store", () => {
+  const files = storeFiles(dir, storeDir);
+  const manifest = JSON.parse(files.get("manifest.json")?.toString() ?? "{}") as Manifest;
+
+  it("has the manifest at the zip's root, at the download's version, under the store's name", () => {
+    const download = JSON.parse(companionFiles(dir).get("hiringplug-linkedin-companion/manifest.json")?.toString() ?? "{}") as Manifest;
+    expect(manifest.version).toBe(download.version);
+    expect(manifest.name).toBe(STORE_NAME);
+    expect(manifest.action?.default_title).toBe(STORE_NAME);
+    expect([...files.keys()].every((n) => !n.startsWith("hiringplug-linkedin-companion/"))).toBe(true);
+  });
+
+  it("carries its icons, each a PNG the manifest names", () => {
+    expect(Object.keys(manifest.icons ?? {})).toEqual(["16", "32", "48", "128"]);
+    for (const path of [...Object.values(manifest.icons ?? {}), ...Object.values(manifest.action?.default_icon ?? {})]) {
+      expect(files.get(path)?.subarray(1, 4).toString(), path).toBe("PNG");
+    }
+  });
+
+  it("leaves out the self-update and the tests; every file the companion runs is there", () => {
+    const names = [...files.keys()];
+    for (const gone of ["updater.js", "update.html", "update.js", "README.md"]) expect(names).not.toContain(gone);
+    expect(names.some((n) => n.startsWith("test/"))).toBe(false);
+    for (const kept of ["worker.js", "bridge.js", "popup.html", "popup.js", "profilepdf.js", "callshortcuts.js", "pdf.js", "reader.js"]) expect(names).toContain(kept);
+  });
+
+  it("is the same bytes each build", () => {
+    expect(zip(storeFiles(dir, storeDir)).equals(zip(storeFiles(dir, storeDir)))).toBe(true);
+  });
+
+  it("is built in the web image too: it copies both folders the build reads", () => {
+    const dockerfile = readFileSync(new URL("../deploy/web.Dockerfile", import.meta.url), "utf8");
+    for (const folder of ["extension/linkedin-companion", "extension/store"]) {
+      expect(dockerfile, folder).toContain(`COPY ${folder} /${folder}`);
+    }
+  });
+});

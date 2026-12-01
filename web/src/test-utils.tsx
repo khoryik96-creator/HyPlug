@@ -126,7 +126,7 @@ export function drawHeadings() {
  * A fake LinkedIn companion bridge: answers the page like the extension's
  * bridge.js. Returns what was asked, how to answer later, and how to stop it.
  */
-export function fakeCompanion(answer: (action: string, args: Record<string, unknown>) => { result?: unknown; error?: string } | null, version = "1.1.0") {
+export function fakeCompanion(answer: (action: string, args: Record<string, unknown>) => { result?: unknown; error?: string } | null, version = "1.1.0", store = false) {
   const asked: { id: string; action: string; args: Record<string, unknown> }[] = [];
   // As a browser delivers the bridge's window.postMessage (jsdom leaves origin and source empty).
   const send = (m: object) => {
@@ -137,7 +137,7 @@ export function fakeCompanion(answer: (action: string, args: Record<string, unkn
   const listen = (e: MessageEvent) => {
     const m = e.data as { source?: string; type?: string; id?: string; action?: string; args?: Record<string, unknown> };
     if (m.source !== "hiringplug-app") return;
-    if (m.type === "hello") send({ type: "ready", version });
+    if (m.type === "hello") send({ type: "ready", version, store }); // store: installed from the Chrome Web Store
     if (m.type === "call" && m.action && m.args) {
       asked.push({ id: m.id ?? "", action: m.action, args: m.args });
       const reply = answer(m.action, m.args); // null: no answer yet (reply later)

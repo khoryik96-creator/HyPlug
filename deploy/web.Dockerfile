@@ -8,8 +8,10 @@ COPY web/ ./
 # vite.config.ts reads HyPlug's version (shown in the top bar) and the security headers (for `vite preview`).
 COPY VERSION /VERSION
 COPY deploy/security-headers.conf /deploy/security-headers.conf
-# The LinkedIn companion, zipped into the app for its download button.
+# The LinkedIn companion, zipped into the app for its download button, and
+# packaged for the Chrome Web Store with its icons (extension/store).
 COPY extension/linkedin-companion /extension/linkedin-companion
+COPY extension/store /extension/store
 RUN pnpm run build
 
 FROM nginx:1.29-alpine

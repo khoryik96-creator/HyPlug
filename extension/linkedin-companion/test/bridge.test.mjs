@@ -9,8 +9,8 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../bridge.js', import.meta.url), 'utf8');
 const origin = 'https://ats.agency.test';
 
-/** The bridge on a HyPlug page, with time that moves only when told. */
-function bridge() {
+/** The bridge on a HyPlug page, with time that moves only when told. store: installed from the Chrome Web Store. */
+function bridge({store = false} = {}) {
   const listeners = [];
   const posted = [];
   const timers = [];
@@ -21,7 +21,7 @@ function bridge() {
     postMessage: message => { posted.push(message); },
   };
   let onMessage;
-  const chrome = {runtime: {id: 'companion', getManifest: () => ({version: '1.9.1'}), sendMessage: async () => ({}),
+  const chrome = {runtime: {id: 'companion', getManifest: () => ({version: '1.10.0', ...(store ? {update_url: 'https://clients2.google.com/service/update2/crx'} : {})}), sendMessage: async () => ({}),
     onMessage: {addListener: f => { onMessage = f; }}}};
   const context = vm.createContext({window, chrome, location: {origin}, crypto: {randomUUID: () => `ask-${String(posted.length)}`},
     setTimeout: (f, ms) => { timers.push({f, at: now + ms}); return timers.length; },
@@ -40,7 +40,7 @@ function bridge() {
     now += ms;
     for (const t of timers) if (t.f && t.at <= now) { const f = t.f; t.f = null; f(); }
   };
-  return {ask, pageAnswers, wait};
+  return {ask, pageAnswers, wait, posted};
 }
 
 test('a question the page does not answer in 5 seconds is no answer (an older HyPlug)', () => {
@@ -61,4 +61,10 @@ test('starting a recording waits for the recruiter to allow the microphone in Hy
   b.pageAnswers(q.id, {started: true});
   assert.equal(q.answered, true);
   assert.deepEqual({...q.answer}, {started: true});
+});
+
+test('it says it is there, its version, and whether Chrome updates it from the Web Store', () => {
+  const ready = b => ({...b.posted.find(m => m.type === 'ready')});
+  assert.deepEqual(ready(bridge()), {source: 'hiringplug-companion', type: 'ready', version: '1.10.0', store: false});
+  assert.equal(ready(bridge({store: true})).store, true);
 });

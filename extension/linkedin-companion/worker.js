@@ -366,6 +366,7 @@ async function handle(message, sender) {
   const {action, args = {}} = message || {};
   if (action === 'status') return {version: chrome.runtime.getManifest().version, busy: !!current};
   if (action === 'openUpdater') { // HyPlug's "Update the companion": the update page, beside its tab
+    if (chrome.runtime.getManifest().update_url) throw safeError('Chrome keeps this companion up to date from the Chrome Web Store.');
     await chrome.tabs.create({url: chrome.runtime.getURL('update.html'), windowId: sender.tab.windowId, index: sender.tab.index + 1});
     return true;
   }
