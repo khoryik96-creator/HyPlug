@@ -997,7 +997,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   LinkedIn*: each HyPlug build packages it and serves its privacy page, and
   Chrome then updates it, docs/playbooks/chrome-web-store.md; from 1.84.0 the
   companion page offers **Add to Chrome** first once the store has published
-  it (until then, from 1.84.1, the download stays first and the page says
+  it (until then, from 1.84.3, the download stays first and the page says
   Google is reviewing it), and a companion update merged into main goes to
   the store for review by itself, from main only and only a higher version,
   with Google's answer shown when it refuses): **Check employment on
@@ -2066,7 +2066,7 @@ sourcers, hiring managers): speak instead of typing.
   MKL in 8-bit: 4 seconds, kept there). `docker compose exec ai-worker
   /app/.venv/bin/python -m hiringplug_ai.dictation.cpp` reads the clip with
   each of its codes and says how fast.
-  **Faster on a shared server (1.84.1)**: whisper.cpp hears a piece at its own
+  **Faster on a shared server (1.84.3)**: whisper.cpp hears a piece at its own
   length (from 10 seconds, 2 to spare, in whisper.cpp's blocks of 256 steps,
   5.12 seconds each, so its attention reads no empty steps: the same words as
   the full window) instead of padding it to Whisper's 30-second window (from
