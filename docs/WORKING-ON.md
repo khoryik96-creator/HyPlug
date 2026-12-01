@@ -33,8 +33,16 @@ How to write an entry (newest at the top, one per task):
 - Branch: claude/relaxed-hopper-ex7y3v
 - Touches: the AI worker's dictation (ai/src/hiringplug_ai/dictation, jobs/dictation_transcribe.py), its image (ai/Dockerfile), deploy settings for dictation
 - Started: 30 Nov 2026    Last update: 1 Dec 2026
-- State: in progress: 1.84.1, faster whisper.cpp reads (the owner's server reads 1.46 s per second of speech with CV Studio's staging worker stopped; on this machine each piece read at its own length, OpenBLAS letting go of the CPUs between steps and one CPU left to the server read 2.4 times faster)
-- Next: merge 1.84.1; the owner updates the server and runs python -m hiringplug_ai.dictation.cpp in the ai-worker container (it should be under 1). Still waiting on the owner: keep or delete the JobAdder full-extraction and Leads workspace branches
+- State: 1.84.3 merged (whisper.cpp reads each piece at its own length, OpenBLAS lets go between steps, one CPU left free: 0.6 s per second of speech on 4 CPUs). Waiting on the owner to update the server and run python -m hiringplug_ai.dictation.cpp in the ai-worker container (it should be under 1)
+- Next: if still over 1, the smaller model (HP_AI_DICTATION_MODEL=small). Still waiting on the owner: keep or delete the JobAdder full-extraction and Leads workspace branches
+
+### The owner's list of 1 Dec (formatted CVs, Outlook window, CV reading, email speed)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/relaxed-hopper-ex7y3v
+- Touches: formatted CVs (ai/cvstudio/engine/generate.js, cvformats rename, web/src/components/cvEditor, Documents, CvPane), then the Outlook draft window (web/src/components/outlook), the AI worker's fonts (deploy/ai.Dockerfile), CV reading's email and phone (ai/src/hiringplug_ai/parsing/contacts.py), Outlook message loading
+- Started: 1 Dec 2026    Last update: 1 Dec 2026
+- State: in progress: 1.85.0 (About box without hidden text boxes, renaming formatted CVs, PDF download) being checked
+- Next, in the owner's order: the Outlook draft window (fit, bigger, CV previews); the PDF fonts (Arial/Calibri/Cambria look-alikes in the AI worker's image); a referee's email or phone never the candidate's; opening an email faster
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
