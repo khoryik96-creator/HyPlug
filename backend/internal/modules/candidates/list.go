@@ -5,14 +5,17 @@ package candidates
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/candidates/internal/store"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/linkedin"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/salaryview"
 )
 
@@ -114,6 +117,7 @@ type Filter struct {
 	Query, Tag, Skill *string
 	Owner             *string // a user id
 	Folder            *string // only the candidates in this folder
+	LinkedIn          *string // only the candidates with this LinkedIn profile
 	// Similar: names like Query (typos), the closest first, one page only.
 	Similar bool
 	Order   Order
@@ -135,6 +139,9 @@ func (s *Service) List(ctx context.Context, p authz.Principal, f Filter, cursor 
 		}
 		inIDs, err := s.folderItems.IDs(ctx, tx, p, f.Folder)
 		if err != nil {
+			return err
+		}
+		if inIDs, err = withLinkedIn(ctx, tx, f.LinkedIn, inIDs); err != nil {
 			return err
 		}
 		rows, err := s.listRows(ctx, tx, f, inIDs, similar, sort, cur, offset, limit)
@@ -206,4 +213,30 @@ func summaryOf(r store.ListCandidatesRow, salaryRestricted bool) Summary {
 		out.NoticePeriod = &NoticePeriod{Value: int(*r.NoticePeriodValue), Unit: *r.NoticePeriodUnit}
 	}
 	return out
+}
+
+// withLinkedIn narrows the ids a list keeps (nil: any) to the candidates with
+// this LinkedIn profile, when one is asked for.
+func withLinkedIn(ctx context.Context, tx pgx.Tx, raw *string, inIDs []string) ([]string, error) {
+	if raw == nil {
+		return inIDs, nil
+	}
+	url, ok := linkedin.Normalize(*raw)
+	if !ok || strings.HasPrefix(url, "https://lnkd.in/") {
+		return nil, apperr.Validation(apperr.FieldErrors{{Field: "linkedin", Message: "is not a LinkedIn profile address, e.g. linkedin.com/in/name"}})
+	}
+	ids, err := store.New(tx).CandidateIDsByLinkedin(ctx, url)
+	if err != nil {
+		return nil, err
+	}
+	if inIDs == nil {
+		return append([]string{}, ids...), nil // none found: an empty list, not "any"
+	}
+	kept := []string{}
+	for _, id := range ids {
+		if slices.Contains(inIDs, id) {
+			kept = append(kept, id)
+		}
+	}
+	return kept, nil
 }

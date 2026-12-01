@@ -145,6 +145,38 @@ func (q *Queries) CandidateIDsByEmails(ctx context.Context, addresses []string) 
 	return items, nil
 }
 
+const candidateIDsByLinkedin = `-- name: CandidateIDsByLinkedin :many
+SELECT id FROM candidate
+WHERE lower(rtrim(linkedin_url, '/')) = lower(rtrim($1::text, '/'))
+ORDER BY id DESC
+LIMIT 100
+`
+
+// Newest first, keyset pagination on id (IDs sort by creation time).
+// @phones are the whole numbers a phone number typed as the query can be
+// (findquery.Numbers): never its last digits. With @similar, names like the query (typos) instead, the closest first.
+// The candidates with this LinkedIn profile (an address as linkedin.Normalize
+// writes it), however it was written: case and a last slash aside.
+func (q *Queries) CandidateIDsByLinkedin(ctx context.Context, linkedinUrl string) ([]string, error) {
+	rows, err := q.db.Query(ctx, candidateIDsByLinkedin, linkedinUrl)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const candidateLabel = `-- name: CandidateLabel :one
 SELECT btrim(first_name || ' ' || last_name)::text AS label FROM candidate WHERE id = $1
 `
@@ -757,9 +789,6 @@ type ListCandidatesRow struct {
 	Industry               *string
 }
 
-// Newest first, keyset pagination on id (IDs sort by creation time).
-// @phones are the whole numbers a phone number typed as the query can be
-// (findquery.Numbers): never its last digits. With @similar, names like the query (typos) instead, the closest first.
 func (q *Queries) ListCandidates(ctx context.Context, arg ListCandidatesParams) ([]ListCandidatesRow, error) {
 	rows, err := q.db.Query(ctx, listCandidates,
 		arg.Cursor,

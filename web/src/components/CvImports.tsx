@@ -8,6 +8,7 @@ import { getToken, signInChangedSince } from "../auth";
 import { candidatesKey, cvImportsKey } from "../api/keys";
 import { CV_TYPES, DropZone } from "./DropZone";
 import { findMatches, matchText } from "./duplicateCvs";
+import { LinkedInImport } from "./LinkedInImport";
 import { SourceButtons } from "./SourcePicker";
 import { useFieldSettings } from "./useFieldSettings";
 
@@ -161,6 +162,12 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
           setReview(null);
           setFiles((had) => withNew(had, dropped));
         }} />
+      {/* Or a LinkedIn profile's link: the companion saves LinkedIn's PDF of it, imported as a LinkedIn PDF. */}
+      <LinkedInImport disabled={busy} onFile={(file) => {
+        setReview(null);
+        setSource("linkedin");
+        setFiles((had) => withNew(had, [file]));
+      }} />
       {files.length > 0 && (
         <ul className="drop-files" aria-label="Files to import">
           {files.map((f) => (

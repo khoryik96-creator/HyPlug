@@ -15690,6 +15690,8 @@ export interface operations {
                 owner?: string;
                 /** @description Only the records in this folder (yours, or shared with you). */
                 folder?: string;
+                /** @description Only the candidates with this LinkedIn profile, however its address is written (my.linkedin.com/in/Siti/ is linkedin.com/in/siti). A value that is not a LinkedIn profile address is refused. */
+                linkedin?: string;
                 limit?: number;
                 /** @description The `nextCursor` of the previous page. */
                 cursor?: components["schemas"]["CandidateId"];

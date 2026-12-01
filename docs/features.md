@@ -2183,6 +2183,21 @@ scrolled sideways.
 one file or many (PDF, .docx, .doc; on LinkedIn: *More → Save to PDF*) and
 their **Source** (1.73.0: a compact row of logos, LinkedIn to start, each
 named in a tooltip on hover; a company's own sources show their initials).
+**From a LinkedIn link (1.80.0):** paste a profile's link
+(`linkedin.com/in/…`, however it is written) under the drop box and **Get
+PDF**: the LinkedIn companion (1.8.0) opens the profile in a background tab in
+the recruiter's own browser, with their LinkedIn sign-in, clicks LinkedIn's own
+*More → Save to PDF* once, takes the PDF LinkedIn hands the browser (only from
+LinkedIn, only a PDF, at most 10 MB; the download is stopped and taken off the
+browser's Downloads list) and closes the tab. The PDF, named *LinkedIn - Their
+Name.pdf*, joins the files to import, with the source set to LinkedIn, and is
+read like any LinkedIn PDF. HyPlug's server never reads LinkedIn. Before that,
+HyPlug looks for a candidate already holding that LinkedIn profile, however
+its address is written (`GET /v1/candidates?linkedin=`, within what the
+recruiter may see), and shows them instead, with **Import anyway** (a LinkedIn
+PDF rarely has an email to join them by). At a sign-in or check page, on
+another profile, or when LinkedIn shows no Save to PDF, it stops and says so,
+and how to save the PDF by hand.
 Each file becomes a candidate named after
 the file, owned by whoever imported it, and is read like any CV; when the
 reading is done the candidate is filled in from it: name, email, phone,

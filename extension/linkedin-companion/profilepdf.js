@@ -1,0 +1,139 @@
+/*
+ * HyPlug LinkedIn companion, its service worker's second part (loaded by
+ * worker.js, sharing its tabs and checks): a person's profile as LinkedIn's
+ * own PDF, for a new candidate in HyPlug. In a background tab the companion
+ * owns, pdf.js clicks the profile's More > Save to PDF, as the recruiter
+ * would; LinkedIn makes the PDF and hands it to the browser, which would
+ * save it in Downloads. That download is stopped and taken off the list, the
+ * file is fetched with the recruiter's LinkedIn sign-in (only from LinkedIn
+ * or its file servers), and it goes back only to the HyPlug page that asked.
+ * HyPlug imports it like a LinkedIn PDF dropped there.
+ */
+async function injectPdf(tabId, func, args, message) {
+  try {
+    const [present] = await chrome.scripting.executeScript({target: {tabId}, func: () => !!globalThis.HiringplugPdf});
+    if (!present?.result) await chrome.scripting.executeScript({target: {tabId}, files: ['pdf.js']});
+    const [read] = await chrome.scripting.executeScript({target: {tabId}, func, args});
+    return read?.result;
+  } catch { throw safeError(message); }
+}
+
+// LinkedIn's PDF of a profile: from LinkedIn (or its file servers) only, or a
+// file the LinkedIn page made itself (blob:).
+const PDF_MAX_BYTES = 10 * 1024 * 1024; // what HyPlug takes (HP_MAX_UPLOAD_BYTES)
+const pdfHost = /^https:\/\/(?:www\.linkedin\.com|[a-z0-9-]+\.licdn\.com)\//;
+const pdfBlob = /^blob:https:\/\/www\.linkedin\.com\//;
+function linkedinPdf(url, mime = '', filename = '') {
+  if (typeof url !== 'string') return false;
+  if (pdfBlob.test(url)) return !mime || /pdf/i.test(mime) || /\.pdf$/i.test(filename);
+  return pdfHost.test(url) && (/pdf/i.test(mime) || /\.pdf$/i.test(filename) || /\/ambry\/|\.pdf(?:$|\?)/i.test(url));
+}
+
+// Watches, while a profile's "Save to PDF" runs, for the PDF LinkedIn hands
+// the browser: a download (stopped and taken off the Downloads list: HyPlug
+// keeps it, not the Downloads folder), or a tab LinkedIn opens with it.
+function catchPdf() {
+  const caught = {url: '', tabId: null};
+  const onDownload = item => {
+    const url = item?.finalUrl || item?.url;
+    if (caught.url || !linkedinPdf(url, item.mime, item.filename)) return;
+    caught.url = url;
+    const id = item.id;
+    chrome.downloads.cancel(id).catch(() => {})
+      .then(() => chrome.downloads.search({id}))
+      .then(found => (found?.[0]?.state === 'complete' ? chrome.downloads.removeFile(id) : null))
+      .catch(() => {})
+      .then(() => chrome.downloads.erase({id}))
+      .catch(() => {});
+  };
+  const onUpdated = (tabId, change, tab) => {
+    const url = change?.url || '';
+    if (caught.url || !url || !linkedinPdf(url)) return;
+    if (!owned.has(tabId) && !owned.has(tab?.openerTabId) && !viewed.has(tab?.openerTabId)) return;
+    caught.url = url; caught.tabId = tabId;
+  };
+  chrome.downloads.onCreated.addListener(onDownload);
+  chrome.tabs.onUpdated.addListener(onUpdated);
+  return {caught, stop() { chrome.downloads.onCreated.removeListener(onDownload); chrome.tabs.onUpdated.removeListener(onUpdated); }};
+}
+
+const base64 = bytes => {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+
+// The PDF's bytes (base64): fetched with the recruiter's LinkedIn sign-in, or,
+// for a file the page made, read in its tab. Only a PDF, and not too large.
+async function pdfBytes(url, tabId) {
+  let bytes;
+  if (pdfBlob.test(url)) {
+    const [read] = await chrome.scripting.executeScript({target: {tabId}, func: async u => {
+      try {
+        const b = new Uint8Array(await (await fetch(u)).arrayBuffer());
+        let s = '';
+        for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+        return btoa(s);
+      } catch { return ''; }
+    }, args: [url]}).catch(() => [{}]);
+    const text = typeof read?.result === 'string' ? read.result : '';
+    bytes = Uint8Array.from(atob(text), c => c.charCodeAt(0));
+  } else {
+    const res = await fetch(url, {credentials: 'include'}).catch(() => null);
+    if (!res?.ok) throw safeError('LinkedIn did not hand over the PDF. Try again.');
+    if (Number(res.headers.get('content-length') || 0) > PDF_MAX_BYTES) throw safeError('LinkedIn\'s PDF is larger than HyPlug takes (10 MB).');
+    bytes = new Uint8Array(await res.arrayBuffer());
+  }
+  if (bytes.length > PDF_MAX_BYTES) throw safeError('LinkedIn\'s PDF is larger than HyPlug takes (10 MB).');
+  if (String.fromCharCode(...bytes.subarray(0, 5)) !== '%PDF-') throw safeError('LinkedIn did not hand over a PDF. Try again.');
+  return base64(bytes);
+}
+
+// A tab LinkedIn opened with the PDF (or ours, moved to it): closed, unless looked at.
+async function closePdfTab(tabId, url) {
+  if (!Number.isInteger(tabId) || viewed.has(tabId)) return;
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    if (!tab.active && (tab.url === url || tab.pendingUrl === url)) await chrome.tabs.remove(tabId);
+  } catch { /* closed already */ }
+}
+
+// A person's profile as LinkedIn's own PDF, for a new candidate: "Save to
+// PDF" (the profile's More menu) in a background tab, as the recruiter would
+// (pdf.js). The PDF goes back to HyPlug, which imports it like a LinkedIn PDF
+// dropped there. name: as the profile shows it (for the file's name).
+async function profilePdf(op, args) {
+  if (!profileRe.test(args.url || '')) throw safeError('Paste their LinkedIn profile link (linkedin.com/in/…).');
+  if (typeof chrome.downloads?.onCreated?.addListener !== 'function') {
+    throw safeError('This companion cannot take a PDF from LinkedIn: download it again from Settings › LinkedIn companion and load it in place of this one.');
+  }
+  const watch = catchPdf();
+  let name = '', clicked = false, pdf = '';
+  try {
+    await withTab(op, args.url + '/', async tabId => {
+      if (!clicked) {
+        const step = await injectPdf(tabId, u => {
+          try { return globalThis.HiringplugPdf.saveToPdf(u); } catch { return {failed: true}; }
+        }, [args.url], 'The LinkedIn profile could not be read.');
+        if (typeof step?.name === 'string' && step.name) name = step.name;
+        if (!step?.clicked) return step;
+        clicked = true;
+      }
+      if (!watch.caught.url) return {loading: true};
+      pdf = await pdfBytes(watch.caught.url, tabId);
+      return {done: true};
+    }, undefined, () => (clicked
+      ? 'LinkedIn did not hand over the PDF. Try again, or save it yourself (More › Save to PDF) and drop it here.'
+      : 'LinkedIn showed no Save to PDF on this profile. Save it yourself (More › Save to PDF) and drop it here.'));
+  } catch (e) {
+    // LinkedIn may show the PDF in the profile's own tab: the tab "changed", to the PDF.
+    if (op.cancelled || pdf || !watch.caught.url || pdfBlob.test(watch.caught.url)) throw e;
+    pdf = await pdfBytes(watch.caught.url, watch.caught.tabId);
+  } finally {
+    watch.stop();
+    await closePdfTab(watch.caught.tabId, watch.caught.url);
+  }
+  const clean = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
+  const slug = decodeURIComponent(args.url.slice(args.url.lastIndexOf('/') + 1)).replace(/[^\p{L}\p{N}_-]+/gu, '-').slice(0, 100);
+  return {url: args.url, name: clean, file_name: `LinkedIn - ${clean || slug}.pdf`, pdf};
+}
