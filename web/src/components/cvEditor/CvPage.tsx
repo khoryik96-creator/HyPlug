@@ -114,10 +114,12 @@ export function CvPage({ cv, levels, actions }: { cv: Cv; levels: Levels; action
             {list(getPath(cv, `work_experiences.${String(i)}.roles`)).map((role, j) => {
               const at = `work_experiences.${String(i)}.roles.${String(j)}`;
               const reason = (role as Record<string, unknown> | null)?.reason_for_leaving;
+              const hasReason = typeof reason === "string" && reason !== "";
               return (
                 <div key={j} className="cvp-role">
                   <p className="cvp-line"><Field path={`${at}.title`} cv={cv} label="Job title" className="cvp-title" /></p>
-                  {typeof reason === "string" && reason !== "" && <p className="cvp-line"><b>Reason for Leaving: </b><i><Field path={`${at}.reason_for_leaving`} cv={cv} label="Reason for leaving" /></i></p>}
+                  {/* Under every title, to fill in; left blank, the Word file has no such line. */}
+                  <p className={`cvp-line cvp-reason${hasReason ? "" : " cvp-unset"}`}><b>Reason for Leaving: </b><i><Field path={`${at}.reason_for_leaving`} cv={cv} label="Reason for leaving" /></i></p>
                   <Bullets path={`${at}.bullets`} bullets={list((role as Record<string, unknown> | null)?.bullets)} levels={levels} label={`Job ${String(i + 1)} bullets`} />
                 </div>
               );

@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from . import cvstudio_blind_guard as blind_guard
+from . import cvstudio_shape as shape
 from . import docx_repair
 
 ROOT = Path(os.environ.get("HP_AI_CVSTUDIO_DIR") or Path(__file__).resolve().parents[2] / "cvstudio")
@@ -104,12 +105,17 @@ def after_parse(
 ) -> dict[str, Any]:
     """CV Studio's checks of the AI's reading. For a blind CV the CV's own
     About / Summary section is kept as written (CV Studio's blind mode): the
-    blind step then anonymises those same bullets, one for one."""
-    return dict(
+    blind step then anonymises those same bullets, one for one. Then HyPlug's
+    own touches (cvstudio_shape): groups inside groups lifted out, so nothing
+    under them is lost, and a school's single finishing date kept."""
+    checked = dict(
         pipeline.postprocess_parse(
             parsed, source, preserve_source_summary=keep_source_summary, correct_language=correct_language
         )
     )
+    if isinstance(checked.get("data"), dict):
+        checked["data"] = shape.shaped(checked["data"], source)
+    return checked
 
 
 # What CV Studio's /blind route sends before the CV's JSON.
@@ -195,8 +201,12 @@ def blind_levels(levels: list[Any], prepared: dict[str, Any], blinded: dict[str,
 
 
 def render(data: dict[str, Any], *, alignment: str, bullet_levels: list[Any]) -> bytes:
-    """The Word file, from CV Studio's renderer and template."""
-    prepared = pipeline.prepare_export(data, alignment=alignment, bullet_levels=bullet_levels)
+    """The Word file, from CV Studio's renderer and template. A group inside a
+    group (a CV formatted before HyPlug lifted them out) is lifted out here too:
+    the renderer would print its name only."""
+    prepared = pipeline.prepare_export(
+        shape.flat_groups(data), alignment=alignment, bullet_levels=bullet_levels
+    )
     with tempfile.TemporaryDirectory(prefix="hp-cvstudio-") as tmp:
         payload, output = Path(tmp) / "render-input.json", Path(tmp) / "cv.docx"
         payload.write_text(json.dumps(prepared, ensure_ascii=False), encoding="utf-8")

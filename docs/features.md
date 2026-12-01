@@ -455,6 +455,25 @@ formatted CV is editable once HyPlug keeps what it says: those formatted
 before 1.76.0 say so and offer **Format again** (it can replace the old one).
 Who may format CVs (`cvformats:create`) may edit them; the candidate scope
 applies. Each save is in the audit log (*cv.edit_saving*, *cv.edited*).
+From 1.81.1 a **Reason for Leaving** line is offered under every job title,
+faint until typed in (left blank, the Word file has none), and a click
+anywhere on a line (a job title, a company, a reason) places the cursor there.
+For free spacing, deleting any part or a line anywhere, the Word-like editor
+above is the one to use.
+
+**Projects under a project label kept ✅ (1.81.1)**: a CV listing named
+projects under a label ("SAP Project / Assignment", then each project with its
+own paragraph) came out with the label only, or the project names without
+their paragraphs: the AI gives them back as groups inside a group, which CV
+Studio's Word renderer does not draw, and the page editor deleted them on
+Save. HyPlug now lifts them out as groups one after another, in the CV's
+order, as soon as CV Studio's rules have read the AI's answer, and again when
+a CV is laid out after an edit and when the page editor opens one (so a CV
+formatted earlier shows them and keeps them). A school finished on one date
+("Completed: March 2019", "graduated in 2018") keeps that date, found on its
+degree's or school's line or the four under it; CV Studio asked the AI for a
+range only, so such a date was left out. A CV formatted before 1.81.1 is fixed
+by formatting it again.
 
 **Formatting several CVs at once ✅ (1.38.0)**: choose candidates on a job's
 pipeline (or rows on the candidate list) and press **Format CVs** in the bar
