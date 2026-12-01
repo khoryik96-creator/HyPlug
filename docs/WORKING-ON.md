@@ -20,14 +20,6 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Top bar: Settings, Help and Sign out under the profile menu; CV imports in the bell
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/relaxed-hopper-ex7y3v
-- Touches: the top bar (web/src/App.tsx and its header components), the notifications bell and the CV-imports indicator (web/src/components/outlook/outlookCvImports.ts, CvImportIndicator)
-- Started: 1 Dec 2026    Last update: 1 Dec 2026
-- State: in PR khoryik96-creator/HyPlug#34 (1.90.0, review fixes in): one's name opens Your account, Settings, Help and Sign out; the CV-imports icon is gone, its imports listed in the bell
-- Next: merge #34 when CI is green
-
 ### The LinkedIn companion on the Chrome Web Store
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
