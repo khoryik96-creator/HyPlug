@@ -9,6 +9,7 @@ import { ErrorMessage } from "../ErrorMessage";
 import { FileViewer } from "../FileViewer";
 import { useCan } from "../useCan";
 import { usePreviewBeside } from "./AttachmentPreview";
+import { localMail } from "./localMail";
 import { CreateJobButton, isJdFileName } from "./CreateJobButton";
 import { ImportCvButton } from "./ImportCvButton";
 
@@ -46,7 +47,14 @@ export function OutlookAttachments({ messageId, canImportCv = false, userId, rem
   const canCreateJob = useCan("jobs:create");
   const attachments = useQuery({
     queryKey: ["outlook", "attachments", messageId],
-    queryFn: async ({ signal }) => unwrap(await api.GET("/v1/outlook/messages/{messageId}/attachments", { params: { path: { messageId } }, signal })),
+    // A received email's files, from this browser's copy when it has one (a draft's change as it is written).
+    queryFn: async ({ signal }) => {
+      const kept = remove ? null : await localMail.read("files", messageId);
+      if (kept && "files" in kept) return kept.files;
+      const files = unwrap(await api.GET("/v1/outlook/messages/{messageId}/attachments", { params: { path: { messageId } }, signal }));
+      if (!remove) void localMail.keep("files", messageId, { files });
+      return files;
+    },
     gcTime: 0,
     retry: false,
   });

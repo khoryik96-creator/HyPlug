@@ -2904,7 +2904,17 @@ room beside it (the mail dock, a docked draft) it opens over the page.
 holds the mailbox while it fetches from Microsoft, up to 45 seconds; reading
 used to wait behind it); its pictures load four at a time; the message below
 the open one, and one the pointer rests on, load ahead of the click; and a
-message shown is kept five minutes, so going back to it is instant. After Send the mail stays where it was, with a short
+message shown is kept five minutes, so going back to it is instant.
+**A copy in this browser ✅ (1.88.0)**, as Outlook keeps mail on the computer:
+an email opened once (its message and its list of attachments) opens from it
+at once from then on, even after the page is reloaded, and the 20 newest of
+the list shown are saved to it in the background, one at a time while the
+page is seen. Each person's own copy (another person signed in on the same
+browser never sees it), kept 14 days, at most 500 emails each, never a draft
+or an email over 2 MB with its pictures; **Sign out** forgets all of it (closing
+the tab without signing out keeps it until it expires, so sign out on a shared
+computer). In a private window nothing is kept: emails come from the server as
+before (web/src/components/outlook/localMail.ts). After Send the mail stays where it was, with a short
 line that it is sending (it waits under Scheduled until Outlook confirms it),
 then "Sent." or why it was not; after Schedule, that it is scheduled;
 scheduled mail is under the clock icon. **Create job** on a job description (PDF, Word or

@@ -27,6 +27,7 @@ import { MicrosoftSignIn } from "./pages/MicrosoftSignIn";
 import { microsoftRoute } from "./microsoft";
 import { SignIn } from "./pages/SignIn";
 import { Menu } from "./components/Menu";
+import { localMail } from "./components/outlook/localMail";
 import { stayIfGuarded } from "./leaveGuard";
 import { Calendar, menu, OutlookMail, resolve, type Route } from "./routes";
 
@@ -286,10 +287,7 @@ export function App() {
   };
   // (Signing out with the button also forgets the open-record tabs, so the
   // next person on this browser never sees them; a sign-in that lapsed keeps them.)
-  const signOut = () => {
-    clearToken();
-    changeSession(false);
-  };
+  const signOut = () => { clearToken(); void localMail.forget(); changeSession(false); }; // the emails kept in this browser go too
   useEffect(() => { signedOutElsewhere.current = () => { forgetTabs(); signOut(); }; });
   return (
     <QueryClientProvider client={queryClient}>

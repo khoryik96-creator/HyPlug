@@ -9,6 +9,7 @@ import { api, type Schemas, unwrap } from "../../api/client";
 import { formatWhen } from "../../labels";
 import { ConversationIcon, FlagIcon, ForwardIcon, IconButton, MoreIcon, OutlookIcon, ReplyAllIcon, ReplyIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
+import { localMail } from "./localMail";
 import { OutlookAttachments } from "./OutlookAttachments";
 import { OutlookForward } from "./OutlookForward";
 import { OutlookMessageFrame } from "./OutlookMessageFrame";
@@ -24,13 +25,20 @@ export function initials(name: string, address: string): string {
   return ((words[0]?.[0] ?? "?") + (words.length > 1 ? words[words.length - 1]?.[0] ?? "" : "")).toUpperCase();
 }
 
-/** A message's body, kept a few minutes (as Outlook keeps what it showed),
- * and loaded ahead of a click: when the pointer rests on a message, and the
- * one below the open one (OutlookMail). */
+/** A message's body: from this browser's copy when it has one (localMail),
+ * else from the server, then kept there. Loaded ahead of a click: when the
+ * pointer rests on a message, the one below the open one, and the newest of
+ * the list (OutlookMail). */
 export function outlookBodyQuery(messageId: string) {
   return {
     queryKey: ["outlook", "body", messageId],
-    queryFn: async () => unwrap(await api.GET("/v1/outlook/messages/{messageId}", { params: { path: { messageId } } })),
+    queryFn: async () => {
+      const kept = await localMail.read("body", messageId);
+      if (kept && "body" in kept) return kept.body;
+      const body = unwrap(await api.GET("/v1/outlook/messages/{messageId}", { params: { path: { messageId } } }));
+      void localMail.keep("body", messageId, { body });
+      return body;
+    },
     staleTime: 5 * 60_000,
     gcTime: 5 * 60_000,
     retry: false,

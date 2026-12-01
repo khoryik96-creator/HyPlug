@@ -18,11 +18,15 @@ import { OutlookReadingPane, outlookBodyQuery } from "../components/outlook/Outl
 import { OutlookRules } from "../components/outlook/OutlookRules";
 import { messageState, useCvImports } from "../components/outlook/outlookCvImports";
 import { loadPlace, savePlace } from "../components/outlook/outlookPlace";
+import { localMail } from "../components/outlook/localMail";
 import { useInboxRefreshAsked } from "../components/outlook/inboxRefresh";
 import { usePageHidden } from "../components/keptPages";
 import "./outlook-workspace.css";
 
 type Folder = Schemas["OutlookMailFolder"];
+
+/** How many of the newest emails in a list are saved to this browser ahead of a click. */
+export const SAVED_AHEAD = 20;
 
 function watchWidth(change: () => void) {
   window.addEventListener("resize", change);
@@ -134,6 +138,22 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
   const below = active && data ? data.items[data.items.indexOf(active) + 1] : undefined;
   const belowId = below && !below.isDraft ? below.id : undefined;
   useEffect(() => { if (belowId) client.query(outlookBodyQuery(belowId)).catch(() => undefined); }, [client, belowId]);
+  // The newest of the list saved to this browser's copy meanwhile, one at a
+  // time and only while the page is seen, so they open at once (localMail).
+  const newest = (data?.items ?? []).filter((m) => !m.isDraft).slice(0, SAVED_AHEAD).map((m) => m.id).join(",");
+  useEffect(() => {
+    if (!localMail.available || !newest) return;
+    let stopped = false;
+    const start = window.setTimeout(() => {
+      void (async () => {
+        for (const id of newest.split(",")) {
+          if (stopped || document.hidden) return;
+          await client.query(outlookBodyQuery(id)).catch(() => undefined);
+        }
+      })();
+    }, 2000);
+    return () => { stopped = true; window.clearTimeout(start); };
+  }, [client, newest]);
   const resting = useRef<number | undefined>(undefined);
   const aboutToOpen = (item: Schemas["OutlookMessage"]) => {
     window.clearTimeout(resting.current);
