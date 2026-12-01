@@ -1,6 +1,8 @@
 // @vitest-environment node
 // The companion packaged for the Chrome Web Store: the download's files at the
 // zip's root, under the store's name with its icons, without the self-update.
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { companionFiles, zip } from "./companionZip";
@@ -39,5 +41,12 @@ describe("the companion for the Chrome Web Store", () => {
 
   it("is the same bytes each build", () => {
     expect(zip(storeFiles(dir, storeDir)).equals(zip(storeFiles(dir, storeDir)))).toBe(true);
+  });
+
+  it("is built in the web image too: it copies both folders the build reads", () => {
+    const dockerfile = readFileSync(new URL("../deploy/web.Dockerfile", import.meta.url), "utf8");
+    for (const folder of ["extension/linkedin-companion", "extension/store"]) {
+      expect(dockerfile, folder).toContain(`COPY ${folder} /${folder}`);
+    }
   });
 });
