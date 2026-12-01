@@ -45,6 +45,8 @@ test("with no folders yet, there is no rail and the mail takes the whole panel",
   const workspace = dock.locator(".outlook-workspace");
   await expect(workspace).toBeVisible();
   await expect(dock.getByRole("navigation", { name: "Outlook folders" })).toHaveCount(0);
+  // One column, not the rail's grid (whose first column would take the mail, as wide as its content).
+  expect(await workspace.evaluate((el) => getComputedStyle(el).display)).toBe("block");
   const box = await workspace.boundingBox();
   const mail = await dock.locator(".outlook-content").boundingBox();
   if (!box || !mail) throw new Error("not drawn");

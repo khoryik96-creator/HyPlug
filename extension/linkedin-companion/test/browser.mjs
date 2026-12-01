@@ -104,7 +104,7 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
       return 1;
     },
   };
-  const context = vm.createContext({chrome, setTimeout: fast ? f => setTimeout(f, 0) : setTimeout, URL, globalThis: {}, btoa, atob, fetch});
+  const context = vm.createContext({chrome, setTimeout: fast ? f => setTimeout(f, 0) : setTimeout, clearTimeout, URL, globalThis: {}, btoa, atob, fetch});
   context.globalThis = context;
   // Like a classic service worker's importScripts: the other scripts share its globals.
   context.importScripts = (...files) => { for (const f of files) vm.runInContext(readFileSync(new URL('../' + f, import.meta.url), 'utf8'), context); };

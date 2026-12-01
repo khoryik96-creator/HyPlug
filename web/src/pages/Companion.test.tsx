@@ -40,6 +40,17 @@ describe("LinkedIn companion page", () => {
     render(<Companion latest="9.0.0" />);
     expect(await screen.findByText("Connected in this browser (version 1.10.0, from the Chrome Web Store, which keeps it up to date).")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Update the companion/ })).toBeNull();
+    // Nothing to download, unzip or update by hand.
+    expect(screen.queryByRole("link", { name: /Download the companion/ })).toBeNull();
+    expect(screen.queryByText(/Load unpacked/)).toBeNull();
+  });
+
+  it("with the store's and a hand-loaded companion both installed, says to remove the hand-loaded one", async () => {
+    document.documentElement.dataset.hyplugCompanions = "folder store"; // as both companions mark the page
+    stop = fakeCompanion(() => null, "1.10.1", true).stop;
+    render(<Companion />);
+    expect((await screen.findByText(/Two companions are installed/)).textContent).toContain("remove the one loaded from a folder");
+    delete document.documentElement.dataset.hyplugCompanions;
   });
 
   it("asks a companion before self-updating for a new download, one last time", async () => {

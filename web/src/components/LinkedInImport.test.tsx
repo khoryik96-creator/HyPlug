@@ -41,8 +41,9 @@ describe("importing a profile from its LinkedIn link", () => {
     paste(link);
     getPdf();
     expect(await screen.findByText(/LinkedIn - Ana Lim.pdf is ready to import below/)).toBeTruthy();
-    expect(filesListed()).toEqual(["LinkedIn - Ana Lim.pdf×"]);
-    expect(screen.getByRole("button", { name: "LinkedIn" }).getAttribute("aria-pressed")).toBe("true");
+    // Imported as LinkedIn, said beside it; the source chosen stays for CVs dropped.
+    expect(filesListed()).toEqual(["LinkedIn - Ana Lim.pdf · as LinkedIn×"]);
+    expect(screen.getByRole("button", { name: "JobStreet" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: "LinkedIn profile link" }).value).toBe("");
     // Looked for by the profile's own address, then saved by the companion.
     expect(get).toHaveBeenCalledWith("/v1/candidates", { params: { query: { linkedin: "https://www.linkedin.com/in/ana-lim-example", limit: 1 } } });
@@ -90,6 +91,29 @@ describe("importing a profile from its LinkedIn link", () => {
     await waitFor(() => { expect(sent).toHaveLength(2); });
     expect(imports).toEqual(["jobstreet", "linkedin"]);
     expect(sent).toEqual(["cvi_jobstreet Siti.pdf", "cvi_linkedin LinkedIn - Ana Lim.pdf"]);
+  });
+
+  it("one import failing to open leaves only its own files to import again, none of those sent", async () => {
+    serve();
+    companionIs("1.8.0");
+    vi.spyOn(companion, "companionCall").mockResolvedValue(saved);
+    vi.spyOn(api, "POST").mockImplementation(((path: string, init?: { body?: { source?: string; files?: unknown[] } }) => {
+      if (path === "/v1/document-matches") return Promise.resolve(ok({ items: (init?.body?.files ?? []).map(() => ({ sameContent: null, sameName: [] })) }));
+      return init?.body?.source === "linkedin"
+        ? Promise.reject(new Error("HyPlug is restarting."))
+        : Promise.resolve(ok({ id: "cvi_jobstreet" }));
+    }) as never);
+    const sent = vi.fn().mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ id: "cvf_1" }), { status: 201 })));
+    vi.stubGlobal("fetch", sent);
+    const jobstreetCv = new File(["%PDF invented CV"], "Siti.pdf", { type: "application/pdf" });
+    renderWithClient(<CvImports initialSource="jobstreet" initialFiles={[jobstreetCv]} />);
+    paste(link);
+    getPdf();
+    await screen.findByText(/is ready to import below/);
+    fireEvent.click(screen.getByRole("button", { name: "Import 2 files" }));
+    expect(await screen.findByText("HyPlug is restarting.")).toBeTruthy();
+    expect(sent).toHaveBeenCalledTimes(1);
+    expect(filesListed()).toEqual(["LinkedIn - Ana Lim.pdf · as LinkedIn×"]); // Siti.pdf went: not sent twice
   });
 
   it("says what went wrong, and lists nothing", async () => {

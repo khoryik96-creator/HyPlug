@@ -169,3 +169,30 @@ test('the HyPlug tab recording the call closed: the icon stops saying REC', asyn
   await new Promise(resolve => { setTimeout(resolve, 0); });
   assert.equal(b.icon.text, '');
 });
+
+test('HyPlug itself says when the call started (REC), however long its answer took', async () => {
+  const b = browser({hyplug: page()});
+  assert.deepEqual(plain(await b.send({action: 'callStarted'})), {result: true});
+  assert.equal(b.icon.text, 'REC');
+  await b.context.chrome.tabs.remove(1); // that HyPlug tab closed: the call ended
+  await new Promise(resolve => { setTimeout(resolve, 0); });
+  assert.equal(b.icon.text, '');
+});
+
+test('REC left on after its HyPlug tab was reloaded: the shortcut clears it, and starts no new call', async () => {
+  let recording = true;
+  const b = browser({hyplug: (tabId, ask) => (tabId !== 1 ? undefined : ask.step === 'ask' ? (recording ? {recording: true} : {ready: true}) : ask.step === 'stop' ? {stopped: true} : {started: true})});
+  b.tabs.set(20, {...whatsapp});
+  await b.send({action: 'callStarted'});
+  recording = false; // the page was reloaded: no call there any more
+  assert.match((await b.press('record-call-tab', whatsapp)).warned, /had already ended/);
+  assert.deepEqual(b.calls.captured, [], 'no new call');
+  assert.deepEqual(await b.press('record-call-tab', whatsapp), {started: true}, 'the next press records');
+});
+
+test('ended by the shortcut while it was starting: as asked, no warning', async () => {
+  const b = browser({hyplug: page({start: {cancelled: true}})});
+  b.tabs.set(20, {...whatsapp});
+  assert.deepEqual(await b.press('record-call-tab', whatsapp), {cancelled: true});
+  assert.equal(b.icon.text, '');
+});

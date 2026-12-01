@@ -11,7 +11,7 @@ import { events, fakeCallBrowser, mixed, played, browser as callBrowser, Screen,
 import { SectionTabs } from "../SectionTabs";
 import { answerCallShortcuts, answerShortcut, CLICK_FIRST, MIC_FIRST, OPEN_A_CALL, registerRecorder } from "./callShortcuts";
 import { RecordCallButton } from "./RecordCall";
-import { ENDED_STARTING, NO_SCREEN_SOUND, useCallRecording } from "./useCallRecording";
+import { NO_SCREEN_SOUND, useCallRecording } from "./useCallRecording";
 
 fakeCallBrowser();
 let spy: MockInstance<typeof window.postMessage> | null = null;
@@ -57,6 +57,8 @@ describe("recording a call with the companion's shortcut", () => {
     expect(mic).toHaveBeenCalledTimes(1);
     expect(played).toHaveBeenCalledTimes(1); // the candidate still heard in the earphones
     expect(mixed).toHaveBeenCalledTimes(2); // the call and the microphone, recorded
+    // The page itself tells the companion (its icon says REC), not only its answer, which may come too late for it.
+    await waitFor(() => { expect(companionTold()).toContain("callStarted"); });
   });
 
   it("the same shortcut again ends the call, and the companion is told", async () => {
@@ -127,7 +129,7 @@ describe("recording a call with the companion's shortcut", () => {
     expect(await ask({ step: "ask", kind: "tab" })).toEqual({ recording: true });
     expect(await ask({ step: "stop" })).toEqual({ stopped: true });
     allow(); // the microphone allowed after all
-    expect(await started).toEqual({ error: ENDED_STARTING });
+    expect(await started).toEqual({ cancelled: true }); // as asked: the companion shows no failure
     expect(screen.queryByText(/Recording ·/)).toBeNull();
     expect(await ask({ step: "ask", kind: "tab" })).toEqual({ ready: true }); // ready for the next call
   });

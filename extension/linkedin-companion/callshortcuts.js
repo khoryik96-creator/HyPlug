@@ -37,6 +37,11 @@ function callEnded() {
   badge('', IDLE_TITLE);
   void chrome.storage.session.set({[CALL_TAB]: null}).catch(() => {});
 }
+/** HyPlug started recording a call a shortcut asked for (it says so itself: the wait for its answer may outlast this worker). */
+async function callStarted(tabId) {
+  badge('REC', 'Recording the call into HyPlug: press the shortcut again to end it.');
+  await chrome.storage.session.set({[CALL_TAB]: tabId}).catch(() => {});
+}
 chrome.tabs.onRemoved.addListener(tabId => {
   void chrome.storage.session.get(CALL_TAB).then(s => { if (s?.[CALL_TAB] === tabId) callEnded(); }).catch(() => {});
 });
@@ -84,6 +89,13 @@ async function callShortcut(command, tab) {
     callEnded();
     return {stopped: true};
   }
+  // REC still on, but no HyPlug tab records it (its tab was reloaded or left HyPlug): that call
+  // ended. This press ends it here too; it does not start a new one.
+  const stale = await chrome.storage.session.get(CALL_TAB).then(st => st?.[CALL_TAB] != null, () => false);
+  if (stale) {
+    callEnded();
+    return warn('The call recorded in HyPlug had already ended (its tab was reloaded or closed). Press the shortcut again to record a new one.');
+  }
   if (answers.every(a => !a.answer)) return warn('Refresh your HyPlug tab (the companion was updated), then try again.');
   const ready = answers.find(a => a.answer?.ready);
   if (!ready) return warn(answers.find(a => a.answer?.why)?.answer.why || 'Open the candidate\'s notes or call in HyPlug first.');
@@ -108,9 +120,9 @@ async function callShortcut(command, tab) {
     if (!source.streamId) return {cancelled: true}; // closed without sharing
   }
   const started = await askPage(target.id, {step: 'record', kind, streamId: source.streamId, audio: source.audio});
+  if (started?.cancelled) return {cancelled: true}; // ended by the shortcut while it started: as asked
   if (!started?.started) return warn(started?.error || 'HyPlug did not start recording. Try Record call in HyPlug.');
-  badge('REC', 'Recording the call into HyPlug: press the shortcut again to end it.');
-  await chrome.storage.session.set({[CALL_TAB]: target.id}).catch(() => {});
+  await callStarted(target.id);
   return {started: true};
 }
 

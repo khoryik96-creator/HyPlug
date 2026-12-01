@@ -129,7 +129,18 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
       const groups = [{ source: request.source, files: request.files.filter((f) => !fromLink.current.has(f)) },
         { source: "linkedin", files: linked }].filter((g) => g.files.length > 0);
       for (const group of groups) {
-        const imp = unwrap(await api.POST("/v1/cv-imports", { body: { source: group.source } }));
+        let imp: { id: string };
+        try {
+          imp = unwrap(await api.POST("/v1/cv-imports", { body: { source: group.source } }));
+        } catch (e) {
+          // This group stays to import again; the files of a group sent already are not sent twice.
+          const why = e instanceof Error ? e.message : String(e);
+          failed.push(...group.files);
+          setFailures((fl) => (fl.includes(why) ? fl : [...fl, why])); // said once: the import, not a file, failed
+          processed += group.files.length;
+          setProgress({ processed, total: request.files.length });
+          continue;
+        }
         for (const f of group.files) {
           try {
             if (signInChanged()) throw new Error("Your sign-in changed. Open the page again before importing.");
@@ -159,12 +170,14 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
     },
   });
   const busy = check.isPending || start.isPending;
+  // A source is asked for the CVs dropped; LinkedIn's PDFs from a link have theirs.
+  const needsSource = files.some((f) => !fromLink.current.has(f)) && source === "";
 
   return (
     <section className="panel" aria-label="CV import">
       <div className={foldedHistory ? "import-line" : undefined}>
       <h3>Import profiles {!foldedHistory && <span className="muted small">CVs and LinkedIn PDFs</span>}</h3>
-      <SourceButtons value={source} onChange={setSource} invalid={tried && source === ""} disabled={busy} />
+      <SourceButtons value={source} onChange={setSource} invalid={tried && needsSource} disabled={busy} />
       </div>
       {/* Under the source, roomy enough to aim at. */}
       <DropZone accept={CV_TYPES} multiple disabled={busy} label="Drop CVs here"
@@ -177,9 +190,7 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
       {/* Or a LinkedIn profile's link: the companion saves LinkedIn's PDF of it, imported as a LinkedIn PDF. */}
       <LinkedInImport disabled={busy} onFile={(file) => {
         setReview(null);
-        fromLink.current.add(file);
-        // Nothing else to import: LinkedIn is shown as the source. CVs dropped already keep theirs.
-        if (files.every((f) => fromLink.current.has(f))) setSource("linkedin");
+        fromLink.current.add(file); // imported as LinkedIn, marked so in the list; the source chosen is for CVs dropped
         setFiles((had) => withNew(had, [file]));
       }} />
       {files.length > 0 && (
@@ -187,6 +198,7 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
           {files.map((f) => (
             <li key={`${f.name}-${String(f.size)}`}>
               {f.name}
+              {fromLink.current.has(f) && <span className="muted small"> · as LinkedIn</span>}
               {!busy && (
                 <button type="button" className="link" aria-label={`Remove ${f.name}`}
                   onClick={() => { setFiles(files.filter((x) => x !== f)); setReview(null); }}>×</button>
@@ -197,13 +209,13 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
       )}
       {(!foldedHistory || files.length > 0 || review) && <div className="row">
         {review && review.asks.length > 0 ? (
-          <button type="button" className="primary" disabled={busy || source === "" || toImport.length === 0}
+          <button type="button" className="primary" disabled={busy || needsSource || toImport.length === 0}
             onClick={() => { start.mutate({ files: toImport, source }); }}>
             Import {toImport.length === 1 ? "1 file" : `${String(toImport.length)} files`}
           </button>
         ) : (
           <button type="button" className="primary" disabled={files.length === 0 || busy}
-            onClick={() => { setTried(true); if (source !== "") check.mutate({ files, source }); }}>
+            onClick={() => { setTried(true); if (!needsSource) check.mutate({ files, source }); }}>
             {check.isPending ? "Checking for CVs already here…" : `Import ${files.length === 1 ? "1 file" : `${String(files.length)} files`}`}
           </button>
         )}

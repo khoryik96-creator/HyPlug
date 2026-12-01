@@ -12,12 +12,22 @@
   if (globalThis.hiringplugBridge) return;
   globalThis.hiringplugBridge = true;
   const RECORD_WAIT_MS = 120000;
-  const send = message => window.postMessage({source: 'hiringplug-companion', ...message}, location.origin);
   // store: installed from the Chrome Web Store (Chrome updates it), not loaded from a folder.
-  const announce = () => send({type: 'ready', version: chrome.runtime.getManifest().version, store: Boolean(chrome.runtime.getManifest().update_url)});
+  const store = Boolean(chrome.runtime.getManifest().update_url);
+  // Both may be installed (while moving to the store's): each marks the page (its DOM is
+  // shared by every extension's scripts), and the one from a folder stays silent where the
+  // store's runs, so nothing is done twice. HyPlug reads the mark to say to remove one.
+  const root = document.documentElement;
+  const kinds = () => (root.dataset.hyplugCompanions || '').split(' ').filter(Boolean);
+  root.dataset.hyplugCompanions = [...new Set([...kinds(), store ? 'store' : 'folder'])].sort().join(' ');
+  const silent = () => !store && kinds().includes('store');
+  const TWO = 'Two HyPlug companions are installed: remove the one loaded from a folder (chrome://extensions).';
+  const send = message => window.postMessage({source: 'hiringplug-companion', ...message}, location.origin);
+  const announce = () => send({type: 'ready', version: chrome.runtime.getManifest().version, store});
   window.addEventListener('message', event => {
     const m = event.data;
     if (event.source !== window || event.origin !== location.origin || !m || m.source !== 'hiringplug-app') return;
+    if (silent()) return;
     if (m.type === 'hello') { announce(); return; }
     if (m.type !== 'call' || typeof m.id !== 'string' || m.id.length > 64 || typeof m.action !== 'string') return;
     chrome.runtime.sendMessage({action: m.action, args: m.args}).then(
@@ -27,6 +37,7 @@
   });
   chrome.runtime.onMessage.addListener((m, sender, reply) => {
     if (sender.id !== chrome.runtime.id || sender.tab || !m || m.to !== 'hyplug-page' || !m.ask || typeof m.ask !== 'object') return false;
+    if (silent()) { reply(m.ask.step === 'ask' ? {why: TWO} : {error: TWO}); return false; }
     const id = crypto.randomUUID();
     const done = answer => { window.removeEventListener('message', listen); clearTimeout(timer); reply(answer); };
     const listen = event => {
@@ -40,5 +51,5 @@
     send({type: 'ask', id, ask: m.ask});
     return true; // answered later
   });
-  announce();
+  if (!silent()) announce();
 })();

@@ -45,7 +45,9 @@ uploaded by hand.
    before (the companion's icon › Connect this HyPlug in the HyPlug tab).
 
 A recruiter who loaded the download by hand removes that one
-(chrome://extensions › Remove) after adding the store's, so only one runs.
+(chrome://extensions › Remove) after adding the store's. Until then only the
+store's acts (from 1.10.1), and HyPlug's companion page says to remove the
+other.
 
 ## Each later version
 

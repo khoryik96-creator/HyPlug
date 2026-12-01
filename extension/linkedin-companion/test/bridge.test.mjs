@@ -9,21 +9,29 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../bridge.js', import.meta.url), 'utf8');
 const origin = 'https://ats.agency.test';
 
-/** The bridge on a HyPlug page, with time that moves only when told. store: installed from the Chrome Web Store. */
-function bridge({store = false} = {}) {
+/** A HyPlug page: its window and DOM, shared by every extension's bridge on it. */
+function hyplugPage() {
   const listeners = [];
   const posted = [];
-  const timers = [];
-  let now = 0;
   const window = {
     addEventListener: (_type, f) => { listeners.push(f); },
     removeEventListener: (_type, f) => { listeners.splice(listeners.indexOf(f), 1); },
     postMessage: message => { posted.push(message); },
   };
+  return {window, listeners, posted, document: {documentElement: {dataset: {}}}};
+}
+
+/** The bridge on a HyPlug page, with time that moves only when told. store: installed from the Chrome Web Store. */
+function bridge({store = false, on = hyplugPage()} = {}) {
+  const {window, listeners, posted, document} = on;
+  const timers = [];
+  let now = 0;
   let onMessage;
-  const chrome = {runtime: {id: 'companion', getManifest: () => ({version: '1.10.0', ...(store ? {update_url: 'https://clients2.google.com/service/update2/crx'} : {})}), sendMessage: async () => ({}),
+  const forwarded = [];
+  const chrome = {runtime: {id: 'companion', getManifest: () => ({version: '1.10.1', ...(store ? {update_url: 'https://clients2.google.com/service/update2/crx'} : {})}),
+    sendMessage: async m => { forwarded.push(m.action); return {}; },
     onMessage: {addListener: f => { onMessage = f; }}}};
-  const context = vm.createContext({window, chrome, location: {origin}, crypto: {randomUUID: () => `ask-${String(posted.length)}`},
+  const context = vm.createContext({window, document, chrome, location: {origin}, crypto: {randomUUID: () => `ask-${String(posted.length)}`},
     setTimeout: (f, ms) => { timers.push({f, at: now + ms}); return timers.length; },
     clearTimeout: id => { if (timers[id - 1]) timers[id - 1].f = null; }, globalThis: {}});
   vm.runInContext(source, context);
@@ -40,7 +48,10 @@ function bridge({store = false} = {}) {
     now += ms;
     for (const t of timers) if (t.f && t.at <= now) { const f = t.f; t.f = null; f(); }
   };
-  return {ask, pageAnswers, wait, posted};
+  const pageCalls = action => {
+    for (const f of [...listeners]) f({source: window, origin, data: {source: 'hiringplug-app', type: 'call', id: 'c1', action, args: {}}});
+  };
+  return {ask, pageAnswers, pageCalls, wait, posted, forwarded, document};
 }
 
 test('a question the page does not answer in 5 seconds is no answer (an older HyPlug)', () => {
@@ -65,6 +76,22 @@ test('starting a recording waits for the recruiter to allow the microphone in Hy
 
 test('it says it is there, its version, and whether Chrome updates it from the Web Store', () => {
   const ready = b => ({...b.posted.find(m => m.type === 'ready')});
-  assert.deepEqual(ready(bridge()), {source: 'hiringplug-companion', type: 'ready', version: '1.10.0', store: false});
+  assert.deepEqual(ready(bridge()), {source: 'hiringplug-companion', type: 'ready', version: '1.10.1', store: false});
   assert.equal(ready(bridge({store: true})).store, true);
+});
+
+test("with the store's companion and one from a folder on the same page, only the store's acts", () => {
+  const page = hyplugPage();
+  const folder = bridge({on: page}); // the hand-loaded one, already there
+  const store = bridge({store: true, on: page});
+  assert.equal(page.document.documentElement.dataset.hyplugCompanions, 'folder store', 'HyPlug can tell both are installed');
+  store.pageCalls('status'); // the page asks once; every bridge on it hears
+  assert.deepEqual(folder.forwarded, [], 'the folder one does nothing');
+  assert.deepEqual(store.forwarded, ['status']);
+  // Its own shortcuts say why nothing happens.
+  assert.match(folder.ask({step: 'ask', kind: 'tab'}).answer.why, /Two HyPlug companions are installed/);
+  // Alone, it acts as ever.
+  const alone = bridge();
+  alone.pageCalls('status');
+  assert.deepEqual(alone.forwarded, ['status']);
 });

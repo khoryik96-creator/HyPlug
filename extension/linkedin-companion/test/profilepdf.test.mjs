@@ -132,3 +132,12 @@ test('a link with a stray % in it is still named by its person', async () => {
   assert.equal(error, undefined);
   assert.equal(result.file_name, 'LinkedIn - Ana Lim.pdf');
 });
+
+test("LinkedIn's file server, given only LinkedIn's address as referrer, still hands over this profile's PDF", async () => {
+  const media = 'https://media.licdn.com/dms/document/Profile.pdf';
+  const b = browser({fast: true, fetch: served(), page: linkedin(() => {
+    b.download({id: 14, url: media, mime: 'application/pdf', referrer: 'https://www.linkedin.com/'});
+  })});
+  assert.ok((await b.send(ask())).result.pdf);
+  assert.deepEqual(b.done.cancelled, [14]);
+});

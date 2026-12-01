@@ -75,7 +75,7 @@ def _squash(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().lower()
 
 
-_MIN_NAME = 4  # shorter ("BA", "MBA") is found inside other words ("Bank")
+_MIN_NAME = 2  # a name of one letter says nothing; "BA", "MBA", "UTM" are names (matched as whole words)
 
 
 def _names(school: dict[str, Any]) -> list[str]:

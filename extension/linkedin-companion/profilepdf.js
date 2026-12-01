@@ -50,7 +50,10 @@ function catchPdf(profileUrl) {
   const onDownload = item => {
     const url = item?.finalUrl || item?.url;
     if (caught.url || !linkedinPdf(url, item.mime, item.filename)) return;
-    if (item.referrer && profileOf(item.referrer) !== profileOf(profileUrl)) return;
+    // A referrer naming someone else is another tab's PDF; one naming no one (LinkedIn's file server
+    // is given only https://www.linkedin.com/) may be this one.
+    const about = profileOf(item.referrer || '');
+    if (about && about !== profileOf(profileUrl)) return;
     caught.url = url;
     const id = item.id;
     chrome.downloads.cancel(id).catch(() => {})

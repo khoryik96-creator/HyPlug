@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { guardLeaving } from "../../leaveGuard";
 import { useHoldPage, usePageHidden, usePageKept } from "../keptPages";
 import { useTabHidden } from "../tabHidden";
-import { CLICK_FIRST, type CallSource, registerRecorder, tellCallEnded } from "./callShortcuts";
+import { CLICK_FIRST, type CallSource, ENDED_STARTING, registerRecorder, tellCallEnded, tellCallStarted } from "./callShortcuts";
 import { MIC_BLOCKED, micProblem, whenMicAllowed } from "./micProblem";
 import { loudness, PIECE_MAX_MS, type Recording, recordPieces } from "./pieces";
 import { readText, recorderType, savedLanguage, uploadPiece } from "./useDictation";
@@ -36,7 +36,6 @@ export const NO_CALL_SOUND = "No call sound was shared. Start again and tick “
   + "open the call in the browser instead (Teams, Zoom or Google Meet on the web). Firefox cannot share a call’s sound: "
   + "use Chrome or Edge.";
 
-export const ENDED_STARTING = "The call was ended before it started: nothing was recorded.";
 export const NO_SCREEN_SOUND = "No call sound was shared. Press the shortcut again and tick “Share system audio” in Chrome’s share window.";
 
 /** Chrome's way to take the sound the companion handed over: a tab's, or the screen's (asked with its picture, never recorded). */
@@ -275,6 +274,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     });
     live.current = { display, mic, audio, mixed: out.stream, recording, started: Date.now(), shortcut: source !== null };
     setState("recording");
+    if (source) tellCallStarted();
     return null;
   };
   const start = async () => { await begin(null); };
