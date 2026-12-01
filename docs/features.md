@@ -429,7 +429,8 @@ A PDF made before 1.86.0 is made again when its CV is next edited or formatted.
 editor's bar (the Word-like editor's or the page editor's) renames it: the
 name it is downloaded and attached under. Enter or ✓ saves it, Escape keeps the
 name it had. It keeps the kind of file it is (.docx, or .pdf for a formatted CV
-uploaded as a PDF); slashes, control and unseen characters are taken out. A
+uploaded as a PDF; a name with a dot in it, "Siti_A.Rahman", is not an
+extension); slashes, control and unseen characters are taken out. A
 blind CV's name always ends "(Blinded)" (the app tells blind CVs by it, e.g.
 which CV goes to a client first) and another CV's never does; a blind CV's name
 may not show the candidate's name, however it is written (siti_aisyah,
@@ -2895,7 +2896,30 @@ them in one .zip (60 MiB in all; files too large, or that Outlook would not
 give, listed in "Left out.txt"), sent as it is made, each file as Outlook
 sends it; two at once per person, four on the server (`OUTLOOK_DOWNLOADS_BUSY`
 beyond). Clicking a PDF's or picture's name opens it to view, with Download
-beside Close (1.54.0). After Send the mail stays where it was, with a short
+beside Close (1.54.0); **beside the email ✅ (1.87.0)**, as Outlook shows it:
+the file large on the left, the message still on the right (the folders and
+the list make room meanwhile; in the draft window too, which widens to the
+screen); Close or Escape gives the message its width back. Where there is no
+room beside it (the mail dock, a docked draft) it opens over the page.
+**Opening an email ✅ (1.87.0)** takes no wait for the mailbox's sync (which
+holds the mailbox while it fetches from Microsoft, up to 45 seconds; reading
+used to wait behind it); its pictures load two at a time (Microsoft answers a
+mailbox four at once, shared with the sync), a busy one asked once more, the
+rest not fetched once every picture shown is found; the message below
+the open one, and one the pointer rests on, load ahead of the click; and a
+message shown is kept five minutes, so going back to it is instant.
+**A copy in this browser ✅ (1.88.0)**, as Outlook keeps mail on the computer:
+an email opened once (its message and its list of attachments) opens from it
+at once from then on, even after the page is reloaded, and the 20 newest of
+the list shown are saved to it in the background, one at a time while the
+page is seen. Each person's own copy (another person signed in on the same
+browser never sees it), kept 14 days, at most 500 emails each, never a draft
+or an email over 2 MB with its pictures, nor one Outlook gave without all its
+pictures (busy: read again next time); **Sign out**, turning Outlook sync off
+and disconnecting the mailbox forget all of it (closing
+the tab without signing out keeps it until it expires, so sign out on a shared
+computer). In a private window nothing is kept: emails come from the server as
+before (web/src/components/outlook/localMail.ts). After Send the mail stays where it was, with a short
 line that it is sending (it waits under Scheduled until Outlook confirms it),
 then "Sent." or why it was not; after Schedule, that it is scheduled;
 scheduled mail is under the clock icon. **Create job** on a job description (PDF, Word or

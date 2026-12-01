@@ -9822,6 +9822,8 @@ export interface components {
             html: string | null;
             /** @description How many pictures from the web are held back (shown only when the person asks). */
             blockedImages: number;
+            /** @description Pictures sent with it that Outlook did not give this time (busy, or a timeout): 0 when every one was had. A message with any missing is read again next time, never kept in the browser's copy. */
+            missingPictures: number;
             from: components["schemas"]["OutlookPerson"] | null;
             to: components["schemas"]["OutlookPerson"][];
             cc: components["schemas"]["OutlookPerson"][];

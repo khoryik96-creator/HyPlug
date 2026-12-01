@@ -28,11 +28,16 @@ export function FileViewer({ title, path, type, actions, onClose }: {
       </header>
       <ErrorMessage error={error} />
       {!url && !error && <p className="muted file-viewer-wait">Making the preview…</p>}
-      {url && (type.startsWith("image/")
-        ? <img className="file-viewer-body" src={url} alt={title} />
-        : <iframe className="file-viewer-body" title={title} src={`${url}#navpanes=0&view=FitH`} />)}
+      {url && <FileBody title={title} url={url} type={type} />}
     </dialog>
   );
+}
+
+/** A file's picture or PDF, filling the space it is given. */
+export function FileBody({ title, url, type }: { title: string; url: string; type: string }) {
+  return type.startsWith("image/")
+    ? <img className="file-viewer-body" src={url} alt={title} />
+    : <iframe className="file-viewer-body" title={title} src={`${url}#navpanes=0&view=FitH`} />;
 }
 
 /** A file of the app's as a page-local address (for a preview), released when no longer shown. */

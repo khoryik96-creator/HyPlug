@@ -9,6 +9,7 @@ import { api, type Schemas, unwrap } from "../../api/client";
 import { formatWhen } from "../../labels";
 import { ConversationIcon, FlagIcon, ForwardIcon, IconButton, MoreIcon, OutlookIcon, ReplyAllIcon, ReplyIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
+import { localMail } from "./localMail";
 import { OutlookAttachments } from "./OutlookAttachments";
 import { OutlookForward } from "./OutlookForward";
 import { OutlookMessageFrame } from "./OutlookMessageFrame";
@@ -22,6 +23,26 @@ type Person = Schemas["OutlookPerson"];
 export function initials(name: string, address: string): string {
   const words = (name || address.split("@")[0] || "?").replace(/[^\p{L}\p{N} ._-]/gu, " ").split(/[\s._-]+/).filter(Boolean);
   return ((words[0]?.[0] ?? "?") + (words.length > 1 ? words[words.length - 1]?.[0] ?? "" : "")).toUpperCase();
+}
+
+/** A message's body: from this browser's copy when it has one (localMail),
+ * else from the server, then kept there. Loaded ahead of a click: when the
+ * pointer rests on a message, the one below the open one, and the newest of
+ * the list (OutlookMail). */
+export function outlookBodyQuery(messageId: string) {
+  return {
+    queryKey: ["outlook", "body", messageId],
+    queryFn: async () => {
+      const kept = await localMail.read("body", messageId);
+      if (kept && "body" in kept) return kept.body;
+      const body = unwrap(await api.GET("/v1/outlook/messages/{messageId}", { params: { path: { messageId } } }));
+      if (!body.missingPictures) void localMail.keep("body", messageId, { body }); // one missing a picture is read again
+      return body;
+    },
+    staleTime: 5 * 60_000,
+    gcTime: 5 * 60_000,
+    retry: false,
+  };
 }
 
 const people = (list: Person[]) => list.map((p) => p.name || p.address).join("; ");
@@ -48,12 +69,7 @@ export function OutlookReadingPane({ message, folders, profile, linked, canImpor
   const [notice, setNotice] = useState("");
   const draftsReady = folders.some((folder) => folder.kind === "drafts");
   const params = { path: { messageId: message.id } };
-  const body = useQuery({
-    queryKey: ["outlook", "body", message.id],
-    queryFn: async () => unwrap(await api.GET("/v1/outlook/messages/{messageId}", { params })),
-    gcTime: 0,
-    retry: false,
-  });
+  const body = useQuery(outlookBodyQuery(message.id));
   const send = useMutation({
     mutationFn: async (saveDraft: boolean) => {
       const result = await api.POST("/v1/outlook/messages/{messageId}/reply", { params, body: { text: reply, mode: mode === "replyAll" ? "replyAll" : "reply", saveDraft } });

@@ -149,9 +149,18 @@ old .doc files):
 - `residence.py`: country of residence (address, places near the top, phone's
   country code). Employer-sector classification runs in the Go industries
   module after extraction/grounding; see [industries.md](industries.md).
-- `contacts.py`: email; phone (labelled anywhere, including a label on the line
-  above; never a year range; never joined across lines; bare 8-digit runs only
-  as Singapore mobiles); LinkedIn; location; nationality; notice period.
+- `contacts.py`: email (near the top, then labelled "Email:", then any);
+  phone (labelled anywhere, including a label on the line above; never a year
+  range; never joined across lines; bare 8-digit runs only as Singapore
+  mobiles; never an IC, NRIC or passport number); LinkedIn; location;
+  nationality; notice period. Never a referee's email, phone or LinkedIn:
+  lines under a References / Referees heading are skipped until the next
+  heading (a known one, or a short line naming a part of a CV such as
+  "Contact Me"), for a dozen lines at most, and not at all when the referees
+  are "available upon request"; so are lines labelled "Referee:" (not one that
+  only mentions refereeing). None is taken rather than a referee's (rules@4,
+  1.87.0; the AI reader is told the same). An IC, NRIC or passport number is
+  never a phone; a phone on the same line still is.
 - `dates.py`: "Jan 2020 – Present", "03/2019 - 12/2021", "2015 to 2018",
   year-first "2022-Oct", days of the month, "Dec – Jan 2026", two-digit
   years, "till date", Malay months. CV Studio's date cases are the test.

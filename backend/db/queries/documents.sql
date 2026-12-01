@@ -181,15 +181,17 @@ GROUP BY s.candidate_id
 ORDER BY rank DESC, s.candidate_id
 LIMIT @row_limit;
 
--- A formatted CV renamed: the name it had, or no row (not a formatted CV, or
--- not one the user may see).
+-- A formatted CV's file name, or no row (not a formatted CV, one in the Bin
+-- (replaced by a saved edit meanwhile), or not one the user may see).
 -- name: FormattedDocumentName :one
-SELECT file_name FROM document WHERE id = @id AND source = 'formatted';
+SELECT file_name FROM document WHERE id = @id AND source = 'formatted' AND binned_at IS NULL;
 
+-- A formatted CV renamed: the name it had, or no row (not a formatted CV, one
+-- in the Bin, or not one the user may see).
 -- name: RenameFormattedDocument :one
 WITH was AS (
   SELECT w.id AS doc_id, w.file_name AS old_name FROM document w
-  WHERE w.id = @id AND w.source = 'formatted' FOR UPDATE
+  WHERE w.id = @id AND w.source = 'formatted' AND w.binned_at IS NULL FOR UPDATE
 )
 UPDATE document d SET file_name = @file_name, updated_at = now()
 FROM was WHERE d.id = was.doc_id

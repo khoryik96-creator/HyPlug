@@ -41,6 +41,11 @@ func TestARenamedCvKeepsTheExtensionItsFileHas(t *testing.T) {
 	assert.Equal(t, "Siti for ACME.pdf", RenamedFile("Siti for ACME.pdf", fileExt("x.pdf"), false))
 	assert.Equal(t, "Siti for ACME.pdf.docx", RenamedFile("Siti for ACME.pdf", fileExt("x.docx"), false))
 	assert.Equal(t, ".docx", fileExt("CV - Siti Aisyah"), "no extension: a Word file")
+	assert.Equal(t, ".docx", fileExt("Siti_A.Rahman"), "a name with a dot in it")
+	assert.Equal(t, ".docx", fileExt("CV v1.2"))
+	long := RenamedFile("Shortlist", fileExt("v1."+strings.Repeat("x", 210)), true)
+	assert.Equal(t, "Shortlist (Blinded).docx", long, "never a panic, never the old name's tail")
+	assert.LessOrEqual(t, len([]rune(RenamedFile(strings.Repeat("a", 300), "."+strings.Repeat("b", 250), false))), 300)
 }
 
 func TestOnlyABlindCvsNameSaysBlinded(t *testing.T) {
@@ -75,6 +80,10 @@ func TestABlindCvsNameMayNotShowTheCandidateHoweverItIsWritten(t *testing.T) {
 		"Binti CV (Blinded).docx", // a lineage word is not the person
 	} {
 		assert.NoError(t, blindName(name, c), name)
+	}
+	obrien := Candidate{FirstName: "Mary", LastName: "O'Brien"}
+	for _, name := range []string{"obrien shortlist (Blinded).docx", "OBrien_CV (Blinded).docx", "o'brien (Blinded).docx", "maryobrien (Blinded).docx"} {
+		assert.Error(t, blindName(name, obrien), name)
 	}
 	grace := Candidate{FirstName: "Grace", LastName: "Tan"}
 	assert.NoError(t, blindName("Grace period notes (Blinded).docx", grace), "an ordinary word alone")

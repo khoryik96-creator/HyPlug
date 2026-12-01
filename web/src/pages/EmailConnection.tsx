@@ -6,12 +6,13 @@ import { ErrorMessage } from "../components/ErrorMessage";
 import { Field } from "../components/Field";
 import { fieldErrors } from "../components/forms";
 import { MailApps } from "../components/MailApps";
+import { localMail } from "../components/outlook/localMail";
 
 export function EmailConnection({ canManageApps = false }: { canManageApps?: boolean }){
  const client=useQueryClient(),query=useMailbox();
  const [smtp,setSmtp]=useState(false);const [saved,setSaved]=useState(false);
  const connect=useMutation({onMutate:()=>{setOutcome(null);},mutationFn:async(provider:"microsoft"|"google")=>unwrap(await api.POST("/v1/mailbox/authorize",{body:{provider}})),onSuccess:(result)=>{window.location.assign(result.url);}});
- const disconnect=useMutation({mutationFn:async()=>{const result=await api.DELETE("/v1/mailbox");if(!result.response.ok)unwrap(result);},onSuccess:async()=>{setSmtp(false);setOutcome(null);await client.invalidateQueries({queryKey:mailboxKey});}});
+ const disconnect=useMutation({mutationFn:async()=>{const result=await api.DELETE("/v1/mailbox");if(!result.response.ok)unwrap(result);},onSuccess:async()=>{setSmtp(false);setOutcome(null);void localMail.forget();/* its emails kept in this browser go too */await client.invalidateQueries({queryKey:mailboxKey});}});
  const status=query.data;
  const [outcome,setOutcome]=useState(()=>new URLSearchParams(window.location.hash.split("?")[1]).get("mailbox"));
  // Back from Microsoft or Google: the sign-in is only parked. This person,

@@ -60,15 +60,12 @@ func outlookAttachmentName(name string) string {
 	return truncate(strings.TrimSuffix(name, ext), 240-len([]rune(ext))) + ext
 }
 
-// Authorize against the private local index and refresh credentials under
-// the mailbox lock, then release the transaction before transferring bytes.
+// Authorize against the private local index and get the mailbox's token,
+// then release the transaction before transferring bytes. Reading only: not
+// under the mailbox's lock, which a sync holds while it fetches from Microsoft.
 func (s *Service) outlookAttachmentAccess(ctx context.Context, p authz.Principal, id string) (target, token string, err error) {
 	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		q := store.New(tx)
-		if err := q.LockMailboxUser(ctx); err != nil {
-			return err
-		}
-		box, row, err := loadOutlookMessage(ctx, q, p.UserID, id)
+		box, row, err := loadOutlookMessage(ctx, store.New(tx), p.UserID, id)
 		if err != nil {
 			return err
 		}

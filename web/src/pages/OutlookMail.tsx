@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type CSSProperties, useEffect, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { ClockIcon, FileIcon, IconActions, IconButton, IconLink, PowerIcon, RefreshIcon, StepsIcon } from "../components/ActionIcons";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Splitter, useStoredWidth } from "../components/Splitter";
+import { WithPreviewBeside } from "../components/outlook/AttachmentPreview";
 import { OutlookATSComposer } from "../components/outlook/OutlookATSComposer";
 import { OutlookCommandBar, useOutlookChange } from "../components/outlook/OutlookCommandBar";
 import { OutlookFolderPane, OutlookMessageRow } from "../components/outlook/OutlookMessageList";
@@ -13,15 +14,19 @@ import type { OutlookProfile } from "../components/outlook/OutlookProfileMail";
 import { OutlookDraftEditor } from "../components/outlook/OutlookDraftEditor";
 import { OutlookScheduledList } from "../components/outlook/OutlookScheduledList";
 import { OutlookSendNote } from "../components/outlook/OutlookSendNote";
-import { OutlookReadingPane } from "../components/outlook/OutlookReadingPane";
+import { OutlookReadingPane, outlookBodyQuery } from "../components/outlook/OutlookReadingPane";
 import { OutlookRules } from "../components/outlook/OutlookRules";
 import { messageState, useCvImports } from "../components/outlook/outlookCvImports";
 import { loadPlace, savePlace } from "../components/outlook/outlookPlace";
+import { localMail } from "../components/outlook/localMail";
 import { useInboxRefreshAsked } from "../components/outlook/inboxRefresh";
 import { usePageHidden } from "../components/keptPages";
 import "./outlook-workspace.css";
 
 type Folder = Schemas["OutlookMailFolder"];
+
+/** How many of the newest emails in a list are saved to this browser ahead of a click. */
+export const SAVED_AHEAD = 20;
 
 function watchWidth(change: () => void) {
   window.addEventListener("resize", change);
@@ -68,6 +73,7 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
   const [folder, setFolder] = useState(last?.folder ?? "");
   const [thread, setThread] = useState(last?.thread || initialThread);
   const [offset, setOffset] = useState(0);
+  const [previewing, setPreviewing] = useState(false); // an attachment beside the message: the folders and list make room
   const [selected, setSelected] = useState<string | undefined>(last?.selected || undefined);
   // The draft that was open: opened again once the mail shows it is still there.
   const [draftToReopen, setDraftToReopen] = useState(last?.draft ?? "");
@@ -104,6 +110,7 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
       if (disabled) {
         setSelected(undefined);
         client.removeQueries({ queryKey: ["outlook", "body"] });
+        void localMail.forget(); // nor kept in this browser
       }
       await client.invalidateQueries({ queryKey: ["outlook"] });
     },
@@ -111,7 +118,8 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
   const data = result.data;
   // The Outlook icon clicked (this page opened by it, or already open): new mail is asked for.
   // A candidate's mail (profile) or a page kept hidden leaves it to the mailbox on screen.
-  const refresh = useInboxRefreshAsked(usePageHidden() || !!profile);
+  const keptBehind = usePageHidden(); // kept behind another page of HyPlug: nothing is loaded ahead
+  const refresh = useInboxRefreshAsked(keptBehind || !!profile);
   useEffect(() => {
     if (!refresh.wanted || !data) return;
     // Sync off or Outlook disconnected: the click does not turn it on, nor show an error.
@@ -127,6 +135,33 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
   }, [profile, search, userId, folder, thread, selected, draft?.id]);
   const folders = data?.folders ?? [];
   const active = data?.items.find((item) => item.id === selected);
+  // Loaded ahead of a click, as Outlook does: the message below the open one,
+  // and one the pointer rests on (a moment, not every row it passes over).
+  const below = active && data ? data.items[data.items.indexOf(active) + 1] : undefined;
+  const belowId = below && !below.isDraft ? below.id : undefined;
+  useEffect(() => { if (belowId) client.query(outlookBodyQuery(belowId)).catch(() => undefined); }, [client, belowId]);
+  // The newest of the list saved to this browser's copy meanwhile, one at a
+  // time and only while the page is seen (the tab, and in HyPlug), so they
+  // open at once (localMail).
+  const newest = (data?.items ?? []).filter((m) => !m.isDraft).slice(0, SAVED_AHEAD).map((m) => m.id).join(",");
+  useEffect(() => {
+    if (!localMail.available || !newest || keptBehind) return;
+    let stopped = false;
+    const start = window.setTimeout(() => {
+      void (async () => {
+        for (const id of newest.split(",")) {
+          if (stopped || document.hidden) return;
+          await client.query(outlookBodyQuery(id)).catch(() => undefined);
+        }
+      })();
+    }, 2000);
+    return () => { stopped = true; window.clearTimeout(start); };
+  }, [client, newest, keptBehind]);
+  const resting = useRef<number | undefined>(undefined);
+  const aboutToOpen = (item: Schemas["OutlookMessage"]) => {
+    window.clearTimeout(resting.current);
+    if (!item.isDraft) resting.current = window.setTimeout(() => { client.query(outlookBodyQuery(item.id)).catch(() => undefined); }, 150);
+  };
   const inbox = folders.find((item) => item.kind === "inbox")?.id;
   const activeFolder = folder || (!search && !thread && !linked ? inbox : undefined);
 
@@ -200,7 +235,7 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
     {!scheduled && data?.enabled && <>
       {data.error && <p className="warning" role="alert">{data.error}</p>}
       {data.syncing && <p className="muted" role="status">Syncing Outlook folders…</p>}
-      <section className="panel outlook-workspace" style={{ "--outlook-folders": `${String(foldersWidth)}px`, "--outlook-list": `${String(listWidth)}px` } as CSSProperties}>
+      <section className={`panel outlook-workspace${previewing ? " previewing" : ""}`} style={{ "--outlook-folders": `${String(foldersWidth)}px`, "--outlook-list": `${String(listWidth)}px` } as CSSProperties}>
         {!docked && <>
           <OutlookFolderPane folders={folders} active={activeFolder} onChoose={chooseFolder} />
           <Splitter label="Folder pane width" value={foldersWidth} min={140} max={360} onChange={setFoldersWidth} />
@@ -228,7 +263,7 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
               {data.items.length === 0 && <p className="muted">No messages to display.</p>}
               {data.items.map((item) => <OutlookMessageRow key={item.id} item={item} selected={item.id === selected} folders={folders}
                 cvImport={messageState(imports, item.id)}
-                onOpen={() => { if (item.isDraft) openDraft(item.id); else open(item.id); }}
+                onOpen={() => { if (item.isDraft) openDraft(item.id); else open(item.id); }} onAboutToOpen={() => { aboutToOpen(item); }}
                 onMove={(folderId) => { move(item.id, folderId); }}
                 onFlag={() => { change.mutate({ id: item.id, change: { flagged: !item.flagged } }); }} />)}
               {(offset > 0 || data.nextOffset != null) && <div className="row outlook-actions">
@@ -237,10 +272,11 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
               </div>}
             </div>
             {!docked && <Splitter label="Message list width" value={listWidth} min={260} max={listMax} onChange={(w) => { setListWidth(Math.min(w, listMax)); }} />}
-            {active ? <OutlookReadingPane key={active.id} message={active} folders={folders} profile={profile} linked={linked}
-              canImportCv={canImportCv} userId={userId} onOpenDraft={openDraft}
-              onThread={() => { setThread(active.conversation); setSearch(""); setFolder(""); setOffset(0); }} />
-              : <p className="outlook-empty muted">Select a message to read it.</p>}
+            {active ? <WithPreviewBeside key={active.id} enabled={!docked} onShowing={setPreviewing}>
+              <OutlookReadingPane message={active} folders={folders} profile={profile} linked={linked}
+                canImportCv={canImportCv} userId={userId} onOpenDraft={openDraft}
+                onThread={() => { setThread(active.conversation); setSearch(""); setFolder(""); setOffset(0); }} />
+            </WithPreviewBeside> : <p className="outlook-empty muted">Select a message to read it.</p>}
           </div>
         </div>
       </section>

@@ -15357,6 +15357,7 @@ components:
         - truncated
         - html
         - blockedImages
+        - missingPictures
         - from
         - to
         - cc
@@ -15374,6 +15375,9 @@ components:
         blockedImages:
           type: integer
           description: How many pictures from the web are held back (shown only when the person asks).
+        missingPictures:
+          type: integer
+          description: "Pictures sent with it that Outlook did not give this time (busy, or a timeout): 0 when every one was had. A message with any missing is read again next time, never kept in the browser's copy."
         from:
           allOf: [{$ref: '#/components/schemas/OutlookPerson'}]
           nullable: true

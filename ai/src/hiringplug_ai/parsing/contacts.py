@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-from .layout import Line
+from .layout import Line, heading_key
 
 EMAIL_RE = re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.IGNORECASE)
 LINKEDIN_RE = re.compile(
@@ -31,15 +31,125 @@ def mask(text: str, pattern: re.Pattern[str]) -> str:
     return pattern.sub(lambda m: " " * len(m.group(0)), text)
 
 
+# A referee's details are never the candidate's. Their heading, and words that
+# name one on a line of its own ("Referee: Mr Lim, lim@...").
+REFEREE_HEADINGS = frozenset(
+    [
+        "references",
+        "reference",
+        "referees",
+        "referee",
+        "rujukan",
+        "character references",
+        "professional references",
+        "work references",
+        "references available upon request",
+    ]
+)
+# A line labelled as a referee's ("Referee: Mr Lim, ..."), not one that only
+# mentions refereeing ("Certified Football Referee").
+_REFEREE_WORD = re.compile(r"^\W*(?:referees?|references?|rujukan)\s*(?:\d+\s*)?[:：-]", re.I)
+# A references section with no referee in it ("Available upon request").
+_ON_REQUEST = re.compile(r"\b(?:up)?on\s+request\b", re.I)
+# A referee takes a few lines (name, title, company, email, phone); a section
+# runs at most this long, so a contact block after it, under a heading the
+# reader does not know, is the candidate's again.
+_REFEREES_AT_MOST = 12
+# Words of headings a references section ends at, when the layout reader does
+# not know the heading ("PERSONAL PARTICULARS & PREFERENCES"); a referee's
+# name in capitals ("MR TAN AH KOW") has none of them.
+_HEADING_WORDS = frozenset(
+    [
+        "personal",
+        "particulars",
+        "details",
+        "contact",
+        "contacts",
+        "information",
+        "preferences",
+        "skills",
+        "education",
+        "experience",
+        "languages",
+        "profile",
+        "profiles",
+        "summary",
+        "websites",
+        "portfolio",
+        "interests",
+        "hobbies",
+        "certifications",
+        "awards",
+        "declaration",
+        "additional",
+        "employment",
+    ]
+)
+
+
+def _starts_section(line: Line) -> bool:
+    """A heading: one the layout reader knows, or a short line naming a part
+    of a CV ("PERSONAL PARTICULARS & PREFERENCES", "Contact Me"), in any case,
+    with no digits or "@" (a referee's line has them)."""
+    if line.heading:
+        return True
+    text = line.text.strip()
+    words = heading_key(text).split()
+    if not words or any(c.isdigit() or c == "@" for c in text):
+        return False
+    known = any(w in _HEADING_WORDS for w in words)
+    return known and (len(words) <= 3 or (line.text.isupper() and len(words) <= 6))
+
+
+def referee_lines(lines: list[Line]) -> set[int]:
+    """The lines about referees: under a References heading until the next
+    section (or a dozen lines, or at once when they are "on request"), and
+    lines labelled as a referee's."""
+    out: set[int] = set()
+    left = 0  # lines of a references section still to come
+    for n, line in enumerate(lines):
+        if _starts_section(line):
+            key = heading_key(line.text.rstrip(":："))
+            left = _REFEREES_AT_MOST if key in REFEREE_HEADINGS and not _ON_REQUEST.search(line.text) else 0
+            continue
+        if left and _ON_REQUEST.search(line.text):
+            left = 0  # no referee here: what follows is not theirs
+            continue
+        if left:
+            out.add(n)
+            left -= 1
+        elif _REFEREE_WORD.search(line.text):
+            out.add(n)
+    return out
+
+
+EMAIL_LABEL_RE = re.compile(r"\b(?:e-?mail|mail)\b\s*(?:address)?\s*[:：]?\s*$", re.I)
+
+
 def email(lines: list[Line]) -> tuple[str, str] | None:
-    for line in lines:
-        if m := EMAIL_RE.search(line.text):
-            return m.group(0).lower(), m.group(0)
-    return None
+    """In order: the first email near the top; a labelled one ("Email: ...")
+    further down (a contact block at the end); any other. Never a referee's."""
+    referees = referee_lines(lines)
+    labelled: tuple[str, str] | None = None
+    other: tuple[str, str] | None = None
+    for n, line in enumerate(lines):
+        if n in referees or not (m := EMAIL_RE.search(line.text)):
+            continue
+        found = m.group(0).lower(), m.group(0)
+        if n < 40:
+            return found
+        if EMAIL_LABEL_RE.search(line.text[: m.start()]):
+            labelled = labelled or found
+        else:
+            other = other or found
+    return labelled or other
 
 
 def linkedin(lines: list[Line]) -> tuple[str, str] | None:
-    for line in lines:
+    referees = referee_lines(lines)
+    for n, line in enumerate(lines):
+        if n in referees:
+            continue
         if m := LINKEDIN_RE.search(line.text):
             quote = m.group(0).rstrip(".")
             url = quote if quote.lower().startswith("http") else "https://" + quote
@@ -58,6 +168,13 @@ def _phone_ok(candidate: str) -> bool:
     return not (len(digits) == 8 and not candidate.strip().startswith("+") and digits[0] not in "89")
 
 
+# An identity card or passport number (Malaysian IC numbers look like phones).
+ID_LABEL_RE = re.compile(
+    r"\b(?:nric|mykad|i\.?/?c\.?(?:\s*no)?|passport|identity\s*card|kad\s*pengenalan)\b", re.I
+)
+# The number after such a label, blanked so a phone on the same line is still read.
+ID_NUMBER_RE = re.compile(ID_LABEL_RE.pattern + r"[^\d+|]{0,12}[A-Z]{0,2}\d[\d \t-]*\d", re.I)
+
 _LABEL_ONLY = re.compile(rf"^{PHONE_LABEL_RE.pattern}\s*[:：]?\s*$", re.IGNORECASE)
 
 
@@ -65,13 +182,17 @@ def phone(lines: list[Line]) -> tuple[str, str] | None:
     """In order: a labelled number near the top ("Mobile: ...", or "Mobile" on
     the line above, as sidebars put it); any number near the top; a labelled
     number further down (a sidebar read after the main column); the first
-    international (+) number. Near-top numbers come first so a referee's
-    "Phone: ..." at the end never wins over the candidate's own."""
+    international (+) number. Never a referee's (under References, or on a
+    line naming one) nor an identity card's number."""
     near: tuple[str, str] | None = None
     labelled_later: tuple[str, str] | None = None
     plus: tuple[str, str] | None = None
+    referees = referee_lines(lines)
     for n, line in enumerate(lines):
-        text = mask(mask(mask(line.text, EMAIL_RE), LINKEDIN_RE), URL_RE)
+        if n in referees:  # a referee's number
+            continue
+        # Never an identity card's or passport's number (the line's phone still is).
+        text = mask(mask(mask(mask(line.text, ID_NUMBER_RE), EMAIL_RE), LINKEDIN_RE), URL_RE)
         label_above = n > 0 and bool(_LABEL_ONLY.match(lines[n - 1].text))
         for m in PHONE_RE.finditer(text):
             quote = line.text[m.start() : m.end()].strip(" .-(")

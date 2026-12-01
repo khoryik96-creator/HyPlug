@@ -179,13 +179,91 @@ def test_nothing_to_read_gives_an_empty_profile() -> None:
     p = parse_cv("")
     assert p.fullName is None
     assert p.experience == []
-    assert p.parser == "rules@3"  # raised with the rules: the app reads older CVs again
+    assert p.parser == "rules@4"  # raised with the rules: the app reads older CVs again
 
 
 def test_a_referees_labelled_phone_does_not_beat_the_candidates_own() -> None:
     text = "Siti Aisyah | 012-345 6789 | siti@example.com\nEXPERIENCE\nAccountant\n" + "Duties.\n" * 50
     text += "REFERENCES\nMr Tan, Phone: 019-888 7777\n"
     assert v(parse_cv(text).phone) == "012-345 6789"
+
+
+# A CV laid out as a CV builder's: the work history first, then the referees
+# (name, title, email, phone), and the candidate's own contact details last.
+REFEREES_FIRST = "\n".join(
+    [
+        "AVERY TAN",
+        "PROFESSIONAL SUMMARY",
+        "An agile coach with 7 years of experience.",
+        "WORK HISTORY",
+        "Agile Coach, 03/2025 to Current",
+        *["Coached teams across the region."] * 45,
+        "REFERENCES",
+        "• Lim Wei, Head of Change, lim.wei@example.org, +60 12-888 7777,",
+        "  Contoh Group, previous colleague",
+        "• Ravi Kumar, Program Manager, ravi.k@example.net, Mentor",
+        "PERSONAL PARTICULARS & PREFERENCES",
+        "• Nationality: Malaysia",
+        "• IC No.: 820205-14-5678",
+        "CONTACT",
+        "Address: Subang Jaya",
+        "Phone: +60 17-222 3333",
+        "Email: avery.tan@example.com",
+    ]
+)
+
+
+def test_a_referees_email_and_phone_are_never_the_candidates() -> None:
+    p = parse_cv(REFEREES_FIRST)
+    assert v(p.email) == "avery.tan@example.com"
+    assert v(p.phone) == "+60 17-222 3333"
+
+
+def test_referees_written_with_labels_under_their_heading_are_skipped_too() -> None:
+    text = "Avery Tan\nEXPERIENCE\nAccountant\n" + "Duties.\n" * 45
+    text += "REFEREES\nMR TAN AH KOW\nManager, Contoh Sdn Bhd\nEmail: tan@example.org\nPhone: 019-888 7777\n"
+    p = parse_cv(text)
+    assert p.email is None, "a referee's only: better none than theirs"
+    assert p.phone is None
+    inline = "Avery Tan\navery@example.com\nReferee: Mr Lim, lim@example.org, 012-777 8888\n"
+    assert v(parse_cv(inline).email) == "avery@example.com"
+
+
+def test_an_identity_card_number_is_not_a_phone() -> None:
+    p = parse_cv("Avery Tan\nNRIC: 820205-14-5678\nMobile: 012-345 6789\n")
+    assert v(p.phone) == "012-345 6789"
+    assert parse_cv("Avery Tan\nIC No.: 820205-14-5678\n").phone is None
+
+
+def test_a_phone_beside_an_identity_card_number_is_still_read() -> None:
+    p = parse_cv("Avery Tan\nIC No: 900101-14-5555 | H/P: 012-345 6789\n")
+    assert v(p.phone) == "012-345 6789"
+    p = parse_cv("Avery Tan\nPassport: A1234567    Mobile: +60 12-345 6789\n")
+    assert v(p.phone) == "+60 12-345 6789"
+
+
+def test_a_references_section_ends_where_the_candidates_details_begin() -> None:
+    work = "Avery Tan\nEXPERIENCE\nAccountant\n" + "Duties.\n" * 45
+    p = parse_cv(
+        work + "References\nAvailable upon request.\nPhone: +60 12-345 6789\nEmail: avery.tan@example.com\n"
+    )
+    assert v(p.email) == "avery.tan@example.com"
+    assert v(p.phone) == "+60 12-345 6789"
+    p = parse_cv(work + "References\nMr Lim, lim@example.org\nContact Me\nMobile: 017-222 3333\n")
+    assert v(p.phone) == "017-222 3333"
+    assert p.email is None, "the referee's, the only email"
+
+
+def test_a_line_that_only_mentions_refereeing_keeps_its_contacts() -> None:
+    p = parse_cv("Avery Tan | Certified Football Referee | avery@example.com | 012-345 6789\n")
+    assert v(p.email) == "avery@example.com"
+    assert v(p.phone) == "012-345 6789"
+
+
+def test_a_labelled_email_wins_over_one_in_the_work_history() -> None:
+    text = "Avery Tan\nEXPERIENCE\nAccountant\n" + "Duties.\n" * 45
+    text += "Handled the support@contoh.example mailbox.\nCONTACT\nE-mail: avery@example.com\n"
+    assert v(parse_cv(text).email) == "avery@example.com"
 
 
 def test_name_particles_are_not_email_support() -> None:

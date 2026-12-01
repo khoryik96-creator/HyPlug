@@ -15,6 +15,8 @@ FULL_SYSTEM = """You read CVs for a recruitment agency in Malaysia. Return ONLY 
 For each field give {"value": ..., "quote": ...} where quote is copied exactly from the CV text,
 or null when the CV does not say. Never guess.
 Fields: fullName, email, phone, location, currentTitle, currentCompany.
+email and phone are the candidate's own: never a referee's (under References or Referees, or
+next to a referee's name), and phone is never an identity card (IC, NRIC) or passport number.
 Extract title/company only when their association is explicit.
 Quoting a company does not prove current employment.
 Do not classify industries or choose the latest employer; the Go service does that from dated history.
