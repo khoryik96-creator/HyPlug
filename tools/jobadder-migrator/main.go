@@ -1,4 +1,4 @@
-// HyPlug Migration: standalone, read-only JobAdder discovery. No HyPlug
+// HyPlug Migration: standalone, read-only JobAdder discovery and extraction. No HyPlug
 // database, API, Python worker or Docker dependency is required.
 package main
 
@@ -35,6 +35,7 @@ func run() error {
 	dir := flag.String("workspace", filepath.Join(defaultDir, "HiringPlugMigration"), "persistent, private workspace folder")
 	port := flag.Int("port", 8769, "local browser port; must match the JobAdder app callback")
 	demo := flag.Bool("demo", false, "use synthetic data; never connect to JobAdder")
+	pilotMode := flag.Bool("pilot", false, "open candidate pilot mode")
 	noBrowser := flag.Bool("no-browser", false, "open the private launch shortcut manually")
 	flag.Parse()
 	if *port < 1024 || *port > 65535 {
@@ -53,13 +54,13 @@ func run() error {
 		return fmt.Errorf("workspace could not be opened; choose a writable private folder")
 	}
 	defer store.Close()
-	a := &App{store: store, origin: "http://localhost:" + strconv.Itoa(*port), session: randomID(), clientHTTP: secureHTTP(), pace: 500 * time.Millisecond, demo: *demo}
+	a := &App{store: store, origin: "http://localhost:" + strconv.Itoa(*port), session: randomID(), clientHTTP: secureHTTP(), pace: 500 * time.Millisecond, demo: *demo, pilotMode: *pilotMode}
 	if *demo {
 		if err = store.Unlock("demo workspace synthetic only"); err != nil {
 			return err
 		}
 		a.unlocked = true
-		a.connection = Connection{API: "https://api.jobadder.com/v2", AccessToken: "synthetic", Account: "Sample agency — DEMO", Fingerprint: "synthetic-account"}
+		a.connection = Connection{API: "https://api.jobadder.com/v2", AccessToken: "synthetic", Account: "Sample agency — DEMO", AccountID: "1", Instance: "demo", Fingerprint: sourceHash("synthetic-account")}
 		a.clientHTTP = &http.Client{Transport: demoTransport{}}
 		a.pace = 25 * time.Millisecond
 	}
@@ -136,6 +137,9 @@ type demoTransport struct{}
 func (demoTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	if r.Method != http.MethodGet {
 		return nil, fmt.Errorf("demo refuses writes")
+	}
+	if r.URL.Query().Get("Limit") != "0" && r.URL.Query().Get("limit") != "0" {
+		return demoExtraction(r)
 	}
 	code := 200
 	var data any = map[string]any{"items": []any{}, "totalCount": 12}
