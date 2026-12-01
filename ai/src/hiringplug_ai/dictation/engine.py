@@ -45,7 +45,7 @@ from .audio import SAMPLE_RATE, decode
 from .check import NOT_ON_THIS_PROCESSOR, Choice
 from .cpp import CODE as CPP_CODE
 from .cpp import COMPUTE as CPP_COMPUTE
-from .cpp import Cpp, CppError, reading_threads
+from .cpp import Cpp, CppError, cpus, reading_threads
 
 log = logging.getLogger(__name__)
 
@@ -114,7 +114,7 @@ class Engine:
         self._prepared = prepare is None
         self.usable = True  # False: no setting reads right on this processor
         self.idle_seconds = idle_seconds
-        self.threads = threads or os.cpu_count() or 2
+        self.threads = threads or cpus()
         self.readers = readers
         self._clock = clock
         self._load: Callable[[Path, int, str], Any] = (

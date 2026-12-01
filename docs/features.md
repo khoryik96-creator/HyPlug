@@ -996,8 +996,11 @@ for each of their jobs, with **Score fit** / **Score again**.
   can be put on the **Chrome Web Store**, unlisted, as *HyPlug Companion for
   LinkedIn*: each HyPlug build packages it and serves its privacy page, and
   Chrome then updates it, docs/playbooks/chrome-web-store.md; from 1.84.0 the
-  companion page offers **Add to Chrome** first, and a companion update merged
-  into main goes to the store for review by itself): **Check employment on
+  companion page offers **Add to Chrome** first once the store has published
+  it (until then, from 1.84.1, the download stays first and the page says
+  Google is reviewing it), and a companion update merged into main goes to
+  the store for review by itself, from main only and only a higher version,
+  with Google's answer shown when it refuses): **Check employment on
   LinkedIn** on a company's contacts (or **Check on LinkedIn now** on one
   contact). The companion, a browser extension connected to this HyPlug
   only, reads each contact's LinkedIn profile in the recruiter's own browser
@@ -2064,10 +2067,12 @@ sourcers, hiring managers): speak instead of typing.
   /app/.venv/bin/python -m hiringplug_ai.dictation.cpp` reads the clip with
   each of its codes and says how fast.
   **Faster on a shared server (1.84.1)**: whisper.cpp hears a piece at its own
-  length (from 10 seconds, 2 to spare) instead of padding it to Whisper's
-  30-second window (28 seconds and longer: the whole window), its maths library
+  length (from 10 seconds, 2 to spare, in whisper.cpp's blocks of 256 steps,
+  5.12 seconds each, so its attention reads no empty steps: the same words as
+  the full window) instead of padding it to Whisper's 30-second window (from
+  about 24 seconds: the whole window), its maths library
   (OpenBLAS) lets go of the CPUs as soon as each sum is done, and it leaves one
-  CPU to the rest of the server (its threads wait for each other at every
+  CPU it may use to the rest of the server (its threads wait for each other at every
   step, so one held up by another program held up all of them). Measured on 4
   CPUs: the 11-second clip in 6.6 s instead of 12.5 s (1.8 times slower with
   every CPU while another program was busy, unchanged with one left free); on

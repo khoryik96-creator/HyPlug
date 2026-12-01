@@ -53,18 +53,30 @@ MIN_TIMEOUT_SECONDS = 120.0
 TIMEOUT_PER_SECOND = 10.0
 # Whisper hears 30 seconds at a time (1500 steps of its audio context). A piece
 # is read at its own length, from 10 s, with 2 s to spare (the speech finder's
-# margins), instead of padded to 30 s: about twice as fast for a 10 s piece.
+# margins), instead of padded to 30 s: about 1.7 times as fast for a 10 s
+# piece. The context is rounded up to whisper.cpp's blocks of 256: its
+# attention reads whole blocks, and steps beyond the context in the last one
+# are empty (unmasked), which would thin out what the model hears; within the
+# context the rest is silence, as in a 30 s window.
 WINDOW_SECONDS = 30.0
 CONTEXT_PER_SECOND = 50
+FULL_CONTEXT = 1500
+CONTEXT_BLOCK = 256
 SHORTEST_SECONDS = 10.0
 SPARE_SECONDS = 2.0
 
 
 def audio_context(seconds: float) -> int | None:
     """whisper-cli's --audio-ctx for a recording this long; None: the whole window."""
-    if seconds + SPARE_SECONDS >= WINDOW_SECONDS:
-        return None
-    return math.ceil((max(seconds, SHORTEST_SECONDS) + SPARE_SECONDS) * CONTEXT_PER_SECOND)
+    steps = math.ceil((max(seconds, SHORTEST_SECONDS) + SPARE_SECONDS) * CONTEXT_PER_SECOND)
+    blocks = math.ceil(steps / CONTEXT_BLOCK) * CONTEXT_BLOCK
+    return None if blocks >= FULL_CONTEXT else blocks
+
+
+def cpus() -> int:
+    """The CPUs this process may use (its container's, not the whole host's)."""
+    count: Callable[[], int | None] = getattr(os, "process_cpu_count", os.cpu_count)  # Python 3.13: affinity
+    return count() or 2
 
 
 def reading_threads(cpus: int) -> int:
@@ -222,9 +234,8 @@ def main() -> int:
     from .audio import decode  # noqa: PLC0415
 
     clip = decode(check.CLIP)
-    cpus = os.cpu_count() or 2
-    threads = reading_threads(cpus)
-    print(f"whisper.cpp in {found.home}, model {found.model.name}, {threads} of {cpus} CPUs")
+    threads = reading_threads(cpus())
+    print(f"whisper.cpp in {found.home}, model {found.model.name}, {threads} of {cpus()} CPUs")
     wrong = 0
     for code in CODES:
         started = time.monotonic()

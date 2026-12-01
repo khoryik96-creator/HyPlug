@@ -4,17 +4,30 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fakeCompanion } from "../test-utils";
 import { STORE_NAME } from "../../companionStore";
-import { Companion, COMPANION_LATEST, COMPANION_STORE_NAME, COMPANION_STORE_URL } from "./Companion";
+import { Companion, COMPANION_LATEST, COMPANION_STORE_LIVE, COMPANION_STORE_NAME, COMPANION_STORE_URL } from "./Companion";
 
 let stop: () => void = () => undefined;
 afterEach(() => { stop(); cleanup(); vi.useRealTimers(); });
 
 describe("LinkedIn companion page", () => {
-  it("offers the companion from the Chrome Web Store first, under the name Chrome lists it by", () => {
+  it("until Google publishes it, offers the download first and says the store is reviewing it", () => {
+    expect(COMPANION_STORE_LIVE).toBe(false); // its page is not found before approval (docs/playbooks/chrome-web-store.md)
     render(<Companion />);
+    expect(screen.queryByRole("link", { name: "Add to Chrome" })).toBeNull();
+    expect(screen.getByRole("link", { name: /Download the companion/ }).className).toContain("primary");
+    expect(screen.getByText(/Google is reviewing it/)).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Install" })).toBeTruthy();
+  });
+
+  it("once published, offers the companion from the Chrome Web Store first, under the name Chrome lists it by", () => {
+    render(<Companion storeLive />);
     const add = screen.getByRole("link", { name: "Add to Chrome" });
     expect(add.getAttribute("href")).toBe(COMPANION_STORE_URL);
+    expect(add.className).toContain("primary");
     expect(COMPANION_STORE_URL).toMatch(/^https:\/\/chromewebstore\.google\.com\/detail\/[a-p]{32}$/);
+    // The same item the workflow publishes to (the playbook's CWS_ITEM_ID).
+    const playbook = readFileSync("../docs/playbooks/chrome-web-store.md", "utf8"); // tests run in web/
+    expect(playbook).toContain(`\`${COMPANION_STORE_URL.split("/").pop() ?? ""}\``);
     expect(add.getAttribute("target")).toBe("_blank");
     expect(COMPANION_STORE_NAME).toBe(STORE_NAME); // the store package's name (web/companionStore.ts)
     expect(screen.getAllByText(/pin/)[0]?.closest("li")?.textContent).toContain(`pin ${STORE_NAME}`);
@@ -70,6 +83,23 @@ describe("LinkedIn companion page", () => {
     expect(await screen.findByText(/version 1.0.3 is old: download it again/)).toBeTruthy();
     expect(screen.getByText(/updates itself/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Update the companion/ })).toBeNull();
+  });
+
+  it("once published, opens the hand-loading steps the warning points at, for a companion too old to update itself", async () => {
+    stop = fakeCompanion(() => null, "1.0.3").stop;
+    const { container } = render(<Companion storeLive />);
+    expect(await screen.findByText(/step 6 of loading it by hand/)).toBeTruthy();
+    expect(container.querySelector<HTMLDetailsElement>("details.companion-by-hand")?.open).toBe(true);
+  });
+
+  it("offers one main action: a companion loaded by hand updates here, Add to Chrome beside it is secondary", async () => {
+    stop = fakeCompanion(() => null, "1.4.0").stop;
+    const { container } = render(<Companion latest="1.5.0" storeLive />);
+    expect(await screen.findByRole("button", { name: /Update the companion/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Add to Chrome" }).className).not.toContain("primary");
+    expect(container.querySelectorAll(".pill-btn.primary")).toHaveLength(1);
+    expect(screen.getByText(/After adding it, remove the one loaded by hand/)).toBeTruthy();
+    expect(container.querySelector<HTMLDetailsElement>("details.companion-by-hand")?.open).toBe(false);
   });
 
   it("opens the companion's own update page when a newer version is ready", async () => {
