@@ -39,8 +39,11 @@ queue. Every module's API is a contract in `contracts/modules/*.yaml`.
   1.35 (client shortlist link) and 1.36 (activity targets and revenue
   forecast) were being built alongside 1.37; see WORKING-ON.md and the
   roadmap for whether they are merged.
-- The JobAdder migration tool (`tools/jobadder-migrator`) is separate and
-  discovery-only so far: see [jobadder-migration.md](jobadder-migration.md).
+- The JobAdder migration tool (`tools/jobadder-migrator`) is separate. It
+  extracts records, native files and provider exports into an encrypted local
+  workspace (with a 20-candidate pilot), but nothing imports them into HyPlug
+  yet: see [jobadder-migration.md](jobadder-migration.md) and
+  [jobadder-extraction-scope.md](jobadder-extraction-scope.md).
 - Deeper notes per area: [calendar.md](calendar.md) (Outlook calendar,
   private holds), [mailbox-connections.md](mailbox-connections.md) (Microsoft,
   Google, SMTP), [industries.md](industries.md), [claims-storage.md](claims-storage.md),

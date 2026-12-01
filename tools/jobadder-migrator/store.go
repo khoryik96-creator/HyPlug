@@ -18,10 +18,12 @@ import (
 )
 
 type Store struct {
-	retryMu sync.Mutex
-	lock    *flock.Flock
-	db      *sql.DB
-	key     []byte
+	retryMu  sync.Mutex
+	lock     *flock.Flock
+	db       *sql.DB
+	exportDB *sql.DB
+	key      []byte
+	dir      string
 }
 type Result struct {
 	Key             string `json:"key"`
@@ -76,14 +78,36 @@ func OpenStore(dir string) (*Store, error) {
 	if err == nil {
 		err = initObservations(db)
 	}
+	if err == nil {
+		err = initExtraction(db)
+	}
+	if err == nil {
+		err = initExportSnapshot(db)
+	}
 	if err != nil {
 		_ = db.Close()
 		return nil, err
 	}
+	exportDB, err := sql.Open("sqlite", file)
+	if err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	exportDB.SetMaxOpenConns(1)
+	if _, err = exportDB.Exec(`PRAGMA query_only=ON; PRAGMA busy_timeout=5000;`); err != nil {
+		_ = exportDB.Close()
+		_ = db.Close()
+		return nil, err
+	}
 	success = true
-	return &Store{db: db, lock: lock}, nil
+	return &Store{db: db, exportDB: exportDB, lock: lock, dir: dir}, nil
 }
-func (s *Store) Close() error { err := s.db.Close(); _ = s.lock.Unlock(); return err }
+func (s *Store) Close() error {
+	exportErr := s.exportDB.Close()
+	err := s.db.Close()
+	_ = s.lock.Unlock()
+	return errors.Join(exportErr, err)
+}
 func (s *Store) Unlock(pass string) error {
 	var salt []byte
 	err := s.db.QueryRow(`SELECT value FROM metadata WHERE key='salt'`).Scan(&salt)

@@ -24,7 +24,7 @@ Read in this order. Each page is short and links to the next.
 
 - [Industries and subindustries](industries.md): catalogue settings, employer recognition and legacy data.
 - [Apollo work email](apollo-hr.md) covers Find HR, broker setup and troubleshooting.
-- [JobAdder migration](jobadder-migration.md): external discovery tool, source preservation and remaining import architecture.
+- [JobAdder migration](jobadder-migration.md): external source extractor, 30-area coverage, provider intake and remaining import architecture.
 
 ## How-to guides
 
