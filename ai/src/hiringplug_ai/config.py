@@ -53,6 +53,9 @@ class Config:
     dictation_model: str = dictation_folder.DEFAULT
     dictation_model_dir: Path = field(default_factory=dictation_folder.default_folder)
     dictation_idle_minutes: float = 10.0
+    # whisper.cpp (HP_AI_DICTATION_CPP; empty: ai/.whisper.cpp in a checkout,
+    # when built there): the speech check tries it too. None: not built.
+    dictation_cpp: Path | None = None
     # How many recordings are read at the same time (HP_AI_DICTATION_READERS):
     # more people speak at once without waiting on each other. They share the
     # model; each reading at once adds its working memory. In full arithmetic
@@ -157,6 +160,7 @@ def load_config(env: Mapping[str, str]) -> Config:
             {**env, "HP_AI_DICTATION_MODEL": dictation_model}
         ),
         dictation_idle_minutes=idle,
+        dictation_cpp=dictation_folder.cpp_home(dict(env)),
         dictation_readers=int(number("HP_AI_DICTATION_READERS", 2)),
         ai_paid=paid != "off",
         monthly_tokens=int(monthly),

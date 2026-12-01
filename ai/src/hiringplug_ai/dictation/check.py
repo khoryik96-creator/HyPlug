@@ -23,6 +23,11 @@ reading for minutes. A setting whose process did not finish (too slow, or
 crashed) is tried once more with longer; when one still has not and none read
 right, nothing is decided: the model reads as it always has.
 
+whisper.cpp (cpp.py), when it is built, is two settings more: its processor
+code of every kind (the best this processor has), then none wider than AVX2.
+On an Intel processor they come after Intel MKL (fast and right there); on
+any other, first (no MKL there: GGML and OpenBLAS run at full speed).
+
     python -m hiringplug_ai.dictation.check <model folder>
         reads the clip with this process's environment and prints the result
 """
@@ -40,6 +45,11 @@ import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from .audio import decode
+from .cpp import CODE as CPP_CODE
+from .cpp import COMPUTE as CPP_COMPUTE
+from .cpp import Cpp
 
 log = logging.getLogger(__name__)
 
@@ -89,11 +99,26 @@ NARROW = (
         "ONEDNN_MAX_CPU_ISA": "SSE41",
     },
 )
+# whisper.cpp (when built): every kind of its processor code, then none wider than AVX2.
+CPP_ALL = ("whisper.cpp", {CPP_CODE: "all"})
+CPP_AVX2 = ("whisper.cpp no wider than AVX2", {CPP_CODE: "avx2"})
 # An Intel processor: MKL first, what it gets by itself and has always read
-# right with. Any other: oneDNN capped at AVX2 first (MKL read right on the
-# AMD server in full precision only, at a quarter of the speed of speech).
-SETTINGS: tuple[tuple[str, dict[str, str]], ...] = (MKL, OWN, ONEDNN_AVX2, ONEDNN_AVX512, MKL_AVX2, NARROW)
+# right with. Any other: whisper.cpp first, then oneDNN capped at AVX2 (MKL
+# read right on the AMD server in full precision only, at a quarter of the
+# speed of speech).
+SETTINGS: tuple[tuple[str, dict[str, str]], ...] = (
+    MKL,
+    OWN,
+    CPP_ALL,
+    CPP_AVX2,
+    ONEDNN_AVX2,
+    ONEDNN_AVX512,
+    MKL_AVX2,
+    NARROW,
+)
 OTHER_SETTINGS: tuple[tuple[str, dict[str, str]], ...] = (
+    CPP_ALL,
+    CPP_AVX2,
     ONEDNN_AVX2,
     ONEDNN_AVX512,
     MKL,
@@ -149,12 +174,15 @@ def choose(
     settings: tuple[tuple[str, dict[str, str]], ...] | None = None,
     stop: threading.Event | None = None,
     retry: Callable[[Path, Mapping[str, str]], Probe] | None = None,
+    *,
+    cpp: Cpp | None = None,
 ) -> Choice:
     """The first setting reading the clip right, faster than spoken; else the
-    fastest reading it right. stop: the worker is stopping (nothing decided)."""
-    retry = retry or probe or functools.partial(_probe, timeout=PROBE_RETRY_SECONDS)
-    probe = probe or _probe
-    tried = list(settings or settings_for(vendor()))
+    fastest reading it right. stop: the worker is stopping (nothing decided).
+    cpp: whisper.cpp, when it is built (else its settings are passed over)."""
+    retry = retry or probe or functools.partial(_probe, timeout=PROBE_RETRY_SECONDS, cpp=cpp)
+    probe = probe or functools.partial(_probe, cpp=cpp)
+    tried = [s for s in (settings or settings_for(vendor())) if cpp is not None or CPP_CODE not in s[1]]
     chosen, unfinished = _first_right(folder, tried, probe, stop)
     if chosen is None and unfinished and not (stop and stop.is_set()):
         log.warning(
@@ -178,10 +206,15 @@ def _first_right(
     stop: threading.Event | None,
 ) -> tuple[Choice | None, list[tuple[str, dict[str, str]]]]:
     """The setting kept of these (the first right and fast enough, else the
-    fastest right), and those whose process did not finish."""
+    fastest right), and those whose process did not finish. whisper.cpp's
+    other processor code is read too when one is fast enough (the narrower
+    can be the faster), and the faster kept."""
     slow: tuple[Choice, float] | None = None
+    fast: tuple[Choice, float] | None = None
     unfinished: list[tuple[str, dict[str, str]]] = []
     for name, env in settings:
+        if fast is not None and CPP_CODE not in env:
+            break
         if stop is not None and stop.is_set():
             unfinished.append((name, env))
             continue
@@ -202,14 +235,28 @@ def _first_right(
         if got.compute is None:
             continue
         chosen = Choice(name, dict(env), got.compute)
-        if got.speed is not None and got.speed <= FAST_ENOUGH:
-            return chosen, unfinished
-        if slow is None or (got.speed or float("inf")) < slow[1]:
-            slow = (chosen, got.speed or float("inf"))
-    return (slow[0] if slow is not None else None), unfinished
+        speed = got.speed if got.speed is not None else float("inf")
+        if speed <= FAST_ENOUGH:
+            if fast is None or speed < fast[1]:
+                fast = (chosen, speed)
+            if CPP_CODE not in env:
+                break  # the first fast enough is kept
+        elif slow is None or speed < slow[1]:
+            slow = (chosen, speed)
+    kept = fast or slow
+    return (kept[0] if kept is not None else None), unfinished
 
 
-def _probe(folder: Path, env: Mapping[str, str], timeout: float = PROBE_TIMEOUT_SECONDS) -> Probe:
+def _probe(
+    folder: Path, env: Mapping[str, str], timeout: float = PROBE_TIMEOUT_SECONDS, cpp: Cpp | None = None
+) -> Probe:
+    """Reads the clip with a setting: whisper.cpp's, or CTranslate2's in a fresh process."""
+    if CPP_CODE in env:
+        return _probe_cpp(cpp, env[CPP_CODE], timeout) if cpp is not None else Probe(None, ran=False)
+    return _probe_ct2(folder, env, timeout)
+
+
+def _probe_ct2(folder: Path, env: Mapping[str, str], timeout: float) -> Probe:
     """Reads the clip in a fresh process with env (CTranslate2 reads it as it starts)."""
     try:
         done = subprocess.run(  # noqa: S603 # this Python, this module, a folder: no shell
@@ -244,6 +291,23 @@ def _probe(folder: Path, env: Mapping[str, str], timeout: float = PROBE_TIMEOUT_
     if compute not in COMPUTES:
         return Probe(None, ran=False)
     return Probe(str(compute), float(speed) if isinstance(speed, int | float) else None)
+
+
+def _probe_cpp(cpp: Cpp, code: str, timeout: float) -> Probe:
+    """Reads the clip with whisper.cpp's processor code in code (each reading a process of its own)."""
+    try:
+        audio = decode(CLIP)
+        took = 0.0
+        for _ in range(READINGS):
+            started = time.monotonic()
+            text = cpp.read(audio, "en", "", threads=os.cpu_count() or 2, code=code, timeout=timeout)
+            took = time.monotonic() - started
+            if not read_right(text):
+                return Probe(None)  # one wrong reading is enough
+    except Exception:  # stopped (its code is not for this processor), or too slow: nothing learnt
+        log.warning("the speech model check did not finish", exc_info=True)
+        return Probe(None, ran=False)
+    return Probe(CPP_COMPUTE, round(took / CLIP_SECONDS, 2))
 
 
 def read_right(text: str) -> bool:

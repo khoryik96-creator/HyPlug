@@ -4,9 +4,11 @@
 
 HP_AI_DICTATION_MODEL picks it (turbo, small or tiny). The files come from
 Hugging Face at a fixed revision and are kept only when their SHA-256 is the
-one below, so the model cannot change under the app. Every one is MIT
-licensed (OpenAI's Whisper, converted for faster-whisper). Run by
-`task setup` and when the AI worker's image is built.
+one below, so the model cannot change under the app: the model converted for
+faster-whisper, the same model for whisper.cpp (GGML), and the speech finder
+whisper.cpp skips silences with (Silero VAD). Every one is MIT licensed
+(OpenAI's Whisper, Silero's VAD). Run by `task setup` and when the AI
+worker's image is built.
 """
 
 from __future__ import annotations
@@ -54,6 +56,29 @@ MODELS: dict[str, tuple[str, str, dict[str, str]]] = {
     ),
 }
 
+# The same models for whisper.cpp (cpp.py), in GGML's format: turbo with 5-bit
+# weights (as accurate, a third of the size), and the speech finder.
+GGML_REPO = ("ggerganov/whisper.cpp", "5359861c739e955e79d9a303bcbc70fb988958b1")
+GGML: dict[str, tuple[str, str]] = {
+    "turbo": (
+        "ggml-large-v3-turbo-q5_0.bin",
+        "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+    ),
+    "small": ("ggml-small-q5_1.bin", "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb"),
+    "tiny": ("ggml-tiny.bin", "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21"),
+}
+VAD_REPO = ("ggml-org/whisper-vad", "9ffd54a1e1ee413ddf265af9913beaf518d1639b")
+VAD = ("ggml-silero-v5.1.2.bin", "29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf")
+
+
+def sources(name: str) -> list[tuple[str, str, str, str]]:
+    """Every file of the model (repository, revision, file, SHA-256)."""
+    repo, revision, files = MODELS[name]
+    got = [(repo, revision, file, want) for file, want in files.items()]
+    got.append((*GGML_REPO, *GGML[name]))
+    got.append((*VAD_REPO, *VAD))
+    return got
+
 
 def sha256(path: Path) -> str:
     digest = hashlib.sha256()
@@ -70,10 +95,9 @@ def installed(folder: Path, name: str) -> bool:
 
 def fetch(folder: Path, name: str) -> list[str]:
     """Downloads what is missing or wrong; returns the files fetched."""
-    repo, revision, files = MODELS[name]
     folder.mkdir(parents=True, exist_ok=True)
     fetched = []
-    for file, want in files.items():
+    for repo, revision, file, want in sources(name):
         target = folder / file
         if target.is_file() and sha256(target) == want:
             continue

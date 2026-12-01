@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from hiringplug_ai.config import ConfigError, load_config
@@ -49,3 +51,12 @@ def test_the_allowance_is_counted_as_the_api_counts_it() -> None:
     assert (config.monthly_tokens, config.time_zone) == (5000, "Europe/London")
     with pytest.raises(ConfigError, match="HP_TIME_ZONE"):
         load_config({**base, "HP_TIME_ZONE": "Mars/Base"})
+
+
+def test_whisper_cpp_is_where_it_is_built(tmp_path: Path) -> None:
+    base = {"HP_AI_DATABASE_URL": "postgresql://ai@localhost/hp"}
+    assert load_config({**base, "HP_AI_DICTATION_CPP": str(tmp_path)}).dictation_cpp == tmp_path
+    checkout = Path(__file__).resolve().parents[1] / ".whisper.cpp"
+    assert load_config(base).dictation_cpp == (checkout if checkout.is_dir() else None), (
+        "a checkout's, where `task setup` builds it; none when it is not built"
+    )

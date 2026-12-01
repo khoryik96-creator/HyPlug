@@ -121,6 +121,13 @@ Notes:
   (`docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml logs ai-worker | grep "recording read"`):
   a `speed` over 1 means it reads slower than people speak, so calls fall
   behind; choose `small`, or a server with more CPUs.
+  The image also carries whisper.cpp (built when the image is, a few minutes
+  more): the same model read at full speed on AMD processors. As it starts,
+  the AI worker checks which way reads right and fastest on this server's
+  processor (*speech model checked* in its log, with each one's `speed`, and
+  *speech model settings chosen*). To try whisper.cpp yourself:
+  `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml exec ai-worker /app/.venv/bin/python -m hiringplug_ai.dictation.cpp`
+  (each line: *read it right*, and the seconds per second of speech).
 - Every other setting is in `.env.example` with what it does.
 
 ## 5. Start it

@@ -23,6 +23,18 @@ def model_name(env: dict[str, str] | None = None) -> str:
     return name
 
 
+def cpp_home(env: dict[str, str] | None = None) -> Path | None:
+    """HP_AI_DICTATION_CPP: where whisper.cpp is built (deploy/whisper-cpp.sh;
+    the AI worker's image sets it), else ai/.whisper.cpp in a checkout (where
+    `task setup` builds it) when it is there; None: not built."""
+    env = dict(os.environ) if env is None else env
+    chosen = env.get("HP_AI_DICTATION_CPP", "").strip()
+    if chosen:
+        return Path(chosen)
+    checkout = Path(__file__).resolve().parents[3] / ".whisper.cpp"
+    return checkout if checkout.is_dir() else None
+
+
 def default_folder(env: dict[str, str] | None = None) -> Path:
     """HP_AI_DICTATION_MODEL_DIR, else ai/.models/whisper-<model> in a
     checkout (where `task setup` puts it)."""

@@ -16,7 +16,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from hiringplug_ai.dictation import check, fetch, folder
+from hiringplug_ai.dictation import check, cpp, fetch, folder
 from hiringplug_ai.dictation.check import Choice, Probe
 from hiringplug_ai.dictation.engine import SAMPLE_RATE, Engine
 
@@ -50,23 +50,29 @@ def test_one_reading_right_but_slower_than_spoken_is_kept_only_when_none_is_fast
     only_slow = Probes(Probe(None), Probe(None), Probe("float32", 3.69), Probe("int8", 2.5), Probe(None))
     got = check.choose(Path("/m"), only_slow, check.OTHER_SETTINGS)
     assert (got.name, got.compute) == ("AVX2 with Intel MKL", "int8"), "the fastest that reads right"
-    assert len(only_slow.asked) == len(check.OTHER_SETTINGS)
+    ct2 = [s for s in check.OTHER_SETTINGS if cpp.CODE not in s[1]]
+    assert len(only_slow.asked) == len(ct2), "every setting but whisper.cpp's (not built here)"
 
 
 def test_an_intel_processor_tries_intel_mkl_first_and_any_other_onednn_capped_at_avx2(tmp_path: Path) -> None:
     # Without MKL, 8-bit maths is oneDNN's, with every instruction the
     # processor has (AVX-512 with VNNI went wrong on an AMD server): only
     # ONEDNN_MAX_CPU_ISA caps it, CT2_FORCE_CPU_ISA does not reach it.
+    # whisper.cpp (its own maths, no MKL) comes first on any other maker's
+    # processor, after MKL on Intel's.
     assert check.settings_for("GenuineIntel")[0] == ("Intel MKL", {"CT2_USE_MKL": "1"})
+    assert check.settings_for("GenuineIntel")[2:4] == (check.CPP_ALL, check.CPP_AVX2)
     for maker in ("AuthenticAMD", "HygonGenuine", ""):
-        _name, env = check.settings_for(maker)[0]
-        assert env == {"CT2_USE_MKL": "0", "CT2_FORCE_CPU_ISA": "AVX2", "ONEDNN_MAX_CPU_ISA": "AVX2"}, maker
+        first, second, third = check.settings_for(maker)[:3]
+        assert (first[1], second[1]) == ({cpp.CODE: "all"}, {cpp.CODE: "avx2"}), maker
+        assert third == check.ONEDNN_AVX2, maker
     for settings in (check.SETTINGS, check.OTHER_SETTINGS):
         names = [name for name, _ in settings]
         assert sorted(names) == sorted({*names}), "each once"
         assert names[-1] == "no wide instructions", "the slowest last"
         assert all(
-            env.get("CT2_USE_MKL") == "1" or "ONEDNN_MAX_CPU_ISA" in env or not env for _, env in settings
+            env.get("CT2_USE_MKL") == "1" or "ONEDNN_MAX_CPU_ISA" in env or cpp.CODE in env or not env
+            for _, env in settings
         )
 
     info = tmp_path / "cpuinfo"

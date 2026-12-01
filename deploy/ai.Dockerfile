@@ -1,9 +1,23 @@
 # The Python AI worker, with Tesseract for OCR, LibreOffice for old Word files
-# and PDFs, and Node for CV Studio's Word renderer.
+# and PDFs, Node for CV Studio's Word renderer, and whisper.cpp for dictation.
+
+# whisper.cpp, built on the same base by deploy/whisper-cpp.sh (a pinned
+# release, for any x86-64 processor, with OpenBLAS): only what it built is
+# kept, not the compiler.
+FROM python:3.13-slim AS whisper-cpp
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git ca-certificates cmake g++ make libopenblas-dev \
+ && rm -rf /var/lib/apt/lists/*
+COPY deploy/whisper-cpp.sh /tmp/whisper-cpp.sh
+RUN bash /tmp/whisper-cpp.sh /opt/whisper.cpp
+
 FROM python:3.13-slim
 RUN apt-get update \
  && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng antiword libreoffice-writer-nogui nodejs npm \
+    libopenblas0-pthread libgomp1 \
  && rm -rf /var/lib/apt/lists/*
+COPY --from=whisper-cpp /opt/whisper.cpp /opt/whisper.cpp
+ENV HP_AI_DICTATION_CPP=/opt/whisper.cpp
 COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /usr/local/bin/uv
 WORKDIR /app
 COPY ai/pyproject.toml ai/uv.lock ai/README.md ./
@@ -17,7 +31,8 @@ RUN touch /tmp/fetch/hiringplug_ai/__init__.py /tmp/fetch/hiringplug_ai/meaning/
  && PYTHONPATH=/tmp/fetch /app/.venv/bin/python -m hiringplug_ai.meaning.fetch /app/meaning-model \
  && rm -rf /tmp/fetch
 # Dictation's speech model (HP_AI_DICTATION_MODEL: turbo, small or tiny),
-# pinned and checked the same way, part of the image.
+# pinned and checked the same way, part of the image: for faster-whisper and
+# for whisper.cpp, and the speech finder whisper.cpp skips silences with.
 ARG HP_AI_DICTATION_MODEL=turbo
 ENV HP_AI_DICTATION_MODEL=${HP_AI_DICTATION_MODEL} HP_AI_DICTATION_MODEL_DIR=/app/dictation-model
 COPY ai/src/hiringplug_ai/dictation/fetch.py ai/src/hiringplug_ai/dictation/folder.py /tmp/fetch/hiringplug_ai/dictation/
