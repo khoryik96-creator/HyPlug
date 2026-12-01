@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Import a candidate from a pasted LinkedIn link
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/relaxed-hopper-ex7y3v
+- Touches: the LinkedIn companion (extension/linkedin-companion: a new action that saves a profile's PDF with LinkedIn's own Save to PDF, in the recruiter's browser), the CV import box (web/src/components/CvImports.tsx, companion.ts), docs
+- Started: 1 Dec 2026    Last update: 1 Dec 2026
+- State: building (companion 1.8.0, HyPlug 1.80.0)
+- Next: the link field in the import box; the companion's profilePdf action and its tests; docs; screenshot; PR
+
 ### The mic on the owner's AMD server (whisper.cpp)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
