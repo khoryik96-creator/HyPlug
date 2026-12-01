@@ -39,10 +39,10 @@ How to write an entry (newest at the top, one per task):
 ### The owner's list of 1 Dec (formatted CVs, Outlook window, CV reading, email speed)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: formatted CVs (ai/cvstudio/engine/generate.js, cvformats rename, web/src/components/cvEditor, Documents, CvPane), then the Outlook draft window (web/src/components/outlook), the AI worker's fonts (deploy/ai.Dockerfile), CV reading's email and phone (ai/src/hiringplug_ai/parsing/contacts.py), Outlook message loading
+- Touches: formatted CVs (ai/cvstudio/engine/generate.js, cvformats rename, web/src/components/cvEditor), the Outlook windows and message view (web/src/components/outlook, web/src/pages/Outlook*), the AI worker's fonts (deploy/ai.Dockerfile, deploy/fonts), CV reading's email and phone (ai/src/hiringplug_ai/parsing/contacts.py), Outlook message loading
 - Started: 1 Dec 2026    Last update: 1 Dec 2026
-- State: in progress: 1.85.0 (About box without hidden text boxes, renaming formatted CVs, PDF download) being checked
-- Next, in the owner's order: the Outlook draft window (fit, bigger, CV previews); the PDF fonts (Arial/Calibri/Cambria look-alikes in the AI worker's image); a referee's email or phone never the candidate's; opening an email faster
+- State: merged 1.85.0 (About box, renaming formatted CVs, PDF download). In progress: 1.86.0 (Outlook draft window fits and is wider with CV previews; formatted CV PDFs in the template's fonts' look-alikes; 1.85.0's review fixes) being checked
+- Next, in the owner's order: attachments previewed beside the email (as Outlook does); a referee's email or phone never the candidate's; opening an email faster
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
