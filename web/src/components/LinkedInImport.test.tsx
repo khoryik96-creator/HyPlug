@@ -1,7 +1,7 @@
 // The import box's LinkedIn link: the companion saves LinkedIn's PDF of the
 // profile, and it joins the files to import as a LinkedIn PDF; someone
 // already in HyPlug with that profile is shown first.
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
@@ -13,6 +13,7 @@ import { pdfFile } from "./LinkedInImport";
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const link = "https://my.linkedin.com/in/ana-lim-example?originalSubdomain=my";
@@ -62,6 +63,33 @@ describe("importing a profile from its LinkedIn link", () => {
     fireEvent.click(screen.getByRole("button", { name: "Import anyway" }));
     expect(await screen.findByText(/is ready to import below/)).toBeTruthy();
     expect(call).toHaveBeenCalledTimes(1);
+  });
+
+  it("CVs dropped already keep their source: each goes in its own import, the PDF as LinkedIn", async () => {
+    serve();
+    companionIs("1.8.0");
+    vi.spyOn(companion, "companionCall").mockResolvedValue(saved);
+    const imports: string[] = [];
+    vi.spyOn(api, "POST").mockImplementation(((path: string, init?: { body?: { source?: string; files?: unknown[] } }) => {
+      if (path === "/v1/document-matches") return Promise.resolve(ok({ items: (init?.body?.files ?? []).map(() => ({ sameContent: null, sameName: [] })) }));
+      imports.push(init?.body?.source ?? "");
+      return Promise.resolve(ok({ id: `cvi_${init?.body?.source ?? ""}` }));
+    }) as never);
+    const sent: string[] = [];
+    vi.stubGlobal("fetch", vi.fn().mockImplementation((url: string, init: RequestInit) => {
+      sent.push(`${url.split("/")[3] ?? ""} ${(init.body as FormData).get("file") instanceof File ? ((init.body as FormData).get("file") as File).name : ""}`);
+      return Promise.resolve(new Response(JSON.stringify({ id: "cvf_1" }), { status: 201 }));
+    }));
+    const jobstreetCv = new File(["%PDF invented CV"], "Siti.pdf", { type: "application/pdf" });
+    renderWithClient(<CvImports initialSource="jobstreet" initialFiles={[jobstreetCv]} />);
+    paste(link);
+    getPdf();
+    await screen.findByText(/is ready to import below/);
+    expect(screen.getByRole("button", { name: "JobStreet" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Import 2 files" }));
+    await waitFor(() => { expect(sent).toHaveLength(2); });
+    expect(imports).toEqual(["jobstreet", "linkedin"]);
+    expect(sent).toEqual(["cvi_jobstreet Siti.pdf", "cvi_linkedin LinkedIn - Ana Lim.pdf"]);
   });
 
   it("says what went wrong, and lists nothing", async () => {

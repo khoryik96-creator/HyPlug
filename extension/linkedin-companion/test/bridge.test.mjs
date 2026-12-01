@@ -1,0 +1,64 @@
+// The bridge between the HyPlug page and the companion (bridge.js): the
+// companion's questions passed to the page, and its answers back; a page
+// that does not answer is no answer, after a while.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {test} from 'node:test';
+import vm from 'node:vm';
+
+const source = readFileSync(new URL('../bridge.js', import.meta.url), 'utf8');
+const origin = 'https://ats.agency.test';
+
+/** The bridge on a HyPlug page, with time that moves only when told. */
+function bridge() {
+  const listeners = [];
+  const posted = [];
+  const timers = [];
+  let now = 0;
+  const window = {
+    addEventListener: (_type, f) => { listeners.push(f); },
+    removeEventListener: (_type, f) => { listeners.splice(listeners.indexOf(f), 1); },
+    postMessage: message => { posted.push(message); },
+  };
+  let onMessage;
+  const chrome = {runtime: {id: 'companion', getManifest: () => ({version: '1.9.1'}), sendMessage: async () => ({}),
+    onMessage: {addListener: f => { onMessage = f; }}}};
+  const context = vm.createContext({window, chrome, location: {origin}, crypto: {randomUUID: () => `ask-${String(posted.length)}`},
+    setTimeout: (f, ms) => { timers.push({f, at: now + ms}); return timers.length; },
+    clearTimeout: id => { if (timers[id - 1]) timers[id - 1].f = null; }, globalThis: {}});
+  vm.runInContext(source, context);
+  const ask = a => {
+    let answer;
+    let answered = false;
+    onMessage({to: 'hyplug-page', ask: a}, {id: 'companion'}, reply => { answered = true; answer = reply; });
+    return {get answered() { return answered; }, get answer() { return answer; }, id: posted.at(-1).id};
+  };
+  const pageAnswers = (id, answer) => {
+    for (const f of [...listeners]) f({source: window, origin, data: {source: 'hiringplug-app', type: 'answer', id, answer}});
+  };
+  const wait = ms => {
+    now += ms;
+    for (const t of timers) if (t.f && t.at <= now) { const f = t.f; t.f = null; f(); }
+  };
+  return {ask, pageAnswers, wait};
+}
+
+test('a question the page does not answer in 5 seconds is no answer (an older HyPlug)', () => {
+  const b = bridge();
+  const q = b.ask({step: 'ask', kind: 'tab'});
+  b.wait(4900);
+  assert.equal(q.answered, false);
+  b.wait(200);
+  assert.equal(q.answered, true);
+  assert.equal(q.answer, null);
+});
+
+test('starting a recording waits for the recruiter to allow the microphone in HyPlug', () => {
+  const b = bridge();
+  const q = b.ask({step: 'record', kind: 'screen', streamId: 's', audio: true});
+  b.wait(30000); // the microphone prompt, answered after a while
+  assert.equal(q.answered, false);
+  b.pageAnswers(q.id, {started: true});
+  assert.equal(q.answered, true);
+  assert.deepEqual({...q.answer}, {started: true});
+});

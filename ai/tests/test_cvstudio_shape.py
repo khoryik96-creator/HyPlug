@@ -139,6 +139,28 @@ def test_a_school_date_is_never_guessed() -> None:
     assert kept["education"][0]["date_range"] == "2015 to 2019"
 
 
+def test_a_date_under_another_school_or_a_short_name_is_not_taken() -> None:
+    diploma = {"date_range": "", "institution": "Kolej Contoh", "degree": "Diploma in Business"}
+    # The date sits under the next school: it is that school's, not the diploma's.
+    source = (
+        "Diploma in Business\nKolej Contoh\n"
+        "Bachelor of Accounting (Hons)\nUniversiti Contoh\nCompleted: March 2019\n"
+    )
+    cv = cvstudio_shape.education_dates({"education": [diploma, school()]}, source)
+    assert [s["date_range"] for s in cv["education"]] == ["", "March 2019"]
+    # "BA" is in "Bank": a name this short is not looked for.
+    short = {"date_range": "", "institution": "", "degree": "BA"}
+    cv = cvstudio_shape.education_dates({"education": [short]}, "Bank Negara internship\nCompleted: 2017\n")
+    assert cv["education"][0]["date_range"] == ""
+
+
+def test_one_finishing_date_goes_to_one_school() -> None:
+    diploma = {"date_range": "", "institution": "Kolej Contoh", "degree": "Diploma in Business"}
+    source = "Kolej Contoh and Universiti Contoh\nGraduated 2019\n"
+    cv = cvstudio_shape.education_dates({"education": [diploma, school()]}, source)
+    assert sorted(s["date_range"] for s in cv["education"]) == ["", "2019"]
+
+
 def test_cv_studio_rules_then_hyplugs_touches() -> None:
     parsed = json.loads((EXAMPLES / "synthetic-provider-parse.json").read_text(encoding="utf-8"))
     source = (EXAMPLES / "synthetic-source.txt").read_text(encoding="utf-8")

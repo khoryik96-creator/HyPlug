@@ -310,7 +310,9 @@ main.outlook-page { padding-right: calc(1.25rem + var(--outlook-docked, 0px)); }
    icons on the left, the message list above the message being read. */
 .outlook-docked { padding: .6rem .75rem; }
 .outlook-docked > .row.spread { gap: .5rem; flex-wrap: nowrap; justify-content: flex-end; }
-.outlook-docked .outlook-workspace { display: grid; grid-template-columns: auto minmax(0, 1fr); padding: 0; }
+/* Docked: the mail across the panel, the rail of folders beside it once there are folders to show. */
+.outlook-docked .outlook-workspace { display: block; padding: 0; }
+.outlook-docked .outlook-workspace:has(> .outlook-rail) { display: grid; grid-template-columns: auto minmax(0, 1fr); }
 /* Not a scroll box: one would clip the names shown on hover. */
 .outlook-rail { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: .35rem .25rem; border-right: 1px solid var(--line); }
 .outlook-rail-folder { position: relative; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 8px;
@@ -327,11 +329,12 @@ main.outlook-page { padding-right: calc(1.25rem + var(--outlook-docked, 0px)); }
   padding: 3px 8px; border-radius: 6px; background: #1f2937; color: #fff; font-size: 12px; font-weight: 500; white-space: nowrap;
   pointer-events: none; opacity: 0; transition: opacity .12s; z-index: 30; }
 .outlook-rail-folder[data-tip]:hover::after, .outlook-rail-folder[data-tip]:focus-visible::after { opacity: 1; }
-.outlook-docked .outlook-content { min-width: 0; padding-left: .5rem; }
+.outlook-rail + .outlook-content { min-width: 0; padding-left: .5rem; }
 /* The panel's actions (write with HyPlug, scheduled, refresh) at the foot of the rail, named to the right. */
 .outlook-rail-tools { margin-top: .4rem; padding-top: .4rem; border-top: 1px solid var(--line); }
 .outlook-rail-tools .icon-actions { display: flex; flex-direction: column; gap: 2px; padding: 0; border: 0; background: none; box-shadow: none; }
-.outlook-rail-tools .icon-action[data-tip]::after { top: 50%; left: calc(100% + 6px); right: auto; transform: translateY(-50%); }
+/* Above the rule keeping a row's last name to the screen's edge (.icon-actions > :last-child), which would misplace the last one here. */
+.outlook-rail-tools .icon-actions > .icon-action[data-tip]::after { top: 50%; left: calc(100% + 6px); right: auto; transform: translateY(-50%); }
 .outlook-docked .outlook-columns { display: flex; flex-direction: column; }
 .outlook-docked .outlook-messages { max-height: 38vh; border-bottom: 1px solid var(--line); }
 .outlook-docked .outlook-reading { max-height: none; }

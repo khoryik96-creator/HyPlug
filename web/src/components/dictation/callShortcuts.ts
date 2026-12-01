@@ -30,7 +30,6 @@ interface Recorder {
 
 const recorders = new Set<Recorder>();
 let made = 0;
-let stopAnswering: (() => void) | null = null;
 
 const live = () => [...recorders].filter((r) => r.state() === "recording" || r.state() === "starting");
 /** The call screen a shortcut records into: in front, offering Record call, opened last. */
@@ -68,11 +67,15 @@ export async function answerShortcut(ask: CompanionAsk): Promise<object | null> 
 export function registerRecorder(r: Omit<Recorder, "order">): () => void {
   const entry = { ...r, order: ++made };
   recorders.add(entry);
-  stopAnswering ??= answerCompanion(answerShortcut);
-  return () => {
-    recorders.delete(entry);
-    if (recorders.size === 0 && stopAnswering) { stopAnswering(); stopAnswering = null; }
-  };
+  return () => { recorders.delete(entry); };
+}
+
+/**
+ * Answers the companion's shortcuts while signed in (App), call screen open
+ * or not: with none open, it says to open one. Returns the way to stop.
+ */
+export function answerCallShortcuts(): () => void {
+  return answerCompanion(answerShortcut);
 }
 
 /** The shortcuts set in this browser ({tab, screen}), or null without a companion that has them. */

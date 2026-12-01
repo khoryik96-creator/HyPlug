@@ -111,3 +111,24 @@ test('a companion installed without the right to stop downloads says to load it 
   assert.match((await b.send(ask())).error, /download it again from Settings › LinkedIn companion/);
   assert.equal(b.tabs.size, 1, 'no tab opened');
 });
+
+test("another LinkedIn tab saving someone else's PDF meanwhile: that one is left alone, this profile's is taken", async () => {
+  served.asked = [];
+  const theirs = 'https://www.linkedin.com/ambry/?x-li-ambry-ep=AQ-theirs&x-ambry-um-filename=Profile.pdf';
+  const b = browser({fast: true, fetch: served(), page: linkedin(() => {
+    b.download({id: 11, url: theirs, mime: 'application/pdf', referrer: 'https://www.linkedin.com/in/someone-else/'});
+    b.download({id: 12, url: ambry, mime: 'application/pdf', referrer: profile + '/'});
+  })});
+  assert.ok((await b.send(ask())).result.pdf);
+  assert.deepEqual(served.asked.map(a => a.url), [ambry], "only the asked profile's PDF");
+  assert.deepEqual(b.done.cancelled, [12], 'the other download is not ours to stop');
+});
+
+test('a link with a stray % in it is still named by its person', async () => {
+  const b = browser({fast: true, fetch: served(), page: linkedin(() => {
+    b.download({id: 13, url: ambry, mime: 'application/pdf'});
+  })});
+  const {result, error} = await b.send(ask({url: 'https://www.linkedin.com/in/ana-lim%E0'}));
+  assert.equal(error, undefined);
+  assert.equal(result.file_name, 'LinkedIn - Ana Lim.pdf');
+});

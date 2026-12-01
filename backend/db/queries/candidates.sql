@@ -83,10 +83,12 @@ RETURNING *;
 -- @phones are the whole numbers a phone number typed as the query can be
 -- (findquery.Numbers): never its last digits. With @similar, names like the query (typos) instead, the closest first.
 -- The candidates with this LinkedIn profile (an address as linkedin.Normalize
--- writes it), however it was written: case and a last slash aside.
+-- writes it), however it was written: case and a last slash aside, and for a
+-- linkedin.com/in/ address, whatever follows the person's part (00243).
 -- name: CandidateIDsByLinkedin :many
 SELECT id FROM candidate
 WHERE lower(rtrim(linkedin_url, '/')) = lower(rtrim(@linkedin_url::text, '/'))
+   OR app_linkedin_profile(linkedin_url) = app_linkedin_profile(@linkedin_url::text)
 ORDER BY id DESC
 LIMIT 100;
 

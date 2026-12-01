@@ -5,11 +5,13 @@
  *   {source: 'hiringplug-app', type: 'call', id, action, args}, location.origin).
  * The companion asks the page too (a call to record, from a shortcut): sent as
  * {type: 'ask', id, ask}, answered with {source: 'hiringplug-app', type:
- * 'answer', id, answer}; no answer in 5 seconds is none (an older page).
+ * 'answer', id, answer}; no answer in 5 seconds is none (an older page),
+ * or in 2 minutes when it is to start recording (a microphone prompt first).
  */
 (() => {
   if (globalThis.hiringplugBridge) return;
   globalThis.hiringplugBridge = true;
+  const RECORD_WAIT_MS = 120000;
   const send = message => window.postMessage({source: 'hiringplug-companion', ...message}, location.origin);
   const announce = () => send({type: 'ready', version: chrome.runtime.getManifest().version});
   window.addEventListener('message', event => {
@@ -31,7 +33,8 @@
       if (event.source !== window || event.origin !== location.origin || !a || a.source !== 'hiringplug-app' || a.type !== 'answer' || a.id !== id) return;
       done(a.answer && typeof a.answer === 'object' ? a.answer : null);
     };
-    const timer = setTimeout(() => { done(null); }, 5000);
+    // Recording may first ask for the microphone in HyPlug: the recruiter is given time to allow it.
+    const timer = setTimeout(() => { done(null); }, m.ask.step === 'record' ? RECORD_WAIT_MS : 5000);
     window.addEventListener('message', listen);
     send({type: 'ask', id, ask: m.ask});
     return true; // answered later

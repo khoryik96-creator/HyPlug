@@ -75,22 +75,52 @@ def _squash(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().lower()
 
 
+_MIN_NAME = 4  # shorter ("BA", "MBA") is found inside other words ("Bank")
+
+
+def _names(school: dict[str, Any]) -> list[str]:
+    names = (_squash(str(school.get(k) or "")) for k in ("degree", "institution"))
+    return [n for n in names if len(n) >= _MIN_NAME]
+
+
+def _named(line: str, names: list[str]) -> int:
+    """How many of the names the line has, each as whole words."""
+    return sum(1 for n in names if re.search(rf"(?<!\w){re.escape(n)}(?!\w)", line))
+
+
+def _date_under(lines: list[str], at: int, others: list[str], taken: set[int]) -> str:
+    """The finishing date on the line at, or the few lines under it, up to
+    the next school; not one another school took already."""
+    for k in range(at, min(len(lines), at + 1 + _LOOK_AHEAD)):
+        if k > at and _named(lines[k], others):
+            break  # another school's lines: its date is its own
+        found = None if k in taken else _FINISHED.search(lines[k])
+        if found:
+            taken.add(k)
+            return found.group("date").strip().title()
+    return ""
+
+
 def education_dates(cv: dict[str, Any], source: str) -> dict[str, Any]:
     """A copy of the CV where a school with no dates takes the date the CV says
-    it was finished on, found on its degree's or school's line or the few
-    lines under it."""
+    it was finished on, found on its degree's or school's line (one naming
+    both first) or the few lines under it, before the next school's. A date
+    goes to one school only."""
     out = copy.deepcopy(cv)
     lines = [_squash(line) for line in str(source or "").splitlines()]
-    for school in out.get("education") or []:
-        if not isinstance(school, dict) or str(school.get("date_range") or "").strip():
+    schools = [s for s in out.get("education") or [] if isinstance(s, dict)]
+    taken: set[int] = set()
+    for i, school in enumerate(schools):
+        names = _names(school)
+        if str(school.get("date_range") or "").strip() or not names:
             continue
-        names = [_squash(str(school.get(k) or "")) for k in ("degree", "institution")]
-        for at, line in enumerate(lines):
-            if not any(name and name in line for name in names):
-                continue
-            found = _FINISHED.search(" \n".join(lines[at : at + 1 + _LOOK_AHEAD]))
-            if found:
-                school["date_range"] = found.group("date").strip().title()
+        others = [n for j, o in enumerate(schools) if j != i for n in _names(o) if n not in names]
+        found = [at for at, line in enumerate(lines) if _named(line, names)]
+        starts = sorted(found, key=lambda at: -_named(lines[at], names))
+        for at in starts:
+            date = _date_under(lines, at, others, taken)
+            if date:
+                school["date_range"] = date
                 break
     return out
 

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "./api/client";
 import { App, initials } from "./App";
 import { clearToken, getToken, setToken } from "./auth";
+import { OPEN_A_CALL } from "./components/dictation/callShortcuts";
 import { ok, RECRUITER, testCandidate, testFieldSettings, testMe } from "./test-utils";
 
 afterEach(() => {
@@ -142,6 +143,19 @@ describe("top bar", () => {
     fireEvent.keyDown(panel, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Calendar dock" })).toBeNull();
     await waitFor(() => { expect(document.activeElement).toBe(toggle); });
+  });
+
+  it("answers the companion's call shortcut on any page: with no call open, it says to open one", async () => {
+    signedIn(RECRUITER);
+    await screen.findByTitle("HyPlug version");
+    const post = vi.spyOn(window, "postMessage");
+    act(() => {
+      window.dispatchEvent(new MessageEvent("message", { source: window, origin: window.location.origin,
+        data: { source: "hiringplug-companion", type: "ask", id: "ask_app", ask: { step: "ask", kind: "tab" } } }));
+    });
+    await waitFor(() => {
+      expect(post).toHaveBeenCalledWith(expect.objectContaining({ type: "answer", id: "ask_app", answer: { why: OPEN_A_CALL } }), window.location.origin);
+    });
   });
 
   it("shows HyPlug's version (the VERSION file) beside its name, so anyone can tell which update runs", async () => {

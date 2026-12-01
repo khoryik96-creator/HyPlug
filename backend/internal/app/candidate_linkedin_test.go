@@ -24,6 +24,8 @@ func TestACandidateIsFoundByTheirLinkedInProfileHoweverItIsWritten(t *testing.T)
 	siti := a.createCandidate(token, map[string]any{"firstName": "Siti", "lastName": "Aisyah", "linkedinUrl": "https://www.linkedin.com/in/Siti-Aisyah-123"})
 	a.createCandidate(token, map[string]any{"firstName": "Ana", "lastName": "Lim", "linkedinUrl": "linkedin.com/in/ana-lim"})
 	a.createCandidate(other, map[string]any{"firstName": "Siti", "lastName": "Aisyah", "linkedinUrl": "linkedin.com/in/siti-aisyah-123"})
+	// An address with more after the person's part, as CVs often give it.
+	wei := a.createCandidate(token, map[string]any{"firstName": "Wei", "lastName": "Ming", "linkedinUrl": "https://my.linkedin.com/in/Wei-Ming-88/en"})
 
 	find := func(token, written string) []string {
 		var page api.CandidatePage
@@ -43,6 +45,10 @@ func TestACandidateIsFoundByTheirLinkedInProfileHoweverItIsWritten(t *testing.T)
 	} {
 		assert.Equal(t, []string{siti.Id}, find(token, written), written)
 	}
+	for _, written := range []string{"linkedin.com/in/wei-ming-88", "https://www.linkedin.com/in/wei-ming-88/details/experience/"} {
+		assert.Equal(t, []string{wei.Id}, find(token, written), written)
+	}
+	assert.Empty(t, find(token, "linkedin.com/in/wei-ming"), "another person whose part begins the same")
 	assert.Empty(t, find(token, "linkedin.com/in/nobody-here"), "no one has it: none, not everyone")
 	assert.Len(t, find(other, "linkedin.com/in/siti-aisyah-123"), 1, "another agency's candidate is theirs alone")
 
