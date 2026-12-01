@@ -20,13 +20,21 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Top bar: Settings, Help and Sign out under the profile menu; CV imports in the bell
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/relaxed-hopper-ex7y3v (after #33 merges)
+- Touches: the top bar (web/src/App.tsx and its header components), the notifications bell and the CV-imports indicator (web/src/components/outlook/outlookCvImports.ts, CvImportIndicator)
+- Started: 1 Dec 2026    Last update: 1 Dec 2026
+- State: in progress: clicking the profile opens a menu with Settings, Help and Sign out (gone from the top bar); the CV-imports icon goes, its notices show in the notifications bell
+- Next: build, tests, screenshots, review, merge as 1.90.0
+
 ### Outlook: preview Word attachments (drafts and emails received)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
 - Touches: Outlook attachments (backend emails module: outlook_attachments*, a new outlook preview table and its jobs; contracts/modules/emails.yaml), the AI worker's PDF job (ai/src/hiringplug_ai/jobs), web/src/components/outlook/OutlookAttachments*, AttachmentPreview, FileViewer
 - Started: 1 Dec 2026    Last update: 1 Dec 2026
-- State: in progress: the server makes a PDF of a Word attachment (doc, docx, rtf, odt) when it is opened, shown beside the email or draft; kept 14 days, removed when Outlook is disconnected
-- Next: contract and migration, Go service and jobs, Python job, web, tests, screenshots, review, CI, merge as 1.89.0
+- State: in PR khoryik96-creator/HyPlug#33 (1.89.0, review fixes in): the server makes a PDF of a Word attachment (doc, docx, rtf, odt) when it is opened, shown beside the email or draft; kept a day, removed when Outlook sync is off
+- Next: merge #33 when CI is green
 
 ### The LinkedIn companion on the Chrome Web Store
 - Who: Claude (account A), session "relaxed-hopper"
@@ -35,14 +43,6 @@ How to write an entry (newest at the top, one per task):
 - Started: 1 Dec 2026    Last update: 1 Dec 2026
 - State: waiting for the owner: 1.84.0 merged (Add to Chrome on the companion page; a push to main that raises the companion's version sends it to the store by itself). The owner submits 1.10.1 for review in the developer dashboard; Google approves it
 - Next: once approved, recruiters use Add to Chrome and remove the downloaded copy; then remove this entry
-
-### The mic on the owner's AMD server (whisper.cpp)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/relaxed-hopper-ex7y3v
-- Touches: the AI worker's dictation (ai/src/hiringplug_ai/dictation, jobs/dictation_transcribe.py), its image (ai/Dockerfile), deploy settings for dictation
-- Started: 30 Nov 2026    Last update: 1 Dec 2026
-- State: 1.84.3 merged (whisper.cpp reads each piece at its own length, OpenBLAS lets go between steps, one CPU left free: 0.6 s per second of speech on 4 CPUs); the owner's list of 1 Dec is merged too (1.85.0 to 1.88.0). Waiting on the owner to update the server and run python -m hiringplug_ai.dictation.cpp in the ai-worker container (it should be under 1)
-- Next: if still over 1, the smaller model (HP_AI_DICTATION_MODEL=small). Still waiting on the owner: keep or delete the JobAdder full-extraction and Leads workspace branches
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
