@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type CSSProperties, useEffect, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { ClockIcon, FileIcon, IconActions, IconButton, IconLink, PowerIcon, RefreshIcon, StepsIcon } from "../components/ActionIcons";
@@ -14,7 +14,7 @@ import type { OutlookProfile } from "../components/outlook/OutlookProfileMail";
 import { OutlookDraftEditor } from "../components/outlook/OutlookDraftEditor";
 import { OutlookScheduledList } from "../components/outlook/OutlookScheduledList";
 import { OutlookSendNote } from "../components/outlook/OutlookSendNote";
-import { OutlookReadingPane } from "../components/outlook/OutlookReadingPane";
+import { OutlookReadingPane, outlookBodyQuery } from "../components/outlook/OutlookReadingPane";
 import { OutlookRules } from "../components/outlook/OutlookRules";
 import { messageState, useCvImports } from "../components/outlook/outlookCvImports";
 import { loadPlace, savePlace } from "../components/outlook/outlookPlace";
@@ -129,6 +129,16 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
   }, [profile, search, userId, folder, thread, selected, draft?.id]);
   const folders = data?.folders ?? [];
   const active = data?.items.find((item) => item.id === selected);
+  // Loaded ahead of a click, as Outlook does: the message below the open one,
+  // and one the pointer rests on (a moment, not every row it passes over).
+  const below = active && data ? data.items[data.items.indexOf(active) + 1] : undefined;
+  const belowId = below && !below.isDraft ? below.id : undefined;
+  useEffect(() => { if (belowId) client.query(outlookBodyQuery(belowId)).catch(() => undefined); }, [client, belowId]);
+  const resting = useRef<number | undefined>(undefined);
+  const aboutToOpen = (item: Schemas["OutlookMessage"]) => {
+    window.clearTimeout(resting.current);
+    if (!item.isDraft) resting.current = window.setTimeout(() => { client.query(outlookBodyQuery(item.id)).catch(() => undefined); }, 150);
+  };
   const inbox = folders.find((item) => item.kind === "inbox")?.id;
   const activeFolder = folder || (!search && !thread && !linked ? inbox : undefined);
 
@@ -230,7 +240,7 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
               {data.items.length === 0 && <p className="muted">No messages to display.</p>}
               {data.items.map((item) => <OutlookMessageRow key={item.id} item={item} selected={item.id === selected} folders={folders}
                 cvImport={messageState(imports, item.id)}
-                onOpen={() => { if (item.isDraft) openDraft(item.id); else open(item.id); }}
+                onOpen={() => { if (item.isDraft) openDraft(item.id); else open(item.id); }} onAboutToOpen={() => { aboutToOpen(item); }}
                 onMove={(folderId) => { move(item.id, folderId); }}
                 onFlag={() => { change.mutate({ id: item.id, change: { flagged: !item.flagged } }); }} />)}
               {(offset > 0 || data.nextOffset != null) && <div className="row outlook-actions">

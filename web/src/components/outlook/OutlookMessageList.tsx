@@ -78,11 +78,13 @@ export function MoveMenu({ folders, current, disabled = false, onMove }: {
 
 const IMPORT_NOTE = { importing: "Importing a CV from this message", done: "CV imported from this message", failed: "CV import failed for this message" } as const;
 
-export function OutlookMessageRow({ item, selected, folders, cvImport, onOpen, onMove, onFlag }: {
+export function OutlookMessageRow({ item, selected, folders, cvImport, onOpen, onMove, onFlag, onAboutToOpen }: {
   item: Message; selected: boolean; folders: Folder[];
   /** How a CV imported from its attachments went: outlined orange, green or red. */
   cvImport?: CvImportState;
   onOpen: () => void; onMove: (folderId: string) => void; onFlag: () => void;
+  /** The pointer rests on it (or it has the focus): it may be opened next. */
+  onAboutToOpen?: () => void;
 }) {
   const subject = item.subject || "(No subject)";
   const who = item.isDraft ? "[Draft]" : (item.senderName || item.sender || "Outlook");
@@ -90,6 +92,7 @@ export function OutlookMessageRow({ item, selected, folders, cvImport, onOpen, o
   return (
     <div className={`outlook-row${unread ? " unread" : ""}${selected ? " selected" : ""}${cvImport ? ` cv-${cvImport}` : ""}`}>
       <button type="button" className="outlook-message" aria-pressed={selected} onClick={onOpen}
+        onMouseEnter={onAboutToOpen} onFocus={onAboutToOpen}
         title={item.sender && item.senderName ? `${item.senderName} <${item.sender}>` : undefined}>
         <span className="outlook-from">{unread && <span className="visually-hidden">Unread: </span>}{who}
           {cvImport && <span className="visually-hidden"> ({IMPORT_NOTE[cvImport]})</span>}</span>

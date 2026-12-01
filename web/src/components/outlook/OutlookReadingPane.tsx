@@ -24,6 +24,19 @@ export function initials(name: string, address: string): string {
   return ((words[0]?.[0] ?? "?") + (words.length > 1 ? words[words.length - 1]?.[0] ?? "" : "")).toUpperCase();
 }
 
+/** A message's body, kept a few minutes (as Outlook keeps what it showed),
+ * and loaded ahead of a click: when the pointer rests on a message, and the
+ * one below the open one (OutlookMail). */
+export function outlookBodyQuery(messageId: string) {
+  return {
+    queryKey: ["outlook", "body", messageId],
+    queryFn: async () => unwrap(await api.GET("/v1/outlook/messages/{messageId}", { params: { path: { messageId } } })),
+    staleTime: 5 * 60_000,
+    gcTime: 5 * 60_000,
+    retry: false,
+  };
+}
+
 const people = (list: Person[]) => list.map((p) => p.name || p.address).join("; ");
 
 function hue(s: string): number {
@@ -48,12 +61,7 @@ export function OutlookReadingPane({ message, folders, profile, linked, canImpor
   const [notice, setNotice] = useState("");
   const draftsReady = folders.some((folder) => folder.kind === "drafts");
   const params = { path: { messageId: message.id } };
-  const body = useQuery({
-    queryKey: ["outlook", "body", message.id],
-    queryFn: async () => unwrap(await api.GET("/v1/outlook/messages/{messageId}", { params })),
-    gcTime: 0,
-    retry: false,
-  });
+  const body = useQuery(outlookBodyQuery(message.id));
   const send = useMutation({
     mutationFn: async (saveDraft: boolean) => {
       const result = await api.POST("/v1/outlook/messages/{messageId}/reply", { params, body: { text: reply, mode: mode === "replyAll" ? "replyAll" : "reply", saveDraft } });
