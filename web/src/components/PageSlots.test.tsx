@@ -61,8 +61,12 @@ describe("pages kept while their work goes on", () => {
     expect(screen.getByTestId("kept").textContent).toBe(`${CALL}:The call is being sorted`);
 
     answer = { id: "dso_1", status: "done", sections: [{ key: "rfl", text: "Leaving: no growth." }], other: "", error: null };
-    await waitFor(() => { expect(screen.getByTestId("rfl").textContent).toBe("Leaving: no growth."); }, { timeout: 4000 });
-    expect(screen.getByTestId("kept").textContent).toBe(`${CALL}:${FINISHED}`); // done unseen: kept until looked at
+    // The page lets go once it has drawn the sorted call (an effect, a moment
+    // after the words appear): wait for that too, on a slow machine.
+    await waitFor(() => {
+      expect(screen.getByTestId("rfl").textContent).toBe("Leaving: no growth.");
+      expect(screen.getByTestId("kept").textContent).toBe(`${CALL}:${FINISHED}`); // done unseen: kept until looked at
+    }, { timeout: 4000 });
 
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Call notes" }).value).toBe(""); // sorted into the boxes
