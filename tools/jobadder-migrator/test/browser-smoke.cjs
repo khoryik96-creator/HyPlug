@@ -1,5 +1,5 @@
 // Synthetic-only UI check. No JobAdder or HyPlug credentials are used.
-const { chromium, expect } = require('../../../web/node_modules/@playwright/test');
+const { chromium, expect } = require(process.env.HP_PLAYWRIGHT_PACKAGE || '../../../web/node_modules/@playwright/test');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -8,10 +8,10 @@ const net = require('node:net');
 const binary = path.resolve(process.argv[2] || 'dist/HiringPlugMigration');
 const screenshots = process.argv[3] && path.resolve(process.argv[3]);
 async function port() { return new Promise(resolve => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); }); }
-async function start(demo) {
+async function start(demo, pilotMode = false) {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'hp-discovery-smoke-'));
     const p = await port();
-    const proc = spawn(binary, ['--workspace', dir, '--port', String(p), '--no-browser', ...(demo ? ['--demo'] : [])], { stdio: 'ignore' });
+    const proc = spawn(binary, ['--workspace', dir, '--port', String(p), '--no-browser', ...(demo ? ['--demo'] : []), ...(pilotMode ? ['--pilot'] : [])], { stdio: 'ignore' });
     let startupError;
     proc.on('error', () => { startupError = true; });
     const exited = new Promise(resolve => proc.once('close', resolve));
@@ -42,7 +42,7 @@ async function start(demo) {
     throw Error('Local discovery tool did not start');
 }
 (async () => {
-    let demo, real, browser;
+    let demo, real, pilot, browser;
     try {
         if (screenshots)
             await fs.mkdir(screenshots, { recursive: true });
@@ -77,6 +77,70 @@ async function start(demo) {
         await page.getByRole('button', { name: 'Download original responses', exact: true }).click();
         if ((await zipDownload).suggestedFilename() !== 'jobadder-original-responses.zip')
             throw Error('Original response export unavailable');
+        await page.getByRole('button', {name:'Start full API extraction',exact:true}).click();
+        await page.getByRole('button', {name:'Pause extraction',exact:true}).click();
+        await expect(page.locator('#extraction-status')).toHaveText('paused',{timeout:15000});
+        await page.getByRole('button', {name:'Resume extraction / retry gaps',exact:true}).click();
+        await expect(page.locator('#extraction-status')).toHaveText('api pass finished',{timeout:45000});
+        await expect(page.locator('#extraction-metrics')).toContainText('Native files saved');
+        const metricValues = await page.locator('#extraction-metrics strong').allTextContents();
+        if(Number(metricValues[1].replaceAll(',','')) < 2) throw Error('Native file extraction missing');
+        await expect(page.locator('#scope-results tr')).toHaveCount(30);
+        await expect(page.locator('#route-results tr')).toHaveCount(240);
+        await page.getByRole('button', {name:'Prepare downloads',exact:true}).click();
+        const manifestDownload=page.waitForEvent('download');
+        await page.getByRole('button', {name:'Download manifest & indexes',exact:true}).click();
+        if((await manifestDownload).suggestedFilename()!=='jobadder-extraction-manifest.zip') throw Error('Extraction manifest missing');
+        await expect(page.getByRole('button', {name:'Download selected part',exact:true})).toBeEnabled({timeout:10000});
+        const objectsDownload=page.waitForEvent('download');
+        await page.getByRole('button', {name:'Download selected part',exact:true}).click();
+        if(!(await objectsDownload).suggestedFilename().startsWith('jobadder-objects-')) throw Error('Extraction objects missing');
+        await expect(page.getByRole('button', {name:'Preserve & index file',exact:true})).toBeEnabled({timeout:10000});
+        await page.locator('#source-file').setInputFiles({name:'synthetic-candidates.csv',mimeType:'text/csv',buffer:Buffer.from('candidateId,name\n7,Synthetic Person\n')});
+        await page.locator('#source-entity').selectOption('candidates');
+        await page.getByRole('button', {name:'Preserve & index file',exact:true}).click();
+        await expect(page.locator('#source-results')).toContainText('indexed unverified');
+        await page.locator('#source-file').setInputFiles({name:'synthetic-account.bak',mimeType:'application/octet-stream',buffer:Buffer.from('synthetic opaque backup')});
+        await page.getByRole('button', {name:'Preserve & index file',exact:true}).click();
+        await expect(page.locator('#source-results')).toContainText('needs adapter');
+        // Use real HTTP with an in-browser folder double and fail one write.
+        await page.evaluate(() => {
+            window.__files = new Map();
+            window.__failExport = true;
+            window.showDirectoryPicker = async () => ({getDirectoryHandle: async () => ({
+                async getFileHandle(name, options) {
+                    if (!options?.create && !window.__files.has(name)) throw new DOMException('Missing', 'NotFoundError');
+                    return {getFile: async () => window.__files.get(name), createWritable: async () => {
+                        const chunks = [];
+                        const stream = new WritableStream({
+                            write(chunk) {
+                                if (window.__failExport && name.startsWith('jobadder-objects-')) {
+                                    window.__failExport = false;
+                                    throw new Error('Interrupted write');
+                                }
+                                chunks.push(chunk);
+                            },
+                            close() { window.__files.set(name, new File(chunks,name)); },
+                        });
+                        stream.write = async chunk => {
+                            const writer = stream.getWriter();
+                            try { await writer.write(chunk); } finally { writer.releaseLock(); }
+                        };
+                        stream.close = async () => {
+                            const writer = stream.getWriter();
+                            try { await writer.close(); } finally { writer.releaseLock(); }
+                        };
+                        return stream;
+                    }};
+                },
+            })});
+        });
+        const folder = page.getByRole('button',{name:'Save or resume export to folder',exact:true});
+        await folder.click();
+        await expect(page.locator('#folder-progress')).toContainText('Export incomplete.');
+        await folder.click();
+        await expect(page.locator('#folder-progress')).toContainText('Reused 1 verified ZIP file.');
+        if (screenshots) await page.screenshot({path:path.join(screenshots,'full-extraction.png'),fullPage:true});
         if (screenshots)
             await page.screenshot({ path: path.join(screenshots, 'discovery-demo.png'), fullPage: true });
         await page.setViewportSize({ width: 390, height: 900 });
@@ -144,13 +208,52 @@ async function start(demo) {
         await expect(page.getByRole('button', { name: 'Start new inventory', exact: true })).toBeDisabled();
         if (screenshots)
             await page.screenshot({ path: path.join(screenshots, 'jobadder-connect.png'), fullPage: true });
+        await page.route('**/api/status',async route => {
+            const original=await route.fetch();const data=await original.json();
+            data.connectionError='Token exchange: JobAdder rejected the app credentials. Recopy the Client ID and current Client Secret from the same JobAdder application (HTTP 400).';
+            await route.fulfill({response:original,json:data});
+        });
+        await expect(page.locator('#connection-error')).toBeVisible();
+        await expect(page.locator('#connection-error')).toContainText('Token exchange:');
+        await expect(page.locator('#connection-state')).toHaveText('Not connected');
+        await page.locator('#connection-error').scrollIntoViewIfNeeded();
+        if(screenshots) await page.screenshot({path:path.join(screenshots,'jobadder-connection-error.png'),fullPage:true});
+        await page.unroute('**/api/status');
+        await expect(page.locator('#connection-error')).toBeHidden();
+        pilot = await start(true,true);
+        await page.goto(pilot.url);
+        await expect(page.getByRole('heading',{name:'Candidate migration pilot'})).toBeVisible();
+        await page.getByLabel('JobAdder candidate IDs').fill('7');
+        await expect(page.getByRole('button', {name:'Extract selected candidates',exact:true})).toBeEnabled();
+        if (screenshots) {
+            await page.locator('#pilot-setup').scrollIntoViewIfNeeded();
+            await page.screenshot({path:path.join(screenshots, 'pilot-setup.png')});
+        }
+        await page.getByRole('button', {name:'Extract selected candidates',exact:true}).click();
+        await expect(page.locator('#extraction-status')).toHaveText('Pilot · api pass finished',{timeout:25000});
+        await expect(page.locator('#extraction-metrics strong')).toHaveText(['3','2','6','0','0']);
+        await expect(page.locator('#extract-start')).toBeHidden();
+        await page.getByRole('button',{name:'Prepare downloads',exact:true}).click();
+        const bundleDir = screenshots && path.join(screenshots,'synthetic-pilot-bundle');
+        if (bundleDir) await fs.mkdir(bundleDir,{recursive:true});
+        for (const button of ['Download manifest & indexes', 'Download selected part']) {
+            const event = page.waitForEvent('download');
+            await page.getByRole('button',{name:button,exact:true}).click();
+            const download = await event;
+            if (bundleDir) await download.saveAs(path.join(bundleDir,download.suggestedFilename()));
+        }
+        await page.setViewportSize({width:390,height:900});
+        await page.locator('#extraction-section').scrollIntoViewIfNeeded();
+        if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth))
+            throw Error('Mobile pilot layout overflows');
+        if (screenshots) await page.screenshot({path:path.join(screenshots, 'pilot-results-mobile.png')});
         if (errors.length)
             throw Error('UI runtime error');
-        console.log('UI passed: private workspace, demo inventory, pause/resume, denied-access reporting, downloads, storage errors, cooldown, clean shutdown and mobile layout.');
+        console.log('UI passed: bounded pilot export, full extraction, native files, 30-area/240-route coverage, provider CSV/opaque intake, native downloads, private workspace, demo inventory, pause/resume, denied-access reporting, downloads, storage errors, cooldown, clean shutdown and mobile layout.');
     }
     finally {
         await browser?.close();
-        const cleanup = await Promise.allSettled([demo?.close(), real?.close()]);
+        const cleanup = await Promise.allSettled([demo?.close(), real?.close(), pilot?.close()]);
         for(const result of cleanup) if(result.status === 'rejected') throw result.reason;
     }
 })().catch(e => { console.error(String(e.message).replace(/#[a-f0-9]{64}/g, '#[redacted]')); process.exit(1); });
