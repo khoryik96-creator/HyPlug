@@ -25,8 +25,8 @@ How to write an entry (newest at the top, one per task):
 - Branch: claude/relaxed-hopper-ex7y3v
 - Touches: the AI worker's dictation (ai/src/hiringplug_ai/dictation, jobs/dictation_transcribe.py), its image (ai/Dockerfile), deploy settings for dictation
 - Started: 30 Nov 2026    Last update: 1 Dec 2026
-- State: 1.79.0 ready to merge (PR khoryik96-creator/HyPlug#16: whisper.cpp built into the AI worker's image and tried by the speech check, first on non-Intel processors; today's engine kept as the fallback); waiting for CI, which also runs whisper.cpp inside the built image
-- Next: merge 1.79.0 when CI is green; the owner then updates the server and reads the worker's log (speech model checked) or runs python -m hiringplug_ai.dictation.cpp in the ai-worker container to see the speed. Still waiting on the owner: keep or delete the JobAdder full-extraction and Leads workspace branches
+- State: 1.79.0 merged (whisper.cpp in the AI worker's image, tried by the speech check; today's engine kept as the fallback). Waiting on the owner to update the server and report the speed (the worker's log: speech model checked; or python -m hiringplug_ai.dictation.cpp in the ai-worker container)
+- Next: with the owner's numbers from the AMD server, tune if needed (e.g. threads, or a smaller model when it is still slower than speech). Still waiting on the owner: keep or delete the JobAdder full-extraction and Leads workspace branches
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
