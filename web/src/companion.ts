@@ -13,8 +13,14 @@ const fromCompanion = (e: MessageEvent): Reply | null => {
   return e.source === window && e.origin === window.location.origin && data?.source === COMPANION ? data : null;
 };
 
-/** The companion in this browser: store, installed from the Chrome Web Store (Chrome updates it; from 1.10.0). */
-export interface CompanionState { ready: boolean | null; version: string | null; store?: boolean }
+/**
+ * The companion in this browser: store, installed from the Chrome Web Store (Chrome updates it; from
+ * 1.10.0); twice, that one and one loaded from a folder both installed (each companion marks the page,
+ * from 1.10.1: the one from a folder then stays silent, and should be removed).
+ */
+export interface CompanionState { ready: boolean | null; version: string | null; store?: boolean; twice?: boolean }
+
+const installedKinds = () => (document.documentElement.dataset.hyplugCompanions ?? "").split(" ");
 
 /** Whether the companion is installed and connected to this HyPlug (null while asking). */
 export function useCompanion(): CompanionState {
@@ -22,7 +28,10 @@ export function useCompanion(): CompanionState {
   useEffect(() => {
     const listen = (e: MessageEvent) => {
       const m = fromCompanion(e);
-      if (m?.type === "ready") setState({ ready: true, version: m.version ?? null, store: m.store === true });
+      if (m?.type !== "ready") return;
+      const kinds = installedKinds();
+      setState({ ready: true, version: m.version ?? null, store: m.store === true || kinds.includes("store"),
+        twice: kinds.includes("store") && kinds.includes("folder") });
     };
     window.addEventListener("message", listen);
     window.postMessage({ source: APP, type: "hello" }, window.location.origin);

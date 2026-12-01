@@ -33,6 +33,9 @@ export function storeFiles(dir: string, storeDir: string): Map<string, Buffer> {
   manifest.icons = icons;
   manifest.action = { ...manifest.action, default_title: STORE_NAME, default_icon: { 16: icons["16"] ?? "", 32: icons["32"] ?? "" } };
   out.set("manifest.json", Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`));
+  // Its popup without the update link (the update page is not in the package).
+  const popup = out.get("popup.html")?.toString("utf8") ?? "";
+  out.set("popup.html", Buffer.from(popup.replace(/\s*<p><button id="update"[^]*?<\/p>/, "")));
   for (const s of ICON_SIZES) out.set(`icons/icon-${String(s)}.png`, readFileSync(join(storeDir, "icons", `icon-${String(s)}.png`)));
   return out;
 }

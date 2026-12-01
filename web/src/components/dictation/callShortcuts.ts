@@ -18,6 +18,8 @@ export interface CallSource { kind: "tab" | "screen"; streamId: string; audio: b
 export const OPEN_A_CALL = "Open the candidate's notes or call in HyPlug first.";
 export const CLICK_FIRST = "Click once in HyPlug's tab, then press the shortcut again (Chrome lets a page play sound only after a click).";
 export const MIC_FIRST = "Allow the microphone in HyPlug first: click Record call there once.";
+/** The shortcut pressed again while the call was starting: ended as asked, nothing recorded. */
+export const ENDED_STARTING = "The call was ended before it started: nothing was recorded.";
 
 interface Recorder {
   order: number;
@@ -60,6 +62,7 @@ export async function answerShortcut(ask: CompanionAsk): Promise<object | null> 
   }
   if ((ask.kind !== "tab" && ask.kind !== "screen") || typeof ask.streamId !== "string" || !ask.streamId) return { error: "The companion sent no sound." };
   const why = await r.start({ kind: ask.kind, streamId: ask.streamId, audio: ask.audio === true });
+  if (why === ENDED_STARTING) return { cancelled: true }; // as asked: no failure to show
   return why ? { error: why } : { started: true };
 }
 
@@ -93,6 +96,11 @@ export function useCallShortcutKeys(): { tab: string; screen: string } | null {
     return () => { on = false; };
   }, [has]);
   return has ? keys : null;
+}
+
+/** Tells the companion the call its shortcut asked for is being recorded (its icon says REC), as soon as it is. */
+export function tellCallStarted() {
+  void companionCall("callStarted", {}, 5000).catch(() => undefined);
 }
 
 /** Tells the companion the call its shortcut started has ended (its icon stops saying REC). */

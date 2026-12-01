@@ -371,6 +371,7 @@ async function handle(message, sender) {
     return true;
   }
   if (action === 'callEnded') { callEnded(); return true; } // the call recorded by a shortcut was ended in HyPlug
+  if (action === 'callStarted') { await callStarted(sender.tab.id); return true; } // and started there
   if (action === 'callShortcuts') return await callShortcutKeys();
   if (action === 'cancel') {
     if (current && current.operation === args.operation_id) current.cancelled = true;

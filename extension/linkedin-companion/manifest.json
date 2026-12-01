@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "HiringPlug LinkedIn Companion",
-  "version": "1.10.0",
-  "description": "Checks on LinkedIn, in your own browser, whether HyPlug contacts still work at their company, reads a new company's About page, saves a profile as LinkedIn's PDF for a new candidate, and records a call into HyPlug with a shortcut. No AI, no messages.",
+  "version": "1.10.1",
+  "description": "Lets your agency's HyPlug read LinkedIn in your own browser, save a profile's PDF, and record WhatsApp calls by shortcut.",
   "minimum_chrome_version": "116",
   "permissions": ["activeTab", "scripting", "storage", "tabGroups", "downloads", "tabCapture", "desktopCapture"],
   "host_permissions": ["https://www.linkedin.com/*", "https://*.licdn.com/*"],

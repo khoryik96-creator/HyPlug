@@ -32,6 +32,19 @@ describe("the companion for the Chrome Web Store", () => {
     }
   });
 
+  it("keeps to the store's limits: a name of 75 characters at most, a description of 132", () => {
+    const m = manifest as Manifest & { description?: string };
+    expect(m.name?.length).toBeLessThanOrEqual(75);
+    expect(m.description?.length ?? 0).toBeGreaterThan(0);
+    expect(m.description?.length).toBeLessThanOrEqual(132);
+  });
+
+  it("its popup has no update link (no update page in the package)", () => {
+    const popup = files.get("popup.html")?.toString() ?? "";
+    expect(popup).not.toContain('id="update"');
+    expect(popup).toContain('id="connect"');
+  });
+
   it("leaves out the self-update and the tests; every file the companion runs is there", () => {
     const names = [...files.keys()];
     for (const gone of ["updater.js", "update.html", "update.js", "README.md"]) expect(names).not.toContain(gone);

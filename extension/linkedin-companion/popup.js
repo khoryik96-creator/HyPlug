@@ -52,8 +52,8 @@ document.getElementById('connect').addEventListener('click', async () => {
 });
 
 // From the Chrome Web Store, Chrome keeps the companion up to date: no update of its own.
-const update = document.getElementById('update');
-if (chrome.runtime.getManifest().update_url) update.parentElement.hidden = true;
-else update.addEventListener('click', () => { void chrome.tabs.create({url: chrome.runtime.getURL('update.html')}); });
+const update = document.getElementById('update'); // none in the store's package
+if (update && chrome.runtime.getManifest().update_url) update.parentElement.hidden = true;
+else update?.addEventListener('click', () => { void chrome.tabs.create({url: chrome.runtime.getURL('update.html')}); });
 
 void show();

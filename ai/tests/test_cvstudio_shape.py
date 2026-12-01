@@ -154,6 +154,13 @@ def test_a_date_under_another_school_or_a_short_name_is_not_taken() -> None:
     assert cv["education"][0]["date_range"] == ""
 
 
+def test_a_school_named_short_keeps_its_date() -> None:
+    # Malaysian CVs often name both by their letters ("MBA, UTM"): whole words, so still found.
+    short = {"date_range": "", "institution": "UTM", "degree": "MBA"}
+    cv = cvstudio_shape.education_dates({"education": [short]}, "MBA, UTM\nCompleted: 2019\n")
+    assert cv["education"][0]["date_range"] == "2019"
+
+
 def test_one_finishing_date_goes_to_one_school() -> None:
     diploma = {"date_range": "", "institution": "Kolej Contoh", "degree": "Diploma in Business"}
     source = "Kolej Contoh and Universiti Contoh\nGraduated 2019\n"

@@ -26,7 +26,14 @@ icons (`extension/store`), without the self-update below. Chrome updates a
 store install itself: its popup has no update link, `openUpdater` refuses,
 and `bridge.js` tells HyPlug (`store: true`) so its companion page offers no
 update. The icons stay outside this folder: the self-update writes only text
-files. How to publish it: docs/playbooks/chrome-web-store.md.
+files. The store takes a description of 132 characters at most (a test keeps
+to it). With both installed (the store's and one from a folder), each
+`bridge.js` marks the page (`data-hyplug-companions` on `<html>`, the DOM
+every extension shares) and the one from a folder stays silent where the
+store's runs (from 1.10.1); HyPlug's companion page says to remove it. HyPlug
+says itself when a call a shortcut asked for starts (`callStarted`), so REC
+shows however long the microphone prompt took. How to publish it:
+docs/playbooks/chrome-web-store.md.
 
 ## Update
 
