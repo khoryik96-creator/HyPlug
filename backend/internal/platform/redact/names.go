@@ -215,3 +215,60 @@ func (id Identity) replaceNames(text, label string) string {
 	}
 	return text
 }
+
+// InFileName reports whether a file name names the person, however it is
+// written there: "siti_aisyah", "SitiAisyah", "siti-aisyah", "aisyah". A file
+// name has no sentences to tell a name from a word by, so its words are
+// matched whatever their case; ordinary words ("Grace", "May") only as part of
+// the whole name.
+func (id Identity) InFileName(name string) bool {
+	tokens := fileWords(name)
+	for _, n := range id.Names {
+		if everyday(n) && len(id.Full) > 1 {
+			continue
+		}
+		if slices.Contains(tokens, strings.ToLower(n)) {
+			return true
+		}
+	}
+	joined := strings.Join(tokens, "")
+	for i := 0; i+1 < len(id.Full); i++ {
+		first, second := id.Full[i], id.Full[i+1]
+		if isParticle(first) || isParticle(second) {
+			continue
+		}
+		if pair := strings.ToLower(first + second); utf8.RuneCountInString(pair) >= 6 && strings.Contains(joined, pair) {
+			return true // "sitiaisyah"
+		}
+	}
+	return false
+}
+
+// fileWords is a file name's words, lower case: split at anything not a
+// letter or digit, between letters and digits, and before a capital that
+// follows a small letter ("SitiAisyah2024" is siti, aisyah, 2024).
+func fileWords(name string) []string {
+	var out []string
+	var word []rune
+	flush := func() {
+		if len(word) > 0 {
+			out = append(out, strings.ToLower(string(word)))
+			word = word[:0]
+		}
+	}
+	for _, r := range name {
+		if !isWordRune(r) {
+			flush()
+			continue
+		}
+		if n := len(word); n > 0 {
+			prev := word[n-1]
+			if unicode.IsDigit(prev) != unicode.IsDigit(r) || (unicode.IsLower(prev) && unicode.IsUpper(r)) {
+				flush()
+			}
+		}
+		word = append(word, r)
+	}
+	flush()
+	return out
+}

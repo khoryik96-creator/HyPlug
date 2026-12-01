@@ -253,6 +253,9 @@ jobs:
       # reads the known clip right with each of its processor codes.
       - name: The AI worker's image reads speech with whisper.cpp
         run: docker run --rm hiringplug-ai /app/.venv/bin/python -m hiringplug_ai.dictation.cpp
+      # A CV's PDF is drawn in look-alikes of the template's fonts, not DejaVu.
+      - name: The AI worker's image draws a CV's PDF in its Word fonts' look-alikes
+        run: docker run --rm hiringplug-ai /app/.venv/bin/python -m hiringplug_ai.fonts
       - run: docker build -f deploy/web.Dockerfile -t hiringplug-web .
       - name: The web image sends the security headers
         run: |

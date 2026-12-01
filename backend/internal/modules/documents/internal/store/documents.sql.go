@@ -382,6 +382,19 @@ func (q *Queries) FailExtraction(ctx context.Context, arg FailExtractionParams) 
 	return i, err
 }
 
+const formattedDocumentName = `-- name: FormattedDocumentName :one
+SELECT file_name FROM document WHERE id = $1 AND source = 'formatted'
+`
+
+// A formatted CV renamed: the name it had, or no row (not a formatted CV, or
+// not one the user may see).
+func (q *Queries) FormattedDocumentName(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, formattedDocumentName, id)
+	var file_name string
+	err := row.Scan(&file_name)
+	return file_name, err
+}
+
 const getDocument = `-- name: GetDocument :one
 SELECT id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, status, extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at, parse_status, parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at FROM document WHERE id = $1
 `
@@ -1051,8 +1064,6 @@ type RenameFormattedDocumentParams struct {
 	ID       string
 }
 
-// A formatted CV renamed: the name it had, or no row (not a formatted CV, or
-// not one the user may see).
 func (q *Queries) RenameFormattedDocument(ctx context.Context, arg RenameFormattedDocumentParams) (string, error) {
 	row := q.db.QueryRow(ctx, renameFormattedDocument, arg.FileName, arg.ID)
 	var old_name string

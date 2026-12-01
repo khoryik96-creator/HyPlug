@@ -52,7 +52,8 @@ func TestAFormattedCVIsRenamedAndABlindOneNeverShowsTheCandidate(t *testing.T) {
 	assert.Equal(t, api.ErrorCodeCVNOTRENAMABLE, res.Error().Error.Code, "the candidate's own CV keeps its name")
 
 	blind, _ := a.formatCv(token, c.Id, map[string]any{"blind": true}, http.StatusCreated)
-	for name, kind := range map[string]string{"Shortlist - Siti Aisyah": "name", "Shortlist - siti@example.com": "email", "Shortlist 012-345 6789": "phone"} {
+	for name, kind := range map[string]string{"Shortlist - Siti Aisyah": "name", "Shortlist - siti@example.com": "email", "Shortlist 012-345 6789": "phone",
+		"siti_aisyah": "name", "SitiAisyah": "name", "Shortlist - aisyah": "name"} {
 		res = rename(token, blind.DocumentId, name)
 		require.Equal(t, http.StatusUnprocessableEntity, res.Status, "%s: %s", name, res.Body)
 		assert.Equal(t, api.ErrorCodeCVNOTBLIND, res.Error().Error.Code)
@@ -61,7 +62,20 @@ func TestAFormattedCVIsRenamedAndABlindOneNeverShowsTheCandidate(t *testing.T) {
 	res = rename(token, blind.DocumentId, "Shortlist - Senior Auditor for ACME")
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 	a.request(http.MethodGet, "/v1/documents/"+blind.DocumentId, token, nil).JSON(&doc)
-	assert.Equal(t, "Shortlist - Senior Auditor for ACME.docx", doc.FileName)
+	assert.Equal(t, "Shortlist - Senior Auditor for ACME (Blinded).docx", doc.FileName, "still told apart as blind")
+	res = rename(token, formatted.DocumentId, "For ACME (Blinded)")
+	res.JSON(&got)
+	assert.Equal(t, "For ACME.docx", got.FileName, "a named CV never passes for a blind one")
+
+	// A formatted CV uploaded as another kind of file keeps its own extension.
+	pdf := a.upload("/v1/candidates/"+c.Id+"/documents", token, "formatted", "Siti formatted.pdf", minimalPDF)
+	require.Equal(t, http.StatusCreated, pdf.Status, "%s", pdf.Body)
+	var uploaded api.Document
+	pdf.JSON(&uploaded)
+	res = rename(token, uploaded.Id, "Siti for ACME")
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	res.JSON(&got)
+	assert.Equal(t, "Siti for ACME.pdf", got.FileName)
 }
 
 func TestARenamedCVStudioCVKeepsItsNameWhenEditedOnThePage(t *testing.T) {
@@ -76,6 +90,16 @@ func TestARenamedCVStudioCVKeepsItsNameWhenEditedOnThePage(t *testing.T) {
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 	// The page editor shows it, and saves an edit under it (not the name it was made with).
 	assert.Equal(t, "Siti for ACME.docx", a.studioContent(token, run.Id).FileName)
+	res = a.request(http.MethodPut, "/v1/studio-cvs/"+run.Id+"/content", token, map[string]any{
+		"version": 1, "cv": studioContent("Accountant who led **3 audits** a year."), "bulletLevels": []any{}})
+	require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
+	job := claimAIJobWhere(t, aiConn, "studioCvId", run.Id)
+	answerAIJob(t, a, aiConn, job, api.JobKindCvStudioRendered, rendered(t, job, simpleDocx(t, "Candidate | 3 audits"), ""))
+	saved := a.studioContent(token, run.Id)
+	require.NotEqual(t, run.DocumentId.MustGet(), saved.DocumentId, "saved as a new file")
+	var doc api.Document
+	a.request(http.MethodGet, "/v1/documents/"+saved.DocumentId, token, nil).JSON(&doc)
+	assert.Equal(t, "Siti for ACME.docx", doc.FileName, "the saved edit keeps the new name")
 }
 
 func TestACVRenamedWhileOpenInTheWordEditorGetsItsNewTitleThereToo(t *testing.T) {

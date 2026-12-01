@@ -202,7 +202,11 @@ main.list-page { max-width: 1600px; padding: 0 1.5rem; }
 .subject-fields select { font-size: 0.85rem; width: auto; }
 .rich .toolbar input[type="color"] { width: 2.4rem; height: 2rem; padding: 2px; }
 .rich-box { min-height: 12rem; border: 1.5px solid var(--accent); border-radius: 8px; padding: 0.75rem; background: #fff; font-family: Calibri, Arial, sans-serif; font-size: 12pt; overflow-wrap: anywhere; }
-.rich-box img { max-width: 100%; }
+.rich-box { overflow-x: auto; } /* anything still wider scrolls inside the box, never the window */
+/* A signature's banner or table shrinks to the box, its shape kept, even when
+   the email sets its size in its own style (only how it looks here: the email is unchanged). */
+.rich-box img { max-width: 100% !important; height: auto !important; }
+.rich-box table { max-width: 100% !important; }
 .attachments ul.plain, ul.plain { list-style: none; padding-left: 0; margin: 0.25rem 0; }
 /* An email's attachments: one tidy row (title, how many, Attach files), then the files as chips. */
 .email-attachments { display: grid; gap: 0.45rem; padding: 0.6rem 0.75rem; border: 1px solid var(--line, #e5e7eb); border-radius: 10px; background: var(--surface, #fff); }

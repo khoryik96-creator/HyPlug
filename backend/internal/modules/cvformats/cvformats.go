@@ -53,6 +53,8 @@ type Deps struct {
 		AddFormatted(ctx context.Context, tx pgx.Tx, tenantID, actorID, candidateID, fileName string, data []byte, replace []string) (string, func(), error)
 		// ReplaceFormatted saves an edited one in place of the one it was made from (that one to the Bin).
 		ReplaceFormatted(ctx context.Context, tx pgx.Tx, tenantID, actorID, candidateID, replaceID, fileName string, data []byte) (string, func(), error)
+		// FormattedName is a formatted CV's file name.
+		FormattedName(ctx context.Context, tx pgx.Tx, documentID string) (string, error)
 		// RenameFormatted gives one a new file name and returns the name it had.
 		RenameFormatted(ctx context.Context, tx pgx.Tx, documentID, fileName string) (string, error)
 	}

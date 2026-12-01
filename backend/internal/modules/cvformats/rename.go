@@ -5,6 +5,9 @@ package cvformats
 
 import (
 	"context"
+	"path"
+	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -21,43 +24,58 @@ import (
 )
 
 const (
-	wordExtension = ".docx" // every formatted CV is a Word file (documents.AddFormatted)
-	maxNameRunes  = 195     // with its extension, the contract's 200
+	maxNameRunes = 200 // the contract's, with its extension
+	blindMark    = "(Blinded)"
 )
 
+// blindMarkRe finds the blind mark however it was typed.
+var blindMarkRe = regexp.MustCompile(`(?i)\(\s*blinded\s*\)`)
+
 // RenamedFile is a formatted CV's file name from what someone typed: spaces
-// tidied, slashes and control characters taken out (a name, never a path),
-// and its .docx kept (added back when left out); "" when nothing is left.
-func RenamedFile(typed string) string {
+// tidied, slashes, control and invisible characters taken out (a name, never
+// a path), with the extension the file has (ext, e.g. ".docx"; added back when
+// left out), and "(Blinded)" on a blind CV's name only, as the app tells blind
+// CVs by it; "" when nothing is left.
+func RenamedFile(typed, ext string, blind bool) string {
 	clean := strings.Map(func(r rune) rune {
-		if r == '/' || r == '\\' || unicode.IsControl(r) {
+		switch {
+		case r == '/' || r == '\\' || unicode.IsControl(r):
 			return ' '
+		case unicode.Is(unicode.Cf, r): // zero-width and right-to-left marks: unseen, and they hide what a name says
+			return -1
 		}
 		return r
 	}, typed)
-	name := strings.Join(strings.Fields(clean), " ")
-	if strings.HasSuffix(strings.ToLower(name), wordExtension) {
-		name = name[:len(name)-len(wordExtension)]
+	name := strings.Join(strings.Fields(blindMarkRe.ReplaceAllString(clean, " ")), " ")
+	if ext != "" && strings.HasSuffix(strings.ToLower(name), strings.ToLower(ext)) {
+		name = name[:len(name)-len(ext)]
 	}
 	name = strings.Trim(name, " .") // no dots at either end ("..", a hidden file's name)
-	if utf8.RuneCountInString(name) > maxNameRunes {
-		name = strings.TrimRight(string([]rune(name)[:maxNameRunes]), " .")
-	}
 	if name == "" {
 		return ""
 	}
-	return name + wordExtension
+	mark := ""
+	if blind {
+		mark = " " + blindMark
+	}
+	if room := maxNameRunes - utf8.RuneCountInString(mark+ext); utf8.RuneCountInString(name) > room {
+		name = strings.TrimRight(string([]rune(name)[:room]), " .")
+	}
+	return name + mark + ext
+}
+
+// fileExt is a file name's extension, ".docx" when it has none.
+func fileExt(name string) string {
+	if ext := path.Ext(name); ext != "" && !strings.ContainsRune(ext, ' ') {
+		return ext
+	}
+	return ".docx"
 }
 
 // RenameFormatted renames a formatted CV the user may see, and returns the
 // name saved.
 func (s *Service) RenameFormatted(ctx context.Context, p authz.Principal, documentID, typed string) (string, error) {
-	name := RenamedFile(typed)
-	if name == "" {
-		var fe apperr.FieldErrors
-		fe.Add("fileName", "Give the CV a name.")
-		return "", apperr.Validation(fe)
-	}
+	var name string
 	openKey := "" // the editor's key for it, when it is open in the Word-like editor
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		candidateID, source, err := s.deps.Files.FormattedOwner(ctx, tx, documentID)
@@ -70,24 +88,40 @@ func (s *Service) RenameFormatted(ctx context.Context, p authz.Principal, docume
 		if source != "formatted" {
 			return apperr.New(api.ErrorCodeCVNOTRENAMABLE, "Only formatted CVs are renamed; the candidate's own CVs keep the name they came with.")
 		}
+		old, err := s.deps.Documents.FormattedName(ctx, tx, documentID)
+		if err != nil {
+			return err
+		}
+		blind, err := isBlind(ctx, tx, documentID, old)
+		if err != nil {
+			return err
+		}
+		if name = RenamedFile(typed, fileExt(old), blind); name == "" {
+			var fe apperr.FieldErrors
+			fe.Add("fileName", "Give the CV a name.")
+			return apperr.Validation(fe)
+		}
 		cand, err := s.deps.Candidates.ForCV(ctx, tx, p, candidateID)
 		if err != nil {
 			return err
 		}
-		if err := blindName(ctx, tx, documentID, name, cand); err != nil {
+		if blind {
+			if err := blindName(name, cand); err != nil {
+				return err
+			}
+		}
+		// The page editor's copy first, then the document: saving a page edit
+		// locks them in that order too (saveRendered), so the two never wait
+		// on each other. An edit saved from the page later keeps this name.
+		if err := store.New(tx).RenameStudioCvFile(ctx, store.RenameStudioCvFileParams{DocumentID: &documentID, FileName: &name}); err != nil {
 			return err
 		}
-		old, err := s.deps.Documents.RenameFormatted(ctx, tx, documentID, name)
-		if err != nil {
+		if _, err := s.deps.Documents.RenameFormatted(ctx, tx, documentID, name); err != nil {
 			return err
 		}
 		if edit, err := store.New(tx).GetOfficeEdit(ctx, documentID); err == nil && edit.State == officeStateOpen {
 			openKey = edit.DocKey
 		} else if err != nil && !database.IsNoRows(err) {
-			return err
-		}
-		// An edit saved from the page later is saved under this name too.
-		if err := store.New(tx).RenameStudioCvFile(ctx, store.RenameStudioCvFileParams{DocumentID: &documentID, FileName: &name}); err != nil {
 			return err
 		}
 		return audit.Record(ctx, tx, audit.Entry{Action: "document.renamed", EntityType: "document", EntityID: documentID,
@@ -102,17 +136,29 @@ func (s *Service) RenameFormatted(ctx context.Context, p authz.Principal, docume
 	return name, nil
 }
 
-// blindName refuses a blind CV a name that shows the candidate (one made
-// before HyPlug recorded which were blind is taken as not blind).
-func blindName(ctx context.Context, tx pgx.Tx, documentID, name string, c Candidate) error {
+// isBlind says whether a formatted CV is blind: as HyPlug recorded it, or,
+// for one made before it recorded that, by its "(Blinded)" name.
+func isBlind(ctx context.Context, tx pgx.Tx, documentID, name string) (bool, error) {
 	made, err := store.New(tx).GetFormattedCv(ctx, documentID)
-	if database.IsNoRows(err) || (err == nil && !made.Blind) {
-		return nil
+	if database.IsNoRows(err) {
+		return blindMarkRe.MatchString(name), nil
 	}
-	if err != nil {
-		return err
+	return err == nil && made.Blind, err
+}
+
+// blindName refuses a blind CV a name that shows the candidate: their name
+// however it is written in a file name, email, phone or LinkedIn address.
+func blindName(name string, c Candidate) error {
+	stem := strings.TrimSuffix(name, path.Ext(name))
+	id := IdentityOf(c)
+	kinds := redact.Found(stem, id)
+	if !slices.Contains(kinds, "name") && id.InFileName(stem) {
+		kinds = append([]string{"name"}, kinds...)
 	}
-	if kinds := redact.Found(strings.TrimSuffix(name, wordExtension), IdentityOf(c)); len(kinds) > 0 {
+	if handle := linkedInHandle(val(c.LinkedIn)); handle != "" && strings.Contains(strings.ToLower(stem), handle) {
+		kinds = append(kinds, "LinkedIn profile")
+	}
+	if len(kinds) > 0 {
 		return apperr.New(api.ErrorCodeCVNOTBLIND,
 			"A blind CV's name may not show the candidate's "+strings.Join(kinds, " or ")+".")
 	}

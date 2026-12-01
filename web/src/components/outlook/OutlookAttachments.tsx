@@ -30,7 +30,7 @@ function attachmentSize(bytes: number): string {
   return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
 }
 
-export function OutlookAttachments({ messageId, canImportCv = false, userId, remove, tools, quietWhenEmpty = false }: {
+export function OutlookAttachments({ messageId, canImportCv = false, userId, remove, tools, quietWhenEmpty = false, views }: {
   messageId: string;
   /** A draft: no "No files attached." line when it has none. */
   quietWhenEmpty?: boolean;
@@ -39,6 +39,8 @@ export function OutlookAttachments({ messageId, canImportCv = false, userId, rem
   userId?: string;
   remove?: { disabled: boolean; onPick: (file: Attachment) => void };
   tools?: ReactNode;
+  /** CVs attached from HyPlug, by name: where their PDF is seen (a Word CV too). */
+  views?: Record<string, string>;
 }) {
   const canCreateJob = useCan("jobs:create");
   const attachments = useQuery({
@@ -59,6 +61,14 @@ export function OutlookAttachments({ messageId, canImportCv = false, userId, rem
     mutationFn: () => downloadFrom(outlookAttachmentsZipPath(messageId), "Attachments.zip", "application/zip"),
   });
   const [viewing, setViewing] = useState<Attachment | null>(null);
+  // What a file opens in the viewer: HyPlug's copy of a CV attached from it, or the attachment itself (a PDF, a picture).
+  const viewOf = (file: Attachment) => {
+    const own = views?.[file.fileName];
+    if (own) return { path: own, type: "application/pdf" };
+    const type = viewableType(file.fileName);
+    return file.downloadable && type ? { path: outlookAttachmentFilePath(messageId, file.id), type } : null;
+  };
+  const view = viewing && viewOf(viewing);
   const [showAll, setShowAll] = useState(false);
   const files = attachments.data?.items ?? [];
   const shown = showAll ? files : files.slice(0, FIRST_FILES);
@@ -77,7 +87,7 @@ export function OutlookAttachments({ messageId, canImportCv = false, userId, rem
     {!quietWhenEmpty && attachments.data?.items.length === 0 && !attachments.data.more && <p className="muted">No files attached.</p>}
     {shown.length > 0 && <ul>
       {shown.map((file) => <li key={file.id}>
-        <span>{file.downloadable && viewableType(file.fileName)
+        <span>{viewOf(file)
           ? <button type="button" className="link outlook-attachment-open" title="Open to view" onClick={() => { setViewing(file); }}><strong>{file.fileName}</strong></button>
           : <strong>{file.fileName}</strong>} <small className="muted">{attachmentSize(file.sizeBytes)}</small></span>
         <div className="row outlook-attachment-buttons">
@@ -98,8 +108,8 @@ export function OutlookAttachments({ messageId, canImportCv = false, userId, rem
       </button>
     )}
     {attachments.data?.more && <p className="muted">Open in Outlook to see the remaining attachments.</p>}
-    {viewing && <FileViewer title={viewing.fileName} path={outlookAttachmentFilePath(messageId, viewing.id)}
-      type={viewableType(viewing.fileName) ?? "application/pdf"} onClose={() => { setViewing(null); }}
+    {viewing && view && <FileViewer title={viewing.fileName} path={view.path}
+      type={view.type} onClose={() => { setViewing(null); }}
       actions={<button type="button" disabled={download.isPending} onClick={() => { download.mutate(viewing); }}><DownloadIcon /> Download</button>} />}
   </section>;
 }

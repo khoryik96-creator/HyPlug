@@ -188,10 +188,11 @@ summary.icon-action.disabled { opacity: .45; cursor: default; }
 .outlook-ats-compose .outlook-draft-head { position: sticky; top: 0; z-index: 31; background: var(--surface); }
 .outlook-draft-head h3 { margin: 0; }
 .outlook-draft-head { margin-bottom: 1rem; }
-.outlook-draft-head > .icon-action[data-tip]::after { left: auto; right: 0; transform: none; }
+.outlook-draft-head .icon-action[data-tip]::after { left: auto; right: 0; transform: none; } /* Dock and Close: their hints keep inside the window */
 .outlook-draft-fields {
   display: grid;
-  grid-template-columns: 1fr;
+  /* minmax(0, …): a wide signature or table never makes the window scroll sideways. */
+  grid-template-columns: minmax(0, 1fr);
   gap: .6rem;
   padding: 0;
   margin: 0;

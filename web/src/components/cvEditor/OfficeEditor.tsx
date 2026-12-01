@@ -61,7 +61,7 @@ export function loadOffice(scriptUrl: string, waitMs = LOAD_MS): Promise<DocsAPI
  * saves it. onClose says whether the editor had opened the file (only then is
  * there anything to save).
  */
-export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: (opened: boolean) => void }) {
+export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: (opened: boolean, doc: Document) => void }) {
   const queryClient = useQueryClient();
   const dialog = useRef<HTMLElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -101,7 +101,7 @@ export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: (opened
   }, [doc.id, id, queryClient]);
 
   useEffect(() => { dialog.current?.focus(); }, []);
-  const close = () => { onClose(ready); };
+  const close = () => { onClose(ready, { ...doc, fileName: name }); }; // under the name it has now
 
   return (
     <div className="dialog-backdrop cv-editor-backdrop" role="presentation">

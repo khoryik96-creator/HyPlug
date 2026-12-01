@@ -1,11 +1,20 @@
 // Candidate CV choices share the Word and PDF variants used by client email.
 import { useQuery } from "@tanstack/react-query";
-import { api, unwrap } from "../../api/client";
-import { fetchDocumentFile, fetchDocumentPdf } from "../../api/files";
+import { api, type Schemas, unwrap } from "../../api/client";
+import { fetchDocumentFile, fetchDocumentPdf, pdfName } from "../../api/files";
 import { choiceKey, profilesOf } from "../clientEmail/shortlistHtml";
 import { ErrorMessage } from "../ErrorMessage";
 
-export type AttachCandidateCv = (loadFile: () => Promise<File>) => void;
+/** Where an attached CV is seen in the app: HyPlug's own copy (its PDF), by the attachment's name. */
+export interface AttachedCvView { fileName: string; path: string }
+export type AttachCandidateCv = (loadFile: () => Promise<File>, view: AttachedCvView | null) => void;
+
+/** The attachment's name, and where it is seen: a PDF as it is, a Word CV's PDF copy once made. */
+export function attachedCv(doc: Schemas["Document"], asPdf: boolean): { fileName: string; view: string | null } {
+  if (asPdf) return { fileName: pdfName(doc.fileName), view: `/v1/documents/${doc.id}/pdf` };
+  if (doc.contentType === "application/pdf") return { fileName: doc.fileName, view: `/v1/documents/${doc.id}/file` };
+  return { fileName: doc.fileName, view: doc.pdfStatus === "ready" ? `/v1/documents/${doc.id}/pdf` : null };
+}
 
 export function AttachCv({ candidateId, name, onAttach }: { candidateId: string; name: string; onAttach: AttachCandidateCv }) {
   const docs = useQuery({
@@ -20,11 +29,11 @@ export function AttachCv({ candidateId, name, onAttach }: { candidateId: string;
     const choice = profiles.find((p) => choiceKey(p.choice) === event.target.value)?.choice;
     const doc = docs.data.find((d) => d.id === choice?.documentId);
     if (!doc || !choice) return;
+    const { fileName, view } = attachedCv(doc, choice.asPdf === true);
     onAttach(async () => {
       const blob = choice.asPdf ? await fetchDocumentPdf(doc.id) : await fetchDocumentFile(doc);
-      const filename = choice.asPdf ? doc.fileName.replace(/\.docx?$/i, "") + ".pdf" : doc.fileName;
-      return new File([blob], filename, { type: blob.type });
-    });
+      return new File([blob], fileName, { type: blob.type });
+    }, view ? { fileName, path: view } : null);
   }}>
     <option value="">📎 Attach CV…</option>
     {profiles.map(({ choice, label }) => <option key={choiceKey(choice)} value={choiceKey(choice)}>{label}</option>)}
