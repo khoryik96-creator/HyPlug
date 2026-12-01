@@ -27,6 +27,7 @@ from .allowance import FEATURE_OF_KIND, Allowance
 from .config import Config, ConfigError, load_config
 from .contracts import JobKind
 from .dictation import check as dictation_check
+from .dictation import cpp as dictation_cpp
 from .dictation import engine as dictation_engine
 from .download import GiveUpError, download
 from .extraction import DEFAULT_LIMITS, TesseractOcr
@@ -126,13 +127,16 @@ def main() -> None:
     # Dictation's speech model: its arithmetic checked on this processor, then
     # loaded ahead (below) so the first words do not wait; let go when idle.
     # The check stops when the worker does.
+    # whisper.cpp, when built, is tried by the check too (cpp.py).
     stop = threading.Event()
+    cpp = dictation_cpp.Cpp.found(config.dictation_cpp, config.dictation_model_dir, config.dictation_model)
     speech = (
         dictation_engine.Engine(
             config.dictation_model_dir,
             idle_seconds=config.dictation_idle_minutes * 60,
             readers=config.dictation_readers,
-            prepare=functools.partial(dictation_check.choose, stop=stop),
+            prepare=functools.partial(dictation_check.choose, stop=stop, cpp=cpp),
+            cpp=cpp,
         )
         if dictation_engine.installed(config.dictation_model_dir)
         else None
@@ -164,6 +168,11 @@ def main() -> None:
     if speech is None:
         log.warning(
             "dictation is off: no speech model in %s (task setup downloads it)", config.dictation_model_dir
+        )
+    if speech is not None and cpp is None:
+        log.info(
+            "whisper.cpp is not built (HP_AI_DICTATION_CPP: %s): the speech check tries faster-whisper only",
+            config.dictation_cpp,
         )
     if speech is not None:
         threading.Thread(target=speech.warm, name="dictation-warm", daemon=True).start()

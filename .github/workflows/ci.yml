@@ -157,7 +157,7 @@ jobs:
   ai:
     name: Python AI worker
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20  # whisper.cpp is built when its script changes
     services:
       postgres:
         image: pgvector/pgvector:pg16 # PostgreSQL 16 with pgvector (search by meaning)
@@ -192,6 +192,16 @@ jobs:
           key: dictation-model-${{ hashFiles('ai/src/hiringplug_ai/dictation/fetch.py') }}
       - name: Dictation's speech model (tiny)
         run: HP_AI_DICTATION_MODEL=tiny uv run python -m hiringplug_ai.dictation.fetch
+      # whisper.cpp, dictation's other engine: built by the same script as the
+      # AI worker's image, kept between runs until the script changes.
+      - name: OpenBLAS (whisper.cpp)
+        run: sudo apt-get install -y --no-install-recommends libopenblas-dev
+      - uses: actions/cache@v4
+        with:
+          path: ai/.whisper.cpp
+          key: whisper-cpp-${{ runner.os }}-${{ hashFiles('deploy/whisper-cpp.sh') }}
+      - name: whisper.cpp
+        run: bash ../deploy/whisper-cpp.sh .whisper.cpp
       - name: Generated models are up to date
         run: task gen:py && git diff --exit-code -- src/hiringplug_ai/contracts.py
       - run: task lint:py
@@ -296,12 +306,16 @@ jobs:
   docker:
     name: Docker images build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30  # the AI worker's image builds whisper.cpp
     steps:
       - uses: actions/checkout@v4
       - run: docker build -f deploy/backend.Dockerfile -t hiringplug-backend .
       # The tiny speech model: the build is the same; turbo is 1.6 GB more to fetch.
       - run: docker build -f deploy/ai.Dockerfile --build-arg HP_AI_DICTATION_MODEL=tiny -t hiringplug-ai .
+      # whisper.cpp runs in the image as the worker does (not as root) and
+      # reads the known clip right with each of its processor codes.
+      - name: The AI worker's image reads speech with whisper.cpp
+        run: docker run --rm hiringplug-ai /app/.venv/bin/python -m hiringplug_ai.dictation.cpp
       - run: docker build -f deploy/web.Dockerfile -t hiringplug-web .
       - name: The web image sends the security headers
         run: |

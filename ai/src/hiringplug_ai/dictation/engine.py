@@ -18,12 +18,17 @@ nothing but "!!!!" (its token 0) instead of words. Such an answer is never
 handed back. The known clip is read again with the same model: read right,
 it was this recording (music, noise) and it is said to be unreadable; read
 wrong, the recording is read again with full 32-bit arithmetic (twice the
-memory, slower), which is then kept for this worker's life."""
+memory, slower), which is then kept for this worker's life.
+
+When the check chose whisper.cpp (cpp.py: the same model, its own maths),
+each recording is read by it in a process of its own, one at a time with all
+the processor's threads (nothing is held between readings). Should its
+answer go wrong, or it stop, while the known clip no longer reads right
+either, the check is made again without it."""
 
 from __future__ import annotations
 
 import functools
-import io
 import logging
 import os
 import re
@@ -35,11 +40,15 @@ from pathlib import Path
 from typing import Any
 
 from . import check
+from .audio import SAMPLE_RATE, decode
 from .check import NOT_ON_THIS_PROCESSOR, Choice
+from .cpp import CODE as CPP_CODE
+from .cpp import COMPUTE as CPP_COMPUTE
+from .cpp import Cpp, CppError
 
 log = logging.getLogger(__name__)
 
-SAMPLE_RATE = 16000  # what Whisper hears
+__all__ = ["SAMPLE_RATE", "Engine", "Reading", "TooLate", "garbled", "installed"]
 SAFE_COMPUTE = "float32"  # full arithmetic, when 8-bit goes wrong on this processor
 UNREADABLE = (
     "The speech model could not make out words in this recording (its answer was unreadable): "
@@ -80,12 +89,6 @@ def _load(folder: Path, threads: int, compute: str, readers: int = 1) -> Any:
     )
 
 
-def _decode(data: bytes) -> Any:
-    from faster_whisper.audio import decode_audio  # noqa: PLC0415 # as above
-
-    return decode_audio(io.BytesIO(data), sampling_rate=SAMPLE_RATE)
-
-
 class Engine:
     """The speech model, loaded when first needed and let go when idle."""
 
@@ -98,10 +101,14 @@ class Engine:
         readers: int = 1,
         clock: Callable[[], float] = time.monotonic,
         load: Callable[[Path, int, str], Any] | None = None,
-        decode: Callable[[bytes], Any] = _decode,
-        prepare: Callable[[Path], Choice] | None = None,
+        decode: Callable[[bytes], Any] = decode,
+        prepare: Callable[..., Choice] | None = None,
+        cpp: Cpp | None = None,
     ) -> None:
         self.folder = folder
+        self.cpp = cpp  # whisper.cpp, when it is built (the check may choose it)
+        self.cpp_code: str | None = None  # its processor code, once chosen
+        self._cpp_failed = False  # it went wrong: the check is made without it
         self._prepare = prepare
         self._prepared = prepare is None
         self.usable = True  # False: no setting reads right on this processor
@@ -154,22 +161,63 @@ class Engine:
             return Reading(None, None, "The recording could not be played: record it again.")
         seconds = round(len(audio) / SAMPLE_RATE, 1)
         if seconds > max_seconds:
-            why = f"The recording is longer than {max_seconds // 60} minutes: stop and start again."
+            long = f"The recording is longer than {max_seconds // 60} minutes: stop and start again."
+            return Reading(None, seconds, long)
+        text, why = self._heard(audio, language, hints, alive, too_late)
+        if why is not None:
             return Reading(None, seconds, why)
-        text, compute = self._transcribe(audio, language, hints, alive, too_late)
-        if garbled(text) and compute != SAFE_COMPUTE:
+        return Reading(_RUN.sub(r"\1", text), seconds, None)
+
+    def _heard(
+        self,
+        audio: Any,
+        language: str,
+        hints: str,
+        alive: Callable[[], None],
+        too_late: Callable[[], bool],
+    ) -> tuple[str, str | None]:
+        """The words heard, or why there are none. An unreadable answer (or
+        whisper.cpp stopping) with the known clip still read right is the
+        recording's; else the arithmetic's: it is changed and read again."""
+        text, compute = self._attempt(audio, language, hints, alive, too_late)
+        if (text is None or garbled(text)) and compute != SAFE_COMPUTE:
             if self._reads_clip_right(alive):
-                return Reading(None, seconds, UNREADABLE)  # this recording, not the arithmetic
+                return "", UNREADABLE  # this recording, not the arithmetic
             with self._lock:
                 if self.compute == compute:  # not switched yet by another reading
-                    log.warning(
-                        "dictation model's 8-bit answer was unreadable: reading again with full arithmetic"
-                    )
-                    self.compute, self._model = SAFE_COMPUTE, None
-            text, _ = self._transcribe(audio, language, hints, alive)
-        if garbled(text):
-            return Reading(None, seconds, UNREADABLE)
-        return Reading(_RUN.sub(r"\1", text), seconds, None)
+                    self._switch_from(compute)
+            if not self.usable:
+                return "", NOT_ON_THIS_PROCESSOR
+            text, _ = self._attempt(audio, language, hints, alive)
+        if text is None or garbled(text):
+            return "", UNREADABLE
+        return text, None
+
+    def _attempt(
+        self,
+        audio: Any,
+        language: str,
+        hints: str,
+        alive: Callable[[], None],
+        too_late: Callable[[], bool] = lambda: False,
+    ) -> tuple[str | None, str]:
+        """The words heard and the arithmetic (None: whisper.cpp stopped on it)."""
+        try:
+            return self._transcribe(audio, language, hints, alive, too_late)
+        except CppError:
+            return None, CPP_COMPUTE
+
+    def _switch_from(self, compute: str) -> None:
+        """After a wrong answer the known clip no longer reads right with
+        either (under the lock): whisper.cpp is left for the check's next
+        choice without it; 8-bit for full arithmetic."""
+        if compute == CPP_COMPUTE:
+            log.warning("whisper.cpp's answer was unreadable: the speech model is checked again without it")
+            self._cpp_failed, self._prepared, self.cpp_code, self.compute = True, False, None, "int8"
+            self._get_ready()
+            return
+        log.warning("dictation model's 8-bit answer was unreadable: reading again with full arithmetic")
+        self.compute, self._model = SAFE_COMPUTE, None
 
     def _reads_clip_right(self, alive: Callable[[], None]) -> bool:
         """Whether the model, as it is, still reads the known clip right."""
@@ -178,15 +226,15 @@ class Engine:
         except Exception:  # cannot tell: as if not
             log.warning("the known clip could not be decoded", exc_info=True)
             return False
-        text, _ = self._transcribe(clip, "en", "", alive)
-        return check.read_right(text)
+        text, _ = self._attempt(clip, "en", "", alive)
+        return text is not None and check.read_right(text)
 
     def _get_ready(self) -> None:
         """Finds the settings that read right on this processor, once (under the lock)."""
         if self._prepared or self._prepare is None:
             return
         try:
-            choice = self._prepare(self.folder)
+            choice = self._prepare(self.folder, cpp=None) if self._cpp_failed else self._prepare(self.folder)
         except Exception:  # the check itself broke: nothing learnt
             log.exception("the speech model check failed: the model reads with its own choice, unchecked")
             choice = Choice("unchecked", {}, "int8")
@@ -194,8 +242,12 @@ class Engine:
         if choice.compute is None:
             self.usable = False
             return
-        os.environ.update(choice.env)  # read by CTranslate2 when it starts: it has not yet
-        self.compute = choice.compute
+        code = choice.env.get(CPP_CODE)
+        if code is not None and self.cpp is not None:
+            self.cpp_code, self.compute = code, CPP_COMPUTE
+        else:
+            os.environ.update(choice.env)  # read by CTranslate2 when it starts: it has not yet
+            self.compute = choice.compute
         log.info("speech model settings chosen", extra={"setting": choice.name, "compute": choice.compute})
 
     def warm(self) -> None:
@@ -203,7 +255,7 @@ class Engine:
         try:
             with self._lock:
                 self._get_ready()
-                if self.usable and self._model is None:
+                if self.usable and self._model is None and self.cpp_code is None:
                     started = self._clock()
                     self._model = self._load(self.folder, self.threads, self.compute)
                     self._used = self._clock()
@@ -217,10 +269,11 @@ class Engine:
             self.ready.set()
 
     def _limit(self) -> int:
-        """How many recordings are read at once: in full arithmetic one."""
-        return 1 if self.compute == SAFE_COMPUTE else max(1, self.readers)
+        """How many recordings are read at once: in full arithmetic, and with
+        whisper.cpp (all the threads each, the soonest done first), one."""
+        return 1 if self.compute in (SAFE_COMPUTE, CPP_COMPUTE) else max(1, self.readers)
 
-    def _in_use(self, alive: Callable[[], None], too_late: Callable[[], bool]) -> tuple[Any, str]:
+    def _in_use(self, alive: Callable[[], None], too_late: Callable[[], bool]) -> tuple[Any, str, str | None]:
         """The model (loaded when it is not) and its arithmetic once it is this
         reading's turn, counted as reading until _done."""
         with self._lock:
@@ -228,7 +281,7 @@ class Engine:
                 self._lock.wait(timeout=5)
             if too_late():
                 raise TooLate
-            if self._model is None:
+            if self._model is None and self.cpp_code is None:
                 started = self._clock()
                 self._model = self._load(self.folder, self.threads, self.compute)
                 log.info(
@@ -237,7 +290,7 @@ class Engine:
                 )
                 alive()
             self._reading += 1
-            return self._model, self.compute
+            return self._model, self.compute, self.cpp_code
 
     def _done(self) -> None:
         with self._lock:
@@ -254,8 +307,10 @@ class Engine:
         too_late: Callable[[], bool] = lambda: False,
     ) -> tuple[str, str]:
         """The words heard, and the arithmetic they were read with (other readings go on meanwhile)."""
-        model, compute = self._in_use(alive, too_late)
+        model, compute, code = self._in_use(alive, too_late)
         try:
+            if code is not None and self.cpp is not None:
+                return self.cpp.read(audio, language, hints, alive, threads=self.threads, code=code), compute
             segments, _ = model.transcribe(
                 audio,
                 language=language,

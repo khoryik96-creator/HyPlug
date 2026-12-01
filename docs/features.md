@@ -1995,6 +1995,27 @@ sourcers, hiring managers): speak instead of typing.
   cannot read on this server's processor. A check that could not run decides
   nothing (the model reads as before). The AI worker's log says what was
   chosen (*speech model checked*, *speech model settings chosen*).
+  **whisper.cpp, at full speed on AMD processors (1.79.0)**: the same
+  Whisper model (turbo, its weights in 5 bits) is also read by whisper.cpp,
+  which does its maths with its own processor code and OpenBLAS instead of
+  Intel MKL and oneDNN. MKL runs its slow code on other makers' processors
+  (on the owner's 8-CPU AMD server it read at a quarter of the speed of
+  speech in full precision, and every faster setting wrote "!!!!"). It is
+  built into the AI worker's image (`deploy/whisper-cpp.sh`, a pinned
+  release for any x86-64 processor) and is two more settings for the check:
+  its processor code of every kind (the best this processor has), and none
+  wider than AVX2. On an Intel processor they come after Intel MKL; on any
+  other, first; when one reads the clip right and fast enough, the other is
+  read too and the faster kept. Each recording is read by whisper-cli in a
+  process of its own, one at a time with every CPU (the soonest done first;
+  nothing held in memory between readings): silences are skipped by Silero's
+  speech finder (nothing made up in them) and noises are not written, as
+  faster-whisper does. Should its answers go wrong, or it stop, while the
+  known clip no longer reads right either, the check is made again without
+  it. Measured on 4 Intel CPUs: an 11-second clip in about 10 seconds (Intel
+  MKL in 8-bit: 4 seconds, kept there). `docker compose exec ai-worker
+  /app/.venv/bin/python -m hiringplug_ai.dictation.cpp` reads the clip with
+  each of its codes and says how fast.
   **Several recordings are read at once (1.76.2)**: `HP_AI_DICTATION_READERS`
   (2 unless set, 1 to 8) dictation slots, each reading with all the CPUs, so
   one person alone is read as fast as with one reader and people speaking at

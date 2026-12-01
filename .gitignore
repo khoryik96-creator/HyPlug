@@ -3,6 +3,7 @@ node_modules/
 .venv/
 # The meaning model (downloaded and checked by `task setup`; ai/src/hiringplug_ai/meaning/fetch.py)
 ai/.models/
+ai/.whisper.cpp/
 dist/
 build/
 *.tsbuildinfo

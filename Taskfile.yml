@@ -40,6 +40,7 @@ tasks:
       - uv run python -m hiringplug_ai.meaning.fetch  # search by meaning's model, pinned and checked (ai/.models)
       - uv run python -m hiringplug_ai.dictation.fetch  # dictation's speech model (HP_AI_DICTATION_MODEL, turbo: 1.6 GB)
       - HP_AI_DICTATION_MODEL=tiny uv run python -m hiringplug_ai.dictation.fetch  # the small one the tests read with
+      - bash ../deploy/whisper-cpp.sh .whisper.cpp  # whisper.cpp, dictation's other engine (needs cmake, g++, pkg-config, OpenBLAS)
 
   setup:web:
     dir: web
