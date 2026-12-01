@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Mail panel: a compact icon rail for folders
+### Review fixes for 1.80.0–1.82.0 (LinkedIn link import, call shortcuts, formatted CVs, mail rail)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: the docked Outlook mail panel (web/src/pages/OutlookMail.tsx, pages/outlook-workspace.css, components/outlook/folderIcons.tsx)
+- Touches: the LinkedIn companion (callshortcuts.js, profilepdf.js, bridge.js), web call recording (components/dictation, SectionTabs), the import box (CvImports), the candidates' LinkedIn lookup (a new migration 00243), cvstudio_shape.py, the mail rail's styles
 - Started: 1 Dec 2026    Last update: 1 Dec 2026
-- State: building (1.82.0); 1.81.0 (WhatsApp call shortcuts) and 1.81.1 (formatted CVs keep every project) merged
-- Next: replace the docked panel's folder dropdown with a narrow rail of folder icons (tooltips, unread badges); tests; screenshot; PR
+- State: in progress (1.82.1, companion 1.9.1); 1.82.0 (mail rail) merged
+- Next: finish the 14 review findings' fixes with tests, task verify, PR, merge when green
 
 ### The mic on the owner's AMD server (whisper.cpp)
 - Who: Claude (account A), session "relaxed-hopper"
