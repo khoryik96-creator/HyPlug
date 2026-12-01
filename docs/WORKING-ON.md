@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Review fixes for 1.80.0–1.82.0 (LinkedIn link import, call shortcuts, formatted CVs, mail rail)
+### The LinkedIn companion on the Chrome Web Store
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: the LinkedIn companion (callshortcuts.js, profilepdf.js, bridge.js), web call recording (components/dictation, SectionTabs), the import box (CvImports), the candidates' LinkedIn lookup (a new migration 00243), cvstudio_shape.py, the mail rail's styles
+- Touches: extension/linkedin-companion (manifest, icons, updater for store installs), web/companionZip.ts and the Companion page, a store package in CI
 - Started: 1 Dec 2026    Last update: 1 Dec 2026
-- State: in progress (1.82.1, companion 1.9.1); 1.82.0 (mail rail) merged
-- Next: finish the 14 review findings' fixes with tests, task verify, PR, merge when green
+- State: starting; 1.82.1 (review fixes, companion 1.9.1) merged
+- Next: store-ready companion (icons, listing text, privacy page, permission reasons, no self-update in store installs), a store zip; the owner uploads the first version in the developer dashboard
 
 ### The mic on the owner's AMD server (whisper.cpp)
 - Who: Claude (account A), session "relaxed-hopper"
