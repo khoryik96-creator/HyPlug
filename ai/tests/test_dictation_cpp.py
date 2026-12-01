@@ -125,6 +125,7 @@ def test_a_recording_is_read_by_whisper_cli_as_faster_whisper_reads_it(
         "faster-whisper's margins: no word's edge cut at a short pause"
     )
     assert value("--file") == "-", "the recording on its standard input, never on disk"
+    assert value("--audio-ctx") == "600", "heard as 12 s (10 at least, 2 to spare), not padded to 30 s"
     assert run["cwd"] == str(whisper.home / "avx2"), "the processor code is the folder it runs in"
     assert run["wav"] == [1, 2, SAMPLE_RATE, SAMPLE_RATE * 3], "16-bit mono at 16 kHz, all of it"
     assert Path(value("--model")).is_absolute()
@@ -145,7 +146,34 @@ def test_whisper_cli_gets_none_of_the_workers_settings(
     whisper.read(sound(1), "en", "", threads=3, code="all")
     (run,) = fake.runs()
     assert not [k for k in run["env"] if k.startswith("HP_")], "no key or password reaches it"
-    assert {"OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS"} <= set(run["env"])
+    assert {"OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "OPENBLAS_THREAD_TIMEOUT"} <= set(run["env"]), (
+        "its threads, and OpenBLAS's sleeping as soon as their sum is done"
+    )
+
+
+def test_a_piece_is_heard_at_its_own_length_and_a_long_recording_whole(built: tuple[Cpp, Fake]) -> None:
+    whisper, fake = built
+    for seconds in (3, 15, 20, 27.9, 28, 60):
+        whisper.read(sound(seconds), "en", "", threads=2, code="all")
+    heard = [
+        r["argv"][r["argv"].index("--audio-ctx") + 1] if "--audio-ctx" in r["argv"] else None
+        for r in fake.runs()
+    ]
+    # 50 steps a second, from 10 s, 2 s to spare: the speech finder's margins never cut a word.
+    assert heard == ["600", "850", "1100", "1495", None, None], "28 s and longer: Whisper's whole 30 s window"
+    assert cpp.audio_context(60) is None
+
+
+def test_whisper_cpp_leaves_one_cpu_to_the_rest_of_the_server(
+    built: tuple[Cpp, Fake], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Its threads wait for each other at every step: one held up elsewhere holds up all.
+    assert [cpp.reading_threads(n) for n in (1, 2, 3, 4, 8, 16)] == [1, 2, 2, 3, 7, 15]
+    whisper, fake = built
+    fake.set(say="ask what you can do for your country")
+    monkeypatch.setattr(os, "cpu_count", lambda: 8)
+    assert check._probe_cpp(whisper, "all", 60).compute == cpp.COMPUTE
+    assert {r["threads"] for r in fake.runs()} == {"7"}, "the speech check reads as recordings are read"
 
 
 def test_its_words_are_read_as_utf8(built: tuple[Cpp, Fake]) -> None:
@@ -320,7 +348,7 @@ def decoded(data: bytes) -> np.ndarray:
     return sound(check.CLIP_SECONDS if data == check.CLIP.read_bytes() else 3)
 
 
-def test_with_whisper_cpp_chosen_recordings_are_read_by_it_one_at_a_time_with_every_thread() -> None:
+def test_with_whisper_cpp_chosen_recordings_are_read_by_it_one_at_a_time_all_threads_but_one() -> None:
 
     says = Says("Notice period one month.")
     eng = Engine(
@@ -344,8 +372,8 @@ def test_with_whisper_cpp_chosen_recordings_are_read_by_it_one_at_a_time_with_ev
     for r in readers:
         r.join()
     assert [g.text for g in got] == ["Notice period one month."] * 3
-    assert says.asked == [("zh", 8, "all")] * 3
-    assert says.most_at_once == 1, "one at a time, each with all the threads"
+    assert says.asked == [("zh", 7, "all")] * 3, "one of the 8 CPUs left to the rest of the server"
+    assert says.most_at_once == 1, "one at a time, each with all the threads but one"
     assert not eng.loaded
 
 
@@ -409,6 +437,11 @@ def test_whisper_cpp_reads_the_known_clip_right() -> None:
     for code in cpp.CODES:
         assert check.read_right(whisper.read(audio.decode(check.CLIP), "en", "", threads=2, code=code)), code
     assert whisper.read(sound(5), "en", "", threads=2, code="all") == "", "silence: nothing made up"
+    # A longer piece is heard to its end: the clip twice, 3 s apart (25 s in all).
+    clip = audio.decode(check.CLIP)
+    once = whisper.read(clip, "en", "", threads=2, code="all").lower().count(check.SAID)
+    twice = whisper.read(np.concatenate([clip, sound(3), clip]), "en", "", threads=2, code="all")
+    assert twice.lower().count(check.SAID) == 2 * once, "its second half read too"
     got = check.choose(where, settings=check.OTHER_SETTINGS, cpp=whisper)
     assert got.name.startswith("whisper.cpp")
     assert got.compute == cpp.COMPUTE

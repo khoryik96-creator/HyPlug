@@ -2063,6 +2063,15 @@ sourcers, hiring managers): speak instead of typing.
   MKL in 8-bit: 4 seconds, kept there). `docker compose exec ai-worker
   /app/.venv/bin/python -m hiringplug_ai.dictation.cpp` reads the clip with
   each of its codes and says how fast.
+  **Faster on a shared server (1.84.1)**: whisper.cpp hears a piece at its own
+  length (from 10 seconds, 2 to spare) instead of padding it to Whisper's
+  30-second window (28 seconds and longer: the whole window), its maths library
+  (OpenBLAS) lets go of the CPUs as soon as each sum is done, and it leaves one
+  CPU to the rest of the server (its threads wait for each other at every
+  step, so one held up by another program held up all of them). Measured on 4
+  CPUs: the 11-second clip in 6.6 s instead of 12.5 s (1.8 times slower with
+  every CPU while another program was busy, unchanged with one left free); on
+  the owner's 8 AMD CPUs it read at 1.46 seconds per second of speech before.
   **Several recordings are read at once (1.76.2)**: `HP_AI_DICTATION_READERS`
   (2 unless set, 1 to 8) dictation slots, each reading with all the CPUs, so
   one person alone is read as fast as with one reader and people speaking at

@@ -22,7 +22,8 @@ memory, slower), which is then kept for this worker's life.
 
 When the check chose whisper.cpp (cpp.py: the same model, its own maths),
 each recording is read by it in a process of its own, one at a time with all
-the processor's threads (nothing is held between readings). Should its
+the processor's threads but one, left to the rest of the server (nothing is
+held between readings). Should its
 answer go wrong, or it stop, while the known clip no longer reads right
 either, the check is made again without it."""
 
@@ -44,7 +45,7 @@ from .audio import SAMPLE_RATE, decode
 from .check import NOT_ON_THIS_PROCESSOR, Choice
 from .cpp import CODE as CPP_CODE
 from .cpp import COMPUTE as CPP_COMPUTE
-from .cpp import Cpp, CppError
+from .cpp import Cpp, CppError, reading_threads
 
 log = logging.getLogger(__name__)
 
@@ -270,7 +271,7 @@ class Engine:
 
     def _limit(self) -> int:
         """How many recordings are read at once: in full arithmetic, and with
-        whisper.cpp (all the threads each, the soonest done first), one."""
+        whisper.cpp (all the threads but one each, the soonest done first), one."""
         return 1 if self.compute in (SAFE_COMPUTE, CPP_COMPUTE) else max(1, self.readers)
 
     def _in_use(self, alive: Callable[[], None], too_late: Callable[[], bool]) -> tuple[Any, str, str | None]:
@@ -310,7 +311,8 @@ class Engine:
         model, compute, code = self._in_use(alive, too_late)
         try:
             if code is not None and self.cpp is not None:
-                return self.cpp.read(audio, language, hints, alive, threads=self.threads, code=code), compute
+                threads = reading_threads(self.threads)
+                return self.cpp.read(audio, language, hints, alive, threads=threads, code=code), compute
             segments, _ = model.transcribe(
                 audio,
                 language=language,
