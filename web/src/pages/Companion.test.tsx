@@ -3,12 +3,23 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fakeCompanion } from "../test-utils";
-import { Companion, COMPANION_LATEST } from "./Companion";
+import { STORE_NAME } from "../../companionStore";
+import { Companion, COMPANION_LATEST, COMPANION_STORE_NAME, COMPANION_STORE_URL } from "./Companion";
 
 let stop: () => void = () => undefined;
 afterEach(() => { stop(); cleanup(); vi.useRealTimers(); });
 
 describe("LinkedIn companion page", () => {
+  it("offers the companion from the Chrome Web Store first, under the name Chrome lists it by", () => {
+    render(<Companion />);
+    const add = screen.getByRole("link", { name: "Add to Chrome" });
+    expect(add.getAttribute("href")).toBe(COMPANION_STORE_URL);
+    expect(COMPANION_STORE_URL).toMatch(/^https:\/\/chromewebstore\.google\.com\/detail\/[a-p]{32}$/);
+    expect(add.getAttribute("target")).toBe("_blank");
+    expect(COMPANION_STORE_NAME).toBe(STORE_NAME); // the store package's name (web/companionStore.ts)
+    expect(screen.getAllByText(/pin/)[0]?.closest("li")?.textContent).toContain(`pin ${STORE_NAME}`);
+  });
+
   it("offers the download, and says when this browser has no companion yet", async () => {
     render(<Companion />);
     const link = screen.getByRole("link", { name: /Download the companion/ });
@@ -21,8 +32,8 @@ describe("LinkedIn companion page", () => {
   it("names the companion as the browser lists it, and both of its connect buttons", () => {
     const manifest = JSON.parse(readFileSync("../extension/linkedin-companion/manifest.json", "utf8") /* tests run in web/ */) as { name: string };
     render(<Companion />);
-    const pin = screen.getByText(/pin/).closest("li");
-    expect(pin?.textContent).toContain(`pin ${manifest.name}`); // what chrome://extensions shows
+    const pin = screen.getAllByText(/pin/).map((el) => el.closest("li")?.textContent ?? "");
+    expect(pin.some((t) => t.includes(`pin ${manifest.name}`)), "the download, loaded by hand").toBe(true); // what chrome://extensions shows
     const connect = screen.getByText(/Sign in to LinkedIn/).closest("li");
     expect(connect?.textContent).toContain("Connect this HyPlug");
     expect(connect?.textContent).toContain("Connect this HiringPlug on an older companion");

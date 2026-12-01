@@ -1,0 +1,64 @@
+name: Companion to the Chrome Web Store
+
+# When a push to main raises the LinkedIn companion's version, its store
+# package is built (as the web app builds it) and sent to the Chrome Web Store
+# for review; once approved, Chrome updates everyone's companion
+# (docs/playbooks/chrome-web-store.md). It needs the repository's secret
+# CWS_SERVICE_ACCOUNT_KEY and variables CWS_PUBLISHER_ID and CWS_ITEM_ID;
+# without them it sends nothing. "Run workflow" sends the current version.
+
+on:
+  push:
+    branches: [main]
+    paths: [extension/linkedin-companion/manifest.json]
+  workflow_dispatch:
+
+concurrency:
+  group: companion-store
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Send the companion to the store
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - name: Was the companion's version raised?
+        id: version
+        env:
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          now=$(jq -r .version extension/linkedin-companion/manifest.json)
+          before=""
+          if [[ $EVENT == push && -n $BEFORE && ! $BEFORE =~ ^0+$ ]]; then
+            git fetch --depth=1 origin "$BEFORE" 2>/dev/null || true
+            before=$(git show "$BEFORE:extension/linkedin-companion/manifest.json" 2>/dev/null | jq -r .version || true)
+          fi
+          echo "Companion $before -> $now"
+          if [[ $EVENT == workflow_dispatch || $now != "$before" ]]; then echo "send=true" >>"$GITHUB_OUTPUT"; fi
+      - uses: pnpm/action-setup@v4
+        if: steps.version.outputs.send == 'true'
+        with: { package_json_file: web/package.json }
+      - uses: actions/setup-node@v4
+        if: steps.version.outputs.send == 'true'
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Build the store package
+        if: steps.version.outputs.send == 'true'
+        working-directory: web
+        run: pnpm install --frozen-lockfile && pnpm run build && ls -l dist/linkedin-companion-store.zip
+      - name: Send it to the Chrome Web Store
+        if: steps.version.outputs.send == 'true'
+        env:
+          CWS_SERVICE_ACCOUNT_KEY: ${{ secrets.CWS_SERVICE_ACCOUNT_KEY }}
+          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+          CWS_ITEM_ID: ${{ vars.CWS_ITEM_ID }}
+        run: .github/scripts/companion-store-publish.sh web/dist/linkedin-companion-store.zip

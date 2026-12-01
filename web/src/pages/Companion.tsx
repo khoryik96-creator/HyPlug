@@ -1,5 +1,6 @@
-// Settings › LinkedIn companion: download the browser extension that reads
-// LinkedIn in the recruiter's own browser, and how to install and connect it.
+// Settings › LinkedIn companion: the browser extension that reads LinkedIn in
+// the recruiter's own browser, from the Chrome Web Store (or a download loaded
+// by hand), and how to install and connect it.
 import { useState } from "react";
 
 import { companionAtLeast, companionCall, useCompanion } from "../companion";
@@ -7,6 +8,10 @@ import { companionCan } from "../components/linkedinCompany";
 import "./companionPage.css";
 
 export const COMPANION_DOWNLOAD = "/linkedin-companion.zip";
+/** The companion on the Chrome Web Store (unlisted: found by this link; docs/playbooks/chrome-web-store.md). */
+export const COMPANION_STORE_URL = "https://chromewebstore.google.com/detail/hdpdlaacbimdiahppddhdeidfnjdmdil";
+/** Its name there, as Chrome lists it (web/companionStore.ts). */
+export const COMPANION_STORE_NAME = "HyPlug Companion for LinkedIn";
 /** The version built with this HyPlug (companionZip.ts). */
 export const COMPANION_LATEST = __COMPANION_VERSION__;
 /** From this version the companion updates itself (its Update page). */
@@ -49,23 +54,35 @@ export function Companion({ latest = COMPANION_LATEST }: { latest?: string }) {
         {behind && selfUpdating && <button type="button" className="pill-btn primary" onClick={update}>⟳ Update the companion</button>}
         {opened && <p className="muted small" role="status">{opened}</p>}
         {!fromStore && <>
-          <a className="pill-btn primary companion-download" href={COMPANION_DOWNLOAD} download="hiringplug-linkedin-companion.zip">
-            ⬇ Download the companion
+          <a className="pill-btn primary companion-download" href={COMPANION_STORE_URL} target="_blank" rel="noreferrer">
+            Add to Chrome
           </a>
-          <span className="muted small">A small .zip file (about 35 KB). Each person installs it once in their own browser.</span>
+          <span className="muted small">From the Chrome Web Store: one click, and Chrome keeps it up to date. Each person adds it once in their own browser.</span>
         </>}
       </section>
       <section className="panel" aria-labelledby="companion-steps">
-        <h3 id="companion-steps">{fromStore ? "Using it" : "Install it (about 2 minutes)"}</h3>
+        <h3 id="companion-steps">{fromStore ? "Using it" : "Install it (about a minute)"}</h3>
         {fromStore && <p className="muted small">Installed from the Chrome Web Store, which keeps it up to date: nothing to download or update here.</p>}
         {!fromStore && <ol className="companion-steps">
+          <li><strong>Add to Chrome</strong> above opens its page on the Chrome Web Store: click <strong>Add to Chrome</strong> there, then <strong>Add extension</strong>. (In Edge, allow extensions from other stores when it asks.)</li>
+          <li>Click the puzzle-piece icon beside the address bar and <strong>pin</strong> {COMPANION_STORE_NAME}, so its icon stays in view.</li>
+          <li>Signed in to LinkedIn in this browser, come back to this HyPlug tab, click the companion&apos;s icon and <strong>Connect this HyPlug</strong>; allow it when the browser asks. The status above turns to “Connected”.</li>
+        </ol>}
+        {!fromStore && <details className="companion-by-hand">
+          <summary>Or load it by hand from the download</summary>
+          <p>
+            <a className="pill-btn companion-download" href={COMPANION_DOWNLOAD} download="hiringplug-linkedin-companion.zip">⬇ Download the companion</a>
+            {" "}<span className="muted small">A small .zip file (about 35 KB). A companion loaded this way gets its updates from HyPlug; remove it once you add the store&apos;s.</span>
+          </p>
+          <ol className="companion-steps">
           <li><strong>Unzip</strong> the download (double-click it). Keep the <code>hiringplug-linkedin-companion</code> folder somewhere it can stay, e.g. Documents: the browser runs it from there.</li>
           <li>In Chrome open <code>chrome://extensions</code> (in Edge, <code>edge://extensions</code>) in the address bar.</li>
           <li>Turn on <strong>Developer mode</strong> (top right in Chrome, left side in Edge), then click <strong>Load unpacked</strong> and choose the unzipped folder.</li>
           <li>Click the puzzle-piece icon beside the address bar and <strong>pin</strong> HiringPlug LinkedIn Companion (its name in the browser&apos;s list, for now; later versions say HyPlug LinkedIn Companion), so its icon stays in view.</li>
           <li>Sign in to LinkedIn in this browser. Then come back to this HyPlug tab, click the companion&apos;s icon and <strong>Connect this HyPlug</strong> (<strong>Connect this HiringPlug</strong> on an older companion); allow it when the browser asks. The status above turns to “Connected”.</li>
           <li>To <strong>update</strong> it later: <strong>Update the companion</strong> here (it shows when a newer version is ready), or <em>Check for an update</em> under the companion&apos;s icon. The first time, choose the companion&apos;s folder and allow editing it; after that it is one click, and it restarts by itself. (A companion older than {SELF_UPDATING}: download it again, replace the folder&apos;s contents and click ↻ on its card in the extensions page, this last time. The same when an update asks for more access, as 1.8.0 does to save LinkedIn&apos;s PDF and 1.9.0 to hear a call: the browser then shows what it asks for.)</li>
-        </ol>}
+          </ol>
+        </details>}
         <p className="muted small">Once connected: on a company&apos;s contacts, <em>Check employment on LinkedIn</em>; adding a company with its LinkedIn page, <em>Fill in from LinkedIn</em>; in Import, paste a profile&apos;s link and <em>Get PDF</em>.</p>
         <p className="muted small">
           Recording a call (from 1.9.0), with a candidate&apos;s notes or call open in HyPlug: <kbd>Ctrl+Shift+8</kbd> on the

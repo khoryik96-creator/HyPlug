@@ -8,3 +8,7 @@
 .companion-steps { display: grid; gap: 0.7rem; padding-left: 1.3rem; line-height: 1.5; }
 .companion-steps code { background: var(--soft); padding: 0.05rem 0.35rem; border-radius: 5px; }
 .companion-page kbd { font: 600 0.8em ui-monospace, Menlo, monospace; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 4px; padding: 0 0.3em; background: var(--surface); color: var(--text); white-space: nowrap; }
+/* The download, loaded by hand: folded under the store's steps. */
+.companion-by-hand { margin-top: 0.8rem; }
+.companion-by-hand > summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; }
+.companion-by-hand > p { margin: 0.7rem 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; }
