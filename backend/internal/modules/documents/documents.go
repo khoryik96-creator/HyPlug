@@ -127,6 +127,17 @@ func (m *Module) ReplaceFormatted(ctx context.Context, tx pgx.Tx, tenantID, acto
 	return m.AddFormatted(ctx, tx, tenantID, actorID, candidateID, fileName, data, nil)
 }
 
+// RenameFormatted gives a formatted CV a new file name (checked by the
+// caller), in the caller's transaction, and returns the name it had;
+// NOT_FOUND when it is not a formatted CV the user may see.
+func (m *Module) RenameFormatted(ctx context.Context, tx pgx.Tx, documentID, fileName string) (string, error) {
+	old, err := store.New(tx).RenameFormattedDocument(ctx, store.RenameFormattedDocumentParams{ID: documentID, FileName: fileName})
+	if database.IsNoRows(err) {
+		return "", apperr.NotFound("formatted CV")
+	}
+	return old, err
+}
+
 // LatestCVText returns the text of the candidate's newest CV that was read
 // (uploaded, not made by the app), or "" when there is none, in the caller's
 // transaction.

@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -33,6 +34,7 @@ type fakeOffice struct {
 	file   []byte
 	status int
 	asked  []string
+	told   []string      // what it was sent through its command service
 	gate   chan struct{} // when set, a fetch waits for it (a save in progress)
 	srv    *httptest.Server
 }
@@ -41,6 +43,14 @@ func newFakeOffice(t *testing.T) *fakeOffice {
 	t.Helper()
 	f := &fakeOffice{status: http.StatusOK}
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/coauthoring/CommandService.ashx" { // as the editor answers a command it did
+			body, _ := io.ReadAll(r.Body)
+			f.mu.Lock()
+			f.told = append(f.told, string(body))
+			f.mu.Unlock()
+			_, _ = w.Write([]byte(`{"error":0}`))
+			return
+		}
 		f.mu.Lock()
 		gate := f.gate
 		f.asked = append(f.asked, r.URL.RequestURI())
@@ -64,6 +74,12 @@ func (f *fakeOffice) serve(file []byte, status int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.file, f.status, f.asked = file, status, nil
+}
+
+func (f *fakeOffice) commands() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.told...)
 }
 
 func (f *fakeOffice) links() []string {

@@ -79,3 +79,8 @@
   .cvp-row { flex-direction: column; }
   .cvp-remove { right: 0; opacity: 1; }
 }
+/* Renaming a formatted CV in its editor's bar (CvName). */
+.cv-editor-name .icon-action { width: 28px; height: 28px; }
+.cv-rename { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; min-width: 0; }
+.cv-rename input { min-width: 14rem; width: min(26rem, 40vw); padding: 0.3rem 0.5rem; font: inherit; font-weight: 600; }
+.cv-rename .error { flex-basis: 100%; margin: 0.2rem 0 0; }

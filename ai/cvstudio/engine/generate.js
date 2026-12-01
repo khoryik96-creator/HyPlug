@@ -601,6 +601,34 @@ function fillSummaryBox(drawingXml, summaryBullets, documentXml) {
   return { xml, filled };
 }
 
+// The About Him / Her box's template carries two invisible text boxes (no
+// fill, no line, no words) over the whole box. In a Word editor a click beside
+// the summary's words put the cursor in one of them, and what was typed went
+// there, in the middle of the picture. They draw nothing: left out, in the
+// drawing and in Word's older (VML) copy of it, so a click there lands on the
+// picture and a click on the words in the summary.
+function hasWords(xml) {
+  return /<w:t(?:\s[^>]*)?>[^<]*\S[^<]*<\/w:t>/.test(xml);
+}
+
+function dropEmptySummaryTextBoxes(drawingXml) {
+  let xml = String(drawingXml || '').replace(/<wps:wsp>[\s\S]*?<\/wps:wsp>/g, function(shape) {
+    if (!shape.includes('<wps:txbx>') || hasWords(shape)) return shape;
+    const spPr = (shape.match(/<wps:spPr\b[\s\S]*?<\/wps:spPr>/) || [''])[0];
+    const line = (spPr.match(/<a:ln\b[\s\S]*?(?:<\/a:ln>|\/>)/) || [''])[0];
+    const body = spPr.replace(line, '');
+    const noFill = /<a:noFill\/>/.test(body) && !/<a:(?:solidFill|gradFill|blipFill|pattFill)\b/.test(body);
+    const noLine = !line || /<a:noFill\/>/.test(line);
+    return noFill && noLine ? '' : shape;
+  });
+  xml = xml.replace(/<v:(shape|rect)\s[^>]*>[\s\S]*?<\/v:\1>/g, function(shape) {
+    if (!/<v:textbox\b/.test(shape) || hasWords(shape)) return shape;
+    const opening = shape.slice(0, shape.indexOf('>') + 1);
+    return /\bfilled="f"/.test(opening) && /\bstroked="f"/.test(opening) ? '' : shape;
+  });
+  return xml;
+}
+
 function summaryBoxAutoFitMode(summaryBullets, enabled) {
   if (!enabled) return 'fixed';
   let visibleBullets = 0;
@@ -893,6 +921,7 @@ const drawingPara = bodyContent.slice(0, outerParaEnd);
 const summaryBox = fillSummaryBox(drawingPara, cv.summary_bullets || [], docXml);
 let summaryBoxMode = 'fixed';
 if (summaryBox.filled) {
+  summaryBox.xml = dropEmptySummaryTextBoxes(summaryBox.xml);
   summaryBoxMode = summaryBoxAutoFitMode(
     cv.summary_bullets || [],
     cv._summary_box_autofit !== false

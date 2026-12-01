@@ -101,6 +101,19 @@ export async function downloadDocument(doc: Pick<Document, "id" | "contentType" 
   setTimeout(() => { URL.revokeObjectURL(url); }, 10_000);
 }
 
+/** The PDF copy's name: the Word file's, ending .pdf. */
+export function pdfName(fileName: string): string {
+  return `${fileName.replace(/\.(docx?|odt|rtf)$/i, "")}.pdf`;
+}
+
+/** Saves a Word document's PDF copy (a formatted CV as PDF), named after it. */
+export async function downloadDocumentPdf(doc: Pick<Document, "id" | "fileName">): Promise<void> {
+  const url = URL.createObjectURL(await fetchDocumentPdf(doc.id));
+  const a = Object.assign(window.document.createElement("a"), { href: url, download: pdfName(doc.fileName) });
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); }, 10_000);
+}
+
 /**
  * Downloads an export (a GET with the list's filters, or a POST with a
  * search) and saves it under the name the API gives (Content-Disposition).

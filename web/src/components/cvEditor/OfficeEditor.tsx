@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, type Document, type Schemas, unwrap } from "../../api/client";
 import { CloseIcon, IconButton } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
+import { CvName } from "./CvName";
 import "./editor.css";
 
 type OfficeEditor = Schemas["OfficeEditor"];
@@ -68,6 +69,7 @@ export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: (opened
   const [problem, setProblem] = useState<unknown>(null);
   const [ready, setReady] = useState(false);
   const [blind, setBlind] = useState(false);
+  const [name, setName] = useState(doc.fileName); // renamed here: what it is saved and downloaded as
   const id = `office-${doc.id}`;
 
   useEffect(() => {
@@ -103,10 +105,10 @@ export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: (opened
 
   return (
     <div className="dialog-backdrop cv-editor-backdrop" role="presentation">
-      <section ref={dialog} tabIndex={-1} className="cv-editor office-editor" role="dialog" aria-modal="true" aria-label={`Edit ${doc.fileName}`}
+      <section ref={dialog} tabIndex={-1} className="cv-editor office-editor" role="dialog" aria-modal="true" aria-label={`Edit ${name}`}
         onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
         <header className="cv-editor-bar">
-          <div className="cv-editor-name"><strong>{doc.fileName}</strong>{blind && <span className="chip cv-blind">Blind</span>}</div>
+          <CvName documentId={doc.id} candidateId={doc.candidateId} name={name} blind={blind} onRenamed={setName} />
           <div className="cv-editor-actions">
             {!ready && !problem && <span className="cv-editor-status" role="status"><span className="spinner" aria-hidden="true" /> Opening…</span>}
             <IconButton label={ready ? "Close and save" : "Close"} icon={<CloseIcon />} onClick={close} />

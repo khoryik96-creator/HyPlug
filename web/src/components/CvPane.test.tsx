@@ -2,8 +2,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, expect, it, vi } from "vitest";
 import type { Document } from "../api/client";
 import { CvPane } from "./CvPane";
-import { downloadDocument, fetchDocumentFile, fetchDocumentPdf } from "../api/files";
-vi.mock("../api/files", () => ({fetchDocumentFile: vi.fn(), fetchDocumentPdf: vi.fn(), downloadDocument: vi.fn()}));
+import { downloadDocument, downloadDocumentPdf, fetchDocumentFile, fetchDocumentPdf, pdfName } from "../api/files";
+vi.mock("../api/files", async (actual) => ({...(await actual<typeof import("../api/files")>()),
+  fetchDocumentFile: vi.fn(), fetchDocumentPdf: vi.fn(), downloadDocument: vi.fn(), downloadDocumentPdf: vi.fn()}));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 const doc = (id: string): Document => ({id, candidateId: "cand_1", source: "original", fileName: id + ".pdf", contentType: "application/pdf", sizeBytes: 1,
   sha256: "0".repeat(64), status: "extracted", pageCount: 1, extractor: "pdf", errorMessage: null, extractionWarnings: [], parseStatus: null, parseError: null, pdfStatus: null,
@@ -38,4 +39,21 @@ it("keeps a PDF's own viewer, and offers its download too", async () => {
   render(<CvPane unified docs={[pdf]} doc={pdf} selected={pdf.id} onSelect={vi.fn()}/>);
   await waitFor(() => { expect(screen.getByTitle("doc_pdf.pdf").getAttribute("src")).toBe("blob:pdf"); });
   expect(screen.getByRole("button", { name: "Download doc_pdf.pdf" })).toBeTruthy();
+});
+it("downloads a formatted CV as PDF too, named after its Word file; a PDF has its own download only", async () => {
+  const word: Document = { ...doc("doc_word"), source: "formatted", fileName: "Hyppies CV - Siti Aminah.docx",
+    contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", pdfStatus: "ready" };
+  vi.mocked(fetchDocumentPdf).mockResolvedValueOnce(new Blob(["pdf copy"]));
+  vi.stubGlobal("URL", Object.assign(URL, {createObjectURL: () => "blob:copy", revokeObjectURL: vi.fn()}));
+  const view = render(<CvPane unified docs={[word]} doc={word} selected={word.id} onSelect={vi.fn()}/>);
+  fireEvent.click(await screen.findByRole("button", { name: "Download as PDF, Hyppies CV - Siti Aminah.pdf" }));
+  expect(downloadDocumentPdf).toHaveBeenCalledWith(word);
+  expect([pdfName("CV.docx"), pdfName("Old CV.DOC"), pdfName("No extension")]).toEqual(["CV.pdf", "Old CV.pdf", "No extension.pdf"]);
+  // No PDF copy yet (being made, or failed): no PDF download.
+  view.rerender(<CvPane unified docs={[word]} doc={{ ...word, pdfStatus: "queued" }} selected={word.id} onSelect={vi.fn()}/>);
+  expect(screen.queryByRole("button", { name: /Download as PDF/ })).toBeNull();
+  const pdf = doc("doc_pdf");
+  vi.mocked(fetchDocumentFile).mockResolvedValueOnce(new Blob(["pdf"]));
+  view.rerender(<CvPane unified docs={[pdf]} doc={pdf} selected={pdf.id} onSelect={vi.fn()}/>);
+  expect(screen.queryByRole("button", { name: /Download as PDF/ })).toBeNull();
 });

@@ -415,6 +415,29 @@ bullets they were made from, even where blinding changed their words.
 **Downloading** a formatted CV (the download button above the CV) saves the
 Word file under its own name; the preview of a Word file is a PDF copy and
 hides the viewer's own download, which would save the copy under a made-up name.
+**As PDF too ✅ (1.85.0)**: once a Word CV's PDF copy is made (a formatted
+CV's always is), the PDF button beside the download, and *Download as PDF* in
+the CV's ⋯ menu, save it under the Word file's name ending .pdf (a CV made
+before the server had the right fonts may look different from the Word file).
+
+**Renaming a formatted CV ✅ (1.85.0)**: the pencil beside the CV's name in its
+editor's bar (the Word-like editor's or the page editor's) renames it: the
+name it is downloaded and attached under. Enter or ✓ saves it, Escape keeps the
+name it had. It stays a Word file (.docx is kept), slashes and control
+characters are taken out; a blind CV's name may not show the candidate's name,
+email or phone (it is refused, saying which). A later edit on the page is saved
+under the new name, and a CV open in the Word-like editor shows it in the
+editor's own title at once. Only formatted CVs are renamed (the candidate's
+own keep the name they came with); who may format CVs may rename them; in the
+audit log as *document.renamed*, with the name it had.
+
+**The About Him / Her box in the Word-like editor ✅ (1.85.0)**: a click on
+the summary's words puts the cursor there; a click elsewhere in the box
+selects it. Its template carried two invisible, empty text boxes over the
+whole box, and a click beside the words (under the title, below the last
+point) put the cursor in one of them, where what was typed went, floating
+over the picture. Formatted CVs made from 1.85.0 have them no more (one made
+before: format it again, or save it once from the page editor).
 
 **Editing a formatted CV as a Word file ✅ (1.78.0, when the server has the
 Word-like editor)**: ✎ on any formatted or blind CV HyPlug made opens the Word

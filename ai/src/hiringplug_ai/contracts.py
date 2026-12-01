@@ -154,6 +154,7 @@ class ErrorCode(StrEnum):
     CONTACT_DUPLICATE_EMAIL = "CONTACT_DUPLICATE_EMAIL"
     CONTACT_LINKEDIN_CHECK_CLOSED = "CONTACT_LINKEDIN_CHECK_CLOSED"
     CV_NOT_BLIND = "CV_NOT_BLIND"
+    CV_NOT_RENAMABLE = "CV_NOT_RENAMABLE"
     DICTATION_SORT_AI_OFF = "DICTATION_SORT_AI_OFF"
     DICTATION_TOO_LONG = "DICTATION_TOO_LONG"
     DOCUMENT_DUPLICATE = "DOCUMENT_DUPLICATE"
@@ -2938,6 +2939,20 @@ class ContactReadLinkedinJob(BaseModel):
     downloadUrl: Annotated[str, Field(description="Short-lived signed URL to download the PDF from.")]
     fileName: str
     sizeBytes: int
+
+
+class FormattedCvName(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    fileName: Annotated[
+        str,
+        Field(
+            description="The Word file's name, e.g. Hyppies CV - Avery Example.docx",
+            max_length=200,
+            min_length=1,
+        ),
+    ]
 
 
 class OfficeEditing(BaseModel):

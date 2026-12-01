@@ -152,3 +152,8 @@ UPDATE office_edit SET candidate_id = @to_id WHERE candidate_id = @from_id;
 -- longer says what it does (what it kept is cleared with it: 00241).
 -- name: UnlinkStudioCv :exec
 UPDATE studio_cv SET document_id = NULL WHERE document_id = @document_id;
+
+-- A formatted CV renamed: the CV Studio run that made it keeps the name, so an
+-- edit saved from the page later is saved under it.
+-- name: RenameStudioCvFile :exec
+UPDATE studio_cv SET file_name = @file_name WHERE document_id = @document_id;

@@ -1036,6 +1036,30 @@ func (q *Queries) RecordAIUse(ctx context.Context, arg RecordAIUseParams) error 
 	return err
 }
 
+const renameFormattedDocument = `-- name: RenameFormattedDocument :one
+WITH was AS (
+  SELECT w.id AS doc_id, w.file_name AS old_name FROM document w
+  WHERE w.id = $2 AND w.source = 'formatted' FOR UPDATE
+)
+UPDATE document d SET file_name = $1, updated_at = now()
+FROM was WHERE d.id = was.doc_id
+RETURNING was.old_name
+`
+
+type RenameFormattedDocumentParams struct {
+	FileName string
+	ID       string
+}
+
+// A formatted CV renamed: the name it had, or no row (not a formatted CV, or
+// not one the user may see).
+func (q *Queries) RenameFormattedDocument(ctx context.Context, arg RenameFormattedDocumentParams) (string, error) {
+	row := q.db.QueryRow(ctx, renameFormattedDocument, arg.FileName, arg.ID)
+	var old_name string
+	err := row.Scan(&old_name)
+	return old_name, err
+}
+
 const requeueExtraction = `-- name: RequeueExtraction :one
 UPDATE document SET status = 'queued', error_message = NULL, updated_at = now() WHERE id = $1 AND status = 'failed' RETURNING id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key, status, extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at, parse_status, parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at
 `
