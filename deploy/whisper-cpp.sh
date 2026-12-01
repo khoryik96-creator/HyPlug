@@ -15,8 +15,9 @@
 #   avx2/   only the processor code no wider than AVX2
 #
 # whisper-cli finds its processor code in the folder it runs in, so running
-# it in all/ or avx2/ chooses it. Needs git, cmake, a C++ compiler and
-# OpenBLAS (Debian/Ubuntu: apt-get install git cmake g++ libopenblas-dev).
+# it in all/ or avx2/ chooses it. Needs git, cmake, a C++ compiler,
+# pkg-config (it finds OpenBLAS) and OpenBLAS (Debian/Ubuntu: apt-get install
+# git cmake g++ pkgconf libopenblas-dev).
 set -euo pipefail
 
 VERSION=v1.8.7

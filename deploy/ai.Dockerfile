@@ -6,7 +6,7 @@
 # kept, not the compiler.
 FROM python:3.13-slim AS whisper-cpp
 RUN apt-get update \
- && apt-get install -y --no-install-recommends git ca-certificates cmake g++ make libopenblas-dev \
+ && apt-get install -y --no-install-recommends git ca-certificates cmake g++ make pkgconf libopenblas-dev \
  && rm -rf /var/lib/apt/lists/*
 COPY deploy/whisper-cpp.sh /tmp/whisper-cpp.sh
 RUN bash /tmp/whisper-cpp.sh /opt/whisper.cpp
