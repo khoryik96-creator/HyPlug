@@ -46,8 +46,9 @@ cross-build alone does not establish compatibility with your particular PC.
 Open **Pilot.bat** for the dedicated candidate pilot. Use **Sign in to
 JobAdder** to verify your agency. This launcher uses a new `pilot-v2`
 workspace, with its own passphrase and extraction checkpoints.
-Pick up to 20 candidates by JobAdder ID, then download the manifest and all
-object parts. The pilot follows candidate CVs, notes and note attachments.
+Pick up to 20 candidates by JobAdder ID or candidate page link, then download
+the manifest and all object parts. The pilot follows candidate CVs, notes and
+note attachments.
 Use a fresh extraction after this update. Older saved checkpoints and exports
 can contain incomplete file copies and should be kept as evidence only.
 The Windows package exports files from JobAdder. The HyPlug staging importer

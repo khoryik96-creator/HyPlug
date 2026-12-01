@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -20,6 +21,11 @@ const (
 	pilotNoteFile       = pilotNote + "/attachments/{attachmentId}"
 )
 
+// candidateLink is a candidate's page in JobAdder, copied from the browser,
+// e.g. https://au3.jobadder.com/candidates/41249217?tab=4. Only its number is
+// used, so the pilot can be given links as well as IDs.
+var candidateLink = regexp.MustCompile(`(?i)^(?:https?://)?(?:[a-z0-9-]+\.)*jobadder\.com/candidates/([0-9]+)/?(?:[?#].*)?$`)
+
 func pilotIDs(ids []string) ([]string, error) {
 	if len(ids) < 1 || len(ids) > 20 {
 		return nil, errors.New("Enter 1–20 JobAdder candidate IDs")
@@ -27,6 +33,9 @@ func pilotIDs(ids []string) ([]string, error) {
 	seen := map[string]bool{}
 	var result []string
 	for _, id := range ids {
+		if m := candidateLink.FindStringSubmatch(id); m != nil {
+			id = m[1]
+		}
 		if !validBinding(RouteParam{Type: "integer", Format: "int32"}, id) {
 			return nil, errors.New("Candidate IDs must be positive JobAdder record numbers")
 		}

@@ -63,3 +63,29 @@ func TestPilotIDsRejectsPaths(t *testing.T) {
 		t.Fatal("path accepted as candidate ID")
 	}
 }
+
+func TestPilotIDsAcceptCandidateLinks(t *testing.T) {
+	ids, err := pilotIDs([]string{
+		"https://au3.jobadder.com/candidates/41249217?tab=4",
+		"au3.jobadder.com/candidates/7",
+		"HTTPS://APP.JOBADDER.COM/Candidates/12/",
+		"41249217",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(ids, []string{"12", "41249217", "7"}) {
+		t.Fatalf("ids = %v", ids)
+	}
+	for _, bad := range []string{
+		"https://au3.jobadder.com/contacts/7",
+		"https://evil.example/candidates/7",
+		"https://au3.jobadder.com/candidates/7/notes",
+		"https://au3.jobadder.com.evil.example/candidates/7",
+		"https://au3.jobadder.com/candidates/",
+	} {
+		if _, err := pilotIDs([]string{bad}); err == nil {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+}

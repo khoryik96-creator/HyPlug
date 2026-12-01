@@ -14,8 +14,8 @@
 <section id="extraction-section"><div class="spread"><h2 id="extract-title">Extract records &amp; files</h2><span id="extraction-status" class="badge">Not started</span></div>
 <div class="actions"><button data-full id="extract-start" class="primary">Start full API extraction</button><button id="extract-resume">Resume extraction / retry gaps</button><button id="extract-pause" hidden>Pause extraction</button></div>
 <details id="pilot-setup"><summary>Run a small migration pilot</summary>
-<form id="pilot-form"><label>JobAdder candidate IDs<input id="pilot-ids" maxlength="240" autocomplete="off" required></label>
-<small>Enter up to 20 IDs separated by commas or spaces.</small><small id="pilot-connect-first" hidden>Use Sign in to JobAdder to verify the agency before starting.</small>
+<form id="pilot-form"><label>JobAdder candidate IDs<input id="pilot-ids" maxlength="2000" autocomplete="off" required></label>
+<small>Enter up to 20 candidate IDs or JobAdder candidate links, separated by commas or spaces.</small><small id="pilot-connect-first" hidden>Use Sign in to JobAdder to verify the agency before starting.</small>
 <button id="pilot-start">Extract selected candidates</button></form></details>
 <div id="extraction-metrics" class="metrics"></div><p id="extraction-current" role="status"></p>
 <p id="legacy-extraction" class="notice" hidden>Use a new workspace for a fresh extraction. Older checkpoints may be missing files.</p>

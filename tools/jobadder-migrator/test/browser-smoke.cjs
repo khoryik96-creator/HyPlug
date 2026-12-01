@@ -223,7 +223,7 @@ async function start(demo, pilotMode = false) {
         pilot = await start(true,true);
         await page.goto(pilot.url);
         await expect(page.getByRole('heading',{name:'Candidate migration pilot'})).toBeVisible();
-        await page.getByLabel('JobAdder candidate IDs').fill('7');
+        await page.getByLabel('JobAdder candidate IDs').fill('https://au3.jobadder.com/candidates/7?tab=4');
         await expect(page.getByRole('button', {name:'Extract selected candidates',exact:true})).toBeEnabled();
         if (screenshots) {
             await page.locator('#pilot-setup').scrollIntoViewIfNeeded();
