@@ -9,8 +9,8 @@ import (
 )
 
 func derive(pass string, salt []byte) ([]byte, error) {
-	if len(pass) < 16 || len(pass) > 1024 {
-		return nil, errors.New("use a workspace passphrase of 16–1024 characters")
+	if len(pass) < 8 || len(pass) > 1024 {
+		return nil, errors.New("use a workspace passphrase of 8–1024 characters")
 	}
 	return scrypt.Key([]byte(pass), salt, 32768, 8, 1, 32)
 }

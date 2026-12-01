@@ -14,7 +14,7 @@ HyPlug or changed in JobAdder by this tool.**
 2. Double-click **Demo.bat** to try synthetic sample data without credentials.
    Close its console before opening the real tool on the same port.
 3. Double-click **Start.bat** for your real account. Keep the console open.
-4. Choose a private workspace passphrase of at least 16 characters. Keep it in
+4. Choose a private workspace passphrase of at least 8 characters. Keep it in
    your password manager; there is no recovery if it is lost.
 5. Connect JobAdder as described below, then click **Start new inventory** for counts or **Start full API extraction**.
 6. Use **Pause** and **Resume extraction / retry gaps** to continue saved work.
