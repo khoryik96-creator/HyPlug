@@ -13,7 +13,7 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
       {
         heading: "Your account",
         points: [
-          "Click your name in the top bar (on a phone: Menu, then your name).",
+          "Click your name in the top bar, then Your account (on a phone: Menu, then your name). Settings, Help and Sign out are there too.",
           "Change your password there, and set up two-step sign-in: a code from an authenticator app after your password, with ten recovery codes.",
           "Forgot your password? \"Forgot your password?\" on the sign-in page emails you a link.",
         ],

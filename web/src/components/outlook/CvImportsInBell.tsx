@@ -36,10 +36,11 @@ export function cvImportsSaid({ importing, done, failed }: { importing: number; 
   return [importing && `${cvs(importing)} importing`, done && `${cvs(done)} imported`, failed && `${cvs(failed)} failed to import`].filter(Boolean).join(", ");
 }
 
-/** The newest CV imports, at the top of the open bell. */
-export function CvImportList({ views }: { views: CvImportView[] }) {
+/** The newest CV imports, at the top of the open bell; onOpen: a link in it was followed (the bell closes). */
+export function CvImportList({ views, onOpen }: { views: CvImportView[]; onOpen: () => void }) {
   return (
-    <section className="bell-cv-imports" aria-label="CV imports from Outlook">
+    <section className="bell-cv-imports" aria-label="CV imports from Outlook"
+      onClick={(e) => { if ((e.target as Element).closest("a")) onOpen(); }}>
       <div className="bell-head">
         <strong>CV imports from Outlook</strong>
         <a href="#/import">All imports</a>

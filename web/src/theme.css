@@ -107,7 +107,7 @@ a.button:hover { background: var(--soft); }
   background: transparent; box-shadow: none; color: var(--text); font: inherit; font-weight: 550; text-align: left; text-decoration: none; cursor: pointer;
 }
 .topbar .profile-list :is(a, button) svg { color: var(--muted); flex-shrink: 0; }
-.topbar .profile-list :is(a, button):hover, .topbar .profile-list :is(a, button):focus-visible { background: var(--soft); }
+.topbar .profile-list :is(a, button):hover, .topbar .profile-list :is(a, button):focus-visible { color: var(--text); background: var(--soft); }
 .topbar .profile-list a[aria-current="page"] { color: var(--accent-dark); background: var(--accent-soft); }
 .topbar .profile-list a[aria-current="page"] svg { color: var(--accent-dark); }
 .topbar .profile-list hr { border: 0; border-top: 1px solid var(--line); margin: 0.25rem 0.3rem; }

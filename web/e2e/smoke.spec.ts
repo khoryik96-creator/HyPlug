@@ -128,6 +128,7 @@ test("signing out ends the session on the server", async ({ page, request }) => 
   expect(res.status()).toBe(200);
   const { token } = (await res.json()) as { token: string };
   const errors = await signIn(page, "viewer", token);
+  await page.getByLabel(/^Your account:/).click(); // Sign out is under the person's name
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
   const after = await request.get("/v1/me", { headers: { Authorization: `Bearer ${token}` } });

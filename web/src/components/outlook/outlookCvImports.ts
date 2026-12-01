@@ -2,7 +2,7 @@
 // candidate: in progress (orange), done (green) or failed (red). What was
 // imported from which message is kept in this browser (the ids, the file's
 // name and the outcome, per person, the latest 100), so the message, the
-// button and the indicator in the top bar show it again later; the outcome
+// button and the notifications bell show it again later; the outcome
 // and the candidate come from the import itself.
 import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
@@ -27,7 +27,7 @@ export type CvImportEntry = {
   candidateId?: string;
   error?: string;
   at: string;
-  /** Looked at in the indicator: no longer counted there. */
+  /** Looked at in the bell: no longer counted there. */
   seen: boolean;
 };
 
@@ -142,7 +142,7 @@ export async function importOutlookCv(client: QueryClient, { userId, messageId, 
 
 export const outlookCvImportsKey = ["outlook", "cv-imports"] as const;
 
-/** Marks every import shown in the indicator as looked at. */
+/** Marks every import shown in the bell as looked at. */
 export function markCvImportsSeen(userId: string) {
   if (entries.some((e) => e.userId === userId && !e.seen && stateOf(e.status) !== "importing")) {
     save(entries.map((e) => (e.userId === userId && stateOf(e.status) !== "importing" ? { ...e, seen: true } : e)));

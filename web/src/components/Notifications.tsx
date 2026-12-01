@@ -77,13 +77,15 @@ export function NotificationBell({ notifications = true, cvImportsFor }: { notif
   // Marked while open; a click elsewhere or 30 seconds closes it.
   const { open, track } = useTopbarPanel(menu);
   const data = notifications ? list.data : undefined;
-  if (!data && imports.views.length === 0) return null; // nothing to show yet
+  // Nothing to show yet; and the notifications first, when the person gets them, so the bell is never opened without them.
+  if ((!data && imports.views.length === 0) || (notifications && list.isPending)) return null;
   // New: notifications, and CVs imported or failed since last looked at.
   const unseen = (data?.unseen ?? 0) + imports.done + imports.failed;
   const view = shown ?? data;
-  // A CV formatted or imported since last looked lights the bell green; one importing, orange; one failed, red.
+  // As the CV-imports icon did: one importing, orange (it is under way); else one failed, red; else a CV
+  // imported or formatted since last looked, green.
   const cvReady = (data?.items.some((i) => i.kind === "cv_formatted" && i.new) ?? false) || imports.done > 0;
-  const cvState = imports.failed > 0 ? " cv-failed" : imports.importing > 0 ? " cv-importing" : cvReady ? " cv-ready" : "";
+  const cvState = imports.importing > 0 ? " cv-importing" : imports.failed > 0 ? " cv-failed" : cvReady ? " cv-ready" : "";
   const said = [unseen > 0 && `${String(unseen)} new`, data?.items.some((i) => i.kind === "cv_formatted" && i.new) && "a CV is formatted",
     cvImportsSaid(imports)].filter(Boolean).join(", ");
   const label = said ? `Notifications: ${said}` : "Notifications";
@@ -105,7 +107,7 @@ export function NotificationBell({ notifications = true, cvImportsFor }: { notif
         {unseen > 0 && <span className="bell-count" aria-hidden="true">{unseen > 9 ? "9+" : unseen}</span>}
       </summary>
       <div className="bell-menu" role="dialog" aria-label="Notifications">
-        {imports.views.length > 0 && <CvImportList views={imports.views} />}
+        {imports.views.length > 0 && <CvImportList views={imports.views} onOpen={() => { if (menu.current) menu.current.open = false; }} />}
         {view && <>
         <div className="bell-head">
           <strong>Notifications</strong>

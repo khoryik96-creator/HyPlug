@@ -62,6 +62,30 @@ describe("NotificationBell", () => {
     expect(bell.className).not.toContain("cv-failed");
   });
 
+  it("stays orange while a CV imports, though one failed before; waits for the notifications; closes on a CV's link", async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    vi.spyOn(api, "GET").mockImplementation((path) => (path === "/v1/notifications"
+      ? new Promise((resolve) => { answer = resolve; }) as never : Promise.resolve(ok({ items: [] }))));
+    vi.spyOn(api, "POST").mockResolvedValue(noContent());
+    window.localStorage.setItem("hiringplug.outlook.cvImports", JSON.stringify([
+      { userId: "usr_me", messageId: "omg_1", attachmentId: "att1", fileName: "Old.PDF", status: "failed", error: "Not a CV.", at: "2026-11-22T01:00:00Z", seen: false },
+      { userId: "usr_me", messageId: "omg_2", attachmentId: "att2", fileName: "New.PDF", status: "uploading", at: new Date().toISOString(), seen: false },
+    ]));
+    renderWithClient(<NotificationBell cvImportsFor="usr_me" />);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(document.querySelector(".bell"), "not before the notifications are here (they would never be marked seen)").toBeNull();
+    answer(ok(list()));
+    const bell = await screen.findByLabelText(/^Notifications: 2 new, 1 CV importing, 1 CV failed to import$/);
+    expect(bell.className).toContain("cv-importing"); // under way: orange, as the CV-imports icon showed it
+    expect(bell.className).not.toContain("cv-failed");
+
+    fireEvent.click(bell);
+    const details = bell.closest("details") as HTMLDetailsElement;
+    expect(details.open).toBe(true);
+    fireEvent.click(within(screen.getByRole("region", { name: "CV imports from Outlook" })).getByRole("link", { name: "All imports" }));
+    expect(details.open, "closed on following a link, as the notifications' links do").toBe(false);
+  });
+
   it("shows only CV imports to someone who gets no notifications, and nothing without any", async () => {
     const get = vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [] }));
     renderWithClient(<NotificationBell notifications={false} cvImportsFor="usr_me" />);

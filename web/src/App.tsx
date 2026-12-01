@@ -147,7 +147,7 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
           </button>
         </div>
         <ProfileMenu name={me.data.user.name} detail={`${me.data.role.replace("_", " ")} · ${me.data.tenant.name}`} initials={initials(me.data.user.name)}
-          current={inSettings ? "settings" : route.section === "account" || route.section === "help" ? route.section : null} onSignOut={signOutEverywhere} />
+          current={route.section === "account" || route.section === "help" ? route.section : inSettings ? "settings" : null} onSignOut={signOutEverywhere} />
       </header>
       <div className="shell-content">
         <div className="shell-page" inert={calendarModal}>

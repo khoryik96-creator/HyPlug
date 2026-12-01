@@ -130,7 +130,7 @@ export const ROUTES: Route[] = [
   { section: "import", path: /^#\/import/, menu: { in: "main", label: "Import", href: "#/import", more: true },
     render: (c) => <ImportPage permissions={c.permissions} /> },
 
-  // Help: for everyone, from the ? in the top bar; a topic at #/help/<topic>.
+  // Help: for everyone, from the person's menu (their name) in the top bar; a topic at #/help/<topic>.
   { section: "help", path: /^#\/help(?:\/([a-z-]+))?$/, render: (c) => <Help key={c.id} permissions={c.permissions} topicId={c.id} /> },
   { section: "outlook", path: /^#\/outlook$/, permission: "emails:send",
     render: (c) => <OutlookMail canImportCv={can(c, "intake:create")} userId={c.me.user.id}

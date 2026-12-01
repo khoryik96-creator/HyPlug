@@ -169,9 +169,9 @@ describe("top bar", () => {
   it("has one Settings button, leading to every part of Settings the user may open", async () => {
     signedIn([...RECRUITER, "settings:manage", "aiproviders:manage", "identity.team:manage"]);
     fireEvent.click(await screen.findByLabelText(/^Your account:/)); // under the person's name
-    const button = screen.getByRole("link", { name: "Settings" });
+    const button = within(screen.getByRole("group", { name: "Your account" })).getByRole("link", { name: "Settings" });
     expect(button.getAttribute("href")).toBe("#/settings");
-    expect(button.getAttribute("aria-current")).toBe("page"); // the account is part of Settings
+    expect(within(screen.getByRole("group", { name: "Your account" })).getByRole("link", { name: "Your account" }).getAttribute("aria-current")).toBe("page");
     const menu = () => screen.getByRole("navigation", { name: "Settings" });
     // The profile is fetched again on each page load (an earlier test may have left another one cached).
     await waitFor(() => {
@@ -227,7 +227,7 @@ describe("top bar", () => {
     signedIn(RECRUITER, "#/help");
     const tools = (await screen.findByLabelText("Your account: Demo")).closest("header")?.querySelector(".topbar-tools") as HTMLElement;
     expect(within(tools).queryByRole("link", { name: /^(Settings|Help)$/ })).toBeNull();
-    expect(within(screen.getByRole("navigation", { name: "Your account" })).getByRole("link", { name: "Help" }).getAttribute("aria-current")).toBe("page");
+    expect(within(screen.getByRole("group", { name: "Your account" })).getByRole("link", { name: "Help" }).getAttribute("aria-current")).toBe("page");
   });
 
   it("places Outlook beside Calendar in the header for permitted users", async () => {

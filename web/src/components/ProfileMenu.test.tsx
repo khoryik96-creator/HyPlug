@@ -15,7 +15,7 @@ it("opens Your account, Settings, Help and Sign out from the person's name, mark
   expect(menu.open).toBe(false);
   fireEvent.click(name);
   expect(menu.open).toBe(true);
-  const list = screen.getByRole("navigation", { name: "Your account" });
+  const list = screen.getByRole("group", { name: "Your account" });
   expect([...list.querySelectorAll("a, button")].map((el) => el.textContent)).toEqual(["Your account", "Settings", "Help", "Sign out"]);
   expect([...list.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["#/account", "#/settings", "#/help"]);
   expect(within(list).getByRole("link", { name: "Help" }).getAttribute("aria-current")).toBe("page");

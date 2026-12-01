@@ -46,13 +46,13 @@ export function ProfileMenu({ name, detail, initials, current, onSignOut }: {
         <span className="name"><strong>{name}</strong><small>{detail}</small></span>
         <Chevron />
       </summary>
-      <nav className="profile-list" aria-label="Your account">
+      <div className="profile-list" role="group" aria-label="Your account">
         {item("account", "Your account", <PersonIcon />)}
         {item("settings", "Settings", <SettingsIcon />)}
         {item("help", "Help", <HelpIcon />)}
         <hr />
         <button type="button" onClick={() => { close(); onSignOut(); }}><SignOutIcon /><span>Sign out</span></button>
-      </nav>
+      </div>
     </details>
   );
 }
