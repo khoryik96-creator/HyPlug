@@ -6,20 +6,23 @@ import { useEffect, useState } from "react";
 const APP = "hiringplug-app";
 const COMPANION = "hiringplug-companion";
 
-interface Reply { source?: string; type?: string; id?: string; result?: unknown; error?: string; version?: string; ask?: unknown }
+interface Reply { source?: string; type?: string; id?: string; result?: unknown; error?: string; version?: string; store?: boolean; ask?: unknown }
 
 const fromCompanion = (e: MessageEvent): Reply | null => {
   const data = e.data as Reply | null;
   return e.source === window && e.origin === window.location.origin && data?.source === COMPANION ? data : null;
 };
 
+/** The companion in this browser: store, installed from the Chrome Web Store (Chrome updates it; from 1.10.0). */
+export interface CompanionState { ready: boolean | null; version: string | null; store?: boolean }
+
 /** Whether the companion is installed and connected to this HyPlug (null while asking). */
-export function useCompanion(): { ready: boolean | null; version: string | null } {
-  const [state, setState] = useState<{ ready: boolean | null; version: string | null }>({ ready: null, version: null });
+export function useCompanion(): CompanionState {
+  const [state, setState] = useState<CompanionState>({ ready: null, version: null });
   useEffect(() => {
     const listen = (e: MessageEvent) => {
       const m = fromCompanion(e);
-      if (m?.type === "ready") setState({ ready: true, version: m.version ?? null });
+      if (m?.type === "ready") setState({ ready: true, version: m.version ?? null, store: m.store === true });
     };
     window.addEventListener("message", listen);
     window.postMessage({ source: APP, type: "hello" }, window.location.origin);

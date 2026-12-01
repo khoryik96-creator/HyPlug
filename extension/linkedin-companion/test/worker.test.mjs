@@ -22,6 +22,12 @@ test('HyPlug opens the update page beside its tab (the connected HyPlug only)', 
   assert.equal(page.windowId, 7);
 });
 
+test('installed from the Chrome Web Store, it never opens its own update page: Chrome updates it', async () => {
+  const b = browser({fromStore: true});
+  assert.match((await b.send({action: 'openUpdater'})).error, /Chrome Web Store/);
+  assert.equal([...b.tabs.values()].some(t => t.url.endsWith('/update.html')), false);
+});
+
 test('reads the dates of the time at the company in a background tab, then closes it', async () => {
   let opened = null;
   const b = browser({page: tab => { opened = {url: tab.url, active: tab.active}; return {joined: '2019-04', left: '2025-08', current: false}; }});

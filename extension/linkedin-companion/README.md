@@ -16,6 +16,18 @@ LinkedIn sign-in**: HyPlug's server never reads LinkedIn.
    HyPlug**. The browser asks to allow that one address; the companion
    then answers only that HyPlug (and LinkedIn), nowhere else.
 
+## From the Chrome Web Store
+
+From 1.10.0 the companion can also be installed from the Chrome Web Store, as
+**HyPlug Companion for LinkedIn** (unlisted: only people with the link find
+it). Every HyPlug build packages it (`linkedin-companion-store.zip`,
+web/companionStore.ts): the same files at the zip's root, the store's name and
+icons (`extension/store`), without the self-update below. Chrome updates a
+store install itself: its popup has no update link, `openUpdater` refuses,
+and `bridge.js` tells HyPlug (`store: true`) so its companion page offers no
+update. The icons stay outside this folder: the self-update writes only text
+files. How to publish it: docs/playbooks/chrome-web-store.md.
+
 ## Update
 
 From 1.4.0 the companion updates itself from the HyPlug it is connected

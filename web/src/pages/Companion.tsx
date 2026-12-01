@@ -17,10 +17,12 @@ export function Companion({ latest = COMPANION_LATEST }: { latest?: string }) {
   const companion = useCompanion();
   const [opened, setOpened] = useState<string | null>(null);
   const v = companion.version ?? "?";
-  const behind = companion.ready === true && !companionAtLeast(companion.version, latest);
+  // From the Chrome Web Store, Chrome updates it by itself: never offered an update here.
+  const behind = companion.ready === true && companion.store !== true && !companionAtLeast(companion.version, latest);
   const selfUpdating = companionAtLeast(companion.version, SELF_UPDATING);
   const status = companion.ready === null ? { tone: "muted", text: "Checking this browser…" }
     : !companion.ready ? { tone: "warning", text: "Not connected in this browser yet." }
+      : companion.store === true ? { tone: "ok", text: `Connected in this browser (version ${v}, from the Chrome Web Store, which keeps it up to date).` }
       : !behind ? { tone: "ok", text: `Connected in this browser (version ${v}).` }
         : selfUpdating ? { tone: "warning", text: `Connected (version ${v}). Version ${latest} is ready: update it here.` }
           : { tone: "warning", text: `Connected, but version ${v} is ${companionCan(companion.version) ? "out of date" : "old"}: download it again and reload it (step 6) once more; from ${SELF_UPDATING} it updates itself.` };

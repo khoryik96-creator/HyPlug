@@ -35,6 +35,13 @@ describe("LinkedIn companion page", () => {
     expect(screen.queryByRole("button", { name: /Update the companion/ })).toBeNull();
   });
 
+  it("never offers an update to a companion from the Chrome Web Store: Chrome keeps it up to date", async () => {
+    stop = fakeCompanion(() => null, "1.10.0", true).stop;
+    render(<Companion latest="9.0.0" />);
+    expect(await screen.findByText("Connected in this browser (version 1.10.0, from the Chrome Web Store, which keeps it up to date).")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Update the companion/ })).toBeNull();
+  });
+
   it("asks a companion before self-updating for a new download, one last time", async () => {
     stop = fakeCompanion(() => null, "1.0.3").stop;
     render(<Companion />);

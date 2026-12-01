@@ -14,7 +14,7 @@ export const op = 'clc_01jbz6w0m0k8q9x2r3s4t5v6w7';
 export const plain = value => (value === undefined ? value : JSON.parse(JSON.stringify(value)));
 
 export function browser({page = () => ({joined: '2019-04', left: '2025-08', current: false}), origins = [app], grouping = true, fast = false, fetch = undefined, downloads = true,
-  hyplug = () => undefined, screen = {streamId: 'screen-stream', audio: true}} = {}) {
+  hyplug = () => undefined, screen = {streamId: 'screen-stream', audio: true}, fromStore = false} = {}) {
   const listeners = {message: [], activated: [], removed: [], updated: [], download: [], command: []};
   const tabs = new Map([[1, {id: 1, url: app + '/#/companies/comp_1', status: 'complete', active: true, windowId: 7, groupId: -1}]]);
   const groups = new Map();
@@ -26,7 +26,7 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
     set: async values => { Object.assign(store[name], values); },
   });
   const chrome = {
-    runtime: {id: 'companion', getManifest: () => ({version: '1.0.0'}), getURL: path => 'chrome-extension://companion/' + path, onMessage: {addListener: f => listeners.message.push(f)}},
+    runtime: {id: 'companion', getManifest: () => ({version: '1.0.0', ...(fromStore ? {update_url: 'https://clients2.google.com/service/update2/crx'} : {})}), getURL: path => 'chrome-extension://companion/' + path, onMessage: {addListener: f => listeners.message.push(f)}},
     storage: {local: area('local'), session: area('session')},
     tabs: {
       create: async ({url, active, windowId, openerTabId}) => {

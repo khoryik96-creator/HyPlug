@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HyPlug Companion for LinkedIn: privacy</title>
+  <style>
+    body { font: 16px/1.55 system-ui, sans-serif; color: #1f2937; background: #fff; margin: 0; }
+    main { max-width: 44rem; margin: 0 auto; padding: 2rem 1rem 3rem; }
+    h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+    h2 { font-size: 1.1rem; margin: 1.75rem 0 .4rem; }
+    p, li { color: #374151; }
+    .muted { color: #6b7280; font-size: .9rem; }
+    code { background: #f3f0fb; padding: 0 .25rem; border-radius: 4px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>HyPlug Companion for LinkedIn: privacy</h1>
+  <p class="muted">The browser extension that works with HyPlug, a recruitment system an agency runs on its own server.</p>
+
+  <h2>What it is for</h2>
+  <p>The companion lets a recruiter's own HyPlug use LinkedIn in the recruiter's own browser, with their own LinkedIn
+    sign-in: to check whether a contact still works at a company, to fill a new company in from its LinkedIn page, to
+    save a person's profile as LinkedIn's own PDF for import, and to hand HyPlug a WhatsApp call's sound when the
+    recruiter presses a shortcut. It does nothing until the recruiter connects it to their HyPlug, and then only what
+    that HyPlug asks for.</p>
+
+  <h2>What it reads, and where it goes</h2>
+  <ul>
+    <li><strong>LinkedIn pages</strong> the recruiter's HyPlug asks about (a profile's name and work history, a
+      company's About page, a company's people), read in a background tab, as the recruiter would read them.</li>
+    <li><strong>A profile's PDF</strong>, made by LinkedIn's own <em>Save to PDF</em>. The browser's download is stopped
+      and taken off the Downloads list; the file goes to HyPlug only.</li>
+    <li><strong>A call's sound</strong>, only when the recruiter presses one of its shortcuts: the sound of that tab, or
+      of the screen when the recruiter picks it in Chrome's share window. The companion hands it to the HyPlug page,
+      which records it as its own <em>Record call</em> does. The companion itself records nothing and sends nothing.</li>
+  </ul>
+  <p>All of it goes <strong>only to the HyPlug address the recruiter connected</strong> (their agency's own server),
+    over the browser's normal connection to that page. Nothing goes to the companion's publisher or to anyone else.
+    There are no analytics, no advertising and no tracking, and nothing is sold or shared.</p>
+
+  <h2>What it keeps</h2>
+  <p>Only the HyPlug addresses the recruiter connected, and for a moment which tab records a call, in the browser's own
+    extension storage. Removing the companion removes them.</p>
+
+  <h2>What it never does</h2>
+  <ul>
+    <li>It sends no messages, connection requests or likes on LinkedIn, and changes nothing there.</li>
+    <li>It does not read pages on other sites, apart from the connected HyPlug and LinkedIn.</li>
+    <li>It runs no code fetched from anywhere: everything it runs is in the extension as installed.</li>
+  </ul>
+
+  <h2>Why it asks for each permission</h2>
+  <ul>
+    <li><code>linkedin.com</code> and <code>licdn.com</code>: to read the LinkedIn pages HyPlug asks about, and to fetch
+      the PDF LinkedIn makes (from LinkedIn's file server).</li>
+    <li>Access to the agency's HyPlug address (asked for when the recruiter clicks <em>Connect this HyPlug</em>): to
+      take HyPlug's requests and give it the answers. The agency's own address is different for each agency.</li>
+    <li><code>scripting</code>, <code>activeTab</code>, <code>tabGroups</code>: to read a LinkedIn page in a background
+      tab it opens (grouped as "HyPlug"), and to connect to the HyPlug tab.</li>
+    <li><code>downloads</code>: to stop the PDF's download and take it off the Downloads list.</li>
+    <li><code>tabCapture</code>, <code>desktopCapture</code>: only when the recruiter presses a call shortcut, to hand
+      HyPlug that tab's sound, or the screen's after Chrome's share window.</li>
+    <li><code>storage</code>: to remember the connected HyPlug addresses.</li>
+  </ul>
+
+  <h2>Questions</h2>
+  <p>Ask your agency's HyPlug administrator, who controls the HyPlug server the companion sends to, or use the support
+    link on the companion's Chrome Web Store page.</p>
+</main>
+</body>
+</html>

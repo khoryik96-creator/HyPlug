@@ -13,7 +13,8 @@
   globalThis.hiringplugBridge = true;
   const RECORD_WAIT_MS = 120000;
   const send = message => window.postMessage({source: 'hiringplug-companion', ...message}, location.origin);
-  const announce = () => send({type: 'ready', version: chrome.runtime.getManifest().version});
+  // store: installed from the Chrome Web Store (Chrome updates it), not loaded from a folder.
+  const announce = () => send({type: 'ready', version: chrome.runtime.getManifest().version, store: Boolean(chrome.runtime.getManifest().update_url)});
   window.addEventListener('message', event => {
     const m = event.data;
     if (event.source !== window || event.origin !== location.origin || !m || m.source !== 'hiringplug-app') return;
