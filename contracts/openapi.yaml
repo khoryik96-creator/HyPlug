@@ -4806,6 +4806,62 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
+  /v1/outlook/messages/{messageId}/attachments/{attachmentId}/pdf:
+    parameters:
+      - name: messageId
+        in: path
+        required: true
+        schema: {type: string, pattern: '^omg_[0-9a-z]{26}$'}
+      - name: attachmentId
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 1400, pattern: '^[A-Za-z0-9_-]+$'}
+    post:
+      operationId: makeOutlookAttachmentPdf
+      tags: [emails]
+      summary: Make a PDF of a Word attachment, to preview it
+      description: >-
+        A Word file (.docx or .doc, or .rtf, .odt) attached to an email or draft is turned into a PDF by the AI worker with LibreOffice, as Word files are elsewhere in HyPlug. The first call starts it; later calls say how it is going. The PDF is kept for a day for the person whose mailbox it is, and forgotten when Outlook is disconnected; one that is taking far too long is made again.
+      x-permission: emails:send
+      responses:
+        '202':
+          description: The PDF is being made, made, or could not be made
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutlookAttachmentPdf'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413':
+          description: The attachment exceeds 20 MiB
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '503':
+          description: Outlook is unavailable
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+    get:
+      operationId: getOutlookAttachmentPdf
+      tags: [emails]
+      summary: The PDF made of a Word attachment (once makeOutlookAttachmentPdf says it is ready)
+      x-permission: emails:send
+      responses:
+        '200':
+          description: The PDF
+          headers:
+            Content-Disposition: {required: true, schema: {type: string}}
+            Cache-Control: {required: true, schema: {type: string}}
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /v1/outlook/messages/{messageId}/reply:
     post:
       operationId: replyOutlookMessage
@@ -10726,6 +10782,8 @@ components:
         - document.pdf_rendered
         - document.render_pdf
         - document.text_extracted
+        - email.attachment_pdf_rendered
+        - email.attachment_render_pdf
         - email.bounce_scan
         - email.interview_reminder
         - email.outlook_scheduled
@@ -15421,6 +15479,30 @@ components:
         savable:
           type: boolean
           description: Downloadable and within the upload limit for a candidate's CV & files.
+    OutlookAttachmentPdf:
+      type: object
+      required: [status, error]
+      properties:
+        status: {$ref: '#/components/schemas/PdfStatus'}
+        error:
+          type: string
+          nullable: true
+          description: Why no PDF could be made (failed only).
+    OutlookAttachmentRenderPdfJob:
+      type: object
+      additionalProperties: false
+      required: [previewId, downloadUrl]
+      properties:
+        previewId: {type: string, pattern: '^omp_[0-9a-z]{26}$'}
+        downloadUrl: {type: string, description: A short-lived link to a copy of the attachment.}
+    OutlookAttachmentPdfRenderedJob:
+      type: object
+      additionalProperties: false
+      required: [previewId, pdfBase64, error]
+      properties:
+        previewId: {type: string, pattern: '^omp_[0-9a-z]{26}$'}
+        pdfBase64: {type: string, nullable: true, maxLength: 28000000, description: The PDF (base64); null when it failed.}
+        error: {type: string, nullable: true, maxLength: 1000}
     OutlookMessageChange:
       type: object
       description: One change at a time - read status, flag or folder.
@@ -21749,6 +21831,18 @@ x-jobs:
     payload: DocumentTextExtractedJob
     priority: normal
     description: Save the result of text extraction on the document (Go worker).
+  email.attachment_pdf_rendered:
+    module: emails
+    queue: core
+    payload: OutlookAttachmentPdfRenderedJob
+    priority: high
+    description: Keep the PDF of an Outlook attachment for its preview, or why there is none (Go worker).
+  email.attachment_render_pdf:
+    module: emails
+    queue: ai
+    payload: OutlookAttachmentRenderPdfJob
+    priority: high
+    description: 'Turn a Word (or RTF, ODT) attachment of an Outlook email or draft into a PDF with LibreOffice, to preview it (Python AI worker). High: someone is waiting to see it.'
   email.bounce_scan:
     module: emails
     queue: core

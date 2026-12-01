@@ -107,7 +107,8 @@ func (s *Service) saveSMTP(ctx context.Context, p authz.Principal, in api.SmtpMa
 	if err := errs.Err(); err != nil {
 		return err
 	}
-	return database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+	var gone []string // PDFs of the old mailbox's attachments
+	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		if err := q.LockMailboxUser(ctx); err != nil {
 			return err
@@ -150,7 +151,7 @@ func (s *Service) saveSMTP(ctx context.Context, p authz.Principal, in api.SmtpMa
 		if err := store.New(tx).CancelOutlookSendsForMailbox(ctx); err != nil {
 			return err
 		}
-		if err := store.New(tx).RemoveOutlookSync(ctx); err != nil {
+		if gone, err = dropOutlookIndex(ctx, q); err != nil {
 			return err
 		}
 		_, err = q.SaveMailbox(ctx, store.SaveMailboxParams{Provider: "smtp", Address: strings.ToLower(string(in.Address)), Host: host, Port: smtpPort, Tls: string(in.Tls), Username: in.Username, SealedSecret: sealed})
@@ -162,15 +163,24 @@ func (s *Service) saveSMTP(ctx context.Context, p authz.Principal, in api.SmtpMa
 		}
 		return audit.Record(ctx, tx, audit.Entry{Action: "mailbox.connected", EntityType: "user", EntityID: p.UserID, Changes: map[string]any{"provider": "smtp"}})
 	})
+	if err == nil {
+		s.deleteFiles(ctx, gone)
+	}
+	return err
 }
 
 func (s *Service) disconnectMailbox(ctx context.Context, p authz.Principal) error {
-	return database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+	var gone []string // PDFs of its attachments
+	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		if err := q.LockMailboxUser(ctx); err != nil {
 			return err
 		}
 		if err := q.CancelOutlookSendsForMailbox(ctx); err != nil {
+			return err
+		}
+		var err error
+		if gone, err = dropOutlookIndex(ctx, q); err != nil {
 			return err
 		}
 		if err := q.DeleteMailbox(ctx); err != nil {
@@ -181,6 +191,10 @@ func (s *Service) disconnectMailbox(ctx context.Context, p authz.Principal) erro
 		}
 		return audit.Record(ctx, tx, audit.Entry{Action: "mailbox.disconnected", EntityType: "user", EntityID: p.UserID})
 	})
+	if err == nil {
+		s.deleteFiles(ctx, gone)
+	}
+	return err
 }
 
 func (s *Service) bindDelivery(ctx context.Context, tx pgx.Tx, emailID, userID string) (string, error) {

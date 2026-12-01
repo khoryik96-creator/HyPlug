@@ -195,3 +195,49 @@ HAVING @typed::text = '' OR strpos(a.address, lower(@typed::text)) > 0
   OR bool_or(lower(m.sender) = a.address AND strpos(lower(m.sender_name), lower(@typed::text)) > 0)
 ORDER BY count(*) DESC, max(m.received_at) DESC, a.address
 LIMIT 8;
+
+-- name: OutlookPreview :one
+-- The PDF made of one attachment of a person's email or draft, if asked for.
+SELECT * FROM email_outlook_preview
+WHERE user_id = app_current_user() AND message_id = @message_id AND attachment = @attachment;
+
+-- name: AddOutlookPreview :one
+-- A PDF asked for the first time; none when it was asked for at the same moment elsewhere.
+INSERT INTO email_outlook_preview(message_id, attachment, file_name, source_key)
+VALUES (@message_id, @attachment, @file_name, @source_key)
+ON CONFLICT (tenant_id, user_id, message_id, attachment) DO NOTHING
+RETURNING *;
+
+-- name: ForgetSlowOutlookPreview :one
+-- A PDF still not made long after it was asked for (the worker was down): forgotten, to make again.
+DELETE FROM email_outlook_preview
+WHERE user_id = app_current_user() AND id = @id AND status = 'queued' AND created_at < @before
+RETURNING *;
+
+-- name: SaveOutlookPreview :one
+-- The AI worker's PDF (or why there is none), for one still waited for; returns the
+-- attachment's copy it was made from, which is no longer needed.
+WITH waited AS (
+  SELECT w.id AS waited_id, w.source_key AS waited_key FROM email_outlook_preview w
+  WHERE w.id = @id AND w.status = 'queued' FOR UPDATE
+)
+UPDATE email_outlook_preview p
+SET status = @status, pdf_key = sqlc.narg(pdf_key), error = sqlc.narg(error), source_key = NULL
+FROM waited WHERE p.id = waited.waited_id
+RETURNING waited.waited_key;
+
+-- name: ForgetOldOutlookPreviews :many
+-- PDFs kept long enough, or whose email or draft is no longer in the mailbox's index
+-- (deleted, moved away, sent): at most 50 at a time.
+DELETE FROM email_outlook_preview
+WHERE id IN (
+  SELECT o.id FROM email_outlook_preview o
+  WHERE o.user_id = app_current_user()
+    AND (o.created_at < @before OR NOT EXISTS (SELECT 1 FROM email_outlook_message m WHERE m.id = o.message_id))
+  ORDER BY o.created_at LIMIT 50
+)
+RETURNING *;
+
+-- name: ForgetOutlookPreviews :many
+-- The mailbox's index dropped (Outlook sync turned off, another mailbox connected): all its PDFs go.
+DELETE FROM email_outlook_preview WHERE user_id = app_current_user() RETURNING *;
