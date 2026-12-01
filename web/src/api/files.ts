@@ -66,6 +66,36 @@ export function outlookAttachmentFilePath(messageId: string, attachmentId: strin
   return `/v1/outlook/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(attachmentId)}/file`;
 }
 
+/** Where the PDF made of a Word attachment is asked for (POST) and read (GET). */
+export function outlookAttachmentPdfPath(messageId: string, attachmentId: string): string {
+  return `/v1/outlook/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(attachmentId)}/pdf`;
+}
+
+/** How long a preview is waited for before the viewer says to download the file instead. */
+export const MADE_WAIT_MS = 120_000;
+
+const pause = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
+
+/**
+ * A file the server makes when asked (the PDF of a Word attachment, as Outlook
+ * previews one): asked for at path until it is made, then fetched from there.
+ * Throws why it could not be made, or that it is taking too long.
+ */
+export async function fetchMadeFile(path: string, type: string, signal?: AbortSignal, wait = pause): Promise<Blob> {
+  const started = Date.now();
+  for (let tries = 1; ; tries++) {
+    const res = await fetch(path, { method: "POST", headers: { Authorization: `Bearer ${getToken() ?? ""}` }, signal });
+    if (!res.ok) await throwFor(res);
+    const made = await res.json() as Schemas["OutlookAttachmentPdf"];
+    if (made.status === "ready") return fetchFile(path, type, signal);
+    if (made.status === "failed") {
+      throw new Error(`No preview could be made of this file${made.error ? ` (${made.error})` : ""}. Download it to open it in Word.`);
+    }
+    if (Date.now() - started > MADE_WAIT_MS) throw new Error("The preview is taking a while. Download the file to open it, or try again in a minute.");
+    await wait(Math.min(500 * tries, 2000));
+  }
+}
+
 /** Every file attachment of a message in one .zip (Download all). */
 export function outlookAttachmentsZipPath(messageId: string): string {
   return `/v1/outlook/messages/${encodeURIComponent(messageId)}/attachments/zip`;

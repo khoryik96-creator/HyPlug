@@ -2,7 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../../api/client";
-import { downloadFrom, outlookAttachmentFilePath, outlookAttachmentsZipPath } from "../../api/files";
+import { downloadFrom, outlookAttachmentFilePath, outlookAttachmentPdfPath, outlookAttachmentsZipPath } from "../../api/files";
 import { DownloadIcon, IconButton, TrashIcon } from "../ActionIcons";
 import { isCvFileName } from "../DropZone";
 import { ErrorMessage } from "../ErrorMessage";
@@ -17,6 +17,11 @@ type Attachment = Schemas["OutlookAttachment"];
 
 /** How many files show before "Show all" (as Outlook folds a long list). */
 export const FIRST_FILES = 4;
+
+/** A Word file (or RTF, OpenDocument text), previewed as the PDF the server makes of it. */
+export function isWordFileName(fileName: string): boolean {
+  return /\.(docx?|rtf|odt)$/i.test(fileName);
+}
 
 /** What the viewer can show in the app (as Outlook previews them): a PDF or a picture; null for anything else. */
 export function viewableType(fileName: string): string | null {
@@ -70,12 +75,15 @@ export function OutlookAttachments({ messageId, canImportCv = false, userId, rem
     mutationFn: () => downloadFrom(outlookAttachmentsZipPath(messageId), "Attachments.zip", "application/zip"),
   });
   const [viewing, setViewing] = useState<Attachment | null>(null);
-  // What a file opens in the viewer: HyPlug's copy of a CV attached from it, or the attachment itself (a PDF, a picture).
-  const viewOf = (file: Attachment) => {
+  // What a file opens in the viewer: HyPlug's copy of a CV attached from it, the attachment itself (a PDF, a
+  // picture), or the PDF the server makes of a Word file.
+  const viewOf = (file: Attachment): { path: string; type: string; made?: boolean } | null => {
     const own = views?.[file.fileName];
     if (own) return { path: own, type: "application/pdf" };
+    if (!file.downloadable) return null;
     const type = viewableType(file.fileName);
-    return file.downloadable && type ? { path: outlookAttachmentFilePath(messageId, file.id), type } : null;
+    if (type) return { path: outlookAttachmentFilePath(messageId, file.id), type };
+    return isWordFileName(file.fileName) ? { path: outlookAttachmentPdfPath(messageId, file.id), type: "application/pdf", made: true } : null;
   };
   const view = viewing && viewOf(viewing);
   // Beside the message where there is room (as Outlook shows it), else in the viewer over the page.
@@ -125,7 +133,7 @@ export function OutlookAttachments({ messageId, canImportCv = false, userId, rem
     )}
     {attachments.data?.more && <p className="muted">Open in Outlook to see the remaining attachments.</p>}
     {viewing && view && <FileViewer title={viewing.fileName} path={view.path}
-      type={view.type} onClose={() => { setViewing(null); }}
+      type={view.type} made={view.made} onClose={() => { setViewing(null); }}
       actions={<button type="button" disabled={download.isPending} onClick={() => { download.mutate(viewing); }}><DownloadIcon /> Download</button>} />}
   </section>;
 }

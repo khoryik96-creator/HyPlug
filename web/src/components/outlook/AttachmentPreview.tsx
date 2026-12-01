@@ -8,11 +8,13 @@ import { CloseIcon, DownloadIcon, IconButton } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
 import { FileBody, useFileUrl } from "../FileViewer";
 
-/** A file to preview: its name, where the app reads it, its type, and how it is downloaded. */
+/** A file to preview: its name, where the app reads it, its type, and how it is downloaded.
+ * made: the server makes it when asked (a Word file's PDF), so it is waited for. */
 export interface PreviewedFile {
   title: string;
   path: string;
   type: string;
+  made?: boolean;
   download: () => void;
 }
 
@@ -51,7 +53,7 @@ export function WithPreviewBeside({ enabled, onShowing, children }: {
 }
 
 function AttachmentPreview({ file, onClose }: { file: PreviewedFile; onClose: () => void }) {
-  const { url, error } = useFileUrl(file.path, file.type);
+  const { url, error } = useFileUrl(file.path, file.type, file.made === true);
   const shown = useRef<HTMLElement>(null);
   useEffect(() => { shown.current?.focus(); }, []); // Escape closes it from here
   return (

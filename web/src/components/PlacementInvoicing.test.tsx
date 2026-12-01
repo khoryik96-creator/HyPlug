@@ -95,7 +95,7 @@ describe("invoicing a placement", () => {
     fireEvent.click(screen.getByRole("button", { name: "Preview invoice" }));
     const viewer = await screen.findByTitle("Invoice preview: Siti Aisyah (numbered when sent)");
     expect(viewer.getAttribute("src")).toMatch(/^blob:invoice#/); // shown in the app, not downloaded
-    expect(fetched).toHaveBeenCalledWith("/v1/placements/plc_1/invoice/file?format=pdf", "application/pdf");
+    expect(fetched).toHaveBeenCalledWith("/v1/placements/plc_1/invoice/file?format=pdf", "application/pdf", expect.any(AbortSignal)); // stopped if the viewer closes first
     expect(download).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
     expect(download).toHaveBeenCalledWith("/v1/placements/plc_1/invoice/file?format=pdf", "Invoice Siti Aisyah.pdf", "application/pdf");

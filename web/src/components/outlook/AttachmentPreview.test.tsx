@@ -76,3 +76,20 @@ it("keeps the message as it is when the window is docked or undocked (nothing ty
   expect(mounted).toBe(1);
   expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" }).value).toBe("Dear Jordan,");
 });
+
+it("opens a Word file beside the message as the PDF the server makes of it, and only files it can show", async () => {
+  vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [
+    { id: "att2", fileName: "Offer letter.docx", sizeBytes: 42000, downloadable: true, savable: false },
+    { id: "att3", fileName: "Portfolio.zip", sizeBytes: 42000, downloadable: true, savable: false },
+    { id: "att4", fileName: "Large CV.doc", sizeBytes: 30 << 20, downloadable: false, savable: false },
+  ], more: false }));
+  const made = vi.spyOn(files, "fetchMadeFile").mockResolvedValue(new Blob(["%PDF"], { type: "application/pdf" }));
+  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:word", revokeObjectURL: vi.fn() }));
+  renderWithClient(<WithPreviewBeside enabled>{message}</WithPreviewBeside>);
+  fireEvent.click(await screen.findByRole("button", { name: "Offer letter.docx" }));
+  const preview = await screen.findByRole("region", { name: "Preview of Offer letter.docx" });
+  await waitFor(() => { expect(preview.querySelector("iframe")?.getAttribute("src")).toMatch(/^blob:word/); });
+  expect(made).toHaveBeenCalledWith("/v1/outlook/messages/omg_1/attachments/att2/pdf", "application/pdf", expect.any(AbortSignal));
+  expect(screen.queryByRole("button", { name: "Portfolio.zip" })).toBeNull(); // nothing to preview
+  expect(screen.queryByRole("button", { name: "Large CV.doc" })).toBeNull(); // too large to fetch: open it in Outlook
+});
