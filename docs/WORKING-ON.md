@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Import a candidate from a pasted LinkedIn link
+### Record a WhatsApp call with a shortcut
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: the LinkedIn companion (extension/linkedin-companion: a new action that saves a profile's PDF with LinkedIn's own Save to PDF, in the recruiter's browser), the CV import box (web/src/components/CvImports.tsx, companion.ts), docs
+- Touches: the LinkedIn companion (extension/linkedin-companion: keyboard shortcuts, tab and screen sound capture, messages to the HyPlug page), the call recorder (web/src/components/dictation: useCallRecording, RecordCall), web/src/companion.ts, Settings › LinkedIn companion, docs
 - Started: 1 Dec 2026    Last update: 1 Dec 2026
-- State: building (companion 1.8.0, HyPlug 1.80.0)
-- Next: the link field in the import box; the companion's profilePdf action and its tests; docs; screenshot; PR
+- State: building (companion 1.9.0, HyPlug 1.81.0); 1.80.0 (a candidate from a LinkedIn link) merged
+- Next: two shortcuts (WhatsApp Web: the tab's sound with no share window; the WhatsApp app: the share window opened ready), the same shortcut stops; tests; docs; screenshot; PR
 
 ### The mic on the owner's AMD server (whisper.cpp)
 - Who: Claude (account A), session "relaxed-hopper"
