@@ -180,14 +180,10 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
   // sound a shortcut handed over. The reason it did not start, or null.
   const begin = async (source: CallSource | null): Promise<string | null> => {
     if (state !== "idle") return "A call is being recorded already.";
-    starting.current = true;
-    stopAsked.current = false;
-    try {
-      return await opening(source);
-    } finally {
-      starting.current = false;
-    }
+    [starting.current, stopAsked.current] = [true, false];
+    return opening(source).finally(() => { starting.current = false; });
   };
+  const askedToStop = () => stopAsked.current; // read afresh after each wait
   const opening = async (source: CallSource | null): Promise<string | null> => {
     setError(null);
     setLost(0);
@@ -242,7 +238,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     } catch {
       return fail("Nothing was shared: start again and pick the call (its tab, or the entire screen).");
     }
-    if (stopAsked.current) return ended(display);
+    if (askedToStop()) return ended(display);
     if (display.getAudioTracks().length === 0) return fail(source ? NO_SCREEN_SOUND : NO_CALL_SOUND, display);
     let mic: MediaStream;
     try {
@@ -251,7 +247,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
       return fail(micProblem(e), display);
     }
     if (gone.current) { stopAll(display, mic); void audio.close(); return "Closed."; }
-    if (stopAsked.current) return ended(display, mic);
+    if (askedToStop()) return ended(display, mic);
     // Both sides into one sound; the microphone never played back (no echo on the call).
     const out = audio.createMediaStreamDestination();
     const call = audio.createMediaStreamSource(new MediaStream(display.getAudioTracks()));

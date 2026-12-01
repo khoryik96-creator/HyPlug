@@ -7,7 +7,6 @@ import { AiLimitNotice } from "./components/AiLimitNotice";
 import { AiNotice } from "./components/AiNotice";
 import { CloseIcon, DockRightIcon, IconActions, IconButton, IconLink, OutlookIcon } from "./components/ActionIcons";
 import { ErrorMessage } from "./components/ErrorMessage";
-import { answerCallShortcuts } from "./components/dictation/callShortcuts";
 import { CvImportIndicator } from "./components/outlook/CvImportIndicator";
 import { forgetPlace } from "./components/outlook/outlookPlace";
 import { askInboxRefresh } from "./components/outlook/inboxRefresh";
@@ -266,8 +265,6 @@ export function App() {
   // signing out in another tab of this session signs this one out.
   const signedOutElsewhere = useRef(() => {});
   useEffect(() => (signedIn ? shareSignIn(() => { signedOutElsewhere.current(); }) : undefined), [signedIn]);
-  // The companion's call shortcuts are answered on any page (with no call open: "open one first").
-  useEffect(() => (signedIn ? answerCallShortcuts() : undefined), [signedIn]);
   const [queryClient, setQueryClient] = useState(newSessionQueries);
   // The public careers page: never behind sign-in. (hash re-renders on change.)
   const careers = careersRoute(window.location);
