@@ -8,6 +8,7 @@ import base64
 import copy
 import io
 import json
+import re
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -149,3 +150,33 @@ def test_a_blind_edit_still_showing_the_candidate_is_not_sent() -> None:
 def test_an_identity_with_nothing_in_it_looks_for_nothing() -> None:
     blank = {"name": " ", "email": "", "phone": "", "linkedin": ""}
     assert laid_out(edited(), identity=blank).docxBase64 is not None
+
+
+def _about_box(document: str) -> tuple[str, str]:
+    """The About Him / Her box's drawing (DrawingML) and its older VML copy."""
+    marker = document.index("_CVStudioSummaryBox")
+    start = document.rfind("<mc:AlternateContent", 0, marker)
+    fallback = document.index("<mc:Fallback>", start)
+    return document[start:fallback], document[fallback : document.index("</mc:AlternateContent>", fallback)]
+
+
+def _shown(xml: str) -> str:
+    return "".join(re.findall(r"<w:t(?:\s[^>]*)?>([^<]*)</w:t>", xml)).strip()
+
+
+@pytest.mark.parametrize("long", [False, True], ids=["fitted to the summary", "at its full height"])
+def test_the_about_box_has_no_empty_text_box_for_a_click_to_land_in(long: bool) -> None:
+    """Two invisible, empty text boxes covered the About Him / Her box: a click
+    beside the summary's words put the cursor in one of them (in the Word
+    editor), and what was typed went there, in the middle of the picture."""
+    bullets = [f"Point {n} about the candidate's cloud work, written out at some length." for n in range(14 if long else 2)]
+    result = laid_out(edited(summary_bullets=bullets))
+    assert result.docxBase64 is not None
+    drawing, vml = _about_box(word_text(result.docxBase64))
+    boxes = re.findall(r"<wps:wsp>.*?</wps:wsp>", drawing, re.S)
+    assert [_shown(b) for b in boxes if "<wps:txbx>" in b and not _shown(b)] == [], "every text box holds text"
+    shown = [_shown(b) for b in boxes]
+    assert any("ABOUT HIM / HER" in s for s in shown) and any("Point 1 about" in s for s in shown), "title and summary kept"
+    assert "<pic:pic" in drawing, "its picture kept"
+    old = re.findall(r"<v:(?:shape|rect)\s.*?</v:(?:shape|rect)>", vml, re.S)
+    assert [o[:60] for o in old if "<v:textbox" in o and not _shown(o)] == [], "nor in Word's older copy of it"
