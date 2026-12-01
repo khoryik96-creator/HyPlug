@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 const APP = "hiringplug-app";
 const COMPANION = "hiringplug-companion";
 
-interface Reply { source?: string; type?: string; id?: string; result?: unknown; error?: string; version?: string }
+interface Reply { source?: string; type?: string; id?: string; result?: unknown; error?: string; version?: string; ask?: unknown }
 
 const fromCompanion = (e: MessageEvent): Reply | null => {
   const data = e.data as Reply | null;
@@ -61,4 +61,24 @@ export function companionAtLeast(version: string | null, needed: string): boolea
     if (d !== 0) return d > 0;
   }
   return true;
+}
+
+/** What the companion asks this page (a shortcut pressed: a call to record, or to end). */
+export interface CompanionAsk { step: "ask" | "stop" | "record"; kind?: "tab" | "screen"; streamId?: string; audio?: boolean }
+
+const isAsk = (a: unknown): a is CompanionAsk =>
+  typeof a === "object" && a !== null && ["ask", "stop", "record"].includes((a as { step?: unknown }).step as string);
+
+/** Answers the companion's questions with answer's reply (null: none). Returns the way to stop answering. */
+export function answerCompanion(answer: (ask: CompanionAsk) => Promise<object | null>): () => void {
+  const listen = (e: MessageEvent) => {
+    const m = fromCompanion(e);
+    if (m?.type !== "ask" || typeof m.id !== "string" || !isAsk(m.ask)) return;
+    const id = m.id;
+    void answer(m.ask).catch(() => null).then((reply) => {
+      window.postMessage({ source: APP, type: "answer", id, answer: reply }, window.location.origin);
+    });
+  };
+  window.addEventListener("message", listen);
+  return () => { window.removeEventListener("message", listen); };
 }

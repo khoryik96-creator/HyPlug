@@ -1,12 +1,16 @@
 {
   "manifest_version": 3,
   "name": "HiringPlug LinkedIn Companion",
-  "version": "1.8.0",
-  "description": "Checks on LinkedIn, in your own browser, whether HyPlug contacts still work at their company, reads a new company's About page, and saves a profile as LinkedIn's PDF for a new candidate. No AI, no messages.",
+  "version": "1.9.0",
+  "description": "Checks on LinkedIn, in your own browser, whether HyPlug contacts still work at their company, reads a new company's About page, saves a profile as LinkedIn's PDF for a new candidate, and records a call into HyPlug with a shortcut. No AI, no messages.",
   "minimum_chrome_version": "116",
-  "permissions": ["activeTab", "scripting", "storage", "tabGroups", "downloads"],
+  "permissions": ["activeTab", "scripting", "storage", "tabGroups", "downloads", "tabCapture", "desktopCapture"],
   "host_permissions": ["https://www.linkedin.com/*", "https://*.licdn.com/*"],
   "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
   "background": {"service_worker": "worker.js"},
-  "action": {"default_title": "HyPlug LinkedIn Companion", "default_popup": "popup.html"}
+  "action": {"default_title": "HyPlug LinkedIn Companion", "default_popup": "popup.html"},
+  "commands": {
+    "record-call-tab": {"suggested_key": {"default": "Ctrl+Shift+8"}, "description": "Record this tab's call (WhatsApp Web) into HyPlug, or end it"},
+    "record-call-screen": {"suggested_key": {"default": "Ctrl+Shift+9"}, "description": "Record the WhatsApp app's call (the screen's sound) into HyPlug, or end it", "global": true}
+  }
 }

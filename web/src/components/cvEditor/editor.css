@@ -58,6 +58,14 @@
 .cvp-group { margin-top: 8px; }
 .cvp-heading { font-weight: 700; }
 .cvp-field { outline: none; border-radius: 3px; min-width: 1.5em; display: inline-block; }
+/* A value alone on its line (a job title, a degree) or last on it (the company, a reason) takes the rest of the
+   line: a click anywhere on it places the cursor there, not only on its words. */
+.cvp-line { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 0.25em; }
+.cvp-line > .cvp-field:last-child, .cvp-line > i:last-child { flex: 1 1 8em; }
+.cvp-line > i:last-child > .cvp-field { display: block; }
+/* A reason for leaving not given yet: shown faintly, to fill in. */
+.cvp-reason.cvp-unset { opacity: 0.55; }
+.cvp-reason.cvp-unset:focus-within, .cvp-reason.cvp-unset:hover { opacity: 1; }
 .cvp-field:empty::before { content: attr(data-placeholder); color: #aaa3bf; font-weight: 400; }
 .cvp-field:hover, .cvp-list:hover { background: #f6f3ff; }
 .cvp-field:focus, .cvp-list:focus { background: #f6f3ff; box-shadow: 0 0 0 2px var(--accent); }

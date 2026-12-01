@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Record a WhatsApp call with a shortcut
+### Mail panel: a compact icon rail for folders
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: the LinkedIn companion (extension/linkedin-companion: keyboard shortcuts, tab and screen sound capture, messages to the HyPlug page), the call recorder (web/src/components/dictation: useCallRecording, RecordCall), web/src/companion.ts, Settings › LinkedIn companion, docs
+- Touches: the docked Outlook mail panel (web/src/pages/OutlookMail.tsx, pages/outlook-workspace.css, components/outlook/folderIcons.tsx)
 - Started: 1 Dec 2026    Last update: 1 Dec 2026
-- State: building (companion 1.9.0, HyPlug 1.81.0); 1.80.0 (a candidate from a LinkedIn link) merged
-- Next: two shortcuts (WhatsApp Web: the tab's sound with no share window; the WhatsApp app: the share window opened ready), the same shortcut stops; tests; docs; screenshot; PR
+- State: building (1.82.0); 1.81.0 (WhatsApp call shortcuts) and 1.81.1 (formatted CVs keep every project) merged
+- Next: replace the docked panel's folder dropdown with a narrow rail of folder icons (tooltips, unread badges); tests; screenshot; PR
 
 ### The mic on the owner's AMD server (whisper.cpp)
 - Who: Claude (account A), session "relaxed-hopper"

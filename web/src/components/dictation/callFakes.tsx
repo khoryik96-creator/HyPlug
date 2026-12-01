@@ -27,11 +27,16 @@ class FakeRecorder {
   }
 }
 export const mixed = vi.fn();
+export const played = vi.fn(); // sound sent to the speakers (a tab the companion hears)
 export const events: string[] = []; // what happened, in order
+/** Chrome keeps a page's sound off until it was clicked (a shortcut's call then cannot be recorded). */
+export const sound = { blocked: false };
 class FakeAudioContext {
+  destination = { speakers: true };
+  get state() { return sound.blocked ? "suspended" : "running"; }
   constructor() { events.push("sound context"); }
   createMediaStreamDestination() { return { stream: { getTracks: () => [] } }; }
-  createMediaStreamSource(s: unknown) { return { connect: () => { mixed(s); } }; }
+  createMediaStreamSource(s: unknown) { return { connect: (to: unknown) => { if (to === this.destination) played(s); else mixed(s); } }; }
   resume() { return Promise.resolve(); }
   close() { events.push("sound context closed"); return Promise.resolve(); }
 }
@@ -48,17 +53,25 @@ export function browser({ sound = true, refused }: { sound?: boolean; refused?: 
   shared = sound ? [track("video"), track("audio")] : [track("video")];
   const mic = vi.fn().mockResolvedValue({ getTracks: () => [track("audio")] });
   if (refused) mic.mockRejectedValueOnce(refused);
+  // The call's sound handed over by the companion's shortcut (a tab's, or the screen's), else the microphone.
+  const handed = (c: { audio?: { mandatory?: { chromeMediaSource?: string } } }) => {
+    const from = c.audio?.mandatory?.chromeMediaSource;
+    if (!from) return mic(c) as Promise<unknown>;
+    events.push(`${from} handed over`);
+    return Promise.resolve({ getTracks: () => shared, getAudioTracks: () => shared.filter((t) => t.kind === "audio") });
+  };
+  const getUserMedia = vi.fn().mockImplementation(handed);
   Object.defineProperty(navigator, "mediaDevices", {
     configurable: true,
     value: {
-      getUserMedia: mic,
+      getUserMedia,
       getDisplayMedia: vi.fn().mockImplementation(() => {
         events.push("share picked");
         return Promise.resolve({ getTracks: () => shared, getAudioTracks: () => shared.filter((t) => t.kind === "audio") });
       }),
     },
   });
-  return { mic };
+  return { mic, getUserMedia };
 }
 
 /**
@@ -110,6 +123,8 @@ export function fakeCallBrowser() {
     recorders.length = 0;
     events.length = 0;
     mixed.mockClear();
+    played.mockClear();
+    sound.blocked = false;
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.stubGlobal("MediaRecorder", FakeRecorder);
     vi.stubGlobal("AudioContext", FakeAudioContext);
