@@ -41,8 +41,8 @@ How to write an entry (newest at the top, one per task):
 - Branch: claude/relaxed-hopper-ex7y3v
 - Touches: formatted CVs (ai/cvstudio/engine/generate.js, cvformats rename, web/src/components/cvEditor), the Outlook windows and message view (web/src/components/outlook, web/src/pages/Outlook*), the AI worker's fonts (deploy/ai.Dockerfile, deploy/fonts), CV reading's email and phone (ai/src/hiringplug_ai/parsing/contacts.py), Outlook message loading
 - Started: 1 Dec 2026    Last update: 1 Dec 2026
-- State: merged 1.85.0 and 1.86.0 (Outlook window fits; PDFs in the template's fonts' look-alikes; renaming review fixes). In progress: 1.87.0 on the branch (attachments previewed beside the email; a referee's email or phone never the candidate's, rules@4; emails open without waiting for the sync), being checked
-- Next: open and merge 1.87.0's PR, then a code review of 1.86.0 to 1.87.0 and its fixes
+- State: merged 1.85.0 and 1.86.0. In PR khoryik96-creator/HyPlug#32 (branch claude/relaxed-hopper-ex7y3v): 1.87.0 (attachments beside the email; a referee's details never the candidate's, rules@4; emails open without waiting for the sync) and 1.88.0 (a copy of emails in each browser, web/src/components/outlook/localMail.ts), with the 15 review fixes of 1.86.0 to 1.88.0; being checked
+- Next: merge #32 when green; then wait for the owner (server update, speech test, Chrome Web Store)
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
