@@ -5,7 +5,7 @@
 // button and the notifications bell show it again later; the outcome
 // and the candidate come from the import itself.
 import { type QueryClient, useQuery } from "@tanstack/react-query";
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { api, type Schemas, throwFor, unwrap } from "../../api/client";
 import { fetchFile, outlookAttachmentFilePath } from "../../api/files";
@@ -27,6 +27,8 @@ export type CvImportEntry = {
   candidateId?: string;
   error?: string;
   at: string;
+  /** When it was seen to be done here: green for a while after (DONE_GREEN_MS), then only the tick stays. */
+  doneAt?: string;
   /** Looked at in the bell: no longer counted there. */
   seen: boolean;
 };
@@ -41,12 +43,34 @@ export function stateOf(status: CvImportEntry["status"]): CvImportState {
   return status === "failed" || status === "error" ? "failed" : "done";
 }
 
-/** What the message's imports add up to: in progress first, then a failure, then done. */
-export function messageState(views: CvImportView[], messageId: string): CvImportState | undefined {
-  const states = views.filter((v) => v.messageId === messageId).map((v) => stateOf(v.status));
-  if (states.length === 0) return undefined;
-  if (states.includes("importing")) return "importing";
-  return states.includes("failed") ? "failed" : "done";
+/** How long a CV made shows green (the message's outline, the button's): five minutes, then only the tick stays. */
+export const DONE_GREEN_MS = 5 * 60_000;
+
+/** Done, and recently enough to show green. */
+export function freshlyDone(e: CvImportEntry, now: number): boolean {
+  return stateOf(e.status) === "done" && e.doneAt !== undefined && now - Date.parse(e.doneAt) < DONE_GREEN_MS;
+}
+
+/** What the message's imports add up to: in progress first, then a failure, then done for a while
+ * (green for DONE_GREEN_MS after it was made; after that the message is plain again). */
+export function messageState(views: CvImportView[], messageId: string, now = Date.now()): CvImportState | undefined {
+  const mine = views.filter((v) => v.messageId === messageId);
+  if (mine.some((v) => stateOf(v.status) === "importing")) return "importing";
+  if (mine.some((v) => stateOf(v.status) === "failed")) return "failed";
+  return mine.some((v) => freshlyDone(v, now)) ? "done" : undefined;
+}
+
+/** Now, moved on when the soonest green of these imports ends (so it fades without a click). */
+export function useGreenClock(views: CvImportEntry[]): number {
+  const [now, setNow] = useState(() => Date.now());
+  const ends = views.filter((v) => freshlyDone(v, now) && v.doneAt).map((v) => Date.parse(v.doneAt ?? "") + DONE_GREEN_MS);
+  const next = ends.length ? Math.min(...ends) : 0;
+  useEffect(() => {
+    if (!next) return;
+    const t = window.setTimeout(() => { setNow(Date.now()); }, Math.max(0, next - Date.now()) + 50);
+    return () => { window.clearTimeout(t); };
+  }, [next]);
+  return now;
 }
 
 const KEY = "hiringplug.outlook.cvImports";
@@ -96,7 +120,13 @@ const same = (e: CvImportEntry, userId: string, messageId: string, attachmentId:
   e.userId === userId && e.messageId === messageId && e.attachmentId === attachmentId;
 
 function update(userId: string, messageId: string, attachmentId: string, change: Partial<CvImportEntry>) {
-  save(entries.map((e) => (same(e, userId, messageId, attachmentId) ? { ...e, ...change } : e)));
+  const now = new Date().toISOString();
+  save(entries.map((e) => {
+    if (!same(e, userId, messageId, attachmentId)) return e;
+    const next = { ...e, ...change };
+    // Just done: its green starts now.
+    return stateOf(next.status) === "done" && stateOf(e.status) !== "done" ? { ...next, doneAt: now } : next;
+  }));
 }
 
 /** For tests: forget everything. */

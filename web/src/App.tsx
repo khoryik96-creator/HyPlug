@@ -5,7 +5,7 @@ import { api, ApiError, type Permission, unwrap } from "./api/client";
 import { askSignIn, authLinkRoute, clearToken, getToken, setToken, shareSignIn, shareSignOut } from "./auth";
 import { AiLimitNotice } from "./components/AiLimitNotice";
 import { AiNotice } from "./components/AiNotice";
-import { CloseIcon, DockRightIcon, IconActions, IconButton, IconLink, OutlookIcon } from "./components/ActionIcons";
+import { CloseIcon, DockRightIcon, IconActions, IconButton, IconLink, OutlookIcon, RefreshIcon } from "./components/ActionIcons";
 import { ErrorMessage } from "./components/ErrorMessage";
 import { forgetPlace } from "./components/outlook/outlookPlace";
 import { askInboxRefresh } from "./components/outlook/inboxRefresh";
@@ -199,7 +199,7 @@ function CalendarDock({ userId, modal, onClose }: { userId: string; modal: boole
 }
 
 /** The mailbox beside whatever page is open (inbox, reading, replying), kept as one moves around. */
-function MailDock({ userId, permissions, modal, onClose }: { userId: string; permissions: Permission[]; modal: boolean; onClose: () => void }) {
+export function MailDock({ userId, permissions, modal, onClose }: { userId: string; permissions: Permission[]; modal: boolean; onClose: () => void }) {
   const dock = useRef<HTMLElement>(null);
   useEffect(() => { dock.current?.focus(); }, []);
   return (
@@ -209,6 +209,7 @@ function MailDock({ userId, permissions, modal, onClose }: { userId: string; per
       <header className="calendar-dock-head">
         <h2>Mail</h2>
         <IconActions label="Mail dock">
+          <IconButton label="Refresh mail" tip="Refresh" icon={<RefreshIcon />} onClick={askInboxRefresh} />
           <IconLink label="Open full mail" icon={<OutlookIcon />} href="#/outlook" />
           <IconButton label="Close mail dock" icon={<CloseIcon />} onClick={onClose} />
         </IconActions>

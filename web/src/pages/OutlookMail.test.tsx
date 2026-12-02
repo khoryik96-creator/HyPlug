@@ -279,7 +279,7 @@ it("refreshes once a click, not when Outlook is disconnected, and not for a clic
     : ok({ items: [] }))) as never);
   const post = vi.spyOn(api, "POST").mockResolvedValue({ response: new Response(null, { status: 204 }) });
   renderWithClient(<><OutlookMail /><OutlookMail docked /></>); // the page and the dock: one refresh between them
-  await waitFor(() => { expect(screen.getAllByRole("button", { name: "Refresh" })).toHaveLength(2); });
+  await waitFor(() => { expect(screen.getAllByRole("button", { name: "Scheduled" })).toHaveLength(2); }); // both shown (the dock's Refresh is in its header)
   act(() => { askInboxRefresh(); });
   await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
   await new Promise((r) => setTimeout(r, 100));
