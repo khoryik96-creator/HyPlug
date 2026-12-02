@@ -1174,6 +1174,21 @@ func (q *Queries) LockCandidateEmail(ctx context.Context, email string) error {
 	return err
 }
 
+const markCandidatePlaced = `-- name: MarkCandidatePlaced :one
+UPDATE candidate c SET availability = 'placed', availability_since = now(), version = c.version + 1, updated_at = now()
+  FROM candidate was WHERE c.id = $1 AND was.id = c.id AND was.availability IS DISTINCT FROM 'placed'
+RETURNING was.availability
+`
+
+// A placement was recorded (placements module): the candidate's status
+// becomes Placed. No row: already placed (or not found). Returns what it was.
+func (q *Queries) MarkCandidatePlaced(ctx context.Context, id string) (*string, error) {
+	row := q.db.QueryRow(ctx, markCandidatePlaced, id)
+	var availability *string
+	err := row.Scan(&availability)
+	return availability, err
+}
+
 const marketPay = `-- name: MarketPay :many
 SELECT coalesce(current_amount::text, '')::text AS current_amount, current_currency, current_period,
        coalesce(expected_min::text, '')::text AS expected_min, expected_currency, expected_period

@@ -237,6 +237,29 @@ func (q *Queries) OfferSalaries(ctx context.Context, ids []string) ([]OfferSalar
 	return items, nil
 }
 
+const offeredSalary = `-- name: OfferedSalary :one
+SELECT s.amount::text AS amount, s.currency, s.period
+  FROM offer o JOIN offer_salary s ON s.offer_id = o.id
+ WHERE o.application_id = $1 AND o.status NOT IN ('declined', 'withdrawn')
+ ORDER BY (o.status = 'accepted') DESC, o.id DESC
+ LIMIT 1
+`
+
+type OfferedSalaryRow struct {
+	Amount   string
+	Currency string
+	Period   string
+}
+
+// The salary offered on an application: an accepted offer's first, else the
+// latest offer still open. Visible only with offers.salary:read (row-level security).
+func (q *Queries) OfferedSalary(ctx context.Context, applicationID string) (OfferedSalaryRow, error) {
+	row := q.db.QueryRow(ctx, offeredSalary, applicationID)
+	var i OfferedSalaryRow
+	err := row.Scan(&i.Amount, &i.Currency, &i.Period)
+	return i, err
+}
+
 const putOfferSalary = `-- name: PutOfferSalary :exec
 INSERT INTO offer_salary (offer_id, tenant_id, amount, currency, period, updated_by)
 VALUES ($1, app_current_tenant(), $2::text::numeric, $3, $4, app_current_user())

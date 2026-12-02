@@ -25,6 +25,7 @@ type Service struct {
 	inv          Invoicing
 	now          func() time.Time    // tests may fix "today"
 	salaryViews  salaryview.Recorder // who was shown a salary (RecordSalaryViewsWith)
+	candidates   Candidates          // told when a candidate is placed (FollowPlacementsWith)
 }
 
 // View is a placement as a user may see it.
@@ -111,6 +112,9 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, appID string, d
 		var salary *Salary
 		if m != nil {
 			salary = m.Salary
+		}
+		if err := s.followed(ctx, tx, p, appID, app.CandidateID, salary); err != nil {
+			return err
 		}
 		if again { // recorded again after backing out: its money and invoicing stay unless given now
 			if m != nil {

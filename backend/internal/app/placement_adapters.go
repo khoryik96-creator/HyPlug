@@ -8,10 +8,13 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/candidates"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/companies"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/contacts"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/emails"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/offers"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/placements"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 )
 
 // placementTerms gives the placements module a client's terms of business.
@@ -67,4 +70,27 @@ func (a invoiceDelivery) Delivered(ctx context.Context, tx pgx.Tx, emailID strin
 
 func (a placementContacts) LockInvoiceRecipient(ctx context.Context, tx pgx.Tx, id, companyID, address string) (bool, error) {
 	return a.contacts.LockInvoiceRecipient(ctx, tx, id, companyID, address)
+}
+
+// placementCandidates: a candidate placed is shown as placed, at the salary
+// agreed on the placement report, or without one the salary offered.
+type placementCandidates struct {
+	candidates *candidates.Module
+	offers     *offers.Module
+}
+
+func (a placementCandidates) Placed(ctx context.Context, tx pgx.Tx, p authz.Principal, applicationID, candidateID string, agreed *placements.Salary) error {
+	var salary *candidates.SalaryAmount
+	if agreed != nil {
+		salary = &candidates.SalaryAmount{Amount: agreed.Amount, Currency: agreed.Currency, Period: agreed.Period}
+	} else {
+		offered, err := a.offers.OfferedSalary(ctx, tx, applicationID)
+		if err != nil {
+			return err
+		}
+		if offered != nil {
+			salary = &candidates.SalaryAmount{Amount: offered.Amount, Currency: offered.Currency, Period: offered.Period}
+		}
+	}
+	return a.candidates.Placed(ctx, tx, p, candidateID, salary)
 }
