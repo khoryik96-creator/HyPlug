@@ -6824,6 +6824,8 @@ class NotificationKind(StrEnum):
     offer_approval = "offer_approval"
     interview = "interview"
     cv_formatted = "cv_formatted"
+    profile_created = "profile_created"
+    job_created = "job_created"
     client_answer = "client_answer"
     ai_limit = "ai_limit"
     stale_records = "stale_records"

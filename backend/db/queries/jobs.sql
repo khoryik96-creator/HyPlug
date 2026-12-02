@@ -281,3 +281,13 @@ SELECT id FROM job_order WHERE owner_id = @owner_id ORDER BY id DESC LIMIT 1000;
 -- name: JobSalaries :many
 SELECT job_order_id, min_amount, max_amount, currency, period FROM job_order_salary
 WHERE job_order_id = ANY(@ids::text[]);
+
+-- The jobs the user made from a job description (the file it was made from:
+-- the first kept with it) since then, newest first (the bell's notices).
+-- name: MadeFromJdSince :many
+SELECT j.id, j.title, j.created_at, f.file_name
+  FROM job_order j
+  JOIN LATERAL (SELECT file_name FROM job_description_file WHERE job_id = j.id ORDER BY created_at, id LIMIT 1) f ON true
+ WHERE j.created_by = @user_id AND j.created_at >= @since
+ ORDER BY j.created_at DESC, j.id DESC
+ LIMIT 50;

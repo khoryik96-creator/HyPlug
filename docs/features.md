@@ -875,8 +875,16 @@ for each of their jobs, with **Score fit** / **Score again**.
   email). It goes on while you are away and comes back with you. A CV you had
   formatted CV Studio's way is said the moment it is ready (or could not be
   made), by the candidate's name, for two days: the bell lights **green** with
-  the count (1.39.0; bell only, not the morning email). The bell and the CV
-  imports icon are marked while open, and close by themselves after 30 seconds.
+  the count (1.39.0; bell only, not the morning email). **Made from files ✅
+  (1.95.0):** a CV you uploaded, any way (a drop box, Import, an Outlook
+  attachment, a LinkedIn link: all are CV imports), is said once it is read:
+  "Profile created: name" (or "CV added to name's profile" when it went to the
+  candidate it belongs to), from the file, for two days; a job you made from a
+  job description (dropped on Add job, or an email's attachment) is said too
+  ("Job created: title"). Both are in the bell only, can be turned off, and a
+  profile already listed among the Outlook CV imports is not said twice. The
+  bell and the CV imports icon are marked while open, and close by themselves
+  after 30 seconds.
 - **Exports and Excel import** ✅ (1.34.0): **Export** (Excel .xlsx or CSV)
   on Candidates, Companies, Contacts, Jobs, Placements and Reports gives what
   the page's search and filters find (candidates: the advanced search too),

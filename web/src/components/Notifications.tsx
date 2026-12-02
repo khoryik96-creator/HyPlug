@@ -28,6 +28,8 @@ export const KINDS: { kind: Kind; label: string; short: string; permission: Perm
   { kind: "offer_approval", label: "Offers waiting for your approval", short: "Offer", permission: "offers:approve" },
   { kind: "interview", label: "Your interviews today and tomorrow", short: "Interview", permission: "interviews:read" },
   { kind: "cv_formatted", label: "CVs you had formatted, ready or failed", short: "CV ready", permission: "cvformats:create" },
+  { kind: "profile_created", label: "Profiles made from CVs you uploaded, any way (drop box, Import, Outlook, LinkedIn)", short: "Profile", permission: "intake:create" },
+  { kind: "job_created", label: "Jobs you made from a job description (dropped or from an email)", short: "Job", permission: "jobs:create" },
   { kind: "client_answer", label: "Clients' answers on shortlist links you sent", short: "Client", permission: "shortlists:share" },
   { kind: "ai_limit", label: "The company's AI use near or at this month's limit", short: "AI limit", permission: "aiusage:read" },
   // Only in the morning email, on the 1st: never in the bell.
@@ -76,7 +78,11 @@ export function NotificationBell({ notifications = true, cvImportsFor }: { notif
   });
   // Marked while open; a click elsewhere or 30 seconds closes it.
   const { open, track } = useTopbarPanel(menu);
-  const data = notifications ? list.data : undefined;
+  // A profile made from an Outlook attachment shows among the CV imports above: not twice.
+  const shownAbove = new Set(imports.views.map((v) => v.candidateId).filter(Boolean));
+  const twice = (it: Schemas["Notification"]) => it.kind === "profile_created" && shownAbove.has(it.href.replace("#/candidates/", ""));
+  const all = notifications ? list.data : undefined;
+  const data = all && { ...all, items: all.items.filter((it) => !twice(it)), unseen: Math.max(0, all.unseen - all.items.filter((it) => it.new && twice(it)).length) };
   // Nothing to show yet; and the notifications first, when the person gets them, so the bell is never opened without them.
   if ((!data && imports.views.length === 0) || (notifications && list.isPending)) return null;
   // New: notifications, and CVs imported or failed since last looked at.
@@ -84,7 +90,7 @@ export function NotificationBell({ notifications = true, cvImportsFor }: { notif
   const view = shown ?? data;
   // As the CV-imports icon did: one importing, orange (it is under way); else one failed, red; else a CV
   // imported or formatted since last looked, green.
-  const cvReady = (data?.items.some((i) => i.kind === "cv_formatted" && i.new) ?? false) || imports.done > 0;
+  const cvReady = (data?.items.some((i) => (i.kind === "cv_formatted" || i.kind === "profile_created") && i.new) ?? false) || imports.done > 0;
   const cvState = imports.importing > 0 ? " cv-importing" : imports.failed > 0 ? " cv-failed" : cvReady ? " cv-ready" : "";
   const said = [unseen > 0 && `${String(unseen)} new`, data?.items.some((i) => i.kind === "cv_formatted" && i.new) && "a CV is formatted",
     cvImportsSaid(imports)].filter(Boolean).join(", ");

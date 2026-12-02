@@ -140,7 +140,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
     id: "notifications",
     title: "Notifications: the bell and the morning email",
     summary: "What needs you today, in the top bar and by email at 8:00.",
-    words: "notification notifications bell alert alerts reminder morning email digest new applicants tasks due",
+    words: "notification notifications bell alert alerts reminder morning email digest new applicants tasks due profile created job created upload",
     needs: ["notifications:read"],
     links: [{ label: "Your account", href: "#/account" }],
     sections: [
@@ -148,6 +148,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
         heading: "The bell",
         points: [
           "The bell in the top bar lists what needs you: new applicants on your jobs, tasks due today or overdue, offers waiting for your approval and your interviews today and tomorrow.",
+          "It also says when a CV you uploaded (any way) became a profile, and when a job you made from a job description is created.",
           "A red number shows what is new since you last opened it. Each item opens the candidate.",
         ],
       },

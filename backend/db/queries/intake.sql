@@ -30,3 +30,13 @@ WHERE id = @id;
 -- Merging candidates: import files that made the duplicate point to the one kept.
 -- name: MoveImportItems :exec
 UPDATE cv_import_item SET candidate_id = sqlc.arg(to_id)::text, merged = true WHERE candidate_id = sqlc.arg(from_id)::text;
+
+-- The user's CVs (imported any way) read since then that became a profile
+-- (created) or were added to one (added), newest first (the bell's notices).
+-- name: ReadSinceBy :many
+SELECT i.id, i.candidate_id, i.file_name, i.status, i.updated_at
+  FROM cv_import_item i JOIN cv_import c ON c.tenant_id = i.tenant_id AND c.id = i.import_id
+ WHERE c.created_by = @user_id AND i.status IN ('created', 'added') AND i.candidate_id IS NOT NULL
+   AND i.updated_at >= @since
+ ORDER BY i.updated_at DESC, i.id DESC
+ LIMIT 50;
