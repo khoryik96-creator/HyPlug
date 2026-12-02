@@ -13422,7 +13422,7 @@ export interface components {
             at: string;
             /** @description A screening call is logged by its day; there is no time. */
             dayOnly: boolean;
-            /** @description Calls: screening, reference (a reference check) or call. CVs sent: submitted (moved to Submitted), emailed, or both. Null for the others. */
+            /** @description Calls: screening, reference (a reference check), call, bd_call (a business development call with a client's contact) or update_call (an update call with one). CVs sent: submitted (moved to Submitted), emailed, or both. Null for the others. */
             kind: string | null;
             by: {
                 id: components["schemas"]["UserId"];
