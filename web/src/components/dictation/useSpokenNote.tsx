@@ -3,7 +3,7 @@
 // line ("- "), and they take their place; "Undo (as spoken)" puts the words
 // back as said. Every number, and an amount said in words, is kept from the
 // AI and put back (the call notes' sort). Without the AI the words stay.
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { api, ApiError, unwrap } from "../../api/client";
 import { CheckIcon } from "../ActionIcons";
@@ -56,7 +56,9 @@ export function useSpokenNote(value: string, onValue: (v: string) => void): {
 } {
   const [step, setStep] = useState<Step>(null);
   const latest = useRef(value);
-  useEffect(() => { latest.current = value; });
+  // Current as soon as the note is (before anything else runs): an answer landing
+  // right after more words went in places its notes in the note with them.
+  useLayoutEffect(() => { latest.current = value; });
   const run = useRef(0); // the tidy under way (0: none); a new one, or Keep as said, ends the one before
   const gone = useRef(false);
   useEffect(() => {
