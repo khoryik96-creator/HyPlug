@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Tidier CV review and Job ads (1.104.0)
+### Call words written in first, sorted when asked (1.105.0)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: web only: CvReview (Review details), the job's Job ads panel (JobAds, JobAdCard, AdVersions, BlindRewrite, new NewAdMenu), styles.css
+- Touches: web only: the call box on every call screen (dictation/CallTranscript, RecordCall's End hint), its tests, the help line on contact calls
 - Started: 2 Dec 2026    Last update: 2 Dec 2026
-- State: PR #51 open (CI and `task verify` running); 1.101.0 to 1.103.1 merged
-- Next: merge #51 when green, then remove this entry
+- State: 1.104.0 merged (#51); 1.105.0 built and checked in the app, `task verify` running, PR next
+- Next: open the PR, merge when green, then remove this entry
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
