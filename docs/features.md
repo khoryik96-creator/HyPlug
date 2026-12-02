@@ -281,6 +281,15 @@ puts it in the search). "Strict must-haves" caps anyone missing one at 50.
 The shortlist is best first; opening a candidate marks the boolean's words in
 their CV. Searches are personal ("Earlier searches"), use the monthly AI
 allowance, and one with no answer after 30 minutes shows as failed.
+**Rank the next** (1.91.0): under a finished shortlist, "Rank the next 10, 15
+or 20" sends the next candidates the search finds (searched again, in the same
+order, leaving out everyone ranked or being ranked) to the AI as a new round.
+Each round is its own AI job and answer (an AI candidate search tied to the
+first, like a scope check's batches) and counts in the AI limits; its ranking
+joins the same shortlist, best fit first, the latest round's marked "New".
+One round at a time; a round that fails (or gets no answer in 30 minutes)
+says why and its candidates can be sent again; when everyone found is ranked,
+it says so.
 
 The web app edits every field above. Salary has its own form, shown only to
 roles with `candidates.compensation:update`; viewers get no edit buttons. Edits
@@ -2969,9 +2978,12 @@ suggest the people in your own mail as you type part of an address or a name,
 most written to first. **Save draft**, **Send now** and **Send later** stay in
 view at the bottom of the editor however long the reply, and **Dock right**
 puts the editor on the right, below the top bar, so mail can be read beside it
-(it opens there again). A forward of a long thread stays editable, so its
-quoted part can be cut (only a draft over 500,000 characters of formatting is
-edited in Outlook), and a forward's attachments are listed while Outlook is
+(it opens there again). **Forward ✅ (1.92.0)** works as Outlook's: the
+draft opens at once (no form asking who it goes to first) with the cursor in
+To, and the message forwarded below the signature, every part of it editable:
+cut or change what the earlier emails said before sending. A forward of a long
+thread stays editable too (only a draft over 500,000 characters of formatting
+is edited in Outlook), and a forward's attachments are listed while Outlook is
 still copying them. **The window ✅ (1.86.0)** opens 1200 wide (a little
 narrower than a smaller screen) and never scrolls sideways: a signature's
 wide banner or table shrinks to the message box, keeping its shape (only as it

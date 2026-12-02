@@ -168,9 +168,10 @@ func (q *Queries) GetSearchWriting(ctx context.Context, id string) (TalentSearch
 }
 
 const getTalentSearch = `-- name: GetTalentSearch :one
-SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id FROM talent_search WHERE id = $1 AND created_by = app_current_user() AND job_id IS NULL
+SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id FROM talent_search WHERE id = $1 AND created_by = app_current_user() AND job_id IS NULL AND first_id IS NULL
 `
 
+// A search (not one of its next rounds).
 func (q *Queries) GetTalentSearch(ctx context.Context, id string) (TalentSearch, error) {
 	row := q.db.QueryRow(ctx, getTalentSearch, id)
 	var i TalentSearch
@@ -196,6 +197,7 @@ func (q *Queries) GetTalentSearch(ctx context.Context, id string) (TalentSearch,
 		&i.CreatedAt,
 		&i.FinishedAt,
 		&i.JobID,
+		&i.FirstID,
 	)
 	return i, err
 }
@@ -300,10 +302,10 @@ func (q *Queries) InsertSearchWriting(ctx context.Context, arg InsertSearchWriti
 }
 
 const insertTalentSearch = `-- name: InsertTalentSearch :one
-INSERT INTO talent_search (tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, summary, finished_at, job_id)
+INSERT INTO talent_search (tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, summary, finished_at, job_id, first_id)
 VALUES (app_current_tenant(), app_current_user(), $1, $2, $3, $4, $5, $6, $7,
-        $8, CASE WHEN $1::text = 'queued' THEN NULL ELSE now() END, $9)
-RETURNING id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id
+        $8, CASE WHEN $1::text = 'queued' THEN NULL ELSE now() END, $9, $10)
+RETURNING id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id
 `
 
 type InsertTalentSearchParams struct {
@@ -316,6 +318,7 @@ type InsertTalentSearchParams struct {
 	Sent       []string
 	Summary    *string
 	JobID      *string
+	FirstID    *string
 }
 
 // AI candidate searches (CV Studio's AI Crawler). A user sees only their own.
@@ -330,6 +333,7 @@ func (q *Queries) InsertTalentSearch(ctx context.Context, arg InsertTalentSearch
 		arg.Sent,
 		arg.Summary,
 		arg.JobID,
+		arg.FirstID,
 	)
 	var i TalentSearch
 	err := row.Scan(
@@ -354,6 +358,7 @@ func (q *Queries) InsertTalentSearch(ctx context.Context, arg InsertTalentSearch
 		&i.CreatedAt,
 		&i.FinishedAt,
 		&i.JobID,
+		&i.FirstID,
 	)
 	return i, err
 }
@@ -572,7 +577,8 @@ func (q *Queries) LatestForJob(ctx context.Context, jobID string) ([]LatestForJo
 }
 
 const listTalentSearches = `-- name: ListTalentSearches :many
-SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id FROM talent_search WHERE created_by = app_current_user() AND job_id IS NULL ORDER BY created_at DESC, id DESC LIMIT 10
+SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id FROM talent_search WHERE created_by = app_current_user() AND job_id IS NULL AND first_id IS NULL
+ ORDER BY created_at DESC, id DESC LIMIT 10
 `
 
 func (q *Queries) ListTalentSearches(ctx context.Context) ([]TalentSearch, error) {
@@ -606,6 +612,7 @@ func (q *Queries) ListTalentSearches(ctx context.Context) ([]TalentSearch, error
 			&i.CreatedAt,
 			&i.FinishedAt,
 			&i.JobID,
+			&i.FirstID,
 		); err != nil {
 			return nil, err
 		}
@@ -615,6 +622,42 @@ func (q *Queries) ListTalentSearches(ctx context.Context) ([]TalentSearch, error
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockTalentSearch = `-- name: LockTalentSearch :one
+SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id FROM talent_search WHERE id = $1 AND created_by = app_current_user() AND job_id IS NULL AND first_id IS NULL
+   FOR UPDATE
+`
+
+// Held while a next round is chosen, so two at once do not send the same candidates.
+func (q *Queries) LockTalentSearch(ctx context.Context, id string) (TalentSearch, error) {
+	row := q.db.QueryRow(ctx, lockTalentSearch, id)
+	var i TalentSearch
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CreatedBy,
+		&i.Status,
+		&i.Jd,
+		&i.Boolean,
+		&i.Filters,
+		&i.Strict,
+		&i.Considered,
+		&i.Sent,
+		&i.Results,
+		&i.Summary,
+		&i.MustHaves,
+		&i.NiceToHaves,
+		&i.SuggestedBoolean,
+		&i.Error,
+		&i.Model,
+		&i.Tokens,
+		&i.CreatedAt,
+		&i.FinishedAt,
+		&i.JobID,
+		&i.FirstID,
+	)
+	return i, err
 }
 
 const saveScore = `-- name: SaveScore :execrows
@@ -690,7 +733,7 @@ func (q *Queries) SearchWritingForAnswer(ctx context.Context, id string) (Talent
 }
 
 const talentSearchForAnswer = `-- name: TalentSearchForAnswer :one
-SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id FROM talent_search WHERE id = $1
+SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id FROM talent_search WHERE id = $1
 `
 
 // The AI's answer (in the Go worker: no user, so by id).
@@ -719,8 +762,57 @@ func (q *Queries) TalentSearchForAnswer(ctx context.Context, id string) (TalentS
 		&i.CreatedAt,
 		&i.FinishedAt,
 		&i.JobID,
+		&i.FirstID,
 	)
 	return i, err
+}
+
+const talentSearchRounds = `-- name: TalentSearchRounds :many
+SELECT id, tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, results, summary, must_haves, nice_to_haves, suggested_boolean, error, model, tokens, created_at, finished_at, job_id, first_id FROM talent_search WHERE first_id = $1 ORDER BY created_at, id
+`
+
+// A search's next rounds, oldest first.
+func (q *Queries) TalentSearchRounds(ctx context.Context, firstID *string) ([]TalentSearch, error) {
+	rows, err := q.db.Query(ctx, talentSearchRounds, firstID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TalentSearch
+	for rows.Next() {
+		var i TalentSearch
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.CreatedBy,
+			&i.Status,
+			&i.Jd,
+			&i.Boolean,
+			&i.Filters,
+			&i.Strict,
+			&i.Considered,
+			&i.Sent,
+			&i.Results,
+			&i.Summary,
+			&i.MustHaves,
+			&i.NiceToHaves,
+			&i.SuggestedBoolean,
+			&i.Error,
+			&i.Model,
+			&i.Tokens,
+			&i.CreatedAt,
+			&i.FinishedAt,
+			&i.JobID,
+			&i.FirstID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const undismissForJob = `-- name: UndismissForJob :execrows

@@ -25,6 +25,12 @@ x-module:
     MATCHING_LIMIT_REACHED:
       status: 429
       description: The company has used this month's AI allowance; it starts again on the 1st.
+    TALENT_NOT_READY:
+      status: 409
+      description: The AI candidate search is still being ranked (its first round or a next one), or it failed; rank more once it is done.
+    TALENT_ALL_RANKED:
+      status: 409
+      description: Everyone the AI candidate search finds has been ranked already.
     MATCH_CONSENT_WITHDRAWN:
       status: 409
       description: The candidate withdrew consent to their data being used, so it is not sent to the AI.
@@ -340,8 +346,47 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /v1/talent-searches/{searchId}/rounds:
+    post:
+      operationId: startTalentRound
+      tags: [matching]
+      summary: Rank the next ones - the AI ranks the next candidates the search finds
+      description: >
+        On a finished AI candidate search: the next candidates its boolean and
+        filters find (in the same order: most like the job description first),
+        leaving out everyone ranked already, are sent to the AI as a new round
+        (rank, 15 by default; their CVs without names, contact details or
+        salary; none who withdrew consent). Its ranking joins the search's
+        shortlist, best fit first. Uses the monthly AI allowance. Follow GET
+        /v1/talent-searches/{searchId}.
+      x-permission: matching:create
+      parameters:
+        - { name: searchId, in: path, required: true, schema: { $ref: '#/components/schemas/TalentSearchId' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TalentRoundInput' }
+      responses:
+        '202':
+          description: Started
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TalentSearch' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/TalentRoundUnavailable' }
+        '429': { $ref: '#/components/responses/MatchingLimitReached' }
+
 components:
   responses:
+    TalentRoundUnavailable:
+      description: Switched off (MATCHING_OFF), still being ranked or failed (TALENT_NOT_READY), or everyone found is ranked (TALENT_ALL_RANKED).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     MatchingUnavailable:
       description: Switched off (MATCHING_OFF), nothing to compare yet (MATCH_NEEDS_TEXT), or the candidate withdrew consent (MATCH_CONSENT_WITHDRAWN).
       content:
@@ -441,12 +486,17 @@ components:
         search: { $ref: '#/components/schemas/CandidateSearch' }
         strict: { type: boolean, default: false, description: "Must-haves are strict: a candidate missing one cannot score above 50." }
         rank: { type: integer, minimum: 3, maximum: 20, default: 15, description: How many candidates the AI ranks. }
+    TalentRoundInput:
+      type: object
+      additionalProperties: false
+      properties:
+        rank: { type: integer, minimum: 3, maximum: 20, default: 15, description: How many more candidates the AI ranks. }
     TalentSearchStatus:
       type: string
       enum: [queued, done, failed]
     TalentFit:
       type: object
-      required: [candidateId, name, currentTitle, fit, verdict, reasons, gaps]
+      required: [candidateId, name, currentTitle, fit, verdict, reasons, gaps, round]
       properties:
         candidateId: { $ref: '#/components/schemas/CandidateId' }
         name: { type: string }
@@ -455,20 +505,25 @@ components:
         verdict: { $ref: '#/components/schemas/TalentVerdict' }
         reasons: { type: array, items: { type: string } }
         gaps: { type: array, items: { type: string } }
+        round: { type: integer, minimum: 1, description: "The round that ranked them: 1 the first, 2 the next..." }
     TalentVerdict:
       type: string
       enum: [strong, possible, weak]
     TalentSearch:
       type: object
-      required: [id, status, jd, boolean, strict, considered, sent, error, summary, mustHaves, niceToHaves, suggestedBoolean, results, createdAt, finishedAt]
+      required: [id, status, jd, boolean, strict, considered, sent, error, summary, mustHaves, niceToHaves, suggestedBoolean, results, createdAt, finishedAt, rounds, ranking, left, roundError]
       properties:
         id: { $ref: '#/components/schemas/TalentSearchId' }
         status: { $ref: '#/components/schemas/TalentSearchStatus' }
         jd: { type: string, nullable: true }
         boolean: { type: string, nullable: true }
         strict: { type: boolean }
-        considered: { type: integer, description: How many candidates the boolean and filters found. }
-        sent: { type: integer, description: How many the AI was asked to rank. }
+        considered: { type: integer, description: How many candidates the boolean and filters found (when last searched). }
+        sent: { type: integer, description: "How many the AI was asked to rank: the first round, and the next rounds it answered." }
+        rounds: { type: integer, minimum: 1, description: "Rounds ranked or being ranked: 1 the first only, then one per Rank the next." }
+        ranking: { type: integer, minimum: 0, description: How many the AI is ranking in a next round now (0 none). }
+        left: { type: integer, minimum: 0, description: About how many found are not ranked yet (a next round may rank them). }
+        roundError: { type: string, nullable: true, description: "Why the latest next round failed (its candidates may be ranked again)." }
         error: { type: string, nullable: true }
         summary: { type: string, nullable: true, description: "The AI's sourcing notes." }
         mustHaves: { type: array, items: { type: string } }

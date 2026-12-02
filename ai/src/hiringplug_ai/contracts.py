@@ -222,6 +222,8 @@ class ErrorCode(StrEnum):
     STUDIO_CV_RUNNING = "STUDIO_CV_RUNNING"
     STUDIO_CV_SAVING = "STUDIO_CV_SAVING"
     STUDIO_CV_SOURCE = "STUDIO_CV_SOURCE"
+    TALENT_ALL_RANKED = "TALENT_ALL_RANKED"
+    TALENT_NOT_READY = "TALENT_NOT_READY"
     TEAM_CHANGE_NOT_ALLOWED = "TEAM_CHANGE_NOT_ALLOWED"
     TOO_MANY_ATTEMPTS = "TOO_MANY_ATTEMPTS"
     TWO_STEP_NOT_ENABLED = "TWO_STEP_NOT_ENABLED"
@@ -3816,7 +3818,7 @@ class OutlookReplyDraftInput(BaseModel):
 
 
 class OutlookForwardInput(BaseModel):
-    to: Annotated[list[ToItem], Field(max_length=50, min_length=1)]
+    to: Annotated[list[ToItem] | None, Field(max_length=50)] = None
     note: Annotated[str | None, Field(max_length=10000)] = None
 
 
@@ -6202,6 +6204,13 @@ class TalentSearchWrittenJob(BaseModel):
     model: Annotated[str | None, Field(max_length=200)]
     inputTokens: Annotated[int, Field(ge=0)]
     outputTokens: Annotated[int, Field(ge=0)]
+
+
+class TalentRoundInput(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    rank: Annotated[int, Field(description="How many more candidates the AI ranks.", ge=3, le=20)] = 15
 
 
 class TalentSearchStatus(StrEnum):
@@ -10575,6 +10584,7 @@ class TalentFit(BaseModel):
     verdict: TalentVerdict
     reasons: list[str]
     gaps: list[str]
+    round: Annotated[int, Field(description="The round that ranked them: 1 the first, 2 the next...", ge=1)]
 
 
 class TalentSearch(BaseModel):
@@ -10583,8 +10593,31 @@ class TalentSearch(BaseModel):
     jd: Annotated[str | None, Field(...)]
     boolean: Annotated[str | None, Field(...)]
     strict: bool
-    considered: Annotated[int, Field(description="How many candidates the boolean and filters found.")]
-    sent: Annotated[int, Field(description="How many the AI was asked to rank.")]
+    considered: Annotated[
+        int, Field(description="How many candidates the boolean and filters found (when last searched).")
+    ]
+    sent: Annotated[
+        int,
+        Field(
+            description="How many the AI was asked to rank: the first round, and the next rounds it answered."
+        ),
+    ]
+    rounds: Annotated[
+        int,
+        Field(
+            description="Rounds ranked or being ranked: 1 the first only, then one per Rank the next.", ge=1
+        ),
+    ]
+    ranking: Annotated[
+        int, Field(description="How many the AI is ranking in a next round now (0 none).", ge=0)
+    ]
+    left: Annotated[
+        int, Field(description="About how many found are not ranked yet (a next round may rank them).", ge=0)
+    ]
+    roundError: Annotated[
+        str | None,
+        Field(description="Why the latest next round failed (its candidates may be ranked again)."),
+    ]
     error: Annotated[str | None, Field(...)]
     summary: Annotated[str | None, Field(description="The AI's sourcing notes.")]
     mustHaves: list[str]

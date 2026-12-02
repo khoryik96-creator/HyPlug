@@ -6,7 +6,7 @@
 // put back. Without the AI (off, not allowed, or failing) the words stay as
 // said. Every email window uses this.
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { api, type Schemas, unwrap } from "../../api/client";
 import { assistantKey } from "../../api/keys";
@@ -78,7 +78,7 @@ export function useSpokenEmail(o: SpokenEmailOptions): { mic: ReactNode; bar: Re
   });
   const [step, setStep] = useState<Step>(null);
   const latest = useRef(o); // the message as it is when the AI answers
-  useEffect(() => { latest.current = o; });
+  useLayoutEffect(() => { latest.current = o; }); // current as soon as the message is (see useSpokenNote)
   const current = useRef<string | null>(null); // the words being tidied (null: none, or given up)
   useEffect(() => () => { current.current = null; }, []);
 

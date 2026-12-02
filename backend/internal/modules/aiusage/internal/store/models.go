@@ -2023,6 +2023,7 @@ type TalentSearch struct {
 	CreatedAt        time.Time
 	FinishedAt       *time.Time
 	JobID            *string
+	FirstID          *string
 }
 
 type TalentSearchWriting struct {

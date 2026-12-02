@@ -73,25 +73,26 @@ function showForwardInbox(draft = forwardDraft) {
   renderWithClient(<OutlookMail/>);
 }
 
-it("opens the native forward draft with its original attachment before any send", async () => {
-  const post = vi.spyOn(api, "POST").mockResolvedValue(ok(forwardDraft));
+it("forwards as Outlook does: the draft opens at once, the message below it to edit, who it goes to first", async () => {
+  const opened = { ...forwardDraft, to: [], bodyHtml: "<p>From: Nadia</p><hr><p>I can make Tuesday.</p>" };
+  const post = vi.spyOn(api, "POST").mockResolvedValue(ok(opened));
   const put = vi.spyOn(api, "PUT");
-  showForwardInbox();
+  showForwardInbox(opened);
   fireEvent.click(await screen.findByRole("button", { name: /Availability for interview/ }));
   fireEvent.click(screen.getByRole("button", { name: "Forward" }));
-  expect(document.activeElement).toBe(screen.getByLabelText("To"));
-  fireEvent.change(screen.getByLabelText("To"), { target: { value: "james@example.test; lina@example.test" } });
-  fireEvent.change(screen.getByLabelText("Note (optional)"), { target: { value: "Please review." } });
-  fireEvent.click(screen.getByRole("button", { name: "Review forward" }));
 
   expect(await screen.findByRole("dialog", { name: "Outlook draft" })).toBeTruthy();
-  expect(await screen.findByRole("button", { name: "Download Nadia CV.pdf" })).toBeTruthy();
-  expect(screen.getByLabelText<HTMLInputElement>("To").value).toBe("james@example.test, lina@example.test");
-  expect(screen.getByRole("textbox", { name: "Message" }).textContent).toContain("I can make Tuesday.");
   expect(post).toHaveBeenCalledWith("/v1/outlook/messages/{messageId}/forward", {
-    params: { path: { messageId: forwardSource.id } },
-    body: { to: forwardDraft.to, note: "Please review." },
+    params: { path: { messageId: forwardSource.id } }, body: {},
   });
+  expect(await screen.findByRole("button", { name: "Download Nadia CV.pdf" })).toBeTruthy();
+  const to = screen.getByLabelText<HTMLInputElement>("To");
+  expect(to.value).toBe("");
+  expect(document.activeElement).toBe(to);
+  const message = screen.getByRole("textbox", { name: "Message" });
+  expect(message.getAttribute("contenteditable")).toBe("true"); // all of it, the forwarded message too
+  expect(message.textContent).toContain("I can make Tuesday.");
+  expect(screen.queryByLabelText("Note (optional)")).toBeNull();
   expect(put).not.toHaveBeenCalled();
 });
 
@@ -103,8 +104,7 @@ it("does not open the previous message's forward after changing messages", async
   showForwardInbox();
   fireEvent.click(await screen.findByRole("button", { name: /Availability for interview/ }));
   fireEvent.click(screen.getByRole("button", { name: "Forward" }));
-  fireEvent.change(screen.getByLabelText("To"), { target: { value: "james@example.test" } });
-  fireEvent.click(screen.getByRole("button", { name: "Review forward" }));
+  expect(await screen.findByText("Opening forward…")).toBeTruthy();
   await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
   fireEvent.click(screen.getByRole("button", { name: /Another message/ }));
   await act(async () => { finish(); await Promise.resolve(); });

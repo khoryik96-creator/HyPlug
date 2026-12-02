@@ -117,6 +117,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         points: [
           "Candidates › AI search: drop the client's JD (or paste it) and the AI ranks your best-matching candidates from 0 to 100, with reasons and gaps.",
           "It also writes a boolean for the job; \"Use it\" puts it in the search.",
+          "Under the shortlist, \"Rank the next\" (10, 15 or 20) has the AI rank the next candidates the search found; they join the same list, best first, marked New.",
           "Names, contact details and salaries are never sent to the AI. It needs the AI provider to be set up.",
         ],
       },

@@ -41,16 +41,27 @@ WHERE id = @id AND status = 'queued';
 
 -- AI candidate searches (CV Studio's AI Crawler). A user sees only their own.
 -- name: InsertTalentSearch :one
-INSERT INTO talent_search (tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, summary, finished_at, job_id)
+INSERT INTO talent_search (tenant_id, created_by, status, jd, boolean, filters, strict, considered, sent, summary, finished_at, job_id, first_id)
 VALUES (app_current_tenant(), app_current_user(), @status, sqlc.narg(jd), sqlc.narg(boolean), @filters, @strict, @considered, @sent,
-        sqlc.narg(summary), CASE WHEN @status::text = 'queued' THEN NULL ELSE now() END, sqlc.narg(job_id))
+        sqlc.narg(summary), CASE WHEN @status::text = 'queued' THEN NULL ELSE now() END, sqlc.narg(job_id), sqlc.narg(first_id))
 RETURNING *;
 
+-- A search (not one of its next rounds).
 -- name: GetTalentSearch :one
-SELECT * FROM talent_search WHERE id = @id AND created_by = app_current_user() AND job_id IS NULL;
+SELECT * FROM talent_search WHERE id = @id AND created_by = app_current_user() AND job_id IS NULL AND first_id IS NULL;
 
 -- name: ListTalentSearches :many
-SELECT * FROM talent_search WHERE created_by = app_current_user() AND job_id IS NULL ORDER BY created_at DESC, id DESC LIMIT 10;
+SELECT * FROM talent_search WHERE created_by = app_current_user() AND job_id IS NULL AND first_id IS NULL
+ ORDER BY created_at DESC, id DESC LIMIT 10;
+
+-- Held while a next round is chosen, so two at once do not send the same candidates.
+-- name: LockTalentSearch :one
+SELECT * FROM talent_search WHERE id = @id AND created_by = app_current_user() AND job_id IS NULL AND first_id IS NULL
+   FOR UPDATE;
+
+-- A search's next rounds, oldest first.
+-- name: TalentSearchRounds :many
+SELECT * FROM talent_search WHERE first_id = @first_id ORDER BY created_at, id;
 
 -- A job's AI scope check: every batch, whoever asked (newest last).
 -- name: JobScopeBatches :many
