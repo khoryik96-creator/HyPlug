@@ -20,14 +20,15 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### A contact's calls (1.98.0), then modern buttons on the Settings pages
+### Modern buttons on the Settings pages (1.99.0)
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/relaxed-hopper-ex7y3v (PR #43)
-- Touches: notes (kinds bd_call, update_call; migration 00247), settings lists contact_bd_call and contact_update_call,
-  ai dictation_sort prompts, web: ContactCall page, CallNoteForm (shared with ReferenceCheck), Timeline, ContactDetail
+- Branch: claude/relaxed-hopper-ex7y3v
+- Touches: web only: Settings pages' row actions (CV, email and WhatsApp templates, automations, webhooks, lead sources,
+  API keys, mail apps, claims storage, team and invitations, AI provider, backups, system's held and failed work, server
+  checks, booking calendars, dashboard reset, column picker), ActionIcons, styles.css
 - Started: 2 Dec 2026    Last update: 2 Dec 2026
-- State: 1.98.0 waiting for CI and task verify (1.97.1 merged); then group F: Settings pages' row-end links
-- Next: merge #43; then group F
+- State: 1.98.0 merged (#43); 1.99.0 built and tested, waiting for task verify and CI
+- Next: open the PR, merge when green, remove this entry
 
 ### The LinkedIn companion on the Chrome Web Store
 - Who: Claude (account A), session "relaxed-hopper"
