@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, type JobOrder, type Schemas, unwrap } from "../api/client";
 import { jobAdsKey } from "../api/keys";
@@ -12,9 +12,12 @@ import { ErrorMessage } from "./ErrorMessage";
 import { COUNTRIES } from "./forms";
 import { JdDrop, type JdDetails, JD_TYPES } from "./JdDrop";
 import { DropZone } from "./DropZone";
+import { FileIcon } from "./ActionIcons";
+import { useJdFiles } from "./JobDescriptionView";
 import { SaveError } from "./SaveError";
 
 type Ad = Schemas["JobAd"];
+type JdFile = Schemas["JdFile"];
 const orNull = (v: string) => (v.trim() === "" ? null : v);
 
 /**
@@ -38,6 +41,10 @@ export function JobAds({ job, canEdit }: { job: JobOrder; canEdit: boolean }) {
   });
   const list = ads.data ?? [];
   const live = list.filter((a) => a.status === "published").length;
+  // The JDs kept with the job (dropped on it, on an ad, on the Add job form or made from an email), read: an ad starts from them.
+  const jds = useJdFiles(job.id);
+  const kept = (jds.data ?? []).filter((f) => f.status === "read" && f.details);
+  const stillReading = (jds.data ?? []).find((f) => f.status === "reading");
 
   return (
     <section className="panel job-ads" aria-label="Job ads">
@@ -64,11 +71,18 @@ export function JobAds({ job, canEdit }: { job: JobOrder; canEdit: boolean }) {
       {shown && (
         <>
           <ErrorMessage error={ads.error ?? setStatus.error} />
+          {canEdit && !editing && kept[0] && (
+            <div className="row posting-from-jd">
+              <button type="button" className="primary btn-icon" onClick={() => { setEditing("new"); }}><FileIcon /> Write an ad from the job&apos;s JD</button>
+              <span className="muted small">{kept[0].fileName}</span>
+            </div>
+          )}
+          {canEdit && !editing && !kept[0] && stillReading && <p className="muted small" role="status">Reading the job&apos;s JD ({stillReading.fileName})…</p>}
           {canEdit && !editing && (
-            <DropZone compact accept={JD_TYPES} label="Drop the client's JD to write an ad"
+            <DropZone compact accept={JD_TYPES} label={kept[0] ? "Or drop another JD to write an ad" : "Drop the client's JD to write an ad"}
               hint="PDF, Word or text" onFiles={([f]) => { if (f) { setDropped(f); setEditing("new"); } }} />
           )}
-          {editing && <AdForm job={job} ad={editing === "new" ? null : editing} jd={dropped}
+          {editing && <AdForm job={job} ad={editing === "new" ? null : editing} jd={dropped} kept={kept}
             onDone={() => { setEditing(null); setDropped(null); }} />}
           <div className="posting-cards">
             {list.map((ad, i) => (
@@ -83,7 +97,7 @@ export function JobAds({ job, canEdit }: { job: JobOrder; canEdit: boolean }) {
   );
 }
 
-function AdForm({ job, ad, jd, onDone }: { job: JobOrder; ad: Ad | null; jd: File | null; onDone: () => void }) {
+function AdForm({ job, ad, jd, kept, onDone }: { job: JobOrder; ad: Ad | null; jd: File | null; kept: JdFile[]; onDone: () => void }) {
   const queryClient = useQueryClient();
   // A new ad starts from the job; an edit saves with the version it was opened with.
   const [opened] = useState(() => ({
@@ -115,6 +129,16 @@ function AdForm({ job, ad, jd, onDone }: { job: JobOrder; ad: Ad | null; jd: Fil
     }));
     setPreview(false);
   }, []);
+  // A new ad (no file dropped for it) starts from the job's newest JD, read once it is; never over what was typed.
+  const [from, setFrom] = useState("");
+  const started = useRef(false);
+  const newest = kept[0];
+  useEffect(() => {
+    if (ad || jd || started.current || !newest?.details || form !== opened.form) return;
+    started.current = true;
+    setFrom(newest.id);
+    fillFrom(newest.details);
+  }, [ad, jd, newest, form, opened.form, fillFrom]);
   const body = {
     title: form.title,
     location: orNull(form.location),
@@ -139,7 +163,22 @@ function AdForm({ job, ad, jd, onDone }: { job: JobOrder; ad: Ad | null; jd: Fil
   });
   return (
     <form className="panel form-grid" aria-label={ad ? "Edit ad" : "New ad"} onSubmit={(e) => { e.preventDefault(); save.mutate(body); }}>
-      <div className="full"><JdDrop jobId={job.id} start={jd} onRead={fillFrom} /></div>
+      {kept.length > 0 && (
+        <div className="full posting-jd-pick">
+          <label className="field">Fill in from the job&apos;s JD
+            <select value={from} onChange={(e) => {
+              const pick = kept.find((f) => f.id === e.target.value);
+              setFrom(e.target.value);
+              if (pick?.details) fillFrom(pick.details);
+            }}>
+              <option value="">—</option>
+              {kept.map((f) => <option key={f.id} value={f.id}>{f.fileName}</option>)}
+            </select>
+          </label>
+          {from && <p className="small" role="status">Filled in from {kept.find((f) => f.id === from)?.fileName}, kept with the job. Check it, then save.</p>}
+        </div>
+      )}
+      <div className="full"><JdDrop jobId={job.id} start={jd} onRead={(d) => { setFrom(""); fillFrom(d); }} label={kept.length > 0 ? "Or drop another JD" : undefined} compact={kept.length > 0} /></div>
       <label className="field">Ad title<input required value={form.title} onChange={(e) => { set("title", e.target.value); }} /></label>
       <label className="field">Location<input value={form.location} onChange={(e) => { set("location", e.target.value); }} /></label>
       <label className="field">Country
