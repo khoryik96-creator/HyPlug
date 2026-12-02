@@ -54,7 +54,7 @@ func TestAPlacedCandidateIsPlacedAtTheirNewSalary(t *testing.T) {
 		assert.Equal(t, api.CandidateAvailabilityPlaced, status)
 		require.NotNil(t, comp.CurrentSalary)
 		current := comp.CurrentSalary.MustGet()
-		assert.Equal(t, "8500.00", string(current.Amount))
+		assert.Equal(t, "8500.00", current.Amount)
 		assert.Equal(t, api.PayPeriodMonth, current.Period)
 		assert.True(t, comp.ExpectedSalary.IsNull(), "no longer looking: the expected salary goes")
 
@@ -74,7 +74,7 @@ func TestAPlacedCandidateIsPlacedAtTheirNewSalary(t *testing.T) {
 		a.placement(http.MethodPost, "/v1/applications/"+app.Id+"/placement", token, map[string]any{"startDate": "2026-12-01"}, http.StatusCreated)
 		status, comp := after(id)
 		assert.Equal(t, api.CandidateAvailabilityPlaced, status)
-		assert.Equal(t, "9100.00", string(comp.CurrentSalary.MustGet().Amount))
+		assert.Equal(t, "9100.00", comp.CurrentSalary.MustGet().Amount)
 		assert.True(t, comp.ExpectedSalary.IsNull())
 	})
 
@@ -84,7 +84,7 @@ func TestAPlacedCandidateIsPlacedAtTheirNewSalary(t *testing.T) {
 		a.placement(http.MethodPost, "/v1/applications/"+app.Id+"/placement", token, map[string]any{"startDate": "2026-12-01"}, http.StatusCreated)
 		status, comp := after(id)
 		assert.Equal(t, api.CandidateAvailabilityPlaced, status)
-		assert.Equal(t, "6000.00", string(comp.CurrentSalary.MustGet().Amount))
+		assert.Equal(t, "6000.00", comp.CurrentSalary.MustGet().Amount)
 		assert.True(t, comp.ExpectedSalary.IsNull(), "the expected salary goes all the same")
 
 		// A screening call later sets both again.
@@ -98,7 +98,7 @@ func TestAPlacedCandidateIsPlacedAtTheirNewSalary(t *testing.T) {
 		})
 		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 		_, comp = after(id)
-		assert.Equal(t, "6500.00", string(comp.CurrentSalary.MustGet().Amount))
-		assert.Equal(t, "8000.00", string(comp.ExpectedSalary.MustGet().Min))
+		assert.Equal(t, "6500.00", comp.CurrentSalary.MustGet().Amount)
+		assert.Equal(t, "8000.00", comp.ExpectedSalary.MustGet().Min)
 	})
 }
