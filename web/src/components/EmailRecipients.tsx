@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 
+import { AddressInput } from "./AddressInput";
 import { RecipientWarnings } from "./RecipientWarnings";
 
 type Props = {
@@ -19,9 +20,9 @@ export function EmailRecipients({ to, cc, bcc, errors, onChange }: Props) {
   const copy = (field: "cc" | "bcc", label: string, value: string) => (
     <div className="field">
       <label htmlFor={`${id}-${field}`}>{label}</label>
-      <input id={`${id}-${field}`} autoFocus={opened[field]} value={value} aria-invalid={!!errors[field] || undefined}
+      <AddressInput id={`${id}-${field}`} autoFocus={opened[field]} value={value} aria-invalid={!!errors[field] || undefined}
         aria-describedby={errors[field] ? `${id}-${field}-error` : undefined}
-        onChange={(event) => { onChange(field, event.target.value); }} />
+        onChange={(next) => { onChange(field, next); }} />
       {errors[field] && <small id={`${id}-${field}-error`} className="error">{errors[field]}</small>}
     </div>
   );
@@ -34,9 +35,9 @@ export function EmailRecipients({ to, cc, bcc, errors, onChange }: Props) {
           {!showBcc && <button type="button" className="link small" onClick={() => { setOpened((current) => ({ ...current, bcc: true })); }}>Bcc</button>}
         </div>}
       </div>
-      <input id={`${id}-to`} required value={to} aria-invalid={!!errors.to || undefined}
+      <AddressInput id={`${id}-to`} required value={to} aria-invalid={!!errors.to || undefined}
         aria-describedby={errors.to ? `${id}-to-error` : undefined}
-        onChange={(event) => { onChange("to", event.target.value); }} />
+        onChange={(next) => { onChange("to", next); }} />
       {errors.to && <small id={`${id}-to-error`} className="error">{errors.to}</small>}
     </div>
     {(showCc || showBcc) && <div className="two">

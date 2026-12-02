@@ -38,6 +38,23 @@ SELECT * FROM calendar_event e WHERE user_id=app_current_user() AND (status='act
   AND NOT EXISTS (SELECT 1 FROM unnest(@patterns::text[]) w(p) WHERE NOT (e.title ILIKE w.p OR e.location ILIKE w.p OR e.notes ILIKE w.p
     OR EXISTS (SELECT 1 FROM jsonb_array_elements(e.attendees) a WHERE a->>'name' ILIKE w.p OR a->>'email' ILIKE w.p)))
 ORDER BY starts_at DESC, id LIMIT @max_rows;
+-- name: AttendeeSuggestions :many
+-- The people on your own appointments of the past two years and the coming
+-- ones (made here, interview invitations, Outlook's), most invited first, then
+-- the latest: who to invite next. Each with the name they were last invited
+-- with; your own address left out; typed is part of an address or a name.
+WITH people AS (
+  SELECT lower(a->>'email') AS email, nullif(btrim(a->>'name'), '') AS name, e.starts_at
+  FROM calendar_event e CROSS JOIN LATERAL jsonb_array_elements(e.attendees) a
+  WHERE e.user_id = app_current_user() AND e.starts_at > now() - interval '2 years' AND coalesce(a->>'email', '') <> ''
+)
+SELECT email::text AS email, coalesce((array_agg(name ORDER BY starts_at DESC) FILTER (WHERE name IS NOT NULL))[1], '')::text AS name
+FROM people
+WHERE email <> lower(@own::text)
+GROUP BY email
+HAVING @typed::text = '' OR strpos(email, lower(@typed::text)) > 0 OR bool_or(strpos(lower(coalesce(name, '')), lower(@typed::text)) > 0)
+ORDER BY count(*) DESC, max(starts_at) DESC, email
+LIMIT 8;
 -- name: CalendarEvent :one
 SELECT * FROM calendar_event WHERE id= @id;
 -- name: InsertCalendarEvent :one

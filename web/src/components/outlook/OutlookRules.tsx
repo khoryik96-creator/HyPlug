@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, ApiError, type Schemas, unwrap } from "../../api/client";
+import { AddressInput } from "../AddressInput";
 import { ErrorMessage } from "../ErrorMessage";
 import { Field } from "../Field";
 import { fieldErrors } from "../forms";
@@ -109,7 +110,7 @@ function NewRule({ folders, disabled, onWriteError }: {
         </select>
       </Field>
       <Field label="Sender address" error={errors.fromAddress}>
-        <input type="email" maxLength={254} value={from} onChange={(e) => { setFrom(e.target.value); }} />
+        <AddressInput single type="email" maxLength={254} value={from} onChange={setFrom} />
       </Field>
       <Field label="Subject contains" error={errors.subjectContains}>
         <input maxLength={120} value={subject} onChange={(e) => { setSubject(e.target.value); }} />

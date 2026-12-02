@@ -604,7 +604,10 @@ paths:
       operationId: suggestOutlookAddresses
       tags:
       - emails
-      summary: Addresses you have emailed or heard from, to fill To and Cc as Outlook does
+      summary: Addresses you have emailed or heard from, to fill To, Cc and an invite's attendees as Outlook does
+      description: From your own Outlook mail when it is connected (who you wrote to, who wrote to you) and the emails
+        you sent from HyPlug, whatever your mailbox, in the past year; most used first. Never anyone else's mail;
+        your own address and any address an email bounced from are left out.
       x-permission: emails:send
       parameters:
       - name: q

@@ -320,6 +320,55 @@ func (q *Queries) AskOutlookRefresh(ctx context.Context) (CalendarConnection, er
 	return i, err
 }
 
+const attendeeSuggestions = `-- name: AttendeeSuggestions :many
+WITH people AS (
+  SELECT lower(a->>'email') AS email, nullif(btrim(a->>'name'), '') AS name, e.starts_at
+  FROM calendar_event e CROSS JOIN LATERAL jsonb_array_elements(e.attendees) a
+  WHERE e.user_id = app_current_user() AND e.starts_at > now() - interval '2 years' AND coalesce(a->>'email', '') <> ''
+)
+SELECT email::text AS email, coalesce((array_agg(name ORDER BY starts_at DESC) FILTER (WHERE name IS NOT NULL))[1], '')::text AS name
+FROM people
+WHERE email <> lower($1::text)
+GROUP BY email
+HAVING $2::text = '' OR strpos(email, lower($2::text)) > 0 OR bool_or(strpos(lower(coalesce(name, '')), lower($2::text)) > 0)
+ORDER BY count(*) DESC, max(starts_at) DESC, email
+LIMIT 8
+`
+
+type AttendeeSuggestionsParams struct {
+	Own   string
+	Typed string
+}
+
+type AttendeeSuggestionsRow struct {
+	Email string
+	Name  string
+}
+
+// The people on your own appointments of the past two years and the coming
+// ones (made here, interview invitations, Outlook's), most invited first, then
+// the latest: who to invite next. Each with the name they were last invited
+// with; your own address left out; typed is part of an address or a name.
+func (q *Queries) AttendeeSuggestions(ctx context.Context, arg AttendeeSuggestionsParams) ([]AttendeeSuggestionsRow, error) {
+	rows, err := q.db.Query(ctx, attendeeSuggestions, arg.Own, arg.Typed)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AttendeeSuggestionsRow
+	for rows.Next() {
+		var i AttendeeSuggestionsRow
+		if err := rows.Scan(&i.Email, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const blockReroutedCalendarInvites = `-- name: BlockReroutedCalendarInvites :exec
 UPDATE calendar_event SET sync_status='failed',sync_error=CASE WHEN source='interview_invitation'
  THEN 'Reconnect the original Outlook calendar to manage this interview invitation.'

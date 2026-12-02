@@ -598,6 +598,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/calendar/attendees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * People you have invited or met, to fill an invite's attendees as Outlook does
+         * @description The people on your own appointments (made in HyPlug, interview invitations, and Outlook's since Outlook was connected) of the past two years and the coming ones, most invited first, then the most recent. Only your own calendar, never anyone else's; your own address is left out.
+         */
+        get: operations["suggestCalendarAttendees"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/calendar/events/{eventId}": {
         parameters: {
             query?: never;
@@ -2599,7 +2619,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Addresses you have emailed or heard from, to fill To and Cc as Outlook does */
+        /**
+         * Addresses you have emailed or heard from, to fill To, Cc and an invite's attendees as Outlook does
+         * @description From your own Outlook mail when it is connected (who you wrote to, who wrote to you) and the emails you sent from HyPlug, whatever your mailbox, in the past year; most used first. Never anyone else's mail; your own address and any address an email bounced from are left out.
+         */
         get: operations["suggestOutlookAddresses"];
         put?: never;
         post?: never;
@@ -7492,6 +7515,16 @@ export interface components {
              * @description When HyPlug last took a change made in Outlook to this HyPlug-sent meeting.
              */
             outlookChangedAt: string | null;
+        };
+        CalendarPerson: {
+            /** @description In lower case. */
+            email: string;
+            /** @description The name they were last invited with; null when none was given. */
+            name: string | null;
+        };
+        CalendarPeople: {
+            /** @description At most 8, the most invited first. */
+            items: components["schemas"]["CalendarPerson"][];
         };
         CalendarEventSearch: {
             /** @description The invites found, newest first (at most 50). */
@@ -15600,6 +15633,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CalendarEventSearch"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    suggestCalendarAttendees: {
+        parameters: {
+            query?: {
+                /** @description What has been typed (part of an address or a name); empty for the most invited. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description At most 8, the most invited first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarPeople"];
                 };
             };
             400: components["responses"]["ValidationFailed"];

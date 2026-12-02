@@ -71,3 +71,47 @@ func TestOutlookSuggestsTheAddressesInYourOwnMail(t *testing.T) {
 	}
 	assert.ElementsMatch(t, []string{"nadia@example.test", "boss@example.test", "colleague@example.test"}, got)
 }
+
+// Without Outlook too: the emails sent from HyPlug are remembered (to, cc and
+// bcc, most used first), an address one bounced from is not suggested, and a
+// colleague's emails are not.
+func TestAddressesYouEmailedFromHyPlugAreSuggested(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleOwner)
+	token, coworker := tenant.Users[api.RoleRecruiter].Token, tenant.Users[api.RoleOwner].Token
+	siti := a.createCandidate(token, map[string]any{"firstName": "Siti", "lastName": "Aminah", "email": "siti.aminah@mail.example"})
+	send := func(bearer string, to, cc, bcc []string) string {
+		r := a.request("POST", "/v1/emails", bearer, map[string]any{"to": to, "cc": cc, "bcc": bcc, "subject": "Hello", "bodyHtml": "<p>Hello</p>", "candidateId": siti.Id})
+		require.Equal(t, 202, r.Status, "%s", r.Body)
+		var e struct {
+			ID string `json:"id"`
+		}
+		r.JSON(&e)
+		return e.ID
+	}
+	send(token, []string{"Siti.Aminah@mail.example"}, []string{"hr@contoh.example"}, []string{})
+	send(token, []string{"siti.aminah@mail.example"}, []string{}, []string{"boss@hyppies.example"})
+	gone := send(token, []string{"siti.aminah@mail.example"}, []string{"old.hr@contoh.example"}, []string{})
+	send(coworker, []string{"siti.aminah@mail.example"}, []string{"secret@colleague.example"}, []string{})
+	_, err := testutil.Current.Admin.Exec(context.Background(), `UPDATE email SET bounced_to = ARRAY['old.hr@contoh.example'], bounced_at = now() WHERE id = $1`, gone)
+	require.NoError(t, err)
+
+	suggest := func(typed string) []string {
+		r := a.request("GET", "/v1/outlook/addresses?q="+typed, token, nil)
+		require.Equal(t, 200, r.Status, "%s", r.Body)
+		var out api.OutlookAddressList
+		r.JSON(&out)
+		addresses := []string{}
+		for _, s := range out.Items {
+			addresses = append(addresses, s.Address)
+		}
+		return addresses
+	}
+	all := suggest("")
+	require.NotEmpty(t, all)
+	assert.Equal(t, "siti.aminah@mail.example", all[0], "the most written to first, in lower case")
+	assert.ElementsMatch(t, []string{"siti.aminah@mail.example", "hr@contoh.example", "boss@hyppies.example"}, all,
+		"to, cc and bcc; never an address that bounced; never a colleague's")
+	assert.Equal(t, []string{"hr@contoh.example"}, suggest("CONTOH"), "as typed, in any case")
+}

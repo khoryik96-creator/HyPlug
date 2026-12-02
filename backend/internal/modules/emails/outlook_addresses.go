@@ -13,20 +13,27 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
-// suggestOutlookAddresses lists addresses from the person's own synced mail
-// (never anyone else's), most used first, as Outlook suggests them in To and Cc.
+// suggestOutlookAddresses lists the addresses the person has written to or
+// heard from, most used first, as Outlook suggests them in To and Cc: from
+// their own Outlook mail when it is connected and the emails they sent from
+// HyPlug (never anyone else's), leaving out their own and any that bounced.
 func (s *Service) suggestOutlookAddresses(ctx context.Context, p authz.Principal, typed string) (api.OutlookAddressList, error) {
 	out := api.OutlookAddressList{Items: []api.OutlookAddress{}}
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
+		var mailbox *string
+		own := ""
 		box, err := q.MailboxForDelivery(ctx, p.UserID)
-		if database.IsNoRows(err) || err == nil && box.Provider != ProviderMicrosoft {
-			return nil
-		}
-		if err != nil {
+		switch {
+		case err == nil:
+			own = box.Address
+			if box.Provider == ProviderMicrosoft {
+				mailbox = &box.ID
+			}
+		case !database.IsNoRows(err):
 			return err
 		}
-		rows, err := q.OutlookAddressSuggestions(ctx, store.OutlookAddressSuggestionsParams{MailboxID: box.ID, Own: box.Address, Typed: strings.TrimSpace(typed)})
+		rows, err := q.AddressSuggestions(ctx, store.AddressSuggestionsParams{MailboxID: mailbox, Own: own, Typed: strings.TrimSpace(typed)})
 		if err != nil {
 			return err
 		}
