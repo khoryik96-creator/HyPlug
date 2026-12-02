@@ -893,6 +893,8 @@ td .category-chip { margin-left: 0.5rem; vertical-align: middle; }
 .posting-card-body { border-top: 1px solid var(--line, #e5e7eb); padding: 0.6rem 0.8rem 0.8rem; }
 .posting-card-body > .segmented { margin-bottom: 0.6rem; }
 .jd-columns.single { grid-template-columns: 1fr; }
+/* One version alone is as tall as its text (up to the screen), not padded out to the side-by-side height. */
+.jd-columns.single > section { min-height: 0; }
 .posting-card .share { margin-top: 0.6rem; }
 .jd-files { border-top: 1px solid var(--line, #e5e7eb); margin-top: 0.85rem; padding-top: 0.4rem; }
 .jd-files h4 { margin: 0.4rem 0 0.5rem; }
@@ -1869,3 +1871,50 @@ td > .doc-btn { white-space: nowrap; }
 .job-file-files button.file-chip:hover { border-color: var(--accent, #6d4fd8); }
 .job-file-picker .file-chip svg { width: 15px; height: 15px; flex: none; }
 .email-attachments-head > button + button { margin-left: 0; }
+
+/* The details read from a CV, a card each (1.104.0). */
+.cv-review { display: grid; gap: 0.5rem; }
+.cv-review h4 { margin: 0; }
+.cv-review-all { gap: 0.4rem; }
+.cv-detail { display: grid; gap: 0.25rem; padding: 0.55rem 0.75rem; border: 1px solid var(--line, #e5e7eb); border-radius: 12px; background: #fff; cursor: pointer; }
+.cv-detail:hover { border-color: #b9a9f2; }
+.cv-detail.on { border-color: #8b6fe8; background: #f7f4ff; box-shadow: inset 3px 0 0 #6d4fd8; }
+.cv-detail-head { display: flex; align-items: center; gap: 0.5rem; }
+.cv-detail-head input { margin: 0; }
+.cv-detail-name { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted, #6b7280); }
+.cv-detail-value { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; overflow-wrap: anywhere; }
+.cv-detail-value > .muted { flex: none; max-width: 45%; text-align: right; }
+.cv-detail-quote { display: block; }
+.cv-review-skills { border: 0; padding: 0; margin: 0.25rem 0 0; }
+.cv-review-skills legend { font-weight: 600; padding: 0; margin-bottom: 0.35rem; }
+.cv-review-skills .chip { cursor: pointer; }
+.cv-review-skills .chip.on { border-color: var(--accent, #6d4fd8); background: var(--accent-soft, #efeafd); }
+.cv-review-fold { border-top: 1px solid var(--line, #e5e7eb); padding-top: 0.45rem; display: grid; gap: 0.35rem; }
+.cv-review-fold summary { cursor: pointer; font-size: 0.9rem; }
+.cv-review-fold ul { margin: 0.3rem 0 0; padding-left: 1.1rem; }
+.cv-review-fold h5 { margin: 0.4rem 0 0; }
+.cv-review-foot { position: sticky; bottom: 0; background: #fff; border-top: 1px solid var(--line, #e5e7eb); padding: 0.6rem 0 0.2rem; margin-top: 0.2rem; flex-wrap: wrap; }
+
+/* The Job ads panel (1.104.0): one New ad menu, a JD dropped anywhere, tidy ad cards. */
+.job-ads { position: relative; }
+.job-ads.dropping { outline: 2px dashed var(--accent, #6d4fd8); outline-offset: -6px; }
+.job-ads.dropping::after { content: "Drop the JD to write an ad from it"; position: absolute; inset: 0; display: grid; place-items: center;
+  background: rgb(239 234 253 / 0.85); color: var(--accent, #6d4fd8); font-weight: 600; border-radius: inherit; pointer-events: none; }
+.new-ad { position: relative; }
+.new-ad-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: 320px; display: grid; gap: 2px; padding: 6px;
+  background: #fff; border: 1px solid var(--line, #e5e7eb); border-radius: 12px; box-shadow: 0 10px 30px rgb(40 20 90 / 0.15); }
+.new-ad-menu button { display: flex; gap: 0.6rem; align-items: flex-start; text-align: left; width: 100%; border: 0; background: none; border-radius: 8px;
+  padding: 0.5rem 0.6rem; min-height: 0; font-weight: 400; color: inherit; }
+.new-ad-menu button:hover:not(:disabled), .new-ad-menu button:focus-visible { background: var(--accent-soft, #efeafd); }
+/* The usual choice: the job's own JD. */
+.new-ad-menu button.suggested { background: var(--accent-soft, #efeafd); }
+.new-ad-menu button > span { display: grid; gap: 0.1rem; overflow-wrap: anywhere; }
+.new-ad-menu svg { flex: none; margin-top: 2px; }
+.posting-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
+.posting-card-name { display: grid; gap: 0.2rem; min-width: 0; }
+.posting-card-views { margin-bottom: 0.5rem; gap: 0.5rem; flex-wrap: wrap; }
+.blind-rewrite-row { gap: 0.5rem; align-items: flex-start; flex-wrap: wrap; }
+.blind-rewrite-row:empty { display: none; }
+.blind-check { flex: 1; border-radius: 10px; padding: 0.35rem 0.6rem; }
+.blind-check summary { cursor: pointer; }
+.blind-check ul { margin: 0.35rem 0 0; }

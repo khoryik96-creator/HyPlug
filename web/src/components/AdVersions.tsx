@@ -24,7 +24,7 @@ export function exportName(title: string, version: Version, format: keyof typeof
   return `${name}${version === "blind" ? " (blind)" : ""}.${format}`;
 }
 
-function Exports({ ad, version, title }: { ad: Ad; version: Version; title: string }) {
+export function Exports({ ad, version, title }: { ad: Ad; version: Version; title: string }) {
   const [error, setError] = useState<unknown>(null);
   const get = (format: keyof typeof TYPES) => {
     setError(null);
@@ -52,18 +52,19 @@ export function AdVersions({ ad, canEdit, show = "both" }: { ad: Ad; canEdit: bo
   const live = ad.status === "published";
   return (
     <div className={show === "both" ? "jd-columns" : "jd-columns single"}>
+      {/* One version on its own: its name and downloads are on the card's row of tabs. */}
       {show !== "blind" && <section aria-label="As written">
-        <div className="row spread">
+        {show === "both" && <div className="row spread">
           <h5>As written {live && !ad.publishBlind && <span className="badge published">On the careers page</span>}</h5>
           <Exports ad={ad} version="original" title={ad.title} />
-        </div>
+        </div>}
         <AsWritten ad={ad} facts={factsOf(ad.location, ad.salaryText)} />
       </section>}
       {show !== "original" && <section aria-label="Blind">
-        <div className="row spread">
+        {show === "both" && <div className="row spread">
           <h5>Blind {live && ad.publishBlind && <span className="badge published">On the careers page</span>}</h5>
           <Exports ad={ad} version="blind" title={ad.blindTitle} />
-        </div>
+        </div>}
         <BlindRewrite adId={ad.id} jobId={ad.jobId} canEdit={canEdit} />
         <BlindText ad={ad} canEdit={canEdit} facts={factsOf(ad.blindLocation, ad.blindSalaryText)} />
       </section>}

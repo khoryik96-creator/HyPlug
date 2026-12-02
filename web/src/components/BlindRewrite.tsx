@@ -58,17 +58,20 @@ export function BlindRewrite({ adId, jobId, canEdit }: { adId: string; jobId: st
   return (
     <div className="blind-rewrite">
       {latest?.status === "queued" && <p role="status" className="small">Blinding it with the AI… this takes a minute. Until then this is the blind version made by the rules.</p>}
-      {latest?.status === "done" && latest.warnings.length > 0 && (
-        <div className="warning" role="status">
-          Rewritten by the AI. Check before sharing:
-          <ul>{latest.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
-        </div>
-      )}
-      {latest?.status === "done" && latest.warnings.length === 0 && <p className="muted small">Rewritten by the AI. Read it before sharing.</p>}
-      {latest?.status === "failed" && <p className="warning" role="alert">{latest.error}</p>}
-      {canEdit && !open && (
-        <button type="button" disabled={busy} onClick={() => { setOpen(true); }}>{latest ? "Rewrite with AI again" : "Rewrite with AI"}</button>
-      )}
+      {/* What the AI's rewrite needs checked, folded into one line beside Rewrite. */}
+      <div className="row spread blind-rewrite-row">
+        {latest?.status === "done" && latest.warnings.length > 0 && (
+          <details className="warning blind-check" role="status">
+            <summary>Rewritten by the AI · {latest.warnings.length} thing{latest.warnings.length === 1 ? "" : "s"} to check before sharing</summary>
+            <ul>{latest.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+          </details>
+        )}
+        {latest?.status === "done" && latest.warnings.length === 0 && <span className="muted small">Rewritten by the AI. Read it before sharing.</span>}
+        {latest?.status === "failed" && <span className="warning" role="alert">{latest.error}</span>}
+        {canEdit && !open && (
+          <button type="button" className="doc-btn" disabled={busy} onClick={() => { setOpen(true); }}>{latest ? "Rewrite with AI again" : "Rewrite with AI"}</button>
+        )}
+      </div>
       {canEdit && open && (
         <form aria-label="Rewrite blind ad" onSubmit={(e) => { e.preventDefault(); start.mutate(); }}>
           <p className="muted small">

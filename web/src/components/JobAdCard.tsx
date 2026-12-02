@@ -5,14 +5,14 @@ import { useState } from "react";
 import type { Schemas } from "../api/client";
 import { careersUrl } from "../careersRoute";
 import { CHANNEL, countryName } from "../labels";
-import { ArchiveIcon, EditIcon, IconButton, UndoIcon } from "./ActionIcons";
-import { AdVersions, type Shown } from "./AdVersions";
+import { ArchiveIcon, EditIcon, IconButton, SendIcon, UndoIcon } from "./ActionIcons";
+import { AdVersions, Exports, type Shown } from "./AdVersions";
 import { CopyButton } from "./CopyButton";
 import { useFieldSettings } from "./useFieldSettings";
 
 type Ad = Schemas["JobAd"];
 const STATUS: Record<Ad["status"], string> = { draft: "Draft", published: "Published", closed: "Closed" };
-const VIEWS: [Shown, string][] = [["both", "Side by side"], ["original", "As written"], ["blind", "Blind"]];
+const VIEWS: [Shown, string][] = [["blind", "Blind"], ["original", "As written"], ["both", "Side by side"]];
 
 export function AdCard({ ad, startOpen, canEdit, busy, careersSlug, onEdit, onStatus }: {
   ad: Ad;
@@ -25,7 +25,7 @@ export function AdCard({ ad, startOpen, canEdit, busy, careersSlug, onEdit, onSt
   onStatus: (status: Ad["status"]) => void;
 }) {
   const [open, setOpen] = useState(startOpen);
-  const [view, setView] = useState<Shown>("both");
+  const [view, setView] = useState<Shown>("blind"); // what candidates see first
   const fs = useFieldSettings();
   const facts = [
     [ad.location, ad.country ? countryName(ad.country) : null].filter(Boolean).join(", "),
@@ -36,34 +36,42 @@ export function AdCard({ ad, startOpen, canEdit, busy, careersSlug, onEdit, onSt
   return (
     <article className={`posting-card${open ? " open" : ""}`} aria-label={ad.title}>
       <header className="posting-card-head">
-        <button type="button" className="fold-toggle posting-card-title" aria-expanded={open} onClick={() => { setOpen(!open); }}>
-          {ad.title}
-        </button>
-        <span className={`badge ${ad.status}`}>{STATUS[ad.status]}</span>
-        {ad.status === "published" && <span className="muted small">{ad.publishBlind ? "blind" : "as written"} on the careers page</span>}
-        <span className="posting-card-facts muted small">{facts}</span>
+        <div className="posting-card-name">
+          <div className="row">
+            <button type="button" className="fold-toggle posting-card-title" aria-expanded={open} onClick={() => { setOpen(!open); }}>
+              {ad.title}
+            </button>
+            <span className={`badge ${ad.status}`}>{STATUS[ad.status]}</span>
+          </div>
+          <span className="posting-card-facts muted small">
+            {[facts, ad.status === "published" && `${ad.publishBlind ? "blind" : "as written"} on the careers page`].filter(Boolean).join(" · ")}
+          </span>
+        </div>
         {canEdit && (
           <span className="row posting-card-actions">
             <IconButton label="Edit" tip="Edit ad" icon={<EditIcon />} className="icon-outline" onClick={() => { setOpen(true); onEdit(); }} />
             {ad.status !== "published" && (
-              <button type="button" disabled={busy} onClick={() => { onStatus("published"); }}>Publish</button>
+              <IconButton label="Publish" tip="Publish on the careers page" icon={<SendIcon />} className="icon-outline" disabled={busy} onClick={() => { onStatus("published"); }} />
             )}
             {ad.status === "published" && (
-              <button type="button" className="doc-btn" disabled={busy} onClick={() => { onStatus("draft"); }}><UndoIcon /> Unpublish</button>
+              <IconButton label="Unpublish" tip="Take off the careers page" icon={<UndoIcon />} className="icon-outline" disabled={busy} onClick={() => { onStatus("draft"); }} />
             )}
             {ad.status !== "closed" && (
-              <button type="button" className="doc-btn" disabled={busy} title="Close the ad: off the careers page, kept here" onClick={() => { onStatus("closed"); }}><ArchiveIcon /> Close ad</button>
+              <IconButton label="Close ad" tip="Close the ad: off the careers page, kept here" icon={<ArchiveIcon />} className="icon-outline" disabled={busy} onClick={() => { onStatus("closed"); }} />
             )}
           </span>
         )}
       </header>
       {open && (
         <div className="posting-card-body">
-          <div className="segmented" role="group" aria-label="Show">
-            {VIEWS.map(([v, label]) => (
-              <button key={v} type="button" aria-pressed={view === v} className={view === v ? "on" : undefined}
-                onClick={() => { setView(v); }}>{label}</button>
-            ))}
+          <div className="row spread posting-card-views">
+            <div className="segmented" role="group" aria-label="Show">
+              {VIEWS.map(([v, label]) => (
+                <button key={v} type="button" aria-pressed={view === v} className={view === v ? "on" : undefined}
+                  onClick={() => { setView(v); }}>{label}</button>
+              ))}
+            </div>
+            {view !== "both" && <Exports ad={ad} version={view} title={view === "blind" ? ad.blindTitle : ad.title} />}
           </div>
           <AdVersions ad={ad} canEdit={canEdit} show={view} />
           {ad.status === "published" && careersSlug && <ShareLinks slug={careersSlug} adId={ad.id} />}
