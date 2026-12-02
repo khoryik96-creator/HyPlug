@@ -6745,6 +6745,8 @@ class NoteKind(StrEnum):
     reference = "reference"
     whatsapp = "whatsapp"
     transcript = "transcript"
+    bd_call = "bd_call"
+    update_call = "update_call"
 
 
 class Note(BaseModel):
@@ -8437,6 +8439,8 @@ class FieldListName(StrEnum):
     certification = "certification"
     claim_receipt_type = "claim_receipt_type"
     claim_type = "claim_type"
+    contact_bd_call = "contact_bd_call"
+    contact_update_call = "contact_update_call"
 
 
 class FieldListKind(StrEnum):

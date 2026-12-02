@@ -15,6 +15,7 @@ const HREF: { [K in Record["type"]]: string } = { candidate: "#/candidates/", co
 
 const KIND: { [kind: string]: [string, string] } = {
   screening: ["☎ Screening", "k-call"], reference: ["✓ Reference check", "k-ref"], call: ["✎ Call", "k-note"],
+  bd_call: ["☎ Business development", "k-call"], update_call: ["☎ Update call", "k-call"],
   submitted: ["→ Submitted", "k-ref"], emailed: ["✉ Emailed", "k-call"], both: ["→ Submitted · ✉ Emailed", "k-call"],
 };
 

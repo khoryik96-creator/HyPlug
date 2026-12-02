@@ -38,9 +38,12 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "all", label: "All" }, { key: "calls", label: "Calls" }, { key: "references", label: "Reference checks" },
   { key: "notes", label: "Notes" }, { key: "changes", label: "Changes" },
 ];
-const isCall = (n: Note) => n.kind === "screening" || n.kind === "call";
+/** A call on the record: a screening call, a call note, or a business development or update call with a contact. */
+const isCall = (n: Note) => n.kind === "screening" || n.kind === "call" || n.kind === "bd_call" || n.kind === "update_call";
 // A kept full call (transcript) is one of the calls, but never the one pinned on top.
 const filterOf = (n: Note): Filter => (isCall(n) || n.kind === "transcript" ? "calls" : n.kind === "reference" ? "references" : "notes");
+/** Kinds written on their own page (a contact's calls, with their sections) or kept by a call: not offered here. */
+const ON_THEIR_OWN_PAGE = new Set<Note["kind"]>(["transcript", "bd_call", "update_call"]);
 /** A note longer than this is folded to its first lines. */
 const LONG = 220;
 
@@ -118,7 +121,7 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
       {hasCalls ? <ScreeningCalls candidateId={subjectId} permissions={permissions} /> : pinned && (
         <div className="pinned-call" aria-label="Latest call">
           <span className="pinned-label">
-            Latest {pinned.note.kind === "screening" ? "screening call" : "call"} · {pinned.on} · by {pinned.by}
+            Latest {pinned.note.kind === "call" ? "call" : NOTE_KIND[pinned.note.kind].toLowerCase()} · {pinned.on} · by {pinned.by}
             {pinned.note.sensitive && " · 🔒 sensitive"}
           </span>
           <CallQA body={pinned.note.body} />
@@ -228,7 +231,7 @@ function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { subjectT
           if (k === "screening" && body.trim() === "") setBody(SCREENING_TEMPLATE);
         }}>
           {/* A full call is kept from a recorded call, never written here. */}
-          {keysOf(NOTE_KIND).filter((k) => k !== "transcript").map((k) => <option key={k} value={k}>{NOTE_KIND[k]}</option>)}
+          {keysOf(NOTE_KIND).filter((k) => !ON_THEIR_OWN_PAGE.has(k)).map((k) => <option key={k} value={k}>{NOTE_KIND[k]}</option>)}
         </select>
       </Field>
       <div className="full">

@@ -105,6 +105,25 @@ describe("timeline", () => {
     expect(screen.queryByText(/changed current title/)).toBeNull();
   });
 
+  it("pins a contact's latest business development or update call, among the calls", async () => {
+    const contactId = "cont_01jbz6w0m0k8q9x2r3s4t5v6w7";
+    const bd = { ...note, id: "note_bd", subjectType: "contact" as const, subjectId: contactId, kind: "bd_call" as const,
+      body: "Hiring needs (roles, headcount, seniority): two finance managers", createdAt: "2026-11-09T09:00:00Z" };
+    const plain = { ...note, id: "note_plain", subjectType: "contact" as const, subjectId: contactId, kind: "general" as const, body: "Prefers email." };
+    mockReads(0, [bd, plain]);
+    renderWithClient(<Timeline subjectType="contact" subjectId={contactId} permissions={["notes:read", "notes:create", "notes.activity:read"]} />);
+    const pinned = await screen.findByLabelText("Latest call");
+    expect(pinned.textContent).toContain("Latest business development call");
+    expect(pinned.textContent).toContain("two finance managers");
+    fireEvent.click(screen.getByRole("button", { name: /^Calls/ }));
+    const list = screen.getByRole("list", { name: "Notes and changes" });
+    expect(within(list).queryByText("Prefers email.")).toBeNull();
+    // Written on their own page with their sections: not offered as a kind of plain note.
+    const kinds = Array.from(within(screen.getByRole("form", { name: "Add a note" })).getByLabelText<HTMLSelectElement>("Kind").options).map((o) => o.value);
+    expect(kinds).not.toContain("bd_call");
+    expect(kinds).not.toContain("update_call");
+  });
+
   it("says how many sensitive notes are hidden", async () => {
     mockReads(2);
     renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read"]} />);

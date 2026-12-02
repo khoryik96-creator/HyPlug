@@ -147,6 +147,45 @@ def test_a_recorded_call_is_noted_briefly_with_time_to_answer() -> None:
     assert timeout == 300.0, "a long call may take minutes to answer"
 
 
+def test_a_call_with_a_clients_contact_is_sorted_into_its_own_sections() -> None:
+    # A business development call: the sections are the company's own, and the
+    # prompts know the other person may be a client's hiring manager or HR.
+    payload = DictationSortJob.model_validate(
+        {
+            "sortId": SORT,
+            "text": "They need two finance managers by March and use one other agency today.",
+            "kind": "call",
+            "sections": [
+                {"key": "needs", "label": "Hiring needs"},
+                {"key": "how_they_hire", "label": "How they hire now"},
+            ],
+        }
+    )
+    reply = (
+        '{"sections": {"needs": "Two finance managers by March.", "how_they_hire": "One other agency."}, '
+        '"other": ""}'
+    )
+    ai = TimedProvider(Completion(text=reply, model="deepseek-chat", input_tokens=200, output_tokens=30))
+    got = answer(
+        dictation_sort.run(
+            payload,
+            Deps(
+                download=lambda u, n: b"",
+                ocr=None,
+                limits=DEFAULT_LIMITS,
+                max_download_bytes=1,
+                ai=ai,
+                long_timeout_seconds=300.0,
+            ),
+        )
+    )
+    assert [s.key for s in got.sections] == ["needs", "how_they_hire"]
+    ((system, _, _),) = ai.calls
+    assert "client's contact" in system, "a contact's call is not taken for a candidate's"
+    assert "fees" in system, "fees are numbers too, kept as placeholders"
+    assert "client's contact" in dictation_sort.SYSTEM
+
+
 def test_own_notes_are_still_moved_word_for_word() -> None:
     ai = TimedProvider(
         Completion(text='{"sections": {}, "other": "Has a cat."}', model="m", input_tokens=1, output_tokens=1)

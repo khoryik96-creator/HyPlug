@@ -203,6 +203,8 @@ export const NOTE_KIND: Record<Schemas["NoteKind"], string> = {
   reference: "Reference check",
   whatsapp: "WhatsApp",
   transcript: "Full call",
+  bd_call: "Business development call",
+  update_call: "Update call",
 };
 
 /** The values of a label map, in its order: the options of a select. */

@@ -12,7 +12,7 @@ import (
 
 const callNotesBetween = `-- name: CallNotesBetween :many
 SELECT id, kind, author_id, created_at, subject_type, subject_id FROM note
-WHERE kind IN ('screening', 'reference', 'call') AND created_at >= $1 AND created_at < $2
+WHERE kind IN ('screening', 'reference', 'call', 'bd_call', 'update_call') AND created_at >= $1 AND created_at < $2
 LIMIT 50000
 `
 
@@ -31,7 +31,8 @@ type CallNotesBetweenRow struct {
 }
 
 // Calls logged in a period (reports: each user's activity): screening calls,
-// reference checks and notes of a call.
+// reference checks, notes of a call, and business development and update
+// calls with a client's contact.
 func (q *Queries) CallNotesBetween(ctx context.Context, arg CallNotesBetweenParams) ([]CallNotesBetweenRow, error) {
 	rows, err := q.db.Query(ctx, callNotesBetween, arg.FromTime, arg.ToTime)
 	if err != nil {

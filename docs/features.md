@@ -1873,6 +1873,19 @@ it, and others see "2 sensitive notes are hidden". You delete your own notes;
 owners and admins any. Next: templates per company and notes on an
 application.
 
+✅ **A contact's calls** (1.98.0): a contact's page opens a **Business
+development call** (briefcase icon) and an **Update call** (phone icon), each
+written up in its sections, set in Settings › Dropdowns & categories
+(`contact_bd_call`: hiring needs, how they hire now, challenges, fees and
+terms, decision makers, timing, next steps; `contact_update_call`: roles
+update, feedback on candidates, new needs, company news, next steps). The
+call is spoken or recorded (both sides) and the AI sorts it into the
+sections, numbers hidden from it, as on a reference check; a recorded call
+may be kept whole as a sensitive note (roles that see sensitive notes and
+salaries). Each is a note of its own kind (`bd_call`, `update_call`) on the
+contact, pinned as their latest call and counted with the calls in the
+activity report.
+
 ✅ **Work status for new candidates** (1.72.0, Settings › General › *New
 candidates*; owners and admins, `settings:manage`): the work status every
 candidate uploaded or imported from then on starts with (Unknown until

@@ -62,6 +62,7 @@ const Privacy = page(() => import("./pages/Privacy"), "Privacy");
 const Reports = page(() => import("./pages/Reports"), "Reports");
 const ScreeningCall = page(() => import("./pages/ScreeningCall"), "ScreeningCall");
 const ReferenceCheck = page(() => import("./pages/ReferenceCheck"), "ReferenceCheck");
+const ContactCall = page(() => import("./pages/ContactCall"), "ContactCall");
 const Industries = page(() => import("./pages/Industries"), "Industries");
 const Settings = page(() => import("./pages/Settings"), "Settings");
 const SalarySettings = page(() => import("./pages/Settings"), "SalarySettings");
@@ -117,6 +118,11 @@ export const ROUTES: Route[] = [
   { section: "companies", path: /^#\/companies/, menu: { in: "main", label: "Companies", href: "#/companies" },
     render: (c) => <CompanyList canCreate={can(c, "companies:create")} canExport={can(c, "companies:export")} canFolders={can(c, "folders:use")} meId={c.me.user.id} /> },
   { section: "contacts", path: /^#\/contacts\/duplicates$/, render: () => <Duplicates kind="contacts" /> },
+  // A business development call and an update call with a contact (the route says which).
+  { section: "contacts", path: /^#\/contacts\/(cont_[0-9a-z]+)\/calls\/bd$/,
+    render: (c) => <ContactCall key={`${c.id} bd`} contactId={c.id} type="bd" permissions={c.permissions} /> },
+  { section: "contacts", path: /^#\/contacts\/(cont_[0-9a-z]+)\/calls\/update$/,
+    render: (c) => <ContactCall key={`${c.id} update`} contactId={c.id} type="update" permissions={c.permissions} /> },
   { section: "contacts", path: /^#\/contacts\/(cont_[0-9a-z]+)$/,
     render: (c) => <ContactDetail key={c.id} id={c.id} permissions={c.permissions} /> },
   { section: "contacts", path: /^#\/contacts/, menu: { in: "main", label: "Contacts", href: "#/contacts" },

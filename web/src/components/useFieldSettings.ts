@@ -47,6 +47,13 @@ const BUILT_IN: Record<ListName, Record<string, string>> = {
     travel: "Travel", client_entertainment: "Client entertainment", candidate_meeting: "Candidate meeting", staff_welfare: "Staff welfare",
     office: "Office expense", training: "Training & events", other: "Other",
   },
+  contact_bd_call: {
+    needs: "Hiring needs (roles, headcount, seniority)", how_they_hire: "How they hire now (in-house, agencies)", challenges: "Challenges",
+    terms: "Fees and terms", decision: "Decision makers", timing: "Timing", next_steps: "Next steps",
+  },
+  contact_update_call: {
+    roles: "Roles update", feedback: "Feedback on candidates", new_needs: "New needs", news: "Company news", next_steps: "Next steps",
+  },
 };
 
 /** The built-in categories' and contact roles' colours, used until the company's load. */

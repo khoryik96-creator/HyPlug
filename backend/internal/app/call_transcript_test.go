@@ -162,6 +162,35 @@ func TestAReferenceCheckKeepsItsWholeCallOrNothing(t *testing.T) {
 	assert.ElementsMatch(t, []api.NoteKind{api.NoteKindReference, api.NoteKindTranscript}, kinds)
 }
 
+// A business development or update call with a client's contact is a note
+// of its own kind on the contact, and keeps its whole recorded call beside it
+// as a reference check does.
+func TestAContactsCallKeepsItsWholeCall(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	company := a.createCompany(token, map[string]any{"name": "Maju Foods Sdn Bhd"})
+	hr := a.createContact(token, map[string]any{"companyId": company.Id, "firstName": "Aisyah", "lastName": "Rahman"})
+	for _, kind := range []api.NoteKind{api.NoteKindBdCall, api.NoteKindUpdateCall} {
+		res := a.request(http.MethodPost, "/v1/notes", token, map[string]any{
+			"subjectType": "contact", "subjectId": hr.Id, "kind": kind, "body": "Hiring needs (roles, headcount, seniority): two finance managers",
+			"transcript": "How many roles this quarter? Two finance managers, by March.",
+		})
+		require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+		var saved api.Note
+		res.JSON(&saved)
+		assert.Equal(t, kind, saved.Kind)
+	}
+	var notes api.NoteList
+	a.request(http.MethodGet, "/v1/notes?subjectType=contact&subjectId="+hr.Id, token, nil).JSON(&notes)
+	kinds := map[api.NoteKind]int{}
+	for _, n := range notes.Items {
+		kinds[n.Kind]++
+	}
+	assert.Equal(t, map[api.NoteKind]int{api.NoteKindBdCall: 1, api.NoteKindUpdateCall: 1, api.NoteKindTranscript: 2}, kinds)
+}
+
 // A kept call holds the salary talk: a role with sensitive notes but not
 // salaries neither keeps one nor sees one kept, and the database holds it so.
 func TestAKeptCallNeedsTheSalaryPermissionToo(t *testing.T) {

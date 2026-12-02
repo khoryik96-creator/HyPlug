@@ -124,8 +124,8 @@ components:
       enum: [candidate, job, company, contact]
     NoteKind:
       type: string
-      description: "transcript: a whole call as recorded (both sides), always sensitive, kept beside the call's own note; only roles that see sensitive notes and salaries read one."
-      enum: [general, screening, interview, call, reference, whatsapp, transcript]
+      description: "transcript: a whole call as recorded (both sides), always sensitive, kept beside the call's own note; only roles that see sensitive notes and salaries read one. bd_call and update_call: a business development call and an update call with a client's contact, written in the sections set in Settings."
+      enum: [general, screening, interview, call, reference, whatsapp, transcript, bd_call, update_call]
     Note:
       type: object
       required: [id, subjectType, subjectId, kind, body, sensitive, authorId, authorName, createdAt]

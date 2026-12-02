@@ -1,10 +1,11 @@
-// What to ask on a call (Settings > Screening call or Reference check), a box
+// What to ask on a call (Settings > Screening call, Reference check, or a contact's
+// Business development call or Update call), a box
 // per item, and the note they make: each label before its answer
 // ("RFL: better prospects"), then any other notes.
 import { Field } from "./Field";
 import { useFieldSettings } from "./useFieldSettings";
 
-export type CallList = "screening_call" | "reference_check";
+export type CallList = "screening_call" | "reference_check" | "contact_bd_call" | "contact_update_call";
 export type CallAnswers = Record<string, string>;
 
 /** The call's note: "RFL: ..." for each item answered, in the list's order, then the other notes. */
