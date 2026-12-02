@@ -20,15 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Modern buttons on the Settings pages (1.98.0)
+### A contact's calls (1.98.0), then modern buttons on the Settings pages
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/relaxed-hopper-ex7y3v
-- Touches: web only: Settings pages' row-end links (CvTemplates, EmailTemplates, WhatsAppTemplates, Automations, Webhooks,
-  LeadSources, ApiKeys, MailApps, ClaimsStorage, TeamInvitations, AiProvider, Team, Backups, ServerChecks, BookingHours,
-  System, HeldJobs, column resets on the lists, DashboardBlocks)
+- Branch: claude/relaxed-hopper-ex7y3v (PR #43)
+- Touches: notes (kinds bd_call, update_call; migration 00247), settings lists contact_bd_call and contact_update_call,
+  ai dictation_sort prompts, web: ContactCall page, CallNoteForm (shared with ReferenceCheck), Timeline, ContactDetail
 - Started: 2 Dec 2026    Last update: 2 Dec 2026
-- State: in progress (1.96.0 and 1.97.0 merged: groups A to E and their review fixes)
-- Next: icons for group F, tests, screenshots, verify, PR, merge
+- State: 1.98.0 waiting for CI and task verify (1.97.1 merged); then group F: Settings pages' row-end links
+- Next: merge #43; then group F
 
 ### The LinkedIn companion on the Chrome Web Store
 - Who: Claude (account A), session "relaxed-hopper"
