@@ -34,7 +34,7 @@ func builtIns(name string) []OptionInput {
 
 func TestDefaultsUntilACompanySaves(t *testing.T) {
 	all := Lists(map[string][]Option{"candidate_source": {{Key: "job_fair", Label: "Job fair"}, {Key: "linkedin", Label: "LinkedIn", Hidden: true}}})
-	require.Len(t, all, 18)
+	require.Len(t, all, 19)
 	assert.Equal(t, []string{"RFL", "LF"}, labelsOf(all[5].Options), "a screening call's items, ready to change")
 	assert.Equal(t, "claim_receipt_type", all[14].Name)
 	assert.True(t, all[14].Colors, "receipt types show in their colours")
@@ -44,6 +44,9 @@ func TestDefaultsUntilACompanySaves(t *testing.T) {
 	assert.Equal(t, "Hiring needs (roles, headcount, seniority)", all[16].Options[0].Label, "a business development call's first section")
 	assert.Equal(t, "contact_update_call", all[17].Name)
 	assert.Equal(t, []string{"Roles update", "Feedback on candidates", "New needs", "Company news", "Next steps"}, labelsOf(all[17].Options))
+	assert.Equal(t, "candidate_update_call", all[18].Name)
+	assert.Equal(t, []string{"Interest and motivation", "Interviews and offers elsewhere", "Availability and notice", "Feedback", "Next steps"},
+		labelsOf(all[18].Options), "a candidate's update call: never salary")
 	assert.Equal(t, "candidate_source", all[0].Name)
 	assert.Equal(t, []Option{{Key: "job_fair", Label: "Job fair"}, {Key: "linkedin", Label: "LinkedIn", Hidden: true, BuiltIn: true}}, all[0].Options)
 	assert.Len(t, all[2].Options, 10, "Kano's industries")

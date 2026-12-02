@@ -181,7 +181,7 @@ not searchable (C++ is C, .NET is NET).
 
 **A record's page** (candidate, company, contact, job) has its actions as a
 neat row of icons above the card: for a candidate email, screening call,
-reference check, edit profile; for a contact verify email, email, edit; for a
+update call, reference check, edit profile; for a contact verify email, email, edit; for a
 company or job, edit; and, set apart, delete. Each is named in a tooltip on
 hover or keyboard focus (and for screen readers). The AI assistant is a tab
 of its own on candidate and job pages.
@@ -2216,6 +2216,20 @@ in **Settings > Reference check** (referee, how they worked together, role,
 strengths, areas to improve, reason for leaving, would you rehire them; all
 changeable), a box each; saved as a *Reference check* note on the candidate's
 timeline, each answer after its question. One referee per note.
+
+✅ **A candidate's update call** (1.102.0; candidate page: *Update call*,
+the phone icon beside *Reference check*): for keeping in touch with a
+candidate, written up in the sections set in **Settings › Dropdowns &
+categories › Candidate update call** (interest and motivation, interviews
+and offers elsewhere, availability and notice, feedback, next steps; all
+changeable, `candidate_update_call`). Never salary: that stays on the
+screening call, behind its own permission. Spoken or recorded (both sides)
+and sorted into the sections by the AI, numbers hidden from it, as on a
+reference check; a recorded call may be kept whole as a sensitive note.
+Saved as an *Update call* note (`update_call`, as a contact's) on the
+candidate's timeline, among the calls, pinned as their latest call and
+counted with the calls in the activity report. The contact's list is now
+named *Contact update call* in Settings, to tell the two apart.
 
 ## Audit log and who was shown a salary 🟡 (1.45.0)
 

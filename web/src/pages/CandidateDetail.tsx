@@ -11,7 +11,7 @@ import { WorkAuthorizationPicker } from "../components/WorkAuthorizationPicker";
 import { hashParam } from "../hashQuery";
 import { CandidateForm } from "../components/CandidateForm";
 import { CandidateEmails } from "../components/CandidateEmails";
-import { EditIcon, IconActions, IconButton, IconLink, IconSeparator, MailIcon, PhoneIcon, ReferenceIcon, SideBySideIcon, TrashIcon } from "../components/ActionIcons";
+import { EditIcon, IconActions, IconButton, IconLink, IconSeparator, MailIcon, PhoneCallIcon, PhoneIcon, ReferenceIcon, SideBySideIcon, TrashIcon } from "../components/ActionIcons";
 import { DeleteRecord } from "../components/DeleteRecord";
 import { Documents } from "../components/Documents";
 import { PrivacyPanel } from "../components/PrivacyPanel";
@@ -130,6 +130,7 @@ export function CandidateDetail({ id, permissions }: { id: string; permissions: 
             {permissions.includes("emails:read") && permissions.includes("emails:send") &&
               <IconButton label="Email" icon={<MailIcon />} onClick={() => { setWriting(true); setActive("email"); }} />}
             <IconLink label="Screening call" icon={<PhoneIcon />} href={`#/candidates/${c.id}/screening`} />
+            {permissions.includes("notes:create") && <IconLink label="Update call" icon={<PhoneCallIcon />} href={`#/candidates/${c.id}/update-call`} />}
             {permissions.includes("notes:create") && <IconLink label="Reference check" icon={<ReferenceIcon />} href={`#/candidates/${c.id}/reference-check`} />}
             <IconButton label="Edit profile" icon={<EditIcon />} onClick={() => { setEditing(true); setActive("details"); }} />
             {permissions.includes("bin:manage") && <><IconSeparator /><DeleteRecord kind="candidate" id={c.id} icon={<TrashIcon />} /></>}

@@ -38,11 +38,11 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "all", label: "All" }, { key: "calls", label: "Calls" }, { key: "references", label: "Reference checks" },
   { key: "notes", label: "Notes" }, { key: "changes", label: "Changes" },
 ];
-/** A call on the record: a screening call, a call note, or a business development or update call with a contact. */
+/** A call on the record: a screening call, a call note, a business development call with a contact, or an update call. */
 const isCall = (n: Note) => n.kind === "screening" || n.kind === "call" || n.kind === "bd_call" || n.kind === "update_call";
 // A kept full call (transcript) is one of the calls, but never the one pinned on top.
 const filterOf = (n: Note): Filter => (isCall(n) || n.kind === "transcript" ? "calls" : n.kind === "reference" ? "references" : "notes");
-/** Kinds written on their own page (a contact's calls, with their sections) or kept by a call: not offered here. */
+/** Kinds written on their own page (the calls with their sections) or kept by a call: not offered here. */
 const ON_THEIR_OWN_PAGE = new Set<Note["kind"]>(["transcript", "bd_call", "update_call"]);
 /** A note longer than this is folded to its first lines. */
 const LONG = 220;

@@ -164,9 +164,14 @@ var lists = []listDef{
 		"needs", "Hiring needs (roles, headcount, seniority)", "how_they_hire", "How they hire now (in-house, agencies)",
 		"challenges", "Challenges", "terms", "Fees and terms", "decision", "Decision makers",
 		"timing", "Timing", "next_steps", "Next steps")},
-	{name: "contact_update_call", label: "Update call", defaults: opts(
+	{name: "contact_update_call", label: "Contact update call", defaults: opts(
 		"roles", "Roles update", "feedback", "Feedback on candidates", "new_needs", "New needs",
 		"news", "Company news", "next_steps", "Next steps")},
+	// What to cover on an update call with a candidate (never salary: that is
+	// the screening call's, behind its own permission).
+	{name: "candidate_update_call", label: "Candidate update call", defaults: opts(
+		"interest", "Interest and motivation", "interviews", "Interviews and offers elsewhere",
+		"availability", "Availability and notice", "feedback", "Feedback", "next_steps", "Next steps")},
 }
 
 // words makes a list stored as its words (key and label alike).

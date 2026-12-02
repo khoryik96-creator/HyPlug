@@ -5,7 +5,7 @@
 import { Field } from "./Field";
 import { useFieldSettings } from "./useFieldSettings";
 
-export type CallList = "screening_call" | "reference_check" | "contact_bd_call" | "contact_update_call";
+export type CallList = "screening_call" | "reference_check" | "contact_bd_call" | "contact_update_call" | "candidate_update_call";
 export type CallAnswers = Record<string, string>;
 
 /** The call's note: "RFL: ..." for each item answered, in the list's order, then the other notes. */

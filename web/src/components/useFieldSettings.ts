@@ -54,6 +54,10 @@ const BUILT_IN: Record<ListName, Record<string, string>> = {
   contact_update_call: {
     roles: "Roles update", feedback: "Feedback on candidates", new_needs: "New needs", news: "Company news", next_steps: "Next steps",
   },
+  candidate_update_call: {
+    interest: "Interest and motivation", interviews: "Interviews and offers elsewhere", availability: "Availability and notice",
+    feedback: "Feedback", next_steps: "Next steps",
+  },
 };
 
 /** The built-in categories' and contact roles' colours, used until the company's load. */
