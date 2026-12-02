@@ -99,6 +99,7 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
   const latest = useRef(opened);
   const setDraft = (next: Schemas["OutlookDraft"] | undefined) => { latest.current = next; setDraftState(next); };
   const [form, setForm] = useState(() => formOf(opened));
+  const [toFirst] = useState(() => fresh && !focusMessage && !!opened && opened.to.length === 0); // a forward just made: who it goes to first, as Outlook
   const [originalReplyText, setOriginalReplyText] = useState(() => focusMessage ? editorText(form.html).replace(/\s+/g, " ") : undefined);
   const [editorReset, setEditorReset] = useState(0);
   const [cvViews, viewOf] = useCvViews(); // CVs attached from HyPlug: their PDF, by name
@@ -125,8 +126,7 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
     }
   }
   const [copies, setCopies] = useState(!!(form.cc || form.bcc));
-  const [later, setLater] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [later, setLater] = useState(false), [notice, setNotice] = useState("");
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const [at, setAt] = useState(() => opened?.schedule ? zonedInput(new Date(opened.schedule.sendAt), zone) : "");
   const plan = draft?.schedule;
@@ -256,7 +256,7 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
     </div>
     <form className={`form-grid outlook-draft-form${drop.dropping ? " dropping" : ""}`} onSubmit={(event) => { event.preventDefault(); run("save"); }} {...drop.handlers}>
       <fieldset disabled={locked || action.isPending} className="full outlook-draft-fields">
-        <Field label="To" error={errorFor("to")}><OutlookAddressInput value={form.to} onChange={(v) => { update("to", v); }}/></Field>
+        <Field label="To" error={errorFor("to")}><OutlookAddressInput autoFocus={toFirst} value={form.to} onChange={(v) => { update("to", v); }}/></Field>
         {!copies && <button type="button" className="link" onClick={() => { setCopies(true); }}>Cc / Bcc</button>}
         {copies && <div className="outlook-copy-fields">
           <Field label="Cc" error={errorFor("cc")}><OutlookAddressInput value={form.cc} onChange={(v) => { update("cc", v); }}/></Field>
@@ -276,7 +276,7 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
         {draft?.bodyTruncated ? <Field label="Message"><textarea readOnly rows={9} value={draft.body} /></Field> :
           <div className="field">
             <span className="message-label">Message{spoken.mic}</span>
-            <RichEditor compact iconTools plainPaste focusAtStart={focusMessage || fresh} readOnly={locked || action.isPending || spoken.tidying} html={form.html} resetKey={editorReset}
+            <RichEditor compact iconTools plainPaste focusAtStart={focusMessage || (fresh && !toFirst)} readOnly={locked || action.isPending || spoken.tidying} html={form.html} resetKey={editorReset}
               invalid={!!(errorFor("bodyHtml") ?? errorFor("body"))} onChange={(html) => { update("html", html); }}
               fields={tools.fields} values={tools.values} withheld={tools.withheld} banners={tools.banners} bannerUrls={tools.bannerUrls} inserting={packages.inserting}
               onUploadBanner={permissions.includes("emails.templates:manage") ? (file) => { tools.uploadBanner.mutate(file); } : undefined} />{spoken.bar}

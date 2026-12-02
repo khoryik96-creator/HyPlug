@@ -9927,8 +9927,9 @@ export interface components {
         OutlookReplyDraftInput: {
             replyAll: boolean;
         };
+        /** @description As Outlook forwards: the draft opens at once with the message below (editable, every part of it); who it goes to may be added there. */
         OutlookForwardInput: {
-            to: string[];
+            to?: string[];
             note?: string;
         };
         OutlookConversationLink: {

@@ -3818,7 +3818,7 @@ class OutlookReplyDraftInput(BaseModel):
 
 
 class OutlookForwardInput(BaseModel):
-    to: Annotated[list[ToItem], Field(max_length=50, min_length=1)]
+    to: Annotated[list[ToItem] | None, Field(max_length=50)] = None
     note: Annotated[str | None, Field(max_length=10000)] = None
 
 

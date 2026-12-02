@@ -16,8 +16,12 @@ import (
 )
 
 func (s *Service) forwardOutlook(ctx context.Context, p authz.Principal, id string, in api.OutlookForwardInput) (api.OutlookDraft, error) {
-	// Outlook copies the attachments and appends the quoted body to the comment.
-	body := map[string]any{"message": draftPatch(api.OutlookDraftInput{To: &in.To})}
+	// Outlook copies the attachments and appends the quoted body to the
+	// comment. Without recipients the draft opens to choose them, as Outlook's.
+	body := map[string]any{}
+	if in.To != nil && len(*in.To) > 0 {
+		body["message"] = draftPatch(api.OutlookDraftInput{To: in.To})
+	}
 	if note := strings.TrimSpace(deref(in.Note)); note != "" {
 		body["comment"] = note
 	}

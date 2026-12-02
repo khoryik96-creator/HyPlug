@@ -15590,11 +15590,12 @@ components:
           type: boolean
     OutlookForwardInput:
       type: object
-      required: [to]
+      description: >
+        As Outlook forwards: the draft opens at once with the message below (editable, every part of it); who it goes to may be added there.
+
       properties:
         to:
           type: array
-          minItems: 1
           maxItems: 50
           items: {type: string, format: email, maxLength: 254}
         note: {type: string, maxLength: 10000}

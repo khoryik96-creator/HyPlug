@@ -11,7 +11,6 @@ import { ConversationIcon, FlagIcon, ForwardIcon, IconButton, MoreIcon, OutlookI
 import { ErrorMessage } from "../ErrorMessage";
 import { localMail } from "./localMail";
 import { OutlookAttachments } from "./OutlookAttachments";
-import { OutlookForward } from "./OutlookForward";
 import { OutlookMessageFrame } from "./OutlookMessageFrame";
 import type { OutlookProfile } from "./OutlookProfileMail";
 
@@ -65,7 +64,7 @@ export function OutlookReadingPane({ message, folders, profile, linked, canImpor
 }) {
   const client = useQueryClient();
   const [reply, setReply] = useState("");
-  const [mode, setMode] = useState<"reply" | "replyAll" | "forward" | null>(null);
+  const [mode, setMode] = useState<"reply" | "replyAll" | null>(null);
   const [notice, setNotice] = useState("");
   const draftsReady = folders.some((folder) => folder.kind === "drafts");
   const params = { path: { messageId: message.id } };
@@ -96,7 +95,15 @@ export function OutlookReadingPane({ message, folders, profile, linked, canImpor
     }
     draftReply.mutate(replyAll, { onSuccess: (draft) => { onOpenDraft(draft.messageId, true); } });
   };
-  const forward = () => { setMode("forward"); setNotice(""); };
+  // As Outlook's Forward: the draft opens at once, the message below to edit; who it goes to is chosen there.
+  const draftForward = useMutation({
+    mutationFn: async () => unwrap(await api.POST("/v1/outlook/messages/{messageId}/forward", { params, body: {} })),
+    onSuccess: () => { void client.invalidateQueries({ queryKey: ["outlook", "list"] }); },
+  });
+  const forward = () => {
+    setNotice("");
+    draftForward.mutate(undefined, { onSuccess: (draft) => { onOpenDraft(draft.messageId, false, true); } });
+  };
   const link = useMutation({
     mutationFn: async (remove: boolean) => {
       if (remove) {
@@ -117,7 +124,7 @@ export function OutlookReadingPane({ message, folders, profile, linked, canImpor
   const from: Person = b?.from ?? { name: message.senderName, address: message.sender };
   const to = b?.to ?? [];
   const cc = b?.cc ?? [];
-  const responding = mode !== null || draftReply.isPending;
+  const responding = mode !== null || draftReply.isPending || draftForward.isPending;
   return <section className="outlook-reading" aria-label="Outlook message">
     <h3 className="outlook-reading-subject">
       {b?.importance === "high" && <span className="outlook-important" title="High importance" aria-label="High importance">!</span>}
@@ -157,9 +164,10 @@ export function OutlookReadingPane({ message, folders, profile, linked, canImpor
         ? <button type="button" className="link" disabled={link.isPending} onClick={() => { link.mutate(true); }}>Unlink from profile</button>
         : <button type="button" className="link" disabled={link.isPending} onClick={() => { link.mutate(false); }}>Link to {profile.candidateId ? "candidate" : "contact"}</button>}
     </div>}
-    <ErrorMessage error={body.error ?? send.error ?? draftReply.error ?? link.error}/>
+    <ErrorMessage error={body.error ?? send.error ?? draftReply.error ?? draftForward.error ?? link.error}/>
     {notice && <p role="status">{notice}</p>}
     {draftReply.isPending && <p className="muted" role="status">Opening reply…</p>}
+    {draftForward.isPending && <p className="muted" role="status">Opening forward…</p>}
     {message.hasAttachments && <OutlookAttachments key={`files-${message.id}`} messageId={message.id} canImportCv={canImportCv} userId={userId} />}
     {body.isPending && <p className="muted">Opening message…</p>}
     {b?.html
@@ -167,7 +175,6 @@ export function OutlookReadingPane({ message, folders, profile, linked, canImpor
         holdPictures={folders.find((f) => f.id === message.folderId)?.kind === "junkemail"} />
       : b && <div className="outlook-body">{b.text}</div>}
     {b?.truncated && <p className="muted">Open in Outlook to read the rest.</p>}
-    {mode === "forward" && <OutlookForward messageId={message.id} onOpen={(id) => { onOpenDraft(id, false, true); }} onClose={() => { setMode(null); }} />}
     {(mode === "reply" || mode === "replyAll") && <form className="outlook-reply" onSubmit={(e) => { e.preventDefault(); send.mutate(false); }}>
       <label className="field">{mode === "replyAll" ? "Reply to all recipients" : "Reply to sender"}
         <textarea rows={5} maxLength={10000} required value={reply} onChange={(e) => { setReply(e.target.value); }} />

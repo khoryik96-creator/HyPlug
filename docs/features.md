@@ -2978,9 +2978,12 @@ suggest the people in your own mail as you type part of an address or a name,
 most written to first. **Save draft**, **Send now** and **Send later** stay in
 view at the bottom of the editor however long the reply, and **Dock right**
 puts the editor on the right, below the top bar, so mail can be read beside it
-(it opens there again). A forward of a long thread stays editable, so its
-quoted part can be cut (only a draft over 500,000 characters of formatting is
-edited in Outlook), and a forward's attachments are listed while Outlook is
+(it opens there again). **Forward ✅ (1.92.0)** works as Outlook's: the
+draft opens at once (no form asking who it goes to first) with the cursor in
+To, and the message forwarded below the signature, every part of it editable:
+cut or change what the earlier emails said before sending. A forward of a long
+thread stays editable too (only a draft over 500,000 characters of formatting
+is edited in Outlook), and a forward's attachments are listed while Outlook is
 still copying them. **The window ✅ (1.86.0)** opens 1200 wide (a little
 narrower than a smaller screen) and never scrolls sideways: a signature's
 wide banner or table shrinks to the message box, keeping its shape (only as it

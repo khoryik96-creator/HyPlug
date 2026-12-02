@@ -16,6 +16,32 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
 
+// As Outlook's Forward: the draft opens at once, the message below it, and
+// who it goes to is chosen there.
+func TestOutlookForwardOpensTheDraftBeforeChoosingWhoItGoesTo(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	user := tenant.Users[api.RoleRecruiter].Token
+	f := newForwardMailFixture()
+	connectTestOutlook(t, a, user, http.HandlerFunc(f.serve))
+	require.Equal(t, http.StatusNoContent, a.request("POST", "/v1/outlook/mail", user, nil).Status)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	var inbox api.OutlookMailPage
+	a.request("GET", "/v1/outlook/mail", user, nil).JSON(&inbox)
+	require.Len(t, inbox.Items, 1)
+
+	r := a.request("POST", "/v1/outlook/messages/"+inbox.Items[0].Id+"/forward", user, map[string]any{})
+	require.Equal(t, http.StatusCreated, r.Status, "%s", r.Body)
+	var draft api.OutlookDraft
+	r.JSON(&draft)
+	assert.Empty(t, draft.To)
+	require.NotNil(t, draft.BodyHtml)
+	assert.Contains(t, *draft.BodyHtml, "I can make Tuesday.", "the message forwarded is in the draft, to edit")
+	assert.False(t, draft.BodyTruncated)
+	assert.Equal(t, 1, f.forwards)
+}
+
 type forwardMailFixture struct {
 	*draftFilesProvider
 	forwards int
@@ -44,8 +70,8 @@ func (f *forwardMailFixture) serve(w http.ResponseWriter, r *http.Request) {
 	var recipients []map[string]map[string]string
 	var note string
 	if json.NewDecoder(r.Body).Decode(&in) != nil ||
-		json.Unmarshal(in["message"], &message) != nil || len(message) != 1 ||
-		json.Unmarshal(message["toRecipients"], &recipients) != nil || len(recipients) == 0 ||
+		in["message"] != nil && (json.Unmarshal(in["message"], &message) != nil || len(message) != 1 ||
+			json.Unmarshal(message["toRecipients"], &recipients) != nil || len(recipients) == 0) ||
 		(in["comment"] != nil && json.Unmarshal(in["comment"], &note) != nil) ||
 		!strings.Contains(r.Header.Get("Prefer"), `IdType="ImmutableId"`) {
 		w.WriteHeader(http.StatusBadRequest)
@@ -93,7 +119,6 @@ func TestOutlookForwardCreatesAPrivateDraftWithTheOriginalFiles(t *testing.T) {
 	body := map[string]any{"to": recipients, "note": "Please review Nadia's availability."}
 
 	require.Equal(t, http.StatusNotFound, a.request("POST", source, other, body).Status)
-	require.Equal(t, http.StatusBadRequest, a.request("POST", source, user, map[string]any{"to": []string{}}).Status)
 	r := a.request("POST", source, user, body)
 	require.Equal(t, http.StatusCreated, r.Status, "%s", r.Body)
 	var draft api.OutlookDraft
