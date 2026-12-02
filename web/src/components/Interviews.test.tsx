@@ -194,7 +194,7 @@ describe("interviews", () => {
     reads([]);
     const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok(interview()));
     renderWithClient(<InterviewItem interview={interview({ location: null })} permissions={[...RECRUITER, "interviews:read", "interviews:schedule"]} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Change" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit interview" }));
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Second interview" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => { expect(patch).toHaveBeenCalled(); });
@@ -251,7 +251,7 @@ describe("interviews", () => {
     reads([]);
     const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok(interview()));
     renderWithClient(<InterviewItem interview={interview({ location: "Room 4B; https://zoom.us/j/123" })} permissions={[...RECRUITER, "interviews:read", "interviews:schedule"]} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Change" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit interview" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => { expect(patch).toHaveBeenCalled(); });
     expect(sentBody(patch)).toMatchObject({ location: "Room 4B; https://zoom.us/j/123", mode: "video" });
@@ -291,8 +291,19 @@ describe("interviews", () => {
     })} permissions={["interviews:read"]} />);
     expect(await screen.findByText(/Strong yes/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "join" }).getAttribute("href")).toBe("https://meet.example/abc");
-    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cancel interview" })).toBeNull();
     expect(screen.getByRole("button", { name: "Add to calendar" })).toBeTruthy();
+  });
+
+  it("puts a scheduled interview's actions in one row of named icons", async () => {
+    reads([]);
+    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok(interview({ status: "no_show" })));
+    renderWithClient(<InterviewItem interview={interview()} permissions={[...RECRUITER, "interviews:read", "interviews:schedule", "emails:send"]} />);
+    const row = await screen.findByRole("toolbar", { name: "Interview actions" });
+    const named = within(row).getAllByRole("button").map((b) => `${b.getAttribute("aria-label") ?? ""}${b.textContent}`);
+    expect(named, "icons named for screen readers, no words").toEqual(["Add to calendar", "Edit interview", "Email candidate", "Mark as done", "Did not come", "Cancel interview"]);
+    fireEvent.click(within(row).getByRole("button", { name: "Did not come" })); await waitFor(() => { expect(patch).toHaveBeenCalled(); });
+    expect(sentBody(patch)).toMatchObject({ status: "no_show" });
   });
 
   it("emails the candidate an invitation filled from the interview", async () => {

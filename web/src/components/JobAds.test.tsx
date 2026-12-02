@@ -108,8 +108,9 @@ describe("job ads", () => {
     await screen.findByRole("article", { name: "Senior Auditor" });
     expect((await screen.findByRole("link", { name: "Careers page" })).getAttribute("href")).toBe(`${window.location.origin}/careers/demo-company`);
     // They may fold the panel and the ad, pick a version to read, and download the ad (Word, PDF); not change it.
-    expect(screen.queryAllByRole("button").map((b) => b.textContent)).toEqual(
-      ["Job ads", "Senior Auditor", "Side by side", "As written", "Blind", "Word", "PDF", "Word", "PDF"],
+    expect(screen.queryAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(
+      ["Job ads", "Senior Auditor", "Side by side", "As written", "Blind", "Download the ad as written as Word", "Download the ad as written as PDF",
+        "Download the blind ad as Word", "Download the blind ad as PDF"],
     );
   });
 
@@ -142,7 +143,7 @@ describe("job ads", () => {
     fireEvent.click(links);
     const row = screen.getByText("LinkedIn").closest("tr");
     expect(row?.textContent).toContain(`/careers/demo-company/${draft.id}?via=linkedin`);
-    fireEvent.click(within(row as HTMLElement).getByRole("button", { name: "Copy" }));
+    fireEvent.click(within(row as HTMLElement).getByRole("button", { name: "Copy the LinkedIn link" }));
     await waitFor(() => { expect(copy).toHaveBeenCalledWith(`${window.location.origin}/careers/demo-company/${draft.id}?via=linkedin`); });
     vi.unstubAllGlobals();
   });

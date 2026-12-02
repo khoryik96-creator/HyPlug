@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { api, type Schemas, unwrap } from "../../api/client";
 import { jobStagesKey, stageTemplatesKey } from "../../api/keys";
+import { EditIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
 import { fieldErrors } from "../forms";
 import { type Draft, draftsOf, StepsEditor, stepsBody } from "./StepsEditor";
@@ -87,7 +88,7 @@ export function JobStagesControl({ jobId, stages, canChange }: { jobId: string; 
               <ol className="stage-chips" aria-label="Stages">
                 {stages.steps.map((s) => <li key={s.key} className={`stage-chip stage-${s.stage}`}>{s.label}</li>)}
               </ol>
-              {canChange && <button type="button" className="link" onClick={() => { setEditing(draftsOf(stages.steps)); }}>Change the stages for this job</button>}
+              {canChange && <button type="button" className="doc-btn" onClick={() => { setEditing(draftsOf(stages.steps)); }}><EditIcon /> Edit stages for this job</button>}
             </>
           )}
           <ErrorMessage error={Object.keys(errors).length > 0 ? null : save.error} />

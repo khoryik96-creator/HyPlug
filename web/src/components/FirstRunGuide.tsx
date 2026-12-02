@@ -5,6 +5,7 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
+import { CloseIcon, IconButton } from "./ActionIcons";
 import { preferencesKey } from "./candidateColumns";
 import { stepsFor } from "../help/firstRun";
 import "../help/help-screens.css";
@@ -45,7 +46,7 @@ export function FirstRunGuide({ permissions }: { permissions: readonly Permissio
           <h3 id="first-run-title">Get HyPlug ready</h3>
           <p className="muted">A few steps for a new company. Each ticks itself once it is done.</p>
         </div>
-        <button type="button" className="link small" onClick={() => { hide.mutate(true); }}>Hide checklist</button>
+        <IconButton label="Hide checklist" icon={<CloseIcon />} className="first-run-hide" onClick={() => { hide.mutate(true); }} />
       </div>
       <div className="first-run-progress">
         <progress max={shown.length} value={done} aria-label="Steps done" />

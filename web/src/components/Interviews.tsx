@@ -5,7 +5,7 @@ import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { downloadFrom } from "../api/files";
 import { applicationInterviewsKey, interviewsKey } from "../api/keys";
 import { INTERVIEW_MODE, INTERVIEW_STATUS, RECOMMENDATION, formatWhen } from "../labels";
-import { CalendarPlusIcon, IconButton } from "./ActionIcons";
+import { CalendarIcon, CalendarPlusIcon, CheckIcon, CloseIcon, EditIcon, IconActions, IconButton, IconSeparator, MailIcon, NotForThisIcon } from "./ActionIcons";
 import { EmailComposer } from "./EmailComposer";
 import { ErrorMessage } from "./ErrorMessage";
 import { InterviewForm } from "./InterviewForm";
@@ -71,22 +71,20 @@ export function InterviewItem({ interview: iv, permissions, showCandidate = fals
           <div className="muted">With {iv.interviewers.map((p) => p.name).join(", ")}</div>
           {iv.outlookChangedAt && <div className="small muted">Changed in Outlook {formatWhen(iv.outlookChangedAt)}</div>}
         </div>
-        <div className="row">
-          <button type="button" className="link" onClick={() => { void downloadFrom(`/v1/interviews/${iv.id}/calendar.ics`, "interview.ics", "text/calendar"); }}>
-            Add to calendar
-          </button>
+        <IconActions label="Interview actions">
+          <IconButton label="Add to calendar" tip="Add to your calendar" icon={<CalendarIcon />}
+            onClick={() => { void downloadFrom(`/v1/interviews/${iv.id}/calendar.ics`, "interview.ics", "text/calendar"); }} />
           {canSchedule && iv.status === "scheduled" && (
             <>
-              <button type="button" className="link" onClick={() => { setEditing(true); }}>Change</button>
-              {permissions.includes("emails:send") && (
-                <button type="button" className="link" onClick={() => { setEmailing(true); }}>Email candidate</button>
-              )}
-              <button type="button" className="link" onClick={() => { setStatus.mutate("completed"); }}>Done</button>
-              <button type="button" className="link" onClick={() => { setStatus.mutate("no_show"); }}>Did not come</button>
-              <button type="button" className="link" onClick={() => { setStatus.mutate("cancelled"); }}>Cancel</button>
+              <IconButton label="Edit interview" icon={<EditIcon />} onClick={() => { setEditing(true); }} />
+              {permissions.includes("emails:send") && <IconButton label="Email candidate" icon={<MailIcon />} onClick={() => { setEmailing(true); }} />}
+              <IconSeparator />
+              <IconButton label="Mark as done" tip="Done" icon={<CheckIcon />} disabled={setStatus.isPending} onClick={() => { setStatus.mutate("completed"); }} />
+              <IconButton label="Did not come" icon={<NotForThisIcon />} disabled={setStatus.isPending} onClick={() => { setStatus.mutate("no_show"); }} />
+              <IconButton label="Cancel interview" icon={<CloseIcon />} danger disabled={setStatus.isPending} onClick={() => { setStatus.mutate("cancelled"); }} />
             </>
           )}
-        </div>
+        </IconActions>
       </div>
       <ErrorMessage error={setStatus.error} />
       {(canSchedule || onPanel) && permissions.includes("calendars:use") && <InterviewInvitation interview={iv} />}
@@ -123,7 +121,7 @@ function FeedbackForm({ interview, current, onSaved }: { interview: Interview; c
       setOpen(false);
     },
   });
-  if (!open) return <button type="button" className="link" onClick={() => { setOpen(true); }}>Change my feedback</button>;
+  if (!open) return <button type="button" className="doc-btn" onClick={() => { setOpen(true); }}><EditIcon /> Edit my feedback</button>;
   return (
     <form className="feedback" aria-label="Your feedback" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
       <fieldset className="row">

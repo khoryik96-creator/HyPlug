@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { applicationPlacementKey } from "../api/keys";
 import { PAY_PERIOD, PLACEMENT_JOB_TYPE, PLACEMENT_STATUS, REPLACEMENT, formatDay, formatMoney } from "../labels";
+import { EditIcon, IconButton } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 import { PlacementForm } from "./PlacementForm";
 import { PlacementInvoice } from "./PlacementInvoicing";
@@ -84,7 +85,7 @@ function PlacementCard({ p, permissions, onEdit }: { p: Placement; permissions: 
         <span className="placement-chip accent">{PLACEMENT_JOB_TYPE[p.jobType]}</span>
         {p.poNumber && <span className="placement-chip">{p.poNumber}</span>}
         {p.status !== "active" && <span className={`badge ${p.status}`}>{PLACEMENT_STATUS[p.status]}</span>}
-        {onEdit && <button type="button" className="link small" onClick={onEdit}>Edit</button>}
+        {onEdit && <IconButton label="Edit placement" icon={<EditIcon />} className="icon-outline placement-edit" onClick={onEdit} />}
       </div>
       <div className="placement-figures">
         {fee && money && figure("Fee", fee, feeNote(money))}

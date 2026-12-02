@@ -78,8 +78,12 @@ describe("ad versions", () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok(testFieldSettings()));
     const download = vi.spyOn(files, "downloadFrom").mockResolvedValue();
     renderWithClient(<AdVersions ad={ad} canEdit={false} />);
-    fireEvent.click(within(screen.getByRole("region", { name: "Blind" })).getByRole("button", { name: "PDF" }));
+    const blind = within(screen.getByRole("region", { name: "Blind" }));
+    expect(blind.getByRole("button", { name: "Download the blind ad as Word" }).querySelector("svg"), "an icon, not the word").toBeTruthy();
+    fireEvent.click(blind.getByRole("button", { name: "Download the blind ad as PDF" }));
     expect(download).toHaveBeenCalledWith("/v1/job-ads/ad_1/export?version=blind&format=pdf", "Ops Manager at our client (blind).pdf", "application/pdf");
+    fireEvent.click(within(screen.getByRole("region", { name: "As written" })).getByRole("button", { name: "Download the ad as written as Word" }));
+    expect(download).toHaveBeenLastCalledWith(expect.stringContaining("version=original&format=docx"), expect.stringMatching(/\.docx$/), expect.any(String));
     expect(screen.queryByRole("button", { name: "Edit blind ad" })).toBeNull();
     expect(exportName("C++ / Developer", "original", "docx")).toBe("C Developer.docx");
   });

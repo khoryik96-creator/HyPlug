@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { api, type Schemas, unwrap } from "../../api/client";
 import { downloadFrom } from "../../api/files";
 import { formatWhen } from "../../labels";
-import { ArchiveIcon, IconButton, RefreshIcon } from "../ActionIcons";
+import { ArchiveIcon, CheckIcon, CopyIcon, IconActions, IconButton, RefreshIcon, WordPdfButtons } from "../ActionIcons";
 import { copyText } from "../CopyButton";
 import { ErrorMessage } from "../ErrorMessage";
 import "./interviewprep.css";
@@ -127,16 +127,13 @@ function PrepCard({ jobId, jobTitle, prep, canManage, open = false }: { jobId: s
       {c && (
         <div className="prep-body">
           <div className="row prep-tools">
-            <span className="prep-export" role="group" aria-label="Export">
-              <span className="muted small">Export</span>
-              <button type="button" onClick={() => { exportAs("docx"); }}>Word</button>
-              <button type="button" onClick={() => { exportAs("pdf"); }}>PDF</button>
-            </span>
-            <button type="button" onClick={() => { void copyText(prepText(jobTitle, c)).then((ok) => { if (ok) setCopied(true); }); }}>
-              {copied ? "Copied" : "Copy as text"}
-            </button>
-            {canManage && <IconButton label={prep.archived ? "Bring back this prep" : "Archive this prep"} tip={prep.archived ? "Bring back" : "Archive"}
-              icon={prep.archived ? <RefreshIcon /> : <ArchiveIcon />} disabled={archive.isPending} onClick={() => { archive.mutate(); }} />}
+            <IconActions label="Interview prep">
+              <WordPdfButtons get={exportAs} what="the prep" />
+              <IconButton label={copied ? "Copied" : "Copy as text"} icon={copied ? <CheckIcon /> : <CopyIcon />}
+                onClick={() => { void copyText(prepText(jobTitle, c)).then((ok) => { if (ok) setCopied(true); }); }} />
+              {canManage && <IconButton label={prep.archived ? "Bring back this prep" : "Archive this prep"} tip={prep.archived ? "Bring back" : "Archive"}
+                icon={prep.archived ? <RefreshIcon /> : <ArchiveIcon />} disabled={archive.isPending} onClick={() => { archive.mutate(); }} />}
+            </IconActions>
           </div>
           {c.summary && <p className="prep-summary">{c.summary}</p>}
           {c.focusAreas.length > 0 && <p className="prep-focus">{c.focusAreas.map((f, i) => <span key={i} className="prep-chip">{f}</span>)}</p>}
