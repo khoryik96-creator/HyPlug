@@ -37,7 +37,7 @@ button.composer-tool { background: none; box-shadow: none; }
 .composer-mode button + button { border-left: 1px solid var(--line-strong); }
 .composer-mode button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-dark); font-weight: 600; }
 
-.chips-input { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; padding: .2rem; border: 1px solid transparent; border-radius: 8px; min-height: 2.3rem; }
+.chips-input { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; padding: .2rem; border: 1px solid transparent; border-radius: 8px; min-height: 2.3rem; position: relative; }
 .chips-input:focus-within, .chips-input:hover { border-color: var(--line-strong); background: var(--surface); }
 .chips-input input { flex: 1; min-width: 9rem; border: 0; box-shadow: none; background: transparent; padding: .3rem; }
 .chips-input input:focus { outline: none; box-shadow: none; }

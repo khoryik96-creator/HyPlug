@@ -14,7 +14,7 @@ import { editorText, fillTokens, plainToHtml, withoutCaretMarks } from "../clien
 import { mentionsField } from "../clientEmail/useFieldValues";
 import { useCandidatePackages } from "../clientEmail/useCandidatePackages";
 import { useSpokenEmail } from "../dictation/useSpokenEmail";
-import { OutlookAddressInput } from "./OutlookAddressInput";
+import { AddressInput } from "../AddressInput";
 import { OutlookCandidateDetails } from "./OutlookCandidateDetails";
 import { type ComposeContext, OutlookComposeTools, useComposeData } from "./OutlookComposeTools";
 import { OutlookDialog, useOutlookDock } from "./OutlookDialog";
@@ -256,11 +256,11 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
     </div>
     <form className={`form-grid outlook-draft-form${drop.dropping ? " dropping" : ""}`} onSubmit={(event) => { event.preventDefault(); run("save"); }} {...drop.handlers}>
       <fieldset disabled={locked || action.isPending} className="full outlook-draft-fields">
-        <Field label="To" error={errorFor("to")}><OutlookAddressInput autoFocus={toFirst} value={form.to} onChange={(v) => { update("to", v); }}/></Field>
+        <Field label="To" error={errorFor("to")}><AddressInput autoFocus={toFirst} value={form.to} onChange={(v) => { update("to", v); }}/></Field>
         {!copies && <button type="button" className="link" onClick={() => { setCopies(true); }}>Cc / Bcc</button>}
         {copies && <div className="outlook-copy-fields">
-          <Field label="Cc" error={errorFor("cc")}><OutlookAddressInput value={form.cc} onChange={(v) => { update("cc", v); }}/></Field>
-          <Field label="Bcc" error={errorFor("bcc")}><OutlookAddressInput value={form.bcc} onChange={(v) => { update("bcc", v); }}/></Field>
+          <Field label="Cc" error={errorFor("cc")}><AddressInput value={form.cc} onChange={(v) => { update("cc", v); }}/></Field>
+          <Field label="Bcc" error={errorFor("bcc")}><AddressInput value={form.bcc} onChange={(v) => { update("bcc", v); }}/></Field>
         </div>}
         <Field label="Subject" error={errorFor("subject")}><input maxLength={200} value={subject} onChange={(e) => { update("subject", e.target.value); }}/></Field>
         {!draft?.bodyTruncated && <OutlookComposeTools data={tools} html={form.html} subject={subject} permissions={permissions}

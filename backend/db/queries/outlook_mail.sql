@@ -171,29 +171,45 @@ RETURNING *;
 -- name: TryLockOutlookSendMailbox :one
 SELECT pg_try_advisory_lock(hashtextextended(@tenant_id::text || ':' || @user_id::text,0)) AS acquired;
 
--- Addresses in this mailbox's mail, most used first, for To and Cc as Outlook
--- suggests them; the name is the one their own mail gave last. Only people
--- they wrote to (to, cc of their own mail) and who wrote to them (the sender),
--- never a Reply-To someone else set, nor mail in Junk or Deleted; from the
--- latest 5000 messages of the past year (read by the folders' index).
--- name: OutlookAddressSuggestions :many
+-- Addresses to suggest in To, Cc, Bcc and an invite's attendees, as Outlook
+-- does: the person's own Outlook mail when it is connected (who they wrote
+-- to: to, cc of their own mail; who wrote to them: the sender; never a
+-- Reply-To someone else set, nor mail in Junk or Deleted; from the latest
+-- 5000 messages of the past year, read by the folders' index) and the emails
+-- they sent from HyPlug in the past year (to, cc and bcc), most used first.
+-- An address one of those emails bounced from is left out, as is their own.
+-- name: AddressSuggestions :many
 WITH recent AS (
   SELECT m.sender, m.sender_name, m.participants, m.received_at
   FROM email_outlook_folder f
   JOIN email_outlook_message m ON m.mailbox_id = f.mailbox_id AND m.folder_id = f.id AND m.received_at > now() - interval '1 year'
-  WHERE f.mailbox_id = @mailbox_id AND f.kind NOT IN ('junkemail', 'deleteditems')
+  WHERE f.mailbox_id = sqlc.narg(mailbox_id)::text AND f.kind NOT IN ('junkemail', 'deleteditems')
   ORDER BY m.received_at DESC
   LIMIT 5000
+), sent AS (
+  SELECT e.to_addresses || e.cc_addresses || e.bcc_addresses AS addresses, e.bounced_to, e.created_at
+  FROM email e
+  WHERE e.sent_by = app_current_user() AND e.created_at > now() - interval '1 year' AND e.status <> 'failed'
+  ORDER BY e.created_at DESC
+  LIMIT 2000
+), bounced AS (
+  SELECT DISTINCT lower(b) AS address FROM sent s CROSS JOIN LATERAL unnest(s.bounced_to) AS b
+), people AS (
+  SELECT a.address, CASE WHEN lower(m.sender) = a.address AND m.sender_name <> '' THEN m.sender_name END AS name, m.received_at AS at
+  FROM recent m
+  CROSS JOIN LATERAL unnest(CASE WHEN lower(m.sender) = lower(@own::text) THEN m.participants ELSE ARRAY[lower(m.sender)] END) AS a(address)
+  UNION ALL
+  SELECT lower(btrim(a.address)), NULL, s.created_at
+  FROM sent s CROSS JOIN LATERAL unnest(s.addresses) AS a(address)
 )
-SELECT a.address::text AS address,
-  coalesce((array_agg(m.sender_name ORDER BY m.received_at DESC) FILTER (WHERE lower(m.sender) = a.address AND m.sender_name <> ''))[1], '')::text AS name
-FROM recent m
-CROSS JOIN LATERAL unnest(CASE WHEN lower(m.sender) = lower(@own::text) THEN m.participants ELSE ARRAY[lower(m.sender)] END) AS a(address)
-WHERE a.address <> lower(@own::text)
-GROUP BY a.address
-HAVING @typed::text = '' OR strpos(a.address, lower(@typed::text)) > 0
-  OR bool_or(lower(m.sender) = a.address AND strpos(lower(m.sender_name), lower(@typed::text)) > 0)
-ORDER BY count(*) DESC, max(m.received_at) DESC, a.address
+SELECT p.address::text AS address,
+  coalesce((array_agg(p.name ORDER BY p.at DESC) FILTER (WHERE p.name IS NOT NULL))[1], '')::text AS name
+FROM people p
+WHERE p.address <> '' AND p.address <> lower(@own::text) AND p.address NOT IN (SELECT address FROM bounced)
+GROUP BY p.address
+HAVING @typed::text = '' OR strpos(p.address, lower(@typed::text)) > 0
+  OR bool_or(strpos(lower(coalesce(p.name, '')), lower(@typed::text)) > 0)
+ORDER BY count(*) DESC, max(p.at) DESC, p.address
 LIMIT 8;
 
 -- name: OutlookPreview :one

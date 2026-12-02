@@ -1402,7 +1402,15 @@ running.
   you). Templates keep the subject, the formatted message, its signature and
   banner: pick one and **Use selected template**, or **Save changes**, **Save
   as new**, **Delete template** (roles that manage templates). To, **CC** and
-  **BCC** (bcc addresses get it but are never listed in it). The message has a
+  **BCC** (bcc addresses get it but are never listed in it). Every box for
+  addresses (To, Cc and Bcc here and in Outlook, an invite's attendees, an
+  Outlook rule's sender) suggests addresses as part of one or a name is typed,
+  as Outlook does: the people you wrote to or heard from (your own Outlook mail
+  and the emails you sent from HyPlug, whatever your mailbox), the people on
+  your own appointments, and the client contacts who still work there, most
+  used first (`GET /v1/outlook/addresses`, `GET /v1/calendar/attendees`). Never
+  anyone else's mail or calendar; an address an email bounced from, or a
+  contact's mailbox known not to exist, is not offered. The message has a
   toolbar: bold, italic, underline, strike, bullets, numbered list, left /
   centre / right, link, clear format, font, size, colour, **Insert field** and
   **Insert banner**. Fields are filled from the candidate and the job when it

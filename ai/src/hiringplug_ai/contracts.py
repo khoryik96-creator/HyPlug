@@ -1351,6 +1351,24 @@ class CalendarEvent(BaseModel):
     ]
 
 
+class CalendarPerson(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    email: Annotated[str, Field(description="In lower case.", max_length=254)]
+    name: Annotated[
+        str | None,
+        Field(description="The name they were last invited with; null when none was given.", max_length=150),
+    ]
+
+
+class CalendarPeople(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    items: Annotated[list[CalendarPerson], Field(description="At most 8, the most invited first.")]
+
+
 class CalendarEventSearch(BaseModel):
     items: Annotated[list[CalendarEvent], Field(description="The invites found, newest first (at most 50).")]
     more: Annotated[bool, Field(description="More invites match than are listed; more words narrow them.")]

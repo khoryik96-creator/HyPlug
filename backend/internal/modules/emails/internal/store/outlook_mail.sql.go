@@ -49,6 +49,79 @@ func (q *Queries) AddOutlookPreview(ctx context.Context, arg AddOutlookPreviewPa
 	return i, err
 }
 
+const addressSuggestions = `-- name: AddressSuggestions :many
+WITH recent AS (
+  SELECT m.sender, m.sender_name, m.participants, m.received_at
+  FROM email_outlook_folder f
+  JOIN email_outlook_message m ON m.mailbox_id = f.mailbox_id AND m.folder_id = f.id AND m.received_at > now() - interval '1 year'
+  WHERE f.mailbox_id = $3::text AND f.kind NOT IN ('junkemail', 'deleteditems')
+  ORDER BY m.received_at DESC
+  LIMIT 5000
+), sent AS (
+  SELECT e.to_addresses || e.cc_addresses || e.bcc_addresses AS addresses, e.bounced_to, e.created_at
+  FROM email e
+  WHERE e.sent_by = app_current_user() AND e.created_at > now() - interval '1 year' AND e.status <> 'failed'
+  ORDER BY e.created_at DESC
+  LIMIT 2000
+), bounced AS (
+  SELECT DISTINCT lower(b) AS address FROM sent s CROSS JOIN LATERAL unnest(s.bounced_to) AS b
+), people AS (
+  SELECT a.address, CASE WHEN lower(m.sender) = a.address AND m.sender_name <> '' THEN m.sender_name END AS name, m.received_at AS at
+  FROM recent m
+  CROSS JOIN LATERAL unnest(CASE WHEN lower(m.sender) = lower($1::text) THEN m.participants ELSE ARRAY[lower(m.sender)] END) AS a(address)
+  UNION ALL
+  SELECT lower(btrim(a.address)), NULL, s.created_at
+  FROM sent s CROSS JOIN LATERAL unnest(s.addresses) AS a(address)
+)
+SELECT p.address::text AS address,
+  coalesce((array_agg(p.name ORDER BY p.at DESC) FILTER (WHERE p.name IS NOT NULL))[1], '')::text AS name
+FROM people p
+WHERE p.address <> '' AND p.address <> lower($1::text) AND p.address NOT IN (SELECT address FROM bounced)
+GROUP BY p.address
+HAVING $2::text = '' OR strpos(p.address, lower($2::text)) > 0
+  OR bool_or(strpos(lower(coalesce(p.name, '')), lower($2::text)) > 0)
+ORDER BY count(*) DESC, max(p.at) DESC, p.address
+LIMIT 8
+`
+
+type AddressSuggestionsParams struct {
+	Own       string
+	Typed     string
+	MailboxID *string
+}
+
+type AddressSuggestionsRow struct {
+	Address string
+	Name    string
+}
+
+// Addresses to suggest in To, Cc, Bcc and an invite's attendees, as Outlook
+// does: the person's own Outlook mail when it is connected (who they wrote
+// to: to, cc of their own mail; who wrote to them: the sender; never a
+// Reply-To someone else set, nor mail in Junk or Deleted; from the latest
+// 5000 messages of the past year, read by the folders' index) and the emails
+// they sent from HyPlug in the past year (to, cc and bcc), most used first.
+// An address one of those emails bounced from is left out, as is their own.
+func (q *Queries) AddressSuggestions(ctx context.Context, arg AddressSuggestionsParams) ([]AddressSuggestionsRow, error) {
+	rows, err := q.db.Query(ctx, addressSuggestions, arg.Own, arg.Typed, arg.MailboxID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AddressSuggestionsRow
+	for rows.Next() {
+		var i AddressSuggestionsRow
+		if err := rows.Scan(&i.Address, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const cancelOutlookSend = `-- name: CancelOutlookSend :one
 UPDATE email_outlook_send SET status='cancelled',version=version+1,updated_at=now(),error=NULL
 WHERE id= $1 AND status IN ('scheduled','needs_review') AND version= $2 RETURNING id, tenant_id, user_id, mailbox_id, message_id, remote_id, draft_version, candidate_id, subject, send_at, version, status, attempted_at, updated_at, error
@@ -493,63 +566,6 @@ func (q *Queries) OutlookActiveSend(ctx context.Context, arg OutlookActiveSendPa
 		&i.Error,
 	)
 	return i, err
-}
-
-const outlookAddressSuggestions = `-- name: OutlookAddressSuggestions :many
-WITH recent AS (
-  SELECT m.sender, m.sender_name, m.participants, m.received_at
-  FROM email_outlook_folder f
-  JOIN email_outlook_message m ON m.mailbox_id = f.mailbox_id AND m.folder_id = f.id AND m.received_at > now() - interval '1 year'
-  WHERE f.mailbox_id = $3 AND f.kind NOT IN ('junkemail', 'deleteditems')
-  ORDER BY m.received_at DESC
-  LIMIT 5000
-)
-SELECT a.address::text AS address,
-  coalesce((array_agg(m.sender_name ORDER BY m.received_at DESC) FILTER (WHERE lower(m.sender) = a.address AND m.sender_name <> ''))[1], '')::text AS name
-FROM recent m
-CROSS JOIN LATERAL unnest(CASE WHEN lower(m.sender) = lower($1::text) THEN m.participants ELSE ARRAY[lower(m.sender)] END) AS a(address)
-WHERE a.address <> lower($1::text)
-GROUP BY a.address
-HAVING $2::text = '' OR strpos(a.address, lower($2::text)) > 0
-  OR bool_or(lower(m.sender) = a.address AND strpos(lower(m.sender_name), lower($2::text)) > 0)
-ORDER BY count(*) DESC, max(m.received_at) DESC, a.address
-LIMIT 8
-`
-
-type OutlookAddressSuggestionsParams struct {
-	Own       string
-	Typed     string
-	MailboxID string
-}
-
-type OutlookAddressSuggestionsRow struct {
-	Address string
-	Name    string
-}
-
-// Addresses in this mailbox's mail, most used first, for To and Cc as Outlook
-// suggests them; the name is the one their own mail gave last. Only people
-// they wrote to (to, cc of their own mail) and who wrote to them (the sender),
-// never a Reply-To someone else set, nor mail in Junk or Deleted; from the
-// latest 5000 messages of the past year (read by the folders' index).
-func (q *Queries) OutlookAddressSuggestions(ctx context.Context, arg OutlookAddressSuggestionsParams) ([]OutlookAddressSuggestionsRow, error) {
-	rows, err := q.db.Query(ctx, outlookAddressSuggestions, arg.Own, arg.Typed, arg.MailboxID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []OutlookAddressSuggestionsRow
-	for rows.Next() {
-		var i OutlookAddressSuggestionsRow
-		if err := rows.Scan(&i.Address, &i.Name); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const outlookByRemoteID = `-- name: OutlookByRemoteID :one
