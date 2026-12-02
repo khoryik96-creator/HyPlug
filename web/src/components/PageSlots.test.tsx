@@ -51,7 +51,7 @@ describe("pages kept while their work goes on", () => {
     vi.spyOn(api, "GET").mockImplementation((() => Promise.resolve(ok(answer))) as never);
     renderWithClient(<Pages />);
     fireEvent.change(screen.getByRole("textbox", { name: "Call notes" }), { target: { value: "Leaving: no growth." } });
-    fireEvent.click(screen.getByRole("button", { name: "Sort" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
     expect(await screen.findByText(/Sorting into the boxes…/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Elsewhere" }));

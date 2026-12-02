@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { fetchFile, fetchMadeFile } from "../api/files";
 import { ErrorMessage } from "./ErrorMessage";
+import { PdfFrame } from "./PdfFrame";
 
 export function FileViewer({ title, path, type, made = false, actions, onClose }: {
   /** made: the server makes the file when asked (a Word attachment's PDF), so it is waited for. */
@@ -38,7 +39,7 @@ export function FileViewer({ title, path, type, made = false, actions, onClose }
 export function FileBody({ title, url, type }: { title: string; url: string; type: string }) {
   return type.startsWith("image/")
     ? <img className="file-viewer-body" src={url} alt={title} />
-    : <iframe className="file-viewer-body" title={title} src={`${url}#navpanes=0&view=FitH`} />;
+    : <PdfFrame className="file-viewer-body" title={title} url={url} />;
 }
 
 /** A file of the app's as a page-local address (for a preview), released when no longer shown.

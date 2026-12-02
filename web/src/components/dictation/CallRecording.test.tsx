@@ -79,11 +79,12 @@ describe("recording a call, both sides", () => {
     fireEvent.click(screen.getByRole("button", { name: "Record call" }));
     await screen.findByRole("button", { name: "End" });
     await act(async () => { await vi.advanceTimersByTimeAsync(PART_MS); }); // the first minute goes, and fills it
-    await waitFor(() => { expect(sortAsked).toHaveBeenCalled(); }, { timeout: 8000 });
-    expect(screen.queryByRole("button", { name: "End" })).toBeNull();
+    await waitFor(() => { expect(screen.queryByRole("button", { name: "End" })).toBeNull(); }, { timeout: 8000 });
+    expect(await screen.findByRole("button", { name: "Sort into the boxes" })).toBeTruthy(); // sorted when asked
+    expect(sortAsked).not.toHaveBeenCalled();
   }, 15000);
 
-  it("offers to stop waiting when the last minutes are slow, and sorts what is in", async () => {
+  it("offers to stop waiting when the last minutes are slow, and what is in can be sorted", async () => {
     browser();
     const { sortAsked } = server(["So what made you look?", null], false); // the speech reader stopped
     renderWithClient(<Screen />);
@@ -96,7 +97,8 @@ describe("recording a call, both sides", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(STOP_WAITING_AFTER_MS); });
     fireEvent.click(await screen.findByRole("button", { name: "Stop waiting" }));
     await waitFor(() => { expect(screen.getByTestId("kept").textContent).toBe("So what made you look?"); }, { timeout: 8000 });
-    expect(sortAsked).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
+    await waitFor(() => { expect(sortAsked).toHaveBeenCalled(); });
   }, 15000);
 
   it("writes newer words in when a part is stuck, and the stuck part when it comes", async () => {
@@ -190,6 +192,8 @@ describe("recording a call, both sides", () => {
     fireEvent.change(screen.getByRole("textbox", { name: /Call notes/ }), { target: { value: "Typed:" } });
     fireEvent.click(screen.getByRole("button", { name: "End" })); // the piece comes in at once
     await waitFor(() => { expect(screen.getByTestId("kept").textContent).toBe("Hello, is this Nurul?"); }, { timeout: 8000 }); // the call's words
+    await waitFor(() => { expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: /Call notes/ }).value).toBe("Typed: Hello, is this Nurul?"); });
+    fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
     await waitFor(() => { expect(sortAsked).toHaveBeenCalled(); }, { timeout: 8000 });
     expect((sentBody(sortAsked, 0) as { text: string }).text).toBe("Typed: Hello, is this Nurul?"); // the typed words too
   });
@@ -211,6 +215,9 @@ describe("recording a call, both sides", () => {
     expect(await screen.findByText(/Reading the call…/)).toBeTruthy();
     for (const t of shared) expect(t.stop).toHaveBeenCalled();
 
+    await waitFor(() => { expect(screen.getByTestId("kept").textContent).toBe("So what made you look? No growth since the merger."); }, { timeout: 8000 });
+    expect(sorted, "sorted when asked").not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
     await waitFor(() => { expect(sorted).toHaveBeenCalled(); }, { timeout: 8000 });
     const kept = "So what made you look? No growth since the merger.";
     expect(sortAsked).toHaveBeenCalledWith("/v1/dictations/sorts", { body: { text: kept, sections: [{ key: "rfl", label: "RFL" }], kind: "call" } });

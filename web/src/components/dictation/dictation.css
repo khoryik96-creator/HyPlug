@@ -59,3 +59,6 @@
 .spoken-bar.done svg { width: 15px; height: 15px; flex: none; }
 .spoken-bar .link { margin-left: auto; }
 @media (prefers-reduced-motion: reduce) { .spoken-bar .spinner { animation: none; } }
+/* A recorded call written into the call notes, waiting for Sort (1.105.0). */
+.call-waiting { margin: 0; font-size: 0.85rem; color: #5b3fd0; background: var(--accent-soft, #efeafd); border-radius: 8px; padding: 0.45rem 0.6rem; }
+.call-transcript-bar .doc-btn, .call-transcript-bar .primary { display: inline-flex; align-items: center; gap: 0.35rem; }

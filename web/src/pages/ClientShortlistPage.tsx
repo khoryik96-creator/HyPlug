@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { PdfFrame } from "../components/PdfFrame";
 
 type Page = Schemas["PublicClientShortlist"];
 type Item = Schemas["PublicShortlistCandidate"];
@@ -159,7 +160,7 @@ function Candidate({ c, n, token, busy, who, onAnswer }: {
       </div>
       {c.note && <p className="shortlist-note"><span className="muted small">{who}: </span>{c.note}</p>}
       <ErrorMessage error={cv.error} />
-      {copy && <iframe className="shortlist-frame" title={`CV of ${c.label}`} src={`${copy.url}#navpanes=0&view=FitH`} />}
+      {copy && <PdfFrame className="shortlist-frame" title={`CV of ${c.label}`} url={copy.url} />}
       {c.decision ? (
         <p className={`shortlist-answer ${c.decision}`} role="status">
           <strong>{c.decision === "approved" ? "✓ Approved" : "✕ Rejected"}</strong>

@@ -81,7 +81,7 @@ describe("reference check", () => {
     const spoken = await screen.findByLabelText("Call notes");
     expect(screen.queryByText(/is set in Settings/)).toBeNull(); // the call box has no explanations above it
     fireEvent.change(spoken, { target: { value: "Yes, would rehire. Ahmad, her manager for 3 years. Calls back Friday." } });
-    fireEvent.click(screen.getByRole("button", { name: "Sort" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
     await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("Referee").value).toBe("Ahmad, her manager for 3 years."); }, { timeout: 4000 });
     expect(screen.getByLabelText<HTMLTextAreaElement>("Would you rehire them?").value).toBe("Yes, would rehire.");
     expect(screen.getByLabelText<HTMLTextAreaElement>("Other notes").value).toBe("Calls back Friday.");
@@ -92,7 +92,7 @@ describe("reference check", () => {
     // A sort that fails leaves the call as spoken, and it is saved with the other notes.
     sortAnswer = { id: "dso_1", status: "failed", sections: [], other: null, error: "The AI did not keep every number in the notes." };
     fireEvent.change(screen.getByLabelText("Call notes"), { target: { value: "Notice 2 months." } });
-    fireEvent.click(screen.getByRole("button", { name: "Sort" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
     expect((await screen.findByRole("alert", {}, { timeout: 4000 })).textContent).toContain("did not keep every number");
     expect(screen.getByLabelText<HTMLTextAreaElement>("Call notes").value).toBe("Notice 2 months.");
     await saveEnabled("Save the reference check");
@@ -117,6 +117,7 @@ describe("reference check", () => {
     ))) as never);
     renderWithClient(<ReferenceCheck candidateId={c.id} permissions={KEEPER} />);
     fireEvent.click(await screen.findByRole("button", { name: "Record call" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Sort into the boxes" }, { timeout: 4000 })); // written in first, sorted when asked
     await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("Would you rehire them?").value).toBe("Yes, without a doubt."); }, { timeout: 4000 });
     const call = "Hi, I'm calling about Aina. Would you rehire her? Yes, without a doubt.";
     expect(bodyFor(post, "/v1/dictations/sorts")).toEqual({ text: call, sections: [{ key: "rehire", label: "Would you rehire them?" }], kind: "call" });
@@ -143,6 +144,7 @@ describe("reference check", () => {
     ))) as never);
     renderWithClient(<ReferenceCheck candidateId={c.id} permissions={KEEPER} />);
     fireEvent.click(await screen.findByRole("button", { name: "Record call" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Sort into the boxes" }, { timeout: 4000 }));
     await screen.findByRole("button", { name: /Sort the call again/ }, { timeout: 4000 });
     fireEvent.click(await saveEnabled("Save the reference check")); // once the sort has ended
     await waitFor(() => { expect(post.mock.calls.some((p) => p[0] === "/v1/notes")).toBe(true); });

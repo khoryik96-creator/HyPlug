@@ -28,7 +28,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
           "Contacts › Add contact, or add one from the company's page. Their LinkedIn link fills in their name and title.",
           "Verify email checks whether an address would receive mail; a contact who left the company is flagged.",
           "A contact's page has Emails: write to them with your templates and see what was sent.",
-          "The briefcase and phone icons on a contact's page open a Business development call and an Update call: speak or record the call (Record call), and the AI sorts it into the call's sections. Each is saved on the contact as a call, and counted in the activity report. The sections are in Settings › Dropdowns & categories.",
+          "The briefcase and phone icons on a contact's page open a Business development call and an Update call: speak or record the call (Record call): its words go into Call notes, the other boxes stay yours to type in, and Sort into the boxes puts them in the call's sections when you ask. Each is saved on the contact as a call, and counted in the activity report. The sections are in Settings › Dropdowns & categories.",
         ],
       },
     ],

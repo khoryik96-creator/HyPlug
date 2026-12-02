@@ -8,6 +8,7 @@ import { api, type Schemas, unwrap } from "../api/client";
 import { jobJdFilesKey } from "../api/keys";
 import { ErrorMessage } from "./ErrorMessage";
 import { useFileUrl } from "./FileViewer";
+import { PdfFrame } from "./PdfFrame";
 
 type JdFile = Schemas["JdFile"];
 const inline = (f: JdFile) => f.contentType === "application/pdf" || f.contentType.startsWith("image/");
@@ -68,5 +69,5 @@ function InlineFile({ path, type, title }: { path: string; type: string; title: 
   if (!url) return <p className="muted">Making the preview…</p>;
   return type.startsWith("image/")
     ? <img className="jd-preview-body" src={url} alt={title} />
-    : <iframe className="jd-preview-body" title={title} src={`${url}#navpanes=0&view=FitH`} />;
+    : <PdfFrame className="jd-preview-body" title={title} url={url} />;
 }
