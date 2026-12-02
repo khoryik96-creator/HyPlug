@@ -76,7 +76,8 @@ describe("a call written in first, sorted when asked", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
     expect(await screen.findByRole("button", { name: /Sort the call again/ }, { timeout: 4000 })).toBeTruthy();
     expect(box().value, "not left among the notes").toBe("");
-    expect(onBusy, "saved without it: the full call keeps it").toHaveBeenLastCalledWith(null);
+    // The button shows as the sort stops; saving is let go of once it has.
+    await waitFor(() => { expect(onBusy, "saved without it: the full call keeps it").toHaveBeenLastCalledWith(null); });
     fireEvent.click(screen.getByRole("button", { name: /Sort the call again/ }));
     await waitFor(() => { expect(sortAsked).toHaveBeenCalledTimes(2); });
     expect(sentBody(sortAsked, 1)).toMatchObject({ text: said, kind: "call" });
@@ -90,7 +91,8 @@ describe("a call written in first, sorted when asked", () => {
     fireEvent.click(screen.getByRole("button", { name: "Record call" }));
     fireEvent.click(await screen.findByRole("button", { name: "End" }));
     await waitFor(() => { expect(box().value).toBe("Notice is one month."); }, { timeout: 8000 });
-    expect(onBusy).toHaveBeenLastCalledWith("Sort the call into the boxes first (or empty the call notes: the full call is kept).");
+    // Its last words come in a moment before the call has ended ("End the call first." until then).
+    await waitFor(() => { expect(onBusy).toHaveBeenLastCalledWith("Sort the call into the boxes first (or empty the call notes: the full call is kept)."); });
     fireEvent.change(box(), { target: { value: "" } });
     expect(onBusy).toHaveBeenLastCalledWith(null);
     fireEvent.change(box(), { target: { value: "Calls back Friday." } }); // the person's own words
@@ -107,6 +109,6 @@ describe("a call written in first, sorted when asked", () => {
     fireEvent.click(screen.getByRole("button", { name: "Record call" }));
     fireEvent.click(await screen.findByRole("button", { name: "End" }));
     await waitFor(() => { expect(box().value).toBe("Notice is one month."); }, { timeout: 8000 });
-    expect(onBusy).toHaveBeenLastCalledWith("Sort the call into the boxes first (emptying the call notes leaves the call out: it is not kept).");
+    await waitFor(() => { expect(onBusy).toHaveBeenLastCalledWith("Sort the call into the boxes first (emptying the call notes leaves the call out: it is not kept)."); });
   }, 20000);
 });
