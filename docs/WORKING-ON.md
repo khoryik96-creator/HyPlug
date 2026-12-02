@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Benefits per grade on a client's page (1.94.0)
+### Bell: profiles and jobs made from files (1.95.0)
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/relaxed-hopper-ex7y3v (PR #38)
-- Touches: web/src/components/CompanyBenefits.tsx, ActionIcons.tsx, styles.css
+- Branch: claude/relaxed-hopper-ex7y3v (PR #39)
+- Touches: backend/internal/modules/notifications, intake/read_by.go, jobs/notifications.go, web/src/components/Notifications.tsx
 - Started: 2 Dec 2026    Last update: 2 Dec 2026
-- State: ready to merge once CI and task verify pass (1.91.0 to 1.93.0 merged: AI search next rounds, Forward as in Outlook, placed candidates follow the placement)
-- Next: merge #38, then remove this entry
+- State: 1.95.0 (bell: profile created from any upload, job made from a JD) waiting for CI and task verify; 1.94.0 benefits per grade merged
+- Next: merge #39, then remove this entry
 
 ### The LinkedIn companion on the Chrome Web Store
 - Who: Claude (account A), session "relaxed-hopper"
