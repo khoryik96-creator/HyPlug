@@ -270,7 +270,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         needs: ["placements:read"],
         points: [
           "At the offer stage, Record placement: the start date, guarantee period, the recruiter credited, the salary and the fee (a % of the yearly salary or a fixed amount).",
-          "Recording the placement marks the candidate Placed and makes the salary agreed (or, without one, the salary offered) their current salary.",
+          "Recording the placement marks the candidate Placed, makes the salary agreed (or, without one, the salary offered) their current salary and clears their expected salary; a later screening call sets both again.",
           "The fee starts from the client's terms of business (on the company's page) and can be changed for that placement.",
           "The Placements page shows starts, guarantees ending, invoices not sent and overdue, with the fees billed and paid.",
           "If someone leaves within the guarantee, mark it fell through: the client is owed a replacement until you mark it provided or refunded.",

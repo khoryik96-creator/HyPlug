@@ -12,10 +12,10 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
 
-// A candidate placed (the placement report saved) is shown as placed, and
-// their current salary becomes the one they were placed at: the report's
-// agreed salary, or without one the salary offered. Their expected salary
-// stays.
+// A candidate placed (the placement report saved) is shown as placed, their
+// current salary becomes the one they were placed at (the report's agreed
+// salary, or without one the salary offered) and their expected salary goes,
+// until a screening call sets both again.
 func TestAPlacedCandidateIsPlacedAtTheirNewSalary(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
@@ -56,8 +56,7 @@ func TestAPlacedCandidateIsPlacedAtTheirNewSalary(t *testing.T) {
 		current := comp.CurrentSalary.MustGet()
 		assert.Equal(t, "8500.00", string(current.Amount))
 		assert.Equal(t, api.PayPeriodMonth, current.Period)
-		expected := comp.ExpectedSalary.MustGet()
-		assert.Equal(t, "7500.00", string(expected.Min), "the expected salary stays")
+		assert.True(t, comp.ExpectedSalary.IsNull(), "no longer looking: the expected salary goes")
 
 		var changes string
 		require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
@@ -76,6 +75,7 @@ func TestAPlacedCandidateIsPlacedAtTheirNewSalary(t *testing.T) {
 		status, comp := after(id)
 		assert.Equal(t, api.CandidateAvailabilityPlaced, status)
 		assert.Equal(t, "9100.00", string(comp.CurrentSalary.MustGet().Amount))
+		assert.True(t, comp.ExpectedSalary.IsNull())
 	})
 
 	t.Run("without a salary agreed or offered it stays", func(t *testing.T) {
@@ -85,5 +85,20 @@ func TestAPlacedCandidateIsPlacedAtTheirNewSalary(t *testing.T) {
 		status, comp := after(id)
 		assert.Equal(t, api.CandidateAvailabilityPlaced, status)
 		assert.Equal(t, "6000.00", string(comp.CurrentSalary.MustGet().Amount))
+		assert.True(t, comp.ExpectedSalary.IsNull(), "the expected salary goes all the same")
+
+		// A screening call later sets both again.
+		var c api.Candidate
+		a.request(http.MethodGet, "/v1/candidates/"+id, token, nil).JSON(&c)
+		res := a.request(http.MethodPost, "/v1/candidates/"+id+"/screening-calls", token, map[string]any{
+			"version": c.Version, "notes": "Wants to move on after the contract.",
+			"compensation": map[string]any{"expectedVersion": comp.Version,
+				"currentSalary":  map[string]any{"amount": "6500.00", "currency": "MYR", "period": "month"},
+				"expectedSalary": map[string]any{"min": "8000.00", "currency": "MYR", "period": "month"}},
+		})
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		_, comp = after(id)
+		assert.Equal(t, "6500.00", string(comp.CurrentSalary.MustGet().Amount))
+		assert.Equal(t, "8000.00", string(comp.ExpectedSalary.MustGet().Min))
 	})
 }
