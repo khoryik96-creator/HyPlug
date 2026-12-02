@@ -20,15 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### A candidate's update call (1.102.0), the companion from the store (1.102.1), new Outlook mail within seconds (1.102.2)
+### Tidier CV review and Job ads (1.104.0)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: a candidate's calls (pages/ReferenceCheck CandidateCall, CandidateDetail, routes, CallItems); Settings lists (settings domain,
-  contract FieldListName, migration 00248 candidate_update_call); the companion page; Outlook mail sync (emails module: OutlookDueFolders,
-  RequestOutlookSync, the list's refreshRequestedAt; web: OutlookMail, inboxRefresh, the mail dock's Refresh)
+- Touches: web only: CvReview (Review details), the job's Job ads panel (JobAds, JobAdCard, AdVersions, BlindRewrite, new NewAdMenu), styles.css
 - Started: 2 Dec 2026    Last update: 2 Dec 2026
-- State: 1.101.0 merged (#47); 1.102.0 + 1.102.1 in PR #48 (verify passed, CI running); 1.102.2 built and checked, its verify running
-- Next: merge #48 when green; then 1.102.2 through CI and merge; then remove this entry
+- State: PR #51 open (CI and `task verify` running); 1.101.0 to 1.103.1 merged
+- Next: merge #51 when green, then remove this entry
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
