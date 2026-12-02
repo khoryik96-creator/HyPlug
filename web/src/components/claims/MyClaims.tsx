@@ -12,7 +12,7 @@ import { IconButton, UndoIcon, ViewIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
 import { FileViewer } from "../FileViewer";
 import { useFieldSettings } from "../useFieldSettings";
-import { type Claim, CLAIM_STATUS, formatTotals, totals } from "./claims";
+import { type Claim, CLAIM_STATUS, claimName, formatTotals, totals } from "./claims";
 import { ClaimRow } from "./ClaimRow";
 import { linkWords } from "./LinkPicker";
 import { UploadNote } from "./UploadNote";
@@ -142,9 +142,9 @@ export function MyClaims({ permissions }: { permissions: Permission[] }) {
                     <UploadNote upload={c.upload} />
                   </td>
                   <td className="claim-tools">
-                    <IconButton label="Receipt" tip="View the receipt" icon={<ViewIcon />} onClick={() => { setViewing(c); }} />
+                    <IconButton label={`Receipt: ${claimName(c)}`} tip="View the receipt" icon={<ViewIcon />} onClick={() => { setViewing(c); }} />
                     {c.status === "submitted" && (
-                      <IconButton label="Withdraw" tip="Withdraw the claim" icon={<UndoIcon />} danger disabled={withdraw.isPending} onClick={() => { withdraw.mutate(c); }} />
+                      <IconButton label={`Withdraw: ${claimName(c)}`} tip="Withdraw the claim" icon={<UndoIcon />} danger disabled={withdraw.isPending} onClick={() => { withdraw.mutate(c); }} />
                     )}
                   </td>
                 </tr>

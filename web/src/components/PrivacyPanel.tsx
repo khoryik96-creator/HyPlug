@@ -67,7 +67,7 @@ export function PrivacyPanel({ candidateId, candidateName, permissions }: { cand
           {permissions.includes("privacy:manage") && p.requests.some((r) => r.status === "open") && (
             <p className="muted small">Decide open requests on the <a href="#/privacy">Data protection</a> page.</p>
           )}
-          <div className="row">
+          <div className="row privacy-actions">
             {canRecord && editing === null && (
               <>
                 <button type="button" onClick={() => { setEditing("consent"); }}>Record consent</button>

@@ -662,6 +662,8 @@ fieldset.invoicing .check { display: block; }
 .company-doc-list .doc-icon { width: 2.2rem; height: 2.2rem; }
 .company-docs .drop-zone { margin: 0; }
 .company-docs .drop-zone label { padding: 0.8rem 1rem; }
+/* A failed data download says so below the privacy buttons, not squeezed beside them. */
+.privacy-actions > .error { flex-basis: 100%; }
 /* An ordinary button with an icon before its words. */
 .btn-icon { display: inline-flex; align-items: center; gap: 0.4rem; }
 .btn-icon svg { width: 1rem; height: 1rem; flex: none; }

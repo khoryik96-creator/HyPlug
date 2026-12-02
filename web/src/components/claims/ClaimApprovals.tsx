@@ -11,7 +11,7 @@ import { ErrorMessage } from "../ErrorMessage";
 import { FileViewer } from "../FileViewer";
 import { localDay } from "../placementTimeline";
 import { useFieldSettings } from "../useFieldSettings";
-import { type Claim, CLAIM_STATUS, type ClaimStatus, claimsCsv, formatTotals, totals } from "./claims";
+import { type Claim, CLAIM_STATUS, type ClaimStatus, claimName, claimsCsv, formatTotals, totals } from "./claims";
 import { linkWords } from "./LinkPicker";
 import { TypeChip } from "./MyClaims";
 import { UploadNote } from "./UploadNote";
@@ -140,7 +140,7 @@ export function ClaimApprovals() {
                     {c.status === "rejected" && c.reviewNote && <span className="sub claim-why">{c.reviewNote}</span>}
                     <UploadNote upload={c.upload} />
                   </td>
-                  <td className="claim-tools"><IconButton label="Receipt" tip="View the receipt" icon={<ViewIcon />} onClick={() => { setViewing(c); }} /></td>
+                  <td className="claim-tools"><IconButton label={`Receipt: ${c.userName}, ${claimName(c)}`} tip="View the receipt" icon={<ViewIcon />} onClick={() => { setViewing(c); }} /></td>
                 </tr>
               ))}
             </tbody>

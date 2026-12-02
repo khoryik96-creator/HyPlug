@@ -1,7 +1,7 @@
 // Words and sums for expense claims: statuses, fields, money per currency,
 // periods, the dashboard's breakdowns and the CSV an approver downloads.
 import type { Schemas } from "../../api/client";
-import { formatMoney } from "../../labels";
+import { formatDay, formatMoney } from "../../labels";
 
 export type Claim = Schemas["Claim"];
 export type ClaimStatus = Schemas["ClaimStatus"];
@@ -122,4 +122,9 @@ export function claimsCsv(claims: Claim[], word: { receiptType: (k: string) => s
     c.link?.name ?? "", c.purpose, c.currency, c.amount, CLAIM_STATUS[c.status], c.claimedAt?.slice(0, 10), c.paidAt?.slice(0, 10),
   ].map(cell).join(","));
   return [head.join(","), ...rows].join("\r\n") + "\r\n";
+}
+
+/** A claim as icons name it for screen readers: "Grab, 28 Nov 2026". */
+export function claimName(c: Pick<Claim, "merchant" | "fileName" | "receiptDate">): string {
+  return [c.merchant ?? c.fileName, c.receiptDate ? formatDay(c.receiptDate) : null].filter(Boolean).join(", ");
 }
