@@ -39,7 +39,8 @@ ANSWER = (
 )
 
 SYSTEM = (
-    "You sort a recruiter's notes from a phone call with a candidate (or a referee) into the call's "
+    "You sort a recruiter's notes from a phone call with a candidate, a referee, or a client's contact "
+    "(a hiring manager or HR, on business development or an update) into the call's "
     "sections. The notes were spoken in any order, as the call went; they may be the recruiter's own words "
     "or the call itself (both sides written down, without names). Move each part of the notes to the "
     "section it answers, in the recruiter's own words: never add, summarise, reword or translate, and "
@@ -50,14 +51,15 @@ SYSTEM = (
 )
 
 SYSTEM_CALL = (
-    "You take notes from a recorded phone call between a recruiter and a candidate (or a referee about "
-    "a candidate). The call was written down by a speech model: both sides run together, without names or "
+    "You take notes from a recorded phone call between a recruiter and a candidate, a referee about a "
+    "candidate, or a client's contact (a hiring manager or HR, on business development or an update on "
+    "the roles). The call was written down by a speech model: both sides run together, without names or "
     "who is speaking, and some words may be misheard. For each section, write short notes of what the "
-    "candidate (or referee) said about it, in their own terms (keep the language spoken; never translate). "
+    "other person said about it, in their own terms (keep the language spoken; never translate). "
     "Leave out greetings, small talk and the recruiter's questions; never add what was not said. What "
-    'matters for the role or the candidate but answers no section goes to "other" as short notes. '
-    "Placeholders such as ⟨1⟩ stand for numbers (salaries, dates, notice): copy each one you use exactly as "
-    "written, and never write a figure yourself.\n" + SHORTHAND + ANSWER
+    'matters for the role, the candidate or the client but answers no section goes to "other" as short '
+    "notes. Placeholders such as ⟨1⟩ stand for numbers (salaries, fees, dates, notice): copy each one "
+    "you use exactly as written, and never write a figure yourself.\n" + SHORTHAND + ANSWER
 )
 
 

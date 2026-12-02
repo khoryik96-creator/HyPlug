@@ -157,6 +157,16 @@ var lists = []listDef{
 	{name: "claim_type", label: "Claim types", defaults: opts(
 		"travel", "Travel", "client_entertainment", "Client entertainment", "candidate_meeting", "Candidate meeting",
 		"staff_welfare", "Staff welfare", "office", "Office expense", "training", "Training & events", "other", "Other")},
+	// What to cover on a call with a client's contact, in order, as a
+	// reference check's questions: a business development call (winning the
+	// work) and an update call (on the work in hand).
+	{name: "contact_bd_call", label: "Business development call", defaults: opts(
+		"needs", "Hiring needs (roles, headcount, seniority)", "how_they_hire", "How they hire now (in-house, agencies)",
+		"challenges", "Challenges", "terms", "Fees and terms", "decision", "Decision makers",
+		"timing", "Timing", "next_steps", "Next steps")},
+	{name: "contact_update_call", label: "Update call", defaults: opts(
+		"roles", "Roles update", "feedback", "Feedback on candidates", "new_needs", "New needs",
+		"news", "Company news", "next_steps", "Next steps")},
 }
 
 // words makes a list stored as its words (key and label alike).

@@ -1,7 +1,7 @@
 import { SimilarContacts } from "../components/SimilarRecords";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { EditIcon, IconActions, IconButton, IconSeparator, MailCheckIcon, MailIcon, RefreshIcon, TrashIcon } from "../components/ActionIcons";
+import { BriefcaseIcon, EditIcon, IconActions, IconButton, IconLink, IconSeparator, MailCheckIcon, MailIcon, PhoneIcon, RefreshIcon, TrashIcon } from "../components/ActionIcons";
 import { DeleteRecord } from "../components/DeleteRecord";
 
 import { api, type Permission, unwrap } from "../api/client";
@@ -57,6 +57,7 @@ export function ContactDetail({ id, permissions }: { id: string; permissions: Pe
   if (!c) return contact.error ? <ErrorMessage error={contact.error} /> : <p className="muted">Loading…</p>;
   const canEdit = permissions.includes("contacts:update");
   const canEmail = permissions.includes("emails:read") && permissions.includes("emails:send");
+  const canCall = permissions.includes("notes:create"); // a call is written up as a note
 
   const sections: Section<Tab>[] = [
     { id: "details", label: "Details", content: editing ? (
@@ -112,7 +113,7 @@ export function ContactDetail({ id, permissions }: { id: string; permissions: Pe
           <p className="muted">Showing the version loaded earlier.</p>
         </ErrorMessage>
       )}
-      {!editing && (canEdit || canEmail) && (
+      {!editing && (canEdit || canEmail || canCall) && (
         <div className="row spread">
           <span />
           <IconActions label="Contact actions">
@@ -122,6 +123,8 @@ export function ContactDetail({ id, permissions }: { id: string; permissions: Pe
                 disabled={verify.isPending || c.mailboxCheck?.status === "checking"}
                 onClick={() => { setActive("details"); verify.mutate(); }} />
             )}
+            {canCall && <IconLink label="Business development call" icon={<BriefcaseIcon />} href={`#/contacts/${c.id}/calls/bd`} />}
+            {canCall && <IconLink label="Update call" icon={<PhoneIcon />} href={`#/contacts/${c.id}/calls/update`} />}
             {canEmail && <IconButton label="Email" icon={<MailIcon />} onClick={() => { setWriting(true); setActive("email"); }} />}
             {canEdit && <IconButton label="Edit contact" icon={<EditIcon />} onClick={() => { setEditing(true); setActive("details"); }} />}
             {permissions.includes("bin:manage") && <><IconSeparator /><DeleteRecord kind="contact" id={c.id} icon={<TrashIcon />} /></>}

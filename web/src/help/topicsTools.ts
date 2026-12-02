@@ -9,7 +9,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
     id: "companies-contacts",
     title: "Companies and contacts",
     summary: "Your clients and the people there: add them, fill them in from the website, verify emails.",
-    words: "client clients company companies contact contacts hiring manager hr email verifier verify website autofill terms of business find hr",
+    words: "client clients company companies contact contacts hiring manager hr email verifier verify website autofill terms of business find hr business development bd call update call record",
     needs: ["companies:read", "contacts:read"],
     links: [{ label: "Companies", href: "#/companies" }, { label: "Contacts", href: "#/contacts" }],
     sections: [
@@ -28,6 +28,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
           "Contacts › Add contact, or add one from the company's page. Their LinkedIn link fills in their name and title.",
           "Verify email checks whether an address would receive mail; a contact who left the company is flagged.",
           "A contact's page has Emails: write to them with your templates and see what was sent.",
+          "The briefcase and phone icons on a contact's page open a Business development call and an Update call: speak or record the call (Record call), and the AI sorts it into the call's sections. Each is saved on the contact as a call, and counted in the activity report. The sections are in Settings › Dropdowns & categories.",
         ],
       },
     ],

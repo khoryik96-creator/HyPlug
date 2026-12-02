@@ -40,12 +40,15 @@ func TestTheListBehindEachActivityNumber(t *testing.T) {
 	farid := a.createCandidate(token, map[string]any{"firstName": "Farid", "lastName": "Hassan", "currentTitle": "Warehouse Lead"})
 	nurul := a.createCandidate(token, map[string]any{"firstName": "Nurul", "lastName": "Huda"})
 
-	// Calls: a screening call, a reference check, and a call with the client's HR.
+	// Calls: a screening call, a reference check, and a call, a business
+	// development call and an update call with the client's HR.
 	res := a.request(http.MethodPost, "/v1/candidates/"+farid.Id+"/screening-calls", token, map[string]any{"version": farid.Version, "notes": "Wants regional scope"})
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 	for _, n := range []map[string]any{
 		{"subjectType": "candidate", "subjectId": nurul.Id, "kind": "reference", "body": "Former manager"},
 		{"subjectType": "contact", "subjectId": hr.Id, "kind": "call", "body": "Briefed on the role"},
+		{"subjectType": "contact", "subjectId": hr.Id, "kind": "bd_call", "body": "Hiring needs: two finance managers"},
+		{"subjectType": "contact", "subjectId": hr.Id, "kind": "update_call", "body": "Feedback on candidates: liked Farid"},
 	} {
 		res = a.request(http.MethodPost, "/v1/notes", token, n)
 		require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
@@ -97,6 +100,9 @@ func TestTheListBehindEachActivityNumber(t *testing.T) {
 	assert.Equal(t, api.ActivityRecordType("contact"), subject(byKind["call"]).Type, "a call with a contact names them")
 	assert.Equal(t, "Aisyah Rahman", subject(byKind["call"]).Name)
 	assert.Equal(t, "Maju Logistik Sdn Bhd", subject(byKind["call"]).Detail.MustGet(), "with their company")
+	for _, kind := range []string{"bd_call", "update_call"} {
+		assert.Equal(t, "Aisyah Rahman", subject(byKind[kind]).Name, "a %s with a contact is one of the calls", kind)
+	}
 
 	cvs := list(token, "cvsSent")
 	require.Len(t, cvs.Items, counts.CvsSent)

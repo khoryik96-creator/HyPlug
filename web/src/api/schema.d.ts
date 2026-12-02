@@ -12324,10 +12324,10 @@ export interface components {
         /** @enum {string} */
         NoteSubjectType: "candidate" | "job" | "company" | "contact";
         /**
-         * @description transcript: a whole call as recorded (both sides), always sensitive, kept beside the call's own note; only roles that see sensitive notes and salaries read one.
+         * @description transcript: a whole call as recorded (both sides), always sensitive, kept beside the call's own note; only roles that see sensitive notes and salaries read one. bd_call and update_call: a business development call and an update call with a client's contact, written in the sections set in Settings.
          * @enum {string}
          */
-        NoteKind: "general" | "screening" | "interview" | "call" | "reference" | "whatsapp" | "transcript";
+        NoteKind: "general" | "screening" | "interview" | "call" | "reference" | "whatsapp" | "transcript" | "bd_call" | "update_call";
         Note: {
             id: components["schemas"]["NoteId"];
             subjectType: components["schemas"]["NoteSubjectType"];
@@ -13422,7 +13422,7 @@ export interface components {
             at: string;
             /** @description A screening call is logged by its day; there is no time. */
             dayOnly: boolean;
-            /** @description Calls: screening, reference (a reference check) or call. CVs sent: submitted (moved to Submitted), emailed, or both. Null for the others. */
+            /** @description Calls: screening, reference (a reference check), call, bd_call (a business development call with a client's contact) or update_call (an update call with one). CVs sent: submitted (moved to Submitted), emailed, or both. Null for the others. */
             kind: string | null;
             by: {
                 id: components["schemas"]["UserId"];
@@ -13895,10 +13895,10 @@ export interface components {
             newCandidateAvailability?: components["schemas"]["CandidateAvailability"] | null;
         };
         /**
-         * @description candidate_source (a candidate's source), notice_period (keys like 1_month), industry (candidates and companies), work_type and work_arrangement (jobs and ads; fixed), screening_call and reference_check (what to ask on those calls, in order: each label is written before its answer in the call's note, e.g. "RFL: better prospects"; screening starts with RFL and LF, as notice period and salaries have their own fields on the call), company_benefits and pre_offer_process (the template for a client's benefits and its steps before an offer, on the company page; each item may carry a hint), company_category (a company's category, e.g. Signed client or VIP client, each with its colour), contact_role (what a contact does in hiring, e.g. Hiring manager or HR, each with its colour), specialization, it_skill and certification (the choices for a candidate's specialization, skills and certifications; stored as their words, like industries), claim_receipt_type (what a receipt is for, e.g. Grab fare, food, drinks: read from receipts, each with its colour) and claim_type (what an expense claim is, e.g. travel or client entertainment).
+         * @description candidate_source (a candidate's source), notice_period (keys like 1_month), industry (candidates and companies), work_type and work_arrangement (jobs and ads; fixed), screening_call and reference_check (what to ask on those calls, in order: each label is written before its answer in the call's note, e.g. "RFL: better prospects"; screening starts with RFL and LF, as notice period and salaries have their own fields on the call), company_benefits and pre_offer_process (the template for a client's benefits and its steps before an offer, on the company page; each item may carry a hint), company_category (a company's category, e.g. Signed client or VIP client, each with its colour), contact_role (what a contact does in hiring, e.g. Hiring manager or HR, each with its colour), specialization, it_skill and certification (the choices for a candidate's specialization, skills and certifications; stored as their words, like industries), claim_receipt_type (what a receipt is for, e.g. Grab fare, food, drinks: read from receipts, each with its colour), claim_type (what an expense claim is, e.g. travel or client entertainment), and contact_bd_call and contact_update_call (what to cover on a business development call and on an update call with a client's contact, like reference_check).
          * @enum {string}
          */
-        FieldListName: "candidate_source" | "notice_period" | "industry" | "work_type" | "work_arrangement" | "screening_call" | "reference_check" | "company_benefits" | "pre_offer_process" | "company_category" | "contact_role" | "specialization" | "it_skill" | "certification" | "claim_receipt_type" | "claim_type";
+        FieldListName: "candidate_source" | "notice_period" | "industry" | "work_type" | "work_arrangement" | "screening_call" | "reference_check" | "company_benefits" | "pre_offer_process" | "company_category" | "contact_role" | "specialization" | "it_skill" | "certification" | "claim_receipt_type" | "claim_type" | "contact_bd_call" | "contact_update_call";
         /**
          * @description open = options can be added and removed; fixed = rename, reorder and hide only.
          * @enum {string}

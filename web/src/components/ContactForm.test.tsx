@@ -87,6 +87,13 @@ describe("contact page", () => {
     expect(edit.querySelector("svg"), "with a pencil").toBeTruthy();
   });
 
+  it("opens a business development call or an update call for those who write notes", async () => {
+    reads(contact);
+    renderWithClient(<ContactDetail id={contact.id} permissions={["contacts:read", "notes:create"]} />);
+    expect((await screen.findByRole("link", { name: "Business development call" })).getAttribute("href")).toBe(`#/contacts/${contact.id}/calls/bd`);
+    expect(screen.getByRole("link", { name: "Update call" }).getAttribute("href")).toBe(`#/contacts/${contact.id}/calls/update`);
+  });
+
   it("gives viewers no edit or check buttons", async () => {
     reads(contact);
     renderWithClient(<ContactDetail id={contact.id} permissions={["contacts:read"]} />);
