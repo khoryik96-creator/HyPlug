@@ -23,7 +23,6 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
 )
 
 // StartTalentSearch finds the candidates to consider and asks the AI to rank them.
@@ -39,8 +38,8 @@ func (s *Service) StartTalentSearch(ctx context.Context, p authz.Principal, in a
 	if jd == "" && boolean == "" {
 		return store.TalentSearch{}, apperr.Validation(apperr.FieldErrors{{Field: "jd", Message: "add a job description, or a boolean to search with"}})
 	}
-	if !p.Can(api.PermissionCandidatesRead) || !p.Can(api.PermissionDocumentsRead) {
-		return store.TalentSearch{}, apperr.New(api.ErrorCodeFORBIDDEN, "An AI candidate search reads candidates' CVs, which you may not see.")
+	if err := mayReadCVs(p); err != nil {
+		return store.TalentSearch{}, err
 	}
 	rank := TalentRankDefault
 	if in.Rank != nil {
@@ -56,40 +55,13 @@ func (s *Service) StartTalentSearch(ctx context.Context, p authz.Principal, in a
 		if err := s.withinAllowance(ctx, tx, p.TenantID, "talent_search"); err != nil {
 			return err
 		}
-		pool, err := s.deps.Candidates.Pool(ctx, tx, p, in.Search, TalentPool)
+		pool, order, err := s.talentPool(ctx, tx, p, jd, in.Search)
 		if err != nil {
 			return err
 		}
-		order := pool
-		if jd != "" {
-			ids := make([]string, len(pool))
-			for i, c := range pool {
-				ids[i] = c.ID
-			}
-			ranked, err := s.deps.CVs.RankCVsByText(ctx, tx, jd, ids, TalentPool)
-			if err != nil {
-				return err
-			}
-			order = TalentOrder(pool, ranked)
-		}
-		var sent []string
-		var cands []api.TalentCandidate
-		for _, c := range order {
-			if len(sent) == rank {
-				break
-			}
-			if no, err := s.consentWithdrawn(ctx, tx, c.ID); err != nil || no {
-				if err != nil {
-					return err
-				}
-				continue
-			}
-			cv, err := s.cvText(ctx, tx, p, c.ID)
-			if err != nil {
-				return err
-			}
-			cands = append(cands, api.TalentCandidate{Ref: Ref(len(sent)), Profile: clip(c.Profile, 2000), Cv: clip(cv, talentCVText)})
-			sent = append(sent, c.ID)
+		sent, cands, err := s.pickForAI(ctx, tx, p, order, rank, nil)
+		if err != nil {
+			return err
 		}
 		filters, err := json.Marshal(in.Search)
 		if err != nil {
@@ -108,8 +80,7 @@ func (s *Service) StartTalentSearch(ctx context.Context, p authz.Principal, in a
 		}
 		if len(sent) > 0 {
 			if _, err := jobqueue.Enqueue(ctx, tx, p.TenantID, api.JobKindTalentRank, api.TalentRankJob{
-				SearchId: out.ID, Requirements: clip(redact.WithoutSalary(TalentRequirements(jd, in.Search)), 24000),
-				Strict: strict, Candidates: cands, Ai: ai,
+				SearchId: out.ID, Requirements: talentAsked(jd, in.Search), Strict: strict, Candidates: cands, Ai: ai,
 			}); err != nil {
 				return err
 			}
@@ -159,46 +130,59 @@ func (s *Service) TalentSearches(ctx context.Context, p authz.Principal) ([]api.
 }
 
 func (s *Service) talentToAPI(ctx context.Context, tx pgx.Tx, r store.TalentSearch) (api.TalentSearch, error) {
-	var saved []TalentResult
-	if err := json.Unmarshal(r.Results, &saved); err != nil {
+	first, next, err := s.talentRounds(ctx, tx, r)
+	if err != nil {
 		return api.TalentSearch{}, err
 	}
-	ids := make([]string, len(saved))
-	for i, x := range saved {
+	v := MergeTalentRounds(first, next)
+	ids := make([]string, len(v.Results))
+	for i, x := range v.Results {
 		ids[i] = x.CandidateID
 	}
 	briefs := map[string]CandidateBrief{}
 	if len(ids) > 0 {
-		var err error
 		if briefs, err = s.deps.Candidates.Briefs(ctx, tx, ids); err != nil { // only those the user may see
 			return api.TalentSearch{}, err
 		}
 	}
 	out := api.TalentSearch{
 		Id: r.ID, Status: api.TalentSearchStatus(r.Status), Jd: apiconv.OrNull(r.Jd), Boolean: apiconv.OrNull(r.Boolean),
-		Strict: r.Strict, Considered: int(r.Considered), Sent: len(r.Sent), Error: apiconv.OrNull(r.Error),
+		Strict: r.Strict, Considered: v.Considered, Sent: v.Sent, Error: apiconv.OrNull(r.Error),
 		Summary: apiconv.OrNull(r.Summary), MustHaves: orNone(r.MustHaves), NiceToHaves: orNone(r.NiceToHaves),
 		SuggestedBoolean: apiconv.OrNull(r.SuggestedBoolean), Results: []api.TalentFit{}, CreatedAt: r.CreatedAt,
-		FinishedAt: nullable.NewNullNullable[time.Time](),
+		FinishedAt: nullable.NewNullNullable[time.Time](), Rounds: v.Rounds, Ranking: v.Ranking, Left: v.Left,
+		RoundError: apiconv.OrNull(v.RoundError),
 	}
 	if r.FinishedAt != nil {
 		out.FinishedAt = nullable.NewNullableWithValue(*r.FinishedAt)
 	}
-	if r.Status == "queued" && s.now().Sub(r.CreatedAt) > TalentGivesUpAfter {
+	if first.Stale {
 		out.Status = api.TalentSearchStatusFailed
-		out.Error = nullable.NewNullableWithValue("It took too long: the AI did not answer. Try again.")
+		out.Error = nullable.NewNullableWithValue(TalentStale)
 	}
-	for _, x := range saved {
+	for _, x := range v.Results {
 		b, ok := briefs[x.CandidateID]
 		if !ok {
 			continue
 		}
 		out.Results = append(out.Results, api.TalentFit{
 			CandidateId: x.CandidateID, Name: b.Name, CurrentTitle: apiconv.OrNull(b.Title), Fit: x.Fit,
-			Verdict: api.TalentVerdict(x.Verdict), Reasons: orNone(x.Reasons), Gaps: orNone(x.Gaps),
+			Verdict: api.TalentVerdict(x.Verdict), Reasons: orNone(x.Reasons), Gaps: orNone(x.Gaps), Round: x.Round,
 		})
 	}
 	return out, nil
+}
+
+// talentRound is a saved search or next round, as MergeTalentRounds reads it.
+func (s *Service) talentRound(r store.TalentSearch) (TalentRound, error) {
+	var saved []TalentResult
+	if err := json.Unmarshal(r.Results, &saved); err != nil {
+		return TalentRound{}, err
+	}
+	return TalentRound{
+		Status: r.Status, Sent: r.Sent, Results: saved, Considered: int(r.Considered), Error: r.Error,
+		Stale: r.Status == "queued" && s.now().Sub(r.CreatedAt) > TalentGivesUpAfter,
+	}, nil
 }
 
 // talentRanked handles talent.ranked: the AI's ranking, checked against who

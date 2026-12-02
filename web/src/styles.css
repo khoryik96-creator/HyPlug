@@ -541,20 +541,23 @@ main.candidates-page { max-width: 1600px; margin-left: auto; margin-right: auto;
 .ai-link { border-color: #c4b5fd; color: #6d28d9; }
 .ai-search .page-head p { margin: 0.2rem 0 0; }
 .ai-layout { display: grid; grid-template-columns: minmax(22rem, 2fr) minmax(24rem, 3fr); gap: 1rem; align-items: start; }
-@media (max-width: 1000px) { .ai-layout { grid-template-columns: 1fr; } }
+@media (max-width: 1000px) { .ai-layout { grid-template-columns: minmax(0, 1fr); } }
+.ai-layout > * { min-width: 0; }
+.ai-out .power-search-head { gap: 0.6rem; }
+.ai-out .power-search-head select { min-width: 0; max-width: 60%; text-overflow: ellipsis; }
 .ai-form { display: grid; gap: 0.8rem; }
 .ai-form h3, .ai-out h3 { margin: 0; }
 .ai-form textarea { width: 100%; resize: vertical; }
 .ai-form .power-search-grid { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
 .ai-options { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
-.ai-out { display: grid; gap: 0.75rem; position: sticky; top: 1rem; }
+.ai-out { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; position: sticky; top: 1rem; }
 .ai-wait { background: #f5f3ff; border-radius: 10px; padding: 0.8rem 1rem; }
 .ai-notes { background: #f8fafc; border-left: 3px solid var(--accent); border-radius: 6px; padding: 0.6rem 0.8rem; margin: 0; }
 .ai-needs { display: grid; gap: 0.4rem; }
 .ai-needs .chip { margin: 0 0.25rem 0.25rem 0; }
 .chip.soft { background: #f1f5f9; color: inherit; }
 .ai-boolean { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-.ai-boolean code { background: #fef9c3; border-radius: 4px; padding: 0.1rem 0.4rem; }
+.ai-boolean code { background: #fef9c3; border-radius: 4px; padding: 0.1rem 0.4rem; overflow-wrap: anywhere; }
 .fit-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.6rem; }
 .fit-card { display: flex; gap: 0.8rem; border: 1px solid var(--border, #e5e7eb); border-radius: 12px; padding: 0.7rem 0.8rem; }
 .fit-score { flex: none; width: 2.8rem; height: 2.8rem; border-radius: 50%; display: grid; place-items: center; font-weight: 750; color: #fff; }
@@ -567,6 +570,12 @@ main.candidates-page { max-width: 1600px; margin-left: auto; margin-right: auto;
 .fit-verdict.strong { background: #dcfce7; color: #15803d; }
 .fit-verdict.possible { background: #fef3c7; color: #b45309; }
 .fit-verdict.weak { background: #f1f5f9; color: #475569; }
+.fit-new { margin-left: 0.4rem; font-size: 0.7rem; font-weight: 700; border-radius: 999px; padding: 0.05rem 0.45rem; background: #ede9fe; color: #6d28d9; }
+.ai-next { display: grid; gap: 0.5rem; border-top: 1px dashed var(--border, #e5e7eb); margin-top: 0.75rem; padding-top: 0.75rem; }
+.ai-next.ai-wait { border-top: 0; }
+.ai-next p { margin: 0; }
+.ai-next-row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+.ai-next-row > span { flex: 1 1 12rem; }
 .fit-notes { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-top: 0.35rem; font-size: 0.85rem; }
 @media (max-width: 700px) { .fit-notes { grid-template-columns: 1fr; } }
 .fit-notes ul { margin: 0; padding-left: 1.1rem; }

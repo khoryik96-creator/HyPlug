@@ -1,7 +1,7 @@
 // AI candidate search, CV Studio's AI Crawler on our own candidates: the job
 // (dropped or pasted, optional), a boolean and filters choose who to
 // consider, the AI ranks the best with reasons and gaps, and writes notes.
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
@@ -33,7 +33,7 @@ export function AiSearch({ canSeeSalary, canReadJd }: { canSeeSalary: boolean; c
     queryKey: ["talent-search", shownId],
     enabled: shownId !== null,
     queryFn: async () => unwrap(await api.GET("/v1/talent-searches/{searchId}", { params: { path: { searchId: shownId ?? "" } } })),
-    refetchInterval: (q) => (q.state.data?.status === "queued" ? 3000 : false),
+    refetchInterval: (q) => (q.state.data?.status === "queued" || (q.state.data?.ranking ?? 0) > 0 ? 3000 : false),
   });
   const ready = jd.trim() !== "" || draft.boolean.trim() !== "";
   const filterCount = activeChips({ ...draft, boolean: "" }, (k) => k).length;
@@ -111,9 +111,11 @@ function Shortlist({ s, onUseBoolean }: { s: Search; onUseBoolean: (b: string) =
   }
   if (s.status === "failed") return <p className="warning" role="alert">{s.error ?? "It could not be ranked."}</p>;
   const mark = s.boolean ?? s.suggestedBoolean ?? "";
+  const newest = Math.max(1, ...s.results.map((r) => r.round));
+  const rounds = s.rounds - (s.ranking > 0 ? 1 : 0); // those answered
   return (
     <div className="shortlist">
-      <p className="muted small">{s.considered} found by the search · the AI ranked {s.sent}{s.strict ? " · strict must-haves" : ""}</p>
+      <p className="muted small">{s.considered} found by the search · the AI ranked {s.sent}{rounds > 1 ? ` in ${String(rounds)} rounds` : ""}{s.strict ? " · strict must-haves" : ""}</p>
       {s.summary && <p className="ai-notes">{s.summary}</p>}
       {(s.mustHaves.length > 0 || s.niceToHaves.length > 0) && (
         <div className="ai-needs">
@@ -136,6 +138,7 @@ function Shortlist({ s, onUseBoolean }: { s: Search; onUseBoolean: (b: string) =
                 <a href={`#/candidates/${r.candidateId}${mark ? `?hl=${encodeURIComponent(mark)}` : ""}`}>{r.name}</a>
                 {r.currentTitle && <span className="muted small"> · {r.currentTitle}</span>}
                 <span className={`fit-verdict ${r.verdict}`}>{VERDICT[r.verdict]}</span>
+                {newest > 1 && r.round === newest && <span className="fit-new" title={`Ranked in round ${String(r.round)}`}>New</span>}
               </div>
               <div className="fit-notes">
                 {r.reasons.length > 0 && <ul className="fit-good">{r.reasons.map((x) => <li key={x}>{x}</li>)}</ul>}
@@ -146,6 +149,36 @@ function Shortlist({ s, onUseBoolean }: { s: Search; onUseBoolean: (b: string) =
         ))}
       </ol>
       {s.results.length === 0 && <p className="muted">Nobody to show.</p>}
+      <RankNext s={s} />
+    </div>
+  );
+}
+
+/** Rank the next ones: the AI ranks the next candidates the search finds, into the same shortlist. */
+function RankNext({ s }: { s: Search }) {
+  const [rank, setRank] = useState(15);
+  const client = useQueryClient();
+  const next = useMutation({
+    mutationFn: async () => unwrap(await api.POST("/v1/talent-searches/{searchId}/rounds", { params: { path: { searchId: s.id } }, body: { rank } })),
+    onSuccess: (out) => { client.setQueryData(["talent-search", s.id], out); },
+  });
+  if (s.ranking > 0) {
+    return <p role="status" className="ai-wait ai-next">The AI is ranking the next {s.ranking}… they join this list in a minute.</p>;
+  }
+  if (s.left === 0 && !s.roundError) return null;
+  return (
+    <div className="ai-next">
+      {s.roundError && <p className="warning" role="alert">The next ones could not be ranked: {s.roundError} Try again.</p>}
+      <div className="ai-next-row">
+        <span className="muted small">{s.left > 0 ? `About ${String(s.left)} more found, not ranked yet.` : "More may be found."}</span>
+        <label className="row small">Next
+          <select aria-label="How many to rank next" value={rank} onChange={(e) => { setRank(Number(e.target.value)); }}>
+            {RANKS.map((r) => <option key={r} value={r}>{r}</option>)}
+          </select>
+        </label>
+        <button type="button" disabled={next.isPending} onClick={() => { next.mutate(); }}>{next.isPending ? "Sending…" : `Rank the next ${String(rank)}`}</button>
+      </div>
+      <ErrorMessage error={next.error} />
     </div>
   );
 }

@@ -14,16 +14,16 @@ const done = {
   id: "tsr_01jbz6w0m0k8q9x2r3s4t5v6w7", status: "done", jd: "SAP BW consultant", boolean: null, strict: true, considered: 4, sent: 2,
   error: null, summary: "BPC is rare.", mustHaves: ["SAP BW"], niceToHaves: ["ABAP"], suggestedBoolean: "SAP AND BW",
   results: [
-    { candidateId: "cand_01jbz6w0m0k8q9x2r3s4t5v6w7", name: "Aina", currentTitle: "SAP Consultant", fit: 86, verdict: "strong", reasons: ["SAP BW"], gaps: [] },
-    { candidateId: "cand_01jbz6w0m0k8q9x2r3s4t5v6w8", name: "Ben", currentTitle: null, fit: 40, verdict: "weak", reasons: [], gaps: ["No BPC"] },
+    { candidateId: "cand_01jbz6w0m0k8q9x2r3s4t5v6w7", name: "Aina", currentTitle: "SAP Consultant", fit: 86, verdict: "strong", reasons: ["SAP BW"], gaps: [], round: 1 },
+    { candidateId: "cand_01jbz6w0m0k8q9x2r3s4t5v6w8", name: "Ben", currentTitle: null, fit: 40, verdict: "weak", reasons: [], gaps: ["No BPC"], round: 1 },
   ],
-  createdAt: "2026-11-08T00:00:00Z", finishedAt: "2026-11-08T00:01:00Z",
+  createdAt: "2026-11-08T00:00:00Z", finishedAt: "2026-11-08T00:01:00Z", rounds: 1, ranking: 0, left: 2, roundError: null,
 };
 
-function serve() {
+function serve(shown: object = done) {
   vi.spyOn(api, "GET").mockImplementation(((path: string) => {
-    if (path === "/v1/talent-searches") return Promise.resolve(ok({ items: [] }));
-    if (path === "/v1/talent-searches/{searchId}") return Promise.resolve(ok(done));
+    if (path === "/v1/talent-searches") return Promise.resolve(ok({ items: [shown] }));
+    if (path === "/v1/talent-searches/{searchId}") return Promise.resolve(ok(shown));
     if (path === "/v1/settings/fields") return Promise.resolve(ok(testFieldSettings()));
     return Promise.resolve(ok({ tags: [], skills: ["SAP BW"], industries: [], specializations: [], certifications: [] }));
   }) as never);
@@ -55,5 +55,32 @@ describe("AI candidate search", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Use it" }));
     expect(screen.getByPlaceholderText<HTMLInputElement>(/SAP AND \(BW OR BPC\)/).value).toBe("SAP AND BW");
+  });
+
+  it("ranks the next ones the search found into the same shortlist, the new ones marked", async () => {
+    serve();
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ ...done, rounds: 2, ranking: 10, left: 0 }));
+    renderWithClient(<AiSearch canSeeSalary canReadJd={false} />);
+    fireEvent.change(await screen.findByRole("combobox", { name: "Earlier searches" }), { target: { value: done.id } });
+    expect(await screen.findByText("About 2 more found, not ranked yet.")).toBeTruthy();
+    fireEvent.change(screen.getByRole("combobox", { name: "How many to rank next" }), { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Rank the next 10" }));
+    await waitFor(() => { expect(post).toHaveBeenCalled(); });
+    expect(post.mock.calls[0]?.[0]).toBe("/v1/talent-searches/{searchId}/rounds");
+    expect(post.mock.calls[0]?.[1]).toEqual({ params: { path: { searchId: done.id } }, body: { rank: 10 } });
+    expect(await screen.findByText(/The AI is ranking the next 10/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Aina" })).toBeTruthy(); // the shortlist so far stays
+  });
+
+  it("marks those the latest round ranked, and says why a round failed", async () => {
+    const second = { ...done.results[1], candidateId: "cand_01jbz6w0m0k8q9x2r3s4t5v6w9", name: "Chris", fit: 91, verdict: "strong", round: 2 };
+    serve({ ...done, rounds: 2, sent: 3, results: [second, ...done.results], left: 1, roundError: "busy." });
+    renderWithClient(<AiSearch canSeeSalary canReadJd={false} />);
+    fireEvent.change(await screen.findByRole("combobox", { name: "Earlier searches" }), { target: { value: done.id } });
+    const chris = await screen.findByRole("link", { name: "Chris" });
+    expect(chris.closest("li")?.textContent).toContain("New");
+    expect(screen.getByRole("link", { name: "Aina" }).closest("li")?.textContent).not.toContain("New");
+    expect(screen.getByText(/the AI ranked 3 in 2 rounds/)).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe("The next ones could not be ranked: busy. Try again.");
   });
 });

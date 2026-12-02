@@ -281,6 +281,15 @@ puts it in the search). "Strict must-haves" caps anyone missing one at 50.
 The shortlist is best first; opening a candidate marks the boolean's words in
 their CV. Searches are personal ("Earlier searches"), use the monthly AI
 allowance, and one with no answer after 30 minutes shows as failed.
+**Rank the next** (1.91.0): under a finished shortlist, "Rank the next 10, 15
+or 20" sends the next candidates the search finds (searched again, in the same
+order, leaving out everyone ranked or being ranked) to the AI as a new round.
+Each round is its own AI job and answer (an AI candidate search tied to the
+first, like a scope check's batches) and counts in the AI limits; its ranking
+joins the same shortlist, best fit first, the latest round's marked "New".
+One round at a time; a round that fails (or gets no answer in 30 minutes)
+says why and its candidates can be sent again; when everyone found is ranked,
+it says so.
 
 The web app edits every field above. Salary has its own form, shown only to
 roles with `candidates.compensation:update`; viewers get no edit buttons. Edits

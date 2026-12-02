@@ -56,3 +56,16 @@ func (h *HTTP) GetSearchWriting(ctx context.Context, req api.GetSearchWritingReq
 	}
 	return api.GetSearchWriting200JSONResponse(out), nil
 }
+
+// StartTalentRound handles POST /v1/talent-searches/{searchId}/rounds.
+func (h *HTTP) StartTalentRound(ctx context.Context, req api.StartTalentRoundRequestObject) (api.StartTalentRoundResponseObject, error) {
+	p := authz.MustFromContext(ctx)
+	if err := h.svc.StartTalentRound(ctx, p, req.SearchId, *req.Body); err != nil {
+		return nil, err
+	}
+	out, err := h.svc.TalentSearch(ctx, p, req.SearchId)
+	if err != nil {
+		return nil, err
+	}
+	return api.StartTalentRound202JSONResponse(out), nil
+}
