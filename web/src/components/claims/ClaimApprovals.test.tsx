@@ -27,6 +27,7 @@ it("approves what is waiting and pays what is approved", async () => {
   renderWithClient(<ClaimApprovals />);
   fireEvent.click(await screen.findByRole("checkbox", { name: "Select all" }));
   expect(screen.getByRole("group", { name: "Selected claims" }).textContent).toContain("2 selected · MYR 45.00");
+  expect(screen.getAllByRole("button", { name: "Receipt" }).every((r) => r.textContent === ""), "an eye icon per row, not the word").toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "Approve 1" }));
   await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
   expect(sentBody(post)).toEqual({ claims: [{ id: "clm_wait", version: 3 }], decision: "approve" });

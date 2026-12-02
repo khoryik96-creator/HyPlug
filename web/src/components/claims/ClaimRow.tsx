@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../../api/client";
 import { claimsKey } from "../../api/keys";
+import { IconButton, TrashIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
 import { localDay } from "../placementTimeline";
 import { useFieldSettings } from "../useFieldSettings";
@@ -78,7 +79,7 @@ export function ClaimRow({ claim, permissions, selected, onSelect, onView, onDel
         {claim.status === "rejected" && <span className="badge claim-rejected">Rejected</span>}
         <span className="claim-row-tools">
           {saving && <span className="muted small" role="status">Saving…</span>}
-          <button type="button" className="link danger" onClick={onDelete} aria-label={`Delete ${claim.fileName}`}>Delete</button>
+          <IconButton label={`Delete ${claim.fileName}`} tip="Delete" icon={<TrashIcon />} danger onClick={onDelete} />
         </span>
       </div>
       {claim.status === "rejected" && claim.reviewNote && (

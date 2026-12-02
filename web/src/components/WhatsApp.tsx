@@ -8,7 +8,7 @@ import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { loadApplications } from "../api/applications";
 import { api, unwrap } from "../api/client";
 import { candidateApplicationsKey, notesKey, whatsAppDraftsKey } from "../api/keys";
-import { IconButton } from "./ActionIcons";
+import { CloseIcon, IconButton, PlusIcon, TextIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 import { useCan } from "./useCan";
 import { useWhatsAppTemplates } from "./useWhatsAppTemplates";
@@ -62,7 +62,7 @@ function Dialog({ title, onClose, onEscape = onClose, children }: { title: strin
   }, []);
   return (
     <dialog ref={dialog} className="panel whatsapp-dialog" aria-labelledby="whatsapp-title" onCancel={(e) => { e.preventDefault(); onEscape(); }}>
-      <div className="row spread"><h3 id="whatsapp-title">{title}</h3><button type="button" className="link" onClick={onClose}>Close</button></div>
+      <div className="row spread"><h3 id="whatsapp-title">{title}</h3><IconButton label="Close" icon={<CloseIcon />} onClick={onClose} /></div>
       {children}
     </dialog>
   );
@@ -189,8 +189,8 @@ export function WhatsAppDialog({ subject, onClose }: { subject: Subject; onClose
         </label>
         <div className="row full whatsapp-tools">
           <WhatsAppInsertField fields={fields} disabled={draft.isPending} onInsert={insert} />
-          {canCreate && <button ref={saveButton} type="button" className="link" disabled={!text.trim()} onClick={() => { open("save"); }}>Save as template</button>}
-          {(canCreate || canManage) && <button ref={templatesButton} type="button" className="link" onClick={() => { open("templates"); }}>Templates</button>}
+          {canCreate && <button ref={saveButton} type="button" className="doc-btn" disabled={!text.trim()} onClick={() => { open("save"); }}><PlusIcon /> Save as template</button>}
+          {(canCreate || canManage) && <button ref={templatesButton} type="button" className="doc-btn" onClick={() => { open("templates"); }}><TextIcon /> Templates</button>}
         </div>
         {saved && <p className="full muted small" role="status">Saved as the &ldquo;{saved}&rdquo; template.</p>}
         {missing.length > 0 && (
