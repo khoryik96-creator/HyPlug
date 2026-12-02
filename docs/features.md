@@ -1486,6 +1486,10 @@ running.
   the AI worker with LibreOffice, also for files uploaded earlier, on first
   view), else the description pasted. On **Job ads**, the "As written" side
   shows that file too (Original file), with the ad's own text a click away.
+  A PDF opens showing a page's whole width but never above its actual size
+  (1.105.1: told to fit the width, the browser's viewer blew a page up to
+  168% in a wide pane); the same holds in the file viewer (kept JDs,
+  invoices, documents, claims, Outlook attachments) and a client's shortlist.
 - **Candidate filters** keep the boolean tips; booleans are typed in the
   search box above the list.
 - **Who changes a status, role or category**: changing a candidate's status,

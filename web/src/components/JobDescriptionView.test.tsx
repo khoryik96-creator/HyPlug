@@ -23,7 +23,9 @@ describe("a job's description", () => {
     globalThis.URL.createObjectURL = vi.fn(() => "blob:jd");
     globalThis.URL.revokeObjectURL = vi.fn();
     renderWithClient(<JobDescriptionView jobId="job_1" pasted="Pasted text" />);
-    expect((await screen.findByTitle("Finance Manager JD.pdf")).getAttribute("src")).toContain("blob:jd");
+    const src = (await screen.findByTitle("Finance Manager JD.pdf")).getAttribute("src") ?? "";
+    expect(src).toContain("blob:jd");
+    expect(src, "never stretched past its actual size on a wide page").toMatch(/#navpanes=0&zoom=\d+$/);
     expect(screen.queryByText("Pasted text")).toBeNull();
   });
 
