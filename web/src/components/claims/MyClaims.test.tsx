@@ -53,6 +53,8 @@ it("submits only complete claims, all chosen at once", async () => {
   await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/claims/submit", expect.anything()); });
   expect(sentBody(post)).toEqual({ claims: [{ id: "clm_ready", version: 3 }] });
   expect(screen.getByRole("table").textContent).toContain("Waiting for approval");
+  expect(screen.getByRole("button", { name: "Withdraw: Grab, 3 Nov 2026" }), "its icons are named after the claim").toBeTruthy();
+  expect(screen.getAllByRole("button", { name: "Receipt: Grab, 3 Nov 2026" }).length).toBeGreaterThan(0);
 });
 
 it("uploads each dropped receipt", async () => {

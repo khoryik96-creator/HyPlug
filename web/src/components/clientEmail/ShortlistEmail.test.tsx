@@ -58,6 +58,7 @@ describe("emailing the client about several candidates", () => {
     await waitFor(() => { expect(nurul.selectedOptions[0]?.textContent).toContain("📎 Hyppies CV - Nurul Huda (PDF)"); });
     fireEvent.change(within(panel).getByLabelText("Profile to attach for Farid Hassan"), { target: { value: "" } }); // no attachment
 
+    expect(within(panel).getByRole("button", { name: "Move Farid Hassan up" }).getAttribute("data-tip"), "first already: no tip on a button that does nothing").toBeNull();
     fireEvent.click(within(panel).getByRole("button", { name: "Move Nurul Huda up" }));
     await waitFor(() => { expect(within(panel).getByRole<HTMLButtonElement>("button", { name: "Insert candidates into the message" }).disabled).toBe(false); });
     fireEvent.click(within(panel).getByRole("button", { name: "Insert candidates into the message" }));
