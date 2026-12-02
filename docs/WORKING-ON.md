@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Review fixes of 1.105 (1.105.2)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/relaxed-hopper-ex7y3v
+- Touches: web only: the call box on every call screen (dictation/CallTranscript, callParts), the call forms' text boxes (KeepCaretTextarea), PdfFrame and its callers (FileViewer, JobDescriptionView, AttachmentPreview, ClientShortlistPage)
+- Started: 2 Dec 2026    Last update: 2 Dec 2026
+- State: built and checked in the app, `task verify` running, PR next
+- Next: open the PR, merge when green, then remove this entry
+
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
