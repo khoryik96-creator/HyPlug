@@ -2,7 +2,8 @@
 /** A call's lines "RFL: wants regional scope" as label and answer; its "Call on … by …" line is in the header. */
 export function callLines(body: string): { label: string | null; text: string }[] {
   return body.split("\n").filter((l) => l.trim() && !/^Call on .+ by .+$/.test(l.trim())).map((l) => {
-    const m = /^([^:\n]{1,40}):\s+(.+)$/.exec(l.trim());
+    // Up to 60 characters: a section such as "Hiring needs (roles, headcount, seniority)" is a label too.
+    const m = /^([^:\n]{1,60}):\s+(.+)$/.exec(l.trim());
     return m ? { label: m[1] ?? null, text: m[2] ?? "" } : { label: null, text: l.trim() };
   });
 }
