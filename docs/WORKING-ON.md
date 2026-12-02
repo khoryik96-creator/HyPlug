@@ -20,13 +20,15 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Bell: profiles and jobs made from files (1.95.0)
+### Modern buttons instead of text links (1.96.0)
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/relaxed-hopper-ex7y3v (PR #39)
-- Touches: backend/internal/modules/notifications, intake/read_by.go, jobs/notifications.go, web/src/components/Notifications.tsx
+- Branch: claude/relaxed-hopper-ex7y3v
+- Touches: web only: ActionIcons.tsx, styles.css and the buttons of MarketMap, AdVersions, JobAdCard, InterviewPrepPanel,
+  PlacementInvoicing, CompanyBanner, ContactBanner, EmailComposer, FormatCv, JobStagesControl, Notifications, Interviews,
+  CandidateBanner, ApplicationPlacement, Offers, CvPane, FindHR, CompanyAutofill, PrivacyPanel, FirstRunGuide
 - Started: 2 Dec 2026    Last update: 2 Dec 2026
-- State: 1.95.0 (bell: profile created from any upload, job made from a JD) waiting for CI and task verify; 1.94.0 benefits per grade merged
-- Next: merge #39, then remove this entry
+- State: in progress (owner approved groups A, B and C; then D (email, Outlook, WhatsApp) and E (claims), then F (Settings pages)); 1.95.0 merged
+- Next: screenshots, task verify, PR, merge; then D+E
 
 ### The LinkedIn companion on the Chrome Web Store
 - Who: Claude (account A), session "relaxed-hopper"
