@@ -134,6 +134,25 @@ describe("reviewing a CV", () => {
     expect(sentBody(put)).toMatchObject({ version: 3 }); // only the history was saved, at the opened version
   });
 
+  it("ticks a detail by a click anywhere on its card, and all or none at once", async () => {
+    serve("SAP FICO", "Excel");
+    const history = [{ title: "Clerk", company: "Kept Co", startDate: null, endDate: null, current: true, description: null }];
+    renderWithClient(<CvReview documentId="doc_1" candidate={testCandidate({ phone: null, skills: [], experience: history })} onDone={vi.fn()} />);
+    const name = await screen.findByLabelText<HTMLInputElement>("Use Name");
+    const count = () => screen.getByRole("status").textContent;
+    const boxes = () => screen.getAllByRole<HTMLInputElement>("checkbox");
+    expect(name.checked).toBe(false);
+    fireEvent.click(screen.getByText("Siti Aisyah Binti Ahmad")); // the value, not the tick box
+    expect(name.checked).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Select all" }));
+    expect(boxes().every((b) => b.checked), "every detail, skill and the history").toBe(true);
+    expect(count()).toBe(`${String(boxes().length)} of ${String(boxes().length)} ticked`);
+    fireEvent.click(screen.getByRole("button", { name: "Unselect all" }));
+    expect(boxes().some((b) => b.checked)).toBe(false);
+    expect(count()).toBe(`0 of ${String(boxes().length)} ticked`);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Use ticked details" }).disabled).toBe(true);
+  });
+
   it("offers only the CV's skills in the company's IT skills list, in its words", async () => {
     serve("sap fico", "Python");
     const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok(testCandidate({ version: 4 })));

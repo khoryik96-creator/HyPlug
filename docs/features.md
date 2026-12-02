@@ -372,6 +372,10 @@ New skills are added to the existing ones. **Read details from this CV**
 parses CVs uploaded earlier. Formatted CVs are parsed too, for comparing, but not offered for review. The CV's work
 history and education are saved on the profile when ticked (ticked by default
 only if the profile has none; existing history is replaced only when asked).
+Each detail is a card (1.104.0): a click anywhere on it ticks or unticks it,
+**Select all** and **Unselect all** tick everything or nothing, the count of
+ticked details shows at the top, skills not in the company's IT skills list
+fold away, and the buttons sit at the bottom.
 Design:
 [ai-worker.md](ai-worker.md#cv-parsing-grounded-in-the-source).
 
@@ -1333,9 +1337,14 @@ running.
   with "- " become bullet points (plain text only: nothing typed into an ad can
   run in a reader's browser). A new ad starts from the job's details, and from
   the job's own JD when one is kept with it (dropped on the job, on an ad, on the
-  Add job form, or the job made from an email): **Write an ad from the job's JD**
+  Add job form, or the job made from an email): **New ad › From the job's JD**
   fills it in from the newest one read, with no upload again; another kept JD can
-  be picked, or another file dropped (1.101.0). Status:
+  be picked (1.101.0). The one **New ad** menu (1.104.0) also starts a **Blank
+  ad** from the job's details, or reads **another file**; a JD dropped anywhere
+  on the Job ads panel does the same. Each ad is a card with icon buttons (edit,
+  publish or take down, close), opens on its blind version with **Blind**,
+  **As written** and **Side by side** tabs and Word and PDF downloads beside
+  them, and the AI's notes on its blind rewrite fold under one line. Status:
   draft, published or closed. Publishing needs an open job, the ad's text and
   a closing date that has not passed, and says which is missing. A published
   ad stays up while its job is on hold; a job that is filled or closed takes

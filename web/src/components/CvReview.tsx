@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { api, type Candidate, type Schemas, unwrap } from "../api/client";
 import { candidateKey } from "../api/keys";
+import { RefreshIcon } from "./ActionIcons";
 import { applyBody, historyFromProfile, newSkills, suggestions, unlistedSkills } from "./cvSuggestions";
 import { ErrorMessage } from "./ErrorMessage";
 import { DuplicateEmail } from "./DuplicateEmail";
@@ -10,9 +11,10 @@ import { SaveError } from "./SaveError";
 import { useFieldSettings } from "./useFieldSettings";
 
 /**
- * Details read from a CV, next to what the profile has now. The recruiter
- * ticks what to use; empty profile fields are ticked by default, filled ones
- * never are. Each value shows the CV text it came from.
+ * Details read from a CV, next to what the profile has now, a card each (a
+ * click anywhere on it ticks it), with Select all and Unselect all. The
+ * recruiter ticks what to use; empty profile fields are ticked by default,
+ * filled ones never are. Each value shows the CV text it came from.
  */
 /** canMerge: an email another candidate has offers to merge this one into them. */
 export function CvReview({ documentId, candidate, onDone, onReread, canMerge = false }: { documentId: string; candidate: Candidate; onDone: () => void; onReread?: () => void; canMerge?: boolean }) {
@@ -83,45 +85,50 @@ function Review({ profile, candidate, skillList, onDone, onReread, canMerge }: {
     // A partial save (details saved, history refused) still changed the profile.
     onError: () => queryClient.invalidateQueries({ queryKey: candidateKey(candidate.id) }),
   });
-  const nothing = ticked.size === 0 && skills.size === 0 && !useHistory;
+  const count = ticked.size + skills.size + (useHistory ? 1 : 0);
+  const total = opened.rows.length + opened.skills.length + (hasHistory ? 1 : 0);
+  const nothing = count === 0;
+  const all = (on: boolean) => {
+    setTicked(new Set(on ? opened.rows.map((r) => r.key) : []));
+    setSkills(new Set(on ? opened.skills.map((s) => s.value) : []));
+    setUseHistory(on && hasHistory);
+  };
+  const jobs = profile.experience.length;
+  const schools = profile.education.length;
+  const historySize = [jobs > 0 ? `${String(jobs)} job${jobs === 1 ? "" : "s"}` : "", schools > 0 ? `${String(schools)} qualification${schools === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ");
 
   return (
-    <section className="panel" aria-label="Details from this CV">
-      <h4>Details from this CV</h4>
-      {opened.rows.length === 0 && opened.skills.length === 0 && <p className="muted">The profile already has everything this CV says.</p>}
-      {opened.rows.length > 0 && (
-        <table>
-          <thead>
-            <tr>
-              <th>Use</th>
-              <th>Field</th>
-              <th>From the CV</th>
-              <th>Profile now</th>
-            </tr>
-          </thead>
-          <tbody>
-            {opened.rows.map((r) => (
-              <tr key={r.key}>
-                <td>
-                  <input type="checkbox" aria-label={`Use ${r.label}`} checked={ticked.has(r.key)} onChange={() => { setTicked(toggle(ticked, r.key)); }} />
-                </td>
-                <td>{r.label}</td>
-                <td>
-                  {r.value}
-                  {r.quote !== r.value && <div className="muted">CV says: “{r.quote}”</div>}
-                </td>
-                <td className="muted">{r.current ?? "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <section className="panel cv-review" aria-label="Details from this CV">
+      <div className="row spread">
+        <h4>Details from this CV</h4>
+        {total > 0 && <span className="muted small" role="status">{count} of {total} ticked</span>}
+      </div>
+      {total > 1 && (
+        <div className="row cv-review-all">
+          <button type="button" className="doc-btn" onClick={() => { all(true); }}>Select all</button>
+          <button type="button" className="doc-btn" onClick={() => { all(false); }}>Unselect all</button>
+        </div>
       )}
+      {opened.rows.length === 0 && opened.skills.length === 0 && <p className="muted">The profile already has everything this CV says.</p>}
+      {/* A card per detail: a click anywhere on it ticks it. */}
+      {opened.rows.map((r) => (
+        <label key={r.key} className={`cv-detail${ticked.has(r.key) ? " on" : ""}`}>
+          <span className="cv-detail-head">
+            <input type="checkbox" aria-label={`Use ${r.label}`} checked={ticked.has(r.key)} onChange={() => { setTicked(toggle(ticked, r.key)); }} />
+            <span className="cv-detail-name">{r.label}</span>
+          </span>
+          <span className="cv-detail-value">
+            <span>{r.value}{r.quote !== r.value && <span className="muted small cv-detail-quote">CV says: “{r.quote}”</span>}</span>
+            <span className="muted small">Now: {r.current ?? "—"}</span>
+          </span>
+        </label>
+      ))}
       {opened.skills.length > 0 && (
-        <fieldset>
-          <legend>New skills</legend>
+        <fieldset className="cv-review-skills">
+          <legend>New skills ({opened.skills.length})</legend>
           <div className="chips">
             {opened.skills.map((s) => (
-              <label key={s.value} className="chip" title={`CV says: “${s.quote}”`}>
+              <label key={s.value} className={`chip${skills.has(s.value) ? " on" : ""}`} title={`CV says: “${s.quote}”`}>
                 <input type="checkbox" checked={skills.has(s.value)} onChange={() => { setSkills(toggle(skills, s.value)); }} /> {s.value}
               </label>
             ))}
@@ -129,28 +136,34 @@ function Review({ profile, candidate, skillList, onDone, onReread, canMerge }: {
         </fieldset>
       )}
       {opened.unlisted.length > 0 && (
-        <p className="muted small">Not in your company&apos;s IT skills list, so not offered: {opened.unlisted.join(", ")} (Settings › Dropdowns).</p>
+        <details className="cv-review-fold">
+          <summary>{opened.unlisted.length} skill{opened.unlisted.length === 1 ? "" : "s"} not in your IT skills list</summary>
+          <p className="muted small">Not in your company&apos;s IT skills list, so not offered: {opened.unlisted.join(", ")} (Settings › Dropdowns).</p>
+        </details>
       )}
-      <History profile={profile} />
       {hasHistory && (
-        <label className="row">
-          <input type="checkbox" checked={useHistory} onChange={(e) => { setUseHistory(e.target.checked); }} />{" "}
-          {profileHasHistory
-            ? "Replace the profile's work history and education with these"
-            : "Save this work history and education on the profile"}
-        </label>
+        <div className="cv-review-fold">
+          <label className={`cv-detail${useHistory ? " on" : ""}`}>
+            <span className="cv-detail-head">
+              <input type="checkbox" checked={useHistory} onChange={(e) => { setUseHistory(e.target.checked); }} />
+              <span>{profileHasHistory ? "Replace the profile's work history and education" : "Save the work history and education"}
+                {" "}<span className="muted small">· {historySize}</span></span>
+            </span>
+          </label>
+          <details><summary>See them</summary><History profile={profile} /></details>
+        </div>
       )}
-      <div className="row">
-        <button type="button" disabled={nothing || apply.isPending} onClick={() => { apply.mutate(); }}>
+      <div className="row cv-review-foot">
+        <button type="button" className="primary" disabled={nothing || apply.isPending} onClick={() => { apply.mutate(); }}>
           Use ticked details
         </button>
-        <button type="button" className="link" onClick={onDone}>Close</button>
-        {onReread && <button type="button" className="link" onClick={onReread}>Read this CV again</button>}
+        <button type="button" className="doc-btn" onClick={onDone}>Close</button>
+        {onReread && <button type="button" className="doc-btn" onClick={onReread}><RefreshIcon /> Read this CV again</button>}
       </div>
       <SaveError error={apply.error} shown={[]} onReload={() => { void queryClient.invalidateQueries({ queryKey: candidateKey(candidate.id) }); onDone(); }} />
       <DuplicateEmail error={apply.error} merge={canMerge ? { id: candidate.id, name: candidate.fullName } : undefined} />
       {profile.dropped > 0 && (
-        <p className="muted">{profile.dropped} value(s) were left out because the CV text did not support them.</p>
+        <p className="muted small">{profile.dropped} value(s) were left out because the CV text did not support them.</p>
       )}
     </section>
   );

@@ -45,7 +45,8 @@ describe("job ads", () => {
     reads([]);
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(draft));
     renderWithClient(<JobAds job={job} canEdit />);
-    fireEvent.click(await screen.findByRole("button", { name: "Write an ad" }));
+    fireEvent.click(await screen.findByRole("button", { name: "New ad" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Blank ad/ }));
     fireEvent.change(screen.getByLabelText("Salary shown on the ad"), { target: { value: "RM 9,000 - 12,000" } });
     fireEvent.click(screen.getByRole("button", { name: "Save as draft" }));
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
@@ -71,9 +72,9 @@ describe("job ads", () => {
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(draft));
     renderWithClient(<JobAds job={job} canEdit />);
 
-    const zone = (await screen.findByText(/Drop the client's JD to write an ad/)).closest(".drop-zone");
-    if (!zone) throw new Error("no drop zone");
-    fireEvent.drop(zone, { dataTransfer: { files: [new File(["%PDF"], "JD.pdf")] } });
+    // Dropped anywhere on the panel: no box to aim at.
+    const panel = await screen.findByRole("region", { name: "Job ads" });
+    fireEvent.drop(panel, { dataTransfer: { files: [new File(["%PDF"], "JD.pdf")], types: ["Files"] } });
     const form = await screen.findByRole("form", { name: "New ad" });
     expect(send.mock.calls[0]?.[0]).toBe(`/v1/jobs/${job.id}/jd-files`);
     await waitFor(() => { expect(within(form).getByLabelText<HTMLInputElement>("Ad title").value).toBe("Finance Manager"); }, { timeout: 4000 });
@@ -108,7 +109,10 @@ describe("job ads", () => {
     vi.stubGlobal("fetch", send);
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(draft));
     renderWithClient(<JobAds job={job} canEdit />);
-    fireEvent.click(await screen.findByRole("button", { name: "Write an ad from the job's JD" }));
+    fireEvent.click(await screen.findByRole("button", { name: "New ad" }));
+    const fromJd = await screen.findByRole("menuitem", { name: /From the job's JD/ });
+    expect(fromJd.textContent, "the newest JD kept, named").toContain("Finance Manager JD.pdf");
+    fireEvent.click(fromJd);
     const form = await screen.findByRole("form", { name: "New ad" });
     await waitFor(() => { expect(within(form).getByLabelText<HTMLInputElement>("Ad title").value).toBe("Finance Manager"); });
     expect(within(form).getByText(/Filled in from Finance Manager JD.pdf, kept with the job/)).toBeTruthy();
@@ -119,6 +123,56 @@ describe("job ads", () => {
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
     expect(sentBody(post)).toMatchObject({ title: "Accountant", description: "An older brief.", salaryText: "RM 12,000 - 15,000 per month" });
     vi.unstubAllGlobals();
+  });
+
+  it("starts a blank ad from the job's details even when the job has a JD", async () => {
+    const kept = { id: "jdf_new", jobId: job.id, fileName: "Finance Manager JD.pdf", contentType: "application/pdf", sizeBytes: 900, status: "read", error: null,
+      details: { title: "Finance Manager", location: null, country: null, workType: null, workArrangement: null, salaryText: null, closesOn: null, description: "From the JD." },
+      pdfStatus: null, createdAt: "2026-11-02T00:00:00Z" };
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(
+      path === "/v1/me" ? ok(testMe(RECRUITER)) : path === "/v1/settings/fields" ? ok(testFieldSettings())
+        : path === "/v1/jobs/{jobId}/jd-files" ? ok({ items: [kept] }) : ok({ items: [] }),
+    )) as never);
+    renderWithClient(<JobAds job={job} canEdit />);
+    fireEvent.click(await screen.findByRole("button", { name: "New ad" }));
+    await screen.findByRole("menuitem", { name: /From the job's JD/ }); // the JD is in, so it would have been used
+    fireEvent.click(screen.getByRole("menuitem", { name: /Blank ad/ }));
+    const form = await screen.findByRole("form", { name: "New ad" });
+    expect(within(form).getByLabelText<HTMLInputElement>("Ad title").value).toBe("Senior Auditor");
+    expect(within(form).queryByText(/Filled in from/)).toBeNull();
+  });
+
+  it("starts no ad from a file that is not a JD, and names it", async () => {
+    reads([draft]);
+    const send = vi.fn();
+    vi.stubGlobal("fetch", send);
+    renderWithClient(<JobAds job={job} canEdit />);
+    const panel = await screen.findByRole("article", { name: "Senior Auditor" }).then(() => screen.getByRole("region", { name: "Job ads" }));
+    fireEvent.drop(panel, { dataTransfer: { files: [new File(["x"], "Budget.xlsx")], types: ["Files"] } });
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Not a JD .*: Budget\.xlsx/);
+    expect(screen.queryByRole("form", { name: "New ad" })).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("says there is no ad only once the ads are in", async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    vi.spyOn(api, "GET").mockImplementation(((path: string) =>
+      path === "/v1/jobs/{jobId}/ads" ? new Promise((r) => { answer = r; })
+        : Promise.resolve(path === "/v1/me" ? ok(testMe(RECRUITER)) : path === "/v1/settings/fields" ? ok(testFieldSettings()) : ok({ items: [] }))) as never);
+    renderWithClient(<JobAds job={job} canEdit />);
+    await screen.findByRole("button", { name: "New ad" });
+    expect(screen.queryByText(/No ad yet/), "still loading").toBeNull();
+    answer(ok({ items: [] }));
+    expect(await screen.findByText(/No ad yet/)).toBeTruthy();
+  });
+
+  it("opens an ad on the version the careers page shows", async () => {
+    reads([{ ...draft, status: "published", publishBlind: false }]);
+    renderWithClient(<JobAds job={job} canEdit={false} />);
+    const ad = await screen.findByRole("article", { name: "Senior Auditor" });
+    expect(within(ad).getByRole("region", { name: "As written" })).toBeTruthy();
+    expect(within(ad).queryByRole("region", { name: "Blind" })).toBeNull();
   });
 
   it("publishes with the ad's version and says why when it cannot", async () => {
@@ -140,8 +194,7 @@ describe("job ads", () => {
     expect((await screen.findByRole("link", { name: "Careers page" })).getAttribute("href")).toBe(`${window.location.origin}/careers/demo-company`);
     // They may fold the panel and the ad, pick a version to read, and download the ad (Word, PDF); not change it.
     expect(screen.queryAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(
-      ["Job ads", "Senior Auditor", "Side by side", "As written", "Blind", "Download the ad as written as Word", "Download the ad as written as PDF",
-        "Download the blind ad as Word", "Download the blind ad as PDF"],
+      ["Job ads", "Senior Auditor", "Blind", "As written", "Side by side", "Download the blind ad as Word", "Download the blind ad as PDF"],
     );
   });
 
@@ -151,15 +204,17 @@ describe("job ads", () => {
     renderWithClient(<JobAds job={job} canEdit={false} />);
     const newest = await screen.findByRole("article", { name: "Senior Auditor" });
     const old = screen.getByRole("article", { name: "Auditor (old)" });
-    expect(within(newest).getByRole("region", { name: "Blind" })).toBeTruthy();
+    expect(within(newest).getByRole("region", { name: "Blind" }), "what candidates see, first").toBeTruthy();
+    expect(within(newest).queryByRole("region", { name: "As written" })).toBeNull();
     expect(within(old).queryByRole("region", { name: "Blind" })).toBeNull();
     expect(screen.getByText("2 ads · 0 on the careers page")).toBeTruthy();
 
-    fireEvent.click(within(newest).getByRole("button", { name: "Blind" }));
-    expect(within(newest).queryByRole("region", { name: "As written" })).toBeNull();
+    fireEvent.click(within(newest).getByRole("button", { name: "Side by side" }));
+    expect(within(newest).getByRole("region", { name: "As written" })).toBeTruthy();
     expect(within(newest).getByRole("region", { name: "Blind" })).toBeTruthy();
 
     fireEvent.click(within(old).getByRole("button", { name: "Auditor (old)" }));
+    fireEvent.click(within(old).getByRole("button", { name: "As written" }));
     expect(within(old).getByRole("region", { name: "As written" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Job ads" }));
     expect(screen.queryByRole("article")).toBeNull();

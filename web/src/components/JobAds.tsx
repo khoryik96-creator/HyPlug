@@ -10,10 +10,12 @@ import { AdText } from "./AdText";
 import { AdCard } from "./JobAdCard";
 import { ErrorMessage } from "./ErrorMessage";
 import { COUNTRIES } from "./forms";
+import { acceptable } from "./DropZone";
 import { JdDrop, type JdDetails, JD_TYPES } from "./JdDrop";
-import { DropZone } from "./DropZone";
-import { FileIcon } from "./ActionIcons";
+import { IconLink, LinkIcon, ShareIcon } from "./ActionIcons";
 import { useJdFiles } from "./JobDescriptionView";
+import { NewAdMenu } from "./NewAdMenu";
+import { useFileDrop } from "./outlook/useFileDrop";
 import { SaveError } from "./SaveError";
 
 type Ad = Schemas["JobAd"];
@@ -23,11 +25,14 @@ const orNull = (v: string) => (v.trim() === "" ? null : v);
 /**
  * A job's ads: the advertised text, separate from the internal job order.
  * The panel folds away; each ad is a card that opens to its two versions.
+ * One "New ad" menu starts an ad (from the job's JD, blank, or another file),
+ * and a JD dropped anywhere on the panel starts one from it.
  */
 export function JobAds({ job, canEdit }: { job: JobOrder; canEdit: boolean }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<Ad | "new" | null>(null);
   const [dropped, setDropped] = useState<File | null>(null); // a job description dropped before writing the ad
+  const [fromJd, setFromJd] = useState(true); // a new ad starts from the job's newest JD (not a blank one)
   const [shown, setShown] = useState(true);
   const ads = useQuery({
     queryKey: jobAdsKey(job.id),
@@ -45,9 +50,18 @@ export function JobAds({ job, canEdit }: { job: JobOrder; canEdit: boolean }) {
   const jds = useJdFiles(job.id);
   const kept = (jds.data ?? []).filter((f) => f.status === "read" && f.details);
   const stillReading = (jds.data ?? []).find((f) => f.status === "reading");
+  const [skipped, setSkipped] = useState<string[]>([]); // files dropped or picked that are not a JD
+  const start = (from: boolean, file: File | null = null) => { setShown(true); setSkipped([]); setFromJd(from); setDropped(file); setEditing("new"); };
+  // Only a JD's kind of file starts an ad from it; the others are named, not sent.
+  const fromFiles = (files: File[]) => {
+    const { ok: [first], skipped: names } = acceptable(files, JD_TYPES);
+    if (first) start(false, first);
+    else { setShown(true); setSkipped(names); }
+  };
+  const drop = useFileDrop(canEdit && !editing, fromFiles);
 
   return (
-    <section className="panel job-ads" aria-label="Job ads">
+    <section className={`panel job-ads${drop.dropping ? " dropping" : ""}`} aria-label="Job ads" {...drop.handlers}>
       <div className="row spread">
         <h3 className="fold-head">
           <button type="button" className="fold-toggle" aria-expanded={shown} onClick={() => { setShown(!shown); }}>Job ads</button>
@@ -58,32 +72,21 @@ export function JobAds({ job, canEdit }: { job: JobOrder; canEdit: boolean }) {
           )}
         </h3>
         <div className="row">
-          {me.data && (
-            <span className="muted small">
-              <a href={careersUrl(window.location.origin, me.data.tenant.careersSlug)} target="_blank" rel="noreferrer">Careers page</a>
-              {" · "}
-              <a href={`${window.location.origin}/v1/public/careers/${me.data.tenant.careersSlug}/jobs.xml`} target="_blank" rel="noreferrer">Job feed</a>
-            </span>
-          )}
-          {canEdit && !editing && <button type="button" onClick={() => { setShown(true); setEditing("new"); }}>Write an ad</button>}
+          {me.data && <>
+            <IconLink label="Careers page" icon={<ShareIcon />} external href={careersUrl(window.location.origin, me.data.tenant.careersSlug)} />
+            <IconLink label="Job feed" icon={<LinkIcon />} external href={`${window.location.origin}/v1/public/careers/${me.data.tenant.careersSlug}/jobs.xml`} />
+          </>}
+          {canEdit && !editing && <NewAdMenu kept={kept} reading={stillReading}
+            onFromJd={() => { start(true); }} onBlank={() => { start(false); }} onFile={(f) => { fromFiles([f]); }} />}
         </div>
       </div>
       {shown && (
         <>
           <ErrorMessage error={ads.error ?? setStatus.error} />
-          {canEdit && !editing && kept[0] && (
-            <div className="row posting-from-jd">
-              <button type="button" className="primary btn-icon" onClick={() => { setEditing("new"); }}><FileIcon /> Write an ad from the job&apos;s JD</button>
-              <span className="muted small">{kept[0].fileName}</span>
-            </div>
-          )}
-          {canEdit && !editing && !kept[0] && stillReading && <p className="muted small" role="status">Reading the job&apos;s JD ({stillReading.fileName})…</p>}
-          {canEdit && !editing && (
-            <DropZone compact accept={JD_TYPES} label={kept[0] ? "Or drop another JD to write an ad" : "Drop the client's JD to write an ad"}
-              hint="PDF, Word or text" onFiles={([f]) => { if (f) { setDropped(f); setEditing("new"); } }} />
-          )}
-          {editing && <AdForm job={job} ad={editing === "new" ? null : editing} jd={dropped} kept={kept}
+          {skipped.length > 0 && !editing && <p className="warning small" role="alert">Not a JD (PDF, Word, text or a picture), so no ad was started: {skipped.join(", ")}</p>}
+          {editing && <AdForm job={job} ad={editing === "new" ? null : editing} jd={dropped} kept={kept} fromJd={fromJd}
             onDone={() => { setEditing(null); setDropped(null); }} />}
+          {canEdit && !editing && ads.data?.length === 0 && <p className="muted small">No ad yet: <strong>New ad</strong> writes one, or drop the client&apos;s JD here.</p>}
           <div className="posting-cards">
             {list.map((ad, i) => (
               <AdCard key={ad.id} ad={ad} startOpen={i === 0 /* the newest; older ones folded */} canEdit={canEdit && editing === null} busy={setStatus.isPending}
@@ -97,7 +100,7 @@ export function JobAds({ job, canEdit }: { job: JobOrder; canEdit: boolean }) {
   );
 }
 
-function AdForm({ job, ad, jd, kept, onDone }: { job: JobOrder; ad: Ad | null; jd: File | null; kept: JdFile[]; onDone: () => void }) {
+function AdForm({ job, ad, jd, kept, fromJd = true, onDone }: { job: JobOrder; ad: Ad | null; jd: File | null; kept: JdFile[]; fromJd?: boolean; onDone: () => void }) {
   const queryClient = useQueryClient();
   // A new ad starts from the job; an edit saves with the version it was opened with.
   const [opened] = useState(() => ({
@@ -134,11 +137,11 @@ function AdForm({ job, ad, jd, kept, onDone }: { job: JobOrder; ad: Ad | null; j
   const started = useRef(false);
   const newest = kept[0];
   useEffect(() => {
-    if (ad || jd || started.current || !newest?.details || form !== opened.form) return;
+    if (ad || jd || !fromJd || started.current || !newest?.details || form !== opened.form) return;
     started.current = true;
     setFrom(newest.id);
     fillFrom(newest.details);
-  }, [ad, jd, newest, form, opened.form, fillFrom]);
+  }, [ad, jd, fromJd, newest, form, opened.form, fillFrom]);
   const body = {
     title: form.title,
     location: orNull(form.location),
