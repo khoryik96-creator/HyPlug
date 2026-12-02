@@ -27,6 +27,7 @@ type Service struct {
 	files     *blob.Store    // uploaded job descriptions
 	ai        AI             // the company's AI, for blind ad rewrites (nil: off)
 	zone      *time.Location // the agency's time zone: what day it is (UseTimeZone)
+	publicURL string         // this HyPlug's address, for private links to a JD (UsePublicURL)
 }
 
 // Create adds a job; jdFileID (or "") is the job description its form was

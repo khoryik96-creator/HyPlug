@@ -1,12 +1,14 @@
 // What goes with the email: the candidate's CVs from the ATS (a formatted CV
-// as PDF too, once made) and files from the computer.
+// as PDF too, once made), a job's original JD or blind JD, and files from the
+// computer.
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 import { api, type Schemas, throwFor, unwrap } from "../../api/client";
 import { getToken } from "../../auth";
-import { PaperclipIcon } from "../ActionIcons";
+import { FileIcon, PaperclipIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
+import { jobFile, JobFilePicker } from "../JobFilePicker";
 
 export type CvChoice = Schemas["EmailCvAttachment"];
 type Upload = Schemas["EmailAttachment"];
@@ -14,8 +16,10 @@ type Upload = Schemas["EmailAttachment"];
 const SOURCE: Record<string, string> = { original: "Original", jobstreet: "JobStreet", linkedin: "LinkedIn", formatted: "Formatted", other: "Other" };
 const mb = (bytes: number) => bytes < 1048576 ? `${String(Math.max(1, Math.round(bytes / 1024)))} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
 
-export function Attachments({ candidateId, canSeeCvs, cvs, onCvs, uploads, onUploads, others = 0, onBusy }: {
+export function Attachments({ candidateId, canSeeCvs, cvs, onCvs, uploads, onUploads, others = 0, onBusy, jobId }: {
   candidateId: string;
+  /** The job the email is about, offered first for its JD. */
+  jobId?: string;
   onBusy?: (busy:boolean)=>void;
   /** Files chosen elsewhere (each candidate's profile, on an email about several). */
   others?: number;
@@ -46,6 +50,11 @@ export function Attachments({ candidateId, canSeeCvs, cvs, onCvs, uploads, onUpl
     },
     onSuccess: (added) => { onUploads([...uploads, ...added]); },
   });
+  const [picking, setPicking] = useState(false);
+  const attachJd = useMutation({
+    mutationFn: jobFile,
+    onSuccess: (file) => { setPicking(false); upload.mutate([file]); },
+  });
   const has = (id: string, asPdf: boolean) => cvs.some((c) => c.documentId === id && Boolean(c.asPdf) === asPdf);
   const toggle = (id: string, asPdf: boolean) => {
     onCvs(has(id, asPdf) ? cvs.filter((c) => !(c.documentId === id && Boolean(c.asPdf) === asPdf)) : [...cvs, { documentId: id, asPdf }]);
@@ -63,12 +72,17 @@ export function Attachments({ candidateId, canSeeCvs, cvs, onCvs, uploads, onUpl
         <button type="button" className="secondary small" disabled={upload.isPending} onClick={() => { input.current?.click(); }}>
           <PaperclipIcon /> {upload.isPending ? "Uploading…" : "Attach files"}
         </button>
+        <button type="button" className="secondary small" aria-expanded={picking} disabled={upload.isPending} onClick={() => { setPicking(!picking); }}>
+          <FileIcon /> Attach JD
+        </button>
         <input ref={input} type="file" multiple hidden aria-label="Attach files" onChange={(e) => {
           const files = [...(e.target.files ?? [])];
           if (files.length > 0) upload.mutate(files);
           e.target.value = "";
         }} />
       </div>
+      {picking && <JobFilePicker jobId={jobId} action="Attach" busy={attachJd.isPending} error={attachJd.error}
+        onPick={(choice) => { attachJd.mutate(choice); }} onClose={() => { setPicking(false); }} />}
       {canSeeCvs && (
         <div className="email-attachments-cvs">
           <span className="muted small">From the ATS</span>

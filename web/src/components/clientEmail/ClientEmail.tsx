@@ -204,7 +204,7 @@ export function ClientEmail({ candidateId = "", applicationId, shortlist, jobId,
       <ErrorMessage error={uploadBanner.error} />
       {!permissions.includes("candidates.compensation:read") && <p className="muted small">Salary fields need a role that may see salaries.</p>}
 
-      <Attachments candidateId={candidateId} canSeeCvs={!multi && canSeeCvs} others={multi ? list.cvs.length : 0} cvs={multi?[]:cvs} onCvs={setCvs} uploads={uploads} onUploads={setUploads} onBusy={setUploading} />
+      <Attachments candidateId={candidateId} canSeeCvs={!multi && canSeeCvs} others={multi ? list.cvs.length : 0} cvs={multi?[]:cvs} onCvs={setCvs} uploads={uploads} onUploads={setUploads} onBusy={setUploading} jobId={jobId} />
 
       <div className="row">
         <button type="button" disabled={show.isPending} onClick={() => { show.mutate(); }}>Preview</button>

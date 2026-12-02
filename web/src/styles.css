@@ -1858,3 +1858,14 @@ td > .doc-btn { white-space: nowrap; }
 @keyframes refresh-spin { to { transform: rotate(360deg); } }
 .icon-action.spinning svg { animation: refresh-spin 1s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .icon-action.spinning svg { animation: none; opacity: .55; } }
+
+/* The job's JD to attach to an email or link in WhatsApp (1.103.0). */
+.job-file-picker { flex-basis: 100%; display: grid; gap: 0.45rem; margin-top: 0.4rem; padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line, #e5e7eb); border-radius: 12px; background: var(--surface-2, #f8f7fc); }
+.job-file-picker .field { margin: 0; }
+.job-file-jobs, .job-file-files { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+.job-file-files > .muted { flex-basis: 100%; margin-top: 0.15rem; }
+.job-file-files button.file-chip { cursor: pointer; min-height: 0; padding-right: 0.7rem; background: #fff; }
+.job-file-files button.file-chip:hover { border-color: var(--accent, #6d4fd8); }
+.job-file-picker .file-chip svg { width: 15px; height: 15px; flex: none; }
+.email-attachments-head > button + button { margin-left: 0; }

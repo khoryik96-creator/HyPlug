@@ -2828,6 +2828,22 @@ Job details can be expanded or collapsed below the pipeline and start collapsed.
 
 Email composers show Cc and Bcc on demand beside To. Filled copy recipients and invalid fields stay visible.
 
+**The job's JD to a candidate** ✅ (1.103.0): every email window (a candidate's
+or a contact's email, the email about several candidates, one email sent
+separately to many, and an Outlook draft) has **Attach JD** beside Attach files,
+and the WhatsApp window has **JD link** beside Insert field. Each opens the same
+choice: a job (the one the email or message is about first, else a search of
+open jobs), then its **original JD**, the file as uploaded, Word or PDF (said to
+possibly name the client), or one of its ads' **blind JD as a PDF** (the client
+not named). An email attaches the file; WhatsApp, which carries no files, gets
+a **private link** to it put in at the cursor ("Job description: <link>"),
+which opens for anyone holding it for **14 days** and then shows "This link has
+expired" (a PDF opens in the browser; a Word file downloads). Only a hash of
+the link's secret is kept; each link made and each time it is opened is in the
+audit log; it stops working when its JD or ad is deleted or its job is in the
+bin (`job_shared_file`, `POST /v1/jobs/{jobId}/shared-files`,
+`GET /v1/public/shared-files/{token}`).
+
 **WhatsApp** ✅: a chat button beside a candidate's phone and a contact's
 mobile, WhatsApp green when there is a number (grey, saying what it needs, when
 there is none; 1.39.0), opens a message: blank, or from a **WhatsApp template** (Settings ›

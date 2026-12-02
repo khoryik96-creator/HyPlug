@@ -5785,6 +5785,15 @@ class JdPdfRenderedJob(BaseModel):
     error: Annotated[str | None, Field(max_length=1000)]
 
 
+class SharedJobFile(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    url: Annotated[str, Field(description="The private link.")]
+    fileName: str
+    expiresAt: AwareDatetime
+
+
 class JobAdId(RootModel[str]):
     root: Annotated[
         str, Field(examples=["ad_01jbz6w0m0k8q9x2r3s4t5v6w7"], pattern="^ad_[0-9a-hjkmnp-tv-z]{26}$")
@@ -10470,6 +10479,14 @@ class JobJdReadJob(BaseModel):
         None
     )
     aiTokens: Annotated[int | None, Field(description="The AI tokens used reading it.", ge=0)] = None
+
+
+class ShareJobFileRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    jdFileId: JdFileId | None = None
+    adId: JobAdId | None = None
 
 
 class JobAd(BaseModel):
