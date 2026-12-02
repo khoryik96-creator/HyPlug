@@ -7967,7 +7967,7 @@ class ActivityItem(BaseModel):
     kind: Annotated[
         str | None,
         Field(
-            description="Calls: screening, reference (a reference check), call, bd_call (a business development call with a client's contact) or update_call (an update call with one). CVs sent: submitted (moved to Submitted), emailed, or both. Null for the others."
+            description="Calls: screening, reference (a reference check), call, bd_call (a business development call with a client's contact) or update_call (an update call with one, or with a candidate). CVs sent: submitted (moved to Submitted), emailed, or both. Null for the others."
         ),
     ]
     by: By
@@ -8459,6 +8459,7 @@ class FieldListName(StrEnum):
     claim_type = "claim_type"
     contact_bd_call = "contact_bd_call"
     contact_update_call = "contact_update_call"
+    candidate_update_call = "candidate_update_call"
 
 
 class FieldListKind(StrEnum):

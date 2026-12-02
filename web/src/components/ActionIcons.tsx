@@ -12,6 +12,10 @@ export const MailIcon = () => <Svg><rect x="3" y="5" width="18" height="14" rx="
 export const PhoneIcon = () => (
   <Svg><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z" /></Svg>
 );
+/** A phone with its call waves: an update call (the screening call is the plain phone). */
+export const PhoneCallIcon = () => (
+  <Svg><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z" /><path d="M14.5 3a7 7 0 0 1 6.5 6.5M14.5 6.5a3.5 3.5 0 0 1 3 3" /></Svg>
+);
 export const ReferenceIcon = () => (
   <Svg><path d="M9 4h6v3H9z" /><path d="M15 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2" /><path d="m9 14 2 2 4-4" /></Svg>
 );

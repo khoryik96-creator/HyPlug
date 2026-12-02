@@ -62,6 +62,7 @@ const Privacy = page(() => import("./pages/Privacy"), "Privacy");
 const Reports = page(() => import("./pages/Reports"), "Reports");
 const ScreeningCall = page(() => import("./pages/ScreeningCall"), "ScreeningCall");
 const ReferenceCheck = page(() => import("./pages/ReferenceCheck"), "ReferenceCheck");
+const CandidateCall = page(() => import("./pages/ReferenceCheck"), "CandidateCall");
 const ContactCall = page(() => import("./pages/ContactCall"), "ContactCall");
 const Industries = page(() => import("./pages/Industries"), "Industries");
 const Settings = page(() => import("./pages/Settings"), "Settings");
@@ -107,6 +108,8 @@ export const ROUTES: Route[] = [
     render: (c) => <ScreeningCall key={c.id} candidateId={c.id} permissions={c.permissions} /> },
   { section: "candidates", path: /^#\/candidates\/(cand_[0-9a-z]+)\/reference-check$/,
     render: (c) => <ReferenceCheck key={c.id} candidateId={c.id} permissions={c.permissions} /> },
+  { section: "candidates", path: /^#\/candidates\/(cand_[0-9a-z]+)\/update-call$/,
+    render: (c) => <CandidateCall key={c.id} candidateId={c.id} type="update" permissions={c.permissions} /> },
   { section: "candidates", path: /^#\/candidates\/(cand_[0-9a-z]+)\/compare$/, render: (c) => <CompareCvs key={c.id} candidateId={c.id} /> },
   { section: "candidates", path: /^#\/candidates\/(cand_[0-9a-z]+)$/,
     render: (c) => <CandidateDetail key={c.id} id={c.id} permissions={c.permissions} /> },

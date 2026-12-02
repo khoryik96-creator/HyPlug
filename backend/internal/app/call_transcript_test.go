@@ -191,6 +191,53 @@ func TestAContactsCallKeepsItsWholeCall(t *testing.T) {
 	assert.Equal(t, map[api.NoteKind]int{api.NoteKindBdCall: 1, api.NoteKindUpdateCall: 1, api.NoteKindTranscript: 2}, kinds)
 }
 
+// A candidate's update call: its own sections, which a company can change
+// in Settings (the list is new in 1.102.0), saved on the candidate as an
+// update call with the whole call kept.
+func TestACandidatesUpdateCall(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
+	owner, token := tenant.Users[api.RoleOwner].Token, tenant.Users[api.RoleRecruiter].Token
+	res := a.request(http.MethodPut, "/v1/settings/fields/lists/candidate_update_call", owner, map[string]any{"options": []map[string]any{
+		{"key": "interest", "label": "Interest and motivation", "hidden": false},
+		{"key": "interviews", "label": "Interviews elsewhere", "hidden": false},
+		{"key": "availability", "label": "Availability and notice", "hidden": false},
+		{"key": "feedback", "label": "Feedback", "hidden": true},
+		{"key": "next_steps", "label": "Next steps", "hidden": false},
+		{"label": "Counter-offer risk", "hidden": false},
+	}})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	var fields api.FieldSettings
+	a.request(http.MethodGet, "/v1/settings/fields", token, nil).JSON(&fields)
+	var sections []string
+	for _, l := range fields.Lists {
+		if l.Name == api.FieldListNameCandidateUpdateCall {
+			for _, o := range l.Options {
+				if !o.Hidden {
+					sections = append(sections, o.Label)
+				}
+			}
+		}
+	}
+	assert.Equal(t, []string{"Interest and motivation", "Interviews elsewhere", "Availability and notice", "Next steps", "Counter-offer risk"}, sections,
+		"renamed, hidden and added like any other list")
+
+	nurul := a.createCandidate(token, map[string]any{"firstName": "Nurul", "lastName": "Huda"})
+	res = a.request(http.MethodPost, "/v1/notes", token, map[string]any{
+		"subjectType": "candidate", "subjectId": nurul.Id, "kind": api.NoteKindUpdateCall, "body": "Interviews elsewhere: final round at a bank on Friday",
+		"transcript": "Any other interviews? A final round at a bank on Friday.",
+	})
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	var notes api.NoteList
+	a.request(http.MethodGet, "/v1/notes?subjectType=candidate&subjectId="+nurul.Id, token, nil).JSON(&notes)
+	kinds := map[api.NoteKind]int{}
+	for _, n := range notes.Items {
+		kinds[n.Kind]++
+	}
+	assert.Equal(t, map[api.NoteKind]int{api.NoteKindUpdateCall: 1, api.NoteKindTranscript: 1}, kinds)
+}
+
 // A kept call holds the salary talk: a role with sensitive notes but not
 // salaries neither keeps one nor sees one kept, and the database holds it so.
 func TestAKeptCallNeedsTheSalaryPermissionToo(t *testing.T) {

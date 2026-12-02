@@ -1,0 +1,26 @@
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+
+import { api } from "../api/client";
+import { ok, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
+import { CandidateCall } from "./ReferenceCheck";
+
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+it("writes a candidate's update call in its own sections, saved on the candidate as an update call", async () => {
+  const candidate = testCandidate({ fullName: "Nurul Huda" });
+  // The company has not changed the list: the built-in sections are asked (never salary).
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/settings/fields" ? testFieldSettings() : candidate))) as never);
+  const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "note_1" }));
+  renderWithClient(<CandidateCall candidateId={candidate.id} type="update" permissions={["notes:create"]} />);
+  expect((await screen.findByRole("heading", { level: 2 })).textContent).toBe("Update call: Nurul Huda");
+  expect(screen.queryByLabelText(/salary/i), "salary stays on the screening call").toBeNull();
+  fireEvent.change(screen.getByLabelText("Interviews and offers elsewhere"), { target: { value: "Final round at a bank on Friday" } });
+  fireEvent.change(screen.getByLabelText("Next steps"), { target: { value: "Call back on Monday" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save the update call" }));
+  await waitFor(() => { expect(post).toHaveBeenCalled(); });
+  expect(sentBody(post)).toEqual({
+    subjectType: "candidate", subjectId: candidate.id, kind: "update_call", sensitive: false,
+    body: "Interviews and offers elsewhere: Final round at a bank on Friday\nNext steps: Call back on Monday",
+  });
+});

@@ -10,8 +10,8 @@ import "./companionPage.css";
 export const COMPANION_DOWNLOAD = "/linkedin-companion.zip";
 /** The companion on the Chrome Web Store (unlisted: found by this link; docs/playbooks/chrome-web-store.md). */
 export const COMPANION_STORE_URL = "https://chromewebstore.google.com/detail/hdpdlaacbimdiahppddhdeidfnjdmdil";
-/** Whether Google approved and published it: until then its page is not found, so the download comes first. */
-export const COMPANION_STORE_LIVE = false;
+/** Whether Google approved and published it (it is, unlisted, since 1.102.1): until then its page was not found, so the download came first. */
+export const COMPANION_STORE_LIVE = true;
 /** Its name there, as Chrome lists it (web/companionStore.ts). */
 export const COMPANION_STORE_NAME = "HyPlug Companion for LinkedIn";
 /** The version built with this HyPlug (companionZip.ts). */
