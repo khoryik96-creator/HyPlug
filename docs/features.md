@@ -930,9 +930,15 @@ for each of their jobs, with **Score fit** / **Score again**.
   health screening, payslips, NRIC/passport, education certificate and
   anything else). A client's grades (Executive, Manager...) are set at the
   top of the form (so the template has no "Job grade/level" item; one an
-  agency saved stays retired, still shown where a company wrote in it); a benefit that differs by grade has a value per grade, shown as
+  agency saved stays retired, still shown where a company wrote in it; a grade
+  typed and not yet added goes in with Save). **Values for ✅ (1.94.0):** once
+  there are grades, "Values for: All grades | Executive | Manager…" above the
+  benefits fills in one grade's own values: each starts as the value for all
+  grades, and changing it gives that grade its own (the other grades keep the
+  value for all). A benefit that differs by grade has a value per grade, shown as
   chips (a grade chosen at the top shows only its values), and the Word/PDF
-  has a column per grade. Filled in as one form, each item with a value and remarks
+  has a column per grade. Word and PDF download from icons beside the title,
+  and **Edit template** (owners and admins) opens the template in Settings. Filled in as one form, each item with a value and remarks
   and a hint saying what to write; each pre-offer step Yes, No or Not known
   with remarks. It reads as cards, says which items are not recorded yet,
   and downloads as Word or PDF in two tables. The template is in Settings,
