@@ -36,7 +36,8 @@ export function CandidateDetail({ id, permissions }: { id: string; permissions: 
   const [editing, setEditing] = useState(false);
   const [editingSalary, setEditingSalary] = useState(false);
   const [active, setActive] = useState<CandidateTab>(() =>
-    (hashParam("hl") || hashParam("tab") === "cv") && permissions.includes("documents:read") ? "cv" : "details",
+    (hashParam("hl") || hashParam("tab") === "cv") && permissions.includes("documents:read") ? "cv"
+      : hashParam("tab") === "activity" ? "activity" : "details", // a call just saved: there to see it
   );
   const [writing, setWriting] = useState(false);
   const [besideOn, setBeside] = useCvBeside();

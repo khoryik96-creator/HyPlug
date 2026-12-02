@@ -60,6 +60,14 @@ describe("contact form", () => {
 });
 
 describe("contact page", () => {
+  it("opens on Activity when a call was just saved, to show it", async () => {
+    reads(contact);
+    window.location.hash = `#/contacts/${contact.id}?tab=activity`;
+    renderWithClient(<ContactDetail id={contact.id} permissions={["contacts:read", "notes:read"]} />);
+    await screen.findByRole("heading", { name: "Aisyah Rahman" });
+    expect(screen.getByRole("tab", { name: "Activity" }).getAttribute("aria-selected")).toBe("true");
+    window.location.hash = "";
+  });
   it("explains the email check and lets editors check again", async () => {
     reads(contact);
     const recheck = vi.spyOn(api, "POST").mockResolvedValue(ok({ ...contact, emailCheck: { ...contact.emailCheck, checkedAt: "2026-11-02T00:00:00Z" } }));

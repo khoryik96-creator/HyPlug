@@ -32,6 +32,7 @@ async function saveEnabled(name: string): Promise<HTMLButtonElement> {
 }
 
 afterEach(() => {
+  window.location.hash = "";
   cleanup();
   vi.restoreAllMocks();
 });
@@ -57,7 +58,7 @@ describe("reference check", () => {
       subjectType: "candidate", subjectId: c.id, kind: "reference", sensitive: false,
       body: "Referee: Ahmad, Finance Manager at Contoh\nWould you rehire them?: Yes, without a doubt",
     });
-    expect((await screen.findByRole("status")).textContent).toContain("Saved");
+    await waitFor(() => { expect(window.location.hash, "back to the candidate, the call on their Activity").toBe(`#/candidates/${c.id}?tab=activity`); });
   });
 
   it("sorts a call spoken in any order into its questions, and keeps what could not be sorted", async () => {
@@ -127,7 +128,7 @@ describe("reference check", () => {
       subjectType: "candidate", subjectId: c.id, kind: "reference", sensitive: false,
       body: "Would you rehire them?: Yes, without a doubt.", transcript: call,
     });
-    await waitFor(() => { expect(screen.queryByText(/Full call · /)).toBeNull(); }); // saved: ready for the next referee
+    await waitFor(() => { expect(window.location.hash).toBe(`#/candidates/${c.id}?tab=activity`); }); // saved: back to the candidate
   });
 
   it("saves a kept call on its own when nothing could be sorted from it", async () => {

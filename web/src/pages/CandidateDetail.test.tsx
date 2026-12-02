@@ -50,6 +50,12 @@ describe("candidate page", () => {
     await show(c, RECRUITER);
     expect(screen.getByRole("status").textContent).toContain("A later call already set the salary");
   });
+  it("opens on Activity when a call was just saved, to show it", async () => {
+    const c = testCandidate();
+    window.location.hash = `#/candidates/${c.id}?tab=activity`;
+    await show(c, ["candidates:read", "documents:read"]);
+    expect(screen.getByRole("tab", { name: "Activity" }).getAttribute("aria-selected")).toBe("true");
+  });
   it("opens Details first and exposes only permitted workspaces", async () => {
     await show(testCandidate(), ["candidates:read", "documents:read"]);
     expect(screen.getAllByRole("tab").map(tab => tab.textContent)).toEqual(["Details", "CV & files", "Activity", "Salary"]);

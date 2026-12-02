@@ -31,7 +31,7 @@ export function CandidateCall({ candidateId, type, permissions }: { candidateId:
     <main className="roomy">
       <a href={`#/candidates/${candidateId}`}>← {c.fullName}</a>
       <h2>{call.label}: {c.fullName}</h2>
-      <CallNoteForm key={type} subjectType="candidate" subjectId={candidateId} subjectName={c.fullName} kind={call.kind} list={call.list}
+      <CallNoteForm key={type} subjectType="candidate" subjectId={candidateId} kind={call.kind} list={call.list}
         label={call.label} saveLabel={`Save the ${call.label.toLowerCase()}`}
         keptLine={`${call.kept}: the whole call is kept as a sensitive note.`} permissions={permissions} />
     </main>

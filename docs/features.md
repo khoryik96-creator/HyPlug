@@ -2216,7 +2216,10 @@ sourcers, hiring managers): speak instead of typing.
 in **Settings > Reference check** (referee, how they worked together, role,
 strengths, areas to improve, reason for leaving, would you rehire them; all
 changeable), a box each; saved as a *Reference check* note on the candidate's
-timeline, each answer after its question. One referee per note.
+timeline, each answer after its question. One referee per note. Saved, it goes back to
+the candidate's page on its Activity, the call pinned on top (1.103.1); a
+reference check, a candidate's update call and a contact's calls all do, as the
+screening call does.
 
 ✅ **A candidate's update call** (1.102.0; candidate page: *Update call*,
 the phone icon beside *Reference check*): for keeping in touch with a

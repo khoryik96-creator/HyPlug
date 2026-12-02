@@ -1,6 +1,7 @@
 // A call written up in the sections a company sets in Settings (a reference
-// check, a contact's business development or update call): spoken or
-// recorded, sorted into the boxes by the AI, saved as one note on the record.
+// check, a candidate's update call, a contact's business development or update
+// call): spoken or recorded, sorted into the boxes by the AI, saved as one note
+// on the record, then back to the record's page, on its Activity, to see it.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -15,8 +16,8 @@ import { useHoldPage } from "./keptPages";
 
 type Subject = "candidate" | "contact";
 
-export function CallNoteForm({ subjectType, subjectId, subjectName, kind, list, label, saveLabel, keptLine, permissions }: {
-  subjectType: Subject; subjectId: string; subjectName: string;
+export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLabel, keptLine, permissions }: {
+  subjectType: Subject; subjectId: string;
   kind: Schemas["NoteKind"]; list: CallList;
   /** The form's name ("Reference check"). */
   label: string; saveLabel: string;
@@ -36,11 +37,9 @@ export function CallNoteForm({ subjectType, subjectId, subjectName, kind, list, 
     && permissions.includes("candidates.compensation:read");
   const [busy, setBusy] = useState<string | null>(null); // why there is nothing to save yet (a call recorded or sorted)
   const [sensitive, setSensitive] = useState(false);
-  const [saved, setSaved] = useState(false);
   // What was spoken and not sorted yet is kept with the other notes.
   const body = callNote(items, answers, [spoken.trim(), other.trim()].filter(Boolean).join("\n")) || (call?.keep ? keptLine : "");
   const sorted = (got: SortedCall) => {
-    setSaved(false);
     const byKey = new Map(got.sections.map((s) => [s.key, s.text]));
     setAnswers((a) => {
       const next = { ...a };
@@ -54,27 +53,23 @@ export function CallNoteForm({ subjectType, subjectId, subjectName, kind, list, 
       body: { subjectType, subjectId, kind, body, sensitive, ...(call?.keep ? { transcript: call.text } : {}) },
     })),
     onSuccess: async () => {
-      setAnswers({});
-      setOther("");
-      setSpoken("");
-      setCall(null);
-      setSensitive(false);
-      setSaved(true);
+      setCall(null); // nothing left unsaved: the page is not held
       await queryClient.invalidateQueries({ queryKey: notesKey(subjectType, subjectId) });
       await queryClient.invalidateQueries({ queryKey: activityKey(subjectType, subjectId) });
+      window.location.hash = `#/${subjectType === "candidate" ? "candidates" : "contacts"}/${subjectId}?tab=activity`;
     },
   });
   if (!permissions.includes("notes:create")) return <p className="muted">Your role may not write notes.</p>;
   return (
     <form className="panel form-grid" aria-label={label} onSubmit={(e) => { e.preventDefault(); if (!busy) save.mutate(); }}>
       {permissions.includes("dictations:create") && (
-        <CallTranscript value={spoken} onValue={(v) => { setSaved(false); setSpoken(v); }} dictate onSorted={sorted}
+        <CallTranscript value={spoken} onValue={setSpoken} dictate onSorted={sorted}
           sections={items.map((i) => ({ key: i.key, label: i.label }))}
-          call={call} onCall={(c) => { setSaved(false); setCall(c); }} canKeep={canKeep} onBusy={setBusy} />
+          call={call} onCall={setCall} canKeep={canKeep} onBusy={setBusy} />
       )}
-      <CallItems list={list} answers={answers} onChange={(a) => { setSaved(false); setAnswers(a); }} />
+      <CallItems list={list} answers={answers} onChange={setAnswers} />
       <Field label="Other notes">
-        <textarea rows={4} value={other} onChange={(e) => { setSaved(false); setOther(e.target.value); }} />
+        <textarea rows={4} value={other} onChange={(e) => { setOther(e.target.value); }} />
       </Field>
       {permissions.includes("notes.sensitive:read") && (
         <label className="row full"><input type="checkbox" checked={sensitive} onChange={(e) => { setSensitive(e.target.checked); }} /> Sensitive note (only roles that see sensitive notes)</label>
@@ -83,7 +78,6 @@ export function CallNoteForm({ subjectType, subjectId, subjectName, kind, list, 
       <div className="row full">
         <button type="submit" disabled={save.isPending || !body || busy !== null}>{saveLabel}</button>
         {busy && <span className="muted small">{busy}</span>}
-        {saved && <span role="status" className="muted">Saved to {subjectName}&apos;s notes.</span>}
       </div>
       <ErrorMessage error={save.error} />
     </form>
