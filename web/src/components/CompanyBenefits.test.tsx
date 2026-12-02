@@ -68,7 +68,17 @@ describe("a client's benefits", () => {
     expect(steps.textContent).toContain("YesReference check2 referees");
     expect(steps.textContent).toContain("Not knownHealth screening");
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Word" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Download as Word" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Download as PDF" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Edit template" })).toBeNull(); // only for those who change Settings
+  });
+
+  it("offers Edit template as a button to those who may change the template", async () => {
+    answer(saved);
+    renderWithClient(<CompanyBenefits companyId="comp_1" companyName="Maju Foods" permissions={["companies:read", "settings:manage"]} />);
+    const edit = await screen.findByRole("link", { name: "Edit template" });
+    expect(edit.getAttribute("href")).toBe("#/settings/lists#benefits-template");
+    expect(edit.className).toBe("doc-btn");
   });
 });
 
@@ -107,5 +117,36 @@ describe("benefits by grade", () => {
     fireEvent.click(within(screen.getByRole("group", { name: "Grades" })).getByRole("button", { name: "Manager" }));
     expect(leave.textContent).not.toContain("Executive");
     expect(leave.textContent).toContain("Manager18 days");
+  });
+
+  it("fills in a grade's own values: choose the grade, and the others keep the value for all grades", async () => {
+    answer(empty);
+    const put = vi.spyOn(api, "PUT").mockResolvedValue(ok(saved));
+    renderWithClient(<CompanyBenefits companyId="comp_1" companyName="Maju Foods" permissions={["companies:read", "companies:update"]} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Fill in" }));
+    fireEvent.change(screen.getByLabelText("Annual leave: value"), { target: { value: "18 days" } });
+    fireEvent.change(screen.getByLabelText("Fixed bonus: value"), { target: { value: "13th month" } });
+    const newGrade = screen.getByLabelText("New grade");
+    for (const g of ["Executive", "Manager"]) {
+      fireEvent.change(newGrade, { target: { value: g } });
+      fireEvent.keyDown(newGrade, { key: "Enter" });
+    }
+    const valuesFor = screen.getByRole("radiogroup", { name: "Values for" });
+    fireEvent.click(within(valuesFor).getByRole("radio", { name: "Manager" }));
+    const managerLeave = screen.getByLabelText<HTMLInputElement>("Annual leave: Manager");
+    expect(managerLeave.value).toBe("18 days"); // the value for all grades, until changed
+    fireEvent.change(managerLeave, { target: { value: "25 days" } });
+    fireEvent.click(within(valuesFor).getByRole("radio", { name: "Executive" }));
+    expect(screen.getByLabelText<HTMLInputElement>("Annual leave: Executive").value).toBe("18 days");
+    // A grade typed but not yet added goes in with Save.
+    fireEvent.change(newGrade, { target: { value: "Director" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => { expect(put).toHaveBeenCalled(); });
+    const body = sentBody(put) as { grades: string[]; benefits: { key: string; value: string | null; byGrade: unknown[] }[] };
+    expect(body.grades).toEqual(["Executive", "Manager", "Director"]);
+    expect(body.benefits.find((b) => b.key === "annual_leave")).toMatchObject({
+      value: null, byGrade: [{ grade: "Executive", value: "18 days" }, { grade: "Manager", value: "25 days" }],
+    });
+    expect(body.benefits.find((b) => b.key === "fixed_bonus")).toMatchObject({ value: "13th month", byGrade: [] });
   });
 });

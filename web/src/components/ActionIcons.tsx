@@ -66,6 +66,14 @@ export const PdfDownloadIcon = () => (
     <text x="3.2" y="15.6" fontSize="7.4" fontWeight="800" letterSpacing="-0.3" fill="currentColor" stroke="none" fontFamily="system-ui, sans-serif">PDF</text>
   </Svg>
 );
+/** A Word file to download: a page marked W, an arrow down beside it. */
+export const WordDownloadIcon = () => (
+  <Svg>
+    <path d="M12 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5" /><path d="M12 3l5 5v3" />
+    <path d="M19 14v7" /><path d="m16.5 18.5 2.5 2.5 2.5-2.5" />
+    <text x="4.4" y="16" fontSize="8.4" fontWeight="800" fill="currentColor" stroke="none" fontFamily="system-ui, sans-serif">W</text>
+  </Svg>
+);
 export const DownloadIcon = () => (
   <Svg><path d="M12 4v12m-5-5 5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" /></Svg>
 );

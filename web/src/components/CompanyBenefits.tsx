@@ -9,7 +9,7 @@ import { api, type Permission, unwrap } from "../api/client";
 import { downloadFrom } from "../api/files";
 import { companyBenefitsKey, fieldSettingsKey } from "../api/keys";
 import { formatWhen } from "../labels";
-import { EditIcon, IconButton, PlusIcon } from "./ActionIcons";
+import { EditIcon, IconButton, PdfDownloadIcon, PlusIcon, WordDownloadIcon } from "./ActionIcons";
 import { type Benefit, blankBenefit, blankStep, filled, type Row, rowsFor, type Step } from "./benefitRows";
 import { CompanyDocuments } from "./CompanyDocuments";
 import { ErrorMessage } from "./ErrorMessage";
@@ -54,9 +54,10 @@ export function CompanyBenefits({ companyId, companyName, permissions }: { compa
         </div>
         {!editing && (
           <div className="row">
-            {data.version > 0 && <><button type="button" className="link" onClick={() => { get("docx"); }}>Word</button>
-              <button type="button" className="link" onClick={() => { get("pdf"); }}>PDF</button></>}
-            {permissions.includes("settings:manage") && <a className="small" href="#/settings/lists#benefits-template">Change the template</a>}
+            {data.version > 0 && <>
+              <IconButton label="Download as Word" icon={<WordDownloadIcon />} className="icon-outline" onClick={() => { get("docx"); }} />
+              <IconButton label="Download as PDF" icon={<PdfDownloadIcon />} className="icon-outline" onClick={() => { get("pdf"); }} /></>}
+            {permissions.includes("settings:manage") && <a className="doc-btn" href="#/settings/lists#benefits-template"><EditIcon /> Edit template</a>}
             {canEdit && <IconButton label={data.version === 0 ? "Fill in" : "Edit"} tip={data.version === 0 ? "Fill in benefits" : "Edit benefits"}
               icon={data.version === 0 ? <PlusIcon /> : <EditIcon />} className="icon-outline" onClick={() => { setEditing(true); }} />}
           </div>
@@ -140,14 +141,18 @@ function BenefitsForm({ companyId, version, grades: savedGrades, benefits, steps
     differs: (r.item.byGrade ?? []).length > 0,
     perGrade: Object.fromEntries((r.item.byGrade ?? []).map((x) => [x.grade, x.value])),
   })));
-  const addGrade = () => {
+  // The grade typed (if any) joins the grades: on Enter, on leaving the box, or on Save.
+  const withTyped = () => {
     const g = newGrade.trim().replace(/\s+/g, " ");
-    if (g && !grades.some((x) => x.toLowerCase() === g.toLowerCase()) && grades.length < 12) setGrades([...grades, g]);
-    setNewGrade("");
+    return g && !grades.some((x) => x.toLowerCase() === g.toLowerCase()) && grades.length < 12 ? [...grades, g] : grades;
   };
+  const addGrade = () => { setGrades(withTyped()); setNewGrade(""); };
+  // The values being filled in: all grades', or one grade's own.
+  const [forGrade, setForGrade] = useState<string | null>(null);
+  const shownGrade = forGrade !== null && grades.includes(forGrade) ? forGrade : null;
   const [s, setS] = useState(steps.map((r) => ({ ...r.item, remarks: r.item.remarks ?? "" })));
   const save = useMutation({
-    mutationFn: async () => unwrap(await api.PUT("/v1/companies/{companyId}/benefits", {
+    mutationFn: async (grades: string[]) => unwrap(await api.PUT("/v1/companies/{companyId}/benefits", {
       params: { path: { companyId } },
       body: {
         version,
@@ -165,7 +170,7 @@ function BenefitsForm({ companyId, version, grades: savedGrades, benefits, steps
   const setBenefit = (i: number, change: Partial<(typeof b)[number]>) => { setB(b.map((x, j) => (j === i ? { ...x, ...change } : x))); };
   const setStep = (i: number, change: Partial<(typeof s)[number]>) => { setS(s.map((x, j) => (j === i ? { ...x, ...change } : x))); };
   return (
-    <form aria-label="Benefits form" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+    <form aria-label="Benefits form" onSubmit={(e) => { e.preventDefault(); const gs = withTyped(); setGrades(gs); setNewGrade(""); save.mutate(gs); }}>
       <div className="grade-editor" role="group" aria-label="The client's grades">
         <span className="muted small">Grades, if benefits differ by grade</span>
         {grades.map((g) => (
@@ -175,20 +180,36 @@ function BenefitsForm({ companyId, version, grades: savedGrades, benefits, steps
         <input aria-label="New grade" placeholder="+ Grade" value={newGrade} maxLength={60} onChange={(e) => { setNewGrade(e.target.value); }}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addGrade(); } }} onBlur={addGrade} />
       </div>
-      <h4>Benefits</h4>
+      <div className="row spread">
+        <h4>Benefits</h4>
+        {grades.length > 0 && (
+          <span className="row grade-for"><span className="muted small">Values for</span>
+            <span className="segmented" role="radiogroup" aria-label="Values for">
+              {[null, ...grades].map((g) => (
+                <button key={g ?? ""} type="button" role="radio" aria-checked={shownGrade === g} className={shownGrade === g ? "on" : undefined}
+                  onClick={() => { setForGrade(g); }}>{g ?? "All grades"}</button>
+              ))}
+            </span></span>
+        )}
+      </div>
       <div className="benefit-grid" role="group" aria-label="Benefits">
         <span className="benefit-head">Item</span><span className="benefit-head">Value</span><span className="benefit-head">Remarks or clauses</span>
         {b.map((x, i) => (
           <BenefitLine key={x.key} label={x.label} hint={benefits[i]?.hint ?? ""}>
             <span className="benefit-value-edit">
-              {x.differs && grades.length > 0
+              {shownGrade !== null ? <GradeValue grade={shownGrade} label={x.label} value={x.differs ? x.perGrade[shownGrade] ?? "" : x.value} differs={x.differs}
+                onChange={(v) => {
+                  // A grade's own value: the others keep what all grades had.
+                  const perGrade = x.differs ? x.perGrade : Object.fromEntries(grades.map((g) => [g, x.value]));
+                  setBenefit(i, { differs: true, perGrade: { ...perGrade, [shownGrade]: v } });
+                }} /> : x.differs && grades.length > 0
                 ? grades.map((g) => (
                   <label key={g} className="grade-input"><i>{g}</i>
                     <input aria-label={`${x.label}: ${g}`} value={x.perGrade[g] ?? ""} maxLength={1000}
                       onChange={(e) => { setBenefit(i, { perGrade: { ...x.perGrade, [g]: e.target.value } }); }} /></label>
                 ))
                 : <input aria-label={`${x.label}: value`} value={x.value} maxLength={1000} onChange={(e) => { setBenefit(i, { value: e.target.value }); }} />}
-              {grades.length > 0 && <button type="button" className="link small" aria-pressed={x.differs} onClick={() => { setBenefit(i, { differs: !x.differs }); }}>
+              {grades.length > 0 && shownGrade === null && <button type="button" className="link small" aria-pressed={x.differs} onClick={() => { setBenefit(i, { differs: !x.differs }); }}>
                 {x.differs ? "Same for all grades" : "Differs by grade"}</button>}
             </span>
             <textarea aria-label={`${x.label}: remarks`} rows={1} value={x.remarks} maxLength={2000} onChange={(e) => { setBenefit(i, { remarks: e.target.value }); }} />
@@ -216,6 +237,20 @@ function BenefitsForm({ companyId, version, grades: savedGrades, benefits, steps
       </div>
       <ErrorMessage error={save.error} />
     </form>
+  );
+}
+
+/** One grade's value for a benefit (the value for all grades until changed). */
+function GradeValue({ grade, label, value, differs, onChange }: {
+  grade: string; label: string; value: string; differs: boolean; onChange: (value: string) => void;
+}) {
+  return (
+    <>
+      <label className="grade-input"><i>{grade}</i>
+        <input aria-label={`${label}: ${grade}`} value={value} maxLength={1000} placeholder={differs ? `Not for ${grade}` : undefined}
+          onChange={(e) => { onChange(e.target.value); }} /></label>
+      <small className="muted">{differs ? `${grade}'s own value` : "Same for all grades: type to give this grade its own"}</small>
+    </>
   );
 }
 
