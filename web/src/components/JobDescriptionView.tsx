@@ -64,10 +64,10 @@ export function JdFilePreview({ jobId, file }: { jobId: string; file: JdFile }) 
 
 /** A PDF or picture inside the page, as the CV preview shows one. */
 function InlineFile({ path, type, title }: { path: string; type: string; title: string }) {
-  const { url, error } = useFileUrl(path, type);
+  const { url, blob, error } = useFileUrl(path, type);
   if (error) return <ErrorMessage error={error} />;
-  if (!url) return <p className="muted">Making the preview…</p>;
+  if (!url || !blob) return <p className="muted">Making the preview…</p>;
   return type.startsWith("image/")
     ? <img className="jd-preview-body" src={url} alt={title} />
-    : <PdfFrame className="jd-preview-body" title={title} url={url} />;
+    : <PdfFrame className="jd-preview-body" title={title} url={url} file={blob} />;
 }

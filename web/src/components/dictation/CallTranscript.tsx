@@ -19,6 +19,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../../api/client";
 import { CheckIcon, SparkIcon } from "../ActionIcons";
+import { PART_LIMITS, partsOf } from "./callParts";
 import { DictationTextarea } from "./Dictate";
 import { clock, type KeptCall, minutesOf, RecordCallButton, RecordingBar, useElapsed } from "./RecordCall";
 import { canRecordCall, useCallRecording } from "./useCallRecording";
@@ -37,10 +38,15 @@ const ASK_EVERY_MS = 1000;
 const GIVE_UP_MS: Record<Kind, number> = { notes: 2 * 60 * 1000, call: 6 * 60 * 1000, note: 6 * 60 * 1000 }; // a long call takes the AI minutes
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Adds text to a box's text, on a new line when it has some. */
+/**
+ * Adds text to a box's text, on a new line when it has some. What was typed
+ * is left exactly as it is (a space just typed is kept), so a person typing
+ * in the box while a sort lands goes on where they were.
+ */
 export function addTo(current: string | undefined, text: string): string {
-  const now = (current ?? "").trim();
-  return now ? `${now}\n${text}` : text;
+  const now = current ?? "";
+  if (!now.trim()) return text;
+  return now.endsWith("\n") ? now + text : `${now}\n${text}`;
 }
 
 /** A call's next minute, after the words before it. */
@@ -74,6 +80,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
   onBusy?: (why: string | null) => void;
 }) {
   const [sorting, setSorting] = useState(false);
+  const [part, setPart] = useState<string | null>(null); // a long text sorted in parts: which one ("part 2 of 3")
   const [problem, setProblem] = useState<string | null>(null);
   const [callSorted, setCallSorted] = useState<number | null>(null); // the sorted call's minutes, to say so
   const [callFailed, setCallFailed] = useState(false); // the recorded call could not be sorted: offer again
@@ -82,6 +89,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
   const sortingNow = useRef(false); // one sort at a time
   const callWords = useRef(""); // the whole recorded call, as it comes in
   const callLeft = useRef(""); // a call's words that could not be sorted (never left in the box: salary talk)
+  const callWaits = useRef<{ seconds: number; words: string } | null>(null); // a recorded call put in the box, not sorted yet
   const id = useId();
   const latest = useRef(value); // the box as it is now (more may be spoken while a sort runs)
   useEffect(() => { latest.current = value; }, [value]);
@@ -90,31 +98,43 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
     return () => { gone.current = true; };
   }, []);
 
-  /** Sorts text into the boxes; whether it was. */
-  const sort = async (text: string, kind: Kind = "notes"): Promise<boolean> => {
-    if (!text.trim() || sortingNow.current) return false;
+  /**
+   * Sorts text into the boxes, a part at a time when it is long (the server
+   * sorts only so much at once); whether all of it was, and what was not.
+   */
+  const sort = async (text: string, kind: Kind = "notes"): Promise<{ ok: boolean; left: string }> => {
+    const all = text.trim();
+    if (!all || sortingNow.current) return { ok: false, left: all };
     sortingNow.current = true;
     setSorting(true);
     setProblem(null);
+    const parts = partsOf(all, PART_LIMITS[kind]);
+    let done = 0;
     try {
-      const got = await sortedCall(text.trim(), sections, kind, () => gone.current);
-      if (!got || gone.current) return false;
-      onSorted(got);
-      // Sorted: it now reads in its sections. Only what was sent leaves the
-      // box: words spoken or typed meanwhile stay, to sort next.
-      const now = latest.current;
-      const at = now.indexOf(text.trim());
-      const left = at < 0 ? now : (now.slice(0, at) + now.slice(at + text.trim().length)).trim();
-      latest.current = left;
-      onValue(left);
-      return true;
+      for (const part of parts) {
+        setPart(parts.length > 1 ? `part ${String(done + 1)} of ${String(parts.length)}` : null);
+        const got = await sortedCall(part, sections, kind, () => gone.current);
+        if (!got || gone.current) break;
+        onSorted(got);
+        // Sorted: it now reads in its sections. Only what was sent leaves the
+        // box: words spoken or typed meanwhile stay, to sort next.
+        const now = latest.current;
+        const at = now.indexOf(part);
+        const left = at < 0 ? now : (now.slice(0, at) + now.slice(at + part.length)).trim();
+        latest.current = left;
+        onValue(left);
+        done += 1;
+      }
     } catch (e) {
-      if (!gone.current) setProblem(e instanceof Error ? e.message : "The notes could not be sorted.");
-      return false;
+      if (!gone.current) {
+        const why = e instanceof Error ? e.message : "The notes could not be sorted.";
+        setProblem(done > 0 ? `${why} (${String(done)} of ${String(parts.length)} parts were sorted; Sort again does the rest.)` : why);
+      }
     } finally {
       sortingNow.current = false;
-      if (!gone.current) setSorting(false);
+      if (!gone.current) { setSorting(false); setPart(null); }
     }
+    return { ok: done === parts.length, left: parts.slice(done).join("\n") };
   };
 
   /**
@@ -128,17 +148,16 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
     if (!again) {
       latest.current = "";
       onValue("");
+      callWaits.current = null;
     }
     callLeft.current = left;
     setCallToSort(null);
     setCallFailed(false);
-    const ok = !left || await sort(left, "call");
+    const sorted = left ? await sort(left, "call") : { ok: true, left: "" };
     if (gone.current) return;
-    setCallFailed(!ok);
-    if (ok) {
-      callLeft.current = "";
-      setCallSorted(minutesOf(seconds));
-    }
+    setCallFailed(!sorted.ok);
+    callLeft.current = sorted.left; // the parts not sorted: Sort the call again does only those
+    if (sorted.ok) setCallSorted(minutesOf(seconds));
   };
 
   const rec = useCallRecording((text) => {
@@ -155,14 +174,16 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
     onCall?.({ text: whole, seconds, keep: canKeep });
     setCallSorted(null);
     setCallFailed(false);
-    setCallToSort(seconds);
+    callWaits.current = { seconds, words: whole };
+    setCallToSort(latest.current.trim() ? seconds : null); // the box emptied meanwhile: nothing waits (until its words come back)
   }, { offered: Boolean(onCall) && !call && canRecordCall() }); // the companion's shortcut records here too
   const recording = rec.state === "recording" || rec.state === "finishing";
   const sortingFor = useElapsed(sorting);
   const offerRecording = onCall && !call && !recording && canRecordCall();
   const callWaiting = callToSort !== null && value.trim() !== ""; // a recorded call in the box, not sorted yet
   const busy = recording ? "End the call first." : sorting ? "Sorting… save when done."
-    : callWaiting ? "Sort the call into the boxes first (or empty the call notes)." : null;
+    : callWaiting ? (call?.keep ? "Sort the call into the boxes first (or empty the call notes: the full call is kept)."
+      : "Sort the call into the boxes first (emptying the call notes leaves the call out: it is not kept).") : null;
   useHoldPage(sorting ? "The call is being sorted" : null); // going elsewhere keeps the page, the sort going on
   useEffect(() => { onBusy?.(busy); }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps -- told on change only
 
@@ -183,14 +204,21 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
       <div className="field">
         <label htmlFor={id}>Call notes</label>
         <DictationTextarea id={id} rows={recording ? 8 : 3} value={value}
-          onValue={(v) => { latest.current = v; setProblem(null); if (!v.trim()) setCallToSort(null); onValue(v); }} // a piece coming in next adds to this; emptied, the call is not waiting
+          onValue={(v) => { // a piece coming in next adds to this
+            latest.current = v;
+            setProblem(null);
+            const waits = callWaits.current;
+            if (!v.trim()) setCallToSort(null); // emptied: the call is not waiting
+            else if (waits && callToSort === null && v.includes(waits.words)) setCallToSort(waits.seconds); // its words back (undone, pasted): sorted first again
+            onValue(v);
+          }}
           dictate={dictate && !recording} what="the call notes" />
       </div>
       {(sorting || !recording) && ( // while recording, the red bar says how it goes
         <div className="row call-transcript-bar">
           {offerRecording && <RecordCallButton starting={rec.state === "starting"} onStart={() => { void rec.start(); }} />}
           {sorting
-            ? <span className="muted small" role="status"><span className="spinner" aria-hidden="true" /> Sorting into the boxes… {clock(sortingFor)}</span>
+            ? <span className="muted small" role="status"><span className="spinner" aria-hidden="true" /> Sorting into the boxes…{part ? ` ${part}` : ""} {clock(sortingFor)}</span>
             : (
               <>
                 {call && callFailed && ( // its words, not sorted (kept out of the box)
@@ -198,7 +226,10 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
                     <SparkIcon /> Sort the call again
                   </button>
                 )}
-                <button type="button" className={callWaiting ? "primary btn-icon" : "doc-btn"} disabled={!value.trim()} onClick={() => {
+                {value.trim() && !callWaiting && ( // said with the mic or typed: not held back, but said plainly
+                  <span className="muted small call-unsorted">Not sorted yet: Save keeps it as it is, with the other notes.</span>
+                )}
+                <button type="button" className={value.trim() ? "primary btn-icon" : "doc-btn"} disabled={!value.trim()} onClick={() => {
                   latest.current = value;
                   if (callToSort !== null) void sortCall(callToSort);
                   else void sort(value, "notes");

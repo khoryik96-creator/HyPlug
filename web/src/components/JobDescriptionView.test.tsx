@@ -11,6 +11,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** A frame's address once its PDF has been measured (its zoom is known then). */
+const opened = async (title: string) => {
+  await waitFor(() => { expect(screen.getByTitle(title).getAttribute("src")).toBeTruthy(); });
+  return screen.getByTitle(title).getAttribute("src") ?? "";
+};
+
 const jd = (over: Partial<Schemas["JdFile"]>): Schemas["JdFile"] => ({
   id: "jdf_1", jobId: "job_1", fileName: "Finance Manager JD.pdf", contentType: "application/pdf", sizeBytes: 1000, status: "read", error: null,
   details: null, pdfStatus: null, createdAt: "2026-11-17T00:00:00Z", ...over,
@@ -23,7 +29,7 @@ describe("a job's description", () => {
     globalThis.URL.createObjectURL = vi.fn(() => "blob:jd");
     globalThis.URL.revokeObjectURL = vi.fn();
     renderWithClient(<JobDescriptionView jobId="job_1" pasted="Pasted text" />);
-    const src = (await screen.findByTitle("Finance Manager JD.pdf")).getAttribute("src") ?? "";
+    const src = await opened("Finance Manager JD.pdf");
     expect(src).toContain("blob:jd");
     expect(src, "never stretched past its actual size on a wide page").toMatch(/#navpanes=0&zoom=\d+$/);
     expect(screen.queryByText("Pasted text")).toBeNull();
@@ -37,7 +43,7 @@ describe("a job's description", () => {
     globalThis.URL.createObjectURL = vi.fn(() => "blob:jd");
     globalThis.URL.revokeObjectURL = vi.fn();
     renderWithClient(<JobDescriptionView jobId="job_1" pasted="Pasted text" />);
-    expect((await screen.findByTitle("JD.docx")).getAttribute("src")).toContain("blob:jd");
+    expect(await opened("JD.docx")).toContain("blob:jd");
     expect(fetch.mock.calls[0]?.[0]).toBe("/v1/jd-files/jdf_1/pdf");
     expect(screen.queryByText("Lead the finance team.")).toBeNull();
   });

@@ -180,7 +180,7 @@ describe("screening call spoken in any order", () => {
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "dso_1", status: "sorting", sections: [], other: null, error: null }));
     renderWithClient(<ScreeningCall candidateId={c.id} permissions={[...CALLER, "dictations:create"]} />);
     fireEvent.click(await screen.findByRole("button", { name: "Record call" }));
-    expect(await screen.findByText("Sort the call into the boxes first (or empty the call notes).", {}, { timeout: 4000 })).toBeTruthy();
+    expect(await screen.findByText("Sort the call into the boxes first (or empty the call notes: the full call is kept).", {}, { timeout: 4000 })).toBeTruthy();
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save the call" }).disabled, "not saved before it is sorted").toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
     expect(await screen.findByText("Sorting… save when done.")).toBeTruthy();

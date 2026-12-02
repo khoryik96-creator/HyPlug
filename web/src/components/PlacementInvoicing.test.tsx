@@ -93,8 +93,9 @@ describe("invoicing a placement", () => {
     URL.createObjectURL = vi.fn(() => "blob:invoice");
     URL.revokeObjectURL = vi.fn();
     fireEvent.click(screen.getByRole("button", { name: "Preview invoice" }));
-    const viewer = await screen.findByTitle("Invoice preview: Siti Aisyah (numbered when sent)");
-    expect(viewer.getAttribute("src")).toMatch(/^blob:invoice#/); // shown in the app, not downloaded
+    const title = "Invoice preview: Siti Aisyah (numbered when sent)";
+    await screen.findByTitle(title);
+    await waitFor(() => { expect(screen.getByTitle(title).getAttribute("src")).toMatch(/^blob:invoice#/); }); // shown in the app, not downloaded (opened once its page is measured)
     expect(fetched).toHaveBeenCalledWith("/v1/placements/plc_1/invoice/file?format=pdf", "application/pdf", expect.any(AbortSignal)); // stopped if the viewer closes first
     expect(download).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Download the invoice as PDF" }));

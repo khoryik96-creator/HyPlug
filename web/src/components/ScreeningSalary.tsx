@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { api, type Schemas, unwrap } from "../api/client";
 import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
+import { KeepCaretTextarea } from "./KeepCaretTextarea";
 import { SalaryFields } from "./SalaryForm";
 import { salaryProblems, type SalaryFormState } from "./salaryFormState";
 
@@ -142,7 +143,7 @@ export function ScreeningSalary({ form, patch, set, errors }: {
     <section className="full screening-salary" aria-label="Salary calculation">
       <div className="row"><h3>Salary</h3></div>
       <Field label="Current salary breakdown" error={errors["currentSalary.description"] ?? (noSalary ? "enter this or the expected salary" : undefined)}>
-        <textarea rows={3} maxLength={2000} value={current} onChange={(e) => { edit({ currentDescription: e.target.value }); }} />
+        <KeepCaretTextarea rows={3} maxLength={2000} value={current} onValue={(v) => { edit({ currentDescription: v }); }} />
       </Field>
       <Field label="Expected salary" error={errors["expectedSalary.description"] ?? (noSalary ? "enter this or the current salary" : undefined)}>
         <input maxLength={2000} value={expected} onChange={(e) => { edit({ expectedDescription: e.target.value }); }} />

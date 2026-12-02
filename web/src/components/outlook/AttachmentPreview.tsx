@@ -53,7 +53,7 @@ export function WithPreviewBeside({ enabled, onShowing, children }: {
 }
 
 function AttachmentPreview({ file, onClose }: { file: PreviewedFile; onClose: () => void }) {
-  const { url, error } = useFileUrl(file.path, file.type, file.made === true);
+  const { url, blob, error } = useFileUrl(file.path, file.type, file.made === true);
   const shown = useRef<HTMLElement>(null);
   useEffect(() => { shown.current?.focus(); }, []); // Escape closes it from here
   return (
@@ -67,7 +67,7 @@ function AttachmentPreview({ file, onClose }: { file: PreviewedFile; onClose: ()
       </header>
       <ErrorMessage error={error} />
       {!url && !error && <p className="muted file-viewer-wait">Making the preview…</p>}
-      {url && <FileBody title={file.title} url={url} type={file.type} />}
+      {url && blob && <FileBody title={file.title} url={url} blob={blob} type={file.type} />}
     </section>
   );
 }

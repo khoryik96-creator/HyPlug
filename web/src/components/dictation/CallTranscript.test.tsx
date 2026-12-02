@@ -19,7 +19,7 @@ function Call({ onSorted }: { onSorted: (s: SortedCall) => void }) {
 describe("call notes, in any order", () => {
   it("adds sorted text under what a box has, on a new line", () => {
     expect(addTo("", "No growth.")).toBe("No growth.");
-    expect(addTo(" Wants more pay. ", "No growth.")).toBe("Wants more pay.\nNo growth.");
+    expect(addTo("Wants more pay. ", "No growth."), "what was typed, as it is").toBe("Wants more pay. \nNo growth.");
   });
 
   it("keeps what was said while it was being sorted, for the next sort", async () => {
@@ -37,4 +37,25 @@ describe("call notes, in any order", () => {
     await waitFor(() => { expect(sorted).toHaveBeenCalled(); }, { timeout: 4000 });
     await waitFor(() => { expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: /Call notes/ }).value).toBe("Notice is one month."); });
   });
+
+  it("sorts long notes a part at a time, under what the server takes, and keeps a part it could not sort", async () => {
+    const sentence = (n: number) => `Point ${String(n)} of the notes is about the role, the team and why the move makes sense now.`;
+    const notes = Array.from({ length: 200 }, (_, i) => sentence(i)).join(" "); // about 18,000 characters: two parts
+    let asked = 0;
+    const post = vi.spyOn(api, "POST").mockImplementation((() => { asked += 1; return Promise.resolve(ok({ id: `dso_${String(asked)}`, status: "sorting", sections: [], other: null, error: null })); }) as never);
+    vi.spyOn(api, "GET").mockImplementation(((_p: string, init: { params: { path: { sortId: string } } }) => Promise.resolve(ok(init.params.path.sortId === "dso_1"
+      ? { id: "dso_1", status: "done", sections: [{ key: "rfl", text: "No growth." }], other: "", error: null }
+      : { id: "dso_2", status: "failed", sections: [], other: null, error: "The AI is off." }))) as never);
+    const sorted = vi.fn();
+    renderWithClient(<Call onSorted={sorted} />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Call notes" }), { target: { value: notes } });
+    fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); }, { timeout: 6000 });
+    const sent = post.mock.calls.map((c) => ((c[1] as { body: { text: string } }).body.text));
+    for (const t of sent) expect(t.length, "each part under the server's 20,000 characters").toBeLessThanOrEqual(12000);
+    expect(sent.join(" ")).toBe(notes);
+    expect((await screen.findByRole("alert", {}, { timeout: 6000 })).textContent).toContain("1 of 2 parts were sorted");
+    expect(sorted).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Call notes" }).value, "the part not sorted stays, to sort again").toBe(sent[1]);
+  }, 15000);
 });

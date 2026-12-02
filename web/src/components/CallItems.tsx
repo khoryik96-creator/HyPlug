@@ -3,6 +3,7 @@
 // per item, and the note they make: each label before its answer
 // ("RFL: better prospects"), then any other notes.
 import { Field } from "./Field";
+import { KeepCaretTextarea } from "./KeepCaretTextarea";
 import { useFieldSettings } from "./useFieldSettings";
 
 export type CallList = "screening_call" | "reference_check" | "contact_bd_call" | "contact_update_call" | "candidate_update_call";
@@ -28,7 +29,7 @@ export function CallItems({ list, answers, onChange }: { list: CallList; answers
     <div className="call-items full">
       {items.map((i) => (
         <Field key={i.key} label={i.label}>
-          <textarea rows={2} value={answers[i.key] ?? ""} onChange={(e) => { onChange({ ...answers, [i.key]: e.target.value }); }} />
+          <KeepCaretTextarea rows={2} value={answers[i.key] ?? ""} onValue={(v) => { onChange({ ...answers, [i.key]: v }); }} />
         </Field>
       ))}
     </div>

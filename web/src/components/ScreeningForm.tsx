@@ -15,6 +15,7 @@ import { type KeptCall, KeptCallBox } from "./dictation/RecordCall";
 import { CallItems, type CallAnswers, callNote, useCallItems } from "./CallItems";
 import { type CandidateFormState, formFromCandidate, toUpdateBody } from "./candidateFormState";
 import { Field } from "./Field";
+import { KeepCaretTextarea } from "./KeepCaretTextarea";
 import { fieldErrors, FormInvalid, sameBody } from "./forms";
 import { ScreeningSalary } from "./ScreeningSalary";
 import { formFromCompensation, SALARY_PATHS, salaryProblems, type SalaryFormState, toCompensationBody } from "./salaryFormState";
@@ -190,8 +191,8 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
             call={call} onCall={(c) => { setSaved(null); setCall(c); }} canKeep={canKeep} onBusy={setBusy} />}
           <CallItems list="screening_call" answers={answers} onChange={(a) => { setSaved(null); setAnswers(a); }} />
           <Field label="Other notes" error={errors.body ?? errors.notes}>
-            <textarea rows={4} value={notes}
-              onChange={(e) => { setSaved(null); setNotes(e.target.value); }} />
+            <KeepCaretTextarea rows={4} value={notes}
+              onValue={(v) => { setSaved(null); setNotes(v); }} />
           </Field>
           {permissions.includes("notes.sensitive:read") && (
             <label className="row"><input type="checkbox" checked={sensitive} onChange={(e) => { setSensitive(e.target.checked); }} /> Sensitive note (only roles that see sensitive notes)</label>
