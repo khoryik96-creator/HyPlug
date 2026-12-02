@@ -19,7 +19,8 @@ import { useFieldSettings } from "./useFieldSettings";
 type Change = { role?: string | null; status?: Schemas["ContactStatus"] };
 
 /** canEdit: the role and status can be changed here (not while the contact's edit form is open: it would then save a stale version). */
-export function ContactBanner({ contact: c, canEdit, canEditRole = canEdit }: { contact: Contact; canEdit: boolean; canEditRole?: boolean }) {
+/** canEditList: may open Settings › Dropdowns & categories, where the roles are named. */
+export function ContactBanner({ contact: c, canEdit, canEditRole = canEdit, canEditList = false }: { contact: Contact; canEdit: boolean; canEditRole?: boolean; canEditList?: boolean }) {
   const queryClient = useQueryClient();
   const fs = useFieldSettings();
   const save = useMutation({
@@ -71,7 +72,7 @@ export function ContactBanner({ contact: c, canEdit, canEditRole = canEdit }: { 
                 {o.label}
               </button>
             ))}
-            <a className="doc-btn" href="#/settings/lists#contact-roles"><EditIcon /> Edit roles</a>
+            {canEditList && <a className="doc-btn" href="#/settings/lists#contact-roles"><EditIcon /> Edit roles</a>}
           </div>
         )}
         <ErrorMessage error={save.error} />

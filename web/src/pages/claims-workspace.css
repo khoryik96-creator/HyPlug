@@ -38,7 +38,8 @@
 .claims-table .badge { white-space: nowrap; }
 .claims-table .claim-purpose-cell { min-width: 11rem; max-width: 22rem; }
 .claims-table td.claim-tools { white-space: nowrap; }
-.claims-table td.claim-tools button + button { margin-left: 0.9rem; }
+.claims-table td.claim-tools button + button { margin-left: 0.25rem; }
+.claims-table td.claim-tools .icon-action:last-child::after { left: auto; right: 0; transform: none; } /* the last column: the tip keeps to the edge */
 .claims-table tr.selected td { background: var(--accent-soft); }
 .claim-type-chip { display: inline-flex; align-items: center; gap: 0.35rem; }
 .claim-type-chip .swatch, .claim-bars .swatch { width: 0.65rem; height: 0.65rem; border-radius: 3px; flex: none; display: inline-block; }

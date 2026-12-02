@@ -4,6 +4,7 @@
 import { useState } from "react";
 
 import type { Schemas } from "../api/client";
+import { EditIcon, IconButton, TrashIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 import { useWhatsAppTemplateChanges, useWhatsAppTemplates } from "./useWhatsAppTemplates";
 import { WhatsAppTemplateForm } from "./WhatsAppTemplateForm";
@@ -54,8 +55,8 @@ export function WhatsAppTemplateManager({ canCreate, canManage, onBack }: { canC
                 <strong>{t.name}</strong>
                 {canManage && (
                   <span className="row">
-                    <button type="button" className="link" disabled={busy} onClick={() => { update.reset(); setEditing(t); }}>Change or rename</button>
-                    <button type="button" className="link danger" disabled={busy} onClick={() => { del(t); }}>Delete</button>
+                    <IconButton label="Change or rename" icon={<EditIcon />} className="icon-outline" disabled={busy} onClick={() => { update.reset(); setEditing(t); }} />
+                    <IconButton label="Delete" tip="Delete template" icon={<TrashIcon />} className="icon-outline" danger disabled={busy} onClick={() => { del(t); }} />
                   </span>
                 )}
               </div>

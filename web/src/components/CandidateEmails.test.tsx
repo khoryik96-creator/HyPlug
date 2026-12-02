@@ -66,6 +66,13 @@ describe("candidate emails", () => {
     expect(screen.queryByText("Bounced")).toBeNull();
   });
 
+  it("links the email window to the templates for those who manage them", async () => {
+    reads([]);
+    renderWithClient(<CandidateEmails candidateId="cand_1" permissions={["emails:read", "emails:send", "emails.templates:manage"]} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Write email" }));
+    expect((await screen.findByRole("link", { name: "Edit templates" })).getAttribute("href")).toBe("#/email-templates");
+  });
+
   it("shows which recipients a sent email bounced back from", async () => {
     reads([{ ...sent, status: "sent", error: null, deliveryMode: "live", to: ["siti@example.com", "nur@example.com"],
       bouncedTo: ["nur@example.com"], bouncedAt: "2026-11-01T00:20:00Z" }]);
@@ -86,6 +93,7 @@ describe("candidate emails", () => {
     renderWithClient(<CandidateEmails candidateId="cand_1" permissions={["emails:read", "emails:send", "pipeline:read"]} />);
     fireEvent.click(await screen.findByRole("button", { name: "Write email" }));
     expect(screen.getByRole("toolbar", { name: "Formatting" }), "bold, italic, underline, indent…").toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Edit templates" }), "only for those who manage templates").toBeNull();
     expect(screen.getByLabelText("Insert field")).toBeTruthy();
     fireEvent.change(await screen.findByLabelText("About"), { target: { value: "appl_1" } });
     fireEvent.change(await screen.findByLabelText("Template"), { target: { value: "etpl_2" } });

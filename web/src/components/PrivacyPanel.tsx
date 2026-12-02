@@ -156,12 +156,14 @@ function DownloadCopy({ candidateId, candidateName }: { candidateId: string; can
     },
   });
   return (
-    <span className="row">
+    <>
+      <span className="row">
       <button type="button" className="btn-icon" disabled={get.isPending} onClick={() => { get.mutate("text"); }}><DownloadIcon /> Download a copy of their data</button>
       <button type="button" className="btn-icon" title="The same data as JSON, for another system" disabled={get.isPending} onClick={() => { get.mutate("json"); }}>
         <DownloadIcon /> JSON
       </button>
+      </span>
       <ErrorMessage error={get.error} />
-    </span>
+    </>
   );
 }

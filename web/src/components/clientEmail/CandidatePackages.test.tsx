@@ -43,7 +43,7 @@ it("updates one managed section and removes deselected candidate details without
  fireEvent.click(screen.getByRole("button",{name:"Insert candidates into the message"}));await waitFor(()=>{expect(editor.textContent).toContain("Second Person");});
  fireEvent.click(screen.getByRole("button",{name:"Insert candidates into the message"}));await waitFor(()=>{expect(editor.querySelectorAll('[data-candidate-summary="true"]').length).toBe(1);});
  const first=editor.querySelector('[data-candidate-id="cand_one"]');if(first)first.insertAdjacentHTML("beforeend","<br>Keep this personal comment.");fireEvent.input(editor);
- const row=screen.getByText("Second Person",{selector:"strong"}).closest("li");if(!row)throw new Error("missing candidate row");fireEvent.click(within(row).getByRole("button",{name:"Remove"}));
+ const row=screen.getByText("Second Person",{selector:"strong"}).closest("li");if(!row)throw new Error("missing candidate row");fireEvent.click(within(row).getByRole("button",{name:"Remove Second Person"}));
  await waitFor(()=>{expect(editor.textContent).not.toContain("Second Person");});expect(editor.textContent).toContain("Keep my introduction.");expect(editor.textContent).toContain("Keep this personal comment.");
  fireEvent.click(screen.getByRole("button",{name:"Insert candidates into the message"}));await waitFor(()=>{expect(editor.textContent).toContain("First Person");});expect(editor.textContent).not.toContain("Second Person");
 });

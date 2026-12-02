@@ -71,7 +71,7 @@ export function InterviewItem({ interview: iv, permissions, showCandidate = fals
           <div className="muted">With {iv.interviewers.map((p) => p.name).join(", ")}</div>
           {iv.outlookChangedAt && <div className="small muted">Changed in Outlook {formatWhen(iv.outlookChangedAt)}</div>}
         </div>
-        <IconActions label="Interview actions">
+        <IconActions label={`${iv.title}: actions`}>
           <IconButton label="Add to calendar" tip="Add to your calendar" icon={<CalendarIcon />}
             onClick={() => { void downloadFrom(`/v1/interviews/${iv.id}/calendar.ics`, "interview.ics", "text/calendar"); }} />
           {canSchedule && iv.status === "scheduled" && (
@@ -81,7 +81,8 @@ export function InterviewItem({ interview: iv, permissions, showCandidate = fals
               <IconSeparator />
               <IconButton label="Mark as done" tip="Done" icon={<CheckIcon />} disabled={setStatus.isPending} onClick={() => { setStatus.mutate("completed"); }} />
               <IconButton label="Did not come" icon={<NotForThisIcon />} disabled={setStatus.isPending} onClick={() => { setStatus.mutate("no_show"); }} />
-              <IconButton label="Cancel interview" icon={<CloseIcon />} danger disabled={setStatus.isPending} onClick={() => { setStatus.mutate("cancelled"); }} />
+              <IconButton label="Cancel interview" icon={<CloseIcon />} danger disabled={setStatus.isPending}
+                onClick={() => { if (window.confirm(`Cancel "${iv.title}" with ${iv.candidateName}? Its Outlook invitation is cancelled too.`)) setStatus.mutate("cancelled"); }} />
             </>
           )}
         </IconActions>

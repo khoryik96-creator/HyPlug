@@ -6,6 +6,7 @@ import { useState } from "react";
 import { api, type Schemas, unwrap } from "../../api/client";
 import { claimsKey } from "../../api/keys";
 import { formatDay, formatMoney } from "../../labels";
+import { DownloadIcon, IconButton, ViewIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
 import { FileViewer } from "../FileViewer";
 import { localDay } from "../placementTimeline";
@@ -81,7 +82,7 @@ export function ClaimApprovals() {
         </select>
         <input type="date" aria-label="Receipts from" value={from} onChange={(e) => { filter(() => { setFrom(e.target.value); }); }} />
         <input type="date" aria-label="Receipts until" value={to} onChange={(e) => { filter(() => { setTo(e.target.value); }); }} />
-        <button type="button" className="link" disabled={items.length === 0} onClick={download}>Download CSV</button>
+        <button type="button" className="doc-btn" disabled={items.length === 0} onClick={download}><DownloadIcon /> Download CSV</button>
       </div>
       <ErrorMessage error={list.error ?? review.error} />
       {list.data && (
@@ -139,7 +140,7 @@ export function ClaimApprovals() {
                     {c.status === "rejected" && c.reviewNote && <span className="sub claim-why">{c.reviewNote}</span>}
                     <UploadNote upload={c.upload} />
                   </td>
-                  <td className="claim-tools"><button type="button" className="link" onClick={() => { setViewing(c); }}>Receipt</button></td>
+                  <td className="claim-tools"><IconButton label="Receipt" tip="View the receipt" icon={<ViewIcon />} onClick={() => { setViewing(c); }} /></td>
                 </tr>
               ))}
             </tbody>

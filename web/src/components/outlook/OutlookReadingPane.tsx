@@ -7,7 +7,7 @@ import { useState } from "react";
 
 import { api, type Schemas, unwrap } from "../../api/client";
 import { formatWhen } from "../../labels";
-import { ConversationIcon, FlagIcon, ForwardIcon, IconButton, MoreIcon, OutlookIcon, ReplyAllIcon, ReplyIcon } from "../ActionIcons";
+import { ConversationIcon, FlagIcon, ForwardIcon, IconButton, LinkIcon, MoreIcon, OutlookIcon, ReplyAllIcon, ReplyIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
 import { localMail } from "./localMail";
 import { OutlookAttachments } from "./OutlookAttachments";
@@ -161,8 +161,8 @@ export function OutlookReadingPane({ message, folders, profile, linked, canImpor
     </div>
     {profile && <div className="row outlook-profile-link">
       {linked
-        ? <button type="button" className="link" disabled={link.isPending} onClick={() => { link.mutate(true); }}>Unlink from profile</button>
-        : <button type="button" className="link" disabled={link.isPending} onClick={() => { link.mutate(false); }}>Link to {profile.candidateId ? "candidate" : "contact"}</button>}
+        ? <button type="button" className="doc-btn" disabled={link.isPending} onClick={() => { link.mutate(true); }}><LinkIcon /> Unlink from profile</button>
+        : <button type="button" className="doc-btn" disabled={link.isPending} onClick={() => { link.mutate(false); }}><LinkIcon /> Link to {profile.candidateId ? "candidate" : "contact"}</button>}
     </div>}
     <ErrorMessage error={body.error ?? send.error ?? draftReply.error ?? draftForward.error ?? link.error}/>
     {notice && <p role="status">{notice}</p>}

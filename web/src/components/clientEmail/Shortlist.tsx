@@ -10,6 +10,7 @@ import { jobApplicationsKey } from "../../api/keys";
 import { EmailCandidateSearch } from "./EmailCandidateSearch";
 import { salaryValues } from "./useFieldValues";
 import { STAGE } from "../../labels";
+import { IconButton, RefreshIcon, TrashIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
 import { blocksHtml, choiceKey, type CvChoice, DEFAULT_DETAILS, DETAILS, type Layout, missingDetails, type Person, type Profile, profilesOf, tableHtml } from "./shortlistHtml";
 
@@ -182,9 +183,10 @@ export function ShortlistPanel({ jobId, people, onPeople, list, canSeeCvs, canSe
               </select>
             ) : <span className="muted small">Attaching profiles needs permission to see documents.</span>}
             <span className="row shortlist-buttons">
-              <button type="button" className="link" aria-label={`Move ${p.name} up`} disabled={i === 0} onClick={() => { move(i, -1); }}>↑</button>
-              <button type="button" className="link" aria-label={`Move ${p.name} down`} disabled={i === people.length - 1} onClick={() => { move(i, 1); }}>↓</button>
-              <button type="button" className="link" disabled={people.length === 1 && !allowEmpty} onClick={() => { onPeople(people.filter((_, j) => j !== i)); }}>Remove</button>
+              <button type="button" className="icon-action" aria-label={`Move ${p.name} up`} data-tip="Move up" disabled={i === 0} onClick={() => { move(i, -1); }}>↑</button>
+              <button type="button" className="icon-action" aria-label={`Move ${p.name} down`} data-tip="Move down" disabled={i === people.length - 1} onClick={() => { move(i, 1); }}>↓</button>
+              <IconButton label={`Remove ${p.name}`} tip="Take out" icon={<TrashIcon />} danger disabled={people.length === 1 && !allowEmpty}
+                onClick={() => { onPeople(people.filter((_, j) => j !== i)); }} />
             </span>
           </li>
         ))}
@@ -233,8 +235,8 @@ export function ShortlistPanel({ jobId, people, onPeople, list, canSeeCvs, canSe
       </div>
       {/* Details only (Outlook): read again on adding a candidate and on coming back to the tab. */}
       {people.length > 0 && attachProfiles && (
-        <button type="button" className="link" onClick={() => { onRefresh?.(); void list.refresh(); }}>
-          Refresh candidate details and CVs
+        <button type="button" className="doc-btn" onClick={() => { onRefresh?.(); void list.refresh(); }}>
+          <RefreshIcon /> Refresh candidate details and CVs
         </button>
       )}
       {gaps.length > 0 && <p className="warning small">Not on record (shown as —): {gaps.join("; ")}.</p>}

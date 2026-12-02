@@ -8,6 +8,7 @@ import { uploadClaimReceipt } from "../../api/files";
 import { claimsKey } from "../../api/keys";
 import { formatDay, formatMoney } from "../../labels";
 import { DropZone } from "../DropZone";
+import { IconButton, UndoIcon, ViewIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
 import { FileViewer } from "../FileViewer";
 import { useFieldSettings } from "../useFieldSettings";
@@ -141,9 +142,9 @@ export function MyClaims({ permissions }: { permissions: Permission[] }) {
                     <UploadNote upload={c.upload} />
                   </td>
                   <td className="claim-tools">
-                    <button type="button" className="link" onClick={() => { setViewing(c); }}>Receipt</button>
+                    <IconButton label="Receipt" tip="View the receipt" icon={<ViewIcon />} onClick={() => { setViewing(c); }} />
                     {c.status === "submitted" && (
-                      <button type="button" className="link" disabled={withdraw.isPending} onClick={() => { withdraw.mutate(c); }}>Withdraw</button>
+                      <IconButton label="Withdraw" tip="Withdraw the claim" icon={<UndoIcon />} danger disabled={withdraw.isPending} onClick={() => { withdraw.mutate(c); }} />
                     )}
                   </td>
                 </tr>

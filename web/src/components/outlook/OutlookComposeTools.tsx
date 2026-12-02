@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 
 import { api, type Permission, unwrap } from "../../api/client";
 import { emailTemplatesKey } from "../../api/keys";
+import { IconButton, TrashIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
 import { plainToHtml, valuesToTokens } from "../clientEmail/richText";
 import { useBanners } from "../clientEmail/useBanners";
@@ -91,8 +92,8 @@ export function OutlookComposeTools({ data, html, subject, permissions, candidat
             <input aria-label="Template name" placeholder="Template name" value={name} maxLength={100} onChange={(e) => { setName(e.target.value); }} />
             {canManage && selected && <button type="button" disabled={!name.trim() || save.isPending} onClick={() => { save.mutate(false); }}>Save changes to “{selected.name}”</button>}
             <button type="button" disabled={!name.trim() || save.isPending} onClick={() => { save.mutate(true); }}>Save as new template</button>
-            {canManage && selected && <button type="button" className="link danger" disabled={remove.isPending}
-              onClick={() => { if (window.confirm(`Delete the template "${selected.name}"?`)) remove.mutate(selected.id); }}>Delete template</button>}
+            {canManage && selected && <IconButton label="Delete template" icon={<TrashIcon />} className="icon-outline" danger disabled={remove.isPending}
+              onClick={() => { if (window.confirm(`Delete the template "${selected.name}"?`)) remove.mutate(selected.id); }} />}
           </div>
           {save.isSuccess && <p className="small muted" role="status">Saved “{save.data.name}”: what you wrote, without the quoted message or your signature.</p>}
         </details>

@@ -36,6 +36,17 @@ describe("formatted CVs", () => {
     expect(sentBody(post)).toEqual({ templateId: "ctpl_1", blind: false, showContact: false, includeSalary: false, applicationId: "appl_1" });
   });
 
+  it("links to the CV templates for those who manage them", async () => {
+    reads();
+    renderWithClient(<FormatCv candidateId="cand_1" permissions={["cvformats:create"]} onDone={vi.fn()} />);
+    await screen.findByLabelText("Template");
+    expect(screen.queryByRole("link", { name: "Edit CV templates" })).toBeNull();
+    cleanup();
+    reads();
+    renderWithClient(<FormatCv candidateId="cand_1" permissions={["cvformats:create", "cvformats.templates:manage"]} onDone={vi.fn()} />);
+    expect((await screen.findByRole("link", { name: "Edit CV templates" })).getAttribute("href")).toBe("#/cv-templates");
+  });
+
   it("offers salary to those who may see it", async () => {
     reads();
     renderWithClient(<FormatCv candidateId="cand_1" permissions={["cvformats:create", "candidates.compensation:read"]} onDone={vi.fn()} />);

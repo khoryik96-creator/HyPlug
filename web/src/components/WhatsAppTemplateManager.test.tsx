@@ -45,6 +45,7 @@ describe("WhatsApp window: Templates", () => {
     const { put } = mockWhatsAppApi(all);
     const pane = await openTemplates();
     const row = await within(pane).findByRole("group", { name: "Introduce a role" });
+    expect(within(row).getByRole("button", { name: "Delete" }).textContent, "a bin icon, not the word").toBe("");
     fireEvent.click(within(row).getByRole("button", { name: "Change or rename" }));
     fireEvent.change(within(row).getByLabelText("Name"), { target: { value: "Introduce a job" } });
     fireEvent.change(within(row).getByLabelText("Message"), { target: { value: "Hello {{candidate.firstName}}" } });
