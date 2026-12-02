@@ -125,6 +125,7 @@ func (s *Service) listOutlook(ctx context.Context, p authz.Principal, params api
 		out.Enabled = true
 		out.Error = apiconv.OrNull(state.SyncError)
 		out.LastSyncAt = apiconv.OrNull(state.LastSyncAt)
+		out.RefreshRequestedAt = apiconv.OrNull(&state.RequestedAt)
 		out.Syncing = state.LastSyncAt == nil && state.SyncError == nil
 		folders, err := q.OutlookFolders(ctx, box.ID)
 		if err != nil {

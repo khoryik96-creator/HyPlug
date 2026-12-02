@@ -3733,6 +3733,12 @@ class OutlookMailPage(BaseModel):
     enabled: bool
     syncing: bool
     lastSyncAt: Annotated[AwareDatetime | None, Field(...)]
+    refreshRequestedAt: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="When new mail was last asked for (Refresh, the Outlook icon, or sync turned on). Its check is done once lastSyncAt is as late, or error is set."
+        ),
+    ]
     error: Annotated[str | None, Field(...)]
     folders: list[OutlookMailFolder]
     items: list[OutlookMessage]

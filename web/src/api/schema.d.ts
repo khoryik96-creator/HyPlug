@@ -9864,6 +9864,11 @@ export interface components {
             syncing: boolean;
             /** Format: date-time */
             lastSyncAt: string | null;
+            /**
+             * Format: date-time
+             * @description When new mail was last asked for (Refresh, the Outlook icon, or sync turned on). Its check is done once lastSyncAt is as late, or error is set.
+             */
+            refreshRequestedAt: string | null;
             error: string | null;
             folders: components["schemas"]["OutlookMailFolder"][];
             items: components["schemas"]["OutlookMessage"][];

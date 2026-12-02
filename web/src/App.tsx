@@ -8,7 +8,7 @@ import { AiNotice } from "./components/AiNotice";
 import { CloseIcon, DockRightIcon, IconActions, IconButton, IconLink, OutlookIcon, RefreshIcon } from "./components/ActionIcons";
 import { ErrorMessage } from "./components/ErrorMessage";
 import { forgetPlace } from "./components/outlook/outlookPlace";
-import { askInboxRefresh } from "./components/outlook/inboxRefresh";
+import { askInboxRefresh, useInboxChecking } from "./components/outlook/inboxRefresh";
 import { NotificationBell } from "./components/Notifications";
 import { ProfileMenu } from "./components/ProfileMenu";
 import { careersRoute } from "./careersRoute";
@@ -202,6 +202,7 @@ function CalendarDock({ userId, modal, onClose }: { userId: string; modal: boole
 export function MailDock({ userId, permissions, modal, onClose }: { userId: string; permissions: Permission[]; modal: boolean; onClose: () => void }) {
   const dock = useRef<HTMLElement>(null);
   useEffect(() => { dock.current?.focus(); }, []);
+  const checking = useInboxChecking();
   return (
     <aside ref={dock} id="mail-dock" className="calendar-dock mail-dock" aria-label="Mail dock" tabIndex={-1}
       role={modal ? "dialog" : undefined} aria-modal={modal || undefined}
@@ -209,7 +210,8 @@ export function MailDock({ userId, permissions, modal, onClose }: { userId: stri
       <header className="calendar-dock-head">
         <h2>Mail</h2>
         <IconActions label="Mail dock">
-          <IconButton label="Refresh mail" tip="Refresh" icon={<RefreshIcon />} onClick={askInboxRefresh} />
+          <IconButton label="Refresh mail" tip={checking ? "Checking for new mail…" : "Refresh"} className={checking ? "spinning" : ""}
+            icon={<RefreshIcon />} onClick={askInboxRefresh} />
           <IconLink label="Open full mail" icon={<OutlookIcon />} href="#/outlook" />
           <IconButton label="Close mail dock" icon={<CloseIcon />} onClick={onClose} />
         </IconActions>

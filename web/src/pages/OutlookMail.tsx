@@ -19,7 +19,7 @@ import { OutlookRules } from "../components/outlook/OutlookRules";
 import { messageState, useCvImports, useGreenClock } from "../components/outlook/outlookCvImports";
 import { loadPlace, savePlace } from "../components/outlook/outlookPlace";
 import { localMail } from "../components/outlook/localMail";
-import { useInboxRefreshAsked } from "../components/outlook/inboxRefresh";
+import { mailChecking, showInboxChecking, useInboxRefreshAsked } from "../components/outlook/inboxRefresh";
 import { usePageHidden } from "../components/keptPages";
 import "./outlook-workspace.css";
 
@@ -95,7 +95,8 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
   const result = useQuery({
     queryKey: ["outlook", "list", queryParams],
     queryFn: async () => unwrap(await api.GET("/v1/outlook/mail", { params: { query: queryParams } })),
-    refetchInterval: (q) => q.state.data?.enabled ? (q.state.data.syncing ? 5000 : 25000) : false,
+    // Every 2 seconds while new mail asked for is checked, then every 10 (Outlook's Inbox is checked every 20 or so).
+    refetchInterval: (q) => q.state.data?.enabled ? (mailChecking(q.state.data) ? 2000 : q.state.data.syncing ? 5000 : 10_000) : false,
   });
   const sync = useMutation({
     mutationFn: async (disable: boolean) => {
@@ -123,8 +124,11 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
   useEffect(() => {
     if (!refresh.wanted || !data) return;
     // Sync off or Outlook disconnected: the click does not turn it on, nor show an error.
-    if (refresh.take() && data.connected && data.enabled && !data.syncing && !sync.isPending) sync.mutate(false);
+    if (refresh.take() && data.connected && data.enabled && !sync.isPending) sync.mutate(false); // even while a folder still loads
   }, [refresh.wanted, data]); // eslint-disable-line react-hooks/exhaustive-deps -- asked once per click
+  const checking = (mailChecking(data) || (sync.isPending && !sync.variables)) && !profile;
+  useEffect(() => { if (!profile) showInboxChecking(checking); }, [checking, profile]);
+  useEffect(() => () => { if (!profile) showInboxChecking(false); }, [profile]);
   if (draftToReopen && data) {
     setDraftToReopen("");
     if (data.items.some((m) => m.id === draftToReopen && m.isDraft)) setDraft({ id: draftToReopen, focusMessage: false, fresh: false });
@@ -209,7 +213,8 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
       onClick={() => { setScheduled(!scheduled); }} />
     {data?.enabled && <>
       {!docked && <IconLink label="Inbox rules" icon={<StepsIcon />} href="#/outlook?rules=1" />}
-      {!docked && <IconButton label="Refresh" icon={<RefreshIcon />} disabled={sync.isPending} onClick={() => { sync.mutate(false); }} />}
+      {!docked && <IconButton label="Refresh" tip={checking ? "Checking for new mail…" : "Refresh"} className={checking ? "spinning" : ""}
+        icon={<RefreshIcon />} disabled={sync.isPending} onClick={() => { sync.mutate(false); }} />}
       {!docked && <IconButton label="Turn off sync" icon={<PowerIcon />} danger disabled={sync.isPending} onClick={() => {
         if (window.confirm("Turn off Outlook sync? Pending sends will be cancelled and HyPlug’s profile links removed. Mail and drafts stay in Outlook.")) sync.mutate(true);
       }} />}
@@ -236,6 +241,7 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
     {!scheduled && data?.enabled && <>
       {data.error && <p className="warning" role="alert">{data.error}</p>}
       {data.syncing && <p className="muted" role="status">Syncing Outlook folders…</p>}
+      {checking && !data.syncing && <p className="muted" role="status">Checking Outlook for new mail…</p>}
       <section className={`panel outlook-workspace${previewing ? " previewing" : ""}`} style={{ "--outlook-folders": `${String(foldersWidth)}px`, "--outlook-list": `${String(listWidth)}px` } as CSSProperties}>
         {!docked && <>
           <OutlookFolderPane folders={folders} active={activeFolder} onChoose={chooseFolder} />
