@@ -20,6 +20,15 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Docked Outlook fixes (1.100.1), then job ads from the job's own JD
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/relaxed-hopper-ex7y3v
+- Touches: web: mail dock header (App.tsx MailDock), Outlook CV import colours (outlookCvImports, ImportCvButton, OutlookMail);
+  next: job ads (JobAds, AdVersions, the job's JD documents)
+- Started: 2 Dec 2026    Last update: 2 Dec 2026
+- State: 1.100.0 merged (#45); 1.100.1 waiting for task verify and CI; then job ads use the job's JD instead of asking for it again
+- Next: merge 1.100.1; then the job ads change
+
 ### The LinkedIn companion on the Chrome Web Store
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
