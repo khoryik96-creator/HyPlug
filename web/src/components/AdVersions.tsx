@@ -5,6 +5,7 @@ import { api, type Schemas, unwrap } from "../api/client";
 import { downloadFrom } from "../api/files";
 import { jobAdsKey } from "../api/keys";
 import { countryName } from "../labels";
+import { EditIcon, SparkIcon, WordPdfButtons } from "./ActionIcons";
 import { AdText } from "./AdText";
 import { BlindRewrite } from "./BlindRewrite";
 import { ErrorMessage } from "./ErrorMessage";
@@ -32,8 +33,7 @@ function Exports({ ad, version, title }: { ad: Ad; version: Version; title: stri
   };
   return (
     <span className="row">
-      <button type="button" className="link" onClick={() => { get("docx"); }}>Word</button>
-      <button type="button" className="link" onClick={() => { get("pdf"); }}>PDF</button>
+      <WordPdfButtons get={get} what={version === "blind" ? "the blind ad" : "the ad as written"} />
       <ErrorMessage error={error} />
     </span>
   );
@@ -134,13 +134,14 @@ function BlindText({ ad, canEdit, facts }: { ad: Ad; canEdit: boolean; facts: st
       {ad.blindDescription ? <AdText text={ad.blindDescription} /> : <p className="muted">No text yet.</p>}
       {canEdit && (
         <div className="row">
-          <button type="button" className="link" onClick={() => {
+          <button type="button" className="doc-btn" onClick={() => {
             setForm({ title: ad.blindTitle, text: ad.blindDescription ?? "" });
             setEditing(true);
-          }}>Edit blind ad</button>
+          }}><EditIcon /> Edit blind ad</button>
           {ad.blindEdited && (
-            <button type="button" className="link" disabled={save.isPending} onClick={() => { save.mutate({ remakeBlind: true }); }}>
-              Make again from the ad
+            <button type="button" className="doc-btn" title="Write the blind ad again from the ad (your edits go)" disabled={save.isPending}
+              onClick={() => { save.mutate({ remakeBlind: true }); }}>
+              <SparkIcon /> Make again from the ad
             </button>
           )}
         </div>

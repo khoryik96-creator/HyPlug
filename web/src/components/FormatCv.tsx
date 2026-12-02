@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api, ApiError, type Document, type Permission, type Schemas, unwrap } from "../api/client";
 import { loadApplications } from "../api/applications";
 import { candidateApplicationsKey } from "../api/keys";
+import { EditIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 import { fieldErrors } from "./forms";
 import { SaveError } from "./SaveError";
@@ -258,7 +259,7 @@ function TemplateForm({ candidateId, permissions, formatted, selection, onDone }
       <div className="row full">
         <button type="submit" disabled={make.isPending || !selection.ready}>Make formatted CV</button>
         <button type="button" className="link" onClick={onDone}>Cancel</button>
-        {permissions.includes("cvformats.templates:manage") && <a href="#/cv-templates" className="muted">CV templates</a>}
+        {permissions.includes("cvformats.templates:manage") && <a href="#/cv-templates" className="doc-btn"><EditIcon /> Edit CV templates</a>}
       </div>
     </form>
   );

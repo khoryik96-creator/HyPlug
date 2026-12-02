@@ -60,6 +60,8 @@ describe("offers", () => {
     renderWithClient(<OfferItem offer={offer()} permissions={[...manage]} />);
     expect(screen.getByText(/MYR 9,000.00 a month/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Mark as sent" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Edit offer" }).textContent, "a pencil, not the word").toBe("");
+    expect(screen.getByRole("button", { name: "Ask for approval" }).className).toBe("doc-btn");
     fireEvent.click(screen.getByRole("button", { name: "Ask for approval" }));
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
     expect(sentBody(post)).toEqual({ version: 2, step: "request_approval" });
@@ -74,7 +76,7 @@ describe("offers", () => {
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
     expect(sentBody(post)).toEqual({ version: 2, approve: true, note: "Within band" });
-    expect(screen.queryByRole("button", { name: "Change" })).toBeNull(); // approvers who cannot manage only decide
+    expect(screen.queryByRole("button", { name: "Edit offer" })).toBeNull(); // approvers who cannot manage only decide
   });
 
   it("does not offer a decision on your own request", async () => {

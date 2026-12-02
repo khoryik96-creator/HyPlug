@@ -27,7 +27,8 @@
 .first-run-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
 .first-run-head h3 { margin-bottom: 0.15rem; }
 .first-run-head p { margin: 0; }
-.first-run-head .link { white-space: nowrap; }
+.first-run-head .first-run-hide { flex: none; }
+.first-run-head .first-run-hide::after { left: auto; right: 0; transform: none; }
 .first-run-progress { display: flex; align-items: center; gap: 0.75rem; margin: 0.75rem 0 0.5rem; font-size: 0.88rem; color: var(--muted); }
 .first-run-progress progress { flex: 1; max-width: 16rem; height: 8px; appearance: none; border: 0; border-radius: 999px; background: var(--line); overflow: hidden; }
 .first-run-progress progress::-webkit-progress-bar { background: var(--line); border-radius: 999px; }

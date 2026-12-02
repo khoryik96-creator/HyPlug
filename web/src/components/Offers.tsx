@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { applicationOffersKey, offersKey } from "../api/keys";
 import { OFFER_STATUS, PAY_PERIOD, formatDay, formatMoney, keysOf } from "../labels";
-import { IconButton, OfferIcon } from "./ActionIcons";
+import { CheckIcon, CloseIcon, EditIcon, FlagIcon, IconButton, MailCheckIcon, OfferIcon, UndoIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
 import { CURRENCIES, fieldErrors } from "./forms";
@@ -70,8 +70,8 @@ export function OfferItem({ offer: o, permissions, showCandidate = false }: { of
 
   const manage = permissions.includes("offers:manage");
   const approver = permissions.includes("offers:approve");
-  const button = (label: string, onClick: () => void) => (
-    <button type="button" className="link" disabled={step.isPending || decide.isPending} onClick={onClick}>{label}</button>
+  const button = (label: string, icon: ReactNode, onClick: () => void, className = "doc-btn") => (
+    <button type="button" className={className} disabled={step.isPending || decide.isPending} onClick={onClick}>{icon} {label}</button>
   );
   const salary = salaryText(o);
   return (
@@ -93,23 +93,25 @@ export function OfferItem({ offer: o, permissions, showCandidate = false }: { of
         </p>
       )}
       {o.status === "accepted" && <p>Accepted. Record the placement when the start is confirmed.</p>}
-      <div className="row">
-        {manage && ["draft", "pending_approval", "approved"].includes(o.status) && button("Change", () => { setEditing(true); })}
-        {manage && o.status === "draft" && !approver && button("Ask for approval", () => { step.mutate("request_approval"); })}
-        {manage && (o.status === "approved" || (o.status === "draft" && approver)) && button("Mark as sent", () => { step.mutate("send"); })}
+      <div className="row offer-actions">
+        {manage && ["draft", "pending_approval", "approved"].includes(o.status) && (
+          <IconButton label="Edit offer" icon={<EditIcon />} className="icon-outline" disabled={step.isPending || decide.isPending} onClick={() => { setEditing(true); }} />
+        )}
+        {manage && o.status === "draft" && !approver && button("Ask for approval", <FlagIcon />, () => { step.mutate("request_approval"); })}
+        {manage && (o.status === "approved" || (o.status === "draft" && approver)) && button("Mark as sent", <MailCheckIcon />, () => { step.mutate("send"); })}
         {manage && o.status === "sent" && (
           <>
-            {button("Accepted", () => { step.mutate("accept"); })}
-            {button("Declined", () => { step.mutate("decline"); })}
+            {button("Accepted", <CheckIcon />, () => { step.mutate("accept"); }, "doc-btn good")}
+            {button("Declined", <CloseIcon />, () => { step.mutate("decline"); })}
           </>
         )}
-        {manage && ["draft", "pending_approval", "approved", "sent"].includes(o.status) && button("Withdraw", () => { step.mutate("withdraw"); })}
+        {manage && ["draft", "pending_approval", "approved", "sent"].includes(o.status) && button("Withdraw", <UndoIcon />, () => { step.mutate("withdraw"); }, "doc-btn danger")}
       </div>
       {approver && o.status === "pending_approval" && o.requestedBy !== me.data?.user.id && (
         <div className="row" role="group" aria-label="Your decision">
           <input aria-label="Note" placeholder="Note" value={note} onChange={(e) => { setNote(e.target.value); }} />
           <button type="button" disabled={decide.isPending} onClick={() => { decide.mutate(true); }}>Approve</button>
-          <button type="button" className="link" disabled={decide.isPending} onClick={() => { decide.mutate(false); }}>Send back</button>
+          <button type="button" className="doc-btn" disabled={decide.isPending} onClick={() => { decide.mutate(false); }}><UndoIcon /> Send back</button>
         </div>
       )}
       <ErrorMessage error={step.error ?? decide.error} />

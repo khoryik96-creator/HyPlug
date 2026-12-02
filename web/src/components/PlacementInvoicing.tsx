@@ -9,6 +9,7 @@ import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { downloadFrom } from "../api/files";
 import { placementsKey } from "../api/keys";
 import { formatDay } from "../labels";
+import { WordPdfButtons } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 import { FileViewer } from "./FileViewer";
 import { Field } from "./Field";
@@ -150,8 +151,7 @@ export function PlacementInvoice({ p, permissions, variant = "full", extra }: {
     <FileViewer title={p.invoiceNumber ? `Invoice ${p.invoiceNumber}` : `Invoice preview: ${p.candidateName} (numbered when sent)`}
       path={`/v1/placements/${p.id}/invoice/file?format=pdf`} type={TYPES.pdf} onClose={() => { setViewing(false); }}
       actions={<>
-        <button type="button" onClick={() => { get("pdf"); }}>Download PDF</button>
-        <button type="button" onClick={() => { get("docx"); }}>Word</button>
+        <WordPdfButtons get={get} what="the invoice" />
         {canSend && sendButton("")}
       </>} />
   );

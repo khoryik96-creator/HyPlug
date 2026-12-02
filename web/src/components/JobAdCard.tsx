@@ -5,8 +5,9 @@ import { useState } from "react";
 import type { Schemas } from "../api/client";
 import { careersUrl } from "../careersRoute";
 import { CHANNEL, countryName } from "../labels";
-import { EditIcon, IconButton } from "./ActionIcons";
+import { ArchiveIcon, EditIcon, IconButton, UndoIcon } from "./ActionIcons";
 import { AdVersions, type Shown } from "./AdVersions";
+import { CopyButton } from "./CopyButton";
 import { useFieldSettings } from "./useFieldSettings";
 
 type Ad = Schemas["JobAd"];
@@ -48,10 +49,10 @@ export function AdCard({ ad, startOpen, canEdit, busy, careersSlug, onEdit, onSt
               <button type="button" disabled={busy} onClick={() => { onStatus("published"); }}>Publish</button>
             )}
             {ad.status === "published" && (
-              <button type="button" className="link" onClick={() => { onStatus("draft"); }}>Unpublish</button>
+              <button type="button" className="doc-btn" disabled={busy} onClick={() => { onStatus("draft"); }}><UndoIcon /> Unpublish</button>
             )}
             {ad.status !== "closed" && (
-              <button type="button" className="link" onClick={() => { onStatus("closed"); }}>Close</button>
+              <button type="button" className="doc-btn" disabled={busy} title="Close the ad: off the careers page, kept here" onClick={() => { onStatus("closed"); }}><ArchiveIcon /> Close ad</button>
             )}
           </span>
         )}
@@ -79,7 +80,6 @@ const BOARDS = ["jobstreet", "linkedin", "indeed", "facebook"] as const;
  * applicants who come through it are recorded as coming from that board.
  */
 function ShareLinks({ slug, adId }: { slug: string; adId: string }) {
-  const [copied, setCopied] = useState<string | null>(null);
   return (
     <details className="share">
       <summary>Links for job boards</summary>
@@ -92,9 +92,7 @@ function ShareLinks({ slug, adId }: { slug: string; adId: string }) {
                 <td>{CHANNEL[board]}</td>
                 <td><code>{url}</code></td>
                 <td>
-                  <button type="button" className="link" onClick={() => {
-                    void navigator.clipboard.writeText(url).then(() => { setCopied(board); });
-                  }}>{copied === board ? "Copied" : "Copy"}</button>
+                  <CopyButton text={url} what={`the ${CHANNEL[board]} link`} />
                 </td>
               </tr>
             );

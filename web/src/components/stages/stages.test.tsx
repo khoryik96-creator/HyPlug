@@ -77,7 +77,7 @@ describe("the board with a job's own stages", () => {
     await waitFor(() => { expect(put).toHaveBeenCalledTimes(1); });
     expect(sentBody(put)).toEqual({ version: 0, templateId: "stpl_01jbz6w0m0k8q9x2r3s4t5v6w8" });
 
-    fireEvent.click(within(panel).getByRole("button", { name: "Change the stages for this job" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "Edit stages for this job" }));
     fireEvent.change(within(panel).getByRole("textbox", { name: "Stage 2 name" }), { target: { value: "Call" } });
     fireEvent.click(within(panel).getByRole("button", { name: "Remove Panel" }));
     fireEvent.click(within(panel).getByRole("button", { name: "Save for this job" }));
@@ -93,7 +93,7 @@ describe("the board with a job's own stages", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Stages: Tech hiring" }));
     const panel = screen.getByRole("region", { name: "Stages of this job" });
     expect(within(panel).queryByRole("combobox", { name: "Use" })).toBeNull();
-    expect(within(panel).queryByRole("button", { name: "Change the stages for this job" })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: "Edit stages for this job" })).toBeNull();
     expect(within(within(panel).getByRole("list", { name: "Stages" })).getAllByRole("listitem")).toHaveLength(6);
   });
 });

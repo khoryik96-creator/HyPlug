@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api, type Permission, type Schemas, unwrap } from "../api/client";
 import { companiesKey, companyKey, jobsKey } from "../api/keys";
 import { COMPANY_SIZE, COMPANY_TYPE, countryName } from "../labels";
+import { EditIcon } from "./ActionIcons";
 import { billingText, useCompanyBilling } from "./companyBilling";
 import { companyTermsKey } from "./CompanyTerms";
 import { cardGradient, UNKNOWN_CATEGORY } from "./companyCategory";
@@ -92,7 +93,7 @@ export function CompanyBanner({ company: c, canEdit, permissions }: { company: C
                 {o.label}
               </button>
             ))}
-            {permissions.includes("settings:manage") && <a className="small" href="#/settings/lists#company-categories">Change the categories</a>}
+            {permissions.includes("settings:manage") && <a className="doc-btn" href="#/settings/lists#company-categories"><EditIcon /> Edit categories</a>}
           </div>
         )}
         <ErrorMessage error={save.error} />

@@ -97,7 +97,7 @@ describe("invoicing a placement", () => {
     expect(viewer.getAttribute("src")).toMatch(/^blob:invoice#/); // shown in the app, not downloaded
     expect(fetched).toHaveBeenCalledWith("/v1/placements/plc_1/invoice/file?format=pdf", "application/pdf", expect.any(AbortSignal)); // stopped if the viewer closes first
     expect(download).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+    fireEvent.click(screen.getByRole("button", { name: "Download the invoice as PDF" }));
     expect(download).toHaveBeenCalledWith("/v1/placements/plc_1/invoice/file?format=pdf", "Invoice Siti Aisyah.pdf", "application/pdf");
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByTitle("Invoice preview: Siti Aisyah (numbered when sent)")).toBeNull();

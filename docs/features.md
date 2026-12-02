@@ -1370,7 +1370,7 @@ running.
   overrides it. An interview's Outlook invitation changed in Outlook (people
   added, a new time, place, title or notes) shows in HyPlug on the next
   refresh, the interview moving with it (1.43.0). Interviews are changed, marked done, "did not come" or
-  cancelled, and every one has "Add to calendar" (an .ics file for Outlook,
+  cancelled from a row of icons on the card (1.96.0), and every one has "Add to calendar" (an .ics file for Outlook,
   Google or Apple Calendar; importing it again after a change updates the
   event). Interviewers give feedback (strong yes / yes / no / strong no, and
   comments) once the interview has taken place, and see their colleagues'
@@ -2532,8 +2532,8 @@ to see it, `interview_prep:manage` to change it).
   short steps), *say it like* (1 or 2 example lines with [placeholders] for
   the candidate's own story), *trade-offs* and what to *avoid*. Recorded questions are all
   covered and marked **Asked at interview**. It ends with questions the
-  candidate can ask. **Export** gives it as a **Word** or **PDF** file to send to
-  a candidate (the same cards, example lines set apart), and **Copy as text**
+  candidate can ask. The Word and PDF icons give it as a file to send to
+  a candidate (the same cards, example lines set apart), and the copy icon (**Copy as text**)
   gives it plain, to paste in a message.
   Each prep is kept with the job; the newest finished one stays open (with any
   newer one being written or failed above it), older ones fold under

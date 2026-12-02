@@ -421,11 +421,10 @@ select { max-width: 100%; }
 .docs-actions, .docs-file-actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
 .docs-file-actions:empty { display: none; }
 .doc-btn svg { width: 1rem; height: 1rem; }
-.benefits .doc-btn { gap: 0.35rem; }
 .grade-for { gap: 0.5rem; align-items: center; }
 .grade-for .segmented { margin-top: 0; }
 .benefit-value-edit small { display: block; }
-.doc-btn { display: inline-flex; align-items: center; padding: 0.3rem 0.75rem; border: 1px solid var(--border, #d0d7de); border-radius: 999px; background: #fff; color: inherit; font-size: 0.85rem; font-weight: 550; text-decoration: none; cursor: pointer; }
+.doc-btn { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.75rem; border: 1px solid var(--border, #d0d7de); border-radius: 999px; background: #fff; color: inherit; font-size: 0.85rem; font-weight: 550; text-decoration: none; cursor: pointer; }
 .doc-btn:hover { border-color: var(--accent); color: var(--accent); }
 .doc-btn.primary-soft { background: var(--accent-soft); border-color: transparent; color: #1e3a8a; }
 .docs-upload { margin-top: 0.8rem; display: grid; gap: 0.6rem; }
@@ -663,6 +662,12 @@ fieldset.invoicing .check { display: block; }
 .company-doc-list .doc-icon { width: 2.2rem; height: 2.2rem; }
 .company-docs .drop-zone { margin: 0; }
 .company-docs .drop-zone label { padding: 0.8rem 1rem; }
+/* An ordinary button with an icon before its words. */
+.btn-icon { display: inline-flex; align-items: center; gap: 0.4rem; }
+.btn-icon svg { width: 1rem; height: 1rem; flex: none; }
+.doc-btn.good { color: #15803d; }
+.doc-btn.good:hover { border-color: #15803d; color: #166534; background: #f0fdf4; }
+.offer-actions { flex-wrap: wrap; gap: 0.4rem; }
 .doc-btn.danger { color: #b91c1c; }
 .doc-btn.danger:hover { border-color: #b91c1c; color: #b91c1c; }
 
@@ -707,7 +712,8 @@ fieldset.invoicing .check { display: block; }
 .placement-box { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 0.9rem 1rem; display: grid; gap: 0.9rem; }
 .placement-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .placement-title { font-size: 1.02rem; margin-right: 0.15rem; }
-.placement-head .link { margin-left: auto; }
+.placement-head .placement-edit { margin-left: auto; }
+.placement-head .placement-edit::after { left: auto; right: 0; transform: none; }
 .placement-chip { font-size: 0.75rem; font-weight: 600; padding: 0.1rem 0.55rem; border-radius: 999px; border: 1px solid var(--line); background: var(--soft); color: var(--muted); }
 .placement-chip.accent { border-color: transparent; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
 .placement-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.75rem 1rem; font-variant-numeric: tabular-nums; }
@@ -1246,8 +1252,11 @@ tr.bounces td:first-child { box-shadow: inset 3px 0 0 #dc2626; }
 .dash-block:not(:has(> :not(.drag-handle))) { display: none; }
 @media (hover: none) { .drag-handle { display: none; } } /* phones and tablets: no dragging */
 
-/* "Change" next to a candidate card box's label (the salaries). */
-.fact .label .fact-change { margin-left: 0.4rem; font-size: 0.72rem; font-weight: 500; text-transform: none; letter-spacing: 0; padding: 0; }
+/* A pencil next to a candidate card box's label (the salaries) changes it. */
+.fact .label .fact-change { display: inline-grid; place-items: center; width: 1.35rem; height: 1.35rem; min-height: 0; margin-left: 0.3rem; padding: 0; vertical-align: middle;
+  border: 0; border-radius: 6px; background: transparent; color: inherit; opacity: 0.7; cursor: pointer; }
+.fact .label .fact-change:hover, .fact .label .fact-change:focus-visible { opacity: 1; background: rgba(255, 255, 255, 0.25); }
+.fact .label .fact-change svg { width: 0.85rem; height: 0.85rem; }
 
 /* Contacts: names and phone numbers on one line; long company names and emails wrap instead. */
 .contacts-table td:first-child, .contacts-table td:last-child { white-space: nowrap; }
@@ -1350,7 +1359,8 @@ td.lead-find-hr .doc-btn[aria-pressed="true"] { background: var(--accent); borde
 .hr-chip.new { background: #e8f6ee; color: #15803d; }
 .hr-chip.dup { background: #fdf3e2; color: #b45309; }
 .hr-chip.have { background: var(--soft); color: var(--muted); }
-.hr-email-action { margin-inline-start: 0.5rem; white-space: nowrap; }
+.hr-email-action { width: 30px; height: 30px; margin-inline-start: 0.5rem; vertical-align: middle; }
+.icon-action.hr-email-action[data-tip]::after { left: auto; right: 0; transform: none; } /* the last column: the tip keeps to the edge */
 dialog.hr-apollo-dialog { width: min(29rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); margin: auto; overflow: auto; color: var(--ink); }
 .hr-apollo-dialog::backdrop { background: rgb(24 17 40 / 40%); }
 .hr-apollo-dialog h3 { margin: 0; }
@@ -1595,8 +1605,9 @@ button.whatsapp-send:hover:not(:disabled) { background: #0e7a40; }
   background: var(--surface, #fff); color: var(--text); border: 1px solid var(--line, #ded8eb); border-radius: 12px; box-shadow: 0 10px 28px rgba(29, 21, 48, .18);
   display: grid; gap: .5rem; font-size: .88rem; text-align: left;
 }
-.bell-head { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
-.bell-head a { font-size: .8rem; }
+.bell-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.bell-head > .icon-action { width: 30px; height: 30px; }
+.bell-head > .icon-action::after { left: auto; right: 0; transform: none; } /* keeps to the menu's edge */
 .bell-menu ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; max-height: min(26rem, 70vh); overflow: auto; }
 .bell-item a {
   display: grid; grid-template-columns: auto 1fr; column-gap: .5rem; row-gap: .05rem; padding: .4rem .55rem; border-radius: 8px;

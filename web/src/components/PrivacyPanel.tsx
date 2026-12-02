@@ -5,6 +5,7 @@ import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { candidatePrivacyKey, privacyKey } from "../api/keys";
 import { CONSENT_METHOD, CONSENT_STATUS, formatDay, keysOf, PRIVACY_KIND, PRIVACY_STATUS } from "../labels";
 import { exportText, saveText } from "./dataExport";
+import { DownloadIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 
 type Consent = Schemas["Consent"];
@@ -155,9 +156,11 @@ function DownloadCopy({ candidateId, candidateName }: { candidateId: string; can
     },
   });
   return (
-    <span>
-      <button type="button" className="link" disabled={get.isPending} onClick={() => { get.mutate("text"); }}>Download a copy of their data</button>{" "}
-      <button type="button" className="link small" disabled={get.isPending} onClick={() => { get.mutate("json"); }}>(JSON)</button>
+    <span className="row">
+      <button type="button" className="btn-icon" disabled={get.isPending} onClick={() => { get.mutate("text"); }}><DownloadIcon /> Download a copy of their data</button>
+      <button type="button" className="btn-icon" title="The same data as JSON, for another system" disabled={get.isPending} onClick={() => { get.mutate("json"); }}>
+        <DownloadIcon /> JSON
+      </button>
       <ErrorMessage error={get.error} />
     </span>
   );

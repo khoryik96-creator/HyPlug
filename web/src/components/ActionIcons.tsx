@@ -108,6 +108,10 @@ export const ClearFormatIcon = () => <Svg><path d="M5 5h12M11 5 8.5 17M14 14l6 6
 export const BriefcaseIcon = () => <Svg><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18" /></Svg>;
 export const FlagIcon = () => <Svg><path d="M5 21V4m0 0h11l-2 4 2 4H5" /></Svg>;
 export const MoreIcon = () => <Svg><path d="M5 12h.1m7 0h.1m7 0h.1" /></Svg>;
+export const CopyIcon = () => <Svg><rect x="9" y="9" width="11" height="11" rx="2.5" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></Svg>;
+export const GearIcon = () => (
+  <Svg><path d="M12.2 2h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.7l-.4.3a2 2 0 0 1-2 0l-.2-.1a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.2.1a2 2 0 0 1 1 1.7v.5a2 2 0 0 1-1 1.7l-.2.1a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.2-.1a2 2 0 0 1 2 0l.4.3a2 2 0 0 1 1 1.7v.2a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.7l.4-.3a2 2 0 0 1 2 0l.2.1a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.2-.1a2 2 0 0 1-1-1.7v-.5a2 2 0 0 1 1-1.7l.2-.1a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.2.1a2 2 0 0 1-2 0l-.4-.3a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" /></Svg>
+);
 export const PowerIcon = () => <Svg><path d="M12 3v9m5-6a8 8 0 1 1-10 0" /></Svg>;
 export const CalendarPlusIcon = () => (
   <Svg><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M8 3v4m8-4v4M3 10h18m-9 3v5m-2.5-2.5h5" /></Svg>
@@ -141,6 +145,17 @@ export function IconButton({ label, icon, onClick, disabled = false, tip = label
 export function IconLink({ label, icon, href, external = false }: { label: string; icon: ReactNode; href: string; external?: boolean }) {
   return <a className="icon-action" href={href} aria-label={label} data-tip={label}
     target={external ? "_blank" : undefined} rel={external ? "noreferrer" : undefined}>{icon}</a>;
+}
+
+/** Download as Word and as PDF, as two outlined icons; what names the file for screen readers ("the blind ad"). */
+export function WordPdfButtons({ get, what = "" }: { get: (format: "docx" | "pdf") => void; what?: string }) {
+  const of = what ? ` ${what}` : "";
+  return (
+    <>
+      <IconButton label={`Download${of} as Word`} tip="Download as Word" icon={<WordDownloadIcon />} className="icon-outline" onClick={() => { get("docx"); }} />
+      <IconButton label={`Download${of} as PDF`} tip="Download as PDF" icon={<PdfDownloadIcon />} className="icon-outline" onClick={() => { get("pdf"); }} />
+    </>
+  );
 }
 
 /** A thin line before the delete icon, which stands apart. */

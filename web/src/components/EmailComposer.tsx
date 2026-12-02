@@ -17,6 +17,7 @@ import { SaveAsTemplate } from "./clientEmail/SaveAsTemplate";
 import { atCursor, editorText as textOf, fillTokens, plainToHtml, showBanners, withoutCaretMarks } from "./clientEmail/richText";
 import { useBanners } from "./clientEmail/useBanners";
 import { useFieldValues } from "./clientEmail/useFieldValues";
+import { EditIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 import { emailFieldErrors } from "./clientEmail/emailFieldErrors";
 import { SaveError } from "./SaveError";
@@ -220,7 +221,7 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
         </button>
         <button type="button" className="link" onClick={onDone}>Cancel</button>
         {canCreateTemplates && <SaveAsTemplate subject={subject} html={html} values={values} />}
-        {canManageTemplates && <a href="#/email-templates" className="muted">Edit templates</a>}
+        {canManageTemplates && <a href="#/email-templates" className="doc-btn"><EditIcon /> Edit templates</a>}
       </div>
     </form>
   );

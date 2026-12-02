@@ -8,6 +8,7 @@ import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { downloadFrom } from "../api/files";
 import { assistantKey } from "../api/keys";
 import { PAY_PERIOD } from "../labels";
+import { WordPdfButtons } from "./ActionIcons";
 import { AdText } from "./AdText";
 import { AVAILABILITY } from "./candidateLook";
 import { ErrorMessage } from "./ErrorMessage";
@@ -57,8 +58,7 @@ export function MarketMap({ jobId, permissions }: { jobId: string; permissions: 
       <div className="row spread">
         <h3>Market map</h3>
         <span className="row">
-          <button type="button" className="link" onClick={() => { exportAs("docx"); }}>Word</button>
-          <button type="button" className="link" onClick={() => { exportAs("pdf"); }}>PDF</button>
+          <WordPdfButtons get={exportAs} what="the market map" />
         </span>
       </div>
       <ErrorMessage error={map.error ?? ask.error ?? exportError} />

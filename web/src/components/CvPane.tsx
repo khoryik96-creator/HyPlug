@@ -62,17 +62,15 @@ export function CvPane({ docs, doc, selected, onSelect, title, highlight = "", u
   const isPdf = doc?.contentType === "application/pdf" || isImage(doc) || doc?.pdfStatus === "ready";
   const showOtherView = () => { setView(view === "original" ? "text" : "original"); };
   const viewLabel = view === "original" ? "Show text" : "Show original";
-  const viewButton = isPdf && (unified
-    ? <IconButton label={viewLabel} icon={view === "original" ? <TextIcon /> : <FileIcon />} onClick={showOtherView} />
-    : <button type="button" className="link" onClick={showOtherView}>{viewLabel}</button>);
+  const viewButton = isPdf && <IconButton label={viewLabel} icon={view === "original" ? <TextIcon /> : <FileIcon />} onClick={showOtherView} />;
   // The file itself, under its own name: a formatted CV is a Word file, and
   // the preview is only a PDF copy of it.
-  const downloadButton = unified && doc && (
+  const downloadButton = doc && (
     <IconButton label={isWord(doc) ? `Download the Word file, ${doc.fileName}` : `Download ${doc.fileName}`}
       tip={isWord(doc) ? "Download the Word file" : "Download"} icon={<DownloadIcon />} onClick={() => { void downloadDocument(doc); }} />
   );
   // A Word CV's PDF copy too (a formatted CV to send as PDF), named after it.
-  const pdfButton = unified && doc && isWord(doc) && doc.pdfStatus === "ready" && (
+  const pdfButton = doc && isWord(doc) && doc.pdfStatus === "ready" && (
     <IconButton label={`Download as PDF, ${pdfName(doc.fileName)}`} tip="Download as PDF" icon={<PdfDownloadIcon />}
       onClick={() => { void downloadDocumentPdf(doc); }} />
   );
@@ -88,7 +86,6 @@ export function CvPane({ docs, doc, selected, onSelect, title, highlight = "", u
         {!toolbar && viewButton}
         {!toolbar && downloadButton}
         {!toolbar && pdfButton}
-        {!unified && doc && <button type="button" className="link" onClick={() => { void downloadDocument(doc); }}>Download</button>}
         {actions}
       </div>
       {doc && marking && view === "text" && <Marked key={doc.id} doc={doc} boolean={marking} onClear={() => { setMarking(""); }} />}

@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { api, ApiError, type Company, type Schemas, unwrap } from "../api/client";
 import { companionAtLeast, companionCall, operationId, useCompanion } from "../companion";
 import { linkedinDates } from "../labels";
+import { MailIcon, PlusIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 import { ApolloConnectionDialog, ApolloLookupDialog, useHRApollo } from "./FindHRApollo";
 import { HRMatch, HRMatchSummary, workEmailKnown } from "./FindHRMatch";
@@ -137,7 +138,7 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false }: { 
         {compact ? <a className="muted small" href={page} target="_blank" rel="noreferrer">{company.name} on LinkedIn ↗</a>
           : <h3>Find HR <a className="muted small" href={page} target="_blank" rel="noreferrer">on LinkedIn ↗</a></h3>}
         <div className="row">
-          {s && !settings && !running && canCreate && <button type="button" className="link" onClick={() => { setEditing(true); }}>New search</button>}
+          {s && !settings && !running && canCreate && <button type="button" className="doc-btn" onClick={() => { setEditing(true); }}><PlusIcon /> New search</button>}
           {canUseApollo && <button type="button" className="doc-btn" onClick={() => { setShowApollo(true); }}>Apollo</button>}
         </div>
       </div>
@@ -216,8 +217,8 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false }: { 
                     <HRMatch person={p} />
                     {/* No Apollo credit for a work email HyPlug has already. */}
                     {canUseApollo && apollo.data && apollo.data.state !== "disabled" && p.current !== false && !workEmailKnown(p) &&
-                      <button type="button" className="link small hr-email-action" aria-label={`Work email for ${p.name}`}
-                        onClick={(e) => { e.stopPropagation(); setApolloPerson(p); }}>Work email</button>}
+                      <button type="button" className="icon-action icon-outline hr-email-action" aria-label={`Work email for ${p.name}`} data-tip="Find their work email"
+                        onClick={(e) => { e.stopPropagation(); setApolloPerson(p); }}><MailIcon /></button>}
                   </td>
                 </tr>
               ))}

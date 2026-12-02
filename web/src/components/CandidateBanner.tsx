@@ -7,6 +7,7 @@ import {
   AVAILABILITY, type Availability, jobLine, NO_STATUS_EDGE, raiseText, rangeText, salaryText, sinceText,
   WA_KIND, waColumnLabel, waKind,
 } from "./candidateLook";
+import { EditIcon } from "./ActionIcons";
 import { cardGradient } from "./companyCategory";
 import { CopyText } from "./CopyButton";
 import { WhatsAppButton } from "./WhatsApp";
@@ -97,7 +98,7 @@ function Fact({ label, value, note, restricted = false, onAdd, onChange }: {
   return (
     <div className={empty ? "fact empty" : "fact"}>
       <span className="label">{label}
-        {!empty && !restricted && onChange && <button type="button" className="link fact-change" aria-label={`Change ${label.toLowerCase()}`} onClick={onChange}>Change</button>}
+        {!empty && !restricted && onChange && <button type="button" className="fact-change" aria-label={`Change ${label.toLowerCase()}`} title={`Change ${label.toLowerCase()}`} onClick={onChange}><EditIcon /></button>}
       </span>
       {restricted ? <span className="figure small">Restricted</span>
         : empty ? (onAdd ? <button type="button" className="link add" onClick={onAdd}>+ Add</button> : <span className="figure small">—</span>)

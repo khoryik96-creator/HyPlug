@@ -17,7 +17,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         points: [
           "A new company sees a short checklist on the Dashboard: your company details, inviting your team, connecting your email, your first job, importing candidates and the AI provider.",
           "Each step links to its screen and ticks itself once it is done. You only see the steps your role can do.",
-          "Hide it with \"Hide checklist\". To see it again, use \"Show the getting-started checklist\" at the bottom of this help page.",
+          "Hide it with the ✕ in its corner (Hide checklist). To see it again, use \"Show the getting-started checklist\" at the bottom of this help page.",
         ],
       },
       {
@@ -218,7 +218,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         points: [
           "On the candidate's job choose Interview: the date and time, Teams, Google Meet, Zoom, in person or by phone, the interviewers and instructions.",
           "An interviewer already busy at that time shows as a clash; \"Schedule anyway\" overrides it.",
-          "Interviewers get an email reminder the day before. \"Add to calendar\" gives an .ics file for Outlook, Google or Apple Calendar.",
+          "Interviewers get an email reminder the day before. The calendar icon on an interview (Add to calendar) gives an .ics file for Outlook, Google or Apple Calendar; the icons beside it edit the interview, email the candidate, and mark it done, did not come or cancelled.",
         ],
       },
       {

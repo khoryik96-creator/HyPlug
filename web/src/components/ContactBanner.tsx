@@ -7,6 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api, type Contact, type Schemas, unwrap } from "../api/client";
 import { contactKey, contactsKey } from "../api/keys";
 import { CONTACT_STATUS, keysOf } from "../labels";
+import { EditIcon } from "./ActionIcons";
 import { cardGradient } from "./companyCategory";
 import { roleColor, roleLabel } from "./contactRole";
 import { EmailCheckBadge } from "./EmailCheckBadge";
@@ -70,7 +71,7 @@ export function ContactBanner({ contact: c, canEdit, canEditRole = canEdit }: { 
                 {o.label}
               </button>
             ))}
-            <a className="small" href="#/settings/lists#contact-roles">Change the roles</a>
+            <a className="doc-btn" href="#/settings/lists#contact-roles"><EditIcon /> Edit roles</a>
           </div>
         )}
         <ErrorMessage error={save.error} />

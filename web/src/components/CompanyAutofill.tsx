@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { api, type Schemas, unwrap } from "../api/client";
 import { companiesKey, companyAutofillKey, companyKey } from "../api/keys";
 import { COMPANY_SIZE, SUGGESTION_FIELD, countryName, formatWhen } from "../labels";
+import { CheckIcon, CloseIcon, IconActions, IconButton } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 
 type Suggestion = Schemas["CompanySuggestion"];
@@ -82,12 +83,11 @@ export function CompanyAutofill({ companyId, website }: { companyId: string; web
               <div className="muted">
                 {s.current ? <>Now: {shownValue(s.field, s.current)} · </> : null}From {s.source}
               </div>
-              <div className="row">
-                <button type="button" className="link" disabled={decide.isPending} onClick={() => { decide.mutate({ id: s.id, accept: true }); }}>
-                  {s.current ? "Replace" : "Accept"}
-                </button>
-                <button type="button" className="link" disabled={decide.isPending} onClick={() => { decide.mutate({ id: s.id, accept: false }); }}>Dismiss</button>
-              </div>
+              <IconActions label={`${SUGGESTION_FIELD[s.field]} suggestion`}>
+                <IconButton label={s.current ? "Replace" : "Accept"} tip={s.current ? "Replace with this" : "Use this"} icon={<CheckIcon />}
+                  disabled={decide.isPending} onClick={() => { decide.mutate({ id: s.id, accept: true }); }} />
+                <IconButton label="Dismiss" icon={<CloseIcon />} danger disabled={decide.isPending} onClick={() => { decide.mutate({ id: s.id, accept: false }); }} />
+              </IconActions>
             </li>
           ))}
         </ul>

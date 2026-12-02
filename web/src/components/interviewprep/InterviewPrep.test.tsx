@@ -182,11 +182,11 @@ describe("interview prep written by the AI", () => {
     const saved: string[] = [];
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { saved.push(this.download); });
     renderWithClient(<InterviewPrepPanel jobId="jo_1" jobTitle="Data Engineer" canManage={false} />);
-    const exports = await screen.findByRole("group", { name: "Export" });
-    fireEvent.click(within(exports).getByRole("button", { name: "PDF" }));
+    const exports = await screen.findByRole("toolbar", { name: "Interview prep" });
+    fireEvent.click(within(exports).getByRole("button", { name: "Download the prep as PDF" }));
     await waitFor(() => { expect(saved).toEqual(["Interview prep - Data Engineer.pdf"]); });
     expect(fetched.mock.calls[0]?.[0]).toBe("/v1/interview-preps/ivp_1/export?format=pdf");
-    fireEvent.click(within(exports).getByRole("button", { name: "Word" }));
+    fireEvent.click(within(exports).getByRole("button", { name: "Download the prep as Word" }));
     await waitFor(() => { expect(saved).toContain("Interview prep - Data Engineer.docx"); });
     vi.unstubAllGlobals();
   });

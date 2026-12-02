@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
+import { GearIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 import { CvImportList, cvImportsSaid, useCvImportCounts } from "./outlook/CvImportsInBell";
 import { markCvImportsSeen } from "./outlook/outlookCvImports";
@@ -117,7 +118,8 @@ export function NotificationBell({ notifications = true, cvImportsFor }: { notif
         {view && <>
         <div className="bell-head">
           <strong>Notifications</strong>
-          <a href="#/account" onClick={() => { if (menu.current) menu.current.open = false; }}>Choose what you get</a>
+          <a className="icon-action" href="#/account" aria-label="Choose what you get" data-tip="Choose what you get"
+            onClick={() => { if (menu.current) menu.current.open = false; }}><GearIcon /></a>
         </div>
         {view.items.length === 0 ? (
           <p className="muted">Nothing needs you right now.</p>
