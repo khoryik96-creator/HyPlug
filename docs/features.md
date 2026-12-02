@@ -1168,7 +1168,7 @@ are allowed:
 3. **Ads saved by hand**, from anywhere (LinkedIn, JobStreet, a newspaper):
    company, job, where, the ad's address and notes.
 
-Sources are checked when added and then every day (or "Check now"). Each
+Sources are checked when added and then every day (or with the "Check now" icon). Each
 opening becomes a lead with its company, title, location, link and posting
 date; one listed again is updated, and one no longer listed is marked closed
 (and reopened if it comes back). Each source shows its open openings, when it
@@ -1446,8 +1446,8 @@ running.
   (stronger purple for more people, an amber ring where someone waits over
   7 days) with each job's last activity. Everything below search can be
   dragged by its handle (or moved with the arrow keys) into each person's
-  own order, kept with their settings (`dashboardBlocks`); "Reset order"
-  restores the default.
+  own order, kept with their settings (`dashboardBlocks`); the "Reset order"
+  icon (↶) restores the default.
 - **Work authorization suggested from the CV** ✅: once a CV is read, its
   nationality (the agency's own country: Local; another: Needs pass) and the
   passes it mentions (RP-T, a spouse or dependant pass, permanent residency)

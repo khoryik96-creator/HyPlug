@@ -1,6 +1,7 @@
 // How invitations go, on the Team page: just sent (by the server, your
 // mailbox, or not at all), and later how each person's invitation email went.
 import type { Schemas } from "../api/client";
+import { CopyButton } from "../components/CopyButton";
 import { formatWhen } from "../labels";
 
 /** How the latest invitation email went: waiting, sent, or failed with the mail server's answer. */
@@ -33,12 +34,9 @@ export function InvitationSent({ email, link, delivery, onDone }: { email: strin
     <div className={fix ? "warning" : "team-sent"} role="status">
       <p>{lead}</p>
       {link && <>
-        <code className="secret">{link}</code>{" "}
-        <button type="button" className="link" onClick={() => {
-          try { void navigator.clipboard.writeText(link); } catch { /* no clipboard here: the link is shown to copy by hand */ }
-        }}>Copy link</button>{" "}
+        <code className="secret">{link}</code> <CopyButton text={link} what="invitation link" />{" "}
       </>}
-      <button type="button" className="link" onClick={onDone}>Done</button>
+      <button type="button" onClick={onDone}>Done</button>
       {fix && (
         <p className="muted small">
           To have invitations emailed, connect your mailbox (Outlook, for an owner&apos;s or admin&apos;s) in <a href="#/email-connection">Settings › Email connection</a> and send a new

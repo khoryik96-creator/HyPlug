@@ -202,6 +202,20 @@ describe("team", () => {
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
     expect(sentBody(post)).toEqual({ name: "Tech desk" });
   });
+
+  it("renames a team with its pencil, and removes one with its bin after asking", async () => {
+    gets([member("usr_me", "Aina", "owner")], { groups: [{ id: "team_1", version: 1, name: "Finance desk", memberCount: 2 }] });
+    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok({ id: "team_1", version: 2, name: "Finance", memberCount: 2 }));
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderWithClient(<Team myRole="owner" myId="usr_me" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Remove the team Finance desk" }));
+    expect(confirm).toHaveBeenCalledWith("Remove the team Finance desk? Its people stay, in no team.");
+    fireEvent.click(screen.getByRole("button", { name: "Rename Finance desk" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Rename Finance desk" }), { target: { value: "Finance" } });
+    fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+    await waitFor(() => { expect(patch).toHaveBeenCalled(); });
+    expect(sentBody(patch)).toEqual({ version: 1, name: "Finance" });
+  });
 });
 
 describe("how each person signs in", () => {

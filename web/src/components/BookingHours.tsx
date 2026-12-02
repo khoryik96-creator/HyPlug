@@ -98,7 +98,7 @@ function HoursForm({ schedule, onSaved }: { schedule: Schedule; onSaved: (s: Sch
               {cal.status === "ok" ? "Connected" : cal.status === "failed" ? "Not read" : "Reading…"}
             </span>
             <span className="muted small">{cal.host}{cal.checkedAt ? ` · read ${formatWhen(cal.checkedAt)} · ${String(cal.busyCount)} busy times ahead` : ""}</span>
-            <button type="button" className="link" disabled={save.isPending} onClick={() => { save.mutate(null); }}>Disconnect</button>
+            <button type="button" className="danger-quiet" disabled={save.isPending} onClick={() => { save.mutate(null); }}>Disconnect</button>
           </p>
         )}
         {cal?.error && <p className="warning small">{cal.error}</p>}

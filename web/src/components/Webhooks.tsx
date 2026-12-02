@@ -3,6 +3,8 @@ import { useState } from "react";
 
 import { api, unwrap, type Schemas } from "../api/client";
 import { DELIVERY_STATUS, formatWhen } from "../labels";
+import { IconActions, IconButton, PowerIcon, SendIcon, StepsIcon, TrashIcon } from "./ActionIcons";
+import { CopyButton } from "./CopyButton";
 import { ErrorMessage } from "./ErrorMessage";
 import { SaveError } from "./SaveError";
 
@@ -33,8 +35,8 @@ export function Webhooks() {
       {secret && (
         <div className="warning" role="status">
           <p>Copy the signing secret now: it is not shown again.</p>
-          <code className="secret">{secret}</code>{" "}
-          <button type="button" className="link" onClick={() => { setSecret(null); }}>Done</button>
+          <code className="secret">{secret}</code> <CopyButton text={secret} what="signing secret" />{" "}
+          <button type="button" onClick={() => { setSecret(null); }}>Done</button>
         </div>
       )}
       <ErrorMessage error={list.error} />
@@ -84,12 +86,14 @@ function WebhookItem({ webhook: w }: { webhook: Webhook }) {
           <code>{w.url}</code> {!w.active && <span className="badge withdrawn">Off</span>}
           <div className="muted">{w.events.join(", ")}</div>
         </div>
-        <div className="row">
-          <button type="button" className="link" onClick={() => { setActive.mutate(!w.active); }}>{w.active ? "Turn off" : "Turn on"}</button>
-          <button type="button" className="link" disabled={!w.active || ping.isPending} onClick={() => { ping.mutate(); }}>Send test</button>
-          <button type="button" className="link" onClick={() => { setOpen(!open); }}>{open ? "Hide deliveries" : "Deliveries"}</button>
-          <button type="button" className="link" onClick={() => { if (window.confirm("Remove this webhook?")) remove.mutate(); }}>Remove</button>
-        </div>
+        <IconActions label={`${w.url}: actions`}>
+          <IconButton label={w.active ? "Turn off" : "Turn on"} icon={<PowerIcon />} pressed={w.active} disabled={setActive.isPending}
+            onClick={() => { setActive.mutate(!w.active); }} />
+          <IconButton label="Send test" icon={<SendIcon />} disabled={!w.active || ping.isPending} onClick={() => { ping.mutate(); }} />
+          <IconButton label="Deliveries" tip={open ? "Hide deliveries" : "Show deliveries"} icon={<StepsIcon />} pressed={open} onClick={() => { setOpen(!open); }} />
+          <IconButton label="Remove" tip="Remove webhook" icon={<TrashIcon />} danger
+            onClick={() => { if (window.confirm("Remove this webhook?")) remove.mutate(); }} />
+        </IconActions>
       </div>
       <ErrorMessage error={setActive.error ?? ping.error ?? remove.error ?? deliveries.error} />
       {open && deliveries.data && (

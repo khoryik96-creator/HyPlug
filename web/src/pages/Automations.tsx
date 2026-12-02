@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
+import { EditIcon, IconButton } from "../components/ActionIcons";
 import { AutomationEditor, automationsKey } from "../components/AutomationEditor";
 import { ACTION, roughFill, RUN_STATUS, thenText, timingText, toggled, whenText } from "../components/automationText";
 import { ErrorMessage } from "../components/ErrorMessage";
@@ -94,7 +95,7 @@ export function Automations({ permissions }: { permissions: Permission[] }) {
                 <span><b>When</b> {whenText(a).toLowerCase()}{a.companyName && <> · <b>if</b> at {a.companyName}</>} · <b>then</b> {timingText(a)}, {thenText(a.actions)}</span>
               </div>
               {a.actions.some((x) => x.kind !== "task") && <span className="placement-chip">{a.sendMode === "send" ? "Sends" : "Asks first"}</span>}
-              {canManage && <button type="button" className="link" onClick={() => { setEditing(a.id); }}>Edit</button>}
+              {canManage && <IconButton label={`Edit ${a.name}`} tip="Edit" icon={<EditIcon />} className="icon-outline" onClick={() => { setEditing(a.id); }} />}
             </li>
           ))}
         </ul>

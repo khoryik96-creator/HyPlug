@@ -133,9 +133,9 @@ function ProviderCard({ entry, active, disabled, onSaved }: {
           <span className="row">
             {hasKey && (
               <>
-                <button type="button" className="link" disabled={check.isPending || entry.check?.status === "queued"}
+                <button type="button" disabled={check.isPending || entry.check?.status === "queued"}
                   onClick={() => { check.mutate(); }}>Check</button>
-                <button type="button" className="link" disabled={remove.isPending}
+                <button type="button" className="danger-quiet" disabled={remove.isPending}
                   onClick={() => { if (window.confirm(`Remove the ${info.label} key?${active ? " The AI switches off." : ""}`)) remove.mutate(); }}>
                   Remove key
                 </button>

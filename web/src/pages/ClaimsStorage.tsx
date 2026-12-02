@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { claimsKey } from "../api/keys";
+import { CopyButton } from "../components/CopyButton";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { fieldErrors } from "../components/forms";
 import { localDay } from "../components/placementTimeline";
@@ -106,7 +107,7 @@ function Account({ storage: s, busy, onConnect, onDisconnect }: {
           </div>
           <div className="row">
             {!changing && s.status === "ok" && <button type="button" onClick={() => { setChanging(true); }}>Change account</button>}
-            <button type="button" className="link danger" disabled={busy} onClick={onDisconnect}>Disconnect</button>
+            <button type="button" className="danger-quiet" disabled={busy} onClick={onDisconnect}>Disconnect</button>
           </div>
         </div>
       )}
@@ -125,7 +126,7 @@ function Account({ storage: s, busy, onConnect, onDisconnect }: {
               </div>
             ))}
           </div>
-          {changing && <button type="button" className="link" onClick={() => { setChanging(false); }}>Cancel</button>}
+          {changing && <button type="button" onClick={() => { setChanging(false); }}>Cancel</button>}
         </>
       )}
     </section>
@@ -178,14 +179,10 @@ function Uploads({ storage: s, retrying, retried, onRetry }: { storage: Storage;
 }
 
 function Setup({ storage: s }: { storage: Storage }) {
-  const [copied, setCopied] = useState(false);
   return (
     <details className="panel storage-setup">
       <summary>Setting up the apps</summary>
-      <p className="small">Redirect URL to register in each app: <code>{s.callbackUrl}</code>{" "}
-        <button type="button" className="link" onClick={() => { void navigator.clipboard.writeText(s.callbackUrl).then(() => { setCopied(true); }); }}>
-          {copied ? "Copied" : "Copy"}
-        </button>
+      <p className="small">Redirect URL to register in each app: <code>{s.callbackUrl}</code> <CopyButton text={s.callbackUrl} what="redirect URL" />
       </p>
       <ul className="small">
         <li><strong>Google Drive</strong> and <strong>OneDrive</strong> connect through the Google and Microsoft apps in Settings &gt; Email connection.

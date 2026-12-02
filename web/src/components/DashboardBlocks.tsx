@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
+import { IconButton, UndoIcon } from "./ActionIcons";
 import { preferencesKey } from "./candidateColumns";
 
 export type BlockId = Schemas["DashboardBlock"];
@@ -46,7 +47,8 @@ export function DashboardBlocks({ blocks }: { blocks: Block[] }) {
   return (
     <div className="dashboard-blocks">
       {saved && (
-        <button type="button" className="link small reset-order" onClick={() => { save.mutate(null); }}>Reset order</button>
+        <IconButton label="Reset order" tip="Reset to the first order" icon={<UndoIcon />} className="icon-outline reset-order"
+          disabled={save.isPending} onClick={() => { save.mutate(null); }} />
       )}
       {shown.map((b, i) => (
         <div key={b.id} className={`dash-block${dragging === b.id ? " dragging" : ""}${over === b.id && dragging !== b.id ? " drop-here" : ""}`}

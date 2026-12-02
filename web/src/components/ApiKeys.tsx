@@ -3,6 +3,8 @@ import { useState } from "react";
 
 import { api, unwrap, type Schemas } from "../api/client";
 import { API_KEY_ROLE, formatWhen, keysOf } from "../labels";
+import { IconButton, NotForThisIcon } from "./ActionIcons";
+import { CopyButton } from "./CopyButton";
 import { ErrorMessage } from "./ErrorMessage";
 
 const apiKeysKey = ["api-keys"] as const;
@@ -32,8 +34,8 @@ export function ApiKeys() {
       {newKey && (
         <div className="warning" role="status">
           <p>Copy this key now: it is not shown again.</p>
-          <code className="secret">{newKey}</code>{" "}
-          <button type="button" className="link" onClick={() => { setNewKey(null); }}>Done</button>
+          <code className="secret">{newKey}</code> <CopyButton text={newKey} what="key" />{" "}
+          <button type="button" onClick={() => { setNewKey(null); }}>Done</button>
         </div>
       )}
       <ErrorMessage error={list.error ?? revoke.error} />
@@ -48,10 +50,8 @@ export function ApiKeys() {
                 <td>{API_KEY_ROLE[k.role]}</td><td><code>{k.prefix}…</code></td>
                 <td>{k.lastUsedAt ? formatWhen(k.lastUsedAt) : "Never"}</td>
                 <td>
-                  <button type="button" className="link" disabled={revoke.isPending}
-                    onClick={() => { if (window.confirm(`Revoke "${k.name}"? Anything using it stops working.`)) revoke.mutate(k.id); }}>
-                    Revoke
-                  </button>
+                  <IconButton label={`Revoke ${k.name}`} tip="Revoke" icon={<NotForThisIcon />} className="icon-outline" danger disabled={revoke.isPending}
+                    onClick={() => { if (window.confirm(`Revoke "${k.name}"? Anything using it stops working.`)) revoke.mutate(k.id); }} />
                 </td>
               </tr>
             ))}

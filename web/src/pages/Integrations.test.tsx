@@ -40,5 +40,40 @@ describe("integrations", () => {
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
     expect(sentBody(post)).toEqual({ url: "https://example.com/hooks", events: ["application.moved"] });
     expect(await screen.findByText("whsec_abc")).toBeTruthy();
+    expect(within(hooks).getByRole("button", { name: "Copy signing secret" }), "the secret it shows once can be copied").toBeTruthy();
+    fireEvent.click(within(hooks).getByRole("button", { name: "Done" }));
+    expect(screen.queryByText("whsec_abc")).toBeNull();
+  });
+
+  it("revokes a key with an icon named after it, and copies a new key", async () => {
+    reads();
+    vi.spyOn(api, "POST").mockResolvedValue(ok({ key: "hpk_secretvalue", apiKey: {} }));
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderWithClient(<Integrations />);
+    const keys = await screen.findByRole("region", { name: "API keys" });
+    fireEvent.click(await within(keys).findByRole("button", { name: "Revoke Payroll sync" }));
+    expect(confirm).toHaveBeenCalledWith('Revoke "Payroll sync"? Anything using it stops working.');
+    expect(within(keys).queryByText("Revoke"), "an icon, not the word").toBeNull();
+    fireEvent.change(within(keys).getByLabelText("Name"), { target: { value: "Website" } });
+    fireEvent.click(within(keys).getByRole("button", { name: "Create key" }));
+    expect(await within(keys).findByRole("button", { name: "Copy key" })).toBeTruthy();
+  });
+
+  it("gives each webhook a row of named icons; Deliveries opens and closes its list", async () => {
+    const hook = { id: "wh_1", version: 1, url: "https://example.com/hooks", events: ["application.moved"], active: true, description: null,
+      createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z" };
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/webhooks"
+      ? { items: [hook], events: ["application.moved"] } : { items: [] }))) as never);
+    renderWithClient(<Integrations />);
+    const row = await screen.findByRole("article", { name: "https://example.com/hooks" });
+    const tools = within(row).getByRole("toolbar", { name: "https://example.com/hooks: actions" });
+    expect(within(tools).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Turn off", "Send test", "Deliveries", "Remove"]);
+    expect(within(tools).getByRole("button", { name: "Turn off" }).getAttribute("aria-pressed"), "on, so the power icon shows pressed").toBe("true");
+    const deliveries = within(tools).getByRole("button", { name: "Deliveries" });
+    expect(deliveries.getAttribute("data-tip")).toBe("Show deliveries");
+    fireEvent.click(deliveries);
+    expect(await within(row).findByText("Nothing sent yet.")).toBeTruthy();
+    expect(deliveries.getAttribute("aria-pressed")).toBe("true");
+    expect(deliveries.getAttribute("data-tip")).toBe("Hide deliveries");
   });
 });

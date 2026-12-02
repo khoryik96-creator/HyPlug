@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
+import { IconButton, TrashIcon } from "../components/ActionIcons";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { OffsiteCopy } from "../components/OffsiteCopy";
 import { formatWhen } from "../labels";
@@ -116,9 +117,10 @@ function BackupList({ backups: b, onDelete, deleting }: { backups: Backups; onDe
                   <td>{fileSize(backup.sizeBytes)}</td>
                   <td className="backup-actions">
                     <DownloadButton backup={backup} />
-                    <button type="button" className="link danger" disabled={deleting} onClick={() => {
-                      if (window.confirm(`Delete the backup made ${formatWhen(backup.createdAt)}? It cannot be undone.`)) onDelete(backup.name);
-                    }}>Delete</button>
+                    <IconButton label={`Delete the backup made ${formatWhen(backup.createdAt)}`} tip="Delete" icon={<TrashIcon />} className="icon-outline" danger
+                      disabled={deleting} onClick={() => {
+                        if (window.confirm(`Delete the backup made ${formatWhen(backup.createdAt)}? It cannot be undone.`)) onDelete(backup.name);
+                      }} />
                   </td>
                 </tr>
               ))}

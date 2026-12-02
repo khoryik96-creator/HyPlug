@@ -36,8 +36,8 @@ export function WhatsAppTemplateForm({ initial, fields, saving, error, onSave, o
       <ErrorMessage error={error} />
       <div className="row full">
         <button type="submit" disabled={saving}>{saveLabel}</button>
-        {onCancel && <button type="button" className="link" onClick={onCancel}>Cancel</button>}
-        {onDelete && <button type="button" className="link danger" disabled={saving} onClick={onDelete}>Delete</button>}
+        {onCancel && <button type="button" onClick={onCancel}>Cancel</button>}
+        {onDelete && <button type="button" className="danger-quiet push-right" disabled={saving} onClick={onDelete}>Delete</button>}
       </div>
     </form>
   );

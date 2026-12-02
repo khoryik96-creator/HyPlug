@@ -46,6 +46,7 @@ describe("Settings › Claims storage", () => {
     const dropbox = await screen.findByRole<HTMLButtonElement>("button", { name: "Connect Dropbox" });
     expect(dropbox.disabled).toBe(true);
     expect(screen.getByText("Set HP_DROPBOX_APP_KEY and HP_DROPBOX_APP_SECRET on the server.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy redirect URL" }), "copies over plain http too").toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Connect OneDrive" }));
     await waitFor(() => { expect(assign).toHaveBeenCalledWith("https://login.example/authorize"); });
     expect(post).toHaveBeenCalledWith("/v1/claims/storage/authorize", { body: { provider: "onedrive" } });

@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { api, unwrap, type Schemas } from "../api/client";
 import { formatWhen, keysOf, LEAD_SOURCE_KIND } from "../labels";
+import { IconActions, IconButton, PowerIcon, RefreshIcon, TrashIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 import { SaveError } from "./SaveError";
 
@@ -90,11 +91,13 @@ function SourceItem({ source: s, canManage, onChange }: { source: Source; canMan
           {s.lastError && <p className="warning">Last check: {s.lastError}</p>}
         </div>
         {canManage && (
-          <div className="row">
-            {s.active && <button type="button" className="link" disabled={check.isPending} onClick={() => { check.mutate(); }}>Check now</button>}
-            <button type="button" className="link" onClick={() => { toggle.mutate(); }}>{s.active ? "Turn off" : "Turn on"}</button>
-            <button type="button" className="link" onClick={() => { if (window.confirm(`Remove ${s.name}? Its leads stay.`)) remove.mutate(); }}>Remove</button>
-          </div>
+          <IconActions label={`${s.name}: actions`}>
+            {s.active && <IconButton label={`Check ${s.name} now`} tip="Check now" icon={<RefreshIcon />} disabled={check.isPending} onClick={() => { check.mutate(); }} />}
+            <IconButton label={`${s.active ? "Turn off" : "Turn on"} ${s.name}`} tip={s.active ? "Turn off" : "Turn on"} icon={<PowerIcon />} pressed={s.active}
+              disabled={toggle.isPending} onClick={() => { toggle.mutate(); }} />
+            <IconButton label={`Remove ${s.name}`} tip="Remove" icon={<TrashIcon />} danger
+              onClick={() => { if (window.confirm(`Remove ${s.name}? Its leads stay.`)) remove.mutate(); }} />
+          </IconActions>
         )}
       </div>
       <ErrorMessage error={check.error ?? toggle.error ?? remove.error} />
