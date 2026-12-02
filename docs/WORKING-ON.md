@@ -20,15 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Modern buttons instead of text links (1.96.0)
+### Modern buttons instead of text links (1.97.0)
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/relaxed-hopper-ex7y3v
-- Touches: web only: ActionIcons.tsx, styles.css and the buttons of MarketMap, AdVersions, JobAdCard, InterviewPrepPanel,
-  PlacementInvoicing, CompanyBanner, ContactBanner, EmailComposer, FormatCv, JobStagesControl, Notifications, Interviews,
-  CandidateBanner, ApplicationPlacement, Offers, CvPane, FindHR, CompanyAutofill, PrivacyPanel, FirstRunGuide
+- Branch: claude/relaxed-hopper-ex7y3v (PR #41)
+- Touches: web only: ActionIcons.tsx, styles.css and the buttons of WhatsApp, WhatsAppTemplateManager, clientEmail/Shortlist,
+  outlook/OutlookReadingPane and OutlookComposeTools, claims/*, Interviews, ContactBanner, AdVersions, PrivacyPanel
 - Started: 2 Dec 2026    Last update: 2 Dec 2026
-- State: in progress (owner approved groups A, B and C; then D (email, Outlook, WhatsApp) and E (claims), then F (Settings pages)); 1.95.0 merged
-- Next: screenshots, task verify, PR, merge; then D+E
+- State: 1.96.0 merged (groups A, B, C); 1.97.0 (groups D and E, and the review fixes) waiting for CI and task verify
+- Next: merge #41; then group F (Settings pages' row-end links)
 
 ### The LinkedIn companion on the Chrome Web Store
 - Who: Claude (account A), session "relaxed-hopper"
