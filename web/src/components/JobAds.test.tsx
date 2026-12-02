@@ -135,11 +135,44 @@ describe("job ads", () => {
     )) as never);
     renderWithClient(<JobAds job={job} canEdit />);
     fireEvent.click(await screen.findByRole("button", { name: "New ad" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: /Blank ad/ }));
+    await screen.findByRole("menuitem", { name: /From the job's JD/ }); // the JD is in, so it would have been used
+    fireEvent.click(screen.getByRole("menuitem", { name: /Blank ad/ }));
     const form = await screen.findByRole("form", { name: "New ad" });
-    await new Promise((r) => setTimeout(r, 50));
     expect(within(form).getByLabelText<HTMLInputElement>("Ad title").value).toBe("Senior Auditor");
     expect(within(form).queryByText(/Filled in from/)).toBeNull();
+  });
+
+  it("starts no ad from a file that is not a JD, and names it", async () => {
+    reads([draft]);
+    const send = vi.fn();
+    vi.stubGlobal("fetch", send);
+    renderWithClient(<JobAds job={job} canEdit />);
+    const panel = await screen.findByRole("article", { name: "Senior Auditor" }).then(() => screen.getByRole("region", { name: "Job ads" }));
+    fireEvent.drop(panel, { dataTransfer: { files: [new File(["x"], "Budget.xlsx")], types: ["Files"] } });
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Not a JD .*: Budget\.xlsx/);
+    expect(screen.queryByRole("form", { name: "New ad" })).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("says there is no ad only once the ads are in", async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    vi.spyOn(api, "GET").mockImplementation(((path: string) =>
+      path === "/v1/jobs/{jobId}/ads" ? new Promise((r) => { answer = r; })
+        : Promise.resolve(path === "/v1/me" ? ok(testMe(RECRUITER)) : path === "/v1/settings/fields" ? ok(testFieldSettings()) : ok({ items: [] }))) as never);
+    renderWithClient(<JobAds job={job} canEdit />);
+    await screen.findByRole("button", { name: "New ad" });
+    expect(screen.queryByText(/No ad yet/), "still loading").toBeNull();
+    answer(ok({ items: [] }));
+    expect(await screen.findByText(/No ad yet/)).toBeTruthy();
+  });
+
+  it("opens an ad on the version the careers page shows", async () => {
+    reads([{ ...draft, status: "published", publishBlind: false }]);
+    renderWithClient(<JobAds job={job} canEdit={false} />);
+    const ad = await screen.findByRole("article", { name: "Senior Auditor" });
+    expect(within(ad).getByRole("region", { name: "As written" })).toBeTruthy();
+    expect(within(ad).queryByRole("region", { name: "Blind" })).toBeNull();
   });
 
   it("publishes with the ad's version and says why when it cannot", async () => {

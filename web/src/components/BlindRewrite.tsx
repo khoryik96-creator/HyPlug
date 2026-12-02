@@ -61,10 +61,12 @@ export function BlindRewrite({ adId, jobId, canEdit }: { adId: string; jobId: st
       {/* What the AI's rewrite needs checked, folded into one line beside Rewrite. */}
       <div className="row spread blind-rewrite-row">
         {latest?.status === "done" && latest.warnings.length > 0 && (
-          <details className="warning blind-check" role="status">
-            <summary>Rewritten by the AI · {latest.warnings.length} thing{latest.warnings.length === 1 ? "" : "s"} to check before sharing</summary>
-            <ul>{latest.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
-          </details>
+          <div className="blind-check" role="status">
+            <details className="warning">
+              <summary>Rewritten by the AI · {latest.warnings.length} thing{latest.warnings.length === 1 ? "" : "s"} to check before sharing</summary>
+              <ul>{latest.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+            </details>
+          </div>
         )}
         {latest?.status === "done" && latest.warnings.length === 0 && <span className="muted small">Rewritten by the AI. Read it before sharing.</span>}
         {latest?.status === "failed" && <span className="warning" role="alert">{latest.error}</span>}

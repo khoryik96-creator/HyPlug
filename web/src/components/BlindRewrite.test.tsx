@@ -33,7 +33,10 @@ describe("rewriting a blind ad with the AI", () => {
   it("shows what to check, why one failed, and that one is being made", async () => {
     lists([run({ warnings: ["Check the tech stack: Kafka from the ad may be missing."] })]);
     renderWithClient(<BlindRewrite adId="ad_1" jobId="jo_1" canEdit={false} />);
-    expect((await screen.findByRole("status")).textContent).toContain("Kafka from the ad may be missing");
+    const notes = await screen.findByRole("status");
+    expect(notes.textContent).toContain("Kafka from the ad may be missing");
+    expect(notes.textContent).toContain("1 thing to check before sharing");
+    expect(notes.querySelector("details"), "folded, and still a disclosure (no role on the details itself)").not.toBeNull();
     expect(screen.queryByRole("button", { name: /Rewrite with AI/ })).toBeNull();
     cleanup();
     lists([run({ status: "failed", error: "The AI's version still names the client, so it was not used." })]);

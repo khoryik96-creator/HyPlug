@@ -10,7 +10,8 @@ import { AdText } from "./AdText";
 import { AdCard } from "./JobAdCard";
 import { ErrorMessage } from "./ErrorMessage";
 import { COUNTRIES } from "./forms";
-import { JdDrop, type JdDetails } from "./JdDrop";
+import { acceptable } from "./DropZone";
+import { JdDrop, type JdDetails, JD_TYPES } from "./JdDrop";
 import { IconLink, LinkIcon, ShareIcon } from "./ActionIcons";
 import { useJdFiles } from "./JobDescriptionView";
 import { NewAdMenu } from "./NewAdMenu";
@@ -49,8 +50,15 @@ export function JobAds({ job, canEdit }: { job: JobOrder; canEdit: boolean }) {
   const jds = useJdFiles(job.id);
   const kept = (jds.data ?? []).filter((f) => f.status === "read" && f.details);
   const stillReading = (jds.data ?? []).find((f) => f.status === "reading");
-  const start = (from: boolean, file: File | null = null) => { setShown(true); setFromJd(from); setDropped(file); setEditing("new"); };
-  const drop = useFileDrop(canEdit && !editing, ([f]) => { if (f) start(false, f); });
+  const [skipped, setSkipped] = useState<string[]>([]); // files dropped or picked that are not a JD
+  const start = (from: boolean, file: File | null = null) => { setShown(true); setSkipped([]); setFromJd(from); setDropped(file); setEditing("new"); };
+  // Only a JD's kind of file starts an ad from it; the others are named, not sent.
+  const fromFiles = (files: File[]) => {
+    const { ok: [first], skipped: names } = acceptable(files, JD_TYPES);
+    if (first) start(false, first);
+    else { setShown(true); setSkipped(names); }
+  };
+  const drop = useFileDrop(canEdit && !editing, fromFiles);
 
   return (
     <section className={`panel job-ads${drop.dropping ? " dropping" : ""}`} aria-label="Job ads" {...drop.handlers}>
@@ -69,15 +77,16 @@ export function JobAds({ job, canEdit }: { job: JobOrder; canEdit: boolean }) {
             <IconLink label="Job feed" icon={<LinkIcon />} external href={`${window.location.origin}/v1/public/careers/${me.data.tenant.careersSlug}/jobs.xml`} />
           </>}
           {canEdit && !editing && <NewAdMenu kept={kept} reading={stillReading}
-            onFromJd={() => { start(true); }} onBlank={() => { start(false); }} onFile={(f) => { start(false, f); }} />}
+            onFromJd={() => { start(true); }} onBlank={() => { start(false); }} onFile={(f) => { fromFiles([f]); }} />}
         </div>
       </div>
       {shown && (
         <>
           <ErrorMessage error={ads.error ?? setStatus.error} />
+          {skipped.length > 0 && !editing && <p className="warning small" role="alert">Not a JD (PDF, Word, text or a picture), so no ad was started: {skipped.join(", ")}</p>}
           {editing && <AdForm job={job} ad={editing === "new" ? null : editing} jd={dropped} kept={kept} fromJd={fromJd}
             onDone={() => { setEditing(null); setDropped(null); }} />}
-          {canEdit && !editing && list.length === 0 && <p className="muted small">No ad yet: <strong>New ad</strong> writes one, or drop the client&apos;s JD here.</p>}
+          {canEdit && !editing && ads.data?.length === 0 && <p className="muted small">No ad yet: <strong>New ad</strong> writes one, or drop the client&apos;s JD here.</p>}
           <div className="posting-cards">
             {list.map((ad, i) => (
               <AdCard key={ad.id} ad={ad} startOpen={i === 0 /* the newest; older ones folded */} canEdit={canEdit && editing === null} busy={setStatus.isPending}

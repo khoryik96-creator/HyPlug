@@ -25,7 +25,7 @@ export function AdCard({ ad, startOpen, canEdit, busy, careersSlug, onEdit, onSt
   onStatus: (status: Ad["status"]) => void;
 }) {
   const [open, setOpen] = useState(startOpen);
-  const [view, setView] = useState<Shown>("blind"); // what candidates see first
+  const [view, setView] = useState<Shown>(ad.publishBlind ? "blind" : "original"); // what candidates see on the careers page
   const fs = useFieldSettings();
   const facts = [
     [ad.location, ad.country ? countryName(ad.country) : null].filter(Boolean).join(", "),
