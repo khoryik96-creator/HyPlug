@@ -20,16 +20,6 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Modern buttons on the Settings pages (1.99.0)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/relaxed-hopper-ex7y3v
-- Touches: web only: Settings pages' row actions (CV, email and WhatsApp templates, automations, webhooks, lead sources,
-  API keys, mail apps, claims storage, team and invitations, AI provider, backups, system's held and failed work, server
-  checks, booking calendars, dashboard reset, column picker), ActionIcons, styles.css
-- Started: 2 Dec 2026    Last update: 2 Dec 2026
-- State: 1.98.0 merged (#43); 1.99.0 built and tested, waiting for task verify and CI
-- Next: open the PR, merge when green, remove this entry
-
 ### The LinkedIn companion on the Chrome Web Store
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
