@@ -86,8 +86,10 @@ func TestAPrivateLinkToTheJobsJD(t *testing.T) {
 	})
 
 	t.Run("a link changed, moved to another company or expired opens nothing", func(t *testing.T) {
+		// One character changed: a link may already end in "A" (1 in 16), so it is changed to another.
+		assert.NotEqual(t, "tnt_x.secretA", lastChanged("tnt_x.secretA"), "always a different link")
 		for _, link := range []string{
-			original.Url + "x", original.Url[:len(original.Url)-1] + "A",
+			original.Url + "x", lastChanged(original.Url),
 			strings.Replace(original.Url, tenant.ID, elsewhere.ID, 1),
 		} {
 			res := open(link)
@@ -117,4 +119,12 @@ func TestAPrivateLinkToTheJobsJD(t *testing.T) {
 		require.Equal(t, http.StatusCreated, a.bin(admin, map[string]any{"kind": "company", "id": company.Id}).Status, "its jobs go with it")
 		assert.Equal(t, http.StatusNotFound, open(blind.Url).Status)
 	})
+}
+
+// lastChanged is the link with its last character changed (never to itself).
+func lastChanged(link string) string {
+	if strings.HasSuffix(link, "A") {
+		return link[:len(link)-1] + "B"
+	}
+	return link[:len(link)-1] + "A"
 }
