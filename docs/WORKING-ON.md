@@ -20,15 +20,15 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Job ads from the job's JD (1.101.0), a candidate's update call (1.102.0), the companion from the store (1.102.1)
+### A candidate's update call (1.102.0), the companion from the store (1.102.1), new Outlook mail within seconds (1.102.2)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: web: job ads (JobAds, JdDrop); a candidate's calls (pages/ReferenceCheck CandidateCall, CandidateDetail, routes, CallItems);
-  Settings lists (settings domain, contract FieldListName, migration 00248 candidate_update_call); the companion page (COMPANION_STORE_LIVE)
+- Touches: a candidate's calls (pages/ReferenceCheck CandidateCall, CandidateDetail, routes, CallItems); Settings lists (settings domain,
+  contract FieldListName, migration 00248 candidate_update_call); the companion page; Outlook mail sync (emails module: OutlookDueFolders,
+  RequestOutlookSync, the list's refreshRequestedAt; web: OutlookMail, inboxRefresh, the mail dock's Refresh)
 - Started: 2 Dec 2026    Last update: 2 Dec 2026
-- State: 1.100.1 merged (#46); 1.101.0 in PR #47 (verify passed, CI running); 1.102.0 and 1.102.1 built and checked locally, next PR.
-  The companion is published on the Chrome Web Store (unlisted); 1.102.1 offers Add to Chrome first
-- Next: merge #47 when green; then 1.102.0 + 1.102.1 (migration 00248) through verify, CI and merge; then remove this entry
+- State: 1.101.0 merged (#47); 1.102.0 + 1.102.1 in PR #48 (verify passed, CI running); 1.102.2 built and checked, its verify running
+- Next: merge #48 when green; then 1.102.2 through CI and merge; then remove this entry
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
