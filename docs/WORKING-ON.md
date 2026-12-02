@@ -20,22 +20,15 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Docked Outlook fixes (1.100.1), then job ads from the job's own JD
+### Job ads from the job's JD (1.101.0), a candidate's update call (1.102.0), the companion from the store (1.102.1)
 - Who: Claude (account A), session "relaxed-hopper"
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: web: mail dock header (App.tsx MailDock), Outlook CV import colours (outlookCvImports, ImportCvButton, OutlookMail);
-  next: job ads (JobAds, AdVersions, the job's JD documents)
+- Touches: web: job ads (JobAds, JdDrop); a candidate's calls (pages/ReferenceCheck CandidateCall, CandidateDetail, routes, CallItems);
+  Settings lists (settings domain, contract FieldListName, migration 00248 candidate_update_call); the companion page (COMPANION_STORE_LIVE)
 - Started: 2 Dec 2026    Last update: 2 Dec 2026
-- State: 1.100.0 merged (#45); 1.100.1 waiting for task verify and CI; then job ads use the job's JD instead of asking for it again
-- Next: merge 1.100.1; then the job ads change
-
-### The LinkedIn companion on the Chrome Web Store
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/relaxed-hopper-ex7y3v
-- Touches: nothing now (store publishing is in .github/workflows/companion-store.yml)
-- Started: 1 Dec 2026    Last update: 1 Dec 2026
-- State: waiting for the owner: 1.84.0 merged (Add to Chrome on the companion page; a push to main that raises the companion's version sends it to the store by itself). The owner submits 1.10.1 for review in the developer dashboard; Google approves it
-- Next: once approved, recruiters use Add to Chrome and remove the downloaded copy; then remove this entry
+- State: 1.100.1 merged (#46); 1.101.0 in PR #47 (verify passed, CI running); 1.102.0 and 1.102.1 built and checked locally, next PR.
+  The companion is published on the Chrome Web Store (unlisted); 1.102.1 offers Add to Chrome first
+- Next: merge #47 when green; then 1.102.0 + 1.102.1 (migration 00248) through verify, CI and merge; then remove this entry
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
