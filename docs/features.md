@@ -1059,7 +1059,8 @@ for each of their jobs, with **Score fit** / **Score again**.
   Chrome then updates it, docs/playbooks/chrome-web-store.md; from 1.84.0 the
   companion page offers **Add to Chrome** first once the store has published
   it (until then, from 1.84.3, the download stays first and the page says
-  Google is reviewing it), and a companion update merged into main goes to
+  Google is reviewing it; published, unlisted, so offered first from
+  1.102.1), and a companion update merged into main goes to
   the store for review by itself, from main only and only a higher version,
   with Google's answer shown when it refuses): **Check employment on
   LinkedIn** on a company's contacts (or **Check on LinkedIn now** on one

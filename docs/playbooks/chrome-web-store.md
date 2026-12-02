@@ -89,7 +89,8 @@ the review is done.
 Until the store approves and publishes the item, its page is not found, so
 HyPlug's companion page keeps the download first and says the store is
 reviewing it (`COMPANION_STORE_LIVE = false` in web/src/pages/Companion.tsx).
-Once it is published, a release with `COMPANION_STORE_LIVE = true` offers
+Once it is published, a release with `COMPANION_STORE_LIVE = true` (1.102.1,
+when Google published it, unlisted) offers
 **Add to Chrome** first, linking the item's store page
 (`COMPANION_STORE_URL`), with the download folded under it (and opened for a
 companion too old to update itself). A recruiter whose companion is loaded

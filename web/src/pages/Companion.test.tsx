@@ -11,8 +11,7 @@ afterEach(() => { stop(); cleanup(); vi.useRealTimers(); });
 
 describe("LinkedIn companion page", () => {
   it("until Google publishes it, offers the download first and says the store is reviewing it", () => {
-    expect(COMPANION_STORE_LIVE).toBe(false); // its page is not found before approval (docs/playbooks/chrome-web-store.md)
-    render(<Companion />);
+    render(<Companion storeLive={false} />); // its page is not found before approval (docs/playbooks/chrome-web-store.md)
     expect(screen.queryByRole("link", { name: "Add to Chrome" })).toBeNull();
     expect(screen.getByRole("link", { name: /Download the companion/ }).className).toContain("primary");
     expect(screen.getByText(/Google is reviewing it/)).toBeTruthy();
@@ -20,7 +19,8 @@ describe("LinkedIn companion page", () => {
   });
 
   it("once published, offers the companion from the Chrome Web Store first, under the name Chrome lists it by", () => {
-    render(<Companion storeLive />);
+    expect(COMPANION_STORE_LIVE, "published (unlisted) in December 2026").toBe(true);
+    render(<Companion />);
     const add = screen.getByRole("link", { name: "Add to Chrome" });
     expect(add.getAttribute("href")).toBe(COMPANION_STORE_URL);
     expect(add.className).toContain("primary");
@@ -34,7 +34,7 @@ describe("LinkedIn companion page", () => {
   });
 
   it("offers the download, and says when this browser has no companion yet", async () => {
-    render(<Companion />);
+    render(<Companion storeLive={false} />);
     const link = screen.getByRole("link", { name: /Download the companion/ });
     expect(link.getAttribute("href")).toBe("/linkedin-companion.zip");
     expect(link.hasAttribute("download")).toBe(true);
@@ -44,7 +44,7 @@ describe("LinkedIn companion page", () => {
 
   it("names the companion as the browser lists it, and both of its connect buttons", () => {
     const manifest = JSON.parse(readFileSync("../extension/linkedin-companion/manifest.json", "utf8") /* tests run in web/ */) as { name: string };
-    render(<Companion />);
+    render(<Companion storeLive={false} />);
     const pin = screen.getAllByText(/pin/).map((el) => el.closest("li")?.textContent ?? "");
     expect(pin.some((t) => t.includes(`pin ${manifest.name}`)), "the download, loaded by hand").toBe(true); // what chrome://extensions shows
     const connect = screen.getByText(/Sign in to LinkedIn/).closest("li");
@@ -54,14 +54,14 @@ describe("LinkedIn companion page", () => {
 
   it("says it is connected, with its version, when it is up to date", async () => {
     stop = fakeCompanion(() => null, COMPANION_LATEST).stop;
-    render(<Companion />);
+    render(<Companion storeLive={false} />);
     expect(await screen.findByText(`Connected in this browser (version ${COMPANION_LATEST}).`)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Update the companion/ })).toBeNull();
   });
 
   it("never offers an update to a companion from the Chrome Web Store: Chrome keeps it up to date", async () => {
     stop = fakeCompanion(() => null, "1.10.0", true).stop;
-    render(<Companion latest="9.0.0" />);
+    render(<Companion latest="9.0.0" storeLive={false} />);
     expect(await screen.findByText("Connected in this browser (version 1.10.0, from the Chrome Web Store, which keeps it up to date).")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Update the companion/ })).toBeNull();
     // Nothing to download, unzip or update by hand.
@@ -72,14 +72,14 @@ describe("LinkedIn companion page", () => {
   it("with the store's and a hand-loaded companion both installed, says to remove the hand-loaded one", async () => {
     document.documentElement.dataset.hyplugCompanions = "folder store"; // as both companions mark the page
     stop = fakeCompanion(() => null, "1.10.1", true).stop;
-    render(<Companion />);
+    render(<Companion storeLive={false} />);
     expect((await screen.findByText(/Two companions are installed/)).textContent).toContain("remove the one loaded from a folder");
     delete document.documentElement.dataset.hyplugCompanions;
   });
 
   it("asks a companion before self-updating for a new download, one last time", async () => {
     stop = fakeCompanion(() => null, "1.0.3").stop;
-    render(<Companion />);
+    render(<Companion storeLive={false} />);
     expect(await screen.findByText(/version 1.0.3 is old: download it again/)).toBeTruthy();
     expect(screen.getByText(/updates itself/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Update the companion/ })).toBeNull();
@@ -106,7 +106,7 @@ describe("LinkedIn companion page", () => {
     expect(COMPANION_LATEST).toBe(__COMPANION_VERSION__); // the version built with this HyPlug
     const fake = fakeCompanion((action) => (action === "openUpdater" ? { result: true } : null), "1.4.0");
     stop = fake.stop;
-    render(<Companion latest="1.5.0" />);
+    render(<Companion latest="1.5.0" storeLive={false} />);
     expect(await screen.findByText("Connected (version 1.4.0). Version 1.5.0 is ready: update it here.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Update the companion/ }));
     expect(await screen.findByText(/update page opened in a new tab/)).toBeTruthy();
