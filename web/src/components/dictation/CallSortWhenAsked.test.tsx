@@ -1,0 +1,96 @@
+// A recorded call, or what the mic hears, is written into the call notes
+// only: the other boxes are left to the person, who may type in them while
+// it goes on (nothing is put into them under the cursor). "Sort into the
+// boxes" sorts it, once they ask.
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { renderWithClient, sentBody } from "../../test-utils";
+import { browser, fakeCallBrowser, Screen, server } from "./callFakes";
+import { PART_MS } from "./useCallRecording";
+
+fakeCallBrowser();
+const box = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: /Call notes/ });
+
+describe("a call written in first, sorted when asked", () => {
+  it("writes a recorded call into the call notes only, and sorts it when asked", async () => {
+    browser();
+    const first = "So what made you look for a move? There has been no growth since the merger and the team keeps shrinking.";
+    const { sortAsked } = server([first, "Notice is one month."], false);
+    const onSorted = vi.fn();
+    const onBusy = vi.fn();
+    renderWithClient(<Screen onSorted={onSorted} onBusy={onBusy} />);
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    await screen.findByRole("button", { name: "End" });
+    await act(async () => { await vi.advanceTimersByTimeAsync(PART_MS); }); // the first piece goes
+    await waitFor(() => { expect(box().value).toBe(first); }, { timeout: 8000 });
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(sortAsked, "nothing sorted while the call goes on").not.toHaveBeenCalled();
+    expect(onSorted).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "End" }));
+    await waitFor(() => { expect(box().value).toBe(`${first} Notice is one month.`); }, { timeout: 8000 });
+    await waitFor(() => { expect(screen.getByTestId("kept").textContent).toBe(`${first} Notice is one month.`); }); // the whole call
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    expect(sortAsked, "nor when it ends").not.toHaveBeenCalled();
+    expect(screen.getByText(/1-min call is in the call notes/)).toBeTruthy();
+    expect(onBusy, "saved once sorted: salary talk never stays among the notes").toHaveBeenLastCalledWith(expect.stringMatching(/Sort the call/));
+
+    fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
+    await waitFor(() => { expect(sortAsked).toHaveBeenCalledTimes(1); });
+    expect(sentBody(sortAsked)).toMatchObject({ text: `${first} Notice is one month.`, kind: "call" });
+    await waitFor(() => { expect(onSorted).toHaveBeenCalledTimes(1); }, { timeout: 4000 });
+    expect(box().value).toBe("");
+    expect(await screen.findByText(/call sorted into the boxes/)).toBeTruthy();
+    expect(onBusy).toHaveBeenLastCalledWith(null);
+  }, 30000);
+
+  it("writes what the mic hears into the call notes, and sorts it when asked", async () => {
+    browser();
+    const said = "Leaving because there has been no growth since the merger and the team keeps shrinking.";
+    const { sortAsked } = server([said, ""], false);
+    renderWithClient(<Screen />);
+    fireEvent.click(screen.getByRole("button", { name: "Speak the call notes" }));
+    await screen.findByRole("button", { name: "Stop and write it in the call notes" });
+    await act(async () => { await vi.advanceTimersByTimeAsync(PART_MS); });
+    await waitFor(() => { expect(box().value).toContain("no growth"); }, { timeout: 4000 });
+    fireEvent.click(screen.getByRole("button", { name: "Stop and write it in the call notes" }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); }); // all of it read
+    expect(box().value).toBe(said);
+    expect(sortAsked).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
+    await waitFor(() => { expect(sortAsked).toHaveBeenCalledTimes(1); });
+    expect(sentBody(sortAsked)).toMatchObject({ text: said, kind: "notes" });
+  }, 20000);
+
+  it("keeps a call that could not be sorted out of the notes, and offers to sort it again", async () => {
+    browser();
+    const said = "No growth since the merger, and the pay now is eight thousand two hundred a month.";
+    const { sortAsked } = server([said], false, () => "failed");
+    const onBusy = vi.fn();
+    renderWithClient(<Screen onBusy={onBusy} />);
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    fireEvent.click(await screen.findByRole("button", { name: "End" }));
+    await waitFor(() => { expect(box().value).toBe(said); }, { timeout: 8000 });
+    fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
+    expect(await screen.findByRole("button", { name: /Sort the call again/ }, { timeout: 4000 })).toBeTruthy();
+    expect(box().value, "not left among the notes").toBe("");
+    expect(onBusy, "saved without it: the full call keeps it").toHaveBeenLastCalledWith(null);
+    fireEvent.click(screen.getByRole("button", { name: /Sort the call again/ }));
+    await waitFor(() => { expect(sortAsked).toHaveBeenCalledTimes(2); });
+    expect(sentBody(sortAsked, 1)).toMatchObject({ text: said, kind: "call" });
+  }, 20000);
+
+  it("may be saved without sorting once the call notes are emptied", async () => {
+    browser();
+    server(["Notice is one month."], false);
+    const onBusy = vi.fn();
+    renderWithClient(<Screen onBusy={onBusy} />);
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    fireEvent.click(await screen.findByRole("button", { name: "End" }));
+    await waitFor(() => { expect(box().value).toBe("Notice is one month."); }, { timeout: 8000 });
+    expect(onBusy).toHaveBeenLastCalledWith(expect.stringMatching(/Sort the call/));
+    fireEvent.change(box(), { target: { value: "" } });
+    expect(onBusy).toHaveBeenLastCalledWith(null);
+  }, 20000);
+});

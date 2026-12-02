@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../../api/client";
 import { ok, renderWithClient } from "../../test-utils";
-import { addTo, CallTranscript, readyToSort, type SortedCall } from "./CallTranscript";
+import { addTo, CallTranscript, type SortedCall } from "./CallTranscript";
 
 afterEach(() => {
   cleanup();
@@ -22,15 +22,6 @@ describe("call notes, in any order", () => {
     expect(addTo(" Wants more pay. ", "No growth.")).toBe("Wants more pay.\nNo growth.");
   });
 
-  it("sorts as the person talks all but the questions the words end on", () => {
-    expect(readyToSort("No growth since the merger.")).toBe("No growth since the merger.");
-    expect(readyToSort(" No growth. And what are you hoping for? ")).toBe("No growth.");
-    expect(readyToSort("No growth. Why? And your notice?")).toBe("No growth.");
-    expect(readyToSort("What is your notice?")).toBe("");
-    expect(readyToSort("没有成长。你的通知期是多久？")).toBe("没有成长。");
-    expect(readyToSort("Notice? One month")).toBe("Notice? One month"); // answered
-  });
-
   it("keeps what was said while it was being sorted, for the next sort", async () => {
     let answer: unknown = { id: "dso_1", status: "sorting", sections: [], other: null, error: null };
     vi.spyOn(api, "POST").mockResolvedValue(ok(answer));
@@ -39,7 +30,7 @@ describe("call notes, in any order", () => {
     renderWithClient(<Call onSorted={sorted} />);
     const box = screen.getByRole("textbox", { name: "Call notes" });
     fireEvent.change(box, { target: { value: "Leaving: no growth." } });
-    fireEvent.click(screen.getByRole("button", { name: "Sort" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
     expect(await screen.findByText(/Sorting into the boxes…/)).toBeTruthy();
     fireEvent.change(box, { target: { value: "Leaving: no growth. Notice is one month." } }); // said meanwhile
     answer = { id: "dso_1", status: "done", sections: [{ key: "rfl", text: "Leaving: no growth." }], other: "", error: null };

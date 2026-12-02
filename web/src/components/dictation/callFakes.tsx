@@ -1,5 +1,5 @@
 // A browser that records and shares a call's sound, and a server that reads
-// and sorts it, for the call tests (CallRecording, CallSortAsYouGo).
+// and sorts it, for the call tests (CallRecording, CallSortWhenAsked).
 import { cleanup } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, vi } from "vitest";
@@ -102,7 +102,9 @@ export function server(words: (string | null)[], outOfOrder = true, sorted: () =
   return { sortAsked };
 }
 
-export function Screen({ onSorted = vi.fn(), canKeep = true, slow = false }: { onSorted?: (s: SortedCall) => void; canKeep?: boolean; slow?: boolean }) {
+export function Screen({ onSorted = vi.fn(), onBusy, canKeep = true, slow = false }: {
+  onSorted?: (s: SortedCall) => void; onBusy?: (why: string | null) => void; canKeep?: boolean; slow?: boolean;
+}) {
   const [v, setV] = useState("");
   // slow: the page takes a moment to show what was typed (a busy page)
   const show = (x: string) => { if (slow) setTimeout(() => { setV(x); }, 30); else setV(x); };
@@ -110,7 +112,7 @@ export function Screen({ onSorted = vi.fn(), canKeep = true, slow = false }: { o
   return (
     <>
       <CallTranscript value={v} onValue={show} sections={[{ key: "rfl", label: "RFL" }]} dictate onSorted={onSorted}
-        call={call} onCall={setCall} canKeep={canKeep} />
+        call={call} onCall={setCall} canKeep={canKeep} onBusy={onBusy} />
       {call && <KeptCallBox call={call} onCall={setCall} canKeep={canKeep} />}
       <output data-testid="kept">{call?.keep ? call.text : ""}</output>
     </>

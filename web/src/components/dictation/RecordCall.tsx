@@ -83,7 +83,7 @@ export function RecordingBar({ state, seconds, waiting, lost, onEnd, onStopWaiti
           </span>
         )}
       </span>
-      {!finishing && <button type="button" className="recording-end" title="End the call and sort it into the boxes (or press its shortcut again)" onClick={onEnd}><StopIcon /> End</button>}
+      {!finishing && <button type="button" className="recording-end" title="End the call: its words stay in the call notes until you sort them (or press its shortcut again)" onClick={onEnd}><StopIcon /> End</button>}
       {finishing && slow && (
         <button type="button" className="recording-end" onClick={onStopWaiting} title="The minutes not written in yet are left out">
           Stop waiting

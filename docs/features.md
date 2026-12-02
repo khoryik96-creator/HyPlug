@@ -2045,10 +2045,13 @@ sourcers, hiring managers): speak instead of typing.
   with *Share system audio*. The call's sound and the microphone are mixed (never played back)
   and sent in short pieces (see *Words while you speak*); each is written
   into the box in the call's order (a piece read early waits for the one
-  before), and once a dozen words are in, they are **sorted into the boxes
-  while the call goes on** (1.71.0), the box keeping only what came in since.
-  **End** in the red *Recording* bar (or the browser's *Stop sharing*) writes in
-  the last piece, then the rest of the call leaves the box and is sorted into **short notes per section**
+  before). The call's words go **into this box only** (1.105.0; from 1.71.0 to
+  1.104.0 they were sorted into the other boxes as the call went on, which
+  moved text under the cursor of someone typing there), so the other boxes
+  are free to type in while the call goes on. **End** in the red *Recording*
+  bar (or the browser's *Stop sharing*) writes in the last piece and says
+  "N-min call is in the call notes"; **Sort into the boxes**, pressed when
+  ready, then takes the call out of the box and sorts it into **short notes per section**
   (no greetings, small talk or the recruiter's questions); amounts said in
   words ("eight thousand two hundred", "eight to nine k", "lapan ribu",
   "八千五") are hidden from the AI like figures. The call is kept, folded
@@ -2057,7 +2060,7 @@ sourcers, hiring managers): speak instead of typing.
   *Keep the full call* is unticked; only roles that see both
   sensitive notes and salaries can keep or open one (the database enforces
   it), and it is never sent to the AI again. Save waits until the call has
-  ended and been sorted; the red bar says what it waits on and for how long
+  ended and been sorted (or the call notes emptied: the full call keeps it); the red bar says what it waits on and for how long
   (*Reading the call… 0:12*, then *Sorting into the boxes… 0:05*). Going to
   another page of HyPlug (another mini tab) while a call is recorded, read
   or sorted, or before a recorded call is saved, keeps its page behind
@@ -2096,13 +2099,10 @@ sourcers, hiring managers): speak instead of typing.
   8 seconds long (at 15 seconds whatever is said), so the words come into the
   box about 10 to 20 seconds behind the speaker, not all at the end (in an
   email window, when you stop: the email is written from all of it); stopping
-  leaves only the last piece to read. What the 🎤 heard is tidied (or sorted)
-  once, whole, after it stops; in the call notes it is sorted as you speak,
-  like a recorded call. Sorting as it goes leaves a question the words end on
-  for its answer (a piece often ends where the other person starts to
-  answer); if the AI fails meanwhile, it is asked again a minute later or at
-  the end, not with every piece. Each sort as it goes counts in Settings ›
-  AI usage. The speech model reads any piece in about the
+  leaves only the last piece to read. What the 🎤 heard is tidied once,
+  whole, after it stops; in the call notes it is written in and waits for
+  **Sort into the boxes**, like a recorded call (1.105.0). Each sort counts in
+  Settings › AI usage. The speech model reads any piece in about the
   same time, so while pieces wait to be read (a busy server) they grow, up to
   28 seconds, and the reading keeps up; the red bar says how many wait. The
   next piece starts on the same sound before the last one ends: no word falls

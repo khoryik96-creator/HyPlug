@@ -65,6 +65,10 @@ describe("a contact's calls", () => {
     ))) as never);
     renderWithClient(<ContactCall contactId={contact.id} type="update" permissions={KEEPER} />);
     fireEvent.click(await screen.findByRole("button", { name: "Record call" }));
+    const sortIt = await screen.findByRole("button", { name: "Sort into the boxes" }, { timeout: 4000 }); // written in, sorted when asked
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save the update call" }).disabled, "the call is sorted before it is saved").toBe(true);
+    expect(post.mock.calls.some((p) => p[0] === "/v1/dictations/sorts")).toBe(false);
+    fireEvent.click(sortIt);
     await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("Feedback on candidates").value).toBe("Liked Aina; second interview next week."); }, { timeout: 4000 });
     const call = "How are the two finance roles going? We liked Aina, second interview next week.";
     expect(bodyFor(post, "/v1/dictations/sorts")).toEqual({ text: call, kind: "call",

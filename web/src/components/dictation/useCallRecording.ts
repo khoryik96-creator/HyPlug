@@ -162,7 +162,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
   };
 
   // After End, while the last pieces are still being read (the speech reader
-  // slow or down): give them up and sort what is in.
+  // slow or down): give them up and keep what is in.
   const stopWaiting = () => {
     const p = parts.current;
     if (!p.ending) return;
