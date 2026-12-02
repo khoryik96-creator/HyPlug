@@ -119,6 +119,38 @@ describe("NotificationBell", () => {
     expect(within(menu).getByText("Blind CV formatted: Siti Aminah").closest("a")?.getAttribute("href")).toBe("#/candidates/cand_1");
   });
 
+  it("says when a profile is made from a CV uploaded any way, and when a job is made from a job description", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok(list({ unseen: 2, items: [
+      { id: "profile_created:cvf_1", kind: "profile_created", title: "Profile created: Siti Aminah", detail: "From Siti CV.pdf", href: "#/candidates/cand_1", at: "2026-11-22T01:40:00Z", new: true },
+      { id: "job_created:job_1", kind: "job_created", title: "Job created: Finance Manager", detail: "From Finance Manager JD.docx", href: "#/jobs/job_1", at: "2026-11-22T01:35:00Z", new: true },
+    ] })));
+    vi.spyOn(api, "POST").mockResolvedValue(noContent());
+    renderWithClient(<NotificationBell />);
+    const bell = await screen.findByLabelText("Notifications: 2 new");
+    expect(bell.className).toContain("cv-ready"); // a new profile lights it green, as an imported CV did
+    fireEvent.click(bell);
+    const menu = await screen.findByRole("dialog", { name: "Notifications" });
+    expect(within(menu).getByText("Profile created: Siti Aminah").closest("a")?.getAttribute("href")).toBe("#/candidates/cand_1");
+    expect(within(menu).getByText("Profile")).toBeTruthy();
+    expect(within(menu).getByText("Job created: Finance Manager").closest("a")?.getAttribute("href")).toBe("#/jobs/job_1");
+    expect(within(menu).getByText("Job")).toBeTruthy();
+  });
+
+  it("does not say twice a profile made from an Outlook attachment, already among the CV imports", async () => {
+    vi.spyOn(api, "GET").mockImplementation((path) => Promise.resolve(path === "/v1/notifications" ? ok(list({ unseen: 1, items: [
+      { id: "profile_created:cvf_1", kind: "profile_created", title: "Profile created: Nadia Rahman", detail: "From Nadia.PDF", href: "#/candidates/cand_9", at: "2026-11-22T01:40:00Z", new: true },
+    ] })) : ok({ items: [] })));
+    vi.spyOn(api, "POST").mockResolvedValue(noContent());
+    window.localStorage.setItem("hiringplug.outlook.cvImports", JSON.stringify([{ userId: "usr_me", messageId: "omg_1", attachmentId: "att1",
+      fileName: "Nadia.PDF", status: "created", candidateId: "cand_9", at: "2026-11-22T01:00:00Z", seen: false }]));
+    renderWithClient(<NotificationBell cvImportsFor="usr_me" />);
+    const bell = await screen.findByLabelText("Notifications: 1 new, 1 CV imported"); // counted once
+    fireEvent.click(bell);
+    const menu = screen.getByRole("dialog", { name: "Notifications" });
+    expect(within(menu).queryByText("Profile created: Nadia Rahman")).toBeNull();
+    expect(within(menu).getByRole("region", { name: "CV imports from Outlook" }).textContent).toContain("Nadia.PDF");
+  });
+
   it("lists the company's AI limit, linking to its AI use", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok(list({ items: [
       { id: "ai_limit:2026-11:100", kind: "ai_limit", title: "AI limit reached: AI features are paused until 1 Dec", detail: "See what used it in Settings › AI usage", href: "#/settings/ai-usage", at: "2026-11-22T01:30:00Z", new: true },

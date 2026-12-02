@@ -165,6 +165,16 @@ func (s *Service) items(ctx context.Context, tx pgx.Tx, p authz.Principal, state
 			return nil, err
 		}
 	}
+	if p.Can(api.PermissionIntakeCreate) && wants(KindProfileCreated) {
+		if in.Profiles, err = s.src.NewProfiles(ctx, tx, p.UserID, w.FormattedSince); err != nil {
+			return nil, err
+		}
+	}
+	if p.Can(api.PermissionJobsCreate) && wants(KindJobCreated) {
+		if in.Jobs, err = s.src.NewJobs(ctx, tx, p.UserID, w.FormattedSince); err != nil {
+			return nil, err
+		}
+	}
 	if p.Can(api.PermissionShortlistsShare) && wants(KindClientAnswer) {
 		if in.ClientAnswers, err = s.src.ClientAnswers(ctx, tx, p.UserID, w.AnswersSince); err != nil {
 			return nil, err

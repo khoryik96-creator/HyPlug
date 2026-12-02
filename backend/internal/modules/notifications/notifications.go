@@ -46,6 +46,11 @@ type Sources interface {
 	// FormattedCVs is the CVs the user had formatted CV Studio's way that
 	// finished since then, with the candidate's name.
 	FormattedCVs(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]FormattedCV, error)
+	// NewProfiles is the CVs the user uploaded (any way) that became a
+	// profile, or were added to one, since then.
+	NewProfiles(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]NewProfile, error)
+	// NewJobs is the jobs the user made from a job description since then.
+	NewJobs(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]NewJob, error)
 	// ClientAnswers is the client's answers since then on the shortlist links
 	// the user sent.
 	ClientAnswers(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]ClientAnswer, error)

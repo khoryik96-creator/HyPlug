@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"time"
 )
 
 const finishItem = `-- name: FinishItem :exec
@@ -189,6 +190,56 @@ type MoveImportItemsParams struct {
 func (q *Queries) MoveImportItems(ctx context.Context, arg MoveImportItemsParams) error {
 	_, err := q.db.Exec(ctx, moveImportItems, arg.ToID, arg.FromID)
 	return err
+}
+
+const readSinceBy = `-- name: ReadSinceBy :many
+SELECT i.id, i.candidate_id, i.file_name, i.status, i.updated_at
+  FROM cv_import_item i JOIN cv_import c ON c.tenant_id = i.tenant_id AND c.id = i.import_id
+ WHERE c.created_by = $1 AND i.status IN ('created', 'added') AND i.candidate_id IS NOT NULL
+   AND i.updated_at >= $2
+ ORDER BY i.updated_at DESC, i.id DESC
+ LIMIT 50
+`
+
+type ReadSinceByParams struct {
+	UserID string
+	Since  time.Time
+}
+
+type ReadSinceByRow struct {
+	ID          string
+	CandidateID *string
+	FileName    string
+	Status      string
+	UpdatedAt   time.Time
+}
+
+// The user's CVs (imported any way) read since then that became a profile
+// (created) or were added to one (added), newest first (the bell's notices).
+func (q *Queries) ReadSinceBy(ctx context.Context, arg ReadSinceByParams) ([]ReadSinceByRow, error) {
+	rows, err := q.db.Query(ctx, readSinceBy, arg.UserID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReadSinceByRow
+	for rows.Next() {
+		var i ReadSinceByRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CandidateID,
+			&i.FileName,
+			&i.Status,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const readingItemByDocument = `-- name: ReadingItemByDocument :one

@@ -12,20 +12,23 @@ import (
 
 // The kinds of notification (NotificationKind in the contract).
 const (
-	KindApplicant     = "applicant"
-	KindTask          = "task"
-	KindOfferApproval = "offer_approval"
-	KindInterview     = "interview"
-	KindCVFormatted   = "cv_formatted"
-	KindClientAnswer  = "client_answer"
-	KindAILimit       = "ai_limit"
+	KindApplicant      = "applicant"
+	KindTask           = "task"
+	KindOfferApproval  = "offer_approval"
+	KindInterview      = "interview"
+	KindCVFormatted    = "cv_formatted"
+	KindProfileCreated = "profile_created"
+	KindJobCreated     = "job_created"
+	KindClientAnswer   = "client_answer"
+	KindAILimit        = "ai_limit"
 	// KindStaleRecords is the morning email's monthly line about contacts and
 	// companies nobody touched for a year (stale.go); never in the bell.
 	KindStaleRecords = "stale_records"
 )
 
 // Kinds is every kind, in the order Settings lists them.
-var Kinds = []string{KindApplicant, KindTask, KindOfferApproval, KindInterview, KindCVFormatted, KindClientAnswer, KindAILimit, KindStaleRecords}
+var Kinds = []string{KindApplicant, KindTask, KindOfferApproval, KindInterview, KindCVFormatted, KindProfileCreated, KindJobCreated,
+	KindClientAnswer, KindAILimit, KindStaleRecords}
 
 // NormalizeMuted checks the kinds a user turned off and puts them in order,
 // once each.
@@ -132,6 +135,8 @@ type Inputs struct {
 	Tasks              []Task
 	Interviews         []Interview
 	FormattedCVs       []FormattedCV
+	Profiles           []NewProfile
+	Jobs               []NewJob
 	ClientAnswers      []ClientAnswer
 	AILimits           []AILimit
 	Apps               map[string]Application
@@ -237,6 +242,7 @@ func Build(in Inputs, seen *time.Time, w Window) []Item {
 		}
 		out = append(out, it)
 	}
+	out = append(out, madeItems(in)...)
 	for _, c := range in.ClientAnswers {
 		a, ok := about(c.ApplicationID)
 		if !ok {
@@ -376,7 +382,7 @@ func NextMorning(now time.Time, loc *time.Location) time.Time {
 func DigestFor(items []Item, since time.Time) []Item {
 	var out []Item
 	for _, it := range items {
-		if it.Kind == KindCVFormatted { // for the moment it is ready, in the bell; not the morning email
+		if it.Kind == KindCVFormatted || it.Kind == KindProfileCreated || it.Kind == KindJobCreated { // for the moment it happens, in the bell
 			continue
 		}
 		if it.Kind == KindStaleRecords { // its own monthly line (stale.go), never an item

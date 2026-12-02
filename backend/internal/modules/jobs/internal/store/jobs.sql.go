@@ -1139,6 +1139,54 @@ func (q *Queries) ListPublishedAds(ctx context.Context, today pgtype.Date) ([]Jo
 	return items, nil
 }
 
+const madeFromJdSince = `-- name: MadeFromJdSince :many
+SELECT j.id, j.title, j.created_at, f.file_name
+  FROM job_order j
+  JOIN LATERAL (SELECT file_name FROM job_description_file WHERE job_id = j.id ORDER BY created_at, id LIMIT 1) f ON true
+ WHERE j.created_by = $1 AND j.created_at >= $2
+ ORDER BY j.created_at DESC, j.id DESC
+ LIMIT 50
+`
+
+type MadeFromJdSinceParams struct {
+	UserID string
+	Since  time.Time
+}
+
+type MadeFromJdSinceRow struct {
+	ID        string
+	Title     string
+	CreatedAt time.Time
+	FileName  string
+}
+
+// The jobs the user made from a job description (the file it was made from:
+// the first kept with it) since then, newest first (the bell's notices).
+func (q *Queries) MadeFromJdSince(ctx context.Context, arg MadeFromJdSinceParams) ([]MadeFromJdSinceRow, error) {
+	rows, err := q.db.Query(ctx, madeFromJdSince, arg.UserID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MadeFromJdSinceRow
+	for rows.Next() {
+		var i MadeFromJdSinceRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.CreatedAt,
+			&i.FileName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const moveCompanyJobs = `-- name: MoveCompanyJobs :execrows
 UPDATE job_order SET company_id = $1 WHERE company_id = $2
 `
