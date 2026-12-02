@@ -7942,6 +7942,60 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /v1/jobs/{jobId}/shared-files:
+    parameters:
+      - $ref: '#/components/parameters/JobOrderIdPath'
+    post:
+      operationId: shareJobFile
+      tags: [jobs]
+      summary: A private link to the job's original JD or an ad's blind JD, for 14 days
+      description: >
+        For a message that cannot carry files (WhatsApp). Anyone with the link opens the file until it expires: the original JD as uploaded (it may name the client), or the ad's blind version as a PDF. Give jdFileId or adId, one of the job's own.
+
+      x-permission: jobs:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ShareJobFileRequest'}
+      responses:
+        '201':
+          description: The link
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SharedJobFile'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /v1/public/shared-files/{token}:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema: {type: string, maxLength: 200}
+    get:
+      operationId: openSharedJobFile
+      tags: [jobs]
+      summary: Open a shared JD (the private link sent to a candidate)
+      description: A PDF opens in the browser; another file downloads. A link expired, unknown, or whose job is in the bin gets a short page saying so.
+      x-permission: public
+      security: []
+      responses:
+        '200':
+          description: The file
+          headers:
+            Content-Disposition: {schema: {type: string}}
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '404':
+          description: Expired or not found, as a short page for a person
+          content:
+            text/html:
+              schema: {type: string}
   /v1/lead-sources:
     get:
       operationId: listLeadSources
@@ -17761,6 +17815,21 @@ components:
           nullable: true
           description: What the AI read (with useAi), or null.
         aiTokens: {type: integer, minimum: 0, description: The AI tokens used reading it.}
+    ShareJobFileRequest:
+      type: object
+      additionalProperties: false
+      description: The original JD (jdFileId) or an ad's blind JD (adId); one of the two.
+      properties:
+        jdFileId: {$ref: '#/components/schemas/JdFileId'}
+        adId: {$ref: '#/components/schemas/JobAdId'}
+    SharedJobFile:
+      type: object
+      additionalProperties: false
+      required: [url, fileName, expiresAt]
+      properties:
+        url: {type: string, description: The private link.}
+        fileName: {type: string}
+        expiresAt: {type: string, format: date-time}
     JobAdId:
       type: string
       pattern: '^ad_[0-9a-hjkmnp-tv-z]{26}$'

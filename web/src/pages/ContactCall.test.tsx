@@ -28,6 +28,7 @@ function bodyFor(post: { mock: { calls: unknown[][] } }, path: string): unknown 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  window.location.hash = "";
 });
 
 describe("a contact's calls", () => {
@@ -45,7 +46,7 @@ describe("a contact's calls", () => {
       subjectType: "contact", subjectId: contact.id, kind: "bd_call", sensitive: false,
       body: "Hiring needs (roles, headcount, seniority): Two finance managers by March\nNext steps: Send terms on Monday",
     });
-    expect((await screen.findByRole("status")).textContent).toContain("Saved to Aisyah Rahman's notes");
+    await waitFor(() => { expect(window.location.hash, "back to the contact, the call on their Activity").toBe(`#/contacts/${contact.id}?tab=activity`); });
   });
 
   it("records an update call, sorts it into the update's sections and keeps the whole call", async () => {

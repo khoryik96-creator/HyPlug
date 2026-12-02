@@ -70,6 +70,39 @@ func (q *Queries) CloseJobAds(ctx context.Context, jobOrderID string) (int64, er
 	return result.RowsAffected(), nil
 }
 
+const createSharedFile = `-- name: CreateSharedFile :one
+INSERT INTO job_shared_file (tenant_id, jd_file_id, ad_id, token_hash, created_by, expires_at)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5)
+RETURNING id, expires_at
+`
+
+type CreateSharedFileParams struct {
+	JdFileID  *string
+	AdID      *string
+	TokenHash []byte
+	CreatedBy string
+	ExpiresAt time.Time
+}
+
+type CreateSharedFileRow struct {
+	ID        string
+	ExpiresAt time.Time
+}
+
+// A private link to a job's original JD or an ad's blind PDF (shared_files.go).
+func (q *Queries) CreateSharedFile(ctx context.Context, arg CreateSharedFileParams) (CreateSharedFileRow, error) {
+	row := q.db.QueryRow(ctx, createSharedFile,
+		arg.JdFileID,
+		arg.AdID,
+		arg.TokenHash,
+		arg.CreatedBy,
+		arg.ExpiresAt,
+	)
+	var i CreateSharedFileRow
+	err := row.Scan(&i.ID, &i.ExpiresAt)
+	return i, err
+}
+
 const deleteJdFile = `-- name: DeleteJdFile :one
 DELETE FROM job_description_file WHERE id = $1 RETURNING job_id, file_name, storage_key, pdf_key
 `
@@ -668,6 +701,22 @@ func (q *Queries) InsertJobSalary(ctx context.Context, arg InsertJobSalaryParams
 		&i.Period,
 		&i.UpdatedAt,
 	)
+	return i, err
+}
+
+const jdFileJob = `-- name: JdFileJob :one
+SELECT job_id, file_name FROM job_description_file WHERE id = $1
+`
+
+type JdFileJobRow struct {
+	JobID    *string
+	FileName string
+}
+
+func (q *Queries) JdFileJob(ctx context.Context, id string) (JdFileJobRow, error) {
+	row := q.db.QueryRow(ctx, jdFileJob, id)
+	var i JdFileJobRow
+	err := row.Scan(&i.JobID, &i.FileName)
 	return i, err
 }
 
@@ -1294,6 +1343,33 @@ func (q *Queries) OpenJobOrders(ctx context.Context, arg OpenJobOrdersParams) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const openSharedFile = `-- name: OpenSharedFile :one
+UPDATE job_shared_file s SET opened = s.opened + 1, last_opened_at = now()
+WHERE s.token_hash = $1 AND s.expires_at > now()
+  AND EXISTS (
+    SELECT 1 FROM job_order j
+    LEFT JOIN job_description_file f ON f.id = s.jd_file_id
+    LEFT JOIN job_ad a ON a.id = s.ad_id
+    WHERE j.id = coalesce(f.job_id, a.job_order_id)
+  )
+RETURNING s.id, s.jd_file_id, s.ad_id
+`
+
+type OpenSharedFileRow struct {
+	ID       string
+	JdFileID *string
+	AdID     *string
+}
+
+// Opens a link still valid, counting it: its JD or ad, while the job is not
+// in the bin (job_order's policy hides a binned job).
+func (q *Queries) OpenSharedFile(ctx context.Context, tokenHash []byte) (OpenSharedFileRow, error) {
+	row := q.db.QueryRow(ctx, openSharedFile, tokenHash)
+	var i OpenSharedFileRow
+	err := row.Scan(&i.ID, &i.JdFileID, &i.AdID)
+	return i, err
 }
 
 const purgeJobs = `-- name: PurgeJobs :many

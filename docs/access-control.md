@@ -224,7 +224,13 @@ team are made one at a time per company, so two owners demoting each other
 at once leave one).
 
 **Public endpoints** (`x-permission: public`, under `/v1/public/`) are the only
-exception: the careers page and its apply form, for signed-out candidates. The
+exception: the careers page and its apply form, for signed-out candidates, and
+a private link to a job's JD (1.103.0). A JD link (`/v1/public/shared-files/<company id>.<secret>`)
+names its company; the secret (32 random bytes, kept only as its SHA-256) is
+looked up in that company's tenant scope as the system user, so row-level
+security applies; it opens only its one JD or blind ad PDF, for 14 days, not
+while the job is in the bin, and a PDF is served as a PDF and anything else as
+a download (never as a page). The
 page address (`/v1/public/careers/<address>`) is turned into the company by a
 database function that returns only the company's id and name
 (`app_careers_tenant`); everything after runs in that company's tenant scope

@@ -5,7 +5,7 @@ import { api } from "../api/client";
 import { ok, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
 import { CandidateCall } from "./ReferenceCheck";
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); window.location.hash = ""; });
 
 it("writes a candidate's update call in its own sections, saved on the candidate as an update call", async () => {
   const candidate = testCandidate({ fullName: "Nurul Huda" });
@@ -23,4 +23,5 @@ it("writes a candidate's update call in its own sections, saved on the candidate
     subjectType: "candidate", subjectId: candidate.id, kind: "update_call", sensitive: false,
     body: "Interviews and offers elsewhere: Final round at a bank on Friday\nNext steps: Call back on Monday",
   });
+  await waitFor(() => { expect(window.location.hash, "back to the candidate, the call on their Activity").toBe(`#/candidates/${candidate.id}?tab=activity`); });
 });

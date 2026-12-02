@@ -1,15 +1,17 @@
 // WhatsApp: a message to a candidate or a contact, from a template or blank,
 // opened in the recruiter's own WhatsApp (a wa.me chat link) and kept as a
 // WhatsApp note on their timeline. Their details can be put in at the cursor,
-// the message saved as a template, and templates managed from the window.
+// a private link to a job's original JD or blind JD (WhatsApp carries no
+// files), the message saved as a template, and templates managed from the window.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
 import { loadApplications } from "../api/applications";
 import { api, unwrap } from "../api/client";
 import { candidateApplicationsKey, notesKey, whatsAppDraftsKey } from "../api/keys";
-import { CloseIcon, IconButton, PlusIcon, TextIcon } from "./ActionIcons";
+import { CloseIcon, IconButton, LinkIcon, PlusIcon, TextIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
+import { jobFileLink, JobFilePicker } from "./JobFilePicker";
 import { useCan } from "./useCan";
 import { useWhatsAppTemplates } from "./useWhatsAppTemplates";
 import { WhatsAppInsertField } from "./WhatsAppInsertField";
@@ -111,6 +113,13 @@ export function WhatsAppDialog({ subject, onClose }: { subject: Subject; onClose
   const missing = unfilledKeys(text, [...fields.map((f) => f.key), ...(draft.data?.missing ?? [])]);
   // A field's value goes in where the cursor is; the message then counts as typed.
   const insert = useInsertAtCursor(box, text, setEdited);
+  // A private link to the job's JD, put in at the cursor; it opens for 14 days.
+  const [pickingJd, setPickingJd] = useState(false);
+  const jdLink = useMutation({
+    mutationFn: jobFileLink,
+    onSuccess: (link) => { setPickingJd(false); insert(`Job description: ${link.url}`); },
+  });
+  const appJob = jobs.data?.items.find((a) => a.id === applicationId)?.jobId;
   const numbers = draft.data?.numbers ?? [];
   const chosen = numbers.length > 0 ? numbers[Math.min(numberIndex, numbers.length - 1)] : undefined;
   const log = useMutation({
@@ -191,7 +200,13 @@ export function WhatsAppDialog({ subject, onClose }: { subject: Subject; onClose
           <WhatsAppInsertField fields={fields} disabled={draft.isPending} onInsert={insert} />
           {canCreate && <button ref={saveButton} type="button" className="doc-btn" disabled={!text.trim()} onClick={() => { open("save"); }}><PlusIcon /> Save as template</button>}
           {(canCreate || canManage) && <button ref={templatesButton} type="button" className="doc-btn" onClick={() => { open("templates"); }}><TextIcon /> Templates</button>}
+          <button type="button" className="doc-btn" aria-expanded={pickingJd} disabled={draft.isPending} onClick={() => { setPickingJd(!pickingJd); }}><LinkIcon /> JD link</button>
         </div>
+        {pickingJd && <div className="full"><JobFilePicker jobId={appJob} action="Link to" busy={jdLink.isPending} error={jdLink.error}
+          onPick={(choice) => { jdLink.mutate(choice); }} onClose={() => { setPickingJd(false); }} /></div>}
+        {jdLink.data && <p className="full muted small" role="status">
+          Link to {jdLink.data.fileName} put in: it opens until {new Date(jdLink.data.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}.
+        </p>}
         {saved && <p className="full muted small" role="status">Saved as the &ldquo;{saved}&rdquo; template.</p>}
         {missing.length > 0 && (
           <p className="full warning small" role="status">Not filled in: {missing.map((m) => `[${m}]`).join(", ")}. Change them before sending.</p>

@@ -17,6 +17,7 @@ import { LinkedinCheckResult, LinkedinChecks } from "../components/LinkedinCheck
 import { MailboxBadge } from "../components/MailboxBadge";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { useTabName } from "../components/openRecords";
+import { hashParam } from "../hashQuery";
 import { type Section, SectionTabs } from "../components/SectionTabs";
 import { roleLabel } from "../components/contactRole";
 import { Timeline } from "../components/Timeline";
@@ -33,7 +34,7 @@ export function ContactDetail({ id, permissions }: { id: string; permissions: Pe
   const queryClient = useQueryClient();
   const fs = useFieldSettings();
   const [editing, setEditing] = useState(false);
-  const [active, setActive] = useState<Tab>("details");
+  const [active, setActive] = useState<Tab>(() => (hashParam("tab") === "activity" ? "activity" : "details")); // a call just saved: there to see it
   const [writing, setWriting] = useState(false);
   const contact = useQuery({
     queryKey: contactKey(id),

@@ -4810,6 +4810,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/jobs/{jobId}/shared-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: components["parameters"]["JobOrderIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A private link to the job's original JD or an ad's blind JD, for 14 days
+         * @description For a message that cannot carry files (WhatsApp). Anyone with the link opens the file until it expires: the original JD as uploaded (it may name the client), or the ad's blind version as a PDF. Give jdFileId or adId, one of the job's own.
+         */
+        post: operations["shareJobFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/shared-files/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Open a shared JD (the private link sent to a candidate)
+         * @description A PDF opens in the browser; another file downloads. A link expired, unknown, or whose job is in the bin gets a short page saying so.
+         */
+        get: operations["openSharedJobFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/lead-sources": {
         parameters: {
             query?: never;
@@ -11471,6 +11515,18 @@ export interface components {
             aiDetails?: components["schemas"]["JdAiDetails"] | null;
             /** @description The AI tokens used reading it. */
             aiTokens?: number;
+        };
+        /** @description The original JD (jdFileId) or an ad's blind JD (adId); one of the two. */
+        ShareJobFileRequest: {
+            jdFileId?: components["schemas"]["JdFileId"];
+            adId?: components["schemas"]["JobAdId"];
+        };
+        SharedJobFile: {
+            /** @description The private link. */
+            url: string;
+            fileName: string;
+            /** Format: date-time */
+            expiresAt: string;
         };
         /** @example ad_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         JobAdId: string;
@@ -24075,6 +24131,69 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    shareJobFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: components["parameters"]["JobOrderIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareJobFileRequest"];
+            };
+        };
+        responses: {
+            /** @description The link */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedJobFile"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    openSharedJobFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description Expired or not found, as a short page for a person */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
         };
     };
     listLeadSources: {

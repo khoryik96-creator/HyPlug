@@ -1,7 +1,9 @@
+import { useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
 import type { Schemas } from "../../api/client";
-import { PaperclipIcon } from "../ActionIcons";
+import { FileIcon, PaperclipIcon } from "../ActionIcons";
+import { jobFile, JobFilePicker } from "../JobFilePicker";
 import { OutlookAttachments } from "./OutlookAttachments";
 
 export const maxDraftFileSize = 10 << 20;
@@ -27,6 +29,9 @@ export function OutlookDraftFiles({ draft, disabled, onAdd, onRemove, views }: {
   onAdd: (file: File) => void; onRemove: (attachment: Schemas["OutlookAttachment"]) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const [picking, setPicking] = useState(false);
+  // The job's original JD or blind JD, attached as a file of the draft.
+  const attachJd = useMutation({ mutationFn: jobFile, onSuccess: (file) => { setPicking(false); onAdd(file); } });
   const picker = <>
     <button type="button" className="secondary small outlook-attach" disabled={disabled} onClick={() => { input.current?.click(); }}>
       <PaperclipIcon /> Attach file
@@ -36,12 +41,18 @@ export function OutlookDraftFiles({ draft, disabled, onAdd, onRemove, views }: {
       event.currentTarget.value = "";
       if (file) onAdd(file);
     }} />
+    <button type="button" className="secondary small outlook-attach" aria-expanded={picking} disabled={disabled} onClick={() => { setPicking(!picking); }}>
+      <FileIcon /> Attach JD
+    </button>
   </>;
+  const jd = picking && <JobFilePicker action="Attach" busy={attachJd.isPending} error={attachJd.error}
+    onPick={(choice) => { attachJd.mutate(choice); }} onClose={() => { setPicking(false); }} />;
   // Listed whenever the draft exists: Outlook can say a forward has no attachments
   // while it is still copying them, so the flag alone would hide them.
   return <section className="full outlook-draft-files" aria-label="Draft attachments">
     {draft ? <OutlookAttachments messageId={draft.messageId} tools={picker} quietWhenEmpty views={views} remove={{
       disabled, onPick: (file) => { if (window.confirm(`Remove ${file.fileName} from this Outlook draft?`)) onRemove(file); },
     }} /> : <div className="row outlook-draft-file-head">{picker}</div>}
+    {jd}
   </section>;
 }

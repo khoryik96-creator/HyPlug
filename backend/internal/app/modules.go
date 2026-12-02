@@ -125,6 +125,7 @@ func NewModules(d Deps) *Modules {
 	m.Contacts.ConfigureApollo(d.Config.Apollo, nil)
 	m.Contacts.CheckApolloUsersWith(m.Identity) // a paid lookup re-checks the recruiter's access
 	m.Jobs = jobs.New(d.Pool, m.Companies, jobContacts{m.Contacts}, m.Identity, m.Settings, d.Files, d.Config.MaxUploadBytes)
+	m.Jobs.UsePublicURL(d.Config.PublicURL)
 	m.useAgencyTime(d.Config.TimeZone)
 	m.Pipeline = pipeline.New(d.Pool, pipelineCandidates{m.Candidates}, pipelineJobs{m.Jobs}, m.Companies)
 	m.Pipeline.NameUsersWith(m.Identity)

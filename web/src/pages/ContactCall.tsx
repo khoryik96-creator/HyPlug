@@ -28,7 +28,7 @@ export function ContactCall({ contactId, type, permissions }: { contactId: strin
     <main className="roomy">
       <a href={`#/contacts/${contactId}`}>← {c.fullName}</a>
       <h2>{call.label}: {c.fullName}{c.companyName ? <span className="muted"> · {c.companyName}</span> : null}</h2>
-      <CallNoteForm key={type} subjectType="contact" subjectId={contactId} subjectName={c.fullName} kind={call.kind} list={call.list}
+      <CallNoteForm key={type} subjectType="contact" subjectId={contactId} kind={call.kind} list={call.list}
         label={call.label} saveLabel={`Save the ${call.label.toLowerCase()}`}
         keptLine={`${call.label}: the whole call is kept as a sensitive note.`} permissions={permissions} />
     </main>

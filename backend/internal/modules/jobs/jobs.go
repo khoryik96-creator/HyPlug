@@ -71,6 +71,10 @@ func New(pool *pgxpool.Pool, companies Companies, contacts Contacts, users Users
 	return &Module{service: svc, HTTP: &HTTP{svc: svc, maxUploadBytes: maxUploadBytes}}
 }
 
+// UsePublicURL gives the module this HyPlug's address, for the private links
+// to a JD it makes (shared_files.go).
+func (m *Module) UsePublicURL(url string) { m.service.publicURL = url }
+
 // UseAI gives the module the company's AI (blind ad rewrites), once the
 // modules it is built from exist.
 func (m *Module) UseAI(ai AI) { m.service.ai = ai }

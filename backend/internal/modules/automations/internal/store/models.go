@@ -1530,6 +1530,19 @@ type JobRetainerStage struct {
 	PaidOn        *time.Time
 }
 
+type JobSharedFile struct {
+	ID           string
+	TenantID     string
+	JdFileID     *string
+	AdID         *string
+	TokenHash    []byte
+	CreatedBy    string
+	CreatedAt    time.Time
+	ExpiresAt    time.Time
+	Opened       int32
+	LastOpenedAt *time.Time
+}
+
 type JobStagePlan struct {
 	TenantID   string
 	JobOrderID string
