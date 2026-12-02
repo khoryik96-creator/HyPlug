@@ -49,7 +49,8 @@ describe("ad versions", () => {
     globalThis.URL.revokeObjectURL = vi.fn();
     renderWithClient(<AdVersions ad={ad} canEdit />);
     const written = screen.getByRole("region", { name: "As written" });
-    expect((await within(written).findByTitle("Ops Manager JD.pdf")).getAttribute("src")).toContain("blob:jd");
+    await within(written).findByTitle("Ops Manager JD.pdf");
+    await waitFor(() => { expect(within(written).getByTitle("Ops Manager JD.pdf").getAttribute("src")).toContain("blob:jd"); }); // opened once its page is measured
     expect(within(written).getByRole("button", { name: "Job description file" }).getAttribute("aria-pressed")).toBe("true");
     expect(written.textContent).not.toContain("Maju is growing.");
     fireEvent.click(within(written).getByRole("button", { name: "Ad text" }));

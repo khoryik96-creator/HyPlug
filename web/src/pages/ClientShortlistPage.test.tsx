@@ -75,7 +75,8 @@ describe("client shortlist page", () => {
     vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:cv" }));
     const copy = await fetchCv(TOKEN, item());
     expect(fetchMock).toHaveBeenCalledWith(`/v1/public/client-shortlists/${TOKEN}/candidates/${item().id}/cv`);
-    expect(copy).toEqual({ url: "blob:cv", fileName: "Candidate C-4F2K9Q CV.pdf", pdf: true });
+    expect(copy).toMatchObject({ url: "blob:cv", fileName: "Candidate C-4F2K9Q CV.pdf", pdf: true });
+    expect(copy.blob.size, "the CV itself, its page size read from it").toBe(4);
     fetchMock.mockResolvedValue(new Response(null, { status: 409 }));
     await expect(fetchCv(TOKEN, item())).rejects.toThrow("This link no longer works.");
   });

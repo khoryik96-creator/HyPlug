@@ -12,6 +12,7 @@ import { type KeptCall, KeptCallBox } from "./dictation/RecordCall";
 import { CallItems, type CallAnswers, type CallList, callNote, useCallItems } from "./CallItems";
 import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
+import { KeepCaretTextarea } from "./KeepCaretTextarea";
 import { useHoldPage } from "./keptPages";
 
 type Subject = "candidate" | "contact";
@@ -69,7 +70,7 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
       )}
       <CallItems list={list} answers={answers} onChange={setAnswers} />
       <Field label="Other notes">
-        <textarea rows={4} value={other} onChange={(e) => { setOther(e.target.value); }} />
+        <KeepCaretTextarea rows={4} value={other} onValue={setOther} />
       </Field>
       {permissions.includes("notes.sensitive:read") && (
         <label className="row full"><input type="checkbox" checked={sensitive} onChange={(e) => { setSensitive(e.target.checked); }} /> Sensitive note (only roles that see sensitive notes)</label>

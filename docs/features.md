@@ -1490,6 +1490,13 @@ running.
   (1.105.1: told to fit the width, the browser's viewer blew a page up to
   168% in a wide pane); the same holds in the file viewer (kept JDs,
   invoices, documents, claims, Outlook attachments) and a client's shortlist.
+  The page's width is read from the PDF (1.105.2), so a landscape page, an
+  A3 sheet or a slide is not cut off: from the file the page already holds
+  (the page's security rules let it fetch nothing but the app's own
+  server), page sizes packed in compressed object streams included; a PDF
+  whose size cannot be read is taken for a Letter page. When the pane
+  changes width (Side by side, a window resized) it opens again at the zoom
+  the new width needs.
 - **Candidate filters** keep the boolean tips; booleans are typed in the
   search box above the list.
 - **Who changes a status, role or category**: changing a candidate's status,
@@ -1991,16 +1998,23 @@ prospects", one line per item answered.
 ✅ **Dictation** (1.65.0, `dictations:create`: owners, admins, recruiters,
 sourcers, hiring managers): speak instead of typing.
 - **Call notes** (top of the *Screening call* and *Reference check*): speak
-  (🎤) or type the call as it went, in any order; each recording, or **✦ Sort**,
-  has the company's AI move every part, in the speaker's
+  (🎤) or type the call as it went, in any order; **✦ Sort into the boxes**,
+  pressed when ready (1.105.0: nothing is sorted by itself), has the company's AI move every part, in the speaker's
   words, to the box it answers: the call's items (RFL, the push factor; LF,
   the pull factor; the reference questions), and on a screening call the
   current and expected salary (into the salary fields) and the notice period
   (an "NP: ..." line in Other notes); the rest goes to Other notes. **No number
   reaches the AI**: every number is sent as a placeholder (⟨1⟩, ⟨2⟩) and put
   back on the server; an answer that lost or invented a number is not used
-  (the notes stay as spoken). Notes not sorted (the AI off, or a failure) are
-  saved with Other notes. Counted in Settings › AI usage as *Call notes
+  (the notes stay as spoken). Notes not sorted (not asked, the AI off, or a
+  failure) are saved with Other notes, and the box says so ("Not sorted
+  yet: Save keeps it as it is, with the other notes"); a recorded call's
+  words are not. Long notes or a long call are sorted a part at a time,
+  cut between sentences, a question kept with its answer, each part well
+  under what the server sorts at once (1.105.2: *Sorting into the boxes…
+  part 2 of 3*); a part that fails stays to sort again, the parts before
+  it already in their boxes. Text sorted into a box being typed in is
+  added under it without moving the cursor (1.105.2). Counted in Settings › AI usage as *Call notes
   sorted* (`call_notes`), within the company's limits.
 - **Speak an email** (1.67.0, 1.67.1): a 🎤 beside *Message* in every email
   window (a candidate's or contact's, the client email about candidates, one
@@ -2064,7 +2078,7 @@ sourcers, hiring managers): speak instead of typing.
   *Keep the full call* is unticked; only roles that see both
   sensitive notes and salaries can keep or open one (the database enforces
   it), and it is never sent to the AI again. Save waits until the call has
-  ended and been sorted (or the call notes emptied: the full call keeps it); the red bar says what it waits on and for how long
+  ended and been sorted (or the call notes emptied: a kept full call keeps it, otherwise the call is left out); the red bar says what it waits on and for how long
   (*Reading the call… 0:12*, then *Sorting into the boxes… 0:05*). Going to
   another page of HyPlug (another mini tab) while a call is recorded, read
   or sorted, or before a recorded call is saved, keeps its page behind

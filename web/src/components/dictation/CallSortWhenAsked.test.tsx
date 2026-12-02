@@ -58,6 +58,7 @@ describe("a call written in first, sorted when asked", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(3000); }); // all of it read
     expect(box().value).toBe(said);
     expect(sortAsked).not.toHaveBeenCalled();
+    expect(screen.getByText(/Not sorted yet: Save keeps it as it is, with the other notes/), "said plainly, not held back").toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
     await waitFor(() => { expect(sortAsked).toHaveBeenCalledTimes(1); });
     expect(sentBody(sortAsked)).toMatchObject({ text: said, kind: "notes" });
@@ -75,13 +76,14 @@ describe("a call written in first, sorted when asked", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sort into the boxes" }));
     expect(await screen.findByRole("button", { name: /Sort the call again/ }, { timeout: 4000 })).toBeTruthy();
     expect(box().value, "not left among the notes").toBe("");
-    expect(onBusy, "saved without it: the full call keeps it").toHaveBeenLastCalledWith(null);
+    // The button shows as the sort stops; saving is let go of once it has.
+    await waitFor(() => { expect(onBusy, "saved without it: the full call keeps it").toHaveBeenLastCalledWith(null); });
     fireEvent.click(screen.getByRole("button", { name: /Sort the call again/ }));
     await waitFor(() => { expect(sortAsked).toHaveBeenCalledTimes(2); });
     expect(sentBody(sortAsked, 1)).toMatchObject({ text: said, kind: "call" });
   }, 20000);
 
-  it("may be saved without sorting once the call notes are emptied", async () => {
+  it("may be saved without sorting once the call notes are emptied, not once the call's words are back", async () => {
     browser();
     server(["Notice is one month."], false);
     const onBusy = vi.fn();
@@ -89,8 +91,24 @@ describe("a call written in first, sorted when asked", () => {
     fireEvent.click(screen.getByRole("button", { name: "Record call" }));
     fireEvent.click(await screen.findByRole("button", { name: "End" }));
     await waitFor(() => { expect(box().value).toBe("Notice is one month."); }, { timeout: 8000 });
-    expect(onBusy).toHaveBeenLastCalledWith(expect.stringMatching(/Sort the call/));
+    // Its last words come in a moment before the call has ended ("End the call first." until then).
+    await waitFor(() => { expect(onBusy).toHaveBeenLastCalledWith("Sort the call into the boxes first (or empty the call notes: the full call is kept)."); });
     fireEvent.change(box(), { target: { value: "" } });
     expect(onBusy).toHaveBeenLastCalledWith(null);
+    fireEvent.change(box(), { target: { value: "Calls back Friday." } }); // the person's own words
+    expect(onBusy).toHaveBeenLastCalledWith(null);
+    fireEvent.change(box(), { target: { value: "Calls back Friday. Notice is one month." } }); // the call's words back (undone, pasted)
+    expect(onBusy, "salary talk never stays among the notes").toHaveBeenLastCalledWith(expect.stringMatching(/Sort the call/));
+  }, 20000);
+
+  it("says emptying the call notes leaves the call out when it is not kept", async () => {
+    browser();
+    server(["Notice is one month."], false);
+    const onBusy = vi.fn();
+    renderWithClient(<Screen onBusy={onBusy} canKeep={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "Record call" }));
+    fireEvent.click(await screen.findByRole("button", { name: "End" }));
+    await waitFor(() => { expect(box().value).toBe("Notice is one month."); }, { timeout: 8000 });
+    await waitFor(() => { expect(onBusy).toHaveBeenLastCalledWith("Sort the call into the boxes first (emptying the call notes leaves the call out: it is not kept)."); });
   }, 20000);
 });

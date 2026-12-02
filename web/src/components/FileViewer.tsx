@@ -11,7 +11,7 @@ export function FileViewer({ title, path, type, made = false, actions, onClose }
   title: string; path: string; type: string; made?: boolean; actions?: ReactNode; onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const { url, error } = useFileUrl(path, type, made);
+  const { url, blob, error } = useFileUrl(path, type, made);
   useEffect(() => {
     const d = dialog.current;
     if (d && !d.open) {
@@ -30,31 +30,32 @@ export function FileViewer({ title, path, type, made = false, actions, onClose }
       </header>
       <ErrorMessage error={error} />
       {!url && !error && <p className="muted file-viewer-wait">Making the preview…</p>}
-      {url && <FileBody title={title} url={url} type={type} />}
+      {url && blob && <FileBody title={title} url={url} blob={blob} type={type} />}
     </dialog>
   );
 }
 
-/** A file's picture or PDF, filling the space it is given. */
-export function FileBody({ title, url, type }: { title: string; url: string; type: string }) {
+/** A file's picture or PDF, filling the space it is given (url: blob's page-local address). */
+export function FileBody({ title, url, blob, type }: { title: string; url: string; blob: Blob; type: string }) {
   return type.startsWith("image/")
     ? <img className="file-viewer-body" src={url} alt={title} />
-    : <PdfFrame className="file-viewer-body" title={title} url={url} />;
+    : <PdfFrame className="file-viewer-body" title={title} url={url} file={blob} />;
 }
 
-/** A file of the app's as a page-local address (for a preview), released when no longer shown.
- * made: the server makes it when asked (fetchMadeFile); waiting stops when it is no longer shown. */
-export function useFileUrl(path: string, type: string, made = false): { url: string | null; error: unknown } {
-  const [url, setUrl] = useState<string | null>(null);
+/** A file of the app's as a page-local address (for a preview), released when no longer shown, and the file
+ * itself (a PDF's page size is read from it). made: the server makes it when asked (fetchMadeFile); waiting
+ * stops when it is no longer shown. */
+export function useFileUrl(path: string, type: string, made = false): { url: string | null; blob: Blob | null; error: unknown } {
+  const [file, setFile] = useState<{ url: string; blob: Blob } | null>(null);
   const [error, setError] = useState<unknown>(null);
   useEffect(() => {
     let shown: string | null = null;
     let live = true;
     const stop = new AbortController();
     (made ? fetchMadeFile(path, type, stop.signal) : fetchFile(path, type, stop.signal))
-      .then((blob) => { if (live) { shown = URL.createObjectURL(blob); setUrl(shown); } })
+      .then((blob) => { if (live) { shown = URL.createObjectURL(blob); setFile({ url: shown, blob }); } })
       .catch((e: unknown) => { if (live) setError(e); });
     return () => { live = false; stop.abort(); if (shown) URL.revokeObjectURL(shown); };
   }, [path, type, made]);
-  return { url, error };
+  return { url: file?.url ?? null, blob: file?.blob ?? null, error };
 }

@@ -20,8 +20,8 @@ export function shortlistRoute(loc: Pick<Location, "pathname" | "hash">): string
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
-/** A CV as the client gets it: its bytes, the name to save it as, and whether it is a PDF. */
-export type CvCopy = { url: string; fileName: string; pdf: boolean };
+/** A CV as the client gets it: its bytes and their page-local address, the name to save it as, and whether it is a PDF. */
+export type CvCopy = { url: string; blob: Blob; fileName: string; pdf: boolean };
 
 /** Fetches a candidate's CV (named by the label, never the candidate). */
 export async function fetchCv(token: string, item: Item): Promise<CvCopy> {
@@ -31,7 +31,7 @@ export async function fetchCv(token: string, item: Item): Promise<CvCopy> {
   const fileName = named ? decodeURIComponent(named[1] ?? named[2] ?? "") : (item.cvFileName ?? `${item.label} CV.pdf`);
   const pdf = fileName.toLowerCase().endsWith(".pdf");
   const blob = new Blob([await res.arrayBuffer()], { type: pdf ? "application/pdf" : "application/octet-stream" });
-  return { url: URL.createObjectURL(blob), fileName, pdf };
+  return { url: URL.createObjectURL(blob), blob, fileName, pdf };
 }
 
 /** Whether this browser shows a PDF inside the page. Phones do not (Android shows "content is blocked", an
@@ -160,7 +160,7 @@ function Candidate({ c, n, token, busy, who, onAnswer }: {
       </div>
       {c.note && <p className="shortlist-note"><span className="muted small">{who}: </span>{c.note}</p>}
       <ErrorMessage error={cv.error} />
-      {copy && <PdfFrame className="shortlist-frame" title={`CV of ${c.label}`} url={copy.url} />}
+      {copy && <PdfFrame className="shortlist-frame" title={`CV of ${c.label}`} url={copy.url} file={copy.blob} />}
       {c.decision ? (
         <p className={`shortlist-answer ${c.decision}`} role="status">
           <strong>{c.decision === "approved" ? "✓ Approved" : "✕ Rejected"}</strong>
