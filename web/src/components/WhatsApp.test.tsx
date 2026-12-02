@@ -138,7 +138,7 @@ describe("WhatsApp", () => {
     mockGets();
     const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({ ...templates.items[0], name: "Introduce a job", version: 2 }));
     renderWithClient(<WhatsAppTemplates canCreate={false} canManage />);
-    fireEvent.click(await screen.findByRole("button", { name: "Change or rename" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Change or rename Introduce a role" }));
     const name = screen.getByLabelText<HTMLInputElement>("Name");
     expect(name.value).toBe("Introduce a role");
     fireEvent.change(name, { target: { value: "Introduce a job" } });
@@ -151,7 +151,7 @@ describe("WhatsApp", () => {
   it("in Settings, a chip clicked before clicking in the message puts the field at the end", async () => {
     mockGets();
     renderWithClient(<WhatsAppTemplates canCreate={false} canManage />);
-    fireEvent.click(await screen.findByRole("button", { name: "Change or rename" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Change or rename Introduce a role" }));
     const message = screen.getByLabelText<HTMLTextAreaElement>("Message");
     message.setSelectionRange(0, 0); // what a browser reports for a box never in focus
     fireEvent.click(screen.getByRole("button", { name: "First name" }));
@@ -165,11 +165,9 @@ describe("WhatsApp", () => {
     vi.spyOn(api, "DELETE").mockReturnValue(new Promise((resolve) => { finish = resolve; }));
     vi.spyOn(window, "confirm").mockReturnValue(true);
     renderWithClient(<WhatsAppTemplates canCreate={false} canManage />);
-    const [first] = await screen.findAllByRole("button", { name: "Change or rename" });
-    if (!first) throw new Error("no template");
-    fireEvent.click(first);
+    fireEvent.click(await screen.findByRole("button", { name: "Change or rename Introduce a role" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete" })); // still deleting...
-    fireEvent.click(screen.getByRole("button", { name: "Change or rename" })); // ...while the other is opened
+    fireEvent.click(screen.getByRole("button", { name: "Change or rename Follow up" })); // ...while the other is opened
     fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Half typed" } });
     await act(async () => {
       finish({ data: undefined, response: new Response(null, { status: 204 }) });
@@ -182,7 +180,7 @@ describe("WhatsApp", () => {
     const get = mockGets();
     const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({ ...templates.items[0], version: 3 }));
     const { client } = renderWithClient(<WhatsAppTemplates canCreate={false} canManage />);
-    fireEvent.click(await screen.findByRole("button", { name: "Change or rename" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Change or rename Introduce a role" }));
     get.mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/whatsapp-templates"
       ? { ...templates, items: [{ ...templates.items[0], version: 2, body: "Their change" }, { ...templates.items[0], id: "wtpl_2", name: "Theirs" }] } : me))) as never);
     await act(() => client.invalidateQueries({ queryKey: whatsAppTemplatesKey }));

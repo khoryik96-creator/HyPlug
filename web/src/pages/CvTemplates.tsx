@@ -5,6 +5,7 @@ import { api, unwrap } from "../api/client";
 import { downloadFrom } from "../api/files";
 import { getToken } from "../auth";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { DownloadIcon, IconActions, IconButton, TrashIcon } from "../components/ActionIcons";
 import { cvTemplatesKey } from "../components/FormatCv";
 import { SaveError } from "../components/SaveError";
 import { formatWhen } from "../labels";
@@ -70,10 +71,13 @@ export function CvTemplates({ canManage }: { canManage: boolean }) {
               <td>{t.name}</td>
               <td className="muted">{t.builtIn ? "Built in" : <>{t.uploadedByName}{t.createdAt && <> · {formatWhen(t.createdAt)}</>}</>}</td>
               <td>
-                <button type="button" className="link" onClick={() => { download.mutate(t); }}>Download</button>
-                {canManage && !t.builtIn && (
-                  <button type="button" className="link" onClick={() => { if (window.confirm(`Remove ${t.name}?`)) remove.mutate(t.id); }}>Remove</button>
-                )}
+                <IconActions label={`${t.name}: actions`}>
+                  <IconButton label={`Download ${t.name}`} tip="Download" icon={<DownloadIcon />} onClick={() => { download.mutate(t); }} />
+                  {canManage && !t.builtIn && (
+                    <IconButton label={`Remove ${t.name}`} tip="Remove" icon={<TrashIcon />} danger
+                      onClick={() => { if (window.confirm(`Remove ${t.name}?`)) remove.mutate(t.id); }} />
+                  )}
+                </IconActions>
               </td>
             </tr>
           ))}

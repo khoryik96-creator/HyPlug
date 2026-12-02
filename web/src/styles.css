@@ -781,12 +781,13 @@ fieldset.invoicing .check { display: block; }
   .automation-list > li { flex-wrap: wrap; }
   .automation-sentence { flex-basis: calc(100% - 3.1rem); }
   .automation-list > li .placement-chip { margin-left: 3.05rem; }
-  .automation-list > li .link { margin-left: auto; }
+  .automation-list > li > .icon-action { margin-left: auto; }
 }
 .automation-form { display: grid; gap: 0.75rem; }
 .automation-form .clause { border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.75rem; display: grid; gap: 0.5rem; }
 .automation-form .clause legend { color: var(--accent); font-weight: 700; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; padding: 0 0.3rem; }
 .automation-form input.days { width: 4.5rem; }
+.automation-form .clause > button.btn-icon { justify-self: start; } /* Add another: as wide as its words */
 .automation-action { display: grid; gap: 0.4rem; border-top: 1px dashed var(--line); padding-top: 0.5rem; }
 .push-right { margin-left: auto; }
 .run-list > li, .task-list > li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.55rem 0; border-top: 1px solid var(--line); }
@@ -1052,7 +1053,7 @@ body.dock-right { padding-right: var(--dock-w, 420px); }
 .switch-row input[role="switch"]:checked::after { left: 1.25rem; }
 .switch-row input[role="switch"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .backup-actions { white-space: nowrap; }
-.backup-actions .link { margin-left: 0.6rem; }
+.backup-actions > .icon-action { margin-left: 0.5rem; vertical-align: middle; }
 .backup-download { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; white-space: normal; }
 .backup-download progress { width: 9rem; }
 
@@ -1241,6 +1242,7 @@ tr.bounces td:first-child { box-shadow: inset 3px 0 0 #dc2626; }
 .dashboard-blocks { display: flex; flex-direction: column; gap: 1.1rem; margin-top: 0.4rem; }
 .dash-block > :not(.drag-handle) { margin-top: 0; margin-bottom: 0; } /* the gap spaces blocks, so each handle sits inside its panel */
 .dashboard-blocks .reset-order { align-self: flex-end; margin-bottom: -0.6rem; }
+.dashboard-blocks .reset-order[data-tip]::after { left: auto; right: 0; transform: none; } /* at the right edge: the tip keeps on screen */
 .dash-block { position: relative; }
 .dash-block.dragging { opacity: 0.45; }
 .dash-block.drop-here::before { content: ""; position: absolute; left: 0; right: 0; top: -6px; height: 4px; border-radius: 4px; background: var(--accent); }
@@ -1788,7 +1790,15 @@ button.activity-card[aria-expanded="true"] .card-chevron { color: var(--accent);
   .server-checks td { padding: 0; border: 0; }
   .server-checks td:nth-child(3) { grid-column: 1 / -1; }
 }
-.held-jobs .held-actions .link + .link { margin-left: 0.85rem; }
+.held-jobs .held-actions .doc-btn + .doc-btn { margin-left: 0.4rem; }
+/* A webhook's or lead source's row, its icons on the right: a line between rows so the icon rows do not touch. */
+article.webhook, article.lead-source { padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+article.webhook:first-of-type, article.lead-source:first-of-type { padding-top: 0.2rem; }
+article.webhook + form, article.lead-source + form { margin-top: 0.6rem; }
+/* A small button in a table's last column stays on one line. */
+td > .doc-btn { white-space: nowrap; }
+/* A team's name with its rename pencil beside it. */
+.team-name { display: inline-flex; align-items: center; gap: 0.15rem; }
 
 /* Before an idle sign-in ends: the countdown, above everything, bottom right. */
 .session-warning { position: fixed; right: 1rem; bottom: 1rem; z-index: 60; display: grid; gap: 0.4rem; max-width: 22rem;

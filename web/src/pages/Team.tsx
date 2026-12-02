@@ -5,6 +5,7 @@ import { useNamedRoles } from "./NamedRoles";
 import { api, type Schemas, unwrap } from "../api/client";
 import { setToken } from "../auth";
 import { teamsKey } from "../api/keys";
+import { EditIcon, IconButton, TrashIcon } from "../components/ActionIcons";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Menu } from "../components/Menu";
 import { SignInMethods } from "../components/SignInMethods";
@@ -167,7 +168,7 @@ function MemberRow({ member: m, myRole, me, groups, microsoft }: { member: Membe
             {sent && !sent.delivery && (
               <div className="team-sent" role="status">
                 {sent.what} to {m.email}. It works once, for 7 days.{" "}
-                <button type="button" className="link" onClick={() => { setSent(null); }}>Done</button>
+                <button type="button" onClick={() => { setSent(null); }}>Done</button>
               </div>
             )}
             <ErrorMessage error={error} />
@@ -201,8 +202,8 @@ function Teams({ groups }: { groups: Group[] }) {
         {groups.map((g) => (
           <li key={g.id}>
             <TeamName group={g} onDone={refresh} /> <span className="muted">{g.memberCount} {g.memberCount === 1 ? "person" : "people"}</span>{" "}
-            <button type="button" className="link" disabled={remove.isPending}
-              onClick={() => { if (window.confirm(`Remove the team ${g.name}? Its people stay, in no team.`)) remove.mutate(g.id); }}>Remove</button>
+            <IconButton label={`Remove the team ${g.name}`} tip="Remove team" icon={<TrashIcon />} className="icon-outline" danger disabled={remove.isPending}
+              onClick={() => { if (window.confirm(`Remove the team ${g.name}? Its people stay, in no team.`)) remove.mutate(g.id); }} />
           </li>
         ))}
       </ul>
@@ -221,12 +222,19 @@ function TeamName({ group, onDone }: { group: Group; onDone: () => Promise<void>
     mutationFn: async (to: string) => unwrap(await api.PATCH("/v1/teams/{teamId}", { params: { path: { teamId: group.id } }, body: { version: group.version, name: to } })),
     onSuccess: async () => { setName(null); await onDone(); },
   });
-  if (name === null) return <button type="button" className="link" title="Rename" onClick={() => { setName(group.name); }}>{group.name}</button>;
+  if (name === null) {
+    return (
+      <span className="team-name">
+        <strong>{group.name}</strong>
+        <IconButton label={`Rename ${group.name}`} tip="Rename" icon={<EditIcon />} onClick={() => { setName(group.name); }} />
+      </span>
+    );
+  }
   return (
     <form className="row" style={{ display: "inline-flex" }} onSubmit={(e) => { e.preventDefault(); rename.mutate(name.trim()); }}>
       <input required aria-label={`Rename ${group.name}`} value={name} maxLength={100} onChange={(e) => { setName(e.target.value); }} />
       <button type="submit" disabled={rename.isPending}>Rename</button>
-      <button type="button" className="link" onClick={() => { setName(null); }}>Cancel</button>
+      <button type="button" onClick={() => { setName(null); }}>Cancel</button>
       <ErrorMessage error={rename.error} />
     </form>
   );

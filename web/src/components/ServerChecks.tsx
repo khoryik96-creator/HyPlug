@@ -8,6 +8,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { formatWhen } from "../labels";
+import { IconButton, TrashIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 
 type Checks = Schemas["ServerChecks"];
@@ -86,11 +87,10 @@ export function ServerChecks({ checks, statusKey }: { checks: Checks; statusKey:
                 <td className="muted">{r.detail}</td>
                 <td>
                   {r.process && ((p) => (
-                    <button type="button" className="link" disabled={forget.isPending}
-                      aria-label={`Forget ${r.name}`}
+                    <IconButton label={`Forget ${r.name}`} tip="Forget this worker" icon={<TrashIcon />} className="icon-outline" danger disabled={forget.isPending}
                       onClick={() => {
                         if (window.confirm(`Forget ${r.name}? Do this only if it was removed from the server for good: one still running shows again within a minute.`)) forget.mutate(p);
-                      }}>Forget this worker</button>
+                      }} />
                   ))(r.process)}
                 </td>
               </tr>

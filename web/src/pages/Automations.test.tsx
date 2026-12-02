@@ -34,6 +34,7 @@ describe("automations", () => {
     expect(await screen.findByText("Not progressing, 2 days after")).toBeTruthy();
     expect(screen.getByText(/a candidate moves to rejected/)).toBeTruthy();
     expect(screen.getByText("Asks first")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Edit Not progressing, 2 days after" }), "a pencil named after it").toBeTruthy();
     fireEvent.click(screen.getByRole("switch", { name: "Not progressing, 2 days after on" }));
     await waitFor(() => { expect(put).toHaveBeenCalled(); });
     expect(sentBody(put)).toMatchObject({ version: 2, enabled: true, stage: "rejected", sendMode: "approve" });

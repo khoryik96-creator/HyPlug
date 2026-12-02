@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
+import { CopyButton } from "./CopyButton";
 import { ErrorMessage } from "./ErrorMessage";
 import { fieldErrors } from "./forms";
 import { mailboxKey } from "./MailDeliveryNotice";
@@ -16,7 +17,6 @@ const NAMES: Record<Provider, string> = { microsoft: "Microsoft", google: "Googl
 
 export function MailApps() {
   const apps = useQuery({ queryKey: mailAppsKey, queryFn: async () => unwrap(await api.GET("/v1/settings/email-apps")) });
-  const [copied, setCopied] = useState(false);
   const a = apps.data;
   return (
     <section className="panel" aria-label="Mail apps">
@@ -26,10 +26,7 @@ export function MailApps() {
         <>
           {!a.storageReady && <p className="warning">This server cannot store secrets yet: HP_MAIL_KEYS_SECRET must be set on the server first.</p>}
           <p className="small">
-            Redirect URI to register: <code>{a.callbackUrl}</code>{" "}
-            <button type="button" className="link" onClick={() => { void navigator.clipboard.writeText(a.callbackUrl).then(() => { setCopied(true); }); }}>
-              {copied ? "Copied" : "Copy"}
-            </button>
+            Redirect URI to register: <code>{a.callbackUrl}</code> <CopyButton text={a.callbackUrl} what="redirect URI" />
           </p>
           <AppForm key={`microsoft-${a.microsoft.updatedAt ?? a.microsoft.source}`} provider="microsoft" app={a.microsoft} ready={a.storageReady} />
           <AppForm key={`google-${a.google.updatedAt ?? a.google.source}`} provider="google" app={a.google} ready={a.storageReady} />
@@ -72,7 +69,7 @@ function AppForm({ provider, app, ready }: { provider: Provider; app: Schemas["M
         onChange={(e) => { setSecret(e.target.value); }} />
       <button type="submit" disabled={!ready || save.isPending}>Save</button>
       {app.source === "agency" && (
-        <button type="button" className="link" disabled={remove.isPending}
+        <button type="button" className="danger-quiet" disabled={remove.isPending}
           onClick={() => { if (window.confirm(`Remove the ${NAMES[provider]} app? People connected through it must connect again.`)) remove.mutate(); }}>Remove</button>
       )}
       {(errors.clientId ?? errors.clientSecret) && <small className="error full">{errors.clientId ?? errors.clientSecret}</small>}

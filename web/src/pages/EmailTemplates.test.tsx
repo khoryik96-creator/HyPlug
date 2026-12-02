@@ -29,7 +29,7 @@ describe("email templates", () => {
     renderWithClient(<EmailTemplates canManage />);
     const shown = await screen.findByRole("region", { name: "Submit to client" });
     expect(within(shown).getByText("there").tagName).toBe("B");
-    fireEvent.click(within(shown).getByRole("button", { name: "Change" }));
+    fireEvent.click(within(shown).getByRole("button", { name: "Change Submit to client" }));
 
     const toolbar = screen.getByRole("toolbar", { name: "Formatting" });
     for (const name of ["Bold", "Italic", "Underline", "Indent", "Outdent", "Bullets"]) {
@@ -61,7 +61,7 @@ describe("email templates", () => {
     reads();
     renderWithClient(<EmailTemplates canManage={false} />);
     await screen.findByRole("region", { name: "Submit to client" });
-    expect(screen.queryByRole("button", { name: "Change" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Change/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Add template" })).toBeNull();
   });
 
@@ -78,7 +78,7 @@ describe("email templates", () => {
     }))) as never);
     const put = vi.spyOn(api, "PUT").mockResolvedValue(ok(template));
     renderWithClient(<EmailTemplates canManage canPreview />);
-    fireEvent.click(within(await screen.findByRole("region", { name: "Submit to client" })).getByRole("button", { name: "Change" }));
+    fireEvent.click(within(await screen.findByRole("region", { name: "Submit to client" })).getByRole("button", { name: "Change Submit to client" }));
 
     fireEvent.change(screen.getByLabelText("Candidate to preview with"), { target: { value: "Siti" } });
     fireEvent.click(await screen.findByRole("button", { name: "Siti Aisyah" }));

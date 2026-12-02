@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
+import { RefreshIcon } from "../components/ActionIcons";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { HeldJobs, RestoreNotice } from "../components/HeldJobs";
 import { PaidAi } from "../components/PaidAi";
@@ -147,7 +148,7 @@ export function System() {
                         <td>{label(f.kind)}</td>
                         <td className="muted">{formatWhen(f.failedAt)} after {f.attempts} tries</td>
                         <td className="small">{f.error}</td>
-                        <td><button type="button" className="link" disabled={retry.isPending} onClick={() => { retry.mutate(f.id); }}>Try again</button></td>
+                        <td><button type="button" className="doc-btn" disabled={retry.isPending} onClick={() => { retry.mutate(f.id); }}><RefreshIcon /> Try again</button></td>
                       </tr>
                     ))}
                   </tbody>

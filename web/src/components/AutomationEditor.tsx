@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { keysOf, STAGE } from "../labels";
+import { CloseIcon, IconButton, PlusIcon } from "./ActionIcons";
 import { ACTION, type ActionRow, automationBody, automationForm, type AutomationForm, blankAction, dated, TRIGGER } from "./automationText";
 import { Field } from "./Field";
 import { fieldErrors } from "./forms";
@@ -89,8 +90,8 @@ export function AutomationEditor({ automation, defaultMode, onDone }: {
                 {keysOf(ACTION).map((k) => <option key={k} value={k}>{ACTION[k]}</option>)}
               </select>
               {form.actions.length > 1 && (
-                <button type="button" className="link" aria-label={`Remove action ${String(i + 1)}`}
-                  onClick={() => { set({ actions: form.actions.filter((_, j) => j !== i) }); }}>✕</button>
+                <IconButton label={`Remove action ${String(i + 1)}`} tip="Remove this action" icon={<CloseIcon />} danger
+                  onClick={() => { set({ actions: form.actions.filter((_, j) => j !== i) }); }} />
               )}
             </div>
             {a.kind === "task" ? (
@@ -110,7 +111,7 @@ export function AutomationEditor({ automation, defaultMode, onDone }: {
           </div>
         ))}
         {form.actions.length < 3 && (
-          <button type="button" className="link" onClick={() => { set({ actions: [...form.actions, blankAction("task")] }); }}>+ Add another</button>
+          <button type="button" className="btn-icon" onClick={() => { set({ actions: [...form.actions, blankAction("task")] }); }}><PlusIcon /> Add another</button>
         )}
         <small className="muted">Fields: {FIELDS}</small>
       </fieldset>
@@ -127,8 +128,8 @@ export function AutomationEditor({ automation, defaultMode, onDone }: {
       <SaveError error={save.error ?? remove.error} shown={["name", "stage", "offsetDays", ...form.actions.flatMap((_, i) => ["subject", "body", "title"].map((f) => `actions.${String(i)}.${f}`))]} onReload={onDone} />
       <div className="row">
         <button type="submit" disabled={save.isPending}>Save</button>
-        <button type="button" className="link" onClick={onDone}>Cancel</button>
-        {automation && <button type="button" className="link danger push-right" disabled={remove.isPending} onClick={() => { remove.mutate(); }}>Remove</button>}
+        <button type="button" onClick={onDone}>Cancel</button>
+        {automation && <button type="button" className="danger-quiet push-right" disabled={remove.isPending} onClick={() => { remove.mutate(); }}>Remove</button>}
       </div>
     </form>
   );

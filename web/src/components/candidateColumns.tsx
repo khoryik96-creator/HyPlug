@@ -132,8 +132,8 @@ export function ColumnPicker({ columns, chosen, onSave }: { columns: Column[]; c
             </div>
           ))}
           <div className="row">
-            <button type="button" className="link" disabled={!chosen} onClick={() => { onSave(null); }}>Back to the default</button>
-            <button type="button" className="link" onClick={() => { setOpen(false); }}>Done</button>
+            <button type="button" disabled={!chosen} onClick={() => { onSave(null); }}>Back to the default</button>
+            <button type="button" className="primary" onClick={() => { setOpen(false); }}>Done</button>
           </div>
         </div>
       )}

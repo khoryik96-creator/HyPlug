@@ -28,6 +28,7 @@ it("lets owners and admins enter the Microsoft app; the secret is never shown ag
   expect(within(ms).getByText("Not set up")).toBeTruthy();
   expect(within(screen.getByRole("form", { name: "Google app" })).getByText("Using the server's settings")).toBeTruthy();
   expect(screen.getByText("http://localhost:3000/v1/mailbox/callback")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Copy redirect URI" }), "copies over plain http too").toBeTruthy();
 
   fireEvent.change(within(ms).getByLabelText("Microsoft client ID"), { target: { value: " my-app-id " } });
   fireEvent.change(within(ms).getByLabelText("Microsoft client secret"), { target: { value: "s3cret-9f2a" } });

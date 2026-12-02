@@ -9,6 +9,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { formatWhen } from "../labels";
+import { CloseIcon, PlayIcon, SkipIcon, StopIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 
 type Status = Schemas["SystemStatus"];
@@ -97,14 +98,14 @@ export function HeldJobs({ held, everyCompany, label, statusKey }: {
                 <td className="muted">{formatWhen(j.createdAt)}</td>
                 <td className="muted">{formatWhen(j.runAfter)}</td>
                 <td className="held-actions">
-                  <button type="button" className="link" disabled={busy} onClick={() => { one.mutate({ id: j.id, action: "release" }); }}>Release</button>
+                  <button type="button" className="doc-btn" disabled={busy} onClick={() => { one.mutate({ id: j.id, action: "release" }); }}><PlayIcon /> Release</button>
                   {j.recurring ? (
                     <>
-                      <button type="button" className="link danger" disabled={busy} onClick={() => { one.mutate({ id: j.id, action: "cancel" }); }}>Skip this run</button>
-                      <button type="button" className="link danger" disabled={busy} onClick={() => { one.mutate({ id: j.id, action: "stop" }); }}>Stop</button>
+                      <button type="button" className="doc-btn danger" disabled={busy} onClick={() => { one.mutate({ id: j.id, action: "cancel" }); }}><SkipIcon /> Skip this run</button>
+                      <button type="button" className="doc-btn danger" disabled={busy} onClick={() => { one.mutate({ id: j.id, action: "stop" }); }}><StopIcon /> Stop</button>
                     </>
                   ) : (
-                    <button type="button" className="link danger" disabled={busy} onClick={() => { one.mutate({ id: j.id, action: "cancel" }); }}>Cancel</button>
+                    <button type="button" className="doc-btn danger" disabled={busy} onClick={() => { one.mutate({ id: j.id, action: "cancel" }); }}><CloseIcon /> Cancel</button>
                   )}
                 </td>
               </tr>

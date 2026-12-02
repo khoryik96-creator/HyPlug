@@ -33,6 +33,9 @@ describe("leads", () => {
     expect(screen.queryByRole("region", { name: "Sources" }), "the sources fold away behind their button").toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Sources" }));
     expect(await screen.findByText("Last check: the site answered HTTP 503")).toBeTruthy();
+    const tools = screen.getByRole("toolbar", { name: "Contoh Berhad: actions" });
+    expect(within(tools).getAllByRole("button").map((b) => b.getAttribute("aria-label")), "icons named after the source, no words")
+      .toEqual(["Check Contoh Berhad now", "Turn off Contoh Berhad", "Remove Contoh Berhad"]);
   });
 
   it("never makes a link of an address that is not a web address", async () => {

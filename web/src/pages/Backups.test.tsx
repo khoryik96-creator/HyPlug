@@ -109,9 +109,9 @@ describe("Settings › Backups", () => {
     renderWithClient(<BackupsPage />);
     const row = (await screen.findByText("hiringplug-20261111-020000")).closest("tr");
     if (!row) throw new Error("row");
-    fireEvent.click(within(row).getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(row).getByRole("button", { name: /^Delete the backup made / }));
     expect(del).not.toHaveBeenCalled();
-    fireEvent.click(within(row).getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(row).getByRole("button", { name: /^Delete the backup made / }));
     await waitFor(() => { expect(del).toHaveBeenCalled(); });
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(await screen.findByText("No backups on this server.")).toBeTruthy();

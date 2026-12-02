@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { emailTemplatesKey } from "../api/keys";
+import { EditIcon, IconButton } from "../components/ActionIcons";
 import { RichEditor } from "../components/clientEmail/RichEditor";
 import { TemplatePreview } from "../components/clientEmail/TemplatePreview";
 import { atCursor, plainToHtml, showBanners, withoutCaretMarks } from "../components/clientEmail/richText";
@@ -37,7 +38,7 @@ export function EmailTemplates({ canManage, canCreate = canManage, canPreview = 
           <section key={t.id} className="panel" aria-label={t.name}>
             <div className="row spread">
               <strong>{t.name}</strong>
-              {canManage && <button type="button" className="link" onClick={() => { setEditing(t.id); }}>Change</button>}
+              {canManage && <IconButton label={`Change ${t.name}`} tip="Change" icon={<EditIcon />} className="icon-outline" onClick={() => { setEditing(t.id); }} />}
             </div>
             <p className="muted">{t.subject}</p>
             {t.bodyHtml ? <FormattedBody html={t.bodyHtml} bannerUrls={urls} /> : <p className="email-body">{t.body}</p>}
@@ -119,7 +120,7 @@ function TemplateForm({ template, canPreview, fields, banners, bannerUrls, onUpl
         onReload={() => { void queryClient.invalidateQueries({ queryKey: emailTemplatesKey }); onDone(); }} />
       <div className="row full">
         <button type="submit" disabled={save.isPending}>Save</button>
-        <button type="button" className="link" onClick={onDone}>Cancel</button>
+        <button type="button" onClick={onDone}>Cancel</button>
       </div>
     </form>
   );

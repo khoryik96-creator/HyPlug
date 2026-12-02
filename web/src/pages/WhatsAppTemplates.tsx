@@ -4,6 +4,7 @@
 import { useState } from "react";
 
 import type { Schemas } from "../api/client";
+import { EditIcon, IconButton } from "../components/ActionIcons";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { WhatsAppTemplateForm } from "../components/WhatsAppTemplateForm";
 import { useWhatsAppTemplateChanges, useWhatsAppTemplates } from "../components/useWhatsAppTemplates";
@@ -44,7 +45,8 @@ export function WhatsAppTemplates({ canCreate, canManage }: { canCreate: boolean
             <>
               <div className="row spread">
                 <h3>{t.name}</h3>
-                {canManage && <button type="button" className="link" onClick={() => { update.reset(); setEditing(t); }}>Change or rename</button>}
+                {canManage && <IconButton label={`Change or rename ${t.name}`} tip="Change or rename" icon={<EditIcon />} className="icon-outline"
+                  onClick={() => { update.reset(); setEditing(t); }} />}
               </div>
               <p className="whatsapp-bubble">{t.body}</p>
             </>
