@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/url"
@@ -9,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/oapi-codegen/nullable"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -73,4 +75,38 @@ func TestAFailedPDFCopyCanBeMadeAgain(t *testing.T) {
 	assert.Greater(t, time.Unix(exp, 0), time.Now().Add(24*time.Hour), "a newly signed link")
 	require.Equal(t, http.StatusAccepted, a.request(http.MethodPost, "/v1/documents/"+word.Id+"/pdf", token, map[string]any{"again": true}).Status)
 	assert.Len(t, renders(), 1, "being made: never queued twice")
+}
+
+// From the review of 1.89.0: the job saving a Word CV's PDF copy, run a second
+// time (its lease ran out and another worker claimed it), found the copy no
+// longer waited for and deleted "its own" file: the one the first run had made
+// live, so the CV's PDF was gone. It keeps the live copy.
+func TestAPDFCopySurvivesItsSavingJobRunningTwice(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	ctx := context.Background()
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	t.Cleanup(func() {
+		_, _ = testutil.Current.Admin.Exec(context.Background(), `DELETE FROM job WHERE queue = 'ai' AND tenant_id = $1`, tenant.ID)
+	})
+	c := a.createCandidate(token, map[string]any{"firstName": "Lim"})
+	res := a.upload("/v1/candidates/"+c.Id+"/documents", token, "original", "cv.docx", minimalDOCX(t))
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	var word api.Document
+	res.JSON(&word)
+	pdf := []byte("%PDF-1.4 Lim's CV")
+	result, err := json.Marshal(api.DocumentPdfRenderedJob{DocumentId: word.Id,
+		PdfBase64: nullable.NewNullableWithValue(base64.StdEncoding.EncodeToString(pdf)), Error: nullable.NewNullNullable[string]()})
+	require.NoError(t, err)
+	_, err = testutil.Current.Admin.Exec(ctx, `SELECT job_enqueue($1, 'core', $2, $3::jsonb, NULL)`, tenant.ID, string(api.JobKindDocumentPdfRendered), string(result))
+	require.NoError(t, err)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	require.Equal(t, http.StatusOK, a.request(http.MethodGet, "/v1/documents/"+word.Id+"/pdf", token, nil).Status)
+
+	runAgain(t, a, tenant.ID, a.modules.Documents.JobHandlers(), api.JobKindDocumentPdfRendered, api.DocumentPdfRenderedJob{DocumentId: word.Id,
+		PdfBase64: nullable.NewNullableWithValue(base64.StdEncoding.EncodeToString(pdf)), Error: nullable.NewNullNullable[string]()})
+	got := a.request(http.MethodGet, "/v1/documents/"+word.Id+"/pdf", token, nil)
+	require.Equal(t, http.StatusOK, got.Status, "%s", got.Body)
+	assert.Equal(t, pdf, got.Body)
 }

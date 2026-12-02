@@ -671,6 +671,18 @@ func (q *Queries) InsertJobSalary(ctx context.Context, arg InsertJobSalaryParams
 	return i, err
 }
 
+const jdPdfKey = `-- name: JdPdfKey :one
+SELECT pdf_key FROM job_description_file WHERE id = $1
+`
+
+// A job description's live PDF copy (a late result keeps it).
+func (q *Queries) JdPdfKey(ctx context.Context, id string) (*string, error) {
+	row := q.db.QueryRow(ctx, jdPdfKey, id)
+	var pdf_key *string
+	err := row.Scan(&pdf_key)
+	return pdf_key, err
+}
+
 const jobIDsOwnedBy = `-- name: JobIDsOwnedBy :many
 SELECT id FROM job_order WHERE owner_id = ANY($1::text[])
 `

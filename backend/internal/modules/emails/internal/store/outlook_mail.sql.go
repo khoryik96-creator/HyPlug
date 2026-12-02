@@ -187,13 +187,14 @@ func (q *Queries) DelayOutlookFolder(ctx context.Context, arg DelayOutlookFolder
 
 const expireOutlookPreviews = `-- name: ExpireOutlookPreviews :many
 DELETE FROM email_outlook_preview
-WHERE id IN (SELECT o.id FROM email_outlook_preview o WHERE o.created_at < $1 ORDER BY o.created_at LIMIT 500)
+WHERE id IN (SELECT o.id FROM email_outlook_preview o WHERE o.created_at < now() - interval '24 hours' ORDER BY o.created_at LIMIT 500)
 RETURNING id, tenant_id, user_id, message_id, attachment, file_name, status, source_key, pdf_key, error, created_at
 `
 
-// The company's PDFs kept a day (the expiry job, as the system): at most 500 at a time.
-func (q *Queries) ExpireOutlookPreviews(ctx context.Context, before time.Time) ([]EmailOutlookPreview, error) {
-	rows, err := q.db.Query(ctx, expireOutlookPreviews, before)
+// The company's PDFs kept a day (the expiry job, as the system; on the database's clock,
+// as the job's own time is): at most 500 at a time.
+func (q *Queries) ExpireOutlookPreviews(ctx context.Context) ([]EmailOutlookPreview, error) {
+	rows, err := q.db.Query(ctx, expireOutlookPreviews)
 	if err != nil {
 		return nil, err
 	}
@@ -288,20 +289,25 @@ func (q *Queries) ForgetOutlookPreviews(ctx context.Context) ([]EmailOutlookPrev
 	return items, nil
 }
 
-const forgetSlowOutlookPreview = `-- name: ForgetSlowOutlookPreview :one
+const forgetStaleOutlookPreview = `-- name: ForgetStaleOutlookPreview :one
 DELETE FROM email_outlook_preview
-WHERE user_id = app_current_user() AND id = $1 AND status = 'queued' AND created_at < $2
+WHERE user_id = app_current_user() AND id = $1 AND (
+  (status = 'queued' AND created_at < now() - interval '30 minutes')
+  OR (status = 'failed' AND created_at < now() - interval '10 minutes')
+  OR (status = 'ready' AND $2::boolean))
 RETURNING id, tenant_id, user_id, message_id, attachment, file_name, status, source_key, pdf_key, error, created_at
 `
 
-type ForgetSlowOutlookPreviewParams struct {
-	ID     string
-	Before time.Time
+type ForgetStaleOutlookPreviewParams struct {
+	ID          string
+	FileMissing bool
 }
 
-// A PDF still not made long after it was asked for (the worker was down): forgotten, to make again.
-func (q *Queries) ForgetSlowOutlookPreview(ctx context.Context, arg ForgetSlowOutlookPreviewParams) (EmailOutlookPreview, error) {
-	row := q.db.QueryRow(ctx, forgetSlowOutlookPreview, arg.ID, arg.Before)
+// A PDF to make again: still not made long after it was asked for (its job lost: the caller
+// checks none waits), failed a while ago (perhaps for a passing reason), or ready but its
+// file gone. Ages on the database's clock.
+func (q *Queries) ForgetStaleOutlookPreview(ctx context.Context, arg ForgetStaleOutlookPreviewParams) (EmailOutlookPreview, error) {
+	row := q.db.QueryRow(ctx, forgetStaleOutlookPreview, arg.ID, arg.FileMissing)
 	var i EmailOutlookPreview
 	err := row.Scan(
 		&i.ID,
@@ -794,6 +800,18 @@ func (q *Queries) OutlookPreview(ctx context.Context, arg OutlookPreviewParams) 
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const outlookPreviewPdfKey = `-- name: OutlookPreviewPdfKey :one
+SELECT pdf_key FROM email_outlook_preview WHERE id = $1
+`
+
+// A preview's live PDF (a late result keeps it).
+func (q *Queries) OutlookPreviewPdfKey(ctx context.Context, id string) (*string, error) {
+	row := q.db.QueryRow(ctx, outlookPreviewPdfKey, id)
+	var pdf_key *string
+	err := row.Scan(&pdf_key)
+	return pdf_key, err
 }
 
 const outlookRecentSends = `-- name: OutlookRecentSends :many

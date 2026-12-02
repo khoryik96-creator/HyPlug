@@ -163,6 +163,10 @@ RETURNING id, job_id, file_name, content_type, size_bytes, status, error, detail
 -- name: NewJdFileID :one
 SELECT new_id('jdf')::text;
 
+-- name: JdPdfKey :one
+-- A job description's live PDF copy (a late result keeps it).
+SELECT pdf_key FROM job_description_file WHERE id = @id;
+
 -- name: GetJdFile :one
 SELECT id, job_id, file_name, content_type, size_bytes, status, error, details, pdf_status, created_at FROM job_description_file WHERE id = @id;
 
