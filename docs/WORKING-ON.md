@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### AI search: rank the next ones; then editing forwarded content in Outlook
+### Benefits per grade on a client's page (1.94.0)
 - Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/relaxed-hopper-ex7y3v
-- Touches: matching module (talent searches), web/src/pages/AiSearch.tsx; next, the Outlook compose window (forward/reply body)
+- Branch: claude/relaxed-hopper-ex7y3v (PR #38)
+- Touches: web/src/components/CompanyBenefits.tsx, ActionIcons.tsx, styles.css
 - Started: 2 Dec 2026    Last update: 2 Dec 2026
-- State: in progress
-- Next: 1.91.0 "Rank the next 10/15/20" on a finished AI search (a new round tied to the first; merged shortlist); then forwarding lets you erase or edit the earlier email's content, like Outlook
+- State: ready to merge once CI and task verify pass (1.91.0 to 1.93.0 merged: AI search next rounds, Forward as in Outlook, placed candidates follow the placement)
+- Next: merge #38, then remove this entry
 
 ### The LinkedIn companion on the Chrome Web Store
 - Who: Claude (account A), session "relaxed-hopper"
