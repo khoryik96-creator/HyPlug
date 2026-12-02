@@ -1,10 +1,13 @@
 -- name: OutlookSync :one
 SELECT * FROM email_outlook_sync WHERE mailbox_id = @mailbox_id;
 
+-- The time it is asked, not when the asking began: a run it waited for
+-- (the mailbox's lock) ended before, so only a run after it counts as its
+-- check (refreshRequestedAt).
 -- name: RequestOutlookSync :one
-INSERT INTO email_outlook_sync(mailbox_id,generation) VALUES (@mailbox_id,@generation)
-ON CONFLICT (mailbox_id) DO UPDATE SET generation=excluded.generation, requested_at=now(), sync_error=NULL
-WHERE email_outlook_sync.requested_at < now()-interval '20 seconds'
+INSERT INTO email_outlook_sync(mailbox_id,generation,requested_at) VALUES (@mailbox_id,@generation,clock_timestamp())
+ON CONFLICT (mailbox_id) DO UPDATE SET generation=excluded.generation, requested_at=clock_timestamp(), sync_error=NULL
+WHERE email_outlook_sync.requested_at < clock_timestamp()-interval '20 seconds'
 RETURNING *;
 
 -- name: RemoveOutlookSync :exec
@@ -33,11 +36,13 @@ ORDER BY CASE kind WHEN 'inbox' THEN 0 WHEN 'drafts' THEN 1 WHEN 'sentitems' THE
 SELECT folder_id, count(*)::int AS unread FROM email_outlook_message
 WHERE mailbox_id= @mailbox_id AND NOT is_read AND NOT is_draft GROUP BY folder_id;
 
+-- The Inbox, where new mail comes, at every run (about every 20 seconds) and
+-- ahead of every other folder; the others every two minutes once loaded.
 -- name: OutlookDueFolders :many
 SELECT * FROM email_outlook_folder WHERE mailbox_id= @mailbox_id
-  AND (checked_at IS NULL OR checked_at < now() - CASE WHEN complete THEN interval '2 minutes' ELSE interval '15 seconds' END)
--- Unchecked folders first; among them Outlook's own, the Inbox first.
-ORDER BY checked_at NULLS FIRST,CASE kind WHEN 'inbox' THEN 0 WHEN 'drafts' THEN 1 WHEN 'sentitems' THEN 2 WHEN 'archive' THEN 3 WHEN 'deleteditems' THEN 4 WHEN 'junkemail' THEN 5 ELSE 6 END,id LIMIT 4;
+  AND (checked_at IS NULL OR checked_at < now() - CASE WHEN complete AND kind <> 'inbox' THEN interval '2 minutes' ELSE interval '15 seconds' END)
+-- Then unchecked folders first; among them Outlook's own.
+ORDER BY kind = 'inbox' DESC,checked_at NULLS FIRST,CASE kind WHEN 'drafts' THEN 1 WHEN 'sentitems' THEN 2 WHEN 'archive' THEN 3 WHEN 'deleteditems' THEN 4 WHEN 'junkemail' THEN 5 ELSE 6 END,id LIMIT 4;
 
 -- name: OutlookFolder :one
 SELECT * FROM email_outlook_folder WHERE id= @id AND mailbox_id= @mailbox_id;

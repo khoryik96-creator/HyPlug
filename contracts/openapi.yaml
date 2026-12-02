@@ -15435,6 +15435,7 @@ components:
         - enabled
         - syncing
         - lastSyncAt
+        - refreshRequestedAt
         - error
         - folders
         - items
@@ -15450,6 +15451,11 @@ components:
           type: string
           nullable: true
           format: date-time
+        refreshRequestedAt:
+          type: string
+          nullable: true
+          format: date-time
+          description: When new mail was last asked for (Refresh, the Outlook icon, or sync turned on). Its check is done once lastSyncAt is as late, or error is set.
         error:
           type: string
           nullable: true

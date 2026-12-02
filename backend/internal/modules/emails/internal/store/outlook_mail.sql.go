@@ -628,11 +628,13 @@ func (q *Queries) OutlookDraftFolder(ctx context.Context, mailboxID string) (Ema
 
 const outlookDueFolders = `-- name: OutlookDueFolders :many
 SELECT id, mailbox_id, tenant_id, user_id, remote_id, name, kind, parent_id, cursor_url, complete, checked_at FROM email_outlook_folder WHERE mailbox_id= $1
-  AND (checked_at IS NULL OR checked_at < now() - CASE WHEN complete THEN interval '2 minutes' ELSE interval '15 seconds' END)
-ORDER BY checked_at NULLS FIRST,CASE kind WHEN 'inbox' THEN 0 WHEN 'drafts' THEN 1 WHEN 'sentitems' THEN 2 WHEN 'archive' THEN 3 WHEN 'deleteditems' THEN 4 WHEN 'junkemail' THEN 5 ELSE 6 END,id LIMIT 4
+  AND (checked_at IS NULL OR checked_at < now() - CASE WHEN complete AND kind <> 'inbox' THEN interval '2 minutes' ELSE interval '15 seconds' END)
+ORDER BY kind = 'inbox' DESC,checked_at NULLS FIRST,CASE kind WHEN 'drafts' THEN 1 WHEN 'sentitems' THEN 2 WHEN 'archive' THEN 3 WHEN 'deleteditems' THEN 4 WHEN 'junkemail' THEN 5 ELSE 6 END,id LIMIT 4
 `
 
-// Unchecked folders first; among them Outlook's own, the Inbox first.
+// The Inbox, where new mail comes, at every run (about every 20 seconds) and
+// ahead of every other folder; the others every two minutes once loaded.
+// Then unchecked folders first; among them Outlook's own.
 func (q *Queries) OutlookDueFolders(ctx context.Context, mailboxID string) ([]EmailOutlookFolder, error) {
 	rows, err := q.db.Query(ctx, outlookDueFolders, mailboxID)
 	if err != nil {
@@ -1051,9 +1053,9 @@ func (q *Queries) RemoveOutlookSync(ctx context.Context) error {
 }
 
 const requestOutlookSync = `-- name: RequestOutlookSync :one
-INSERT INTO email_outlook_sync(mailbox_id,generation) VALUES ($1,$2)
-ON CONFLICT (mailbox_id) DO UPDATE SET generation=excluded.generation, requested_at=now(), sync_error=NULL
-WHERE email_outlook_sync.requested_at < now()-interval '20 seconds'
+INSERT INTO email_outlook_sync(mailbox_id,generation,requested_at) VALUES ($1,$2,clock_timestamp())
+ON CONFLICT (mailbox_id) DO UPDATE SET generation=excluded.generation, requested_at=clock_timestamp(), sync_error=NULL
+WHERE email_outlook_sync.requested_at < clock_timestamp()-interval '20 seconds'
 RETURNING mailbox_id, tenant_id, user_id, generation, requested_at, last_sync_at, folders_at, sync_error
 `
 
@@ -1062,6 +1064,9 @@ type RequestOutlookSyncParams struct {
 	Generation string
 }
 
+// The time it is asked, not when the asking began: a run it waited for
+// (the mailbox's lock) ended before, so only a run after it counts as its
+// check (refreshRequestedAt).
 func (q *Queries) RequestOutlookSync(ctx context.Context, arg RequestOutlookSyncParams) (EmailOutlookSync, error) {
 	row := q.db.QueryRow(ctx, requestOutlookSync, arg.MailboxID, arg.Generation)
 	var i EmailOutlookSync

@@ -1853,3 +1853,8 @@ td > .doc-btn { white-space: nowrap; }
 .address-suggestions li { padding: .45rem .6rem; border-radius: 7px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .address-suggestions li[aria-selected="true"], .address-suggestions li:hover { background: color-mix(in srgb, var(--accent, #6d4ae0) 12%, #fff); }
 .address-suggestions .muted { font-size: .88em; }
+
+/* Refresh while new mail is being checked for (Outlook). */
+@keyframes refresh-spin { to { transform: rotate(360deg); } }
+.icon-action.spinning svg { animation: refresh-spin 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .icon-action.spinning svg { animation: none; opacity: .55; } }
