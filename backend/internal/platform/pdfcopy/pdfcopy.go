@@ -1,14 +1,13 @@
 // Package pdfcopy saves the PDF copy the Python worker makes of a Word file
 // (a CV, a job description), the same way for every module: checked to be a
-// PDF, stored under a key of its own for each run of the job that made it, so
-// a late or repeated result can be dropped (its own file deleted) without
-// touching the copy another result already made live.
+// PDF, stored under a key of its own for each job that made it (a job run
+// again writes over its own file, never leaving one behind). A late or
+// repeated result is dropped by deleting its file only when it is not the
+// copy already live (Superseded): a job run twice at once made both.
 package pdfcopy
 
 import (
-	"crypto/rand"
 	"encoding/base64"
-	"encoding/hex"
 	"strings"
 
 	"github.com/oapi-codegen/nullable"
@@ -49,17 +48,18 @@ func Save(files Putter, tenantID, id, jobID string, pdfBase64, workerError nulla
 		out.Error = &msg
 		return out, nil
 	}
-	// Its own name each run: a job run twice at once (its lease ran out) never
-	// deletes, as the late one's own, the file the first one made live.
-	var run [6]byte
-	if _, err := rand.Read(run[:]); err != nil {
-		return out, err
-	}
-	key := tenantID + "/" + id + "_pdf_" + jobID + "_" + hex.EncodeToString(run[:])
+	key := tenantID + "/" + id + "_pdf_" + jobID
 	if err := files.Put(key, pdf); err != nil {
 		return out, err
 	}
 	return Result{Status: Ready, Key: &key}, nil
+}
+
+// Superseded reports whether a result's file, dropped because its record no
+// longer waits for it, may be deleted: not when it is the record's live copy
+// (the same job run twice at once wrote it, and the first run saved it).
+func Superseded(saved *string, live *string) bool {
+	return saved != nil && (live == nil || *live != *saved)
 }
 
 // decodePDF reads the worker's base64 PDF; false when it is not a PDF.

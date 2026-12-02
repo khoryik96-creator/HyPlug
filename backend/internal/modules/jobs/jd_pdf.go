@@ -48,9 +48,14 @@ func (s *Service) saveJDPdf(ctx context.Context, tx pgx.Tx, job jobqueue.Job) er
 	}
 	_, err = store.New(tx).SaveJdPdf(ctx, store.SaveJdPdfParams{ID: result.JdFileId, PdfStatus: &saved.Status, PdfKey: saved.Key, PdfError: saved.Error})
 	if database.IsNoRows(err) {
-		// Gone, or not waited for: only this result's own file goes.
+		// Gone, or not waited for: this result's own file goes, unless it is
+		// the live copy (this same job, run twice at once, saved it first).
 		logx.From(ctx).Info("job description gone or its PDF not waited for; dropping it", "jd_file_id", result.JdFileId)
-		if saved.Key != nil {
+		live, err := store.New(tx).JdPdfKey(ctx, result.JdFileId)
+		if err != nil && !database.IsNoRows(err) {
+			return err
+		}
+		if pdfcopy.Superseded(saved.Key, live) {
 			_ = s.files.Delete(*saved.Key)
 		}
 		return nil

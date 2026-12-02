@@ -61,6 +61,13 @@ func TestAWordJobDescriptionGetsAPdfCopy(t *testing.T) {
 	got := a.request(http.MethodGet, "/v1/jd-files/"+f.Id+"/pdf", tenant.Users[api.RoleViewer].Token, nil)
 	require.Equal(t, http.StatusOK, got.Status)
 	assert.Equal(t, pdf, got.Body)
+	// Its saving job run a second time (its lease ran out) keeps the live copy.
+	runAgain(t, a, tenant.ID, a.modules.Jobs.JobHandlers(), api.JobKindJdPdfRendered, api.JdPdfRenderedJob{
+		JdFileId: f.Id, PdfBase64: nullable.NewNullableWithValue(base64.StdEncoding.EncodeToString(pdf)), Error: nullable.NewNullNullable[string](),
+	})
+	got = a.request(http.MethodGet, "/v1/jd-files/"+f.Id+"/pdf", tenant.Users[api.RoleViewer].Token, nil)
+	require.Equal(t, http.StatusOK, got.Status, "%s", got.Body)
+	assert.Equal(t, pdf, got.Body)
 
 	t.Run("a PDF or a text file needs no copy", func(t *testing.T) {
 		var txt api.JdFile

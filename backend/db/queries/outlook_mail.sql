@@ -208,11 +208,20 @@ VALUES (@message_id, @attachment, @file_name, @source_key)
 ON CONFLICT (tenant_id, user_id, message_id, attachment) DO NOTHING
 RETURNING *;
 
--- name: ForgetSlowOutlookPreview :one
--- A PDF still not made long after it was asked for (the worker was down): forgotten, to make again.
+-- name: ForgetStaleOutlookPreview :one
+-- A PDF to make again: still not made long after it was asked for (its job lost: the caller
+-- checks none waits), failed a while ago (perhaps for a passing reason), or ready but its
+-- file gone. Ages on the database's clock.
 DELETE FROM email_outlook_preview
-WHERE user_id = app_current_user() AND id = @id AND status = 'queued' AND created_at < @before
+WHERE user_id = app_current_user() AND id = @id AND (
+  (status = 'queued' AND created_at < now() - interval '30 minutes')
+  OR (status = 'failed' AND created_at < now() - interval '10 minutes')
+  OR (status = 'ready' AND @file_missing::boolean))
 RETURNING *;
+
+-- name: OutlookPreviewPdfKey :one
+-- A preview's live PDF (a late result keeps it).
+SELECT pdf_key FROM email_outlook_preview WHERE id = @id;
 
 -- name: SaveOutlookPreview :one
 -- The AI worker's PDF (or why there is none), for one still waited for; returns the
@@ -227,9 +236,10 @@ FROM waited WHERE p.id = waited.waited_id
 RETURNING waited.waited_key;
 
 -- name: ExpireOutlookPreviews :many
--- The company's PDFs kept a day (the expiry job, as the system): at most 500 at a time.
+-- The company's PDFs kept a day (the expiry job, as the system; on the database's clock,
+-- as the job's own time is): at most 500 at a time.
 DELETE FROM email_outlook_preview
-WHERE id IN (SELECT o.id FROM email_outlook_preview o WHERE o.created_at < @before ORDER BY o.created_at LIMIT 500)
+WHERE id IN (SELECT o.id FROM email_outlook_preview o WHERE o.created_at < now() - interval '24 hours' ORDER BY o.created_at LIMIT 500)
 RETURNING *;
 
 -- name: LockOutlookPreviewMessage :one

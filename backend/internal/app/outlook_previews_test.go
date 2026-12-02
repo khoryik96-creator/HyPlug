@@ -188,7 +188,7 @@ func TestAWordAttachmentIsPreviewedAsAPdf(t *testing.T) {
 		res := a.request(http.MethodPost, s.bigPath, s.recruiter, nil)
 		require.Equal(t, http.StatusRequestEntityTooLarge, res.Status, "%s", res.Body)
 		assert.Equal(t, api.ErrorCodeOUTLOOKATTACHMENTTOOLARGE, res.Error().Error.Code)
-		assert.Contains(t, res.Error().Error.Message, "too large to preview")
+		assert.Contains(t, res.Error().Error.Message, "over 256 KB, too large to preview")
 		assert.EqualValues(t, 1, s.mailbox.fetched.Load(), "only the Word file asked for before was fetched")
 	})
 
@@ -202,10 +202,10 @@ func TestAWordAttachmentIsPreviewedAsAPdf(t *testing.T) {
 	})
 }
 
-// One still not made long after it was asked for (the worker was down) is
-// made again; one whose AI job ended without a result is failed, saying so,
-// not waited for; a day on, the job queued with it forgets it and its file,
-// whoever asked for it.
+// One still not made long after it was asked for is waited for while its job
+// waits (a busy worker), and made again once its job is lost; one whose AI
+// job ended without a result is failed, saying so, not waited for; a day on,
+// the job queued with it forgets it and its file, whoever asked for it.
 func TestAnAttachmentPdfIsMadeAgainFailedOrForgottenInTime(t *testing.T) {
 	t.Parallel()
 	s := newPreviewSetup(t)
@@ -218,10 +218,18 @@ func TestAnAttachmentPdfIsMadeAgainFailedOrForgottenInTime(t *testing.T) {
 	status, made := s.ask(t, s.recruiter)
 	require.Equal(t, http.StatusAccepted, status)
 	assert.Equal(t, api.PdfStatusQueued, made.Status)
+	assert.EqualValues(t, 1, s.mailbox.fetched.Load(), "its job still waits behind others: waited for, not made again")
+
+	// Its job lost (pruned, or dropped after a restore): made again.
+	_, err = admin.Exec(ctx, `DELETE FROM job WHERE tenant_id = $1 AND kind = $2`, s.tenant.ID, string(api.JobKindEmailAttachmentRenderPdf))
+	require.NoError(t, err)
+	status, made = s.ask(t, s.recruiter)
+	require.Equal(t, http.StatusAccepted, status)
+	assert.Equal(t, api.PdfStatusQueued, made.Status)
 	assert.EqualValues(t, 2, s.mailbox.fetched.Load(), "fetched again: the first is taken as lost")
 	require.Len(t, s.previews(t), 1)
 
-	// The worker gave up on both (the file could not be read).
+	// The worker gave up on it (the file could not be read).
 	_, err = admin.Exec(ctx, `UPDATE job SET status = 'dead', finished_at = now(), last_error = 'GiveUpError: the file could not be read'
 		WHERE tenant_id = $1 AND kind = $2 AND status = 'pending'`, s.tenant.ID, string(api.JobKindEmailAttachmentRenderPdf))
 	require.NoError(t, err)

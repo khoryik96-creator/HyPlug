@@ -37,26 +37,40 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/pdfcopy"
 )
 
+// How long a PDF is kept (made again after), and when one is made again:
+// still not made after 30 minutes with no job for it, or failed 10 minutes
+// ago (ForgetStaleOutlookPreview, on the database's clock).
 const (
-	previewKept    = 24 * time.Hour     // a PDF is made again after this
-	previewTooLong = 30 * time.Minute   // still not made (the worker was down): made again
+	previewKept    = 24 * time.Hour     // the expiry job runs this long after a PDF is asked for
 	previewLinkTTL = 7 * 24 * time.Hour // the worker's link to the copy (it works only while its job waits or runs)
 	previewNotMade = "No PDF could be made of this file."
 )
 
+// previewKinds are a preview's jobs: while one waits or runs, it is not made again.
+var previewKinds = []api.JobKind{api.JobKindEmailAttachmentRenderPdf, api.JobKindEmailAttachmentPdfRendered}
+
 // previewLimit is the largest attachment previewed: what the AI worker
-// downloads (a candidate's upload limit).
+// downloads (a candidate's upload limit), and never more than an attachment
+// is fetched at all.
 func (s *Service) previewLimit() int64 {
 	if s.deps.Documents != nil {
-		return s.deps.Documents.MaxUploadBytes()
+		return min(s.deps.Documents.MaxUploadBytes(), outlookAttachmentLimit)
 	}
 	return outlookAttachmentLimit
 }
 
+// sizeSaid is a limit as people read it: "10 MB", "500 KB".
+func sizeSaid(bytes int64) string {
+	if bytes >= 1<<20 {
+		return fmt.Sprintf("%d MB", (bytes+(1<<19))>>20)
+	}
+	return fmt.Sprintf("%d KB", max(1, (bytes+512)>>10))
+}
+
 func previewTooLarge(limit int64) func() error {
 	return func() error {
-		return apperr.New(api.ErrorCodeOUTLOOKATTACHMENTTOOLARGE, fmt.Sprintf(
-			"This file is over %d MB, too large to preview. Download it to open it in Word.", limit>>20))
+		return apperr.New(api.ErrorCodeOUTLOOKATTACHMENTTOOLARGE,
+			"This file is over "+sizeSaid(limit)+", too large to preview. Download it to open it in Word.")
 	}
 }
 
@@ -173,8 +187,10 @@ func (s *Service) makeOutlookPreview(ctx context.Context, p authz.Principal, mes
 }
 
 // outlookPreview is the PDF asked for before, if any, of an attachment of the
-// person's own email or draft. One still not made long after it was asked for
-// is forgotten (and made again by the caller).
+// person's own email or draft. One to make again is forgotten (and made again
+// by the caller): still not made long after it was asked for with no job for
+// it, failed a while ago, or ready but its file gone (removed when a clean-up
+// was rolled back).
 func (s *Service) outlookPreview(ctx context.Context, p authz.Principal, messageID, key string) (store.EmailOutlookPreview, bool, error) {
 	var row store.EmailOutlookPreview
 	var found bool
@@ -192,21 +208,21 @@ func (s *Service) outlookPreview(ctx context.Context, p authz.Principal, message
 		if err != nil {
 			return err
 		}
-		if r.Status == string(api.PdfStatusQueued) && time.Since(r.CreatedAt) > previewTooLong {
-			gone, err := q.ForgetSlowOutlookPreview(ctx, store.ForgetSlowOutlookPreviewParams{ID: r.ID, Before: time.Now().Add(-previewTooLong)})
+		waiting := false // a job for it waits or runs (a busy worker): it comes
+		if r.Status == string(api.PdfStatusQueued) {
+			if waiting, err = jobqueue.Active(ctx, tx, previewKinds, "previewId", r.ID); err != nil {
+				return err
+			}
+		}
+		missing := r.Status == string(api.PdfStatusReady) && r.PdfKey != nil && !s.fileThere(*r.PdfKey)
+		if !waiting {
+			gone, err := q.ForgetStaleOutlookPreview(ctx, store.ForgetStaleOutlookPreviewParams{ID: r.ID, FileMissing: missing})
 			if err == nil {
 				stale = previewFiles([]store.EmailOutlookPreview{gone})
 				return audit.Record(ctx, tx, audit.Entry{Action: "outlook.attachment_pdf_forgotten", EntityType: "outlook_preview", EntityID: gone.ID,
-					Changes: map[string]any{"why": "not made in time"}}) // made again
+					Changes: map[string]any{"status": gone.Status, "why": "made again"}})
 			}
 			if !database.IsNoRows(err) {
-				return err
-			}
-			// Made (or forgotten) meanwhile: as it is now.
-			if r, err = q.OutlookPreview(ctx, store.OutlookPreviewParams{MessageID: messageID, Attachment: key}); err != nil {
-				if database.IsNoRows(err) {
-					return nil
-				}
 				return err
 			}
 		}
@@ -217,6 +233,16 @@ func (s *Service) outlookPreview(ctx context.Context, p authz.Principal, message
 		s.deleteFiles(ctx, stale)
 	}
 	return row, found, err
+}
+
+// fileThere reports whether a stored file can be opened.
+func (s *Service) fileThere(key string) bool {
+	f, err := s.files.Open(key)
+	if err != nil {
+		return false
+	}
+	_ = f.Close()
+	return true
 }
 
 // outlookPreviewPdf opens the PDF made of an attachment of the person's own
@@ -263,10 +289,15 @@ func (s *Service) savePreviewPdf(ctx context.Context, tx pgx.Tx, job jobqueue.Jo
 		ID: result.PreviewId, Status: saved.Status, PdfKey: saved.Key, Error: saved.Error,
 	})
 	if database.IsNoRows(err) {
-		// Forgotten meanwhile (a day old, its email gone, Outlook turned off):
-		// only this result's own file goes.
+		// Forgotten meanwhile (a day old, Outlook turned off), or not waited
+		// for: this result's own file goes, unless it is the live copy (this
+		// same job, run twice at once, saved it first).
 		logx.From(ctx).Info("outlook preview gone or not waited for; dropping its PDF", "preview_id", result.PreviewId)
-		if saved.Key != nil {
+		live, err := store.New(tx).OutlookPreviewPdfKey(ctx, result.PreviewId)
+		if err != nil && !database.IsNoRows(err) {
+			return err
+		}
+		if pdfcopy.Superseded(saved.Key, live) {
 			s.deleteFiles(ctx, []string{*saved.Key})
 		}
 		return nil
@@ -285,7 +316,7 @@ func (s *Service) savePreviewPdf(ctx context.Context, tx pgx.Tx, job jobqueue.Jo
 // kept a day go, with their files (as the system: whoever asked for them,
 // even someone since gone or no longer allowed Outlook).
 func (s *Service) expirePreviews(ctx context.Context, tx pgx.Tx, job jobqueue.Job) error {
-	gone, err := store.New(tx).ExpireOutlookPreviews(ctx, time.Now().Add(-previewKept))
+	gone, err := store.New(tx).ExpireOutlookPreviews(ctx)
 	if err != nil || len(gone) == 0 {
 		return err
 	}

@@ -2915,9 +2915,12 @@ once; the PDF is the person's own, kept a day (it may be in that night's
 backup), then forgotten by a job queued with it, and at once when Outlook
 sync is turned off or another mailbox is connected (`email_outlook_preview`,
 outlook_previews.go). A file larger than a candidate's upload limit (what the
-AI worker takes) is not previewed: download it. If no PDF can be made, the
-preview says so. A CV attached from HyPlug still shows HyPlug's own PDF copy
-at once.
+AI worker takes, and never over 20 MB) is not previewed: download it. If no
+PDF can be made, the preview says so, and tries again when opened ten minutes
+on (the worker may have been down); one still waited for after 30 minutes is
+made again only once no job for it is left (a busy worker is waited for); one
+whose file has gone is made again. A CV attached from HyPlug still shows
+HyPlug's own PDF copy at once.
 **Opening an email ✅ (1.87.0)** takes no wait for the mailbox's sync (which
 holds the mailbox while it fetches from Microsoft, up to 45 seconds; reading
 used to wait behind it); its pictures load two at a time (Microsoft answers a
