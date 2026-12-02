@@ -305,7 +305,7 @@ describe("top bar", () => {
     expect(screen.queryByRole("complementary", { name: "Calendar dock" })).toBeNull();
     const folders = await within(dock).findByRole("navigation", { name: "Outlook folders" });
     expect(within(folders).getByRole("button", { name: "Inbox, 2 unread" }).getAttribute("aria-current")).toBe("page");
-    expect(within(folders).getByRole("button", { name: "Refresh" }), "the panel's actions at the rail's foot: no row above").toBeTruthy();
+    expect(within(folders).getByRole("button", { name: "Scheduled" }), "the panel's actions at the rail's foot; Refresh is in the dock's header").toBeTruthy();
     expect(within(dock).getByRole("link", { name: "Open full mail" }).getAttribute("href")).toBe("#/outlook");
     expect(window.location.hash).toBe(candidateHash);
     expect(screen.getByLabelText<HTMLInputElement>("First name").value).toBe("Unsaved name");

@@ -2931,7 +2931,8 @@ icons** on its left (1.82.0), in place of a dropdown: Outlook's own folders
 by their icon, a folder of one's own by its first letters (*Jobstreet* is
 **Jo**, *Key Clients* **KC**), each named when the pointer rests on it, its
 unread count in a small badge (99+ above 99), the one shown marked. The dock's
-actions (write with HyPlug, scheduled, refresh) sit at the rail's foot, so no
+**Refresh** is in its own header, beside Open full mail, always in sight (1.100.1);
+its other actions (write with HyPlug, scheduled) sit at the rail's foot, so no
 row above the mail is needed. Before the first folders are synced there is no
 rail: the mail takes the whole dock, its actions in a row above (1.82.1).
 It looks and works like Outlook: folders with unread counts, a list showing
@@ -3004,7 +3005,9 @@ in place (source Direct and CV parsing; the same file is not imported twice and
 a CV with a candidate's email joins them): orange
 while importing, a green outline and **Uploaded** when done (click it for the
 candidate), red and **Failed** with the reason and **Try again**. The message
-in the list gets the same outline, and the notifications bell (an icon of
+in the list gets the same outline; the green lasts five minutes after the CV is
+made, then the message is plain again and the attachment keeps only its tick
+(1.100.1), and the notifications bell (an icon of
 their own until 1.90.0) counts what was imported and what failed until it is
 opened, lit orange while one imports, else red when one failed, else green
 (the browser tab's title shows the counts too); open, it lists them first,

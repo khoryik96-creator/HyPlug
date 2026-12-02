@@ -8,7 +8,7 @@ import { useRef } from "react";
 import type { Schemas } from "../../api/client";
 import { AlertIcon, CheckIcon, PersonPlusIcon } from "../ActionIcons";
 import { useFieldSettings } from "../useFieldSettings";
-import { type CvImportView, emailSource, importOutlookCv, stateOf, useCvImports } from "./outlookCvImports";
+import { type CvImportView, emailSource, freshlyDone, importOutlookCv, stateOf, useCvImports, useGreenClock } from "./outlookCvImports";
 
 /** What became of an import, in a line: the candidate to open, or why it failed. */
 export function CvImportOutcome({ view }: { view: CvImportView }) {
@@ -33,6 +33,7 @@ export function ImportCvButton({ userId, messageId, file }: { userId: string; me
   const client = useQueryClient();
   const fs = useFieldSettings();
   const view = useCvImports(userId).find((v) => v.messageId === messageId && v.attachmentId === file.id);
+  const now = useGreenClock(view ? [view] : []);
   const panel = useRef<HTMLDetailsElement>(null);
   const start = () => {
     panel.current?.removeAttribute("open");
@@ -46,7 +47,7 @@ export function ImportCvButton({ userId, messageId, file }: { userId: string; me
   const state = stateOf(view.status);
   return (
     <details ref={panel} className="outlook-import-wrap">
-      <summary className={`icon-action outlook-import ${state}`} aria-label={`${CAPTION[state]}: ${file.fileName}`} data-tip={`CV ${CAPTION[state].toLowerCase()}`}
+      <summary className={`icon-action outlook-import ${state === "done" && !freshlyDone(view, now) ? "imported" : state}`} aria-label={`${CAPTION[state]}: ${file.fileName}`} data-tip={`CV ${CAPTION[state].toLowerCase()}`}
         aria-busy={state === "importing"}>
         {state === "importing" ? <span className="outlook-import-spinner" aria-hidden="true" /> : state === "done" ? <CheckIcon /> : <AlertIcon />}
       </summary>

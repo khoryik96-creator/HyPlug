@@ -252,7 +252,7 @@ input[type="file"]::file-selector-button:hover { background: var(--soft); }
 .calendar-dock { position:sticky; top:var(--calendar-dock-top); height:calc(100dvh - var(--calendar-dock-top)); overflow:auto; z-index:9; background:var(--surface); border-left:1px solid var(--line); }
 .calendar-dock-head { position:sticky; top:0; z-index:5; display:flex; justify-content:space-between; align-items:center; gap:.5rem; padding:.45rem .75rem; background:var(--soft); border-bottom:1px solid var(--line); }
 .calendar-dock-head h2 { margin:0; font-size:1rem; }
-.calendar-dock-head .icon-action::after { left:auto; right:0; transform:none; }
+.calendar-dock-head .icon-action[data-tip]::after { left:auto; right:0; transform:none; } /* as specific as the tip itself, or it is squeezed to the icon's width */
 .calendar-dock-backdrop { position:fixed; inset:0; z-index:24; background:#241a3a40; }
 @media (width > 1050px) { .calendar-docked > .topbar { height:var(--calendar-dock-top); } }
 @media (max-width: 1050px) {

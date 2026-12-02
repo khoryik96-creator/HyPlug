@@ -260,6 +260,7 @@ summary.icon-action.disabled { opacity: .45; cursor: default; }
 .outlook-import svg { width: 19px; height: 19px; }
 .outlook-import.importing { border-color: #f59e0b; background: #fff7e6; color: #b45309; }
 .outlook-import.done { border-color: #22c55e; color: #15803d; }
+.outlook-import.imported { color: #15803d; } /* made a while ago: the tick only, no green outline */
 .outlook-import.failed { border-color: #ef4444; color: #b91c1c; }
 .outlook-import-wrap { position: relative; }
 .outlook-import-panel {

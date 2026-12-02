@@ -16,7 +16,7 @@ import { OutlookScheduledList } from "../components/outlook/OutlookScheduledList
 import { OutlookSendNote } from "../components/outlook/OutlookSendNote";
 import { OutlookReadingPane, outlookBodyQuery } from "../components/outlook/OutlookReadingPane";
 import { OutlookRules } from "../components/outlook/OutlookRules";
-import { messageState, useCvImports } from "../components/outlook/outlookCvImports";
+import { messageState, useCvImports, useGreenClock } from "../components/outlook/outlookCvImports";
 import { loadPlace, savePlace } from "../components/outlook/outlookPlace";
 import { localMail } from "../components/outlook/localMail";
 import { useInboxRefreshAsked } from "../components/outlook/inboxRefresh";
@@ -183,6 +183,7 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
   const listMax = listLimit(screen, foldersWidth);
   const listWidth = Math.min(storedList, listMax); // as shown, so dragging back starts where the bar is
   const imports = useCvImports(userId);
+  const greenNow = useGreenClock(imports); // a CV made shows green for a while, then the message is plain again
   const items = data?.items ?? [];
   /** Opens a message; Outlook marks it read as it opens. */
   function open(id: string) {
@@ -208,7 +209,7 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
       onClick={() => { setScheduled(!scheduled); }} />
     {data?.enabled && <>
       {!docked && <IconLink label="Inbox rules" icon={<StepsIcon />} href="#/outlook?rules=1" />}
-      <IconButton label="Refresh" icon={<RefreshIcon />} disabled={sync.isPending} onClick={() => { sync.mutate(false); }} />
+      {!docked && <IconButton label="Refresh" icon={<RefreshIcon />} disabled={sync.isPending} onClick={() => { sync.mutate(false); }} />}
       {!docked && <IconButton label="Turn off sync" icon={<PowerIcon />} danger disabled={sync.isPending} onClick={() => {
         if (window.confirm("Turn off Outlook sync? Pending sends will be cancelled and HyPlug’s profile links removed. Mail and drafts stay in Outlook.")) sync.mutate(true);
       }} />}
@@ -262,7 +263,7 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
             <div className="outlook-messages" aria-label="Messages">
               {data.items.length === 0 && <p className="muted">No messages to display.</p>}
               {data.items.map((item) => <OutlookMessageRow key={item.id} item={item} selected={item.id === selected} folders={folders}
-                cvImport={messageState(imports, item.id)}
+                cvImport={messageState(imports, item.id, greenNow)}
                 onOpen={() => { if (item.isDraft) openDraft(item.id); else open(item.id); }} onAboutToOpen={() => { aboutToOpen(item); }}
                 onMove={(folderId) => { move(item.id, folderId); }}
                 onFlag={() => { change.mutate({ id: item.id, change: { flagged: !item.flagged } }); }} />)}
