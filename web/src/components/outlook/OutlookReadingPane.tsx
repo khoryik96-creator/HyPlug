@@ -161,7 +161,7 @@ export function OutlookReadingPane({ message, folders, profile, linked, canImpor
     </div>
     {profile && <div className="row outlook-profile-link">
       {linked
-        ? <button type="button" className="doc-btn" aria-pressed="true" disabled={link.isPending} onClick={() => { link.mutate(true); }}><LinkIcon /> Unlink from profile</button>
+        ? <button type="button" className="doc-btn" disabled={link.isPending} onClick={() => { link.mutate(true); }}><LinkIcon /> Unlink from profile</button>
         : <button type="button" className="doc-btn" disabled={link.isPending} onClick={() => { link.mutate(false); }}><LinkIcon /> Link to {profile.candidateId ? "candidate" : "contact"}</button>}
     </div>}
     <ErrorMessage error={body.error ?? send.error ?? draftReply.error ?? draftForward.error ?? link.error}/>

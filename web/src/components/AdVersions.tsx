@@ -5,7 +5,7 @@ import { api, type Schemas, unwrap } from "../api/client";
 import { downloadFrom } from "../api/files";
 import { jobAdsKey } from "../api/keys";
 import { countryName } from "../labels";
-import { EditIcon, SparkIcon, WordPdfButtons } from "./ActionIcons";
+import { EditIcon, RefreshIcon, WordPdfButtons } from "./ActionIcons";
 import { AdText } from "./AdText";
 import { BlindRewrite } from "./BlindRewrite";
 import { ErrorMessage } from "./ErrorMessage";
@@ -141,7 +141,7 @@ function BlindText({ ad, canEdit, facts }: { ad: Ad; canEdit: boolean; facts: st
           {ad.blindEdited && (
             <button type="button" className="doc-btn" title="Write the blind ad again from the ad (your edits go)" disabled={save.isPending}
               onClick={() => { save.mutate({ remakeBlind: true }); }}>
-              <SparkIcon /> Make again from the ad
+              <RefreshIcon /> Make again from the ad
             </button>
           )}
         </div>

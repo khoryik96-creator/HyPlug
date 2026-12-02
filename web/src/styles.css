@@ -713,7 +713,7 @@ fieldset.invoicing .check { display: block; }
 .placement-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .placement-title { font-size: 1.02rem; margin-right: 0.15rem; }
 .placement-head .placement-edit { margin-left: auto; }
-.placement-head .placement-edit::after { left: auto; right: 0; transform: none; }
+.placement-head .placement-edit[data-tip]::after { left: auto; right: 0; transform: none; }
 .placement-chip { font-size: 0.75rem; font-weight: 600; padding: 0.1rem 0.55rem; border-radius: 999px; border: 1px solid var(--line); background: var(--soft); color: var(--muted); }
 .placement-chip.accent { border-color: transparent; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
 .placement-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.75rem 1rem; font-variant-numeric: tabular-nums; }
@@ -1255,7 +1255,8 @@ tr.bounces td:first-child { box-shadow: inset 3px 0 0 #dc2626; }
 /* A pencil next to a candidate card box's label (the salaries) changes it. */
 .fact .label .fact-change { display: inline-grid; place-items: center; width: 1.35rem; height: 1.35rem; min-height: 0; margin-left: 0.3rem; padding: 0; vertical-align: middle;
   border: 0; border-radius: 6px; background: transparent; color: inherit; opacity: 0.7; cursor: pointer; }
-.fact .label .fact-change:hover, .fact .label .fact-change:focus-visible { opacity: 1; background: rgba(255, 255, 255, 0.25); }
+.fact .label .fact-change:hover, .fact .label .fact-change:focus-visible { opacity: 1; background: rgba(31, 41, 55, 0.08); }
+.fact .label .fact-change:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fact .label .fact-change svg { width: 0.85rem; height: 0.85rem; }
 
 /* Contacts: names and phone numbers on one line; long company names and emails wrap instead. */

@@ -185,7 +185,7 @@ export function ShortlistPanel({ jobId, people, onPeople, list, canSeeCvs, canSe
             <span className="row shortlist-buttons">
               <button type="button" className="icon-action" aria-label={`Move ${p.name} up`} data-tip="Move up" disabled={i === 0} onClick={() => { move(i, -1); }}>↑</button>
               <button type="button" className="icon-action" aria-label={`Move ${p.name} down`} data-tip="Move down" disabled={i === people.length - 1} onClick={() => { move(i, 1); }}>↓</button>
-              <IconButton label="Remove" tip={`Take ${p.name} out`} icon={<TrashIcon />} danger disabled={people.length === 1 && !allowEmpty}
+              <IconButton label={`Remove ${p.name}`} tip="Take out" icon={<TrashIcon />} danger disabled={people.length === 1 && !allowEmpty}
                 onClick={() => { onPeople(people.filter((_, j) => j !== i)); }} />
             </span>
           </li>

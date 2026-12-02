@@ -43,6 +43,7 @@ describe("company pages", () => {
     expect(await within(card).findByText("18–25%")).toBeTruthy();
     expect(within(card).getByText("by salary band")).toBeTruthy();
     expect(within(card).getByRole("button", { name: "VIP client" }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(card).queryByRole("link", { name: "Edit categories" }), "Settings › Dropdowns needs settings:manage").toBeNull();
     expect(screen.getAllByText("201–1,000 people").length).toBeGreaterThan(0);
     expect(within(card).getByRole("link", { name: "company/grab" }).getAttribute("href")).toBe("https://www.linkedin.com/company/grab");
     // An icon in the page's toolbar, as on a candidate's page.
@@ -108,6 +109,13 @@ describe("company pages", () => {
     renderWithClient(<CompanyDetail id={company.id} permissions={["companies:read", "companies:update"]} />);
     await screen.findByRole("button", { name: "Edit company" });
     expect(screen.queryByRole("group", { name: "Category" })).toBeNull();
+  });
+
+  it("offers Edit categories, to Settings, to those who may change the list", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(answers[path] ?? { items: [], nextCursor: null }))) as never);
+    renderWithClient(<CompanyDetail id={company.id} permissions={RECRUITER.concat("companies:update", "settings:manage")} />);
+    const edit = await screen.findByRole("link", { name: "Edit categories" });
+    expect(edit.getAttribute("href")).toBe("#/settings/lists#company-categories");
   });
 
   it("gives viewers no edit or add buttons", async () => {

@@ -79,6 +79,14 @@ describe("contact page", () => {
     expect(screen.queryByRole("group", { name: "Role" })).toBeNull();
   });
 
+  it("offers Edit roles, to Settings, to those who may change the list", async () => {
+    reads(contact);
+    renderWithClient(<ContactDetail id={contact.id} permissions={["contacts:read", "contacts:update", "contacts.role:update", "settings:manage"]} />);
+    const edit = await screen.findByRole("link", { name: "Edit roles" });
+    expect(edit.getAttribute("href")).toBe("#/settings/lists#contact-roles");
+    expect(edit.querySelector("svg"), "with a pencil").toBeTruthy();
+  });
+
   it("gives viewers no edit or check buttons", async () => {
     reads(contact);
     renderWithClient(<ContactDetail id={contact.id} permissions={["contacts:read"]} />);
@@ -98,6 +106,7 @@ describe("contact page", () => {
     await waitFor(() => { expect(card.querySelector<HTMLElement>(".banner-column")?.style.background).toBe("rgb(219, 39, 119)"); });
     expect(card.querySelector(".banner-column")?.textContent).toBe("Role: HR");
     expect(screen.getByRole("button", { name: "HR" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByRole("link", { name: "Edit roles" }), "Settings › Dropdowns needs settings:manage").toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Hiring manager" }));
     await waitFor(() => { expect(sentBody(patch)).toEqual({ version: 1, role: "hiring_manager" }); });

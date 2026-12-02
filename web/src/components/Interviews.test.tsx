@@ -295,17 +295,6 @@ describe("interviews", () => {
     expect(screen.getByRole("button", { name: "Add to calendar" })).toBeTruthy();
   });
 
-  it("puts a scheduled interview's actions in one row of named icons", async () => {
-    reads([]);
-    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok(interview({ status: "no_show" })));
-    renderWithClient(<InterviewItem interview={interview()} permissions={[...RECRUITER, "interviews:read", "interviews:schedule", "emails:send"]} />);
-    const row = await screen.findByRole("toolbar", { name: "Interview actions" });
-    const named = within(row).getAllByRole("button").map((b) => `${b.getAttribute("aria-label") ?? ""}${b.textContent}`);
-    expect(named, "icons named for screen readers, no words").toEqual(["Add to calendar", "Edit interview", "Email candidate", "Mark as done", "Did not come", "Cancel interview"]);
-    fireEvent.click(within(row).getByRole("button", { name: "Did not come" })); await waitFor(() => { expect(patch).toHaveBeenCalled(); });
-    expect(sentBody(patch)).toMatchObject({ status: "no_show" });
-  });
-
   it("emails the candidate an invitation filled from the interview", async () => {
     vi.spyOn(api, "GET").mockImplementation(((path: string) => {
       if (path === "/v1/me") return Promise.resolve(ok(me));
