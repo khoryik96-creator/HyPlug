@@ -563,3 +563,10 @@ SELECT id, current_title FROM candidate WHERE id = ANY(@ids::text[]);
 -- name: WorkOf :many
 SELECT candidate_id, position, title, company, start_date, end_date, is_current, description
 FROM candidate_work WHERE candidate_id = ANY(@ids::text[]) ORDER BY candidate_id, position;
+
+-- A placement was recorded (placements module): the candidate's status
+-- becomes Placed. No row: already placed (or not found). Returns what it was.
+-- name: MarkCandidatePlaced :one
+UPDATE candidate c SET availability = 'placed', availability_since = now(), version = c.version + 1, updated_at = now()
+  FROM candidate was WHERE c.id = sqlc.arg(id) AND was.id = c.id AND was.availability IS DISTINCT FROM 'placed'
+RETURNING was.availability;

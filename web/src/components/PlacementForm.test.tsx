@@ -43,4 +43,23 @@ describe("recording a placement", () => {
     const typed = new InputEvent("beforeinput", { data: "x", inputType: "insertText", bubbles: true, cancelable: true });
     expect(fee.dispatchEvent(typed)).toBe(false); // a letter does not go in
   });
+
+  it("shows the candidate placed, at their new salary, once it is recorded", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+      path === "/v1/applications/{applicationId}/placement-defaults" ? defaults : { items: [], nextCursor: null },
+    ))) as never);
+    const placement = { id: "plac_1", version: 1 };
+    vi.spyOn(api, "POST").mockResolvedValue(ok(placement));
+    vi.spyOn(api, "PUT").mockResolvedValue(ok(placement));
+    const done = vi.fn();
+    const { client } = renderWithClient(<PlacementForm applicationId="appl_1" permissions={RECRUITER} onDone={done} />);
+    client.setQueryData(["candidate", "cand_1"], { availability: "looking" });
+    client.setQueryData(["candidates", "list"], { items: [] });
+    await waitFor(() => { expect(screen.getByLabelText<HTMLInputElement>("Job title").value).toBe("Finance Manager"); });
+    fireEvent.input(screen.getByLabelText("Start date"), { target: { value: "2026-12-01" } });
+    fireEvent.click(screen.getByRole("button", { name: "Record placement" }));
+    await waitFor(() => { expect(done).toHaveBeenCalled(); });
+    expect(client.getQueryState(["candidate", "cand_1"])?.isInvalidated).toBe(true);
+    expect(client.getQueryState(["candidates", "list"])?.isInvalidated).toBe(true);
+  });
 });

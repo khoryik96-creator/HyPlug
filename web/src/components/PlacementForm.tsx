@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
-import { placementsKey, usersKey } from "../api/keys";
+import { candidatesKey, placementsKey, usersKey } from "../api/keys";
 import { INVOICE_STATUS, keysOf, PAY_PERIOD, PLACEMENT_JOB_TYPE, PLACEMENT_STATUS, REPLACEMENT, formatMoney } from "../labels";
 import { Field } from "./Field";
 import { CURRENCIES, fieldErrors } from "./forms";
@@ -80,6 +80,9 @@ export function PlacementForm({ applicationId, placement, permissions, onDone, o
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: placementsKey });
       await queryClient.invalidateQueries({ queryKey: ["applications"] }); // the stage moves to placed
+      // The candidate is now placed, at the salary agreed (or offered): their page and the list show it.
+      await queryClient.invalidateQueries({ queryKey: ["candidate"] });
+      await queryClient.invalidateQueries({ queryKey: candidatesKey });
       onDone();
     },
   });

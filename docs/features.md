@@ -1689,7 +1689,15 @@ in the audit log). Approvers see **Offers to approve** on their dashboard.
 ## Placements and fees ✅
 
 Recording a placement (on a candidate's job at the offer stage, "Record
-placement") moves the application to placed. A placement has the start date,
+placement") moves the application to placed. **The candidate follows ✅
+(1.93.0):** in the same step their status becomes Placed (whatever it was:
+Looking out, Passive, Not looking), and their current salary becomes the one
+they were placed at: the agreed salary on the placement report, or without one
+the salary offered (an accepted offer's first), and their expected salary is
+cleared (they are no longer looking; a later screening call sets current and
+expected again). Salary notes stay. Each part needs its permission (`candidates.status:update`,
+`candidates.compensation:update`), and the audit log records that they changed,
+never the amount. A placement has the start date,
 the guarantee period (90 days unless changed), the recruiter credited (whoever
 records it unless changed), what happened (placed; fell through, with the day
 they left, which must be within the guarantee; or did not start), and the

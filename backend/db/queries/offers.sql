@@ -49,3 +49,12 @@ SELECT id, application_id, updated_at FROM offer
 WHERE status = 'pending_approval' AND requested_by IS DISTINCT FROM @user_id::text
 ORDER BY updated_at DESC, id DESC
 LIMIT 50;
+
+-- The salary offered on an application: an accepted offer's first, else the
+-- latest offer still open. Visible only with offers.salary:read (row-level security).
+-- name: OfferedSalary :one
+SELECT s.amount::text AS amount, s.currency, s.period
+  FROM offer o JOIN offer_salary s ON s.offer_id = o.id
+ WHERE o.application_id = @application_id AND o.status NOT IN ('declined', 'withdrawn')
+ ORDER BY (o.status = 'accepted') DESC, o.id DESC
+ LIMIT 1;
