@@ -880,6 +880,10 @@ td .category-chip { margin-left: 0.5rem; vertical-align: middle; }
 
 /* Job ads: a card per ad that opens to its versions. */
 .posting-cards { display: grid; gap: 0.6rem; margin-top: 0.6rem; }
+/* A job with its JD kept: the ad starts from it; another JD can still be dropped below. */
+.posting-from-jd { align-items: center; gap: 0.6rem; margin: 0.4rem 0 0.6rem; }
+.posting-jd-pick { display: grid; gap: 0.3rem; }
+.posting-jd-pick .field { max-width: 26rem; }
 .posting-card { border: 1px solid var(--line, #e5e7eb); border-radius: 12px; background: var(--surface, #fff); }
 .posting-card.open { border-color: var(--line-strong); }
 .posting-card-head { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.6rem; padding: 0.6rem 0.8rem; }

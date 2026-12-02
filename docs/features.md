@@ -1330,7 +1330,11 @@ running.
   and arrangement, an optional salary line shown as written (separate from the
   job's private budget), a closing date and the ad's text, where lines starting
   with "- " become bullet points (plain text only: nothing typed into an ad can
-  run in a reader's browser). A new ad starts from the job's details. Status:
+  run in a reader's browser). A new ad starts from the job's details, and from
+  the job's own JD when one is kept with it (dropped on the job, on an ad, on the
+  Add job form, or the job made from an email): **Write an ad from the job's JD**
+  fills it in from the newest one read, with no upload again; another kept JD can
+  be picked, or another file dropped (1.101.0). Status:
   draft, published or closed. Publishing needs an open job, the ad's text and
   a closing date that has not passed, and says which is missing. A published
   ad stays up while its job is on hold; a job that is filled or closed takes

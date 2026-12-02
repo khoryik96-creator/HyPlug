@@ -90,6 +90,37 @@ describe("job ads", () => {
     vi.unstubAllGlobals();
   });
 
+  it("writes an ad from the JD kept with the job, without asking for it again", async () => {
+    const details: Schemas["JdDetails"] = {
+      title: "Finance Manager", location: "Petaling Jaya", country: "MY", workType: "contract", workArrangement: "remote",
+      salaryText: "RM 12,000 - 15,000 per month", closesOn: "2026-12-31", description: "Maju Foods needs a Finance Manager.",
+    };
+    const kept = (id: string, fileName: string, d: Schemas["JdDetails"] | null, status: Schemas["JdFile"]["status"] = "read") => ({
+      id, jobId: job.id, fileName, contentType: "application/pdf", sizeBytes: 900, status, error: null, details: d, pdfStatus: null, createdAt: "2026-11-02T00:00:00Z",
+    });
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(
+      path === "/v1/me" ? ok(testMe(RECRUITER)) : path === "/v1/settings/fields" ? ok(testFieldSettings())
+        : path === "/v1/jobs/{jobId}/jd-files" ? ok({ items: [kept("jdf_new", "Finance Manager JD.pdf", details),
+          kept("jdf_old", "Old JD.docx", { ...details, title: "Accountant", description: "An older brief." })] })
+          : ok({ items: [] }),
+    )) as never);
+    const send = vi.fn();
+    vi.stubGlobal("fetch", send);
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(draft));
+    renderWithClient(<JobAds job={job} canEdit />);
+    fireEvent.click(await screen.findByRole("button", { name: "Write an ad from the job's JD" }));
+    const form = await screen.findByRole("form", { name: "New ad" });
+    await waitFor(() => { expect(within(form).getByLabelText<HTMLInputElement>("Ad title").value).toBe("Finance Manager"); });
+    expect(within(form).getByText(/Filled in from Finance Manager JD.pdf, kept with the job/)).toBeTruthy();
+    expect(send, "nothing uploaded again").not.toHaveBeenCalled();
+    fireEvent.change(within(form).getByLabelText("Fill in from the job's JD"), { target: { value: "jdf_old" } });
+    expect(within(form).getByLabelText<HTMLInputElement>("Ad title").value).toBe("Accountant");
+    fireEvent.click(within(form).getByRole("button", { name: "Save as draft" }));
+    await waitFor(() => { expect(post).toHaveBeenCalled(); });
+    expect(sentBody(post)).toMatchObject({ title: "Accountant", description: "An older brief.", salaryText: "RM 12,000 - 15,000 per month" });
+    vi.unstubAllGlobals();
+  });
+
   it("publishes with the ad's version and says why when it cannot", async () => {
     reads([draft]);
     const patch = vi.spyOn(api, "PATCH").mockResolvedValue(

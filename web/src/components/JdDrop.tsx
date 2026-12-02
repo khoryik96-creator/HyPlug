@@ -24,8 +24,12 @@ export async function sendJd(jobId: string | undefined, file: File): Promise<Sch
  * A drop zone for the job description; calls onRead once with what was read
  * from it. `start` is a file dropped before this was shown (on the ads panel).
  */
-export function JdDrop({ jobId, start, onRead, readText = "Check it, then save." }: {
+export function JdDrop({ jobId, start, onRead, readText = "Check it, then save.", label = "Drop the client's JD", compact = false }: {
   jobId?: string;
+  /** The drop zone's words (another JD, when the job has one already). */
+  label?: string;
+  /** A slim drop zone (the job's own JD is used already; this one is for another). */
+  compact?: boolean;
   start?: File | null;
   onRead: (d: JdDetails, fileName: string, jdFileId: string) => void;
   /** What to say once it is read (after "Filled in from <file>."). */
@@ -62,7 +66,7 @@ export function JdDrop({ jobId, start, onRead, readText = "Check it, then save."
   const reading = upload.isPending || latest?.status === "reading";
   return (
     <div className="jd-drop">
-      <DropZone accept={JD_TYPES} disabled={reading} label="Drop the client's JD"
+      <DropZone compact={compact} accept={JD_TYPES} disabled={reading} label={label}
         hint="PDF, Word, text or a picture" onFiles={([f]) => { if (f) upload.mutate(f); }} />
       {reading && <p className="muted small" role="status">Reading {latest?.fileName ?? "the file"}…</p>}
       {latest?.status === "read" && <p className="small" role="status">Filled in from {latest.fileName}. {readText}</p>}
