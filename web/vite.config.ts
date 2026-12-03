@@ -1,9 +1,8 @@
-import { readFileSync } from "node:fs";
-
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { configDefaults } from "vitest/config";
 
+import { appVersion } from "./appVersion.ts";
 import { companionStore } from "./companionStore.ts";
 import { companionZip } from "./companionZip.ts";
 import { securityHeaders } from "./securityHeaders.ts";
@@ -14,11 +13,11 @@ import { securityHeaders } from "./securityHeaders.ts";
 const api = process.env.HP_DEV_API ?? "http://localhost:8080";
 
 export default defineConfig({
-  // HyPlug's version (the VERSION file, raised with every update), shown in the top bar.
-  define: { __APP_VERSION__: JSON.stringify(readFileSync(new URL("../VERSION", import.meta.url), "utf8").trim()) },
-  // The LinkedIn companion, zipped for its download button (Settings › LinkedIn companion),
-  // and packaged for the Chrome Web Store (uploaded by the owner).
-  plugins: [react(), companionZip(new URL("../extension/linkedin-companion/", import.meta.url).pathname),
+  // HyPlug's version (the VERSION file, raised with every update): in the top bar and in
+  // /version.json, which open tabs ask to learn of an update. The LinkedIn companion, zipped
+  // for its download button (Settings › LinkedIn companion), and packaged for the Chrome Web
+  // Store (uploaded by the owner).
+  plugins: [react(), appVersion(new URL("../VERSION", import.meta.url).pathname), companionZip(new URL("../extension/linkedin-companion/", import.meta.url).pathname),
     companionStore(new URL("../extension/linkedin-companion/", import.meta.url).pathname, new URL("../extension/store/", import.meta.url).pathname)],
   server: {
     port: 5173,

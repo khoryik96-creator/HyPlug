@@ -48,6 +48,13 @@ func TestTheMonthlyStaleLineCountsOnlyWhatTheUserMayRead(t *testing.T) {
 
 	kl := kualaLumpur(t)
 	clock := func(day time.Time) { a.modules.Notifications.UseClock(func() time.Time { return day }) }
+	// Mornings ahead of the real clock: each email books the next for the
+	// morning after the fake one, and the worker runs every job already due by
+	// the real clock, so a fake morning in the past never lets the queue rest.
+	ahead := time.Now().In(kl).AddDate(1, 0, 0)
+	firstOf := func(months int) time.Time {
+		return time.Date(ahead.Year(), ahead.Month()+time.Month(months), 1, 8, 0, 0, 0, kl)
+	}
 	settings := func(user testutil.User, muted ...string) {
 		t.Helper()
 		res := a.request(http.MethodPut, "/v1/notifications/settings", user.Token, map[string]any{"morningEmail": true, "mutedKinds": append([]string{}, muted...)})
@@ -55,14 +62,14 @@ func TestTheMonthlyStaleLineCountsOnlyWhatTheUserMayRead(t *testing.T) {
 	}
 
 	// Not the first of the month: no line, so nothing to say to anyone.
-	clock(time.Date(2026, 12, 2, 8, 0, 0, 0, kl))
+	clock(firstOf(1).AddDate(0, 0, 1))
 	for _, role := range []api.Role{api.RoleRecruiter, api.RoleViewer, api.RoleSourcer} {
 		settings(tenant.Users[role])
 	}
 	digestDueNow(t, a, tenant.ID)
 	assert.Empty(t, mail(api.RoleRecruiter), "only on the first morning of a month")
 
-	clock(time.Date(2027, 1, 1, 8, 0, 0, 0, kl))
+	clock(firstOf(2))
 	digestDueNow(t, a, tenant.ID)
 	got := mail(api.RoleRecruiter)
 	require.Len(t, got, 1)
@@ -78,7 +85,7 @@ func TestTheMonthlyStaleLineCountsOnlyWhatTheUserMayRead(t *testing.T) {
 
 	// Turned off (with clients' answers, which the database once refused).
 	settings(recruiter, "client_answer", "stale_records")
-	clock(time.Date(2027, 2, 1, 8, 0, 0, 0, kl))
+	clock(firstOf(3))
 	digestDueNow(t, a, tenant.ID)
 	assert.Len(t, mail(api.RoleRecruiter), 1, "no line, so no second email")
 	assert.Len(t, mail(api.RoleViewer), 2, "still on for the viewer")

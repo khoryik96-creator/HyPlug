@@ -19,5 +19,5 @@
     "allowImportingTsExtensions": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "e2e", "vite.config.ts", "playwright.config.ts", "securityHeaders.ts", "companionZip.ts", "companionZip.test.ts", "companionStore.ts", "companionStore.test.ts"]
+  "include": ["src", "e2e", "vite.config.ts", "playwright.config.ts", "securityHeaders.ts", "appVersion.ts", "appVersion.test.ts", "companionZip.ts", "companionZip.test.ts", "companionStore.ts", "companionStore.test.ts"]
 }

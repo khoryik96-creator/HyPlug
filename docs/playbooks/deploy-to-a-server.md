@@ -263,7 +263,12 @@ database); name one to fetch it instead (`hp fetch hiringplug-YYYYMMDD-HHMMSS`).
 cd /opt/hiringplug && sh deploy/update-server.sh
 ```
 
-Updates keep your data; the database is updated by itself.
+Updates keep your data; the database is updated by itself. People can keep
+working: the new version is built while the old one runs, then the switch
+takes a few seconds (a save in those seconds fails and is simply tried
+again). Avoid updating during a recorded call. Tabs left open show "HyPlug …
+is ready: reload to use it" within a few minutes, and a page they had not
+opened yet asks them to reload; nothing reloads by itself.
 
 **A large install updating past 1.55.0** (stale records, migration 00206):
 that update works out when each contact and company was last touched by

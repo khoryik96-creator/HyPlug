@@ -81,6 +81,23 @@ class DeployFiles(unittest.TestCase):
         self.assertNotRegex(NGINX, r"location = /(docs|openapi\.json) \{ proxy_pass")
         self.assertIn("location /internal/ { return 404; }", NGINX)
 
+    def test_open_tabs_learn_of_an_update_and_reload_into_it(self):
+        # An open tab asks /version.json which HyPlug the server has, and its
+        # Reload must fetch the new app: neither may come from a cache.
+        def block(path):
+            m = re.search(rf"location {re.escape(path)} \{{([^}}]*)\}}", NGINX)
+            self.assertIsNotNone(m, f"nginx has a location {path}")
+            return m.group(1)
+        version = block("= /version.json")
+        self.assertIn('add_header Cache-Control "no-store" always;', version)
+        self.assertIn("try_files $uri =404;", version)
+        page = block("= /index.html")
+        self.assertIn('add_header Cache-Control "no-cache" always;', page, "asked again on every visit (a 304 when unchanged)")
+        # A page's code that an update removed is a 404, not the app's page in its place.
+        self.assertIn("try_files $uri =404;", block("/assets/"))
+        for body in (version, page, block("/assets/")):
+            self.assertIn("include /etc/nginx/security-headers.conf;", body, "a location's own add_header drops the server's")
+
     def test_sign_in_codes_never_enter_the_access_log(self):
         # Every address a provider sends people back to carries a sign-in code
         # and signed state in its query: none may be written to nginx's log.
