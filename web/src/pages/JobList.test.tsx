@@ -107,7 +107,7 @@ it("opens Add job from a JD dropped anywhere on Jobs (from the computer or the W
 });
 
 it("offers no drop to someone who cannot add jobs", async () => {
-  vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [], nextCursor: null }) as never);
+  vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [], nextCursor: null }));
   renderWithClient(<JobList canCreate={false} />);
   await screen.findByRole("heading", { name: "Jobs" });
   expect(screen.queryByText(/Drop a JD anywhere/)).toBeNull();
