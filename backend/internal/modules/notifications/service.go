@@ -180,6 +180,11 @@ func (s *Service) items(ctx context.Context, tx pgx.Tx, p authz.Principal, state
 			return nil, err
 		}
 	}
+	if p.Can(api.PermissionNotesRead) && wants(KindMention) {
+		if in.Mentions, err = s.src.Mentions(ctx, tx, p.UserID, w.MentionsSince); err != nil {
+			return nil, err
+		}
+	}
 	if p.Can(api.PermissionAiusageRead) && wants(KindAILimit) {
 		if in.AILimits, err = s.src.AILimits(ctx, tx, now); err != nil {
 			return nil, err

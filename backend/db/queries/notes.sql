@@ -35,3 +35,20 @@ SELECT app_move_subject_notes(@subject_type::text, @from_id::text, @to_id::text)
 SELECT id, kind, author_id, created_at, subject_type, subject_id FROM note
 WHERE kind IN ('screening', 'reference', 'call', 'bd_call', 'update_call') AND created_at >= @from_time AND created_at < @to_time
 LIMIT 50000;
+
+-- Teammates tagged with @ in a note (note_mention, 00251).
+-- name: InsertMentions :exec
+INSERT INTO note_mention (tenant_id, note_id, user_id)
+SELECT app_current_tenant(), @note_id::text, unnest(@user_ids::text[]);
+
+-- Who was tagged in these notes (a note the reader may not see hides its tags).
+-- name: NoteMentions :many
+SELECT note_id, user_id FROM note_mention WHERE note_id = ANY(@note_ids::text[]) ORDER BY note_id, created_at, user_id;
+
+-- The notes that tag a user since then, newest first, as they may see them:
+-- the start of each, to say what it is about.
+-- name: MentionsOf :many
+SELECT n.id, n.subject_type, n.subject_id, n.kind, left(n.body, 400)::text AS excerpt, n.sensitive, n.author_name, n.created_at
+FROM note_mention m JOIN note n ON n.id = m.note_id
+WHERE m.user_id = @user_id AND n.created_at >= @since
+ORDER BY n.created_at DESC, n.id DESC LIMIT 100;

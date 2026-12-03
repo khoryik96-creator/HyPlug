@@ -902,7 +902,8 @@ for each of their jobs, with **Score fit** / **Score again**.
   ("Job created: title"). Both are in the bell only, can be turned off, and a
   profile already listed among the Outlook CV imports is not said twice. The
   bell and the CV imports icon are marked while open, and close by themselves
-  after 30 seconds.
+  after 30 seconds. **Notes that tag you ✅ (1.114.0):** "X mentioned you in a
+  note on Y", for seven days, opening that note (see 5. Notes and activity).
 - **Exports and Excel import** ✅ (1.34.0): **Export** (Excel .xlsx or CSV)
   on Candidates, Companies, Contacts, Jobs, Placements and Reports gives what
   the page's search and filters find (candidates: the advanced search too),
@@ -1936,6 +1937,25 @@ only roles that may see salaries can read or write it, the database enforces
 it, and others see "2 sensitive notes are hidden". You delete your own notes;
 owners and admins any. Next: templates per company and notes on an
 application.
+
+✅ **Tag a teammate with @** (1.114.0): typing **@** in *Add a note* (on a
+candidate, contact, company or job) lists the teammates who can read the
+note, best match first; the arrows and Enter (or a click) put "@Name" in,
+Escape closes the list. Only active teammates who see the record are offered
+(a recruiter whose candidate access is "own" is not offered someone else's
+candidate), and with *Sensitive* ticked only those who may read sensitive
+notes; the note cannot be added while it tags someone who could not read it.
+The server checks each one again, as that person (`GET
+/v1/notes/mentionable`, `mentions` on `POST /v1/notes`, at most 20; yourself
+is left out). Saved notes show their tags highlighted. Whoever is tagged gets
+a bell item for seven days, "Ben Tan mentioned you in a note on Contoh
+Berhad", with the note's first words (a sensitive note says only that it is
+one), which opens the record's *Notes & activity* with that note unfolded,
+in view and marked; the morning email names it under *Notes that mention
+you* but leaves the note's words in HyPlug. It can be turned off in
+Settings › Your account › Notifications (`mention`). Deleting the note
+takes the item away, and the tag rows are hidden by the database from anyone
+who cannot see the note. The audit entry says who was tagged.
 
 ✅ **A contact's calls** (1.98.0): a contact's page opens a **Business
 development call** (briefcase icon) and an **Update call** (phone icon), each

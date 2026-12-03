@@ -70,6 +70,35 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /v1/notes/mentionable:
+    get:
+      operationId: listMentionable
+      tags: [notes]
+      summary: The teammates who can be tagged with @ in a note on a record
+      description: >
+        Active teammates, other than you, who may read notes on this record (a
+        candidate out of someone's scope leaves them out). seesSensitive says
+        whether they may also read a sensitive note.
+      x-permission: notes:create
+      parameters:
+        - name: subjectType
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/NoteSubjectType' }
+        - name: subjectId
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 40 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MentionableList' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /v1/notes/{noteId}:
     parameters:
       - name: noteId
@@ -128,7 +157,7 @@ components:
       enum: [general, screening, interview, call, reference, whatsapp, transcript, bd_call, update_call]
     Note:
       type: object
-      required: [id, subjectType, subjectId, kind, body, sensitive, authorId, authorName, createdAt]
+      required: [id, subjectType, subjectId, kind, body, sensitive, authorId, authorName, createdAt, mentions]
       properties:
         id: { $ref: '#/components/schemas/NoteId' }
         subjectType: { $ref: '#/components/schemas/NoteSubjectType' }
@@ -139,6 +168,30 @@ components:
         authorId: { $ref: '#/components/schemas/UserId' }
         authorName: { type: string }
         createdAt: { type: string, format: date-time }
+        mentions:
+          type: array
+          description: The teammates tagged with @ in the note (each was told in their bell).
+          items: { $ref: '#/components/schemas/NoteMention' }
+    NoteMention:
+      type: object
+      required: [id, name]
+      properties:
+        id: { $ref: '#/components/schemas/UserId' }
+        name: { type: string }
+    Mentionable:
+      type: object
+      required: [id, name, seesSensitive]
+      properties:
+        id: { $ref: '#/components/schemas/UserId' }
+        name: { type: string }
+        seesSensitive: { type: boolean, description: May read sensitive notes (so may be tagged in one). }
+    MentionableList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Mentionable' }
     NoteList:
       type: object
       required: [items, hiddenSensitive]
@@ -168,6 +221,15 @@ components:
             The whole call this note was taken from, as recorded: saved with it as
             its own sensitive note (kind transcript; needs notes.sensitive:read and
             candidates.compensation:read, as the salary talk is in it).
+        mentions:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          description: >
+            Teammates tagged with @ in the note: each is told in their bell (and
+            the morning email). Each must be an active teammate who may read the
+            note (a sensitive one too); tagging yourself does nothing.
+          items: { $ref: '#/components/schemas/UserId' }
 
     ActivityEntityType:
       type: string

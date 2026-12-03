@@ -24,11 +24,12 @@ const (
 	// KindStaleRecords is the morning email's monthly line about contacts and
 	// companies nobody touched for a year (stale.go); never in the bell.
 	KindStaleRecords = "stale_records"
+	KindMention      = "mention" // a note that tags you with @ (domain_mention.go)
 )
 
 // Kinds is every kind, in the order Settings lists them.
 var Kinds = []string{KindApplicant, KindTask, KindOfferApproval, KindInterview, KindCVFormatted, KindProfileCreated, KindJobCreated,
-	KindClientAnswer, KindAILimit, KindStaleRecords}
+	KindClientAnswer, KindAILimit, KindStaleRecords, KindMention}
 
 // NormalizeMuted checks the kinds a user turned off and puts them in order,
 // once each.
@@ -138,6 +139,7 @@ type Inputs struct {
 	Profiles           []NewProfile
 	Jobs               []NewJob
 	ClientAnswers      []ClientAnswer
+	Mentions           []Mention
 	AILimits           []AILimit
 	Apps               map[string]Application
 }
@@ -158,6 +160,7 @@ type Window struct {
 	ApplicantsSince time.Time
 	FormattedSince  time.Time
 	AnswersSince    time.Time
+	MentionsSince   time.Time
 	zone            *time.Location
 }
 
@@ -172,6 +175,7 @@ func WindowAt(now time.Time, loc *time.Location) Window {
 		ApplicantsSince: now.AddDate(0, 0, -ApplicantDays),
 		FormattedSince:  now.AddDate(0, 0, -FormattedDays),
 		AnswersSince:    now.AddDate(0, 0, -AnswerDays),
+		MentionsSince:   now.AddDate(0, 0, -MentionDays),
 		zone:            loc,
 	}
 }
@@ -243,6 +247,7 @@ func Build(in Inputs, seen *time.Time, w Window) []Item {
 		out = append(out, it)
 	}
 	out = append(out, madeItems(in)...)
+	out = append(out, mentionItems(in)...)
 	for _, c := range in.ClientAnswers {
 		a, ok := about(c.ApplicationID)
 		if !ok {
@@ -377,8 +382,8 @@ func NextMorning(now time.Time, loc *time.Location) time.Time {
 }
 
 // DigestFor picks what the morning email lists: everything, except
-// applicants and AI limit notices from before since (the last email's
-// morning: that email had them).
+// applicants, clients' answers, AI limit notices and notes that mention you
+// from before since (the last email's morning: that email had them).
 func DigestFor(items []Item, since time.Time) []Item {
 	var out []Item
 	for _, it := range items {
@@ -388,8 +393,11 @@ func DigestFor(items []Item, since time.Time) []Item {
 		if it.Kind == KindStaleRecords { // its own monthly line (stale.go), never an item
 			continue
 		}
-		if (it.Kind == KindApplicant || it.Kind == KindClientAnswer || it.Kind == KindAILimit) && it.At.Before(since) {
+		if (it.Kind == KindApplicant || it.Kind == KindClientAnswer || it.Kind == KindAILimit || it.Kind == KindMention) && it.At.Before(since) {
 			continue
+		}
+		if it.Kind == KindMention { // the note's words stay in HyPlug
+			it.Detail = MentionEmailDetail
 		}
 		out = append(out, it)
 	}
@@ -421,6 +429,7 @@ var digestSections = []struct{ kind, heading string }{
 	{KindOfferApproval, "Offers waiting for your approval"},
 	{KindApplicant, "New applicants on your jobs"},
 	{KindClientAnswer, "Clients' answers on your shortlist links"},
+	{KindMention, "Notes that mention you"},
 	{KindAILimit, "The company's AI use this month"},
 }
 
@@ -460,6 +469,7 @@ func countText(kind string, n int) string {
 		KindOfferApproval: {"offer to approve", "offers to approve"},
 		KindApplicant:     {"new applicant", "new applicants"},
 		KindClientAnswer:  {"client answer", "client answers"},
+		KindMention:       {"mention", "mentions"},
 		KindAILimit:       {"AI limit notice", "AI limit notices"},
 	}[kind]
 	if n == 1 {

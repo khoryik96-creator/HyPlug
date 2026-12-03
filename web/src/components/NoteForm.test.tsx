@@ -1,0 +1,142 @@
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { api, type Note } from "../api/client";
+import { invalidField, ok, renderWithClient, sentBody } from "../test-utils";
+import { NoteForm } from "./NoteForm";
+import { Timeline } from "./Timeline";
+
+const scrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  window.location.hash = "";
+  if (scrollIntoView) Object.defineProperty(Element.prototype, "scrollIntoView", scrollIntoView);
+  else Reflect.deleteProperty(Element.prototype, "scrollIntoView"); // jsdom has none
+});
+
+const subjectId = "cand_01jbz6w0m0k8q9x2r3s4t5v6w7";
+const team = [
+  { id: "usr_aida", name: "Aida Rahman", seesSensitive: true },
+  { id: "usr_ben", name: "Ben Tan", seesSensitive: false },
+];
+
+function mockTeam() {
+  return vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(
+    path === "/v1/notes/mentionable" ? ok({ items: team }) : ok({ items: [], hiddenSensitive: 0 }))) as never);
+}
+
+/** The note box, focused (the teammates are asked for then). */
+function noteBox() {
+  const box = screen.getByLabelText<HTMLTextAreaElement>("Note");
+  fireEvent.focus(box);
+  return box;
+}
+
+/** Types into the note as a person would: the text, with the caret at its end. */
+function type(box: HTMLTextAreaElement, text: string) {
+  fireEvent.change(box, { target: { value: text } });
+  box.setSelectionRange(text.length, text.length);
+  fireEvent.select(box);
+}
+
+const options = (list: HTMLElement) => within(list).getAllByRole("option").map((o) => o.textContent);
+
+describe("tagging a teammate with @", () => {
+  it("lists teammates when @ is typed, puts the chosen name in, and tells who is tagged when saved", async () => {
+    const get = mockTeam();
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({}));
+    renderWithClient(<NoteForm subjectType="candidate" subjectId={subjectId} canSensitive canSpeak={false} />);
+    const box = noteBox();
+    expect(box.placeholder).toBe("Type @ to tag a teammate");
+    await waitFor(() => { expect(get).toHaveBeenCalledWith("/v1/notes/mentionable", { params: { query: { subjectType: "candidate", subjectId } } }); });
+
+    type(box, "Please call her, @");
+    expect(options(await screen.findByRole("listbox", { name: "Teammates to tag" }))).toEqual(["Aida Rahman", "Ben Tan"]);
+    type(box, "Please call her, @be");
+    expect(options(screen.getByRole("listbox", { name: "Teammates to tag" }))).toEqual(["Ben Tan"]);
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(box.value).toBe("Please call her, @Ben Tan ");
+    expect(screen.queryByRole("listbox")).toBeNull(); // chosen: Enter makes a new line again
+    expect(screen.getByText(/^Tagged: Ben Tan\. They are told in their bell/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+    await waitFor(() => { expect(post).toHaveBeenCalled(); });
+    expect(sentBody(post)).toEqual({ subjectType: "candidate", subjectId, kind: "general", body: "Please call her, @Ben Tan ", sensitive: false, mentions: ["usr_ben"] });
+  });
+
+  it("moves with the arrows, picks with a click, closes with Escape, and sends no tags when there are none", async () => {
+    mockTeam();
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({}));
+    renderWithClient(<NoteForm subjectType="contact" subjectId="cont_1" canSensitive={false} canSpeak={false} />);
+    const box = noteBox();
+    type(box, "@");
+    const list = await screen.findByRole("listbox", { name: "Teammates to tag" });
+    expect(box.getAttribute("aria-activedescendant")).toBe(within(list).getAllByRole("option")[0]?.id);
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    expect(within(list).getByRole("option", { name: "Ben Tan" }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+
+    type(box, "@ok, ask @");
+    fireEvent.mouseDown(within(await screen.findByRole("listbox")).getByText("Aida Rahman"));
+    expect(box.value).toBe("@ok, ask @Aida Rahman ");
+    type(box, "ask Aida later"); // the tag taken out
+    expect(screen.queryByText(/^Tagged:/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+    await waitFor(() => { expect(post).toHaveBeenCalled(); });
+    expect(sentBody(post)).toEqual({ subjectType: "contact", subjectId: "cont_1", kind: "general", body: "ask Aida later", sensitive: false });
+  });
+
+  it("with Sensitive ticked, offers only those who may read it, and will not save a tag someone cannot read", async () => {
+    mockTeam();
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({}));
+    renderWithClient(<NoteForm subjectType="candidate" subjectId={subjectId} canSensitive canSpeak={false} />);
+    const box = noteBox();
+    type(box, "For @Ben Tan to see");
+    await screen.findByText(/^Tagged: Ben Tan\./);
+    fireEvent.click(screen.getByRole("checkbox", { name: /Sensitive/ }));
+    expect(screen.getByRole("alert").textContent).toBe("Ben Tan cannot read sensitive notes: untick Sensitive or take the tag out.");
+    expect(screen.getByRole("button", { name: "Add note" })).toHaveProperty("disabled", true);
+
+    type(box, "For @");
+    expect(options(await screen.findByRole("listbox"))).toEqual(["Aida Rahman"]);
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("says why the server would not tag someone", async () => {
+    mockTeam();
+    vi.spyOn(api, "POST").mockResolvedValue(invalidField("mentions", "Ben Tan cannot see this candidate"));
+    renderWithClient(<NoteForm subjectType="candidate" subjectId={subjectId} canSensitive={false} canSpeak={false} />);
+    const box = noteBox();
+    type(box, "Hi @Ben Tan");
+    await screen.findByText(/^Tagged: Ben Tan\./);
+    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Ben Tan cannot see this candidate");
+  });
+});
+
+describe("a note with tags", () => {
+  const note: Note = {
+    id: "note_tagged", subjectType: "candidate", subjectId, kind: "general", sensitive: false, authorId: "usr_ben", authorName: "Ben Tan",
+    body: `@Aida Rahman please call her back. ${"Strong on hub operations and wants a regional role. ".repeat(6)}`,
+    createdAt: "2026-11-02T09:00:00Z", mentions: [{ id: "usr_aida", name: "Aida Rahman" }],
+  };
+
+  it("shows who is tagged, and opens the note the bell links to", async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    window.location.hash = `#/candidates/${subjectId}?tab=activity&note=note_tagged`;
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/notes"
+      ? ok({ items: [note, { ...note, id: "note_other", body: "Old note", mentions: [] }], hiddenSensitive: 0 })
+      : ok({ items: [] }))) as never);
+    renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read"]} />);
+    const tag = await screen.findByText("@Aida Rahman", { selector: "mark.mention" });
+    const item = tag.closest("li");
+    expect(item?.id).toBe("note-note_tagged");
+    expect(item?.className).toBe("note linked");
+    expect(tag.closest("p")?.className).not.toContain("folded"); // long, but opened
+    await waitFor(() => { expect(scrolled).toHaveBeenCalledWith({ block: "center" }); });
+    expect(screen.getByText("Old note").closest("li")?.className).toBe("note");
+  });
+});

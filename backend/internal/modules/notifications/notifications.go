@@ -1,7 +1,7 @@
 // Package notifications is the bell in the top bar and the morning email:
 // new applicants on your jobs, your tasks due, offers waiting for your
 // approval, your interviews today and tomorrow, the CVs you had formatted,
-// and (for who may see the company's AI use) this month's AI use reaching
+// notes that tag you with @, and (for who may see the company's AI use) this month's AI use reaching
 // the warning level or the limit. Nothing is copied: the
 // list is worked out from the other modules' records when asked, as the
 // user (so they see only what they may see). This module keeps only, per
@@ -54,6 +54,9 @@ type Sources interface {
 	// ClientAnswers is the client's answers since then on the shortlist links
 	// the user sent.
 	ClientAnswers(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]ClientAnswer, error)
+	// Mentions is the notes written since then that tag the user with @
+	// (those they may read), with their record's name.
+	Mentions(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]Mention, error)
 	// AILimits is the levels the company's AI use reached in now's month
 	// (its warning percent, AILimitLevel).
 	AILimits(ctx context.Context, tx pgx.Tx, now time.Time) ([]AILimit, error)

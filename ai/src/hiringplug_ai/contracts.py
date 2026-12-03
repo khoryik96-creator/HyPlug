@@ -6782,23 +6782,19 @@ class NoteKind(StrEnum):
     update_call = "update_call"
 
 
-class Note(BaseModel):
-    id: NoteId
-    subjectType: NoteSubjectType
-    subjectId: str
-    kind: NoteKind
-    body: str
-    sensitive: Annotated[bool, Field(description="Only readable with notes.sensitive:read.")]
-    authorId: UserId
-    authorName: str
-    createdAt: AwareDatetime
+class NoteMention(BaseModel):
+    id: UserId
+    name: str
 
 
-class NoteList(BaseModel):
-    items: list[Note]
-    hiddenSensitive: Annotated[
-        int, Field(description="How many sensitive notes were left out because you may not read them.")
-    ]
+class Mentionable(BaseModel):
+    id: UserId
+    name: str
+    seesSensitive: Annotated[bool, Field(description="May read sensitive notes (so may be tagged in one).")]
+
+
+class MentionableList(BaseModel):
+    items: list[Mentionable]
 
 
 class NoteCreate(BaseModel):
@@ -6824,6 +6820,13 @@ class NoteCreate(BaseModel):
         Field(
             description="The whole call this note was taken from, as recorded: saved with it as its own sensitive note (kind transcript; needs notes.sensitive:read and candidates.compensation:read, as the salary talk is in it).\n",
             max_length=100000,
+        ),
+    ] = None
+    mentions: Annotated[
+        list[UserId] | None,
+        Field(
+            description="Teammates tagged with @ in the note: each is told in their bell (and the morning email). Each must be an active teammate who may read the note (a sensitive one too); tagging yourself does nothing.\n",
+            max_length=20,
         ),
     ] = None
 
@@ -6864,6 +6867,7 @@ class NotificationKind(StrEnum):
     client_answer = "client_answer"
     ai_limit = "ai_limit"
     stale_records = "stale_records"
+    mention = "mention"
 
 
 class Notification(BaseModel):
@@ -6912,7 +6916,7 @@ class NotificationSettings(BaseModel):
         list[NotificationKind],
         Field(
             description="The kinds you turned off. They show neither in the bell nor in the morning email.",
-            max_length=6,
+            max_length=20,
         ),
     ]
 
@@ -10760,6 +10764,29 @@ class MeaningOutcome(BaseModel):
         int | None,
         Field(description="The company's candidates to read (counted at the start of each read-through)."),
     ] = None
+
+
+class Note(BaseModel):
+    id: NoteId
+    subjectType: NoteSubjectType
+    subjectId: str
+    kind: NoteKind
+    body: str
+    sensitive: Annotated[bool, Field(description="Only readable with notes.sensitive:read.")]
+    authorId: UserId
+    authorName: str
+    createdAt: AwareDatetime
+    mentions: Annotated[
+        list[NoteMention],
+        Field(description="The teammates tagged with @ in the note (each was told in their bell)."),
+    ]
+
+
+class NoteList(BaseModel):
+    items: list[Note]
+    hiddenSensitive: Annotated[
+        int, Field(description="How many sensitive notes were left out because you may not read them.")
+    ]
 
 
 class Offer(BaseModel):
