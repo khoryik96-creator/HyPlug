@@ -70,16 +70,50 @@ describe("docking", () => {
     expect(window.location.hash).toBe("#/");
   });
 
+  it("offers to dock the mail or the calendar from a menu under its top-bar icon", async () => {
+    mailAndCalendar();
+    const candidateHash = `#/candidates/${alice.id}`;
+    window.location.hash = candidateHash;
+    render(<App />);
+    await screen.findByRole("button", { name: "Edit profile" });
+    const outlook = screen.getByRole("link", { name: "Outlook" });
+    const options = (name: string) => screen.queryByRole("group", { name: `${name} options` });
+    expect(options("Outlook"), "no menu until pointed at").toBeNull();
+    fireEvent.mouseEnter(outlook);
+    const menu = options("Outlook") as HTMLElement;
+    expect(within(menu).getAllByRole("button").map((b) => b.textContent), "only Dock: a click on the icon opens the full mail").toEqual(["Dock"]);
+    fireEvent.click(within(menu).getByRole("button", { name: "Dock" }));
+    await screen.findByRole("complementary", { name: "Mail dock" });
+    expect(window.location.hash, "beside the page shown").toBe(candidateHash);
+    expect(options("Outlook"), "closed on choosing").toBeNull();
+    fireEvent.mouseEnter(outlook);
+    fireEvent.click(within(options("Outlook") as HTMLElement).getByRole("button", { name: "Close dock" }));
+    expect(screen.queryByRole("complementary", { name: "Mail dock" })).toBeNull();
+    // The keyboard: moving to the icon opens its menu, Escape closes it.
+    const calendar = screen.getByRole("link", { name: /^Calendar$/ });
+    fireEvent.focus(calendar);
+    expect(within(options("Calendar") as HTMLElement).getByRole("button", { name: "Dock" })).toBeTruthy();
+    fireEvent.keyDown(calendar, { key: "Escape" });
+    expect(options("Calendar")).toBeNull();
+    // From the full calendar, docking it goes back to the page before, with the dock beside it.
+    window.location.hash = "#/calendar";
+    await screen.findByRole("heading", { name: "Calendar" });
+    fireEvent.mouseEnter(calendar);
+    fireEvent.click(within(options("Calendar") as HTMLElement).getByRole("button", { name: "Dock" }));
+    await screen.findByRole("complementary", { name: "Calendar dock" });
+    await waitFor(() => { expect(window.location.hash).toBe(candidateHash); });
+  });
+
   it("lights up the top bar's icon just clicked, for a few seconds", async () => {
     mailAndCalendar();
     render(<App />);
     const calendar = await screen.findByRole("link", { name: /^Calendar$/ });
-    const dockMail = screen.getByRole("button", { name: "Dock mail" });
+    const outlook = screen.getByRole("link", { name: "Outlook" });
     expect(calendar.hasAttribute("data-glow")).toBe(false);
     fireEvent.click(calendar);
     expect(calendar.hasAttribute("data-glow")).toBe(true);
-    fireEvent.click(dockMail);
-    expect(dockMail.hasAttribute("data-glow")).toBe(true);
+    fireEvent.click(outlook);
+    expect(outlook.hasAttribute("data-glow")).toBe(true);
   });
 });
 

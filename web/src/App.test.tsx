@@ -134,16 +134,16 @@ describe("top bar", () => {
 
   it("makes the covered app inert when Calendar opens as a small-screen dialog", async () => {
     vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
-    signedIn([...RECRUITER, "calendars:use"]);
-    const toggle = await screen.findByRole("button", { name: "Dock calendar" });
-    fireEvent.click(toggle);
-    const panel = screen.getByRole("dialog", { name: "Calendar dock" });
+    signedIn([...RECRUITER, "calendars:use"], "#/calendar");
+    fireEvent.click(await screen.findByRole("button", { name: "Dock calendar" })); // on the full calendar
+    const panel = await screen.findByRole("dialog", { name: "Calendar dock" });
+    const icon = screen.getByRole("link", { name: /^Calendar$/ });
     expect(panel.getAttribute("aria-modal")).toBe("true");
-    expect(toggle.closest("header")?.hasAttribute("inert")).toBe(true);
+    expect(icon.closest("header")?.hasAttribute("inert")).toBe(true);
     expect(document.querySelector(".shell-page")?.hasAttribute("inert")).toBe(true);
     fireEvent.keyDown(panel, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Calendar dock" })).toBeNull();
-    await waitFor(() => { expect(document.activeElement).toBe(toggle); });
+    await waitFor(() => { expect(document.activeElement, "back to the Calendar icon").toBe(icon); });
   });
 
   it("answers the companion's call shortcut on any page: with no call open, it says to open one", async () => {
@@ -236,14 +236,15 @@ describe("top bar", () => {
     const outlook = await screen.findByRole("link", { name: "Outlook" });
     expect(icon.getAttribute("href")).toBe("#/calendar");
     expect(outlook.getAttribute("href")).toBe("#/outlook");
-    expect(outlook.nextElementSibling).toBe(screen.getByRole("button", { name: "Dock mail" }));
-    expect(outlook.nextElementSibling?.nextElementSibling).toBe(icon);
-    expect(icon.nextElementSibling).toBe(screen.getByRole("button", { name: "Dock calendar" }));
+    expect(outlook.nextElementSibling).toBe(icon);
+    // Docking is on the full mail and calendar pages only (1.110.2): no dock icons in the bar.
+    const bar = within(icon.closest("header") as HTMLElement);
+    expect(bar.queryByRole("button", { name: /dock/i })).toBeNull();
     const nav = within(screen.getByRole("navigation", { name: "Main" }));
     expect(nav.queryByRole("link", { name: /^(Calendar|Outlook)$/ })).toBeNull();
   });
 
-  it("docks the calendar without leaving an open candidate form, and remembers the view", async () => {
+  it("docks the calendar from its full page beside the record before, and remembers the view", async () => {
     const permissions = [...RECRUITER, "calendars:use"] as const;
     vi.spyOn(api, "GET").mockImplementation((path: string) => {
       if (path === "/v1/me") return Promise.resolve(ok(testMe([...permissions])));
@@ -256,11 +257,11 @@ describe("top bar", () => {
     const candidateHash = `#/candidates/${alice.id}`;
     window.location.hash = candidateHash;
     render(<App />);
-    fireEvent.click(await screen.findByRole("button", { name: "Edit profile" }));
-    fireEvent.change(screen.getByLabelText("First name"), { target: { value: "Unsaved name" } });
-    const toggle = screen.getByRole("button", { name: "Dock calendar" });
-    fireEvent.click(toggle);
+    await screen.findByRole("button", { name: "Edit profile" });
+    window.location.hash = "#/calendar";
+    fireEvent.click(await screen.findByRole("button", { name: "Dock calendar" }));
     const dock = await screen.findByRole("complementary", { name: "Calendar dock" });
+    await waitFor(() => { expect(window.location.hash).toBe(candidateHash); });
     const day = await within(dock).findByRole("button", { name: "Day" });
     expect(day.getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(within(dock).getByRole("button", { name: "Week" }));
@@ -268,14 +269,13 @@ describe("top bar", () => {
     expect(within(dock).getByRole("button", { name: "Week" }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.keyDown(dock, { key: "Escape" });
     expect(screen.queryByRole("complementary", { name: "Calendar dock" })).toBeNull();
-    expect(document.activeElement).toBe(toggle);
+    expect(document.activeElement, "back to the Calendar icon").toBe(screen.getByRole("link", { name: /^Calendar$/ }));
     expect(window.location.hash).toBe(candidateHash);
-    expect(screen.getByLabelText<HTMLInputElement>("First name").value).toBe("Unsaved name");
     window.location.hash = "#/calendar";
     expect((await screen.findByRole("button", { name: "Week" })).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("docks the mail beside a record, one dock at a time, and keeps the page as it was", async () => {
+  it("docks the mail from its full page beside the record before, one dock at a time", async () => {
     const permissions = [...RECRUITER, "calendars:use", "emails:send"] as const;
     vi.spyOn(api, "GET").mockImplementation((path: string) => {
       if (path === "/v1/me") return Promise.resolve(ok(testMe([...permissions])));
@@ -295,22 +295,22 @@ describe("top bar", () => {
     const candidateHash = `#/candidates/${alice.id}`;
     window.location.hash = candidateHash;
     render(<App />);
-    fireEvent.click(await screen.findByRole("button", { name: "Edit profile" }));
-    fireEvent.change(screen.getByLabelText("First name"), { target: { value: "Unsaved name" } });
-    fireEvent.click(screen.getByRole("button", { name: "Dock calendar" }));
+    await screen.findByRole("button", { name: "Edit profile" });
+    window.location.hash = "#/calendar";
+    fireEvent.click(await screen.findByRole("button", { name: "Dock calendar" }));
     await screen.findByRole("complementary", { name: "Calendar dock" });
-    const toggle = screen.getByRole("button", { name: "Dock mail" });
-    fireEvent.click(toggle);
+    window.location.hash = "#/outlook";
+    fireEvent.click(within(await screen.findByRole("toolbar", { name: "Outlook actions" })).getByRole("button", { name: "Dock mail" }));
     const dock = await screen.findByRole("complementary", { name: "Mail dock" });
+    await waitFor(() => { expect(window.location.hash).toBe(candidateHash); });
     expect(screen.queryByRole("complementary", { name: "Calendar dock" })).toBeNull();
     const folders = await within(dock).findByRole("navigation", { name: "Outlook folders" });
     expect(within(folders).getByRole("button", { name: "Inbox, 2 unread" }).getAttribute("aria-current")).toBe("page");
     expect(within(folders).getByRole("button", { name: "Scheduled" }), "the panel's actions at the rail's foot; Refresh is in the dock's header").toBeTruthy();
     expect(within(dock).getByRole("link", { name: "Open full mail" }).getAttribute("href")).toBe("#/outlook");
-    expect(window.location.hash).toBe(candidateHash);
-    expect(screen.getByLabelText<HTMLInputElement>("First name").value).toBe("Unsaved name");
     fireEvent.click(within(dock).getByRole("button", { name: "Close mail dock" }));
     expect(screen.queryByRole("complementary", { name: "Mail dock" })).toBeNull();
+    await waitFor(() => { expect(document.activeElement, "back to the Outlook icon").toBe(screen.getByRole("link", { name: "Outlook" })); });
   });
 
   it("ends the session on the server when signing out", async () => {

@@ -234,7 +234,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         heading: "The calendar",
         needs: ["calendars:use"],
         points: [
-          "The calendar icon in the top bar opens it (day, week, month or agenda). The dock icon keeps it on the right while you work.",
+          "The calendar icon in the top bar opens it (day, week, month or agenda). Its Dock calendar button keeps it on the right of the page you were on while you work; Open full calendar brings it back.",
           "Connect your Microsoft calendar to see busy times when scheduling.",
         ],
       },

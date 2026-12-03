@@ -1,4 +1,4 @@
-// The top bar's icons (Outlook, the docks, Calendar, the bell, the menu)
+// The top bar's icons (Outlook, Calendar, the bell, the menu)
 // light up for a few seconds when clicked, so the eye finds what was just
 // pressed while a dock opens at the side or the inbox refreshes.
 import type { MouseEvent } from "react";

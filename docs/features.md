@@ -2943,20 +2943,22 @@ their actions under the name; tables in reports scroll inside their panel.
 
 ## Calendar and Outlook
 
-The Calendar icon opens the full calendar. The dock icon beside it opens the calendar
-on the right while you stay on your current page. The dock icon beside the
-Outlook icon does the same for the mail (1.53.0): the inbox, a dropdown of
-folders, search, the message being read above, its replies and forwards, kept
-open while you move between jobs, companies, candidates and the rest. One
-dock at a time (docking one closes the other); on the Outlook page the page is
-the mail; "Open full mail" goes there. Each switches both ways (1.107.0): the
-full Outlook page has a **Dock mail** button among its actions and the full
-calendar a **Dock calendar** button beside New appointment, which dock it and
-go back to the page you were on before (the dashboard when the full page was
-the first one opened); the calendar dock's header has **Open full calendar**,
-as the mail dock has Open full mail, and opening the full page closes the dock
-for good, so it does not come back on the next page. The top bar's icons
-(Outlook, the docks, Calendar, the bell, the menu) light up with a ring for a
+The Calendar icon opens the full calendar and the Outlook icon the full mail.
+Either can be docked on the right while you stay on a page (1.53.0): the
+calendar, or the mail (the inbox, its folders, search, the message being read
+above, its replies and forwards), kept open while you move between jobs,
+companies, candidates and the rest. One dock at a time (docking one closes the
+other); on the Outlook page the page is the mail. Docking starts on the full
+page (1.107.0): the full Outlook page has a **Dock mail** button among its
+actions and the full calendar a **Dock calendar** button beside New
+appointment, which dock it and go back to the page you were on before (the
+dashboard when the full page was the first one opened). The top bar has no
+dock icons of its own (1.110.2: two icons beside Outlook and Calendar that
+docked them confused people). The mail dock's header has **Open full mail**
+and the calendar dock's **Open full calendar**; opening the full page closes
+the dock for good, so it does not come back on the next page, and closing a
+dock puts the keyboard back on its top-bar icon. The top bar's icons
+(Outlook, Calendar, the bell, the menu) light up with a ring for a
 few seconds when clicked, so the eye finds what was just pressed (a steady
 ring when the computer asks for less motion). Day, Week, Month, and Agenda
 selections are remembered in this browser. As in Outlook, a meeting's block

@@ -142,7 +142,6 @@ dd { margin: 0; }
   .topbar .app-version { margin-bottom: 0.4rem; }
   .topbar-tools { margin-left: auto; }
   .topbar .topbar-menu-button { display: inline-flex; }
-  .topbar .calendar-dock-toggle { display: none; }
   .topbar nav, .topbar .who { display: none; }
   .topbar.menu-open nav { display: flex; order: 3; flex-basis: 100%; flex-direction: column; gap: 0.15rem; overflow: visible; padding: 0.35rem 0 0.25rem; border-top: 1px solid rgba(255, 255, 255, 0.2); }
   .topbar.menu-open nav a, .topbar.menu-open nav .menu > summary.more-pages { padding: 0.6rem 0.75rem; border-radius: 10px; }

@@ -241,9 +241,6 @@ input[type="file"]::file-selector-button:hover { background: var(--soft); }
 .settings-link:hover { color: #fff; background: rgba(255, 255, 255, 0.16); }
 .topbar-tools { display:inline-flex; align-items:center; gap:.1rem; flex-shrink:0; }
 .topbar-shortcut { justify-content:center; width:34px; height:34px; padding:0; }
-.topbar-tools .calendar-dock-toggle { border:0; background:transparent; box-shadow:none; min-height:0; }
-.topbar-tools .calendar-dock-toggle:hover { background:rgba(255,255,255,.16); }
-.topbar-tools .calendar-dock-toggle[aria-pressed="true"] { color:var(--topbar-active-text); background:var(--topbar-active); }
 /* The icon just clicked lights up for a few seconds, so the eye finds it (topbarGlow.ts, GLOW_MS). */
 .topbar-tools [data-glow] { animation: topbar-glow 2.5s ease-out; }
 @keyframes topbar-glow {

@@ -16,7 +16,8 @@ async function dockMail(page: Page, folders: typeof FOLDERS) {
   await page.route(/\/v1\/outlook\/mail(\?|$)/, (r) => r.fulfill({ json: { connected: true, enabled: true, syncing: false, error: null, nextOffset: null, folders, items: [] } }));
   await page.addInitScript((t) => { if (window === window.top) sessionStorage.setItem("hiringplug.token", t); }, token);
   await page.goto("/#/candidates");
-  await page.getByRole("button", { name: "Dock mail" }).click();
+  await page.getByRole("link", { name: "Outlook" }).click(); // docking starts on the full mail page
+  await page.getByRole("toolbar", { name: "Outlook actions" }).getByRole("button", { name: "Dock mail" }).click();
   return page.getByRole("complementary", { name: "Mail dock" });
 }
 
