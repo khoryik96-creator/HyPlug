@@ -20,13 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Careers page made easier to read (1.110.0)
+### Careers page made easier to read (1.110.0); rule-moved Outlook mail within seconds (1.110.1)
 - Who: Claude (account A), session relaxed-hopper
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: web/src/pages/Careers.tsx, CareersAd.tsx, careers.css, web/src/careersAd.ts, web/src/styles.css (old careers rules)
+- Touches: web/src/pages/Careers.tsx, CareersAd.tsx, careers-page.css, web/src/careersAd.ts, web/src/styles.css (old careers rules);
+  emails module Outlook sync (outlook_sync.go, new outlook_news.go, db/queries/outlook_mail.sql)
 - Started: 3 Dec 2026    Last update: 3 Dec 2026
-- State: in progress (built, tested and checked in screenshots; 1.107.0 to 1.109.0 merged as #55)
-- Next: docs, task verify, PR, merge
+- State: in progress (both built, tested and pushed; careers checked in screenshots)
+- Next: task verify, PR, merge
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
