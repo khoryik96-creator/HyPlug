@@ -9,6 +9,7 @@ import { contactKey, contactsKey } from "../api/keys";
 import { CONTACT_STATUS, keysOf } from "../labels";
 import { EditIcon } from "./ActionIcons";
 import { cardGradient } from "./companyCategory";
+import { CopyText } from "./CopyButton";
 import { roleColor, roleLabel } from "./contactRole";
 import { EmailCheckBadge } from "./EmailCheckBadge";
 import { MailboxBadge } from "./MailboxBadge";
@@ -80,12 +81,12 @@ export function ContactBanner({ contact: c, canEdit, canEditRole = canEdit, canE
         <div className="banner-strip">
           <div>
             <span className="label">Email</span>
-            <span className="figure small">{c.email ? <a href={`mailto:${c.email}`}>{c.email}</a> : "—"}</span>
+            <span className="figure small">{c.email ? <CopyText text={c.email} what="email" /> : "—"}</span>
             {/* The mail server's answer says more than the quick check of the address. */}
             {c.email && (c.mailboxCheck ? <MailboxBadge check={c.mailboxCheck} /> : <EmailCheckBadge check={c.emailCheck} />)}
           </div>
-          <div><span className="label">Mobile</span><span className="figure small plate-phone">{c.mobile ? <a href={`tel:${c.mobile}`}>{c.mobile}</a> : "—"}<WhatsAppButton subject={{ kind: "contact", id: c.id, name: c.fullName }} hasNumber={!!(c.mobile ?? c.phone)} /></span></div>
-          <div><span className="label">Office phone</span><span className="figure small">{c.phone ? <a href={`tel:${c.phone}`}>{c.phone}</a> : "—"}</span></div>
+          <div><span className="label">Mobile</span><span className="figure small plate-phone">{c.mobile ? <CopyText text={c.mobile} what="mobile number" /> : "—"}<WhatsAppButton subject={{ kind: "contact", id: c.id, name: c.fullName }} hasNumber={!!(c.mobile ?? c.phone)} /></span></div>
+          <div><span className="label">Office phone</span><span className="figure small">{c.phone ? <CopyText text={c.phone} what="office phone number" /> : "—"}</span></div>
         </div>
       </div>
       <div className="banner-column" style={{ background: color }}>

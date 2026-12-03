@@ -151,6 +151,21 @@ describe("contact page", () => {
     expect(screen.getAllByText("hr@maybank.com")).toHaveLength(1);
   });
 
+  it("copies the email, mobile or office phone when clicked on the card, like a candidate's", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    reads({ ...contact, phone: "+60 3-2070 8833" });
+    renderWithClient(<ContactDetail id={contact.id} permissions={["contacts:read"]} />);
+    const card = await screen.findByRole("region", { name: "Contact" });
+    fireEvent.click(await within(card).findByRole("button", { name: "hr@maybank.com: copy email" }));
+    expect(await within(card).findByText("Copied")).toBeTruthy();
+    expect(writeText).toHaveBeenCalledWith("hr@maybank.com");
+    fireEvent.click(within(card).getByRole("button", { name: "+60 12-345 6789: copy mobile number" }));
+    await waitFor(() => { expect(writeText).toHaveBeenLastCalledWith("+60 12-345 6789"); });
+    fireEvent.click(within(card).getByRole("button", { name: "+60 3-2070 8833: copy office phone number" }));
+    await waitFor(() => { expect(writeText).toHaveBeenLastCalledWith("+60 3-2070 8833"); });
+  });
+
   it("clears the role when its pill is clicked again", async () => {
     reads(contact);
     const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok({ ...contact, version: 2, role: null }));
