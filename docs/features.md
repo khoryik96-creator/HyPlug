@@ -2969,7 +2969,12 @@ ring when the computer asks for less motion). Day, Week, Month, and Agenda
 selections are remembered in this browser. As in Outlook, a meeting's block
 shows its title first (wrapping to fill the time it takes) and then its time;
 a short one shows both on one line, and a month day shows three meetings with
-"+2 more" opening the day. Today returns to the current date.
+"+2 more" opening the day. **Today** (1.112.0) opens a small month under it
+to go to any date: ‹ › for the month before or after, today ringed, the date
+shown filled; a date picked is shown in the view chosen (month, week, day or
+agenda), and **Go to today** returns to the current date. The arrow keys move
+the day and Enter picks it; Escape or a click elsewhere closes it, on the full
+calendar and the docked one alike.
 Calendar supports local appointments,
 Microsoft default-calendar connection, Teams when supported, and Outlook busy-time
 checks for interviews and booking links. HyPlug meetings sync as private holds;

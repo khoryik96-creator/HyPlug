@@ -121,3 +121,20 @@
 .calendar-hit.cancelled { --kind:#8a879c; --kind-soft:#eeedf2; }
 .calendar-hit.cancelled .calendar-hit-open { text-decoration:line-through; color:#6b6880; }
 .calendar-hit mark { background:#fff1a8; color:inherit; border-radius:3px; padding:0 1px; }
+/* Today: a small month under it to go to any date (1.112.0). */
+.calendar-jump { position:relative; display:inline-flex; }
+.calendar-jump > button { display:inline-flex; align-items:center; gap:.3rem; }
+.calendar-jump > button[aria-expanded="true"] { background:var(--accent-soft); border-color:#a68ce8; color:var(--accent-dark); }
+.calendar-toolbar .calendar-jump-pop { position:absolute; top:calc(100% + 6px); left:0; z-index:40; width:17.5rem; padding:.7rem; background:var(--surface); border:1px solid var(--line); border-radius:12px; box-shadow:0 14px 34px rgba(40, 24, 90, .18); display:grid; gap:.45rem; }
+.calendar-jump-head { display:flex; align-items:center; justify-content:space-between; gap:.4rem; }
+.calendar-jump-head strong { font-size:.92rem; }
+.calendar-toolbar .calendar-jump-head > button { min-height:0; width:2rem; height:2rem; padding:0; border-radius:50%; font-size:1.05rem; line-height:1; }
+.calendar-jump-days { display:grid; grid-template-columns:repeat(7, 1fr); gap:2px; text-align:center; }
+.calendar-jump-weekday { font-size:.72rem; font-weight:600; color:var(--muted); padding:.15rem 0; }
+.calendar-toolbar .calendar-jump-pop .calendar-jump-days > button { min-height:0; width:2.15rem; height:2.15rem; justify-self:center; padding:0; border:1px solid transparent; border-radius:50%; background:transparent; color:inherit; font-size:.85rem; font-weight:500; }
+.calendar-toolbar .calendar-jump-pop .calendar-jump-days > button:hover { background:var(--accent-soft); }
+.calendar-toolbar .calendar-jump-pop .calendar-jump-days > button.outside { color:#a7a1b8; }
+.calendar-toolbar .calendar-jump-pop .calendar-jump-days > button.today { border-color:var(--accent); color:var(--accent-dark); font-weight:700; }
+.calendar-toolbar .calendar-jump-pop .calendar-jump-days > button.chosen { background:var(--accent); border-color:var(--accent); color:#fff; }
+.calendar-toolbar .calendar-jump-pop .calendar-jump-days > button:focus-visible { outline:2px solid var(--accent-dark); outline-offset:1px; }
+.calendar-toolbar .calendar-jump-pop .calendar-jump-today { width:100%; min-height:2.1rem; }
