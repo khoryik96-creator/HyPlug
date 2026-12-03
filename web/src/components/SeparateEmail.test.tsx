@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type ContactSummary } from "../api/client";
-import { ok, renderWithClient, sentBody } from "../test-utils";
+import { expectLeftOfInsertField, ok, renderWithClient, sentBody } from "../test-utils";
 import { ContactTable } from "./ContactTable";
 import { PickBar, SeparateEmail } from "./SeparateEmail";
 
@@ -43,6 +43,7 @@ describe("one email to each person separately", () => {
   it("checks who gets it, previews it as one of them, and sends each their own", async () => {
     const { post, panel } = setup();
     expect(within(panel).getByRole("heading", { name: "Email 3 people separately" })).toBeTruthy();
+    expectLeftOfInsertField(within(panel).getByRole("button", { name: /Attach files/ }), within(panel).getByRole("button", { name: "Attach JD" }));
     expect(within(panel).getByText(/no email/)).toBeTruthy();
     expect(await within(panel).findByText(/Local test inbox only/)).toBeTruthy();
     fireEvent.click(within(panel).getByRole("button", { name: "Leave out Rajesh Kumar" }));

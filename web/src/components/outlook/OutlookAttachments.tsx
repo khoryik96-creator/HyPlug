@@ -39,7 +39,7 @@ function attachmentSize(bytes: number): string {
 
 export function OutlookAttachments({ messageId, canImportCv = false, userId, remove, tools, quietWhenEmpty = false, views }: {
   messageId: string;
-  /** A draft: no "No files attached." line when it has none. */
+  /** A draft: no "No files attached." line (nor heading) when it has none. */
   quietWhenEmpty?: boolean;
   canImportCv?: boolean;
   /** Who imports a CV (Import CV shows only with one). */
@@ -102,7 +102,7 @@ export function OutlookAttachments({ messageId, canImportCv = false, userId, rem
     onClick={() => { all.mutate(); }}><DownloadIcon /> {all.isPending ? "Downloading…" : "Download all"}</button>;
   return <section className="outlook-attachments" aria-label="Attachments">
     {tools ? <div className="row outlook-draft-file-head">{tools}</div>
-      : <div className="row outlook-draft-file-head"><h4>Attachments</h4>{downloadAll}</div>}
+      : !(quietWhenEmpty && files.length === 0) && <div className="row outlook-draft-file-head"><h4>Attachments</h4>{downloadAll}</div>}
     <ErrorMessage error={all.error} />
     {attachments.isPending && <p className="muted" role="status">Loading attachments…</p>}
     <ErrorMessage error={attachments.error}>

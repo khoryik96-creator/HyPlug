@@ -17,7 +17,7 @@ import { addresses } from "../EmailComposer";
 import { filledIn } from "../../requiredFields";
 import { ErrorMessage } from "../ErrorMessage";
 
-import { Attachments, type CvChoice } from "./Attachments";
+import { Attachments, type CvChoice, useEmailAttach } from "./Attachments";
 import { RichEditor } from "./RichEditor";
 import { useSpokenEmail } from "../dictation/useSpokenEmail";
 import { atCursor, fillTokens, plainToHtml, showBanners, valuesToTokens, withoutCaretMarks } from "./richText";
@@ -55,6 +55,7 @@ export function ClientEmail({ candidateId = "", applicationId, shortlist, jobId,
   const [cvs, setCvs] = useState<CvChoice[]>([]);
   const [uploading,setUploading]=useState(false);
   const [uploads, setUploads] = useState<Schemas["EmailAttachment"][]>([]);
+  const attach = useEmailAttach({ uploads, onUploads: setUploads, onBusy: setUploading, jobId });
   const [preview, setPreview] = useState<Schemas["EmailPreview"] | null>(null);
   const [sent, setSent] = useState(false);
   const previewBox = useRef<HTMLDivElement>(null);
@@ -199,12 +200,12 @@ export function ClientEmail({ candidateId = "", applicationId, shortlist, jobId,
           if (!inSubject.current) return false;
           setForm((cur) => ({ ...cur, subject: atCursor(subjectBox.current, subject, value ?? f.token) }));
           return true;
-        }} />
+        }} tools={attach.tools} toolsPanel={attach.panel} />
       {spoken.bar}
       <ErrorMessage error={uploadBanner.error} />
       {!permissions.includes("candidates.compensation:read") && <p className="muted small">Salary fields need a role that may see salaries.</p>}
 
-      <Attachments candidateId={candidateId} canSeeCvs={!multi && canSeeCvs} others={multi ? list.cvs.length : 0} cvs={multi?[]:cvs} onCvs={setCvs} uploads={uploads} onUploads={setUploads} onBusy={setUploading} jobId={jobId} />
+      <Attachments candidateId={candidateId} canSeeCvs={!multi && canSeeCvs} others={multi ? list.cvs.length : 0} cvs={multi?[]:cvs} onCvs={setCvs} uploads={uploads} onUploads={setUploads} />
 
       <div className="row">
         <button type="button" disabled={show.isPending} onClick={() => { show.mutate(); }}>Preview</button>

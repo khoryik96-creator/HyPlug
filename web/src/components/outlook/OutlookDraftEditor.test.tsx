@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../../api/client";
-import { ok, renderWithClient, sentBody } from "../../test-utils";
+import { expectLeftOfInsertField, ok, renderWithClient, sentBody } from "../../test-utils";
 import { zonedInput } from "../calendar/dates";
 import { allowDialogs } from "../whatsAppTestApi";
 import { OutlookDraftEditor } from "./OutlookDraftEditor";
@@ -121,6 +121,7 @@ it("creates a draft on the first attachment and keeps unsaved text when removing
   fireEvent.input(message, { target: { innerHTML: "<p><strong>Tuesday</strong> is available.</p>" } });
   const attach = screen.getByRole("button", { name: "Attach file" });
   expect(attach.textContent, "a labelled button, not a lone paperclip").toContain("Attach file");
+  expectLeftOfInsertField(attach, screen.getByRole("button", { name: "Attach JD" }));
   fireEvent.change(screen.getByLabelText("Attachment file"), { target: { files: [file] } });
   expect(await screen.findByText(file.name)).toBeTruthy();
   const creates = (post.mock.calls as unknown[][]).filter((call) => call[0] === "/v1/outlook/drafts");

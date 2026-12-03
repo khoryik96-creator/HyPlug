@@ -2899,7 +2899,8 @@ Email composers show Cc and Bcc on demand beside To. Filled copy recipients and 
 **The job's JD to a candidate** ✅ (1.103.0): every email window (a candidate's
 or a contact's email, the email about several candidates, one email sent
 separately to many, and an Outlook draft) has **Attach JD** beside Attach files,
-and the WhatsApp window has **JD link** beside Insert field. Each opens the same
+both in the message's toolbar just left of **Insert field** (1.111.1; they sat
+under the message before), and the WhatsApp window has **JD link** beside Insert field. Each opens the same
 choice: a job (the one the email or message is about first, else a search of
 open jobs), then its **original JD**, the file as uploaded, Word or PDF (said to
 possibly name the client), or one of its ads' **blind JD as a PDF** (the client

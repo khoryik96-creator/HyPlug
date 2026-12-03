@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../api/client";
-import { ok, renderWithClient } from "../test-utils";
+import { expectLeftOfInsertField, ok, renderWithClient } from "../test-utils";
 import { CandidateEmails } from "./CandidateEmails";
 import { addresses } from "./EmailComposer";
 
@@ -95,6 +95,7 @@ describe("candidate emails", () => {
     expect(screen.getByRole("toolbar", { name: "Formatting" }), "bold, italic, underline, indent…").toBeTruthy();
     expect(screen.queryByRole("link", { name: "Edit templates" }), "only for those who manage templates").toBeNull();
     expect(screen.getByLabelText("Insert field")).toBeTruthy();
+    expectLeftOfInsertField(screen.getByRole("button", { name: /Attach files/ }), screen.getByRole("button", { name: "Attach JD" }));
     fireEvent.change(await screen.findByLabelText("About"), { target: { value: "appl_1" } });
     fireEvent.change(await screen.findByLabelText("Template"), { target: { value: "etpl_2" } });
     await waitFor(() => { expect(screen.getByLabelText<HTMLInputElement>("To").value).toBe("hr@contoh.test"); });

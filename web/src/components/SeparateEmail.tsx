@@ -11,7 +11,7 @@ import { useSpokenEmail } from "./dictation/useSpokenEmail";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { candidateEmailsKey, contactEmailsKey, emailTemplatesKey } from "../api/keys";
-import { Attachments } from "./clientEmail/Attachments";
+import { Attachments, useEmailAttach } from "./clientEmail/Attachments";
 import { RichEditor } from "./clientEmail/RichEditor";
 import { plainToHtml, withoutCaretMarks } from "./clientEmail/richText";
 import { useBanners } from "./clientEmail/useBanners";
@@ -42,6 +42,7 @@ export function SeparateEmail({ people: chosen, onClose }: { people: Person[]; o
     replace: (h) => { setHtml(h); setReset((n) => n + 1); }, setSubject,
   });
   const [uploads, setUploads] = useState<Schemas["EmailAttachment"][]>([]);
+  const attach = useEmailAttach({ uploads, onUploads: setUploads });
   const [as, setAs] = useState(idOf(chosen[0] ?? { name: "" }));
   const message = () => ({ subject, bodyHtml: withoutCaretMarks(html), timeZone: timeZone() });
   const batch = (checkOnly: boolean) => ({
@@ -114,7 +115,7 @@ export function SeparateEmail({ people: chosen, onClose }: { people: Person[]; o
         onApply={(sub, h) => { if (sub) setSubject(sub); setHtml(h); setReset((n) => n + 1); }} />
       <span className="message-label">Message{spoken.mic}</span>
       <RichEditor compact readOnly={spoken.tidying} html={html} resetKey={reset} onChange={setHtml} fields={templates.data?.fields ?? []} banners={banners}
-        bannerUrls={urls} inserting={inserting} />
+        bannerUrls={urls} inserting={inserting} tools={attach.tools} toolsPanel={attach.panel} />
       {spoken.bar}
       <Attachments candidateId="" canSeeCvs={false} cvs={[]} onCvs={() => undefined} uploads={uploads} onUploads={setUploads} />
 

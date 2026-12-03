@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Permission, type Schemas } from "../../api/client";
-import { ok, renderWithClient, sentBody, testMe } from "../../test-utils";
+import { expectLeftOfInsertField, ok, renderWithClient, sentBody, testMe } from "../../test-utils";
 import { ClientEmail } from "./ClientEmail";
 import { plainToHtml } from "./richText";
 
@@ -86,6 +86,7 @@ describe("emailing the client", () => {
     fireEvent.click(await within(panel).findByLabelText(/Original: Siti CV.pdf/));
     fireEvent.click(within(panel).getByLabelText("as PDF"));
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: "eat_1", fileName: "JD.pdf", contentType: "application/pdf", sizeBytes: 2048 }), { status: 201 })));
+    expectLeftOfInsertField(within(panel).getByRole("button", { name: /Attach files/ }), within(panel).getByRole("button", { name: "Attach JD" }));
     fireEvent.change(within(panel).getByLabelText("Attach files"), { target: { files: [new File(["%PDF"], "JD.pdf")] } });
     expect(await within(panel).findByText("JD.pdf")).toBeTruthy();
     const box = within(panel).getByRole("region", { name: "Attachments" });

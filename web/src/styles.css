@@ -204,6 +204,10 @@ main.list-page { max-width: 1600px; padding: 0 1.5rem; }
 .rich .toolbar select, .rich .toolbar input[type="color"] { font-size: 0.8rem; width: auto; }
 .subject-fields select { font-size: 0.85rem; width: auto; }
 .rich .toolbar input[type="color"] { width: 2.4rem; height: 2rem; padding: 2px; }
+/* The email's Attach file and Attach JD, just left of Insert field (1.111.1). */
+.rich .toolbar .toolbar-attach { display: contents; }
+.rich .toolbar .toolbar-attach > button { display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
+.rich .toolbar .toolbar-attach svg { width: 16px; height: 16px; flex: none; }
 .rich-box { min-height: 12rem; border: 1.5px solid var(--accent); border-radius: 8px; padding: 0.75rem; background: #fff; font-family: Calibri, Arial, sans-serif; font-size: 12pt; overflow-wrap: anywhere; }
 .rich-box { overflow-x: auto; } /* anything still wider scrolls inside the box, never the window */
 /* A signature's banner or table shrinks to the box, its shape kept, even when
@@ -211,12 +215,11 @@ main.list-page { max-width: 1600px; padding: 0 1.5rem; }
 .rich-box img { max-width: 100% !important; height: auto !important; }
 .rich-box table { max-width: 100% !important; }
 .attachments ul.plain, ul.plain { list-style: none; padding-left: 0; margin: 0.25rem 0; }
-/* An email's attachments: one tidy row (title, how many, Attach files), then the files as chips. */
+/* An email's attachments: one tidy row (title, how many), then the files as chips (Attach files is in the message's toolbar). */
 .email-attachments { display: grid; gap: 0.45rem; padding: 0.6rem 0.75rem; border: 1px solid var(--line, #e5e7eb); border-radius: 10px; background: var(--surface, #fff); }
 .email-attachments-head { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
 .email-attachments-title { font-weight: 600; }
-.email-attachments-head > button { margin-left: auto; display: inline-flex; align-items: center; gap: 0.35rem; }
-.email-attachments-head svg, .file-chip svg { width: 16px; height: 16px; }
+.file-chip svg { width: 16px; height: 16px; }
 .email-attachments-cvs { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .file-chips { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .file-chip-group { display: inline-flex; gap: 0.3rem; }
@@ -1882,7 +1885,8 @@ td > .doc-btn { white-space: nowrap; }
 .job-file-files button.file-chip { cursor: pointer; min-height: 0; padding-right: 0.7rem; background: #fff; }
 .job-file-files button.file-chip:hover { border-color: var(--accent, #6d4fd8); }
 .job-file-picker .file-chip svg { width: 15px; height: 15px; flex: none; }
-.email-attachments-head > button + button { margin-left: 0; }
+/* Opened from the message's toolbar it sits inside the message's field: its choices keep their own size. */
+.job-file-picker input[type="radio"], .job-file-picker input[type="checkbox"] { width: auto; }
 
 /* The details read from a CV, a card each (1.104.0). */
 .cv-review { display: grid; gap: 0.5rem; }

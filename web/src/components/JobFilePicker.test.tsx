@@ -1,10 +1,10 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 
-import { api } from "../api/client";
+import { api, type Schemas } from "../api/client";
 import { ok, renderWithClient } from "../test-utils";
-import { Attachments } from "./clientEmail/Attachments";
-import { OutlookDraftFiles } from "./outlook/OutlookDraftFiles";
+import { useEmailAttach } from "./clientEmail/Attachments";
+import { useDraftAttach } from "./outlook/OutlookDraftFiles";
 import { WhatsAppDialog } from "./WhatsApp";
 
 beforeAll(() => {
@@ -16,6 +16,16 @@ beforeAll(() => {
   }
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+/** An email's Attach buttons and what they open, as its toolbar shows them. */
+function EmailAttach({ onUploads, jobId }: { onUploads: (v: Schemas["EmailAttachment"][]) => void; jobId?: string }) {
+  const attach = useEmailAttach({ uploads: [], onUploads, jobId });
+  return <>{attach.tools}{attach.panel}</>;
+}
+function DraftAttach({ onAdd }: { onAdd: (file: File) => void }) {
+  const attach = useDraftAttach({ disabled: false, onAdd });
+  return <>{attach.tools}{attach.panel}</>;
+}
 
 const WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 /** Two open jobs: Finance Manager (the candidate's) and Accountant, each with an original JD and an ad. */
@@ -69,7 +79,7 @@ it("attaches the job's original JD to an email, as uploaded, saying it may name 
   serveJobs();
   const fetched = serveFiles();
   const onUploads = vi.fn();
-  renderWithClient(<Attachments candidateId="" canSeeCvs={false} cvs={[]} onCvs={vi.fn()} uploads={[]} onUploads={onUploads} jobId="job_1" />);
+  renderWithClient(<EmailAttach onUploads={onUploads} jobId="job_1" />);
   fireEvent.click(screen.getByRole("button", { name: /Attach JD/ }));
   const picker = await screen.findByRole("region", { name: "The job's JD" });
   expect(await within(picker).findByText(/it may name the client/)).toBeTruthy();
@@ -83,7 +93,7 @@ it("attaches another open job's blind JD to an Outlook draft", async () => {
   serveJobs();
   const fetched = serveFiles();
   const onAdd = vi.fn();
-  renderWithClient(<OutlookDraftFiles disabled={false} onAdd={onAdd} onRemove={vi.fn()} />);
+  renderWithClient(<DraftAttach onAdd={onAdd} />);
   fireEvent.click(screen.getByRole("button", { name: /Attach JD/ }));
   fireEvent.click(await screen.findByRole("radio", { name: "Accountant · Maju Foods" }));
   fireEvent.click(await screen.findByRole("button", { name: /Accountant \(blind\)\.pdf/ }));
