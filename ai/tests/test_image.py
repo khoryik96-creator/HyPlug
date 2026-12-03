@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 
+import pillow_heif
 import pypdfium2
 import pytest
 from PIL import Image
@@ -25,6 +26,9 @@ def picture(fmt: str, scale: float = 1.0, rotate: int = 0, exif_turn: bool = Fal
     page = pypdfium2.PdfDocument(text_pdf(CV, font_size=14))[0]
     image = page.render(scale=scale * 150 / 72).to_pil().convert("RGB").rotate(rotate, expand=True)
     out = io.BytesIO()
+    if fmt == "HEIF":  # an iPhone photo sent as a file (1.118.0)
+        pillow_heif.from_pillow(image).save(out, quality=90)
+        return out.getvalue()
     if exif_turn:  # a phone photo stored sideways, with "turn me" in its EXIF
         exif = Image.Exif()
         exif[0x0112] = 6  # rotate 90 clockwise to display
@@ -35,13 +39,13 @@ def picture(fmt: str, scale: float = 1.0, rotate: int = 0, exif_turn: bool = Fal
 
 
 def test_pictures_are_told_by_their_bytes() -> None:
-    for fmt in ("PNG", "JPEG", "TIFF", "BMP", "WEBP"):
+    for fmt in ("PNG", "JPEG", "TIFF", "BMP", "WEBP", "HEIF"):
         assert sniff(picture(fmt, scale=0.2)) == "image", fmt
 
 
 @pytest.mark.ocr
 def test_a_picture_of_a_cv_is_read() -> None:
-    for fmt in ("PNG", "JPEG", "WEBP"):
+    for fmt in ("PNG", "JPEG", "WEBP", "HEIF"):
         result = extract(picture(fmt), ocr=TesseractOcr())
         assert result.status == "extracted", (fmt, result.error)
         assert "Siti Aisyah" in (result.text or ""), fmt
@@ -68,3 +72,7 @@ def test_a_picture_without_ocr_waits_for_it_and_a_damaged_one_says_so() -> None:
 
 def test_a_text_starting_with_bm_is_not_a_picture() -> None:
     assert sniff(b"BMW Group Malaysia, Data Engineer since 2019, Kuala Lumpur") != "image"
+
+
+def test_an_mp4_or_other_iso_file_is_not_taken_for_a_heic_picture() -> None:
+    assert sniff(b"\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2") == "unknown"

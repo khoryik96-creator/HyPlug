@@ -55,6 +55,8 @@ func TestFilesAreToldByTheirBytes(t *testing.T) {
 		{"scan.png", []byte("\x89PNG\r\n\x1a\nxxxx"), PNG},
 		{"scan.tif", []byte("II*\x00xxxx"), TIFF},
 		{"scan.webp", []byte("RIFF\x10\x00\x00\x00WEBPVP8 "), WEBP},
+		{"IMG_0042.HEIC", []byte("\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic"), HEIC}, // an iPhone photo sent as a file
+		{"photo.heif", []byte("\x00\x00\x00\x1cftypmif1\x00\x00\x00\x00mif1heic"), HEIC},
 		{"cv.txt", []byte("Siti Aisyah\nAuditor"), TXT},
 		{"cv.pdf.txt", []byte("Siti"), TXT},
 		{"renamed.docx", []byte("%PDF-1.4"), PDF}, // the bytes win over the name
@@ -70,6 +72,7 @@ func TestFilesAreToldByTheirBytes(t *testing.T) {
 		"bin.txt":  {0x00, 0x00, 0x01, 0x02, 0x00, 0x00},
 		"x.zip":    []byte("PK\x03\x04garbage"),
 		"tiny.bmp": []byte("BM"),
+		"clip.mp4": []byte("\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2"), // an ISO file, not a picture
 	} {
 		_, ok := Detect(name, data)
 		assert.False(t, ok, name)

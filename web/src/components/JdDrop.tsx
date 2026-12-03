@@ -9,7 +9,7 @@ import { getToken } from "../auth";
 import { DropZone } from "./DropZone";
 
 export type JdDetails = Schemas["JdDetails"];
-export const JD_TYPES = ".pdf,.docx,.doc,.txt,.rtf,.odt,.md,.png,.jpg,.jpeg,.tif,.tiff,.bmp,.webp";
+export const JD_TYPES = ".pdf,.docx,.doc,.txt,.rtf,.odt,.md,.png,.jpg,.jpeg,.tif,.tiff,.bmp,.webp,.heic,.heif";
 
 /** Sends a job description (multipart, so not through the typed client); without a job, for one being added. */
 export async function sendJd(jobId: string | undefined, file: File): Promise<Schemas["JdFile"]> {

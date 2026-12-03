@@ -2,7 +2,7 @@
 import { useId, useState } from "react";
 
 /** Files a CV comes in: PDF, Word, text, RTF, ODT, or a picture of it (read with OCR). */
-export const CV_TYPES = ".pdf,.docx,.doc,.txt,.rtf,.odt,.png,.jpg,.jpeg,.tif,.tiff,.bmp,.webp";
+export const CV_TYPES = ".pdf,.docx,.doc,.txt,.rtf,.odt,.png,.jpg,.jpeg,.tif,.tiff,.bmp,.webp,.heic,.heif";
 const cvExtensions = CV_TYPES.split(",");
 
 export function isCvFileName(fileName: string): boolean {

@@ -40,7 +40,7 @@ class OcrEngine(Protocol):
 
 
 # Pictures taken are these (Pillow's names); others are refused.
-IMAGE_FORMATS = frozenset({"PNG", "JPEG", "MPO", "TIFF", "BMP", "WEBP"})
+IMAGE_FORMATS = frozenset({"PNG", "JPEG", "MPO", "TIFF", "BMP", "WEBP", "HEIF"})
 # A picture narrower than this is enlarged first: Tesseract reads small text
 # badly (a phone screenshot of a CV is often under 1,000 pixels wide).
 MIN_OCR_WIDTH = 1600
@@ -100,8 +100,11 @@ class TesseractOcr:
         camera recorded (EXIF), in greys, enlarged when small; a sideways
         picture is also read turned. Raises DocumentRejectedError for a
         picture that is not one of IMAGE_FORMATS or is too large."""
+        import pillow_heif  # noqa: PLC0415
         import pytesseract  # noqa: PLC0415
         from PIL import Image, ImageOps  # noqa: PLC0415
+
+        pillow_heif.register_heif_opener()  # iPhone photos (HEIC); once is enough, again is harmless
 
         pytesseract.pytesseract.tesseract_cmd = self.binary
         Image.MAX_IMAGE_PIXELS = limits.max_image_pixels
@@ -109,7 +112,7 @@ class TesseractOcr:
             opened = Image.open(io.BytesIO(data))
             kind = str(opened.format or "").upper()
             if kind not in IMAGE_FORMATS:
-                raise DocumentRejectedError("Pictures can be PNG, JPG, TIFF, BMP or WEBP.")
+                raise DocumentRejectedError("Pictures can be PNG, JPG, TIFF, BMP, WEBP or HEIC.")
             width, height = opened.size
             if width * height > limits.max_image_pixels:
                 raise DocumentRejectedError("The picture is too large to read.")

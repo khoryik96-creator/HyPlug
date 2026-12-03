@@ -13,8 +13,11 @@ Kind = Literal["pdf", "docx", "doc", "image", "unknown"]
 OLE_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 
 
-# Pictures of a CV (read with OCR): PNG, JPEG, TIFF, BMP, WEBP.
+# Pictures of a CV (read with OCR): PNG, JPEG, TIFF, BMP, WEBP, and HEIC
+# (iPhone photos sent as a file, as from WhatsApp: 1.118.0).
 _IMAGE_MAGIC = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"II*\x00", b"MM\x00*")
+# HEIC/HEIF: an ISO box "ftyp" at byte 4, then one of these brands.
+_HEIF_BRANDS = {b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"mif1", b"msf1"}
 # A BMP's header size is one of these (a text file can start with "BM" too).
 _BMP_HEADERS = {12, 40, 52, 56, 64, 108, 124}
 
@@ -38,6 +41,8 @@ def sniff(data: bytes) -> Kind:
 
 def _is_image(data: bytes) -> bool:
     if data.startswith(_IMAGE_MAGIC) or (data[:4] == b"RIFF" and data[8:12] == b"WEBP"):
+        return True
+    if data[4:8] == b"ftyp" and data[8:12] in _HEIF_BRANDS:
         return True
     return (
         data.startswith(b"BM") and len(data) >= 26 and int.from_bytes(data[14:18], "little") in _BMP_HEADERS

@@ -346,7 +346,7 @@ That is the check before sending a formatted CV to a client.
 
 **CV files** ✅: CVs and job descriptions come in the files CV Studio takes:
 PDF, Word (.docx and .doc), text (.txt), RTF, OpenDocument text (.odt), and
-pictures of the CV (PNG, JPG, TIFF, BMP, WEBP), told by their bytes, never
+pictures of the CV (PNG, JPG, TIFF, BMP, WEBP, and HEIC: an iPhone photo sent as a file, as from WhatsApp, 1.118.0), told by their bytes, never
 their name. Text, RTF and ODT files are read at once at upload (in Go, by
 their formats: accents, paragraphs and tables kept, font tables and field
 codes left out); PDFs, Word files and pictures by the AI worker, scans and

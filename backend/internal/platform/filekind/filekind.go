@@ -3,7 +3,8 @@
 // text of the plain formats itself: text files, RTF and OpenDocument text.
 //
 // What it accepts follows CV Studio: PDF, Word (.docx and old .doc), .txt,
-// .rtf, .odt, and pictures of a CV (PNG, JPEG, TIFF, BMP, WEBP). PDFs, Word
+// .rtf, .odt, and pictures of a CV (PNG, JPEG, TIFF, BMP, WEBP, and HEIC:
+// iPhone photos sent as a file, as from WhatsApp, 1.118.0). PDFs, Word
 // files and pictures are read by the AI worker (pictures and scans with
 // Tesseract); the plain formats are read here at once, with no tool to run.
 // CV Studio strips RTF and ODT markup with a pattern, which leaves font
@@ -33,10 +34,15 @@ const (
 	TIFF = "image/tiff"
 	BMP  = "image/bmp"
 	WEBP = "image/webp"
+	HEIC = "image/heic"
 )
 
 // Accepted is what to tell someone whose file is not one of them.
-const Accepted = "a PDF, a Word file (.docx or .doc), a text file (.txt, .rtf or .odt) or a picture of the CV (PNG, JPG, TIFF, BMP or WEBP)"
+const Accepted = "a PDF, a Word file (.docx or .doc), a text file (.txt, .rtf or .odt) or a picture of the CV (PNG, JPG, TIFF, BMP, WEBP or HEIC)"
+
+// HEIC/HEIF pictures: an ISO box "ftyp" at byte 4 with one of these brands
+// (an MP4 or other ISO file has another brand, so is not taken for one).
+var heifBrands = map[string]bool{"heic": true, "heix": true, "hevc": true, "hevx": true, "heim": true, "heis": true, "mif1": true, "msf1": true}
 
 var oleMagic = []byte{0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1}
 
@@ -65,6 +71,8 @@ func Detect(name string, data []byte) (string, bool) {
 		return BMP, true
 	case len(data) > 12 && bytes.Equal(data[:4], []byte("RIFF")) && bytes.Equal(data[8:12], []byte("WEBP")):
 		return WEBP, true
+	case len(data) > 12 && bytes.Equal(data[4:8], []byte("ftyp")) && heifBrands[string(data[8:12])]:
+		return HEIC, true
 	}
 	switch strings.ToLower(filepath.Ext(name)) {
 	case ".txt", ".text", ".md":

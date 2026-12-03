@@ -23,6 +23,7 @@ dependencies = [
   "numpy>=2,<3",
   "faster-whisper>=1.2,<2",
   "av>=15,<19",
+  "pillow-heif>=1.8,<2",
 ]
 
 [project.scripts]

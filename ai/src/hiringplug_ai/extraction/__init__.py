@@ -30,7 +30,7 @@ log = logging.getLogger(__name__)
 
 UNSUPPORTED = (
     "Only PDF, Word (.docx or .doc), text (.txt, .rtf, .odt) and picture "
-    "(PNG, JPG, TIFF, BMP, WEBP) files can be read."
+    "(PNG, JPG, TIFF, BMP, WEBP, HEIC) files can be read."
 )
 
 
