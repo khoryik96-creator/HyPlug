@@ -263,6 +263,9 @@ database); name one to fetch it instead (`hp fetch hiringplug-YYYYMMDD-HHMMSS`).
 cd /opt/hiringplug && sh deploy/update-server.sh
 ```
 
+Or, once it is set up, press the **Update the server** button on GitHub
+instead of signing in to the server (see "The Update button on GitHub" below).
+
 Updates keep your data; the database is updated by itself. People can keep
 working: the new version is built while the old one runs, then the switch
 takes a few seconds (a save in those seconds fails and is simply tried
@@ -307,6 +310,60 @@ Anything added after that backup is gone, as in any restore, and outgoing
 work is held until released (see step 8). When the fixed version is out,
 return to the normal updates with `git checkout main`, then
 `sh deploy/update-server.sh`.
+
+### The Update button on GitHub
+
+Instead of signing in to the server, update from GitHub: your HyPlug
+repository › **Actions** › **Update the server** › **Run workflow** (Branch:
+main) › **Run workflow**. It works from a phone's browser too, and never runs
+by itself. It:
+
+- sends the newest `main`, and only once CI has passed on it (a green tick);
+  otherwise it stops and changes nothing;
+- signs in to the server with a key that can do nothing there but update
+  HyPlug, and checks it is your server (by the server's own key), not a
+  stand-in;
+- runs the same `deploy/update-server.sh`, to exactly the version CI passed
+  on, and waits until HyPlug answers.
+
+The advice for updating by hand still applies: a backup first before a big
+update, and not during a recorded call. A server set back to an earlier
+version on purpose (above) is left alone until `git checkout main`.
+
+**When it fails**, the run gets a red cross; the top of its page says in plain
+words what went wrong and whether the server was changed, and GitHub emails
+whoever pressed the button (on by default: GitHub › Settings › Notifications ›
+Actions). If HyPlug did not come back, the uptime monitor (step 7) emails you
+as well; going back is described above.
+
+**The repository is public**, so anyone can read a run's output. The server's
+address and key are GitHub secrets, hidden in the output, and the server
+leaves its web address out of what it prints.
+
+**Setting it up, once** (after updating the usual way to 1.113.0 or later, so
+the server has the scripts):
+
+1. On the server (`/opt/hiringplug` is the folder from step 3; use yours if it
+   differs):
+
+   ```bash
+   cd /opt/hiringplug && sh deploy/github-update-setup.sh
+   ```
+
+   It makes the button's key, lets it in for one thing only (the server runs
+   `deploy/update-from-github.sh` for it, whatever it asks), and prints three
+   values. The key itself is not kept on the server.
+2. In GitHub: your repository › Settings › Secrets and variables › Actions ›
+   **New repository secret**, once for each: `HYPLUG_SERVER` (the server's IP
+   address), `HYPLUG_SERVER_KEY` (every line, BEGIN and END included) and
+   `HYPLUG_SERVER_HOST_KEY`. Only if the server signs in as someone other than
+   root, or SSH is on a port other than 22: under the **Variables** tab,
+   `HYPLUG_SERVER_USER` or `HYPLUG_SERVER_PORT`.
+3. Back on the server, clear the screen (`clear`), which still shows the key.
+
+Running the setup again replaces the key (the old one stops working). To turn
+the button off, delete the line ending `hyplug-github-update` from
+`~/.ssh/authorized_keys` on the server.
 
 ## Memory: each container's limit
 

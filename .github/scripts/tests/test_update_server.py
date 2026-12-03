@@ -1,0 +1,191 @@
+"""The server's side of the Update the server button: update-server.sh goes to
+a given commit of main exactly; update-from-github.sh (what the button's key
+runs, whatever it asks) accepts only "update <commit>" and prints without the
+web address; github-update-setup.sh lets in a key that can do nothing else.
+Run in throwaway git repositories, with stand-ins for docker and curl."""
+
+from __future__ import annotations
+
+import os
+import shutil
+import stat
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+DOMAIN = "app.contoh-agency.example"
+SCRIPTS = ("update-server.sh", "update-from-github.sh", "github-update-setup.sh", "env-value.sh")
+
+# docker records how it was called (and fails when asked to); curl answers
+# that HyPlug is up.
+FAKE_DOCKER = '#!/bin/sh\necho "docker $*" >>"$CALLS"\n[ -z "${DOCKER_FAILS:-}" ] || { echo "build failed" >&2; exit 17; }\n'
+FAKE_CURL = '#!/bin/sh\nexit 0\n'
+
+
+GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.test", "GIT_COMMITTER_NAME": "t",
+           "GIT_COMMITTER_EMAIL": "t@example.test", "GIT_CONFIG_GLOBAL": "/dev/null"}
+
+
+def git(cwd: Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True,
+                          env={**os.environ, **GIT_ENV}).stdout.strip()
+
+
+class Server(unittest.TestCase):
+    """origin (main: c1, c2, c3; another branch: c4) and the server's
+    checkout, on main at c1 with its deploy/.env."""
+
+    def setUp(self) -> None:
+        for tool in ("git", "sh", "sed", "ssh-keygen"):
+            self.assertIsNotNone(shutil.which(tool), f"{tool} is needed on the server")
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir)
+        bin_dir = self.dir / "bin"
+        bin_dir.mkdir()
+        for name, body in (("docker", FAKE_DOCKER), ("curl", FAKE_CURL)):
+            (bin_dir / name).write_text(body, encoding="utf-8")
+            (bin_dir / name).chmod(0o755)
+        self.calls = self.dir / "calls"
+        self.env = {"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "HOME": str(self.dir / "home"), "CALLS": str(self.calls),
+                    **GIT_ENV}
+        (self.dir / "home").mkdir()
+
+        origin = self.dir / "origin.git"
+        git(self.dir, "init", "-q", "--bare", "-b", "main", str(origin))
+        work = self.dir / "work"
+        git(self.dir, "clone", "-q", str(origin), str(work))
+        (work / "deploy").mkdir()
+        for name in SCRIPTS:
+            shutil.copy(ROOT / "deploy" / name, work / "deploy" / name)
+        self.commits = {}
+        for n in (1, 2, 3):
+            (work / "VERSION").write_text(f"1.{n}.0\n", encoding="utf-8")
+            git(work, "add", "-A")
+            git(work, "commit", "-q", "-m", f"c{n}")
+            self.commits[n] = git(work, "rev-parse", "HEAD")
+            if n == 1:
+                git(work, "push", "-q", "origin", "main")
+                self.server = self.dir / "srv"
+                git(self.dir, "clone", "-q", str(origin), str(self.server))
+        git(work, "push", "-q", "origin", "main")
+        git(work, "checkout", "-q", "-b", "other")
+        (work / "VERSION").write_text("9.9.9\n", encoding="utf-8")
+        git(work, "commit", "-q", "-am", "c4")
+        self.commits[4] = git(work, "rev-parse", "HEAD")
+        git(work, "push", "-q", "origin", "other")
+        (self.server / "deploy" / ".env").write_text(f"HP_DOMAIN={DOMAIN}\n", encoding="utf-8")
+
+    def head(self) -> str:
+        return git(self.server, "rev-parse", "HEAD")
+
+    def docker_calls(self) -> str:
+        return self.calls.read_text(encoding="utf-8") if self.calls.exists() else ""
+
+    def button(self, request: str, **env: str) -> subprocess.CompletedProcess[str]:
+        """What the server runs when the button's key signs in asking request."""
+        return subprocess.run(["sh", str(self.server / "deploy" / "update-from-github.sh")], cwd=self.env["HOME"],
+                              env={**self.env, "SSH_ORIGINAL_COMMAND": request, **env}, capture_output=True, text=True)
+
+
+class UpdateToACommit(Server):
+    def test_the_button_updates_to_the_commit_ci_passed_not_beyond(self):
+        done = self.button(f"update {self.commits[2]}")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(self.head(), self.commits[2], "the version CI passed on, though main has moved on since")
+        self.assertIn("up -d --build", self.docker_calls())
+        self.assertIn("HyPlug 1.2.0 is running.", done.stdout)
+        self.assertIn("HyPlug is running at https://(your web address)", done.stdout)
+        self.assertNotIn(DOMAIN, done.stdout + done.stderr, "the run's output is public")
+
+    def test_a_commit_that_is_not_on_main_changes_nothing(self):
+        done = self.button(f"update {self.commits[4]}")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("is not a commit of main: nothing changed", done.stdout)
+        self.assertEqual(self.head(), self.commits[1])
+        self.assertEqual(self.docker_calls(), "", "nothing rebuilt")
+
+    def test_a_server_set_back_on_purpose_stays_where_it_is(self):
+        git(self.server, "checkout", "-q", "--detach", self.commits[1])
+        done = self.button(f"update {self.commits[3]}")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("The server is not on main", done.stdout)
+        self.assertEqual(self.head(), self.commits[1])
+        self.assertEqual(self.docker_calls(), "")
+
+    def test_a_failed_build_says_so_and_fails_the_run(self):
+        done = self.button(f"update {self.commits[3]}", DOCKER_FAILS="1")
+        self.assertEqual(done.returncode, 17, "the run fails with the update")
+        self.assertIn("build failed", done.stdout, "the reason shows in the run")
+        self.assertNotIn("is running", done.stdout)
+
+    def test_the_key_can_ask_for_nothing_else(self):
+        c = self.commits[3]
+        for request in ("", "bash", "ls /", f"update {c[:7]}", f"update {c.upper()}", f"update {c} && reboot", f"update {c}\nreboot",
+                        f"update {c};reboot", f"update  {c}", f"update {c[:39]}g", f"sh deploy/update-server.sh {c}"):
+            with self.subTest(request=request):
+                done = self.button(request)
+                self.assertEqual(done.returncode, 64, done.stdout + done.stderr)
+                self.assertIn("This key only updates HyPlug", done.stderr)
+        self.assertEqual(self.head(), self.commits[1])
+        self.assertEqual(self.docker_calls(), "")
+
+    def test_by_hand_without_a_commit_it_still_takes_the_newest_main(self):
+        done = subprocess.run(["sh", "deploy/update-server.sh"], cwd=self.server, env=self.env, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.head(), self.commits[3])
+        self.assertIn(f"HyPlug is running at https://{DOMAIN}", done.stdout, "by hand, the address is shown as before")
+
+
+class SetUpTheButtonsKey(Server):
+    def setup_key(self) -> subprocess.CompletedProcess[str]:
+        host_key = self.dir / "ssh_host_ed25519_key"
+        if not host_key.exists():
+            subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "root@srv", "-f", str(host_key)], check=True)
+        return subprocess.run(["sh", "deploy/github-update-setup.sh"], cwd=self.server, capture_output=True, text=True,
+                              env={**self.env, "SSH_HOST_KEY_FILE": f"{host_key}.pub"})
+
+    def test_lets_in_a_key_that_can_only_update_and_prints_what_github_needs(self):
+        ssh = Path(self.env["HOME"]) / ".ssh"
+        ssh.mkdir(mode=0o700)
+        (ssh / "authorized_keys").write_text("ssh-ed25519 AAAAC3NzaOwnersOwnKey owner@laptop\n", encoding="utf-8")
+        done = self.setup_key()
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+        lines = (ssh / "authorized_keys").read_text(encoding="utf-8").splitlines()
+        self.assertIn("ssh-ed25519 AAAAC3NzaOwnersOwnKey owner@laptop", lines, "the owner's own keys stay")
+        button = [line for line in lines if line.endswith(" hyplug-github-update")]
+        self.assertEqual(len(button), 1)
+        prefix = f'command="sh {self.server}/deploy/update-from-github.sh",restrict ssh-ed25519 '
+        self.assertTrue(button[0].startswith(prefix), button[0])
+        self.assertEqual(stat.S_IMODE((ssh / "authorized_keys").stat().st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE(ssh.stat().st_mode), 0o700)
+
+        out = done.stdout
+        for n, name in enumerate(("HYPLUG_SERVER\n", "HYPLUG_SERVER_KEY ", "HYPLUG_SERVER_HOST_KEY\n"), start=1):
+            self.assertIn(f"\n{n}. {name}", out, "each secret's name, then its value")
+        self.assertIn((self.dir / "ssh_host_ed25519_key.pub").read_text(encoding="utf-8").strip(), out)
+        end = "-----END OPENSSH PRIVATE KEY-----"
+        private = out[out.index("-----BEGIN OPENSSH PRIVATE KEY-----"):out.index(end) + len(end)]
+        key_file = self.dir / "printed"
+        key_file.write_text(private + "\n", encoding="utf-8")
+        key_file.chmod(0o600)
+        public = subprocess.run(["ssh-keygen", "-y", "-f", str(key_file)], check=True, capture_output=True, text=True).stdout.split()
+        self.assertEqual(public[:2], button[0].split()[2:4], "the key printed for GitHub is the one let in")
+        self.assertEqual(sorted(p.name for p in ssh.iterdir()), ["authorized_keys"], "the key itself is not kept on the server")
+
+    def test_running_it_again_replaces_the_key(self):
+        first = self.setup_key()
+        self.assertEqual(first.returncode, 0, first.stderr)
+        keys = Path(self.env["HOME"]) / ".ssh" / "authorized_keys"
+        before = keys.read_text(encoding="utf-8")
+        again = self.setup_key()
+        self.assertEqual(again.returncode, 0, again.stderr)
+        after = [line for line in keys.read_text(encoding="utf-8").splitlines() if line.endswith(" hyplug-github-update")]
+        self.assertEqual(len(after), 1, "one button key at a time")
+        self.assertNotIn(after[0], before, "the old one stops working")
+
+
+if __name__ == "__main__":
+    unittest.main()

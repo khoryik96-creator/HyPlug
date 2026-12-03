@@ -1,0 +1,49 @@
+name: Update the server
+
+# The button that updates HyPlug on your server: Actions > Update the server >
+# Run workflow (Branch: main). It never runs by itself. It sends the newest
+# main, only once CI has passed on it, signing in with a key that can do
+# nothing on the server but update HyPlug (deploy/update-from-github.sh).
+# Setting it up, once: docs/playbooks/deploy-to-a-server.md, "The Update
+# button on GitHub". A run that fails says why at the top of its page, and
+# GitHub emails whoever pressed the button.
+#
+# The repository is public: anyone can read a run's output, so nothing here
+# prints the server's address or key (GitHub secrets, hidden in the output),
+# and the server leaves its web address out of what it prints.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: update-server
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  update:
+    name: Update the server
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Only main goes to the server
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error title=Run it on main::Under Run workflow, choose Branch: main. Only main goes to the server; nothing was changed."
+          exit 1
+      - uses: actions/checkout@v4
+      - name: Has CI passed on this version?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/ci-passed.sh "$GITHUB_SHA"
+      - name: Update the server
+        env:
+          HYPLUG_SERVER: ${{ secrets.HYPLUG_SERVER }}
+          HYPLUG_SERVER_KEY: ${{ secrets.HYPLUG_SERVER_KEY }}
+          HYPLUG_SERVER_HOST_KEY: ${{ secrets.HYPLUG_SERVER_HOST_KEY }}
+          HYPLUG_SERVER_USER: ${{ vars.HYPLUG_SERVER_USER }}
+          HYPLUG_SERVER_PORT: ${{ vars.HYPLUG_SERVER_PORT }}
+        run: .github/scripts/update-server-over-ssh.sh "$GITHUB_SHA"

@@ -4,6 +4,12 @@
 # Your data is kept (the database, files and backups live in Docker volumes and
 # the backups folder). Settings come from deploy/.env (see
 # docs/playbooks/deploy-to-a-server.md).
+#
+# Given a commit (the Update the server button on GitHub sends the one CI
+# passed on), it goes to that version of main exactly, and only while the
+# server is on main: a server set back to an earlier version on purpose stays
+# there.
+#   sh deploy/update-server.sh <commit>
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -12,8 +18,23 @@ if [ ! -f deploy/.env ]; then
   exit 1
 fi
 
-echo "Getting the latest version..."
-git pull --ff-only
+target=${1:-}
+if [ -z "$target" ]; then
+  echo "Getting the latest version..."
+  git pull --ff-only
+else
+  if [ "$(git symbolic-ref --quiet --short HEAD || true)" != main ]; then
+    echo "The server is not on main (was it set back to an earlier version on purpose?): nothing changed. To update again, run on the server: git checkout main" >&2
+    exit 1
+  fi
+  echo "Getting version $target of main..."
+  git fetch --quiet origin main
+  if ! git merge-base --is-ancestor "$target" FETCH_HEAD 2>/dev/null; then
+    echo "$target is not a commit of main: nothing changed." >&2
+    exit 1
+  fi
+  git merge --ff-only "$target"
+fi
 
 echo "Building and restarting (a few minutes)..."
 docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build --remove-orphans
