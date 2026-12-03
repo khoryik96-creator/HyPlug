@@ -1,4 +1,4 @@
-// CVs imported from Outlook attachments, followed from the click to the
+// CVs imported from Outlook attachments (and from WhatsApp chats, 1.117.0), followed from the click to the
 // candidate: in progress (orange), done (green) or failed (red). What was
 // imported from which message is kept in this browser (the ids, the file's
 // name and the outcome, per person, the latest 100), so the message, the
@@ -145,12 +145,25 @@ export function emailSource(options: { key: string }[]): string {
 export async function importOutlookCv(client: QueryClient, { userId, messageId, attachmentId, fileName, source }: {
   userId: string; messageId: string; attachmentId: string; fileName: string; source: string;
 }): Promise<void> {
+  await importCvFile(client, { userId, messageId, attachmentId, fileName, source,
+    file: () => fetchFile(outlookAttachmentFilePath(messageId, attachmentId), "application/octet-stream") });
+}
+
+/**
+ * Imports a file as a candidate (an Outlook attachment, or a file from a
+ * WhatsApp chat the companion handed over: 1.117.0), kept with the others
+ * so the bell and the button show how it goes. messageId and attachmentId
+ * name where it came from. Returns the entry as it stands once sent.
+ */
+export async function importCvFile(client: QueryClient, { userId, messageId, attachmentId, fileName, source, file }: {
+  userId: string; messageId: string; attachmentId: string; fileName: string; source: string; file: () => Promise<Blob>;
+}): Promise<CvImportEntry> {
   const entry: CvImportEntry = { userId, messageId, attachmentId, fileName, status: "uploading", at: new Date().toISOString(), seen: false };
   save([...entries.filter((e) => !same(e, userId, messageId, attachmentId)), entry]);
   const token = getToken();
   sending.add(keyOf(entry));
   try {
-    const blob = await fetchFile(outlookAttachmentFilePath(messageId, attachmentId), "application/octet-stream");
+    const blob = await file();
     if (signInChangedSince(token)) throw new Error("Your sign-in changed. Open the message again to import this CV.");
     const imp = unwrap(await api.POST("/v1/cv-imports", { body: { source } }));
     const body = new FormData();
@@ -168,6 +181,12 @@ export async function importOutlookCv(client: QueryClient, { userId, messageId, 
   }
   void client.invalidateQueries({ queryKey: outlookCvImportsKey });
   void client.invalidateQueries({ queryKey: cvImportsKey });
+  return entries.find((e) => same(e, userId, messageId, attachmentId)) ?? entry;
+}
+
+/** Keeps what an import says now (its status, the candidate, why it failed) with the entry. */
+export function noteCvImport(e: CvImportEntry, item: Schemas["CvImportItem"]) {
+  update(e.userId, e.messageId, e.attachmentId, { status: item.status, candidateId: item.candidateId ?? undefined, error: item.error ?? undefined });
 }
 
 export const outlookCvImportsKey = ["outlook", "cv-imports"] as const;

@@ -83,11 +83,41 @@ const isAsk = (a: unknown): a is CompanionAsk =>
 
 /** Answers the companion's questions with answer's reply (null: none). Returns the way to stop answering. */
 export function answerCompanion(answer: (ask: CompanionAsk) => Promise<object | null>): () => void {
+  return answerAsks(isAsk, answer, () => null);
+}
+
+/**
+ * A file from a WhatsApp Web chat the recruiter clicked Import CV or Create
+ * job on (1.117.0): its name, type and bytes (base64), and the chat's name
+ * and number (when WhatsApp shows one). key names the message.
+ */
+export interface CompanionImportAsk {
+  step: "import";
+  what: "cv" | "job";
+  key: string;
+  file: { name: string; type: string; data: string };
+  chat: { name: string; number: string };
+}
+
+const isImportAsk = (a: unknown): a is CompanionImportAsk => {
+  const m = a as Partial<CompanionImportAsk> | null;
+  return typeof m === "object" && m !== null && m.step === "import" && (m.what === "cv" || m.what === "job")
+    && typeof m.key === "string" && typeof m.file?.name === "string" && typeof m.file.type === "string" && typeof m.file.data === "string"
+    && typeof m.chat?.name === "string" && typeof m.chat.number === "string";
+};
+
+/** Answers the companion's WhatsApp imports with answer's reply. Returns the way to stop answering. */
+export function answerCompanionImports(answer: (ask: CompanionImportAsk) => Promise<object>): () => void {
+  return answerAsks(isImportAsk, answer, (e) => ({ error: e instanceof Error ? e.message : "HyPlug could not take the file." }));
+}
+
+/** Answers asks that accepts takes; a failure is answered with failed's reply. */
+function answerAsks<A>(accepts: (a: unknown) => a is A, answer: (ask: A) => Promise<object | null>, failed: (e: unknown) => object | null): () => void {
   const listen = (e: MessageEvent) => {
     const m = fromCompanion(e);
-    if (m?.type !== "ask" || typeof m.id !== "string" || !isAsk(m.ask)) return;
+    if (m?.type !== "ask" || typeof m.id !== "string" || !accepts(m.ask)) return;
     const id = m.id;
-    void answer(m.ask).catch(() => null).then((reply) => {
+    void answer(m.ask).catch(failed).then((reply) => {
       window.postMessage({ source: APP, type: "answer", id, answer: reply }, window.location.origin);
     });
   };
