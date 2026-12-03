@@ -76,7 +76,7 @@ lists up to five companies it shows, each with its own LinkedIn page
 else (a school, a showcase page, a person) are left out.
 In the import box, a pasted profile link becomes LinkedIn's own PDF of the
 profile (from 1.8.0): the companion opens the profile in a background tab,
-opens its **More** menu and clicks **Save to PDF** once (`pdf.js`), then takes
+opens its **More** menu and clicks **Save to PDF** once (`pdf.js`; from 1.10.3, as Kano does it: More found by its label alone and inside web components, a post's menu never taken, each of the profile's More buttons tried in turn, pressed with the pointer's press and release; once clicked, LinkedIn's download is taken whatever its address says, still checked to be a PDF, and a failure says what LinkedIn did), then takes
 the PDF LinkedIn hands the browser (`profilepdf.js`): the download is stopped
 and taken off the Downloads list, and the file fetched with the recruiter's
 LinkedIn sign-in, only from `www.linkedin.com` or `*.licdn.com` (or a

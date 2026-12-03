@@ -34,27 +34,70 @@
   }
 
   const label = el => compact(el.getAttribute('aria-label') || '') || text(el);
-  const clickable = '[role="menuitem"], [role="button"], button, a';
+  const clickable = '[role="menuitem"], [role="button"], button, a, [componentkey], [aria-haspopup], [tabindex]';
+
+  // LinkedIn's newer pages (1.10.3, after Kano's LinkedIn reader) draw some of
+  // the profile inside web components: the search goes into their open shadow
+  // roots too, as a plain querySelectorAll does not.
+  function deepAll(selector, root = document) {
+    const out = [];
+    const walk = node => {
+      out.push(...node.querySelectorAll(selector));
+      for (const el of node.querySelectorAll('*')) if (el.shadowRoot) walk(el.shadowRoot);
+    };
+    walk(root);
+    return out;
+  }
+
+  // A click as a person makes one: LinkedIn's newer menus answer the pointer's
+  // press and release, not only a bare click event.
+  function press(el) {
+    const at = {bubbles: true, cancelable: true, composed: true, view: window, button: 0};
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) {
+      const Kind = type.startsWith('pointer') && typeof PointerEvent === 'function' ? PointerEvent : MouseEvent;
+      el.dispatchEvent(new Kind(type, {...at, pointerType: 'mouse', isPrimary: true}));
+    }
+    el.click();
+  }
+
+  // Never the site's own bar, a post's menu, or the "people also viewed" rail: they say More too.
+  const elsewhere = el => !!el.closest('nav, [role="banner"], [role="navigation"], .global-nav, aside, .scaffold-layout__aside, .feed-shared-update-v2, .update-components-actor, [data-urn*="activity"]');
+  const isMore = el => visible(el) && !elsewhere(el)
+    && (/^(?:more|more actions)$/i.test(label(el)) || /overflow|more[_-]?actions/i.test(String(el.getAttribute('componentkey') || '')));
+  const isPdfItem = el => visible(el) && /^save to pdf$/i.test(label(el));
+  // The More buttons tried on this profile (pdf.js stays loaded in its tab between steps).
+  const tried = new Set();
+  let openedAt = 0;
 
   /**
    * One step towards the PDF: {clicked} once "Save to PDF" was clicked;
-   * {loading} while the profile or its More menu is still opening (the menu
-   * is opened here, once); {blocked} at a sign-in or check page; {failed}
-   * on another profile. name: the profile's name, as shown.
+   * {loading} while the profile or its More menu is still opening (each of
+   * the profile's More buttons is opened in turn, top-most first, until one
+   * shows Save to PDF); {blocked} at a sign-in or check page; {failed} on
+   * another profile. name: the profile's name, as shown.
    */
   function saveToPdf(expectedURL) {
     const problem = issue();
     if (problem) return {blocked: problem};
     if (profileURL(location.href).toLowerCase() !== String(expectedURL).toLowerCase()) return {failed: true};
-    const main = document.querySelector('main');
+    const main = document.querySelector('main') || document.body;
     if (!main || text(main).length < 30) return {loading: true, step: 'profile'};
-    const name = text(main.querySelector('h1')).slice(0, 150);
-    const item = [...document.querySelectorAll(clickable)].find(el => visible(el) && /^save to pdf$/i.test(label(el)));
-    if (item) { item.click(); return {clicked: true, name}; }
-    // The profile's own More menu (the sticky header repeats it, hidden).
-    const more = [...main.querySelectorAll('button')].find(el => visible(el) && /^more(?: actions)?$/i.test(label(el)));
-    if (!more) return {loading: true, step: 'more', name};
-    if (more.getAttribute('aria-expanded') !== 'true') more.click();
+    const name = text(main.querySelector('h1') || document.querySelector('h1')).slice(0, 150);
+    const item = deepAll(clickable).filter(isPdfItem).pop(); // the menu's own (innermost) one
+    if (item) { press(item.closest('[role="menuitem"], [role="button"], button, a') || item); return {clicked: true, name}; }
+    // A More opened a moment ago: its menu is given time to draw before the next is tried.
+    if (openedAt && Date.now() - openedAt < 2500) return {loading: true, step: 'menu', name};
+    const mores = deepAll(clickable).filter(isMore);
+    const outer = mores.filter(el => !mores.some(o => o !== el && o.contains(el)));
+    // One already open (opening by itself, or by the recruiter): its menu is still drawing, never clicked shut.
+    const open = outer.find(el => el.getAttribute('aria-expanded') === 'true' && !tried.has(el));
+    if (open) { tried.add(open); openedAt = Date.now(); return {loading: true, step: 'menu', name}; }
+    const next = outer.sort((x, y) => x.getBoundingClientRect().top - y.getBoundingClientRect().top).find(el => !tried.has(el));
+    if (!next) return {loading: true, step: tried.size ? 'menu' : 'more', name};
+    if (tried.size) document.body.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); // the last menu closed
+    tried.add(next);
+    openedAt = Date.now();
+    press(next);
     return {loading: true, step: 'menu', name};
   }
 

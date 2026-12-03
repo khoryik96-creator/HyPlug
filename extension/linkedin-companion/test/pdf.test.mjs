@@ -69,3 +69,43 @@ test('the same profile whatever the case of its address', () => {
   const w = page(`<main><h1>Ana Lim</h1>${about}</main>`, 'https://www.linkedin.com/in/Ana-Lim-Example/');
   assert.equal(w.HiringplugPdf.saveToPdf(url).failed, undefined);
 });
+
+// LinkedIn's newer profile (after Kano's reader): More is a [role=button] labelled just "More", a post
+// above it in the page says More too, and the menu is drawn inside a web component's shadow root.
+function newerProfile(log, firstMenuEmpty = false) {
+  const w = page(`<div class="feed-shared-update-v2"><div role="button" aria-label="More">More</div></div>
+    <section><h1>Ana Lim</h1>${about}<div role="button" componentkey="a1b2" aria-label="More">More</div>
+    <div role="button" componentkey="c3d4" aria-label="More">More</div><div class="host"></div></section>`);
+  const [post, first, second] = w.document.querySelectorAll('[aria-label="More"]');
+  post.addEventListener('click', () => { log.push('post'); });
+  const host = w.document.querySelector('.host').attachShadow({mode: 'open'});
+  const menu = () => {
+    host.innerHTML = '<div role="menuitem"><span aria-label="Save to PDF">Save to PDF</span></div>';
+    host.querySelector('[role="menuitem"]').addEventListener('click', () => { log.push('pdf'); });
+  };
+  first.addEventListener('pointerdown', () => { log.push('pointer'); });
+  first.addEventListener('click', () => { log.push('first'); if (!firstMenuEmpty) menu(); });
+  second.addEventListener('click', () => { log.push('second'); menu(); });
+  return w;
+}
+
+test("LinkedIn's newer profile: More found by its label alone, pressed as a person would, Save to PDF found in a web component", () => {
+  const log = [];
+  const w = newerProfile(log);
+  assert.equal(w.HiringplugPdf.saveToPdf(url).step, 'menu');
+  assert.deepEqual({...w.HiringplugPdf.saveToPdf(url)}, {clicked: true, name: 'Ana Lim'});
+  assert.deepEqual(log, ['pointer', 'first', 'pdf'], "the profile's More (never the post's), with the pointer's press, then Save to PDF");
+});
+
+test("a More whose menu has no Save to PDF: the profile's next More is tried after a moment", () => {
+  const log = [];
+  const w = newerProfile(log, true);
+  let now = 1_000_000;
+  w.Date.now = () => now;
+  w.HiringplugPdf.saveToPdf(url);
+  assert.equal(w.HiringplugPdf.saveToPdf(url).step, 'menu', 'its menu given time to draw');
+  now += 3000;
+  w.HiringplugPdf.saveToPdf(url);
+  assert.equal(w.HiringplugPdf.saveToPdf(url).clicked, true);
+  assert.deepEqual(log.filter((l) => l !== 'pointer'), ['first', 'second', 'pdf']);
+});

@@ -141,3 +141,24 @@ test("LinkedIn's file server, given only LinkedIn's address as referrer, still h
   assert.ok((await b.send(ask())).result.pdf);
   assert.deepEqual(b.done.cancelled, [14]);
 });
+
+test("LinkedIn's newer PDF address (no .pdf, no ambry, no type yet) is taken once Save to PDF was clicked", async () => {
+  const newer = 'https://www.linkedin.com/voyager/api/download/abc123';
+  const b = browser({fast: true, fetch: served(), page: linkedin(() => {
+    b.download({id: 12, url: newer, finalUrl: newer, mime: '', filename: ''});
+  })});
+  const {result} = await b.send(ask());
+  assert.deepEqual(bytesOf(result.pdf), pdf);
+  assert.deepEqual(b.done.cancelled, [12], 'not saved in Downloads');
+});
+
+test('says what LinkedIn did when no PDF came: no download at all, or a download of another kind', async () => {
+  const none = browser({fast: true, fetch: served(), page: linkedin(() => {})});
+  assert.match((await none.send(ask())).error, /started no download after Save to PDF/);
+  const other = browser({fast: true, fetch: served(), page: linkedin(() => {
+    other.download({id: 13, url: 'https://media.licdn.com/x/photo', mime: 'image/jpeg'});
+  })});
+  const said = (await other.send(ask())).error;
+  assert.match(said, /started a download from media\.licdn\.com \(image\/jpeg\)/);
+  assert.doesNotMatch(said, /x\/photo/, 'its site and type, never its address');
+});

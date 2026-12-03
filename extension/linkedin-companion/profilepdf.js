@@ -45,11 +45,23 @@ function profileOf(url) {
 // keeps it, not the Downloads folder), or a tab LinkedIn opens with it. A
 // download from a page about someone else (another LinkedIn tab saving its
 // own PDF meanwhile) is left alone.
+//
+// Once Save to PDF was clicked (armed: 1.10.3), any download from LinkedIn is
+// taken whatever its address or type says (LinkedIn changes them; its bytes
+// must still be a PDF), and every download seen is noted (its site and type,
+// never its address) to say what LinkedIn did if no PDF came.
 function catchPdf(profileUrl) {
-  const caught = {url: '', tabId: null};
+  const caught = {url: '', tabId: null, armed: false, seen: []};
   const onDownload = item => {
     const url = item?.finalUrl || item?.url;
-    if (caught.url || !linkedinPdf(url, item.mime, item.filename)) return;
+    if (caught.armed && caught.seen.length < 5) {
+      let site = 'an unknown site';
+      try { site = new URL(String(url).replace(/^blob:/, '')).hostname; } catch { /* kept as unknown */ }
+      caught.seen.push(`${site} (${item?.mime || 'no type'})`);
+    }
+    // Armed, LinkedIn's download is taken unless its type says it is something else (a page, a picture).
+    const fromLinkedIn = typeof url === 'string' && (pdfHost.test(url) || pdfBlob.test(url)) && !/^(?:text|image|video|audio)\//i.test(item?.mime || '');
+    if (caught.url || !(linkedinPdf(url, item.mime, item.filename) || (caught.armed && fromLinkedIn))) return;
     // A referrer naming someone else is another tab's PDF; one naming no one (LinkedIn's file server
     // is given only https://www.linkedin.com/) may be this one.
     const about = profileOf(item.referrer || '');
@@ -71,7 +83,7 @@ function catchPdf(profileUrl) {
   };
   chrome.downloads.onCreated.addListener(onDownload);
   chrome.tabs.onUpdated.addListener(onUpdated);
-  return {caught, stop() { chrome.downloads.onCreated.removeListener(onDownload); chrome.tabs.onUpdated.removeListener(onUpdated); }};
+  return {caught, arm() { caught.armed = true; }, stop() { chrome.downloads.onCreated.removeListener(onDownload); chrome.tabs.onUpdated.removeListener(onUpdated); }};
 }
 
 const base64 = bytes => {
@@ -135,12 +147,13 @@ async function profilePdf(op, args) {
         if (typeof step?.name === 'string' && step.name) name = step.name;
         if (!step?.clicked) return step;
         clicked = true;
+        watch.arm();
       }
       if (!watch.caught.url) return {loading: true};
       pdf = await pdfBytes(watch.caught.url, tabId);
       return {done: true};
     }, undefined, () => (clicked
-      ? 'LinkedIn did not hand over the PDF. Try again, or save it yourself (More › Save to PDF) and drop it here.'
+      ? `LinkedIn did not hand over the PDF (${watch.caught.seen.length ? `it started a download from ${watch.caught.seen.join(', ')}` : 'it started no download after Save to PDF'}). Try again, or save it yourself (More › Save to PDF) and drop it here.`
       : 'LinkedIn showed no Save to PDF on this profile. Save it yourself (More › Save to PDF) and drop it here.'));
   } catch (e) {
     // LinkedIn may show the PDF in the profile's own tab: the tab "changed", to the PDF.
