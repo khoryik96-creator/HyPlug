@@ -1374,7 +1374,18 @@ running.
   and they join the job's pipeline at "applied", all in one transaction. The
   answer is the same whether the email was known, so the form reveals nothing.
   Robots are kept out by a hidden field people never fill in and a limit per
-  connection (5 applications in 10 minutes, 20 a day).
+  connection (5 applications in 10 minutes, 20 a day). Since 1.110.0 the jobs
+  are cards: the title ("New" in its first week), the place, type, way of
+  working and pay as chips, the ad's first lines and when it was posted, with a
+  search (words in the title, place, type or text) and Place and Type filters
+  once there are several jobs. An ad opens with a coloured header holding its
+  facts (where, type, work, pay, posted, apply by), then a box per section of
+  the ad, every one open: the ad's own headings ("What you will do", "## X",
+  "**X**", a short "X:" line before points) start a box, text before any
+  heading is "About this job", points get ticks and a count, and a "Tech
+  stack:" line or a skills list of short items becomes "Skills and tools"
+  chips. The apply form comes last, and an "Apply now" button stays at hand
+  until it is on screen.
 - **Job boards** ✅ (without partner accounts): each published ad has a link
   per board (JobStreet, LinkedIn, Indeed, Facebook; "Links for job boards" on
   the ad). Post the ad on the board with its link; applicants who come
@@ -3029,7 +3040,16 @@ as **Refresh** does (1.70.1): only when sync is on (the icon never turns it
 on). New mail reaches HyPlug within about 20 to 30 seconds (1.102.2): the
 server checks the **Inbox** at every run of the sync, about every 20 seconds
 and ahead of every other folder (the others every two minutes), and the mail
-on screen asks for what is new every 10 seconds. **Refresh** (and the Outlook
+on screen asks for what is new every 10 seconds. Mail an Outlook rule moves
+out of the Inbox as it arrives (JobStreet's emails into a folder of one's own
+under the Inbox) is as quick (1.110.1): each run also asks Outlook, in one
+request, for the mail of the last ten minutes in every folder, and a folder
+holding mail HyPlug does not have yet is checked in that same run, right after
+the Inbox (before, such a folder waited its turn: two minutes at best, a few
+folders a run, so 3 to 5 minutes behind Outlook). A run checks six folders at
+most, so it stays well inside its time even when new mail is in many folders
+at once; when Outlook asks HyPlug to slow down, the run stops there and waits
+as asked. **Refresh** (and the Outlook
 icon, and opening the dock) always asks Outlook now, even while a folder is
 still loading; its icon spins, named *Checking for new mail…*, and the mail
 says *Checking Outlook for new mail…* until that check is done, the new mail

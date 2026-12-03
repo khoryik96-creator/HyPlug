@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
@@ -6,26 +6,117 @@ import { ok, renderWithClient } from "../test-utils";
 import { careersRoute, careersUrl } from "../careersRoute";
 import { Careers } from "./Careers";
 
+// jsdom has no scrollIntoView; a test that adds one takes it away again.
+const scrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
+  if (scrollIntoView) Object.defineProperty(Element.prototype, "scrollIntoView", scrollIntoView);
+  else Reflect.deleteProperty(Element.prototype, "scrollIntoView");
 });
 
 const ad = {
   id: "ad_01jbz6w0m0k8q9x2r3s4t5v6w7", title: "Senior Accountant", location: "Kuala Lumpur", workType: "full_time" as const,
-  workArrangement: null, salaryText: "RM 8,000", description: "Join us.\n- Month-end close", closesOn: null,
+  country: null, workArrangement: null, salaryText: "RM 8,000", description: "Join us.\n- Month-end close", closesOn: null,
   publishedAt: "2026-11-01T00:00:00Z",
 };
 const page = () => vi.spyOn(api, "GET").mockResolvedValue(ok({ companyName: "Contoh Berhad", ads: [ad] }));
 
 describe("careers page", () => {
-  it("lists open jobs with links to each", async () => {
+  it("lists open jobs as cards: the place, type and pay as chips, a preview and when it was posted", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-04T09:00:00Z"));
     page();
     renderWithClient(<Careers route={{ slug: "contoh-berhad", adId: undefined, via: undefined }} pathStyle={false} />);
     const link = await screen.findByRole("link", { name: "Senior Accountant" });
     expect(link.getAttribute("href")).toBe(`#/careers/contoh-berhad/${ad.id}`);
-    expect(screen.getByText("Kuala Lumpur · Full time · RM 8,000")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "1 open job" })).toBeTruthy();
+    const card = link.closest("li");
+    if (!card) throw new Error("no card");
+    expect(within(card).getAllByRole("listitem").map((c) => c.textContent)).toEqual(["Kuala Lumpur", "Full time", "RM 8,000"]);
+    expect(within(card).getByText("Join us.")).toBeTruthy();
+    expect(within(card).getByText("Posted 3 days ago")).toBeTruthy();
+    expect(within(card).getByText("New")).toBeTruthy(); // posted this week
+  });
+
+  it("finds jobs by words, place and type", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ companyName: "Contoh Berhad", ads: [
+      ad,
+      { ...ad, id: "ad_01jbz6w0m0k8q9x2r3s4t5v6w8", title: "Database Administrator", location: "Cyberjaya", country: "MY", workArrangement: "remote" as const, description: "Tech stack: Sybase ASE, T-SQL" },
+      { ...ad, id: "ad_01jbz6w0m0k8q9x2r3s4t5v6w9", title: "SAP FICO Consultant", workType: "contract" as const, description: "An S/4HANA rollout." },
+    ] }));
+    renderWithClient(<Careers route={{ slug: "contoh-berhad", adId: undefined, via: undefined }} pathStyle={false} />);
+    await screen.findByRole("heading", { name: "3 open jobs" });
+    const titles = () => screen.queryAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+    fireEvent.change(screen.getByLabelText("Search jobs"), { target: { value: "sybase" } }); // a skill in the ad's text
+    expect(titles()).toEqual(["Database Administrator"]);
+    fireEvent.change(screen.getByLabelText("Search jobs"), { target: { value: "remote" } }); // the way of working on its chip
+    expect(titles()).toEqual(["Database Administrator"]);
+    fireEvent.change(screen.getByLabelText("Search jobs"), { target: { value: "malaysia" } }); // the country of a job that names its town
+    expect(titles()).toEqual(["Database Administrator"]);
+    fireEvent.change(screen.getByLabelText("Search jobs"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Place"), { target: { value: "Kuala Lumpur" } });
+    expect(titles()).toEqual(["Senior Accountant", "SAP FICO Consultant"]);
+    fireEvent.change(screen.getByLabelText("Type"), { target: { value: "contract" } });
+    expect(titles()).toEqual(["SAP FICO Consultant"]);
+    fireEvent.change(screen.getByLabelText("Search jobs"), { target: { value: "nurse" } });
+    expect(screen.getByText(/No job matches/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show all jobs" }));
+    expect(titles()).toHaveLength(3);
+  });
+
+  it("drops a filter whose choice leaves the list, so no hidden filter hides jobs", async () => {
+    const cyberjaya = { ...ad, id: "ad_01jbz6w0m0k8q9x2r3s4t5v6w8", title: "Database Administrator", location: "Cyberjaya" };
+    const get = vi.spyOn(api, "GET").mockResolvedValue(ok({ companyName: "Contoh Berhad", ads: [ad, cyberjaya] }));
+    const { client } = renderWithClient(<Careers route={{ slug: "contoh-berhad", adId: undefined, via: undefined }} pathStyle={false} />);
+    await screen.findByRole("heading", { name: "2 open jobs" });
+    fireEvent.change(screen.getByLabelText("Place"), { target: { value: "Cyberjaya" } });
+    expect(screen.queryAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Database Administrator"]);
+    // The Cyberjaya job closes and another opens in Kuala Lumpur: one place left, so no Place filter.
+    get.mockResolvedValue(ok({ companyName: "Contoh Berhad", ads: [ad, { ...ad, id: "ad_01jbz6w0m0k8q9x2r3s4t5v6w9", title: "SAP FICO Consultant" }] }));
+    await client.refetchQueries({ queryKey: ["careers", "contoh-berhad"] });
+    await screen.findByRole("link", { name: "SAP FICO Consultant" });
+    expect(screen.queryByLabelText("Place")).toBeNull();
+    expect(screen.queryAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Senior Accountant", "SAP FICO Consultant"]);
+  });
+
+  it("shows an ad as boxes, every one open: the facts on top, the skills, then a box per heading", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ companyName: "Contoh Berhad", ads: [{
+      ...ad, country: "MY", workArrangement: "hybrid" as const, closesOn: "2026-12-31",
+      description: "About our client\nA regional bank.\n\nTech stack: SAP FI, SAP CO\n\nWhat you will do\n• Run month-end close\n• Lead audits\n• Coach two juniors",
+    }] }));
+    renderWithClient(<Careers route={{ slug: "contoh-berhad", adId: ad.id, via: undefined }} pathStyle={false} />);
+    await screen.findByRole("heading", { name: "Senior Accountant" });
+    const facts = [...document.querySelectorAll(".careers-facts div")].map((d) => `${d.querySelector("dt")?.textContent ?? ""}: ${d.querySelector("dd")?.textContent ?? ""}`);
+    expect(facts.slice(0, 4)).toEqual(["Where: Kuala Lumpur, Malaysia", "Type: Full time", "Work: Hybrid", "Pay: RM 8,000"]);
+    expect(facts.at(-1)).toBe("Apply by: 31 Dec 2026");
+    expect(within(screen.getByRole("region", { name: "Skills and tools" })).getAllByRole("listitem").map((l) => l.textContent)).toEqual(["SAP FI", "SAP CO"]);
+    expect(within(screen.getByRole("region", { name: "About our client" })).getByText("A regional bank.")).toBeTruthy();
+    const work = screen.getByRole("region", { name: "What you will do" });
+    expect(within(work).getByRole("heading").textContent).toBe("What you will do 3 points");
+    expect(within(work).getAllByRole("listitem")).toHaveLength(3);
+    expect(document.querySelector("details")).toBeNull(); // nothing folds away
+  });
+
+  it("takes the visitor to the form with Apply now, and puts the button away once they have applied", async () => {
+    page();
+    const scrolled = vi.fn();
+    Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, writable: true, value: scrolled });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ received: true }), { status: 202 })));
+    renderWithClient(<Careers route={{ slug: "contoh-berhad", adId: ad.id, via: undefined }} pathStyle={false} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Apply now" }));
+    expect(scrolled).toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByLabelText("First name"));
+    fireEvent.change(screen.getByLabelText("First name"), { target: { value: "Nur" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "nur@example.com" } });
+    fireEvent.change(screen.getByLabelText("CV (PDF, Word, text or a photo)"), { target: { files: [new File(["%PDF"], "cv.pdf")] } });
+    fireEvent.click(screen.getByLabelText(/I agree/));
+    fireEvent.click(screen.getByRole("button", { name: "Send application" }));
+    await screen.findByRole("status");
+    expect(screen.queryByRole("button", { name: "Apply now" })).toBeNull();
   });
 
   it("sends the application with the CV, consent and the empty robot trap, then thanks", async () => {

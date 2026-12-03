@@ -11,7 +11,7 @@ export function Inline({ text }: { text: string }): ReactNode {
 }
 
 /** A line that is a heading: "## Pay" or "**Pay**" on its own. */
-function headingOf(line: string): string | null {
+export function headingOf(line: string): string | null {
   const hash = /^#{1,6}\s+(.+)$/.exec(line);
   if (hash?.[1]) return hash[1].replace(/^\*\*(.+)\*\*$/, "$1");
   const bold = /^\*\*([^*]+)\*\*:?$/.exec(line);

@@ -44,6 +44,21 @@ SELECT * FROM email_outlook_folder WHERE mailbox_id= @mailbox_id
 -- Then unchecked folders first; among them Outlook's own.
 ORDER BY kind = 'inbox' DESC,checked_at NULLS FIRST,CASE kind WHEN 'drafts' THEN 1 WHEN 'sentitems' THEN 2 WHEN 'archive' THEN 3 WHEN 'deleteditems' THEN 4 WHEN 'junkemail' THEN 5 ELSE 6 END,id LIMIT 4;
 
+-- Of the mail Outlook lists across the mailbox (its recent mail, in any
+-- folder), what HyPlug has, and in which folder.
+-- name: KnownOutlookMessages :many
+SELECT m.remote_id, f.remote_id AS folder_remote_id FROM email_outlook_message m
+JOIN email_outlook_folder f ON f.id = m.folder_id
+WHERE m.mailbox_id = @mailbox_id AND m.remote_id = ANY(@remote_ids::text[]);
+
+-- Folders holding mail HyPlug does not have yet (one an Outlook rule moves new
+-- mail into): checked in this run, whatever their turn. A folder Outlook would
+-- not hand over still waits.
+-- name: OutlookFoldersWithNews :many
+SELECT * FROM email_outlook_folder WHERE mailbox_id = @mailbox_id AND remote_id = ANY(@remote_ids::text[])
+  AND (checked_at IS NULL OR checked_at <= now())
+ORDER BY kind = 'inbox' DESC, id LIMIT 8;
+
 -- name: OutlookFolder :one
 SELECT * FROM email_outlook_folder WHERE id= @id AND mailbox_id= @mailbox_id;
 

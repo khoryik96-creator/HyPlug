@@ -398,6 +398,44 @@ func (q *Queries) ForgetStaleOutlookPreview(ctx context.Context, arg ForgetStale
 	return i, err
 }
 
+const knownOutlookMessages = `-- name: KnownOutlookMessages :many
+SELECT m.remote_id, f.remote_id AS folder_remote_id FROM email_outlook_message m
+JOIN email_outlook_folder f ON f.id = m.folder_id
+WHERE m.mailbox_id = $1 AND m.remote_id = ANY($2::text[])
+`
+
+type KnownOutlookMessagesParams struct {
+	MailboxID string
+	RemoteIds []string
+}
+
+type KnownOutlookMessagesRow struct {
+	RemoteID       string
+	FolderRemoteID string
+}
+
+// Of the mail Outlook lists across the mailbox (its recent mail, in any
+// folder), what HyPlug has, and in which folder.
+func (q *Queries) KnownOutlookMessages(ctx context.Context, arg KnownOutlookMessagesParams) ([]KnownOutlookMessagesRow, error) {
+	rows, err := q.db.Query(ctx, knownOutlookMessages, arg.MailboxID, arg.RemoteIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []KnownOutlookMessagesRow
+	for rows.Next() {
+		var i KnownOutlookMessagesRow
+		if err := rows.Scan(&i.RemoteID, &i.FolderRemoteID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOutlookMessages = `-- name: ListOutlookMessages :many
 SELECT m.id, m.mailbox_id, m.tenant_id, m.user_id, m.folder_id, m.remote_id, m.conversation, m.subject, m.sender, m.participants, m.received_at, m.changed_at, m.is_read, m.is_draft, m.has_attachments, m.web_url, m.sender_name, m.flagged FROM email_outlook_message m
 LEFT JOIN email_outlook_link l ON l.mailbox_id=m.mailbox_id AND l.conversation=m.conversation
@@ -702,6 +740,52 @@ ORDER BY CASE kind WHEN 'inbox' THEN 0 WHEN 'drafts' THEN 1 WHEN 'sentitems' THE
 
 func (q *Queries) OutlookFolders(ctx context.Context, mailboxID string) ([]EmailOutlookFolder, error) {
 	rows, err := q.db.Query(ctx, outlookFolders, mailboxID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EmailOutlookFolder
+	for rows.Next() {
+		var i EmailOutlookFolder
+		if err := rows.Scan(
+			&i.ID,
+			&i.MailboxID,
+			&i.TenantID,
+			&i.UserID,
+			&i.RemoteID,
+			&i.Name,
+			&i.Kind,
+			&i.ParentID,
+			&i.CursorUrl,
+			&i.Complete,
+			&i.CheckedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const outlookFoldersWithNews = `-- name: OutlookFoldersWithNews :many
+SELECT id, mailbox_id, tenant_id, user_id, remote_id, name, kind, parent_id, cursor_url, complete, checked_at FROM email_outlook_folder WHERE mailbox_id = $1 AND remote_id = ANY($2::text[])
+  AND (checked_at IS NULL OR checked_at <= now())
+ORDER BY kind = 'inbox' DESC, id LIMIT 8
+`
+
+type OutlookFoldersWithNewsParams struct {
+	MailboxID string
+	RemoteIds []string
+}
+
+// Folders holding mail HyPlug does not have yet (one an Outlook rule moves new
+// mail into): checked in this run, whatever their turn. A folder Outlook would
+// not hand over still waits.
+func (q *Queries) OutlookFoldersWithNews(ctx context.Context, arg OutlookFoldersWithNewsParams) ([]EmailOutlookFolder, error) {
+	rows, err := q.db.Query(ctx, outlookFoldersWithNews, arg.MailboxID, arg.RemoteIds)
 	if err != nil {
 		return nil, err
 	}
