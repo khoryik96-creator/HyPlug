@@ -14043,7 +14043,7 @@ export interface components {
             confirmRenames?: boolean;
         };
         /** @enum {string} */
-        FieldForm: "candidate" | "job";
+        FieldForm: "candidate" | "job" | "contact" | "company";
         MandatoryField: {
             form: components["schemas"]["FieldForm"];
             /** @description The field's name in the API, e.g. noticePeriod. */

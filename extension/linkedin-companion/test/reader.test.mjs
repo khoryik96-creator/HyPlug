@@ -144,3 +144,33 @@ test('a page of results for another spelling, or saying it found none, is no com
   const says = companyCard('https://www.linkedin.com/company/contoh-logistik/', 'Contoh Logistik Sdn Bhd', 'Never no results for your freight');
   assert.equal(companies([says]).readSearch('Contoh Logistik').companies.length, 1, "a card's own words are not LinkedIn's notice");
 });
+
+// A profile page as LinkedIn's newer layout draws it: the name as plain text in
+// the top card, not a heading; the page's title names the person.
+function profilePage(title, top = '<p>Ana Lim</p><p>HR Manager at Maju Logistik</p>') {
+  const url = 'https://www.linkedin.com/in/ana-lim-example';
+  const dom = new JSDOM(`<title>${title}</title><main><section componentkey="com.linkedin.ProfileTopCard">${top}
+    <p>Kuala Lumpur, Malaysia · Contact info</p></section><section><h2>About</h2><p>Hiring for logistics and supply chain roles.</p></section></main>`,
+  {url: url + '/', runScripts: 'outside-only'});
+  const {window} = dom;
+  window.Element.prototype.getClientRects = function () { return [{}]; };
+  Object.defineProperty(window.HTMLElement.prototype, 'innerText', {get() { return this.textContent; }});
+  window.eval(source);
+  return {reader: window.SourcerReader, url};
+}
+
+test("a profile whose name is no heading is named by the page's title", () => {
+  for (const title of ['Ana Lim | LinkedIn', '(3) Ana Lim | LinkedIn', '(99+) Ana Lim | LinkedIn', 'Ana Lim - HR Manager - Maju Logistik | LinkedIn']) {
+    const {reader, url} = profilePage(title);
+    assert.equal(reader.readProfile(url).name, 'Ana Lim', title);
+  }
+  const {reader, url} = profilePage('Ana Lim | LinkedIn', '<h1>Ana Binti Lim</h1><p>HR Manager</p>');
+  assert.equal(reader.readProfile(url).name, 'Ana Binti Lim', 'its heading first, when it has one');
+});
+
+test('a profile with no name yet is waited for, never read as nameless', () => {
+  for (const title of ['LinkedIn', '(2) LinkedIn', 'Feed | LinkedIn', '']) {
+    const {reader, url} = profilePage(title);
+    assert.deepEqual({...reader.readProfile(url)}, {loading: true, wait_reason: 'name'}, title);
+  }
+});

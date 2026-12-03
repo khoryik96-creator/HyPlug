@@ -126,7 +126,7 @@ export function LeadCompanyChoice({ lead, permissions, onLinked, onSaved }: {
               {linkError("page")}
             </div>
           )}
-          <ErrorMessage error={add.error} />
+          <ErrorMessage error={add.error} fields />
           {existing !== undefined && (
             <>
               <button type="button" className="doc-btn" disabled={busy} onClick={() => { add.reset(); link.mutate({ companyId: existing, from: "existing" }); }}>Link the lead to that one</button>

@@ -266,3 +266,10 @@ test('an action the companion does not know is refused', async () => {
   assert.match((await b.send({action: 'companyWipe', args: {operation_id: op, name: 'Contoh Logistik'}})).error, /does not know this action/);
   assert.equal(b.tabs.size, 1);
 });
+
+test('a profile that never shows a name says so, after waiting for it', async () => {
+  const b = browser({page: () => ({loading: true, wait_reason: 'name'}), fast: true});
+  const reply = await b.send({action: 'profile', args: {operation_id: op, url: profile}});
+  assert.match(reply.error, /LinkedIn showed no name on this profile/);
+  assert.equal(b.tabs.size, 1, 'its tab is closed');
+});

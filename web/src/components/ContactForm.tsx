@@ -11,7 +11,7 @@ import { afterContactAdded } from "./contactLinkedin";
 import { useCan } from "./useCan";
 import { CONTACT_PATHS, contactFields, type ContactFormState, contactProblems, formFromContact } from "./contactFormState";
 import { Field } from "./Field";
-import { useFieldSettings } from "./useFieldSettings";
+import { labelFor, useFieldSettings } from "./useFieldSettings";
 import { fieldErrors, FormInvalid, sameBody } from "./forms";
 import { SaveError } from "./SaveError";
 
@@ -66,8 +66,10 @@ export function ContactForm({ contact, company = null, onDone, onSaved }: {
   const set = <K extends keyof ContactFormState>(key: K, value: ContactFormState[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
   };
+  /** A label with " *" when the company made the field mandatory (Settings). */
+  const req = (label: string, field: string) => labelFor(label, fs.mandatory("contact", field));
   const text = (key: TextKey, label: string, extra: InputHTMLAttributes<HTMLInputElement> = {}) => (
-    <Field label={label} error={errors[CONTACT_PATHS[key]]}>
+    <Field label={req(label, CONTACT_PATHS[key])} error={errors[CONTACT_PATHS[key]]}>
       <input value={form[key]} onChange={(e) => { set(key, e.target.value); }} {...extra} />
     </Field>
   );
@@ -81,7 +83,7 @@ export function ContactForm({ contact, company = null, onDone, onSaved }: {
         save.mutate();
       }}
     >
-      <Field label="Company" error={errors[CONTACT_PATHS.company]}>
+      <Field label={req("Company", "companyId")} error={errors[CONTACT_PATHS.company]}>
         <CompanyPicker value={form.company} onChange={(c) => { set("company", c); }} />
       </Field>
       {!opened.id && <>
@@ -106,7 +108,7 @@ export function ContactForm({ contact, company = null, onDone, onSaved }: {
       {text("phone", "Office phone")}
       {text("mobile", "Mobile")}
       {opened.id && text("linkedinUrl", "LinkedIn", { placeholder: "linkedin.com/in/name" })}
-      <Field label="Role" error={errors[CONTACT_PATHS.role]}>
+      <Field label={req("Role", "role")} error={errors[CONTACT_PATHS.role]}>
         <select value={form.role} disabled={!!opened.id && !canRole} title={opened.id && !canRole ? "Your role may not change a contact's role" : undefined}
           onChange={(e) => { set("role", e.target.value); }}>
           <option value="">Not set</option>

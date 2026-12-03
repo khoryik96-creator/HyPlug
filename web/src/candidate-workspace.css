@@ -105,7 +105,14 @@
 .company-banner .banner-strip.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .company-banner .banner-strip > div, .contact-banner .banner-strip > div { flex-direction: column; align-items: flex-start; gap: 2px; }
 .contact-banner .banner-job a, .contact-banner .banner-facts a, .contact-banner .banner-strip a { color: inherit; }
-.contact-banner .banner-strip .figure.small { font: 600 14px Inter, sans-serif; overflow-wrap: anywhere; }
+/* Email, mobile and office phone at one size: the big second and third figures above are for a candidate's salary and notice. */
+.contact-banner.candidate-banner .banner-strip .figure.small { font: 600 14px Inter, sans-serif; overflow-wrap: anywhere; }
+/* Email, mobile, office phone: each as wide as what it holds, side by side; the office phone takes what is left.
+   "Copied" sits on the label's line, so a click does not move the columns. */
+.contact-banner .banner-strip { grid-template-columns: minmax(0, max-content) minmax(0, max-content) minmax(140px, 1fr); }
+.contact-banner .banner-strip > div { position: relative; }
+.contact-banner .banner-strip .copy-done { position: absolute; top: 8px; right: 13px; line-height: 16px; }
+@media (max-width: 760px) { .contact-banner .banner-strip { grid-template-columns: minmax(0, 1fr); } }
 .contact-banner .contact-status { border-color: #15803d; color: #15803d; }
 .contact-banner.has-left .contact-status { border-color: #b91c1c; color: #b91c1c; background: #fff; }
 .contact-banner.has-left .banner-name { text-decoration: line-through; text-decoration-thickness: 2px; opacity: 0.75; }
@@ -135,5 +142,5 @@
 .copy-text { all: unset; cursor: copy; color: #5b3fd0; font-weight: 600; display: inline-flex; gap: 6px; align-items: baseline; overflow-wrap: anywhere; }
 .copy-text:hover .copy-value { text-decoration: underline dashed; text-underline-offset: 3px; }
 .copy-text:focus-visible { outline: 2px solid #7653ed; outline-offset: 2px; border-radius: 3px; }
-.copy-done { font-size: 11px; color: #15803d; font-weight: 700; }
+.copy-done { font-size: 11px; color: #15803d; font-weight: 700; white-space: nowrap; }
 @media (max-width: 760px) { .candidate-banner .contact-plate { min-width: 0; max-width: none; width: 100%; } }

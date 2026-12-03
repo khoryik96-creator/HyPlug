@@ -1527,6 +1527,10 @@ running.
   saved, a contact with no email gets one guessed from colleagues' (then
   verified like every new address), and their time at the company is checked
   on LinkedIn (since when, shown in the contact lists, or marked as left).
+  LinkedIn's newer profile layout shows the name as plain text, not a
+  heading: from companion 1.10.2 the name is also read from the page's
+  title ("Ana Lim | LinkedIn"), and a profile still drawing is waited for
+  before saying "LinkedIn showed no name on this profile".
 - **Find HR** ✅ (a company's tab): its people in HR on LinkedIn, read by
   the LinkedIn companion in the recruiter's own browser. You choose the
   country, the job titles and how many pages; the titles are run as a few
@@ -1566,7 +1570,9 @@ running.
   are money records). Deleting, restoring and the final deletion are recorded
   in the audit log, which never names the person (a company is named). While a record is in the Bin its email or name is free; if
   another record takes it, restoring says so.
-- **Copy** ✅: one click copies a candidate's email or phone number.
+- **Copy** ✅: one click copies a candidate's email or phone number, and
+  on a contact's card their email, mobile or office phone (1.108.0); it
+  says "Copied" for a moment.
 - **Jobs list** ✅: each job with a bar of where its candidates are (and the
   counts), how many days it has been open and its owner's initials
   (`GET /v1/pipeline/jobs`). An open job needs attention (amber edge, and
@@ -2792,14 +2798,21 @@ server; unset, it is the only one while there is just one).
   labels (it has no sign-in to read a company's settings).
 - **Mandatory fields.** Tick which candidate fields (email, phone,
   nationality, location, current title and company, industry, source, notice
-  period, work authorization) and job fields (location, work type, arrangement,
-  hiring contact, description) must be filled in. They are needed when a person
-  adds a record (the quick "Add candidate" row asks for them too) and cannot be
-  emptied later; records from before keep working until someone edits that
-  field. Fields the app always needs (a candidate's first name, a job's title
-  and company) stay on. CSV imports and other systems using an API key are
-  held to them too (an import lists the rows that miss one, to fix); the
-  careers page and CV reading are not. Forms mark mandatory fields with *.
+  period, work authorization), job fields (location, work type, arrangement,
+  hiring contact, description), contact fields (last name, job title, email,
+  mobile, office phone, LinkedIn profile, role; 1.109.0) and company fields
+  (website, LinkedIn page, industry, size, phone, address, city, country,
+  registration number, about; 1.109.0) must be filled in. They are needed when
+  a person adds a record (the quick "Add candidate" row asks for them too) and
+  cannot be emptied later; records from before keep working until someone
+  edits that field. Fields the app always needs (a candidate's first name, a
+  job's title and company, a contact's first name and company, a company's
+  name) stay on. CSV imports and other systems using an API key are held to
+  them too (an import lists the rows that miss one, to fix); the careers page
+  and CV reading are not. So are contacts and companies added from Find HR, a
+  lead or a contact who moved: what is missing is named, to add on the form. A
+  new company filled in from its website still needs its mandatory fields when
+  saved. Forms mark mandatory fields with *.
 
 ## 6. API documentation
 
@@ -2925,7 +2938,16 @@ Outlook icon does the same for the mail (1.53.0): the inbox, a dropdown of
 folders, search, the message being read above, its replies and forwards, kept
 open while you move between jobs, companies, candidates and the rest. One
 dock at a time (docking one closes the other); on the Outlook page the page is
-the mail; "Open full mail" goes there. Day, Week, Month, and Agenda
+the mail; "Open full mail" goes there. Each switches both ways (1.107.0): the
+full Outlook page has a **Dock mail** button among its actions and the full
+calendar a **Dock calendar** button beside New appointment, which dock it and
+go back to the page you were on before (the dashboard when the full page was
+the first one opened); the calendar dock's header has **Open full calendar**,
+as the mail dock has Open full mail, and opening the full page closes the dock
+for good, so it does not come back on the next page. The top bar's icons
+(Outlook, the docks, Calendar, the bell, the menu) light up with a ring for a
+few seconds when clicked, so the eye finds what was just pressed (a steady
+ring when the computer asks for less motion). Day, Week, Month, and Agenda
 selections are remembered in this browser. As in Outlook, a meeting's block
 shows its title first (wrapping to fill the time it takes) and then its time;
 a short one shows both on one line, and a month day shows three meetings with

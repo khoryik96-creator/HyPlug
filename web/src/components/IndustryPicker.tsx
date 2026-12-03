@@ -22,8 +22,8 @@ const searchable = (s: string) => s.toLocaleLowerCase().replace(/[‐‑‒–�
 export const categoryMatches = (item: Category, search: string) => searchable([item.label, ...item.aliases].join(" ")).includes(searchable(search));
 
 /** The approved hierarchy browser. All recognition and save validation run in Go. */
-export function IndustryPicker({ value, legacy, onChange, candidate, sourceChanged = false }: {
-  value?: IndustryChoices; legacy: string; onChange: (value: IndustryChoices, label: string) => void;
+export function IndustryPicker({ value, legacy, onChange, candidate, sourceChanged = false, required = false }: {
+  value?: IndustryChoices; legacy: string; onChange: (value: IndustryChoices, label: string) => void; required?: boolean;
   candidate?: { id: string; version: number; currentCompany?: string | null; experience?: unknown[] }; sourceChanged?: boolean;
 }) {
   const query = useIndustries();
@@ -56,7 +56,7 @@ export function IndustryPicker({ value, legacy, onChange, candidate, sourceChang
   const ready = s?.status === "ready" && s.categoryId && s.candidateVersion === candidate?.version && s.catalogueVersion === data.version;
   const suggested = items.find((i) => i.id === s?.categoryId);
   return <section className="industry-picker full" aria-label="Industries and subindustries">
-    <h3>Industries &amp; subindustries</h3>
+    <h3>Industries &amp; subindustries{required && " *"}</h3>
     <ErrorMessage error={query.error} />
     {candidate && !sourceChanged && <div className="industry-suggestion">
       {s && s.employers.length > 1 && <label className="field">Employer<select value={employer ?? s.employerIndex ?? ""} onChange={(e) => { setEmployer(e.target.value === "" ? undefined : Number(e.target.value)); }}>

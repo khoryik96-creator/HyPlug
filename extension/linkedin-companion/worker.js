@@ -204,7 +204,8 @@ async function profile(op, args) {
   if (!profileRe.test(args.url || '')) throw safeError('Enter their LinkedIn profile (linkedin.com/in/…) first.');
   const top = await withTab(op, args.url + '/', tabId => inject(tabId, url => {
     try { return globalThis.SourcerReader.readProfile(url); } catch { return {failed: true}; }
-  }, [args.url], 'The LinkedIn profile could not be read.'));
+  }, [args.url], 'The LinkedIn profile could not be read.'), undefined,
+  last => (last?.wait_reason === 'name' ? 'LinkedIn showed no name on this profile.' : 'LinkedIn did not finish loading. Check again.'));
   const clip = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
   const name = clip(top.name, 150);
   if (!name) throw safeError('LinkedIn showed no name on this profile.');

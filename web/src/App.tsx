@@ -5,7 +5,9 @@ import { api, ApiError, type Permission, unwrap } from "./api/client";
 import { askSignIn, authLinkRoute, clearToken, getToken, setToken, shareSignIn, shareSignOut } from "./auth";
 import { AiLimitNotice } from "./components/AiLimitNotice";
 import { AiNotice } from "./components/AiNotice";
-import { CloseIcon, DockRightIcon, IconActions, IconButton, IconLink, OutlookIcon, RefreshIcon } from "./components/ActionIcons";
+import { CalendarIcon, CloseIcon, DockRightIcon, IconActions, IconButton, IconLink, OutlookIcon, RefreshIcon } from "./components/ActionIcons";
+import { isFullDockPage, useDockAsks } from "./components/docking";
+import { glowClicked } from "./components/topbarGlow";
 import { ErrorMessage } from "./components/ErrorMessage";
 import { forgetPlace } from "./components/outlook/outlookPlace";
 import { askInboxRefresh, useInboxChecking } from "./components/outlook/inboxRefresh";
@@ -72,6 +74,13 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
   const calendarOverlay = useSyncExternalStore(watchCalendarWidth, calendarOverlaysPage);
   const calendarDockButton = useRef<HTMLButtonElement>(null);
   const mailDockButton = useRef<HTMLButtonElement>(null);
+  // The page before the full mail or calendar: docking either goes back to it, with the dock beside it.
+  const lastPage = useRef(isFullDockPage(hash) ? "#/" : hash || "#/");
+  useEffect(() => { if (!isFullDockPage(hash)) lastPage.current = hash || "#/"; }, [hash]);
+  useDockAsks((kind) => {
+    setDock(kind);
+    window.location.hash = lastPage.current;
+  });
   const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")) });
   if (me.error instanceof ApiError && me.error.code === "UNAUTHENTICATED") {
     onSignOut();
@@ -124,7 +133,7 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
         <span className="brand">Hy<span>Plug</span></span>
         <span className="app-version" title="HyPlug version">v{__APP_VERSION__}</span>
         <MainMenu routes={menu("main", permissions)} current={route.section} />
-        <div className="topbar-tools">
+        <div className="topbar-tools" onClickCapture={glowClicked}>
           {canUseMail && <a className="settings-link topbar-shortcut" href="#/outlook" aria-label="Outlook" title="Outlook"
             aria-current={route.section === "outlook" ? "page" : undefined} onClick={() => { askInboxRefresh(); if (dock === "mail") setDock(null); }}><OutlookIcon /></a>}
           {canUseMail && route.section !== "outlook" && <button type="button" ref={mailDockButton} className="settings-link topbar-shortcut calendar-dock-toggle"
@@ -132,10 +141,7 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
             aria-controls={showMailDock ? "mail-dock" : undefined} onClick={() => { if (!showMailDock) askInboxRefresh(); setDock(showMailDock ? null : "mail"); }}><DockRightIcon /></button>}
           {canUseCalendar && <a className="settings-link topbar-shortcut" href="#/calendar" aria-label="Calendar" title="Calendar"
             aria-current={onCalendar ? "page" : undefined} onClick={() => { setCalendarDocked(false); }}>
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="5" width="18" height="16" rx="2" />
-              <path d="M8 3v4m8-4v4M3 10h18m-13 5h2m4 0h2" />
-            </svg>
+            <CalendarIcon />
           </a>}
           {canUseCalendar && !onCalendar && <button type="button" ref={calendarDockButton} className="settings-link topbar-shortcut calendar-dock-toggle"
             aria-label="Dock calendar" title={showCalendarDock ? "Close calendar dock" : "Dock calendar"} aria-pressed={showCalendarDock}
@@ -164,14 +170,14 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
           }} />
         </div>
         {calendarModal && <div className="calendar-dock-backdrop" aria-hidden="true" />}
-        {showCalendarDock && <CalendarDock userId={me.data.user.id} modal={calendarModal} onClose={closeCalendarDock} />}
-        {showMailDock && <MailDock userId={me.data.user.id} permissions={permissions} modal={calendarModal} onClose={closeMailDock} />}
+        {showCalendarDock && <CalendarDock userId={me.data.user.id} modal={calendarModal} onClose={closeCalendarDock} onOpenFull={() => { setDock(null); }} />}
+        {showMailDock && <MailDock userId={me.data.user.id} permissions={permissions} modal={calendarModal} onClose={closeMailDock} onOpenFull={() => { setDock(null); }} />}
       </div>
     </div>
   );
 }
 
-function CalendarDock({ userId, modal, onClose }: { userId: string; modal: boolean; onClose: () => void }) {
+function CalendarDock({ userId, modal, onClose, onOpenFull }: { userId: string; modal: boolean; onClose: () => void; onOpenFull?: () => void }) {
   const dock = useRef<HTMLElement>(null);
   useEffect(() => { dock.current?.focus(); }, []);
   const onKey = (event: KeyboardEvent<HTMLElement>) => {
@@ -191,7 +197,10 @@ function CalendarDock({ userId, modal, onClose }: { userId: string; modal: boole
       role={modal ? "dialog" : undefined} aria-modal={modal || undefined} onKeyDown={onKey}>
       <header className="calendar-dock-head">
         <h2>Calendar</h2>
-        <IconButton label="Close calendar dock" icon={<CloseIcon />} onClick={onClose} />
+        <IconActions label="Calendar dock">
+          <IconLink label="Open full calendar" icon={<CalendarIcon />} href="#/calendar" onClick={onOpenFull} />
+          <IconButton label="Close calendar dock" icon={<CloseIcon />} onClick={onClose} />
+        </IconActions>
       </header>
       <PageErrorBoundary>
         <Suspense fallback={<p className="muted" role="status">Loading calendar…</p>}><Calendar docked userId={userId} /></Suspense>
@@ -201,7 +210,7 @@ function CalendarDock({ userId, modal, onClose }: { userId: string; modal: boole
 }
 
 /** The mailbox beside whatever page is open (inbox, reading, replying), kept as one moves around. */
-export function MailDock({ userId, permissions, modal, onClose }: { userId: string; permissions: Permission[]; modal: boolean; onClose: () => void }) {
+export function MailDock({ userId, permissions, modal, onClose, onOpenFull }: { userId: string; permissions: Permission[]; modal: boolean; onClose: () => void; onOpenFull?: () => void }) {
   const dock = useRef<HTMLElement>(null);
   useEffect(() => { dock.current?.focus(); }, []);
   const checking = useInboxChecking();
@@ -214,7 +223,7 @@ export function MailDock({ userId, permissions, modal, onClose }: { userId: stri
         <IconActions label="Mail dock">
           <IconButton label="Refresh mail" tip={checking ? "Checking for new mail…" : "Refresh"} className={checking ? "spinning" : ""}
             icon={<RefreshIcon />} onClick={askInboxRefresh} />
-          <IconLink label="Open full mail" icon={<OutlookIcon />} href="#/outlook" />
+          <IconLink label="Open full mail" icon={<OutlookIcon />} href="#/outlook" onClick={onOpenFull} />
           <IconButton label="Close mail dock" icon={<CloseIcon />} onClick={onClose} />
         </IconActions>
       </header>

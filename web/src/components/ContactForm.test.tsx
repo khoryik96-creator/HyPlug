@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Contact } from "../api/client";
 import { ContactDetail } from "../pages/ContactDetail";
-import { ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
+import { failure, ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
 import { ContactForm } from "./ContactForm";
 
 afterEach(() => {
@@ -46,6 +46,20 @@ describe("contact form", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add contact" }));
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
     expect(sentBody(post)).toMatchObject({ companyId: contact.companyId, firstName: "Aisyah", email: "josé@maybank.com", status: "active", role: "director" });
+  });
+
+  it("marks the fields the company made mandatory and shows what the server says is missing", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/settings/fields"
+      ? ok(testFieldSettings([{ form: "contact", field: "mobile" }, { form: "candidate", field: "email" }]))
+      : ok({ items: [], nextCursor: null }))) as never);
+    const post = vi.spyOn(api, "POST").mockResolvedValue(failure("VALIDATION_FAILED", "Some fields are invalid.", { fields: [{ field: "mobile", message: "is mandatory in your company's settings" }] }, 400));
+    renderWithClient(<ContactForm contact={null} company={{ id: contact.companyId, name: "Maybank" }} onDone={vi.fn()} />);
+    expect(await screen.findByLabelText("Mobile *")).toBeTruthy();
+    expect(screen.getByLabelText("Email"), "a candidate's mandatory email is not a contact's").toBeTruthy();
+    change("First name", "Wei");
+    fireEvent.click(screen.getByRole("button", { name: "Add contact" }));
+    await waitFor(() => { expect(post).toHaveBeenCalled(); });
+    expect(await screen.findByText("is mandatory in your company's settings")).toBeTruthy();
   });
 
   it("starts at the company it was opened from", async () => {
@@ -149,6 +163,21 @@ describe("contact page", () => {
     await screen.findByRole("heading", { name: "Aisyah Rahman" });
     expect(screen.getAllByText("+60 12-345 6789")).toHaveLength(1);
     expect(screen.getAllByText("hr@maybank.com")).toHaveLength(1);
+  });
+
+  it("copies the email, mobile or office phone when clicked on the card, like a candidate's", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    reads({ ...contact, phone: "+60 3-2070 8833" });
+    renderWithClient(<ContactDetail id={contact.id} permissions={["contacts:read"]} />);
+    const card = await screen.findByRole("region", { name: "Contact" });
+    fireEvent.click(await within(card).findByRole("button", { name: "hr@maybank.com: copy email" }));
+    expect(await within(card).findByText("Copied")).toBeTruthy();
+    expect(writeText).toHaveBeenCalledWith("hr@maybank.com");
+    fireEvent.click(within(card).getByRole("button", { name: "+60 12-345 6789: copy mobile number" }));
+    await waitFor(() => { expect(writeText).toHaveBeenLastCalledWith("+60 12-345 6789"); });
+    fireEvent.click(within(card).getByRole("button", { name: "+60 3-2070 8833: copy office phone number" }));
+    await waitFor(() => { expect(writeText).toHaveBeenLastCalledWith("+60 3-2070 8833"); });
   });
 
   it("clears the role when its pill is clicked again", async () => {

@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, type Schemas, unwrap } from "../api/client";
-import { IconButton, PlusIcon } from "../components/ActionIcons";
+import { DockRightIcon, IconButton, PlusIcon } from "../components/ActionIcons";
+import { askDock } from "../components/docking";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { EventForm } from "../components/calendar/EventForm";
 import { EventDetails } from "../components/calendar/EventDetails";
@@ -73,7 +74,7 @@ export function Calendar({ docked = false, userId }: { docked?: boolean; userId?
     {status.error && <p className="warning calendar-wide" role="alert">{status.error}</p>}
     <details className="small calendar-wide"><summary>Connection details</summary><p>Web redirect URI: <code>{status.callbackUrl}</code></p><p>Microsoft Graph delegated permission: Calendars.ReadWrite. Your admin may need to approve it.</p>{status.lastSyncAt && <p>Last synced: {new Date(status.lastSyncAt).toLocaleString()}</p>}</details>
   </section>;
-  return <Container className="calendar-page">{!docked && <div className="calendar-heading"><h2>Calendar</h2><button className="primary" disabled={!status} onClick={() => { newAppointment(); }}>New appointment</button></div>}
+  return <Container className="calendar-page">{!docked && <div className="calendar-heading"><h2>Calendar</h2><div className="row"><IconButton label="Dock calendar" tip="Dock calendar: beside the page you were on" icon={<DockRightIcon />} onClick={() => { askDock("calendar"); }} /><button className="primary" disabled={!status} onClick={() => { newAppointment(); }}>New appointment</button></div></div>}
     <ErrorMessage error={query.error ?? connect.error ?? disconnect.error ?? refresh.error ?? finish.error}/>
     {callbackFailed && <p className="error" role="alert">Outlook sign-in was not completed. Connect again.</p>}
     {finish.isPending && <p role="status">Connecting Outlook…</p>}

@@ -202,7 +202,7 @@ function MandatoryFields({ fields }: { fields: Schemas["MandatoryField"][] }) {
   return (
     <section className="panel" aria-label="Mandatory fields" id="mandatory-fields" ref={target} tabIndex={-1}>
       <h3>Mandatory fields</h3>
-      <div className="row">{group("candidate", "Candidates")}{group("job", "Jobs")}</div>
+      <div className="mandatory-groups">{group("candidate", "Candidates")}{group("job", "Jobs")}{group("contact", "Contacts")}{group("company", "Companies")}</div>
       <div className="row">
         <button type="button" className="primary" disabled={save.isPending} onClick={() => { save.mutate(); }}>Save</button>
         {save.isSuccess && <span className="muted" role="status">Saved.</span>}

@@ -823,7 +823,7 @@ components:
             rename a word on any candidate changes nothing.
     FieldForm:
       type: string
-      enum: [candidate, job]
+      enum: [candidate, job, contact, company]
     MandatoryField:
       type: object
       required: [form, field, label, mandatory, alwaysRequired]
