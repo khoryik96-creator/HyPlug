@@ -6,6 +6,10 @@
  * Import CV does (the CV reader finds the name, number and email, and joins
  * a candidate already in HyPlug) or opens Add job filled in from it. The
  * button shows how it goes, and an alert in the corner gives the link.
+ * A CV sent as several photos is one CV (1.12.0): Import CV on an album (one
+ * message of several photos) takes them all, and separate photos are picked
+ * with "Add to one CV", then imported together from the bar that shows; the
+ * photos become one PDF, a page each (photospdf.js).
  *
  * - Nothing is read until a button is clicked, and then only that file and
  *   the chat's name (and number, when WhatsApp shows one). No message is
@@ -41,7 +45,13 @@
     .hyplug-btn[data-state=busy]{border-color:#f59e0b;background:#fff7ed;color:#b45309;cursor:default}
     .hyplug-btn[data-state=done]{border-color:#22c55e;background:#f0fdf4;color:#15803d}
     .hyplug-btn[data-state=failed]{border-color:#ef4444;background:#fef2f2;color:#b91c1c}
-    .hyplug-toasts{position:fixed;right:20px;bottom:90px;display:grid;gap:8px;width:min(330px,calc(100vw - 40px));z-index:2147483646}
+    .hyplug-btn[data-what=pick]{border-style:dashed}
+    .hyplug-btn[data-what=pick][aria-pressed=true]{border-style:solid;background:#f3f0fd}
+    .hyplug-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;display:flex;align-items:center;gap:10px;background:#1d1b2c;color:#fff;border-radius:12px;padding:8px 10px 8px 14px;font:14px system-ui,sans-serif;box-shadow:0 6px 20px #1d1b2c40;z-index:2147483645}
+    .hyplug-bar[hidden]{display:none}
+    .hyplug-bar button{font:600 13px system-ui,sans-serif;border:0;border-radius:8px;padding:6px 10px;cursor:pointer}
+    .hyplug-bar .go{background:#6d4fd6;color:#fff}.hyplug-bar .clear{background:transparent;color:#d6d3e6}
+    .hyplug-toasts{position:fixed;right:20px;top:76px;display:grid;gap:8px;width:min(330px,calc(100vw - 40px));z-index:2147483646}
     .hyplug-toast{display:flex;gap:10px;background:#fff;color:#1d1b2c;border:1px solid #e4e2ec;border-left:4px solid #22c55e;border-radius:12px;padding:10px 12px;box-shadow:0 6px 20px #1d1b2c26;font:14px/1.4 system-ui,sans-serif}
     .hyplug-toast.bad{border-left-color:#ef4444}
     .hyplug-toast span{flex:1}.hyplug-toast small{display:block;color:#6f6c80;font-size:12px}
@@ -79,11 +89,25 @@
   }
 
   // ---- The file: a picture is read from the page; a document through WhatsApp's own download, caught by the companion.
+  const day = () => new Date().toISOString().slice(0, 10);
+  const pictures = row => FIND.picture.flatMap(s => [...row.querySelectorAll(s)]);
+  /** Pictures as one PDF, a page each, in the order given. */
+  async function asOnePdf(blobs) {
+    const pages = [];
+    for (const b of blobs) pages.push(await globalThis.hyplugPhotosPdf.asJpeg(b));
+    return new Blob([globalThis.hyplugPhotosPdf.photosPdf(pages)], {type: 'application/pdf'});
+  }
+
   async function fileOf(row) {
-    const img = first(row, FIND.picture);
+    const imgs = pictures(row);
+    if (imgs.length > 1) { // an album: its photos, one CV
+      const blobs = await Promise.all(imgs.map(async img => (await fetch(img.src)).blob()));
+      return {blob: await asOnePdf(blobs), name: `WhatsApp pictures ${day()} (${imgs.length} pages).pdf`};
+    }
+    const img = imgs[0];
     if (img) {
       const blob = await (await fetch(img.src)).blob();
-      return {blob, name: `WhatsApp picture ${new Date().toISOString().slice(0, 10)}.${(blob.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg')}`};
+      return {blob, name: `WhatsApp picture ${day()}.${(blob.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg')}`};
     }
     const named = first(row, FIND.fileName);
     // Its download arrow; once WhatsApp has the file (no arrow), the file itself, which downloads it again.
@@ -144,16 +168,80 @@
     }
   }
 
+  // ---- Separate photos picked for one CV, in the chat's order, and the bar that imports them.
+  const picked = new Set();
+  const bar = document.createElement('div');
+  bar.className = 'hyplug-bar';
+  bar.hidden = true;
+  const count = document.createElement('span');
+  const go = document.createElement('button');
+  go.type = 'button'; go.className = 'go';
+  const clear = document.createElement('button');
+  clear.type = 'button'; clear.className = 'clear'; clear.textContent = 'Clear';
+  bar.append(count, go, clear);
+  document.body.append(bar);
+  function showBar() {
+    for (const row of [...picked]) if (!row.isConnected) picked.delete(row);
+    bar.hidden = picked.size < 1;
+    count.textContent = `${picked.size} picture${picked.size === 1 ? '' : 's'} picked`;
+    go.textContent = picked.size > 1 ? `Import ${picked.size} pictures as one CV` : 'Pick another, or import this one';
+    go.disabled = false;
+  }
+  function unpick() {
+    for (const row of picked) row.querySelector('[data-what="pick"]')?.setAttribute('aria-pressed', 'false');
+    picked.clear();
+    showBar();
+  }
+  clear.addEventListener('click', unpick);
+  go.addEventListener('click', async () => {
+    const rows = [...picked].filter(r => r.isConnected)
+      .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+    if (!rows.length) return;
+    go.disabled = true;
+    go.textContent = 'Importing…';
+    try {
+      const blobs = await Promise.all(rows.map(async r => (await fetch(pictures(r)[0].src)).blob()));
+      const blob = rows.length > 1 ? await asOnePdf(blobs) : blobs[0];
+      const name = rows.length > 1 ? `WhatsApp pictures ${day()} (${rows.length} pages).pdf`
+        : `WhatsApp picture ${day()}.${(blob.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg')}`;
+      const answer = await chrome.runtime.sendMessage({
+        action: 'whatsappImport', what: 'cv', key: 'picked:' + rows.map(r => r.getAttribute('data-id')).join(','),
+        file: {name, type: blob.type, data: await toBase64(blob)}, chat: chatOf(rows[0]),
+      });
+      if (!answer || answer.error) throw new Error(answer?.error || 'HyPlug did not answer. Open HyPlug in a tab, then try again.');
+      const who = answer.candidateName || 'the candidate';
+      const joined = answer.status === 'duplicate' || answer.status === 'added';
+      toast(joined ? `CV added to ${who}` : `${who === 'the candidate' ? 'New candidate' : who} in HyPlug`, `From ${rows.length} picture${rows.length === 1 ? '' : 's'}`, answer.url);
+      for (const r of rows) {
+        const btn = r.querySelector('[data-what="cv"]');
+        if (btn) { for (const b of btn.parentElement.children) if (b !== btn) b.hidden = true; state(btn, 'done', `✓ ${joined ? 'Already in HyPlug' : 'Uploaded'} · ${who} ↗`, answer.url); }
+      }
+      unpick();
+    } catch (e) {
+      toast('Import failed', e?.message || '', '', true);
+      showBar();
+    }
+  });
+
   function addButtons(row) {
     if (row.querySelector('.hyplug-acts') || !(first(row, FIND.picture) || first(row, FIND.file))) return;
     const acts = document.createElement('div');
     acts.className = 'hyplug-acts';
-    for (const [what, label] of [['cv', 'Import CV'], ['job', 'Create job']]) {
+    const single = pictures(row).length === 1; // a single photo may be one page of a CV sent as several
+    for (const [what, label] of [['cv', pictures(row).length > 1 ? `Import CV (${pictures(row).length} pictures)` : 'Import CV'], ['job', 'Create job'], ...(single ? [['pick', '＋ Add to one CV']] : [])]) {
       const btn = document.createElement('a');
       btn.className = 'hyplug-btn'; btn.dataset.what = what; btn.textContent = label; btn.setAttribute('role', 'button'); btn.tabIndex = 0;
       btn.addEventListener('click', event => {
         if (btn.dataset.state === 'done') return; // the link opens the candidate or the job
         event.preventDefault(); event.stopPropagation();
+        if (what === 'pick') {
+          const on = btn.getAttribute('aria-pressed') !== 'true';
+          btn.setAttribute('aria-pressed', String(on));
+          btn.textContent = on ? '✓ Picked' : '＋ Add to one CV';
+          if (on) picked.add(row); else picked.delete(row);
+          showBar();
+          return;
+        }
         void run(row, what, btn);
       });
       acts.append(btn);

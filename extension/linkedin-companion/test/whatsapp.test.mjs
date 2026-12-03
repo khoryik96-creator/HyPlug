@@ -11,6 +11,7 @@ import {app, browser, plain} from './browser.mjs';
 const WA = 'https://web.whatsapp.com';
 const {JSDOM} = createRequire(new URL('../../../web/package.json', import.meta.url))('jsdom');
 const source = readFileSync(new URL('../whatsapp.js', import.meta.url), 'utf8');
+const photos = readFileSync(new URL('../photospdf.js', import.meta.url), 'utf8');
 
 // ---- The worker's side.
 
@@ -74,10 +75,15 @@ function chat(sendMessage) {
     <div data-id="false_60123456789@c.us_BBB"><div><img src="blob:https://web.whatsapp.com/pic-1"></div></div>
     <div data-id="false_60123456789@c.us_CCC"><div><span data-icon="document-PDF-icon"></span><span title="Siti_Aminah_CV.pdf">Siti_Aminah_CV.pdf</span>
       <div role="button"><span data-icon="audio-download"></span></div></div></div>
+    <div data-id="false_60123456789@c.us_EEE"><div><img src="blob:https://web.whatsapp.com/album-1"><img src="blob:https://web.whatsapp.com/album-2"><img src="blob:https://web.whatsapp.com/album-3"></div></div>
+    <div data-id="false_60123456789@c.us_FFF"><div><img src="blob:https://web.whatsapp.com/pic-2"></div></div>
   </div></div>`, {url: WA + '/', runScripts: 'outside-only'});
   const w = dom.window;
   w.chrome = {runtime: {sendMessage}};
   w.fetch = async () => ({blob: async () => new w.Blob(['%PDF-1.7'], {type: 'application/pdf'})});
+  w.eval(photos);
+  // jsdom draws no pictures: each becomes a tiny stand-in JPEG; the PDF is the real one.
+  w.hyplugPhotosPdf.asJpeg = async () => ({jpeg: new Uint8Array([0xFF, 0xD8, 0xFF, 0xD9]), width: 800, height: 1100});
   w.eval(source);
   return w;
 }
@@ -86,8 +92,10 @@ const settle = () => new Promise(resolve => { setTimeout(resolve, 260); });
 test('Import CV and Create job under each file and picture, and only there', () => {
   const w = chat(async () => ({}));
   const rows = [...w.document.querySelectorAll('[data-id]')];
-  assert.deepEqual(rows.map(r => r.querySelectorAll('.hyplug-btn').length), [0, 2, 2], 'not under a plain message');
-  assert.deepEqual([...rows[1].querySelectorAll('.hyplug-btn')].map(b => b.textContent), ['Import CV', 'Create job']);
+  assert.deepEqual(rows.map(r => r.querySelectorAll('.hyplug-btn').length), [0, 3, 2, 2, 3], 'not under a plain message');
+  assert.deepEqual([...rows[1].querySelectorAll('.hyplug-btn')].map(b => b.textContent), ['Import CV', 'Create job', '＋ Add to one CV']);
+  assert.deepEqual([...rows[2].querySelectorAll('.hyplug-btn')].map(b => b.textContent), ['Import CV', 'Create job'], 'a document: no picking');
+  assert.deepEqual([...rows[3].querySelectorAll('.hyplug-btn')].map(b => b.textContent), ['Import CV (3 pictures)', 'Create job'], 'an album: all its photos');
 });
 
 test("one click imports the picture: the chat's name and number go with it, and the button and an alert give the link", async () => {
@@ -163,4 +171,69 @@ test('a document WhatsApp already has (no download arrow): the file itself is cl
   await settle();
   assert.equal(opened, 1);
   assert.equal(row.querySelector('[data-what="cv"]').dataset.state, 'done');
+});
+
+/** The pages of a PDF the companion made (counted from its page objects). */
+const pagesOf = base64 => (atob(base64).match(/\/Type \/Page /g) || []).length;
+
+test("Import CV on an album takes all its photos as one CV: one PDF, a page each", async () => {
+  const sent = [];
+  const w = chat(async m => { sent.push(m); return {status: 'created', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'}; });
+  w.document.querySelectorAll('[data-id]')[3].querySelector('[data-what="cv"]').click();
+  await settle();
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].file.type, 'application/pdf');
+  assert.match(sent[0].file.name, /^WhatsApp pictures \d{4}-\d{2}-\d{2} \(3 pages\)\.pdf$/);
+  assert.equal(pagesOf(sent[0].file.data), 3);
+});
+
+test('separate photos picked with "Add to one CV" are imported together from the bar, in the chat\'s order', async () => {
+  const sent = [];
+  const w = chat(async m => { sent.push(m); return {status: 'created', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'}; });
+  const rows = w.document.querySelectorAll('[data-id]');
+  const bar = w.document.querySelector('.hyplug-bar');
+  assert.equal(bar.hidden, true);
+  rows[4].querySelector('[data-what="pick"]').click(); // the later one first: the chat's order still wins
+  rows[1].querySelector('[data-what="pick"]').click();
+  assert.equal(bar.hidden, false);
+  assert.match(bar.textContent, /2 pictures picked.*Import 2 pictures as one CV/);
+  bar.querySelector('.go').click();
+  await settle();
+  assert.equal(sent.length, 1, 'one import');
+  assert.equal(sent[0].key, 'picked:false_60123456789@c.us_BBB,false_60123456789@c.us_FFF');
+  assert.equal(pagesOf(sent[0].file.data), 2);
+  assert.equal(bar.hidden, true, 'done: the picks cleared');
+  assert.equal(rows[1].querySelector('[data-what="cv"]').textContent, '✓ Uploaded · Siti Aminah ↗');
+  assert.match(w.document.querySelector('.hyplug-toast').textContent, /From 2 pictures/);
+});
+
+test('a pick can be taken back, and Clear drops them all', () => {
+  const w = chat(async () => ({}));
+  const rows = w.document.querySelectorAll('[data-id]');
+  const bar = w.document.querySelector('.hyplug-bar');
+  const pick = rows[1].querySelector('[data-what="pick"]');
+  pick.click();
+  assert.equal(pick.textContent, '✓ Picked');
+  pick.click();
+  assert.equal(bar.hidden, true);
+  pick.click();
+  rows[4].querySelector('[data-what="pick"]').click();
+  bar.querySelector('.clear').click();
+  assert.equal(bar.hidden, true);
+  assert.equal(pick.getAttribute('aria-pressed'), 'false');
+});
+
+test('the PDF made from photos is well formed: every object where its index says', () => {
+  const ctx = {TextEncoder, Uint8Array, String, Math, Error};
+  ctx.globalThis = ctx;
+  const vm = createRequire(import.meta.url)('node:vm');
+  vm.runInNewContext(photos, ctx);
+  const jpeg = new Uint8Array([0xFF, 0xD8, 0xFF, 0xD9]);
+  const pdf = Buffer.from(ctx.hyplugPhotosPdf.photosPdf([{jpeg, width: 800, height: 1100}, {jpeg, width: 1200, height: 900}])).toString('latin1');
+  assert.ok(pdf.startsWith('%PDF-1.4\n') && pdf.endsWith('%%EOF\n'));
+  const xref = Number(/startxref\n(\d+)/.exec(pdf)[1]);
+  const offsets = pdf.slice(xref).match(/^\d{10} 00000 n $/gm).map(l => Number(l.slice(0, 10)));
+  offsets.forEach((at, i) => { assert.ok(pdf.startsWith(`${i + 1} 0 obj`, at), `object ${i + 1}`); });
+  assert.match(pdf, /\/MediaBox \[0 0 595 818\]/, 'A4-wide, in the photo\'s proportions');
+  assert.throws(() => ctx.hyplugPhotosPdf.photosPdf([]));
 });

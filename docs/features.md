@@ -2174,6 +2174,12 @@ sourcers, hiring managers): speak instead of typing.
   shape (no names, numbers or messages) for fixing the buttons when WhatsApp
   changes its page. The WhatsApp app takes no add-ons: there, save or drag the
   file into HyPlug.
+  **A CV sent as several photos** (1.119.0, companion 1.12.0) is one CV:
+  Import CV on an album (one message of several photos) takes them all, and
+  separate photos are picked with **＋ Add to one CV**, then imported
+  together from the bar that shows (*Import 3 pictures as one CV*, or Clear),
+  in the chat's order. The photos become one PDF, a page each, read like a
+  scanned CV.
 - **A WhatsApp call recorded with a shortcut** (1.81.0, LinkedIn companion 1.9.0):
   with a candidate's notes or call open in HyPlug, **Ctrl+Shift+8** pressed on
   the call's tab (WhatsApp Web, or any call in a tab) starts recording at once,

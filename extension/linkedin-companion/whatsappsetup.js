@@ -9,7 +9,7 @@
   const WA = 'https://web.whatsapp.com/*';
   const SCRIPTS = [
     {id: 'whatsapp-keep', matches: [WA], js: ['whatsappkeep.js'], world: 'MAIN', runAt: 'document_start'},
-    {id: 'whatsapp', matches: [WA], js: ['whatsapp.js'], runAt: 'document_idle'},
+    {id: 'whatsapp', matches: [WA], js: ['photospdf.js', 'whatsapp.js'], runAt: 'document_idle'},
   ];
 
   const isOn = async () => (await chrome.permissions.contains({origins: [WA]}))

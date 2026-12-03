@@ -169,3 +169,9 @@ only from WhatsApp Web's own top frame. Where WhatsApp keeps things is in
 copies the open chat's shape (element kinds, icon names and counts, digits
 in ids masked) for fixing it, never a name, number or message.
 
+From 1.12.0 a CV sent as several photos is one CV: Import CV on an album
+takes all its photos, and single photos have **＋ Add to one CV**, which
+gathers them in a bar (*Import N pictures as one CV*). `photospdf.js` makes
+them one PDF, a page per photo (each drawn as a JPEG on a canvas and put in
+as it is; the PDF is written by hand, no library).
+
