@@ -80,7 +80,21 @@ Status: ✅ built in milestone 1 · 🧩 designed, scheduled (see [roadmap](road
 
 **Version.** The top bar shows HyPlug's version beside its name (the
 `VERSION` file, raised with every update), so anyone can tell which update
-their copy runs. **Ad blockers.** No class or id in the app looks like an
+their copy runs. **A new version while a tab is open** (1.106.0): the build
+publishes `/version.json` beside the app (never cached), and an open tab asks
+it when it opens, every 5 minutes while in view and on coming back to the tab
+(at most once a minute). When the server has another version, a notice at the
+top says "HyPlug 1.106.1 is ready: reload to use it. Save what you are working
+on first." with **Reload** and **Later** (Later puts off that version in this
+tab only); it never reloads by itself, and a call being recorded asks before
+the page goes. A page the tab had not opened yet comes from the new version,
+whose code files have other names: instead of "This page could not be shown"
+it says "HyPlug 1.106.1 is ready: reload to open this page", or, when the
+server still has this version (the connection dropped), "This page could not
+be loaded" with Reload. The app's page itself is asked for again on every
+visit (a quick "unchanged" when it is), so Reload always brings the new
+version, and a code file an update removed is not found rather than answered
+with the app's page. **Ad blockers.** No class or id in the app looks like an
 advert (`ad-…`, `adv-…`, `sponsor…`): blockers hide those on every site, and
 once hid a job ad's text (`blockerSafeClasses.test.ts`).
 

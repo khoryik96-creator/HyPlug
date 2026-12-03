@@ -9,6 +9,7 @@ import { CloseIcon, DockRightIcon, IconActions, IconButton, IconLink, OutlookIco
 import { ErrorMessage } from "./components/ErrorMessage";
 import { forgetPlace } from "./components/outlook/outlookPlace";
 import { askInboxRefresh, useInboxChecking } from "./components/outlook/inboxRefresh";
+import { NewVersionNotice } from "./components/NewVersionNotice";
 import { NotificationBell } from "./components/Notifications";
 import { ProfileMenu } from "./components/ProfileMenu";
 import { careersRoute } from "./careersRoute";
@@ -151,6 +152,7 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
       </header>
       <div className="shell-content">
         <div className="shell-page" inert={calendarModal}>
+          <NewVersionNotice />
           <AiNotice permissions={permissions} />
           <AiLimitNotice permissions={permissions} />
           <OpenTabs hash={hash} />

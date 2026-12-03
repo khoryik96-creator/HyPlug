@@ -59,6 +59,10 @@ tr.total td { font-weight: 600; }
   background: #fffbeb; border-bottom: 1px solid #fcd34d; color: #78350f; font-size: 0.9rem; }
 .ai-notice a { color: inherit; text-decoration: underline; }
 .ai-notice button { flex: none; color: inherit; }
+/* A newer HyPlug on the server than this tab's (NewVersionNotice): news, not a warning. */
+.new-version-notice { align-items: center; background: var(--accent-soft); border-bottom-color: var(--line-strong); color: var(--accent-dark); }
+.new-version-actions { display: flex; flex: none; align-items: center; gap: 0.75rem; }
+.new-version-notice .new-version-actions button.primary { color: #fff; } /* the notice's own colour is for its words */
 .warning-panel ul { margin: 0.25rem 0 0; }
 .chips { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; margin-bottom: 0.25rem; }
 .chip { display: inline-flex; align-items: center; gap: 0.3rem; background: var(--accent-soft); color: #1e3a8a; border-radius: 999px; padding: 0.15rem 0.65rem; font-size: 0.82rem; font-weight: 550; }
