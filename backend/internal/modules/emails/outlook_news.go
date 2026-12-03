@@ -22,6 +22,11 @@ import (
 // outlookNewsWindow is how far back each run looks for mail in any folder.
 const outlookNewsWindow = 10 * time.Minute
 
+// outlookFoldersPerRun is how many folders one run checks at most, so it ends
+// well inside its 45 seconds even when new mail is in many folders at once
+// (a first connection); the others wait for the next run.
+const outlookFoldersPerRun = 6
+
 // outlookRecentMail is the mail that reached the mailbox since then, in any
 // folder (the newest 50): message id → its folder.
 func (s *Service) outlookRecentMail(ctx context.Context, token string, since time.Time) (map[string]string, error) {
@@ -48,12 +53,14 @@ func (s *Service) outlookRecentMail(ctx context.Context, token string, since tim
 }
 
 // outlookFoldersWithNews is the folders holding recent mail HyPlug does not
-// have yet, or has in another folder. When Outlook cannot list the recent
-// mail, the folders keep their turns.
+// have yet, or has in another folder. When Outlook will not list the recent
+// mail, the folders keep their turns; when it refuses the mailbox (a refused
+// sign-in, slowing HyPlug down, out of reach), the run stops there and waits
+// as it asks.
 func (s *Service) outlookFoldersWithNews(ctx context.Context, q *store.Queries, mailbox, token string) ([]store.EmailOutlookFolder, error) {
 	recent, err := s.outlookRecentMail(ctx, token, time.Now().Add(-outlookNewsWindow))
 	var graph *outlookGraphError
-	if errors.As(err, &graph) {
+	if errors.As(err, &graph) && outlookFolderOnly(graph) {
 		logx.From(ctx).Warn("outlook mail: recent mail could not be listed; folders keep their turns", "status", graph.status, "reason", outlookReason(graph))
 		return nil, nil
 	}
@@ -87,13 +94,14 @@ func (s *Service) outlookFoldersWithNews(ctx context.Context, q *store.Queries, 
 }
 
 // withNews is the folders a run checks: the Inbox first, then the folders
-// with new mail, then the others whose turn it is, each once.
+// with new mail, then the others whose turn it is, each once, and no more
+// than outlookFoldersPerRun.
 func withNews(due, news []store.EmailOutlookFolder) []store.EmailOutlookFolder {
-	out := make([]store.EmailOutlookFolder, 0, len(due)+len(news))
+	out := make([]store.EmailOutlookFolder, 0, outlookFoldersPerRun)
 	seen := map[string]bool{}
 	add := func(list []store.EmailOutlookFolder, inbox bool) {
 		for _, f := range list {
-			if (f.Kind == "inbox") == inbox && !seen[f.ID] {
+			if len(out) < outlookFoldersPerRun && (f.Kind == "inbox") == inbox && !seen[f.ID] {
 				seen[f.ID] = true
 				out = append(out, f)
 			}

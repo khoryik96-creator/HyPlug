@@ -52,7 +52,7 @@ export function Careers({ route, pathStyle }: { route: CareersRoute; pathStyle: 
 }
 
 /** The job's place, type and way of working as small chips (and its pay, when the ad shows it). */
-export function AdChips({ ad }: { ad: Ad }) {
+function AdChips({ ad }: { ad: Ad }) {
   const place = placeOf(ad);
   return (
     <ul className="careers-chips" aria-label="About the job">
@@ -73,11 +73,16 @@ function JobList({ ads, href }: { ads: Ad[]; href: (ad?: string) => string }) {
   }
   const places = [...new Set(ads.map(placeOf).filter((p): p is string => Boolean(p)))].sort();
   const types = [...new Set(ads.map((a) => a.workType).filter((t): t is NonNullable<Ad["workType"]> => Boolean(t)))];
-  const wanted = words.toLowerCase().split(/\s+/).filter(Boolean);
+  // A filter counts only while it is on screen: when the list changes under
+  // it (a job closes), a choice no longer offered stops hiding jobs.
+  const placeOn = places.length > 1 && places.includes(place) ? place : "";
+  const typeOn = types.length > 1 && types.some((t) => t === type) ? type : "";
+  const wanted = ads.length > 1 ? words.toLowerCase().split(/\s+/).filter(Boolean) : [];
   const shown = ads.filter((a) => {
-    if (place && placeOf(a) !== place) return false;
-    if (type && a.workType !== type) return false;
-    const text = [a.title, placeOf(a), a.workType && WORK_TYPE[a.workType], a.description].join(" ").toLowerCase();
+    if (placeOn && placeOf(a) !== placeOn) return false;
+    if (typeOn && a.workType !== typeOn) return false;
+    const text = [a.title, a.location, a.country && countryWords(a.country), a.workType && WORK_TYPE[a.workType],
+      a.workArrangement && WORK_ARRANGEMENT[a.workArrangement], a.description].join(" ").toLowerCase();
     return wanted.every((w) => text.includes(w));
   });
   return (
@@ -87,13 +92,13 @@ function JobList({ ads, href }: { ads: Ad[]; href: (ad?: string) => string }) {
         <div className="careers-filters">
           <input type="search" aria-label="Search jobs" placeholder="Search jobs, skills or places" value={words} onChange={(e) => { setWords(e.target.value); }} />
           {places.length > 1 && (
-            <select aria-label="Place" value={place} onChange={(e) => { setPlace(e.target.value); }}>
+            <select aria-label="Place" value={placeOn} onChange={(e) => { setPlace(e.target.value); }}>
               <option value="">All places</option>
               {places.map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
           )}
           {types.length > 1 && (
-            <select aria-label="Type" value={type} onChange={(e) => { setType(e.target.value); }}>
+            <select aria-label="Type" value={typeOn} onChange={(e) => { setType(e.target.value); }}>
               <option value="">All types</option>
               {types.map((t) => <option key={t} value={t}>{WORK_TYPE[t]}</option>)}
             </select>

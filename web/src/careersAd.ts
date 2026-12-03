@@ -28,7 +28,8 @@ function headingAt(lines: string[], i: number): string | null {
   if (marked) return marked.replace(/:$/, "").trim();
   if (KNOWN.test(line)) return line.replace(/:$/, "").trim();
   const next = lines.slice(i + 1).find((l) => l !== "");
-  if (/^[^.!?:]{2,48}:$/.test(line) && line.split(/\s+/).length <= 6 && next !== undefined && BULLET.test(next)) return line.slice(0, -1).trim();
+  // A point ending in a colon ("• Key skills:") stays a point.
+  if (!BULLET.test(line) && /^[^.!?:]{2,48}:$/.test(line) && line.split(/\s+/).length <= 6 && next !== undefined && BULLET.test(next)) return line.slice(0, -1).trim();
   return null;
 }
 

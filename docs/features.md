@@ -3046,7 +3046,10 @@ under the Inbox) is as quick (1.110.1): each run also asks Outlook, in one
 request, for the mail of the last ten minutes in every folder, and a folder
 holding mail HyPlug does not have yet is checked in that same run, right after
 the Inbox (before, such a folder waited its turn: two minutes at best, a few
-folders a run, so 3 to 5 minutes behind Outlook). **Refresh** (and the Outlook
+folders a run, so 3 to 5 minutes behind Outlook). A run checks six folders at
+most, so it stays well inside its time even when new mail is in many folders
+at once; when Outlook asks HyPlug to slow down, the run stops there and waits
+as asked. **Refresh** (and the Outlook
 icon, and opening the dock) always asks Outlook now, even while a folder is
 still loading; its icon spins, named *Checking for new mail…*, and the mail
 says *Checking Outlook for new mail…* until that check is done, the new mail

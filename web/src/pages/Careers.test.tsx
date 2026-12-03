@@ -6,10 +6,16 @@ import { ok, renderWithClient } from "../test-utils";
 import { careersRoute, careersUrl } from "../careersRoute";
 import { Careers } from "./Careers";
 
+// jsdom has no scrollIntoView; a test that adds one takes it away again.
+const scrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
+  if (scrollIntoView) Object.defineProperty(Element.prototype, "scrollIntoView", scrollIntoView);
+  else Reflect.deleteProperty(Element.prototype, "scrollIntoView");
 });
 
 const ad = {
@@ -34,19 +40,22 @@ describe("careers page", () => {
     expect(within(card).getByText("Join us.")).toBeTruthy();
     expect(within(card).getByText("Posted 3 days ago")).toBeTruthy();
     expect(within(card).getByText("New")).toBeTruthy(); // posted this week
-    vi.useRealTimers();
   });
 
   it("finds jobs by words, place and type", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok({ companyName: "Contoh Berhad", ads: [
       ad,
-      { ...ad, id: "ad_01jbz6w0m0k8q9x2r3s4t5v6w8", title: "Database Administrator", location: "Cyberjaya", description: "Tech stack: Sybase ASE, T-SQL" },
+      { ...ad, id: "ad_01jbz6w0m0k8q9x2r3s4t5v6w8", title: "Database Administrator", location: "Cyberjaya", country: "MY", workArrangement: "remote" as const, description: "Tech stack: Sybase ASE, T-SQL" },
       { ...ad, id: "ad_01jbz6w0m0k8q9x2r3s4t5v6w9", title: "SAP FICO Consultant", workType: "contract" as const, description: "An S/4HANA rollout." },
     ] }));
     renderWithClient(<Careers route={{ slug: "contoh-berhad", adId: undefined, via: undefined }} pathStyle={false} />);
     await screen.findByRole("heading", { name: "3 open jobs" });
     const titles = () => screen.queryAllByRole("heading", { level: 3 }).map((h) => h.textContent);
     fireEvent.change(screen.getByLabelText("Search jobs"), { target: { value: "sybase" } }); // a skill in the ad's text
+    expect(titles()).toEqual(["Database Administrator"]);
+    fireEvent.change(screen.getByLabelText("Search jobs"), { target: { value: "remote" } }); // the way of working on its chip
+    expect(titles()).toEqual(["Database Administrator"]);
+    fireEvent.change(screen.getByLabelText("Search jobs"), { target: { value: "malaysia" } }); // the country of a job that names its town
     expect(titles()).toEqual(["Database Administrator"]);
     fireEvent.change(screen.getByLabelText("Search jobs"), { target: { value: "" } });
     fireEvent.change(screen.getByLabelText("Place"), { target: { value: "Kuala Lumpur" } });
@@ -57,6 +66,21 @@ describe("careers page", () => {
     expect(screen.getByText(/No job matches/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Show all jobs" }));
     expect(titles()).toHaveLength(3);
+  });
+
+  it("drops a filter whose choice leaves the list, so no hidden filter hides jobs", async () => {
+    const cyberjaya = { ...ad, id: "ad_01jbz6w0m0k8q9x2r3s4t5v6w8", title: "Database Administrator", location: "Cyberjaya" };
+    const get = vi.spyOn(api, "GET").mockResolvedValue(ok({ companyName: "Contoh Berhad", ads: [ad, cyberjaya] }));
+    const { client } = renderWithClient(<Careers route={{ slug: "contoh-berhad", adId: undefined, via: undefined }} pathStyle={false} />);
+    await screen.findByRole("heading", { name: "2 open jobs" });
+    fireEvent.change(screen.getByLabelText("Place"), { target: { value: "Cyberjaya" } });
+    expect(screen.queryAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Database Administrator"]);
+    // The Cyberjaya job closes and another opens in Kuala Lumpur: one place left, so no Place filter.
+    get.mockResolvedValue(ok({ companyName: "Contoh Berhad", ads: [ad, { ...ad, id: "ad_01jbz6w0m0k8q9x2r3s4t5v6w9", title: "SAP FICO Consultant" }] }));
+    await client.refetchQueries({ queryKey: ["careers", "contoh-berhad"] });
+    await screen.findByRole("link", { name: "SAP FICO Consultant" });
+    expect(screen.queryByLabelText("Place")).toBeNull();
+    expect(screen.queryAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Senior Accountant", "SAP FICO Consultant"]);
   });
 
   it("shows an ad as boxes, every one open: the facts on top, the skills, then a box per heading", async () => {
@@ -72,7 +96,7 @@ describe("careers page", () => {
     expect(within(screen.getByRole("region", { name: "Skills and tools" })).getAllByRole("listitem").map((l) => l.textContent)).toEqual(["SAP FI", "SAP CO"]);
     expect(within(screen.getByRole("region", { name: "About our client" })).getByText("A regional bank.")).toBeTruthy();
     const work = screen.getByRole("region", { name: "What you will do" });
-    expect(within(work).getByRole("heading").textContent).toBe("What you will do3 points");
+    expect(within(work).getByRole("heading").textContent).toBe("What you will do 3 points");
     expect(within(work).getAllByRole("listitem")).toHaveLength(3);
     expect(document.querySelector("details")).toBeNull(); // nothing folds away
   });
@@ -80,7 +104,7 @@ describe("careers page", () => {
   it("takes the visitor to the form with Apply now, and puts the button away once they have applied", async () => {
     page();
     const scrolled = vi.fn();
-    Element.prototype.scrollIntoView = scrolled;
+    Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, writable: true, value: scrolled });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ received: true }), { status: 202 })));
     renderWithClient(<Careers route={{ slug: "contoh-berhad", adId: ad.id, via: undefined }} pathStyle={false} />);
     fireEvent.click(await screen.findByRole("button", { name: "Apply now" }));

@@ -74,7 +74,7 @@ function AdBox({ section }: { section: AdSection }) {
   const points = section.blocks.every((b) => b.kind === "bullets") ? section.blocks.reduce((n, b) => n + b.items.length, 0) : 0;
   return (
     <section className="careers-card" aria-label={heading}>
-      <h3>{heading}{points > 1 && <small>{points} points</small>}</h3>
+      <h3>{heading}{points > 1 && <>{" "}<small>{points} points</small></>}</h3>
       {section.blocks.map((b, i) => b.kind === "bullets" ? (
         <ul key={i} className="careers-ticks">{b.items.map((item, j) => <li key={j}><Inline text={item} /></li>)}</ul>
       ) : (

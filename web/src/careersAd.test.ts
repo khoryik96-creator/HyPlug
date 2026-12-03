@@ -56,6 +56,11 @@ describe("a job ad in sections", () => {
     expect(long.sections.map((s) => s.heading)).toEqual(["Key skills"]);
   });
 
+  it("keeps a point that ends in a colon before more points as a point, not a heading", () => {
+    const { sections } = adSections("What you will do\n• Key skills:\n• Java\n• SQL");
+    expect(sections).toEqual([{ heading: "What you will do", blocks: [{ kind: "bullets", items: ["Key skills:", "Java", "SQL"] }] }]);
+  });
+
   it("leaves a sentence that merely ends in a colon as text, and drops empty headings", () => {
     const { sections } = adSections("The role\nYou will report to the CFO and work with:\nfinance and IT.\n\nNice to have\n");
     expect(sections).toEqual([{ heading: "The role", blocks: [{ kind: "paragraph", lines: ["You will report to the CFO and work with:", "finance and IT."] }] }]);
