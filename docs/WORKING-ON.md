@@ -20,14 +20,6 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Tag teammates with @ in notes (1.114.0)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/relaxed-hopper-ex7y3v
-- Touches: notes module (contract, queries, new table note_mention), notifications module (new kind "mention"), web/src/components/Timeline.tsx and a new mention picker, Notifications.tsx, CompanyDetail.tsx (?tab=)
-- Started: 3 Dec 2026    Last update: 3 Dec 2026
-- State: in progress
-- Next: typing @ in a note lists teammates who can see the record; the person tagged gets a bell item (and the morning email) that opens the record's notes
-
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
