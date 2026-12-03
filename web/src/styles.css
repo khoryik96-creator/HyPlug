@@ -1649,6 +1649,7 @@ button.whatsapp-send:hover:not(:disabled) { background: #0e7a40; }
 .bell-item.kind-cv_formatted a { border-left-color: #16a34a; }
 .bell-item.kind-client_answer a { border-left-color: #0e7490; }
 .bell-item.kind-ai_limit a { border-left-color: #ea580c; }
+.bell-item.kind-mention a { border-left-color: #2563eb; }
 /* A CV formatted since last looked: the bell lights green, its count too. */
 .bell-button.cv-ready { color: #15803d; background: #dcfce7; box-shadow: inset 0 0 0 1px #86efac; }
 .bell-button.cv-ready .bell-count { background: #16a34a; }
@@ -1934,3 +1935,10 @@ td > .doc-btn { white-space: nowrap; }
 .blind-check details { margin: 0; border-radius: 10px; padding: 0.35rem 0.6rem; }
 .blind-check summary { cursor: pointer; }
 .blind-check ul { margin: 0.35rem 0 0; }
+
+/* Tagging teammates with @ in a note (1.114.0) */
+.mention-box { position: relative; }
+.mention-suggestions { max-width: 22rem; }
+mark.mention { background: color-mix(in srgb, #2563eb 12%, #fff); color: #1d4ed8; font-weight: 600; border-radius: 4px; padding: 0 .15em; }
+.mention-who { margin: .3rem 0 0; }
+.timeline li.linked { background: color-mix(in srgb, #2563eb 7%, #fff); border-left-color: #2563eb; border-radius: 0 8px 8px 0; }

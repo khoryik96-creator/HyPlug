@@ -1,34 +1,21 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { activityKey, notesKey, screeningCallsKey } from "../api/keys";
-import { formatDay, keysOf, NOTE_KIND } from "../labels";
+import { formatDay, NOTE_KIND } from "../labels";
 import { actorOf, describe } from "./activityText";
 import { ErrorMessage } from "./ErrorMessage";
-import { Field } from "./Field";
 import { CallQA } from "./callLines";
 import { ScreeningCalls } from "./ScreeningCalls";
-import { fieldErrors } from "./forms";
 import { callsShowSalary } from "../api/salaryShown";
-import { DictationTextarea } from "./dictation/Dictate";
-import { RecordCallButton, RecordingBar } from "./dictation/RecordCall";
-import { canRecordCall, useCallRecording } from "./dictation/useCallRecording";
-import { useSpokenNote } from "./dictation/useSpokenNote";
-import { CALL_TEXT_LIMIT, NOTHING_HEARD } from "./dictation/CallTranscript";
-import { useHoldPage } from "./keptPages";
+import { hashParam } from "../hashQuery";
+import { NoteText } from "./MentionPicker";
+import { NoteForm } from "./NoteForm";
 
 type Subject = Schemas["NoteSubjectType"];
 
-/** Questions to start a screening note with; edit them freely. */
-export const SCREENING_TEMPLATE = [
-  "Current role and reason for leaving:",
-  "Notice period and availability:",
-  "Current and expected salary:",
-  "Work authorization:",
-  "Key skills for this role:",
-  "Concerns:",
-].join("\n");
+export { SCREENING_TEMPLATE } from "./NoteForm";
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -42,8 +29,6 @@ const FILTERS: { key: Filter; label: string }[] = [
 const isCall = (n: Note) => n.kind === "screening" || n.kind === "call" || n.kind === "bd_call" || n.kind === "update_call";
 // A kept full call (transcript) is one of the calls, but never the one pinned on top.
 const filterOf = (n: Note): Filter => (isCall(n) || n.kind === "transcript" ? "calls" : n.kind === "reference" ? "references" : "notes");
-/** Kinds written on their own page (the calls with their sections) or kept by a call: not offered here. */
-const ON_THEIR_OWN_PAGE = new Set<Note["kind"]>(["transcript", "bd_call", "update_call"]);
 /** A note longer than this is folded to its first lines. */
 const LONG = 220;
 
@@ -59,7 +44,9 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
   const canSpeak = permissions.includes("dictations:create");
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
-  const [open, setOpen] = useState<Set<string>>(new Set());
+  // A note a link opens (the bell's "mentioned you"): shown unfolded, brought into view and marked.
+  const [linked] = useState(() => hashParam("note"));
+  const [open, setOpen] = useState<Set<string>>(() => new Set(linked ? [linked] : []));
   const notes = useQuery({
     queryKey: notesKey(subjectType, subjectId),
     queryFn: async () => unwrap(await api.GET("/v1/notes", { params: { query: { subjectType, subjectId } } })),
@@ -79,6 +66,11 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
   });
 
   const allNotes = notes.data?.items ?? [];
+  const linkedThere = linked !== "" && allNotes.some((n) => n.id === linked);
+  useEffect(() => {
+    const el = linkedThere ? document.getElementById(`note-${linked}`) : null;
+    if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "center" });
+  }, [linked, linkedThere]);
   const latestCall = calls.data?.find((c) => c.noteId && allNotes.some((n) => n.id === c.noteId));
   const pinned: { note: Note; on: string; by: string } | null = latestCall
     ? { note: allNotes.find((n) => n.id === latestCall.noteId) as Note, on: formatDay(latestCall.calledOn), by: latestCall.calledByName ?? "someone" }
@@ -100,7 +92,7 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
   const q = search.trim().toLowerCase();
   const shown = items.filter((i) => {
     if (filter !== "all" && i.kind !== filter) return false;
-    if (filter === "all" && !q && pinned && i.key === pinned.note.id) return false; // already on top
+    if (filter === "all" && !q && pinned && i.key === pinned.note.id && i.key !== linked) return false; // already on top
     if (!q) return true;
     return `${i.note?.body ?? i.text ?? ""} ${i.who}`.toLowerCase().includes(q);
   });
@@ -150,7 +142,7 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
           const long = (i.note?.body.length ?? 0) > LONG || (i.note?.body.split("\n").length ?? 0) > 4;
           const isOpen = open.has(i.key);
           return (
-            <li key={i.key} className={i.note ? "note" : "change"}>
+            <li key={i.key} id={i.note ? `note-${i.key}` : undefined} className={`${i.note ? "note" : "change"}${i.key === linked ? " linked" : ""}`}>
               <div className="muted">
                 {i.note && <span className={`kind-tag k-${i.kind}`}>{NOTE_KIND[i.note.kind]}</span>}
                 {i.who} · {when(i.at)}
@@ -158,7 +150,7 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
               </div>
               {i.note ? (
                 <>
-                  <p className={`pre${long && !isOpen ? " folded" : ""}`}>{i.note.body}</p>
+                  <p className={`pre${long && !isOpen ? " folded" : ""}`}><NoteText body={i.note.body} mentions={i.note.mentions} /></p>
                   {long && <button type="button" className="link small" onClick={() => { toggle(i.key); }}>{isOpen ? "Show less" : "Show more"}</button>}
                 </>
               ) : <p>{i.who} {i.text}</p>}
@@ -169,93 +161,5 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
         {items.length > 0 && shown.length === 0 && <li className="muted">Nothing matches{q ? ` “${search.trim()}”` : ""}.</li>}
       </ul>
     </section>
-  );
-}
-
-/**
- * Add a note: typed, or said aloud (the 🎤) and written by the AI as short
- * notes (Undo puts back the words as said); a call (kind Call) can be
- * recorded, both sides, into the note and written the same way.
- */
-function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { subjectType: Subject; subjectId: string; canSensitive: boolean; canSpeak: boolean }) {
-  const queryClient = useQueryClient();
-  const [kind, setKind] = useState<Schemas["NoteKind"]>("general");
-  const [body, setBody] = useState("");
-  const [sensitive, setSensitive] = useState(false);
-  const spoken = useSpokenNote(body, setBody);
-  const latest = useRef(body); // the note as it is (a call's minutes come in between renders)
-  useEffect(() => { latest.current = body; });
-  const callFrom = useRef(0); // where a recorded call's words begin in the note
-  const formRef = useRef<HTMLFormElement>(null);
-  const [callSays, setCallSays] = useState<string | null>(null);
-  const [recorded, setRecorded] = useState(false); // a call recorded into the note, not saved yet
-  useHoldPage(recorded && body.trim() ? "A recorded call is not saved yet" : null); // going elsewhere keeps the page, the call in it
-  const rec = useCallRecording((text) => {
-    const next = latest.current.trim() ? `${latest.current.trim()} ${text}` : text;
-    latest.current = next;
-    setBody(next);
-    if (next.length < CALL_TEXT_LIMIT) return false;
-    setCallSays("The note is as long as it may be: the recording ended here.");
-    return true;
-  }, () => {
-    if (!latest.current.slice(callFrom.current).trim()) { setCallSays(NOTHING_HEARD); return; }
-    spoken.tidy(latest.current, callFrom.current, latest.current.length);
-  }, {
-    // The companion's shortcut records a call here too, as Record call (the note's kind set to Call).
-    offered: canSpeak && !spoken.tidying && canRecordCall(),
-    before: () => {
-      const folded = formRef.current?.closest("details"); // "Add a note" folded: opened, the call seen going in
-      if (folded) folded.open = true;
-      setKind("call"); callFrom.current = latest.current.trim().length; setCallSays(null); setRecorded(true);
-    },
-  });
-  const recording = rec.state === "recording" || rec.state === "finishing";
-  const busy = spoken.tidying || recording;
-  const save = useMutation({
-    mutationFn: async () => unwrap(await api.POST("/v1/notes", { body: { subjectType, subjectId, kind, body, sensitive } })),
-    onSuccess: () => {
-      setBody("");
-      setSensitive(false);
-      setRecorded(false);
-      spoken.reset();
-      void queryClient.invalidateQueries({ queryKey: notesKey(subjectType, subjectId) });
-    },
-  });
-  const errors = fieldErrors(save.error);
-  return (
-    <form ref={formRef} className="form-grid" aria-label="Add a note" onSubmit={(e) => { e.preventDefault(); if (body.trim() && !busy) save.mutate(); }}>
-      <Field label="Kind">
-        <select value={kind} disabled={busy} onChange={(e) => {
-          const k = e.target.value as Schemas["NoteKind"];
-          setKind(k);
-          if (k === "screening" && body.trim() === "") setBody(SCREENING_TEMPLATE);
-        }}>
-          {/* A full call is kept from a recorded call, never written here. */}
-          {keysOf(NOTE_KIND).filter((k) => !ON_THEIR_OWN_PAGE.has(k)).map((k) => <option key={k} value={k}>{NOTE_KIND[k]}</option>)}
-        </select>
-      </Field>
-      <div className="full">
-        {recording && <RecordingBar state={rec.state} seconds={rec.seconds} waiting={rec.waiting} lost={rec.lost} onEnd={rec.end} onStopWaiting={rec.stopWaiting} />}
-        <Field label="Note" error={errors.body}>
-          <DictationTextarea required rows={kind === "screening" || recording ? 7 : 3} value={body} onValue={setBody} readOnly={busy}
-            dictate={canSpeak && !recording} what="the note" onDictated={(v, said) => { spoken.tidy(v, said.from, said.to); }} />
-        </Field>
-        {spoken.bar}
-        {rec.error && <p className="warning small" role="alert">{rec.error} <button type="button" className="link" onClick={rec.clearError}>OK</button></p>}
-        {callSays && <p className="warning small" role="alert">{callSays} <button type="button" className="link" onClick={() => { setCallSays(null); }}>OK</button></p>}
-      </div>
-      <div className="row full note-actions">
-        <button type="submit" disabled={save.isPending || busy}>Add note</button>
-        {canSensitive && (
-          <label className="row">
-            <input type="checkbox" checked={sensitive} onChange={(e) => { setSensitive(e.target.checked); }} /> Sensitive (only roles that see salaries)
-          </label>
-        )}
-        {canSpeak && kind === "call" && !busy && canRecordCall() && (
-          <RecordCallButton starting={rec.state === "starting"} onStart={() => { callFrom.current = latest.current.trim().length; setCallSays(null); setRecorded(true); void rec.start(); }} />
-        )}
-      </div>
-      {Object.keys(errors).length === 0 && <div className="full"><ErrorMessage error={save.error} /></div>}
-    </form>
   );
 }

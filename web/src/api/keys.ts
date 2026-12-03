@@ -15,6 +15,8 @@ export const jobApplicationsKey = (jobId: string) => ["applications", "job", job
 export const candidateApplicationsKey = (candidateId: string) => ["applications", "candidate", candidateId] as const;
 export const applicationsKey = ["applications"] as const;
 export const notesKey = (subjectType: string, subjectId: string) => ["notes", subjectType, subjectId] as const;
+/** Who can be tagged with @ in a note on a record. */
+export const mentionableKey = (subjectType: string, subjectId: string) => ["notes", subjectType, subjectId, "mentionable"] as const;
 export const activityKey = (entityType: string, entityId: string) => ["activity", entityType, entityId] as const;
 export const summaryKey = ["pipeline-summary"] as const;
 export const usedValuesKey = ["candidates", "used-values"] as const;

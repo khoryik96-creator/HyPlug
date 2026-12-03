@@ -165,6 +165,20 @@ describe("NotificationBell", () => {
     expect(item?.querySelector("a")?.getAttribute("href")).toBe("#/settings/ai-usage");
   });
 
+  it("says who tagged you in a note, opening that note", async () => {
+    const href = "#/companies/comp_1?tab=activity&note=note_1";
+    vi.spyOn(api, "GET").mockResolvedValue(ok(list({ items: [
+      { id: "mention:note_1", kind: "mention", title: "Ben Tan mentioned you in a note on Contoh Berhad", detail: "@Aida Rahman please call their HR", href, at: "2026-11-22T01:30:00Z", new: true },
+    ] })));
+    vi.spyOn(api, "POST").mockResolvedValue(noContent());
+    renderWithClient(<NotificationBell />);
+    fireEvent.click(await screen.findByLabelText("Notifications: 1 new"));
+    const item = within(await screen.findByRole("dialog", { name: "Notifications" })).getByText("Ben Tan mentioned you in a note on Contoh Berhad").closest("li");
+    expect(item?.className).toContain("kind-mention");
+    expect(item?.textContent).toContain("Mention");
+    expect(item?.querySelector("a")?.getAttribute("href")).toBe(href);
+  });
+
   it("is marked while open, and closes by itself after 30 seconds", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok(list({ unseen: 0, items: [] })));
     renderWithClient(<NotificationBell />);
@@ -241,6 +255,19 @@ describe("NotificationSettings", () => {
     expect(sentBody(put)).toEqual({ morningEmail: false, mutedKinds: ["stale_records"] });
     cleanup();
 
+    renderWithClient(<NotificationSettings permissions={["pipeline:read"]} />);
+    await screen.findByRole("switch", { name: "New applicants on jobs you own" });
+    expect(screen.queryByRole("switch", { name })).toBeNull();
+  });
+
+  it("offers notes that tag you to those who may read notes", async () => {
+    const name = "Notes that tag you with @ (candidates, contacts, companies, jobs)";
+    vi.spyOn(api, "GET").mockResolvedValue(ok(list()));
+    const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({ morningEmail: false, mutedKinds: ["mention"] }));
+    renderWithClient(<NotificationSettings permissions={["notes:read"]} />);
+    fireEvent.click(await screen.findByRole("switch", { name }));
+    await waitFor(() => { expect(sentBody(put)).toEqual({ morningEmail: false, mutedKinds: ["mention"] }); });
+    cleanup();
     renderWithClient(<NotificationSettings permissions={["pipeline:read"]} />);
     await screen.findByRole("switch", { name: "New applicants on jobs you own" });
     expect(screen.queryByRole("switch", { name })).toBeNull();
