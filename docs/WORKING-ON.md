@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Top bar: no dock icons (1.110.2)
+- Who: Claude (account A), session "relaxed-hopper"
+- Branch: claude/relaxed-hopper-ex7y3v
+- Touches: web/src/App.tsx (top bar), styles.css, theme.css, App tests, e2e/mail-rail.spec.ts, docs/features.md, help
+- Started: 3 Dec 2026    Last update: 3 Dec 2026
+- State: in progress
+- Next: the two dock icons beside Outlook and Calendar leave the top bar; docking stays on the full Outlook and Calendar pages; tests, screenshot, verify, PR, merge
+
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
