@@ -1,0 +1,83 @@
+/* The public careers page (1.110.0, option B with every box open): the job
+   list as cards with a search, and an ad as a coloured header with its facts,
+   then one box per section of the ad and the apply form. */
+.careers-page { min-height: 100vh; background: var(--bg); }
+.careers-page main { max-width: none; margin: 0; padding: 0 0 6rem; }
+.careers-in { max-width: 860px; margin: 0 auto; padding: 0 24px; box-sizing: border-box; }
+.careers-in.wide { max-width: 1120px; }
+
+.careers-brand { background: var(--surface); border-bottom: 1px solid var(--line); }
+.careers-brand .careers-in { display: flex; align-items: baseline; gap: 12px; padding-top: 14px; padding-bottom: 14px; }
+.careers-brand h1 { margin: 0; font-size: 28px; }
+.careers-brand h1 a { color: inherit; font-weight: inherit; }
+.careers-brand span { color: var(--muted); }
+
+.careers-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 18px 22px; margin: 0; }
+.careers-page main > .careers-in > p.careers-card { margin-top: 24px; }
+
+/* The list of open jobs */
+.careers-list { padding-top: 26px; }
+.careers-list h2 { font-size: 34px; margin: 0 0 14px; }
+.careers-filters { display: flex; gap: 10px; align-items: center; margin-bottom: 18px; }
+.careers-filters input { flex: 1; min-width: 0; border-radius: 999px; padding: 11px 18px; }
+.careers-filters select { border-radius: 999px; padding: 10px 38px 10px 16px; width: auto; }
+.careers-jobs { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.careers-job { position: relative; display: grid; gap: 10px; align-content: start; transition: border-color 0.15s, box-shadow 0.15s; }
+.careers-job:hover { border-color: var(--line-strong); box-shadow: 0 6px 18px rgba(29, 21, 48, 0.08); }
+.careers-job h3 { margin: 0; font-size: 18px; color: var(--ink); }
+.careers-job h3 a { color: inherit; font-weight: 650; }
+/* The whole card opens the ad. */
+.careers-job h3 a::after { content: ""; position: absolute; inset: 0; border-radius: 14px; }
+.careers-job h3 a:focus-visible { outline: none; }
+.careers-job:has(h3 a:focus-visible) { box-shadow: 0 0 0 3px var(--ring); border-color: var(--accent); }
+.careers-new { background: #dcfce7; color: #166534; border-radius: 999px; font-size: 12px; font-weight: 650; padding: 2px 9px; margin-left: 8px; vertical-align: 2px; }
+.careers-preview { margin: 0; color: var(--muted); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.careers-job-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13px; color: var(--muted); }
+.careers-view { color: var(--accent-dark); font-size: 15px; font-weight: 550; }
+
+.careers-chips { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.careers-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--accent-soft); color: var(--accent-dark); border-radius: 999px; padding: 4px 12px; font-size: 13.5px; font-weight: 550; }
+.careers-chip svg { width: 15px; height: 15px; }
+
+/* One ad: the coloured header with its facts */
+.careers-hero { background: linear-gradient(120deg, #6a49d3, #9278ec); color: #fff; }
+.careers-hero .careers-in { padding-top: 26px; padding-bottom: 30px; }
+.careers-hero a { color: rgba(255, 255, 255, 0.88); }
+.careers-hero a:hover { color: #fff; }
+.careers-hero h2 { color: #fff; font-size: 42px; margin: 12px 0 18px; overflow-wrap: anywhere; }
+.careers-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0; }
+.careers-facts div { background: rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 10px 14px; min-width: 0; }
+.careers-facts dt { font-size: 12.5px; color: rgba(255, 255, 255, 0.82); text-transform: uppercase; letter-spacing: 0.04em; }
+.careers-facts dd { margin: 0; font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
+
+/* The ad's sections, each its own box, always open */
+.careers-sections { display: grid; gap: 14px; padding-top: 22px; }
+.careers-sections h3 { margin: 0 0 10px; font-size: 16.5px; color: var(--ink); }
+.careers-sections h3 small { font-weight: 500; color: var(--muted); font-size: 13px; margin-left: 8px; }
+.careers-sections p { margin: 0 0 10px; }
+.careers-sections p:last-child { margin-bottom: 0; }
+.careers-skills { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.careers-skills li { background: var(--surface); border: 1px solid var(--line-strong); border-radius: 999px; padding: 4px 12px; font-size: 13.5px; font-weight: 550; }
+.careers-ticks { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 9px; }
+.careers-ticks:last-child { margin-bottom: 0; }
+.careers-ticks li { display: grid; grid-template-columns: 20px 1fr; gap: 10px; }
+.careers-ticks li::before {
+  content: ""; width: 20px; height: 20px; margin-top: 2px; border-radius: 50%;
+  background: var(--accent-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235d3dc2' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12l4 4 8-8'/%3E%3C/svg%3E") center / 13px no-repeat;
+}
+.careers-apply { scroll-margin-top: 16px; }
+.careers-apply .careers-thanks { margin: 0; font-weight: 600; color: #166534; }
+.careers-apply-now {
+  position: fixed; right: 28px; bottom: 26px; z-index: 5; border-radius: 999px; padding: 12px 24px; font-size: 15px;
+  background: var(--accent); color: #fff; border: 0; box-shadow: 0 8px 24px rgba(93, 61, 194, 0.35);
+}
+.careers-apply-now:hover { background: var(--accent-dark); }
+
+@media (max-width: 760px) {
+  .careers-jobs { grid-template-columns: minmax(0, 1fr); }
+  .careers-filters { flex-wrap: wrap; }
+  .careers-filters input { flex-basis: 100%; }
+  .careers-hero h2 { font-size: 32px; }
+  .careers-in { padding-left: 16px; padding-right: 16px; }
+  .careers-apply-now { left: 16px; right: 16px; bottom: 16px; }
+}

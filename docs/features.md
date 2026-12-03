@@ -1374,7 +1374,18 @@ running.
   and they join the job's pipeline at "applied", all in one transaction. The
   answer is the same whether the email was known, so the form reveals nothing.
   Robots are kept out by a hidden field people never fill in and a limit per
-  connection (5 applications in 10 minutes, 20 a day).
+  connection (5 applications in 10 minutes, 20 a day). Since 1.110.0 the jobs
+  are cards: the title ("New" in its first week), the place, type, way of
+  working and pay as chips, the ad's first lines and when it was posted, with a
+  search (words in the title, place, type or text) and Place and Type filters
+  once there are several jobs. An ad opens with a coloured header holding its
+  facts (where, type, work, pay, posted, apply by), then a box per section of
+  the ad, every one open: the ad's own headings ("What you will do", "## X",
+  "**X**", a short "X:" line before points) start a box, text before any
+  heading is "About this job", points get ticks and a count, and a "Tech
+  stack:" line or a skills list of short items becomes "Skills and tools"
+  chips. The apply form comes last, and an "Apply now" button stays at hand
+  until it is on screen.
 - **Job boards** ✅ (without partner accounts): each published ad has a link
   per board (JobStreet, LinkedIn, Indeed, Facebook; "Links for job boards" on
   the ad). Post the ad on the board with its link; applicants who come

@@ -111,6 +111,7 @@ export const AlignRightIcon = () => <Svg><path d="M4 6h16M10 10h10M4 14h16M10 18
 export const ClearFormatIcon = () => <Svg><path d="M5 5h12M11 5 8.5 17M14 14l6 6m0-6-6 6" /></Svg>;
 export const BriefcaseIcon = () => <Svg><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18" /></Svg>;
 export const FlagIcon = () => <Svg><path d="M5 21V4m0 0h11l-2 4 2 4H5" /></Svg>;
+export const MapPinIcon = () => <Svg><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.5" /></Svg>;
 export const MoreIcon = () => <Svg><path d="M5 12h.1m7 0h.1m7 0h.1" /></Svg>;
 export const CopyIcon = () => <Svg><rect x="9" y="9" width="11" height="11" rx="2.5" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></Svg>;
 export const GearIcon = () => (
