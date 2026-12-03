@@ -13,6 +13,7 @@ import { Field } from "./Field";
 import { CountryList, useFavourites } from "./favourites";
 import { fieldErrors, FormInvalid, sameBody } from "./forms";
 import { SaveError } from "./SaveError";
+import { labelFor, useFieldSettings } from "./useFieldSettings";
 
 type TextKey = "name" | "website" | "linkedinUrl" | "industry" | "phone" | "city" | "country" | "registrationNumber";
 
@@ -44,6 +45,9 @@ export function CompanyForm({ company, onDone, onSaved }: {
   // Or from its LinkedIn page, read by the LinkedIn companion in this browser.
   const companion = useCompanion();
   const favs = useFavourites();
+  const fs = useFieldSettings();
+  /** A label with " *" when the agency made the field mandatory (Settings). */
+  const req = (label: string, field: string) => labelFor(label, fs.mandatory("company", field));
   const linkedinPage = companyPage(form.linkedinUrl);
   const [fromLinkedin, setFromLinkedin] = useState<{ filled: string[]; industry: string } | null>(null);
   const [industryHint, setIndustryHint] = useState("");
@@ -132,13 +136,13 @@ export function CompanyForm({ company, onDone, onSaved }: {
     if (key === "name") setNameGuessed(false); // typed: theirs
   };
   const text = (key: TextKey, label: string, extra: InputHTMLAttributes<HTMLInputElement> = {}) => (
-    <Field label={label} error={errors[COMPANY_PATHS[key]]}>
+    <Field label={req(label, COMPANY_PATHS[key])} error={errors[COMPANY_PATHS[key]]}>
       <input value={form[key]} onChange={(e) => { set(key, e.target.value); }} {...extra} />
     </Field>
   );
   const area = (key: "address" | "about", label: string) => (
     <div className="full">
-      <Field label={label} error={errors[COMPANY_PATHS[key]]}>
+      <Field label={req(label, key)} error={errors[COMPANY_PATHS[key]]}>
         <textarea rows={key === "about" ? 4 : 2} value={form[key]} onChange={(e) => { set(key, e.target.value); }} />
       </Field>
     </div>
@@ -196,8 +200,8 @@ export function CompanyForm({ company, onDone, onSaved }: {
           Saving reads the website and fills in what is left empty (phone, address, size…){nameGuessed ? ", and the company’s own name" : ""}.
         </p>
       )}
-      <IndustryPicker value={form.industrySelections} legacy={form.industry} onChange={(industrySelections, industry) => { setForm((f) => ({ ...f, industrySelections, industry })); }} />
-      <Field label="Size" error={errors[COMPANY_PATHS.size]}>
+      <IndustryPicker required={fs.mandatory("company", "industry")} value={form.industrySelections} legacy={form.industry} onChange={(industrySelections, industry) => { setForm((f) => ({ ...f, industrySelections, industry })); }} />
+      <Field label={req("Size", "size")} error={errors[COMPANY_PATHS.size]}>
         <select value={form.size} onChange={(e) => { set("size", e.target.value as CompanyFormState["size"]); }}>
           <option value="">—</option>
           {keysOf(COMPANY_SIZE).map((s) => <option key={s} value={s}>{COMPANY_SIZE[s]}</option>)}

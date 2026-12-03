@@ -2798,14 +2798,21 @@ server; unset, it is the only one while there is just one).
   labels (it has no sign-in to read a company's settings).
 - **Mandatory fields.** Tick which candidate fields (email, phone,
   nationality, location, current title and company, industry, source, notice
-  period, work authorization) and job fields (location, work type, arrangement,
-  hiring contact, description) must be filled in. They are needed when a person
-  adds a record (the quick "Add candidate" row asks for them too) and cannot be
-  emptied later; records from before keep working until someone edits that
-  field. Fields the app always needs (a candidate's first name, a job's title
-  and company) stay on. CSV imports and other systems using an API key are
-  held to them too (an import lists the rows that miss one, to fix); the
-  careers page and CV reading are not. Forms mark mandatory fields with *.
+  period, work authorization), job fields (location, work type, arrangement,
+  hiring contact, description), contact fields (last name, job title, email,
+  mobile, office phone, LinkedIn profile, role; 1.109.0) and company fields
+  (website, LinkedIn page, industry, size, phone, address, city, country,
+  registration number, about; 1.109.0) must be filled in. They are needed when
+  a person adds a record (the quick "Add candidate" row asks for them too) and
+  cannot be emptied later; records from before keep working until someone
+  edits that field. Fields the app always needs (a candidate's first name, a
+  job's title and company, a contact's first name and company, a company's
+  name) stay on. CSV imports and other systems using an API key are held to
+  them too (an import lists the rows that miss one, to fix); the careers page
+  and CV reading are not. So are contacts and companies added from Find HR, a
+  lead or a contact who moved: what is missing is named, to add on the form. A
+  new company filled in from its website still needs its mandatory fields when
+  saved. Forms mark mandatory fields with *.
 
 ## 6. API documentation
 

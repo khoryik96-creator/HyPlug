@@ -99,7 +99,7 @@ export function CandidateForm({ candidate, onDone, canMerge = false }: { candida
       {form.waStatus !== "" && text("waNote", "Work authorization note")}
 
       <NoticeField form={form} onChange={change} label={req("Notice period", "noticePeriod")} error={errorFor("noticeValue") ?? errorFor("noticeUnit")} />
-      <IndustryPicker value={form.industrySelections} legacy={form.industry} candidate={candidate}
+      <IndustryPicker required={fs.mandatory("candidate", "industry")} value={form.industrySelections} legacy={form.industry} candidate={candidate}
         sourceChanged={form.currentCompany !== opened.form.currentCompany || form.currentTitle !== opened.form.currentTitle}
         onChange={(industrySelections, industry) => { change({ industrySelections, industry }); }} />
       <Field label="Specialization" error={errorFor("specialization")}>

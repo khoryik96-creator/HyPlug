@@ -43,6 +43,13 @@ describe("Settings navigation", () => {
     expect(searchSettings(entriesFor([]), "audit")).toEqual([]);
   });
 
+  it("finds mandatory fields for contacts and companies too", () => {
+    const entries = entriesFor(["settings:manage"]);
+    for (const query of ["mandatory contact fields", "required company fields"]) {
+      expect(searchSettings(entries, query)[0]?.href, query).toBe("#/settings#mandatory-fields");
+    }
+  });
+
   it("only indexes permitted Settings pages and usable feature shortcuts", () => {
     const entries = entriesFor([]);
     expect(entries.map(({ href }) => href)).toEqual(["#/account", "#/my-dropdowns", "#/ai-provider", "#/companion", "#/help"]);

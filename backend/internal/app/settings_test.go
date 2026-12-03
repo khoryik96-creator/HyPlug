@@ -106,3 +106,68 @@ func TestCompaniesChooseTheirSourcesAndMandatoryFields(t *testing.T) {
 		assert.Equal(t, []string{"fields[0].mandatory"}, fieldNames(t, res.Error()))
 	})
 }
+
+func TestContactsAndCompaniesHaveMandatoryFieldsToo(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleAdmin, api.RoleRecruiter)
+	admin, recruiter := tenant.Users[api.RoleAdmin].Token, tenant.Users[api.RoleRecruiter].Token
+
+	always := map[string]bool{}
+	for _, f := range a.fieldSettings(recruiter).Mandatory {
+		if f.Form == "contact" || f.Form == "company" {
+			always[string(f.Form)+"/"+f.Field] = f.AlwaysRequired
+		}
+	}
+	assert.Equal(t, map[string]bool{
+		"contact/companyId": true, "contact/firstName": true, "contact/lastName": false, "contact/title": false,
+		"contact/email": false, "contact/mobile": false, "contact/phone": false, "contact/linkedinUrl": false, "contact/role": false,
+		"company/name": true, "company/website": false, "company/linkedinUrl": false, "company/industry": false, "company/size": false,
+		"company/phone": false, "company/address": false, "company/city": false, "company/country": false,
+		"company/registrationNumber": false, "company/about": false,
+	}, always, "the fields Settings offers on the contact and company forms")
+
+	oldCompany := a.createCompany(recruiter, map[string]any{"name": "Lama Trading"})
+	oldContact := a.createContact(recruiter, map[string]any{"companyId": oldCompany.Id, "firstName": "Lim"})
+	res := a.request(http.MethodPut, "/v1/settings/fields/mandatory", admin, map[string]any{"fields": []any{
+		map[string]any{"form": "contact", "field": "email", "mandatory": true},
+		map[string]any{"form": "contact", "field": "mobile", "mandatory": true},
+		map[string]any{"form": "company", "field": "website", "mandatory": true},
+		map[string]any{"form": "company", "field": "city", "mandatory": true},
+	}})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+
+	t.Run("a new contact needs them, an older one can be edited but not emptied", func(t *testing.T) {
+		res := a.request(http.MethodPost, "/v1/contacts", recruiter, map[string]any{"companyId": oldCompany.Id, "firstName": "Tan"})
+		assert.ElementsMatch(t, []string{"email", "mobile"}, fieldNames(t, res.Error()))
+		a.createContact(recruiter, map[string]any{"companyId": oldCompany.Id, "firstName": "Tan", "email": "tan@example.com", "mobile": "+60 12-345 6789"})
+
+		res = a.request(http.MethodPatch, "/v1/contacts/"+oldContact.Id, recruiter, map[string]any{"version": oldContact.Version, "email": "lim@example.com"})
+		require.Equal(t, http.StatusOK, res.Status, "an older contact without a mobile can still be edited: %s", res.Body)
+		var updated api.Contact
+		res.JSON(&updated)
+		res = a.request(http.MethodPatch, "/v1/contacts/"+oldContact.Id, recruiter, map[string]any{"version": updated.Version, "email": nil})
+		assert.Equal(t, []string{"email"}, fieldNames(t, res.Error()))
+	})
+
+	t.Run("a new company needs them, an older one can be edited but not emptied", func(t *testing.T) {
+		res := a.request(http.MethodPost, "/v1/companies", recruiter, map[string]any{"name": "Baru Logistics"})
+		assert.ElementsMatch(t, []string{"website", "city"}, fieldNames(t, res.Error()))
+		a.createCompany(recruiter, map[string]any{"name": "Baru Logistics", "website": "baru.example", "city": "Shah Alam"})
+
+		res = a.request(http.MethodPatch, "/v1/companies/"+oldCompany.Id, recruiter, map[string]any{"version": oldCompany.Version, "city": "Klang"})
+		require.Equal(t, http.StatusOK, res.Status, "an older company without a website can still be edited: %s", res.Body)
+		var updated api.Company
+		res.JSON(&updated)
+		res = a.request(http.MethodPatch, "/v1/companies/"+oldCompany.Id, recruiter, map[string]any{"version": updated.Version, "city": nil})
+		assert.Equal(t, []string{"city"}, fieldNames(t, res.Error()))
+	})
+
+	t.Run("the app's own required fields stay on", func(t *testing.T) {
+		res := a.request(http.MethodPut, "/v1/settings/fields/mandatory", admin, map[string]any{"fields": []any{
+			map[string]any{"form": "contact", "field": "companyId", "mandatory": false},
+			map[string]any{"form": "company", "field": "name", "mandatory": false},
+		}})
+		assert.Equal(t, []string{"fields[0].mandatory", "fields[1].mandatory"}, fieldNames(t, res.Error()))
+	})
+}

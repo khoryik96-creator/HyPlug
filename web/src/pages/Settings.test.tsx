@@ -199,6 +199,32 @@ describe("settings", () => {
     ] });
   });
 
+  it("chooses mandatory fields for contacts and companies too", async () => {
+    const fields = { ...(testFieldSettings() as object), mandatory: [
+      { form: "candidate", field: "email", label: "Email", mandatory: false, alwaysRequired: false },
+      { form: "contact", field: "firstName", label: "First name", mandatory: true, alwaysRequired: true },
+      { form: "contact", field: "mobile", label: "Mobile", mandatory: false, alwaysRequired: false },
+      { form: "company", field: "website", label: "Website", mandatory: false, alwaysRequired: false },
+    ] };
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/me" ? testMe([]) : fields))) as never);
+    const put = vi.spyOn(api, "PUT").mockResolvedValue(ok(testFieldSettings()));
+    renderWithClient(<Settings />);
+    const panel = await screen.findByRole("region", { name: "Mandatory fields" });
+    const contacts = within(panel).getByRole("group", { name: "Contacts" });
+    const companies = within(panel).getByRole("group", { name: "Companies" });
+    expect(within(contacts).getByRole<HTMLInputElement>("checkbox", { name: /First name/ }).disabled).toBe(true);
+    fireEvent.click(within(contacts).getByRole("checkbox", { name: "Mobile" }));
+    fireEvent.click(within(companies).getByRole("checkbox", { name: "Website" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "Save" }));
+    await waitFor(() => { expect(put).toHaveBeenCalled(); });
+    expect(sentBody(put)).toEqual({ fields: [
+      { form: "candidate", field: "email", mandatory: false },
+      { form: "contact", field: "firstName", mandatory: true },
+      { form: "contact", field: "mobile", mandatory: true },
+      { form: "company", field: "website", mandatory: true },
+    ] });
+  });
+
   it("chooses who sees emails that show salary", async () => {
     answerGets();
     const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({ emailSalaryVisibility: "everyone" }));

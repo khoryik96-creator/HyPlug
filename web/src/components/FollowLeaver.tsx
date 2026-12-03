@@ -105,7 +105,7 @@ export function FollowLeaver({ contactId, move }: { contactId: string; move: Mov
           {choices.length ? `None of these: create ${move.companyName}` : `Create ${move.companyName} and add them`}
         </button>
         <button type="button" className="link small" disabled={busy} onClick={() => { setChoices(null); }}>Cancel</button>
-        <ErrorMessage error={follow.error} />
+        <ErrorMessage error={follow.error} fields />
       </span>
     );
   }
@@ -114,7 +114,7 @@ export function FollowLeaver({ contactId, move }: { contactId: string; move: Mov
       <button type="button" className="small-button" disabled={busy} onClick={() => { find.mutate(); }}>
         {busy ? "Adding…" : `Add at ${move.companyName}`}
       </button>
-      <ErrorMessage error={find.error ?? follow.error} />
+      <ErrorMessage error={find.error ?? follow.error} fields />
     </span>
   );
 }

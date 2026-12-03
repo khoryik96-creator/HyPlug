@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Company } from "../api/client";
-import { failure, fakeCompanion, ok, renderWithClient, sentBody } from "../test-utils";
+import { failure, fakeCompanion, ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
 import { CompanyForm } from "./CompanyForm";
 import { companyPage, sizeFromLinkedin } from "./linkedinCompany";
 
@@ -25,6 +25,16 @@ const change = (label: string, value: string) => {
 };
 
 describe("company form", () => {
+  it("marks the fields the agency made mandatory", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/settings/fields"
+      ? ok(testFieldSettings([{ form: "company", field: "website" }, { form: "company", field: "industry" }, { form: "contact", field: "phone" }]))
+      : ok({ items: [], version: 1 }))) as never);
+    renderWithClient(<CompanyForm company={null} onDone={vi.fn()} />);
+    expect(await screen.findByLabelText("Website *")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Industries & subindustries *" })).toBeTruthy();
+    expect(screen.getByLabelText("Phone"), "a contact's mandatory phone is not a company's").toBeTruthy();
+  });
+
   it("adds a company with every field and hands it back", async () => {
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(company));
     const onSaved = vi.fn();

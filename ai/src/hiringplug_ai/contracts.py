@@ -8565,6 +8565,8 @@ class FieldListInput(BaseModel):
 class FieldForm(StrEnum):
     candidate = "candidate"
     job = "job"
+    contact = "contact"
+    company = "company"
 
 
 class MandatoryField(BaseModel):

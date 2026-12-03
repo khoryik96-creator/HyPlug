@@ -182,7 +182,7 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false }: { 
         </div>
       )}
       {note && <p className="muted small" role="status">{note}</p>}
-      <ErrorMessage error={error ?? scan.error ?? dates.error ?? add.error} />
+      <ErrorMessage error={error ?? scan.error ?? dates.error ?? add.error} fields />
       {s && people.length > 0 && <>
         <div className="choose-row">
           <span className="choose" role="group" aria-label="Choose">

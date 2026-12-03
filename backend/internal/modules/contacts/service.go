@@ -38,6 +38,7 @@ type Service struct {
 	mailboxes   Mailboxes
 	folderItems folderfilter.Items // a folder's contacts (UseFolders)
 	movers      []RecordMover      // other modules' records that follow a merge
+	rules       FieldRules         // the company's mandatory fields (UseFieldRules)
 }
 
 // Create adds a contact. The email is checked before the transaction starts
@@ -51,6 +52,9 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, in Details) (Co
 	var out Contact
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
+		if err := s.checkMandatory(ctx, tx, nil, d); err != nil {
+			return err
+		}
 		if err := s.checkCompany(ctx, tx, d.CompanyID); err != nil {
 			return err
 		}
@@ -137,6 +141,9 @@ func (s *Service) Update(ctx context.Context, p authz.Principal, id string, expe
 		changes := audit.Diff(fields(current.Details), fields(after))
 		if len(changes) == 0 {
 			out, err = s.withCompanyName(ctx, tx, current)
+			return err
+		}
+		if err := s.checkMandatory(ctx, tx, &current.Details, after); err != nil {
 			return err
 		}
 		if after.CompanyID != current.Details.CompanyID {

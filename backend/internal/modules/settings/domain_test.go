@@ -96,9 +96,12 @@ func TestFixedListsAreRenamedNotExtended(t *testing.T) {
 }
 
 func TestMandatoryFields(t *testing.T) {
-	rules := map[string]bool{"candidate/email": true, "candidate/source": false, "job/location": true, "candidate/firstName": false}
+	rules := map[string]bool{"candidate/email": true, "candidate/source": false, "job/location": true, "candidate/firstName": false,
+		"contact/mobile": true, "contact/firstName": true, "company/website": true, "company/name": true}
 	assert.Equal(t, []string{"email"}, MandatoryOn("candidate", rules))
 	assert.Equal(t, []string{"location"}, MandatoryOn("job", rules))
+	assert.Equal(t, []string{"mobile"}, MandatoryOn("contact", rules), "a contact's first name is checked by the form's own rules")
+	assert.Equal(t, []string{"website"}, MandatoryOn("company", rules))
 	for _, f := range Fields(rules) {
 		if f.Field == "firstName" {
 			assert.True(t, f.Mandatory && f.AlwaysReqd, "the app always needs a first name")
@@ -106,6 +109,9 @@ func TestMandatoryFields(t *testing.T) {
 	}
 	assert.NoError(t, CheckRules([]RuleInput{{Form: "candidate", Field: "phone", Mandatory: true}}))
 	err := CheckRules([]RuleInput{{Form: "candidate", Field: "salary", Mandatory: true}, {Form: "job", Field: "title", Mandatory: false}})
+	assert.Equal(t, []string{"fields[0].field", "fields[1].mandatory"}, fieldsOf(t, err))
+	assert.NoError(t, CheckRules([]RuleInput{{Form: "contact", Field: "email", Mandatory: true}, {Form: "company", Field: "city", Mandatory: true}}))
+	err = CheckRules([]RuleInput{{Form: "contact", Field: "notes", Mandatory: true}, {Form: "company", Field: "name", Mandatory: false}})
 	assert.Equal(t, []string{"fields[0].field", "fields[1].mandatory"}, fieldsOf(t, err))
 }
 

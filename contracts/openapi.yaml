@@ -20839,7 +20839,7 @@ components:
 
     FieldForm:
       type: string
-      enum: [candidate, job]
+      enum: [candidate, job, contact, company]
     MandatoryField:
       type: object
       required: [form, field, label, mandatory, alwaysRequired]

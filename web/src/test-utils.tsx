@@ -75,7 +75,7 @@ export function sentBody(mock: { mock: { calls: unknown[][] } }, call = 0): unkn
 }
 
 /** The settings a company starts with (GET /v1/settings/fields), optionally with mandatory fields. */
-export function testFieldSettings(mandatory: { form: "candidate" | "job"; field: string }[] = []): never {
+export function testFieldSettings(mandatory: { form: "candidate" | "job" | "contact" | "company"; field: string }[] = []): never {
   const list = (name: string, label: string, kind: "open" | "fixed", pairs: [string, string, string?][], hints = false) =>
     ({ name, label, kind, hints, version: `${name}-v1`, options: pairs.map(([key, l, hint]) => ({ key, label: l, hint: hint ?? null, hidden: false, builtIn: true })) });
   return {

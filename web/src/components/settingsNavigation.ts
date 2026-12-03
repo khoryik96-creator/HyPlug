@@ -42,7 +42,7 @@ const aliases: Record<string, string> = {
 
 const subsections: Record<string, { label: string; id: string; words: string }[]> = {
   settings: [
-    { label: "Mandatory fields", id: "mandatory-fields", words: "require required candidate job fields information" },
+    { label: "Mandatory fields", id: "mandatory-fields", words: "require required candidate job contact company fields information" },
   ],
   "settings-salary": [
     { label: "Salary in emails", id: "salary-in-emails", words: "see salary compensation visibility sent email roles" },

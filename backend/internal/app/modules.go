@@ -122,6 +122,8 @@ func NewModules(d Deps) *Modules {
 	m.Candidates.SearchCVsWith(m.Documents) // advanced search looks in their CVs
 	m.Companies = companies.New(d.Pool, d.Config.AllowPrivateNetworks, d.Files, d.Config.MaxUploadBytes, m.Identity)
 	m.Contacts = contacts.New(d.Pool, m.Companies, m.Settings, d.MailServers, d.Mailboxes, d.Files, d.Config.MaxUploadBytes)
+	m.Companies.UseFieldRules(m.Settings) // the agency's mandatory fields on the company form
+	m.Contacts.UseFieldRules(m.Settings)  // and on the contact form
 	m.Contacts.ConfigureApollo(d.Config.Apollo, nil)
 	m.Contacts.CheckApolloUsersWith(m.Identity) // a paid lookup re-checks the recruiter's access
 	m.Jobs = jobs.New(d.Pool, m.Companies, jobContacts{m.Contacts}, m.Identity, m.Settings, d.Files, d.Config.MaxUploadBytes)

@@ -34,6 +34,7 @@ type Service struct {
 	users        Users
 	folderItems  folderfilter.Items // a folder's companies (UseFolders)
 	movers       []RecordMover      // other modules' records that follow a merge
+	rules        FieldRules         // the agency's mandatory fields (UseFieldRules)
 }
 
 // Create adds a company.
@@ -64,6 +65,9 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, in Details, fil
 			if e != nil {
 				return e
 			}
+		}
+		if err := s.checkMandatory(ctx, tx, nil, d); err != nil {
+			return err
 		}
 		if err := checkNameFree(ctx, q, d.Name, ""); err != nil {
 			return err
@@ -166,6 +170,12 @@ func (s *Service) Update(ctx context.Context, p authz.Principal, id string, expe
 			}
 			patch.Industry.Set = true
 			patch.Industry.Value = label
+		}
+		before := fromRow(row).Details
+		if after, errs := Normalize(patch.Apply(before)); len(errs) == 0 { // a value's own problem is said by update
+			if err := s.checkMandatory(ctx, tx, &before, after); err != nil {
+				return err
+			}
 		}
 		out, err = update(ctx, tx, q, row, patch, nil)
 		if err != nil {
