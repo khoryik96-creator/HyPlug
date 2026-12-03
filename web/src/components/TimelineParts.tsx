@@ -1,0 +1,87 @@
+// The parts of Notes and activity (1.116.0): a list of notes on the left, each
+// one line of kind and time over two lines of its words, changes as quiet grey
+// lines between them; the chosen note read in full on the right.
+import type { ReactNode } from "react";
+
+import type { Schemas } from "../api/client";
+import { NOTE_KIND } from "../labels";
+import { CallQA } from "./callLines";
+import { NoteText } from "./MentionPicker";
+import { fullWhen, shortWhen } from "./when";
+
+type Note = Schemas["Note"];
+type Kind = Schemas["NoteKind"];
+
+/** A call on the record: a screening call, a call note, a business development call with a contact, or an update call. */
+export const isCall = (n: Note) => n.kind === "screening" || n.kind === "call" || n.kind === "bd_call" || n.kind === "update_call";
+
+const PATHS: Record<Kind, ReactNode> = {
+  general: <path d="M4 20h4L19 9l-4-4L4 16z" />,
+  screening: <><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /></>,
+  call: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />,
+  bd_call: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />,
+  update_call: <path d="M4 12a8 8 0 0 1 14-5l2-2v6h-6l2-2a5 5 0 1 0 1 6" />,
+  transcript: <><path d="M6 3h9l4 4v14H6z" /><path d="M9 11h7M9 15h7" /></>,
+  interview: <><circle cx="9" cy="8" r="3" /><path d="M3 20a6 6 0 0 1 12 0" /><circle cx="17" cy="9" r="2.5" /><path d="M16 14a5 5 0 0 1 5 6" /></>,
+  reference: <path d="M5 12l4 4 10-10" />,
+  whatsapp: <path d="M4 20l1.5-4A8 8 0 1 1 8 18.5z" />,
+};
+
+/** The kind's round icon, in its colour. */
+export function KindIcon({ kind }: { kind: Kind }) {
+  return <span className={`activity-icon k-${kind}`} aria-hidden="true"><svg viewBox="0 0 24 24">{PATHS[kind]}</svg></span>;
+}
+
+/** A time, short, with the whole date on pointing at it. */
+export function When({ at }: { at: string }) {
+  return <time dateTime={at} title={fullWhen(at)}>{shortWhen(at)}</time>;
+}
+
+/** A note in the list: its kind, who wrote it (first name) and when, then the start of its words. */
+export function NoteRow({ note, chosen, linked, onChoose }: { note: Note; chosen: boolean; linked: boolean; onChoose: () => void }) {
+  return (
+    <li id={`note-${note.id}`} className={`activity-note${linked ? " linked" : ""}`}>
+      <button type="button" className="activity-row" aria-pressed={chosen} onClick={onChoose}>
+        <KindIcon kind={note.kind} />
+        <span className="activity-row-text">
+          <span className="activity-row-top">
+            <span><span className={`activity-kind k-${note.kind}`}>{NOTE_KIND[note.kind]}{note.sensitive && " 🔒"}</span>
+              <span className="activity-who"> · {note.authorName.split(" ")[0]}</span></span>
+            <When at={note.createdAt} />
+          </span>
+          <span className="activity-preview">{note.body.replace(/\s*\n+\s*/g, " · ")}</span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/** A change to the record: one grey line, who did what and when. */
+export function ChangeRow({ who, text, at }: { who: string; text: string; at: string }) {
+  return (
+    <li className="activity-change">
+      <span className="activity-dot" aria-hidden="true" />
+      <span className="activity-change-text">{who} {text}</span>
+      <When at={at} />
+    </li>
+  );
+}
+
+/** The chosen note in full: kind, who and the whole date, then all of it. */
+export function NoteReader({ note }: { note?: Note }) {
+  if (!note) return <article className="activity-reader" aria-label="Note"><p className="muted">Choose a note to read it here.</p></article>;
+  return (
+    <article className="activity-reader" aria-label="Note">
+      <header className="activity-reader-head">
+        <KindIcon kind={note.kind} />
+        <strong className={`activity-kind k-${note.kind}`}>{NOTE_KIND[note.kind]}</strong>
+        <span className="muted">by {note.authorName}</span>
+        {note.sensitive && <span className="activity-sensitive">🔒 Sensitive</span>}
+      </header>
+      <p className="activity-reader-when muted">{fullWhen(note.createdAt)}</p>
+      {/* A call's questions and answers laid out; one that tags someone as written, so the tags show. */}
+      {isCall(note) && note.mentions.length === 0 ? <CallQA body={note.body} />
+        : <p className="pre activity-reader-body"><NoteText body={note.body} mentions={note.mentions} /></p>}
+    </article>
+  );
+}

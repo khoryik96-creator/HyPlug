@@ -6,6 +6,7 @@ import { Dashboard } from "../pages/Dashboard";
 import { ok, renderWithClient, sentBody } from "../test-utils";
 import { describe as sentence } from "./activityText";
 import { SCREENING_TEMPLATE, Timeline } from "./Timeline";
+import { shortWhen } from "./when";
 
 afterEach(() => {
   cleanup();
@@ -62,16 +63,18 @@ describe("activity sentences", () => {
 });
 
 describe("timeline", () => {
-  it("shows notes and changes together, newest first", async () => {
+  it("lists notes and changes together, newest first, and reads the newest note in full", async () => {
     mockReads(0, [{ ...note, kind: "general" }]);
     renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read", "notes.activity:read"]} />);
-    const change = await screen.findByText("Aina changed current title from Accountant to Senior Accountant");
-    const noteText = screen.getByText("Strong IFRS.");
-    expect(change.compareDocumentPosition(noteText) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const list = await screen.findByRole("list", { name: "Notes and changes" });
+    const change = await within(list).findByText("Aina changed current title from Accountant to Senior Accountant");
+    const noteRow = within(list).getByText("Strong IFRS.");
+    expect(change.compareDocumentPosition(noteRow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(screen.getByRole("article", { name: "Note" })).getByText("Strong IFRS.")).toBeTruthy();
     expect(screen.queryByRole("form", { name: "Add a note" })).toBeNull();
   });
 
-  it("pins the latest call, filters by kind, searches, and folds long notes", async () => {
+  it("keeps the latest screening call on top, filters by kind, searches, and reads the note chosen", async () => {
     const older = { ...note, id: "note_old", body: "RFL: restructuring\nLF: stable MNC", createdAt: "2026-10-21T09:00:00Z", authorName: "Hafiz" };
     const latest = { ...note, id: "note_new", body: "Call on 8 Nov 2026 by Aina\n\nRFL: wants regional scope\nLF: logistics, hybrid", createdAt: "2026-11-09T09:00:00Z", authorName: "Hafiz" };
     const long = { ...note, id: "note_long", kind: "general" as const, body: `Client feedback: ${"strong on hub operations. ".repeat(12)}Wants a second round.` };
@@ -80,19 +83,18 @@ describe("timeline", () => {
       { id: "scl_1", calledOn: "2026-10-21", calledBy: "usr_2", calledByName: "Hafiz", noteId: "note_old", salaryRecorded: false, createdAt: "2026-10-21T09:00:00Z" },
     ]);
     renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read", "notes.activity:read", "candidates:read"]} />);
-    // The latest screening call is the open card on top; earlier ones are folded under it.
+    // The latest screening call is the open card on top; the reader starts on the newest other note.
     const pinned = await screen.findByLabelText("Latest call");
     expect(pinned.textContent).toContain("8 Nov 2026 · Aina"); // when it was, not when it was logged
     expect(pinned.textContent).toContain("Salary updated");
-    expect(pinned.textContent).toContain("RFLwants regional scope");
-    expect(pinned.textContent).not.toContain("Call on 8 Nov 2026"); // in the header already
-    expect(screen.queryAllByText(/wants regional scope/)).toHaveLength(1); // not twice
-    const list = screen.getByRole("list", { name: "Notes and changes" });
+    const reader = await screen.findByRole("article", { name: "Note" });
+    expect(reader.textContent).toContain("Wants a second round."); // all of it, not folded
+    expect(reader.textContent).not.toContain("wants regional scope"); // not the call already on top
 
-    const folded = within(list).getByText(/Client feedback/);
-    expect(folded.className).toContain("folded");
-    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
-    expect(folded.className).not.toContain("folded");
+    const list = screen.getByRole("list", { name: "Notes and changes" });
+    fireEvent.click(within(list).getByText(/restructuring/));
+    expect(reader.textContent).toContain("stable MNC");
+    expect(within(list).getByRole("button", { pressed: true }).textContent).toContain("restructuring");
 
     fireEvent.click(screen.getByRole("button", { name: /^Calls/ }));
     expect(within(list).queryByText(/Client feedback/)).toBeNull();
@@ -103,18 +105,19 @@ describe("timeline", () => {
     expect(within(list).getByText(/Client feedback/)).toBeTruthy();
     expect(within(list).queryByText(/restructuring/)).toBeNull();
     expect(screen.queryByText(/changed current title/)).toBeNull();
+    expect(screen.getByRole("article", { name: "Note" }).textContent).toContain("Client feedback"); // the one left
   });
 
-  it("pins a contact's latest business development or update call, among the calls", async () => {
+  it("opens on a contact's latest business development or update call, among the calls", async () => {
     const contactId = "cont_01jbz6w0m0k8q9x2r3s4t5v6w7";
+    const plain = { ...note, id: "note_plain", subjectType: "contact" as const, subjectId: contactId, kind: "general" as const, body: "Prefers email.", createdAt: "2026-11-10T09:00:00Z" };
     const bd = { ...note, id: "note_bd", subjectType: "contact" as const, subjectId: contactId, kind: "bd_call" as const,
       body: "Hiring needs (roles, headcount, seniority): two finance managers", createdAt: "2026-11-09T09:00:00Z" };
-    const plain = { ...note, id: "note_plain", subjectType: "contact" as const, subjectId: contactId, kind: "general" as const, body: "Prefers email." };
-    mockReads(0, [bd, plain]);
+    mockReads(0, [plain, bd]);
     renderWithClient(<Timeline subjectType="contact" subjectId={contactId} permissions={["notes:read", "notes:create", "notes.activity:read"]} />);
-    const pinned = await screen.findByLabelText("Latest call");
-    expect(pinned.textContent).toContain("Latest business development call");
-    expect(pinned.textContent).toContain("two finance managers");
+    const reader = await screen.findByRole("article", { name: "Note" });
+    expect(reader.textContent).toContain("Business development call"); // the call, though a plain note is newer
+    expect(reader.textContent).toContain("two finance managers");
     fireEvent.click(screen.getByRole("button", { name: /^Calls/ }));
     const list = screen.getByRole("list", { name: "Notes and changes" });
     expect(within(list).queryByText("Prefers email.")).toBeNull();
@@ -122,6 +125,17 @@ describe("timeline", () => {
     const kinds = Array.from(within(screen.getByRole("form", { name: "Add a note" })).getByLabelText<HTMLSelectElement>("Kind").options).map((o) => o.value);
     expect(kinds).not.toContain("bd_call");
     expect(kinds).not.toContain("update_call");
+  });
+
+  it("shows a change as one grey line, and every time short with the whole date on pointing", async () => {
+    mockReads(0, [{ ...note, kind: "general" }]);
+    renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read", "notes.activity:read"]} />);
+    const line = (await screen.findByText(/changed current title/)).closest("li");
+    expect(line?.className).toBe("activity-change");
+    expect(within(line as HTMLElement).queryByRole("button")).toBeNull(); // nothing to open
+    const time = (line as HTMLElement).querySelector("time");
+    expect(time?.textContent).toBe(shortWhen(change.at)); // e.g. 2 Nov, or 2 Nov 2026 in a later year
+    expect(time?.getAttribute("title")).toMatch(/^Monday 2 November 2026, /);
   });
 
   it("says how many sensitive notes are hidden", async () => {

@@ -123,20 +123,45 @@ describe("a note with tags", () => {
     createdAt: "2026-11-02T09:00:00Z", mentions: [{ id: "usr_aida", name: "Aida Rahman" }],
   };
 
+  const serve = (notes: Note[]) => vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/notes"
+    ? ok({ items: notes, hiddenSensitive: 0 }) : ok({ items: [] }))) as never);
+
   it("shows who is tagged, and opens the note the bell links to", async () => {
     const scrolled = vi.fn();
     Element.prototype.scrollIntoView = scrolled;
     window.location.hash = `#/candidates/${subjectId}?tab=activity&note=note_tagged`;
-    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/notes"
-      ? ok({ items: [note, { ...note, id: "note_other", body: "Old note", mentions: [] }], hiddenSensitive: 0 })
-      : ok({ items: [] }))) as never);
+    serve([{ ...note, id: "note_other", body: "Newer note", mentions: [], createdAt: "2026-11-03T09:00:00Z" }, note]);
     renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read"]} />);
-    const tag = await screen.findByText("@Aida Rahman", { selector: "mark.mention" });
-    const item = tag.closest("li");
-    expect(item?.id).toBe("note-note_tagged");
-    expect(item?.className).toBe("note linked");
-    expect(tag.closest("p")?.className).not.toContain("folded"); // long, but opened
+    // Read in full beside the list, though a newer note is above it, its tags marked.
+    const reader = await screen.findByRole("article", { name: "Note" });
+    expect(within(reader).getByText("@Aida Rahman", { selector: "mark.mention" })).toBeTruthy();
+    expect(reader.textContent).toContain("wants a regional role. Strong"); // all of it
+    const row = document.getElementById("note-note_tagged");
+    expect(row?.className).toBe("activity-note linked");
     await waitFor(() => { expect(scrolled).toHaveBeenCalledWith({ block: "center" }); });
-    expect(screen.getByText("Old note").closest("li")?.className).toBe("note");
+    expect(scrolled.mock.contexts[0]).toBe(row); // its row, beside the reader
+    expect(screen.getByText("Newer note").closest("li")?.className).toBe("activity-note");
+  });
+
+  it("on a phone, brings the linked note's reader into view (it is under the list)", async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    Object.defineProperty(window, "matchMedia", { configurable: true, value: (q: string) => ({ matches: q.includes("max-width"), media: q }) });
+    window.location.hash = `#/candidates/${subjectId}?tab=activity&note=note_tagged`;
+    serve([note]);
+    renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read"]} />);
+    await waitFor(() => { expect(scrolled).toHaveBeenCalledWith({ block: "start" }); });
+    expect((scrolled.mock.contexts[0] as Element).className).toBe("activity-reader-wrap");
+    Reflect.deleteProperty(window, "matchMedia");
+  });
+
+  it("keeps the tags on a call note in the reader, and names each note's writer in the list", async () => {
+    window.location.hash = "";
+    serve([{ ...note, id: "note_call", kind: "call", body: "Q: Next step?\nA: @Aida Rahman to send the offer." }]);
+    renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read"]} />);
+    const reader = await screen.findByRole("article", { name: "Note" });
+    expect(within(reader).getByText("@Aida Rahman", { selector: "mark.mention" })).toBeTruthy();
+    const list = screen.getByRole("list", { name: "Notes and changes" });
+    expect(within(list).getByText("· Ben")).toBeTruthy(); // a search for "Ben" finds what it shows
   });
 });

@@ -1938,6 +1938,18 @@ it, and others see "2 sensitive notes are hidden". You delete your own notes;
 owners and admins any. Next: templates per company and notes on an
 application.
 
+✅ **Notes as a list beside a reader** (1.116.0, the owner's pick of four
+designs): *Notes and activity* lists everything newest first, each note one
+row (its kind's coloured icon and name, a short time, the first two lines of
+its words), and shows the chosen note in full beside the list (under it on a
+phone): kind, who, the whole date and every word, a call's questions and
+answers laid out. It opens on the latest call, or for a candidate whose latest
+screening call is already open on top, the newest other note. Changes to the
+record are one grey line each in the list. Times are short and plain: *2:05
+pm* today, *Yesterday, 2:05 pm*, *Mon, 2:05 pm* this week, *24 Nov* this
+year, *24 Nov 2025* before; pointing at one shows the whole date. The kind
+filters, the search and a note opened from the bell work as before.
+
 ✅ **Tag a teammate with @** (1.114.0): typing **@** in *Add a note* (on a
 candidate, contact, company or job) lists the teammates who can read the
 note, best match first; the arrows and Enter (or a click) put "@Name" in,

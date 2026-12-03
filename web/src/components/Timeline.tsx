@@ -1,23 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { activityKey, notesKey, screeningCallsKey } from "../api/keys";
-import { formatDay, NOTE_KIND } from "../labels";
 import { actorOf, describe } from "./activityText";
 import { ErrorMessage } from "./ErrorMessage";
-import { CallQA } from "./callLines";
 import { ScreeningCalls } from "./ScreeningCalls";
 import { callsShowSalary } from "../api/salaryShown";
 import { hashParam } from "../hashQuery";
-import { NoteText } from "./MentionPicker";
 import { NoteForm } from "./NoteForm";
+import { ChangeRow, isCall, NoteReader, NoteRow } from "./TimelineParts";
+import "./activity.css";
 
 type Subject = Schemas["NoteSubjectType"];
 
 export { SCREENING_TEMPLATE } from "./NoteForm";
-
-const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 type Note = Schemas["Note"];
 type Filter = "all" | "calls" | "references" | "notes" | "changes";
@@ -25,18 +22,18 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "all", label: "All" }, { key: "calls", label: "Calls" }, { key: "references", label: "Reference checks" },
   { key: "notes", label: "Notes" }, { key: "changes", label: "Changes" },
 ];
-/** A call on the record: a screening call, a call note, a business development call with a contact, or an update call. */
-const isCall = (n: Note) => n.kind === "screening" || n.kind === "call" || n.kind === "bd_call" || n.kind === "update_call";
-// A kept full call (transcript) is one of the calls, but never the one pinned on top.
+/** Whether the list and reader are stacked (a phone or narrow window). */
+const narrow = () => typeof window.matchMedia === "function" && window.matchMedia("(max-width: 760px)").matches;
+
+// A kept full call (transcript) is one of the calls, but never the one the reader opens on.
 const filterOf = (n: Note): Filter => (isCall(n) || n.kind === "transcript" ? "calls" : n.kind === "reference" ? "references" : "notes");
-/** A note longer than this is folded to its first lines. */
-const LONG = 220;
 
 
 /**
- * Notes on a record and what changed on it: the latest call pinned on top,
- * then everything newest first, filtered by kind and searchable, long notes
- * folded to their first lines.
+ * Notes on a record and what changed on it (1.116.0): a list, newest first,
+ * filtered by kind and searchable, beside a reader showing the chosen note in
+ * full (the latest call to start with). Changes are grey lines in the list.
+ * A candidate's screening calls stay on top, the latest open with its salary.
  */
 export function Timeline({ subjectType, subjectId, permissions, compact = false }: { subjectType: Subject; subjectId: string; permissions: Permission[]; compact?: boolean }) {
   const canWrite = permissions.includes("notes:create");
@@ -46,7 +43,8 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
   const [search, setSearch] = useState("");
   // A note a link opens (the bell's "mentioned you"): shown unfolded, brought into view and marked.
   const [linked] = useState(() => hashParam("note"));
-  const [open, setOpen] = useState<Set<string>>(() => new Set(linked ? [linked] : []));
+  const [chosenId, setChosenId] = useState(linked);
+  const reader = useRef<HTMLDivElement>(null);
   const notes = useQuery({
     queryKey: notesKey(subjectType, subjectId),
     queryFn: async () => unwrap(await api.GET("/v1/notes", { params: { query: { subjectType, subjectId } } })),
@@ -67,18 +65,13 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
 
   const allNotes = notes.data?.items ?? [];
   const linkedThere = linked !== "" && allNotes.some((n) => n.id === linked);
+  // A linked note is read at once: on a wide screen its row is brought into view beside the reader;
+  // on a narrow one, where the reader is under the list, the reader is.
   useEffect(() => {
-    const el = linkedThere ? document.getElementById(`note-${linked}`) : null;
-    if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "center" });
+    if (!linkedThere) return;
+    const el = narrow() ? reader.current : document.getElementById(`note-${linked}`);
+    if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: narrow() ? "start" : "center" });
   }, [linked, linkedThere]);
-  const latestCall = calls.data?.find((c) => c.noteId && allNotes.some((n) => n.id === c.noteId));
-  const pinned: { note: Note; on: string; by: string } | null = latestCall
-    ? { note: allNotes.find((n) => n.id === latestCall.noteId) as Note, on: formatDay(latestCall.calledOn), by: latestCall.calledByName ?? "someone" }
-    : (() => {
-      const n = allNotes.find(isCall); // newest first
-      return n ? { note: n, on: when(n.createdAt), by: n.authorName } : null;
-    })();
-  const callCount = allNotes.filter(isCall).length;
   const hasCalls = (calls.data?.length ?? 0) > 0;
 
   const items = [
@@ -92,16 +85,25 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
   const q = search.trim().toLowerCase();
   const shown = items.filter((i) => {
     if (filter !== "all" && i.kind !== filter) return false;
-    if (filter === "all" && !q && pinned && i.key === pinned.note.id && i.key !== linked) return false; // already on top
     if (!q) return true;
     return `${i.note?.body ?? i.text ?? ""} ${i.who}`.toLowerCase().includes(q);
   });
-  const toggle = (key: string) => {
-    setOpen((o) => { const next = new Set(o); if (next.has(key)) next.delete(key); else next.add(key); return next; });
+  const shownNotes = shown.flatMap((i) => (i.note ? [i.note] : []));
+  // The note read: the one chosen (or linked) while it is in the list; else the latest call, but not the
+  // screening call already open on top (a candidate's), else the newest note.
+  const onTop = calls.data?.[0]?.noteId;
+  const chosen = shownNotes.find((n) => n.id === chosenId)
+    ?? (hasCalls ? shownNotes.find((n) => n.id !== onTop) : shownNotes.find(isCall))
+    ?? shownNotes[0];
+  const choose = (id: string) => {
+    setChosenId(id);
+    // Stacked on a narrow screen: bring the note into view under the list.
+    const el = reader.current;
+    if (narrow() && el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "start" });
   };
 
   return (
-    <section className="panel" aria-label="Notes and activity">
+    <section className="panel activity" aria-label="Notes and activity">
       <h3>Notes and activity</h3>
       {canWrite && (compact ? <details><summary>Add a note</summary><NoteForm subjectType={subjectType} subjectId={subjectId} canSensitive={canSensitive} canSpeak={canSpeak} /></details>
         : <NoteForm subjectType={subjectType} subjectId={subjectId} canSensitive={canSensitive} canSpeak={canSpeak} />)}
@@ -109,26 +111,12 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
       {notes.data && notes.data.hiddenSensitive > 0 && (
         <p className="muted">🔒 {String(notes.data.hiddenSensitive)} sensitive note{notes.data.hiddenSensitive === 1 ? " is" : "s are"} hidden for your role.</p>
       )}
-      {/* A candidate's screening calls, the latest open with its salary; otherwise the latest call note. */}
-      {hasCalls ? <ScreeningCalls candidateId={subjectId} permissions={permissions} /> : pinned && (
-        <div className="pinned-call" aria-label="Latest call">
-          <span className="pinned-label">
-            Latest {pinned.note.kind === "call" ? "call" : NOTE_KIND[pinned.note.kind].toLowerCase()} · {pinned.on} · by {pinned.by}
-            {pinned.note.sensitive && " · 🔒 sensitive"}
-          </span>
-          <CallQA body={pinned.note.body} />
-          {callCount > 1 && (
-            <button type="button" className="link small" onClick={() => { setFilter("calls"); setSearch(""); }}>
-              {callCount - 1} earlier call{callCount === 2 ? "" : "s"}
-            </button>
-          )}
-        </div>
-      )}
+      {hasCalls && <ScreeningCalls candidateId={subjectId} permissions={permissions} />}
       {items.length > 0 && (
         <div className="timeline-tools">
-          <div className="chips" role="group" aria-label="Show">
+          <div className="activity-filters" role="group" aria-label="Show">
             {FILTERS.filter((f) => f.key === "all" || counts[f.key] > 0).map((f) => (
-              <button key={f.key} type="button" className="chip" aria-pressed={filter === f.key} onClick={() => { setFilter(f.key); }}>
+              <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={() => { setFilter(f.key); }}>
                 {f.label}<span className="n">{counts[f.key]}</span>
               </button>
             ))}
@@ -137,29 +125,17 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
             value={search} onChange={(e) => { setSearch(e.target.value); }} />
         </div>
       )}
-      <ul className="timeline" aria-label="Notes and changes">
-        {shown.map((i) => {
-          const long = (i.note?.body.length ?? 0) > LONG || (i.note?.body.split("\n").length ?? 0) > 4;
-          const isOpen = open.has(i.key);
-          return (
-            <li key={i.key} id={i.note ? `note-${i.key}` : undefined} className={`${i.note ? "note" : "change"}${i.key === linked ? " linked" : ""}`}>
-              <div className="muted">
-                {i.note && <span className={`kind-tag k-${i.kind}`}>{NOTE_KIND[i.note.kind]}</span>}
-                {i.who} · {when(i.at)}
-                {i.note?.sensitive && " · 🔒 sensitive"}
-              </div>
-              {i.note ? (
-                <>
-                  <p className={`pre${long && !isOpen ? " folded" : ""}`}><NoteText body={i.note.body} mentions={i.note.mentions} /></p>
-                  {long && <button type="button" className="link small" onClick={() => { toggle(i.key); }}>{isOpen ? "Show less" : "Show more"}</button>}
-                </>
-              ) : <p>{i.who} {i.text}</p>}
-            </li>
-          );
-        })}
-        {items.length === 0 && <li className="muted">Nothing yet.</li>}
-        {items.length > 0 && shown.length === 0 && <li className="muted">Nothing matches{q ? ` “${search.trim()}”` : ""}.</li>}
-      </ul>
+      {items.length === 0 ? <p className="muted">Nothing yet.</p> : (
+        <div className={`activity-split${shownNotes.length === 0 ? " no-reader" : ""}`}>
+          <ul className="activity-list" aria-label="Notes and changes">
+            {shown.map((i) => i.note
+              ? <NoteRow key={i.key} note={i.note} chosen={i.note.id === chosen?.id} linked={i.key === linked} onChoose={() => { choose(i.key); }} />
+              : <ChangeRow key={i.key} who={i.who} text={i.text} at={i.at} />)}
+            {shown.length === 0 && <li className="activity-empty muted">Nothing matches{q ? ` “${search.trim()}”` : ""}.</li>}
+          </ul>
+          {shownNotes.length > 0 && <div ref={reader} className="activity-reader-wrap"><NoteReader note={chosen} /></div>}
+        </div>
+      )}
     </section>
   );
 }
