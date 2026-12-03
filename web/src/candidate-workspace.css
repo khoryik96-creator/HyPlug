@@ -105,7 +105,8 @@
 .company-banner .banner-strip.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .company-banner .banner-strip > div, .contact-banner .banner-strip > div { flex-direction: column; align-items: flex-start; gap: 2px; }
 .contact-banner .banner-job a, .contact-banner .banner-facts a, .contact-banner .banner-strip a { color: inherit; }
-.contact-banner .banner-strip .figure.small { font: 600 14px Inter, sans-serif; overflow-wrap: anywhere; }
+/* Email, mobile and office phone at one size: the big second and third figures above are for a candidate's salary and notice. */
+.contact-banner.candidate-banner .banner-strip .figure.small { font: 600 14px Inter, sans-serif; overflow-wrap: anywhere; }
 /* Email, mobile, office phone: the email, the longest, gets the room the fourth column had. */
 .contact-banner .banner-strip { grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)); }
 @media (max-width: 760px) { .contact-banner .banner-strip { grid-template-columns: minmax(0, 1fr); } }
