@@ -206,6 +206,7 @@ export function WhatsAppDialog({ subject, onClose }: { subject: Subject; onClose
           onPick={(choice) => {
             if (choice.kind === "original") { jdLink.mutate(choice); return; }
             setPickingJd(false);
+            jdLink.reset(); // no longer about an earlier private link
             insert(`${choice.title}: ${choice.url}`); // the ad on the careers page: a lasting link
           }} onClose={() => { setPickingJd(false); }} /></div>}
         {jdLink.data && <p className="full muted small" role="status">

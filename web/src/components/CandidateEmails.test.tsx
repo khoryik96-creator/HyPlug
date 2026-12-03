@@ -214,3 +214,19 @@ it("labels captured test mail without implying external delivery",async()=>{
  renderWithClient(<CandidateEmails candidateId="cand_1" permissions={["emails:read"]}/>);
  expect(await screen.findByText("Captured in test inbox")).toBeTruthy();expect(screen.getByText(/not delivered to a real mailbox/)).toBeTruthy();
 });
+
+it("offers the job chosen under About first in Attach JD", async () => {
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+    path === "/v1/candidates/{candidateId}/applications" ? { items: [{ id: "appl_1", jobId: "job_1", jobTitle: "Accountant", companyName: "Contoh" }] }
+      : path === "/v1/jobs/{jobId}" ? { id: "job_1", title: "Accountant", companyName: "Contoh" }
+        : path === "/v1/me" ? { permissions: [], tenant: { careersSlug: "hyppies" } }
+          : path === "/v1/email-templates" ? { items: [], placeholders: [], fields: [] }
+            : { items: [] },
+  ))) as never);
+  vi.spyOn(api, "POST").mockImplementation((() => Promise.resolve(ok(preview))) as never);
+  renderWithClient(<CandidateEmails candidateId="cand_1" permissions={["emails:read", "emails:send", "pipeline:read"]} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Write email" }));
+  fireEvent.change(await screen.findByLabelText("About"), { target: { value: "appl_1" } });
+  fireEvent.click(screen.getByRole("button", { name: "Attach JD" }));
+  expect(await screen.findByRole("radio", { name: "Accountant · Contoh" })).toHaveProperty("checked", true);
+});

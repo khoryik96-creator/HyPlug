@@ -33,6 +33,11 @@ export async function jobFileLink(choice: Extract<JobFileChoice, { kind: "origin
   return unwrap(await api.POST("/v1/jobs/{jobId}/shared-files", { params: { path: { jobId: choice.jobId } }, body: { jdFileId: choice.jdFileId } }));
 }
 
+/** Today in the browser, as YYYY-MM-DD. */
+const today = () => new Date().toLocaleDateString("en-CA");
+/** Whether the careers page shows the ad: published, and not past its closing date (a dead link otherwise). */
+export const onCareersPage = (ad: Schemas["JobAd"]) => ad.status === "published" && (!ad.closesOn || ad.closesOn >= today());
+
 /** The ad's title as the careers page shows it: the blind one when it is published blind. */
 const shownTitle = (ad: Schemas["JobAd"]) => (ad.publishBlind && ad.blindTitle) || ad.title;
 
@@ -67,7 +72,7 @@ export function JobFilePicker({ jobId, action, busy = false, error, onPick, onCl
   const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")) });
   const slug = me.data?.tenant.careersSlug;
   const jobs = [...(given.data ? [given.data] : []), ...(found.data ?? []).filter((j) => j.id !== jobId)];
-  const published = (ads.data ?? []).filter((ad) => ad.status === "published");
+  const published = (ads.data ?? []).filter(onCareersPage);
   const originals = (jds.data ?? []).filter((f) => f.status !== "failed");
   return (
     <section className="job-file-picker" aria-label="The job's JD">
@@ -87,7 +92,7 @@ export function JobFilePicker({ jobId, action, busy = false, error, onPick, onCl
         ))}
         {found.data?.length === 0 && !given.data && <span className="muted small">No open job matches.</span>}
       </div>
-      {chosen && jds.data && ads.data && (
+      {chosen && jds.data && ads.data && slug && (
         <div className="job-file-files">
           <span className="muted small">Original JD, as uploaded (it may name the client)</span>
           {originals.map((f) => (
@@ -98,18 +103,18 @@ export function JobFilePicker({ jobId, action, busy = false, error, onPick, onCl
           ))}
           {originals.length === 0 && <span className="muted small">None kept with this job.</span>}
           <span className="muted small">The ad on your careers page, as a link (they can read it and apply there)</span>
-          {slug && published.map((ad) => (
+          {published.map((ad) => (
             <button key={ad.id} type="button" className="file-chip" disabled={busy}
               onClick={() => { onPick({ kind: "ad", jobId: chosen, adId: ad.id, title: shownTitle(ad), url: careersUrl(window.location.origin, slug, ad.id) }); }}>
               <LinkIcon /> {shownTitle(ad)}{ad.publishBlind ? " (blind)" : ""}
             </button>
           ))}
           {published.length === 0 && (
-            <span className="muted small">{ads.data.length === 0 ? "No ad yet: write one on the job’s Job ads tab." : "No ad published yet: publish one on the job’s Job ads tab."}</span>
+            <span className="muted small">{ads.data.length === 0 ? "No ad yet: write one on the job’s Job ads tab." : "No ad on the careers page now: publish one (or move its closing date) on the job’s Job ads tab."}</span>
           )}
         </div>
       )}
-      <ErrorMessage error={error ?? found.error ?? jds.error ?? ads.error} />
+      <ErrorMessage error={error ?? found.error ?? jds.error ?? ads.error ?? me.error} />
     </section>
   );
 }

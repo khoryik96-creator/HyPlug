@@ -33,7 +33,7 @@ export function CandidateEmails({ candidateId, email, permissions, writing: cont
       {writing && (
         <EmailComposer permissions={permissions}
           candidateId={candidateId} defaultTo={email ?? ""}
-          applications={apps.data?.items.map((a) => ({ id: a.id, label: `${a.jobTitle} at ${a.companyName}` }))}
+          applications={apps.data?.items.map((a) => ({ id: a.id, label: `${a.jobTitle} at ${a.companyName}`, jobId: a.jobId }))}
           canManageTemplates={permissions.includes("emails.templates:manage")}
           canCreateTemplates={permissions.includes("emails.templates:create")}
           canBook={permissions.includes("scheduling:use")}

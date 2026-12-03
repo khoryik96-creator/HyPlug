@@ -50,6 +50,7 @@ function serveJobs() {
                       ? { id: "ad_job_1", title: "Finance Manager, Contoh Berhad", blindTitle: "Finance Manager", publishBlind: true, status: "published" }
                       : { id: "ad_job_2", title: "Accountant", blindTitle: "Accounts executive", publishBlind: false, status: "published" },
                     { id: `addraft_${job ?? ""}`, title: "y", blindTitle: `${name} (draft)`, status: "draft" },
+                    { id: `adold_${job ?? ""}`, title: `${name} (expired)`, status: "published", closesOn: "2020-01-31" },
                   ] }
                     : {},
     ));
@@ -113,7 +114,7 @@ it("attaches the job's original JD to an email, as uploaded, saying it may name 
   expect(fetched.mock.calls[1]?.[0]).toBe("/v1/email-attachments");
 });
 
-it("puts the published ad's careers-page link in an email instead of attaching a blind JD, offering no draft ad", async () => {
+it("puts the published ad's careers-page link in an email instead of attaching a blind JD, offering no draft or expired ad", async () => {
   serveJobs();
   const fetched = serveFiles();
   const onUploads = vi.fn();
@@ -124,6 +125,7 @@ it("puts the published ad's careers-page link in an email instead of attaching a
   fireEvent.click(await within(picker).findByRole("button", { name: "Finance Manager (blind)" }));
   expect(onInsert).toHaveBeenCalledWith(`<a href="${adUrl("ad_job_1")}">Finance Manager</a>`);
   expect(within(picker).queryByRole("button", { name: /draft/ })).toBeNull();
+  expect(within(picker).queryByRole("button", { name: /expired/ }), "past its closing date: not on the careers page").toBeNull();
   expect(fetched).not.toHaveBeenCalled();
   expect(onUploads).not.toHaveBeenCalled();
   expect(screen.queryByRole("region", { name: "The job's JD" })).toBeNull();
@@ -155,11 +157,41 @@ it("says when a job has no published ad yet", async () => {
   renderWithClient(<DraftAttach onAdd={vi.fn()} />);
   fireEvent.click(screen.getByRole("button", { name: /Attach JD/ }));
   fireEvent.click(await screen.findByRole("radio", { name: "Accountant · Maju Foods" }));
-  expect(await screen.findByText(/No ad published yet/)).toBeTruthy();
+  expect(await screen.findByText(/No ad on the careers page now/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Accountant" })).toBeNull();
 });
 
 it("escapes an ad's title and link in the message", () => {
   expect(adLinkHtml({ title: 'R&D <Lead> "A"', url: "https://x/careers/a/b?c=1&d=2" }))
     .toBe('<a href="https://x/careers/a/b?c=1&amp;d=2">R&amp;D &lt;Lead&gt; &quot;A&quot;</a>');
+});
+
+it("copies the ad's link for an Outlook draft edited only in Outlook (no message box here)", async () => {
+  serveJobs();
+  const writeText = vi.fn(() => Promise.resolve());
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+  renderWithClient(<DraftAttach onAdd={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: /Attach JD/ }));
+  fireEvent.click(await screen.findByRole("radio", { name: "Accountant · Maju Foods" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Accountant" }));
+  expect(writeText).toHaveBeenCalledWith(adUrl("ad_job_2"));
+  expect((await screen.findByRole("status")).textContent).toMatch(/copied: paste it in the message in Outlook/);
+});
+
+it("clears the earlier private link's note when an ad's link goes in a WhatsApp message", async () => {
+  serveJobs();
+  vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(
+    path === "/v1/jobs/{jobId}/shared-files"
+      ? { url: "https://hyplug.example/v1/public/shared-files/tnt_1.secret", fileName: "Contoh - Finance Manager JD.docx", expiresAt: "2026-12-16T08:00:00Z" }
+      : { text: "Hi Siti", missing: [], numbers: [{ label: "Phone", number: "+60123456789", chatNumber: "60123456789" }] },
+  ))) as never);
+  renderWithClient(<WhatsAppDialog subject={{ kind: "candidate", id: "cand_1", name: "Siti Aminah" }} onClose={vi.fn()} />);
+  fireEvent.change(await screen.findByLabelText("Job"), { target: { value: "appl_1" } });
+  await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("Message").value).toBe("Hi Siti"); });
+  fireEvent.click(screen.getByRole("button", { name: /JD link/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /Contoh - Finance Manager JD\.docx/ }));
+  expect(await screen.findByText(/put in: it opens until/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /JD link/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Finance Manager (blind)" }));
+  await waitFor(() => { expect(screen.queryByText(/put in: it opens until/)).toBeNull(); });
 });

@@ -37,7 +37,7 @@ type Props = {
   /** Who it goes to before a template says (a contact's address). */
   defaultTo?: string;
   /** The candidate's jobs, to fill a template for one of them. */
-  applications?: { id: string; label: string }[];
+  applications?: { id: string; label: string; jobId?: string }[];
   applicationId?: string;
   interviewId?: string;
   /** The template to start with, by name (e.g. "Interview invitation"). */
@@ -76,7 +76,8 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
   const [uploading,setUploading]=useState(false);
   const previewBox=useRef<HTMLDivElement>(null);
   const [uploads,setUploads]=useState<Schemas["EmailAttachment"][]>([]);
-  const attach = useEmailAttach({ uploads, onUploads: setUploads, onBusy: setUploading, onInsert: (html) => { packages.insertLoose(html); } });
+  const attach = useEmailAttach({ uploads, onUploads: setUploads, onBusy: setUploading, onInsert: (html) => { packages.insertLoose(html); },
+    jobId: applications.find((a) => a.id === about)?.jobId }); // the job chosen under About, first in Attach JD
   const [preview,setPreview]=useState<Schemas["EmailPreview"]>();
   const [booking, setBooking] = useState(false);
   const { banners, urls, upload: uploadBanner } = useBanners();

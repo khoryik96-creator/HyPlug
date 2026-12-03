@@ -24,7 +24,8 @@ export function useCvViews(): [Record<string, string>, (name: string, path?: str
 }
 
 
-/** Attach file and Attach JD (in the message's toolbar, left of Insert field), and the JD picker they open. */
+/** Attach file and Attach JD (in the message's toolbar, left of Insert field), and the JD picker they open.
+ * onInsert puts an ad's link in the message; without it (a message edited only in Outlook) the link is copied. */
 export function useDraftAttach({ disabled, onAdd, onInsert }: { disabled: boolean; onAdd: (file: File) => void; onInsert?: (html: string) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [picking, setPicking] = useState(false);
@@ -43,12 +44,21 @@ export function useDraftAttach({ disabled, onAdd, onInsert }: { disabled: boolea
       <FileIcon /> Attach JD
     </button>
   </>;
-  const panel = picking && <JobFilePicker action="Attach" busy={attachJd.isPending} error={attachJd.error}
-    onPick={(choice) => {
-      if (choice.kind === "original") { attachJd.mutate(choice); return; }
-      onInsert?.(adLinkHtml(choice));
-      setPicking(false);
-    }} onClose={() => { setPicking(false); }} />;
+  const [copied, setCopied] = useState("");
+  const panel = <>
+    {picking && <JobFilePicker action="Attach" busy={attachJd.isPending} error={attachJd.error}
+      onPick={(choice) => {
+        if (choice.kind === "original") { attachJd.mutate(choice); return; }
+        setPicking(false);
+        if (onInsert) { onInsert(adLinkHtml(choice)); return; }
+        // A message edited only in Outlook (too long here): the link to paste there.
+        void navigator.clipboard.writeText(choice.url).then(
+          () => { setCopied(`Link to the ad copied: paste it in the message in Outlook.`); },
+          () => { setCopied(`Paste this link to the ad in the message in Outlook: ${choice.url}`); },
+        );
+      }} onClose={() => { setPicking(false); }} />}
+    {copied && <p className="muted small" role="status">{copied}</p>}
+  </>;
   return { tools, panel };
 }
 
