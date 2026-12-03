@@ -6,6 +6,7 @@ import { askSignIn, authLinkRoute, clearToken, getToken, setToken, shareSignIn, 
 import { AiLimitNotice } from "./components/AiLimitNotice";
 import { AiNotice } from "./components/AiNotice";
 import { CalendarIcon, CloseIcon, IconActions, IconButton, IconLink, OutlookIcon, RefreshIcon } from "./components/ActionIcons";
+import { TopbarDockMenu } from "./components/TopbarDockMenu";
 import { isFullDockPage, useDockAsks } from "./components/docking";
 import { glowClicked } from "./components/topbarGlow";
 import { ErrorMessage } from "./components/ErrorMessage";
@@ -72,7 +73,7 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
   // On a phone the pages are under a Menu button; opened at a page, it closes on going to another.
   const [menuOpenAt, setMenuOpenAt] = useState<string | null>(null);
   const calendarOverlay = useSyncExternalStore(watchCalendarWidth, calendarOverlaysPage);
-  // Docking is on the full mail and calendar pages (1.110.2); closing a dock goes back to its top-bar icon.
+  // Each dock's button shows under its top-bar icon (1.111.0); closing a dock goes back to the icon.
   const calendarLink = useRef<HTMLAnchorElement>(null);
   const mailLink = useRef<HTMLAnchorElement>(null);
   // The page before the full mail or calendar: docking either goes back to it, with the dock beside it.
@@ -125,6 +126,12 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
       requestAnimationFrame(() => { calendarLink.current?.focus(); });
     } else calendarLink.current?.focus();
   };
+  // The dock button under an icon: beside the page shown, or, from its own full page, beside the page before.
+  const dockBeside = (kind: "mail" | "calendar") => {
+    if (kind === "mail") askInboxRefresh();
+    setDock(kind);
+    if (kind === "mail" ? route.section === "outlook" : onCalendar) window.location.hash = lastPage.current;
+  };
   const menuOpen = menuOpenAt === hash;
   return (
     <div className={showMailDock ? "app-shell calendar-docked mail-docked" : showCalendarDock ? "app-shell calendar-docked" : "app-shell"}>
@@ -135,12 +142,10 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
         <span className="app-version" title="HyPlug version">v{__APP_VERSION__}</span>
         <MainMenu routes={menu("main", permissions)} current={route.section} />
         <div className="topbar-tools" onClickCapture={glowClicked}>
-          {canUseMail && <a ref={mailLink} className="settings-link topbar-shortcut" href="#/outlook" aria-label="Outlook" title="Outlook"
-            aria-current={route.section === "outlook" ? "page" : undefined} onClick={() => { askInboxRefresh(); if (dock === "mail") setDock(null); }}><OutlookIcon /></a>}
-          {canUseCalendar && <a ref={calendarLink} className="settings-link topbar-shortcut" href="#/calendar" aria-label="Calendar" title="Calendar"
-            aria-current={onCalendar ? "page" : undefined} onClick={() => { setCalendarDocked(false); }}>
-            <CalendarIcon />
-          </a>}
+          {canUseMail && <TopbarDockMenu name="Outlook" href="#/outlook" icon={<OutlookIcon />} iconRef={mailLink} current={route.section === "outlook"} docked={showMailDock}
+            onOpen={() => { askInboxRefresh(); if (dock === "mail") setDock(null); }} onDock={() => { dockBeside("mail"); }} onUndock={closeMailDock} />}
+          {canUseCalendar && <TopbarDockMenu name="Calendar" href="#/calendar" icon={<CalendarIcon />} iconRef={calendarLink} current={onCalendar} docked={showCalendarDock}
+            onOpen={() => { setCalendarDocked(false); }} onDock={() => { dockBeside("calendar"); }} onUndock={closeCalendarDock} />}
           {(permissions.includes("notifications:read") || permissions.includes("intake:create")) && <NotificationBell
             notifications={permissions.includes("notifications:read")} cvImportsFor={permissions.includes("intake:create") ? me.data.user.id : undefined} />}
           <button type="button" className="settings-link topbar-shortcut topbar-menu-button" aria-expanded={menuOpen} aria-controls="topbar-menu"

@@ -1,6 +1,6 @@
 // Mail and the calendar switch between their full page and the dock, both
 // ways, and the top bar's icon just clicked lights up.
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "./api/client";
@@ -91,7 +91,8 @@ describe("docking", () => {
     expect(screen.queryByRole("complementary", { name: "Mail dock" })).toBeNull();
     // The keyboard: moving to the icon opens its menu, Escape closes it.
     const calendar = screen.getByRole("link", { name: /^Calendar$/ });
-    fireEvent.focus(calendar);
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    act(() => { calendar.focus(); });
     expect(within(options("Calendar") as HTMLElement).getByRole("button", { name: "Dock" })).toBeTruthy();
     fireEvent.keyDown(calendar, { key: "Escape" });
     expect(options("Calendar")).toBeNull();
@@ -104,7 +105,7 @@ describe("docking", () => {
     await waitFor(() => { expect(window.location.hash).toBe(candidateHash); });
   });
 
-  it("lights up the top bar's icon just clicked, for a few seconds", async () => {
+  it("lights up the top bar's icon just clicked, and Outlook's buttons, for a few seconds", async () => {
     mailAndCalendar();
     render(<App />);
     const calendar = await screen.findByRole("link", { name: /^Calendar$/ });
@@ -114,6 +115,12 @@ describe("docking", () => {
     expect(calendar.hasAttribute("data-glow")).toBe(true);
     fireEvent.click(outlook);
     expect(outlook.hasAttribute("data-glow")).toBe(true);
+    // Outlook's own buttons light up the same way when clicked.
+    window.location.hash = "#/outlook";
+    const scheduled = within(await screen.findByRole("toolbar", { name: "Outlook actions" })).getByRole("button", { name: "Scheduled" });
+    expect(scheduled.hasAttribute("data-glow")).toBe(false);
+    fireEvent.click(scheduled);
+    expect(scheduled.hasAttribute("data-glow")).toBe(true);
   });
 });
 

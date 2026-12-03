@@ -236,8 +236,8 @@ describe("top bar", () => {
     const outlook = await screen.findByRole("link", { name: "Outlook" });
     expect(icon.getAttribute("href")).toBe("#/calendar");
     expect(outlook.getAttribute("href")).toBe("#/outlook");
-    expect(outlook.nextElementSibling).toBe(icon);
-    // Docking is on the full mail and calendar pages only (1.110.2): no dock icons in the bar.
+    expect(outlook.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_FOLLOWING, "Outlook, then Calendar").toBeTruthy();
+    // Their dock buttons show only when pointed at (1.111.0), not beside them.
     const bar = within(icon.closest("header") as HTMLElement);
     expect(bar.queryByRole("button", { name: /dock/i })).toBeNull();
     const nav = within(screen.getByRole("navigation", { name: "Main" }));

@@ -248,6 +248,13 @@ input[type="file"]::file-selector-button:hover { background: var(--soft); }
   100% { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0), 0 0 14px 4px rgba(255, 255, 255, 0); }
 }
 @media (prefers-reduced-motion: reduce) { .topbar-tools [data-glow] { animation: none; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9); } }
+/* The same on a light toolbar (IconActions glow): the ring in the accent colour, as white would not show. */
+.icon-actions [data-glow] { animation: action-glow 2.5s ease-out; }
+@keyframes action-glow {
+  0%, 55% { color: #6a49d3; background: #efe9fb; box-shadow: 0 0 0 2px #6a49d3, 0 0 12px 3px rgba(106, 73, 211, 0.35); }
+  100% { box-shadow: 0 0 0 2px rgba(106, 73, 211, 0), 0 0 12px 3px rgba(106, 73, 211, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .icon-actions [data-glow] { animation: none; box-shadow: 0 0 0 2px #6a49d3; } }
 .settings-link[aria-current="page"] { color: var(--topbar-active-text); background: var(--topbar-active); }
 .calendar-docked { --calendar-dock-top:56px; }
 .calendar-docked > .topbar { box-sizing:border-box; }
