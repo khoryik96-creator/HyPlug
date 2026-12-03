@@ -11,16 +11,19 @@
     button.link { background: none; border: none; color: #7c3aed; padding: 0 0 0 6px; }
     ul { padding-left: 18px; margin: 6px 0; }
     #status { min-height: 1.2em; }
+    .warn { color: #b42318; font-weight: 600; }
+    .version { font-weight: 400; color: #6b7280; font-size: 13px; }
   </style>
 </head>
 <body>
-  <h1>HyPlug LinkedIn Companion</h1>
+  <h1>HyPlug LinkedIn Companion <span id="version" class="version"></span></h1>
   <p>Open HyPlug in this tab, then connect it. The companion then works only for that address.</p>
   <p><button id="connect" type="button">Connect this HyPlug</button></p>
   <p id="status" role="status"></p>
   <p>Connected:</p>
   <ul id="origins"></ul>
   <p><button id="update" type="button" class="link">Check for an update</button></p>
+  <script src="hyplugcheck.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

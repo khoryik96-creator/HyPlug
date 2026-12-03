@@ -1,5 +1,7 @@
 // Connects the HyPlug in the current tab: asks the browser for access to
-// that one address, and runs bridge.js there (now and on every visit).
+// that one address, checks it is a HyPlug (hyplugcheck.js: 1.10.3; a page that
+// is not one loses the access again), and runs bridge.js there (now and on
+// every visit). Addresses connected before are checked when this opens.
 const ORIGINS_KEY = 'hiringplugOrigins';
 const status = document.getElementById('status');
 const scriptId = origin => 'bridge-' + Array.from(new TextEncoder().encode(origin), b => b.toString(16).padStart(2, '0')).join('').slice(0, 120);
@@ -13,20 +15,29 @@ async function origins() {
   return Array.isArray(saved) ? saved : [];
 }
 
+async function disconnect(origin) {
+  await chrome.scripting.unregisterContentScripts({ids: [scriptId(origin)]}).catch(() => {});
+  await chrome.permissions.remove({origins: [pattern(origin)]}).catch(() => {});
+  await chrome.storage.local.set({[ORIGINS_KEY]: (await origins()).filter(o => o !== origin)});
+}
+
 async function show() {
   const list = document.getElementById('origins');
   list.replaceChildren();
   for (const origin of await origins()) {
     const item = document.createElement('li');
     item.textContent = origin;
+    // One connected before this check, or a HyPlug moved away: said, to disconnect.
+    void globalThis.hiringplugCheck.isHyPlug(origin).then(ok => {
+      if (ok) return;
+      const warn = document.createElement('strong');
+      warn.className = 'warn';
+      warn.textContent = ' Not a HyPlug (or not answering): disconnect it unless it is yours.';
+      item.insertBefore(warn, item.lastChild);
+    });
     const remove = document.createElement('button');
     remove.type = 'button'; remove.className = 'link'; remove.textContent = 'Disconnect';
-    remove.addEventListener('click', async () => {
-      await chrome.scripting.unregisterContentScripts({ids: [scriptId(origin)]}).catch(() => {});
-      await chrome.permissions.remove({origins: [pattern(origin)]}).catch(() => {});
-      await chrome.storage.local.set({[ORIGINS_KEY]: (await origins()).filter(o => o !== origin)});
-      await show();
-    });
+    remove.addEventListener('click', async () => { await disconnect(origin); await show(); });
     item.append(remove);
     list.append(item);
   }
@@ -42,6 +53,13 @@ document.getElementById('connect').addEventListener('click', async () => {
   } catch { /* not a web page */ }
   if (!origin || origin === 'https://www.linkedin.com') { status.textContent = 'Open HyPlug in this tab first.'; return; }
   if (!await chrome.permissions.request({origins: [pattern(origin)]})) { status.textContent = 'Not connected: access was not allowed.'; return; }
+  status.textContent = 'Checking it is a HyPlug…';
+  if (!await globalThis.hiringplugCheck.isHyPlug(origin)) {
+    // Taken back unless another connected HyPlug on this host still needs it.
+    if (!(await origins()).some(o => pattern(o) === pattern(origin))) await chrome.permissions.remove({origins: [pattern(origin)]}).catch(() => {});
+    status.textContent = `Not connected: ${origin} is not a HyPlug. Open your agency's HyPlug in this tab, then connect.`;
+    return;
+  }
   await chrome.scripting.unregisterContentScripts({ids: [scriptId(origin)]}).catch(() => {});
   await chrome.scripting.registerContentScripts([{id: scriptId(origin), matches: [pattern(origin)], js: ['bridge.js'], runAt: 'document_idle'}]);
   await chrome.scripting.executeScript({target: {tabId: tab.id}, files: ['bridge.js']});
@@ -55,5 +73,8 @@ document.getElementById('connect').addEventListener('click', async () => {
 const update = document.getElementById('update'); // none in the store's package
 if (update && chrome.runtime.getManifest().update_url) update.parentElement.hidden = true;
 else update?.addEventListener('click', () => { void chrome.tabs.create({url: chrome.runtime.getURL('update.html')}); });
+
+// Its own version beside its name (1.10.3), so it can be checked without opening HyPlug.
+document.getElementById('version').textContent = 'v' + chrome.runtime.getManifest().version;
 
 void show();

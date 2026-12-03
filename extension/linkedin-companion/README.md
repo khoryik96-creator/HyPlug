@@ -14,7 +14,12 @@ LinkedIn sign-in**: HyPlug's server never reads LinkedIn.
 2. Sign in to LinkedIn in that browser.
 3. Open HyPlug, click the companion's toolbar icon and **Connect this
    HyPlug**. The browser asks to allow that one address; the companion
-   then answers only that HyPlug (and LinkedIn), nowhere else.
+   then answers only that HyPlug (and LinkedIn), nowhere else. From 1.10.3
+   it first checks the address is a HyPlug (it serves this companion's
+   `/linkedin-companion.json`, `hyplugcheck.js`): any other site (claude.ai,
+   a search, a mail site) is refused and the access just allowed is taken
+   back. Addresses connected before are checked when the popup opens, and one
+   that is not a HyPlug is marked, beside its **Disconnect**.
 
 ## From the Chrome Web Store
 
