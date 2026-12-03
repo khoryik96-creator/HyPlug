@@ -83,11 +83,20 @@ func (s *Service) createIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in
 			return Note{}, err
 		}
 	}
+	n := fromRow(row)
+	if n.Mentions, err = s.tag(ctx, tx, p, d, row.ID); err != nil {
+		return Note{}, err
+	}
 	// The note's text is not copied into the audit log (it may be sensitive).
-	return fromRow(row), audit.Record(ctx, tx, audit.Entry{
-		Action: "note.created", EntityType: d.SubjectType, EntityID: d.SubjectID,
-		Changes: map[string]any{"noteId": row.ID, "kind": d.Kind, "sensitive": d.Sensitive},
-	})
+	changes := map[string]any{"noteId": row.ID, "kind": d.Kind, "sensitive": d.Sensitive}
+	if len(n.Mentions) > 0 {
+		tagged := make([]string, len(n.Mentions))
+		for i, m := range n.Mentions {
+			tagged[i] = m.UserID
+		}
+		changes["mentions"] = tagged
+	}
+	return n, audit.Record(ctx, tx, audit.Entry{Action: "note.created", EntityType: d.SubjectType, EntityID: d.SubjectID, Changes: changes})
 }
 
 // List returns a record's notes the user may read, newest first, and how many
@@ -108,6 +117,9 @@ func (s *Service) List(ctx context.Context, p authz.Principal, subjectType, subj
 		out = make([]Note, len(rows))
 		for i, r := range rows {
 			out[i] = fromRow(r)
+		}
+		if err := s.mentionsOf(ctx, tx, out); err != nil {
+			return err
 		}
 		hidden, err = q.HiddenSensitiveNotes(ctx, store.HiddenSensitiveNotesParams{SubjectType: subjectType, SubjectID: subjectID})
 		return err

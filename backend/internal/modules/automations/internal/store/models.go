@@ -1697,6 +1697,13 @@ type Note struct {
 	CreatedAt   time.Time
 }
 
+type NoteMention struct {
+	TenantID  string
+	NoteID    string
+	UserID    string
+	CreatedAt time.Time
+}
+
 type NotificationState struct {
 	TenantID     string
 	UserID       string

@@ -5222,6 +5222,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/notes/mentionable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The teammates who can be tagged with @ in a note on a record
+         * @description Active teammates, other than you, who may read notes on this record (a candidate out of someone's scope leaves them out). seesSensitive says whether they may also read a sensitive note.
+         */
+        get: operations["listMentionable"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/notes/{noteId}": {
         parameters: {
             query?: never;
@@ -12434,6 +12454,21 @@ export interface components {
             authorName: string;
             /** Format: date-time */
             createdAt: string;
+            /** @description The teammates tagged with @ in the note (each was told in their bell). */
+            mentions: components["schemas"]["NoteMention"][];
+        };
+        NoteMention: {
+            id: components["schemas"]["UserId"];
+            name: string;
+        };
+        Mentionable: {
+            id: components["schemas"]["UserId"];
+            name: string;
+            /** @description May read sensitive notes (so may be tagged in one). */
+            seesSensitive: boolean;
+        };
+        MentionableList: {
+            items: components["schemas"]["Mentionable"][];
         };
         NoteList: {
             items: components["schemas"]["Note"][];
@@ -12451,6 +12486,8 @@ export interface components {
             sensitive?: boolean;
             /** @description The whole call this note was taken from, as recorded: saved with it as its own sensitive note (kind transcript; needs notes.sensitive:read and candidates.compensation:read, as the salary talk is in it). */
             transcript?: string;
+            /** @description Teammates tagged with @ in the note: each is told in their bell (and the morning email). Each must be an active teammate who may read the note (a sensitive one too); tagging yourself does nothing. */
+            mentions?: components["schemas"]["UserId"][];
         };
         /** @enum {string} */
         ActivityEntityType: "candidate" | "job" | "company" | "contact" | "application";
@@ -12471,10 +12508,10 @@ export interface components {
             items: components["schemas"]["ActivityEntry"][];
         };
         /**
-         * @description applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); profile_created: a CV you uploaded (any way: a drop box, Import, an Outlook attachment, a LinkedIn link) was read and made a profile, or was added to the candidate it belongs to (last 2 days; in the bell only); job_created: a job you made from a job description (dropped, or an email's attachment) (last 2 days; in the bell only); client_answer: a client approved or rejected a candidate on a shortlist link you sent (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read); stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read) and companies (with companies:read) nobody touched for a year; never in the bell.
+         * @description applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); profile_created: a CV you uploaded (any way: a drop box, Import, an Outlook attachment, a LinkedIn link) was read and made a profile, or was added to the candidate it belongs to (last 2 days; in the bell only); job_created: a job you made from a job description (dropped, or an email's attachment) (last 2 days; in the bell only); client_answer: a client approved or rejected a candidate on a shortlist link you sent (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read); stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read) and companies (with companies:read) nobody touched for a year; never in the bell; mention: a teammate tagged you with @ in a note on a record you can see (last 7 days).
          * @enum {string}
          */
-        NotificationKind: "applicant" | "task" | "offer_approval" | "interview" | "cv_formatted" | "profile_created" | "job_created" | "client_answer" | "ai_limit" | "stale_records";
+        NotificationKind: "applicant" | "task" | "offer_approval" | "interview" | "cv_formatted" | "profile_created" | "job_created" | "client_answer" | "ai_limit" | "stale_records" | "mention";
         Notification: {
             /** @description The kind and record it is about, e.g. task:tsk_..., stable while it shows. */
             id: string;
@@ -24915,6 +24952,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Note"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listMentionable: {
+        parameters: {
+            query: {
+                subjectType: components["schemas"]["NoteSubjectType"];
+                subjectId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MentionableList"];
                 };
             };
             400: components["responses"]["ValidationFailed"];

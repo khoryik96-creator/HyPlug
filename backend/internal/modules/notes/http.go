@@ -33,6 +33,9 @@ func (h *HTTP) CreateNote(ctx context.Context, req api.CreateNoteRequestObject) 
 	if b.Sensitive != nil {
 		d.Sensitive = *b.Sensitive
 	}
+	if b.Mentions != nil {
+		d.Mentions = *b.Mentions
+	}
 	transcript := ""
 	if b.Transcript != nil {
 		transcript = *b.Transcript
@@ -66,8 +69,25 @@ func (h *HTTP) ListActivity(ctx context.Context, req api.ListActivityRequestObje
 }
 
 func toAPI(n Note) api.Note {
+	mentions := make([]api.NoteMention, len(n.Mentions))
+	for i, m := range n.Mentions {
+		mentions[i] = api.NoteMention{Id: m.UserID, Name: m.Name}
+	}
 	return api.Note{
 		Id: n.ID, SubjectType: api.NoteSubjectType(n.SubjectType), SubjectId: n.SubjectID, Kind: api.NoteKind(n.Kind),
-		Body: n.Body, Sensitive: n.Sensitive, AuthorId: n.AuthorID, AuthorName: n.AuthorName, CreatedAt: n.CreatedAt,
+		Body: n.Body, Sensitive: n.Sensitive, AuthorId: n.AuthorID, AuthorName: n.AuthorName, CreatedAt: n.CreatedAt, Mentions: mentions,
 	}
+}
+
+// ListMentionable handles GET /v1/notes/mentionable.
+func (h *HTTP) ListMentionable(ctx context.Context, req api.ListMentionableRequestObject) (api.ListMentionableResponseObject, error) {
+	list, err := h.svc.Mentionable(ctx, authz.MustFromContext(ctx), string(req.Params.SubjectType), req.Params.SubjectId)
+	if err != nil {
+		return nil, err
+	}
+	out := api.ListMentionable200JSONResponse{Items: make([]api.Mentionable, len(list))}
+	for i, m := range list {
+		out.Items[i] = api.Mentionable{Id: m.ID, Name: m.Name, SeesSensitive: m.SeesSensitive}
+	}
+	return out, nil
 }

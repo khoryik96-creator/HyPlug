@@ -1,0 +1,54 @@
+package notifications
+
+// Notes that tag the user with @ (1.114.0): each opens the record's notes at
+// that note. A sensitive note's words are not shown, and no note's words go
+// into the morning email (they stay in HyPlug).
+
+import (
+	"strings"
+	"time"
+)
+
+// MentionDays is how far back notes that tag the user show in the bell.
+const MentionDays = 7
+
+// Mention is a note that tags the user, with the name of its record.
+type Mention struct {
+	NoteID, SubjectType, SubjectID, SubjectName, AuthorName string
+	Excerpt                                                 string // the note's start
+	Sensitive                                               bool
+	At                                                      time.Time
+}
+
+// MentionEmailDetail stands for a note's words in the morning email.
+const MentionEmailDetail = "Open it in HyPlug to read it"
+
+// mentionSensitive stands for a sensitive note's words in the bell.
+const mentionSensitive = "A sensitive note: open it to read it"
+
+func mentionItems(in Inputs) []Item {
+	out := make([]Item, 0, len(in.Mentions))
+	for _, m := range in.Mentions {
+		it := Item{ID: KindMention + ":" + m.NoteID, Kind: KindMention, At: m.At,
+			Title: m.AuthorName + " mentioned you in a note on " + m.SubjectName,
+			Href:  RecordHref(m.SubjectType, m.SubjectID) + "?tab=activity&note=" + m.NoteID, Detail: mentionSensitive}
+		if !m.Sensitive {
+			it.Detail = clip(strings.Join(strings.Fields(m.Excerpt), " "), 140)
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
+// RecordHref is where a record opens in the app.
+func RecordHref(subjectType, id string) string {
+	switch subjectType {
+	case "company":
+		return "#/companies/" + id
+	case "contact":
+		return "#/contacts/" + id
+	case "job":
+		return "#/jobs/" + id
+	}
+	return "#/candidates/" + id
+}

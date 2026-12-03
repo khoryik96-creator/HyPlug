@@ -37,9 +37,13 @@ type Touch func(ctx context.Context, tx pgx.Tx, id string) error
 // note is written on them (by subject type: company, contact).
 func (m *Module) TouchWith(t map[string]Touch) { m.service.touch = t }
 
-// Users is what this module needs from the identity module.
+// Users is what this module needs from the identity module: names, and for
+// tagging teammates with @, the company's active users and each as the app
+// acts for them (false when they are not an active user).
 type Users interface {
 	UserNames(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error)
+	Teammates(ctx context.Context, tx pgx.Tx) ([]Teammate, error)
+	PrincipalFor(ctx context.Context, tx pgx.Tx, userID string) (authz.Principal, bool, error)
 }
 
 // Module is the notes module.

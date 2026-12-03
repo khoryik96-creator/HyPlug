@@ -125,6 +125,22 @@ func (q *Queries) HiddenSensitiveNotes(ctx context.Context, arg HiddenSensitiveN
 	return hidden, err
 }
 
+const insertMentions = `-- name: InsertMentions :exec
+INSERT INTO note_mention (tenant_id, note_id, user_id)
+SELECT app_current_tenant(), $1::text, unnest($2::text[])
+`
+
+type InsertMentionsParams struct {
+	NoteID  string
+	UserIds []string
+}
+
+// Teammates tagged with @ in a note (note_mention, 00251).
+func (q *Queries) InsertMentions(ctx context.Context, arg InsertMentionsParams) error {
+	_, err := q.db.Exec(ctx, insertMentions, arg.NoteID, arg.UserIds)
+	return err
+}
+
 const insertNote = `-- name: InsertNote :one
 
 INSERT INTO note (tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name)
@@ -209,6 +225,60 @@ func (q *Queries) ListNotes(ctx context.Context, arg ListNotesParams) ([]Note, e
 	return items, nil
 }
 
+const mentionsOf = `-- name: MentionsOf :many
+SELECT n.id, n.subject_type, n.subject_id, n.kind, left(n.body, 400)::text AS excerpt, n.sensitive, n.author_name, n.created_at
+FROM note_mention m JOIN note n ON n.id = m.note_id
+WHERE m.user_id = $1 AND n.created_at >= $2
+ORDER BY n.created_at DESC, n.id DESC LIMIT 100
+`
+
+type MentionsOfParams struct {
+	UserID string
+	Since  time.Time
+}
+
+type MentionsOfRow struct {
+	ID          string
+	SubjectType string
+	SubjectID   string
+	Kind        string
+	Excerpt     string
+	Sensitive   bool
+	AuthorName  string
+	CreatedAt   time.Time
+}
+
+// The notes that tag a user since then, newest first, as they may see them:
+// the start of each, to say what it is about.
+func (q *Queries) MentionsOf(ctx context.Context, arg MentionsOfParams) ([]MentionsOfRow, error) {
+	rows, err := q.db.Query(ctx, mentionsOf, arg.UserID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MentionsOfRow
+	for rows.Next() {
+		var i MentionsOfRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SubjectType,
+			&i.SubjectID,
+			&i.Kind,
+			&i.Excerpt,
+			&i.Sensitive,
+			&i.AuthorName,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const moveSubjectNotes = `-- name: MoveSubjectNotes :exec
 SELECT app_move_subject_notes($1::text, $2::text, $3::text)
 `
@@ -224,4 +294,34 @@ type MoveSubjectNotesParams struct {
 func (q *Queries) MoveSubjectNotes(ctx context.Context, arg MoveSubjectNotesParams) error {
 	_, err := q.db.Exec(ctx, moveSubjectNotes, arg.SubjectType, arg.FromID, arg.ToID)
 	return err
+}
+
+const noteMentions = `-- name: NoteMentions :many
+SELECT note_id, user_id FROM note_mention WHERE note_id = ANY($1::text[]) ORDER BY note_id, created_at, user_id
+`
+
+type NoteMentionsRow struct {
+	NoteID string
+	UserID string
+}
+
+// Who was tagged in these notes (a note the reader may not see hides its tags).
+func (q *Queries) NoteMentions(ctx context.Context, noteIds []string) ([]NoteMentionsRow, error) {
+	rows, err := q.db.Query(ctx, noteMentions, noteIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []NoteMentionsRow
+	for rows.Next() {
+		var i NoteMentionsRow
+		if err := rows.Scan(&i.NoteID, &i.UserID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

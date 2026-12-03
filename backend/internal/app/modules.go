@@ -133,7 +133,7 @@ func NewModules(d Deps) *Modules {
 	m.Pipeline.NameUsersWith(m.Identity)
 	m.Notes = notes.New(d.Pool, notes.Subjects{
 		"candidate": m.Candidates.Exists, "job": m.Jobs.Exists, "company": m.Companies.Exists, "contact": m.Contacts.Exists,
-	}, m.Identity)
+	}, noteUsers{m.Identity})
 	m.Notes.TouchWith(map[string]notes.Touch{"company": m.Companies.Touch, "contact": m.Contacts.Touch}) // stale records (00206)
 	// Before careers and emails, which record and check consent with it.
 	m.Privacy = privacy.New(d.Pool, privacy.Deps{
