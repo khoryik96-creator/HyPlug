@@ -314,8 +314,8 @@ Use **New message** to start an Outlook draft, or open one from **Drafts**.
 Save edits to the same draft, discard it to Deleted Items, send it now, or
 choose **Send later**. The editor supports bold, italic, underline, lists,
 links, alignment, indentation, fonts, sizes and text colour. Opening a draft
-keeps its original formatting until you edit the message. Use **Attach file** to add a file
-up to 10 MB. Use the trash icon beside a file to remove it from the draft.
+keeps its original formatting until you edit the message. Use **Attach file** (in the
+message's toolbar, left of Insert field) to add a file up to 10 MB. Use the trash icon beside a file to remove it from the draft.
 Adding a file to a new message first saves it to Outlook Drafts. If you change
 attachments on a scheduled message, review the files and update the schedule.
 Use Outlook to edit inline images or a message that is too long to edit in

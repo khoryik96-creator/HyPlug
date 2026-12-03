@@ -108,9 +108,10 @@ describe("searching the calendar for invites", () => {
     server();
     renderWithClient(<Calendar />);
     await screen.findByRole("button", { name: "Month" });
-    for (const leave of ["Clear the search", "Today", "Week", "Next period"]) {
+    for (const leave of ["Clear the search", "Go to today", "Week", "Next period"]) {
       fireEvent.change(box(), { target: { value: "contoh" } });
       await waitFor(() => { expect(cards()).toHaveLength(2); });
+      if (leave === "Go to today") fireEvent.click(screen.getByRole("button", { name: "Today" })); // Today opens a small month (1.112.0)
       fireEvent.click(screen.getByRole("button", { name: leave }));
       expect(box().value, leave).toBe("");
       expect(screen.queryByRole("region", { name: "Invites found" }), leave).toBeNull();

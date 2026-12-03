@@ -8,7 +8,7 @@ import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { candidateEmailsKey, contactEmailsKey, emailTemplatesKey } from "../api/keys";
 import { BookingLinkForm } from "./CandidateBookings";
 import { LocalLinkWarning } from "./LocalLinkWarning";
-import { Attachments } from "./clientEmail/Attachments";
+import { Attachments, useEmailAttach } from "./clientEmail/Attachments";
 import { ShortlistPanel, useShortlist } from "./clientEmail/Shortlist";
 import { useCandidatePackages } from "./clientEmail/useCandidatePackages";
 import { useSpokenEmail } from "./dictation/useSpokenEmail";
@@ -76,6 +76,7 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
   const [uploading,setUploading]=useState(false);
   const previewBox=useRef<HTMLDivElement>(null);
   const [uploads,setUploads]=useState<Schemas["EmailAttachment"][]>([]);
+  const attach = useEmailAttach({ uploads, onUploads: setUploads, onBusy: setUploading });
   const [preview,setPreview]=useState<Schemas["EmailPreview"]>();
   const [booking, setBooking] = useState(false);
   const { banners, urls, upload: uploadBanner } = useBanners();
@@ -198,7 +199,7 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
             if (!inSubject.current) return false;
             setForm((cur) => ({ ...cur, subject: atCursor(subjectBox.current, subject, value ?? f.token) }));
             return true;
-          }} />
+          }} tools={attach.tools} toolsPanel={attach.panel} />
         {spoken.bar}
       </div>
       {canBook && candidateId && (booking
@@ -209,7 +210,7 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
           Fill in before sending: {unfilled.map((k) => `[${k}]`).join(", ")}
         </p>
       )}
-      <div className="full"><Attachments candidateId="" canSeeCvs={false} cvs={[]} onCvs={()=>undefined} uploads={uploads} onUploads={setUploads} onBusy={setUploading} others={list.cvs.length}/></div>
+      <div className="full"><Attachments candidateId="" canSeeCvs={false} cvs={[]} onCvs={()=>undefined} uploads={uploads} onUploads={setUploads} others={list.cvs.length}/></div>
       <ErrorMessage error={show.error}/>
       {preview && <div className="email-preview full" aria-label="Email preview"><strong>{preview.subject}</strong><div ref={previewBox} dangerouslySetInnerHTML={{__html:preview.bodyHtml}}/>{preview.missing.length>0 && <p className="warning">Fill in: {preview.missing.join(", ")}</p>}</div>}
       <SaveError error={send.error} shown={[]} onReload={()=>{packages.clear();void list.refresh();send.reset();}} reloadLabel="Refresh candidate details (your message is kept)" />

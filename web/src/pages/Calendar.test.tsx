@@ -5,7 +5,7 @@ import { invalidField, ok, renderWithClient, sentBody } from "../test-utils";
 import { Calendar } from "./Calendar";
 import { EventForm } from "../components/calendar/EventForm";
 import { clockRange } from "../components/calendar/CalendarTimeGrid";
-import { addDays, dateLabel, daysFor, localInput, sameDay, startDay, timeLabel, zonedInput, wallTime } from "../components/calendar/dates";
+import { addDays, dateLabel, daysFor, fullDateLabel, localInput, sameDay, startDay, timeLabel, zonedInput, wallTime } from "../components/calendar/dates";
 const disconnected: Schemas["OutlookConnection"] = { connected: false, ready: false, status: "disconnected", callbackUrl: "http://app.test/v1/calendar/callback", version: 0, address: null, calendarName: null, lastSyncAt: null, error: null, teamsAvailable: false };
 const connection: Schemas["OutlookConnection"] = { ...disconnected, connected: true, ready: true, status: "ok", address: "recruiter@agency.test", teamsAvailable: true };
 afterEach(() => { cleanup(); vi.restoreAllMocks(); window.location.hash = ""; });
@@ -225,4 +225,35 @@ it("shows the signature's banner as it is written, and says the invitation leave
   expect(await screen.findByText(/left out of the Outlook invitation/)).toBeTruthy();
   expect(document.querySelector(".rich-box img[data-banner-id]")).toBeTruthy();
   expect(document.querySelector("select[aria-label=\"Insert banner\"]"), "no banner to insert into an invitation that drops it").toBeNull();
+});
+it("opens a small calendar from Today to go to any date, in the view chosen", async () => {
+  const read = vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [], connection: disconnected }));
+  renderWithClient(<Calendar />);
+  fireEvent.click(screen.getByRole("button", { name: "Day" }));
+  const today = screen.getByRole("button", { name: "Today" });
+  fireEvent.click(today);
+  let pop = screen.getByRole("dialog", { name: "Go to a date" });
+  expect(document.activeElement?.getAttribute("aria-label"), "the date shown has the focus").toBe(fullDateLabel(startDay(new Date())));
+  fireEvent.click(within(pop).getByRole("button", { name: "Next month" }));
+  const now = new Date(), target = new Date(now.getFullYear(), now.getMonth() + 1, 15);
+  fireEvent.click(within(pop).getByRole("button", { name: fullDateLabel(target) }));
+  expect(screen.queryByRole("dialog", { name: "Go to a date" }), "closed once a date is chosen").toBeNull();
+  expect(screen.getByRole("heading", { level: 3 }).textContent).toBe(fullDateLabel(target));
+  expect(screen.getByRole("button", { name: "Day" }).getAttribute("aria-pressed"), "still the Day view").toBe("true");
+  await waitFor(() => { expect(read).toHaveBeenLastCalledWith("/v1/calendar/events", { params: { query: { from: target.toISOString(), to: addDays(target, 1).toISOString() } } }); });
+  // The keyboard: arrows move the day, Escape closes it and gives the focus back to Today.
+  fireEvent.click(today);
+  pop = screen.getByRole("dialog", { name: "Go to a date" });
+  fireEvent.keyDown(document.activeElement ?? pop, { key: "ArrowRight" });
+  expect(document.activeElement?.getAttribute("aria-label")).toBe(fullDateLabel(addDays(target, 1)));
+  fireEvent.keyDown(pop, { key: "Escape" });
+  expect(screen.queryByRole("dialog", { name: "Go to a date" })).toBeNull();
+  expect(document.activeElement).toBe(today);
+  // Go to today, and a click elsewhere closes it.
+  fireEvent.click(today);
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Go to a date" })).getByRole("button", { name: "Go to today" }));
+  expect(screen.getByRole("heading", { level: 3 }).textContent).toBe(fullDateLabel(startDay(new Date())));
+  fireEvent.click(today);
+  fireEvent.pointerDown(document.body);
+  expect(screen.queryByRole("dialog", { name: "Go to a date" })).toBeNull();
 });

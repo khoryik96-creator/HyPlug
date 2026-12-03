@@ -204,6 +204,10 @@ main.list-page { max-width: 1600px; padding: 0 1.5rem; }
 .rich .toolbar select, .rich .toolbar input[type="color"] { font-size: 0.8rem; width: auto; }
 .subject-fields select { font-size: 0.85rem; width: auto; }
 .rich .toolbar input[type="color"] { width: 2.4rem; height: 2rem; padding: 2px; }
+/* The email's Attach file and Attach JD, just left of Insert field (1.111.1). */
+.rich .toolbar .toolbar-attach { display: contents; }
+.rich .toolbar .toolbar-attach > button { display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
+.rich .toolbar .toolbar-attach svg { width: 16px; height: 16px; flex: none; }
 .rich-box { min-height: 12rem; border: 1.5px solid var(--accent); border-radius: 8px; padding: 0.75rem; background: #fff; font-family: Calibri, Arial, sans-serif; font-size: 12pt; overflow-wrap: anywhere; }
 .rich-box { overflow-x: auto; } /* anything still wider scrolls inside the box, never the window */
 /* A signature's banner or table shrinks to the box, its shape kept, even when
@@ -211,12 +215,11 @@ main.list-page { max-width: 1600px; padding: 0 1.5rem; }
 .rich-box img { max-width: 100% !important; height: auto !important; }
 .rich-box table { max-width: 100% !important; }
 .attachments ul.plain, ul.plain { list-style: none; padding-left: 0; margin: 0.25rem 0; }
-/* An email's attachments: one tidy row (title, how many, Attach files), then the files as chips. */
+/* An email's attachments: one tidy row (title, how many), then the files as chips (Attach files is in the message's toolbar). */
 .email-attachments { display: grid; gap: 0.45rem; padding: 0.6rem 0.75rem; border: 1px solid var(--line, #e5e7eb); border-radius: 10px; background: var(--surface, #fff); }
 .email-attachments-head { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
 .email-attachments-title { font-weight: 600; }
-.email-attachments-head > button { margin-left: auto; display: inline-flex; align-items: center; gap: 0.35rem; }
-.email-attachments-head svg, .file-chip svg { width: 16px; height: 16px; }
+.file-chip svg { width: 16px; height: 16px; }
 .email-attachments-cvs { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .file-chips { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .file-chip-group { display: inline-flex; gap: 0.3rem; }
@@ -241,9 +244,6 @@ input[type="file"]::file-selector-button:hover { background: var(--soft); }
 .settings-link:hover { color: #fff; background: rgba(255, 255, 255, 0.16); }
 .topbar-tools { display:inline-flex; align-items:center; gap:.1rem; flex-shrink:0; }
 .topbar-shortcut { justify-content:center; width:34px; height:34px; padding:0; }
-.topbar-tools .calendar-dock-toggle { border:0; background:transparent; box-shadow:none; min-height:0; }
-.topbar-tools .calendar-dock-toggle:hover { background:rgba(255,255,255,.16); }
-.topbar-tools .calendar-dock-toggle[aria-pressed="true"] { color:var(--topbar-active-text); background:var(--topbar-active); }
 /* The icon just clicked lights up for a few seconds, so the eye finds it (topbarGlow.ts, GLOW_MS). */
 .topbar-tools [data-glow] { animation: topbar-glow 2.5s ease-out; }
 @keyframes topbar-glow {
@@ -251,6 +251,13 @@ input[type="file"]::file-selector-button:hover { background: var(--soft); }
   100% { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0), 0 0 14px 4px rgba(255, 255, 255, 0); }
 }
 @media (prefers-reduced-motion: reduce) { .topbar-tools [data-glow] { animation: none; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9); } }
+/* The same on a light toolbar (IconActions glow): the ring in the accent colour, as white would not show. */
+.icon-actions [data-glow] { animation: action-glow 2.5s ease-out; }
+@keyframes action-glow {
+  0%, 55% { color: #6a49d3; background: #efe9fb; box-shadow: 0 0 0 2px #6a49d3, 0 0 12px 3px rgba(106, 73, 211, 0.35); }
+  100% { box-shadow: 0 0 0 2px rgba(106, 73, 211, 0), 0 0 12px 3px rgba(106, 73, 211, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .icon-actions [data-glow] { animation: none; box-shadow: 0 0 0 2px #6a49d3; } }
 .settings-link[aria-current="page"] { color: var(--topbar-active-text); background: var(--topbar-active); }
 .calendar-docked { --calendar-dock-top:56px; }
 .calendar-docked > .topbar { box-sizing:border-box; }
@@ -1878,7 +1885,8 @@ td > .doc-btn { white-space: nowrap; }
 .job-file-files button.file-chip { cursor: pointer; min-height: 0; padding-right: 0.7rem; background: #fff; }
 .job-file-files button.file-chip:hover { border-color: var(--accent, #6d4fd8); }
 .job-file-picker .file-chip svg { width: 15px; height: 15px; flex: none; }
-.email-attachments-head > button + button { margin-left: 0; }
+/* Opened from the message's toolbar it sits inside the message's field: its choices keep their own size. */
+.job-file-picker input[type="radio"], .job-file-picker input[type="checkbox"] { width: auto; }
 
 /* The details read from a CV, a card each (1.104.0). */
 .cv-review { display: grid; gap: 0.5rem; }

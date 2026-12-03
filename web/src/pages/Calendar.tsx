@@ -9,7 +9,8 @@ import { EventForm } from "../components/calendar/EventForm";
 import { EventDetails } from "../components/calendar/EventDetails";
 import { CalendarTimeGrid } from "../components/calendar/CalendarTimeGrid";
 import { CalendarSearchBox, CalendarSearchResults, SEARCH_FROM } from "../components/calendar/CalendarSearch";
-import { addDays, daysFor, dateLabel, sameDay, type CalendarView } from "../components/calendar/dates";
+import { addDays, daysFor, dateLabel, fullDateLabel, sameDay, type CalendarView } from "../components/calendar/dates";
+import { JumpToDate } from "../components/calendar/JumpToDate";
 import "./calendar-workspace.css";
 
 type Event = Schemas["CalendarEvent"];
@@ -64,7 +65,7 @@ export function Calendar({ docked = false, userId }: { docked?: boolean; userId?
   const syncedDay = synced ? new Date(Date.UTC(synced.getUTCFullYear(), synced.getUTCMonth(), synced.getUTCDate())) : null;
   const outsideOutlookWindow = status?.connected && syncedDay && (first < addDays(syncedDay, -31) || end > addDays(syncedDay, 94));
   const title = mode === "month" ? date.toLocaleDateString(undefined, { month: "long", year: "numeric" })
-    : mode === "day" ? date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+    : mode === "day" ? fullDateLabel(date)
       : `${dateLabel(first)} – ${dateLabel(addDays(end, -1))}`;
   const Container = docked ? "div" : "main";
   const connection = status && <section className="panel calendar-connection" aria-label="Outlook connection">
@@ -82,7 +83,7 @@ export function Calendar({ docked = false, userId }: { docked?: boolean; userId?
       {connection && <details className="calendar-dock-connection"><summary>Outlook connection</summary>{connection}</details>}
       <IconButton label="New appointment" icon={<PlusIcon />} disabled={!status} onClick={() => { newAppointment(); }} />
     </div> : connection}
-    <section className="panel calendar-workspace"><div className="calendar-heading calendar-toolbar"><div className="row"><button aria-label="Previous period" onClick={() => { move(-1); }}>‹</button><button onClick={() => { setSearch(""); setDate(new Date()); }}>Today</button><button aria-label="Next period" onClick={() => { move(1); }}>›</button><h3>{title}</h3></div><CalendarSearchBox value={search} onChange={setSearch} /><div className="row" aria-label="Calendar view">{views.map((view) => <button key={view} aria-pressed={mode === view} onClick={() => { chooseView(view); }}>{view.charAt(0).toUpperCase() + view.slice(1)}</button>)}</div></div>
+    <section className="panel calendar-workspace"><div className="calendar-heading calendar-toolbar"><div className="row"><button aria-label="Previous period" onClick={() => { move(-1); }}>‹</button><JumpToDate shown={date} onPick={(day) => { setSearch(""); setDate(day); }} /><button aria-label="Next period" onClick={() => { move(1); }}>›</button><h3>{title}</h3></div><CalendarSearchBox value={search} onChange={setSearch} /><div className="row" aria-label="Calendar view">{views.map((view) => <button key={view} aria-pressed={mode === view} onClick={() => { chooseView(view); }}>{view.charAt(0).toUpperCase() + view.slice(1)}</button>)}</div></div>
       <p className="muted small">{Intl.DateTimeFormat().resolvedOptions().timeZone}{status?.connected ? " · Outlook shows the past 31 days and next 94 days. Refreshes every 5 minutes." : ""}</p>
       {outsideOutlookWindow && <p role="status" className="warning small">This period extends beyond the synced Outlook window. Appointments outside it may be missing.</p>}
       {searching ? <CalendarSearchResults search={search} onOpen={setSelected} onShowDay={(day) => { setSearch(""); setDate(day); chooseView("day"); }} />

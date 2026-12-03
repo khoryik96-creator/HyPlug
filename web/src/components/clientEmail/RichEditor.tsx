@@ -1,6 +1,7 @@
 // The message box with its toolbar: bold, italic, underline, strike, lists,
 // indent, alignment, link, clear format, font, size, colour, insert a field
 // ([Expected salary]) or a banner. CV Studio's email client, with indent.
+// The email's own Attach file and Attach JD sit just left of Insert field.
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import type { Schemas } from "../../api/client";
@@ -51,9 +52,13 @@ type Props = {
   insertElsewhere?: (field: Schemas["EmailField"], value: string | undefined) => boolean;
   /** The message got the focus (so fields go in it again). */
   onFocus?: () => void;
+  /** Buttons of the email around it (Attach file, Attach JD), just left of Insert field (1.111.1). */
+  tools?: ReactNode;
+  /** What those buttons open (the JD picker), under the toolbar. */
+  toolsPanel?: ReactNode;
 };
 
-export function RichEditor({ compact = false, iconTools = false, invalid = false, readOnly = false, plainPaste = false, focusAtStart = false, html, resetKey, onChange, fields: fieldOptions, banners, bannerUrls = NONE, onUploadBanner, values, withheld = NO_TOKENS, inserting, insertElsewhere, onFocus }: Props) {
+export function RichEditor({ compact = false, iconTools = false, invalid = false, readOnly = false, plainPaste = false, focusAtStart = false, html, resetKey, onChange, fields: fieldOptions, banners, bannerUrls = NONE, onUploadBanner, values, withheld = NO_TOKENS, inserting, insertElsewhere, onFocus, tools, toolsPanel }: Props) {
   const [expanded, setExpanded] = useState(false);
   const extras = !compact || expanded;
   const vals = values ?? NONE;
@@ -202,7 +207,7 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
           {SIZES.map((s) => <option key={s} value={s}>{s} pt</option>)}
         </select>
         <input type="color" aria-label="Text colour" defaultValue="#0b57a4" onChange={(e) => { run("foreColor", e.target.value); }} />
-        </span>{fieldOptions && <select aria-label="Insert field" value="" onChange={(e) => {
+        </span>{tools && <span className="toolbar-attach">{tools}</span>}{fieldOptions && <select aria-label="Insert field" value="" onChange={(e) => {
           const field = fields.find((f) => f.token === e.target.value);
           const value = field && vals[field.token];
           if (!field || !box.current) return;
@@ -237,6 +242,7 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
           {iconTools ? <MoreIcon /> : expanded ? "Less formatting" : "More formatting"}
         </button>}
       </div>
+      {toolsPanel}
       <div ref={box} className="rich-box" contentEditable={!readOnly} suppressContentEditableWarning role="textbox" aria-multiline="true"
         aria-label="Message" aria-invalid={invalid || undefined} aria-readonly={readOnly || undefined} tabIndex={0}
         onInput={typed} onBlur={changed} onKeyUp={remember} onMouseUp={remember} onFocus={onFocus}

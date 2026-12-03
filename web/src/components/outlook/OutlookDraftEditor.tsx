@@ -18,7 +18,7 @@ import { AddressInput } from "../AddressInput";
 import { OutlookCandidateDetails } from "./OutlookCandidateDetails";
 import { type ComposeContext, OutlookComposeTools, useComposeData } from "./OutlookComposeTools";
 import { OutlookDialog, useOutlookDock } from "./OutlookDialog";
-import { maxDraftFileSize, OutlookDraftFiles, useCvViews } from "./OutlookDraftFiles";
+import { maxDraftFileSize, OutlookDraftFiles, useCvViews, useDraftAttach } from "./OutlookDraftFiles";
 import { hasSignature, withSignature } from "./outlookSignature";
 import { useFileDrop } from "./useFileDrop";
 import { outlookAddresses } from "./outlookAddresses";
@@ -234,6 +234,7 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
     }
   }
   const drop = useFileDrop(!locked, (files) => { void attachDropped(files); });
+  const attach = useDraftAttach({ disabled: locked || action.isPending, onAdd: (file) => { run({ file, onAttached: (name) => { viewOf(name); } }); } }); // in the message's toolbar
   function run(operation: DraftAction) {
     // Cover the gap before the disabled fieldset is painted, including a slow CV download.
     if (operationInFlight.current) return;
@@ -279,11 +280,10 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
             <RichEditor compact iconTools plainPaste focusAtStart={focusMessage || (fresh && !toFirst)} readOnly={locked || action.isPending || spoken.tidying} html={form.html} resetKey={editorReset}
               invalid={!!(errorFor("bodyHtml") ?? errorFor("body"))} onChange={(html) => { update("html", html); }}
               fields={tools.fields} values={tools.values} withheld={tools.withheld} banners={tools.banners} bannerUrls={tools.bannerUrls} inserting={packages.inserting}
-              onUploadBanner={permissions.includes("emails.templates:manage") ? (file) => { tools.uploadBanner.mutate(file); } : undefined} />{spoken.bar}
+              onUploadBanner={permissions.includes("emails.templates:manage") ? (file) => { tools.uploadBanner.mutate(file); } : undefined} tools={attach.tools} toolsPanel={attach.panel} />{spoken.bar}
           </div>}
       </fieldset>
-      <OutlookDraftFiles draft={draft} disabled={locked || action.isPending} views={cvViews}
-        onAdd={(file) => { run({ file, onAttached: (name) => { viewOf(name); } }); }} onRemove={(attachment) => { viewOf(attachment.fileName); run({ remove: attachment.id }); }} />
+      <OutlookDraftFiles draft={draft} disabled={locked || action.isPending} views={cvViews} {...(draft?.bodyTruncated ? attach : {})} onRemove={(attachment) => { viewOf(attachment.fileName); run({ remove: attachment.id }); }} />
       {(draft?.bodyTruncated || draft?.webUrl) && <div className="full row outlook-actions small">
         {draft.bodyTruncated && <span className="muted">Edit the full message in Outlook.</span>}
         {draft.webUrl && <a href={draft.webUrl} target="_blank" rel="noreferrer">Open in Outlook</a>}

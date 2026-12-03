@@ -2,7 +2,7 @@
 // the result shapes the API client (openapi-fetch) resolves to, for mocks.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
-import { vi } from "vitest";
+import { expect, vi } from "vitest";
 import type { ReactElement } from "react";
 
 import type { Candidate, ErrorBody, Me, Permission, Schemas } from "./api/client";
@@ -176,4 +176,14 @@ export function fakeMicPermission(state: PermissionState) {
     /** The person changes it (in the address bar's site settings). */
     set(next: PermissionState) { status.state = next; status.dispatchEvent(new Event("change")); },
   };
+}
+
+/** Each button sits in the message's Formatting toolbar, left of its Insert field (Attach file, Attach JD: 1.111.1). */
+export function expectLeftOfInsertField(...buttons: HTMLElement[]) {
+  for (const button of buttons) {
+    const toolbar = button.closest("[role=toolbar]");
+    expect(toolbar?.getAttribute("aria-label"), `${button.textContent} in the message's toolbar`).toBe("Formatting");
+    const field = toolbar?.querySelector("select[aria-label='Insert field']");
+    expect(field && button.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING, `${button.textContent} left of Insert field`).toBeTruthy();
+  }
 }

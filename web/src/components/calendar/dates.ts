@@ -18,6 +18,8 @@ export function daysFor(date: Date, mode: CalendarView): Date[] {
   return Array.from({ length: mode === "month" ? 42 : 7 }, (_, i) => addDays(first, i));
 }
 export const dateLabel = (date: Date) => date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+/** A day in full ("Thursday, 3 December 2026"): the Day view's heading, and each day of Today's small month. */
+export const fullDateLabel = (date: Date) => date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 export const timeLabel = (date: string) => new Date(date).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 
 /** Browser-independent wall time in an IANA zone, including across DST changes. */

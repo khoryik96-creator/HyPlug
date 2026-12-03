@@ -208,7 +208,7 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
   // Docked with its folders shown: the folders as a rail of icons, these actions at its foot (no row above).
   const railed = docked && !scheduled && data?.enabled === true && folders.length > 0;
   const actions = (
-  <IconActions label="Outlook actions">
+  <IconActions label="Outlook actions" glow>
     {data?.enabled && <IconButton label="Write with HyPlug" icon={<FileIcon />} onClick={() => { setATSComposer(true); }} />}
     <IconButton label={scheduled ? "Back to mail" : "Scheduled"} icon={<ClockIcon />} pressed={scheduled}
       onClick={() => { setScheduled(!scheduled); }} />

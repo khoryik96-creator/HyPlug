@@ -2,6 +2,8 @@
 // an 18px stroke drawing in the current text colour.
 import type { ReactNode } from "react";
 
+import { glowAction } from "./topbarGlow";
+
 const Svg = ({ children }: { children: ReactNode }) => (
   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
     {children}
@@ -132,8 +134,9 @@ export const OfferIcon = () => (
  * A page's actions as a neat row of icons (.icon-actions): each named for
  * screen readers and in a tooltip shown on hover or keyboard focus.
  */
-export function IconActions({ label, children }: { label: string; children: ReactNode }) {
-  return <span className="icon-actions" role="toolbar" aria-label={label}>{children}</span>;
+/** glow: a button clicked lights up for a few seconds, as the top bar's icons do. */
+export function IconActions({ label, children, glow = false }: { label: string; children: ReactNode; glow?: boolean }) {
+  return <span className="icon-actions" role="toolbar" aria-label={label} onClickCapture={glow ? glowAction : undefined}>{children}</span>;
 }
 
 export function IconButton({ label, icon, onClick, disabled = false, tip = label, danger = false, pressed, className = "" }: {

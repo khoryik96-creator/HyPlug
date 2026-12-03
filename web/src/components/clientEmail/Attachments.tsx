@@ -1,6 +1,7 @@
 // What goes with the email: the candidate's CVs from the ATS (a formatted CV
 // as PDF too, once made), a job's original JD or blind JD, and files from the
-// computer.
+// computer. Attach files and Attach JD sit in the message's toolbar, left of
+// Insert field (1.111.1); the list of what is attached stays under it.
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
@@ -16,24 +17,15 @@ type Upload = Schemas["EmailAttachment"];
 const SOURCE: Record<string, string> = { original: "Original", jobstreet: "JobStreet", linkedin: "LinkedIn", formatted: "Formatted", other: "Other" };
 const mb = (bytes: number) => bytes < 1048576 ? `${String(Math.max(1, Math.round(bytes / 1024)))} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
 
-export function Attachments({ candidateId, canSeeCvs, cvs, onCvs, uploads, onUploads, others = 0, onBusy, jobId }: {
-  candidateId: string;
-  /** The job the email is about, offered first for its JD. */
-  jobId?: string;
-  onBusy?: (busy:boolean)=>void;
-  /** Files chosen elsewhere (each candidate's profile, on an email about several). */
-  others?: number;
-  canSeeCvs: boolean;
-  cvs: CvChoice[];
-  onCvs: (v: CvChoice[]) => void;
+/** Attach files and Attach JD (in the message's toolbar, left of Insert field), and what they open: the JD
+ * picker, and an upload that failed. */
+export function useEmailAttach({ uploads, onUploads, onBusy, jobId }: {
   uploads: Upload[];
   onUploads: (v: Upload[]) => void;
+  onBusy?: (busy: boolean) => void;
+  /** The job the email is about, offered first for its JD. */
+  jobId?: string;
 }) {
-  const docs = useQuery({
-    queryKey: ["documents", candidateId],
-    enabled: canSeeCvs,
-    queryFn: async () => unwrap(await api.GET("/v1/candidates/{candidateId}/documents", { params: { path: { candidateId } } })).items,
-  });
   const upload = useMutation({
     onMutate:()=>{onBusy?.(true);},
     onSettled:()=>{onBusy?.(false);},
@@ -55,13 +47,49 @@ export function Attachments({ candidateId, canSeeCvs, cvs, onCvs, uploads, onUpl
     mutationFn: jobFile,
     onSuccess: (file) => { setPicking(false); upload.mutate([file]); },
   });
+  const input = useRef<HTMLInputElement>(null);
+  const tools = <>
+    <button type="button" className="secondary small email-attach" disabled={upload.isPending} onClick={() => { input.current?.click(); }}>
+      <PaperclipIcon /> {upload.isPending ? "Uploading…" : "Attach files"}
+    </button>
+    <button type="button" className="secondary small email-attach" aria-expanded={picking} disabled={upload.isPending} onClick={() => { setPicking(!picking); }}>
+      <FileIcon /> Attach JD
+    </button>
+    <input ref={input} type="file" multiple hidden aria-label="Attach files" onChange={(e) => {
+      const files = [...(e.target.files ?? [])];
+      if (files.length > 0) upload.mutate(files);
+      e.target.value = "";
+    }} />
+  </>;
+  const panel = <>
+    {picking && <JobFilePicker jobId={jobId} action="Attach" busy={attachJd.isPending} error={attachJd.error}
+      onPick={(choice) => { attachJd.mutate(choice); }} onClose={() => { setPicking(false); }} />}
+    <ErrorMessage error={upload.error} />
+  </>;
+  return { tools, panel };
+}
+
+/** The files going with the email (added with useEmailAttach's buttons): the candidate's CVs to tick, and those uploaded. */
+export function Attachments({ candidateId, canSeeCvs, cvs, onCvs, uploads, onUploads, others = 0 }: {
+  candidateId: string;
+  /** Files chosen elsewhere (each candidate's profile, on an email about several). */
+  others?: number;
+  canSeeCvs: boolean;
+  cvs: CvChoice[];
+  onCvs: (v: CvChoice[]) => void;
+  uploads: Upload[];
+  onUploads: (v: Upload[]) => void;
+}) {
+  const docs = useQuery({
+    queryKey: ["documents", candidateId],
+    enabled: canSeeCvs,
+    queryFn: async () => unwrap(await api.GET("/v1/candidates/{candidateId}/documents", { params: { path: { candidateId } } })).items,
+  });
   const has = (id: string, asPdf: boolean) => cvs.some((c) => c.documentId === id && Boolean(c.asPdf) === asPdf);
   const toggle = (id: string, asPdf: boolean) => {
     onCvs(has(id, asPdf) ? cvs.filter((c) => !(c.documentId === id && Boolean(c.asPdf) === asPdf)) : [...cvs, { documentId: id, asPdf }]);
   };
   const count = cvs.length + uploads.length;
-
-  const input = useRef<HTMLInputElement>(null);
   const ats = canSeeCvs ? docs.data ?? [] : [];
 
   return (
@@ -69,20 +97,7 @@ export function Attachments({ candidateId, canSeeCvs, cvs, onCvs, uploads, onUpl
       <div className="email-attachments-head">
         <span className="email-attachments-title">Attachments</span>
         <span className="muted small">{count + others} of 10 · 20 MB in all</span>
-        <button type="button" className="secondary small" disabled={upload.isPending} onClick={() => { input.current?.click(); }}>
-          <PaperclipIcon /> {upload.isPending ? "Uploading…" : "Attach files"}
-        </button>
-        <button type="button" className="secondary small" aria-expanded={picking} disabled={upload.isPending} onClick={() => { setPicking(!picking); }}>
-          <FileIcon /> Attach JD
-        </button>
-        <input ref={input} type="file" multiple hidden aria-label="Attach files" onChange={(e) => {
-          const files = [...(e.target.files ?? [])];
-          if (files.length > 0) upload.mutate(files);
-          e.target.value = "";
-        }} />
       </div>
-      {picking && <JobFilePicker jobId={jobId} action="Attach" busy={attachJd.isPending} error={attachJd.error}
-        onPick={(choice) => { attachJd.mutate(choice); }} onClose={() => { setPicking(false); }} />}
       {canSeeCvs && (
         <div className="email-attachments-cvs">
           <span className="muted small">From the ATS</span>
@@ -113,7 +128,6 @@ export function Attachments({ candidateId, canSeeCvs, cvs, onCvs, uploads, onUpl
           ))}
         </ul>
       )}
-      <ErrorMessage error={upload.error} />
     </section>
   );
 }

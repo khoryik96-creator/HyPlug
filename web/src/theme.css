@@ -108,6 +108,18 @@ a.button:hover { background: var(--soft); }
 }
 .topbar .profile-list :is(a, button) svg { color: var(--muted); flex-shrink: 0; }
 .topbar .profile-list :is(a, button):hover, .topbar .profile-list :is(a, button):focus-visible { color: var(--text); background: var(--soft); }
+/* The dock button under the Outlook and Calendar icons, shown when pointed at (TopbarDockMenu). */
+.topbar .topbar-dock-menu { position: relative; display: inline-flex; }
+.topbar .topbar-dock-list {
+  position: absolute; z-index: 60; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); display: grid; padding: 3px;
+  background: var(--topbar); border-radius: 10px; box-shadow: 0 8px 22px rgba(29, 21, 48, 0.25);
+}
+.topbar .topbar-dock-list::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 8px; } /* the pointer crosses the gap */
+.topbar .topbar-dock-list button {
+  display: flex; align-items: center; gap: 0.4rem; min-height: 0; padding: 0.4rem 0.6rem; border: 0; border-radius: 8px; background: transparent;
+  box-shadow: none; color: #fff; font: inherit; font-size: 0.85rem; font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.topbar .topbar-dock-list button:hover, .topbar .topbar-dock-list button:focus-visible { background: rgba(255, 255, 255, 0.18); }
 .topbar .profile-list a[aria-current="page"] { color: var(--accent-dark); background: var(--accent-soft); }
 .topbar .profile-list a[aria-current="page"] svg { color: var(--accent-dark); }
 .topbar .profile-list hr { border: 0; border-top: 1px solid var(--line); margin: 0.25rem 0.3rem; }
@@ -142,7 +154,7 @@ dd { margin: 0; }
   .topbar .app-version { margin-bottom: 0.4rem; }
   .topbar-tools { margin-left: auto; }
   .topbar .topbar-menu-button { display: inline-flex; }
-  .topbar .calendar-dock-toggle { display: none; }
+  .topbar .topbar-dock-list { display: none; }
   .topbar nav, .topbar .who { display: none; }
   .topbar.menu-open nav { display: flex; order: 3; flex-basis: 100%; flex-direction: column; gap: 0.15rem; overflow: visible; padding: 0.35rem 0 0.25rem; border-top: 1px solid rgba(255, 255, 255, 0.2); }
   .topbar.menu-open nav a, .topbar.menu-open nav .menu > summary.more-pages { padding: 0.6rem 0.75rem; border-radius: 10px; }

@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import type { Schemas } from "../../api/client";
 import { FileIcon, PaperclipIcon } from "../ActionIcons";
@@ -24,15 +24,13 @@ export function useCvViews(): [Record<string, string>, (name: string, path?: str
 }
 
 
-export function OutlookDraftFiles({ draft, disabled, onAdd, onRemove, views }: {
-  draft?: Schemas["OutlookDraft"]; disabled: boolean; views?: Record<string, string>;
-  onAdd: (file: File) => void; onRemove: (attachment: Schemas["OutlookAttachment"]) => void;
-}) {
+/** Attach file and Attach JD (in the message's toolbar, left of Insert field), and the JD picker they open. */
+export function useDraftAttach({ disabled, onAdd }: { disabled: boolean; onAdd: (file: File) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [picking, setPicking] = useState(false);
   // The job's original JD or blind JD, attached as a file of the draft.
   const attachJd = useMutation({ mutationFn: jobFile, onSuccess: (file) => { setPicking(false); onAdd(file); } });
-  const picker = <>
+  const tools = <>
     <button type="button" className="secondary small outlook-attach" disabled={disabled} onClick={() => { input.current?.click(); }}>
       <PaperclipIcon /> Attach file
     </button>
@@ -45,14 +43,22 @@ export function OutlookDraftFiles({ draft, disabled, onAdd, onRemove, views }: {
       <FileIcon /> Attach JD
     </button>
   </>;
-  const jd = picking && <JobFilePicker action="Attach" busy={attachJd.isPending} error={attachJd.error}
+  const panel = picking && <JobFilePicker action="Attach" busy={attachJd.isPending} error={attachJd.error}
     onPick={(choice) => { attachJd.mutate(choice); }} onClose={() => { setPicking(false); }} />;
+  return { tools, panel };
+}
+
+/** The draft's files. tools and panel: Attach file and Attach JD shown here, where the message has no toolbar (a long one, edited in Outlook). */
+export function OutlookDraftFiles({ draft, disabled, onRemove, views, tools, panel }: {
+  draft?: Schemas["OutlookDraft"]; disabled: boolean; views?: Record<string, string>;
+  onRemove: (attachment: Schemas["OutlookAttachment"]) => void; tools?: ReactNode; panel?: ReactNode;
+}) {
   // Listed whenever the draft exists: Outlook can say a forward has no attachments
   // while it is still copying them, so the flag alone would hide them.
   return <section className="full outlook-draft-files" aria-label="Draft attachments">
-    {draft ? <OutlookAttachments messageId={draft.messageId} tools={picker} quietWhenEmpty views={views} remove={{
+    {draft ? <OutlookAttachments messageId={draft.messageId} tools={tools} quietWhenEmpty views={views} remove={{
       disabled, onPick: (file) => { if (window.confirm(`Remove ${file.fileName} from this Outlook draft?`)) onRemove(file); },
-    }} /> : <div className="row outlook-draft-file-head">{picker}</div>}
-    {jd}
+    }} /> : tools && <div className="row outlook-draft-file-head">{tools}</div>}
+    {panel}
   </section>;
 }

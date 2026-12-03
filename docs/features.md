@@ -2899,7 +2899,8 @@ Email composers show Cc and Bcc on demand beside To. Filled copy recipients and 
 **The job's JD to a candidate** ✅ (1.103.0): every email window (a candidate's
 or a contact's email, the email about several candidates, one email sent
 separately to many, and an Outlook draft) has **Attach JD** beside Attach files,
-and the WhatsApp window has **JD link** beside Insert field. Each opens the same
+both in the message's toolbar just left of **Insert field** (1.111.1; they sat
+under the message before), and the WhatsApp window has **JD link** beside Insert field. Each opens the same
 choice: a job (the one the email or message is about first, else a search of
 open jobs), then its **original JD**, the file as uploaded, Word or PDF (said to
 possibly name the client), or one of its ads' **blind JD as a PDF** (the client
@@ -2943,26 +2944,37 @@ their actions under the name; tables in reports scroll inside their panel.
 
 ## Calendar and Outlook
 
-The Calendar icon opens the full calendar. The dock icon beside it opens the calendar
-on the right while you stay on your current page. The dock icon beside the
-Outlook icon does the same for the mail (1.53.0): the inbox, a dropdown of
-folders, search, the message being read above, its replies and forwards, kept
-open while you move between jobs, companies, candidates and the rest. One
-dock at a time (docking one closes the other); on the Outlook page the page is
-the mail; "Open full mail" goes there. Each switches both ways (1.107.0): the
-full Outlook page has a **Dock mail** button among its actions and the full
-calendar a **Dock calendar** button beside New appointment, which dock it and
-go back to the page you were on before (the dashboard when the full page was
-the first one opened); the calendar dock's header has **Open full calendar**,
-as the mail dock has Open full mail, and opening the full page closes the dock
-for good, so it does not come back on the next page. The top bar's icons
-(Outlook, the docks, Calendar, the bell, the menu) light up with a ring for a
+A click on the Calendar icon opens the full calendar, and on the Outlook icon
+the full mail. Either can be docked on the right while you stay on a page
+(1.53.0): the calendar, or the mail (the inbox, its folders, search, the
+message being read above, its replies and forwards), kept open while you move
+between jobs, companies, candidates and the rest. One dock at a time (docking
+one closes the other); on the Outlook page the page is the mail. Pointing at
+the Outlook or Calendar icon shows its **Dock** button under it (1.111.0;
+the dock buttons sat beside the icons and confused people), which docks it
+beside the page shown (from its own full page, beside the page before); while
+it is docked the button is **Close dock**. Moving to the icon with the
+keyboard shows it too, and Escape hides it. The full pages keep their own
+buttons (1.107.0): the full Outlook page has **Dock mail** among its actions
+and the full calendar **Dock calendar** beside New appointment, which dock it
+and go back to the page you were on before (the dashboard when the full page
+was the first one opened). The mail dock's header has **Open full mail** and
+the calendar dock's **Open full calendar**; opening the full page closes the
+dock for good, so it does not come back on the next page, and closing a dock
+puts the keyboard back on its top-bar icon. The top bar's icons (Outlook,
+Calendar, the bell, the menu), and the buttons above the full Outlook mail
+(1.111.0), light up with a ring for a
 few seconds when clicked, so the eye finds what was just pressed (a steady
 ring when the computer asks for less motion). Day, Week, Month, and Agenda
 selections are remembered in this browser. As in Outlook, a meeting's block
 shows its title first (wrapping to fill the time it takes) and then its time;
 a short one shows both on one line, and a month day shows three meetings with
-"+2 more" opening the day. Today returns to the current date.
+"+2 more" opening the day. **Today** (1.112.0) opens a small month under it
+to go to any date: ‹ › for the month before or after, today ringed, the date
+shown filled; a date picked is shown in the view chosen (month, week, day or
+agenda), and **Go to today** returns to the current date. The arrow keys move
+the day and Enter picks it; Escape or a click elsewhere closes it, on the full
+calendar and the docked one alike.
 Calendar supports local appointments,
 Microsoft default-calendar connection, Teams when supported, and Outlook busy-time
 checks for interviews and booking links. HyPlug meetings sync as private holds;
