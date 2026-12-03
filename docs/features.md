@@ -2172,8 +2172,9 @@ sourcers, hiring managers): speak instead of typing.
   clicked file and the chat's name (and number, when WhatsApp shows one), and
   no message is sent. The popup's *Copy a page report* gives the open chat's
   shape (no names, numbers or messages) for fixing the buttons when WhatsApp
-  changes its page. The WhatsApp app takes no add-ons: there, save or drag the
-  file into HyPlug.
+  changes its page. The WhatsApp app takes no add-ons: there, drag the file
+  onto HyPlug: a CV anywhere on Candidates, a JD anywhere on Jobs (1.120.0,
+  which opens Add job filled in from it).
   **A CV sent as several photos** (1.119.0, companion 1.12.0) is one CV:
   Import CV on an album (one message of several photos) takes them all, and
   separate photos are picked with **＋ Add to one CV**, then imported

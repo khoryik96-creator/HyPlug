@@ -7,7 +7,9 @@ import { jobsKey } from "../api/keys";
 import { downloadExport } from "../api/files";
 import { ExportButton } from "../components/ExportButton";
 import { ErrorMessage } from "../components/ErrorMessage";
-import { onJdHanded, takeJd } from "../components/jdHandover";
+import { handJd, onJdHanded, takeJd } from "../components/jdHandover";
+import { JD_TYPES } from "../components/JdDrop";
+import { DropHint, usePageDrop } from "../components/PageDrop";
 import { JobForm } from "../components/JobForm";
 import { Change } from "../components/heat";
 import { attention, JobProgressTable, useJobProgress } from "../components/JobProgressTable";
@@ -58,6 +60,8 @@ export function JobList({ canCreate, canExport = false }: { canCreate: boolean; 
     if (file) { setHanded(file); setAdding(true); }
   }), []);
   const [view, setView] = useState<View>("all");
+  // A job description dropped anywhere on Jobs (from the computer, or the WhatsApp app): Add job, filled in from it.
+  const drop = usePageDrop(JD_TYPES, (files) => { if (files[0]) handJd(files[0]); }, canCreate, "Drop the JD to add a job from it");
   const mine = view === "mine";
   const list = useQuery({
     queryKey: [...jobsKey, q, status, mine],
@@ -76,9 +80,11 @@ export function JobList({ canCreate, canExport = false }: { canCreate: boolean; 
   const views: [View, string][] = [["all", status === "open" ? "All open" : "All"], ["mine", "Mine"], ["attention", `Needs attention ${String(needing.length)}`]];
 
   return (
-    <main className="list-page">
+    <main className="list-page" {...drop.props}>
+      {drop.overlay}
       <div className="row spread">
         <h2>Jobs</h2>
+        {canCreate && !adding && <DropHint accept={JD_TYPES} label="Drop a JD anywhere to add a job" multiple={false} what="JD" onPick={drop.take} skipped={drop.skipped} />}
         <div className="row">
           <input aria-label="Search jobs" placeholder="Search jobs" value={q} onChange={(e) => { setQ(e.target.value); }} />
           <select aria-label="Status" value={status} onChange={(e) => { setStatus(e.target.value as StatusFilter); }}>

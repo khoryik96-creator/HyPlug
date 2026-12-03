@@ -7,7 +7,7 @@ import { acceptable } from "./DropZone";
 
 const carriesFiles = (e: DragEvent) => e.dataTransfer.types.includes("Files");
 
-export function usePageDrop(accept: string, onFiles: (files: File[]) => void, enabled: boolean) {
+export function usePageDrop(accept: string, onFiles: (files: File[]) => void, enabled: boolean, says = "Drop the CVs to add candidates") {
   const [over, setOver] = useState(false);
   const depth = useRef(0); // enter/leave fire for every child crossed
   const [skipped, setSkipped] = useState<string[]>([]);
@@ -33,20 +33,22 @@ export function usePageDrop(accept: string, onFiles: (files: File[]) => void, en
         take([...e.dataTransfer.files]);
       },
     },
-    overlay: over ? <div className="page-drop" aria-hidden="true"><span>Drop the CVs to add candidates</span></div> : null,
+    overlay: over ? <div className="page-drop" aria-hidden="true"><span>{says}</span></div> : null,
   };
 }
 
 /** "Drop CVs anywhere to upload" (clicking it picks files, for keyboards and touch screens), and any files that could not be taken. */
-export function DropHint({ accept, label, onPick, skipped }: { accept: string; label: string; onPick: (files: File[]) => void; skipped: string[] }) {
+export function DropHint({ accept, label, onPick, skipped, multiple = true, what = "CV" }: {
+  accept: string; label: string; onPick: (files: File[]) => void; skipped: string[]; multiple?: boolean; what?: string;
+}) {
   const id = useId();
   const [picker, setPicker] = useState(0); // a new input after each pick, so the same file can be picked again
   return (
     <span className="list-top-end drop-hint">
       <label htmlFor={id} className="drop-hint-label" title="Or click to choose the files"><span aria-hidden="true">⬆</span> {label}</label>
-      <input key={picker} id={id} type="file" accept={accept} multiple className="visually-hidden"
+      <input key={picker} id={id} type="file" accept={accept} multiple={multiple} className="visually-hidden"
         onChange={(e) => { onPick([...(e.target.files ?? [])]); setPicker((n) => n + 1); }} />
-      {skipped.length > 0 && <span className="warning small" role="alert"> Not a CV file: {skipped.join(", ")}</span>}
+      {skipped.length > 0 && <span className="warning small" role="alert"> Not a {what} file: {skipped.join(", ")}</span>}
     </span>
   );
 }

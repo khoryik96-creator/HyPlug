@@ -89,3 +89,26 @@ it("opens Add job with a JD handed over while Jobs is already open (Create job f
   await waitFor(() => { expect(screen.getByLabelText<HTMLInputElement>("Job title").value).toBe("Finance Manager"); });
   expect(sent.mock.calls[0]?.[0]).toBe("/v1/jd-files");
 });
+
+it("opens Add job from a JD dropped anywhere on Jobs (from the computer or the WhatsApp app), and names a file that is not one", async () => {
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/settings/fields" ? ok(testFieldSettings()) : ok({ items: [], nextCursor: null }))) as never);
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
+    id: "jdf_2", jobId: null, fileName: "JD.pdf", status: "read", error: null, details: { title: "Tax Manager" }, createdAt: "2026-12-03T00:00:00Z",
+  }), { status: 201 }));
+  renderWithClient(<JobList canCreate />);
+  expect(await screen.findByText(/Drop a JD anywhere to add a job/)).toBeTruthy();
+  const page = screen.getByRole("main");
+  const dropping = (file: File) => ({ dataTransfer: { types: ["Files"], files: [file], dropEffect: "" } });
+  fireEvent.drop(page, dropping(new File(["MZ"], "setup.exe")));
+  expect(await screen.findByText(/Not a JD file: setup\.exe/)).toBeTruthy();
+  expect(screen.queryByLabelText("Job title")).toBeNull();
+  fireEvent.drop(page, dropping(new File(["Position: Tax Manager"], "Contoh - Tax Manager JD.pdf", { type: "application/pdf" })));
+  await waitFor(() => { expect(screen.getByLabelText<HTMLInputElement>("Job title").value).toBe("Tax Manager"); });
+});
+
+it("offers no drop to someone who cannot add jobs", async () => {
+  vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [], nextCursor: null }) as never);
+  renderWithClient(<JobList canCreate={false} />);
+  await screen.findByRole("heading", { name: "Jobs" });
+  expect(screen.queryByText(/Drop a JD anywhere/)).toBeNull();
+});
