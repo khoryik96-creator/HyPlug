@@ -107,8 +107,11 @@
 .contact-banner .banner-job a, .contact-banner .banner-facts a, .contact-banner .banner-strip a { color: inherit; }
 /* Email, mobile and office phone at one size: the big second and third figures above are for a candidate's salary and notice. */
 .contact-banner.candidate-banner .banner-strip .figure.small { font: 600 14px Inter, sans-serif; overflow-wrap: anywhere; }
-/* Email, mobile, office phone: the email, the longest, gets the room the fourth column had. */
-.contact-banner .banner-strip { grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)); }
+/* Email, mobile, office phone: each as wide as what it holds, side by side; the office phone takes what is left.
+   "Copied" sits on the label's line, so a click does not move the columns. */
+.contact-banner .banner-strip { grid-template-columns: minmax(0, max-content) minmax(0, max-content) minmax(140px, 1fr); }
+.contact-banner .banner-strip > div { position: relative; }
+.contact-banner .banner-strip .copy-done { position: absolute; top: 8px; right: 13px; line-height: 16px; }
 @media (max-width: 760px) { .contact-banner .banner-strip { grid-template-columns: minmax(0, 1fr); } }
 .contact-banner .contact-status { border-color: #15803d; color: #15803d; }
 .contact-banner.has-left .contact-status { border-color: #b91c1c; color: #b91c1c; background: #fff; }
