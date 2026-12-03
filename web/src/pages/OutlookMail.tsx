@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type CSSProperties, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
-import { ClockIcon, FileIcon, IconActions, IconButton, IconLink, PowerIcon, RefreshIcon, StepsIcon } from "../components/ActionIcons";
+import { ClockIcon, DockRightIcon, FileIcon, IconActions, IconButton, IconLink, PowerIcon, RefreshIcon, StepsIcon } from "../components/ActionIcons";
+import { askDock } from "../components/docking";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Splitter, useStoredWidth } from "../components/Splitter";
 import { WithPreviewBeside } from "../components/outlook/AttachmentPreview";
@@ -211,6 +212,7 @@ function OutlookWorkspace({ profile, canImportCv, initialSearch, initialThread, 
     {data?.enabled && <IconButton label="Write with HyPlug" icon={<FileIcon />} onClick={() => { setATSComposer(true); }} />}
     <IconButton label={scheduled ? "Back to mail" : "Scheduled"} icon={<ClockIcon />} pressed={scheduled}
       onClick={() => { setScheduled(!scheduled); }} />
+    {!docked && <IconButton label="Dock mail" tip="Dock mail: beside the page you were on" icon={<DockRightIcon />} onClick={() => { askDock("mail"); }} />}
     {data?.enabled && <>
       {!docked && <IconLink label="Inbox rules" icon={<StepsIcon />} href="#/outlook?rules=1" />}
       {!docked && <IconButton label="Refresh" tip={checking ? "Checking for new mail…" : "Refresh"} className={checking ? "spinning" : ""}

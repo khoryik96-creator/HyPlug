@@ -149,8 +149,8 @@ export function IconButton({ label, icon, onClick, disabled = false, tip = label
   );
 }
 
-export function IconLink({ label, icon, href, external = false }: { label: string; icon: ReactNode; href: string; external?: boolean }) {
-  return <a className="icon-action" href={href} aria-label={label} data-tip={label}
+export function IconLink({ label, icon, href, external = false, onClick }: { label: string; icon: ReactNode; href: string; external?: boolean; onClick?: () => void }) {
+  return <a className="icon-action" href={href} aria-label={label} data-tip={label} onClick={onClick}
     target={external ? "_blank" : undefined} rel={external ? "noreferrer" : undefined}>{icon}</a>;
 }
 

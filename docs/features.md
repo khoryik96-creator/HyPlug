@@ -2925,7 +2925,16 @@ Outlook icon does the same for the mail (1.53.0): the inbox, a dropdown of
 folders, search, the message being read above, its replies and forwards, kept
 open while you move between jobs, companies, candidates and the rest. One
 dock at a time (docking one closes the other); on the Outlook page the page is
-the mail; "Open full mail" goes there. Day, Week, Month, and Agenda
+the mail; "Open full mail" goes there. Each switches both ways (1.107.0): the
+full Outlook page has a **Dock mail** button among its actions and the full
+calendar a **Dock calendar** button beside New appointment, which dock it and
+go back to the page you were on before (the dashboard when the full page was
+the first one opened); the calendar dock's header has **Open full calendar**,
+as the mail dock has Open full mail, and opening the full page closes the dock
+for good, so it does not come back on the next page. The top bar's icons
+(Outlook, the docks, Calendar, the bell, the menu) light up with a ring for a
+few seconds when clicked, so the eye finds what was just pressed (a steady
+ring when the computer asks for less motion). Day, Week, Month, and Agenda
 selections are remembered in this browser. As in Outlook, a meeting's block
 shows its title first (wrapping to fill the time it takes) and then its time;
 a short one shows both on one line, and a month day shows three meetings with
