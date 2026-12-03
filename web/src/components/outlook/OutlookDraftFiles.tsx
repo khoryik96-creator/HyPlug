@@ -3,7 +3,7 @@ import { type ReactNode, useRef, useState } from "react";
 
 import type { Schemas } from "../../api/client";
 import { FileIcon, PaperclipIcon } from "../ActionIcons";
-import { jobFile, JobFilePicker } from "../JobFilePicker";
+import { adLinkHtml, jobFile, JobFilePicker } from "../JobFilePicker";
 import { OutlookAttachments } from "./OutlookAttachments";
 
 export const maxDraftFileSize = 10 << 20;
@@ -25,10 +25,10 @@ export function useCvViews(): [Record<string, string>, (name: string, path?: str
 
 
 /** Attach file and Attach JD (in the message's toolbar, left of Insert field), and the JD picker they open. */
-export function useDraftAttach({ disabled, onAdd }: { disabled: boolean; onAdd: (file: File) => void }) {
+export function useDraftAttach({ disabled, onAdd, onInsert }: { disabled: boolean; onAdd: (file: File) => void; onInsert?: (html: string) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [picking, setPicking] = useState(false);
-  // The job's original JD or blind JD, attached as a file of the draft.
+  // The job's original JD, attached as a file of the draft; an ad, as its link on the careers page in the message.
   const attachJd = useMutation({ mutationFn: jobFile, onSuccess: (file) => { setPicking(false); onAdd(file); } });
   const tools = <>
     <button type="button" className="secondary small outlook-attach" disabled={disabled} onClick={() => { input.current?.click(); }}>
@@ -44,7 +44,11 @@ export function useDraftAttach({ disabled, onAdd }: { disabled: boolean; onAdd: 
     </button>
   </>;
   const panel = picking && <JobFilePicker action="Attach" busy={attachJd.isPending} error={attachJd.error}
-    onPick={(choice) => { attachJd.mutate(choice); }} onClose={() => { setPicking(false); }} />;
+    onPick={(choice) => {
+      if (choice.kind === "original") { attachJd.mutate(choice); return; }
+      onInsert?.(adLinkHtml(choice));
+      setPicking(false);
+    }} onClose={() => { setPicking(false); }} />;
   return { tools, panel };
 }
 

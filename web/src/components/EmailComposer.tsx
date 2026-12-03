@@ -76,7 +76,7 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
   const [uploading,setUploading]=useState(false);
   const previewBox=useRef<HTMLDivElement>(null);
   const [uploads,setUploads]=useState<Schemas["EmailAttachment"][]>([]);
-  const attach = useEmailAttach({ uploads, onUploads: setUploads, onBusy: setUploading });
+  const attach = useEmailAttach({ uploads, onUploads: setUploads, onBusy: setUploading, onInsert: (html) => { packages.insertLoose(html); } });
   const [preview,setPreview]=useState<Schemas["EmailPreview"]>();
   const [booking, setBooking] = useState(false);
   const { banners, urls, upload: uploadBanner } = useBanners();

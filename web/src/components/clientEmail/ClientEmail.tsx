@@ -55,7 +55,7 @@ export function ClientEmail({ candidateId = "", applicationId, shortlist, jobId,
   const [cvs, setCvs] = useState<CvChoice[]>([]);
   const [uploading,setUploading]=useState(false);
   const [uploads, setUploads] = useState<Schemas["EmailAttachment"][]>([]);
-  const attach = useEmailAttach({ uploads, onUploads: setUploads, onBusy: setUploading, jobId });
+  const attach = useEmailAttach({ uploads, onUploads: setUploads, onBusy: setUploading, jobId, onInsert: (html) => { packages.insertLoose(html); } });
   const [preview, setPreview] = useState<Schemas["EmailPreview"] | null>(null);
   const [sent, setSent] = useState(false);
   const previewBox = useRef<HTMLDivElement>(null);

@@ -1,34 +1,36 @@
 // The job's JD for a candidate (1.103.0): choose a job, then its original JD
-// (the file as uploaded, which may name the client) or one of its ads' blind
-// JD as a PDF. Email windows attach the file; WhatsApp, which carries no
-// files, puts in a private link to it, open for 14 days.
+// (the file as uploaded, which may name the client) or one of its published
+// ads, as a link to it on the company's careers page (1.115.0; the client is
+// not named there, and the candidate can apply from it). Email windows attach
+// the original JD, and put the ad's link in the message; WhatsApp, which
+// carries no files, puts in a private link to the original (open for 14 days)
+// or the ad's link.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
+import { careersUrl } from "../careersRoute";
 import { fetchFile } from "../api/files";
-import { CloseIcon, FileIcon, IconButton, PdfDownloadIcon, WordDownloadIcon } from "./ActionIcons";
-import { exportName } from "./AdVersions";
+import { CloseIcon, FileIcon, IconButton, LinkIcon, WordDownloadIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 
 export type JobFileChoice =
   | { kind: "original"; jobId: string; jdFileId: string; fileName: string; contentType: string }
-  | { kind: "blind"; jobId: string; adId: string; fileName: string };
+  | { kind: "ad"; jobId: string; adId: string; title: string; url: string };
 
-/** The chosen file, fetched to attach to an email. */
-export async function jobFile(choice: JobFileChoice): Promise<File> {
-  const [path, type] = choice.kind === "original"
-    ? [`/v1/jd-files/${choice.jdFileId}/file`, choice.contentType]
-    : [`/v1/job-ads/${choice.adId}/export?version=blind&format=pdf`, "application/pdf"];
-  return new File([await fetchFile(path, type)], choice.fileName, { type });
+const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** The ad's link for a message: its title, linked to the ad on the careers page. */
+export const adLinkHtml = (choice: { title: string; url: string }) => `<a href="${escape(choice.url)}">${escape(choice.title)}</a>`;
+
+/** The original JD, fetched to attach to an email. */
+export async function jobFile(choice: Extract<JobFileChoice, { kind: "original" }>): Promise<File> {
+  return new File([await fetchFile(`/v1/jd-files/${choice.jdFileId}/file`, choice.contentType)], choice.fileName, { type: choice.contentType });
 }
 
-/** A private link to the chosen file, open for 14 days (WhatsApp). */
-export async function jobFileLink(choice: JobFileChoice): Promise<Schemas["SharedJobFile"]> {
-  return unwrap(await api.POST("/v1/jobs/{jobId}/shared-files", {
-    params: { path: { jobId: choice.jobId } },
-    body: choice.kind === "original" ? { jdFileId: choice.jdFileId } : { adId: choice.adId },
-  }));
+/** A private link to the original JD, open for 14 days (WhatsApp). */
+export async function jobFileLink(choice: Extract<JobFileChoice, { kind: "original" }>): Promise<Schemas["SharedJobFile"]> {
+  return unwrap(await api.POST("/v1/jobs/{jobId}/shared-files", { params: { path: { jobId: choice.jobId } }, body: { jdFileId: choice.jdFileId } }));
 }
 
 const isWord = (name: string) => /\.docx?$/i.test(name);
@@ -59,7 +61,10 @@ export function JobFilePicker({ jobId, action, busy = false, error, onPick, onCl
     enabled: Boolean(chosen),
     queryFn: async () => unwrap(await api.GET("/v1/jobs/{jobId}/ads", { params: { path: { jobId: chosen } } })).items,
   });
+  const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")) });
+  const slug = me.data?.tenant.careersSlug;
   const jobs = [...(given.data ? [given.data] : []), ...(found.data ?? []).filter((j) => j.id !== jobId)];
+  const published = (ads.data ?? []).filter((ad) => ad.status === "published");
   const originals = (jds.data ?? []).filter((f) => f.status !== "failed");
   return (
     <section className="job-file-picker" aria-label="The job's JD">
@@ -89,14 +94,16 @@ export function JobFilePicker({ jobId, action, busy = false, error, onPick, onCl
             </button>
           ))}
           {originals.length === 0 && <span className="muted small">None kept with this job.</span>}
-          <span className="muted small">Blind JD, as a PDF (the client not named)</span>
-          {ads.data.map((ad) => (
+          <span className="muted small">The ad on your careers page, as a link (the client not named; they can apply from it)</span>
+          {slug && published.map((ad) => (
             <button key={ad.id} type="button" className="file-chip" disabled={busy}
-              onClick={() => { onPick({ kind: "blind", jobId: chosen, adId: ad.id, fileName: exportName(ad.blindTitle, "blind", "pdf") }); }}>
-              <PdfDownloadIcon /> {exportName(ad.blindTitle, "blind", "pdf")}
+              onClick={() => { onPick({ kind: "ad", jobId: chosen, adId: ad.id, title: ad.blindTitle || ad.title, url: careersUrl(window.location.origin, slug, ad.id) }); }}>
+              <LinkIcon /> {ad.blindTitle || ad.title}
             </button>
           ))}
-          {ads.data.length === 0 && <span className="muted small">No ad yet: write one on the job&rsquo;s Job ads tab.</span>}
+          {published.length === 0 && (
+            <span className="muted small">{ads.data.length === 0 ? "No ad yet: write one on the job’s Job ads tab." : "No ad published yet: publish one on the job’s Job ads tab."}</span>
+          )}
         </div>
       )}
       <ErrorMessage error={error ?? found.error ?? jds.error ?? ads.error} />

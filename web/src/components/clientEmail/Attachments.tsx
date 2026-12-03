@@ -1,5 +1,5 @@
 // What goes with the email: the candidate's CVs from the ATS (a formatted CV
-// as PDF too, once made), a job's original JD or blind JD, and files from the
+// as PDF too, once made), a job's original JD (an ad goes as its careers-page link in the message), and files from the
 // computer. Attach files and Attach JD sit in the message's toolbar, left of
 // Insert field (1.111.1); the list of what is attached stays under it.
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -9,7 +9,7 @@ import { api, type Schemas, throwFor, unwrap } from "../../api/client";
 import { getToken } from "../../auth";
 import { FileIcon, PaperclipIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
-import { jobFile, JobFilePicker } from "../JobFilePicker";
+import { adLinkHtml, jobFile, JobFilePicker } from "../JobFilePicker";
 
 export type CvChoice = Schemas["EmailCvAttachment"];
 type Upload = Schemas["EmailAttachment"];
@@ -19,12 +19,14 @@ const mb = (bytes: number) => bytes < 1048576 ? `${String(Math.max(1, Math.round
 
 /** Attach files and Attach JD (in the message's toolbar, left of Insert field), and what they open: the JD
  * picker, and an upload that failed. */
-export function useEmailAttach({ uploads, onUploads, onBusy, jobId }: {
+export function useEmailAttach({ uploads, onUploads, onBusy, jobId, onInsert }: {
   uploads: Upload[];
   onUploads: (v: Upload[]) => void;
   onBusy?: (busy: boolean) => void;
   /** The job the email is about, offered first for its JD. */
   jobId?: string;
+  /** Puts something in the message where the cursor was (an ad's link on the careers page). */
+  onInsert?: (html: string) => void;
 }) {
   const upload = useMutation({
     onMutate:()=>{onBusy?.(true);},
@@ -63,7 +65,11 @@ export function useEmailAttach({ uploads, onUploads, onBusy, jobId }: {
   </>;
   const panel = <>
     {picking && <JobFilePicker jobId={jobId} action="Attach" busy={attachJd.isPending} error={attachJd.error}
-      onPick={(choice) => { attachJd.mutate(choice); }} onClose={() => { setPicking(false); }} />}
+      onPick={(choice) => {
+        if (choice.kind === "original") { attachJd.mutate(choice); return; }
+        onInsert?.(adLinkHtml(choice)); // the ad on the careers page: a link in the message, not a file
+        setPicking(false);
+      }} onClose={() => { setPicking(false); }} />}
     <ErrorMessage error={upload.error} />
   </>;
   return { tools, panel };

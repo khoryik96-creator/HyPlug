@@ -42,7 +42,7 @@ export function SeparateEmail({ people: chosen, onClose }: { people: Person[]; o
     replace: (h) => { setHtml(h); setReset((n) => n + 1); }, setSubject,
   });
   const [uploads, setUploads] = useState<Schemas["EmailAttachment"][]>([]);
-  const attach = useEmailAttach({ uploads, onUploads: setUploads });
+  const attach = useEmailAttach({ uploads, onUploads: setUploads, onInsert: (html) => { setInserting((v) => ({ id: (v?.id ?? 0) + 1, html })); } });
   const [as, setAs] = useState(idOf(chosen[0] ?? { name: "" }));
   const message = () => ({ subject, bodyHtml: withoutCaretMarks(html), timeZone: timeZone() });
   const batch = (checkOnly: boolean) => ({

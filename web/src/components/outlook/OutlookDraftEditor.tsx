@@ -234,7 +234,7 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
     }
   }
   const drop = useFileDrop(!locked, (files) => { void attachDropped(files); });
-  const attach = useDraftAttach({ disabled: locked || action.isPending, onAdd: (file) => { run({ file, onAttached: (name) => { viewOf(name); } }); } }); // in the message's toolbar
+  const attach = useDraftAttach({ disabled: locked || action.isPending, onAdd: (file) => { run({ file, onAttached: (name) => { viewOf(name); } }); }, onInsert: packages.insertLoose }); // in the message's toolbar
   function run(operation: DraftAction) {
     // Cover the gap before the disabled fieldset is painted, including a slow CV download.
     if (operationInFlight.current) return;

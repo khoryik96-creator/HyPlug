@@ -203,7 +203,11 @@ export function WhatsAppDialog({ subject, onClose }: { subject: Subject; onClose
           <button type="button" className="doc-btn" aria-expanded={pickingJd} disabled={draft.isPending} onClick={() => { setPickingJd(!pickingJd); }}><LinkIcon /> JD link</button>
         </div>
         {pickingJd && <div className="full"><JobFilePicker jobId={appJob} action="Link to" busy={jdLink.isPending} error={jdLink.error}
-          onPick={(choice) => { jdLink.mutate(choice); }} onClose={() => { setPickingJd(false); }} /></div>}
+          onPick={(choice) => {
+            if (choice.kind === "original") { jdLink.mutate(choice); return; }
+            setPickingJd(false);
+            insert(`${choice.title}: ${choice.url}`); // the ad on the careers page: a lasting link
+          }} onClose={() => { setPickingJd(false); }} /></div>}
         {jdLink.data && <p className="full muted small" role="status">
           Link to {jdLink.data.fileName} put in: it opens until {new Date(jdLink.data.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}.
         </p>}

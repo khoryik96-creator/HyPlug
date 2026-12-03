@@ -2923,9 +2923,12 @@ both in the message's toolbar just left of **Insert field** (1.111.1; they sat
 under the message before), and the WhatsApp window has **JD link** beside Insert field. Each opens the same
 choice: a job (the one the email or message is about first, else a search of
 open jobs), then its **original JD**, the file as uploaded, Word or PDF (said to
-possibly name the client), or one of its ads' **blind JD as a PDF** (the client
-not named). An email attaches the file; WhatsApp, which carries no files, gets
-a **private link** to it put in at the cursor ("Job description: <link>"),
+possibly name the client), or one of its **published ads, as a link to the ad
+on the careers page** (1.115.0; the client not named, and the candidate can
+apply from it; before, the ad's blind JD went as a PDF). The ad's link is put
+in the message at the cursor, its title linked (WhatsApp: "Title: <link>"); a
+job with no published ad says so. An email attaches the original JD; WhatsApp,
+which carries no files, gets a **private link** to it put in at the cursor ("Job description: <link>"),
 which opens for anyone holding it for **14 days** and then shows "This link has
 expired" (a PDF opens in the browser; a Word file downloads). Only a hash of
 the link's secret is kept; each link made and each time it is opened is in the
