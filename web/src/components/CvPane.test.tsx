@@ -57,3 +57,11 @@ it("downloads a formatted CV as PDF too, named after its Word file; a PDF has it
   view.rerender(<CvPane unified docs={[pdf]} doc={pdf} selected={pdf.id} onSelect={vi.fn()}/>);
   expect(screen.queryByRole("button", { name: /Download as PDF/ })).toBeNull();
 });
+it("says an iPhone picture (HEIC) cannot be shown here, and offers its download, rather than a broken picture", async () => {
+  const heic: Document = { ...doc("doc_heic"), fileName: "IMG_0042.HEIC", contentType: "image/heic" };
+  render(<CvPane unified docs={[heic]} doc={heic} selected={heic.id} onSelect={vi.fn()}/>);
+  expect(await screen.findByText(/iPhone picture \(HEIC\): browsers cannot show it here/)).toBeTruthy();
+  expect(fetchDocumentFile).not.toHaveBeenCalled();
+  expect(document.querySelector("img")).toBeNull();
+  expect(screen.getByRole("button", { name: "Download IMG_0042.HEIC" })).toBeTruthy();
+});

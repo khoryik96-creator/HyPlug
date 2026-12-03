@@ -8,3 +8,10 @@ it("offers iPhone pictures (HEIC) for CVs and job descriptions, as the server re
     expect(types.split(",")).toEqual(expect.arrayContaining([".heic", ".heif", ".jpg", ".png", ".pdf"]));
   }
 });
+
+it("shows a PDF or a picture in the page, but not an iPhone picture (HEIC), which browsers cannot draw", async () => {
+  const { browserShows } = await import("../fileShown");
+  expect(["application/pdf", "image/jpeg", "image/png", "image/webp"].every(browserShows)).toBe(true);
+  expect(browserShows("image/heic")).toBe(false);
+  expect(browserShows("application/msword")).toBe(false);
+});

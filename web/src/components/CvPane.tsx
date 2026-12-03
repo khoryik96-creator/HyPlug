@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { api, type Document, unwrap } from "../api/client";
 import { downloadDocument, downloadDocumentPdf, fetchDocumentFile, fetchDocumentPdf, pdfName } from "../api/files";
 import { DownloadIcon, FileIcon, IconButton, PdfDownloadIcon, TextIcon } from "./ActionIcons";
+import { HEIC, HEIC_NOT_SHOWN } from "../fileShown";
 import { ErrorMessage } from "./ErrorMessage";
 
 export const SOURCE: Record<Document["source"], string> = {
@@ -106,6 +107,7 @@ function Original({ doc }: { doc: Document }) {
   useEffect(() => {
     let current: string | null = null;
     let cancelled = false;
+    if (contentType === HEIC) return undefined; // nothing the page can show: not fetched
     (contentType === "application/pdf" || contentType.startsWith("image/") ? fetchDocumentFile({ id, contentType }) : fetchDocumentPdf(id)).then(
       (blob) => {
         if (cancelled) return;
@@ -119,6 +121,7 @@ function Original({ doc }: { doc: Document }) {
       if (current) URL.revokeObjectURL(current);
     };
   }, [id, contentType]); // not on every refresh of the document's details
+  if (contentType === HEIC) return <p className="muted">{HEIC_NOT_SHOWN}</p>;
   if (error) return <ErrorMessage error={error} />;
   if (!url) return <p className="muted">Loading…</p>;
   return isImage(doc)

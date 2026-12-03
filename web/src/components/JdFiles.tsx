@@ -14,10 +14,11 @@ import { ErrorMessage } from "./ErrorMessage";
 import { FileViewer } from "./FileViewer";
 import { fileKind, fileSize } from "./fileKind";
 import { JD_TYPES, sendJd } from "./JdDrop";
+import { browserShows } from "../fileShown";
 
 type JdFile = Schemas["JdFile"];
 
-const viewable = (f: JdFile) => f.contentType === "application/pdf" || f.contentType === "text/plain" || f.contentType.startsWith("image/");
+const viewable = (f: JdFile) => f.contentType === "text/plain" || browserShows(f.contentType);
 const fileUrl = (f: JdFile) => `/v1/jd-files/${f.id}/file`;
 
 export function JdFiles({ jobId, permissions }: { jobId: string; permissions: Permission[] }) {

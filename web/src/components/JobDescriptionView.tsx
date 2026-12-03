@@ -9,9 +9,10 @@ import { jobJdFilesKey } from "../api/keys";
 import { ErrorMessage } from "./ErrorMessage";
 import { useFileUrl } from "./FileViewer";
 import { PdfFrame } from "./PdfFrame";
+import { browserShows } from "../fileShown";
 
 type JdFile = Schemas["JdFile"];
-const inline = (f: JdFile) => f.contentType === "application/pdf" || f.contentType.startsWith("image/");
+const inline = (f: JdFile) => browserShows(f.contentType);
 
 /** The job's job description files, newest first (refreshed while one is read or its PDF made). */
 export function useJdFiles(jobId: string) {

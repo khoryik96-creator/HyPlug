@@ -13,6 +13,7 @@ import { CV_TYPES, DropZone } from "./DropZone";
 import { ErrorMessage } from "./ErrorMessage";
 import { FileViewer } from "./FileViewer";
 import { fileKind, fileSize } from "./fileKind";
+import { browserShows } from "../fileShown";
 
 type Doc = Schemas["CompanyDocument"];
 type Section = Doc["section"];
@@ -53,7 +54,7 @@ export function CompanyDocuments({ companyId, section, permissions }: { companyI
   });
 
   const [viewing, setViewing] = useState<Doc | null>(null);
-  const viewable = (d: Doc) => d.contentType === "application/pdf" || d.contentType.startsWith("image/");
+  const viewable = (d: Doc) => browserShows(d.contentType);
   const mine = (docs.data ?? []).filter((d) => d.section === section);
   const canAdd = permissions.includes("companies:update");
   const canDelete = permissions.includes("companies.documents:delete");
