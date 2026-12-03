@@ -45,7 +45,10 @@ function serveJobs() {
                 : path === "/v1/jobs/{jobId}/jd-files"
                   ? { items: [{ id: `jdf_${job ?? ""}`, fileName: job === "job_1" ? "Contoh - Finance Manager JD.docx" : "Accountant JD.pdf", contentType: job === "job_1" ? WORD : "application/pdf", status: "read" }] }
                   : path === "/v1/jobs/{jobId}/ads" ? { items: [
-                    { id: `ad_${job ?? ""}`, title: "x", blindTitle: name, status: "published" },
+                    // Finance Manager's ad is published blind; Accountant's as written.
+                    job === "job_1"
+                      ? { id: "ad_job_1", title: "Finance Manager, Contoh Berhad", blindTitle: "Finance Manager", publishBlind: true, status: "published" }
+                      : { id: "ad_job_2", title: "Accountant", blindTitle: "Accounts executive", publishBlind: false, status: "published" },
                     { id: `addraft_${job ?? ""}`, title: "y", blindTitle: `${name} (draft)`, status: "draft" },
                   ] }
                     : {},
@@ -73,7 +76,7 @@ it("puts the link to the job's ad on the careers page in a WhatsApp message, the
   fireEvent.click(screen.getByRole("button", { name: /JD link/ }));
   const picker = await screen.findByRole("region", { name: "The job's JD" });
   expect(await within(picker).findByRole("radio", { name: "Finance Manager · Contoh Berhad" })).toHaveProperty("checked", true);
-  fireEvent.click(await within(picker).findByRole("button", { name: "Finance Manager" }));
+  fireEvent.click(await within(picker).findByRole("button", { name: "Finance Manager (blind)" }));
   await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("Message").value).toContain(`Finance Manager: ${adUrl("ad_job_1")}`); });
   expect(post).not.toHaveBeenCalledWith("/v1/jobs/{jobId}/shared-files", expect.anything());
   expect(screen.queryByRole("region", { name: "The job's JD" })).toBeNull();
@@ -118,7 +121,7 @@ it("puts the published ad's careers-page link in an email instead of attaching a
   renderWithClient(<EmailAttach onUploads={onUploads} onInsert={onInsert} jobId="job_1" />);
   fireEvent.click(screen.getByRole("button", { name: /Attach JD/ }));
   const picker = await screen.findByRole("region", { name: "The job's JD" });
-  fireEvent.click(await within(picker).findByRole("button", { name: "Finance Manager" }));
+  fireEvent.click(await within(picker).findByRole("button", { name: "Finance Manager (blind)" }));
   expect(onInsert).toHaveBeenCalledWith(`<a href="${adUrl("ad_job_1")}">Finance Manager</a>`);
   expect(within(picker).queryByRole("button", { name: /draft/ })).toBeNull();
   expect(fetched).not.toHaveBeenCalled();
@@ -126,7 +129,7 @@ it("puts the published ad's careers-page link in an email instead of attaching a
   expect(screen.queryByRole("region", { name: "The job's JD" })).toBeNull();
 });
 
-it("puts another open job's ad link in an Outlook draft's message", async () => {
+it("puts another open job's ad link in an Outlook draft's message, titled as the careers page shows it", async () => {
   serveJobs();
   const fetched = serveFiles();
   const onAdd = vi.fn();

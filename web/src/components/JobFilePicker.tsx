@@ -1,7 +1,7 @@
 // The job's JD for a candidate (1.103.0): choose a job, then its original JD
 // (the file as uploaded, which may name the client) or one of its published
-// ads, as a link to it on the company's careers page (1.115.0; the client is
-// not named there, and the candidate can apply from it). Email windows attach
+// ads, as a link to it on the company's careers page (1.115.0; the candidate
+// reads it there, blind if it was published blind, and can apply from it). Email windows attach
 // the original JD, and put the ad's link in the message; WhatsApp, which
 // carries no files, puts in a private link to the original (open for 14 days)
 // or the ad's link.
@@ -32,6 +32,9 @@ export async function jobFile(choice: Extract<JobFileChoice, { kind: "original" 
 export async function jobFileLink(choice: Extract<JobFileChoice, { kind: "original" }>): Promise<Schemas["SharedJobFile"]> {
   return unwrap(await api.POST("/v1/jobs/{jobId}/shared-files", { params: { path: { jobId: choice.jobId } }, body: { jdFileId: choice.jdFileId } }));
 }
+
+/** The ad's title as the careers page shows it: the blind one when it is published blind. */
+const shownTitle = (ad: Schemas["JobAd"]) => (ad.publishBlind && ad.blindTitle) || ad.title;
 
 const isWord = (name: string) => /\.docx?$/i.test(name);
 
@@ -94,11 +97,11 @@ export function JobFilePicker({ jobId, action, busy = false, error, onPick, onCl
             </button>
           ))}
           {originals.length === 0 && <span className="muted small">None kept with this job.</span>}
-          <span className="muted small">The ad on your careers page, as a link (the client not named; they can apply from it)</span>
+          <span className="muted small">The ad on your careers page, as a link (they can read it and apply there)</span>
           {slug && published.map((ad) => (
             <button key={ad.id} type="button" className="file-chip" disabled={busy}
-              onClick={() => { onPick({ kind: "ad", jobId: chosen, adId: ad.id, title: ad.blindTitle || ad.title, url: careersUrl(window.location.origin, slug, ad.id) }); }}>
-              <LinkIcon /> {ad.blindTitle || ad.title}
+              onClick={() => { onPick({ kind: "ad", jobId: chosen, adId: ad.id, title: shownTitle(ad), url: careersUrl(window.location.origin, slug, ad.id) }); }}>
+              <LinkIcon /> {shownTitle(ad)}{ad.publishBlind ? " (blind)" : ""}
             </button>
           ))}
           {published.length === 0 && (
