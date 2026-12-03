@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Open tabs say when a new version is ready (1.106.0)
+- Who: Claude (account A), session relaxed-hopper
+- Branch: claude/relaxed-hopper-ex7y3v
+- Touches: web/vite.config.ts (version.json), deploy/nginx.conf, web/src/App.tsx, a new web/src/components/NewVersionNotice*, web/src/routes.tsx (page loading), web/src/components/PageErrorBoundary.tsx
+- Started: 3 Dec 2026    Last update: 3 Dec 2026
+- State: in progress
+- Next: notice and tests, docs, screenshot, verify, PR, merge
+
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
