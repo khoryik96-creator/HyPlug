@@ -1527,6 +1527,10 @@ running.
   saved, a contact with no email gets one guessed from colleagues' (then
   verified like every new address), and their time at the company is checked
   on LinkedIn (since when, shown in the contact lists, or marked as left).
+  LinkedIn's newer profile layout shows the name as plain text, not a
+  heading: from companion 1.10.2 the name is also read from the page's
+  title ("Ana Lim | LinkedIn"), and a profile still drawing is waited for
+  before saying "LinkedIn showed no name on this profile".
 - **Find HR** ✅ (a company's tab): its people in HR on LinkedIn, read by
   the LinkedIn companion in the recruiter's own browser. You choose the
   country, the job titles and how many pages; the titles are run as a few

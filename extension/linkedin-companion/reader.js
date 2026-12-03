@@ -189,8 +189,21 @@
     const publicLink = location.pathname.startsWith('/in/') ? profileURL(location.href) :
       [...(topcard?.querySelectorAll('[data-test-public-profile-link], [data-test-profile-public-url], a[aria-label*="public profile" i]') || [])]
         .map(a => profileURL(a.href)).find(u => /\/in\//.test(u));
-    const name = text(main.querySelector('h1, [data-test-profile-name]')).slice(0, 150);
+    const name = profileName(main).slice(0, 150);
+    // A profile always has a name: none yet is a page still drawing.
+    if (!name) return {loading: true, wait_reason: 'name'};
     return {text: words, publicUrl: publicLink || '', name};
+  }
+  // The person's name: the profile's heading, else the page's title, which
+  // LinkedIn sets to it ("Ana Lim | LinkedIn", "(3) " before it for unread
+  // notifications, " - headline" after it on some pages). Its newer profile
+  // layout draws the name as plain text, not a heading.
+  function profileName(main) {
+    const heading = text(main.querySelector('h1, [data-test-profile-name]'));
+    if (heading) return heading;
+    const titled = compact(document.title).replace(/^\(\d+\+?\)\s*/, '').match(/^(.+?)\s*\|\s*LinkedIn$/i);
+    const name = compact(titled?.[1].split(' - ')[0]);
+    return /^(?:linkedin|feed|home|sign in|log in|sign up|join linkedin|security verification|profile|notifications|messaging)$/i.test(name) ? '' : name;
   }
   function readStructuredJob(expectedURL) {
     // Standalone job identity only. Search-page/recommended postings cannot
