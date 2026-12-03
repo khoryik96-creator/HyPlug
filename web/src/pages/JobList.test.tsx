@@ -1,9 +1,10 @@
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
+import { handJd } from "../components/jdHandover";
 import { attention, attentionOf, goodNews } from "../components/JobProgressTable";
-import { ok, renderWithClient } from "../test-utils";
+import { ok, renderWithClient, testFieldSettings } from "../test-utils";
 import { JobList } from "./JobList";
 
 afterEach(() => {
@@ -74,4 +75,17 @@ describe("the jobs list", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mine" }));
     expect((get.mock.calls as unknown[][]).some((c) => c[0] === "/v1/jobs" && (c[1] as { params: { query: { mine?: boolean } } }).params.query.mine === true)).toBe(true);
   });
+});
+
+it("opens Add job with a JD handed over while Jobs is already open (Create job from Outlook or WhatsApp)", async () => {
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/settings/fields" ? ok(testFieldSettings()) : ok({ items: [], nextCursor: null }))) as never);
+  const sent = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
+    id: "jdf_1", jobId: null, fileName: "JD.docx", status: "read", error: null, details: { title: "Finance Manager" }, createdAt: "2026-12-03T00:00:00Z",
+  }), { status: 201 }));
+  renderWithClient(<JobList canCreate />);
+  await screen.findByRole("button", { name: "Add job" });
+  expect(screen.queryByLabelText("Job title")).toBeNull();
+  act(() => { handJd(new File(["Position: Finance Manager"], "JD.docx")); });
+  await waitFor(() => { expect(screen.getByLabelText<HTMLInputElement>("Job title").value).toBe("Finance Manager"); });
+  expect(sent.mock.calls[0]?.[0]).toBe("/v1/jd-files");
 });

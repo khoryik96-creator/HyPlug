@@ -28,7 +28,8 @@
     fileName: ['span[title]', '[title$=".pdf"]', '[title$=".docx"]', '[title$=".doc"]'],
     download: ['[data-icon="audio-download"]', '[data-icon="download"]', '[data-icon*="download"]'],
   };
-  const MARK = 'data-hyplug';
+  // What each file became, by message: kept when WhatsApp draws the message again (it does as the chat scrolls).
+  const outcomes = new Map();
   const first = (root, list) => { for (const s of list) { const el = root.querySelector(s); if (el) return el; } return null; };
 
   // ---- Looks: one style sheet, every class starting hyplug- so WhatsApp's own stay apart.
@@ -85,8 +86,9 @@
       return {blob, name: `WhatsApp picture ${new Date().toISOString().slice(0, 10)}.${(blob.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg')}`};
     }
     const named = first(row, FIND.fileName);
-    const download = first(row, FIND.download);
-    if (!download) throw new Error('Open the file in WhatsApp first (its download arrow), then click again.');
+    // Its download arrow; once WhatsApp has the file (no arrow), the file itself, which downloads it again.
+    const download = first(row, FIND.download) || (named || first(row, FIND.file))?.closest('[role="button"]') || named;
+    if (!download) throw new Error('WhatsApp shows no way to take this file. Send the page report from the companion\'s popup.');
     // The companion is told to catch the download first (not awaited: it answers once caught), then WhatsApp's own arrow is clicked.
     const caught = chrome.runtime.sendMessage({action: 'whatsappCatchDownload'});
     await new Promise(resolve => { setTimeout(resolve, 200); });
@@ -108,6 +110,8 @@
     btn.dataset.state = s;
     btn.textContent = text;
     if (href) { btn.setAttribute('href', href); btn.target = '_blank'; btn.rel = 'noopener'; }
+    const key = btn.closest('[data-id]')?.getAttribute('data-id');
+    if (key && s === 'done') outcomes.set(key, {what: btn.dataset.what, text, href});
   }
 
   async function run(row, what, btn) {
@@ -141,8 +145,7 @@
   }
 
   function addButtons(row) {
-    if (row.hasAttribute(MARK) || !(first(row, FIND.picture) || first(row, FIND.file))) return;
-    row.setAttribute(MARK, '');
+    if (row.querySelector('.hyplug-acts') || !(first(row, FIND.picture) || first(row, FIND.file))) return;
     const acts = document.createElement('div');
     acts.className = 'hyplug-acts';
     for (const [what, label] of [['cv', 'Import CV'], ['job', 'Create job']]) {
@@ -154,6 +157,12 @@
         void run(row, what, btn);
       });
       acts.append(btn);
+    }
+    // Drawn again after an import: shown as it ended, its link kept.
+    const was = outcomes.get(row.getAttribute('data-id'));
+    if (was) {
+      for (const b of acts.children) if (b.dataset.what !== was.what) b.hidden = true;
+      state(acts.querySelector(`[data-what="${was.what}"]`), 'done', was.text, was.href);
     }
     (row.querySelector('[data-pre-plain-text]')?.parentElement || row.firstElementChild || row).append(acts);
   }

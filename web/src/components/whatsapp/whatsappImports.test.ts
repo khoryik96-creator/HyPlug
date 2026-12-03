@@ -6,7 +6,7 @@ import type { CompanionImportAsk } from "../../companion";
 import { ok } from "../../test-utils";
 import { takeJd } from "../jdHandover";
 import { resetCvImports } from "../outlook/outlookCvImports";
-import { answerImport, fileFrom, whatsappSource } from "./whatsappImports";
+import { answerImport, answerWhatsAppImports, fileFrom, whatsappSource } from "./whatsappImports";
 
 afterEach(() => { vi.restoreAllMocks(); resetCvImports(); window.location.hash = ""; });
 
@@ -81,5 +81,22 @@ describe("a job description from a WhatsApp chat", () => {
     serve(["candidates:read"], []);
     expect(await answerImport(new QueryClient(), ask("job"))).toEqual({ error: "Your role cannot add jobs in HyPlug." });
     expect(takeJd()).toBeNull();
+  });
+});
+
+describe("the companion's first question", () => {
+  it("is answered ready by a signed-in page, so a signed-out tab is passed over at once", async () => {
+    const stop = answerWhatsAppImports(new QueryClient());
+    const answered = new Promise<unknown>((resolve) => {
+      const listen = (e: MessageEvent) => {
+        const d = e.data as { type?: string; id?: string; answer?: unknown };
+        if (d.type === "answer" && d.id === "q1") { window.removeEventListener("message", listen); resolve(d.answer); }
+      };
+      window.addEventListener("message", listen);
+    });
+    window.dispatchEvent(new MessageEvent("message", { source: window, origin: window.location.origin,
+      data: { source: "hiringplug-companion", type: "ask", id: "q1", ask: { step: "importReady" } } }));
+    expect(await answered).toEqual({ ready: true });
+    stop();
   });
 });

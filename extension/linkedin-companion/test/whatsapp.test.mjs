@@ -18,7 +18,7 @@ const file = {name: 'Siti_Aminah_CV.pdf', type: 'application/pdf', data: btoa('%
 const fromWhatsApp = (b, message) => b.send(message, WA);
 
 test('a file from WhatsApp goes to the HyPlug tab, and its answer comes back', async () => {
-  const b = browser({hyplug: (id, ask) => (ask.step === 'import' ? {status: 'created', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'} : undefined)});
+  const b = browser({hyplug: (id, ask) => (ask.step === 'importReady' ? {ready: true} : ask.step === 'import' ? {status: 'created', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'} : undefined)});
   const answer = await fromWhatsApp(b, {action: 'whatsappImport', what: 'cv', key: 'false_60123456789@c.us_3EB0', file, chat: {name: 'Siti Aminah', number: '+60123456789'}});
   assert.deepEqual(plain(answer), {status: 'created', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'});
   const asked = b.calls.asked.find(a => a.step === 'import');
@@ -29,7 +29,7 @@ test('a file from WhatsApp goes to the HyPlug tab, and its answer comes back', a
 });
 
 test('a job description opens Add job in HyPlug, its tab brought forward', async () => {
-  const b = browser({hyplug: () => ({opened: true, url: app + '/#/jobs'})});
+  const b = browser({hyplug: (id, ask) => (ask.step === 'importReady' ? {ready: true} : {opened: true, url: app + '/#/jobs'})});
   assert.deepEqual(plain(await fromWhatsApp(b, {action: 'whatsappImport', what: 'job', key: 'k', file, chat: {}})), {opened: true, url: app + '/#/jobs'});
   assert.deepEqual(b.calls.focused, [{tabId: 1}]);
 });
@@ -38,7 +38,10 @@ test('says what to do without HyPlug open, with an older HyPlug tab, or with a f
   const none = browser({origins: []});
   assert.match((await fromWhatsApp(none, {action: 'whatsappImport', what: 'cv', key: 'k', file, chat: {}})).error, /Open HyPlug in a tab/);
   const old = browser({hyplug: () => undefined});
-  assert.match((await fromWhatsApp(old, {action: 'whatsappImport', what: 'cv', key: 'k', file, chat: {}})).error, /Refresh your HyPlug tab/);
+  assert.match((await fromWhatsApp(old, {action: 'whatsappImport', what: 'cv', key: 'k', file, chat: {}})).error, /Sign in to HyPlug in its tab \(or refresh it\)/);
+  const signedOut = browser({hyplug: (id, ask) => (ask.step === 'importReady' ? null : {status: 'created'})});
+  assert.match((await fromWhatsApp(signedOut, {action: 'whatsappImport', what: 'cv', key: 'k', file, chat: {}})).error, /Sign in to HyPlug/);
+  assert.deepEqual(signedOut.calls.asked.map(a => a.step), ['importReady'], 'passed over at once: the file is not sent to wait there');
   const big = browser({hyplug: () => ({status: 'created'})});
   const huge = {...file, data: 'A'.repeat(28 * 1024 * 1024)};
   assert.match((await fromWhatsApp(big, {action: 'whatsappImport', what: 'cv', key: 'k', file: huge, chat: {}})).error, /over 20 MB/);
@@ -132,4 +135,32 @@ test('a failure says why on the button and in a red alert', async () => {
   assert.equal(btn.dataset.state, 'failed');
   assert.match(btn.textContent, /Your role cannot import CVs/);
   assert.ok(w.document.querySelector('.hyplug-toast.bad'));
+});
+
+test('a message WhatsApp draws again gets its buttons back, an imported one still green with its link', async () => {
+  const w = chat(async () => ({status: 'created', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'}));
+  const row = w.document.querySelectorAll('[data-id]')[1];
+  row.querySelector('[data-what="cv"]').click();
+  await settle();
+  row.innerHTML = '<div><img src="blob:https://web.whatsapp.com/pic-1"></div>'; // redrawn as the chat scrolls
+  await settle();
+  await settle();
+  const btn = row.querySelector('[data-what="cv"]');
+  assert.equal(btn.textContent, '✓ Uploaded · Siti Aminah ↗');
+  assert.equal(btn.getAttribute('href'), app + '/#/candidates/cand_1');
+  assert.equal(row.querySelector('[data-what="job"]').hidden, true);
+});
+
+test('a document WhatsApp already has (no download arrow): the file itself is clicked to hand it over', async () => {
+  const w = chat(async m => (m.action === 'whatsappCatchDownload' ? {url: 'blob:https://web.whatsapp.com/doc-2', name: 'CV.pdf'} : {status: 'created', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'}));
+  const row = w.document.querySelectorAll('[data-id]')[2];
+  row.querySelector('[data-icon="audio-download"]').parentElement.remove();
+  row.firstElementChild.setAttribute('role', 'button');
+  let opened = 0;
+  row.firstElementChild.addEventListener('click', e => { if (!e.target.closest('.hyplug-acts')) opened++; });
+  row.querySelector('[data-what="cv"]').click();
+  await settle();
+  await settle();
+  assert.equal(opened, 1);
+  assert.equal(row.querySelector('[data-what="cv"]').dataset.state, 'done');
 });

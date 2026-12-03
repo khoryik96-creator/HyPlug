@@ -45,13 +45,17 @@
     if (m.file.data.length > MAX_BASE64) return {error: 'The file is over 20 MB.'};
     const pages = await hyplugTabs(); // callshortcuts.js: the connected HyPlug tabs, the one used last first
     if (!pages.length) return {error: 'Open HyPlug in a tab (signed in), then try again.'};
-    const answer = await askPage(pages[0].id, {
+    // Asked first, quickly, which can take it: a signed-out tab, or one opened before this companion, cannot.
+    const ready = await Promise.all(pages.map(async p => ((await askPage(p.id, {step: 'importReady'}))?.ready ? p : null)));
+    const page = ready.find(Boolean);
+    if (!page) return {error: 'Sign in to HyPlug in its tab (or refresh it), then try again.'};
+    const answer = await askPage(page.id, {
       step: 'import', what: m.what, key: clean(m.key, 200),
       file: {name: clean(m.file.name, 200) || 'WhatsApp file', type: clean(m.file.type, 100), data: m.file.data},
       chat: {name: clean(m.chat?.name, 120), number: clean(m.chat?.number, 20)},
     });
     if (!answer) return {error: 'Refresh your HyPlug tab (the companion was updated), then try again.'};
-    if (m.what === 'job' && !answer.error) await chrome.tabs.update(pages[0].id, {active: true}).catch(() => {});
+    if (m.what === 'job' && !answer.error) await chrome.tabs.update(page.id, {active: true}).catch(() => {});
     return answer;
   }
 

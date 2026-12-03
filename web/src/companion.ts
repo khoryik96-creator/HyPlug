@@ -106,9 +106,18 @@ const isImportAsk = (a: unknown): a is CompanionImportAsk => {
     && typeof m.chat?.name === "string" && typeof m.chat.number === "string";
 };
 
-/** Answers the companion's WhatsApp imports with answer's reply. Returns the way to stop answering. */
+const isImportReady = (a: unknown): a is { step: "importReady" } =>
+  typeof a === "object" && a !== null && (a as { step?: unknown }).step === "importReady";
+
+/**
+ * Answers the companion's WhatsApp imports with answer's reply, and its quick
+ * "can you take a file?" first (only a signed-in page answers, so a signed-out
+ * tab is passed over at once). Returns the way to stop answering.
+ */
 export function answerCompanionImports(answer: (ask: CompanionImportAsk) => Promise<object>): () => void {
-  return answerAsks(isImportAsk, answer, (e) => ({ error: e instanceof Error ? e.message : "HyPlug could not take the file." }));
+  const stopReady = answerAsks(isImportReady, () => Promise.resolve({ ready: true }), () => null);
+  const stopImport = answerAsks(isImportAsk, answer, (e) => ({ error: e instanceof Error ? e.message : "HyPlug could not take the file." }));
+  return () => { stopReady(); stopImport(); };
 }
 
 /** Answers asks that accepts takes; a failure is answered with failed's reply. */

@@ -59,7 +59,7 @@ function BellIcon() {
   );
 }
 
-/** notifications: whether the person gets them; cvImportsFor: whose CV imports from Outlook it shows too. */
+/** notifications: whether the person gets them; cvImportsFor: whose CV imports (from Outlook and WhatsApp) it shows too. */
 export function NotificationBell({ notifications = true, cvImportsFor }: { notifications?: boolean; cvImportsFor?: string }) {
   const queryClient = useQueryClient();
   const list = useNotifications(notifications);

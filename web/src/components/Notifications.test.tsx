@@ -52,7 +52,7 @@ describe("NotificationBell", () => {
 
     fireEvent.click(bell);
     const menu = screen.getByRole("dialog", { name: "Notifications" });
-    const imports = within(menu).getByRole("region", { name: "CV imports from Outlook" });
+    const imports = within(menu).getByRole("region", { name: "CV imports" });
     expect(within(imports).getByText("Nadia.PDF").closest("li")?.className).toBe("cv-failed");
     expect(imports.compareDocumentPosition(within(menu).getByText("Siti Aminah applied")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // first
     expect(within(imports).getByRole("link", { name: "All imports" }).getAttribute("href")).toBe("#/import");
@@ -82,7 +82,7 @@ describe("NotificationBell", () => {
     fireEvent.click(bell);
     const details = bell.closest("details") as HTMLDetailsElement;
     expect(details.open).toBe(true);
-    fireEvent.click(within(screen.getByRole("region", { name: "CV imports from Outlook" })).getByRole("link", { name: "All imports" }));
+    fireEvent.click(within(screen.getByRole("region", { name: "CV imports" })).getByRole("link", { name: "All imports" }));
     expect(details.open, "closed on following a link, as the notifications' links do").toBe(false);
   });
 
@@ -148,7 +148,7 @@ describe("NotificationBell", () => {
     fireEvent.click(bell);
     const menu = screen.getByRole("dialog", { name: "Notifications" });
     expect(within(menu).queryByText("Profile created: Nadia Rahman")).toBeNull();
-    expect(within(menu).getByRole("region", { name: "CV imports from Outlook" }).textContent).toContain("Nadia.PDF");
+    expect(within(menu).getByRole("region", { name: "CV imports" }).textContent).toContain("Nadia.PDF");
   });
 
   it("lists the company's AI limit, linking to its AI use", async () => {

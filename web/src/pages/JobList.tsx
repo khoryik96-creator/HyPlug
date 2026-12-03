@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { IconButton, PlusIcon } from "../components/ActionIcons";
 
 import { api, type Schemas, unwrap } from "../api/client";
@@ -7,7 +7,7 @@ import { jobsKey } from "../api/keys";
 import { downloadExport } from "../api/files";
 import { ExportButton } from "../components/ExportButton";
 import { ErrorMessage } from "../components/ErrorMessage";
-import { takeJd } from "../components/jdHandover";
+import { onJdHanded, takeJd } from "../components/jdHandover";
 import { JobForm } from "../components/JobForm";
 import { Change } from "../components/heat";
 import { attention, JobProgressTable, useJobProgress } from "../components/JobProgressTable";
@@ -50,8 +50,13 @@ export function JobList({ canCreate, canExport = false }: { canCreate: boolean; 
   const [q, setQ] = useState(() => hashParam("q")); // a search from the dashboard
   const [status, setStatus] = useState<StatusFilter>(() => (hashParam("q") ? "" : "open")); // a search looks at every job
   // A job description handed over from an email ("Create job"): the Add job form opens with it.
-  const [handed] = useState(takeJd);
+  const [handed, setHanded] = useState(takeJd);
   const [adding, setAdding] = useState(handed !== null);
+  // One handed over while Jobs is open: the form opens again, with it.
+  useEffect(() => onJdHanded(() => {
+    const file = takeJd();
+    if (file) { setHanded(file); setAdding(true); }
+  }), []);
   const [view, setView] = useState<View>("all");
   const mine = view === "mine";
   const list = useQuery({
@@ -92,7 +97,7 @@ export function JobList({ canCreate, canExport = false }: { canCreate: boolean; 
         </div>
       </div>
       {adding && (
-        <JobForm job={null} jdFile={handed} onDone={() => { setAdding(false); }} onSaved={(j) => { window.location.hash = `#/jobs/${j.id}`; }} />
+        <JobForm key={handed ? `${handed.name}-${String(handed.lastModified)}` : "new"} job={null} jdFile={handed} onDone={() => { setAdding(false); }} onSaved={(j) => { window.location.hash = `#/jobs/${j.id}`; }} />
       )}
       <div className="segmented job-views" role="group" aria-label="Which jobs">
         {views.map(([v, label]) => (
