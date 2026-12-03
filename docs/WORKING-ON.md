@@ -26,11 +26,11 @@ How to write an entry (newest at the top, one per task):
 - Touches: since 1.57: stage categories, targets, the performance report, Settings lists (renames reach candidates)
 - Started: 25 Nov 2026    Last update: 3 Dec 2026
 - State: merged since the last update: 1.115.0 (Attach JD offers the job's ad as its careers-page link),
-  1.116.0 (Notes and activity as a list beside a reader). In progress: **Import CV and Create job from WhatsApp**
-  (1.117.0 on): one-click buttons on each file in a WhatsApp Web chat (the companion, LinkedIn companion 1.11.0,
-  web.whatsapp.com asked for at run time), the file handed to the open HyPlug tab and imported as Outlook's
-  Import CV does, with an alert and HyPlug's bell; then Create job; then a drop area for the WhatsApp app;
-  HEIC pictures read. Touches extension/linkedin-companion, web/src (companion bridge, import), filekind.
-  Queued by the owner: faster backend tests.
+  1.116.0 (Notes and activity as a list beside a reader), 1.116.1 (companion 1.10.3: connects only a HyPlug,
+  shows its version, LinkedIn's PDF taken again after Kano's approach), 1.117.0 (companion 1.11.0: Import CV
+  and Create job from WhatsApp Web, one click, with alerts). Waiting for the owner to try 1.11.0 on real
+  WhatsApp Web (built without it: the popup's page report is for fixing its FIND table) and the LinkedIn PDF.
+  Queued by the owner: faster backend tests; HEIC pictures; joining a chat's photos into one CV; a drop area
+  for the WhatsApp app's files.
 - Next: the LinkedIn companion's listed name (manifest "name") becomes "HyPlug LinkedIn Companion" once companions
   run 1.7.0 (its updater takes either name from then on).
