@@ -3040,7 +3040,13 @@ as **Refresh** does (1.70.1): only when sync is on (the icon never turns it
 on). New mail reaches HyPlug within about 20 to 30 seconds (1.102.2): the
 server checks the **Inbox** at every run of the sync, about every 20 seconds
 and ahead of every other folder (the others every two minutes), and the mail
-on screen asks for what is new every 10 seconds. **Refresh** (and the Outlook
+on screen asks for what is new every 10 seconds. Mail an Outlook rule moves
+out of the Inbox as it arrives (JobStreet's emails into a folder of one's own
+under the Inbox) is as quick (1.110.1): each run also asks Outlook, in one
+request, for the mail of the last ten minutes in every folder, and a folder
+holding mail HyPlug does not have yet is checked in that same run, right after
+the Inbox (before, such a folder waited its turn: two minutes at best, a few
+folders a run, so 3 to 5 minutes behind Outlook). **Refresh** (and the Outlook
 icon, and opening the dock) always asks Outlook now, even while a folder is
 still loading; its icon spins, named *Checking for new mail…*, and the mail
 says *Checking Outlook for new mail…* until that check is done, the new mail

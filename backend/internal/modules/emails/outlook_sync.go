@@ -140,10 +140,15 @@ func (s *Service) pullOutlook(ctx context.Context, q *store.Queries, state store
 			return false, err
 		}
 	}
+	news, err := s.outlookFoldersWithNews(ctx, q, state.MailboxID, token)
+	if err != nil {
+		return false, err
+	}
 	due, err := q.OutlookDueFolders(ctx, state.MailboxID)
 	if err != nil {
 		return false, err
 	}
+	due = withNews(due, news)
 	// Collect pages before making changes so one provider failure cannot mark
 	// a partially handled page as seen. A folder Outlook will not hand over
 	// (a special or shared folder) waits, and the others go on: it never
