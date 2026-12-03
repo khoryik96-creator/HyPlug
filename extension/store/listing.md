@@ -9,7 +9,7 @@ package itself is built with the web app: `linkedin-companion-store.zip`
 
 - **Name** (from the package): HyPlug Companion for LinkedIn
 - **Summary** (132 characters at most):
-  Lets your agency's HyPlug read LinkedIn in your own browser, save a profile's PDF, and record WhatsApp calls by shortcut.
+  Your agency's HyPlug in your browser: reads LinkedIn, saves profile PDFs, imports CVs from WhatsApp Web, records WhatsApp calls.
 - **Category**: Productivity › Workflow & Planning
 - **Language**: English
 - **Description**:
@@ -20,6 +20,9 @@ package itself is built with the web app: `linkedin-companion-store.zip`
   > - check on LinkedIn whether a contact still works at their company;
   > - fill a new company in from its LinkedIn page;
   > - save a person's profile as LinkedIn's own PDF and import it as a candidate;
+  > - on WhatsApp Web (once turned on in the companion's popup): Import CV and Create job under each file or
+  >   picture in a chat, one click each; HyPlug reads the CV (name, number, email, a candidate already there)
+  >   or opens Add job filled in from the JD, and the link shows on the button and in an alert;
   > - record a WhatsApp call into the candidate's notes with a shortcut: Ctrl+Shift+8 on the WhatsApp Web tab,
   >   Ctrl+Shift+9 for the WhatsApp app (the same key ends the call).
   >

@@ -396,11 +396,16 @@ async function handle(message, sender) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  // WhatsApp Web's Import CV and Create job (whatsappimport.js): only from WhatsApp's own page.
+  if (globalThis.hyplugWhatsAppImport?.from(sender)) {
+    globalThis.hyplugWhatsAppImport.handle(message, sender).then(reply, () => reply({error: 'The companion stopped. Try again.'}));
+    return true;
+  }
   handle(message, sender).then(result => reply({result}), error => reply(publicError(error)));
   return true;
 });
 
-// A profile's PDF, for a new candidate (profilePdf); a call recorded with a shortcut.
-importScripts('profilepdf.js', 'callshortcuts.js');
+// A profile's PDF, for a new candidate (profilePdf); a call recorded with a shortcut; a file from WhatsApp Web.
+importScripts('profilepdf.js', 'callshortcuts.js', 'whatsappimport.js');
 
 globalThis.hiringplugCompanion = {handle, owned, viewed, callShortcut}; // for tests

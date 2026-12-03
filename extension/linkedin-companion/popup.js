@@ -74,6 +74,24 @@ const update = document.getElementById('update'); // none in the store's package
 if (update && chrome.runtime.getManifest().update_url) update.parentElement.hidden = true;
 else update?.addEventListener('click', () => { void chrome.tabs.create({url: chrome.runtime.getURL('update.html')}); });
 
+// WhatsApp Web (1.11.0): Import CV and Create job turned on or off; a page report to fix them.
+const wa = document.getElementById('wa');
+const waStatus = document.getElementById('wa-status');
+async function showWhatsApp() {
+  const on = await globalThis.hiringplugWhatsApp.isOn();
+  wa.textContent = on ? 'Turn off in WhatsApp Web' : 'Use in WhatsApp Web';
+  document.getElementById('wa-report').hidden = !on;
+  document.getElementById('wa-state').textContent = on ? 'On: Import CV and Create job are under each file in a chat.' : 'Import CV and Create job on each file in a chat.';
+}
+wa.addEventListener('click', async () => {
+  waStatus.textContent = await (await globalThis.hiringplugWhatsApp.isOn() ? globalThis.hiringplugWhatsApp.turnOff() : globalThis.hiringplugWhatsApp.turnOn());
+  await showWhatsApp();
+});
+document.getElementById('wa-report').addEventListener('click', async () => {
+  waStatus.textContent = await globalThis.hiringplugWhatsApp.report().catch(() => 'The report could not be made. Reload WhatsApp Web, then try again.');
+});
+void showWhatsApp();
+
 // Its own version beside its name (1.10.3), so it can be checked without opening HyPlug.
 document.getElementById('version').textContent = 'v' + chrome.runtime.getManifest().version;
 

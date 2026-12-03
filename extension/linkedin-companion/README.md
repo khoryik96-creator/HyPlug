@@ -149,3 +149,23 @@ from another LinkedIn tab saving someone else's PDF meanwhile.
   `test/updater.test.mjs`: the update with a fake folder, and
   `test/reader.test.mjs`: the readers on pages laid out as LinkedIn draws
   them (all with `node --test`, part of `task test:web`).
+
+## WhatsApp Web (from 1.11.0)
+
+**Use in WhatsApp Web** in the popup asks Chrome for web.whatsapp.com (an
+optional permission, so nothing changes until then) and registers
+`whatsappkeep.js` (in WhatsApp's own page, at its start: a download's
+`blob:` address is let go a minute later, so it can still be read) and
+`whatsapp.js` (the buttons). Under each file and picture in the open chat
+it puts **Import CV** and **Create job**. A click takes that file (a picture
+from the page; a document through WhatsApp's own download, which
+`whatsappimport.js` in the worker stops and takes off the Downloads list)
+and hands it, with the chat's name and number, to the HyPlug tab used last
+(`askPage`, step `import`; `bridge.js` waits up to four minutes for it).
+HyPlug imports it as Outlook's Import CV does and answers with the
+candidate's link, or opens Add job. The worker answers WhatsApp's messages
+only from WhatsApp Web's own top frame. Where WhatsApp keeps things is in
+`FIND` (whatsapp.js) alone; **Copy a page report** (`whatsappsetup.js`)
+copies the open chat's shape (element kinds, icon names and counts, digits
+in ids masked) for fixing it, never a name, number or message.
+

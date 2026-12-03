@@ -12,6 +12,7 @@
     ul { padding-left: 18px; margin: 6px 0; }
     #status { min-height: 1.2em; }
     .warn { color: #b42318; font-weight: 600; }
+    h2 { font-size: 14px; margin: 14px 0 4px; }
     .version { font-weight: 400; color: #6b7280; font-size: 13px; }
   </style>
 </head>
@@ -22,8 +23,13 @@
   <p id="status" role="status"></p>
   <p>Connected:</p>
   <ul id="origins"></ul>
+  <h2>WhatsApp Web</h2>
+  <p id="wa-state">Import CV and Create job on each file in a chat.</p>
+  <p><button id="wa" type="button">Use in WhatsApp Web</button> <button id="wa-report" type="button" class="link" hidden>Copy a page report</button></p>
+  <p id="wa-status" role="status"></p>
   <p><button id="update" type="button" class="link">Check for an update</button></p>
   <script src="hyplugcheck.js"></script>
+  <script src="whatsappsetup.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

@@ -1,0 +1,135 @@
+// Import CV and Create job on WhatsApp Web (1.11.0): the page's buttons
+// (whatsapp.js, on a stand-in chat) and the worker handing the file to HyPlug
+// (whatsappimport.js, in the fake browser).
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {test} from 'node:test';
+
+import {app, browser, plain} from './browser.mjs';
+
+const WA = 'https://web.whatsapp.com';
+const {JSDOM} = createRequire(new URL('../../../web/package.json', import.meta.url))('jsdom');
+const source = readFileSync(new URL('../whatsapp.js', import.meta.url), 'utf8');
+
+// ---- The worker's side.
+
+const file = {name: 'Siti_Aminah_CV.pdf', type: 'application/pdf', data: btoa('%PDF-1.7')};
+const fromWhatsApp = (b, message) => b.send(message, WA);
+
+test('a file from WhatsApp goes to the HyPlug tab, and its answer comes back', async () => {
+  const b = browser({hyplug: (id, ask) => (ask.step === 'import' ? {status: 'created', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'} : undefined)});
+  const answer = await fromWhatsApp(b, {action: 'whatsappImport', what: 'cv', key: 'false_60123456789@c.us_3EB0', file, chat: {name: 'Siti Aminah', number: '+60123456789'}});
+  assert.deepEqual(plain(answer), {status: 'created', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'});
+  const asked = b.calls.asked.find(a => a.step === 'import');
+  assert.equal(asked.tabId, 1);
+  assert.equal(asked.frameId, 0);
+  assert.deepEqual(plain(asked.file), file);
+  assert.deepEqual(plain(asked.chat), {name: 'Siti Aminah', number: '+60123456789'});
+});
+
+test('a job description opens Add job in HyPlug, its tab brought forward', async () => {
+  const b = browser({hyplug: () => ({opened: true, url: app + '/#/jobs'})});
+  assert.deepEqual(plain(await fromWhatsApp(b, {action: 'whatsappImport', what: 'job', key: 'k', file, chat: {}})), {opened: true, url: app + '/#/jobs'});
+  assert.deepEqual(b.calls.focused, [{tabId: 1}]);
+});
+
+test('says what to do without HyPlug open, with an older HyPlug tab, or with a file too big', async () => {
+  const none = browser({origins: []});
+  assert.match((await fromWhatsApp(none, {action: 'whatsappImport', what: 'cv', key: 'k', file, chat: {}})).error, /Open HyPlug in a tab/);
+  const old = browser({hyplug: () => undefined});
+  assert.match((await fromWhatsApp(old, {action: 'whatsappImport', what: 'cv', key: 'k', file, chat: {}})).error, /Refresh your HyPlug tab/);
+  const big = browser({hyplug: () => ({status: 'created'})});
+  const huge = {...file, data: 'A'.repeat(28 * 1024 * 1024)};
+  assert.match((await fromWhatsApp(big, {action: 'whatsappImport', what: 'cv', key: 'k', file: huge, chat: {}})).error, /over 20 MB/);
+  assert.equal(big.calls.asked.length, 0, 'not sent to HyPlug');
+});
+
+test('only WhatsApp Web itself may ask: another site is told to connect a HyPlug, and nothing is imported', async () => {
+  const b = browser({hyplug: () => ({status: 'created'})});
+  const answer = await b.send({action: 'whatsappImport', what: 'cv', key: 'k', file, chat: {}}, 'https://evil.test');
+  assert.match(answer.error, /Connect this HyPlug first/);
+  assert.equal(b.calls.asked.length, 0);
+});
+
+test("WhatsApp's download of the file is caught: stopped, taken off the list, its address handed to the page", async () => {
+  const b = browser();
+  const caught = fromWhatsApp(b, {action: 'whatsappCatchDownload'});
+  b.download({id: 40, url: 'https://elsewhere.test/x.pdf'}); // not WhatsApp's: left alone
+  b.download({id: 41, url: WA.replace('https', 'blob:https') + '/1234-abcd', filename: 'C:\\Users\\aina\\Downloads\\Siti CV.pdf'});
+  assert.deepEqual(plain(await caught), {url: 'blob:' + WA + '/1234-abcd', name: 'Siti CV.pdf'});
+  await new Promise(resolve => { setTimeout(resolve, 0); });
+  assert.deepEqual(b.done.cancelled, [41]);
+  assert.deepEqual(b.done.erased, [41]);
+});
+
+// ---- The page's side: a stand-in for a WhatsApp Web chat.
+
+function chat(sendMessage) {
+  const dom = new JSDOM(`<div id="app"><div id="main"><header><span dir="auto" title="Siti Aminah">Siti Aminah</span></header>
+    <div data-id="false_60123456789@c.us_AAA"><div><span>Hi Aina, here's my CV.</span></div></div>
+    <div data-id="false_60123456789@c.us_BBB"><div><img src="blob:https://web.whatsapp.com/pic-1"></div></div>
+    <div data-id="false_60123456789@c.us_CCC"><div><span data-icon="document-PDF-icon"></span><span title="Siti_Aminah_CV.pdf">Siti_Aminah_CV.pdf</span>
+      <div role="button"><span data-icon="audio-download"></span></div></div></div>
+  </div></div>`, {url: WA + '/', runScripts: 'outside-only'});
+  const w = dom.window;
+  w.chrome = {runtime: {sendMessage}};
+  w.fetch = async () => ({blob: async () => new w.Blob(['%PDF-1.7'], {type: 'application/pdf'})});
+  w.eval(source);
+  return w;
+}
+const settle = () => new Promise(resolve => { setTimeout(resolve, 260); });
+
+test('Import CV and Create job under each file and picture, and only there', () => {
+  const w = chat(async () => ({}));
+  const rows = [...w.document.querySelectorAll('[data-id]')];
+  assert.deepEqual(rows.map(r => r.querySelectorAll('.hyplug-btn').length), [0, 2, 2], 'not under a plain message');
+  assert.deepEqual([...rows[1].querySelectorAll('.hyplug-btn')].map(b => b.textContent), ['Import CV', 'Create job']);
+});
+
+test("one click imports the picture: the chat's name and number go with it, and the button and an alert give the link", async () => {
+  const sent = [];
+  const w = chat(async m => { sent.push(m); return {status: 'created', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'}; });
+  const btn = w.document.querySelectorAll('[data-id]')[1].querySelector('[data-what="cv"]');
+  btn.click();
+  assert.equal(btn.dataset.state, 'busy');
+  await settle();
+  assert.equal(sent[0].action, 'whatsappImport');
+  assert.deepEqual(plain(sent[0].chat), {name: 'Siti Aminah', number: '+60123456789'});
+  assert.equal(atob(sent[0].file.data), '%PDF-1.7');
+  assert.equal(btn.dataset.state, 'done');
+  assert.equal(btn.textContent, '✓ Uploaded · Siti Aminah ↗');
+  assert.equal(btn.getAttribute('href'), app + '/#/candidates/cand_1');
+  assert.equal(btn.parentElement.querySelector('[data-what="job"]').hidden, true, 'imported as a CV: Create job no longer offered');
+  const alert = w.document.querySelector('.hyplug-toast');
+  assert.match(alert.textContent, /Siti Aminah in HyPlug/);
+  assert.equal(alert.querySelector('a').getAttribute('href'), app + '/#/candidates/cand_1');
+});
+
+test("a document is taken through WhatsApp's own download, caught by the companion", async () => {
+  const sent = [];
+  const w = chat(async m => {
+    sent.push(m.action);
+    return m.action === 'whatsappCatchDownload' ? {url: 'blob:https://web.whatsapp.com/doc-1', name: 'Siti_Aminah_CV.pdf'} : {status: 'duplicate', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'};
+  });
+  const row = w.document.querySelectorAll('[data-id]')[2];
+  let downloaded = 0;
+  row.querySelector('[role="button"]').addEventListener('click', () => { downloaded++; });
+  const btn = row.querySelector('[data-what="cv"]');
+  btn.click();
+  await settle();
+  await settle();
+  assert.deepEqual(sent, ['whatsappCatchDownload', 'whatsappImport'], 'the catch is asked for before the click');
+  assert.equal(downloaded, 1, "WhatsApp's download arrow clicked once");
+  assert.equal(btn.textContent, '✓ Already in HyPlug · Siti Aminah ↗');
+});
+
+test('a failure says why on the button and in a red alert', async () => {
+  const w = chat(async () => ({error: 'Your role cannot import CVs in HyPlug.'}));
+  const btn = w.document.querySelectorAll('[data-id]')[1].querySelector('[data-what="cv"]');
+  btn.click();
+  await settle();
+  assert.equal(btn.dataset.state, 'failed');
+  assert.match(btn.textContent, /Your role cannot import CVs/);
+  assert.ok(w.document.querySelector('.hyplug-toast.bad'));
+});

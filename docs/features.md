@@ -2156,6 +2156,24 @@ sourcers, hiring managers): speak instead of typing.
   shares it): it says to open the call in the browser, in Chrome or Edge. At
   most an hour (or 95,000 characters). Phones cannot share another app's
   sound: the panel is not shown there.
+- **Import CV and Create job from WhatsApp Web** (1.117.0, companion 1.11.0;
+  turned on once in the companion's popup, *Use in WhatsApp Web*, where Chrome
+  asks for web.whatsapp.com): under each file and picture in a chat, **Import
+  CV** and **Create job**, one click each, as on an Outlook attachment. The
+  file goes to the HyPlug tab used last: a CV is imported as Outlook's Import
+  CV does (the CV reader finds the name, number and email, and a candidate
+  already in HyPlug gets the CV instead of a second profile; source WhatsApp
+  when the company's list has it), shown on the bell, and the button turns
+  orange (*Importing…*), then green with the candidate (*Uploaded · Siti
+  Aminah ↗*, a link) or red with why; a JD opens Add job filled in from it. An
+  alert in WhatsApp's corner gives the link. A document is taken through
+  WhatsApp's own download, stopped before it reaches the Downloads folder; a
+  picture is read from the page. Nothing is read before a click, only the
+  clicked file and the chat's name (and number, when WhatsApp shows one), and
+  no message is sent. The popup's *Copy a page report* gives the open chat's
+  shape (no names, numbers or messages) for fixing the buttons when WhatsApp
+  changes its page. The WhatsApp app takes no add-ons: there, save or drag the
+  file into HyPlug.
 - **A WhatsApp call recorded with a shortcut** (1.81.0, LinkedIn companion 1.9.0):
   with a candidate's notes or call open in HyPlug, **Ctrl+Shift+8** pressed on
   the call's tab (WhatsApp Web, or any call in a tab) starts recording at once,
