@@ -28,14 +28,6 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: typing @ in a note lists teammates who can see the record; the person tagged gets a bell item (and the morning email) that opens the record's notes
 
-### Update the server from a button on GitHub (1.113.0)
-- Who: Claude (account A), session "relaxed-hopper"
-- Branch: claude/relaxed-hopper-ex7y3v
-- Touches: .github/workflows/update-server.yml (new), .github/scripts (ci-passed.sh, update-server-over-ssh.sh, tests), deploy/update-server.sh, deploy/update-from-github.sh and github-update-setup.sh (new), docs/playbooks/deploy-to-a-server.md
-- Started: 3 Dec 2026    Last update: 3 Dec 2026
-- State: in progress
-- Next: built and tested; verify, PR, CI, merge. Never run the workflow (it updates the live server): the owner presses it
-
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
