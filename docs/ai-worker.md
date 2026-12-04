@@ -144,16 +144,26 @@ old .doc files):
   shared with contacts or a title, a labelled value), checked against CV
   Studio's rules (no digits, "@", commas, address words or places) and against
   job titles and company words. The candidate that shares words with the email
-  address or LinkedIn link wins. Honorifics ("Ts.", "Dr."), letters after the
+  address, LinkedIn link or file name wins; a hint shorter than the name
+  still counts ("karthi_..." for Karthikeyan), and a file-name word the CV
+  uses on more than six lines is its subject, not the name
+  ("Karthik_SAP_SYBASE-DBA.docx": not "Sybase Utilities"; rules@5, 1.124.0).
+  Honorifics ("Ts.", "Dr."), letters after the
   name (", PMP"), nicknames ("(Aaron)") and OCR's "BINT]" are handled.
 - `residence.py`: country of residence (address, places near the top, phone's
-  country code). Employer-sector classification runs in the Go industries
+  country code). With no nationality written, the CV's one country is taken
+  as the nationality when every country it names, in places and phone codes,
+  is where the person lives, named on two lines or more (rules@5, 1.124.0):
+  someone who lived, studied or worked in another country is not guessed. A
+  number without a country code is then read in that country by Go, not the
+  agency's (`candidates.cvPhone`). Employer-sector classification runs in the Go industries
   module after extraction/grounding; see [industries.md](industries.md).
 - `contacts.py`: email (near the top, then labelled "Email:", then any);
   phone (labelled anywhere, including a label on the line above; never a year
   range; never joined across lines; bare 8-digit runs only as Singapore
   mobiles; never an IC, NRIC or passport number); LinkedIn; location;
-  nationality; notice period. Never a referee's email, phone or LinkedIn:
+  nationality; notice period. A location among the contacts ("Pune, Maharashtra,
+  India | 98604 70944 | ...") is read from its part of the line. Never a referee's email, phone or LinkedIn:
   lines under a References / Referees heading are skipped until the next
   heading (a known one, or a short line naming a part of a CV such as
   "Contact Me"), for a dozen lines at most, and not at all when the referees

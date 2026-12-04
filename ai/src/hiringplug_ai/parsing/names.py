@@ -143,18 +143,47 @@ def _plausible(value: str, supported: bool) -> bool:
     return not (words[0][0].isupper() and any(w.islower() and w.lower() not in _PARTICLES for w in words[1:]))
 
 
-def _hints(email: str | None, linkedin: str | None, file_name: str | None = None) -> str:
+class _Hints:
     """The letters of the email's name, the LinkedIn link's and the file's
-    ("TUCK WAIFOONG-SEEK-Profile.pdf"): names found in them win."""
-    local = (email or "").split("@")[0]
-    slug = (linkedin or "").rstrip("/").rsplit("/", 1)[-1]
-    stem = re.sub(r"\.[A-Za-z0-9]{1,5}$", "", file_name or "")
-    return re.sub(r"[^a-z]", "", f"{local} {slug} {stem}".lower())
+    ("TUCK WAIFOONG-SEEK-Profile.pdf"): names found in them win. A name
+    written in full counts for a hint that shortens it ("karthi_..." for
+    Karthikeyan). Words of the file name the CV keeps using are what it is
+    about, not who ("Karthik_SAP_SYBASE-DBA.docx": Sybase, all through it)."""
+
+    def __init__(
+        self, email: str | None, linkedin: str | None, file_name: str | None, lines: list[Line]
+    ) -> None:
+        local = (email or "").split("@")[0]
+        slug = (linkedin or "").rstrip("/").rsplit("/", 1)[-1]
+        stem = re.sub(r"\.[A-Za-z0-9]{1,5}$", "", file_name or "")
+        theirs = re.findall(r"[a-z]+", f"{local} {slug}".lower())
+        filed = [w for w in re.findall(r"[a-z]+", stem.lower()) if not _keeps_using(w, lines)]
+        self.words = [w for w in theirs + filed if w]
+        self.letters = "".join(self.words)
+
+    def __bool__(self) -> bool:
+        return bool(self.letters)
 
 
-def _overlap(value: str, hints: str) -> int:
+# More lines than a name is ever on (a page header repeats it on a few pages).
+_SUBJECT_LINES = 6
+
+
+def _keeps_using(word: str, lines: list[Line]) -> bool:
+    """Whether the CV uses the word on more lines than a name would be."""
+    if len(word) < 3:
+        return False
+    at = re.compile(rf"\b{re.escape(word)}", re.IGNORECASE)
+    return sum(1 for line in lines if at.search(line.text)) > _SUBJECT_LINES
+
+
+def _overlap(value: str, hints: _Hints) -> int:
     words = [re.sub(r"[^a-z]", "", w) for w in value.lower().split() if w not in _PARTICLES]
-    return sum(1 for w in words if len(w) >= 3 and w in hints)
+    return sum(
+        1
+        for w in words
+        if len(w) >= 3 and (w in hints.letters or any(len(h) >= 4 and w.startswith(h) for h in hints.words))
+    )
 
 
 def _shapes(text: str) -> list[str]:
@@ -168,7 +197,7 @@ def _shapes(text: str) -> list[str]:
 def name(
     lines: list[Line], email: str | None = None, linkedin: str | None = None, file_name: str | None = None
 ) -> tuple[str, str] | None:
-    hints = _hints(email, linkedin, file_name)
+    hints = _Hints(email, linkedin, file_name, lines)
     best: tuple[int, int, str, str] | None = None  # (score, -position, value, quote)
     labelled = next(
         (i for i, x in enumerate(lines[:60]) if re.match(r"^(?:full\s+)?name\s*[:：]?\s*$", x.text, re.I)),

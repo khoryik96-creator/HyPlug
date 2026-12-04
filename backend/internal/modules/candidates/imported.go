@@ -74,6 +74,7 @@ func (m *Module) FillFromCV(ctx context.Context, tx pgx.Tx, id string, cv FromCV
 	}
 	before := fromRow(row).Profile
 	fromCV := cv.Profile
+	fromCV.Phone = cvPhone(cv.Profile)
 	fromCV.Email = nil // set below, once it is known to be nobody else's
 	after := fillFromCV(before, fromCV)
 	if len(after.Skills) == 0 {
@@ -145,6 +146,19 @@ func dropField(p *Profile, before Profile, field string) bool {
 		return false
 	}
 	return true
+}
+
+// cvPhone is a CV's phone number, read in the country the CV puts the person
+// in when it is written without a country code ("Pune, India | 9860470944":
+// +919860470944), not the agency's; as written when it is no number there.
+func cvPhone(p Profile) *string {
+	if p.Phone == nil || p.ResidenceCountry == nil {
+		return p.Phone
+	}
+	if e164, ok := NormalizePhone(*p.Phone, strings.ToUpper(*p.ResidenceCountry)); ok {
+		return &e164
+	}
+	return p.Phone
 }
 
 // fillFromCV is FillFrom for a CV: it fills the first email and phone when

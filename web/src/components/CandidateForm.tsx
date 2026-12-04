@@ -24,6 +24,7 @@ import { SaveError } from "./SaveError";
 import { IndustryPicker } from "./IndustryPicker";
 import { SourcePicker } from "./SourcePicker";
 import { keepSaved } from "../api/keepSaved";
+import { phoneBox } from "../phonePlus";
 
 type TextKey = "firstName" | "lastName" | "email" | "phone" | "altEmail" | "altPhone" | "linkedinUrl" | "nationality" | "waNote" | "industry"
   | "specialization" | "currentTitle" | "currentCompany" | "location";
@@ -83,8 +84,8 @@ export function CandidateForm({ candidate, onDone, canMerge = false }: { candida
       {/* Not type="email": the browser's rule refuses addresses the API accepts (e.g. josé@…). */}
       {text("email", req("Email", "email"), { inputMode: "email", autoComplete: "off", spellCheck: false })}
       {text("altEmail", "Alternate email", { inputMode: "email", autoComplete: "off", spellCheck: false })}
-      {text("phone", req("Phone", "phone"), { placeholder: "+60 12 345 6789" })}
-      {text("altPhone", "Alternate phone", { placeholder: "A second number" })}
+      {text("phone", req("Phone", "phone"), { placeholder: "+60 12 345 6789", ...phoneBox((v) => { set("phone", v); }) })}
+      {text("altPhone", "Alternate phone", { placeholder: "A second number", ...phoneBox((v) => { set("altPhone", v); }) })}
       {text("linkedinUrl", req("LinkedIn profile", "linkedinUrl"), { placeholder: "linkedin.com/in/…", inputMode: "url", spellCheck: false })}
       {text("nationality", req("Nationality (2-letter code)", "nationality"), { list: "countries", placeholder: "e.g. MY", className: "code" })}
       <CountryList id="countries" fav={favs.of("country")} />

@@ -13,10 +13,10 @@ from .education import education
 from .experience import experience
 from .layout import read_lines
 from .names import name
-from .residence import residence_country
+from .residence import home_country, residence_country
 from .skills import skills
 
-PARSER = "rules@4"
+PARSER = "rules@5"
 
 
 def _sourced(found: tuple[str, str] | None) -> SourcedText | None:
@@ -35,6 +35,7 @@ def parse_cv(text: str, file_name: str | None = None) -> ParsedProfile:
     lines = read_lines(text)
     email, linkedin = contacts.email(lines), contacts.linkedin(lines)
     phone, place = contacts.phone(lines), contacts.location(lines)
+    lives = residence_country(lines, place, phone)
     found = experience(lines)
     jobs = [
         ParsedJob(
@@ -63,8 +64,8 @@ def parse_cv(text: str, file_name: str | None = None) -> ParsedProfile:
         phone=_sourced(phone),
         linkedinUrl=_sourced(linkedin),
         location=_sourced(place),
-        nationality=_sourced(contacts.nationality(lines)),
-        residenceCountry=_sourced(residence_country(lines, place, phone)),
+        nationality=_sourced(contacts.nationality(lines) or home_country(lines, lives)),
+        residenceCountry=_sourced(lives),
         industry=None,  # Go classifies grounded, date-selected employer evidence.
         noticePeriod=_sourced(contacts.notice_period(lines)),
         skills=[s for s in (_sourced(x) for x in skills(lines)) if s],

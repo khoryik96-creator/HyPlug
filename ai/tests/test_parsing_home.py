@@ -1,0 +1,93 @@
+"""Names, places and nationality from CVs written as seen in real recruiting
+(the layouts copy real CVs read wrongly before; every name, number and
+employer here is invented)."""
+
+from __future__ import annotations
+
+from hiringplug_ai.parsing import parse_cv
+
+from .test_parsing import v
+
+SKILLS_DBA = "\n".join(
+    [
+        "Arunkumar Selvaraj",
+        "E-Mail: arun_dbstar@example.com",
+        "Mobile: +919800000001.",
+        "Professional Summary:",
+        "• 16+ Years of work experience in Sybase Database Administration.",
+        "• Build-in the complete setup of Sybase HA and HADR environment.",
+        "• Having Knowledge in Sybase IQ",
+        "Technology Skills:",
+        "Database | Sybase ASE 15.x, Sybase Replication 15.x",
+        "Sybase Utilities",
+        "Oracle Utilities",
+        "Sybase Central, TSQL, ISQL, BCP",
+        "• Sybase Certified Professional in ASE 15.0.",
+        "• Sybase Replication Server (RS) 15.0.1 Certified Professional.",
+        "Academic Information:",
+        "Master of Computer Application - 2007, IGNOU, India",
+        "Bachelor of Computer Science - 2002, Coimbatore, India",
+    ]
+)
+
+
+def test_a_skill_in_the_file_name_is_not_the_name() -> None:
+    # "Arun_SAP_SYBASE-DBA.docx": Sybase is what the CV is about, not who.
+    assert v(parse_cv(SKILLS_DBA, file_name="Arun_SAP_SYBASE-DBA.docx").fullName) == "Arunkumar Selvaraj"
+    no_email = SKILLS_DBA.replace("E-Mail: arun_dbstar@example.com\n", "")
+    assert v(parse_cv(no_email, file_name="CV_SYBASE_DBA.docx").fullName) == "Arunkumar Selvaraj"
+
+
+def test_a_name_shortened_in_the_email_or_file_backs_the_whole_name() -> None:
+    text = "Profile\nTechnical Lead\nKarthikeyan Rajan\nSenior DBA\n"
+    assert v(parse_cv(text + "karthi.r@example.com\n").fullName) == "Karthikeyan Rajan"
+    assert v(parse_cv(text, file_name="Karthik CV.pdf").fullName) == "Karthikeyan Rajan"
+
+
+VINOD_LIKE = "\n".join(
+    [
+        "Ravi Patil",
+        "Senior Database Administrator (Sybase ASE / PostgreSQL)",
+        "Pune, Maharashtra, India | 9800000002 | ravi.patil@example.com | linkedin.com/in/ravipatil",
+        "Summary",
+        "Senior Database Administrator with 14+ years of experience.",
+        "Professional Experience",
+        "Contoh Consultancy Services \u2013 Technical Lead Dec 2020 \u2013 Present",
+        "Pune, India",
+        "Education",
+        "Master of Computer Applications (MCA) \u2013 Pune University 2010 \u2013 2013",
+    ]
+)
+
+
+def test_the_place_among_the_contacts_line_is_the_location() -> None:
+    p = parse_cv(VINOD_LIKE)
+    assert v(p.location) == "Maharashtra, India"
+    assert v(p.residenceCountry) == "IN"
+    assert v(p.phone) == "9800000002"  # without its country code: the app reads it in India
+
+
+def test_nationality_from_a_cv_all_in_one_country() -> None:
+    # Lives, worked and studied in India; no nationality written: Indian.
+    p = parse_cv(VINOD_LIKE)
+    assert v(p.nationality) == "IN"
+    assert p.nationality is not None
+    assert p.nationality.quote == "India"
+    assert v(parse_cv(SKILLS_DBA).nationality) == "IN"  # the +91 number and two Indian schools
+
+
+def test_no_nationality_is_guessed_when_the_cv_names_another_country_or_says_little() -> None:
+    # Lives in Malaysia, studied in India: could be either.
+    expat = VINOD_LIKE.replace("Pune, Maharashtra, India |", "Petaling Jaya, Selangor, Malaysia |")
+    assert v(parse_cv(expat).residenceCountry) == "MY"
+    assert v(parse_cv(expat).nationality) is None
+    abroad = VINOD_LIKE + "\nData Engineer, Contoh Pte Ltd, Singapore 2008 \u2013 2010"
+    assert v(parse_cv(abroad).nationality) is None
+    # A Singapore number on an Indian CV.
+    assert v(parse_cv(VINOD_LIKE.replace("9800000002", "+65 9123 4567")).nationality) is None
+    # Named once only: too little to go on.
+    once = "Ravi Patil\nPune, Maharashtra, India | ravi.patil@example.com\nSummary\nA DBA.\n"
+    assert v(parse_cv(once).nationality) is None
+    # Stated: as written, not guessed.
+    stated = VINOD_LIKE + "\nNationality: Malaysian"
+    assert v(parse_cv(stated).nationality) == "MY"

@@ -227,10 +227,14 @@ def location(lines: list[Line]) -> tuple[str, str] | None:
             quote = m.group(1).strip()
             return _short_place(quote), quote
     for line in lines[:8]:
-        text = line.text
-        if len(text) <= 80 and _COUNTRY_TAIL.search(text) and not EMAIL_RE.search(text) and "," in text:
-            return _short_place(text), text
+        # "Pune, Maharashtra, India | 98604 70944 | vinod@...": the place among the contacts.
+        for text in (p.strip() for p in _CONTACTS_SPLIT.split(line.text)):
+            if len(text) <= 80 and _COUNTRY_TAIL.search(text) and not EMAIL_RE.search(text) and "," in text:
+                return _short_place(text), text
     return None
+
+
+_CONTACTS_SPLIT = re.compile(r"\s[|•·]\s|\s{3,}|\t")
 
 
 def _short_place(address: str) -> str:

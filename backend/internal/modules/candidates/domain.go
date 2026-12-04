@@ -11,8 +11,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/nyaruka/phonenumbers"
-
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/classification"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/linkedin"
@@ -276,16 +274,6 @@ func checkLengths(p Profile, errs *apperr.FieldErrors) {
 	}
 }
 
-// NormalizePhone returns number in E.164 form (+60123456789), or false if it
-// is not a valid phone number.
-func NormalizePhone(number, region string) (string, bool) {
-	parsed, err := phonenumbers.Parse(number, region)
-	if err != nil || !phonenumbers.IsValidNumber(parsed) {
-		return "", false
-	}
-	return phonenumbers.Format(parsed, phonenumbers.E164), true
-}
-
 // FullName joins first and last name.
 func FullName(p Profile) string {
 	return strings.TrimSpace(p.FirstName + " " + p.LastName)
@@ -480,19 +468,4 @@ func normalEmail(v *string, field string, errs *apperr.FieldErrors) *string {
 		errs.Add(field, "is not a valid email address")
 	}
 	return &email
-}
-
-// normalPhone is a phone number in international (E.164) form (nil when
-// empty); one that cannot be read is said for field, as typed.
-func normalPhone(v *string, field, region string, errs *apperr.FieldErrors) *string {
-	v = trimmedOrNil(v)
-	if v == nil {
-		return nil
-	}
-	e164, ok := NormalizePhone(*v, region)
-	if !ok {
-		errs.Add(field, "is not a valid phone number; include the country code, e.g. +60 12 345 6789")
-		return v
-	}
-	return &e164
 }

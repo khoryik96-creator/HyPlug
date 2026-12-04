@@ -15,6 +15,7 @@ import { fieldErrors, FormInvalid, sameBody } from "./forms";
 import { SaveError } from "./SaveError";
 import { labelFor, useFieldSettings } from "./useFieldSettings";
 import { keepSaved } from "../api/keepSaved";
+import { phoneBox } from "../phonePlus";
 
 type TextKey = "name" | "website" | "linkedinUrl" | "industry" | "phone" | "city" | "country" | "registrationNumber";
 
@@ -208,7 +209,7 @@ export function CompanyForm({ company, onDone, onSaved }: {
           {keysOf(COMPANY_SIZE).map((s) => <option key={s} value={s}>{COMPANY_SIZE[s]}</option>)}
         </select>
       </Field>
-      {text("phone", "Phone")}
+      {text("phone", "Phone", phoneBox((v) => { set("phone", v); }))}
       {text("city", "City")}
       {text("country", "Country (2-letter code)", { list: "company-countries", placeholder: "e.g. MY", className: "code" })}
       <CountryList id="company-countries" fav={favs.of("country")} />

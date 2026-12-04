@@ -72,6 +72,33 @@ def _address_like(text: str) -> bool:
     return bool(_LIVES.search(text) or re.search(r"\d|,", text))
 
 
+def home_country(lines: list[Line], residence: tuple[str, str] | None) -> tuple[str, str] | None:
+    """The country a CV that does not state a nationality is all about: where
+    the person lives, when every country the CV names, place by place and in
+    its phone numbers, is that one, named on two lines or more (lived,
+    studied and worked in India: Indian). Someone who has lived or worked in
+    another country, or whose CV says little, is not guessed."""
+    if not residence:
+        return None
+    code, named = residence[0], []
+    for line in lines:
+        found = {COUNTRIES[m.group(1).lower()] for m in _COUNTRY_RE.finditer(line.text)}
+        if _MY_RE.search(line.text) or _KL_RE.search(line.text):
+            found.add("MY")
+        for m in re.finditer(r"\+\s?(\d{2,3})", line.text):
+            found |= {c for p, c in _CALLING.items() if m.group(1).startswith(p[1:])}
+        if found - {code}:
+            return None
+        if found:
+            named.append(line.text)
+    if len(named) < 2:
+        return None
+    for text in named:
+        if (said := _COUNTRY_RE.search(text)) and COUNTRIES[said.group(1).lower()] == code:
+            return code, said.group(1)
+    return None
+
+
 def residence_country(
     lines: list[Line], location: tuple[str, str] | None, phone: tuple[str, str] | None
 ) -> tuple[str, str] | None:

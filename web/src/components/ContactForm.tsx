@@ -15,6 +15,7 @@ import { labelFor, useFieldSettings } from "./useFieldSettings";
 import { fieldErrors, FormInvalid, sameBody } from "./forms";
 import { SaveError } from "./SaveError";
 import { keepSaved } from "../api/keepSaved";
+import { phoneBox } from "../phonePlus";
 
 type TextKey = "firstName" | "lastName" | "title" | "email" | "phone" | "mobile" | "linkedinUrl";
 
@@ -106,8 +107,8 @@ export function ContactForm({ contact, company = null, onDone, onSaved }: {
           Already a contact: <a href={`#/contacts/${taken.id}`}>{taken.fullName}</a>{taken.companyName ? ` at ${taken.companyName}` : ""}.
         </p>
       )}
-      {text("phone", "Office phone")}
-      {text("mobile", "Mobile")}
+      {text("phone", "Office phone", phoneBox((v) => { set("phone", v); }))}
+      {text("mobile", "Mobile", phoneBox((v) => { set("mobile", v); }))}
       {opened.id && text("linkedinUrl", "LinkedIn", { placeholder: "linkedin.com/in/name" })}
       <Field label={req("Role", "role")} error={errors[CONTACT_PATHS.role]}>
         <select value={form.role} disabled={!!opened.id && !canRole} title={opened.id && !canRole ? "Your role may not change a contact's role" : undefined}

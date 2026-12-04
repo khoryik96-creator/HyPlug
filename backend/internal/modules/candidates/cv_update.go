@@ -124,6 +124,7 @@ func (m *Module) UpdateFromCV(ctx context.Context, tx pgx.Tx, id, documentID str
 	if err != nil {
 		return err
 	}
+	cv.Profile.Phone = cvPhone(cv.Profile)
 	after, newHistory := UpdateFrom(before, history, cv)
 	if e := cv.Profile.Email; e != nil && after.Email == nil {
 		lower := strings.ToLower(strings.TrimSpace(*e))
