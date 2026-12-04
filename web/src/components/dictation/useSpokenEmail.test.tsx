@@ -195,11 +195,16 @@ describe("speaking an email", () => {
     server();
     renderWithClient(<Email />);
     await speak();
-    await waitFor(() => { expect(screen.getByText("Tidied by AI")).toBeTruthy(); }, { timeout: 8000 });
     const editor = screen.getByRole("textbox", { name: "Message" });
+    // "Tidied by AI" can show a moment before the tidied words are in the box: changed before then, the
+    // change found nothing to centre, or was written over (CI, 1.133.1). Waited for both.
+    await waitFor(() => {
+      expect(screen.getByText("Tidied by AI")).toBeTruthy();
+      expect(editor.innerHTML).toContain("<p>Thank you");
+    }, { timeout: 8000 });
     editor.innerHTML = editor.innerHTML.replace("<p>Thank you", '<p style="text-align: center">Thank you'); // centred: the same words
+    expect(editor.innerHTML).toContain("text-align: center");
     fireEvent.input(editor);
-    // The editor tells its new look a moment later: on a busy CI machine, over a second.
     await waitFor(() => { expect(screen.queryByText("Tidied by AI")).toBeNull(); }, { timeout: 4000 });
-  });
+  }, 15_000); // its waits are longer than a test's usual 5 seconds
 });
