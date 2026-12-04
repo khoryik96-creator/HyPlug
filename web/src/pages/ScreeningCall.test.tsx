@@ -202,3 +202,38 @@ it("names the candidate's tab when the call is opened first (the tab shows who, 
   renderWithClient(<><Tabs /><ScreeningCall candidateId={c.id} permissions={CALLER} /></>);
   await waitFor(() => { expect(screen.getByTestId("tabs").textContent).toBe("Aina Lee"); });
 });
+
+it("keeps the saved call's candidate when an older read of them finishes afterwards (no stale salary notes)", async () => {
+  const c = testCandidate({ source: null, nationality: "MY", noticePeriod: null, compensation: null });
+  window.location.hash = `#/candidates/${c.id}/screening`;
+  let late: ((v: unknown) => void) | undefined;
+  let reads = 0;
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => {
+    if (path === "/v1/candidates/{candidateId}") {
+      reads += 1;
+      // The first read answers at once; a later one (a refresh started before the save) answers after it, with the old record.
+      return reads === 1 ? Promise.resolve(ok(c)) : new Promise((resolve) => { late = () => { resolve(ok(c)); }; });
+    }
+    if (path === "/v1/settings/fields") return Promise.resolve(ok(testFieldSettings()));
+    if (path === "/v1/me") return Promise.resolve(ok({ user: { id: "usr_1", email: "aina@agency.test", name: "Aina" }, permissions: [] }));
+    if (path === "/v1/candidates/{candidateId}/documents") return Promise.resolve(ok({ items: docs }));
+    return Promise.resolve(ok({ enabled: false, usedTokens: 0, monthlyTokens: 0, usedPercent: 0 }));
+  }) as never);
+  const saved = testCandidate({ ...c, version: 4, source: "referral" });
+  let answer: (() => void) | undefined;
+  vi.spyOn(api, "POST").mockImplementation((() => new Promise((resolve) => {
+    answer = () => { resolve(ok({ candidate: saved, noteId: "note_1", sourceKept: false, call: { id: "scl_1", calledOn: "2026-11-09", calledBy: "usr_1", calledByName: "Aina", noteId: null, salaryRecorded: false, createdAt: "2026-11-09T00:00:00Z" }, salaryApplied: true })); };
+  })) as never);
+  const { client } = renderWithClient(<ScreeningCall candidateId={c.id} permissions={CALLER} />);
+  const form = await screen.findByRole("form", { name: "Screening call" });
+  fireEvent.change(within(form).getByLabelText("Other notes"), { target: { value: "Wants hybrid." } });
+  fireEvent.click(within(form).getByRole("button", { name: "Save the call" }));
+  await waitFor(() => { expect(answer).toBeDefined(); }); // the call is on its way...
+  void client.refetchQueries({ queryKey: candidateKey(c.id) }); // ...a refresh of them starts...
+  await waitFor(() => { expect(late).toBeDefined(); });
+  answer?.(); // ...the call is saved...
+  await waitFor(() => { expect(window.location.hash).toBe(`#/candidates/${c.id}`); });
+  late?.(undefined); // ...and the refresh's older record arrives after it
+  await new Promise((resolve) => { setTimeout(resolve, 20); });
+  expect(client.getQueryData<Candidate>(candidateKey(c.id))?.version).toBe(4);
+});

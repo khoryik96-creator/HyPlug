@@ -117,7 +117,10 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
       if (transcript) body.transcript = transcript;
       return unwrap(await api.POST("/v1/candidates/{candidateId}/screening-calls", { params: { path: { candidateId: candidate.id } }, body }));
     },
-    onSuccess: (res, draft) => {
+    onSuccess: async (res, draft) => {
+      // A read of them already on its way would bring their record from before the call, after this one, and
+      // undo it (the salary notes shown old): stopped first.
+      await queryClient.cancelQueries({ queryKey: candidateKey(candidate.id) });
       queryClient.setQueryData(candidateKey(candidate.id), res.candidate);
       void queryClient.invalidateQueries({ queryKey: candidatesKey });
       void queryClient.invalidateQueries({ queryKey: notesKey("candidate", candidate.id) });
