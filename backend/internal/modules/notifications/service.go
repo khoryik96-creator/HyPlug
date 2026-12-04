@@ -175,6 +175,16 @@ func (s *Service) items(ctx context.Context, tx pgx.Tx, p authz.Principal, state
 			return nil, err
 		}
 	}
+	if p.Can(api.PermissionJobsRead) && wants(KindBlindAd) {
+		if in.BlindAds, err = s.src.BlindAds(ctx, tx, p.UserID, w.FormattedSince); err != nil {
+			return nil, err
+		}
+	}
+	if p.Can(api.PermissionJobsRead) && wants(KindAdPublished) {
+		if in.PublishedAds, err = s.src.PublishedAds(ctx, tx, p.UserID, w.FormattedSince); err != nil {
+			return nil, err
+		}
+	}
 	if p.Can(api.PermissionShortlistsShare) && wants(KindClientAnswer) {
 		if in.ClientAnswers, err = s.src.ClientAnswers(ctx, tx, p.UserID, w.AnswersSince); err != nil {
 			return nil, err

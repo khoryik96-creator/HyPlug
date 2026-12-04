@@ -1349,6 +1349,7 @@ type JobAd struct {
 	BlindEdited          bool
 	BlindSourceHash      *string
 	PublishBlind         bool
+	PublishedBy          *string
 }
 
 type JobAdBlindRewrite struct {

@@ -2,7 +2,8 @@
 // new applicants on your jobs, your tasks due, offers waiting for your
 // approval, your interviews today and tomorrow, the CVs you had formatted,
 // notes that tag you with @, and (for who may see the company's AI use) this month's AI use reaching
-// the warning level or the limit. Nothing is copied: the
+// the warning level or the limit, an ad's blind version ready and an ad
+// published (1.121.0). Nothing is copied: the
 // list is worked out from the other modules' records when asked, as the
 // user (so they see only what they may see). This module keeps only, per
 // user, when they last looked and whether they want the morning email.
@@ -51,6 +52,12 @@ type Sources interface {
 	NewProfiles(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]NewProfile, error)
 	// NewJobs is the jobs the user made from a job description since then.
 	NewJobs(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]NewJob, error)
+	// BlindAds is the AI blind rewrites of ads the user asked for that
+	// finished since then (done, or failed with why).
+	BlindAds(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]BlindAd, error)
+	// PublishedAds is the ads published since then that the user published,
+	// or on jobs the user owns.
+	PublishedAds(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]PublishedAd, error)
 	// ClientAnswers is the client's answers since then on the shortlist links
 	// the user sent.
 	ClientAnswers(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]ClientAnswer, error)

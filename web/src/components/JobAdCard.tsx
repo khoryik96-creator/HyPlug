@@ -9,6 +9,7 @@ import { ArchiveIcon, EditIcon, IconButton, SendIcon, UndoIcon } from "./ActionI
 import { AdVersions, Exports, type Shown } from "./AdVersions";
 import { CopyButton } from "./CopyButton";
 import { useFieldSettings } from "./useFieldSettings";
+import { useAdFreshness } from "./adFresh";
 
 type Ad = Schemas["JobAd"];
 const STATUS: Record<Ad["status"], string> = { draft: "Draft", published: "Published", closed: "Closed" };
@@ -26,6 +27,7 @@ export function AdCard({ ad, startOpen, canEdit, busy, careersSlug, onEdit, onSt
 }) {
   const [open, setOpen] = useState(startOpen);
   const [view, setView] = useState<Shown>(ad.publishBlind ? "blind" : "original"); // what candidates see on the careers page
+  const { blinding, blindFresh, publishedFresh } = useAdFreshness(ad);
   const fs = useFieldSettings();
   const facts = [
     [ad.location, ad.country ? countryName(ad.country) : null].filter(Boolean).join(", "),
@@ -34,7 +36,7 @@ export function AdCard({ ad, startOpen, canEdit, busy, careersSlug, onEdit, onSt
     ad.closesOn && `closes ${ad.closesOn}`,
   ].filter(Boolean).join(" · ");
   return (
-    <article className={`posting-card${open ? " open" : ""}`} aria-label={ad.title}>
+    <article className={`posting-card${open ? " open" : ""}${blindFresh || publishedFresh ? " fresh" : ""}`} aria-label={ad.title}>
       <header className="posting-card-head">
         <div className="posting-card-name">
           <div className="row">
@@ -42,6 +44,9 @@ export function AdCard({ ad, startOpen, canEdit, busy, careersSlug, onEdit, onSt
               {ad.title}
             </button>
             <span className={`badge ${ad.status}`}>{STATUS[ad.status]}</span>
+            {blinding && <span className="badge ad-blinding" role="status">AI writing the blind ad…</span>}
+            {blindFresh && <span className="badge ad-fresh" role="status">✓ Blind ad ready</span>}
+            {publishedFresh && <span className="badge ad-fresh" role="status">✓ Just published</span>}
           </div>
           <span className="posting-card-facts muted small">
             {[facts, ad.status === "published" && `${ad.publishBlind ? "blind" : "as written"} on the careers page`].filter(Boolean).join(" · ")}
@@ -67,8 +72,9 @@ export function AdCard({ ad, startOpen, canEdit, busy, careersSlug, onEdit, onSt
           <div className="row spread posting-card-views">
             <div className="segmented" role="group" aria-label="Show">
               {VIEWS.map(([v, label]) => (
-                <button key={v} type="button" aria-pressed={view === v} className={view === v ? "on" : undefined}
-                  onClick={() => { setView(v); }}>{label}</button>
+                <button key={v} type="button" aria-pressed={view === v}
+                  className={[view === v && "on", v === "blind" && blindFresh && "fresh", v === "blind" && blinding && "blinding"].filter(Boolean).join(" ") || undefined}
+                  onClick={() => { setView(v); }}>{v === "blind" && blindFresh ? `✓ ${label}` : label}</button>
               ))}
             </div>
             {view !== "both" && <Exports ad={ad} version={view} title={view === "blind" ? ad.blindTitle : ad.title} />}

@@ -6868,6 +6868,8 @@ class NotificationKind(StrEnum):
     ai_limit = "ai_limit"
     stale_records = "stale_records"
     mention = "mention"
+    blind_ad = "blind_ad"
+    ad_published = "ad_published"
 
 
 class Notification(BaseModel):

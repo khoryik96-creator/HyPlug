@@ -234,3 +234,26 @@ describe("job ads", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("a link to one ad (the bell's)", () => {
+  const older: Schemas["JobAd"] = { ...draft, id: "ad_01jbz6w0m0k8q9x2r3s4t5older", title: "Audit Senior" };
+  const titleButton = (name: string) => screen.getByRole("button", { name });
+  afterEach(() => { window.location.hash = ""; });
+
+  it("opens that ad, the others folded", async () => {
+    window.location.hash = `#/jobs/${job.id}?tab=ads&ad=${older.id}`;
+    reads([draft, older]);
+    renderWithClient(<JobAds job={job} canEdit />);
+    await screen.findByRole("article", { name: "Audit Senior" });
+    expect(titleButton("Audit Senior").getAttribute("aria-expanded")).toBe("true");
+    expect(titleButton("Senior Auditor").getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("opens the newest when the ad it names is gone", async () => {
+    window.location.hash = `#/jobs/${job.id}?tab=ads&ad=ad_01jbz6w0m0k8q9x2r3s4t5gone0`;
+    reads([draft, older]);
+    renderWithClient(<JobAds job={job} canEdit />);
+    await screen.findByRole("article", { name: "Senior Auditor" });
+    expect(titleButton("Senior Auditor").getAttribute("aria-expanded")).toBe("true");
+  });
+});

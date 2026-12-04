@@ -133,7 +133,7 @@ func TestTaggingATeammateInANoteTellsThem(t *testing.T) {
 	res = a.noteWith(recruiter.Token, map[string]any{"subjectType": "candidate", "subjectId": siti.Id, "body": "Again.", "mentions": []string{sourcer.ID}})
 	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
 	require.Len(t, mentionsIn(a, sourcer.Token), 1)
-	every := []string{"applicant", "task", "offer_approval", "interview", "cv_formatted", "profile_created", "job_created", "client_answer", "ai_limit", "stale_records", "mention"}
+	every := []string{"applicant", "task", "offer_approval", "interview", "cv_formatted", "profile_created", "job_created", "client_answer", "ai_limit", "stale_records", "mention", "blind_ad", "ad_published"}
 	res = a.request(http.MethodPut, "/v1/notifications/settings", sourcer.Token, map[string]any{"morningEmail": false, "mutedKinds": every})
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 	assert.Empty(t, mentionsIn(a, sourcer.Token))

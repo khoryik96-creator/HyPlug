@@ -34,6 +34,8 @@ export const KINDS: { kind: Kind; label: string; short: string; permission: Perm
   { kind: "client_answer", label: "Clients' answers on shortlist links you sent", short: "Client", permission: "shortlists:share" },
   { kind: "ai_limit", label: "The company's AI use near or at this month's limit", short: "AI limit", permission: "aiusage:read" },
   { kind: "mention", label: "Notes that tag you with @ (candidates, contacts, companies, jobs)", short: "Mention", permission: "notes:read" },
+  { kind: "blind_ad", label: "Blind ads the AI wrote for you, ready or not written", short: "Blind ad", permission: "jobs:read" },
+  { kind: "ad_published", label: "Ads on the careers page: ones you published, or on jobs you own", short: "Ad live", permission: "jobs:read" },
   // Only in the morning email, on the 1st: never in the bell.
   { kind: "stale_records", label: "Contacts and companies nobody touched for a year (in the morning email on the 1st)", short: "Stale",
     permission: ["contacts:read", "companies:read"] },

@@ -12,6 +12,57 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const adsPublishedFor = `-- name: AdsPublishedFor :many
+SELECT a.id, a.job_order_id, a.title, a.publish_blind, a.published_by, a.published_at::timestamptz AS published_at
+FROM job_ad a JOIN job_order j ON j.id = a.job_order_id
+WHERE a.status = 'published' AND a.published_at > $1::timestamptz
+  AND (a.published_by = $2::text OR j.owner_id = $2::text)
+ORDER BY a.published_at DESC LIMIT 50
+`
+
+type AdsPublishedForParams struct {
+	Since  time.Time
+	UserID string
+}
+
+type AdsPublishedForRow struct {
+	ID           string
+	JobOrderID   string
+	Title        string
+	PublishBlind bool
+	PublishedBy  *string
+	PublishedAt  time.Time
+}
+
+// Ads published since then that the user published, or on jobs the user
+// owns (notifications: the ad is on the careers page).
+func (q *Queries) AdsPublishedFor(ctx context.Context, arg AdsPublishedForParams) ([]AdsPublishedForRow, error) {
+	rows, err := q.db.Query(ctx, adsPublishedFor, arg.Since, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AdsPublishedForRow
+	for rows.Next() {
+		var i AdsPublishedForRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.JobOrderID,
+			&i.Title,
+			&i.PublishBlind,
+			&i.PublishedBy,
+			&i.PublishedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const binJobs = `-- name: BinJobs :exec
 UPDATE job_order SET binned_at = now() WHERE id = ANY($1::text[]) AND binned_at IS NULL
 `
@@ -39,6 +90,58 @@ func (q *Queries) BinnedJobs(ctx context.Context, ids []string) ([]string, error
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const blindRewritesFinishedFor = `-- name: BlindRewritesFinishedFor :many
+SELECT r.id, r.ad_id, a.job_order_id, a.title, r.status, r.error, r.finished_at::timestamptz AS finished_at
+FROM job_ad_blind_rewrite r JOIN job_ad a ON a.id = r.ad_id
+WHERE r.created_by = $1 AND r.status IN ('done', 'failed') AND r.finished_at > $2::timestamptz
+ORDER BY r.finished_at DESC LIMIT 50
+`
+
+type BlindRewritesFinishedForParams struct {
+	UserID string
+	Since  time.Time
+}
+
+type BlindRewritesFinishedForRow struct {
+	ID         string
+	AdID       string
+	JobOrderID string
+	Title      string
+	Status     string
+	Error      *string
+	FinishedAt time.Time
+}
+
+// The AI's blind rewrites the user asked for that finished since then
+// (done, or why not), with their ad (notifications: the blind ad is ready).
+func (q *Queries) BlindRewritesFinishedFor(ctx context.Context, arg BlindRewritesFinishedForParams) ([]BlindRewritesFinishedForRow, error) {
+	rows, err := q.db.Query(ctx, blindRewritesFinishedFor, arg.UserID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BlindRewritesFinishedForRow
+	for rows.Next() {
+		var i BlindRewritesFinishedForRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AdID,
+			&i.JobOrderID,
+			&i.Title,
+			&i.Status,
+			&i.Error,
+			&i.FinishedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -281,7 +384,7 @@ func (q *Queries) GetJdFileStorage(ctx context.Context, id string) (GetJdFileSto
 }
 
 const getJobAd = `-- name: GetJobAd :one
-SELECT id, tenant_id, job_order_id, version, title, location, work_type, work_arrangement, salary_text, description, closes_on, status, published_at, created_by, created_at, updated_at, country, client_description, blind_title_edit, blind_description_edit, blind_edited, blind_source_hash, publish_blind FROM job_ad WHERE id = $1
+SELECT id, tenant_id, job_order_id, version, title, location, work_type, work_arrangement, salary_text, description, closes_on, status, published_at, created_by, created_at, updated_at, country, client_description, blind_title_edit, blind_description_edit, blind_edited, blind_source_hash, publish_blind, published_by FROM job_ad WHERE id = $1
 `
 
 func (q *Queries) GetJobAd(ctx context.Context, id string) (JobAd, error) {
@@ -311,6 +414,7 @@ func (q *Queries) GetJobAd(ctx context.Context, id string) (JobAd, error) {
 		&i.BlindEdited,
 		&i.BlindSourceHash,
 		&i.PublishBlind,
+		&i.PublishedBy,
 	)
 	return i, err
 }
@@ -378,7 +482,7 @@ func (q *Queries) GetJobSalary(ctx context.Context, jobOrderID string) (GetJobSa
 }
 
 const getPublishedAd = `-- name: GetPublishedAd :one
-SELECT id, tenant_id, job_order_id, version, title, location, work_type, work_arrangement, salary_text, description, closes_on, status, published_at, created_by, created_at, updated_at, country, client_description, blind_title_edit, blind_description_edit, blind_edited, blind_source_hash, publish_blind FROM job_ad
+SELECT id, tenant_id, job_order_id, version, title, location, work_type, work_arrangement, salary_text, description, closes_on, status, published_at, created_by, created_at, updated_at, country, client_description, blind_title_edit, blind_description_edit, blind_edited, blind_source_hash, publish_blind, published_by FROM job_ad
 WHERE id = $1 AND status = 'published' AND (closes_on IS NULL OR closes_on >= $2::date)
 `
 
@@ -414,6 +518,7 @@ func (q *Queries) GetPublishedAd(ctx context.Context, arg GetPublishedAdParams) 
 		&i.BlindEdited,
 		&i.BlindSourceHash,
 		&i.PublishBlind,
+		&i.PublishedBy,
 	)
 	return i, err
 }
@@ -525,7 +630,7 @@ INSERT INTO job_ad (tenant_id, job_order_id, title, location, country, work_type
                     client_description, publish_blind, created_by)
 VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6,
         $7, $8, $9, $10, $11, app_current_user())
-RETURNING id, tenant_id, job_order_id, version, title, location, work_type, work_arrangement, salary_text, description, closes_on, status, published_at, created_by, created_at, updated_at, country, client_description, blind_title_edit, blind_description_edit, blind_edited, blind_source_hash, publish_blind
+RETURNING id, tenant_id, job_order_id, version, title, location, work_type, work_arrangement, salary_text, description, closes_on, status, published_at, created_by, created_at, updated_at, country, client_description, blind_title_edit, blind_description_edit, blind_edited, blind_source_hash, publish_blind, published_by
 `
 
 type InsertJobAdParams struct {
@@ -582,6 +687,7 @@ func (q *Queries) InsertJobAd(ctx context.Context, arg InsertJobAdParams) (JobAd
 		&i.BlindEdited,
 		&i.BlindSourceHash,
 		&i.PublishBlind,
+		&i.PublishedBy,
 	)
 	return i, err
 }
@@ -961,7 +1067,7 @@ func (q *Queries) ListBlindRewrites(ctx context.Context, adID string) ([]JobAdBl
 }
 
 const listJobAds = `-- name: ListJobAds :many
-SELECT id, tenant_id, job_order_id, version, title, location, work_type, work_arrangement, salary_text, description, closes_on, status, published_at, created_by, created_at, updated_at, country, client_description, blind_title_edit, blind_description_edit, blind_edited, blind_source_hash, publish_blind FROM job_ad WHERE job_order_id = $1 ORDER BY id DESC LIMIT 100
+SELECT id, tenant_id, job_order_id, version, title, location, work_type, work_arrangement, salary_text, description, closes_on, status, published_at, created_by, created_at, updated_at, country, client_description, blind_title_edit, blind_description_edit, blind_edited, blind_source_hash, publish_blind, published_by FROM job_ad WHERE job_order_id = $1 ORDER BY id DESC LIMIT 100
 `
 
 func (q *Queries) ListJobAds(ctx context.Context, jobOrderID string) ([]JobAd, error) {
@@ -997,6 +1103,7 @@ func (q *Queries) ListJobAds(ctx context.Context, jobOrderID string) ([]JobAd, e
 			&i.BlindEdited,
 			&i.BlindSourceHash,
 			&i.PublishBlind,
+			&i.PublishedBy,
 		); err != nil {
 			return nil, err
 		}
@@ -1137,7 +1244,7 @@ func (q *Queries) ListJobOrders(ctx context.Context, arg ListJobOrdersParams) ([
 }
 
 const listPublishedAds = `-- name: ListPublishedAds :many
-SELECT id, tenant_id, job_order_id, version, title, location, work_type, work_arrangement, salary_text, description, closes_on, status, published_at, created_by, created_at, updated_at, country, client_description, blind_title_edit, blind_description_edit, blind_edited, blind_source_hash, publish_blind FROM job_ad
+SELECT id, tenant_id, job_order_id, version, title, location, work_type, work_arrangement, salary_text, description, closes_on, status, published_at, created_by, created_at, updated_at, country, client_description, blind_title_edit, blind_description_edit, blind_edited, blind_source_hash, publish_blind, published_by FROM job_ad
 WHERE status = 'published' AND (closes_on IS NULL OR closes_on >= $1::date)
 ORDER BY published_at DESC LIMIT 200
 `
@@ -1177,6 +1284,7 @@ func (q *Queries) ListPublishedAds(ctx context.Context, today pgtype.Date) ([]Jo
 			&i.BlindEdited,
 			&i.BlindSourceHash,
 			&i.PublishBlind,
+			&i.PublishedBy,
 		); err != nil {
 			return nil, err
 		}
@@ -1501,7 +1609,7 @@ UPDATE job_ad SET
   version = version + 1,
   updated_at = now()
 WHERE id = $4
-RETURNING id, tenant_id, job_order_id, version, title, location, work_type, work_arrangement, salary_text, description, closes_on, status, published_at, created_by, created_at, updated_at, country, client_description, blind_title_edit, blind_description_edit, blind_edited, blind_source_hash, publish_blind
+RETURNING id, tenant_id, job_order_id, version, title, location, work_type, work_arrangement, salary_text, description, closes_on, status, published_at, created_by, created_at, updated_at, country, client_description, blind_title_edit, blind_description_edit, blind_edited, blind_source_hash, publish_blind, published_by
 `
 
 type SetAdBlindTextParams struct {
@@ -1545,6 +1653,7 @@ func (q *Queries) SetAdBlindText(ctx context.Context, arg SetAdBlindTextParams) 
 		&i.BlindEdited,
 		&i.BlindSourceHash,
 		&i.PublishBlind,
+		&i.PublishedBy,
 	)
 	return i, err
 }
@@ -1578,6 +1687,8 @@ UPDATE job_ad SET
   closes_on = $8,
   status = $9,
   published_at = $10,
+  -- Who published it: the person publishing now; kept while it stays published; none once taken down.
+  published_by = CASE WHEN $9 <> 'published' THEN NULL WHEN status = 'published' THEN published_by ELSE app_current_user() END,
   client_description = $11,
   publish_blind = $12,
   blind_edited = $13,
@@ -1587,7 +1698,7 @@ UPDATE job_ad SET
   version = version + 1,
   updated_at = now()
 WHERE id = $17 AND version = $18
-RETURNING id, tenant_id, job_order_id, version, title, location, work_type, work_arrangement, salary_text, description, closes_on, status, published_at, created_by, created_at, updated_at, country, client_description, blind_title_edit, blind_description_edit, blind_edited, blind_source_hash, publish_blind
+RETURNING id, tenant_id, job_order_id, version, title, location, work_type, work_arrangement, salary_text, description, closes_on, status, published_at, created_by, created_at, updated_at, country, client_description, blind_title_edit, blind_description_edit, blind_edited, blind_source_hash, publish_blind, published_by
 `
 
 type UpdateJobAdParams struct {
@@ -1658,6 +1769,7 @@ func (q *Queries) UpdateJobAd(ctx context.Context, arg UpdateJobAdParams) (JobAd
 		&i.BlindEdited,
 		&i.BlindSourceHash,
 		&i.PublishBlind,
+		&i.PublishedBy,
 	)
 	return i, err
 }

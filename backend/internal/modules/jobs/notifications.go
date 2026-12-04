@@ -35,3 +35,51 @@ func (m *Module) MadeFromJDBy(ctx context.Context, tx pgx.Tx, userID string, sin
 	}
 	return out, nil
 }
+
+// BlindRewriteFinished is an AI blind rewrite of an ad that finished
+// (notifications: the blind ad is ready, or why not).
+type BlindRewriteFinished struct {
+	ID, AdID, JobID, Title, Error string
+	Failed                        bool
+	At                            time.Time
+}
+
+// BlindRewritesFinishedFor returns the AI blind rewrites the user asked for
+// that finished since then, newest first, in the caller's transaction.
+func (m *Module) BlindRewritesFinishedFor(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]BlindRewriteFinished, error) {
+	rows, err := store.New(tx).BlindRewritesFinishedFor(ctx, store.BlindRewritesFinishedForParams{UserID: userID, Since: since})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]BlindRewriteFinished, len(rows))
+	for i, r := range rows {
+		why := ""
+		if r.Error != nil {
+			why = *r.Error
+		}
+		out[i] = BlindRewriteFinished{ID: r.ID, AdID: r.AdID, JobID: r.JobOrderID, Title: r.Title, Error: why, Failed: r.Status == "failed", At: r.FinishedAt}
+	}
+	return out, nil
+}
+
+// AdPublished is an ad on the careers page (notifications).
+type AdPublished struct {
+	ID, JobID, Title string
+	Blind            bool
+	At               time.Time
+}
+
+// AdsPublishedFor returns the ads published since then that the user
+// published, or on jobs the user owns, newest first, in the caller's
+// transaction.
+func (m *Module) AdsPublishedFor(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]AdPublished, error) {
+	rows, err := store.New(tx).AdsPublishedFor(ctx, store.AdsPublishedForParams{UserID: userID, Since: since})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]AdPublished, len(rows))
+	for i, r := range rows {
+		out[i] = AdPublished{ID: r.ID, JobID: r.JobOrderID, Title: r.Title, Blind: r.PublishBlind, At: r.PublishedAt}
+	}
+	return out, nil
+}

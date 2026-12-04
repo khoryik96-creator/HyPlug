@@ -1345,6 +1345,18 @@ running.
   was made from the earlier text); one with no answer after 30 minutes (the
   AI worker stopped) shows as failed so the ad can be rewritten again.
   Its tokens count in the monthly AI allowance.
+- **An ad that just changed is shown, and the bell says so** (1.121.0): while
+  the AI writes an ad's blind version its card says *AI writing the blind
+  ad…* and the Blind tab has an amber dashed outline; once written, the Blind
+  tab (✓ Blind) and the card turn green with an outline, with *✓ Blind ad
+  ready*, for five minutes (followed even with the card folded); an ad just
+  published shows *✓ Just published* the same way. The bell tells whoever
+  asked for the blind version (*Blind ad ready: …*, or *Blind ad not written*
+  with why) and, for an ad published, whoever published it and the job's
+  owner (*Ad published: …*, as written or blind); each opens the job on Job
+  ads with that ad open, and each can be turned off (`blind_ad`,
+  `ad_published`, in the bell only). Who published an ad is kept from then on
+  (`job_ad.published_by`).
 - **Job ads** ✅: the advertised text of a job, separate from the internal job
   order (a job can have several), with its own country (the job's unless chosen). Each has its own title, location, work type
   and arrangement, an optional salary line shown as written (separate from the

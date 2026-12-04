@@ -26,13 +26,15 @@ import { ClientShortlists } from "../components/shortlists/ClientShortlists";
 import { type Section, SectionTabs } from "../components/SectionTabs";
 import { countryName, formatDay } from "../labels";
 import { useFieldSettings } from "../components/useFieldSettings";
+import { hashParam } from "../hashQuery";
 
 type JobTab = "activity" | "details" | "ads" | "market" | "money" | "interview" | "assistant";
 
 /** One job: the pipeline on top, the rest in tabs. Render it with key={id} so edit state never carries over. */
 export function JobDetail({ id, permissions }: { id: string; permissions: Permission[] }) {
   const [editing, setEditing] = useState(false);
-  const [tab, setTab] = useState<JobTab>("activity");
+  // A link to the job's ads (the bell's "Blind ad ready", "Ad published"): there at once.
+  const [tab, setTab] = useState<JobTab>(() => (hashParam("tab") === "ads" ? "ads" : "activity"));
   const [linkFor, setLinkFor] = useState<LinkCandidate[] | null>(null);
   const canShare = permissions.includes("shortlists:share");
   const fs = useFieldSettings();

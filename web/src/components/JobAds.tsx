@@ -17,6 +17,7 @@ import { useJdFiles } from "./JobDescriptionView";
 import { NewAdMenu } from "./NewAdMenu";
 import { useFileDrop } from "./outlook/useFileDrop";
 import { SaveError } from "./SaveError";
+import { hashParam } from "../hashQuery";
 
 type Ad = Schemas["JobAd"];
 type JdFile = Schemas["JdFile"];
@@ -33,6 +34,7 @@ export function JobAds({ job, canEdit }: { job: JobOrder; canEdit: boolean }) {
   const [editing, setEditing] = useState<Ad | "new" | null>(null);
   const [dropped, setDropped] = useState<File | null>(null); // a job description dropped before writing the ad
   const [fromJd, setFromJd] = useState(true); // a new ad starts from the job's newest JD (not a blank one)
+  const [linkedAd] = useState(() => hashParam("ad")); // the bell's link to one ad
   const [shown, setShown] = useState(true);
   const ads = useQuery({
     queryKey: jobAdsKey(job.id),
@@ -45,6 +47,7 @@ export function JobAds({ job, canEdit }: { job: JobOrder; canEdit: boolean }) {
     onSettled: () => queryClient.invalidateQueries({ queryKey: jobAdsKey(job.id) }),
   });
   const list = ads.data ?? [];
+  const linked = linkedAd !== "" && list.some((a) => a.id === linkedAd);
   const live = list.filter((a) => a.status === "published").length;
   // The JDs kept with the job (dropped on it, on an ad, on the Add job form or made from an email), read: an ad starts from them.
   const jds = useJdFiles(job.id);
@@ -89,7 +92,7 @@ export function JobAds({ job, canEdit }: { job: JobOrder; canEdit: boolean }) {
           {canEdit && !editing && ads.data?.length === 0 && <p className="muted small">No ad yet: <strong>New ad</strong> writes one, or drop the client&apos;s JD here.</p>}
           <div className="posting-cards">
             {list.map((ad, i) => (
-              <AdCard key={ad.id} ad={ad} startOpen={i === 0 /* the newest; older ones folded */} canEdit={canEdit && editing === null} busy={setStatus.isPending}
+              <AdCard key={ad.id} ad={ad} startOpen={linked ? ad.id === linkedAd : i === 0 /* the one a link names (if still here), else the newest; others folded */} canEdit={canEdit && editing === null} busy={setStatus.isPending}
                 careersSlug={me.data?.tenant.careersSlug}
                 onEdit={() => { setEditing(ad); }} onStatus={(status) => { setStatus.mutate({ ad, status }); }} />
             ))}

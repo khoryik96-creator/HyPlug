@@ -46,3 +46,29 @@ func (a notificationSources) NewJobs(ctx context.Context, tx pgx.Tx, userID stri
 	}
 	return out, nil
 }
+
+// BlindAds: the AI blind rewrites of ads the user asked for that finished.
+func (a notificationSources) BlindAds(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]notifications.BlindAd, error) {
+	done, err := a.m.Jobs.BlindRewritesFinishedFor(ctx, tx, userID, since)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]notifications.BlindAd, len(done))
+	for i, d := range done {
+		out[i] = notifications.BlindAd{ID: d.ID, AdID: d.AdID, JobID: d.JobID, Title: d.Title, Error: d.Error, Failed: d.Failed, At: d.At}
+	}
+	return out, nil
+}
+
+// PublishedAds: the ads published that the user published, or on their jobs.
+func (a notificationSources) PublishedAds(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]notifications.PublishedAd, error) {
+	ads, err := a.m.Jobs.AdsPublishedFor(ctx, tx, userID, since)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]notifications.PublishedAd, len(ads))
+	for i, d := range ads {
+		out[i] = notifications.PublishedAd{ID: d.ID, JobID: d.JobID, Title: d.Title, Blind: d.Blind, At: d.At}
+	}
+	return out, nil
+}

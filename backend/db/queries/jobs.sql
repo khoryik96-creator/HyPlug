@@ -124,6 +124,8 @@ UPDATE job_ad SET
   closes_on = sqlc.narg(closes_on),
   status = @status,
   published_at = sqlc.narg(published_at),
+  -- Who published it: the person publishing now; kept while it stays published; none once taken down.
+  published_by = CASE WHEN @status <> 'published' THEN NULL WHEN status = 'published' THEN published_by ELSE app_current_user() END,
   client_description = sqlc.narg(client_description),
   publish_blind = @publish_blind,
   blind_edited = @blind_edited,
@@ -313,3 +315,20 @@ RETURNING s.id, s.jd_file_id, s.ad_id;
 
 -- name: JdFileJob :one
 SELECT job_id, file_name FROM job_description_file WHERE id = @id;
+
+-- The AI's blind rewrites the user asked for that finished since then
+-- (done, or why not), with their ad (notifications: the blind ad is ready).
+-- name: BlindRewritesFinishedFor :many
+SELECT r.id, r.ad_id, a.job_order_id, a.title, r.status, r.error, r.finished_at::timestamptz AS finished_at
+FROM job_ad_blind_rewrite r JOIN job_ad a ON a.id = r.ad_id
+WHERE r.created_by = @user_id AND r.status IN ('done', 'failed') AND r.finished_at > @since::timestamptz
+ORDER BY r.finished_at DESC LIMIT 50;
+
+-- Ads published since then that the user published, or on jobs the user
+-- owns (notifications: the ad is on the careers page).
+-- name: AdsPublishedFor :many
+SELECT a.id, a.job_order_id, a.title, a.publish_blind, a.published_by, a.published_at::timestamptz AS published_at
+FROM job_ad a JOIN job_order j ON j.id = a.job_order_id
+WHERE a.status = 'published' AND a.published_at > @since::timestamptz
+  AND (a.published_by = @user_id::text OR j.owner_id = @user_id::text)
+ORDER BY a.published_at DESC LIMIT 50;
