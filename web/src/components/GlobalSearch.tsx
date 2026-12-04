@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Permission } from "../api/client";
 import { JOB_STATUS } from "../labels";
 import { BOXES, type Hit, SHOWN, useSettled } from "./QuickSearch";
-import "./globalSearch.css";
+import "./global-search.css";
 
 /** A result as listed: the hit, and whether it came as a name alike (not the words typed). */
 type Row = Hit & { alike: boolean };
