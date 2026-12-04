@@ -44,9 +44,9 @@ export function AdCard({ ad, startOpen, canEdit, busy, careersSlug, onEdit, onSt
               {ad.title}
             </button>
             <span className={`badge ${ad.status}`}>{STATUS[ad.status]}</span>
-            {blinding && <span className="badge ad-blinding" role="status">AI writing the blind ad…</span>}
-            {blindFresh && <span className="badge ad-fresh" role="status">✓ Blind ad ready</span>}
-            {publishedFresh && <span className="badge ad-fresh" role="status">✓ Just published</span>}
+            {blinding && <span className="badge posting-blinding" role="status">AI writing the blind ad…</span>}
+            {blindFresh && <span className="badge posting-fresh" role="status">✓ Blind ad ready</span>}
+            {publishedFresh && <span className="badge posting-fresh" role="status">✓ Just published</span>}
           </div>
           <span className="posting-card-facts muted small">
             {[facts, ad.status === "published" && `${ad.publishBlind ? "blind" : "as written"} on the careers page`].filter(Boolean).join(" · ")}

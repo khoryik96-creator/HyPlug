@@ -904,8 +904,8 @@ td .category-chip { margin-left: 0.5rem; vertical-align: middle; }
 .posting-card.open { border-color: var(--line-strong); }
 /* An ad that just changed (1.121.0): its blind version just written, or just published: green, with an outline, for five minutes. */
 .posting-card.fresh { border-color: #22c55e; box-shadow: 0 0 0 2px rgb(34 197 94 / 0.2); }
-.badge.ad-fresh { background: #dcfce7; color: #166534; }
-.badge.ad-blinding { background: #fff7ed; color: #b45309; }
+.badge.posting-fresh { background: #dcfce7; color: #166534; }
+.badge.posting-blinding { background: #fff7ed; color: #b45309; }
 .segmented button.fresh { outline: 2px solid #22c55e; outline-offset: -2px; background: #f0fdf4; color: #15803d; font-weight: 600; }
 .segmented button.blinding { outline: 2px dashed #f59e0b; outline-offset: -2px; }
 .posting-card-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 0.35rem 0.75rem; padding: 0.6rem 0.8rem; }
