@@ -32,7 +32,7 @@ describe("scrolling while dragging", () => {
     vi.advanceTimersToNextFrame();
     vi.advanceTimersToNextFrame();
     expect(scroll).toHaveBeenCalled();
-    expect(scroll.mock.calls.every(([, y]) => (y as number) > 0)).toBe(true);
+    expect(scroll.mock.calls.every(([, y]) => (y) > 0)).toBe(true);
     view.rerender(<Dragging active={false} />);
     scroll.mockClear();
     vi.advanceTimersToNextFrame();
