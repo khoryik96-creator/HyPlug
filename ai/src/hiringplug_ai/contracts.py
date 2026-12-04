@@ -8497,7 +8497,15 @@ class FieldOption(BaseModel):
         Field(description="Its colour, e.g. #16a34a (lists with colours only).", pattern="^#[0-9a-f]{6}$"),
     ]
     hidden: Annotated[bool, Field(description="Not offered for new choices; records that have it keep it.")]
-    builtIn: Annotated[bool, Field(description="Comes with the app: hide it instead of removing it.")]
+    builtIn: Annotated[
+        bool, Field(description="Comes with the app: deleting it keeps it, removed (it can be brought back).")
+    ]
+    removed: Annotated[
+        bool | None,
+        Field(
+            description="Deleted (1.128.0): not offered and not in Settings' list, but kept so records that have it show its name; sending it back (its key) brings it back. Always hidden."
+        ),
+    ] = None
 
 
 class FieldList(BaseModel):

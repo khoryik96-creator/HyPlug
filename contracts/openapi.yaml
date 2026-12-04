@@ -20834,7 +20834,7 @@ components:
       enum: [candidate_source, notice_period, industry, work_type, work_arrangement, screening_call, reference_check, company_benefits, pre_offer_process, company_category, contact_role, specialization, it_skill, certification, claim_receipt_type, claim_type, contact_bd_call, contact_update_call, candidate_update_call]
     FieldListKind:
       type: string
-      description: open = options can be added and removed; fixed = rename, reorder and hide only.
+      description: open = options can be added; fixed = no new options (rename, reorder, hide and delete only).
       enum: [open, fixed]
     FieldOption:
       type: object
@@ -20845,7 +20845,8 @@ components:
         hint: {type: string, nullable: true, description: "What to write for it (lists with hints only)."}
         color: {type: string, nullable: true, pattern: '^#[0-9a-f]{6}$', description: "Its colour, e.g. #16a34a (lists with colours only)."}
         hidden: {type: boolean, description: Not offered for new choices; records that have it keep it.}
-        builtIn: {type: boolean, description: "Comes with the app: hide it instead of removing it."}
+        builtIn: {type: boolean, description: "Comes with the app: deleting it keeps it, removed (it can be brought back)."}
+        removed: {type: boolean, description: "Deleted (1.128.0): not offered and not in Settings' list, but kept so records that have it show its name; sending it back (its key) brings it back. Always hidden."}
     FieldList:
       type: object
       required: [name, label, kind, hints, colors, options, version]
@@ -22344,6 +22345,6 @@ x-modules:
   - name: scheduling
     description: Booking links. Each user sets when they take calls (weekly hours in their time zone) and may give the private calendar address Google Calendar or Outlook offers, so their own meetings count as busy. A booking link, inserted into an email to a candidate, opens a public page with the free times; the candidate picks one, and both get a calendar invitation (an .ics invite that Gmail and Outlook add to the calendar), which blocks the time. Interviews the user is on and their other bookings count as busy too. The candidate can move the time with the same link; the user can cancel it.
   - name: settings
-    description: 'Main settings. Dropdown lists a company can change: open lists (candidate source, notice period, industry) take new options; fixed lists (work type, work arrangement) can be renamed, reordered and hidden only, because other systems (job boards, Google for Jobs) need their values. Fields a company makes mandatory must be filled in when a person adds a record, and cannot be emptied later.'
+    description: 'Main settings. Dropdown lists a company can change (owners and admins): every option can be renamed, reordered, hidden and deleted, those that come with the app too; open lists (candidate source, notice period, the calls'' questions...) take new options, fixed lists (work type, work arrangement) do not, because other systems (job boards, Google for Jobs) need their values. An option deleted that comes with the app or that records still have is kept, marked removed: not offered, but the records show its name, and it can be brought back. Fields a company makes mandatory must be filled in when a person adds a record, and cannot be emptied later.'
   - name: shortlists
     description: 'Client shortlist links. From a job''s pipeline a recruiter picks candidates, each with one of their formatted CVs (a blind one, or one with the name), and gets a link to send the client (copied, or emailed to the job''s hiring contact). The client needs no account: the link opens a page with only those candidates and CVs (never the candidate''s email or phone, nor their salary unless the recruiter puts it in a note: then only those who may see salaries read that note on the job''s links, and sending it counts as a salary shown), and they approve or reject each one with an optional comment. Approving moves the application to interview (the job''s first interview stage); rejecting moves it to rejected (client rejected, the comment as the note). Links expire (14 days unless the recruiter chooses) and can be revoked. Creating, the first opening, every answer and revoking are on the job''s and the candidate''s activity.'

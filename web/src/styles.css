@@ -1948,3 +1948,5 @@ td > .doc-btn { white-space: nowrap; }
 mark.mention { background: color-mix(in srgb, #2563eb 12%, #fff); color: #1d4ed8; font-weight: 600; border-radius: 4px; padding: 0 .15em; }
 .mention-who { margin: .3rem 0 0; }
 .timeline li.linked { background: color-mix(in srgb, #2563eb 7%, #fff); border-left-color: #2563eb; border-radius: 0 8px 8px 0; }
+/* A dropdown option's name in Settings: wide enough to read a call's question whole (1.128.0). */
+.settings-list-panel .option-label { width: min(100%, 30rem); }

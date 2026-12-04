@@ -1094,6 +1094,7 @@ type FieldOption struct {
 	Position int32
 	Hint     *string
 	Color    *string
+	Removed  bool
 }
 
 type FieldRule struct {

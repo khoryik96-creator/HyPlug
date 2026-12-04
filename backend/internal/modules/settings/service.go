@@ -51,7 +51,7 @@ func listsIn(ctx context.Context, q *store.Queries) ([]List, error) {
 		options[name] = []Option{}
 	}
 	for _, r := range rows {
-		options[r.List] = append(options[r.List], Option{Key: r.Key, Label: r.Label, Hint: deref(r.Hint), Color: deref(r.Color), Hidden: r.Hidden})
+		options[r.List] = append(options[r.List], Option{Key: r.Key, Label: r.Label, Hint: deref(r.Hint), Color: deref(r.Color), Hidden: r.Hidden || r.Removed, Removed: r.Removed})
 	}
 	return Lists(options), nil
 }
@@ -128,14 +128,16 @@ func (s *Service) PutList(ctx context.Context, p authz.Principal, name string, i
 		if err != nil {
 			return err
 		}
-		if err := s.checkRemovedUnused(ctx, tx, name, before.Options, options); err != nil {
+		used, err := s.stillUsed(ctx, tx, name, before.Options, options)
+		if err != nil {
 			return err
 		}
+		options = KeepDeleted(name, before.Options, options, func(key string) bool { return used[key] })
 		if err := q.DeleteOptions(ctx, name); err != nil {
 			return err
 		}
 		for i, o := range options {
-			if err := q.InsertOption(ctx, store.InsertOptionParams{List: name, Key: o.Key, Label: o.Label, Hint: nonEmpty(o.Hint), Color: nonEmpty(o.Color), Hidden: o.Hidden, Position: int32(i)}); err != nil { //nolint:gosec // at most 200
+			if err := q.InsertOption(ctx, store.InsertOptionParams{List: name, Key: o.Key, Label: o.Label, Hint: nonEmpty(o.Hint), Color: nonEmpty(o.Color), Hidden: o.Hidden, Removed: o.Removed, Position: int32(i)}); err != nil { //nolint:gosec // at most 200 (and those removed)
 				return err
 			}
 		}
@@ -236,9 +238,12 @@ func (s *Service) carryOver(ctx context.Context, tx pgx.Tx, name string, renames
 // checkRemovedUnused refuses to remove an option records still hold (a
 // contact's role, a company's category): they would show a bare key. Hiding
 // it keeps it for them and out of new choices.
-func (s *Service) checkRemovedUnused(ctx context.Context, tx pgx.Tx, name string, before, options []Option) error {
+// stillUsed is which of the options deleted in a save records still have
+// (they are kept, removed, so those records show their names).
+func (s *Service) stillUsed(ctx context.Context, tx pgx.Tx, name string, before, options []Option) (map[string]bool, error) {
+	used := map[string]bool{}
 	if s.uses == nil {
-		return nil
+		return used, nil
 	}
 	for _, old := range before {
 		if slices.ContainsFunc(options, func(o Option) bool { return o.Key == old.Key }) {
@@ -246,27 +251,11 @@ func (s *Service) checkRemovedUnused(ctx context.Context, tx pgx.Tx, name string
 		}
 		n, err := s.uses.OptionUses(ctx, tx, name, old.Key)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		if n > 0 {
-			return apperr.Validation(apperr.FieldErrors{{Field: "options", Message: fmt.Sprintf("%q is still used by %d %s: hide it instead of removing it", old.Label, n, usedBy(name, n))}})
-		}
+		used[old.Key] = n > 0
 	}
-	return nil
-}
-
-func usedBy(list string, n int) string {
-	what := map[string]string{"contact_role": "contact", "company_category": "company", "claim_receipt_type": "claim", "claim_type": "claim"}[list]
-	if what == "" {
-		what = "record"
-	}
-	if n == 1 {
-		return what
-	}
-	if what == "company" {
-		return "companies"
-	}
-	return what + "s"
+	return used, nil
 }
 
 // PutRules sets which fields are mandatory.

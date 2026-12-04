@@ -4,10 +4,14 @@
 x-module:
   name: settings
   description: >
-    Main settings. Dropdown lists a company can change: open lists (candidate
-    source, notice period, industry) take new options; fixed lists (work type,
-    work arrangement) can be renamed, reordered and hidden only, because
-    other systems (job boards, Google for Jobs) need their values. Fields a
+    Main settings. Dropdown lists a company can change (owners and admins):
+    every option can be renamed, reordered, hidden and deleted, those that
+    come with the app too; open lists (candidate source, notice period, the
+    calls' questions...) take new options, fixed lists (work type, work
+    arrangement) do not, because other systems (job boards, Google for Jobs)
+    need their values. An option deleted that comes with the app or that
+    records still have is kept, marked removed: not offered, but the records
+    show its name, and it can be brought back. Fields a
     company makes mandatory must be filled in when a person adds a record, and
     cannot be emptied later.
   permissions:
@@ -755,7 +759,7 @@ components:
       enum: [candidate_source, notice_period, industry, work_type, work_arrangement, screening_call, reference_check, company_benefits, pre_offer_process, company_category, contact_role, specialization, it_skill, certification, claim_receipt_type, claim_type, contact_bd_call, contact_update_call, candidate_update_call]
     FieldListKind:
       type: string
-      description: open = options can be added and removed; fixed = rename, reorder and hide only.
+      description: open = options can be added; fixed = no new options (rename, reorder, hide and delete only).
       enum: [open, fixed]
     FieldOption:
       type: object
@@ -766,7 +770,8 @@ components:
         hint: { type: string, nullable: true, description: "What to write for it (lists with hints only)." }
         color: { type: string, nullable: true, pattern: '^#[0-9a-f]{6}$', description: "Its colour, e.g. #16a34a (lists with colours only)." }
         hidden: { type: boolean, description: Not offered for new choices; records that have it keep it. }
-        builtIn: { type: boolean, description: "Comes with the app: hide it instead of removing it." }
+        builtIn: { type: boolean, description: "Comes with the app: deleting it keeps it, removed (it can be brought back)." }
+        removed: { type: boolean, description: "Deleted (1.128.0): not offered and not in Settings' list, but kept so records that have it show its name; sending it back (its key) brings it back. Always hidden." }
     FieldList:
       type: object
       required: [name, label, kind, hints, colors, options, version]

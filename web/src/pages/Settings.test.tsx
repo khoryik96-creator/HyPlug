@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { api } from "../api/client";
+import { api, type Schemas } from "../api/client";
 import { failure, invalidField, ok, renderWithClient, sentBody, testFieldSettings, testMe } from "../test-utils";
 import { ListSettings, SalarySettings, Settings } from "./Settings";
 
@@ -16,6 +16,42 @@ const answerGets = () => vi.spyOn(api, "GET").mockImplementation(((path: string)
 ))) as never);
 
 describe("settings", () => {
+  it("deletes a call's question that comes with HyPlug, and brings back one deleted (1.128.0)", async () => {
+    const settings = testFieldSettings() as unknown as Schemas["FieldSettings"];
+    settings.lists.push({ name: "screening_call", label: "Screening call", kind: "open", version: "v1", hints: false, colors: false, options: [
+      { key: "rfl", label: "RFL", hint: null, color: null, hidden: false, builtIn: true },
+      { key: "lf", label: "LF", hint: null, color: null, hidden: false, builtIn: true }] });
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+      path === "/v1/me" ? testMe(["settings:manage"]) : path === "/v1/settings/policies" ? { emailSalaryVisibility: "salary_roles" } : settings,
+    ))) as never);
+    const put = vi.spyOn(api, "PUT").mockImplementation(((_: string, init: { body: { options: { key?: string; label: string; hidden: boolean }[] } }) =>
+      Promise.resolve(ok({ name: "screening_call", label: "Screening call", kind: "open", version: "v2", hints: false, colors: false,
+        options: [...init.body.options.map((o) => ({ key: o.key ?? "x", label: o.label, hint: null, color: null, hidden: o.hidden, builtIn: true })),
+          { key: "lf", label: "LF", hint: null, color: null, hidden: true, builtIn: true, removed: true }] }))) as never);
+    renderWithClient(<ListSettings />);
+    const calls = await screen.findByRole("region", { name: "Screening call" });
+    fireEvent.click(within(calls).getByRole("button", { name: "Delete LF" }));
+    fireEvent.click(within(calls).getByRole("button", { name: "Save screening call" }));
+    await waitFor(() => { expect(put).toHaveBeenCalled(); });
+    expect((sentBody(put) as { options: { key?: string }[] }).options.map((o) => o.key)).toEqual(["rfl"]);
+    // Kept for the calls that have it: listed under the list, to bring back.
+    const back = await within(calls).findByRole("button", { name: "Bring back LF" });
+    expect(within(calls).getByText(/Deleted, kept for the records that have them/)).toBeTruthy();
+    expect(within(calls).queryByRole("textbox", { name: "Screening call option 2" })).toBeNull();
+    fireEvent.click(back);
+    expect(within(calls).getByRole<HTMLInputElement>("textbox", { name: "Screening call option 2" }).value).toBe("LF");
+    expect(within(calls).queryByRole("button", { name: "Bring back LF" })).toBeNull();
+  });
+
+  it("deletes work types but adds none: job boards need their values", async () => {
+    answerGets();
+    renderWithClient(<ListSettings />);
+    const types = await screen.findByRole("region", { name: "Work type" });
+    expect(within(types).getByRole("button", { name: "Delete Contract" })).toBeTruthy();
+    expect(within(types).queryByRole("button", { name: "Add" })).toBeNull();
+    expect(within(types).getByText(/no new ones/)).toBeTruthy();
+  });
+
   it("adds, reorders and hides options, then saves the list in order", async () => {
     answerGets();
     const put = vi.spyOn(api, "PUT").mockImplementation(((_: string, init: { body: { options: { key?: string; label: string; hidden: boolean }[] } }) =>
@@ -23,7 +59,7 @@ describe("settings", () => {
         options: init.body.options.map((o) => ({ key: o.key ?? "job_fair", label: o.label, hidden: o.hidden, builtIn: !!o.key })) }))) as never);
     renderWithClient(<ListSettings />);
     const sources = await screen.findByRole("region", { name: "Candidate source" });
-    expect(within(sources).queryByRole("button", { name: "Remove" })).toBeNull(); // built-in ones are hidden, not removed
+    expect(within(sources).getByRole("button", { name: "Delete LinkedIn" })).toBeTruthy(); // those that come with HyPlug too (1.128.0)
 
     fireEvent.change(within(sources).getByLabelText("New candidate source option"), { target: { value: "Job fair" } });
     fireEvent.click(within(sources).getByRole("button", { name: "Add" }));

@@ -14031,7 +14031,7 @@ export interface components {
          */
         FieldListName: "candidate_source" | "notice_period" | "industry" | "work_type" | "work_arrangement" | "screening_call" | "reference_check" | "company_benefits" | "pre_offer_process" | "company_category" | "contact_role" | "specialization" | "it_skill" | "certification" | "claim_receipt_type" | "claim_type" | "contact_bd_call" | "contact_update_call" | "candidate_update_call";
         /**
-         * @description open = options can be added and removed; fixed = rename, reorder and hide only.
+         * @description open = options can be added; fixed = no new options (rename, reorder, hide and delete only).
          * @enum {string}
          */
         FieldListKind: "open" | "fixed";
@@ -14045,8 +14045,10 @@ export interface components {
             color: string | null;
             /** @description Not offered for new choices; records that have it keep it. */
             hidden: boolean;
-            /** @description Comes with the app: hide it instead of removing it. */
+            /** @description Comes with the app: deleting it keeps it, removed (it can be brought back). */
             builtIn: boolean;
+            /** @description Deleted (1.128.0): not offered and not in Settings' list, but kept so records that have it show its name; sending it back (its key) brings it back. Always hidden. */
+            removed?: boolean;
         };
         FieldList: {
             name: components["schemas"]["FieldListName"];

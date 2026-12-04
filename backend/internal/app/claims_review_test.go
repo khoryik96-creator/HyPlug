@@ -198,8 +198,11 @@ func TestAClaimTypeInUseIsHiddenNotRemoved(t *testing.T) {
 	c := a.completeClaim(recruiter, "booth.png", "300.00")
 	a.patchClaim(recruiter, c, map[string]any{"claimType": "job_fair"}, http.StatusOK)
 	res = put(builtIn)
-	require.Equal(t, http.StatusBadRequest, res.Status, "%s", res.Body)
-	assert.Contains(t, string(res.Body), "is still used by 1 claim")
+	require.Equal(t, http.StatusOK, res.Status, "deleted, it stays on the claim, removed (1.128.0): %s", res.Body)
+	var types api.FieldList
+	res.JSON(&types)
+	assert.Equal(t, "job_fair", types.Options[len(types.Options)-1].Key)
+	assert.True(t, *types.Options[len(types.Options)-1].Removed)
 	res = put(append(builtIn, map[string]any{"key": "job_fair", "label": "Job fair", "hidden": true}))
-	require.Equal(t, http.StatusOK, res.Status, "hidden, it stays on the claim: %s", res.Body)
+	require.Equal(t, http.StatusOK, res.Status, "saved again under its key: back, hidden: %s", res.Body)
 }

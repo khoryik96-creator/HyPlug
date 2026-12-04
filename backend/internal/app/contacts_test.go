@@ -252,21 +252,28 @@ func TestContactRolesAreAnAgencyList(t *testing.T) {
 	c := a.createContact(owner, map[string]any{"companyId": company.Id, "firstName": "Dina", "role": "director"})
 	assert.Equal(t, "director", c.Role.MustGet())
 
-	// A role a contact still has can be hidden, not removed; then it can go.
+	// A role a contact still has can be deleted too (1.128.0): kept, removed, so the
+	// contact keeps it and shows its name; once nobody has it, deleting it again drops it.
 	res = a.request(http.MethodPut, "/v1/settings/fields/lists/contact_role", owner, map[string]any{"options": options[:2]})
-	require.Equal(t, http.StatusBadRequest, res.Status, "%s", res.Body)
-	assert.Contains(t, string(res.Body), `\"Director\" is still used by 1 contact: hide it instead of removing it`)
-	options[2]["hidden"] = true
-	res = a.request(http.MethodPut, "/v1/settings/fields/lists/contact_role", owner, map[string]any{"options": options})
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	var after api.FieldList
+	res.JSON(&after)
+	require.Len(t, after.Options, 3)
+	assert.Equal(t, "director", after.Options[2].Key)
+	assert.True(t, after.Options[2].Hidden, "not offered")
+	assert.True(t, *after.Options[2].Removed, "kept for the contact that has it")
 	res = a.request(http.MethodPatch, "/v1/contacts/"+c.Id, owner, map[string]any{"version": c.Version, "title": "Director of People"})
-	require.Equal(t, http.StatusOK, res.Status, "a hidden role stays valid: %s", res.Body)
+	require.Equal(t, http.StatusOK, res.Status, "a removed role stays valid: %s", res.Body)
 	var kept api.Contact
 	res.JSON(&kept)
+	assert.Equal(t, "director", kept.Role.MustGet())
 	res = a.request(http.MethodPatch, "/v1/contacts/"+c.Id, owner, map[string]any{"version": kept.Version, "role": nil})
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
-	res = a.request(http.MethodPut, "/v1/settings/fields/lists/contact_role", owner, map[string]any{"options": options[:2]})
-	assert.Equal(t, http.StatusOK, res.Status, "no contact has it now: %s", res.Body)
+	res = a.request(http.MethodPut, "/v1/settings/fields/lists/contact_role", owner, map[string]any{"options": options[:2], "version": after.Version})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	var gone api.FieldList
+	res.JSON(&gone)
+	assert.Len(t, gone.Options, 2, "no contact has it now: gone")
 
 	// The same for company categories.
 	cats := []map[string]any{
@@ -276,6 +283,9 @@ func TestContactRolesAreAnAgencyList(t *testing.T) {
 	require.Equal(t, http.StatusOK, a.request(http.MethodPut, "/v1/settings/fields/lists/company_category", owner, map[string]any{"options": cats}).Status)
 	a.createCompany(owner, map[string]any{"name": "Sleepy Sdn Bhd", "category": "dormant"})
 	res = a.request(http.MethodPut, "/v1/settings/fields/lists/company_category", owner, map[string]any{"options": cats[:4]})
-	assert.Equal(t, http.StatusBadRequest, res.Status, "%s", res.Body)
-	assert.Contains(t, string(res.Body), `\"Dormant\" is still used by 1 company`)
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	var catsAfter api.FieldList
+	res.JSON(&catsAfter)
+	assert.Equal(t, "dormant", catsAfter.Options[4].Key, "kept, removed, for the company that has it")
+	assert.True(t, *catsAfter.Options[4].Removed)
 }

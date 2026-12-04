@@ -1,5 +1,7 @@
 // One of the company's dropdowns in Settings: its options in order, each
-// renamed, hidden, reordered or removed, and new ones added. A rename in a
+// renamed, hidden, reordered or deleted (those that come with HyPlug too,
+// 1.128.0: one records still have is kept for them, listed under the list to
+// bring back), and new ones added (not to work type and work arrangement). A rename in a
 // list kept on candidates (specialization, IT skills, certifications) is
 // confirmed first, saying how many candidates it changes; a list a colleague
 // changed meanwhile is reloaded instead of overwritten.
@@ -21,6 +23,9 @@ type Row = { key?: string; label: string; hint: string; color: string; hidden: b
 export type Renamed = { from: string; to: string; records: number; favourites?: number };
 
 const rowOf = (o: Schemas["FieldOption"]): Row => ({ ...o, hint: o.hint ?? "", color: o.color ?? "#6b7280" });
+/** The options in the list, and those deleted but kept for the records that have them. */
+const live = (options: Schemas["FieldOption"][]) => options.filter((o) => !o.removed).map(rowOf);
+const deletedOf = (options: Schemas["FieldOption"][]) => options.filter((o) => o.removed);
 const count = (n: number) => n.toLocaleString("en");
 
 /** Lists kept on candidates as their words: a rename carries over to them. */
@@ -43,7 +48,8 @@ export function confirmQuestion(renamed: Renamed[]): string {
 
 export function ListEditor({ list }: { list: List }) {
   const queryClient = useQueryClient();
-  const [rows, setRows] = useState<Row[]>(() => list.options.map(rowOf));
+  const [rows, setRows] = useState<Row[]>(() => live(list.options));
+  const [deleted, setDeleted] = useState(() => deletedOf(list.options));
   // The list as loaded: a list a colleague changed since is not overwritten.
   const [version, setVersion] = useState(list.version);
   const [adding, setAdding] = useState({ label: "", hint: "", color: "#2563eb", value: "1", unit: "month" });
@@ -54,7 +60,8 @@ export function ListEditor({ list }: { list: List }) {
         ...(list.colors ? { color: r.color } : {}) })), version, ...(confirmRenames ? { confirmRenames } : {}) },
     })),
     onSuccess: (saved) => {
-      setRows(saved.options.map(rowOf));
+      setRows(live(saved.options));
+      setDeleted(deletedOf(saved.options));
       setVersion(saved.version);
       void queryClient.invalidateQueries({ queryKey: fieldSettingsKey });
       if (WORD_LISTS.includes(list.name)) {
@@ -81,7 +88,8 @@ export function ListEditor({ list }: { list: List }) {
     const fresh = await queryClient.query({ queryKey: fieldSettingsKey, queryFn: async () => unwrap(await api.GET("/v1/settings/fields")), staleTime: 0 });
     const now = fresh.lists.find((l) => l.name === list.name);
     if (now) {
-      setRows(now.options.map(rowOf));
+      setRows(live(now.options));
+      setDeleted(deletedOf(now.options));
       setVersion(now.version);
     }
     save.reset();
@@ -113,7 +121,7 @@ export function ListEditor({ list }: { list: List }) {
                     <input type="color" className="color-input" aria-label={`Colour of ${r.label || `option ${String(i + 1)}`}`} value={r.color}
                       onChange={(e) => { update(i, { color: e.target.value }); }} />
                   )}
-                  <input aria-label={`${list.label} option ${String(i + 1)}`} value={r.label} onChange={(e) => { update(i, { label: e.target.value }); }} />
+                  <input className="option-label" aria-label={`${list.label} option ${String(i + 1)}`} value={r.label} onChange={(e) => { update(i, { label: e.target.value }); }} />
                   {list.colors && <span className="category-chip" style={chipStyle(r.color)}>{r.label || "…"}</span>}
                   {list.hints && (
                     <input className="hint-input" aria-label={`Hint for ${r.label || `option ${String(i + 1)}`}`} placeholder="Hint: what to write (optional)"
@@ -131,9 +139,9 @@ export function ListEditor({ list }: { list: List }) {
                   <span className="row">
                   <button type="button" className="link" aria-label={`Move ${r.label} up`} disabled={i === 0} onClick={() => { move(i, -1); }}>↑</button>
                   <button type="button" className="link" aria-label={`Move ${r.label} down`} disabled={i === rows.length - 1} onClick={() => { move(i, 1); }}>↓</button>
-                  {list.kind === "open" && !r.builtIn && (
-                    <button type="button" className="link" onClick={() => { setRows(rows.filter((_, j) => j !== i)); }}>Remove</button>
-                  )}
+                  <button type="button" className="link" aria-label={`Delete ${r.label}`}
+                    title={r.builtIn ? "Comes with HyPlug: records that have it keep it, and it can be brought back" : "Records that have it keep it"}
+                    onClick={() => { setRows(rows.filter((_, j) => j !== i)); }}>Delete</button>
                   </span>
                 </td>
               </tr>
@@ -141,6 +149,18 @@ export function ListEditor({ list }: { list: List }) {
           </tbody>
         </table>
       </div>
+      {deleted.some((d) => !rows.some((r) => r.key === d.key)) && (
+        <p className="muted small list-deleted">
+          Deleted, kept for the records that have them:{" "}
+          {deleted.filter((d) => !rows.some((r) => r.key === d.key)).map((d, i) => (
+            <span key={d.key}>{i > 0 && " · "}{d.label.replace(/ \(removed\)$/, "")}{" "}
+              <button type="button" className="link" aria-label={`Bring back ${d.label.replace(/ \(removed\)$/, "")}`}
+                onClick={() => { setRows([...rows, { ...rowOf(d), label: d.label.replace(/ \(removed\)$/, ""), hidden: false }]); }}>Bring back</button>
+            </span>
+          ))}
+        </p>
+      )}
+      {list.kind === "fixed" && <p className="muted small">Job boards need these: rename, hide or delete them; no new ones.</p>}
       {list.kind === "open" && (
         <div className="row">
           {notice ? (

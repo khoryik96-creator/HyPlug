@@ -78,6 +78,9 @@ func listToAPI(l List) api.FieldList {
 	for i, o := range l.Options {
 		out.Options[i] = api.FieldOption{Key: o.Key, Label: o.Label, Hint: nullable.NewNullNullable[string](), Color: nullable.NewNullNullable[string](),
 			Hidden: o.Hidden, BuiltIn: o.BuiltIn}
+		if o.Removed {
+			out.Options[i].Removed = &o.Removed
+		}
 		if o.Hint != "" {
 			out.Options[i].Hint = nullable.NewNullableWithValue(o.Hint)
 		}

@@ -20,12 +20,13 @@ type Option struct {
 	Color      string // e.g. #16a34a (lists with colours only)
 	Hidden     bool
 	BuiltIn    bool
+	Removed    bool // deleted, kept for the records that have it (always hidden)
 }
 
 // List is a dropdown with its options, in order.
 type List struct {
 	Name, Label string
-	Fixed       bool // rename, reorder and hide only
+	Fixed       bool // no new options (rename, reorder, hide and delete only)
 	Hints       bool // its options carry a hint
 	Colors      bool // its options carry a colour
 	Options     []Option
@@ -239,8 +240,8 @@ func keyFrom(label string) string {
 }
 
 // CheckList checks a dropdown a person saves, and returns its options with
-// keys: built-in options may be hidden but not removed; a fixed list keeps
-// exactly its own options; labels are unique.
+// keys: a fixed list takes no options of its own; labels are unique. Any
+// option may be left out (deleted): see KeepDeleted.
 func CheckList(name string, in []OptionInput) ([]Option, error) {
 	d, ok := def(name)
 	if !ok {
@@ -322,15 +323,42 @@ func CheckList(name string, in []OptionInput) ([]Option, error) {
 		seenLabel[strings.ToLower(label)], seenKey[key] = true, true
 		out = append(out, Option{Key: key, Label: label, Hint: hint, Color: color, Hidden: o.Hidden})
 	}
-	if !slices.Contains(wordLists, name) { // words: renaming one makes a new one
-		for _, b := range d.defaults {
-			if !seenKey[b.Key] {
-				errs.Add("options", fmt.Sprintf("%q comes with the app: hide it instead of removing it", b.Label))
-				break
-			}
-		}
-	}
 	return out, errs.Err()
+}
+
+// KeepDeleted is a list as saved (after) with the options deleted from it
+// (in before, not in after) that must be kept, marked removed: those that
+// come with the app (code and other systems know their keys) and those
+// records still have (used); others go, removed ones too once nothing has
+// them. Kept hidden, after the
+// others; an option saved again under its key is back. Words are not kept:
+// records keep their words, and a word is its own name.
+func KeepDeleted(name string, before, after []Option, used func(key string) bool) []Option {
+	if slices.Contains(wordLists, name) {
+		return after
+	}
+	d, _ := def(name)
+	out := slices.Clone(after)
+	labels := map[string]bool{}
+	for _, o := range after {
+		labels[strings.ToLower(o.Label)] = true
+	}
+	for _, old := range before {
+		if slices.ContainsFunc(after, func(o Option) bool { return o.Key == old.Key }) {
+			continue
+		}
+		builtIn := slices.ContainsFunc(d.defaults, func(b Option) bool { return b.Key == old.Key })
+		if !builtIn && !used(old.Key) {
+			continue // nothing has it (any more): gone
+		}
+		kept := old
+		kept.Hidden, kept.Removed, kept.BuiltIn = true, true, false
+		if labels[strings.ToLower(kept.Label)] { // its name taken by another option now: told apart
+			kept.Label += " (removed)"
+		}
+		out = append(out, kept)
+	}
+	return out
 }
 
 func firstOf(m []string) string {

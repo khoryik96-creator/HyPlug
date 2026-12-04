@@ -39,8 +39,8 @@ func (q *Queries) GetPolicy(ctx context.Context, key string) (string, error) {
 }
 
 const insertOption = `-- name: InsertOption :exec
-INSERT INTO field_option (tenant_id, list, key, label, hint, color, hidden, position)
-VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6, $7)
+INSERT INTO field_option (tenant_id, list, key, label, hint, color, hidden, removed, position)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6, $7, $8)
 `
 
 type InsertOptionParams struct {
@@ -50,6 +50,7 @@ type InsertOptionParams struct {
 	Hint     *string
 	Color    *string
 	Hidden   bool
+	Removed  bool
 	Position int32
 }
 
@@ -61,6 +62,7 @@ func (q *Queries) InsertOption(ctx context.Context, arg InsertOptionParams) erro
 		arg.Hint,
 		arg.Color,
 		arg.Hidden,
+		arg.Removed,
 		arg.Position,
 	)
 	return err
@@ -68,16 +70,17 @@ func (q *Queries) InsertOption(ctx context.Context, arg InsertOptionParams) erro
 
 const listOptions = `-- name: ListOptions :many
 
-SELECT list, key, label, hint, color, hidden FROM field_option ORDER BY list, position
+SELECT list, key, label, hint, color, hidden, removed FROM field_option ORDER BY list, position
 `
 
 type ListOptionsRow struct {
-	List   string
-	Key    string
-	Label  string
-	Hint   *string
-	Color  *string
-	Hidden bool
+	List    string
+	Key     string
+	Label   string
+	Hint    *string
+	Color   *string
+	Hidden  bool
+	Removed bool
 }
 
 // Queries owned by the settings module. Run inside a tenant-scoped transaction.
@@ -97,6 +100,7 @@ func (q *Queries) ListOptions(ctx context.Context) ([]ListOptionsRow, error) {
 			&i.Hint,
 			&i.Color,
 			&i.Hidden,
+			&i.Removed,
 		); err != nil {
 			return nil, err
 		}

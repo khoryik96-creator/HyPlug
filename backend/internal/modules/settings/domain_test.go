@@ -64,7 +64,7 @@ func TestOpenListsTakeNewOptions(t *testing.T) {
 	assert.Equal(t, Option{Key: "job_fair_2026_2", Label: "Job-fair 2026", Hidden: true}, got[7], "keys stay unique")
 
 	_, err = CheckList("candidate_source", builtIns("candidate_source")[1:])
-	assert.Equal(t, []string{"options"}, fieldsOf(t, err), "built-in options are hidden, not removed")
+	assert.NoError(t, err, "an option that comes with the app may be deleted too (1.128.0)")
 	_, err = CheckList("candidate_source", append(builtIns("candidate_source"), OptionInput{Label: "!!!"}))
 	assert.Equal(t, []string{"options[6].label"}, fieldsOf(t, err))
 	_, err = CheckList("candidate_source", append(builtIns("candidate_source"), OptionInput{Key: "Job Fair", Label: "Job fair"}))
@@ -133,7 +133,32 @@ func TestCallItemsCanBeAddedRenamedAndHidden(t *testing.T) {
 	assert.Equal(t, "attendance_and_punctuality", got[2].Key)
 	assert.True(t, got[1].Hidden)
 	_, err = CheckList("screening_call", []OptionInput{{Key: "rfl", Label: "RFL"}})
-	require.Error(t, err, "the app's items are hidden, not removed")
+	require.NoError(t, err, "the app's items may be deleted too (1.128.0)")
+}
+
+func TestDeletedOptionsAreKeptForTheRecordsAndTheAppOnly(t *testing.T) {
+	// 1.128.0: anything may be deleted; what comes with the app, or what records still
+	// have, is kept marked removed (hidden), so those records show its name.
+	before := []Option{
+		{Key: "rfl", Label: "RFL", BuiltIn: true}, {Key: "lf", Label: "LF", BuiltIn: true},
+		{Key: "salary_ok", Label: "Salary OK?"}, {Key: "mood", Label: "Mood"}, {Key: "old", Label: "Old", Hidden: true, Removed: true},
+		{Key: "older", Label: "Older", Hidden: true, Removed: true},
+	}
+	after := []Option{{Key: "rfl", Label: "Reason for leaving"}, {Key: "notes", Label: "LF"}}
+	used := func(key string) bool { return key == "salary_ok" || key == "old" }
+	got := KeepDeleted("screening_call", before, after, used)
+	assert.Equal(t, []Option{
+		{Key: "rfl", Label: "Reason for leaving"}, {Key: "notes", Label: "LF"},
+		{Key: "lf", Label: "LF (removed)", Hidden: true, Removed: true}, // comes with the app; its name now another's
+		{Key: "salary_ok", Label: "Salary OK?", Hidden: true, Removed: true}, // records still have it
+		{Key: "old", Label: "Old", Hidden: true, Removed: true}, // removed before, still had: stays removed
+	}, got, "mood, and older (removed before): nothing has them, gone")
+
+	back := KeepDeleted("screening_call", got, []Option{{Key: "rfl", Label: "RFL"}, {Key: "lf", Label: "LF"}}, used)
+	assert.False(t, back[1].Removed, "saved again under its key: back")
+
+	words := KeepDeleted("it_skill", []Option{{Key: "Java", Label: "Java"}}, nil, func(string) bool { return true })
+	assert.Empty(t, words, "words: records keep their words")
 }
 
 func TestBenefitItemsCarryHints(t *testing.T) {
@@ -194,7 +219,7 @@ func TestContactRolesCarryAColour(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, Option{Key: "talent_acquisition", Label: "Talent acquisition", Color: "#0d9488"}, got[2])
 	_, err = CheckList("contact_role", []OptionInput{{Key: "hr", Label: "HR"}})
-	require.Error(t, err, "the built-in roles can be hidden, not removed")
+	require.NoError(t, err, "a built-in role may be deleted too (kept removed: KeepDeleted)")
 }
 
 func TestSpecializationsSkillsAndCertificationsAreWords(t *testing.T) {
