@@ -7670,6 +7670,8 @@ export interface components {
         CandidateSource: string;
         SalaryAmount: {
             description?: string;
+            /** @description The description written one way (1.129.0): every amount with its currency, parts joined by +, "1 month bonus" as "1 month of performance bonus", per month after a monthly figure. Answers only; what was typed stays in description. */
+            readonly breakdown?: string;
             amount: components["schemas"]["DecimalAmount"];
             currency: components["schemas"]["CurrencyCode"];
             period: components["schemas"]["PayPeriod"];
@@ -8102,6 +8104,10 @@ export interface components {
             expected: string;
         };
         SalaryCalculation: {
+            /** @description What the current figures are per: month, unless the pay was said as a daily or hourly rate (kept as that rate: monthly is then the rate itself, with no monthly equivalent). */
+            currentPeriod: components["schemas"]["PayPeriod"];
+            /** @description What the expected figures are per (month, or day or hour for a rate). */
+            expectedPeriod: components["schemas"]["PayPeriod"];
             hasCurrent: boolean;
             reviewRequired: boolean;
             base: string;

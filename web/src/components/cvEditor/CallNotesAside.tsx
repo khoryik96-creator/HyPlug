@@ -1,0 +1,73 @@
+// The candidate's call notes beside a formatted CV being edited (1.129.0):
+// the CV on the left, what was said on the screening, update and reference
+// calls on the right, newest first, to write the CV from. Read only.
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { api, type Note, unwrap } from "../../api/client";
+import { notesKey } from "../../api/keys";
+import { NOTE_KIND } from "../../labels";
+import { CallQA } from "../callLines";
+import { ErrorMessage } from "../ErrorMessage";
+import { fullWhen, shortWhen } from "../when";
+
+/** The calls written up as notes, in the order they are offered. */
+const KINDS = ["screening", "update_call", "reference"] as const;
+type Kind = (typeof KINDS)[number];
+
+export function CallNotesAside({ candidateId }: { candidateId: string }) {
+  const [kind, setKind] = useState<Kind | "all">("all");
+  const notes = useQuery({
+    queryKey: notesKey("candidate", candidateId),
+    queryFn: async () => unwrap(await api.GET("/v1/notes", { params: { query: { subjectType: "candidate", subjectId: candidateId } } })),
+  });
+  const calls = (notes.data?.items ?? []).filter((n): n is Note & { kind: Kind } => (KINDS as readonly string[]).includes(n.kind));
+  const shown = calls.filter((n) => kind === "all" || n.kind === kind);
+  return (
+    <aside className="cv-editor-calls" aria-label="Call notes">
+      <h3>Call notes</h3>
+      {calls.length > 0 && (
+        <div className="choice cv-editor-call-kinds" role="radiogroup" aria-label="Which calls">
+          {(["all", ...KINDS] as const).filter((k) => k === "all" || calls.some((n) => n.kind === k)).map((k) => (
+            <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? "chosen" : undefined}
+              onClick={() => { setKind(k); }}>{k === "all" ? "All" : NOTE_KIND[k]}</button>
+          ))}
+        </div>
+      )}
+      <ErrorMessage error={notes.error} />
+      {notes.data && calls.length === 0 && <p className="muted small">No screening, update or reference call notes yet.</p>}
+      {shown.map((n) => (
+        <article key={n.id} className="cv-editor-call" aria-label={`${NOTE_KIND[n.kind]}, ${shortWhen(n.createdAt)}`}>
+          <header>
+            <strong>{NOTE_KIND[n.kind]}{n.sensitive && " 🔒"}</strong>
+            <span className="muted small" title={fullWhen(n.createdAt)}>{shortWhen(n.createdAt)} · {n.authorName}</span>
+          </header>
+          {n.kind === "reference" ? <p className="pre">{n.body}</p> : <CallQA body={n.body} />}
+        </article>
+      ))}
+    </aside>
+  );
+}
+
+const SHOWN_KEY = "hyplug.cvEditor.callNotes";
+
+/** Whether the call notes show beside the editor: on unless hidden (remembered in this browser). */
+export function useCallNotesShown(): [boolean, (shown: boolean) => void] {
+  const [shown, setShown] = useState(() => {
+    try { return localStorage.getItem(SHOWN_KEY) !== "hidden"; } catch { return true; }
+  });
+  const set = (next: boolean) => {
+    setShown(next);
+    try { localStorage.setItem(SHOWN_KEY, next ? "shown" : "hidden"); } catch { /* private window: this time only */ }
+  };
+  return [shown, set];
+}
+
+/** Shows or hides the call notes beside the editor. */
+export function CallNotesToggle({ shown, onToggle }: { shown: boolean; onToggle: (shown: boolean) => void }) {
+  return (
+    <button type="button" className="doc-btn" aria-pressed={shown} onClick={() => { onToggle(!shown); }}>
+      {shown ? "Hide call notes" : "Call notes"}
+    </button>
+  );
+}

@@ -30,8 +30,12 @@ func calculateExpected(out *Result, text string, rules Rules) {
 	out.ExpectedCurrency = currencyHint(percentWords(raw), true)
 	s := clean(raw)
 	if nonMonthlyRE.MatchString(s) {
-		review(out, "Expected rate needs working-time information before monthly conversion.")
-		return
+		period := ratePeriod(s)
+		if period == "" {
+			review(out, "Expected rate needs working-time information before monthly conversion.")
+			return
+		}
+		out.ExpectedPeriod = period // a daily or hourly rate, kept as it is (1.129.0)
 	}
 	set := func(lo, hi *big.Rat) {
 		lo, hi = rounded(lo, rules.Cents), rounded(hi, rules.Cents)

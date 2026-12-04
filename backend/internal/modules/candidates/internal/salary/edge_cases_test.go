@@ -130,7 +130,21 @@ func TestSlashPayPeriods(t *testing.T) {
 		require.NotNil(t, r.ExpectedMin)
 		assert.Equal(t, 10000.0, r.ExpectedMin.Float64(), suffix)
 	}
-	for _, suffix := range []string{"/hr", "/hour", "/day", "/wk", "/week", " fortnightly"} {
+	// A daily or hourly rate is kept as that rate (1.129.0): per day, per hour.
+	for suffix, period := range map[string]string{"/hr": "hour", "/hour": "hour", "/day": "day", " per day": "day", " daily": "day", " per hour": "hour"} {
+		r := Calculate("RM350"+suffix, "RM400"+suffix, DefaultRules())
+		assert.False(t, r.ReviewRequired, suffix)
+		assert.True(t, r.HasCurrent, suffix)
+		assert.Equal(t, period, r.CurrentPeriod, suffix)
+		assert.Equal(t, 350.0, r.Monthly.Float64(), "the rate itself: "+suffix)
+		require.NotNil(t, r.ExpectedMin, suffix)
+		assert.Equal(t, 400.0, r.ExpectedMin.Float64(), suffix)
+		assert.Equal(t, period, r.ExpectedPeriod, suffix)
+	}
+	assert.True(t, Calculate("RM350 per day + RM200 allowance", "", DefaultRules()).ReviewRequired, "nothing added to a rate")
+	assert.True(t, Calculate("RM350 per day + AWS", "", DefaultRules()).ReviewRequired, "nor a bonus")
+	assert.Equal(t, "month", Calculate("9k", "10k", DefaultRules()).CurrentPeriod)
+	for _, suffix := range []string{"/wk", "/week", " fortnightly"} { // no such pay period to keep
 		assert.True(t, Calculate("900"+suffix, "", DefaultRules()).ReviewRequired, suffix)
 		assert.True(t, Calculate("9k + 200 allowance"+suffix, "", DefaultRules()).ReviewRequired, suffix)
 		r := Calculate("9k", "900"+suffix, DefaultRules())

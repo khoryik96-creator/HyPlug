@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Note } from "../api/client";
-import { invalidField, ok, renderWithClient, sentBody } from "../test-utils";
+import { invalidField, ok, renderWithClient, sentBody, testMe } from "../test-utils";
 import { NoteForm } from "./NoteForm";
 import { Timeline } from "./Timeline";
 
@@ -21,9 +21,9 @@ const team = [
   { id: "usr_ben", name: "Ben Tan", seesSensitive: false },
 ];
 
-function mockTeam() {
+function mockTeam(people = team) {
   return vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(
-    path === "/v1/notes/mentionable" ? ok({ items: team }) : ok({ items: [], hiddenSensitive: 0 }))) as never);
+    path === "/v1/notes/mentionable" ? ok({ items: people }) : path === "/v1/me" ? ok(testMe([])) : ok({ items: [], hiddenSensitive: 0 }))) as never);
 }
 
 /** The note box, focused (the teammates are asked for then). */
@@ -43,6 +43,15 @@ function type(box: HTMLTextAreaElement, text: string) {
 const options = (list: HTMLElement) => within(list).getAllByRole("option").map((o) => o.textContent);
 
 describe("tagging a teammate with @", () => {
+  it("offers yourself too, as a reminder (1.129.0)", async () => {
+    mockTeam([...team, { id: testMe([]).user.id, name: "Demo", seesSensitive: true }]);
+    renderWithClient(<NoteForm subjectType="candidate" subjectId={subjectId} canSensitive canSpeak={false} />);
+    const box = noteBox();
+    type(box, "Call back on Monday @de");
+    const list = await screen.findByRole("listbox", { name: "Teammates to tag" });
+    expect(await within(list).findByText(/\(you: a reminder\)/)).toBeTruthy();
+  });
+
   it("lists teammates when @ is typed, puts the chosen name in, and tells who is tagged when saved", async () => {
     const get = mockTeam();
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({}));

@@ -12258,6 +12258,10 @@ components:
       required: [amount, currency, period]
       properties:
         description: {type: string, maxLength: 2000}
+        breakdown:
+          type: string
+          readOnly: true
+          description: "The description written one way (1.129.0): every amount with its currency, parts joined by +, \"1 month bonus\" as \"1 month of performance bonus\", per month after a monthly figure. Answers only; what was typed stays in description."
         amount: {$ref: '#/components/schemas/DecimalAmount'}
         currency: {$ref: '#/components/schemas/CurrencyCode'}
         period: {$ref: '#/components/schemas/PayPeriod'}
@@ -12891,8 +12895,14 @@ components:
         expected: {type: string, maxLength: 2000}
     SalaryCalculation:
       type: object
-      required: [base, allowances, bonus, monthly, annualMonths, warnings, excluded, hasCurrent, reviewRequired]
+      required: [base, allowances, bonus, monthly, annualMonths, warnings, excluded, hasCurrent, reviewRequired, currentPeriod, expectedPeriod]
       properties:
+        currentPeriod:
+          description: "What the current figures are per: month, unless the pay was said as a daily or hourly rate (kept as that rate: monthly is then the rate itself, with no monthly equivalent)."
+          allOf: [{$ref: '#/components/schemas/PayPeriod'}]
+        expectedPeriod:
+          description: "What the expected figures are per (month, or day or hour for a rate)."
+          allOf: [{$ref: '#/components/schemas/PayPeriod'}]
         hasCurrent: {type: boolean}
         reviewRequired: {type: boolean}
         base: {type: string}

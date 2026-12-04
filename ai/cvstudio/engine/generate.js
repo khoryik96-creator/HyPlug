@@ -400,9 +400,13 @@ function makeAboutTable(c, cv) {
   const dLeft = `<w:left ${dotBorder}/>`;
   const dTop = `<w:top ${dotBorder}/>`;
 
-  // Row 1: Name (span 2) | Notice Period
-  const row1 = `<w:tr><w:trPr><w:trHeight w:val="719" w:type="exact"/></w:trPr>
-    ${tc(6021, para(run(c.name || '', { bold: true, size: 44 })), dBottom + dRight, 2)}
+  // Row 1: Name (span 2) | Notice Period. A long name is set smaller, and the
+  // row grows rather than cutting it off ("Mohamad Noor Adam Bin Mohd Nasir"),
+  // so the name, title and notice period always show (HyPlug 1.129.0).
+  const nameLength = (c.name || '').length;
+  const nameSize = nameLength > 34 ? 32 : nameLength > 24 ? 38 : 44;
+  const row1 = `<w:tr><w:trPr><w:trHeight w:val="719" w:type="atLeast"/></w:trPr>
+    ${tc(6021, para(run(c.name || '', { bold: true, size: nameSize })), dBottom + dRight, 2)}
     ${tc(2999, para(run('NOTICE PERIOD: ', { bold: true })) + para(run(c.notice_period || '', { bold: true })), dBottom + dLeft, null)}
   </w:tr>`;
 

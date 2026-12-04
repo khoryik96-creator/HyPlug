@@ -43,6 +43,7 @@ func (s *Service) calculateSalary(ctx context.Context, p authz.Principal, in api
 		HasCurrent: r.HasCurrent, ReviewRequired: r.ReviewRequired,
 		Base: r.Base.String(), Allowances: r.Allowances.String(), Bonus: r.Bonus.String(), Monthly: r.Monthly.String(),
 		AnnualMonths: r.AnnualMonths, Warnings: r.Warnings, Excluded: r.Excluded,
+		CurrentPeriod: api.PayPeriod(r.CurrentPeriod), ExpectedPeriod: api.PayPeriod(r.ExpectedPeriod),
 	}
 	if r.CurrentCurrency != "" {
 		out.CurrentCurrency = &r.CurrentCurrency

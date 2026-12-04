@@ -12,6 +12,7 @@ import { CloseIcon, IconButton } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
 import { CvName } from "./CvName";
 import "./editor.css";
+import { CallNotesAside, CallNotesToggle, useCallNotesShown } from "./CallNotesAside";
 
 type OfficeEditor = Schemas["OfficeEditor"];
 interface DocEditor { destroyEditor: () => void }
@@ -100,23 +101,28 @@ export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: (opened
     };
   }, [doc.id, id, queryClient]);
 
+  const [notesShown, setNotesShown] = useCallNotesShown();
   useEffect(() => { dialog.current?.focus(); }, []);
   const close = () => { onClose(ready, { ...doc, fileName: name }); }; // under the name it has now
 
   return (
     <div className="dialog-backdrop cv-editor-backdrop" role="presentation">
-      <section ref={dialog} tabIndex={-1} className="cv-editor office-editor" role="dialog" aria-modal="true" aria-label={`Edit ${name}`}
+      <section ref={dialog} tabIndex={-1} className={`cv-editor office-editor${notesShown ? " with-calls" : ""}`} role="dialog" aria-modal="true" aria-label={`Edit ${name}`}
         onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
         <header className="cv-editor-bar">
           <CvName documentId={doc.id} candidateId={doc.candidateId} name={name} blind={blind} onRenamed={setName} />
           <div className="cv-editor-actions">
             {!ready && !problem && <span className="cv-editor-status" role="status"><span className="spinner" aria-hidden="true" /> Opening…</span>}
+            <CallNotesToggle shown={notesShown} onToggle={setNotesShown} />
             <IconButton label={ready ? "Close and save" : "Close"} icon={<CloseIcon />} onClick={close} />
           </div>
         </header>
         <ErrorMessage error={problem} />
         {blind && <p className="muted small cv-editor-note">A blind CV: it is checked for the candidate's name, email and phone before it is saved.</p>}
-        <div className="office-frame"><div id={id} ref={frame} /></div>
+        <div className="cv-editor-body">
+          <div className="office-frame"><div id={id} ref={frame} /></div>
+          {notesShown && <CallNotesAside candidateId={doc.candidateId} />}
+        </div>
       </section>
     </div>
   );

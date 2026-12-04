@@ -35,6 +35,24 @@ describe("SalaryPanel", () => {
     expect(screen.getByText("MYR 8500.00 / month")).toBeTruthy();
     expect(screen.getByText("MYR 10000.00 – 11000.00 / month")).toBeTruthy();
   });
+
+  it("shows the breakdown written one way, what was typed on hover (1.129.0)", () => {
+    render(
+      <SalaryPanel
+        candidate={{
+          ...base,
+          compensation: {
+            version: 1, updatedAt: "2026-11-01T00:00:00Z",
+            currentSalary: { amount: "9400.00", currency: "MYR", period: "month", description: "9000, 400 allowance, 1 month bonus",
+              breakdown: "RM 9,000 + RM 400 fixed allowance + 1 month of performance bonus per month" },
+            expectedSalary: null,
+          },
+        }}
+      />,
+    );
+    const shown = screen.getByText("RM 9,000 + RM 400 fixed allowance + 1 month of performance bonus per month");
+    expect(shown.getAttribute("title")).toBe("As typed: 9000, 400 allowance, 1 month bonus");
+  });
 });
 
 describe("errors", () => {

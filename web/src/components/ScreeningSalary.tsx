@@ -19,6 +19,9 @@ const currency = (code: string) => (code.toUpperCase() === "MYR" ? "RM" : code.t
 /** How long a used button stays outlined in green: 5 minutes. */
 export const USED_GLOW_MS = 5 * 60 * 1000;
 
+/** What a rate kept as it is says instead of a monthly equivalent (1.129.0). */
+const RATE: Partial<Record<string, string>> = { day: "Daily rate", hour: "Hourly rate" };
+
 export function ScreeningSalary({ form, patch, set, errors }: {
   form: SalaryFormState;
   patch: (value: Partial<SalaryFormState>) => void;
@@ -80,12 +83,12 @@ export function ScreeningSalary({ form, patch, set, errors }: {
     patch({
       // Emptied wording clears that salary; wording that could not be read keeps what was saved.
       currentAmount: result.hasCurrent ? result.monthly : current.trim() ? form.currentAmount : "",
-      currentPeriod: result.hasCurrent ? "month" : form.currentPeriod,
+      currentPeriod: result.hasCurrent ? result.currentPeriod : form.currentPeriod, // a daily or hourly rate stays one (1.129.0)
       currentCurrency: result.currentCurrency ?? form.currentCurrency,
       currentDescription: result.hasCurrent ? current : current.trim() ? undefined : "",
       expectedMin: expectedRead ? result.expectedMin ?? "" : expected.trim() ? form.expectedMin : "",
       expectedMax: expectedRead ? result.expectedMax ?? "" : expected.trim() ? form.expectedMax : "",
-      expectedPeriod: expectedRead ? "month" : form.expectedPeriod,
+      expectedPeriod: expectedRead ? result.expectedPeriod : form.expectedPeriod,
       expectedCurrency: result.expectedCurrency ?? form.expectedCurrency,
       expectedDescription: expectedRead ? expected : expected.trim() ? undefined : "",
       calculationPending: false,
@@ -170,15 +173,15 @@ export function ScreeningSalary({ form, patch, set, errors }: {
 
       {fresh && (
         <div className="salary-breakdown">
-          <h4>Fixed monthly calculation</h4>
-          {result.hasCurrent && <Breakdown result={result} />}
+          <h4>{result.currentPeriod === "month" ? "Fixed monthly calculation" : "Salary calculation"}</h4>
+          {result.hasCurrent && result.currentPeriod === "month" && <Breakdown result={result} />}
           <div className="salary-total">
-            <strong>Fixed monthly equivalent</strong>
-            <span>{result.hasCurrent ? `${currency(result.currentCurrency ?? form.currentCurrency)} ${amount(result.monthly)}` : "—"}</span>
+            <strong>{RATE[result.currentPeriod] ?? "Fixed monthly equivalent"}</strong>
+            <span>{result.hasCurrent ? `${currency(result.currentCurrency ?? form.currentCurrency)} ${amount(result.monthly)}${result.currentPeriod === "month" ? "" : ` per ${result.currentPeriod}`}` : "—"}</span>
           </div>
           {result.expectedMin && (
             <p>
-              Expected monthly: {currency(result.expectedCurrency ?? form.expectedCurrency)} {amount(result.expectedMin)}
+              Expected {result.expectedPeriod === "month" ? "monthly" : `per ${result.expectedPeriod}`}: {currency(result.expectedCurrency ?? form.expectedCurrency)} {amount(result.expectedMin)}
               {result.expectedMax ? ` – ${amount(result.expectedMax)}` : ""}
             </p>
           )}

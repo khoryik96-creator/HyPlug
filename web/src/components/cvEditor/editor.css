@@ -84,3 +84,17 @@
 .cv-rename { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; min-width: 0; }
 .cv-rename input { min-width: 14rem; width: min(26rem, 40vw); padding: 0.3rem 0.5rem; font: inherit; font-weight: 600; }
 .cv-rename .error { flex-basis: 100%; margin: 0.2rem 0 0; }
+
+/* The call notes beside the CV (1.129.0): the CV on the left, the calls on the right. */
+.cv-editor.with-calls { width: min(100%, 1500px); }
+.cv-editor-body { display: flex; flex: 1; min-height: 0; }
+.cv-editor-body > .cv-editor-page, .cv-editor-body > .office-frame { flex: 1; min-width: 0; }
+.cv-editor-calls { width: 380px; flex: none; overflow: auto; border-left: 1px solid var(--line); padding: 0.9rem 1rem; background: var(--surface); }
+.cv-editor-calls h3 { margin: 0 0 0.6rem; font-size: 1rem; }
+.cv-editor-call-kinds { margin-bottom: 0.75rem; flex-wrap: wrap; }
+.cv-editor-call { border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.75rem; margin-bottom: 0.6rem; background: #fff; }
+.cv-editor-call header { display: flex; justify-content: space-between; gap: 0.5rem; align-items: baseline; margin-bottom: 0.35rem; }
+.cv-editor-call .call-qa { margin: 0; }
+.cv-editor-call .call-qa > div { grid-template-columns: 1fr; gap: 0.1rem; } /* narrow: the question above its answer */
+.cv-editor-call .call-qa dt, .cv-editor-call .call-qa dd, .cv-editor-call .pre { overflow-wrap: anywhere; min-width: 0; }
+@media (max-width: 1000px) { .cv-editor-body { flex-direction: column; } .cv-editor-calls { width: auto; border-left: 0; border-top: 1px solid var(--line); max-height: 40vh; } }

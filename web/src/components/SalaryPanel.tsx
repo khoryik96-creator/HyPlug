@@ -52,7 +52,7 @@ export function SalaryPanel({ candidate, canEdit = false, editing: shownEditing,
         <dl>
           <dt>Current</dt>
           <dd>{comp.currentSalary ? formatSalary(comp.currentSalary) : "—"}</dd>
-          {comp.currentSalary?.description && <><dt>Current breakdown</dt><dd className="pre">{comp.currentSalary.description}</dd></>}
+          {comp.currentSalary?.description && <><dt>Current breakdown</dt><dd className="pre" title={comp.currentSalary.breakdown ? `As typed: ${comp.currentSalary.description}` : undefined}>{comp.currentSalary.breakdown ?? comp.currentSalary.description}</dd></>}
           <dt>Expected</dt>
           <dd>{comp.expectedSalary ? formatRange(comp.expectedSalary) : "—"}</dd>
           {comp.expectedSalary?.description && <><dt>Expected salary notes</dt><dd className="pre">{comp.expectedSalary.description}</dd></>}

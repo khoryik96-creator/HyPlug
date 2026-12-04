@@ -6,6 +6,7 @@ package candidates
 
 import (
 	"context"
+	"strings"
 
 	"github.com/oapi-codegen/nullable"
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -264,7 +265,12 @@ func compensationToAPI(c Compensation) api.Compensation {
 		ExpectedSalary: nullable.NewNullNullable[api.SalaryRange](),
 	}
 	if s := c.Current; s != nil {
-		out.CurrentSalary = nullable.NewNullableWithValue(api.SalaryAmount{Description: s.Description, Amount: s.Amount, Currency: s.Currency, Period: api.PayPeriod(s.Period)})
+		cur := api.SalaryAmount{Description: s.Description, Amount: s.Amount, Currency: s.Currency, Period: api.PayPeriod(s.Period)}
+		if s.Description != nil && strings.TrimSpace(*s.Description) != "" {
+			b := FormatSalaryBreakdown(*s.Description, s.Currency, s.Period)
+			cur.Breakdown = &b
+		}
+		out.CurrentSalary = nullable.NewNullableWithValue(cur)
 	}
 	if r := c.Expected; r != nil {
 		out.ExpectedSalary = nullable.NewNullableWithValue(api.SalaryRange{

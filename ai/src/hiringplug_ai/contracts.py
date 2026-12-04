@@ -1501,6 +1501,12 @@ class SalaryAmount(BaseModel):
         extra="forbid",
     )
     description: Annotated[str | None, Field(max_length=2000)] = None
+    breakdown: Annotated[
+        str | None,
+        Field(
+            description='The description written one way (1.129.0): every amount with its currency, parts joined by +, "1 month bonus" as "1 month of performance bonus", per month after a monthly figure. Answers only; what was typed stays in description.'
+        ),
+    ] = None
     amount: DecimalAmount
     currency: CurrencyCode
     period: PayPeriod
@@ -1743,6 +1749,15 @@ class SalaryCalculationInput(BaseModel):
 
 
 class SalaryCalculation(BaseModel):
+    currentPeriod: Annotated[
+        PayPeriod,
+        Field(
+            description="What the current figures are per: month, unless the pay was said as a daily or hourly rate (kept as that rate: monthly is then the rate itself, with no monthly equivalent)."
+        ),
+    ]
+    expectedPeriod: Annotated[
+        PayPeriod, Field(description="What the expected figures are per (month, or day or hour for a rate).")
+    ]
     hasCurrent: bool
     reviewRequired: bool
     base: str

@@ -14,6 +14,7 @@ import { CvName } from "./CvName";
 import { CvPage } from "./CvPage";
 import { type Cv, flatGroups, type Level, levelsByKey, readPage } from "./pageText";
 import "./editor.css";
+import { CallNotesAside, CallNotesToggle, useCallNotesShown } from "./CallNotesAside";
 
 type Content = Schemas["StudioCvContent"];
 const listOf = (v: unknown): unknown[] => (Array.isArray(v) ? (v as unknown[]) : []);
@@ -45,6 +46,7 @@ function Tool({ label, disabled, onUse, children }: { label: string; disabled: b
 }
 
 export function CvEditor({ studioCvId, onClose, onSaved }: { studioCvId: string; onClose: () => void; onSaved: (documentId: string) => void }) {
+  const [notesShown, setNotesShown] = useCallNotesShown();
   const queryClient = useQueryClient();
   const page = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLElement>(null);
@@ -108,7 +110,7 @@ export function CvEditor({ studioCvId, onClose, onSaved }: { studioCvId: string;
 
   return (
     <div className="dialog-backdrop cv-editor-backdrop" role="presentation">
-      <section ref={dialog} tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape") { if (saving) onClose(); else close(); } }} className="cv-editor" role="dialog" aria-modal="true" aria-label={`Edit ${data?.fileName ?? "the formatted CV"}`}>
+      <section ref={dialog} tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape") { if (saving) onClose(); else close(); } }} className={`cv-editor${notesShown ? " with-calls" : ""}`} role="dialog" aria-modal="true" aria-label={`Edit ${data?.fileName ?? "the formatted CV"}`}>
         <header className="cv-editor-bar">
           <div className="cv-editor-tools" role="toolbar" aria-label="Formatting">
             <Tool label="Bold" disabled={saving} onUse={() => { exec("bold"); setDirty(true); }}><b>B</b></Tool>
@@ -120,6 +122,7 @@ export function CvEditor({ studioCvId, onClose, onSaved }: { studioCvId: string;
             onRenamed={(fileName) => { queryClient.setQueryData<typeof data>(studioContentKey(studioCvId), (c) => (c ? { ...c, fileName } : c)); }} />}
           <div className="cv-editor-actions">
             {saving && <span className="cv-editor-status" role="status"><span className="spinner" aria-hidden="true" /> Laying it out…</span>}
+            <CallNotesToggle shown={notesShown} onToggle={setNotesShown} />
             <IconButton label={saving ? "Close (it goes on being saved)" : "Cancel"} icon={<CloseIcon />} onClick={saving ? onClose : close} />
             <button type="button" className="doc-btn primary" disabled={saving || !base} onClick={() => { void save(); }}><CheckIcon /> Save</button>
           </div>
@@ -127,6 +130,7 @@ export function CvEditor({ studioCvId, onClose, onSaved }: { studioCvId: string;
         <ErrorMessage error={content.error ?? problem} />
         {refused && <p className="warning cv-editor-refused" role="alert">Not saved: {refused}</p>}
         {data?.blind && <p className="muted small cv-editor-note">A blind CV: it is checked for the candidate's name, email and phone before it is saved.</p>}
+        <div className="cv-editor-body">
         {base && (
           <div ref={page} key={rev} className="cv-editor-page" onInput={() => { setDirty(true); }} onPaste={plainPaste} aria-busy={saving} inert={saving}>
             <CvPage cv={base.cv} levels={levelsByKey(base.levels)} actions={{
@@ -137,6 +141,8 @@ export function CvEditor({ studioCvId, onClose, onSaved }: { studioCvId: string;
             }} />
           </div>
         )}
+        {data && notesShown && <CallNotesAside candidateId={data.candidateId} />}
+        </div>
       </section>
     </div>
   );

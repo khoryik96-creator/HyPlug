@@ -35,7 +35,7 @@ func mentionItems(in Inputs) []Item {
 			title = "You tagged yourself in a note on " + m.SubjectName
 		}
 		it := Item{ID: KindMention + ":" + m.NoteID, Kind: KindMention, At: m.At, Title: title,
-			Href:  RecordHref(m.SubjectType, m.SubjectID) + "?tab=activity&note=" + m.NoteID, Detail: mentionSensitive}
+			Href: RecordHref(m.SubjectType, m.SubjectID) + "?tab=activity&note=" + m.NoteID, Detail: mentionSensitive}
 		if !m.Sensitive {
 			it.Detail = clip(strings.Join(strings.Fields(m.Excerpt), " "), 140)
 		}

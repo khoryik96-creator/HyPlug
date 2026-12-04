@@ -29,6 +29,27 @@ type Result struct {
 	HasCurrent, ReviewRequired, relativeExpected bool
 	bonusCurrency                                string
 	CurrentCurrency, ExpectedCurrency            string
+	// CurrentPeriod and ExpectedPeriod: what the figures are per, "month"
+	// unless the pay was said as a daily or hourly rate (kept as that rate,
+	// with no monthly equivalent: 1.129.0).
+	CurrentPeriod, ExpectedPeriod string
+}
+
+// dailyRE and hourlyRE: a rate HyPlug keeps as it is (PayPeriod day, hour).
+var (
+	dailyRE  = regexp.MustCompile(`(?i)daily|per\s+day|p\.d\.|/\s*(?:d|day)\b|\ba\s+day\b`)
+	hourlyRE = regexp.MustCompile(`(?i)hourly|per\s+hour|p\.h\.|/\s*(?:h|hr|hour)\b|\ban\s+hour\b`)
+)
+
+// ratePeriod is "day" or "hour" for a daily or hourly rate, else "".
+func ratePeriod(part string) string {
+	switch {
+	case dailyRE.MatchString(part):
+		return "day"
+	case hourlyRE.MatchString(part):
+		return "hour"
+	}
+	return ""
 }
 
 var (
@@ -100,7 +121,7 @@ func amount(s string) (*big.Rat, bool) {
 // Calculate computes fixed monthly cash from a complete description. Unlike Kano's
 // regex fallback it does not truncate the current line to 80 characters.
 func Calculate(current, expected string, rules Rules, currency ...string) (out Result) {
-	out = Result{AnnualMonths: 12, months: big.NewRat(12, 1), Excluded: []string{}, Warnings: []string{}}
+	out = Result{AnnualMonths: 12, months: big.NewRat(12, 1), Excluded: []string{}, Warnings: []string{}, CurrentPeriod: "month", ExpectedPeriod: "month"}
 	defer func() { finish(&out) }()
 	fallback := ""
 	if len(currency) > 0 {
@@ -190,8 +211,14 @@ func Calculate(current, expected string, rules Rules, currency ...string) (out R
 				continue
 			}
 			if nonMonthlyRE.MatchString(part) {
-				review(&out, "Working hours or days are needed to convert this rate to monthly pay.")
-				return out
+				period := ratePeriod(part)
+				if period == "" { // weekly, fortnightly: no such pay period to keep it in
+					review(&out, "Working hours or days are needed to convert this rate to monthly pay.")
+					return out
+				}
+				// A daily or hourly rate is kept as that rate: nothing added to it (1.129.0).
+				out.CurrentPeriod = period
+				inform(&out, "A "+map[string]string{"day": "daily", "hour": "hourly"}[period]+" rate: kept per "+period+", with no monthly equivalent.")
 			}
 			if annualRE.MatchString(part) {
 				n = quo(n, twelve)
@@ -227,6 +254,15 @@ func Calculate(current, expected string, rules Rules, currency ...string) (out R
 		if strings.TrimSpace(current) != "" {
 			review(&out, "Enter a basic salary.")
 		}
+		calculateExpected(&out, expected, rules)
+		return out
+	}
+	if out.CurrentPeriod != "month" {
+		// Allowances or a bonus beside a rate cannot be added to it: asked instead.
+		if out.Allowances.rat().Sign() != 0 || out.months.Cmp(twelve) != 0 {
+			review(&out, "Enter a daily or hourly rate on its own; give allowances and bonuses in the salary notes.")
+		}
+		out.Monthly = moneyOf(rounded(out.Base.rat(), rules.Cents))
 		calculateExpected(&out, expected, rules)
 		return out
 	}

@@ -189,3 +189,26 @@ def test_the_about_box_has_no_empty_text_box_for_a_click_to_land_in(points: int)
     assert [o[:60] for o in old if "<v:textbox" in o and not _shown(o)] == [], (
         "nor in Word's older copy of it"
     )
+
+
+def test_a_long_name_shows_whole_in_the_header() -> None:
+    """ "Mohamad Noor Adam Bin Mohd Nasir" was cut to its first words: the
+    header's row had a fixed height. Now it grows, and a long name is set
+    smaller (HyPlug 1.129.0); a short one keeps its size."""
+    long_name = "Mohamad Noor Azman Bin Mohd Nasiruddin"
+    cv = edited(candidate={**CV["candidate"], "name": long_name})
+    result = laid_out(cv)
+    assert result.docxBase64 is not None
+    xml = word_text(result.docxBase64)
+    row = xml[: xml.index(long_name)].rsplit("<w:tr>", 1)[1]
+    assert 'w:hRule="atLeast"' in row, "the row grows with the name"
+    assert 'w:hRule="exact"' not in row
+    size = re.findall(r'<w:sz w:val="(\d+)"/>', xml[xml.index(long_name) - 400 : xml.index(long_name)])
+    assert size[-1] == "32", "a long name is set smaller"
+    short = word_text(laid_out(edited(candidate={**CV["candidate"], "name": "Aina Tan"})).docxBase64 or "")
+    assert (
+        re.findall(r'<w:sz w:val="(\d+)"/>', short[short.index("Aina Tan") - 400 : short.index("Aina Tan")])[
+            -1
+        ]
+        == "44"
+    )

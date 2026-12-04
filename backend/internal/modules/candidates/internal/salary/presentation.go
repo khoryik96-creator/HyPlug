@@ -15,6 +15,32 @@ var displayPeriod = regexp.MustCompile(`(?i)\s*(?:per\s+month|monthly|/\s*(?:mon
 var displayedMoney = regexp.MustCompile(`(?:^|\+ )(?:RM|[A-Z]{3}) [0-9]`)
 var totalMonths = regexp.MustCompile(`(?i)^\s*(1[3-6](?:\.5)?)\s*months?\s+total\s*$`)
 
+// commaParts: "RM 12,000, RM 400 allowance" is two parts (a comma and a space,
+// not a thousands comma); used only when every part has a figure.
+var commaParts = regexp.MustCompile(`,\s+`)
+
+// monthsBonus: "1 month bonus", "2 months of bonus": months of pay as a bonus,
+// not guaranteed ones (those read as the 13th month), so a performance bonus.
+var monthsBonus = regexp.MustCompile(`(?i)^\s*(\d+(?:\.\d+)?)\s*(months?|mths?)\s+(?:of\s+)?(?:performance\s+)?bonus\s*$`)
+
+// withPluses is raw with its parts joined by +: commas between parts with
+// figures ("RM 9,000, RM 400 allowance") become " + " (1.129.0).
+func withPluses(raw string) string {
+	var out []string
+	for _, line := range strings.Split(raw, "\n") {
+		parts := commaParts.Split(line, -1)
+		figures := len(parts) > 1
+		for _, p := range parts {
+			figures = figures && strings.ContainsAny(p, "0123456789")
+		}
+		if figures {
+			line = strings.Join(parts, " + ")
+		}
+		out = append(out, line)
+	}
+	return strings.Join(out, "\n")
+}
+
 // FormatBreakdown expands recruiter shorthand for email presentation. Stored
 // figures and original wording stay unchanged; months and percentages never
 // become currency amounts and conditional pay is never labelled guaranteed.
@@ -22,7 +48,7 @@ func FormatBreakdown(raw, currency, period string) string {
 	if strings.TrimSpace(raw) == "" {
 		return ""
 	}
-	parts := strings.FieldsFunc(componentPlus(raw), func(r rune) bool { return r == '+' || r == ';' || r == '\n' })
+	parts := strings.FieldsFunc(componentPlus(withPluses(raw)), func(r rune) bool { return r == '+' || r == ';' || r == '\n' })
 	for i, part := range parts {
 		parts[i] = displayComponent(strings.TrimSpace(part), currency, i == 0)
 	}
@@ -40,6 +66,16 @@ func FormatBreakdown(raw, currency, period string) string {
 func displayComponent(raw, currency string, base bool) string {
 	text := CleanWording(raw)
 	normalized := clean(text)
+	// "1 month bonus": that many months of pay as a performance bonus (1.129.0).
+	if m := monthsBonus.FindStringSubmatch(text); m != nil && !base && !guaranteedRE.MatchString(normalized) {
+		if n, ok := decimal(m[1]); ok && n.Cmp(twelve) < 0 {
+			unit := "months"
+			if n.Cmp(big.NewRat(1, 1)) == 0 {
+				unit = "month"
+			}
+			return m[1] + " " + unit + " of performance bonus"
+		}
+	}
 	if tenureRE.MatchString(normalized) {
 		return text
 	}
@@ -58,6 +94,9 @@ func displayComponent(raw, currency string, base bool) string {
 		if isBonus && known && months.Cmp(big.NewRat(13, 1)) >= 0 && months.Cmp(big.NewRat(18, 1)) <= 0 {
 			if count := displayMonths.FindStringSubmatch(text); count != nil {
 				if extra, ok := decimal(count[1]); ok && extra.Cmp(twelve) < 0 {
+					if extra.Cmp(big.NewRat(1, 1)) == 0 {
+						return "1 month fixed/contractual bonus"
+					}
 					return count[1] + " months fixed/contractual bonus"
 				}
 			}

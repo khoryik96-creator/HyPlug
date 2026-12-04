@@ -26,6 +26,12 @@ func TestFormatBreakdownForEmail(t *testing.T) {
 		{"contract role, permanent later", "MYR", "month", "contract role, permanent later"},
 		{"16% EPF", "MYR", "month", "16% EPF"},
 		{"RM 12,000 + RM 3,200 fixed allowance + 13.5th month fixed/contractual bonus + performance bonus + 13% EPF per month", "MYR", "month", "RM 12,000 + RM 3,200 fixed allowance + 13.5th month fixed/contractual bonus + performance bonus + 13% EPF per month"},
+		// 1.129.0: one way of writing it whatever was typed.
+		{"RM 9,000, RM 400 allowance", "MYR", "month", "RM 9,000 + RM 400 fixed allowance per month"},
+		{"9000, 400 allowance, 1 month bonus", "MYR", "month", "RM 9,000 + RM 400 fixed allowance + 1 month of performance bonus per month"},
+		{"9k + 2 months bonus", "MYR", "month", "RM 9,000 + 2 months of performance bonus per month"},
+		{"9k + 1 month fixed bonus", "MYR", "month", "RM 9,000 + 1 month fixed/contractual bonus per month"},
+		{"RM350 per day", "MYR", "day", "RM 350 per day"},
 	} {
 		got := FormatBreakdown(tc.raw, tc.currency, tc.period)
 		assert.Equal(t, tc.want, got, tc.raw)

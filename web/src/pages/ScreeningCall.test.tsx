@@ -180,7 +180,7 @@ it("saves the freshly applied salary when save is clicked immediately", async ()
   const c = testCandidate({ compensation: null });
   reads(c);
   const post = vi.spyOn(api,"POST").mockImplementation(((path: string) => Promise.resolve(path === "/v1/salary-calculations"
-    ? ok({base:"9000",allowances:"400",bonus:"0",monthly:"9400",annualMonths:12,hasCurrent:true,reviewRequired:false,expectedMin:"10340",warnings:[],excluded:[]})
+    ? ok({base:"9000",allowances:"400",bonus:"0",monthly:"9400",annualMonths:12,hasCurrent:true,reviewRequired:false,expectedMin:"10340",warnings:[],excluded:[],currentPeriod:"month",expectedPeriod:"month"})
     : ok({candidate:c,noteId:null,sourceKept:false,call:{id:"scl_new",calledOn:today,calledBy:"usr_1",calledByName:"Aina",noteId:null,salaryRecorded:true,createdAt:"2026-11-09T00:00:00Z"},salaryApplied:true}))) as never);
   renderWithClient(<ScreeningCall candidateId={c.id} permissions={CALLER} />);
   fireEvent.change(await screen.findByLabelText("Current salary breakdown"),{target:{value:"9k + 400 allowance"}});
@@ -191,6 +191,26 @@ it("saves the freshly applied salary when save is clicked immediately", async ()
   fireEvent.click(screen.getByRole("button",{name:"Save the call"}));
   await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
   expect(sentBody(post,1)).toMatchObject({compensation:{currentSalary:{amount:"9400"},expectedSalary:{min:"10340"}}});
+});
+
+it("keeps a daily rate per day: no monthly equivalent needed (1.129.0)", async () => {
+  const c = testCandidate({ compensation: null });
+  reads(c);
+  const post = vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(path === "/v1/salary-calculations"
+    ? ok({ base: "350.00", allowances: "0.00", bonus: "0.00", monthly: "350.00", annualMonths: 12, hasCurrent: true, reviewRequired: false,
+      expectedMin: "400.00", warnings: ["A daily rate: kept per day, with no monthly equivalent."], excluded: [], currentPeriod: "day", expectedPeriod: "day" })
+    : ok({ candidate: c, noteId: null, sourceKept: false, call: { id: "scl_new", calledOn: today, calledBy: "usr_1", calledByName: "Aina", noteId: null, salaryRecorded: true, createdAt: "2026-11-09T00:00:00Z" }, salaryApplied: true }))) as never);
+  renderWithClient(<ScreeningCall candidateId={c.id} permissions={CALLER} />);
+  fireEvent.change(await screen.findByLabelText("Current salary breakdown"), { target: { value: "RM350 per day" } });
+  fireEvent.change(screen.getByLabelText("Expected salary"), { target: { value: "RM400 per day" } });
+  await waitFor(() => { expect(screen.getByRole<HTMLButtonElement>("button", { name: "Calculate" }).disabled).toBe(false); });
+  fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
+  expect(await screen.findByText("Daily rate")).toBeTruthy();
+  expect(screen.getAllByText(/350.* per day$/).length).toBeGreaterThan(0);
+  fireEvent.click(await screen.findByRole("button", { name: "Use these figures" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save the call" }));
+  await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
+  expect(sentBody(post, 1)).toMatchObject({ compensation: { currentSalary: { amount: "350.00", period: "day" }, expectedSalary: { min: "400.00", period: "day" } } });
 });
 
 it("names the candidate's tab when the call is opened first (the tab shows who, even with the call kept behind another page)", async () => {
