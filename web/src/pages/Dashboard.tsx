@@ -15,7 +15,6 @@ import { MyTasks } from "../components/MyTasks";
 import { NeedsYouToday } from "../components/NeedsYouToday";
 import { OffersToApprove } from "../components/Offers";
 import { PeoplePicker, peopleLabel, useRememberedPeople } from "../components/PeoplePicker";
-import { QuickSearch } from "../components/QuickSearch";
 import { OPEN_STAGES, STAGE } from "../labels";
 
 type Counts = Schemas["StageCounts"];
@@ -55,7 +54,6 @@ export function Dashboard({ permissions, meId }: { permissions: Permission[]; me
         {people !== undefined && <PeoplePicker people={people} onChange={choose} everyone={everyone} meId={meId} />}
       </div>
       <FirstRunGuide permissions={permissions} />
-      <QuickSearch permissions={permissions} />
       <DashboardBlocks blocks={[
         { id: "numbers", label: "the numbers", node: (
       <div className="kpis">

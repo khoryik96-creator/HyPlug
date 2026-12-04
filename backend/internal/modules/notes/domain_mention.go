@@ -28,12 +28,13 @@ type Teammate struct {
 // MaxMentions is the most teammates one note may tag.
 const MaxMentions = 20
 
-// OthersTagged is the teammates a note tags, once each in the order given,
-// leaving out its author (tagging yourself does nothing) and empty ids.
-func OthersTagged(ids []string, authorID string) []string {
+// Tagged is the teammates a note tags, once each in the order given,
+// without empty ids. Its author may tag themselves (1.129.0): the note then
+// reminds them in their bell.
+func Tagged(ids []string) []string {
 	out := []string{}
 	for _, id := range ids {
-		if id != "" && id != authorID && !slices.Contains(out, id) {
+		if id != "" && !slices.Contains(out, id) {
 			out = append(out, id)
 		}
 	}

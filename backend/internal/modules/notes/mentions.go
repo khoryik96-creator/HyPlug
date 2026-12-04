@@ -31,10 +31,7 @@ func (s *Service) Mentionable(ctx context.Context, p authz.Principal, subjectTyp
 		if err != nil {
 			return err
 		}
-		for _, u := range team {
-			if u.ID == p.UserID {
-				continue
-			}
+		for _, u := range team { // you too (1.129.0): a note to remind yourself
 			why, who, err := s.whyNot(ctx, tx, u.ID, u.Name, Draft{SubjectType: subjectType, SubjectID: subjectID})
 			if err != nil {
 				return err
@@ -51,7 +48,7 @@ func (s *Service) Mentionable(ctx context.Context, p authz.Principal, subjectTyp
 // tag checks the teammates a note tags and keeps them with it (noteID, just
 // written in tx).
 func (s *Service) tag(ctx context.Context, tx pgx.Tx, p authz.Principal, d Draft, noteID string) ([]Mention, error) {
-	ids := OthersTagged(d.Mentions, p.UserID)
+	ids := Tagged(d.Mentions)
 	if len(ids) == 0 {
 		return []Mention{}, nil
 	}
@@ -137,6 +134,7 @@ func (s *Service) mentionsOf(ctx context.Context, tx pgx.Tx, notes []Note) error
 // Mentioned is a note that tags a user: the start of it, for the bell.
 type Mentioned struct {
 	NoteID, SubjectType, SubjectID, Kind, Excerpt, AuthorName string
+	Yourself                                                  bool // the user tagged themselves (a reminder)
 	Sensitive                                                 bool
 	At                                                        time.Time
 }
@@ -148,7 +146,7 @@ func (m *Module) MentionsOf(ctx context.Context, tx pgx.Tx, userID string, since
 	out := make([]Mentioned, len(rows))
 	for i, r := range rows {
 		out[i] = Mentioned{NoteID: r.ID, SubjectType: r.SubjectType, SubjectID: r.SubjectID, Kind: r.Kind, Excerpt: r.Excerpt,
-			AuthorName: r.AuthorName, Sensitive: r.Sensitive, At: r.CreatedAt}
+			AuthorName: r.AuthorName, Yourself: r.AuthorID == userID, Sensitive: r.Sensitive, At: r.CreatedAt}
 	}
 	return out, err
 }

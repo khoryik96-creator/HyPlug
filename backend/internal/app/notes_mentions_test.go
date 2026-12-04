@@ -50,22 +50,22 @@ func TestTaggingATeammateInANoteTellsThem(t *testing.T) {
 	owner, recruiter, sourcer, viewer := tenant.Users[api.RoleOwner], tenant.Users[api.RoleRecruiter], tenant.Users[api.RoleSourcer], tenant.Users[api.RoleViewer]
 	siti := a.createCandidate(recruiter.Token, map[string]any{"firstName": "Siti", "lastName": "Aminah"})
 
-	// Who can be tagged: the active teammates who may read its notes, not you.
-	assert.Equal(t, map[string]bool{owner.ID: true, sourcer.ID: false, viewer.ID: false}, a.mentionable(recruiter.Token, "candidate", siti.Id))
+	// Who can be tagged: the active teammates who may read its notes, you too (1.129.0).
+	assert.Equal(t, map[string]bool{owner.ID: true, recruiter.ID: true, sourcer.ID: false, viewer.ID: false}, a.mentionable(recruiter.Token, "candidate", siti.Id))
 	res := a.request(http.MethodGet, "/v1/notes/mentionable?subjectType=candidate&subjectId="+siti.Id, viewer.Token, nil)
 	assert.Equal(t, http.StatusForbidden, res.Status, "only who may write notes asks")
 
-	// Tagging the sourcer (and yourself, which does nothing).
+	// Tagging the sourcer, and yourself (a reminder in your own bell).
 	res = a.noteWith(recruiter.Token, map[string]any{"subjectType": "candidate", "subjectId": siti.Id,
 		"body": "@Test sourcer please call   her about the SAP role.", "mentions": []string{sourcer.ID, recruiter.ID}})
 	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
 	var note api.Note
 	res.JSON(&note)
-	assert.Equal(t, []api.NoteMention{{Id: sourcer.ID, Name: "Test sourcer"}}, note.Mentions)
+	assert.Equal(t, []api.NoteMention{{Id: sourcer.ID, Name: "Test sourcer"}, {Id: recruiter.ID, Name: "Test recruiter"}}, note.Mentions)
 	var list api.NoteList
 	a.request(http.MethodGet, "/v1/notes?subjectType=candidate&subjectId="+siti.Id, owner.Token, nil).JSON(&list)
 	require.Len(t, list.Items, 1)
-	assert.Equal(t, note.Mentions, list.Items[0].Mentions, "the notes say who was tagged")
+	assert.ElementsMatch(t, note.Mentions, list.Items[0].Mentions, "the notes say who was tagged")
 
 	bell := mentionsIn(a, sourcer.Token)
 	require.Len(t, bell, 1)
@@ -73,7 +73,9 @@ func TestTaggingATeammateInANoteTellsThem(t *testing.T) {
 	assert.Equal(t, "@Test sourcer please call her about the SAP role.", bell[0].Detail)
 	assert.Equal(t, "#/candidates/"+siti.Id+"?tab=activity&note="+note.Id, bell[0].Href, "opens the note")
 	assert.True(t, bell[0].New)
-	assert.Empty(t, mentionsIn(a, recruiter.Token), "only who was tagged")
+	mine := mentionsIn(a, recruiter.Token)
+	require.Len(t, mine, 1, "tagged yourself: a reminder")
+	assert.Equal(t, "You tagged yourself in a note on Siti Aminah", mine[0].Title)
 	assert.Empty(t, mentionsIn(a, viewer.Token))
 
 	// Notes on a company, its contact and a job tag people the same way.

@@ -1,6 +1,6 @@
 // One search box in the top bar for everything (1.123.0): candidates,
 // contacts, companies and jobs at once, by the dashboard's own rules
-// (QuickSearch.tsx: a name, an email or a whole phone number in any way it
+// (searchSources.ts: a name, an email or a whole phone number in any way it
 // is written, "name - company", several at once split by commas; names alike
 // for typos). Results show grouped as you type, each group with its full
 // list; only the kinds the person may read are searched. Ctrl+K (or /) goes
@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { Permission } from "../api/client";
 import { JOB_STATUS } from "../labels";
-import { BOXES, type Hit, SHOWN, useSettled } from "./QuickSearch";
+import { BOXES, type Hit, SHOWN, useSettled } from "./searchSources";
 import "./global-search.css";
 
 /** A result as listed: the hit, and whether it came as a name alike (not the words typed). */

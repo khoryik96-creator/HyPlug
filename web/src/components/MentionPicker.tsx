@@ -27,6 +27,8 @@ export function useMentionPicker({ subjectType, subjectId, value, onValue, sensi
     enabled: wanted,
     staleTime: 5 * 60_000,
   });
+  // Yourself too (1.129.0): a note tagging you reminds you in your bell.
+  const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")), enabled: wanted, staleTime: 5 * 60_000 });
   const offered = (team.data ?? []).filter((t) => !sensitive || t.seesSensitive);
   const typing = caret === null ? null : mentionAt(value, caret);
   const items = typing ? matching(offered, typing.query) : [];
@@ -79,7 +81,7 @@ export function useMentionPicker({ subjectType, subjectId, value, onValue, sensi
           <li key={t.id} id={`${listId}-${String(i)}`} role="option" aria-selected={i === current}
             // Before the note loses focus, so the choice is not lost.
             onMouseDown={(e) => { e.preventDefault(); choose(t); }}>
-            <strong>{t.name}</strong>
+            <strong>{t.name}</strong>{t.id === me.data?.user.id && <span className="muted"> (you: a reminder)</span>}
           </li>
         ))}
       </ul>

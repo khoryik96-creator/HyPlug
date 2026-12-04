@@ -147,7 +147,8 @@ describe("open records", () => {
   it("with many open, keeps the latest few of a kind in the row (and the one you are on) and the rest under +N", () => {
     const list = Array.from({ length: 9 }, (_, n) => ({ href: `#/candidates/cand_0${String(n)}` }));
     const { inline, more } = inlineTabs(list, "#/candidates/cand_01");
-    expect(inline.map((t) => t.href)).toEqual(["#/candidates/cand_01", ...list.slice(-INLINE).map((t) => t.href)]);
+    // A full row: the newest on the left (1.129.0), the one you are on kept in it.
+    expect(inline.map((t) => t.href)).toEqual([...list.slice(-INLINE).map((t) => t.href).reverse(), "#/candidates/cand_01"]);
     expect(more.map((t) => t.href)).toEqual(["#/candidates/cand_04", "#/candidates/cand_03", "#/candidates/cand_02", "#/candidates/cand_00"]); // newest first
     expect(inlineTabs(list.slice(0, INLINE + 1)).more).toEqual([]); // one more than fits: no "+1"
   });
@@ -223,4 +224,11 @@ describe("open records", () => {
     expect(new Set(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).size).toBe(MAX_TABS);
     expect(screen.getByText(`All open (${String(MAX_TABS)})`)).toBeTruthy();
   });
+});
+
+it("puts a tab just opened on the left once its kind's row is full (1.129.0)", () => {
+  bell();
+  openAll(Array.from({ length: 7 }, (_, n) => [`#/candidates/cand_0${String(n)}`, `Person ${String(n)}`] as [string, string]));
+  expect(names()[0], "the newest, beside the kind's name").toBe("Person 6");
+  expect(names().slice(0, INLINE)).toEqual(["Person 6", "Person 5", "Person 4", "Person 3"]);
 });

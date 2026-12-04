@@ -233,10 +233,12 @@ export function OpenTabs({ hash }: { hash: string }) {
 export const INLINE = 4;
 
 /** A kind's tabs in the row (the latest opened, and the one you are on) and
- * the rest, for its "+N" list (newest first). Pure: unit tested. */
+ * the rest, for its "+N" list (newest first). A full row shows its newest on
+ * the left, beside the kind's name, where a tab just opened is seen (1.129.0).
+ * Pure: unit tested. */
 export function inlineTabs<T extends { href: string }>(list: T[], current?: string): { inline: T[]; more: T[] } {
   if (list.length <= INLINE + 1) return { inline: list, more: [] };
   const keep = new Set(list.slice(-INLINE).map((t) => t.href));
   if (current && list.some((t) => t.href === current) && !keep.has(current)) keep.add(current);
-  return { inline: list.filter((t) => keep.has(t.href)), more: list.filter((t) => !keep.has(t.href)).reverse() };
+  return { inline: list.filter((t) => keep.has(t.href)).reverse(), more: list.filter((t) => !keep.has(t.href)).reverse() };
 }

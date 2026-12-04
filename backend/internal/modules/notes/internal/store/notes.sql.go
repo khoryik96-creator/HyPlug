@@ -226,7 +226,7 @@ func (q *Queries) ListNotes(ctx context.Context, arg ListNotesParams) ([]Note, e
 }
 
 const mentionsOf = `-- name: MentionsOf :many
-SELECT n.id, n.subject_type, n.subject_id, n.kind, left(n.body, 400)::text AS excerpt, n.sensitive, n.author_name, n.created_at
+SELECT n.id, n.subject_type, n.subject_id, n.kind, left(n.body, 400)::text AS excerpt, n.sensitive, n.author_name, n.author_id, n.created_at
 FROM note_mention m JOIN note n ON n.id = m.note_id
 WHERE m.user_id = $1 AND n.created_at >= $2
 ORDER BY n.created_at DESC, n.id DESC LIMIT 100
@@ -245,6 +245,7 @@ type MentionsOfRow struct {
 	Excerpt     string
 	Sensitive   bool
 	AuthorName  string
+	AuthorID    string
 	CreatedAt   time.Time
 }
 
@@ -267,6 +268,7 @@ func (q *Queries) MentionsOf(ctx context.Context, arg MentionsOfParams) ([]Menti
 			&i.Excerpt,
 			&i.Sensitive,
 			&i.AuthorName,
+			&i.AuthorID,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err

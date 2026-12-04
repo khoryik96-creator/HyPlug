@@ -48,7 +48,7 @@ SELECT note_id, user_id FROM note_mention WHERE note_id = ANY(@note_ids::text[])
 -- The notes that tag a user since then, newest first, as they may see them:
 -- the start of each, to say what it is about.
 -- name: MentionsOf :many
-SELECT n.id, n.subject_type, n.subject_id, n.kind, left(n.body, 400)::text AS excerpt, n.sensitive, n.author_name, n.created_at
+SELECT n.id, n.subject_type, n.subject_id, n.kind, left(n.body, 400)::text AS excerpt, n.sensitive, n.author_name, n.author_id, n.created_at
 FROM note_mention m JOIN note n ON n.id = m.note_id
 WHERE m.user_id = @user_id AND n.created_at >= @since
 ORDER BY n.created_at DESC, n.id DESC LIMIT 100;

@@ -30,7 +30,7 @@ func (a notificationSources) Mentions(ctx context.Context, tx pgx.Tx, userID str
 	for _, r := range rows {
 		if name, ok := names[r.SubjectType][r.SubjectID]; ok {
 			out = append(out, notifications.Mention{NoteID: r.NoteID, SubjectType: r.SubjectType, SubjectID: r.SubjectID, SubjectName: name,
-				AuthorName: r.AuthorName, Excerpt: r.Excerpt, Sensitive: r.Sensitive, At: r.At})
+				AuthorName: r.AuthorName, Yourself: r.Yourself, Excerpt: r.Excerpt, Sensitive: r.Sensitive, At: r.At})
 		}
 	}
 	return out, nil

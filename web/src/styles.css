@@ -282,7 +282,6 @@ input[type="file"]::file-selector-button:hover { background: var(--soft); }
 }
 section[aria-label="Mandatory fields"] .row { align-items: flex-start; }
 /* The dashboard's search boxes. */
-.quick-search { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; margin: 0 0 1.25rem; align-items: start; }
 .search-box { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 0.9rem 1rem 1rem; box-shadow: var(--shadow); }
 .search-box label { display: flex; flex-direction: column; gap: 0.4rem; }
 .search-label { font-size: 0.74rem; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-dark); }

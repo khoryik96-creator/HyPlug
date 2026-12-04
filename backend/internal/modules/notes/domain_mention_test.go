@@ -9,9 +9,9 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 )
 
-func TestOthersTaggedOnceEachWithoutTheAuthor(t *testing.T) {
-	assert.Equal(t, []string{"usr_b", "usr_c"}, OthersTagged([]string{"usr_b", "usr_a", "", "usr_c", "usr_b"}, "usr_a"))
-	assert.Equal(t, []string{}, OthersTagged(nil, "usr_a"))
+func TestTaggedOnceEachTheAuthorToo(t *testing.T) {
+	assert.Equal(t, []string{"usr_b", "usr_a", "usr_c"}, Tagged([]string{"usr_b", "usr_a", "", "usr_c", "usr_b"}), "the author too: a reminder")
+	assert.Equal(t, []string{}, Tagged(nil))
 }
 
 func TestCannotRead(t *testing.T) {

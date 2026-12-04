@@ -16,6 +16,7 @@ const MentionDays = 7
 type Mention struct {
 	NoteID, SubjectType, SubjectID, SubjectName, AuthorName string
 	Excerpt                                                 string // the note's start
+	Yourself                                                bool   // the user tagged themselves
 	Sensitive                                               bool
 	At                                                      time.Time
 }
@@ -29,8 +30,11 @@ const mentionSensitive = "A sensitive note: open it to read it"
 func mentionItems(in Inputs) []Item {
 	out := make([]Item, 0, len(in.Mentions))
 	for _, m := range in.Mentions {
-		it := Item{ID: KindMention + ":" + m.NoteID, Kind: KindMention, At: m.At,
-			Title: m.AuthorName + " mentioned you in a note on " + m.SubjectName,
+		title := m.AuthorName + " mentioned you in a note on " + m.SubjectName
+		if m.Yourself {
+			title = "You tagged yourself in a note on " + m.SubjectName
+		}
+		it := Item{ID: KindMention + ":" + m.NoteID, Kind: KindMention, At: m.At, Title: title,
 			Href:  RecordHref(m.SubjectType, m.SubjectID) + "?tab=activity&note=" + m.NoteID, Detail: mentionSensitive}
 		if !m.Sensitive {
 			it.Detail = clip(strings.Join(strings.Fields(m.Excerpt), " "), 140)

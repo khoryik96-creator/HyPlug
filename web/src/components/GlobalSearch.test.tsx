@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Permission } from "../api/client";
 import { ok, renderWithClient } from "../test-utils";
+import { hashParam } from "../hashQuery";
 import { GlobalSearch } from "./GlobalSearch";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); window.location.hash = ""; });
@@ -93,3 +94,8 @@ describe("the search for everything", () => {
   });
 });
 
+
+it("list pages read the search from the address (See all)", () => {
+  expect(hashParam("q", "#/candidates?q=edran%20lenovo")).toBe("edran lenovo");
+  expect(hashParam("q", "#/candidates")).toBe("");
+});

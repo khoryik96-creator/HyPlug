@@ -32,6 +32,14 @@ describe("dashboard", () => {
     expect(screen.queryByRole("region", { name: "CV import" })).toBeNull();
   });
 
+  it("has no search boxes of its own: the top bar's search finds everything (1.129.0)", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/pipeline/summary" ? summary : path === "/v1/settings/fields" ? testFieldSettings() : { items: [] }))) as never);
+    renderWithClient(<Dashboard permissions={["pipeline:read", "candidates:read", "jobs:read", "companies:read", "contacts:read"]} />);
+    await screen.findByRole("region", { name: "Open jobs" });
+    expect(screen.queryByRole("region", { name: "Search" })).toBeNull();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+  });
+
   it("opens a job at its stage from a number in the open jobs, and the jobs from Open jobs", async () => {
     const job = { jobId: "jo_01jbz6w0m0k8q9x2r3s4t5v6w7", title: "Finance Manager", companyName: "Maju", status: "open",
       stageCounts: { applied: 0, screening: 3, submitted: 1, interview: 0, offer: 0, placed: 0 } };
