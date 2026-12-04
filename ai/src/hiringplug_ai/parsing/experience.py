@@ -20,7 +20,7 @@ import re
 from dataclasses import dataclass
 
 from .dates import DateRange, find_range
-from .job_groups import with_employers
+from .job_groups import with_employers, without_projects
 from .layout import BULLET, Line, is_bullet
 from .table_rows import by_columns, header_above
 from .vocab import (
@@ -60,7 +60,8 @@ _DURATION_LABEL = re.compile(r"^(?:duration|period)\s*[:：]", re.I)
 # size, vendors, a career break, or a bracketed aside ("(Solutioned from KL Hub)").
 _NOT_A_JOB_PART = re.compile(
     r"^(?:\(|(?:clients?|customers?|vendors?)\s*[:：]|(?:sabbatical|career\s+break)\b|"
-    r"team\s*(?:[:\[(]|size|of\b)|project\s*(?:[:\[(]|name\b)|(?:management|department|division|unit)\s*,)",
+    r"team\s*(?:[:\[(]|size|of\b)|project\s*(?:[:\[(]|name\b)|(?:management|department|division|unit)\s*,|"
+    r"(?:earlier|previous|other|past|prior)\s+(?:roles?|positions?|experience|employment)\s*$)",
     re.IGNORECASE,
 )
 _ACCOUNT_PREFIX = re.compile(r"^(?:clients?|customers?|vendors?)\b", re.I)
@@ -173,7 +174,10 @@ def from_text(text: str) -> Found:
             _STRONG_SPLIT.split(text[m[-1].end() :])[0]
         )  # "Acme · Bangalore" -> "Acme"
         return head or None, employer or None, []
-    segments = [x for x in (_without_places(seg) for seg in _STRONG_SPLIT.split(text)) if len(x) >= 2]
+    pieces = _STRONG_SPLIT.split(text)
+    segments = [x for x in (_without_places(seg) for seg in pieces) if len(x) >= 2]
+    # A name with its place after a comma ("Mara Innovation Labs, India"): an employer.
+    placed = {_without_places(seg) for seg in pieces if "," in seg and _without_places(seg) != _clean(seg)}
     if len(segments) == 1 and kind(segments[0]) == "":  # one segment, maybe "Title, Company"
         segments = [x for x in (_clean(p) for p in _COMMA_SPLIT.split(segments[0])) if len(x) >= 2]
     if len(segments) > 1 and kind(segments[0]) == "title" and all(_scope(seg) for seg in segments[1:]):
@@ -181,6 +185,10 @@ def from_text(text: str) -> Found:
         # covers, not an employer (that is on its own line).
         return _clean(text), None, []
     title, company, unknown = _assign(segments)
+    if company is None and (
+        named := next((u for u in unknown if u in placed and not ROLE_RE.search(u)), None)
+    ):
+        company, unknown = named, [u for u in unknown if u != named]
     if company and title:
         title = _whole_title(text, title, company)
     elif not company and title and _DASHED.search(text):
@@ -340,7 +348,7 @@ def experience(lines: list[Line]) -> list[Job]:
         job = _job(section, i, start, end, dates_first=dates_first)
         if job:
             jobs.append(job)
-    return with_employers(jobs)[:30]
+    return without_projects(with_employers(jobs))[:30]
 
 
 def _headlines(section: list[str], indexes: range) -> list[str]:
@@ -394,11 +402,19 @@ def _owns_labels(text: str) -> bool:
     return bool(_TITLE_LABEL.match(text) or _COMPANY_LABEL.match(text))
 
 
+_EMPTIED = re.compile(r"\(\s*\)")  # the brackets the dates were in
+_DESCRIBED = re.compile(r":\s+[a-z]")  # ": architected the app": what was done, not who for
+
+
 def _job(section: list[str], i: int, start: int, end: int, *, dates_first: bool) -> Job | None:
     dates = find_range(section[i])
     if dates is None:
         return None
     rest = section[i].replace(dates.quote, " ", 1)
+    # "Mara Labs, India (2015 - 2016): built the chat app": the job, then what was done in it.
+    rest = _EMPTIED.sub(" ", rest)
+    if m := _DESCRIBED.search(rest):
+        rest = rest[: m.start()]
     title = company = None
     unknown: list[str] = []
     if columns := by_columns(header_above(section, i), rest):

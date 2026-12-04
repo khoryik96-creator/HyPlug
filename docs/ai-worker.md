@@ -187,7 +187,10 @@ old .doc files):
   first job shows. Places, durations ("(2 years 3 months)"), numbering,
   "Employer client: X", duties after a title and dates broken over two lines
   are handled. A dated line under another heading counts when it plainly holds
-  a title and a company (sidebars and page breaks move work history).
+  a title and a company (sidebars and page breaks move work history). Projects
+  dated inside a job, with no role and no employer of their own, are not jobs
+  (`job_groups.without_projects`), and "Name, Place (dates): what was done"
+  is that employer (rules@8, 1.128.1).
 - `education.py`, `skills.py`: by qualification and institution words; skills
   from skills sections only, without levels, rating bars, prose or job lines,
   keeping brackets together ("AWS (EC2, EKS, S3)").

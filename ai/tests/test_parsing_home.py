@@ -140,3 +140,48 @@ def test_no_nationality_is_guessed_when_the_cv_names_another_country_in_other_wo
         "Mobile (home): +966 50 123 4567",
     ):
         assert v(parse_cv(base + elsewhere + "\n").nationality) is None, elsewhere
+
+
+PROJECTS_UNDER_A_JOB = "\n".join(
+    [
+        "Arif Rahman",
+        "Kuala Lumpur, Malaysia · +60 12-000 0004 · arif@example.com",
+        "Experience",
+        "Senior Android Developer, Mobile Platform — Contoh Apps, Kuala Lumpur · 07/2024 \u2013 Present",
+        "AI products: ChatBuddy and LearnBuddy (React Native, Expo, TypeScript) · 06/2026 \u2013 Present",
+        "Led a three-person mobile squad on two AI companion apps.",
+        "AI developer tooling · 2025 \u2013 Present",
+        "Created a CLI that lets agents drive emulators.",
+        "Contoh Apps Android app (Kotlin, Compose) · 07/2024 \u2013 06/2026",
+        "Built the audio engine.",
+        "Android Engineer — Maju Tech, Singapore · 10/2020 \u2013 04/2024",
+        "Built the dashboard.",
+        "Earlier roles",
+        "Sampel Labs, India (2015 \u2013 2016): built the chat app on XMPP.",
+        "Education",
+        "BSc Computer Science, Universiti Contoh (2014)",
+    ]
+)
+
+
+def test_projects_under_a_job_are_not_jobs() -> None:
+    # Review of a real CV: projects dated inside a job (no role, no employer of their
+    # own) read as jobs, and the latest made the current title "AI products: ..." at "Expo".
+    jobs_found = parse_cv(PROJECTS_UNDER_A_JOB).experience
+    got = [(v(j.title), v(j.company)) for j in jobs_found]
+    assert got == [
+        ("Senior Android Developer, Mobile Platform", "Contoh Apps"),
+        ("Android Engineer", "Maju Tech"),
+        (None, "Sampel Labs"),  # "Name, Place (dates): what they did": the employer
+    ]
+    assert jobs_found[0].current
+
+
+def test_a_role_held_inside_a_job_stays_a_job() -> None:
+    # Promoted within the same employer: dated inside it, but a role.
+    text = (
+        "Experience\nHead of Finance — Contoh Berhad, Kuala Lumpur · 01/2018 \u2013 Present\n"
+        "Finance Manager · 01/2018 \u2013 12/2020\nLed the close.\n"
+    )
+    titles = [v(j.title) for j in parse_cv(text).experience]
+    assert titles == ["Head of Finance", "Finance Manager"]
