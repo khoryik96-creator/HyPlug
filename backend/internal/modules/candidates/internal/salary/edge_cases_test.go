@@ -144,6 +144,15 @@ func TestSlashPayPeriods(t *testing.T) {
 	assert.True(t, Calculate("RM350 per day + RM200 allowance", "", DefaultRules()).ReviewRequired, "nothing added to a rate")
 	assert.True(t, Calculate("RM350 per day + AWS", "", DefaultRules()).ReviewRequired, "nor a bonus")
 	assert.Equal(t, "month", Calculate("9k", "10k", DefaultRules()).CurrentPeriod)
+	// Review of 1.129.0: "a day" and "an hour" are rates too, and a raise on a rate is that rate.
+	for said, period := range map[string]string{"RM350 a day": "day", "RM40 an hour": "hour"} {
+		r := Calculate(said, "10%", DefaultRules())
+		assert.Equal(t, period, r.CurrentPeriod, said)
+		assert.Equal(t, period, r.ExpectedPeriod, "a raise on a "+period+"ly rate: "+said)
+		require.NotNil(t, r.ExpectedMin, said)
+	}
+	assert.Equal(t, "day", Calculate("RM350 per day", "same as current", DefaultRules()).ExpectedPeriod)
+	assert.True(t, Calculate("RM900 a week", "", DefaultRules()).ReviewRequired, "a week: no such pay period")
 	for _, suffix := range []string{"/wk", "/week", " fortnightly"} { // no such pay period to keep
 		assert.True(t, Calculate("900"+suffix, "", DefaultRules()).ReviewRequired, suffix)
 		assert.True(t, Calculate("9k + 200 allowance"+suffix, "", DefaultRules()).ReviewRequired, suffix)

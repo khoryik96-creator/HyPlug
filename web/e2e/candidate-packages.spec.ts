@@ -44,6 +44,7 @@ test("selects several candidates in contact, candidate and job emails, preservin
    :page.getByRole("form",{name:"Write email",exact:true});
   await target.screenshot({path:`${dir}/${name}.png`,style:".topbar { visibility: hidden !important; }"});
  };
+ const salaryRulesBefore=await(await request.get("/v1/settings/salary-calculation",{headers})).json() as Record<string,unknown>;
  await page.goto("/#/settings/salary");
  await page.getByRole("combobox",{name:"Salary in emails",exact:true}).selectOption("breakdown");await page.getByRole("button",{name:"Save calculation rules",exact:true}).click();await expect(page.getByRole("status").filter({hasText:"Saved"})).toBeVisible();
  if(process.env.HP_UI_SCREENSHOT_DIR)await page.getByRole("region",{name:"Salary calculation",exact:true}).screenshot({path:`${process.env.HP_UI_SCREENSHOT_DIR}/settings.png`,style:".topbar {visibility:hidden !important;}"});
@@ -85,6 +86,6 @@ test("selects several candidates in contact, candidate and job emails, preservin
  await expect(page.getByLabel("Subject",{exact:true})).toHaveAttribute("aria-invalid","true");
  await page.getByLabel("Subject",{exact:true}).fill("Candidate introduction");await page.getByLabel("To",{exact:true}).fill("invalid-address");
  const badTo=page.waitForResponse(r=>r.url().endsWith("/v1/emails")&&r.request().method()==="POST");await page.getByRole("button",{name:"Send email",exact:true}).click();await badTo;await expect(page.getByLabel("To",{exact:true})).toHaveAttribute("aria-invalid","true");await shot("invalid-fields");
- await request.put("/v1/settings/salary-calculation",{headers,data:{allowances:true,bonus:true,bonusOnAllowances:false,cents:false,emailSalaryDisplay:"monthly"}});
+ await request.put("/v1/settings/salary-calculation",{headers,data:salaryRulesBefore}); // as it was found: other tests share the company
  expect(errors).toEqual([]);
 });

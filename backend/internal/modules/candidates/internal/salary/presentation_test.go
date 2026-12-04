@@ -32,8 +32,15 @@ func TestFormatBreakdownForEmail(t *testing.T) {
 		{"9k + 2 months bonus", "MYR", "month", "RM 9,000 + 2 months of performance bonus per month"},
 		{"9k + 1 month fixed bonus", "MYR", "month", "RM 9,000 + 1 month fixed/contractual bonus per month"},
 		{"RM350 per day", "MYR", "day", "RM 350 per day"},
+		// Review of 1.129.0: a component without a figure is a part too; one included in another is not added.
+		{"RM 9,000, performance bonus", "MYR", "month", "RM 9,000 + performance bonus per month"},
 	} {
 		got := FormatBreakdown(tc.raw, tc.currency, tc.period)
 		assert.Equal(t, tc.want, got, tc.raw)
 	}
+}
+
+func TestAPartIncludedInAnotherIsNotAdded(t *testing.T) {
+	got := FormatBreakdown("RM 9,000, inclusive of 2,000 allowance", "MYR", "month")
+	assert.NotContains(t, got, "+", "included in the 9,000, not on top of it: %s", got)
 }

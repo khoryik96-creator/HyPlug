@@ -51,8 +51,12 @@ export function CallNotesAside({ candidateId }: { candidateId: string }) {
 
 const SHOWN_KEY = "hyplug.cvEditor.callNotes";
 
-/** Whether the call notes show beside the editor: on unless hidden (remembered in this browser). */
-export function useCallNotesShown(): [boolean, (shown: boolean) => void] {
+/** Whether the call notes show beside the editor: on unless hidden (remembered in this browser),
+ *  and only for those who may read notes (canRead false: never). */
+export function useCallNotesShown(): [boolean, (shown: boolean) => void, boolean] {
+  const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")), staleTime: 5 * 60_000 });
+  const permissions: unknown = me.data?.permissions; // read defensively: an answer of another shape grants nothing
+  const canRead = Array.isArray(permissions) && permissions.includes("notes:read");
   const [shown, setShown] = useState(() => {
     try { return localStorage.getItem(SHOWN_KEY) !== "hidden"; } catch { return true; }
   });
@@ -60,7 +64,7 @@ export function useCallNotesShown(): [boolean, (shown: boolean) => void] {
     setShown(next);
     try { localStorage.setItem(SHOWN_KEY, next ? "shown" : "hidden"); } catch { /* private window: this time only */ }
   };
-  return [shown, set];
+  return [shown && canRead, set, canRead];
 }
 
 /** Shows or hides the call notes beside the editor. */

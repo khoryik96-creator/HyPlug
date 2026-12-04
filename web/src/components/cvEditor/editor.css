@@ -87,6 +87,7 @@
 
 /* The call notes beside the CV (1.129.0): the CV on the left, the calls on the right. */
 .cv-editor.with-calls { width: min(100%, 1500px); }
+.cv-editor.office-editor.with-calls { width: 100%; } /* the Word-like editor keeps the whole window */
 .cv-editor-body { display: flex; flex: 1; min-height: 0; }
 .cv-editor-body > .cv-editor-page, .cv-editor-body > .office-frame { flex: 1; min-width: 0; }
 .cv-editor-calls { width: 380px; flex: none; overflow: auto; border-left: 1px solid var(--line); padding: 0.9rem 1rem; background: var(--surface); }

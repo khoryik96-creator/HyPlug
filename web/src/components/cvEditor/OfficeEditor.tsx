@@ -101,7 +101,7 @@ export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: (opened
     };
   }, [doc.id, id, queryClient]);
 
-  const [notesShown, setNotesShown] = useCallNotesShown();
+  const [notesShown, setNotesShown, canReadNotes] = useCallNotesShown();
   useEffect(() => { dialog.current?.focus(); }, []);
   const close = () => { onClose(ready, { ...doc, fileName: name }); }; // under the name it has now
 
@@ -113,7 +113,7 @@ export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: (opened
           <CvName documentId={doc.id} candidateId={doc.candidateId} name={name} blind={blind} onRenamed={setName} />
           <div className="cv-editor-actions">
             {!ready && !problem && <span className="cv-editor-status" role="status"><span className="spinner" aria-hidden="true" /> Opening…</span>}
-            <CallNotesToggle shown={notesShown} onToggle={setNotesShown} />
+            {canReadNotes && <CallNotesToggle shown={notesShown} onToggle={setNotesShown} />}
             <IconButton label={ready ? "Close and save" : "Close"} icon={<CloseIcon />} onClick={close} />
           </div>
         </header>

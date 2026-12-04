@@ -1,8 +1,8 @@
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { api, type Note } from "../../api/client";
-import { ok, renderWithClient } from "../../test-utils";
+import { api, type Note, type Permission } from "../../api/client";
+import { ok, renderWithClient, testMe } from "../../test-utils";
 import { CallNotesAside, CallNotesToggle, useCallNotesShown } from "./CallNotesAside";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.clear(); });
@@ -26,16 +26,27 @@ it("shows the candidate's call notes beside the CV, newest first, one kind at a 
   expect(within(aside).getAllByRole("article")).toHaveLength(1);
 });
 
-it("hides and shows the call notes, remembered in this browser", () => {
-  function Toggle() {
-    const [shown, set] = useCallNotesShown();
-    return <><CallNotesToggle shown={shown} onToggle={set} />{shown && <p>Notes here</p>}</>;
-  }
+function Toggle() {
+  const [shown, set, canRead] = useCallNotesShown();
+  return <>{canRead && <CallNotesToggle shown={shown} onToggle={set} />}{shown && <p>Notes here</p>}</>;
+}
+const asMe = (permissions: Permission[]) => vi.spyOn(api, "GET").mockResolvedValue(ok(testMe(permissions)));
+
+it("hides and shows the call notes, remembered in this browser", async () => {
+  asMe(["notes:read"]);
   renderWithClient(<Toggle />);
-  expect(screen.getByText("Notes here")).toBeTruthy();
+  expect(await screen.findByText("Notes here")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Hide call notes" }));
   expect(screen.queryByText("Notes here")).toBeNull();
   cleanup();
   renderWithClient(<Toggle />);
-  expect(screen.getByRole("button", { name: "Call notes" })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Call notes" })).toBeTruthy();
+});
+
+it("offers no call notes to a role that may not read notes (review of 1.129.0)", async () => {
+  const get = asMe([]);
+  renderWithClient(<Toggle />);
+  await waitFor(() => { expect(get).toHaveBeenCalledWith("/v1/me"); });
+  expect(screen.queryByText("Notes here")).toBeNull();
+  expect(screen.queryByRole("button", { name: /call notes/i })).toBeNull();
 });

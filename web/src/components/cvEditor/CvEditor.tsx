@@ -46,7 +46,7 @@ function Tool({ label, disabled, onUse, children }: { label: string; disabled: b
 }
 
 export function CvEditor({ studioCvId, onClose, onSaved }: { studioCvId: string; onClose: () => void; onSaved: (documentId: string) => void }) {
-  const [notesShown, setNotesShown] = useCallNotesShown();
+  const [notesShown, setNotesShown, canReadNotes] = useCallNotesShown();
   const queryClient = useQueryClient();
   const page = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLElement>(null);
@@ -122,7 +122,7 @@ export function CvEditor({ studioCvId, onClose, onSaved }: { studioCvId: string;
             onRenamed={(fileName) => { queryClient.setQueryData<typeof data>(studioContentKey(studioCvId), (c) => (c ? { ...c, fileName } : c)); }} />}
           <div className="cv-editor-actions">
             {saving && <span className="cv-editor-status" role="status"><span className="spinner" aria-hidden="true" /> Laying it out…</span>}
-            <CallNotesToggle shown={notesShown} onToggle={setNotesShown} />
+            {canReadNotes && <CallNotesToggle shown={notesShown} onToggle={setNotesShown} />}
             <IconButton label={saving ? "Close (it goes on being saved)" : "Cancel"} icon={<CloseIcon />} onClick={saving ? onClose : close} />
             <button type="button" className="doc-btn primary" disabled={saving || !base} onClick={() => { void save(); }}><CheckIcon /> Save</button>
           </div>

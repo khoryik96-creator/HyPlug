@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 
 import { api, ApiError, type Permission, unwrap } from "./api/client";
@@ -49,6 +49,17 @@ function useHash(): string {
   return hash;
 }
 
+/** Stops the app's reads (those going, and new ones) while a session ends. */
+export async function pauseReads(client: QueryClient): Promise<void> {
+  onlineManager.setOnline(false);
+  await client.cancelQueries();
+}
+
+/** Lets reads go again (signed out: the sign-in page's). */
+export function resumeReads(): void {
+  onlineManager.setOnline(true);
+}
+
 /** Ends this session on the server too, so a copied token stops working; signing out locally never waits on it failing. */
 async function endSession(): Promise<void> {
   try {
@@ -68,6 +79,7 @@ function watchCalendarWidth(change: () => void) {
 const calendarOverlaysPage = () => typeof window.matchMedia === "function" && window.matchMedia(calendarOverlayWidth).matches;
 
 function Shell({ onSignOut }: { onSignOut: () => void }) {
+  const client = useQueryClient();
   const hash = useHash();
   // One side dock at a time: the calendar or the mail, beside whatever page is open.
   const [dock, setDock] = useState<"calendar" | "mail" | null>(null);
@@ -105,7 +117,9 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
     const token = getToken();
     forgetTabs();
     forgetPlace(userId);
-    void endSession().finally(() => { shareSignOut(token); onSignOut(); });
+    // The page's own reads stop first: one sent once the session has ended
+    // would be refused (a 401) on its way out (1.129.1).
+    void pauseReads(client).then(endSession).finally(() => { shareSignOut(token); onSignOut(); resumeReads(); });
   };
   const { route, id } = resolve(hash, permissions);
   // The browser tab names the section open (a record's page names the record instead: useTabName).

@@ -1498,7 +1498,7 @@ running.
   job's, its client's and the sender's, never one candidate's. The email is
   kept on each candidate's emails, and the job's activity says "emailed the
   client about N candidates".
-- **Dashboard** ✅: search; the week's numbers with their change (open jobs
+- **Dashboard** ✅: the week's numbers with their change (open jobs
   added, candidates added, moved this week against last week); **Needs you
   today** (an offer about to lapse in red, today's interviews, jobs where
   someone waits over 7 days in amber, one line per job), the 5 most urgent
@@ -1970,8 +1970,9 @@ Escape closes the list. Only active teammates who see the record are offered
 candidate), and with *Sensitive* ticked only those who may read sensitive
 notes; the note cannot be added while it tags someone who could not read it.
 The server checks each one again, as that person (`GET
-/v1/notes/mentionable`, `mentions` on `POST /v1/notes`, at most 20; yourself
-is left out). Saved notes show their tags highlighted. Whoever is tagged gets
+/v1/notes/mentionable`, `mentions` on `POST /v1/notes`, at most 20; you may
+tag yourself too, 1.129.0: the note then reminds you in your own bell, "You
+tagged yourself in a note on ..."). Saved notes show their tags highlighted. Whoever is tagged gets
 a bell item for seven days, "Ben Tan mentioned you in a note on Contoh
 Berhad", with the note's first words (a sensitive note says only that it is
 one), which opens the record's *Notes & activity* with that note unfolded,
@@ -2545,8 +2546,9 @@ accents), or add it. Excel files (.xlsx) directly: later.
 moved this week, placements in the last 30 days, and who has waited more than
 14 days in one stage.
 
-✅ **Search boxes** for candidates, jobs, companies and contacts, with results
-as you type. Candidates follow Kano's /find rules: several searches at once,
+✅ **Search** for candidates, jobs, companies and contacts, with results
+as you type: one box in the top bar for all four (1.123.0; the dashboard's
+four boxes went in 1.129.0, `searchSources.ts`). Candidates follow Kano's /find rules: several searches at once,
 split on commas (at most six, each in its own block); each is an **email**
 (matched exactly), a **phone number** (the whole number in any format, with
 or without +, 00 or the leading 0: without a country code it is read as a

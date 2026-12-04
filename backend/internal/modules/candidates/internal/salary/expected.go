@@ -128,12 +128,14 @@ func calculateExpected(out *Result, text string, rules Rules) {
 			return
 		}
 		out.relativeExpected = true
+		out.ExpectedPeriod = out.CurrentPeriod // a raise on a daily rate is a daily rate
 		raise := func(p *big.Rat) *big.Rat { return mul(out.Monthly.rat(), add(big.NewRat(1, 1), quo(p, hundred))) }
 		set(raise(lo), raise(hi))
 		return
 	}
 	if sameRE.MatchString(s) {
 		out.relativeExpected = true
+		out.ExpectedPeriod = out.CurrentPeriod
 		set(out.Monthly.rat(), out.Monthly.rat())
 		return
 	}

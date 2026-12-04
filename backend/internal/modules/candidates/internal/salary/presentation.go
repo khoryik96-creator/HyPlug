@@ -23,17 +23,26 @@ var commaParts = regexp.MustCompile(`,\s+`)
 // not guaranteed ones (those read as the 13th month), so a performance bonus.
 var monthsBonus = regexp.MustCompile(`(?i)^\s*(\d+(?:\.\d+)?)\s*(months?|mths?)\s+(?:of\s+)?(?:performance\s+)?bonus\s*$`)
 
-// withPluses is raw with its parts joined by +: commas between parts with
-// figures ("RM 9,000, RM 400 allowance") become " + " (1.129.0).
+// componentWord: a part that is a salary component even without a figure
+// ("performance bonus", "AWS"); included: one that is part of another, not added.
+var (
+	componentWord = regexp.MustCompile(`(?i)\b(?:bonus|allowances?|aws|epf|commission|incentive|thr)\b`)
+	includedWord  = regexp.MustCompile(`(?i)\b(?:incl(?:\.|uding|usive)?|of\s+which|i\.e\.)\b`)
+)
+
+// withPluses is raw with its parts joined by +: commas between salary
+// components ("RM 9,000, RM 400 allowance, performance bonus") become " + "
+// (1.129.0); a line with a part that is not one, or that says it is included
+// in another ("inclusive of 2,000 allowance"), stays as written.
 func withPluses(raw string) string {
 	var out []string
 	for _, line := range strings.Split(raw, "\n") {
 		parts := commaParts.Split(line, -1)
-		figures := len(parts) > 1
+		components := len(parts) > 1
 		for _, p := range parts {
-			figures = figures && strings.ContainsAny(p, "0123456789")
+			components = components && !includedWord.MatchString(p) && (strings.ContainsAny(p, "0123456789") || componentWord.MatchString(p))
 		}
-		if figures {
+		if components {
 			line = strings.Join(parts, " + ")
 		}
 		out = append(out, line)
