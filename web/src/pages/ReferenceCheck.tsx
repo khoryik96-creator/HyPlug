@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, type Permission, unwrap } from "../api/client";
 import { candidateKey } from "../api/keys";
 import { candidateShowsSalary } from "../api/salaryShown";
+import { CallCv } from "../components/CallCv";
 import { type CallList, useCallItems } from "../components/CallItems";
 import { CallNoteForm } from "../components/CallNoteForm";
 import { ErrorMessage } from "../components/ErrorMessage";
@@ -27,13 +28,29 @@ export function CandidateCall({ candidateId, type, permissions }: { candidateId:
   useCallItems(call.list); // the company's sections load with the page, before a call can be sorted into them
   const c = candidate.data;
   if (!c) return candidate.error ? <ErrorMessage error={candidate.error} /> : <p className="muted">Loading…</p>;
+  const form = (
+    <CallNoteForm key={type} subjectType="candidate" subjectId={candidateId} kind={call.kind} list={call.list}
+      label={call.label} saveLabel={`Save the ${call.label.toLowerCase()}`}
+      keptLine={`${call.kept}: the whole call is kept as a sensitive note.`} permissions={permissions} />
+  );
+  // An update call has the CV beside it, as the screening call does (1.125.0); a reference check is about the referee's word.
+  if (type === "update") {
+    return (
+      <main className="wide">
+        <a href={`#/candidates/${candidateId}`}>← {c.fullName}</a>
+        <h2>{call.label}: {c.fullName}</h2>
+        <div className="screening">
+          <CallCv candidateId={candidateId} canSeeCv={permissions.includes("documents:read")} />
+          <div className="screening-side">{form}</div>
+        </div>
+      </main>
+    );
+  }
   return (
     <main className="roomy">
       <a href={`#/candidates/${candidateId}`}>← {c.fullName}</a>
       <h2>{call.label}: {c.fullName}</h2>
-      <CallNoteForm key={type} subjectType="candidate" subjectId={candidateId} kind={call.kind} list={call.list}
-        label={call.label} saveLabel={`Save the ${call.label.toLowerCase()}`}
-        keptLine={`${call.kept}: the whole call is kept as a sensitive note.`} permissions={permissions} />
+      {form}
     </main>
   );
 }

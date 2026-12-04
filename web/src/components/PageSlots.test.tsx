@@ -13,6 +13,7 @@ import { FINISHED, forgetPages, holdPage, releasePage, useKeptPages } from "./ke
 import { OpenTabs } from "./OpenTabs";
 import { nameTab, openTab, resetTabs } from "./openRecords";
 import { PageSlots } from "./PageSlots";
+import { TYPED } from "./typedHold";
 import { useDock } from "./useDock";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); forgetPages(); resetTabs(); document.body.className = ""; });
@@ -109,5 +110,63 @@ describe("pages kept while their work goes on", () => {
     view.rerender(<Dock hidden={false} />);
     expect(document.body.classList.contains("dock-right")).toBe(true);
     localStorage.removeItem("hiringplug.dock.assistant");
+  });
+});
+
+describe("pages kept for what was typed and not saved (1.125.0)", () => {
+  const FORM = "#/candidates/cand_01aina/update-call";
+
+  function FormPage() {
+    const [open, setOpen] = useState(true);
+    const [notes, setNotes] = useState("");
+    if (!open) return <p>Closed</p>;
+    return (
+      <form aria-label="Update call" onSubmit={(e) => { e.preventDefault(); }}>
+        <textarea aria-label="Notes" value={notes} onChange={(e) => { setNotes(e.target.value); }} />
+        <input type="search" aria-label="Find a question" />
+        <button type="submit">Save</button>
+        <button type="button" onClick={() => { setOpen(false); }}>Cancel</button>
+      </form>
+    );
+  }
+
+  function Pages() {
+    const [shown, setShown] = useState(FORM);
+    const kept = useKeptPages();
+    return (
+      <>
+        <button type="button" onClick={() => { setShown("#/contacts"); }}>Elsewhere</button>
+        <button type="button" onClick={() => { setShown(FORM); }}>Back</button>
+        <output data-testid="kept">{kept.map((k) => `${k.key}:${k.why}`).join("|")}</output>
+        <PageSlots shown={shown} render={(k) => (k === FORM ? <FormPage /> : <p>Contacts page</p>)} />
+      </>
+    );
+  }
+  const notes = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Notes" });
+
+  it("keeps a half-typed form as it was left while you are on another page, and lets it go once saved", () => {
+    renderWithClient(<Pages />);
+    fireEvent.input(notes(), { target: { value: "Still keen; notice now 1 month." } });
+    fireEvent.click(screen.getByRole("button", { name: "Elsewhere" }));
+    expect(screen.getByText("Contacts page")).toBeTruthy();
+    expect(screen.getByTestId("kept").textContent).toBe(`${FORM}:${TYPED}`);
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(notes().value, "as it was left").toBe("Still keen; notice now 1 month.");
+
+    fireEvent.submit(notes().closest("form") as HTMLFormElement);
+    expect(screen.getByTestId("kept").textContent, "saved: nothing to keep").toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Elsewhere" }));
+    expect(document.querySelector(".page-slot[hidden]")).toBeNull();
+  });
+
+  it("does not keep a page for a search typed, nor for a form closed without saving", () => {
+    renderWithClient(<Pages />);
+    fireEvent.input(screen.getByRole("searchbox", { name: "Find a question" }), { target: { value: "notice" } });
+    expect(screen.getByTestId("kept").textContent).toBe("");
+    fireEvent.input(notes(), { target: { value: "Draft" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Elsewhere" }));
+    expect(screen.getByTestId("kept").textContent).toBe("");
+    expect(document.querySelector(".page-slot[hidden]")).toBeNull();
   });
 });

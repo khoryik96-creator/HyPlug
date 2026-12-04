@@ -18,8 +18,8 @@ let owner = "";
 const key = () => `hp.openTabs:${owner}`;
 const litKey = () => `hp.openTabsLit:${owner}`;
 const ROUTES: [RegExp, TabKind, string][] = [
-  [/^#\/candidates\/(cand_[0-9a-z]+)(?:\/(?:screening|reference-check|compare))?(?:\?.*)?$/, "candidate", "#/candidates/"],
-  [/^#\/contacts\/(cont_[0-9a-z]+)(?:\?.*)?$/, "contact", "#/contacts/"],
+  [/^#\/candidates\/(cand_[0-9a-z]+)(?:\/(?:screening|reference-check|update-call|compare))?(?:\?.*)?$/, "candidate", "#/candidates/"],
+  [/^#\/contacts\/(cont_[0-9a-z]+)(?:\/calls\/(?:bd|update))?(?:\?.*)?$/, "contact", "#/contacts/"],
   [/^#\/companies\/(comp_[0-9a-z]+)(?:\?.*)?$/, "company", "#/companies/"],
   [/^#\/jobs\/(jo_[0-9a-z]+)(?:\?.*)?$/, "job", "#/jobs/"],
 ];

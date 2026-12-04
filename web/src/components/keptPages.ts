@@ -1,5 +1,6 @@
 // A page holding work that cannot be redone (a call being recorded, read or
-// sorted, words being read, or a recorded call not saved yet) is kept,
+// sorted, words being read, a recorded call not saved yet, or what was typed
+// into one of its forms and not saved: typedHold.ts, 1.125.0) is kept,
 // hidden, when you go to another page of HyPlug: the work goes on, and the
 // page is as you left it when you come back (its record's tab goes back to
 // it, marked red meanwhile). Work that finishes while you are elsewhere keeps
@@ -44,6 +45,15 @@ export function releasePage(key: string, holder: string) {
     holds.delete(key);
     if (key !== shown) finished.add(key);
   }
+  changed();
+}
+
+/** That part lets go quietly: its work was not finished but given up (a form
+ *  closed or saved), so a hidden page is not kept to be looked at. */
+export function letGoPage(key: string, holder: string) {
+  const by = holds.get(key);
+  if (!by?.delete(holder)) return;
+  if (by.size === 0) holds.delete(key);
   changed();
 }
 

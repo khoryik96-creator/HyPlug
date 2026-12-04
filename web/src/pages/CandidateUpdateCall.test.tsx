@@ -25,3 +25,24 @@ it("writes a candidate's update call in its own sections, saved on the candidate
   });
   await waitFor(() => { expect(window.location.hash, "back to the candidate, the call on their Activity").toBe(`#/candidates/${candidate.id}?tab=activity`); });
 });
+
+it("shows the CV beside an update call, as on the screening call (a reference check has none)", async () => {
+  const candidate = testCandidate({ fullName: "Nurul Huda" });
+  const cv = { id: "doc_1", candidateId: candidate.id, source: "original", fileName: "Nurul Huda CV.docx", contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    sizeBytes: 10, sha256: "0".repeat(64), status: "extracted", pageCount: 1, extractor: "x", errorMessage: null, extractionWarnings: [], parseStatus: null,
+    parseError: null, extractedText: "Nurul Huda — Senior Accountant at Contoh Berhad", parsedProfile: null, pdfStatus: null, createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z" };
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+    path === "/v1/settings/fields" ? testFieldSettings()
+      : path === "/v1/candidates/{candidateId}/documents" ? { items: [cv] }
+      : path === "/v1/documents/{documentId}" ? cv
+      : candidate,
+  ))) as never);
+  renderWithClient(<CandidateCall candidateId={candidate.id} type="update" permissions={["notes:create", "documents:read"]} />);
+  expect(await screen.findByText("Nurul Huda — Senior Accountant at Contoh Berhad")).toBeTruthy();
+  expect(document.querySelector(".screening .screening-cv + .screening-side form")).not.toBeNull(); // the CV on the left, the call beside it
+  cleanup();
+
+  renderWithClient(<CandidateCall candidateId={candidate.id} type="reference" permissions={["notes:create", "documents:read"]} />);
+  await screen.findByRole("heading", { level: 2, name: "Reference check: Nurul Huda" });
+  expect(document.querySelector(".screening-cv")).toBeNull();
+});

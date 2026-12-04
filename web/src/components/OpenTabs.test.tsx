@@ -54,6 +54,10 @@ describe("open records", () => {
   it("knows which record a page is about", () => {
     expect(recordOf("#/candidates/cand_01abc")).toEqual({ href: "#/candidates/cand_01abc", kind: "candidate" });
     expect(recordOf("#/candidates/cand_01abc/screening")).toEqual({ href: "#/candidates/cand_01abc", kind: "candidate" });
+    // An update call and a contact's calls are on their record too: its tab goes back to them (1.125.0).
+    expect(recordOf("#/candidates/cand_01abc/update-call")?.href).toBe("#/candidates/cand_01abc");
+    expect(recordOf("#/contacts/cont_01abc/calls/update")?.href).toBe("#/contacts/cont_01abc");
+    expect(recordOf("#/contacts/cont_01abc/calls/bd")?.href).toBe("#/contacts/cont_01abc");
     expect(recordOf("#/candidates/cand_01abc?hl=SAP")?.href).toBe("#/candidates/cand_01abc");
     expect(recordOf("#/jobs/jo_01abc")?.kind).toBe("job");
     expect(recordOf("#/contacts/cont_01abc")?.kind).toBe("contact");

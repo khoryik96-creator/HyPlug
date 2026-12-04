@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, type Permission, unwrap } from "../api/client";
 import { candidateKey } from "../api/keys";
 import { Assistant } from "../components/Assistant";
-import { CvPane, useCandidateCv } from "../components/CvPane";
+import { CallCv } from "../components/CallCv";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { ScreeningCalls } from "../components/ScreeningCalls";
 import { ScreeningForm } from "../components/ScreeningForm";
@@ -17,7 +17,6 @@ export function ScreeningCall({ candidateId, permissions }: { candidateId: strin
     queryFn: async () => unwrap(await api.GET("/v1/candidates/{candidateId}", { params: { path: { candidateId } } })),
     refetchOnWindowFocus: (q) => !candidateShowsSalary(q.state.data),
   });
-  const { docs, list, selected, setPicked, doc } = useCandidateCv(candidateId, permissions.includes("documents:read"));
   useTabName(`#/candidates/${candidateId}`, candidate.data?.fullName); // opened here first, its tab is named too
 
   const c = candidate.data;
@@ -27,13 +26,7 @@ export function ScreeningCall({ candidateId, permissions }: { candidateId: strin
       <a href={`#/candidates/${candidateId}`}>← {c.fullName}</a>
       <h2>Screening call: {c.fullName}</h2>
       <div className="screening">
-        <div className="screening-cv">
-          {!permissions.includes("documents:read") ? <p className="muted">Your role may not see CVs.</p>
-            : docs.error ? <ErrorMessage error={docs.error} />
-            : !docs.data ? <p className="muted">Loading…</p>
-            : list.length === 0 ? <p className="panel muted">No CV yet.</p>
-            : <CvPane docs={list} doc={doc.data} selected={selected} onSelect={setPicked} />}
-        </div>
+        <CallCv candidateId={candidateId} canSeeCv={permissions.includes("documents:read")} />
         <div className="screening-side">
           {permissions.includes("candidates:update")
             ? <ScreeningForm key={c.id} candidate={c} permissions={permissions} />
