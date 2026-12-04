@@ -35,6 +35,7 @@ import { localMail } from "./components/outlook/localMail";
 import { stayIfGuarded } from "./leaveGuard";
 import { Calendar, menu, OutlookMail, resolve, ROUTES, type Route } from "./routes";
 import { SectionTitle } from "./pageTitle";
+import { GlobalSearch } from "./components/GlobalSearch";
 
 const newSessionQueries = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
@@ -144,6 +145,7 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
         <span className="brand">Hy<span>Plug</span></span>
         <span className="app-version" title="HyPlug version">v{__APP_VERSION__}</span>
         <MainMenu routes={menu("main", permissions)} current={route.section} />
+        <GlobalSearch permissions={permissions} />
         <div className="topbar-tools" onClickCapture={glowClicked}>
           {canUseMail && <TopbarDockMenu name="Outlook" href="#/outlook" icon={<OutlookIcon />} iconRef={mailLink} current={route.section === "outlook"} docked={showMailDock}
             onOpen={() => { askInboxRefresh(); if (dock === "mail") setDock(null); }} onDock={() => { dockBeside("mail"); }} onUndock={closeMailDock} />}

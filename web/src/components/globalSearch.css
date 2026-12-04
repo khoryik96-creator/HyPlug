@@ -1,0 +1,37 @@
+/* The search box for everything, in the top bar (1.123.0): the room between the menu and the icons; its own row on a phone. */
+.global-search { position: relative; flex: 1 1 0; min-width: 9rem; max-width: 30rem; margin-left: auto; }
+/* The menu is as wide as its pages (all readable); the search box takes the room left, down to its least. */
+@media (min-width: 701px) { header.topbar nav { flex: 0 1 auto; } }
+.global-search form { display: flex; align-items: center; gap: 0.4rem; padding: 0 0.6rem; height: 38px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.22); color: var(--topbar-text, #fff); }
+.global-search form:focus-within { background: #fff; color: var(--text, #1d1b2c); border-color: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35); }
+.global-search input { flex: 1; min-width: 0; border: 0; background: transparent; color: inherit; font: inherit; font-size: 0.95rem; padding: 0; outline: none; box-shadow: none; }
+.global-search input::placeholder { color: inherit; opacity: 0.75; }
+.global-search-icon { flex: none; opacity: 0.85; }
+.global-search-key { flex: none; font: 600 0.7rem/1 inherit; padding: 0.2rem 0.4rem; border-radius: 6px; border: 1px solid currentColor; opacity: 0.55; }
+.global-search form:focus-within .global-search-key { display: none; }
+.global-search-results { position: absolute; top: calc(100% + 6px); left: 0; right: 0; min-width: min(26rem, calc(100vw - 2rem)); z-index: 40;
+  max-height: min(70vh, 36rem); overflow-y: auto; background: #fff; color: var(--text, #1d1b2c); border: 1px solid var(--line, #e4e2ec);
+  border-radius: 12px; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18); padding: 0.35rem; }
+.global-search-note { padding: 0.6rem 0.7rem; margin: 0; }
+.global-search-group + .global-search-group { border-top: 1px solid var(--line, #e4e2ec); margin-top: 0.25rem; padding-top: 0.25rem; }
+.global-search-group-head { display: flex; justify-content: space-between; align-items: baseline; padding: 0.35rem 0.6rem 0.2rem;
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted, #6f6c80); }
+.global-search-group-head a { text-transform: none; letter-spacing: 0; font-size: 0.8rem; font-weight: 600; }
+.global-search-row { display: grid; gap: 0.1rem; padding: 0.45rem 0.6rem; border-radius: 8px; color: inherit; text-decoration: none; }
+.global-search-row.active, .global-search-row:hover { background: var(--accent-soft, #f3f0fd); }
+.global-search-name { display: flex; align-items: center; gap: 0.4rem; font-weight: 600; }
+/* A laptop's bar has no room to spare beside the menu: the search is its magnifier until used (a click, Ctrl+K or /),
+   then opens over the bar. */
+@media (min-width: 701px) and (max-width: 1400px) {
+  .global-search { flex: 0 0 38px; min-width: 38px; max-width: 38px; }
+  .global-search form { width: 38px; padding: 0; justify-content: center; cursor: pointer; }
+  .global-search input, .global-search-key { width: 0; opacity: 0; position: absolute; pointer-events: none; }
+  .global-search form:focus-within { position: absolute; right: 0; top: -19px; width: min(30rem, 60vw); padding: 0 0.6rem; justify-content: flex-start; cursor: auto; z-index: 41; }
+  .global-search form:focus-within input { position: static; width: auto; opacity: 1; pointer-events: auto; }
+  .global-search-results { left: auto; right: 0; width: min(30rem, 60vw); top: calc(100% + 26px); }
+}
+@media (max-width: 700px) {
+  .global-search { order: 5; flex-basis: 100%; max-width: none; margin-left: 0; }
+  .global-search-key { display: none; }
+}

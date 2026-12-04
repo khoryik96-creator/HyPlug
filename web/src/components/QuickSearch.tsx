@@ -13,10 +13,10 @@ import { JOB_STATUS } from "../labels";
 /** One result: where it opens, its name and a line about it. */
 export type Hit = { id: string; href: string; name: string; detail: string; status?: Schemas["JobStatus"] };
 /** What one search found; a box with several searches shows a block for each, titled. */
-type Block = { title?: string; error?: string; note?: string; hits: Hit[]; similar: Hit[]; more: boolean };
-type Found = { blocks: Block[]; skipped: number };
+export type Block = { title?: string; error?: string; note?: string; hits: Hit[]; similar: Hit[]; more: boolean };
+export type Found = { blocks: Block[]; skipped: number };
 
-const SHOWN = 5;
+export const SHOWN = 5;
 const line = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ");
 const one = (hits: Hit[], similar: Hit[] = []): Found => ({ blocks: [{ hits, similar, more: hits.length === SHOWN }], skipped: 0 });
 
@@ -60,9 +60,9 @@ async function findJobs(q: string): Promise<Found> {
   return one(page.items.map((j) => ({ id: j.id, href: `#/jobs/${j.id}`, name: j.title, detail: line(j.companyName, j.location), status: j.status })));
 }
 
-type Box = { label: string; list: string; key: readonly unknown[]; find: (q: string) => Promise<Found>; hint: string; tip?: string };
+export type Box = { label: string; list: string; key: readonly unknown[]; find: (q: string) => Promise<Found>; hint: string; tip?: string };
 
-const BOXES: { permission: Permission; box: Box }[] = [
+export const BOXES: { permission: Permission; box: Box }[] = [
   { permission: "candidates:read", box: { label: "Candidates", list: "#/candidates", key: candidatesKey, find: findCandidates, hint: "Name, email or phone", tip: "Several at once: separate them with commas" } },
   { permission: "jobs:read", box: { label: "Jobs", list: "#/jobs", key: jobsKey, find: findJobs, hint: "Title, location or client" } },
   { permission: "companies:read", box: { label: "Companies", list: "#/companies", key: companiesKey, find: findCompanies, hint: "Name or phone" } },
@@ -80,7 +80,7 @@ export function QuickSearch({ permissions }: { permissions: Permission[] }) {
 }
 
 /** The text typed, once typing pauses (so each key press does not ask the server). */
-function useSettled(text: string, ms = 250): string {
+export function useSettled(text: string, ms = 250): string {
   const [settled, setSettled] = useState(text);
   useEffect(() => {
     const timer = setTimeout(() => { setSettled(text); }, ms);
