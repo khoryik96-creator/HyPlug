@@ -1493,7 +1493,9 @@ running.
   title" and a line of details) or **one table** (a row each), with the
   details ticked (current and expected salary, notice period and location to
   start with; also current company, nationality, expat status; the choice is
-  remembered). Each candidate's own values go in, editable; what is not on
+  remembered). **Remark** (1.130.0) adds an empty last column (or a
+  "Remark:" line under each block) to write your own remarks in; it is
+  never counted as not on record. Each candidate's own values go in, editable; what is not on
   record shows as "—" and is listed. Fields left in the message are the
   job's, its client's and the sender's, never one candidate's. The email is
   kept on each candidate's emails, and the job's activity says "emailed the

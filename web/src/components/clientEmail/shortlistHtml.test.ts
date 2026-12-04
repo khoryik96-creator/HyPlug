@@ -32,6 +32,19 @@ describe("candidates in an email to the client", () => {
     expect(doc.querySelector("td")?.getAttribute("style")).toContain("border:1px solid");
   });
 
+  it("take a Remark: an empty column (or line) to write in, never missing", () => {
+    const withRemark = [...chosen, ...DETAILS.filter((d) => d.id === "remark")];
+    expect(DETAILS.at(-1)?.label).toBe("Remark");
+    const doc = new DOMParser().parseFromString(tableHtml([farid, nurul], withRemark), "text/html");
+    expect([...doc.querySelectorAll("th")].map((th) => th.textContent).at(-1)).toBe("Remark");
+    const remarks = [...doc.querySelectorAll("tbody tr")].map((tr) => tr.querySelectorAll("td")[5]);
+    expect(remarks.map((td) => td?.textContent)).toEqual(["", ""]);
+    expect(remarks[0]?.querySelector("br")).not.toBeNull(); // somewhere for the caret
+    expect(remarks[0]?.hasAttribute("data-field")).toBe(false);
+    expect(blocksHtml([farid], withRemark)).toContain("<br>Remark:&nbsp;</p>");
+    expect(missingDetails([farid, nurul], withRemark)).toEqual(["Nurul Huda: Current salary, Expected salary, Location"]);
+  });
+
   it("never let a name or value write HTML", () => {
     const html = blocksHtml([{ name: "<img src=x onerror=alert(1)>", values: { "[Notice period]": "<b>now</b>" } }], chosen);
     expect(html).not.toContain("<img");

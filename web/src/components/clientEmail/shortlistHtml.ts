@@ -8,8 +8,9 @@ import { escapeHtml } from "./richText";
 export type Layout = "blocks" | "table";
 export type CvChoice = Schemas["EmailCvAttachment"];
 
-/** A detail a candidate's block or row can show: its field and how it is labelled. */
-export type Detail = { id: string; token: string; key: string; label: string; salary?: boolean };
+/** A detail a candidate's block or row can show: its field and how it is labelled; blank: no field,
+ *  an empty column (or line) to write in after inserting (Remark, 1.130.0). */
+export type Detail = { id: string; token: string; key: string; label: string; salary?: boolean; blank?: boolean };
 
 export const DETAILS: Detail[] = [
  {id:"currentTitle",token:"[Current title]",key:"candidate.currentTitle",label:"Current title"},
@@ -24,6 +25,7 @@ export const DETAILS: Detail[] = [
   { id: "currentCompany", token: "[Current company]", key: "candidate.currentCompany", label: "Current company" },
   { id: "nationality", token: "[Nationality]", key: "candidate.nationality", label: "Nationality" },
   { id: "workAuthorization", token: "[Expat status]", key: "candidate.workAuthorization", label: "Expat status" },
+  { id: "remark", token: "", key: "", label: "Remark", blank: true }, // last: the column to write in after the others
 ];
 export const DEFAULT_DETAILS = ["currentSalary", "expectedSalary", "noticePeriod", "residence"];
 
@@ -33,10 +35,14 @@ export type Person = { id?:string; name: string; values: Record<string, string> 
 const missing = (d: Detail) => `<span data-field="${d.key}" data-missing-detail="${escapeHtml(d.label)}" title="${escapeHtml(d.label)}: not on record">—</span>`;
 const field = (d: Detail, value: string) => `<span data-field="${d.key}"${/\((?:unit not specified|component needs review|amount needs review)\)/.test(value) ? ' data-missing-detail="Review salary component" title="Review the salary component"' : ""}>${escapeHtml(value)}</span>`;
 
+// A blank detail's place to write: an empty line or cell the editor can put the caret in.
+const BLANK = "<br>";
+
 /** A block for each candidate: "1. Name, title" then "Label: value · Label: value". */
 export function blocksHtml(people: Person[], details: Detail[]): string {
   return people.map((p, i) => {
     const facts = details.map((d) => {
+      if (d.blank) return `${escapeHtml(d.label)}:&nbsp;`;
       const v = p.values[d.token];
       return `${escapeHtml(d.label)}: ${v ? field(d, v) : missing(d)}`;
     }).join("<br>");
@@ -51,6 +57,7 @@ export function tableHtml(people: Person[], details: Detail[]): string {
   const rows = people.map((p) => {
     const who = escapeHtml(p.name);
     const cells = details.map((d) => {
+      if (d.blank) return `<td style="${cell};min-width:140px">${BLANK}</td>`;
       const v = p.values[d.token];
       return `<td style="${cell}">${v ? field(d, v) : missing(d)}</td>`;
     }).join("");
@@ -62,7 +69,7 @@ export function tableHtml(people: Person[], details: Detail[]): string {
 /** What is not on record, to say before inserting: "Nurul Huda: Expected salary". */
 export function missingDetails(people: Person[], details: Detail[]): string[] {
   return people.flatMap((p) => {
-    const gaps = details.filter((d) => !p.values[d.token]).map((d) => d.label);
+    const gaps = details.filter((d) => !d.blank && !p.values[d.token]).map((d) => d.label);
     return gaps.length > 0 ? [`${p.name}: ${gaps.join(", ")}`] : [];
   });
 }
