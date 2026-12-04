@@ -208,7 +208,7 @@ it("keeps the saved call's candidate when an older read of them finishes afterwa
   window.location.hash = `#/candidates/${c.id}/screening`;
   let late: ((v: unknown) => void) | undefined;
   let reads = 0;
-  vi.spyOn(api, "GET").mockImplementation(((path: string) => {
+  vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { path?: { documentId?: string } } }) => {
     if (path === "/v1/candidates/{candidateId}") {
       reads += 1;
       // The first read answers at once; a later one (a refresh started before the save) answers after it, with the old record.
@@ -217,6 +217,7 @@ it("keeps the saved call's candidate when an older read of them finishes afterwa
     if (path === "/v1/settings/fields") return Promise.resolve(ok(testFieldSettings()));
     if (path === "/v1/me") return Promise.resolve(ok({ user: { id: "usr_1", email: "aina@agency.test", name: "Aina" }, permissions: [] }));
     if (path === "/v1/candidates/{candidateId}/documents") return Promise.resolve(ok({ items: docs }));
+    if (path === "/v1/documents/{documentId}") return Promise.resolve(ok(docs.find((d) => d.id === init?.params?.path?.documentId)));
     return Promise.resolve(ok({ enabled: false, usedTokens: 0, monthlyTokens: 0, usedPercent: 0 }));
   }) as never);
   const saved = testCandidate({ ...c, version: 4, source: "referral" });
