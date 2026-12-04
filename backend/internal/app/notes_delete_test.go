@@ -126,7 +126,7 @@ func TestARemovedScreeningCallStillSetsWhichSalaryIsLatest(t *testing.T) {
 
 	older := call("2026-12-02", "7000", 2)
 	assert.False(t, older.SalaryApplied, "the removed 3 Dec call still set the latest salary")
-	assert.True(t, strings.HasPrefix(string(a.candidateNow(owner, c.Id).Compensation.MustGet().CurrentSalary.MustGet().Amount), "9000"), "the 3 Dec salary stays")
+	assert.True(t, strings.HasPrefix(a.candidateNow(owner, c.Id).Compensation.MustGet().CurrentSalary.MustGet().Amount, "9000"), "the 3 Dec salary stays")
 
 	var log api.ActivityList
 	a.request(http.MethodGet, "/v1/activity?entityType=candidate&entityId="+c.Id, owner, nil).JSON(&log)
