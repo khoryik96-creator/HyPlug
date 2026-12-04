@@ -199,6 +199,7 @@ describe("speaking an email", () => {
     const editor = screen.getByRole("textbox", { name: "Message" });
     editor.innerHTML = editor.innerHTML.replace("<p>Thank you", '<p style="text-align: center">Thank you'); // centred: the same words
     fireEvent.input(editor);
-    await waitFor(() => { expect(screen.queryByText("Tidied by AI")).toBeNull(); });
+    // The editor tells its new look a moment later: on a busy CI machine, over a second.
+    await waitFor(() => { expect(screen.queryByText("Tidied by AI")).toBeNull(); }, { timeout: 4000 });
   });
 });

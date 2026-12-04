@@ -120,17 +120,17 @@ describe("screening call spoken in any order", () => {
     expect((sentBody(post, 1) as Record<string, unknown>).transcript).toBeUndefined();
   });
 
-  it("does not save while a call is being recorded: its words are not notes yet", async () => {
+  it("does not save while a call is being recorded: Save asks for End first (1.126.0), its words not notes yet", async () => {
     const c = testCandidate({ id: "cand_1" });
     reads(c);
     const post = vi.spyOn(api, "POST");
     recording.state = "recording";
     renderWithClient(<ScreeningCall candidateId={c.id} permissions={[...CALLER, "dictations:create"]} />);
     const save = await screen.findByRole("button", { name: "Save the call" });
-    await waitFor(() => { expect(save).toHaveProperty("disabled", true); });
-    expect(screen.getByText(/End the call first/)).toBeTruthy();
     fireEvent.submit(screen.getByRole("form", { name: "Screening call" })); // Enter in a field
-    expect(post).not.toHaveBeenCalled();
+    expect(await screen.findByText("End the call above: it then saves by itself.")).toBeTruthy();
+    expect(save).toHaveProperty("disabled", true); // once
+    expect(post).not.toHaveBeenCalled(); // not until the call has ended (CallSaveEndsRecording.test.tsx)
   });
 
   it("says plainly when only the full call was kept", async () => {

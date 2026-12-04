@@ -1,7 +1,7 @@
 // Recording a call, both sides: the Record call button, with how to share the
 // call's sound behind (i) (before), the red bar with End (during), and the
 // whole call kept as a sensitive note beside the sorted boxes (after).
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { InfoIcon, LockIcon, RecordIcon, StopIcon } from "../ActionIcons";
 import { useCallShortcutKeys } from "./callShortcuts";
@@ -60,9 +60,19 @@ export function RecordCallButton({ onStart, starting }: { onStart: () => void; s
   );
 }
 
-export function RecordingBar({ state, seconds, waiting, lost, onEnd, onStopWaiting }: {
+export function RecordingBar({ state, seconds, waiting, lost, onEnd, onStopWaiting, callOut = false }: {
   state: CallRecordingState; seconds: number; waiting: number; lost: number; onEnd: () => void; onStopWaiting: () => void;
+  /** Save was pressed while recording (1.126.0): brought into view, End lit red and ready to press. */
+  callOut?: boolean;
 }) {
+  const endButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!callOut) return;
+    const end = endButton.current;
+    if (!end) return;
+    if (typeof end.scrollIntoView === "function") end.scrollIntoView({ block: "center", behavior: "smooth" });
+    end.focus({ preventScroll: true });
+  }, [callOut]);
   const finishing = state === "finishing";
   const reading = useElapsed(finishing); // the last minutes being read on the server
   const [slow, setSlow] = useState(false); // the last minutes are taking long: offer to stop waiting
@@ -72,7 +82,7 @@ export function RecordingBar({ state, seconds, waiting, lost, onEnd, onStopWaiti
     return () => { clearTimeout(t); };
   }, [finishing]);
   return (
-    <div className="recording-bar" role="status">
+    <div className={`recording-bar${callOut ? " call-out" : ""}`} role="status">
       <span className="recording-dot" aria-hidden="true" />
       <span className="recording-what">
         <strong>{finishing ? `Reading the call… ${clock(reading)}` : `Recording · ${clock(seconds)}`}</strong>
@@ -83,7 +93,11 @@ export function RecordingBar({ state, seconds, waiting, lost, onEnd, onStopWaiti
           </span>
         )}
       </span>
-      {!finishing && <button type="button" className="recording-end" title="End the call: its words stay in the call notes until you sort them (or press its shortcut again)" onClick={onEnd}><StopIcon /> End</button>}
+      {callOut && !finishing && <span className="recording-call-out">End the call to save it</span>}
+      {callOut && finishing && <span className="recording-call-out">Saves once it is read</span>}
+      {!finishing && <button ref={endButton} type="button" className="recording-end"
+        title={callOut ? "End the call: then it is saved, the whole call kept" : "End the call: its words stay in the call notes until you sort them (or press its shortcut again)"}
+        onClick={onEnd}><StopIcon /> End</button>}
       {finishing && slow && (
         <button type="button" className="recording-end" onClick={onStopWaiting} title="The minutes not written in yet are left out">
           Stop waiting

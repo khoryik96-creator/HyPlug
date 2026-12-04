@@ -3,14 +3,14 @@
 // work status), saved to the profile in one step. Choices are buttons; the
 // nationality is found by typing, your starred countries on top.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { api, type Candidate, type Permission, type Schemas, unwrap } from "../api/client";
 import { activityKey, candidateKey, candidatesKey, notesKey, screeningCallsKey } from "../api/keys";
 import { formatDay } from "../labels";
 import { type Availability, WORK_STATUS_CHOICES } from "./candidateLook";
 import { ChoiceButtons } from "./ChoiceButtons";
-import { addTo, CallTranscript, type SortedCall } from "./dictation/CallTranscript";
+import { addTo, CallTranscript, END_FIRST, type SortedCall } from "./dictation/CallTranscript";
 import { type KeptCall, KeptCallBox } from "./dictation/RecordCall";
 import { CallItems, type CallAnswers, callNote, useCallItems } from "./CallItems";
 import { type CandidateFormState, formFromCandidate, toUpdateBody } from "./candidateFormState";
@@ -100,6 +100,13 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
   // A whole call is a sensitive note with the salary talk in it.
   const canKeep = canNote && permissions.includes("notes.sensitive:read") && permissions.includes("candidates.compensation:read");
   const [busy, setBusy] = useState<string | null>(null); // why there is nothing to save yet (a call recorded or sorted)
+  // Save pressed while the call is recorded: End is shown, lit red; once ended, the form saves by itself (1.126.0).
+  const [ending, setEnding] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const saveNext = useRef(false);
+  useEffect(() => {
+    if (saveNext.current && busy === null) { saveNext.current = false; form.current?.requestSubmit(); }
+  });
   useHoldPage(call ? "A recorded call is not saved yet" : null); // going elsewhere keeps the page, the call in it
   const startFrom = (c: Candidate) => {
     const next = baseOf(c);
@@ -179,8 +186,9 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
   };
 
   return (
-    <form className="panel form-grid" aria-label="Screening call" onSubmit={(e) => {
+    <form ref={form} className="panel form-grid" aria-label="Screening call" onSubmit={(e) => {
       e.preventDefault();
+      if (busy === END_FIRST) { setEnding(true); return; } // the call ends first, then saves (1.126.0)
       if (busy) return; // the call's words are not notes until it has ended and been sorted
       // What was spoken and not sorted yet is kept with the other notes.
       save.mutate({ base, profile, availability: status, salary, notes: callNote(items, answers, [spoken.trim(), notes.trim()].filter(Boolean).join("\n")), sensitive, salaryShown,
@@ -191,7 +199,8 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
       {canNote && (
         <div className="full">
           {dictate && <CallTranscript value={spoken} onValue={(v) => { setSaved(null); setSpoken(v); }} sections={sections} dictate onSorted={sorted}
-            call={call} onCall={(c) => { setSaved(null); setCall(c); }} canKeep={canKeep} onBusy={setBusy} />}
+            call={call} onCall={(c) => { setSaved(null); setCall(c); }} canKeep={canKeep} onBusy={setBusy}
+            endNow={ending} onEndedNow={(ready) => { setEnding(false); saveNext.current = ready; }} />}
           <CallItems list="screening_call" answers={answers} onChange={(a) => { setSaved(null); setAnswers(a); }} />
           <Field label="Other notes" error={errors.body ?? errors.notes}>
             <KeepCaretTextarea rows={4} value={notes}
@@ -211,8 +220,9 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
       {salaryShown && <ScreeningSalary key={base.salaryVersion} form={salary} set={setSalaryField} patch={(value) => { setSaved(null); setSalary((f) => ({ ...f, ...value })); }} errors={errors} />}
       {call && <KeptCallBox call={call} onCall={setCall} canKeep={canKeep} />}
       <div className="row full">
-        <button type="submit" disabled={save.isPending || busy !== null}>Save the call</button>
-        {busy && <span className="muted small">{busy}</span>}
+        <button type="submit" disabled={save.isPending || ending || (busy !== null && busy !== END_FIRST)}>Save the call</button>
+        {ending ? <span className="muted small" role="status">End the call above: it then saves by itself.</span>
+          : busy && busy !== END_FIRST && <span className="muted small">{busy}</span>}
         {saved && <span role="status" className="muted">{saved}</span>}
       </div>
       <SaveError

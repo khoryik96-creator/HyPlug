@@ -64,3 +64,9 @@
 .call-transcript-bar .doc-btn, .call-transcript-bar .primary { display: inline-flex; align-items: center; gap: 0.35rem; }
 /* Words in the call notes not sorted yet (1.105.2): Save keeps them with the other notes. */
 .call-unsorted { margin-right: auto; }
+/* Save pressed while recording (1.126.0): the bar asks for End, lit red. */
+.recording-bar.call-out { border-color: #c0392b; box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.35); animation: call-out 1.2s ease-in-out 3; }
+.recording-call-out { color: #a5281b; font-weight: 600; margin-left: auto; }
+.recording-bar.call-out .recording-end { box-shadow: 0 0 0 3px #fff, 0 0 0 6px #c0392b; }
+@keyframes call-out { 50% { box-shadow: 0 0 0 7px rgba(192, 57, 43, 0.15); } }
+@media (prefers-reduced-motion: reduce) { .recording-bar.call-out { animation: none; } }

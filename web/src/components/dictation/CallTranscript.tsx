@@ -28,6 +28,9 @@ import { useHoldPage } from "../keptPages";
 /** A recorded call stops by itself this close to the 100,000 characters a whole call is kept in. */
 export const CALL_TEXT_LIMIT = 95000;
 /** A call recorded with no words heard. */
+/** Why a form cannot save while a call is recorded; Save then ends it first (endNow). */
+export const END_FIRST = "End the call first.";
+
 export const NOTHING_HEARD = "Nothing was heard on the call: check that its sound was shared, and the microphone.";
 
 export type CallSection = Schemas["DictationSection"];
@@ -67,7 +70,7 @@ async function sortedCall(text: string, sections: CallSection[], kind: Kind, gon
     : "The AI is not answering: the notes stay here, and are saved with the other notes.");
 }
 
-export function CallTranscript({ value, onValue, sections, dictate, onSorted, call, onCall, canKeep = false, onBusy }: {
+export function CallTranscript({ value, onValue, sections, dictate, onSorted, call, onCall, canKeep = false, onBusy, endNow = false, onEndedNow }: {
   value: string; onValue: (v: string) => void; sections: CallSection[]; dictate: boolean;
   onSorted: (s: SortedCall) => void;
   /** The recorded call, once ended (kept whole, beside the boxes); null before. */
@@ -78,6 +81,16 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
   canKeep?: boolean;
   /** Why there is nothing to save yet (a call being recorded, or the notes being sorted), or null. */
   onBusy?: (why: string | null) => void;
+  /**
+   * Save was pressed while the call is recorded (1.126.0): the recording bar
+   * comes into view, End lit red; once ended and its words read the whole call is kept (a sensitive note) and its
+   * words leave this box unsorted (salary talk never stays among the notes),
+   * so the form can save at once. onEndedNow says whether it can (false:
+   * nothing was heard, the call may not be kept, or its words were edited in
+   * the box and are sorted first, as before).
+   */
+  endNow?: boolean;
+  onEndedNow?: (ready: boolean) => void;
 }) {
   const [sorting, setSorting] = useState(false);
   const [part, setPart] = useState<string | null>(null); // a long text sorted in parts: which one ("part 2 of 3")
@@ -92,6 +105,8 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
   const callWaits = useRef<{ seconds: number; words: string } | null>(null); // a recorded call put in the box, not sorted yet
   const id = useId();
   const latest = useRef(value); // the box as it is now (more may be spoken while a sort runs)
+  const endingNow = useRef(endNow);
+  useEffect(() => { endingNow.current = endNow; }, [endNow]);
   useEffect(() => { latest.current = value; }, [value]);
   useEffect(() => {
     gone.current = false;
@@ -170,8 +185,21 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
     // The whole call is kept in its own place; its words wait in the box for Sort.
     const whole = callWords.current.trim();
     callWords.current = "";
-    if (!whole) { setProblem(NOTHING_HEARD); return; }
+    const saving = endingNow.current;
+    if (!whole) { setProblem(NOTHING_HEARD); if (saving) onEndedNow?.(false); return; }
     onCall?.({ text: whole, seconds, keep: canKeep });
+    const at = latest.current.indexOf(whole);
+    if (saving && canKeep && at >= 0) {
+      // Saved as it is: the whole call is kept; its words leave the box unsorted.
+      const left = (latest.current.slice(0, at) + latest.current.slice(at + whole.length)).trim();
+      latest.current = left;
+      onValue(left);
+      callWaits.current = null;
+      setCallToSort(null);
+      onEndedNow?.(true);
+      return;
+    }
+    if (saving) onEndedNow?.(false);
     setCallSorted(null);
     setCallFailed(false);
     callWaits.current = { seconds, words: whole };
@@ -181,7 +209,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
   const sortingFor = useElapsed(sorting);
   const offerRecording = onCall && !call && !recording && canRecordCall();
   const callWaiting = callToSort !== null && value.trim() !== ""; // a recorded call in the box, not sorted yet
-  const busy = recording ? "End the call first." : sorting ? "Sorting… save when done."
+  const busy = recording ? END_FIRST : sorting ? "Sorting… save when done."
     : callWaiting ? (call?.keep ? "Sort the call into the boxes first (or empty the call notes: the full call is kept)."
       : "Sort the call into the boxes first (emptying the call notes leaves the call out: it is not kept).") : null;
   useHoldPage(sorting ? "The call is being sorted" : null); // going elsewhere keeps the page, the sort going on
@@ -189,7 +217,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
 
   return (
     <div className="call-transcript full">
-      {recording && <RecordingBar state={rec.state} seconds={rec.seconds} waiting={rec.waiting} lost={rec.lost} onEnd={rec.end}
+      {recording && <RecordingBar state={rec.state} seconds={rec.seconds} waiting={rec.waiting} lost={rec.lost} onEnd={rec.end} callOut={endNow}
         onStopWaiting={rec.stopWaiting} />}
       {call && callSorted !== null && !recording && ( // said until the call is saved
         <p className="call-sorted" role="status">
