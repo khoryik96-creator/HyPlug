@@ -51,6 +51,8 @@ export function describe(entry: Pick<ActivityEntry, "action" | "changes">): stri
       return null;
     case "note.deleted":
       return "deleted a note";
+    case "candidate.screening_call_removed":
+      return "removed a screening call (its note was deleted): it no longer counts as a call";
     case "candidate.merged": {
       const filled = Array.isArray(entry.changes.filled) ? (entry.changes.filled as unknown[]).map((f) => fieldName(String(f))) : [];
       const who = typeof entry.changes.duplicateName === "string" && entry.changes.duplicateName ? ` (${entry.changes.duplicateName})` : "";

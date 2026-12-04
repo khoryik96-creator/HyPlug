@@ -11,10 +11,11 @@ describe("a phone number typed without its +", () => {
     expect(withPlus("919860470944")).toBe("+919860470944");
     expect(withPlus("60 12-345 6789")).toBe("+60 12-345 6789");
     expect(withPlus(" 60123456789")).toBe("+60123456789"); // the space in front goes too
+    expect(withPlus("(60) 12-345 6789")).toBe("+60 12-345 6789"); // the code's brackets go
   });
 
   it("leaves local numbers, numbers with their + and anything else as typed", () => {
-    for (const typed of ["012-345 6789", "0060123456789", "9123 4567", "9860470944", "+919860470944", "ext 1234567890", "", "1234567890123456"]) {
+    for (const typed of ["012-345 6789", "0060123456789", "9123 4567", "9860470944", "+919860470944", "ext 1234567890", "", "1234567890123456", "15012345678", "1800 123 4567"]) {
       expect(withPlus(typed), typed).toBe(typed);
     }
   });

@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/candidates/internal/store"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
 )
 
 // CallMade is a screening call as reports count it: who made it, the day
@@ -19,10 +20,24 @@ type CallMade struct {
 	NoteID          *string
 }
 
-// ForgetCallOf deletes the screening call whose note was deleted (in the
-// notes module's transaction), so it no longer counts as a call made.
+// ForgetCallOf marks removed the screening call whose note was deleted (or,
+// with no note, its whole recording), in the notes module's transaction: it
+// no longer counts as a call made or shows among the candidate's calls, but
+// is kept, so its salary snapshot and the date the salary follows stay.
 func (m *Module) ForgetCallOf(ctx context.Context, tx pgx.Tx, noteID string) error {
-	return store.New(tx).DeleteScreeningCallOfNote(ctx, &noteID)
+	removed, err := store.New(tx).RemoveScreeningCallOfNote(ctx, noteID)
+	if err != nil {
+		return err
+	}
+	for _, r := range removed {
+		if err := audit.Record(ctx, tx, audit.Entry{
+			Action: "candidate.screening_call_removed", EntityType: "candidate", EntityID: r.CandidateID,
+			Changes: map[string]any{"callId": r.ID, "noteId": noteID},
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ScreeningCallsBetween returns the screening calls made between two days

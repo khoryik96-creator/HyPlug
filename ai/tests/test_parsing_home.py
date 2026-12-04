@@ -5,6 +5,8 @@ employer here is invented)."""
 from __future__ import annotations
 
 from hiringplug_ai.parsing import parse_cv
+from hiringplug_ai.parsing.layout import read_lines
+from hiringplug_ai.parsing.names import _keeps_using
 
 from .test_parsing import v
 
@@ -102,3 +104,39 @@ def test_a_name_written_a_word_to_a_line_is_both_words() -> None:
     assert p.fullName.quote == "Ramesh Kulkarni"  # the two lines, as the app finds them in the CV
     # A heading under a one-word line is not a surname.
     assert v(parse_cv("Ramesh\nEXPERIENCE\nkulkarniramesh@example.com\n").fullName) == "Ramesh"
+
+
+def test_a_word_under_a_first_name_is_its_surname_only_when_it_is_one() -> None:
+    # Review of 1.126.1: a place, a nationality or an ordinary word under a one-word
+    # name is not the surname.
+    for under in ("Bangalore", "Malaysian", "India", "Overview", "Certified"):
+        assert v(parse_cv(f"Ramesh\n{under}\n+91-9800000003\nramesh.k@example.com\n").fullName) == "Ramesh", (
+            under
+        )
+    # An ordinary word that the email backs is the surname all the same.
+    assert (
+        v(parse_cv("Wei Ling\nYoung\nweiling.young@example.com\n").fullName) == "Wei Ling"
+    )  # two words above: not one per line
+    assert v(parse_cv("Mei\nYoung\nmei.young@example.com\n").fullName) == "Mei Young"
+
+
+def test_a_file_name_word_is_the_subject_only_when_the_cv_uses_that_word() -> None:
+    # "sam" is not the subject of a CV that says "sample" and "same" often; "sybase" is of one that says it.
+    sample = read_lines("\n".join(f"Prepared the {w} reports." for w in ("sample", "same", "samples") * 3))
+    assert not _keeps_using("sam", sample)
+    sybase = read_lines("\n".join(f"Ran Sybase {n} upgrades." for n in range(8)))
+    assert _keeps_using("sybase", sybase)
+
+
+def test_no_nationality_is_guessed_when_the_cv_names_another_country_in_other_words() -> None:
+    # Review of 1.124.0: an abbreviation, a city abroad or a phone code from elsewhere.
+    base = "John Tan\nKuala Lumpur, Malaysia | 012-345 6789\nABC Sdn Bhd, Petaling Jaya 2018 - 2024\n"
+    assert (
+        v(parse_cv(base + "Contoh Sdn Bhd, Shah Alam 2014 - 2018\n").nationality) == "MY"
+    )  # all in Malaysia
+    for elsewhere in (
+        "BSc, University of Leeds, UK",
+        "Emirates Contoh, Dubai 2015 - 2019",
+        "Mobile (home): +966 50 123 4567",
+    ):
+        assert v(parse_cv(base + elsewhere + "\n").nationality) is None, elsewhere

@@ -9,6 +9,7 @@ import { api } from "../../api/client";
 import { ok, renderWithClient } from "../../test-utils";
 import { DictationTextarea } from "./Dictate";
 import { BUSY_MAX_MS, PIECE_MAX_MS, PIECE_MIN_MS, recordPieces } from "./pieces";
+import { TYPED_EVENT } from "../typedHold";
 
 const recorders: FakeRecorder[] = [];
 class FakeRecorder {
@@ -97,12 +98,17 @@ describe("speech in short pieces", () => {
     }
     renderWithClient(<Notes />);
     const box = () => screen.getByLabelText<HTMLTextAreaElement>("Notes");
+    const heard = vi.fn(); // the page holds words come in, as typing (typedHold)
+    document.addEventListener(TYPED_EVENT, heard);
     fireEvent.click(screen.getByRole("button", { name: "Speak the notes" }));
     await screen.findByRole("button", { name: "Stop and write it in the notes" });
 
     await act(async () => { await vi.advanceTimersByTimeAsync(PIECE_MAX_MS + 200); }); // the first piece goes
     firstReady = true;
     await waitFor(() => { expect(box().value).toBe("RFL: growth. notice is one month"); }, { timeout: 4000 });
+    await waitFor(() => { expect(heard).toHaveBeenCalled(); });
+    expect((heard.mock.calls[0]?.[0] as Event | undefined)?.target).toBe(box());
+    document.removeEventListener(TYPED_EVENT, heard);
     expect(screen.getByRole("button", { name: "Stop and write it in the notes" })).toBeTruthy(); // still speaking
     expect(dictated).not.toHaveBeenCalled(); // not tidied piece by piece
 

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { activityKey, notesKey } from "../api/keys";
-import { addTo, CallTranscript, END_FIRST, type SortedCall } from "./dictation/CallTranscript";
+import { addTo, CallTranscript, END_FIRST, endThen, type SortedCall } from "./dictation/CallTranscript";
 import { type KeptCall, KeptCallBox } from "./dictation/RecordCall";
 import { CallItems, type CallAnswers, type CallList, callNote, useCallItems } from "./CallItems";
 import { ErrorMessage } from "./ErrorMessage";
@@ -90,7 +90,7 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
       {call && <KeptCallBox call={call} onCall={setCall} canKeep={canKeep} />}
       <div className="row full">
         <button type="submit" disabled={save.isPending || ending || (busy === END_FIRST ? false : !body || busy !== null)}>{saveLabel}</button>
-        {ending ? <span className="muted small" role="status">End the call above: it then saves by itself.</span>
+        {ending ? <span className="muted small" role="status">{endThen(canKeep)}</span>
           : busy && busy !== END_FIRST && <span className="muted small">{busy}</span>}
       </div>
       <ErrorMessage error={save.error} />

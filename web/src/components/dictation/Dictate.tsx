@@ -7,6 +7,7 @@ import { type TextareaHTMLAttributes, useEffect, useLayoutEffect, useRef } from 
 import { MicIcon, StopIcon } from "../ActionIcons";
 import { canRecord, LANGUAGES, useDictation } from "./useDictation";
 import "./dictation.css";
+import { TYPED_EVENT } from "../typedHold";
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
@@ -67,6 +68,10 @@ export function DictationTextarea({ value, onValue, dictate, what, onDictated, o
   useEffect(() => { latest.current = value; }, [value]);
   const said = useRef<{ from: number; to: number; text: string } | null>(null); // this dictation's words, and where they are
   const keepCaret = useRef<{ from: number; to: number } | null>(null); // where the person's cursor goes once the words show
+  const heard = useRef(false); // words came in: the page holds what was typed, as for typing (typedHold)
+  useEffect(() => {
+    if (heard.current) { heard.current = false; box.current?.dispatchEvent(new Event(TYPED_EVENT, { bubbles: true })); }
+  }, [value]);
   useLayoutEffect(() => {
     const el = box.current, caret = keepCaret.current;
     keepCaret.current = null;
@@ -105,6 +110,7 @@ export function DictationTextarea({ value, onValue, dictate, what, onDictated, o
     onValue(next.value);
     onSpoken?.(next.value);
     keepCaret.current = caret; // put back once the box shows the words (setting its text moves the cursor to the end)
+    heard.current = true;
   };
   // All of it read: what was said is tidied or sorted once, as a whole.
   const done = () => {

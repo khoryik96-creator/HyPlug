@@ -37,6 +37,8 @@ describe("activity sentences", () => {
       .toBe("changed the salary details");
     expect(sentence({ ...change, action: "contact.updated", changes: { email: { changed: true, redacted: true } } })).toBe("changed email");
     expect(sentence({ ...change, action: "note.created", changes: {} })).toBeNull();
+    expect(sentence({ ...change, action: "candidate.screening_call_removed", changes: { callId: "scl_1", noteId: "note_1" } }))
+      .toBe("removed a screening call (its note was deleted): it no longer counts as a call");
   });
 
   it("never break on entries of another shape (a merge's empty list broke candidate pages)", () => {

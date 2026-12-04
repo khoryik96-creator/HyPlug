@@ -6,7 +6,7 @@
 //	domain.go         the rules, as pure functions on plain values (unit tested)
 //	service.go        use cases: one transaction each, rules + storage + audit + visibility
 //	http.go           HTTP handlers: contract types <-> service calls; no business rules
-//	internal/store    generated SQL (db/queries/candidates.sql); private to this module
+//	internal/store    generated SQL (db/queries/candidates*.sql); private to this module
 //
 // Salary details live in their own table. They are only loaded for users with
 // candidates.compensation:read, and the database refuses them to anyone else.

@@ -73,7 +73,7 @@ backend/internal/modules/candidates/
   domain.go        the rules, as pure functions (no database, no HTTP)
   service.go       use cases: one transaction each, rules + storage + audit
   http.go          HTTP handlers: contract types <-> service, no business rules
-  internal/store/  generated from db/queries/candidates.sql (private to the module)
+  internal/store/  generated from db/queries/candidates*.sql (private to the module)
 ```
 
 Dependencies point one way: `http → service → domain`, with storage used by the

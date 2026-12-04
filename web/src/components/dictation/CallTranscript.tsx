@@ -27,10 +27,13 @@ import { useHoldPage } from "../keptPages";
 
 /** A recorded call stops by itself this close to the 100,000 characters a whole call is kept in. */
 export const CALL_TEXT_LIMIT = 95000;
-/** A call recorded with no words heard. */
 /** Why a form cannot save while a call is recorded; Save then ends it first (endNow). */
 export const END_FIRST = "End the call first.";
 
+/** What a form says once Save was pressed while recording: it saves by itself only when the whole call may be kept. */
+export const endThen = (canKeep: boolean) => (canKeep ? "End the call above: it then saves by itself." : "End the call above, then sort it into the boxes and save.");
+
+/** A call recorded with no words heard. */
 export const NOTHING_HEARD = "Nothing was heard on the call: check that its sound was shared, and the microphone.";
 
 export type CallSection = Schemas["DictationSection"];
@@ -217,7 +220,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
 
   return (
     <div className="call-transcript full">
-      {recording && <RecordingBar state={rec.state} seconds={rec.seconds} waiting={rec.waiting} lost={rec.lost} onEnd={rec.end} callOut={endNow}
+      {recording && <RecordingBar state={rec.state} seconds={rec.seconds} waiting={rec.waiting} lost={rec.lost} onEnd={rec.end} callOut={endNow ? (canKeep ? "save" : "sort") : null}
         onStopWaiting={rec.stopWaiting} />}
       {call && callSorted !== null && !recording && ( // said until the call is saved
         <p className="call-sorted" role="status">

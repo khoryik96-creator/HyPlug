@@ -73,7 +73,11 @@ it("does not save the ended call for someone who may not keep a whole call (its 
   renderWithClient(<CandidateCall candidateId={candidate.id} type="update" permissions={["notes:create", "dictations:create"]} />);
   fireEvent.click(await screen.findByRole("button", { name: "Record call" }));
   fireEvent.click(screen.getByRole("button", { name: "Save the update call" }));
-  await endWhenAsked(post);
+  // Told plainly that it will not save by itself (review of 1.126.0).
+  expect(await screen.findByText("End the call above, then sort it into the boxes and save.")).toBeTruthy();
+  const end = await screen.findByRole("button", { name: "End" });
+  expect(screen.getByText("End the call, then sort it")).toBeTruthy();
+  fireEvent.click(end);
   expect(await screen.findByText(/Sort the call into the boxes first/)).toBeTruthy();
   expect(post.mock.calls.some((c) => c[0] === "/v1/notes")).toBe(false);
 });

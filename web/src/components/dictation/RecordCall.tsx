@@ -60,10 +60,11 @@ export function RecordCallButton({ onStart, starting }: { onStart: () => void; s
   );
 }
 
-export function RecordingBar({ state, seconds, waiting, lost, onEnd, onStopWaiting, callOut = false }: {
+export function RecordingBar({ state, seconds, waiting, lost, onEnd, onStopWaiting, callOut = null }: {
   state: CallRecordingState; seconds: number; waiting: number; lost: number; onEnd: () => void; onStopWaiting: () => void;
-  /** Save was pressed while recording (1.126.0): brought into view, End lit red and ready to press. */
-  callOut?: boolean;
+  /** Save was pressed while recording (1.126.0): brought into view, End lit red and ready to press;
+   *  then it saves, or (a whole call that may not be kept) is sorted first. */
+  callOut?: "save" | "sort" | null;
 }) {
   const endButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -93,10 +94,10 @@ export function RecordingBar({ state, seconds, waiting, lost, onEnd, onStopWaiti
           </span>
         )}
       </span>
-      {callOut && !finishing && <span className="recording-call-out">End the call to save it</span>}
-      {callOut && finishing && <span className="recording-call-out">Saves once it is read</span>}
+      {callOut && !finishing && <span className="recording-call-out">{callOut === "save" ? "End the call to save it" : "End the call, then sort it"}</span>}
+      {callOut === "save" && finishing && <span className="recording-call-out">Saves once it is read</span>}
       {!finishing && <button ref={endButton} type="button" className="recording-end"
-        title={callOut ? "End the call: then it is saved, the whole call kept" : "End the call: its words stay in the call notes until you sort them (or press its shortcut again)"}
+        title={callOut === "save" ? "End the call: then it is saved, the whole call kept" : "End the call: its words stay in the call notes until you sort them (or press its shortcut again)"}
         onClick={onEnd}><StopIcon /> End</button>}
       {finishing && slow && (
         <button type="button" className="recording-end" onClick={onStopWaiting} title="The minutes not written in yet are left out">

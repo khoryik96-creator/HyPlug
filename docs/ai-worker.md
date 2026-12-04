@@ -149,14 +149,18 @@ old .doc files):
   uses on more than six lines is its subject, not the name
   ("Karthik_SAP_SYBASE-DBA.docx": not "Sybase Utilities"; rules@5, 1.124.0).
   A name written a word to a line at the top ("Shrishail" over "Patil") is
-  both words (rules@6, 1.126.1).
+  both words (rules@6, 1.126.1), when the second is a surname: backed by the
+  email, LinkedIn or file name, or no place, nationality, ordinary English
+  word or heading (rules@7, 1.127.1).
   Honorifics ("Ts.", "Dr."), letters after the
   name (", PMP"), nicknames ("(Aaron)") and OCR's "BINT]" are handled.
 - `residence.py`: country of residence (address, places near the top, phone's
   country code). With no nationality written, the CV's one country is taken
   as the nationality when every country it names, in places and phone codes,
   is where the person lives, named on two lines or more (rules@5, 1.124.0):
-  someone who lived, studied or worked in another country is not guessed. A
+  someone who lived, studied or worked in another country is not guessed,
+  however it is written (UK, Dubai, London, a "+" code from elsewhere:
+  rules@7, 1.127.1). A
   number without a country code is then read in that country by Go, not the
   agency's (`candidates.cvPhone`). Employer-sector classification runs in the Go industries
   module after extraction/grounding; see [industries.md](industries.md).

@@ -268,47 +268,6 @@ SELECT kind::text AS kind, value::text AS value, n FROM (
 ORDER BY kind, n DESC, value
 LIMIT 2000;
 
--- Work history and education, newest first.
--- name: ListWork :many
-SELECT * FROM candidate_work WHERE candidate_id = @candidate_id ORDER BY position;
-
--- name: ListEducation :many
-SELECT * FROM candidate_education WHERE candidate_id = @candidate_id ORDER BY position;
-
--- name: DeleteWork :exec
-DELETE FROM candidate_work WHERE candidate_id = @candidate_id;
-
--- name: DeleteEducation :exec
-DELETE FROM candidate_education WHERE candidate_id = @candidate_id;
-
--- name: InsertWork :exec
-INSERT INTO candidate_work (tenant_id, candidate_id, position, title, company, start_date, end_date, is_current, description)
-VALUES (app_current_tenant(), @candidate_id, @position, sqlc.narg(title), sqlc.narg(company), sqlc.narg(start_date),
-        sqlc.narg(end_date), @is_current, sqlc.narg(description));
-
--- name: InsertEducation :exec
-INSERT INTO candidate_education (tenant_id, candidate_id, position, qualification, institution, end_year)
-VALUES (app_current_tenant(), @candidate_id, @position, sqlc.narg(qualification), sqlc.narg(institution), sqlc.narg(end_year));
-
--- A change to a candidate's own records (history) moves their version on, so
--- forms opened before it are stale. No row = stale version (or not found).
--- name: TouchCandidate :one
-UPDATE candidate SET version = version + 1, updated_at = now()
-WHERE id = @id AND version = @expected_version
-RETURNING *;
-
--- Merging: the duplicate's history moves to the kept candidate only if the
--- kept one has none (histories are not interleaved).
--- name: MoveWorkIfNone :exec
-UPDATE candidate_work AS m SET candidate_id = sqlc.arg(to_id)::text
-WHERE m.candidate_id = sqlc.arg(from_id)::text
-  AND NOT EXISTS (SELECT 1 FROM candidate_work w WHERE w.candidate_id = sqlc.arg(to_id)::text);
-
--- name: MoveEducationIfNone :exec
-UPDATE candidate_education AS m SET candidate_id = sqlc.arg(to_id)::text
-WHERE m.candidate_id = sqlc.arg(from_id)::text
-  AND NOT EXISTS (SELECT 1 FROM candidate_education e WHERE e.candidate_id = sqlc.arg(to_id)::text);
-
 -- How many candidates the company has (the data protection dashboard).
 -- name: CountCandidates :one
 SELECT count(*)::integer FROM candidate;
@@ -370,28 +329,6 @@ FROM candidate_work
 WHERE candidate_id = ANY (@candidate_ids::text[]) AND company IS NOT NULL
 ORDER BY candidate_id, position;
 
--- Screening calls, latest first (by when they were, then when logged).
--- name: ListScreeningCalls :many
-SELECT * FROM screening_call WHERE candidate_id = @candidate_id ORDER BY called_on DESC, created_at DESC;
-
--- The date of the latest call that set the salary (none: no such call).
--- name: LatestSalaryCall :one
-SELECT max(called_on)::date AS called_on FROM screening_call WHERE candidate_id = @candidate_id AND salary_recorded;
-
--- name: InsertScreeningCall :one
-INSERT INTO screening_call (tenant_id, candidate_id, called_on, called_by, note_id, salary_recorded, created_by)
-VALUES (app_current_tenant(), @candidate_id, @called_on, @called_by, sqlc.narg(note_id), @salary_recorded, app_current_user())
-RETURNING *;
-
--- A screening call whose note was deleted goes with it (1.127.0): it no
--- longer counts on the dashboard or in reports.
--- name: DeleteScreeningCallOfNote :exec
-DELETE FROM screening_call WHERE note_id = @note_id;
-
--- Merging: the duplicate's screening calls go to the kept candidate.
--- name: MoveScreeningCalls :exec
-UPDATE screening_call SET candidate_id = @to_id WHERE candidate_id = @from_id;
-
 -- name: LegacyIndustries :many
 SELECT id, industry::text FROM candidate WHERE industry IS NOT NULL;
 -- name: SetIndustrySummary :exec
@@ -402,11 +339,6 @@ WHERE id = @id AND industry IS DISTINCT FROM sqlc.narg(industry);
 UPDATE candidate r SET industry = v.industry, version = r.version + 1, updated_at = now()
 FROM (SELECT unnest(@ids::text[]) AS id, unnest(@industries::text[]) AS industry) v
 WHERE r.id = v.id AND r.industry IS DISTINCT FROM v.industry;
-
--- name: InsertScreeningSalarySnapshot :exec
-INSERT INTO screening_call_salary(call_id,snapshot) VALUES (@call_id,@snapshot);
--- name: ScreeningSalarySnapshots :many
-SELECT * FROM screening_call_salary WHERE call_id=ANY(@call_ids::text[]);
 
 -- ListCandidates in another order (CandidateSort, not newest), paged by
 -- offset. A separate query so the newest-first list keeps its index plan.
@@ -545,17 +477,6 @@ SELECT btrim(first_name || ' ' || last_name)::text AS label FROM candidate WHERE
 -- A work authorization suggested from their CV, kept only while none is set.
 -- name: SetWorkAuthSuggestion :exec
 UPDATE candidate SET wa_suggestion = sqlc.narg(suggestion)::jsonb WHERE id = @id AND work_authorization IS NULL;
-
--- Screening calls made between two days (reports: each user's activity).
--- name: ScreeningCallsBetween :many
-SELECT id, candidate_id, called_by, called_on, note_id FROM screening_call
-WHERE called_on >= @from_day AND called_on <= @to_day
-LIMIT 50000;
-
--- Which of some notes were written with a screening call (reports: such a
--- note is the call, not another one).
--- name: ScreeningCallNoteIDs :many
-SELECT note_id::text FROM screening_call WHERE note_id = ANY(@note_ids::text[]);
 
 -- Search by meaning: candidates in id order after a cursor, with what the
 -- meaning model reads of them (their title now; their work below).

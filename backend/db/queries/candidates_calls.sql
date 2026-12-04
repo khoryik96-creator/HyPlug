@@ -1,0 +1,46 @@
+-- candidates: screening calls (screening_call, 00076; removed_at and
+-- transcript_note_id, 00253) and their salary snapshots. A call whose note
+-- was deleted is kept, marked removed: it no longer counts or shows, but its
+-- salary snapshot and the date the salary follows stay.
+
+-- Screening calls, latest first (by when they were, then when logged).
+-- name: ListScreeningCalls :many
+SELECT * FROM screening_call WHERE candidate_id = @candidate_id AND removed_at IS NULL ORDER BY called_on DESC, created_at DESC;
+
+-- The date of the latest call that set the salary (none: no such call), a
+-- removed one too: the salary still follows it.
+-- name: LatestSalaryCall :one
+SELECT max(called_on)::date AS called_on FROM screening_call WHERE candidate_id = @candidate_id AND salary_recorded;
+
+-- name: InsertScreeningCall :one
+INSERT INTO screening_call (tenant_id, candidate_id, called_on, called_by, note_id, transcript_note_id, salary_recorded, created_by)
+VALUES (app_current_tenant(), @candidate_id, @called_on, @called_by, sqlc.narg(note_id), sqlc.narg(transcript_note_id), @salary_recorded, app_current_user())
+RETURNING *;
+
+-- A screening call whose note was deleted (or, with no note, its whole
+-- recording) is marked removed (1.127.1).
+-- name: RemoveScreeningCallOfNote :many
+UPDATE screening_call SET removed_at = now()
+WHERE removed_at IS NULL AND (note_id = @note_id::text OR (note_id IS NULL AND transcript_note_id = @note_id::text))
+RETURNING id, candidate_id;
+
+-- Merging: the duplicate's screening calls go to the kept candidate.
+-- name: MoveScreeningCalls :exec
+UPDATE screening_call SET candidate_id = @to_id WHERE candidate_id = @from_id;
+
+-- name: InsertScreeningSalarySnapshot :exec
+INSERT INTO screening_call_salary(call_id,snapshot) VALUES (@call_id,@snapshot);
+-- name: ScreeningSalarySnapshots :many
+SELECT * FROM screening_call_salary WHERE call_id=ANY(@call_ids::text[]);
+
+-- Screening calls made between two days (reports: each user's activity),
+-- not those removed.
+-- name: ScreeningCallsBetween :many
+SELECT id, candidate_id, called_by, called_on, note_id FROM screening_call
+WHERE called_on >= @from_day AND called_on <= @to_day AND removed_at IS NULL
+LIMIT 50000;
+
+-- Which of some notes were written with a screening call (reports: such a
+-- note is the call, not another one).
+-- name: ScreeningCallNoteIDs :many
+SELECT note_id::text FROM screening_call WHERE note_id = ANY(@note_ids::text[]);

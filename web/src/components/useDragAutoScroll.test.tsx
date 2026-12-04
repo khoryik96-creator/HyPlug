@@ -1,7 +1,7 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { EDGE, edgeStep, MAX_STEP, useDragAutoScroll } from "./useDragAutoScroll";
+import { EDGE, edgeStep, MAX_STEP, QUIET_MS, useDragAutoScroll } from "./useDragAutoScroll";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
@@ -44,6 +44,30 @@ describe("scrolling while dragging", () => {
     const scroll = vi.spyOn(window, "scrollBy").mockImplementation(() => undefined);
     render(<Dragging active={false} />);
     dragOver(2);
+    vi.advanceTimersToNextFrame();
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
+  it("stops scrolling once the dragged thing leaves the window (review of 1.123.1)", () => {
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
+    const scroll = vi.spyOn(window, "scrollBy").mockImplementation(() => undefined);
+    render(<Dragging active />);
+    dragOver(window.innerHeight - 5);
+    vi.advanceTimersToNextFrame();
+    expect(scroll).toHaveBeenCalled();
+    act(() => { document.dispatchEvent(new MouseEvent("dragleave", { relatedTarget: null })); });
+    scroll.mockClear();
+    vi.advanceTimersToNextFrame();
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
+  it("stops scrolling when no dragover has come for a while (the pointer left without a dragleave)", () => {
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance"] });
+    const scroll = vi.spyOn(window, "scrollBy").mockImplementation(() => undefined);
+    render(<Dragging active />);
+    dragOver(window.innerHeight - 5);
+    vi.advanceTimersByTime(QUIET_MS + 50);
+    scroll.mockClear();
     vi.advanceTimersToNextFrame();
     expect(scroll).not.toHaveBeenCalled();
   });

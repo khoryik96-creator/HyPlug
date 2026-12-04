@@ -17,7 +17,7 @@ func TestANumberTypedWithoutItsPlusIsReadWithIt(t *testing.T) {
 		assert.True(t, ok, typed)
 		assert.Equal(t, want, got, typed)
 	}
-	for _, typed := range []string{"12345", "0919860470944x", "abc"} {
+	for _, typed := range []string{"12345", "0919860470944x", "abc", "15012345678", "9860470944"} { // a Chinese mobile typed locally is not American; 10 digits are no whole international number
 		_, ok := NormalizePhone(typed, "MY")
 		assert.False(t, ok, typed)
 	}

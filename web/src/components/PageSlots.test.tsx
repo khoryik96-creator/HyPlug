@@ -13,7 +13,7 @@ import { FINISHED, forgetPages, holdPage, releasePage, useKeptPages } from "./ke
 import { OpenTabs } from "./OpenTabs";
 import { nameTab, openTab, resetTabs } from "./openRecords";
 import { PageSlots } from "./PageSlots";
-import { TYPED } from "./typedHold";
+import { TYPED, TYPED_EVENT } from "./typedHold";
 import { useDock } from "./useDock";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); forgetPages(); resetTabs(); document.body.className = ""; });
@@ -126,6 +126,7 @@ describe("pages kept for what was typed and not saved (1.125.0)", () => {
         <input type="search" aria-label="Find a question" />
         <button type="submit">Save</button>
         <button type="button" onClick={() => { setOpen(false); }}>Cancel</button>
+        <button type="button" onClick={() => { setNotes("Words heard"); }}>Words come in</button>
       </form>
     );
   }
@@ -154,9 +155,35 @@ describe("pages kept for what was typed and not saved (1.125.0)", () => {
     expect(notes().value, "as it was left").toBe("Still keen; notice now 1 month.");
 
     fireEvent.submit(notes().closest("form") as HTMLFormElement);
-    expect(screen.getByTestId("kept").textContent, "saved: nothing to keep").toBe("");
     fireEvent.click(screen.getByRole("button", { name: "Elsewhere" }));
+    expect(screen.getByTestId("kept").textContent, "saved: nothing to keep").toBe("");
     expect(document.querySelector(".page-slot[hidden]")).toBeNull();
+  });
+
+  it("keeps it when the save was refused, and lets it go once emptied (review of 1.125.0)", () => {
+    renderWithClient(<Pages />);
+    fireEvent.input(notes(), { target: { value: "Still keen" } });
+    const form = notes().closest("form") as HTMLFormElement;
+    const refused = document.createElement("p");
+    refused.setAttribute("role", "alert");
+    refused.textContent = "That email belongs to another contact.";
+    form.append(refused); // the form says why it was not saved
+    fireEvent.submit(form);
+    fireEvent.click(screen.getByRole("button", { name: "Elsewhere" }));
+    expect(screen.getByTestId("kept").textContent, "a refused save loses nothing").toBe(`${FORM}:${TYPED}`);
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    refused.remove();
+    fireEvent.input(notes(), { target: { value: "" } }); // emptied by hand
+    fireEvent.click(screen.getByRole("button", { name: "Elsewhere" }));
+    expect(screen.getByTestId("kept").textContent).toBe("");
+  });
+
+  it("keeps it for words dictated into a box, as for typing", () => {
+    renderWithClient(<Pages />);
+    fireEvent.click(screen.getByRole("button", { name: "Words come in" })); // no keystroke: the words are set
+    notes().dispatchEvent(new Event(TYPED_EVENT, { bubbles: true })); // as Dictate says it
+    fireEvent.click(screen.getByRole("button", { name: "Elsewhere" }));
+    expect(screen.getByTestId("kept").textContent).toBe(`${FORM}:${TYPED}`);
   });
 
   it("does not keep a page for a search typed, nor for a form closed without saving", () => {

@@ -1938,15 +1938,17 @@ type Schedule struct {
 }
 
 type ScreeningCall struct {
-	ID             string
-	TenantID       string
-	CandidateID    string
-	CalledOn       pgtype.Date
-	CalledBy       string
-	NoteID         *string
-	SalaryRecorded bool
-	CreatedBy      string
-	CreatedAt      time.Time
+	ID               string
+	TenantID         string
+	CandidateID      string
+	CalledOn         pgtype.Date
+	CalledBy         string
+	NoteID           *string
+	SalaryRecorded   bool
+	CreatedBy        string
+	CreatedAt        time.Time
+	TranscriptNoteID *string
+	RemovedAt        *time.Time
 }
 
 type ScreeningCallSalary struct {

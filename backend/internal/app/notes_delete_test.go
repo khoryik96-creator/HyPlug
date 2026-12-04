@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -81,4 +82,68 @@ func TestADeletedCallNoteNoLongerCountsAsACall(t *testing.T) {
 
 	require.Equal(t, http.StatusNoContent, a.request(http.MethodDelete, "/v1/notes/"+update.Id, owner, nil).Status)
 	assert.Empty(t, a.activityItems(owner, today).Items)
+
+	// A call saved with only its whole recording (Save while recording):
+	// deleting that note stops it counting too.
+	c = a.candidateNow(owner, c.Id)
+	res = a.request(http.MethodPost, "/v1/candidates/"+c.Id+"/screening-calls", recruiter.Token,
+		map[string]any{"version": c.Version, "notes": "", "transcript": "So what made you look?"})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	var recorded api.ScreeningCallResult
+	res.JSON(&recorded)
+	require.True(t, recorded.NoteId.IsNull(), "no notes: the recording is its only note")
+	require.Len(t, a.activityItems(owner, today).Items, 1)
+	require.Equal(t, http.StatusNoContent, a.request(http.MethodDelete, "/v1/notes/"+recorded.TranscriptNoteId.MustGet(), owner, nil).Status)
+	assert.Empty(t, a.activityItems(owner, today).Items)
+}
+
+// A screening call removed with its note keeps its salary: the salary still
+// follows it, so a call dated before it cannot replace what it set.
+func TestARemovedScreeningCallStillSetsWhichSalaryIsLatest(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleOwner)
+	recruiter, owner := tenant.Users[api.RoleRecruiter].Token, tenant.Users[api.RoleOwner].Token
+	c := a.createCandidate(recruiter, map[string]any{"firstName": "Aina"})
+	salary := func(amount string) map[string]any {
+		return map[string]any{"currentSalary": map[string]any{"amount": amount, "currency": "MYR", "period": "month"}, "expectedSalary": nil}
+	}
+	call := func(on, amount string, expected int) api.ScreeningCallResult {
+		c = a.candidateNow(owner, c.Id)
+		comp := salary(amount)
+		comp["expectedVersion"] = expected
+		res := a.request(http.MethodPost, "/v1/candidates/"+c.Id+"/screening-calls", recruiter,
+			map[string]any{"version": c.Version, "calledOn": on, "notes": "Salary talk", "compensation": comp})
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		var r api.ScreeningCallResult
+		res.JSON(&r)
+		return r
+	}
+	call("2026-12-01", "8000", 0)
+	newer := call("2026-12-03", "9000", 1)
+	require.True(t, newer.SalaryApplied)
+	require.Equal(t, http.StatusNoContent, a.request(http.MethodDelete, "/v1/notes/"+newer.NoteId.MustGet(), owner, nil).Status)
+
+	older := call("2026-12-02", "7000", 2)
+	assert.False(t, older.SalaryApplied, "the removed 3 Dec call still set the latest salary")
+	assert.True(t, strings.HasPrefix(string(a.candidateNow(owner, c.Id).Compensation.MustGet().CurrentSalary.MustGet().Amount), "9000"), "the 3 Dec salary stays")
+
+	var log api.ActivityList
+	a.request(http.MethodGet, "/v1/activity?entityType=candidate&entityId="+c.Id, owner, nil).JSON(&log)
+	removed := 0
+	for _, e := range log.Items {
+		if e.Action == "candidate.screening_call_removed" {
+			removed++
+		}
+	}
+	assert.Equal(t, 1, removed, "its removal is in the candidate's activity")
+}
+
+func (a *testApp) candidateNow(token, id string) api.Candidate {
+	a.t.Helper()
+	res := a.request(http.MethodGet, "/v1/candidates/"+id, token, nil)
+	require.Equal(a.t, http.StatusOK, res.Status, "%s", res.Body)
+	var c api.Candidate
+	res.JSON(&c)
+	return c
 }

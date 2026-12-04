@@ -202,7 +202,7 @@ func (s *Service) RecordScreening(ctx context.Context, p authz.Principal, id str
 			}
 		}
 		row, err := q.InsertScreeningCall(ctx, store.InsertScreeningCallParams{
-			CandidateID: id, CalledOn: pgtype.Date{Time: calledOn, Valid: true}, CalledBy: calledBy, NoteID: out.NoteID, SalaryRecorded: out.SalaryApplied,
+			CandidateID: id, CalledOn: pgtype.Date{Time: calledOn, Valid: true}, CalledBy: calledBy, NoteID: out.NoteID, TranscriptNoteID: out.TranscriptNoteID, SalaryRecorded: out.SalaryApplied,
 		})
 		if err != nil {
 			return err

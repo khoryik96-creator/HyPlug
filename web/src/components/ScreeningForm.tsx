@@ -10,7 +10,7 @@ import { activityKey, candidateKey, candidatesKey, notesKey, screeningCallsKey }
 import { formatDay } from "../labels";
 import { type Availability, WORK_STATUS_CHOICES } from "./candidateLook";
 import { ChoiceButtons } from "./ChoiceButtons";
-import { addTo, CallTranscript, END_FIRST, type SortedCall } from "./dictation/CallTranscript";
+import { addTo, CallTranscript, END_FIRST, endThen, type SortedCall } from "./dictation/CallTranscript";
 import { type KeptCall, KeptCallBox } from "./dictation/RecordCall";
 import { CallItems, type CallAnswers, callNote, useCallItems } from "./CallItems";
 import { type CandidateFormState, formFromCandidate, toUpdateBody } from "./candidateFormState";
@@ -221,7 +221,7 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
       {call && <KeptCallBox call={call} onCall={setCall} canKeep={canKeep} />}
       <div className="row full">
         <button type="submit" disabled={save.isPending || ending || (busy !== null && busy !== END_FIRST)}>Save the call</button>
-        {ending ? <span className="muted small" role="status">End the call above: it then saves by itself.</span>
+        {ending ? <span className="muted small" role="status">{endThen(canKeep)}</span>
           : busy && busy !== END_FIRST && <span className="muted small">{busy}</span>}
         {saved && <span role="status" className="muted">{saved}</span>}
       </div>

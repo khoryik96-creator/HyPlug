@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import re
 
+from ..cvstudio_blind_guard import ordinary_word
+from .contacts import DEMONYMS
 from .layout import Line, is_bullet, section_of
 from .residence import is_place_name
 from .vocab import COMPANY_RE, PLACES, ROLE_RE
@@ -173,7 +175,9 @@ def _keeps_using(word: str, lines: list[Line]) -> bool:
     """Whether the CV uses the word on more lines than a name would be."""
     if len(word) < 3:
         return False
-    at = re.compile(rf"\b{re.escape(word)}", re.IGNORECASE)
+    at = re.compile(
+        rf"\b{re.escape(word)}s?\b", re.IGNORECASE
+    )  # the word ("sybase"), not one it starts ("sam": "sample")
     return sum(1 for line in lines if at.search(line.text)) > _SUBJECT_LINES
 
 
@@ -194,16 +198,29 @@ def _shapes(text: str) -> list[str]:
     return [s.strip() for s in out if s.strip()]
 
 
-def _split_name(lines: list[Line], pos: int) -> list[str]:
+def _split_name(lines: list[Line], pos: int, hints: _Hints) -> list[str]:
     """A name written a word to a line at the top ("Shrishail" over "Patil"):
-    both words, as one."""
+    both words, as one, when the second is a surname: backed by the email,
+    LinkedIn or file name, or else no place, nationality, ordinary English
+    word or CV heading ("Ramesh" over "Bangalore", "Malaysian" or "Overview"
+    is a first name, then something else)."""
     if pos >= 5 or pos + 1 >= len(lines):
         return []
     here, under = lines[pos], lines[pos + 1]
     words = [here.text.strip(), under.text.strip()]
     if under.heading or any(len(w.split()) != 1 or not _WORD.match(w) or not w[0].isupper() for w in words):
         return []
-    return [" ".join(words)]
+    second = words[1]
+    low = second.lower().strip(".")
+    backed = bool(hints) and _overlap(second, hints) > 0
+    other = (
+        low in PLACES
+        or low in DEMONYMS
+        or is_place_name(second)
+        or ordinary_word(second)
+        or bool(_ADDRESS.search(second) or ROLE_RE.search(second) or section_of(second))
+    )
+    return [" ".join(words)] if backed or not other else []
 
 
 def name(
@@ -218,7 +235,7 @@ def name(
     for pos, line in enumerate(lines[:40]):
         if line.heading or is_bullet(line.text):
             continue
-        for quote in _split_name(lines, pos) + _shapes(line.text):
+        for quote in _split_name(lines, pos, hints) + _shapes(line.text):
             value = _value(quote)
             supported = bool(hints) and _overlap(value, hints) > 0
             if not _plausible(value, supported):

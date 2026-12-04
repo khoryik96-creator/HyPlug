@@ -72,6 +72,48 @@ def _address_like(text: str) -> bool:
     return bool(_LIVES.search(text) or re.search(r"\d|,", text))
 
 
+# Other ways a CV names a country, and cities abroad: only to tell that a CV
+# names another country than where the person lives (no nationality guessed).
+_ELSEWHERE = {
+    "uk": "GB", "u.k.": "GB", "england": "GB", "scotland": "GB", "wales": "GB", "london": "GB",
+    "manchester": "GB",
+    "u.s.": "US", "u.s.a.": "US", "america": "US", "new york": "US", "california": "US", "texas": "US",
+    "germany": "DE", "france": "FR", "netherlands": "NL", "ireland": "IE", "switzerland": "CH", "italy": "IT",
+    "spain": "ES", "portugal": "PT", "belgium": "BE", "austria": "AT", "sweden": "SE", "norway": "NO",
+    "denmark": "DK", "finland": "FI", "poland": "PL", "russia": "RU", "turkey": "TR", "egypt": "EG",
+    "south africa": "ZA", "nigeria": "NG", "kenya": "KE", "mexico": "MX", "brazil": "BR", "argentina": "AR",
+    "oman": "OM", "kuwait": "KW", "bahrain": "BH", "ksa": "SA", "dubai": "AE", "abu dhabi": "AE",
+    "sharjah": "AE", "doha": "QA", "riyadh": "SA", "jeddah": "SA", "dammam": "SA", "muscat": "OM",
+    "sydney": "AU", "melbourne": "AU", "brisbane": "AU", "auckland": "NZ", "toronto": "CA", "vancouver": "CA",
+    "tokyo": "JP", "osaka": "JP", "seoul": "KR", "shanghai": "CN", "beijing": "CN", "shenzhen": "CN",
+    "guangzhou": "CN", "macau": "MO", "laos": "LA", "mauritius": "MU", "maldives": "MV", "jakarta": "ID",
+    "bangkok": "TH", "manila": "PH", "hanoi": "VN", "ho chi minh": "VN",
+    "bangalore": "IN", "bengaluru": "IN", "hyderabad": "IN", "chennai": "IN", "mumbai": "IN", "pune": "IN",
+    "delhi": "IN", "noida": "IN", "gurgaon": "IN", "gurugram": "IN", "kolkata": "IN", "coimbatore": "IN",
+    "karachi": "PK", "lahore": "PK", "dhaka": "BD", "colombo": "LK", "kathmandu": "NP", "yangon": "MM",
+}  # fmt: skip
+_ELSEWHERE_RE = re.compile(
+    r"(?<![\w.])(" + "|".join(sorted(map(re.escape, _ELSEWHERE), key=len, reverse=True)) + r")(?![\w])", re.I
+)
+# Calling codes HyPlug knows a country by (_CALLING), and any other "+" code: from elsewhere.
+_PLUS_CODE = re.compile(r"\+\s?(\d{1,3})")
+
+
+def _countries_in(text: str) -> set[str]:
+    """The countries a line names, its places and phone codes ("?" for a code
+    from a country not known here)."""
+    found = {COUNTRIES[m.group(1).lower()] for m in _COUNTRY_RE.finditer(text)}
+    found |= {_ELSEWHERE[m.group(1).lower()] for m in _ELSEWHERE_RE.finditer(text)}
+    if _MY_RE.search(text) or _KL_RE.search(text):
+        found.add("MY")
+    for m in _PLUS_CODE.finditer(text):
+        codes = {
+            c for p, c in _CALLING.items() if m.group(1).startswith(p[1:]) or p[1:].startswith(m.group(1))
+        }
+        found |= codes or {"?"}
+    return found
+
+
 def home_country(lines: list[Line], residence: tuple[str, str] | None) -> tuple[str, str] | None:
     """The country a CV that does not state a nationality is all about: where
     the person lives, when every country the CV names, place by place and in
@@ -82,11 +124,7 @@ def home_country(lines: list[Line], residence: tuple[str, str] | None) -> tuple[
         return None
     code, named = residence[0], []
     for line in lines:
-        found = {COUNTRIES[m.group(1).lower()] for m in _COUNTRY_RE.finditer(line.text)}
-        if _MY_RE.search(line.text) or _KL_RE.search(line.text):
-            found.add("MY")
-        for m in re.finditer(r"\+\s?(\d{2,3})", line.text):
-            found |= {c for p, c in _CALLING.items() if m.group(1).startswith(p[1:])}
+        found = _countries_in(line.text)
         if found - {code}:
             return None
         if found:
