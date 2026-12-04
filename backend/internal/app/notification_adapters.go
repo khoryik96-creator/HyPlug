@@ -34,11 +34,30 @@ func (a notificationSources) Applicants(ctx context.Context, tx pgx.Tx, jobIDs [
 
 func (a notificationSources) DueTasks(ctx context.Context, tx pgx.Tx, userID string, day time.Time) ([]notifications.Task, error) {
 	rows, err := a.m.Automations.DueTasks(ctx, tx, userID, day)
+	if err != nil {
+		return nil, err
+	}
+	ids := map[string][]string{}
+	for _, r := range rows {
+		if r.SubjectType != nil && r.SubjectID != nil {
+			ids[*r.SubjectType] = append(ids[*r.SubjectType], *r.SubjectID)
+		}
+	}
+	names := map[string]map[string]string{}
+	if len(ids) > 0 {
+		if names, err = a.recordNames(ctx, tx, ids); err != nil {
+			return nil, err
+		}
+	}
 	out := make([]notifications.Task, len(rows))
 	for i, r := range rows {
 		out[i] = notifications.Task{ID: r.ID, Title: r.Title, DueOn: r.DueOn, ApplicationID: r.ApplicationID, CreatedAt: r.CreatedAt}
+		if r.NoteID != nil && r.SubjectType != nil && r.SubjectID != nil { // a note's reminder, named as the user may see its record
+			out[i].Reminder = &notifications.NoteReminder{NoteID: *r.NoteID, SubjectType: *r.SubjectType, SubjectID: *r.SubjectID,
+				SubjectName: names[*r.SubjectType][*r.SubjectID]}
+		}
 	}
-	return out, err
+	return out, nil
 }
 
 func (a notificationSources) OffersToApprove(ctx context.Context, tx pgx.Tx, userID string) ([]notifications.Record, error) {

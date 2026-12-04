@@ -385,7 +385,7 @@ components:
           items: { $ref: '#/components/schemas/AutomationRun' }
     Task:
       type: object
-      required: [id, title, dueOn, doneAt, applicationId, candidateId, candidateName, jobTitle, automationName, createdAt]
+      required: [id, title, dueOn, doneAt, applicationId, candidateId, candidateName, jobTitle, automationName, noteId, subjectType, subjectId, subjectName, createdAt]
       properties:
         id: { $ref: '#/components/schemas/TaskId' }
         title: { type: string }
@@ -396,6 +396,10 @@ components:
         candidateName: { type: string, nullable: true }
         jobTitle: { type: string, nullable: true }
         automationName: { type: string, nullable: true }
+        noteId: { type: string, nullable: true, description: "The note this is a reminder of (/date in it)." }
+        subjectType: { type: string, nullable: true, description: "The kind of record a note's reminder is on: candidate, contact, company or job." }
+        subjectId: { type: string, nullable: true }
+        subjectName: { type: string, nullable: true, description: "The record's name (null when you may no longer see it)." }
         createdAt: { type: string, format: date-time }
     TaskUpdate:
       type: object

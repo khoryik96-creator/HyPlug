@@ -1,0 +1,33 @@
+package notes
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+)
+
+func TestRemindersAreDaysFromYesterdayToFiveYearsAhead(t *testing.T) {
+	today := time.Date(2026, 12, 4, 15, 0, 0, 0, time.UTC)
+	d := func(y int, m time.Month, day int) time.Time { return time.Date(y, m, day, 0, 0, 0, 0, time.UTC) }
+	got, errs := CheckReminders([]time.Time{d(2026, 12, 9), d(2026, 12, 3), d(2026, 12, 9)}, today)
+	assert.Empty(t, errs)
+	assert.Equal(t, []time.Time{d(2026, 12, 3), d(2026, 12, 9)}, got, "sorted, once each; yesterday allowed (a time zone ahead)")
+	_, errs = CheckReminders([]time.Time{d(2026, 12, 2)}, today)
+	assert.Len(t, errs, 1, "already past")
+	_, errs = CheckReminders([]time.Time{d(2031, 12, 5)}, today)
+	assert.Len(t, errs, 1, "more than 5 years ahead")
+	_, errs = CheckReminders(make([]time.Time, 6), today)
+	assert.Len(t, errs, 1, "at most 5")
+}
+
+func TestAReminderIsTitledByTheNotesFirstLine(t *testing.T) {
+	assert.Equal(t, "Reminder: Call back about the offer", ReminderTitle("\n  Call back about the offer 📅 12 Dec 2026\nThen the CV", false))
+	assert.Equal(t, "Reminder: Chase references", ReminderTitle("📅 1 Jan 2027 Chase   references", false))
+	assert.Equal(t, "Reminder", ReminderTitle("📅 1 Jan 2027", false), "only a day")
+	assert.Equal(t, "Reminder: a sensitive note", ReminderTitle("Salary RM 9,000", true))
+	long := ReminderTitle(strings.Repeat("word ", 40), false)
+	assert.LessOrEqual(t, len([]rune(long)), len("Reminder: ")+121)
+	assert.Contains(t, long, "…")
+}

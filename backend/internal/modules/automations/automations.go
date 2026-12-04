@@ -78,6 +78,11 @@ type Deps struct {
 	Companies interface {
 		Names(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error)
 	}
+	// Records names records by kind (candidate, contact, company, job) and
+	// id, as the user may see them: the records notes' reminders are on.
+	Records interface {
+		RecordNames(ctx context.Context, tx pgx.Tx, ids map[string][]string) (map[string]map[string]string, error)
+	}
 	// Users acts as a user: their permissions and mailbox (identity
 	// module); false when they are no longer active.
 	Users interface {

@@ -57,7 +57,7 @@ describe("tagging a teammate with @", () => {
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({}));
     renderWithClient(<NoteForm subjectType="candidate" subjectId={subjectId} canSensitive canSpeak={false} />);
     const box = noteBox();
-    expect(box.placeholder).toBe("Type @ to tag a teammate");
+    expect(box.placeholder).toBe("Type @ to tag a teammate, /date for a reminder");
     await waitFor(() => { expect(get).toHaveBeenCalledWith("/v1/notes/mentionable", { params: { query: { subjectType: "candidate", subjectId } } }); });
 
     type(box, "Please call her, @");

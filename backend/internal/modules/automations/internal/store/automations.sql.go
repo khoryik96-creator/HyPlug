@@ -22,8 +22,21 @@ func (q *Queries) DeleteAutomation(ctx context.Context, id string) (int64, error
 	return result.RowsAffected(), nil
 }
 
+const deleteNoteReminders = `-- name: DeleteNoteReminders :execrows
+DELETE FROM recruiter_task WHERE note_id = $1::text
+`
+
+// A note deleted: its reminders go with it.
+func (q *Queries) DeleteNoteReminders(ctx context.Context, noteID string) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteNoteReminders, noteID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const dueTasks = `-- name: DueTasks :many
-SELECT id, tenant_id, user_id, title, due_on, application_id, run_id, automation_name, done_at, created_at FROM recruiter_task
+SELECT id, tenant_id, user_id, title, due_on, application_id, run_id, automation_name, done_at, created_at, note_id, subject_type, subject_id FROM recruiter_task
 WHERE user_id = $1 AND done_at IS NULL AND due_on <= $2::date
 ORDER BY due_on DESC, id DESC
 LIMIT 50
@@ -56,6 +69,9 @@ func (q *Queries) DueTasks(ctx context.Context, arg DueTasksParams) ([]Recruiter
 			&i.AutomationName,
 			&i.DoneAt,
 			&i.CreatedAt,
+			&i.NoteID,
+			&i.SubjectType,
+			&i.SubjectID,
 		); err != nil {
 			return nil, err
 		}
@@ -295,10 +311,54 @@ func (q *Queries) InsertAutomation(ctx context.Context, arg InsertAutomationPara
 	return i, err
 }
 
+const insertNoteReminder = `-- name: InsertNoteReminder :one
+INSERT INTO recruiter_task (tenant_id, user_id, title, due_on, note_id, subject_type, subject_id)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6)
+RETURNING id, tenant_id, user_id, title, due_on, application_id, run_id, automation_name, done_at, created_at, note_id, subject_type, subject_id
+`
+
+type InsertNoteReminderParams struct {
+	UserID      string
+	Title       string
+	DueOn       time.Time
+	NoteID      *string
+	SubjectType *string
+	SubjectID   *string
+}
+
+// A note's reminder (/date, 1.131.0): a task for its author on the day.
+func (q *Queries) InsertNoteReminder(ctx context.Context, arg InsertNoteReminderParams) (RecruiterTask, error) {
+	row := q.db.QueryRow(ctx, insertNoteReminder,
+		arg.UserID,
+		arg.Title,
+		arg.DueOn,
+		arg.NoteID,
+		arg.SubjectType,
+		arg.SubjectID,
+	)
+	var i RecruiterTask
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.UserID,
+		&i.Title,
+		&i.DueOn,
+		&i.ApplicationID,
+		&i.RunID,
+		&i.AutomationName,
+		&i.DoneAt,
+		&i.CreatedAt,
+		&i.NoteID,
+		&i.SubjectType,
+		&i.SubjectID,
+	)
+	return i, err
+}
+
 const insertTask = `-- name: InsertTask :one
 INSERT INTO recruiter_task (tenant_id, user_id, title, due_on, application_id, run_id, automation_name)
 VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6)
-RETURNING id, tenant_id, user_id, title, due_on, application_id, run_id, automation_name, done_at, created_at
+RETURNING id, tenant_id, user_id, title, due_on, application_id, run_id, automation_name, done_at, created_at, note_id, subject_type, subject_id
 `
 
 type InsertTaskParams struct {
@@ -331,6 +391,9 @@ func (q *Queries) InsertTask(ctx context.Context, arg InsertTaskParams) (Recruit
 		&i.AutomationName,
 		&i.DoneAt,
 		&i.CreatedAt,
+		&i.NoteID,
+		&i.SubjectType,
+		&i.SubjectID,
 	)
 	return i, err
 }
@@ -436,7 +499,7 @@ func (q *Queries) ListRuns(ctx context.Context, status *string) ([]ListRunsRow, 
 }
 
 const listTasks = `-- name: ListTasks :many
-SELECT id, tenant_id, user_id, title, due_on, application_id, run_id, automation_name, done_at, created_at FROM recruiter_task
+SELECT id, tenant_id, user_id, title, due_on, application_id, run_id, automation_name, done_at, created_at, note_id, subject_type, subject_id FROM recruiter_task
 WHERE user_id = $1 AND (done_at IS NULL OR done_at > now() - interval '7 days')
 ORDER BY done_at IS NOT NULL, due_on, id
 LIMIT 200
@@ -463,6 +526,9 @@ func (q *Queries) ListTasks(ctx context.Context, userID string) ([]RecruiterTask
 			&i.AutomationName,
 			&i.DoneAt,
 			&i.CreatedAt,
+			&i.NoteID,
+			&i.SubjectType,
+			&i.SubjectID,
 		); err != nil {
 			return nil, err
 		}
@@ -523,6 +589,25 @@ type MoveCompanyAutomationsParams struct {
 // Merging duplicate companies: automations about the duplicate follow the one kept.
 func (q *Queries) MoveCompanyAutomations(ctx context.Context, arg MoveCompanyAutomationsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, moveCompanyAutomations, arg.ToID, arg.FromID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const moveSubjectReminders = `-- name: MoveSubjectReminders :execrows
+UPDATE recruiter_task SET subject_id = $1::text WHERE subject_type = $2::text AND subject_id = $3::text
+`
+
+type MoveSubjectRemindersParams struct {
+	ToID        string
+	SubjectType string
+	FromID      string
+}
+
+// Merging two duplicates: the reminders on one go to the kept one.
+func (q *Queries) MoveSubjectReminders(ctx context.Context, arg MoveSubjectRemindersParams) (int64, error) {
+	result, err := q.db.Exec(ctx, moveSubjectReminders, arg.ToID, arg.SubjectType, arg.FromID)
 	if err != nil {
 		return 0, err
 	}
@@ -593,7 +678,7 @@ func (q *Queries) ScheduleRun(ctx context.Context, arg ScheduleRunParams) (Autom
 const setTaskDone = `-- name: SetTaskDone :one
 UPDATE recruiter_task SET done_at = CASE WHEN $1::boolean THEN coalesce(done_at, now()) END
 WHERE id = $2 AND user_id = $3
-RETURNING id, tenant_id, user_id, title, due_on, application_id, run_id, automation_name, done_at, created_at
+RETURNING id, tenant_id, user_id, title, due_on, application_id, run_id, automation_name, done_at, created_at, note_id, subject_type, subject_id
 `
 
 type SetTaskDoneParams struct {
@@ -616,6 +701,9 @@ func (q *Queries) SetTaskDone(ctx context.Context, arg SetTaskDoneParams) (Recru
 		&i.AutomationName,
 		&i.DoneAt,
 		&i.CreatedAt,
+		&i.NoteID,
+		&i.SubjectType,
+		&i.SubjectID,
 	)
 	return i, err
 }

@@ -15,6 +15,7 @@ package notes
 
 import (
 	"context"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -43,6 +44,21 @@ type Deleted func(ctx context.Context, tx pgx.Tx, noteID string) error
 
 // WhenDeleted adds what is told of each note deleted.
 func (m *Module) WhenDeleted(f Deleted) { m.service.deleted = append(m.service.deleted, f) }
+
+// Reminder is a note's reminder for its author on a day (/date in it).
+type Reminder struct {
+	UserID, Title          string
+	DueOn                  time.Time
+	NoteID                 string
+	SubjectType, SubjectID string
+}
+
+// Remind keeps a note's reminder (as a task: the automations module), in
+// the note's transaction.
+type Remind func(ctx context.Context, tx pgx.Tx, r Reminder) error
+
+// RemindWith tells the module how a note's reminders are kept.
+func (m *Module) RemindWith(f Remind) { m.service.remind = f }
 
 // Users is what this module needs from the identity module: names, and for
 // tagging teammates with @, the company's active users and each as the app

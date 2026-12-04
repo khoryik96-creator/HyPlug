@@ -36,6 +36,11 @@ func (h *HTTP) CreateNote(ctx context.Context, req api.CreateNoteRequestObject) 
 	if b.Mentions != nil {
 		d.Mentions = *b.Mentions
 	}
+	if b.Reminders != nil {
+		for _, day := range *b.Reminders {
+			d.Reminders = append(d.Reminders, day.Time)
+		}
+	}
 	transcript := ""
 	if b.Transcript != nil {
 		transcript = *b.Transcript

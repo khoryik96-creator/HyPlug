@@ -32,7 +32,8 @@ type Draft struct {
 	Kind        string
 	Body        string
 	Sensitive   bool
-	Mentions    []string // the ids of the teammates tagged with @ in it
+	Mentions    []string    // the ids of the teammates tagged with @ in it
+	Reminders   []time.Time // days its author is reminded of it (/date: CheckReminders)
 }
 
 // KindTranscript is a whole call as recorded (both sides), kept beside the

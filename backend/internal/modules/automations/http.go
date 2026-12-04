@@ -177,6 +177,7 @@ func taskToAPI(t TaskView) api.Task {
 		Id: t.ID, Title: t.Title, DueOn: openapi_types.Date{Time: t.DueOn}, DoneAt: c.OrNull(t.DoneAt), ApplicationId: c.OrNull(t.ApplicationID),
 		AutomationName: c.OrNull(t.AutomationName), CreatedAt: t.CreatedAt, CandidateId: nullable.NewNullNullable[string](),
 		CandidateName: nullable.NewNullNullable[string](), JobTitle: nullable.NewNullNullable[string](),
+		NoteId: c.OrNull(t.NoteID), SubjectType: c.OrNull(t.SubjectType), SubjectId: c.OrNull(t.SubjectID), SubjectName: c.OrNull(t.SubjectName),
 	}
 	if a := t.App; a != nil {
 		out.CandidateId, out.CandidateName = nullable.NewNullableWithValue(a.CandidateID), nullable.NewNullableWithValue(a.CandidateName)

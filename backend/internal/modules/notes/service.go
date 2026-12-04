@@ -3,6 +3,7 @@ package notes
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -24,6 +25,7 @@ type Service struct {
 	users    Users
 	touch    map[string]Touch
 	deleted  []Deleted
+	remind   Remind
 }
 
 // Create writes a note on an existing record, and with it the whole call it
@@ -60,6 +62,12 @@ func NoTranscript() error {
 // createIn writes a note in the caller's transaction.
 func (s *Service) createIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in Draft) (Note, error) {
 	d, errs := Normalize(in, p.Can(api.PermissionNotesSensitiveRead))
+	var dayErrs apperr.FieldErrors
+	d.Reminders, dayErrs = CheckReminders(d.Reminders, time.Now().UTC())
+	errs = append(errs, dayErrs...)
+	if len(d.Reminders) > 0 && s.remind == nil {
+		return Note{}, apperr.New(api.ErrorCodeINTERNAL, "reminders are not available")
+	}
 	if err := errs.Err(); err != nil {
 		return Note{}, err
 	}
@@ -88,8 +96,19 @@ func (s *Service) createIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in
 	if n.Mentions, err = s.tag(ctx, tx, p, d, row.ID); err != nil {
 		return Note{}, err
 	}
+	days := make([]string, len(d.Reminders))
+	for i, day := range d.Reminders {
+		days[i] = day.Format(time.DateOnly)
+		r := Reminder{UserID: p.UserID, Title: ReminderTitle(d.Body, d.Sensitive), DueOn: day, NoteID: row.ID, SubjectType: d.SubjectType, SubjectID: d.SubjectID}
+		if err := s.remind(ctx, tx, r); err != nil {
+			return Note{}, err
+		}
+	}
 	// The note's text is not copied into the audit log (it may be sensitive).
 	changes := map[string]any{"noteId": row.ID, "kind": d.Kind, "sensitive": d.Sensitive}
+	if len(days) > 0 {
+		changes["reminders"] = days
+	}
 	if len(n.Mentions) > 0 {
 		tagged := make([]string, len(n.Mentions))
 		for i, m := range n.Mentions {

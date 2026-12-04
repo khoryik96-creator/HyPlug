@@ -1,0 +1,91 @@
+package app_test
+
+import (
+	"net/http"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
+)
+
+// /date in a note (1.131.0): each day picked is a task of the author's, in
+// their bell that day with a link to the record; gone with the note, and
+// following a merged duplicate.
+func TestANotesDatesRemindItsAuthorOnTheDay(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleOwner)
+	recruiter, owner := tenant.Users[api.RoleRecruiter].Token, tenant.Users[api.RoleOwner].Token
+	c := a.createCandidate(recruiter, map[string]any{"firstName": "Nurul", "lastName": "Huda"})
+	today := time.Now().In(a.deps.Config.TimeZone)
+	day := func(d int) string { return today.AddDate(0, 0, d).Format(time.DateOnly) }
+	write := func(tok, subjectID string, body map[string]any) (api.Note, *response) {
+		body["subjectType"], body["subjectId"] = "candidate", subjectID
+		res := a.request(http.MethodPost, "/v1/notes", tok, body)
+		var n api.Note
+		if res.Status == http.StatusCreated {
+			res.JSON(&n)
+		}
+		return n, res
+	}
+	tasks := func(tok string) []api.Task {
+		var out api.TaskList
+		res := a.request(http.MethodGet, "/v1/tasks", tok, nil)
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		res.JSON(&out)
+		return out.Items
+	}
+
+	n, res := write(recruiter, c.Id, map[string]any{"body": "Call back about the bank offer 📅 " + today.Format("2 Jan 2006"), "reminders": []string{day(3), day(0)}})
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	mine := tasks(recruiter)
+	require.Len(t, mine, 2, "a task for each day")
+	assert.Equal(t, day(0), mine[0].DueOn.Format(time.DateOnly))
+	assert.Equal(t, "Reminder: Call back about the bank offer", mine[0].Title, "the note's first line, without its day")
+	assert.Equal(t, n.Id, mine[0].NoteId.MustGet())
+	assert.Equal(t, "candidate", mine[0].SubjectType.MustGet())
+	assert.Equal(t, c.Id, mine[0].SubjectId.MustGet())
+	assert.Equal(t, "Nurul Huda", mine[0].SubjectName.MustGet())
+	assert.Empty(t, tasks(owner), "the author's own reminder")
+
+	var bell api.NotificationList
+	a.request(http.MethodGet, "/v1/notifications", recruiter, nil).JSON(&bell)
+	due := slices.DeleteFunc(slices.Clone(bell.Items), func(it api.Notification) bool { return it.Kind != api.NotificationKindTask })
+	require.Len(t, due, 1, "only today's, on the day")
+	assert.Equal(t, "#/candidates/"+c.Id, due[0].Href)
+	assert.Equal(t, "Due today · Nurul Huda", due[0].Detail)
+
+	_, res = write(recruiter, c.Id, map[string]any{"body": "Too late", "reminders": []string{day(-3)}})
+	assert.Equal(t, http.StatusBadRequest, res.Status, "a day already past")
+	_, res = write(recruiter, c.Id, map[string]any{"body": "Too many", "reminders": []string{day(1), day(2), day(3), day(4), day(5), day(6)}})
+	assert.Equal(t, http.StatusBadRequest, res.Status, "at most 5")
+	secret, res := write(recruiter, c.Id, map[string]any{"body": "Salary talk", "sensitive": true, "reminders": []string{day(1)}})
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	titles := []string{}
+	for _, tk := range tasks(recruiter) {
+		if tk.NoteId.MustGet() == secret.Id {
+			titles = append(titles, tk.Title)
+		}
+	}
+	assert.Equal(t, []string{"Reminder: a sensitive note"}, titles, "a sensitive note's words are not shown")
+
+	require.Equal(t, http.StatusNoContent, a.request(http.MethodDelete, "/v1/notes/"+n.Id, recruiter, nil).Status)
+	for _, tk := range tasks(recruiter) {
+		assert.NotEqual(t, n.Id, tk.NoteId.MustGet(), "gone with the note")
+	}
+
+	dup := a.createCandidate(recruiter, map[string]any{"firstName": "Nurul", "lastName": "H."})
+	_, res = write(recruiter, dup.Id, map[string]any{"body": "Ask for references", "reminders": []string{day(2)}})
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	keep := a.candidateNow(recruiter, c.Id)
+	merged := a.request(http.MethodPost, "/v1/candidates/"+c.Id+"/merge", recruiter, map[string]any{"duplicateId": dup.Id, "version": keep.Version})
+	require.Equal(t, http.StatusOK, merged.Status, "%s", merged.Body)
+	for _, tk := range tasks(recruiter) {
+		assert.Equal(t, c.Id, tk.SubjectId.MustGet(), "the merged duplicate's reminder follows it")
+	}
+}

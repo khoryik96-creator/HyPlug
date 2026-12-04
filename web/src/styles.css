@@ -1946,6 +1946,10 @@ td > .doc-btn { white-space: nowrap; }
 .mention-suggestions { max-width: 22rem; }
 mark.mention { background: color-mix(in srgb, #2563eb 12%, #fff); color: #1d4ed8; font-weight: 600; border-radius: 4px; padding: 0 .15em; }
 .mention-who { margin: .3rem 0 0; }
+/* /date in a note: the day to be reminded, under the note (1.131.0) */
+.date-shortcut { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .35rem; padding: .5rem .6rem;
+  border: 1px solid var(--border, #d9d6e6); border-radius: 10px; background: var(--surface, #fff); box-shadow: 0 4px 14px rgb(30 20 60 / 10%); }
+.date-shortcut input[type="date"] { width: auto; }
 .timeline li.linked { background: color-mix(in srgb, #2563eb 7%, #fff); border-left-color: #2563eb; border-radius: 0 8px 8px 0; }
 /* A dropdown option's name in Settings: wide enough to read a call's question whole (1.128.0). */
 .settings-list-panel .option-label { width: min(100%, 30rem); }

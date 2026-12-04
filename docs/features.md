@@ -1984,6 +1984,20 @@ Settings › Your account › Notifications (`mention`). Deleting the note
 takes the item away, and the tag rows are hidden by the database from anyone
 who cannot see the note. The audit entry says who was tagged.
 
+✅ **Remind yourself with /date** (1.131.0): typing **/date** in *Add a note*
+opens a small calendar under it (Today, Tomorrow, In a week, or any day from
+today); the day chosen is written in its place ("📅 12 Dec 2026"), Escape or
+Cancel leaves "/date" as typed. Under the note: "🔔 Reminds you on 12 Dec
+2026, in your bell that day". When the note is added, each day still written
+in it (at most 5; a day already past is only words) becomes a task of yours
+due that day (`reminders` on `POST /v1/notes`): in the bell on the day ("Due
+today · Siti Aminah", opening the record), under **Your tasks** on the
+Dashboard with a link to the record, ticked off there. Its title is the
+note's first line ("Reminder: Call back about the bank offer"; a sensitive
+note's only "Reminder: a sensitive note"); the morning email says "Reminder
+of your note on Siti Aminah", never the note's words. Deleting the note
+deletes its reminders; merging duplicates moves them to the record kept.
+
 ✅ **A contact's calls** (1.98.0): a contact's page opens a **Business
 development call** (briefcase icon) and an **Update call** (phone icon), each
 written up in its sections, set in Settings › Dropdowns & categories

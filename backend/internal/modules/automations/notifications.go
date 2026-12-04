@@ -15,6 +15,8 @@ type DueTask struct {
 	DueOn         time.Time // a day (midnight UTC)
 	ApplicationID *string
 	CreatedAt     time.Time
+	// A note's reminder: the note and the record it is on.
+	NoteID, SubjectType, SubjectID *string
 }
 
 // DueTasks returns a user's open tasks due on or before day, most recently due first
@@ -26,7 +28,8 @@ func (m *Module) DueTasks(ctx context.Context, tx pgx.Tx, userID string, day tim
 	}
 	out := make([]DueTask, len(rows))
 	for i, r := range rows {
-		out[i] = DueTask{ID: r.ID, Title: r.Title, DueOn: r.DueOn, ApplicationID: r.ApplicationID, CreatedAt: r.CreatedAt}
+		out[i] = DueTask{ID: r.ID, Title: r.Title, DueOn: r.DueOn, ApplicationID: r.ApplicationID, CreatedAt: r.CreatedAt,
+			NoteID: r.NoteID, SubjectType: r.SubjectType, SubjectID: r.SubjectID}
 	}
 	return out, nil
 }

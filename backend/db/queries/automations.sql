@@ -113,3 +113,17 @@ WHERE application_id = ANY(@ids::text[]) AND status IN ('scheduled', 'to_approve
 
 -- name: ForgetTaskApplications :exec
 UPDATE recruiter_task SET application_id = NULL WHERE application_id = ANY(@ids::text[]);
+
+-- A note's reminder (/date, 1.131.0): a task for its author on the day.
+-- name: InsertNoteReminder :one
+INSERT INTO recruiter_task (tenant_id, user_id, title, due_on, note_id, subject_type, subject_id)
+VALUES (app_current_tenant(), @user_id, @title, @due_on, @note_id, @subject_type, @subject_id)
+RETURNING *;
+
+-- A note deleted: its reminders go with it.
+-- name: DeleteNoteReminders :execrows
+DELETE FROM recruiter_task WHERE note_id = @note_id::text;
+
+-- Merging two duplicates: the reminders on one go to the kept one.
+-- name: MoveSubjectReminders :execrows
+UPDATE recruiter_task SET subject_id = @to_id::text WHERE subject_type = @subject_type::text AND subject_id = @from_id::text;

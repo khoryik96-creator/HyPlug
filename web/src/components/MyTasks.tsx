@@ -1,4 +1,5 @@
-// The dashboard's tasks: what automations gave you to do, ticked off here.
+// The dashboard's tasks: what automations gave you to do, and the reminders
+// of your notes (/date in a note, 1.131.0), ticked off here.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, unwrap } from "../api/client";
@@ -7,6 +8,9 @@ import { ErrorMessage } from "./ErrorMessage";
 import { todayISO } from "./placementTimeline";
 
 const tasksKey = ["tasks"] as const;
+
+/** Where a note's record opens. */
+const RECORD_PATH: Record<string, string> = { candidate: "#/candidates/", contact: "#/contacts/", company: "#/companies/", job: "#/jobs/" };
 
 export function MyTasks({ approvals }: { approvals: boolean }) {
   const queryClient = useQueryClient();
@@ -40,7 +44,9 @@ export function MyTasks({ approvals }: { approvals: boolean }) {
               {" "}{t.title}
             </label>
             <span className={`muted small${!t.doneAt && t.dueOn < today ? " late" : ""}`}>
-              {t.candidateId && <><a href={`#/candidates/${t.candidateId}`}>{t.candidateName}</a> · </>}{formatDay(t.dueOn)}
+              {t.candidateId && <><a href={`#/candidates/${t.candidateId}`}>{t.candidateName}</a> · </>}
+              {t.subjectName && t.subjectType && t.subjectId && <><a href={`${RECORD_PATH[t.subjectType] ?? "#/"}${t.subjectId}`}>{t.subjectName}</a> · </>}
+              {formatDay(t.dueOn)}
             </span>
           </li>
         ))}

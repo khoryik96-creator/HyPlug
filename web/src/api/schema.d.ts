@@ -7415,6 +7415,13 @@ export interface components {
             candidateName: string | null;
             jobTitle: string | null;
             automationName: string | null;
+            /** @description The note this is a reminder of (/date in it). */
+            noteId: string | null;
+            /** @description The kind of record a note's reminder is on: candidate, contact, company or job. */
+            subjectType: string | null;
+            subjectId: string | null;
+            /** @description The record's name (null when you may no longer see it). */
+            subjectName: string | null;
             /** Format: date-time */
             createdAt: string;
         };
@@ -12494,6 +12501,8 @@ export interface components {
             transcript?: string;
             /** @description Teammates tagged with @ in the note: each is told in their bell (and the morning email). Each must be an active teammate who may read the note (a sensitive one too); tagging yourself does nothing. */
             mentions?: components["schemas"]["UserId"][];
+            /** @description Days to be reminded of the note (/date in it): each becomes a task of yours due that day, in your bell on the day, linking to the record. Not before yesterday (time zones), nor more than 5 years ahead. Deleting the note deletes them. */
+            reminders?: string[];
         };
         /** @enum {string} */
         ActivityEntityType: "candidate" | "job" | "company" | "contact" | "application";

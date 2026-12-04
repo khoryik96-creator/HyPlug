@@ -230,6 +230,16 @@ components:
             the morning email). Each must be an active teammate who may read the
             note (a sensitive one too); tagging yourself does nothing.
           items: { $ref: '#/components/schemas/UserId' }
+        reminders:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          description: >
+            Days to be reminded of the note (/date in it): each becomes a task
+            of yours due that day, in your bell on the day, linking to the
+            record. Not before yesterday (time zones), nor more than 5 years
+            ahead. Deleting the note deletes them.
+          items: { type: string, format: date }
 
     ActivityEntityType:
       type: string

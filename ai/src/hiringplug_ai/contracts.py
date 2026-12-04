@@ -1135,6 +1135,15 @@ class Task(BaseModel):
     candidateName: Annotated[str | None, Field(...)]
     jobTitle: Annotated[str | None, Field(...)]
     automationName: Annotated[str | None, Field(...)]
+    noteId: Annotated[str | None, Field(description="The note this is a reminder of (/date in it).")]
+    subjectType: Annotated[
+        str | None,
+        Field(description="The kind of record a note's reminder is on: candidate, contact, company or job."),
+    ]
+    subjectId: Annotated[str | None, Field(...)]
+    subjectName: Annotated[
+        str | None, Field(description="The record's name (null when you may no longer see it).")
+    ]
     createdAt: AwareDatetime
 
 
@@ -6842,6 +6851,13 @@ class NoteCreate(BaseModel):
         Field(
             description="Teammates tagged with @ in the note: each is told in their bell (and the morning email). Each must be an active teammate who may read the note (a sensitive one too); tagging yourself does nothing.\n",
             max_length=20,
+        ),
+    ] = None
+    reminders: Annotated[
+        list[date] | None,
+        Field(
+            description="Days to be reminded of the note (/date in it): each becomes a task of yours due that day, in your bell on the day, linking to the record. Not before yesterday (time zones), nor more than 5 years ahead. Deleting the note deletes them.\n",
+            max_length=5,
         ),
     ] = None
 

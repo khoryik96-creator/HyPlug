@@ -1876,6 +1876,9 @@ type RecruiterTask struct {
 	AutomationName *string
 	DoneAt         *time.Time
 	CreatedAt      time.Time
+	NoteID         *string
+	SubjectType    *string
+	SubjectID      *string
 }
 
 type RestoreMarker struct {

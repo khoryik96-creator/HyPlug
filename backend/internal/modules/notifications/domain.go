@@ -83,6 +83,7 @@ type Task struct {
 	DueOn         time.Time // a day: its year, month and day count, not its zone
 	ApplicationID *string
 	CreatedAt     time.Time
+	Reminder      *NoteReminder // a note's reminder (/date in it)
 }
 
 // Interview is a scheduled interview of the user's.
@@ -151,6 +152,7 @@ type Inputs struct {
 // Item is one notification.
 type Item struct {
 	ID, Kind, Title, Detail, Href string
+	EmailTitle                    string    // the morning email's title, when not Title (a note's words stay in HyPlug)
 	At                            time.Time // when it became a notification
 	New                           bool
 }
@@ -215,6 +217,7 @@ func Build(in Inputs, seen *time.Time, w Window) []Item {
 				it.Href = "#/candidates/" + a.CandidateID
 			}
 		}
+		remindOf(&it, t.Reminder)
 		out = append(out, it)
 	}
 	for _, r := range in.Offers {
@@ -403,6 +406,9 @@ func DigestFor(items []Item, since time.Time) []Item {
 		}
 		if it.Kind == KindMention { // the note's words stay in HyPlug
 			it.Detail = MentionEmailDetail
+		}
+		if it.EmailTitle != "" {
+			it.Title = it.EmailTitle
 		}
 		out = append(out, it)
 	}

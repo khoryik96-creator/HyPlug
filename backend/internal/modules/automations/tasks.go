@@ -14,10 +14,12 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
-// TaskView is a task as shown, with what it is about.
+// TaskView is a task as shown, with what it is about: an application, or
+// the record a note's reminder is on (SubjectName; nil when not seen).
 type TaskView struct {
 	store.RecruiterTask
-	App *Application
+	App         *Application
+	SubjectName *string
 }
 
 // Tasks returns p's open tasks and those done in the last 7 days.
@@ -71,9 +73,18 @@ func (s *Service) taskViews(ctx context.Context, tx pgx.Tx, rows []store.Recruit
 			return nil, err
 		}
 	}
+	names, err := s.recordNames(ctx, tx, rows)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]TaskView, len(rows))
 	for i, r := range rows {
 		out[i] = TaskView{RecruiterTask: r}
+		if r.SubjectType != nil && r.SubjectID != nil {
+			if name, ok := names[*r.SubjectType][*r.SubjectID]; ok {
+				out[i].SubjectName = &name
+			}
+		}
 		if r.ApplicationID != nil {
 			if a, ok := apps[*r.ApplicationID]; ok {
 				out[i].App = &a

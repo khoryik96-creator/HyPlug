@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { type FocusEvent, type KeyboardEvent, type SyntheticEvent, useEffect, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { notesKey } from "../api/keys";
@@ -14,6 +14,9 @@ import { useSpokenNote } from "./dictation/useSpokenNote";
 import { CALL_TEXT_LIMIT, NOTHING_HEARD } from "./dictation/CallTranscript";
 import { useHoldPage } from "./keptPages";
 import { useMentionPicker } from "./MentionPicker";
+import { useDateShortcut } from "./DateShortcut";
+import { notificationsKey } from "./Notifications";
+import { MAX_REMINDERS } from "./dateShortcut";
 
 type Subject = Schemas["NoteSubjectType"];
 
@@ -35,6 +38,7 @@ const ON_THEIR_OWN_PAGE = new Set<Schemas["NoteKind"]>(["transcript", "bd_call",
  * notes (Undo puts back the words as said); a call (kind Call) can be
  * recorded, both sides, into the note and written the same way. Typing @
  * tags a teammate: they are told in their bell when the note is saved.
+ * Typing /date picks a day to be reminded of the note (1.131.0).
  */
 export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { subjectType: Subject; subjectId: string; canSensitive: boolean; canSpeak: boolean }) {
   const queryClient = useQueryClient();
@@ -71,23 +75,36 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
   const recording = rec.state === "recording" || rec.state === "finishing";
   const busy = spoken.tidying || recording;
   const tags = useMentionPicker({ subjectType, subjectId, value: body, onValue: setBody, sensitive });
-  const blocked = tags.cannotReadIt.length > 0; // a sensitive note tagging someone who may not read it
+  const dates = useDateShortcut({ value: body, onValue: setBody });
+  const blocked = tags.cannotReadIt.length > 0 || dates.reminders.length > MAX_REMINDERS; // a sensitive note tagging someone who may not read it
+  // Both the @ list and /date listen to the note's box.
+  const boxProps = {
+    ...tags.boxProps,
+    onInput: (e: SyntheticEvent<HTMLTextAreaElement>) => { tags.boxProps.onInput(e); dates.boxProps.onInput(e); },
+    onKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => { dates.boxProps.onKeyDown(e); if (!e.defaultPrevented) tags.boxProps.onKeyDown(e); },
+    onFocus: (e: FocusEvent<HTMLTextAreaElement>) => { tags.boxProps.onFocus(e); dates.boxProps.onFocus(e); },
+  };
   const save = useMutation({
-    mutationFn: async () => {
+    mutationFn: async ({ reminders }: { reminders?: string[] }) => {
       const mentions = tags.tagged.map((t) => t.id);
-      return unwrap(await api.POST("/v1/notes", { body: { subjectType, subjectId, kind, body, sensitive, ...(mentions.length > 0 && { mentions }) } }));
+      return unwrap(await api.POST("/v1/notes", { body: { subjectType, subjectId, kind, body, sensitive, ...(mentions.length > 0 && { mentions }),
+        ...(reminders && { reminders }) } }));
     },
-    onSuccess: () => {
+    onSuccess: (_note, sent) => {
       setBody("");
       setSensitive(false);
       setRecorded(false);
       spoken.reset();
       void queryClient.invalidateQueries({ queryKey: notesKey(subjectType, subjectId) });
+      if (sent.reminders?.length) { // its reminders: in your tasks, and today's in the bell
+        void queryClient.invalidateQueries({ queryKey: ["tasks"] });
+        void queryClient.invalidateQueries({ queryKey: notificationsKey });
+      }
     },
   });
   const errors = fieldErrors(save.error);
   return (
-    <form ref={formRef} className="form-grid" aria-label="Add a note" onSubmit={(e) => { e.preventDefault(); if (body.trim() && !busy && !blocked) save.mutate(); }}>
+    <form ref={formRef} className="form-grid" aria-label="Add a note" onSubmit={(e) => { e.preventDefault(); if (body.trim() && !busy && !blocked) save.mutate(dates.reminders.length > 0 ? { reminders: dates.reminders } : {}); }}>
       <Field label="Kind">
         <select value={kind} disabled={busy} onChange={(e) => {
           const k = e.target.value as Schemas["NoteKind"];
@@ -103,11 +120,14 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
         <div className="mention-box">
           <Field label="Note" error={errors.body}>
             <DictationTextarea required rows={kind === "screening" || recording ? 7 : 3} value={body} onValue={setBody} readOnly={busy}
-              placeholder="Type @ to tag a teammate" {...tags.boxProps}
+              placeholder="Type @ to tag a teammate, /date for a reminder" {...boxProps}
               dictate={canSpeak && !recording} what="the note" onDictated={(v, said) => { spoken.tidy(v, said.from, said.to); }} />
           </Field>
           {tags.list}
+          {dates.panel}
         </div>
+        {dates.said}
+        {errors.reminders && <p className="error small" role="alert">{errors.reminders}</p>}
         {tags.tagged.length > 0 && (
           <p className="muted small mention-who">Tagged: {tags.tagged.map((t) => t.name).join(", ")}. They are told in their bell once the note is added.</p>
         )}
