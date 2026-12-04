@@ -149,9 +149,9 @@ func TestDeletedOptionsAreKeptForTheRecordsAndTheAppOnly(t *testing.T) {
 	got := KeepDeleted("screening_call", before, after, used)
 	assert.Equal(t, []Option{
 		{Key: "rfl", Label: "Reason for leaving"}, {Key: "notes", Label: "LF"},
-		{Key: "lf", Label: "LF (removed)", Hidden: true, Removed: true}, // comes with the app; its name now another's
+		{Key: "lf", Label: "LF (removed)", Hidden: true, Removed: true},      // comes with the app; its name now another's
 		{Key: "salary_ok", Label: "Salary OK?", Hidden: true, Removed: true}, // records still have it
-		{Key: "old", Label: "Old", Hidden: true, Removed: true}, // removed before, still had: stays removed
+		{Key: "old", Label: "Old", Hidden: true, Removed: true},              // removed before, still had: stays removed
 	}, got, "mood, and older (removed before): nothing has them, gone")
 
 	back := KeepDeleted("screening_call", got, []Option{{Key: "rfl", Label: "RFL"}, {Key: "lf", Label: "LF"}}, used)
