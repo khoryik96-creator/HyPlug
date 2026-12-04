@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/assistant"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/automations"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/bin"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/candidates"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/companies"
@@ -23,7 +24,7 @@ func binDeps(m *Modules, deleteFile func(string) error) bin.Deps {
 		DeleteFile: deleteFile, Users: m.Identity,
 		Candidates: m.Candidates, Contacts: m.Contacts, Companies: m.Companies, Jobs: m.Jobs,
 		Pipeline: binPipeline{m.Pipeline, m.Placements, m.Assistant, m},
-		Files:    binFiles{m.Documents, m.Notes, m.Assistant},
+		Files:    binFiles{m.Documents, m.Notes, m.Assistant, m.Automations},
 		Taken: func(err error) bool {
 			return errors.Is(err, candidates.ErrEmailTaken) || errors.Is(err, contacts.ErrEmailTaken) || errors.Is(err, companies.ErrNameTaken)
 		},
@@ -82,8 +83,9 @@ func (a binPipeline) Purge(ctx context.Context, tx pgx.Tx, ids []string) error {
 
 type binFiles struct {
 	*documents.Module
-	notes     *notes.Module
-	assistant *assistant.Module
+	notes       *notes.Module
+	assistant   *assistant.Module
+	automations *automations.Module // the reminders of the notes (/date) go with them
 }
 
 func (a binFiles) DeleteNotes(ctx context.Context, tx pgx.Tx, subjectType string, ids []string) error {
@@ -91,6 +93,9 @@ func (a binFiles) DeleteNotes(ctx context.Context, tx pgx.Tx, subjectType string
 		if err := a.assistant.Forget(ctx, tx, subjectType, ids); err != nil {
 			return err
 		}
+	}
+	if err := a.automations.DeleteFor(ctx, tx, subjectType, ids); err != nil {
+		return err
 	}
 	return a.notes.DeleteFor(ctx, tx, subjectType, ids)
 }

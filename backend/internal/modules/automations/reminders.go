@@ -35,6 +35,16 @@ func (m *Module) ForgetNote(ctx context.Context, tx pgx.Tx, noteID string) error
 	return err
 }
 
+// DeleteFor deletes the reminders of notes on records deleted for good (the
+// Bin, or erased), whose notes go too: subjectType candidate, contact,
+// company or job.
+func (m *Module) DeleteFor(ctx context.Context, tx pgx.Tx, subjectType string, ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	return store.New(tx).DeleteSubjectReminders(ctx, store.DeleteSubjectRemindersParams{SubjectType: subjectType, SubjectIds: ids})
+}
+
 // recordNames names the records the tasks' reminders are on, as the user may
 // see them (none without Records).
 func (s *Service) recordNames(ctx context.Context, tx pgx.Tx, rows []store.RecruiterTask) (map[string]map[string]string, error) {

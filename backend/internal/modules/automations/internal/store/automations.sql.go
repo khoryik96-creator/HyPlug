@@ -35,6 +35,21 @@ func (q *Queries) DeleteNoteReminders(ctx context.Context, noteID string) (int64
 	return result.RowsAffected(), nil
 }
 
+const deleteSubjectReminders = `-- name: DeleteSubjectReminders :exec
+DELETE FROM recruiter_task WHERE subject_type = $1::text AND subject_id = ANY($2::text[])
+`
+
+type DeleteSubjectRemindersParams struct {
+	SubjectType string
+	SubjectIds  []string
+}
+
+// Records deleted for good (the Bin, or erased): the reminders of their notes go too.
+func (q *Queries) DeleteSubjectReminders(ctx context.Context, arg DeleteSubjectRemindersParams) error {
+	_, err := q.db.Exec(ctx, deleteSubjectReminders, arg.SubjectType, arg.SubjectIds)
+	return err
+}
+
 const dueTasks = `-- name: DueTasks :many
 SELECT id, tenant_id, user_id, title, due_on, application_id, run_id, automation_name, done_at, created_at, note_id, subject_type, subject_id FROM recruiter_task
 WHERE user_id = $1 AND done_at IS NULL AND due_on <= $2::date

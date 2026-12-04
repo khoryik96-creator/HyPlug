@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"context"
 	"net/http"
 	"slices"
 	"testing"
@@ -88,4 +89,25 @@ func TestANotesDatesRemindItsAuthorOnTheDay(t *testing.T) {
 	for _, tk := range tasks(recruiter) {
 		assert.Equal(t, c.Id, tk.SubjectId.MustGet(), "the merged duplicate's reminder follows it")
 	}
+}
+
+// A record deleted for good (the Bin, after 30 days; or erased) takes its
+// notes' reminders with them: their words are the note's.
+func TestARecordDeletedForGoodTakesItsNotesRemindersWithIt(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleAdmin)
+	admin := tenant.Users[api.RoleAdmin].Token
+	siti := a.createCandidate(admin, map[string]any{"firstName": "Siti"})
+	tomorrow := time.Now().In(a.deps.Config.TimeZone).AddDate(0, 0, 1).Format(time.DateOnly)
+	res := a.request(http.MethodPost, "/v1/notes", admin, map[string]any{"subjectType": "candidate", "subjectId": siti.Id, "body": "Chase her references", "reminders": []string{tomorrow}})
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	res = a.bin(admin, map[string]any{"kind": "candidate", "id": siti.Id})
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+
+	purgeNow(t, a, tenant.ID)
+	var left int
+	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
+		`SELECT count(*) FROM recruiter_task WHERE subject_id = $1`, siti.Id).Scan(&left))
+	assert.Zero(t, left)
 }

@@ -127,3 +127,7 @@ DELETE FROM recruiter_task WHERE note_id = @note_id::text;
 -- Merging two duplicates: the reminders on one go to the kept one.
 -- name: MoveSubjectReminders :execrows
 UPDATE recruiter_task SET subject_id = @to_id::text WHERE subject_type = @subject_type::text AND subject_id = @from_id::text;
+
+-- Records deleted for good (the Bin, or erased): the reminders of their notes go too.
+-- name: DeleteSubjectReminders :exec
+DELETE FROM recruiter_task WHERE subject_type = @subject_type::text AND subject_id = ANY(@subject_ids::text[]);

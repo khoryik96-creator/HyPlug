@@ -23,8 +23,10 @@ export function useDateShortcut({ value, onValue }: { value: string; onValue: (v
   };
   const onInput = (e: SyntheticEvent<HTMLTextAreaElement>) => {
     box.current = e.currentTarget;
-    const start = dateShortcutAt(e.currentTarget.value, e.currentTarget.selectionStart);
+    const text = e.currentTarget.value;
+    const start = dateShortcutAt(text, e.currentTarget.selectionStart);
     if (start !== null) { setAt(start); setDay(localDay(1)); }
+    else if (at !== null && text.slice(at, at + 5).toLowerCase() !== "/date") setAt(null); // the /date it was for, edited away
   };
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     box.current = e.currentTarget;
@@ -41,7 +43,7 @@ export function useDateShortcut({ value, onValue }: { value: string; onValue: (v
         {QUICK.map((q) => (
           <button key={q.label} type="button" className="doc-btn" onClick={() => { pick(localDay(q.days)); }}>{q.label}</button>
         ))}
-        <input type="date" aria-label="Day to be reminded" value={day} min={localDay()}
+        <input type="date" aria-label="Day to be reminded" value={day} min={localDay()} max={localDay(5 * 365 - 2)}
           onChange={(e) => { setDay(e.target.value); }}
           onKeyDown={(e) => {
             if (e.key === "Enter") { e.preventDefault(); pick(day); }

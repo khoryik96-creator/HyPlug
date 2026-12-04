@@ -1996,7 +1996,8 @@ Dashboard with a link to the record, ticked off there. Its title is the
 note's first line ("Reminder: Call back about the bank offer"; a sensitive
 note's only "Reminder: a sensitive note"); the morning email says "Reminder
 of your note on Siti Aminah", never the note's words. Deleting the note
-deletes its reminders; merging duplicates moves them to the record kept.
+deletes its reminders, as does deleting the record for good (the Bin, or
+erasure); merging duplicates moves them to the record kept.
 
 ✅ **A contact's calls** (1.98.0): a contact's page opens a **Business
 development call** (briefcase icon) and an **Update call** (phone icon), each

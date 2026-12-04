@@ -51,6 +51,11 @@ describe("/date in a note (1.131.0)", () => {
     fireEvent.keyDown(box, { key: "Escape" });
     expect(screen.queryByRole("group", { name: "Remind me on" })).toBeNull();
     expect(box.value).toBe(`${dateMark(day)} and /date`);
+
+    type(box, "Call /date");
+    await screen.findByRole("group", { name: "Remind me on" });
+    type(box, "Call /dat"); // the /date it was for, edited away
+    expect(screen.queryByRole("group", { name: "Remind me on" })).toBeNull();
   });
 
   it("sends no reminders for a note without days (or with a day already past), and says why the server refused one", async () => {
