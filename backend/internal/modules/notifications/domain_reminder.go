@@ -1,7 +1,7 @@
 package notifications
 
 // A note's reminder (/date in it, 1.131.0) is a task: in the bell on its day,
-// with the record it is on and a link there; the morning email names the
+// with the record it is on and a link to the note; the morning email names the
 // record, never the note's words.
 
 // NoteReminder is what a task that reminds of a note is about: the record
@@ -9,9 +9,6 @@ package notifications
 type NoteReminder struct {
 	NoteID, SubjectType, SubjectID, SubjectName string
 }
-
-// recordPaths are where a note's record opens.
-var recordPaths = map[string]string{"candidate": "#/candidates/", "contact": "#/contacts/", "company": "#/companies/", "job": "#/jobs/"}
 
 func remindOf(it *Item, r *NoteReminder) {
 	if r == nil {
@@ -23,7 +20,5 @@ func remindOf(it *Item, r *NoteReminder) {
 	}
 	it.Detail += " · " + r.SubjectName
 	it.EmailTitle += " on " + r.SubjectName
-	if path, ok := recordPaths[r.SubjectType]; ok {
-		it.Href = path + r.SubjectID
-	}
+	it.Href = RecordHref(r.SubjectType, r.SubjectID) + "?tab=activity&note=" + r.NoteID // the note, unfolded, as a mention opens it
 }

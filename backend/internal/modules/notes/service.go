@@ -65,6 +65,9 @@ func (s *Service) createIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in
 	var dayErrs apperr.FieldErrors
 	d.Reminders, dayErrs = CheckReminders(d.Reminders, time.Now().UTC())
 	errs = append(errs, dayErrs...)
+	if len(d.Reminders) > 0 && !p.Can(api.PermissionAutomationsTasksRead) { // a reminder is a task: never seen without them
+		errs.Add("reminders", "your role does not see tasks, so it cannot be reminded (it needs automations.tasks:read)")
+	}
 	if len(d.Reminders) > 0 && s.remind == nil {
 		return Note{}, apperr.New(api.ErrorCodeINTERNAL, "reminders are not available")
 	}

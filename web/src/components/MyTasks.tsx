@@ -45,7 +45,9 @@ export function MyTasks({ approvals }: { approvals: boolean }) {
             </label>
             <span className={`muted small${!t.doneAt && t.dueOn < today ? " late" : ""}`}>
               {t.candidateId && <><a href={`#/candidates/${t.candidateId}`}>{t.candidateName}</a> · </>}
-              {t.subjectName && t.subjectType && t.subjectId && <><a href={`${RECORD_PATH[t.subjectType] ?? "#/"}${t.subjectId}`}>{t.subjectName}</a> · </>}
+              {t.subjectName && t.subjectType && t.subjectId && (
+                <><a href={`${RECORD_PATH[t.subjectType] ?? "#/"}${t.subjectId}${t.noteId ? `?tab=activity&note=${t.noteId}` : ""}`}>{t.subjectName}</a> · </>
+              )}
               {formatDay(t.dueOn)}
             </span>
           </li>

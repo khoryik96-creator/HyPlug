@@ -25,7 +25,7 @@ export const notificationsKey = ["notifications"] as const;
 /** Each kind as Settings and the bell show it, and who can get it (with any of its permissions). */
 export const KINDS: { kind: Kind; label: string; short: string; permission: Permission | Permission[] }[] = [
   { kind: "applicant", label: "New applicants on jobs you own", short: "Applicant", permission: "pipeline:read" },
-  { kind: "task", label: "Your tasks due today or overdue", short: "Task", permission: "automations.tasks:read" },
+  { kind: "task", label: "Your tasks and note reminders (/date) due today or overdue", short: "Task", permission: "automations.tasks:read" },
   { kind: "offer_approval", label: "Offers waiting for your approval", short: "Offer", permission: "offers:approve" },
   { kind: "interview", label: "Your interviews today and tomorrow", short: "Interview", permission: "interviews:read" },
   { kind: "cv_formatted", label: "CVs you had formatted, ready or failed", short: "CV ready", permission: "cvformats:create" },

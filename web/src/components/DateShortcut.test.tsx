@@ -1,15 +1,18 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { api } from "../api/client";
+import { api, type Permission } from "../api/client";
 import { invalidField, ok, renderWithClient, sentBody, testMe } from "../test-utils";
-import { localDay, dateMark } from "./noteDates";
+import { dateMark, localDay as anyDay } from "./noteDates";
 import { NoteForm } from "./NoteForm";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-const mockGets = () => vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(
-  path === "/v1/me" ? ok(testMe([])) : ok({ items: [], hiddenSensitive: 0 }))) as never);
+/** A day from today where the agency is (testMe's Kuala Lumpur), as the calendar counts. */
+const localDay = (days: number) => anyDay(days, new Date(), "Asia/Kuala_Lumpur");
+
+const mockGets = (permissions: Permission[] = ["automations.tasks:read"]) => vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(
+  path === "/v1/me" ? ok(testMe(permissions)) : ok({ items: [], hiddenSensitive: 0 }))) as never);
 
 /** Types into the note as a person would (an input event), the caret at its end. */
 function type(box: HTMLTextAreaElement, text: string) {
@@ -23,6 +26,7 @@ describe("/date in a note (1.131.0)", () => {
     renderWithClient(<NoteForm subjectType="candidate" subjectId="cand_1" canSensitive={false} canSpeak={false} />);
     const box = screen.getByLabelText<HTMLTextAreaElement>("Note");
     fireEvent.focus(box);
+    await waitFor(() => { expect(box.placeholder).toBe("Type @ to tag a teammate, /date for a reminder"); });
     type(box, "Call back about the offer /date");
     const panel = await screen.findByRole("group", { name: "Remind me on" });
     fireEvent.click(within(panel).getByRole("button", { name: "Tomorrow" }));
@@ -40,6 +44,7 @@ describe("/date in a note (1.131.0)", () => {
     mockGets();
     renderWithClient(<NoteForm subjectType="contact" subjectId="cont_1" canSensitive={false} canSpeak={false} />);
     const box = screen.getByLabelText<HTMLTextAreaElement>("Note");
+    await waitFor(() => { expect(box.placeholder).toContain("/date"); });
     type(box, "/date");
     const day = localDay(10);
     fireEvent.change(await screen.findByLabelText("Day to be reminded"), { target: { value: day } });
@@ -56,6 +61,39 @@ describe("/date in a note (1.131.0)", () => {
     await screen.findByRole("group", { name: "Remind me on" });
     type(box, "Call /dat"); // the /date it was for, edited away
     expect(screen.queryByRole("group", { name: "Remind me on" })).toBeNull();
+    type(box, "Call /date");
+    await screen.findByRole("group", { name: "Remind me on" });
+    type(box, "Call /dated"); // typed on into another word
+    expect(screen.queryByRole("group", { name: "Remind me on" })).toBeNull();
+  });
+
+  it("closes once the note is added with it open", async () => {
+    mockGets();
+    vi.spyOn(api, "POST").mockResolvedValue(ok({}));
+    renderWithClient(<NoteForm subjectType="candidate" subjectId="cand_1" canSensitive={false} canSpeak={false} />);
+    const box = screen.getByLabelText<HTMLTextAreaElement>("Note");
+    await waitFor(() => { expect(box.placeholder).toContain("/date"); });
+    type(box, "Ping /date");
+    await screen.findByRole("group", { name: "Remind me on" });
+    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+    await waitFor(() => { expect(box.value).toBe(""); });
+    expect(screen.queryByRole("group", { name: "Remind me on" })).toBeNull();
+  });
+
+  it("is not offered to a role that does not see tasks: it would never be reminded", async () => {
+    const get = mockGets([]);
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({}));
+    renderWithClient(<NoteForm subjectType="candidate" subjectId="cand_1" canSensitive={false} canSpeak={false} />);
+    const box = screen.getByLabelText<HTMLTextAreaElement>("Note");
+    await waitFor(() => { expect(get).toHaveBeenCalledWith("/v1/me"); });
+    type(box, `Ping /date ${dateMark(localDay(2))}`);
+    type(box, "Ping /date");
+    expect(screen.queryByRole("group", { name: "Remind me on" })).toBeNull();
+    type(box, `Ping ${dateMark(localDay(2))}`);
+    expect(screen.queryByText(/^🔔/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
+    await waitFor(() => { expect(post).toHaveBeenCalled(); });
+    expect(sentBody(post)).not.toHaveProperty("reminders");
   });
 
   it("sends no reminders for a note without days (or with a day already past), and says why the server refused one", async () => {

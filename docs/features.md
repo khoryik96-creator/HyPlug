@@ -1986,13 +1986,18 @@ who cannot see the note. The audit entry says who was tagged.
 
 ✅ **Remind yourself with /date** (1.131.0): typing **/date** in *Add a note*
 opens a small calendar under it (Today, Tomorrow, In a week, or any day from
-today); the day chosen is written in its place ("📅 12 Dec 2026"), Escape or
+today: the agency's days, as the bell counts them, wherever the computer is);
+the day chosen is written in its place ("📅 12 Dec 2026"), Escape or
 Cancel leaves "/date" as typed. Under the note: "🔔 Reminds you on 12 Dec
 2026, in your bell that day". When the note is added, each day still written
 in it (at most 5; a day already past is only words) becomes a task of yours
 due that day (`reminders` on `POST /v1/notes`): in the bell on the day ("Due
-today · Siti Aminah", opening the record), under **Your tasks** on the
-Dashboard with a link to the record, ticked off there. Its title is the
+today · Siti Aminah", opening the note on the record's *Notes & activity*, as
+a mention does), under **Your tasks** on the Dashboard with the same link,
+ticked off there. A reminder is a task: only roles that see tasks
+(`automations.tasks:read`) are offered /date (the server refuses reminders
+from others), and turning off *Your tasks and note reminders* in Settings ›
+Your account › Notifications silences both. Its title is the
 note's first line ("Reminder: Call back about the bank offer"; a sensitive
 note's only "Reminder: a sensitive note"); the morning email says "Reminder
 of your note on Siti Aminah", never the note's words. Deleting the note

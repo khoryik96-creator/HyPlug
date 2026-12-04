@@ -26,7 +26,7 @@ func TestANotesReminderLinksToItsRecordAndKeepsItsWordsOutOfTheEmail(t *testing.
 	seen := byID["task:tsk_1"]
 	assert.Equal(t, "Reminder: offer RM 9,000", seen.Title, "in the bell, the note's words")
 	assert.Equal(t, "Due today · Aisha Rahman", seen.Detail)
-	assert.Equal(t, "#/contacts/ct_1", seen.Href)
+	assert.Equal(t, "#/contacts/ct_1?tab=activity&note=note_1", seen.Href, "the note, as a mention opens it")
 	assert.Equal(t, "#/", byID["task:tsk_2"].Href, "a record no longer seen: no name, no link")
 
 	mail := DigestFor(items, now.Add(-24*time.Hour))

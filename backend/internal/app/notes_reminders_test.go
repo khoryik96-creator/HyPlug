@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
 
@@ -58,7 +59,7 @@ func TestANotesDatesRemindItsAuthorOnTheDay(t *testing.T) {
 	a.request(http.MethodGet, "/v1/notifications", recruiter, nil).JSON(&bell)
 	due := slices.DeleteFunc(slices.Clone(bell.Items), func(it api.Notification) bool { return it.Kind != api.NotificationKindTask })
 	require.Len(t, due, 1, "only today's, on the day")
-	assert.Equal(t, "#/candidates/"+c.Id, due[0].Href)
+	assert.Equal(t, "#/candidates/"+c.Id+"?tab=activity&note="+n.Id, due[0].Href, "the note itself")
 	assert.Equal(t, "Due today · Nurul Huda", due[0].Detail)
 
 	_, res = write(recruiter, c.Id, map[string]any{"body": "Too late", "reminders": []string{day(-3)}})
@@ -110,4 +111,24 @@ func TestARecordDeletedForGoodTakesItsNotesRemindersWithIt(t *testing.T) {
 	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
 		`SELECT count(*) FROM recruiter_task WHERE subject_id = $1`, siti.Id).Scan(&left))
 	assert.Zero(t, left)
+}
+
+// A reminder is a task: a role that does not see tasks (a company's own
+// setting) is never reminded, so it may not set one.
+func TestARoleThatSeesNoTasksSetsNoReminders(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleSourcer)
+	sourcer := tenant.Users[api.RoleSourcer].Token
+	defaults := authz.PermissionsForRole(api.RoleSourcer)
+	_, err := testutil.Current.Admin.Exec(t.Context(), `INSERT INTO role_setting (tenant_id, role, permissions, known_permissions, candidate_scope, job_candidates, updated_by)
+		VALUES ($1, $2, $3, $4, 'all', true, 'synthetic-owner')`, tenant.ID, string(api.RoleSourcer), without(defaults, api.PermissionAutomationsTasksRead), defaults)
+	require.NoError(t, err)
+	c := a.createCandidate(sourcer, map[string]any{"firstName": "Farid"})
+	tomorrow := time.Now().In(a.deps.Config.TimeZone).AddDate(0, 0, 1).Format(time.DateOnly)
+	res := a.request(http.MethodPost, "/v1/notes", sourcer, map[string]any{"subjectType": "candidate", "subjectId": c.Id, "body": "Ping", "reminders": []string{tomorrow}})
+	require.Equal(t, http.StatusBadRequest, res.Status, "%s", res.Body)
+	assert.Contains(t, string(res.Body), "automations.tasks:read")
+	res = a.request(http.MethodPost, "/v1/notes", sourcer, map[string]any{"subjectType": "candidate", "subjectId": c.Id, "body": "Ping"})
+	assert.Equal(t, http.StatusCreated, res.Status, "a note without one, as before")
 }

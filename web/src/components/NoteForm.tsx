@@ -120,7 +120,7 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
         <div className="mention-box">
           <Field label="Note" error={errors.body}>
             <DictationTextarea required rows={kind === "screening" || recording ? 7 : 3} value={body} onValue={setBody} readOnly={busy}
-              placeholder="Type @ to tag a teammate, /date for a reminder" {...boxProps}
+              placeholder={dates.offered ? "Type @ to tag a teammate, /date for a reminder" : "Type @ to tag a teammate"} {...boxProps}
               dictate={canSpeak && !recording} what="the note" onDictated={(v, said) => { spoken.tidy(v, said.from, said.to); }} />
           </Field>
           {tags.list}

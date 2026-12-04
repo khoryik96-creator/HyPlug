@@ -219,7 +219,7 @@ describe("NotificationSettings", () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok(list()));
     const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({ morningEmail: false, mutedKinds: ["task"] }));
     renderWithClient(<NotificationSettings permissions={["pipeline:read", "automations.tasks:read", "interviews:read"]} />);
-    const tasks = await screen.findByRole("switch", { name: "Your tasks due today or overdue" });
+    const tasks = await screen.findByRole("switch", { name: "Your tasks and note reminders (/date) due today or overdue" });
     expect(screen.queryByRole("switch", { name: "Offers waiting for your approval" })).toBeNull(); // cannot approve offers
     expect(tasks).toHaveProperty("checked", true);
 
