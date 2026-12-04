@@ -1,12 +1,14 @@
 // The dashboard's blocks below search, in the order each person dragged
 // them into (saved with their own settings). A block's handle drags it, or
-// moves it with the arrow keys.
+// moves it with the arrow keys. Held near the window's top or bottom while
+// dragging, the page scrolls, so a block goes all the way up or down (1.123.1).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { IconButton, UndoIcon } from "./ActionIcons";
 import { preferencesKey } from "./candidateColumns";
+import { useDragAutoScroll } from "./useDragAutoScroll";
 
 export type BlockId = Schemas["DashboardBlock"];
 export interface Block { id: BlockId; label: string; node: ReactNode }
@@ -41,6 +43,7 @@ export function DashboardBlocks({ blocks }: { blocks: Block[] }) {
   const shown = arrange(blocks, saved);
   const order = shown.map((b) => b.id);
   const [dragging, setDragging] = useState<BlockId | null>(null);
+  useDragAutoScroll(dragging !== null); // held near the window's top or bottom, the page scrolls
   const [over, setOver] = useState<BlockId | null>(null);
   const put = (next: BlockId[]) => { if (next.join() !== order.join()) save.mutate(next); };
 

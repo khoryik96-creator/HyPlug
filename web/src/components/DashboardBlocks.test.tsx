@@ -48,3 +48,23 @@ describe("arranging the dashboard", () => {
     await waitFor(() => { expect(sentBody(put)).toEqual({ dashboardBlocks: ["openJobs", "numbers", "needsYou"] }); });
   });
 });
+
+it("scrolls the page while a block is dragged near the window's bottom, so it can go all the way down", async () => {
+  vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
+  try {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ candidateColumns: null, dashboardBlocks: null }));
+    const scroll = vi.spyOn(window, "scrollBy").mockImplementation(() => undefined);
+    renderWithClient(<DashboardBlocks blocks={blocks} />);
+    const handle = await screen.findByRole("button", { name: "Move the numbers (arrow keys)" });
+    fireEvent.dragStart(handle, { dataTransfer: { setData: vi.fn(), setDragImage: vi.fn() } });
+    document.dispatchEvent(new MouseEvent("dragover", { clientY: window.innerHeight - 4 }));
+    vi.advanceTimersToNextFrame();
+    expect(scroll).toHaveBeenCalledWith(0, expect.any(Number) as number);
+    fireEvent.dragEnd(handle);
+    scroll.mockClear();
+    vi.advanceTimersToNextFrame();
+    expect(scroll, "dropped: no more scrolling").not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
