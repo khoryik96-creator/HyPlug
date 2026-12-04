@@ -68,7 +68,7 @@ export function ChangeRow({ who, text, at }: { who: string; text: string; at: st
 }
 
 /** The chosen note in full: kind, who and the whole date, then all of it. */
-export function NoteReader({ note }: { note?: Note }) {
+export function NoteReader({ note, actions }: { note?: Note; actions?: ReactNode }) {
   if (!note) return <article className="activity-reader" aria-label="Note"><p className="muted">Choose a note to read it here.</p></article>;
   return (
     <article className="activity-reader" aria-label="Note">
@@ -77,6 +77,7 @@ export function NoteReader({ note }: { note?: Note }) {
         <strong className={`activity-kind k-${note.kind}`}>{NOTE_KIND[note.kind]}</strong>
         <span className="muted">by {note.authorName}</span>
         {note.sensitive && <span className="activity-sensitive">🔒 Sensitive</span>}
+        {actions && <span className="activity-reader-actions">{actions}</span>}
       </header>
       <p className="activity-reader-when muted">{fullWhen(note.createdAt)}</p>
       {/* A call's questions and answers laid out; one that tags someone as written, so the tags show. */}

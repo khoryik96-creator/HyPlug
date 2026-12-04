@@ -39,6 +39,7 @@
 
 .activity-reader { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; background: #fff; }
 .activity-reader-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.activity-reader-actions { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; }
 .activity-reader-when { margin: 6px 0 12px; font-size: 0.85rem; }
 .activity-reader-body { margin: 0; overflow-wrap: anywhere; }
 .activity-sensitive { font-size: 0.8rem; color: #9a3412; background: #ffedd5; border-radius: 6px; padding: 0.05rem 0.45rem; }

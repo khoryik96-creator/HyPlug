@@ -1,0 +1,36 @@
+// Deleting a note (1.127.0): an owner or admin (notes:manage) may delete any
+// note on a record, a call's notes too (a call's whole recording is its own,
+// sensitive note, deleted on its own). Asked first: it cannot be undone. The
+// record's Activity says it was deleted (never what it said).
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+
+import { api, type Schemas, unwrap } from "../api/client";
+import { activityKey, notesKey, screeningCallsKey } from "../api/keys";
+import { NOTE_KIND } from "../labels";
+import { IconButton, TrashIcon } from "./ActionIcons";
+import { ErrorMessage } from "./ErrorMessage";
+
+/** The kind of note, as the question says it ("this update call note"). */
+const what = (n: Schemas["Note"]) => `this ${NOTE_KIND[n.kind].toLowerCase()}${/note$/i.test(NOTE_KIND[n.kind]) ? "" : " note"}`;
+
+export function DeleteNote({ note, onDeleted }: { note: Schemas["Note"]; onDeleted: () => void }) {
+  const client = useQueryClient();
+  const remove = useMutation({
+    mutationFn: async () => { unwrap(await api.DELETE("/v1/notes/{noteId}", { params: { path: { noteId: note.id } } })); },
+    onSuccess: async () => {
+      onDeleted();
+      await Promise.all([
+        client.invalidateQueries({ queryKey: notesKey(note.subjectType, note.subjectId) }),
+        client.invalidateQueries({ queryKey: activityKey(note.subjectType, note.subjectId) }),
+        ...(note.subjectType === "candidate" ? [client.invalidateQueries({ queryKey: screeningCallsKey(note.subjectId) })] : []),
+      ]);
+    },
+  });
+  return (
+    <>
+      <IconButton label="Delete note" tip="Delete this note" icon={<TrashIcon />} danger disabled={remove.isPending}
+        onClick={() => { if (window.confirm(`Delete ${what(note)} by ${note.authorName}? It cannot be undone.`)) remove.mutate(); }} />
+      <ErrorMessage error={remove.error} />
+    </>
+  );
+}
