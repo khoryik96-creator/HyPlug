@@ -4,6 +4,7 @@
 // They are the signed-in user's own (kept per user and company, forgotten on
 // signing out), and the same in every window of the browser.
 import { useEffect, useSyncExternalStore } from "react";
+import { usePageTitle } from "../pageTitle";
 
 export type TabKind = "candidate" | "contact" | "company" | "job";
 /** done: something finished on it (a CV formatted) since you last had it open.
@@ -142,6 +143,7 @@ export function useOpenTabs(): OpenTab[] {
 /** A record page names its tab: the candidate's name, the job title. */
 export function useTabName(href: string, label: string | undefined) {
   useEffect(() => { if (label) nameTab(href, label); }, [href, label]);
+  usePageTitle(label); // the browser tab too, while this page is the one shown (1.122.0)
 }
 
 /** For tests: start with no tabs, as this user. */

@@ -5,15 +5,12 @@
 // with the candidate each became.
 import { useEffect } from "react";
 
+import { setTitleCounts, titleWithCounts } from "../../pageTitle";
 import { CvImportOutcome } from "./ImportCvButton";
 import { type CvImportView, stateOf, useCvImports } from "./outlookCvImports";
 
-/** The tab's title with the counts in front: "(1… 2✓ 1✗) HyPlug". */
-export function titleWithCounts(title: string, counts: { importing: number; done: number; failed: number }): string {
-  const bare = title.replace(/^\([^)]*[…✓✗][^)]*\) /, "");
-  const parts = [counts.importing && `${String(counts.importing)}…`, counts.done && `${String(counts.done)}✓`, counts.failed && `${String(counts.failed)}✗`].filter(Boolean);
-  return parts.length ? `(${parts.join(" ")}) ${bare}` : bare;
-}
+/** The tab's title with the counts in front (pageTitle.ts, where the tab's title is put together). */
+export { titleWithCounts };
 
 /** The person's CV imports (none without userId), and how many are importing, and imported or failed since last looked at. */
 export function useCvImportCounts(userId: string | undefined) {
@@ -22,9 +19,9 @@ export function useCvImportCounts(userId: string | undefined) {
   const done = views.filter((v) => !v.seen && stateOf(v.status) === "done").length;
   const failed = views.filter((v) => !v.seen && stateOf(v.status) === "failed").length;
   useEffect(() => {
-    document.title = titleWithCounts(document.title, { importing, done, failed });
+    setTitleCounts({ importing, done, failed });
     // Gone (signed out): the title without the counts.
-    return () => { document.title = titleWithCounts(document.title, { importing: 0, done: 0, failed: 0 }); };
+    return () => { setTitleCounts({ importing: 0, done: 0, failed: 0 }); };
   }, [importing, done, failed]);
   return { views, importing, done, failed };
 }

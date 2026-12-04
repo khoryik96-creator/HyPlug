@@ -33,7 +33,8 @@ import { SignIn } from "./pages/SignIn";
 import { Menu } from "./components/Menu";
 import { localMail } from "./components/outlook/localMail";
 import { stayIfGuarded } from "./leaveGuard";
-import { Calendar, menu, OutlookMail, resolve, type Route } from "./routes";
+import { Calendar, menu, OutlookMail, resolve, ROUTES, type Route } from "./routes";
+import { SectionTitle } from "./pageTitle";
 
 const newSessionQueries = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
@@ -106,6 +107,8 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
     void endSession().finally(() => { shareSignOut(token); onSignOut(); });
   };
   const { route, id } = resolve(hash, permissions);
+  // The browser tab names the section open (a record's page names the record instead: useTabName).
+  const sectionName = route.menu?.label ?? ROUTES.find((r) => r.section === route.section && r.menu)?.menu?.label ?? "";
   const settingsPages = menu("settings", permissions);
   const inSettings = route.menu?.in === "settings";
   // Links to editors within a settings page should keep its forms mounted.
@@ -162,6 +165,7 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
           <AiNotice permissions={permissions} />
           <AiLimitNotice permissions={permissions} />
           <OpenTabs hash={hash} />
+          <SectionTitle name={sectionName} />
           <PageSlots shown={pageKey} render={(key) => {
             const page = key === pageKey ? { route, id } : resolve(key, permissions), content = page.route.render({ permissions, me: me.data, id: page.id });
             return page.route.menu?.in === "settings"
