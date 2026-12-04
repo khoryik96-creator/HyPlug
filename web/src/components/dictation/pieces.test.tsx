@@ -204,4 +204,42 @@ describe("speech in short pieces", () => {
     expect(box().value).toBe("RFL: growth. notice is one month salary is negotiable");
     expect(dictated).toHaveBeenCalledWith("RFL: growth. notice is one month salary is negotiable", { from: 13, to: 53 }); // only the words said
   });
+
+  it("leaves the cursor where the person types while the words come in (another box, or elsewhere in this one)", async () => {
+    const said: Record<string, string> = { dic_1: "notice is one month", dic_2: "salary is negotiable" };
+    let made = 0;
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => {
+      made += 1;
+      return Promise.resolve(new Response(JSON.stringify({ id: `dic_${String(made)}`, status: "reading" }), { status: 202 }));
+    });
+    vi.spyOn(api, "GET").mockImplementation(((_p: string, init: { params: { path: { dictationId: string } } }) =>
+      Promise.resolve(ok({ id: init.params.path.dictationId, status: "done", text: said[init.params.path.dictationId] }))) as never);
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop: vi.fn() }] }) } });
+    function Call() {
+      const [v, setV] = useState("RFL: growth.");
+      return <>
+        <DictationTextarea aria-label="Call notes" value={v} onValue={setV} dictate what="the notes" />
+        <input aria-label="Expected salary" />
+      </>;
+    }
+    renderWithClient(<Call />);
+    const notes = () => screen.getByLabelText<HTMLTextAreaElement>("Call notes");
+    const salary = screen.getByLabelText<HTMLInputElement>("Expected salary");
+    fireEvent.click(screen.getByRole("button", { name: "Speak the notes" }));
+    await screen.findByRole("button", { name: "Stop and write it in the notes" });
+    salary.focus(); // typing the salary while the call is heard
+    await act(async () => { await vi.advanceTimersByTimeAsync(PIECE_MAX_MS + 200); });
+    await waitFor(() => { expect(notes().value).toBe("RFL: growth. notice is one month"); }, { timeout: 4000 });
+    await act(async () => { await vi.advanceTimersByTimeAsync(50); }); // a frame later, when the cursor used to be moved
+    expect(document.activeElement, "the words went in, the cursor stayed in the salary").toBe(salary);
+
+    // Now typing in the notes, before the words heard: the cursor keeps its place in the text.
+    notes().focus();
+    notes().setSelectionRange(4, 4); // just after "RFL:"
+    await act(async () => { await vi.advanceTimersByTimeAsync(PIECE_MAX_MS + 200); });
+    await waitFor(() => { expect(notes().value).toBe("RFL: growth. notice is one month salary is negotiable"); }, { timeout: 4000 });
+    await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+    expect([notes().selectionStart, notes().selectionEnd]).toEqual([4, 4]);
+  });
 });
+

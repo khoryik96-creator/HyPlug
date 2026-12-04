@@ -2,7 +2,7 @@
 // appear where the cursor was, a few seconds behind the speaker as each
 // piece is read (pieces.ts), to edit. The small EN / BM / 中 button says
 // which language is spoken (English unless chosen; remembered here).
-import { type TextareaHTMLAttributes, useEffect, useRef } from "react";
+import { type TextareaHTMLAttributes, useEffect, useLayoutEffect, useRef } from "react";
 
 import { MicIcon, StopIcon } from "../ActionIcons";
 import { canRecord, LANGUAGES, useDictation } from "./useDictation";
@@ -66,6 +66,12 @@ export function DictationTextarea({ value, onValue, dictate, what, onDictated, o
   const latest = useRef(value); // the box as it is (words come in between renders)
   useEffect(() => { latest.current = value; }, [value]);
   const said = useRef<{ from: number; to: number; text: string } | null>(null); // this dictation's words, and where they are
+  const keepCaret = useRef<{ from: number; to: number } | null>(null); // where the person's cursor goes once the words show
+  useLayoutEffect(() => {
+    const el = box.current, caret = keepCaret.current;
+    keepCaret.current = null;
+    if (el && caret && document.activeElement === el) el.setSelectionRange(caret.from, caret.to);
+  }, [value]);
   // Where the words said so far are now (the box may have been changed around them); null when they were changed.
   const whereSaid = (now: string) => {
     const at = said.current;
@@ -81,15 +87,24 @@ export function DictationTextarea({ value, onValue, dictate, what, onDictated, o
     const el = box.current;
     const now = latest.current;
     const at = whereSaid(now);
-    const start = at ? at.to : el && document.activeElement === el ? el.selectionStart : now.length;
-    const end = at ? at.to : el && document.activeElement === el ? el.selectionEnd : now.length;
+    const typingHere = !!el && document.activeElement === el;
+    const start = at ? at.to : typingHere ? el.selectionStart : now.length;
+    const end = at ? at.to : typingHere ? el.selectionEnd : now.length;
     const next = insertAt(now, start, end, text);
     latest.current = next.value;
     const from = at ? at.from : next.caret - text.length;
     said.current = { from, to: next.caret, text: next.value.slice(from, next.caret) };
+    // Where the person's cursor goes (1.122.0): never here from another box (words keep coming in while they
+    // type elsewhere, e.g. during a recorded call); in this box, after the first words (put where it was), else
+    // where it was in the text (moved on by the words when they went in before it).
+    const caret = !typingHere ? null : !at ? { from: next.caret, to: next.caret } : (() => {
+      const added = next.value.length - now.length;
+      const keep = (i: number) => (i >= end ? i + added : i);
+      return { from: keep(el.selectionStart), to: keep(el.selectionEnd) };
+    })();
     onValue(next.value);
     onSpoken?.(next.value);
-    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(next.caret, next.caret); });
+    keepCaret.current = caret; // put back once the box shows the words (setting its text moves the cursor to the end)
   };
   // All of it read: what was said is tidied or sorted once, as a whole.
   const done = () => {
