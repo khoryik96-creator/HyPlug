@@ -16,7 +16,7 @@ import { useHoldPage } from "./keptPages";
 import { useMentionPicker } from "./MentionPicker";
 import { useDateShortcut } from "./DateShortcut";
 import { notificationsKey } from "./Notifications";
-import { MAX_REMINDERS } from "./dateShortcut";
+import { MAX_REMINDERS } from "./noteDates";
 
 type Subject = Schemas["NoteSubjectType"];
 

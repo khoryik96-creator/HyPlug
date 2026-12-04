@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
 import { invalidField, ok, renderWithClient, sentBody, testMe } from "../test-utils";
-import { localDay, dateMark } from "./dateShortcut";
+import { localDay, dateMark } from "./noteDates";
 import { NoteForm } from "./NoteForm";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });

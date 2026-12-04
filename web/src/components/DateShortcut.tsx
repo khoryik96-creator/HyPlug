@@ -4,7 +4,7 @@
 // leaves "/date" as typed.
 import { type KeyboardEvent, type SyntheticEvent, useRef, useState } from "react";
 
-import { dateMark, dateShortcutAt, localDay, MAX_REMINDERS, putDate, remindersIn } from "./dateShortcut";
+import { dateMark, dateShortcutAt, localDay, MAX_REMINDERS, putDate, remindersIn } from "./noteDates";
 
 const QUICK = [{ label: "Today", days: 0 }, { label: "Tomorrow", days: 1 }, { label: "In a week", days: 7 }];
 

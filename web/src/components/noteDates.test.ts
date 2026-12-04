@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dateMark, dateShortcutAt, localDay, putDate, remindersIn } from "./dateShortcut";
+import { dateMark, dateShortcutAt, localDay, putDate, remindersIn } from "./noteDates";
 
 describe("/date in a note", () => {
   it("is seen only as its own word, just typed", () => {
