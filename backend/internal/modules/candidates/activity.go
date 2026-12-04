@@ -19,6 +19,12 @@ type CallMade struct {
 	NoteID          *string
 }
 
+// ForgetCallOf deletes the screening call whose note was deleted (in the
+// notes module's transaction), so it no longer counts as a call made.
+func (m *Module) ForgetCallOf(ctx context.Context, tx pgx.Tx, noteID string) error {
+	return store.New(tx).DeleteScreeningCallOfNote(ctx, &noteID)
+}
+
 // ScreeningCallsBetween returns the screening calls made between two days
 // (inclusive), in the caller's transaction.
 func (m *Module) ScreeningCallsBetween(ctx context.Context, tx pgx.Tx, fromDay, toDay time.Time) ([]CallMade, error) {

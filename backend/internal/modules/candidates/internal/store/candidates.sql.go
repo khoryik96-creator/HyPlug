@@ -223,6 +223,17 @@ func (q *Queries) DeleteEducation(ctx context.Context, candidateID string) error
 	return err
 }
 
+const deleteScreeningCallOfNote = `-- name: DeleteScreeningCallOfNote :exec
+DELETE FROM screening_call WHERE note_id = $1
+`
+
+// A screening call whose note was deleted goes with it (1.127.0): it no
+// longer counts on the dashboard or in reports.
+func (q *Queries) DeleteScreeningCallOfNote(ctx context.Context, noteID *string) error {
+	_, err := q.db.Exec(ctx, deleteScreeningCallOfNote, noteID)
+	return err
+}
+
 const deleteWork = `-- name: DeleteWork :exec
 DELETE FROM candidate_work WHERE candidate_id = $1
 `

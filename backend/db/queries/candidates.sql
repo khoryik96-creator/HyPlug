@@ -383,6 +383,11 @@ INSERT INTO screening_call (tenant_id, candidate_id, called_on, called_by, note_
 VALUES (app_current_tenant(), @candidate_id, @called_on, @called_by, sqlc.narg(note_id), @salary_recorded, app_current_user())
 RETURNING *;
 
+-- A screening call whose note was deleted goes with it (1.127.0): it no
+-- longer counts on the dashboard or in reports.
+-- name: DeleteScreeningCallOfNote :exec
+DELETE FROM screening_call WHERE note_id = @note_id;
+
 -- Merging: the duplicate's screening calls go to the kept candidate.
 -- name: MoveScreeningCalls :exec
 UPDATE screening_call SET candidate_id = @to_id WHERE candidate_id = @from_id;

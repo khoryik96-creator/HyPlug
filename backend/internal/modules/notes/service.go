@@ -23,6 +23,7 @@ type Service struct {
 	subjects Subjects
 	users    Users
 	touch    map[string]Touch
+	deleted  []Deleted
 }
 
 // Create writes a note on an existing record, and with it the whole call it
@@ -144,6 +145,11 @@ func (s *Service) Delete(ctx context.Context, p authz.Principal, id string) erro
 		}
 		if _, err := q.DeleteNote(ctx, id); err != nil {
 			return err
+		}
+		for _, told := range s.deleted {
+			if err := told(ctx, tx, id); err != nil {
+				return err
+			}
 		}
 		return audit.Record(ctx, tx, audit.Entry{
 			Action: "note.deleted", EntityType: n.SubjectType, EntityID: n.SubjectID,

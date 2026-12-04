@@ -3,6 +3,7 @@ package app_test
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -50,4 +51,34 @@ func TestOwnersAndAdminsDeleteAnyonesCallNotes(t *testing.T) {
 	for _, left := range list.Items {
 		assert.NotEqual(t, api.NoteKindUpdateCall, left.Kind, "the call notes deleted are gone")
 	}
+}
+
+// A call note deleted no longer counts as a call made: on the dashboard and
+// in reports, a screening call (its own record goes with its note) and an
+// update call alike.
+func TestADeletedCallNoteNoLongerCountsAsACall(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleOwner)
+	recruiter, owner := tenant.Users[api.RoleRecruiter], tenant.Users[api.RoleOwner].Token
+	c := a.createCandidate(recruiter.Token, map[string]any{"firstName": "Farid"})
+	var screened api.ScreeningCallResult
+	res := a.request(http.MethodPost, "/v1/candidates/"+c.Id+"/screening-calls", recruiter.Token, map[string]any{"version": c.Version, "notes": "Wants regional scope"})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	res.JSON(&screened)
+	var update api.Note
+	res = a.request(http.MethodPost, "/v1/notes", recruiter.Token, map[string]any{"subjectType": "candidate", "subjectId": c.Id, "kind": "update_call", "body": "Next steps: Monday"})
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	res.JSON(&update)
+	today := "?day=" + time.Now().In(a.deps.Config.TimeZone).Format(time.DateOnly) + "&activity=calls&userId=" + recruiter.ID
+	require.Len(t, a.activityItems(owner, today).Items, 2, "a screening call and an update call")
+
+	require.Equal(t, http.StatusNoContent, a.request(http.MethodDelete, "/v1/notes/"+screened.NoteId.MustGet(), owner, nil).Status)
+	require.Len(t, a.activityItems(owner, today).Items, 1, "the screening call is gone with its note")
+	var calls api.ScreeningCallList
+	a.request(http.MethodGet, "/v1/candidates/"+c.Id+"/screening-calls", owner, nil).JSON(&calls)
+	assert.Empty(t, calls.Items, "and from the candidate's calls")
+
+	require.Equal(t, http.StatusNoContent, a.request(http.MethodDelete, "/v1/notes/"+update.Id, owner, nil).Status)
+	assert.Empty(t, a.activityItems(owner, today).Items)
 }

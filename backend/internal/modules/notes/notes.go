@@ -37,6 +37,13 @@ type Touch func(ctx context.Context, tx pgx.Tx, id string) error
 // note is written on them (by subject type: company, contact).
 func (m *Module) TouchWith(t map[string]Touch) { m.service.touch = t }
 
+// Deleted is told of a note deleted, in its transaction (a screening call
+// whose note it was goes too: the candidates module, 1.127.0).
+type Deleted func(ctx context.Context, tx pgx.Tx, noteID string) error
+
+// WhenDeleted adds what is told of each note deleted.
+func (m *Module) WhenDeleted(f Deleted) { m.service.deleted = append(m.service.deleted, f) }
+
 // Users is what this module needs from the identity module: names, and for
 // tagging teammates with @, the company's active users and each as the app
 // acts for them (false when they are not an active user).

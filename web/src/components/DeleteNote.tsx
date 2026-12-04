@@ -1,7 +1,9 @@
 // Deleting a note (1.127.0): an owner or admin (notes:manage) may delete any
 // note on a record, a call's notes too (a call's whole recording is its own,
 // sensitive note, deleted on its own). Asked first: it cannot be undone. The
-// record's Activity says it was deleted (never what it said).
+// record's Activity says it was deleted (never what it said). The call no
+// longer counts on the dashboard and in reports (a screening call's own
+// record goes with its note).
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Schemas, unwrap } from "../api/client";
@@ -23,6 +25,7 @@ export function DeleteNote({ note, onDeleted }: { note: Schemas["Note"]; onDelet
         client.invalidateQueries({ queryKey: notesKey(note.subjectType, note.subjectId) }),
         client.invalidateQueries({ queryKey: activityKey(note.subjectType, note.subjectId) }),
         ...(note.subjectType === "candidate" ? [client.invalidateQueries({ queryKey: screeningCallsKey(note.subjectId) })] : []),
+        client.invalidateQueries({ queryKey: ["reports"] }), // the dashboard's and reports' call counts
       ]);
     },
   });
