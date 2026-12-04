@@ -154,11 +154,8 @@ export function ActivityProgress({ onlyUser, people, title = "Activity against t
         </table></div>
       )}
       {a && !me && rows.length === 0 && <p className="muted">Nobody to show.</p>}
-      {a && (
-        <p className="muted small">
-          Calls: screening calls, reference checks and call notes. CVs sent: candidates moved to Submitted, and CVs emailed (a candidate once a day).
-          {a.rows.every((r) => r.target === null) && " No targets are set yet: owners and admins set them in Settings, Targets & forecast."}
-        </p>
+      {a?.rows.every((r) => r.target === null) && (
+        <p className="muted small">No targets are set yet: owners and admins set them in Settings, Targets &amp; forecast.</p>
       )}
     </section>
   );

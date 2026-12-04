@@ -152,6 +152,16 @@ test("LinkedIn's newer PDF address (no .pdf, no ambry, no type yet) is taken onc
   assert.deepEqual(b.done.cancelled, [12], 'not saved in Downloads');
 });
 
+test('a PDF LinkedIn takes a while to make is still waited for (longer than the 20 seconds of before 1.13.0)', async () => {
+  const later = (hops, then) => (hops ? setTimeout(() => later(hops - 1, then), 0) : then());
+  const b = browser({fast: true, fetch: served(), page: linkedin(() => {
+    later(80, () => b.download({id: 14, url: ambry, mime: 'application/pdf'})); // some 80 half-second steps on
+  })});
+  const answer = await b.send(ask());
+  assert.equal(answer.error, undefined);
+  assert.deepEqual(bytesOf(answer.result.pdf), pdf);
+});
+
 test('says what LinkedIn did when no PDF came: no download at all, or a download of another kind', async () => {
   const none = browser({fast: true, fetch: served(), page: linkedin(() => {})});
   assert.match((await none.send(ask())).error, /started no download after Save to PDF/);

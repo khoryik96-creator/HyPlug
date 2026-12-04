@@ -82,6 +82,7 @@ describe("activity against targets", () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok(activity({ team: false, rows: [{ userId: "usr_w", userName: "Wei", done: { calls: 0, cvsSent: 0, interviews: 0, placements: 0, categories: {} }, target: null }] })));
     renderWithClient(<ActivityProgress />);
     expect(await screen.findByText(/owners and admins set them in Settings/)).toBeTruthy();
+    expect(screen.queryByText(/Calls: screening calls/)).toBeNull(); // what each count is: not spelled out on the dashboard (1.131.0)
   });
 });
 

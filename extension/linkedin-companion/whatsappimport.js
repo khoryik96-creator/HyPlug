@@ -22,7 +22,7 @@
       const timer = setTimeout(() => {
         if (catching?.timer !== timer) return;
         catching = null;
-        resolve({error: 'WhatsApp did not hand over the file. Open it once (its download arrow), then try again.'});
+        resolve({error: 'WhatsApp did not hand over the file. Click its download arrow once, then Import CV again.'});
       }, CATCH_MS);
       catching = {tabId, timer, done: v => { clearTimeout(timer); catching = null; resolve(v); }};
     });

@@ -96,7 +96,11 @@ it("opens Add job from a JD dropped anywhere on Jobs (from the computer or the W
     id: "jdf_2", jobId: null, fileName: "JD.pdf", status: "read", error: null, details: { title: "Tax Manager" }, createdAt: "2026-12-03T00:00:00Z",
   }), { status: 201 }));
   renderWithClient(<JobList canCreate />);
-  expect(await screen.findByText(/Drop a JD anywhere to add a job/)).toBeTruthy();
+  const hint = await screen.findByText(/Drop a JD anywhere to add a job/);
+  // Under the + that adds a job, with the list's other tools (1.131.0).
+  const tools = screen.getByRole("button", { name: "Add job" }).closest(".list-tools");
+  expect(tools?.contains(hint)).toBe(true);
+  expect(tools?.querySelector(".row")?.contains(hint)).toBe(false);
   const page = screen.getByRole("main");
   const dropping = (file: File) => ({ dataTransfer: { types: ["Files"], files: [file], dropEffect: "" } });
   fireEvent.drop(page, dropping(new File(["MZ"], "setup.exe")));

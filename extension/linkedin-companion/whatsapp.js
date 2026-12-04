@@ -5,7 +5,11 @@
  * HyPlug tab (worker.js, whatsappimport.js), which imports it as Outlook's
  * Import CV does (the CV reader finds the name, number and email, and joins
  * a candidate already in HyPlug) or opens Add job filled in from it. The
- * button shows how it goes, and an alert in the corner gives the link.
+ * button shows how it goes (a spinner and each step, 1.13.0), and an alert
+ * in the corner gives the link. When WhatsApp opens a PDF in its own viewer
+ * instead of downloading it, the viewer's download is pressed and the viewer
+ * closed: one click is enough. The buttons sit under the file's bubble, on
+ * its side of the chat.
  * A CV sent as several photos is one CV (1.12.0): Import CV on an album (one
  * message of several photos) takes them all, and separate photos are picked
  * with "Add to one CV", then imported together from the bar that shows; the
@@ -31,6 +35,9 @@
     file: ['[data-icon^="document"]', '[data-icon*="pdf"]', '[data-icon*="doc-"]', '[data-icon="audio-download"]'],
     fileName: ['span[title]', '[title$=".pdf"]', '[title$=".docx"]', '[title$=".doc"]'],
     download: ['[data-icon="audio-download"]', '[data-icon="download"]', '[data-icon*="download"]'],
+    // WhatsApp's file viewer (it opens PDFs there): its download and close buttons, outside the chat.
+    viewerDownload: ['[data-icon="download"]', '[data-icon*="download"]', '[aria-label="Download"]', '[title="Download"]'],
+    viewerClose: ['[data-icon="x-viewer"]', '[data-icon="x"]', '[data-icon="close"]', '[aria-label="Close"]', '[title="Close"]'],
   };
   // What each file became, by message: kept when WhatsApp draws the message again (it does as the chat scrolls).
   const outcomes = new Map();
@@ -39,7 +46,10 @@
   // ---- Looks: one style sheet, every class starting hyplug- so WhatsApp's own stay apart.
   const style = document.createElement('style');
   style.textContent = `
-    .hyplug-acts{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
+    .hyplug-acts{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px;box-sizing:border-box}
+    .hyplug-acts[data-side=out]{justify-content:flex-end}
+    @keyframes hyplug-spin{to{transform:rotate(360deg)}}
+    .hyplug-btn[data-state=busy]::before{content:"";width:11px;height:11px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:hyplug-spin .8s linear infinite;flex:none}
     .hyplug-btn[hidden]{display:none}
     .hyplug-btn{display:inline-flex;align-items:center;gap:5px;font:600 12.5px system-ui,sans-serif;border-radius:8px;padding:5px 9px;cursor:pointer;border:1px solid #d6cdf7;background:#fff;color:#6d4fd6;text-decoration:none}
     .hyplug-btn[data-state=busy]{border-color:#f59e0b;background:#fff7ed;color:#b45309;cursor:default}
@@ -116,11 +126,49 @@
     // The companion is told to catch the download first (not awaited: it answers once caught), then WhatsApp's own arrow is clicked.
     const caught = chrome.runtime.sendMessage({action: 'whatsappCatchDownload'});
     await new Promise(resolve => { setTimeout(resolve, 200); });
+    const before = new Set(outsideChat(FIND.viewerDownload));
     (download.closest('[role="button"]') || download).click();
-    const got = await caught;
+    const viewer = throughViewer(before);
+    const got = await caught.finally(viewer.stop);
     if (!got?.url) throw new Error(got?.error || 'WhatsApp did not hand over the file. Try again.');
     const blob = await (await fetch(got.url)).blob();
     return {blob, name: got.name || named?.getAttribute('title') || 'WhatsApp file'};
+  }
+
+  /** Buttons matching any of these that are not in the chat (nor ours): WhatsApp's viewer and the like. */
+  function outsideChat(list) {
+    const chat = document.querySelector(FIND.chat[0]);
+    const found = new Set();
+    for (const s of list) for (const el of document.querySelectorAll(s)) {
+      if (chat?.contains(el) || el.closest('[class^="hyplug-"]')) continue;
+      found.add(el.closest('button,[role="button"]') || el);
+    }
+    return [...found];
+  }
+
+  /**
+   * WhatsApp may open the file in its viewer instead of downloading it (PDFs, from 2026): the viewer's own
+   * download is pressed once it shows, then the viewer is closed, so the recruiter clicks only Import CV.
+   */
+  function throughViewer(before) {
+    let pressed = null, ticks = 0;
+    const timer = setInterval(() => {
+      ticks++;
+      if (!pressed) {
+        pressed = outsideChat(FIND.viewerDownload).find(el => !before.has(el)) || null;
+        pressed?.click();
+      }
+      if (ticks > 40) clearInterval(timer); // 10 seconds: the companion's own wait ends by then
+    }, 250);
+    return {
+      stop: () => {
+        clearInterval(timer);
+        if (!pressed) return;
+        const close = outsideChat(FIND.viewerClose)[0];
+        if (close) close.click();
+        else document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true}));
+      },
+    };
   }
 
   const toBase64 = blob => new Promise((resolve, reject) => {
@@ -142,10 +190,11 @@
     if (btn.dataset.state === 'busy') return;
     const other = btn.parentElement.querySelector(`[data-what="${what === 'cv' ? 'job' : 'cv'}"]`);
     if (other) other.hidden = true;
-    state(btn, 'busy', what === 'cv' ? 'Importing…' : 'Opening Add job…');
+    state(btn, 'busy', pictures(row).length ? 'Reading the picture…' : 'Getting the file from WhatsApp…');
     try {
       const {blob, name} = await fileOf(row);
       if (blob.size > 20 * 1024 * 1024) throw new Error('The file is over 20 MB.');
+      state(btn, 'busy', what === 'cv' ? 'Uploading to HyPlug…' : 'Opening Add job…');
       const answer = await chrome.runtime.sendMessage({
         action: 'whatsappImport', what, key: row.getAttribute('data-id') || name,
         file: {name, type: blob.type, data: await toBase64(blob)}, chat: chatOf(row),
@@ -252,10 +301,39 @@
       for (const b of acts.children) if (b.dataset.what !== was.what) b.hidden = true;
       state(acts.querySelector(`[data-what="${was.what}"]`), 'done', was.text, was.href);
     }
-    (row.querySelector('[data-pre-plain-text]')?.parentElement || row.firstElementChild || row).append(acts);
+    row.append(acts); // under the message, lined up with its bubble (align)
+    align(row, acts);
   }
 
-  const scan = () => { const chat = document.querySelector(FIND.chat[0]); if (chat) for (const row of chat.querySelectorAll(FIND.message[0])) addButtons(row); };
+  /**
+   * Lines the buttons up under the file's bubble, on its side: the right for messages you sent. The
+   * bubble is the widest box around the file still narrower than the message's row.
+   */
+  function align(row, acts) {
+    const file = first(row, FIND.picture) || first(row, FIND.file);
+    const rowBox = row.getBoundingClientRect();
+    if (!file || !rowBox.width) return; // not laid out yet
+    let bubble = file.getBoundingClientRect();
+    for (let el = file.parentElement; el && el !== row; el = el.parentElement) {
+      const box = el.getBoundingClientRect();
+      if (box.width > 0 && box.width < rowBox.width - 24) bubble = box;
+    }
+    const out = bubble.left + bubble.width / 2 > rowBox.left + rowBox.width / 2;
+    acts.dataset.side = out ? 'out' : 'in';
+    acts.style.marginLeft = out ? '0' : `${Math.max(0, Math.round(bubble.left - rowBox.left))}px`;
+    acts.style.marginRight = out ? `${Math.max(0, Math.round(rowBox.right - bubble.right))}px` : '0';
+  }
+
+  const scan = () => {
+    const chat = document.querySelector(FIND.chat[0]);
+    if (!chat) return;
+    for (const row of chat.querySelectorAll(FIND.message[0])) {
+      addButtons(row);
+      const acts = row.querySelector(':scope > .hyplug-acts');
+      if (acts) align(row, acts); // the window or the side panel may have changed its width
+    }
+  };
+  addEventListener('resize', () => { scan(); });
   // WhatsApp's page changes all the time: looked at again at most every 400 ms.
   let queued = false;
   new MutationObserver(() => {

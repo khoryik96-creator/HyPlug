@@ -2199,11 +2199,16 @@ sourcers, hiring managers): speak instead of typing.
   CV does (the CV reader finds the name, number and email, and a candidate
   already in HyPlug gets the CV instead of a second profile; source WhatsApp
   when the company's list has it), shown on the bell, and the button turns
-  orange (*Importing…*), then green with the candidate (*Uploaded · Siti
-  Aminah ↗*, a link) or red with why; a JD opens Add job filled in from it. An
-  alert in WhatsApp's corner gives the link. A document is taken through
-  WhatsApp's own download, stopped before it reaches the Downloads folder; a
-  picture is read from the page. Nothing is read before a click, only the
+  amber with a spinner, saying each step (*Getting the file from WhatsApp…*,
+  *Uploading to HyPlug…*; a second click meanwhile does nothing), then green
+  with the candidate (*Uploaded · Siti Aminah ↗*, a link) or red with why; a
+  JD opens Add job filled in from it. An alert in WhatsApp's corner gives the
+  link. The buttons sit under the file's bubble, on its side of the chat
+  (companion 1.13.0). A document is taken through WhatsApp's own download,
+  stopped before it reaches the Downloads folder; when WhatsApp opens a PDF in
+  its viewer instead (it does from 2026), the companion presses the viewer's
+  download and closes it, so one click is still enough. A picture is read from
+  the page. Nothing is read before a click, only the
   clicked file and the chat's name (and number, when WhatsApp shows one), and
   no message is sent. The popup's *Copy a page report* gives the open chat's
   shape (no names, numbers or messages) for fixing the buttons when WhatsApp

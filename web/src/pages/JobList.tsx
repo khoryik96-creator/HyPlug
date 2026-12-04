@@ -84,7 +84,7 @@ export function JobList({ canCreate, canExport = false }: { canCreate: boolean; 
       {drop.overlay}
       <div className="row spread">
         <h2>Jobs</h2>
-        {canCreate && !adding && <DropHint accept={JD_TYPES} label="Drop a JD anywhere to add a job" multiple={false} what="JD" onPick={drop.take} skipped={drop.skipped} />}
+        <div className="list-tools">
         <div className="row">
           <input aria-label="Search jobs" placeholder="Search jobs" value={q} onChange={(e) => { setQ(e.target.value); }} />
           <select aria-label="Status" value={status} onChange={(e) => { setStatus(e.target.value as StatusFilter); }}>
@@ -100,6 +100,9 @@ export function JobList({ canCreate, canExport = false }: { canCreate: boolean; 
             return downloadExport(`/v1/jobs/export?${query.toString()}`);
           }} />}
           {canCreate && !adding && <IconButton label="Add job" icon={<PlusIcon />} className="icon-primary" onClick={() => { setAdding(true); }} />}
+        </div>
+        {/* Under the + that adds a job, the other way to add one. */}
+        {canCreate && !adding && <DropHint accept={JD_TYPES} label="Drop a JD anywhere to add a job" multiple={false} what="JD" onPick={drop.take} skipped={drop.skipped} />}
         </div>
       </div>
       {adding && (

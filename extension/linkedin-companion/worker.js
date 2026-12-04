@@ -142,7 +142,7 @@ async function group(tabId, sourceId) {
 
 // Opens url in a background tab of ours and polls read until it answers;
 // timedOut names what never finished (read's last answer).
-async function withTab(op, url, read, prepare, timedOut = () => 'LinkedIn did not finish loading. Check again.') {
+async function withTab(op, url, read, prepare, timedOut = () => 'LinkedIn did not finish loading. Check again.', maxReads = 40) {
   await ready;
   const source = op.source;
   const tab = await chrome.tabs.create({url, active: false, ...(source ? {windowId: source.windowId, openerTabId: source.id} : {})});
@@ -150,7 +150,7 @@ async function withTab(op, url, read, prepare, timedOut = () => 'LinkedIn did no
   if (source) await group(tab.id, source.id);
   let scrolls = 0, reads = 0, last;
   try {
-    for (let attempt = 0; attempt < 100; attempt++) {
+    for (let attempt = 0; attempt < maxReads + 60; attempt++) {
       if (op.cancelled) throw safeError('The check was stopped. Nothing more was saved.');
       const now = await ownedTab(tab.id);
       if (now.status === 'complete') {
@@ -160,7 +160,7 @@ async function withTab(op, url, read, prepare, timedOut = () => 'LinkedIn did no
         if (typeof value?.blocked === 'string') throw safeError(value.blocked.slice(0, 200));
         if (value?.failed) throw safeError('LinkedIn needs you to sign in, or the profile or company could not be confirmed.');
         if (value && !value.loading) return value;
-        if (++reads >= 40) break;
+        if (++reads >= maxReads) break;
         if (prepare && scrolls < 8 && !viewed.has(tab.id)) { scrolls++; await prepare(tab.id); }
       }
       await pause(500);

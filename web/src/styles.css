@@ -1362,6 +1362,8 @@ table.hr-people tbody tr.have td { color: var(--muted); }
 .lead-hr-head h3 { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
 .lead-hr-head h3:focus { outline: none; }
 .list-page h2[tabindex="-1"]:focus { outline: none; }
+/* A list page's tools on the right, a hint (Drop a JD anywhere…) under them (1.131.0). */
+.list-page .list-tools { display: flex; flex-direction: column; align-items: flex-end; gap: .35rem; }
 .lead-hr-step { display: grid; gap: 0.5rem; }
 .lead-hr-matches { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
 .lead-hr-matches li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.55rem 0.7rem; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); }

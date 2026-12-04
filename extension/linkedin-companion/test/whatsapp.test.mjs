@@ -173,6 +173,52 @@ test('a document WhatsApp already has (no download arrow): the file itself is cl
   assert.equal(row.querySelector('[data-what="cv"]').dataset.state, 'done');
 });
 
+test("a PDF WhatsApp opens in its viewer: the viewer's download is pressed and the viewer closed, one click on Import CV", async () => {
+  let handOver;
+  const sent = [];
+  const w = chat(m => {
+    sent.push(m.action);
+    if (m.action === 'whatsappCatchDownload') return new Promise(resolve => { handOver = resolve; });
+    return Promise.resolve({status: 'created', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'});
+  });
+  const doc = w.document;
+  // Already downloaded (no arrow): clicking the file opens WhatsApp's viewer, outside the chat.
+  const row = doc.querySelectorAll('[data-id]')[2];
+  row.querySelector('[data-icon="audio-download"]').parentElement.remove();
+  row.firstElementChild.setAttribute('role', 'button');
+  const pressed = [];
+  row.firstElementChild.addEventListener('click', e => {
+    if (e.target.closest('.hyplug-acts')) return;
+    const viewer = doc.createElement('div');
+    viewer.innerHTML = '<div role="button" aria-label="Download"><span data-icon="download"></span></div><div role="button" aria-label="Close"><span data-icon="x-viewer"></span></div>';
+    viewer.querySelector('[aria-label="Download"]').addEventListener('click', () => { pressed.push('download'); handOver({url: 'blob:https://web.whatsapp.com/doc-3', name: 'CV.pdf'}); });
+    viewer.querySelector('[aria-label="Close"]').addEventListener('click', () => { pressed.push('close'); viewer.remove(); });
+    doc.getElementById('app').append(viewer);
+  });
+  const btn = row.querySelector('[data-what="cv"]');
+  btn.click();
+  assert.equal(btn.textContent, 'Getting the file from WhatsApp…', 'says what it is doing');
+  for (let i = 0; i < 4 && btn.dataset.state !== 'done'; i++) await settle();
+  assert.deepEqual(pressed, ['download', 'close'], "the viewer's own download, then closed");
+  assert.deepEqual(sent, ['whatsappCatchDownload', 'whatsappImport']);
+  assert.equal(btn.textContent, '✓ Uploaded · Siti Aminah ↗');
+});
+
+test('a second click while it is busy does nothing: one import', async () => {
+  let answer;
+  const sent = [];
+  const w = chat(m => { sent.push(m); return new Promise(resolve => { answer = resolve; }); });
+  const btn = w.document.querySelectorAll('[data-id]')[1].querySelector('[data-what="cv"]');
+  btn.click();
+  await settle();
+  btn.click();
+  btn.click();
+  assert.equal(btn.textContent, 'Uploading to HyPlug…');
+  answer({status: 'created', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'});
+  await settle();
+  assert.equal(sent.length, 1);
+});
+
 /** The pages of a PDF the companion made (counted from its page objects). */
 const pagesOf = base64 => (atob(base64).match(/\/Type \/Page /g) || []).length;
 

@@ -20,6 +20,7 @@ async function injectPdf(tabId, func, args, message) {
 
 // LinkedIn's PDF of a profile: from LinkedIn (or its file servers) only, or a
 // file the LinkedIn page made itself (blob:).
+const PDF_READS = 150; // steps of half a second, or more, while the profile and its PDF come
 const PDF_MAX_BYTES = 10 * 1024 * 1024; // what HyPlug takes (HP_MAX_UPLOAD_BYTES)
 const pdfHost = /^https:\/\/(?:www\.linkedin\.com|[a-z0-9-]+\.licdn\.com)\//;
 const pdfBlob = /^blob:https:\/\/www\.linkedin\.com\//;
@@ -154,7 +155,10 @@ async function profilePdf(op, args) {
       return {done: true};
     }, undefined, () => (clicked
       ? `LinkedIn did not hand over the PDF (${watch.caught.seen.length ? `it started a download from ${watch.caught.seen.join(', ')}` : 'it started no download after Save to PDF'}). Try again, or save it yourself (More › Save to PDF) and drop it here.`
-      : 'LinkedIn showed no Save to PDF on this profile. Save it yourself (More › Save to PDF) and drop it here.'));
+      : 'LinkedIn showed no Save to PDF on this profile. Save it yourself (More › Save to PDF) and drop it here.'),
+    // LinkedIn may take a while to make a long profile's PDF, more so in a background tab: a minute
+    // and more (1.13.0; 20 seconds before), well within the three minutes HyPlug waits.
+    PDF_READS);
   } catch (e) {
     // LinkedIn may show the PDF in the profile's own tab: the tab "changed", to the PDF.
     if (op.cancelled || pdf || !watch.caught.url || pdfBlob.test(watch.caught.url)) throw e;

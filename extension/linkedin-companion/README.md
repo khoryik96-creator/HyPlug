@@ -175,3 +175,15 @@ gathers them in a bar (*Import N pictures as one CV*). `photospdf.js` makes
 them one PDF, a page per photo (each drawn as a JPEG on a canvas and put in
 as it is; the PDF is written by hand, no library).
 
+From 1.13.0 one click is enough: WhatsApp now opens a PDF in its own viewer
+instead of downloading it, so the companion presses the viewer's download
+(the first download button that shows outside the chat after the click) and
+closes the viewer (its Close, or Escape). The button turns amber with a
+spinner and says each step ("Getting the file from WhatsApp…", "Uploading to
+HyPlug…"), then green with the link; a second click while it works does
+nothing. The buttons sit under the file's bubble, on its side of the chat
+(the right for files you sent), and follow the window's width.
+The same release waits longer for LinkedIn's PDF of a profile (Get PDF in
+HyPlug's import box): up to some 75 seconds after Save to PDF, not 20, as a
+long profile's PDF in a background tab can take that long.
+
