@@ -1,0 +1,37 @@
+name: Go backend tools
+description: Go (with its caches), Task, and, for jobs that run the database tests, PostgreSQL 16's client tools and rclone
+inputs:
+  backup-tools:
+    description: "true: PostgreSQL 16's pg_dump, pg_restore and psql, and rclone (the backup tests need them)"
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v5
+      with:
+        go-version-file: backend/go.mod
+        cache-dependency-path: |
+          backend/go.sum
+          backend/tools/go.sum
+    - uses: arduino/setup-task@v2
+      with: { version: 3.x, repo-token: "${{ github.token }}" }
+    - name: PostgreSQL 16 client tools (backups use the database's own version)
+      if: inputs.backup-tools == 'true'
+      shell: bash
+      # The runner's Ubuntu no longer packages PostgreSQL 16, so its own
+      # pg_dump, pg_restore and psql (a restore runs the backup through
+      # psql) run from the postgres:16 image, where the backup code looks
+      # for a 16 server's tools.
+      run: |
+        sudo mkdir -p /usr/lib/postgresql/16/bin
+        for tool in pg_dump pg_restore psql; do
+          printf '#!/bin/sh\nexec docker run --rm --network host --user "$(id -u):$(id -g)" -v /tmp:/tmp -v "%s:%s" postgres:16 %s "$@"\n' \
+            "$RUNNER_TEMP" "$RUNNER_TEMP" "$tool" | sudo tee /usr/lib/postgresql/16/bin/$tool > /dev/null
+          sudo chmod +x /usr/lib/postgresql/16/bin/$tool
+        done
+        /usr/lib/postgresql/16/bin/pg_dump --version
+        /usr/lib/postgresql/16/bin/psql --version
+    - name: rclone (backups are also copied off the server)
+      if: inputs.backup-tools == 'true'
+      shell: bash
+      run: sudo apt-get update -qq && sudo apt-get install -y -qq rclone && rclone version

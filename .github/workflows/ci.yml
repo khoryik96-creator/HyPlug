@@ -28,10 +28,14 @@ jobs:
         with: { version: 3.x, repo-token: "${{ secrets.GITHUB_TOKEN }}" }
       - run: task lint:shell test:ci
 
+  # The Go checks run as three jobs side by side (1.121.0: one after another
+  # they took 14 minutes): the tests; lint; and the root-only backup tests
+  # with the newly generated module's check. Their tools come from one shared
+  # step (.github/actions/go-backend).
   backend:
     name: Go backend and contract
     runs-on: ubuntu-latest
-    timeout-minutes: 30 # tests ~11 min, lint ~3, the generated-module check ~4: 20 was reached
+    timeout-minutes: 20 # contract ~1 min, tests ~5
     services:
       postgres:
         image: pgvector/pgvector:pg16 # PostgreSQL 16 with pgvector (search by meaning)
@@ -44,14 +48,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: backend/go.mod
-          cache-dependency-path: |
-            backend/go.sum
-            backend/tools/go.sum
-      - uses: arduino/setup-task@v2
-        with: { version: 3.x, repo-token: "${{ secrets.GITHUB_TOKEN }}" }
+      - uses: ./.github/actions/go-backend
+        with: { backup-tools: "true" }
       - name: Contract and generated Go code are up to date
         run: |
           task gen:contract gen:go
@@ -63,27 +61,39 @@ jobs:
         env:
           MIGRATIONS_BASE: ${{ github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.event.before || '' }}
         run: task check:migrations
+      - name: Test (unit and integration, real PostgreSQL)
+        env: { HP_TEST_ROOT: later } # the file-ownership tests skip here: the backend-more job runs them as root
+        run: task test:go
+
+  backend-lint:
+    name: Go lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15 # ~3 min
+    defaults:
+      run: { working-directory: backend }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/go-backend
       - name: Lint
         run: task lint:go
-      - name: PostgreSQL 16 client tools (backups use the database's own version)
-        # The runner's Ubuntu no longer packages PostgreSQL 16, so its own
-        # pg_dump, pg_restore and psql (a restore runs the backup through
-        # psql) run from the postgres:16 image, where the backup code looks
-        # for a 16 server's tools.
-        run: |
-          sudo mkdir -p /usr/lib/postgresql/16/bin
-          for tool in pg_dump pg_restore psql; do
-            printf '#!/bin/sh\nexec docker run --rm --network host --user "$(id -u):$(id -g)" -v /tmp:/tmp -v "%s:%s" postgres:16 %s "$@"\n' \
-              "$RUNNER_TEMP" "$RUNNER_TEMP" "$tool" | sudo tee /usr/lib/postgresql/16/bin/$tool > /dev/null
-            sudo chmod +x /usr/lib/postgresql/16/bin/$tool
-          done
-          /usr/lib/postgresql/16/bin/pg_dump --version
-          /usr/lib/postgresql/16/bin/psql --version
-      - name: rclone (backups are also copied off the server)
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq rclone && rclone version
-      - name: Test (unit and integration, real PostgreSQL)
-        env: { HP_TEST_ROOT: later } # the file-ownership tests skip here: the next step runs them as root
-        run: task test:go
+
+  backend-more:
+    name: Go backup tests as root, and a newly generated module
+    runs-on: ubuntu-latest
+    timeout-minutes: 20 # root tests ~2 min, the generated-module check ~4
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
+    defaults:
+      run: { working-directory: backend }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/go-backend
+        with: { backup-tools: "true" }
       - name: File-ownership tests, as root (a restore runs as root in Docker; not root, they fail, never skip)
         run: sudo -E env "PATH=$PATH" "GOMODCACHE=$(go env GOMODCACHE)" "GOCACHE=$RUNNER_TEMP/go-root-cache" go test -count=1 ./internal/platform/backup/
       - name: A newly generated module passes every check
@@ -231,9 +241,12 @@ jobs:
         working-directory: web
         env:
           HP_E2E_TOKENS_FILE: ${{ runner.temp }}/devsetup.txt
+          # The runner's own Google Chrome, which comes with its libraries:
+          # Playwright's Chromium needed 35 MB of them from Ubuntu's mirror,
+          # which took up to 13 minutes (1.121.0).
+          HP_E2E_CHROMIUM: /usr/bin/google-chrome
         run: |
           pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps chromium
           pnpm build
           pnpm e2e
       - name: Service logs
