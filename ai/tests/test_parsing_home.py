@@ -91,3 +91,14 @@ def test_no_nationality_is_guessed_when_the_cv_names_another_country_or_says_lit
     # Stated: as written, not guessed.
     stated = VINOD_LIKE + "\nNationality: Malaysian"
     assert v(parse_cv(stated).nationality) == "MY"
+
+
+def test_a_name_written_a_word_to_a_line_is_both_words() -> None:
+    # "Shrishail" over "Patil" at the top of a PDF: the whole name, not its first word.
+    text = "Ramesh\nKulkarni\n+91-9800000003\nkulkarniramesh@example.com\nPune, India 411057\nEXPERIENCE\n"
+    p = parse_cv(text)
+    assert v(p.fullName) == "Ramesh Kulkarni"
+    assert p.fullName is not None
+    assert p.fullName.quote == "Ramesh Kulkarni"  # the two lines, as the app finds them in the CV
+    # A heading under a one-word line is not a surname.
+    assert v(parse_cv("Ramesh\nEXPERIENCE\nkulkarniramesh@example.com\n").fullName) == "Ramesh"

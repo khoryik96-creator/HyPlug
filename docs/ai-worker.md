@@ -148,6 +148,8 @@ old .doc files):
   still counts ("karthi_..." for Karthikeyan), and a file-name word the CV
   uses on more than six lines is its subject, not the name
   ("Karthik_SAP_SYBASE-DBA.docx": not "Sybase Utilities"; rules@5, 1.124.0).
+  A name written a word to a line at the top ("Shrishail" over "Patil") is
+  both words (rules@6, 1.126.1).
   Honorifics ("Ts.", "Dr."), letters after the
   name (", PMP"), nicknames ("(Aaron)") and OCR's "BINT]" are handled.
 - `residence.py`: country of residence (address, places near the top, phone's

@@ -194,6 +194,18 @@ def _shapes(text: str) -> list[str]:
     return [s.strip() for s in out if s.strip()]
 
 
+def _split_name(lines: list[Line], pos: int) -> list[str]:
+    """A name written a word to a line at the top ("Shrishail" over "Patil"):
+    both words, as one."""
+    if pos >= 5 or pos + 1 >= len(lines):
+        return []
+    here, under = lines[pos], lines[pos + 1]
+    words = [here.text.strip(), under.text.strip()]
+    if under.heading or any(len(w.split()) != 1 or not _WORD.match(w) or not w[0].isupper() for w in words):
+        return []
+    return [" ".join(words)]
+
+
 def name(
     lines: list[Line], email: str | None = None, linkedin: str | None = None, file_name: str | None = None
 ) -> tuple[str, str] | None:
@@ -206,7 +218,7 @@ def name(
     for pos, line in enumerate(lines[:40]):
         if line.heading or is_bullet(line.text):
             continue
-        for quote in _shapes(line.text):
+        for quote in _split_name(lines, pos) + _shapes(line.text):
             value = _value(quote)
             supported = bool(hints) and _overlap(value, hints) > 0
             if not _plausible(value, supported):

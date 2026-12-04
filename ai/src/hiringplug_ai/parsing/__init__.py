@@ -16,7 +16,7 @@ from .names import name
 from .residence import home_country, residence_country
 from .skills import skills
 
-PARSER = "rules@5"
+PARSER = "rules@6"
 
 
 def _sourced(found: tuple[str, str] | None) -> SourcedText | None:
