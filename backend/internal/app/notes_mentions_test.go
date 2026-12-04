@@ -154,7 +154,7 @@ func TestOnlyTeammatesWhoSeeTheCandidateCanBeTagged(t *testing.T) {
 	// The recruiter now sees only their own candidates.
 	a.setRole(owner.Token, "recruiter", map[string]any{"version": 0, "permissions": authz.PermissionsForRole(api.RoleRecruiter), "candidateScope": "own", "jobCandidates": false}, http.StatusOK)
 	assert.Empty(t, mentionsIn(a, recruiter.Token), "a candidate they no longer see is not in their bell")
-	assert.Equal(t, map[string]bool{owner.ID: true}, a.mentionable(sourcer.Token, "candidate", theirs.Id), "nor offered")
+	assert.Equal(t, map[string]bool{owner.ID: true, sourcer.ID: false}, a.mentionable(sourcer.Token, "candidate", theirs.Id), "nor offered (only the owner, and yourself: 1.129.0)")
 	res = a.noteWith(sourcer.Token, map[string]any{"subjectType": "candidate", "subjectId": theirs.Id, "body": "After.", "mentions": []string{recruiter.ID}})
 	require.Equal(t, http.StatusBadRequest, res.Status, "%s", res.Body)
 	assert.Equal(t, []string{"mentions"}, fieldNames(t, res.Error()))
