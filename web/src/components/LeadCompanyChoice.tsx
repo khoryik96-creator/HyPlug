@@ -9,6 +9,7 @@ import { companyKey } from "../api/keys";
 import { ErrorMessage } from "./ErrorMessage";
 import { companyPage, companySlug } from "./linkedinCompany";
 import { LinkedinPageFinder } from "./LinkedinPageFinder";
+import { keepSaved } from "../api/keepSaved";
 
 type Lead = Schemas["JobLead"];
 /** Which button a link came from, so its error shows beside it: a match's, the LinkedIn page's owner, or the company with the name. */
@@ -67,7 +68,7 @@ export function LeadCompanyChoice({ lead, permissions, onLinked, onSaved }: {
         }
         target = unwrap(await api.POST("/v1/companies", { body: { name: name.trim(), ...(page ? { linkedinUrl: page } : {}) } }));
         setCreated(target);
-        queryClient.setQueryData(companyKey(target.id), target);
+        void keepSaved(queryClient, companyKey(target.id), target);
         void queryClient.invalidateQueries({ queryKey: ["companies"] });
       }
       await linkTo(target.id);

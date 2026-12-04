@@ -16,6 +16,7 @@ import { MailboxBadge } from "./MailboxBadge";
 import { ErrorMessage } from "./ErrorMessage";
 import { WhatsAppButton } from "./WhatsApp";
 import { useFieldSettings } from "./useFieldSettings";
+import { keepSaved } from "../api/keepSaved";
 
 type Change = { role?: string | null; status?: Schemas["ContactStatus"] };
 
@@ -28,7 +29,7 @@ export function ContactBanner({ contact: c, canEdit, canEditRole = canEdit, canE
     mutationFn: async (change: Change) =>
       unwrap(await api.PATCH("/v1/contacts/{contactId}", { params: { path: { contactId: c.id } }, body: { version: c.version, ...change } })),
     onSuccess: (updated) => {
-      queryClient.setQueryData(contactKey(c.id), updated);
+      void keepSaved(queryClient, contactKey(c.id), updated);
       void queryClient.invalidateQueries({ queryKey: contactsKey });
     },
     onError: (e) => {

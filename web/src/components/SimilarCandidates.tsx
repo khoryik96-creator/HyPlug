@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api, type Candidate, unwrap } from "../api/client";
 import { candidateKey } from "../api/keys";
 import { ErrorMessage } from "./ErrorMessage";
+import { keepSaved } from "../api/keepSaved";
 
 const REASON = { same_phone: "same phone", similar_name: "similar name" } as const;
 
@@ -23,7 +24,7 @@ export function SimilarCandidates({ candidate, canMerge }: { candidate: Candidat
       params: { path: { candidateId: candidate.id } }, body: { duplicateId, version: candidate.version },
     })),
     onSuccess: (merged) => {
-      queryClient.setQueryData(candidateKey(candidate.id), merged);
+      void keepSaved(queryClient, candidateKey(candidate.id), merged);
       void queryClient.invalidateQueries(); // CVs, jobs, notes and lists all changed
     },
   });

@@ -14,6 +14,7 @@ import { ErrorMessage } from "./ErrorMessage";
 import { bySalary, guaranteeLabel } from "./termsTiers";
 import { useFieldSettings } from "./useFieldSettings";
 import { CountryTag } from "./CountryTag";
+import { keepSaved } from "../api/keepSaved";
 
 type Company = Schemas["Company"];
 
@@ -50,7 +51,7 @@ export function CompanyBanner({ company: c, canEdit, permissions }: { company: C
     mutationFn: async (category: string | null) =>
       unwrap(await api.PATCH("/v1/companies/{companyId}", { params: { path: { companyId: c.id } }, body: { version: c.version, category } })),
     onSuccess: (updated) => {
-      queryClient.setQueryData(companyKey(c.id), updated);
+      void keepSaved(queryClient, companyKey(c.id), updated);
       void queryClient.invalidateQueries({ queryKey: companiesKey });
     },
     onError: (e) => {

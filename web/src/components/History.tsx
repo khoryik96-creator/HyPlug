@@ -6,6 +6,7 @@ import { candidateKey } from "../api/keys";
 import { formatPeriod } from "../labels";
 import { EditIcon, IconButton } from "./ActionIcons";
 import { SaveError } from "./SaveError";
+import { keepSaved } from "../api/keepSaved";
 
 type Work = Schemas["WorkEntry"];
 type Education = Schemas["EducationEntry"];
@@ -64,7 +65,7 @@ function HistoryForm({ candidate, onDone }: { candidate: Candidate; onDone: () =
         body: { version: opened.version, experience: work, education },
       })),
     onSuccess: (saved) => {
-      queryClient.setQueryData(candidateKey(saved.id), saved);
+      void keepSaved(queryClient, candidateKey(saved.id), saved);
       onDone();
     },
   });

@@ -22,6 +22,7 @@ import { formFromCompensation, SALARY_PATHS, salaryProblems, type SalaryFormStat
 import { SaveError } from "./SaveError";
 import { NationalityPick, NoticeButtons, WorkAuthFields } from "./ProfileFields";
 import { useHoldPage } from "./keptPages";
+import { keepSaved } from "../api/keepSaved";
 
 /** Today's date where the recruiter is (YYYY-MM-DD). */
 const localToday = () => {
@@ -120,8 +121,7 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
     onSuccess: async (res, draft) => {
       // A read of them already on its way would bring their record from before the call, after this one, and
       // undo it (the salary notes shown old): stopped first.
-      await queryClient.cancelQueries({ queryKey: candidateKey(candidate.id) });
-      queryClient.setQueryData(candidateKey(candidate.id), res.candidate);
+      await keepSaved(queryClient, candidateKey(candidate.id), res.candidate);
       void queryClient.invalidateQueries({ queryKey: candidatesKey });
       void queryClient.invalidateQueries({ queryKey: notesKey("candidate", candidate.id) });
       void queryClient.invalidateQueries({ queryKey: activityKey("candidate", candidate.id) });

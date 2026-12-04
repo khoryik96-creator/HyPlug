@@ -1,6 +1,7 @@
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, type Candidate, type Schemas, unwrap } from "../api/client";
 import { candidateKey, candidatesKey } from "../api/keys";
+import { keepSaved } from "../api/keepSaved";
 
 type Change = Pick<Schemas["CandidateUpdate"], "availability" | "workAuthorization" | "specialization" | "skills" | "certifications" | "industrySelections" | "industry">;
 
@@ -30,7 +31,7 @@ export function useCandidateUpdate(candidate: Candidate) {
       return updated;
     },
     onSuccess: (updated) => {
-      client.setQueryData(candidateKey(candidate.id), updated);
+      void keepSaved(client, candidateKey(candidate.id), updated);
       void client.invalidateQueries({ queryKey: candidatesKey });
     },
     onError: (error) => {

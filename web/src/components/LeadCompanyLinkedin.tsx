@@ -10,6 +10,7 @@ import { companyKey } from "../api/keys";
 import { ErrorMessage } from "./ErrorMessage";
 import { companyPage, companySlug } from "./linkedinCompany";
 import { LinkedinPageFinder } from "./LinkedinPageFinder";
+import { keepSaved } from "../api/keepSaved";
 
 export function CompanyLinkedin({ company, canUpdate }: { company: Company; canUpdate: boolean }) {
   const queryClient = useQueryClient();
@@ -41,7 +42,7 @@ export function CompanyLinkedin({ company, canUpdate }: { company: Company; canU
     onSuccess: (saved) => {
       if (!saved) return;
       setReplacing(null);
-      queryClient.setQueryData(companyKey(company.id), saved);
+      void keepSaved(queryClient, companyKey(company.id), saved);
       void queryClient.invalidateQueries({ queryKey: ["companies"] });
     },
     // Changed by someone else, say: read again, so saving again sends its current version.

@@ -116,7 +116,7 @@ export function DictationTextarea({ value, onValue, dictate, what, onDictated, o
   };
   return (
     <span className={dictate ? "dictation-box" : undefined}>
-      <textarea ref={box} value={value} onChange={(e) => { onValue(e.target.value); }} {...rest} />
+      <textarea ref={box} value={value} onChange={(e) => { keepCaret.current = null; onValue(e.target.value); }} {...rest} />
       {dictate && <DictateButton onPiece={piece} onText={done} what={what} />}
     </span>
   );

@@ -4,6 +4,7 @@ import { api, type JobOrder, type Schemas, unwrap } from "../api/client";
 import { jobKey, jobsKey } from "../api/keys";
 import { JOB_STATUS } from "../labels";
 import { ErrorMessage } from "./ErrorMessage";
+import { keepSaved } from "../api/keepSaved";
 
 /** A job's status: a coloured badge, or a dropdown of the same colour for those who may change it. */
 export function JobStatusSelect({ job, canChange }: { job: JobOrder; canChange: boolean }) {
@@ -12,7 +13,7 @@ export function JobStatusSelect({ job, canChange }: { job: JobOrder; canChange: 
     mutationFn: async (status: Schemas["JobStatus"]) =>
       unwrap(await api.PATCH("/v1/jobs/{jobId}", { params: { path: { jobId: job.id } }, body: { version: job.version, status } })),
     onSuccess: async (saved) => {
-      queryClient.setQueryData(jobKey(job.id), saved);
+      void keepSaved(queryClient, jobKey(job.id), saved);
       await queryClient.invalidateQueries({ queryKey: jobsKey });
     },
   });

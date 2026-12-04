@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Contact, unwrap } from "../api/client";
 import { contactKey, contactsKey } from "../api/keys";
 import { ErrorMessage } from "./ErrorMessage";
+import { keepSaved } from "../api/keepSaved";
 
 /**
  * For a contact without an email: the address their colleagues' addresses
@@ -19,7 +20,7 @@ export function EmailSuggestion({ contact, canEdit }: { contact: Contact; canEdi
     mutationFn: async (email: string) =>
       unwrap(await api.PATCH("/v1/contacts/{contactId}", { params: { path: { contactId: contact.id } }, body: { version: contact.version, email } })),
     onSuccess: async (saved) => {
-      queryClient.setQueryData(contactKey(contact.id), saved);
+      void keepSaved(queryClient, contactKey(contact.id), saved);
       await queryClient.invalidateQueries({ queryKey: contactsKey });
     },
   });

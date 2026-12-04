@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api, unwrap } from "../api/client";
 import { companyKey, contactKey } from "../api/keys";
 import { ErrorMessage } from "./ErrorMessage";
+import { keepSaved } from "../api/keepSaved";
 
 /** Why two records may be one, in words. */
 export const DUPLICATE_REASON: Record<string, string> = {
@@ -73,7 +74,7 @@ export function SimilarCompanies({ company, canMerge }: { company: { id: string;
       params: { path: { companyId: company.id } }, body: { duplicateId, version: company.version },
     })),
     onSuccess: (merged) => {
-      queryClient.setQueryData(companyKey(company.id), merged);
+      void keepSaved(queryClient, companyKey(company.id), merged);
       void queryClient.invalidateQueries(); // contacts, jobs, notes and lists all changed
     },
   });
@@ -97,7 +98,7 @@ export function SimilarContacts({ contact, canMerge }: { contact: { id: string; 
       params: { path: { contactId: contact.id } }, body: { duplicateId, version: contact.version },
     })),
     onSuccess: (merged) => {
-      queryClient.setQueryData(contactKey(contact.id), merged);
+      void keepSaved(queryClient, contactKey(contact.id), merged);
       void queryClient.invalidateQueries();
     },
   });

@@ -9,6 +9,7 @@ import { ErrorMessage } from "./ErrorMessage";
 import { DuplicateEmail } from "./DuplicateEmail";
 import { SaveError } from "./SaveError";
 import { useFieldSettings } from "./useFieldSettings";
+import { keepSaved } from "../api/keepSaved";
 
 /**
  * Details read from a CV, next to what the profile has now, a card each (a
@@ -79,7 +80,7 @@ function Review({ profile, candidate, skillList, onDone, onReread, canMerge }: {
       return saved;
     },
     onSuccess: (saved) => {
-      queryClient.setQueryData(candidateKey(saved.id), saved);
+      void keepSaved(queryClient, candidateKey(saved.id), saved);
       onDone();
     },
     // A partial save (details saved, history refused) still changed the profile.

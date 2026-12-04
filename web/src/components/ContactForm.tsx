@@ -14,6 +14,7 @@ import { Field } from "./Field";
 import { labelFor, useFieldSettings } from "./useFieldSettings";
 import { fieldErrors, FormInvalid, sameBody } from "./forms";
 import { SaveError } from "./SaveError";
+import { keepSaved } from "../api/keepSaved";
 
 type TextKey = "firstName" | "lastName" | "title" | "email" | "phone" | "mobile" | "linkedinUrl";
 
@@ -54,7 +55,7 @@ export function ContactForm({ contact, company = null, onDone, onSaved }: {
         });
       }
       if (saved) {
-        queryClient.setQueryData(contactKey(saved.id), saved);
+        void keepSaved(queryClient, contactKey(saved.id), saved);
         void queryClient.invalidateQueries({ queryKey: contactsKey });
         onSaved?.(saved);
       }

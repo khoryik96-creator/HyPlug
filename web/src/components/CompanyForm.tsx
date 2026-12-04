@@ -14,6 +14,7 @@ import { CountryList, useFavourites } from "./favourites";
 import { fieldErrors, FormInvalid, sameBody } from "./forms";
 import { SaveError } from "./SaveError";
 import { labelFor, useFieldSettings } from "./useFieldSettings";
+import { keepSaved } from "../api/keepSaved";
 
 type TextKey = "name" | "website" | "linkedinUrl" | "industry" | "phone" | "city" | "country" | "registrationNumber";
 
@@ -116,7 +117,7 @@ export function CompanyForm({ company, onDone, onSaved }: {
     },
     onSuccess: (saved) => {
       if (saved) {
-        queryClient.setQueryData(companyKey(saved.id), saved);
+        void keepSaved(queryClient, companyKey(saved.id), saved);
         void queryClient.invalidateQueries({ queryKey: companiesKey });
         onSaved?.(saved);
       }

@@ -12,6 +12,7 @@ import { fieldErrors, FormInvalid, sameBody } from "./forms";
 import { JdDrop } from "./JdDrop";
 import { companyKey, fillFromJd, formFromJob, JOB_PATHS, type JdFilled, jobFields, type JobFormState, jobProblems, todayLocal } from "./jobFormState";
 import { SaveError } from "./SaveError";
+import { keepSaved } from "../api/keepSaved";
 
 /**
  * Add a job (job = null, optionally at `company`) or edit one. Edits save
@@ -68,7 +69,7 @@ export function JobForm({ job, company = null, jdFile = null, onDone, onSaved }:
     },
     onSuccess: (saved) => {
       if (saved) {
-        queryClient.setQueryData(jobKey(saved.id), saved);
+        void keepSaved(queryClient, jobKey(saved.id), saved);
         void queryClient.invalidateQueries({ queryKey: jobsKey });
         onSaved?.(saved);
       }

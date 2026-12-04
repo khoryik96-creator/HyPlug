@@ -23,6 +23,7 @@ import { DuplicateEmail } from "./DuplicateEmail";
 import { SaveError } from "./SaveError";
 import { IndustryPicker } from "./IndustryPicker";
 import { SourcePicker } from "./SourcePicker";
+import { keepSaved } from "../api/keepSaved";
 
 type TextKey = "firstName" | "lastName" | "email" | "phone" | "altEmail" | "altPhone" | "linkedinUrl" | "nationality" | "waNote" | "industry"
   | "specialization" | "currentTitle" | "currentCompany" | "location";
@@ -46,7 +47,7 @@ export function CandidateForm({ candidate, onDone, canMerge = false }: { candida
     },
     onSuccess: (updated) => {
       if (updated) {
-        queryClient.setQueryData(candidateKey(opened.id), updated);
+        void keepSaved(queryClient, candidateKey(opened.id), updated);
         void queryClient.invalidateQueries({ queryKey: candidatesKey });
       }
       onDone();

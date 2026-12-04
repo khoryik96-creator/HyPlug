@@ -23,6 +23,7 @@ import { roleLabel } from "../components/contactRole";
 import { Timeline } from "../components/Timeline";
 import { useFieldSettings } from "../components/useFieldSettings";
 import { CONTACT_STATUS } from "../labels";
+import { keepSaved } from "../api/keepSaved";
 
 type Tab = "details" | "employment" | "email" | "activity";
 
@@ -44,7 +45,7 @@ export function ContactDetail({ id, permissions }: { id: string; permissions: Pe
   });
   const recheck = useMutation({
     mutationFn: async () => unwrap(await api.POST("/v1/contacts/{contactId}/email-check", { params: { path: { contactId: id } } })),
-    onSuccess: (updated) => { queryClient.setQueryData(contactKey(id), updated); },
+    onSuccess: (updated) => { void keepSaved(queryClient, contactKey(id), updated); },
   });
   const verify = useMutation({
     mutationFn: async () => unwrap(await api.POST("/v1/contacts/{contactId}/mailbox-check", { params: { path: { contactId: id } } })),
