@@ -52,6 +52,8 @@ test("selects several candidates in contact, candidate and job emails, preservin
  await expect(page.getByRole("region",{name:"Industries and subindustries"})).toHaveCount(0);
  await page.getByLabel("Salary notes",{exact:true}).fill("Updated discussion: prefers fixed pay");await shot("screening-notes");
  await page.getByRole("button",{name:"Save the call",exact:true}).click();await expect(page).toHaveURL(new RegExp(`#/candidates/${first.id}$`));
+ // Saved on the server (a failure below is then the page's copy, not the save: CI once showed the old notes here).
+ const saved=await(await request.get(`/v1/candidates/${first.id}`,{headers})).json() as Schemas["Candidate"];expect(saved.compensation?.salaryNotes,"the server's copy").toBe("Updated discussion: prefers fixed pay");
  await page.getByRole("tab",{name:"Salary",exact:true}).click();await page.getByRole("region",{name:"Salary",exact:true}).scrollIntoViewIfNeeded();await shot("candidate-salary");
  await page.getByRole("button",{name:"Edit salary",exact:true}).click();await expect(page.getByLabel("Salary notes",{exact:true})).toHaveValue("Updated discussion: prefers fixed pay");await shot("edit-salary");await page.getByRole("button",{name:"Cancel",exact:true}).click();
  await page.getByRole("tab",{name:"Activity",exact:true}).click();
