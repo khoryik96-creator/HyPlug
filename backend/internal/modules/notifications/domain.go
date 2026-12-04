@@ -24,7 +24,7 @@ const (
 	// KindStaleRecords is the morning email's monthly line about contacts and
 	// companies nobody touched for a year (stale.go); never in the bell.
 	KindStaleRecords = "stale_records"
-	KindMention      = "mention" // a note that tags you with @ (domain_mention.go)
+	KindMention      = "mention"      // a note that tags you with @ (domain_mention.go)
 	KindBlindAd      = "blind_ad"     // the AI's blind version of an ad is ready (domain_ads.go)
 	KindAdPublished  = "ad_published" // an ad went on the careers page (domain_ads.go)
 )

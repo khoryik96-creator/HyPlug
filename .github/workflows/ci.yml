@@ -28,7 +28,7 @@ jobs:
         with: { version: 3.x, repo-token: "${{ secrets.GITHUB_TOKEN }}" }
       - run: task lint:shell test:ci
 
-  # The Go checks run as three jobs side by side (1.121.0: one after another
+  # The Go checks run as three jobs side by side (1.120.1: one after another
   # they took 14 minutes): the tests; lint; and the root-only backup tests
   # with the newly generated module's check. Their tools come from one shared
   # step (.github/actions/go-backend).
@@ -241,12 +241,18 @@ jobs:
         working-directory: web
         env:
           HP_E2E_TOKENS_FILE: ${{ runner.temp }}/devsetup.txt
-          # The runner's own Google Chrome, which comes with its libraries:
-          # Playwright's Chromium needed 35 MB of them from Ubuntu's mirror,
-          # which took up to 13 minutes (1.121.0).
-          HP_E2E_CHROMIUM: /usr/bin/google-chrome
+        # The runner's own Google Chrome, which comes with its libraries:
+        # Playwright's Chromium needed 35 MB of them from Ubuntu's mirror,
+        # which took up to 13 minutes (1.120.1). A runner without Chrome
+        # gets Playwright's, as before, rather than failing.
         run: |
           pnpm install --frozen-lockfile
+          if [ -x /usr/bin/google-chrome ]; then
+            export HP_E2E_CHROMIUM=/usr/bin/google-chrome
+          else
+            echo "::warning::No Google Chrome on this runner: installing Playwright's Chromium"
+            pnpm exec playwright install --with-deps chromium
+          fi
           pnpm build
           pnpm e2e
       - name: Service logs

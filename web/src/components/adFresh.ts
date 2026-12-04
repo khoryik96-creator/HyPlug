@@ -12,12 +12,17 @@ import { jobAdsKey } from "../api/keys";
 import { blindRewritesKey } from "./BlindRewrite";
 
 export const FRESH_MS = 5 * 60_000;
+/** How far ahead of the browser's clock the server's may be and a moment still count (the clocks are never quite the same). */
+export const SKEW_MS = 60_000;
 
 type Rewrite = Schemas["BlindRewrite"];
 
-/** Whether a moment is within the five minutes before now; one after now (it happened since the card's clock last
- * ticked) counts too: it has only just happened. */
-export const fresh = (at: string | null | undefined, now: number) => !!at && now - Date.parse(at) < FRESH_MS;
+/** Whether a moment is within the five minutes before now (or up to a minute after it: the server's clock may be ahead). */
+export const fresh = (at: string | null | undefined, now: number) => {
+  if (!at) return false;
+  const since = now - Date.parse(at);
+  return since > -SKEW_MS && since < FRESH_MS;
+};
 
 /** What the card shows of an ad that just changed. */
 export function adFreshness(ad: Pick<Schemas["JobAd"], "status" | "publishedAt">, latest: Rewrite | undefined, now: number) {
@@ -45,12 +50,11 @@ export function useAdFreshness(ad: Schemas["JobAd"]) {
   }, [latest, ad.jobId, client]);
   const [now, setNow] = useState(() => Date.now());
   const state = adFreshness(ad, latest, now);
-  // The clock ticks while something is fresh (the green goes after five minutes) or being written.
-  const ticking = state.blindFresh || state.publishedFresh || state.blinding;
+  // The card's clock ticks while it is shown, so a change it hears of is measured against the time now (the green
+  // comes as it happens and goes after five minutes).
   useEffect(() => {
-    if (!ticking) return undefined;
     const t = setInterval(() => { setNow(Date.now()); }, 15_000);
     return () => { clearInterval(t); };
-  }, [ticking]);
+  }, []);
   return state;
 }

@@ -60,14 +60,33 @@ describe("an ad that just changed", () => {
 });
 
 describe("what counts as just changed", () => {
-  it("is the last five minutes, and anything after the card's clock last ticked", () => {
+  it("is the last five minutes, allowing the server's clock to be a little ahead", () => {
     const now = Date.parse("2026-12-04T10:00:00Z");
     const at = (min: number) => new Date(now - min * 60_000).toISOString();
     const done = (finished: string) => rewrite("done", finished);
     expect(adFreshness(ad(), done(at(1)), now).blindFresh).toBe(true);
     expect(adFreshness(ad(), done(at(6)), now).blindFresh).toBe(false);
-    expect(adFreshness(ad(), done(at(-10)), now).blindFresh).toBe(true); // finished after the clock's last tick: just now
+    expect(adFreshness(ad(), done(at(-0.5)), now).blindFresh).toBe(true); // the server's clock a little ahead
+    expect(adFreshness(ad(), done(at(-10)), now).blindFresh).toBe(false); // far ahead: a wrong clock, not "just now"
     expect(adFreshness(ad({ status: "draft", publishedAt: at(1) }), undefined, now).publishedFresh).toBe(false); // taken down again
     expect(adFreshness(ad(), rewrite("failed", at(1)), now)).toEqual({ blinding: false, blindFresh: false, publishedFresh: false });
   });
+});
+
+it("turns green when the AI finishes long after the card was opened (its clock keeps time)", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const rewrites = [rewrite("queued", null)];
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+      path === "/v1/job-ads/{adId}/blind-rewrites" ? { items: rewrites } : testFieldSettings(),
+    ))) as never);
+    renderWithClient(<AdCard ad={ad()} startOpen canEdit busy={false} onEdit={vi.fn()} onStatus={vi.fn()} />);
+    expect(await screen.findByText("AI writing the blind ad…")).toBeTruthy();
+    await vi.advanceTimersByTimeAsync(10 * 60_000); // ten minutes on
+    rewrites[0] = rewrite("done", new Date().toISOString());
+    await vi.advanceTimersByTimeAsync(20_000); // the next look at the rewrite, and a tick
+    expect(await screen.findByText("✓ Blind ad ready")).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
 });
