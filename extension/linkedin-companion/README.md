@@ -185,5 +185,12 @@ nothing. The buttons sit under the file's bubble, on its side of the chat
 (the right for files you sent), and follow the window's width.
 The same release waits longer for LinkedIn's PDF of a profile (Get PDF in
 HyPlug's import box): up to some 75 seconds after Save to PDF, not 20, as a
-long profile's PDF in a background tab can take that long.
+long profile's PDF in a background tab can take that long. And it no longer
+needs the download at all: before clicking Save to PDF it notes, in
+LinkedIn's own page (`notePdfs`, the page's world), the PDF the page makes
+(blob:), a link it opens or clicks, and a LinkedIn file address (ambry) in
+its requests' answers; the PDF is taken from there when the browser blocks
+the download (Brave's Shields, or Chrome's rule on downloads no one clicked
+in a background tab, said "it started no download after Save to PDF"). A
+late download of it is still kept out of Downloads.
 

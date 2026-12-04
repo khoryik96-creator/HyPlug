@@ -8,7 +8,7 @@ import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { candidateEmailsKey, contactEmailsKey, emailTemplatesKey } from "../api/keys";
 import { BookingLinkForm } from "./CandidateBookings";
 import { LocalLinkWarning } from "./LocalLinkWarning";
-import { Attachments, useEmailAttach } from "./clientEmail/Attachments";
+import { AttachedFiles, attachmentProblem, useEmailAttach } from "./clientEmail/Attachments";
 import { ShortlistPanel, useShortlist } from "./clientEmail/Shortlist";
 import { useCandidatePackages } from "./clientEmail/useCandidatePackages";
 import { useSpokenEmail } from "./dictation/useSpokenEmail";
@@ -17,7 +17,7 @@ import { SaveAsTemplate } from "./clientEmail/SaveAsTemplate";
 import { atCursor, editorText as textOf, fillTokens, plainToHtml, showBanners, withoutCaretMarks } from "./clientEmail/richText";
 import { useBanners } from "./clientEmail/useBanners";
 import { useFieldValues } from "./clientEmail/useFieldValues";
-import { EditIcon } from "./ActionIcons";
+import { EditIcon, IconLink } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 import { emailFieldErrors } from "./clientEmail/emailFieldErrors";
 import { SaveError } from "./SaveError";
@@ -62,6 +62,10 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
   const queryClient = useQueryClient();
   const templates = useQuery({ queryKey: emailTemplatesKey, queryFn: async () => unwrap(await api.GET("/v1/email-templates")) });
   const [about, setAbout] = useState(applicationId ?? "");
+  // A candidate on one job only: the email is about it, its fields ([Job title], [Client company]) filled in.
+  const onlyJob = applications.length === 1 && !interviewId ? applications[0]?.id : undefined;
+  const aboutTouched = useRef(false);
+  useEffect(() => { if (onlyJob && !about && !aboutTouched.current) setAbout(onlyJob); }, [onlyJob, about]);
   const [form, setForm] = useState({ templateId: "", to: defaultTo, cc: "", bcc: "", subject: "" });
   // Whom the fields are filled from: the candidate (and a job), or the contact (and their company).
   const who = contactId ? { contactId } : { candidateId };
@@ -80,6 +84,7 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
     jobId: applications.find((a) => a.id === about)?.jobId }); // the job chosen under About, first in Attach JD
   const [preview,setPreview]=useState<Schemas["EmailPreview"]>();
   const [booking, setBooking] = useState(false);
+  const [aiPanel, setAiPanel] = useState<HTMLDivElement | null>(null); // where ✦ AI opens: under the toolbar
   const { banners, urls, upload: uploadBanner } = useBanners();
   useEffect(()=>{showBanners(previewBox.current,urls);},[preview,urls]);
   // The candidate's value for each field, so a field picked from the toolbar goes in as its value
@@ -160,20 +165,26 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
     <form className="panel form-grid" aria-label="Write email" onSubmit={(e) => { e.preventDefault(); setTried(true); if (unfilled.length === 0 && textOf(html) && !spoken.tidying) send.mutate(); }}>
       <MailDeliveryNotice/>
       <ErrorMessage error={templates.error ?? draft.error ?? uploadBanner.error} />
-      <label className="field">Template
-        <select value={form.templateId} onChange={(e) => { pick(e.target.value); }}>
-          <option value="">No template</option>
-          {templates.data?.items.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select>
-      </label>
-      {applications.length > 0 && !interviewId && (
-        <label className="field">About
-          <select value={about} onChange={(e) => { setAbout(e.target.value); if (form.templateId) pick(form.templateId, e.target.value); }}>
-            <option value="">No particular job</option>
-            {applications.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+      {/* The template, and making or changing templates, together (1.133.0). */}
+      <div className="full email-template-row">
+        <label className="field">Template
+          <select value={form.templateId} onChange={(e) => { pick(e.target.value); }}>
+            <option value="">No template</option>
+            {templates.data?.items.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </label>
-      )}
+        {/* One job: it is the one (no choice to make, 1.133.0); several: which one. */}
+        {applications.length > 1 && !interviewId && (
+          <label className="field">About
+            <select value={about} onChange={(e) => { aboutTouched.current = true; setAbout(e.target.value); if (form.templateId) pick(form.templateId, e.target.value); }}>
+              <option value="">No particular job</option>
+              {applications.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+            </select>
+          </label>
+        )}
+        {canCreateTemplates && <SaveAsTemplate subject={subject} html={html} values={values} />}
+        {canManageTemplates && <IconLink label="Edit templates" icon={<EditIcon />} href="#/email-templates" />}
+      </div>
       <EmailRecipients to={form.to} cc={form.cc} bcc={form.bcc} errors={errors}
         onChange={(field, value) => { setForm((current) => ({ ...current, [field]: value })); }}/>
       <label className="field full">Subject<input ref={subjectBox} required aria-invalid={!!errors.subject || undefined} value={subject} onChange={set("subject")}
@@ -181,18 +192,12 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
       {permissions.includes("candidates:read") && <div className="full">
         <details className="email-candidates"><summary>Candidates and CVs ({packages.people.length})</summary>
         <ShortlistPanel people={packages.people} onPeople={packages.change} list={list} canSeeCvs={permissions.includes("documents:read")} canSeeSalary={permissions.includes("candidates.compensation:read") && !othersToCandidate} allowEmpty onRefresh={packages.clear} onInsert={packages.insert}/></details>
-        {candidateId && !packages.people.some((p)=>p.candidateId===candidateId) && packages.people.length<10 && <button type="button" className="link" onClick={()=>{packages.change([...packages.people,{candidateId,name:values?.["[Full name]"] ?? "This candidate",...(about?{applicationId:about}:{})}]);}}>Use this candidate’s details</button>}
         {othersToCandidate && permissions.includes("candidates.compensation:read") && <p className="muted small">Salary details are left out: this email goes to a candidate, and other candidates’ salaries are never sent to a candidate.</p>}
         {packages.notice && <p role="status" className="muted small">{packages.notice}</p>}
         <ErrorMessage error={list.error}/>
       </div>}
-      <div className="full">
-        <AiEmailHelp recipient={contactId ? "client" : "candidate"} subject={subject} html={html} applicationId={about || undefined}
-          names={{ them: values?.["[Full name]"] }}
-          onApply={(s, h) => { if (s) setForm((f) => ({ ...f, subject: s })); setHtml(h); setReset((n) => n + 1); }} />
-      </div>
       <div className="field full">
-        <span className="message-label">Message{spoken.mic}</span>
+        <span className="message-label">Message</span>
         <RichEditor compact iconTools={iconTools} readOnly={spoken.tidying} invalid={!!(errors.body ?? errors.bodyHtml) || unfilled.length>0 || (tried && !textOf(html))} html={html} resetKey={reset} onChange={setHtml} fields={fields} banners={banners}
           bannerUrls={urls} onUploadBanner={canManageTemplates ? (f) => { uploadBanner.mutate(f); } : undefined}
           values={values} withheld={context.withheld} inserting={packages.inserting} onFocus={() => { inSubject.current = false; }}
@@ -200,7 +205,11 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
             if (!inSubject.current) return false;
             setForm((cur) => ({ ...cur, subject: atCursor(subjectBox.current, subject, value ?? f.token) }));
             return true;
-          }} tools={attach.tools} toolsPanel={attach.panel} />
+          }} tools={attach.tools} toolsPanel={<>{attach.panel}<div ref={setAiPanel} /></>}
+          toolsEnd={<AiEmailHelp recipient={contactId ? "client" : "candidate"} subject={subject} html={html} applicationId={about || undefined}
+            names={{ them: values?.["[Full name]"] }} panelIn={aiPanel}
+            onApply={(s, h) => { if (s) setForm((f) => ({ ...f, subject: s })); setHtml(h); setReset((n) => n + 1); }} />}
+          corner={spoken.mic} />
         {spoken.bar}
       </div>
       {canBook && candidateId && (booking
@@ -211,19 +220,17 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
           Fill in before sending: {unfilled.map((k) => `[${k}]`).join(", ")}
         </p>
       )}
-      <div className="full"><Attachments candidateId="" canSeeCvs={false} cvs={[]} onCvs={()=>undefined} uploads={uploads} onUploads={setUploads} others={list.cvs.length}/></div>
+      <div className="full"><AttachedFiles uploads={uploads} onUploads={setUploads} others={list.cvs.length}/></div>
       <ErrorMessage error={show.error}/>
       {preview && <div className="email-preview full" aria-label="Email preview"><strong>{preview.subject}</strong><div ref={previewBox} dangerouslySetInnerHTML={{__html:preview.bodyHtml}}/>{preview.missing.length>0 && <p className="warning">Fill in: {preview.missing.join(", ")}</p>}</div>}
       <SaveError error={send.error} shown={[]} onReload={()=>{packages.clear();void list.refresh();send.reset();}} reloadLabel="Refresh candidate details (your message is kept)" />
       <div className="row full">
         <button type="button" disabled={show.isPending || list.loading} onClick={()=>{show.mutate();}}>Preview email</button>
         <LocalLinkWarning html={html} />
-        <button type="submit" disabled={spoken.tidying || uploading || (packages.people.length>0 && (list.loading || !!list.error)) || send.isPending || draft.isPending}>
+        <button type="submit" disabled={spoken.tidying || uploading || !!attachmentProblem(uploads, list.cvs.length) || (packages.people.length>0 && (list.loading || !!list.error)) || send.isPending || draft.isPending}>
           Send
         </button>
-        <button type="button" className="link" onClick={onDone}>Cancel</button>
-        {canCreateTemplates && <SaveAsTemplate subject={subject} html={html} values={values} />}
-        {canManageTemplates && <a href="#/email-templates" className="doc-btn"><EditIcon /> Edit templates</a>}
+        <button type="button" className="cancel-btn" onClick={onDone}>Cancel</button>
       </div>
     </form>
   );

@@ -62,12 +62,12 @@ function catchPdf(profileUrl) {
     }
     // Armed, LinkedIn's download is taken unless its type says it is something else (a page, a picture).
     const fromLinkedIn = typeof url === 'string' && (pdfHost.test(url) || pdfBlob.test(url)) && !/^(?:text|image|video|audio)\//i.test(item?.mime || '');
-    if (caught.url || !(linkedinPdf(url, item.mime, item.filename) || (caught.armed && fromLinkedIn))) return;
+    if (!(linkedinPdf(url, item.mime, item.filename) || (caught.armed && fromLinkedIn))) return;
     // A referrer naming someone else is another tab's PDF; one naming no one (LinkedIn's file server
     // is given only https://www.linkedin.com/) may be this one.
     const about = profileOf(item.referrer || '');
     if (about && about !== profileOf(profileUrl)) return;
-    caught.url = url;
+    if (!caught.url) caught.url = url; // one taken already (noted in the page): this late download only kept out of Downloads
     const id = item.id;
     chrome.downloads.cancel(id).catch(() => {})
       .then(() => chrome.downloads.search({id}))
@@ -85,6 +85,57 @@ function catchPdf(profileUrl) {
   chrome.downloads.onCreated.addListener(onDownload);
   chrome.tabs.onUpdated.addListener(onUpdated);
   return {caught, arm() { caught.armed = true; }, stop() { chrome.downloads.onCreated.removeListener(onDownload); chrome.tabs.onUpdated.removeListener(onUpdated); }};
+}
+
+// LinkedIn's page, in its own world (1.13.0): the PDF it makes after Save to
+// PDF is noted where the page has it, before Chrome downloads it, as Chrome
+// may block a download that starts without a person's click in a background
+// tab (and then says nothing). Noted: a PDF the page makes itself (blob:), a
+// link it opens or clicks, and a LinkedIn file address (ambry) in its own
+// requests' answers. Only addresses are kept, at most 10; nothing is sent.
+function notePdfs() {
+  if (window.hyplugNotedPdfs) return;
+  const noted = window.hyplugNotedPdfs = [];
+  const keep = u => { if (typeof u === 'string' && noted.length < 10 && !noted.includes(u)) noted.push(u); };
+  const pdfish = u => /^blob:https:\/\/www\.linkedin\.com\/|\/ambry\/|\.pdf(?:$|\?)/i.test(String(u || ''));
+  const inText = text => {
+    for (const m of String(text).matchAll(/"(https:(?:\\\/|\/){2}www\.linkedin\.com(?:\\\/|\/)ambry(?:\\\/|\/)[^"]*)"/g)) {
+      try { keep(JSON.parse(`"${m[1]}"`)); } catch { /* not an address after all */ }
+    }
+  };
+  const createObjectURL = URL.createObjectURL;
+  URL.createObjectURL = function (o) {
+    const u = createObjectURL.apply(this, arguments);
+    try { if (o && /pdf/i.test(o.type || '')) keep(u); } catch { /* left alone */ }
+    return u;
+  };
+  const open = window.open;
+  window.open = function (u) {
+    try { const href = new URL(String(u), location.href).href; if (pdfish(href)) keep(href); } catch { /* left alone */ }
+    return open.apply(this, arguments);
+  };
+  const click = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () {
+    try { if (pdfish(this.href)) keep(this.href); } catch { /* left alone */ }
+    return click.apply(this, arguments);
+  };
+  const fetch = window.fetch;
+  window.fetch = async function () {
+    const res = await fetch.apply(this, arguments);
+    try { if (/json/i.test(res.headers.get('content-type') || '')) res.clone().text().then(inText, () => {}); } catch { /* left alone */ }
+    return res;
+  };
+  const send = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.send = function () {
+    this.addEventListener('load', () => { try { if (typeof this.responseText === 'string') inText(this.responseText); } catch { /* not text */ } });
+    return send.apply(this, arguments);
+  };
+}
+
+// What the page noted (notePdfs): LinkedIn's PDF, if it made one.
+async function notedPdf(tabId) {
+  const [read] = await chrome.scripting.executeScript({target: {tabId}, world: 'MAIN', func: () => window.hyplugNotedPdfs || []}).catch(() => [{}]);
+  return (Array.isArray(read?.result) ? read.result : []).find(u => typeof u === 'string' && (pdfBlob.test(u) || linkedinPdf(u, '', ''))) || '';
 }
 
 const base64 = bytes => {
@@ -142,6 +193,7 @@ async function profilePdf(op, args) {
   try {
     await withTab(op, args.url + '/', async tabId => {
       if (!clicked) {
+        await chrome.scripting.executeScript({target: {tabId}, world: 'MAIN', func: notePdfs}).catch(() => {});
         const step = await injectPdf(tabId, u => {
           try { return globalThis.HiringplugPdf.saveToPdf(u); } catch { return {failed: true}; }
         }, [args.url], 'The LinkedIn profile could not be read.');
@@ -150,7 +202,12 @@ async function profilePdf(op, args) {
         clicked = true;
         watch.arm();
       }
-      if (!watch.caught.url) return {loading: true};
+      if (!watch.caught.url) {
+        const noted = await notedPdf(tabId); // made by the page, its download blocked or still to come
+        if (!noted) return {loading: true};
+        watch.caught.url = noted;
+        watch.caught.tabId = tabId;
+      }
       pdf = await pdfBytes(watch.caught.url, tabId);
       return {done: true};
     }, undefined, () => (clicked

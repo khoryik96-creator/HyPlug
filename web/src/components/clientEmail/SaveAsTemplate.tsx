@@ -7,6 +7,7 @@ import { useRef, useState } from "react";
 import { api, unwrap } from "../../api/client";
 import { emailTemplatesKey } from "../../api/keys";
 import { filledIn } from "../../requiredFields";
+import { IconButton, PlusIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
 import { valuesToTokens, withoutCaretMarks } from "./richText";
 
@@ -26,7 +27,7 @@ export function SaveAsTemplate({ subject, html, values }: { subject: string; htm
     return (
       <span className="save-template">
         {save.isSuccess && <span className="muted small" role="status">Saved as &ldquo;{save.data.name}&rdquo;. </span>}
-        <button type="button" className="link" onClick={() => { setName(""); save.reset(); setNaming(true); }}>Save as a new template</button>
+        <IconButton label="Save as template" icon={<PlusIcon />} className="icon-outline template-icon" onClick={() => { setName(""); save.reset(); setNaming(true); }} />
       </span>
     );
   }

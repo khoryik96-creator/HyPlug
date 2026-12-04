@@ -80,7 +80,7 @@ describe("HyPlug tools in the Outlook editor", () => {
     expect(bodiesTo(post, "/v1/email-previews")[0]).not.toHaveProperty("includeSalary"); // not read until a salary field is in
     const tools = screen.getByRole("group", { name: "HyPlug tools" });
     fireEvent.change(await within(tools).findByLabelText("Template"), { target: { value: "etp_profiles" } });
-    fireEvent.click(within(tools).getByRole("button", { name: "Use template" }));
+    // Picked: in at once, as in HyPlug's own email (1.133.0).
     const message = screen.getByRole("textbox", { name: "Message" });
     await waitFor(() => { expect(message.textContent).toContain("RM 6,700 / month"); });
     expect(bodiesTo(post, "/v1/email-previews").filter((b) => b.includeSalary === true)).toHaveLength(1); // the template's salary field asked for it
@@ -88,6 +88,7 @@ describe("HyPlug tools in the Outlook editor", () => {
     expect(screen.getByLabelText<HTMLInputElement>("Subject").value).toBe("Profiles for [Job title]");
     expect(screen.getByRole("combobox", { name: "Insert field" })).toBeTruthy();
 
+    fireEvent.click(within(tools).getByRole("button", { name: "Save as template" }));
     fireEvent.change(within(tools).getByLabelText("Template name"), { target: { value: "Shortlist follow-up" } });
     fireEvent.click(within(tools).getByRole("button", { name: "Save as new template" }));
     await waitFor(() => { expect(bodiesTo(post, "/v1/email-templates")).toHaveLength(1); });
@@ -112,7 +113,6 @@ describe("HyPlug tools in the Outlook editor", () => {
     expect(html.indexOf("Nadia Aziz")).toBeLessThan(html.indexOf("Earlier message"));
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Send now" }).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("Template"), { target: { value: "etp_profiles" } });
-    fireEvent.click(screen.getByRole("button", { name: "Use template" }));
     await waitFor(() => { expect(message.textContent).toContain("please find the profile"); });
     expect(message.innerHTML.indexOf("please find")).toBeLessThan(message.innerHTML.indexOf("Earlier message"));
     expect(screen.getByLabelText<HTMLInputElement>("Subject").value).toBe("RE: Profiles");
@@ -206,6 +206,20 @@ describe("candidate details in an Outlook message", () => {
 });
 
 describe("signature and template placement", () => {
+  it("keeps Insert signature under More formatting, and offers no separate candidate picker (1.133.0)", async () => {
+    serve("");
+    vi.spyOn(api, "GET").mockImplementation((path) => Promise.resolve(
+      path === "/v1/email-templates" ? ok({ items: [template], fields })
+        : path === "/v1/email-signature" ? ok({ bodyHtml: signature, version: 1, updatedAt: null }) : ok({ items: [] })));
+    renderWithClient(<OutlookDraftEditor id={null} onClose={vi.fn()} permissions={["candidates:read", "emails.templates:create"]} />);
+    const sign = await screen.findByRole("button", { name: "Insert signature", hidden: true });
+    expect(sign.closest(".extra-formatting")?.hasAttribute("hidden")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "More formatting" }));
+    expect(sign.closest(".extra-formatting")?.hasAttribute("hidden")).toBe(false);
+    expect(screen.queryByLabelText("Candidate for fields")).toBeNull();
+    expect(screen.getByRole("button", { name: "Save as template" })).toBeTruthy(); // an icon beside the template
+  });
+
   it("puts the signature once, before the quoted message", () => {
     const reply = "<p><br></p><hr><p>From: Samuel</p><blockquote>Hi</blockquote>";
     const signed = withSignature(reply, signature);
@@ -236,7 +250,6 @@ describe("signature and template placement", () => {
     renderWithClient(<OutlookDraftEditor id={null} onClose={vi.fn()} permissions={[]} />);
     await screen.findByRole("option", { name: "Profiles for client" });
     fireEvent.change(screen.getByLabelText("Template"), { target: { value: "etp_profiles" } });
-    fireEvent.click(screen.getByRole("button", { name: "Use template" }));
     const message = screen.getByRole("textbox", { name: "Message" });
     await waitFor(() => { expect(message.textContent).toContain("Hi <img src=x onerror=alert(1)> & welcome"); });
     expect(message.querySelector("img")).toBeNull();

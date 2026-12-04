@@ -5,6 +5,7 @@
 // (mask.ts). Shown only to those who may use the assistant, when it is on.
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { api, type Schemas, unwrap } from "../../api/client";
 import { assistantKey } from "../../api/keys";
@@ -21,7 +22,7 @@ const STYLES: [Style, string][] = [
   ["grammar", "Check grammar"], ["rewrite", "Rewrite"], ["friendlier", "Friendlier"], ["formal", "More formal"], ["shorter", "Shorter"],
 ];
 
-export function AiEmailHelp({ recipient, subject, html, applicationId, names, onApply }: {
+export function AiEmailHelp({ recipient, subject, html, applicationId, names, onApply, panelIn }: {
   recipient: Schemas["AssistantEmailRecipient"];
   subject: string;
   /** The email as it is now (the editor's HTML). */
@@ -31,6 +32,8 @@ export function AiEmailHelp({ recipient, subject, html, applicationId, names, on
   names: Names;
   /** Puts what the AI wrote in the email (subject null: keep it). */
   onApply: (subject: string | null, html: string) => void;
+  /** Where its panel opens, when not beside its button (the button in the message's toolbar: under it, 1.133.0). */
+  panelIn?: HTMLElement | null;
 }) {
   const status = useQuery({
     queryKey: assistantKey,
@@ -88,10 +91,7 @@ export function AiEmailHelp({ recipient, subject, html, applicationId, names, on
   const shownHtml = result?.body ? unmask(result.body, held, who) : "";
   const draftEmpty = !html.replace(/<[^>]*>/g, "").trim();
 
-  return (
-    <div className="ai-email">
-      <button type="button" className="pill-btn ai-email-toggle" aria-expanded={open} onClick={() => { setOpen(!open); }}>✦ AI</button>
-      {open && (
+  const panelView = (
         <section className="ai-email-panel" aria-label="AI help with this email">
           <div className="segmented" role="group" aria-label="What the AI should do">
             {([["write", "Write it for me"], ["improve", "Improve my draft"], ["reply", "Reply to their email"]] as [Mode, string][]).map(([m, label]) => (
@@ -144,7 +144,11 @@ export function AiEmailHelp({ recipient, subject, html, applicationId, names, on
             </section>
           )}
         </section>
-      )}
+  );
+  return (
+    <div className="ai-email">
+      <button type="button" className="pill-btn ai-email-toggle" aria-expanded={open} onClick={() => { setOpen(!open); }}>✦ AI</button>
+      {open && (panelIn ? createPortal(panelView, panelIn) : panelView)}
     </div>
   );
 }

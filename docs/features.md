@@ -1477,7 +1477,16 @@ running.
   (the database enforces it), unless Settings → Salary in emails says
   everyone who may read emails sees it. **Attachments**: the candidate's CVs
   from the ATS (a formatted CV as PDF once made) and files from your computer,
-  up to 10 files and 20 MB in all. **Banners** are images uploaded once (PNG,
+  up to 10 files and 20 MB in all (the files show as chips under the message;
+  past either limit a red line says so and Send waits, 1.133.0). The form is
+  compact, and Outlook's draft window is laid out the same: the template with
+  two icons beside it (+ save as template, ✎ edit templates), About only when
+  the candidate is on several jobs (on one, it is that one), ✦ AI at the end
+  of the message's toolbar, Bullets and Link as icons, the mic inside the
+  message, Cancel outlined in red. In Outlook, Insert signature is under More
+  formatting, and the first candidate under Candidate details & CVs fills the
+  fields (no separate candidate picker).
+  **Banners** are images uploaded once (PNG,
   JPEG or GIF, up to 1 MB) and shown inside the email, not linked. Only the
   toolbar's formatting is kept (no scripts, no images loading from elsewhere),
   and every email also carries a plain-text version.

@@ -47,8 +47,9 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
       onUpdated: {addListener: f => listeners.updated.push(f), removeListener: f => { listeners.updated.splice(listeners.updated.indexOf(f), 1); }},
     },
     scripting: {
-      executeScript: async ({target, files, func, args}) => {
+      executeScript: async ({target, files, func, args, world}) => {
         const tab = tabs.get(target.tabId);
+        if (world === 'MAIN') return [{result: args === undefined && func.length === 0 && tab.noted ? tab.noted : undefined}]; // the page's own world: what it noted
         if (files) { tab.reader = (tab.reader || 0) + 1; return [{}]; }
         if (!args) return [{result: !!tab.reader}]; // is the reader there?
         return [{result: page(tab, args)}];

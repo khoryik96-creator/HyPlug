@@ -162,6 +162,21 @@ test('a PDF LinkedIn takes a while to make is still waited for (longer than the 
   assert.deepEqual(bytesOf(answer.result.pdf), pdf);
 });
 
+test("a PDF the page made, its download blocked by Chrome (no download at all), is taken from the page", async () => {
+  const b = browser({fast: true, fetch: served(), page: linkedin(tab => { tab.noted = ['https://www.linkedin.com/feed/', 'blob:https://www.linkedin.com/5e6f7a8b']; })});
+  const answer = await b.send(ask());
+  assert.equal(answer.error, undefined);
+  assert.deepEqual(bytesOf(answer.result.pdf), pdf, 'read in its tab');
+});
+
+test("a LinkedIn file address the page was given (its download blocked) is fetched with the sign-in; a late download of it stays out of Downloads", async () => {
+  served.asked = [];
+  const b = browser({fast: true, fetch: served(), page: linkedin(tab => { tab.noted = [ambry]; })});
+  const answer = await b.send(ask());
+  assert.deepEqual(bytesOf(answer.result.pdf), pdf);
+  assert.deepEqual(served.asked, [{url: ambry, credentials: 'include'}]);
+});
+
 test('says what LinkedIn did when no PDF came: no download at all, or a download of another kind', async () => {
   const none = browser({fast: true, fetch: served(), page: linkedin(() => {})});
   assert.match((await none.send(ask())).error, /started no download after Save to PDF/);

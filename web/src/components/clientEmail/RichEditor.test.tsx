@@ -21,6 +21,15 @@ describe("the message box", () => {
     expect(box.textContent).toBe("Edited draft");
   });
 
+  it("puts the email's ✦ AI after More formatting, and the mic inside the message box (1.133.0)", () => {
+    render(<RichEditor compact html="" resetKey={0} onChange={vi.fn()} toolsEnd={<button type="button">✦ AI</button>} corner={<button type="button">Speak</button>} />);
+    const more = screen.getByRole("button", { name: "More formatting" });
+    expect(more.nextElementSibling?.textContent).toBe("✦ AI");
+    const box = screen.getByRole("textbox", { name: "Message" });
+    expect(box.parentElement?.contains(screen.getByRole("button", { name: "Speak" }))).toBe(true);
+    expect(box.contains(screen.getByRole("button", { name: "Speak" }))).toBe(false); // beside the words, not in them
+  });
+
   it("shows every tool as an icon with its name as a tip when asked for icons, as in the meeting window", () => {
     render(<RichEditor compact iconTools html="<p>Draft</p>" resetKey={0} onChange={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", {name: "More formatting"}));

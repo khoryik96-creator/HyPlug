@@ -216,6 +216,33 @@ main.list-page { max-width: 1600px; padding: 0 1.5rem; }
 .rich-box table { max-width: 100% !important; }
 .attachments ul.plain, ul.plain { list-style: none; padding-left: 0; margin: 0.25rem 0; }
 /* An email's attachments: one tidy row (title, how many), then the files as chips (Attach files is in the message's toolbar). */
+/* The email composer, compact (1.133.0): templates beside their dropdown, the mic in the message, files as chips. */
+.email-template-row { display: flex; align-items: flex-end; gap: 0.6rem; flex-wrap: wrap; }
+.email-template-row .field { flex: 0 1 18rem; margin: 0; }
+/* Save as template and Edit templates: the same small outlined buttons (1.133.0). */
+.template-btn { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.4rem 0.75rem; border: 1px solid var(--line, #d9d6e6);
+  border-radius: 999px; background: var(--surface, #fff); color: var(--accent-dark, #5b3fd0); font: 600 0.85rem/1.2 inherit; text-decoration: none; cursor: pointer; }
+.template-btn:hover { border-color: var(--accent, #6d4fd6); background: color-mix(in srgb, var(--accent, #6d4fd6) 6%, #fff); }
+.template-btn svg { width: 15px; height: 15px; }
+/* The template's actions as icons beside it, as tall as the dropdown (1.133.0). */
+.email-template-row, .row.email-template-row { align-items: flex-end; }
+.email-template-row .field { flex: 0 0 auto; }
+.email-template-row .field select { min-width: 16rem; }
+.email-template-row > .doc-btn, .email-template-row input[type="search"] { box-sizing: border-box; height: 41px; }
+.email-template-row > .icon-action, .email-template-row .save-template > .icon-action { box-sizing: border-box; width: 41px; height: 41px; border: 1px solid var(--line, #d9d6e6); border-radius: 10px; }
+.email-template-row .save-template { display: inline-flex; align-items: center; gap: 0.4rem; line-height: 1; }
+/* Bullets and Link as icons: as wide as B, I and U, the icon in the middle (1.133.0). */
+.toolbar .icon-tool { display: inline-flex; align-items: center; justify-content: center; min-width: 2.4rem; padding: 0 0.5rem; }
+.toolbar .icon-tool svg { width: 16px; height: 16px; flex: none; }
+/* Cancel, outlined in red so it is seen (1.133.0). */
+.cancel-btn { background: var(--surface, #fff); color: #b91c1c; border: 1.5px solid #ef4444; }
+.cancel-btn:hover:not(:disabled) { background: #fef2f2; }
+.rich-box-wrap { position: relative; }
+.rich-box-wrap.with-corner .rich-box { padding-right: 5.5rem; }
+.rich-corner { position: absolute; right: 0.5rem; bottom: 0.45rem; display: flex; align-items: center; gap: 0.25rem; }
+.toolbar .ai-email { display: inline-flex; }
+.email-attached { display: grid; gap: 0.3rem; }
+.email-attached .file-chips { margin: 0; }
 .email-attachments { display: grid; gap: 0.45rem; padding: 0.6rem 0.75rem; border: 1px solid var(--line, #e5e7eb); border-radius: 10px; background: var(--surface, #fff); }
 .email-attachments-head { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
 .email-attachments-title { font-weight: 600; }
@@ -1364,6 +1391,8 @@ table.hr-people tbody tr.have td { color: var(--muted); }
 .list-page h2[tabindex="-1"]:focus { outline: none; }
 /* A list page's tools on the right, a hint (Drop a JD anywhere…) under them (1.131.0). */
 .list-page .list-tools { display: flex; flex-direction: column; align-items: flex-end; gap: .35rem; }
+.list-page .list-tools { min-width: 0; max-width: 100%; }
+.list-page .list-tools > .row { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
 .lead-hr-step { display: grid; gap: 0.5rem; }
 .lead-hr-matches { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
 .lead-hr-matches li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.55rem 0.7rem; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); }

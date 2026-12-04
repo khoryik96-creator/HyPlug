@@ -137,3 +137,41 @@ export function Attachments({ candidateId, canSeeCvs, cvs, onCvs, uploads, onUpl
     </section>
   );
 }
+
+/** The most files, and bytes, one email takes (the server checks too). */
+export const MAX_ATTACHMENTS = 10;
+export const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
+
+/** Too many files, or too large: what to say (null when within the limits). */
+export function attachmentProblem(uploads: Upload[], others = 0): string | null {
+  const count = uploads.length + others;
+  const bytes = uploads.reduce((sum, u) => sum + u.sizeBytes, 0);
+  if (count > MAX_ATTACHMENTS) return `${String(count)} files attached: an email takes at most ${String(MAX_ATTACHMENTS)}. Take some out.`;
+  if (bytes > MAX_ATTACHMENT_BYTES) return `The files come to ${mb(bytes)}: an email takes at most 20 MB in all. Take some out.`;
+  return null;
+}
+
+/**
+ * The files uploaded for an email, as chips to take out, under the message (no bar: 1.133.0); a red
+ * warning only past 10 files or 20 MB.
+ */
+export function AttachedFiles({ uploads, onUploads, others = 0 }: { uploads: Upload[]; onUploads: (v: Upload[]) => void; others?: number }) {
+  const problem = attachmentProblem(uploads, others);
+  if (uploads.length === 0 && !problem) return null;
+  return (
+    <div className="email-attached">
+      {uploads.length > 0 && (
+        <ul className="file-chips" aria-label="Files attached">
+          {uploads.map((u) => (
+            <li key={u.id} className="file-chip">
+              <PaperclipIcon /> {u.fileName} <span className="muted">({mb(u.sizeBytes)})</span>
+              <button type="button" className="file-chip-remove" aria-label={`Remove ${u.fileName}`}
+                onClick={() => { onUploads(uploads.filter((x) => x.id !== u.id)); }}>×</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {problem && <p className="error small" role="alert">{problem}</p>}
+    </div>
+  );
+}

@@ -56,9 +56,15 @@ type Props = {
   tools?: ReactNode;
   /** What those buttons open (the JD picker), under the toolbar. */
   toolsPanel?: ReactNode;
+  /** Buttons at the toolbar's end, after More formatting (the email's ✦ AI, 1.133.0). */
+  toolsEnd?: ReactNode;
+  /** Inside the message box, in its corner (the mic, 1.133.0). */
+  corner?: ReactNode;
+  /** More tools shown with More formatting (Outlook's Insert signature, 1.133.0). */
+  extraTools?: ReactNode;
 };
 
-export function RichEditor({ compact = false, iconTools = false, invalid = false, readOnly = false, plainPaste = false, focusAtStart = false, html, resetKey, onChange, fields: fieldOptions, banners, bannerUrls = NONE, onUploadBanner, values, withheld = NO_TOKENS, inserting, insertElsewhere, onFocus, tools, toolsPanel }: Props) {
+export function RichEditor({ compact = false, iconTools = false, invalid = false, readOnly = false, plainPaste = false, focusAtStart = false, html, resetKey, onChange, fields: fieldOptions, banners, bannerUrls = NONE, onUploadBanner, values, withheld = NO_TOKENS, inserting, insertElsewhere, onFocus, tools, toolsPanel, toolsEnd, corner, extraTools }: Props) {
   const [expanded, setExpanded] = useState(false);
   const extras = !compact || expanded;
   const vals = values ?? NONE;
@@ -180,6 +186,12 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
       onMouseDown={keep} onClick={() => { run(command); }}>{text}</button>
   );
 
+  // Bullets and Link are their icons whatever the toolbar (1.133.0): the words took room.
+  const iconButton = (label: string, command: string, icon: ReactNode) => (
+    <button type="button" className={`${toolClass} format-tool icon-tool`} aria-label={label} data-tip={label}
+      onMouseDown={keep} onClick={() => { run(command); }}>{icon}</button>
+  );
+
   return (
     <div className="rich">
       <div className={compact ? "toolbar compact" : "toolbar"} role="toolbar" aria-label="Formatting">
@@ -187,7 +199,7 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
         {button("Italic", "italic", iconTools ? <i>I</i> : "I")}
         {button("Underline", "underline", iconTools ? <u>U</u> : "U")}
         <span className="extra-formatting" hidden={!extras}>{button("Strike", "strikeThrough", iconTools ? <StrikeIcon /> : "Strike")}
-        </span>{button("Bullets", "insertUnorderedList", iconTools ? <StepsIcon /> : "Bullets")}
+        </span>{iconButton("Bullets", "insertUnorderedList", <StepsIcon />)}
         <span className="extra-formatting" hidden={!extras}>
         {button("Numbered list", "insertOrderedList", iconTools ? <NumberedListIcon /> : "Numbered list")}
         {button("Indent", "indent", iconTools ? <IndentIcon /> : "Indent →")}
@@ -195,10 +207,10 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
         {button("Left", "justifyLeft", iconTools ? <AlignLeftIcon /> : "Left")}
         {button("Center", "justifyCenter", iconTools ? <AlignCenterIcon /> : "Center")}
         {button("Right", "justifyRight", iconTools ? <AlignRightIcon /> : "Right")}
-        </span><button type="button" className={toolClass} aria-label="Link" data-tip={iconTools ? "Link" : undefined} onMouseDown={keep} onClick={() => {
+        </span><button type="button" className={`${toolClass} format-tool icon-tool`} aria-label="Link" data-tip="Link" onMouseDown={keep} onClick={() => {
           const url = window.prompt("Link to (https://…)");
           if (url && /^(https?:\/\/|mailto:)/i.test(url)) run("createLink", url);
-        }}>{iconTools ? <LinkIcon /> : "Link"}</button>
+        }}><LinkIcon /></button>
         <span className="extra-formatting" hidden={!extras}>{button("Clear format", "removeFormat", iconTools ? <ClearFormatIcon /> : "Clear format")}
         <select aria-label="Font" defaultValue="Calibri" onChange={(e) => { run("fontName", e.target.value); }}>
           {FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
@@ -236,13 +248,15 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
             }} />
           </label>
         )}
-        </span>}{compact && <button type="button" className={toolClass} aria-expanded={expanded}
+        </span>}{extraTools && <span className="extra-formatting" hidden={!extras}>{extraTools}</span>}{compact && <button type="button" className={toolClass} aria-expanded={expanded}
           aria-label={expanded ? "Less formatting" : "More formatting"} data-tip={iconTools ? (expanded ? "Less formatting" : "More formatting") : undefined}
           onMouseDown={keep} onClick={() => { setExpanded(!expanded); }}>
           {iconTools ? <MoreIcon /> : expanded ? "Less formatting" : "More formatting"}
         </button>}
+        {toolsEnd}
       </div>
       {toolsPanel}
+      <div className={corner ? "rich-box-wrap with-corner" : "rich-box-wrap"}>
       <div ref={box} className="rich-box" contentEditable={!readOnly} suppressContentEditableWarning role="textbox" aria-multiline="true"
         aria-label="Message" aria-invalid={invalid || undefined} aria-readonly={readOnly || undefined} tabIndex={0}
         onInput={typed} onBlur={changed} onKeyUp={remember} onMouseUp={remember} onFocus={onFocus}
@@ -251,6 +265,8 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
           event.preventDefault();
           if (!readOnly && box.current) { insertHtml(box.current, plainToHtml(event.clipboardData.getData("text/plain"))); changed(); }
         } : undefined} />
+      {corner && <span className="rich-corner">{corner}</span>}
+      </div>
     </div>
   );
 }

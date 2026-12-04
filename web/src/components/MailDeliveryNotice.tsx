@@ -10,7 +10,7 @@ export function MailDeliveryNotice(){
  return <div className="full">
   <ErrorMessage error={query.error}/>
   {connection?.connected && connection.deliveryMode==="test"?<p className="warning small">This connection uses a local test inbox. It will not deliver to real mailboxes. <a href="#/email-connection">Email connection</a></p>
-   :connection?.connected?<p className="muted small">Sending from {connection.address}. <a href="#/email-connection">Email connection</a></p>
+   :connection?.connected?null /* your own mailbox: nothing to say (1.133.0) */
    :connection?.serverMode==="test"?<p className="warning small" role="status">Local test inbox only. These emails will not reach real mailboxes. <a href="#/email-connection">Connect email</a></p>
    :connection?.serverMode==="unconfigured"?<p className="warning small">Email delivery is not configured. <a href="#/email-connection">Connect email</a></p>
    :connection?.serverMode==="live"?<p className="muted small">Sending through the server’s mail account. <a href="#/email-connection">Use your own mailbox</a></p>:null}

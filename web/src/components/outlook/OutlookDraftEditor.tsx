@@ -10,21 +10,21 @@ import { Field } from "../Field";
 import { fieldErrors, FormInvalid } from "../forms";
 import { wallTime, zonedInput } from "../calendar/dates";
 import { RichEditor } from "../clientEmail/RichEditor";
-import { editorText, fillTokens, plainToHtml, withoutCaretMarks } from "../clientEmail/richText";
+import { editorText, fillTokens } from "../clientEmail/richText";
 import { mentionsField } from "../clientEmail/useFieldValues";
 import { useCandidatePackages } from "../clientEmail/useCandidatePackages";
 import { useSpokenEmail } from "../dictation/useSpokenEmail";
 import { AddressInput } from "../AddressInput";
+import { AiEmailHelp } from "../aiEmail/AiEmailHelp";
 import { OutlookCandidateDetails } from "./OutlookCandidateDetails";
 import { type ComposeContext, OutlookComposeTools, useComposeData } from "./OutlookComposeTools";
 import { OutlookDialog, useOutlookDock } from "./OutlookDialog";
 import { maxDraftFileSize, OutlookDraftFiles, useCvViews, useDraftAttach } from "./OutlookDraftFiles";
 import { hasSignature, withSignature } from "./outlookSignature";
 import { useFileDrop } from "./useFileDrop";
-import { outlookAddresses } from "./outlookAddresses";
+import { formOf, inputOf } from "./outlookDraftForm";
 
 type Draft = Schemas["OutlookDraft"];
-type DraftInput = Schemas["OutlookDraftInput"];
 
 export const outlookScheduledKey = ["outlook", "scheduled"];
 /** How the draft window closed; a send or a schedule names the send queued (its id, under Scheduled). */
@@ -66,23 +66,6 @@ export function OutlookDraftEditor({ id, onClose, focusMessage = false, fresh = 
   </OutlookDialog>;
 }
 
-function inputOf(value: typeof emptyDraft, before?: Draft): DraftInput {
-  const bodyHtml = withoutCaretMarks(value.html);
-  if (!before) return { to: outlookAddresses(value.to), cc: outlookAddresses(value.cc), bcc: outlookAddresses(value.bcc), subject: value.subject, bodyHtml };
-  return {
-    ...(value.to !== before.to.join(", ") ? { to: outlookAddresses(value.to) } : {}),
-    ...(value.cc !== before.cc.join(", ") ? { cc: outlookAddresses(value.cc) } : {}),
-    ...(value.bcc !== before.bcc.join(", ") ? { bcc: outlookAddresses(value.bcc) } : {}),
-    ...(value.subject !== before.subject ? { subject: value.subject } : {}),
-    ...(value.html !== markupOf(before) && !before.bodyTruncated ? { bodyHtml } : {}),
-  };
-}
-
-const emptyDraft = { to: "", cc: "", bcc: "", subject: "", html: "" };
-const markupOf = (draft: Draft) => draft.bodyHtml ?? (draft.body ? plainToHtml(draft.body) : "");
-const formOf = (draft?: Draft) => draft ? {
-  to: draft.to.join(", "), cc: draft.cc.join(", "), bcc: draft.bcc.join(", "), subject: draft.subject, html: markupOf(draft),
-} : emptyDraft;
 type Operation = "save" | "send" | "schedule" | "discard";
 type DraftAction = Operation | "reload" | { file: File | (() => Promise<File>); onAttached?: (name: string) => void } | { remove: string };
 
@@ -102,18 +85,20 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
   const [toFirst] = useState(() => fresh && !focusMessage && !!opened && opened.to.length === 0); // a forward just made: who it goes to first, as Outlook
   const [originalReplyText, setOriginalReplyText] = useState(() => focusMessage ? editorText(form.html).replace(/\s+/g, " ") : undefined);
   const [editorReset, setEditorReset] = useState(0);
+  const [aiPanel, setAiPanel] = useState<HTMLDivElement | null>(null); // where ✦ AI opens: under the toolbar
   const [cvViews, viewOf] = useCvViews(); // CVs attached from HyPlug: their PDF, by name
-  const [candidate, setCandidate] = useState<{ id: string; name: string } | null>(null);
-  const [aboutPage, setAboutPage] = useState(about);
-  const tools = useComposeData(candidate ? { candidateId: candidate.id } : aboutPage, form);
+  // The page's candidate is ready to have their details put in (their name shows once read).
+  const packages = useCandidatePackages(about.candidateId ? [{ candidateId: about.candidateId, name: "This candidate" }] : []);
+  // The first candidate under Candidate details & CVs fills the fields ([Expected salary]); none: the page's contact, if any (1.133.0).
+  const first = packages.people[0];
+  const candidate = first ? { id: first.candidateId, name: first.name } : null;
+  const tools = useComposeData(candidate ? { candidateId: candidate.id } : about.contactId ? { contactId: about.contactId } : {}, form);
   // Fields in the subject show the candidate's values, as in the message (the editor fills those).
   const subject = tools.values ? fillTokens(form.subject, tools.fields, tools.values) : form.subject;
   const filled = { ...form, subject };
-  // The page's candidate is ready to have their details put in (their name shows once read).
-  const packages = useCandidatePackages(about.candidateId ? [{ candidateId: about.candidateId, name: "This candidate" }] : []);
   /** Puts new content in the message (a template, the signature), and shows it. */
   const replaceMessage = (html: string) => { setForm((f) => ({ ...f, html })); setEditorReset((n) => n + 1); };
-  const spoken = useSpokenEmail({ recipient: candidate || about.candidateId ? "candidate" : "client", names: { them: candidate?.name ?? tools.values?.["[Full name]"] }, html: form.html, // said aloud, then tidied
+  const spoken = useSpokenEmail({ recipient: candidate || about.candidateId ? "candidate" : "client", names: { them: tools.values?.["[Full name]"] ?? candidate?.name }, html: form.html, // said aloud, then tidied
     subject: form.subject, insert: packages.insertLoose, replace: replaceMessage, setSubject: (s) => { setForm((f) => ({ ...f, subject: s })); }, canSpeak: permissions.includes("dictations:create") });
   // A message just started gets the signature, once (when it has loaded), as Outlook adds it.
   const [signed, setSigned] = useState(!fresh);
@@ -257,6 +242,9 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
     </div>
     <form className={`form-grid outlook-draft-form${drop.dropping ? " dropping" : ""}`} onSubmit={(event) => { event.preventDefault(); run("save"); }} {...drop.handlers}>
       <fieldset disabled={locked || action.isPending} className="full outlook-draft-fields">
+        {!draft?.bodyTruncated && <OutlookComposeTools data={tools} html={form.html} subject={subject} permissions={permissions}
+          onInsert={replaceMessage} onSubject={(s) => { update("subject", s); }}
+          disabled={locked || action.isPending} />}
         <Field label="To" error={errorFor("to")}><AddressInput autoFocus={toFirst} value={form.to} onChange={(v) => { update("to", v); }}/></Field>
         {!copies && <button type="button" className="link" onClick={() => { setCopies(true); }}>Cc / Bcc</button>}
         {copies && <div className="outlook-copy-fields">
@@ -264,23 +252,19 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
           <Field label="Bcc" error={errorFor("bcc")}><AddressInput value={form.bcc} onChange={(v) => { update("bcc", v); }}/></Field>
         </div>}
         <Field label="Subject" error={errorFor("subject")}><input maxLength={200} value={subject} onChange={(e) => { update("subject", e.target.value); }}/></Field>
-        {!draft?.bodyTruncated && <OutlookComposeTools data={tools} html={form.html} subject={subject} permissions={permissions}
-          candidate={candidate} onCandidate={(c) => {
-            setCandidate(c);
-            if (!c) setAboutPage({});
-            else if (!packages.people.some((p) => p.candidateId === c.id) && packages.people.length < 10) packages.change([...packages.people, { candidateId: c.id, name: c.name }]);
-          }}
-          onInsert={replaceMessage} onSubject={(s) => { update("subject", s); }}
-          onSignature={() => { replaceMessage(withSignature(form.html, tools.signature)); }}
-          disabled={locked || action.isPending} />}
         {!draft?.bodyTruncated && permissions.includes("candidates:read") && <OutlookCandidateDetails packages={packages} permissions={permissions} onAttach={(file, view) => { run({ file, onAttached: (name) => { viewOf(name, view?.path); } }); }} />}
         {draft?.bodyTruncated ? <Field label="Message"><textarea readOnly rows={9} value={draft.body} /></Field> :
           <div className="field">
-            <span className="message-label">Message{spoken.mic}</span>
+            <span className="message-label">Message</span>
             <RichEditor compact iconTools plainPaste focusAtStart={focusMessage || (fresh && !toFirst)} readOnly={locked || action.isPending || spoken.tidying} html={form.html} resetKey={editorReset}
               invalid={!!(errorFor("bodyHtml") ?? errorFor("body"))} onChange={(html) => { update("html", html); }}
               fields={tools.fields} values={tools.values} withheld={tools.withheld} banners={tools.banners} bannerUrls={tools.bannerUrls} inserting={packages.inserting}
-              onUploadBanner={permissions.includes("emails.templates:manage") ? (file) => { tools.uploadBanner.mutate(file); } : undefined} tools={attach.tools} toolsPanel={attach.panel} />{spoken.bar}
+              onUploadBanner={permissions.includes("emails.templates:manage") ? (file) => { tools.uploadBanner.mutate(file); } : undefined} tools={attach.tools}
+              toolsPanel={<>{attach.panel}<div ref={setAiPanel} /></>} corner={spoken.mic}
+              extraTools={<button type="button" className="tool" disabled={!tools.signature} title={tools.signature ? undefined : "Write your signature in Settings > Your account"}
+                onClick={() => { replaceMessage(withSignature(form.html, tools.signature)); }}>Insert signature</button>}
+              toolsEnd={<AiEmailHelp recipient={candidate ? "candidate" : "client"} subject={subject} html={form.html} names={{ them: tools.values?.["[Full name]"] ?? candidate?.name }} panelIn={aiPanel}
+                onApply={(s, h) => { if (s) update("subject", s); replaceMessage(h); }} />} />{spoken.bar}
           </div>}
       </fieldset>
       <OutlookDraftFiles draft={draft} disabled={locked || action.isPending} views={cvViews} {...(draft?.bodyTruncated ? attach : {})} onRemove={(attachment) => { viewOf(attachment.fileName); run({ remove: attachment.id }); }} />

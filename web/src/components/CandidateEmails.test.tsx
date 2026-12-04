@@ -47,6 +47,9 @@ const previewsAsked = (post: { mock: { calls: unknown[][] } }) => post.mock.call
 /** The body sent to path (the composer also asks for a preview of the fields' values). */
 const bodyTo = (post: { mock: { calls: unknown[][] } }, path: string) =>
   (post.mock.calls.find((c) => c[0] === path)?.[1] as { body: unknown } | undefined)?.body;
+/** The applications the field-value previews were asked for. */
+const previewedFor = (post: { mock: { calls: unknown[][] } }) => post.mock.calls
+  .filter((c) => c[0] === "/v1/email-previews").map((c) => (c[1] as { body: { applicationId?: string } }).body.applicationId);
 /** Types a message into the formatted message box. */
 const typeMessage = (html: string) => {
   const box = screen.getByRole("textbox", { name: "Message" });
@@ -96,8 +99,10 @@ describe("candidate emails", () => {
     expect(screen.queryByRole("link", { name: "Edit templates" }), "only for those who manage templates").toBeNull();
     expect(screen.getByLabelText("Insert field")).toBeTruthy();
     expectLeftOfInsertField(screen.getByRole("button", { name: /Attach files/ }), screen.getByRole("button", { name: "Attach JD" }));
-    fireEvent.change(await screen.findByLabelText("About"), { target: { value: "appl_1" } });
+    // On one job only: no About to choose, the job is the one (1.133.0), once their jobs are in.
+    await waitFor(() => { expect(previewedFor(post)).toContain("appl_1"); });
     fireEvent.change(await screen.findByLabelText("Template"), { target: { value: "etpl_2" } });
+    expect(screen.queryByLabelText("About")).toBeNull();
     await waitFor(() => { expect(screen.getByLabelText<HTMLInputElement>("To").value).toBe("hr@contoh.test"); });
     expect(bodyTo(post, "/v1/email-drafts")).toMatchObject({ templateId: "etpl_2", candidateId: "cand_1", applicationId: "appl_1" });
     expect(screen.getByRole("textbox", { name: "Message" }).textContent).toBe("Dear [company.name] team");
@@ -179,7 +184,7 @@ describe("candidate emails", () => {
     await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/email-previews", expect.anything()); });
     fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Siti Aisyah, Siti: next steps" } });
     typeMessage('<p>Hi <span data-field="candidate.firstName">Siti</span></p>');
-    fireEvent.click(screen.getByRole("button", { name: "Save as a new template" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save as template" }));
     fireEvent.change(screen.getByLabelText("New template name"), { target: { value: "Follow-up" } });
     fireEvent.click(screen.getByRole("button", { name: "Save template" }));
     await waitFor(() => { expect(bodyTo(post, "/v1/email-templates")).toBeTruthy(); });
@@ -187,6 +192,40 @@ describe("candidate emails", () => {
       name: "Follow-up", subject: "[Full name], [First name]: next steps", bodyHtml: '<p>Hi <span data-field="candidate.firstName">Siti</span></p>',
     });
     expect(await screen.findByText(/Saved as/)).toBeTruthy();
+  });
+
+  it("is compact: templates beside their dropdown, no candidate's-details link, no attachments bar (1.133.0)", async () => {
+    reads([]);
+    vi.spyOn(api, "POST").mockResolvedValue(ok(preview));
+    renderWithClient(<CandidateEmails candidateId="cand_1" permissions={["emails:read", "emails:send", "emails.templates:create", "emails.templates:manage", "candidates:read"]} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Write email" }));
+    const row = (await screen.findByLabelText("Template")).closest(".email-template-row");
+    expect(row?.querySelector('[aria-label="Save as template"]')).toBeTruthy(); // icons beside the dropdown
+    expect(row?.querySelector('a[aria-label="Edit templates"][href="#/email-templates"]')).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Use this candidate/ })).toBeNull();
+    expect(screen.queryByText(/20 MB in all/)).toBeNull();
+    expect(screen.queryByText(/^Sending from/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Cancel" }).className).toContain("cancel-btn"); // outlined in red
+  });
+
+  it("asks which job only when the candidate is on several", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+      path === "/v1/candidates/{candidateId}/applications"
+        ? { items: [{ id: "appl_1", jobId: "job_1", jobTitle: "Accountant", companyName: "Contoh" }, { id: "appl_2", jobId: "job_2", jobTitle: "Auditor", companyName: "Maju" }] }
+        : path === "/v1/email-templates" ? { items: [], placeholders: [], fields: [] } : { items: [] },
+    ))) as never);
+    vi.spyOn(api, "POST").mockResolvedValue(ok(preview));
+    renderWithClient(<CandidateEmails candidateId="cand_1" permissions={["emails:read", "emails:send", "pipeline:read"]} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Write email" }));
+    expect((await screen.findByLabelText<HTMLSelectElement>("About")).value).toBe(""); // no job chosen for them
+  });
+
+  it("warns in red past 10 files or 20 MB, and will not send", async () => {
+    const { attachmentProblem } = await import("./clientEmail/Attachments");
+    const file = (n: number, mb = 1) => ({ id: `eatt_${String(n)}`, fileName: `f${String(n)}.pdf`, sizeBytes: mb * 1048576, contentType: "application/pdf" });
+    expect(attachmentProblem([file(1), file(2)], 8)).toBeNull();
+    expect(attachmentProblem([file(1), file(2)], 9)).toMatch(/11 files attached: an email takes at most 10/);
+    expect(attachmentProblem([file(1, 15), file(2, 6)])).toMatch(/21\.0 MB: an email takes at most 20 MB/);
   });
 
   it("reads addresses however they are separated", () => {
@@ -223,10 +262,11 @@ it("offers the job chosen under About first in Attach JD", async () => {
           : path === "/v1/email-templates" ? { items: [], placeholders: [], fields: [] }
             : { items: [] },
   ))) as never);
-  vi.spyOn(api, "POST").mockImplementation((() => Promise.resolve(ok(preview))) as never);
+  const post = vi.spyOn(api, "POST").mockImplementation((() => Promise.resolve(ok(preview))) as never);
   renderWithClient(<CandidateEmails candidateId="cand_1" permissions={["emails:read", "emails:send", "pipeline:read"]} />);
   fireEvent.click(await screen.findByRole("button", { name: "Write email" }));
-  fireEvent.change(await screen.findByLabelText("About"), { target: { value: "appl_1" } });
+  // Their one job: the one the email is about (1.133.0), once their jobs are in.
+  await waitFor(() => { expect(previewedFor(post)).toContain("appl_1"); });
   fireEvent.click(screen.getByRole("button", { name: "Attach JD" }));
   expect(await screen.findByRole("radio", { name: "Accountant · Contoh" })).toHaveProperty("checked", true);
 });
