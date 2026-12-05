@@ -9,7 +9,9 @@ import (
 	"bytes"
 	"encoding/xml"
 	"html"
+	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -34,7 +36,6 @@ type linkedInJob struct {
 	Description    cdata  `xml:"description"`
 	ApplyURL       cdata  `xml:"applyUrl"`
 	Location       *cdata `xml:"location,omitempty"`
-	City           *cdata `xml:"city,omitempty"`
 	Country        *cdata `xml:"country,omitempty"`
 	JobType        *cdata `xml:"jobtype,omitempty"`
 	WorkplaceTypes *cdata `xml:"workplaceTypes,omitempty"`
@@ -51,7 +52,7 @@ var (
 // LinkedInFeed renders a careers page's ads as LinkedIn's XML job feed.
 func LinkedInFeed(company, slug, publicURL string, ads []Ad, now time.Time) ([]byte, error) {
 	page := publicURL + "/careers/" + url.PathEscape(slug)
-	f := linkedInFeed{LastBuildDate: now.UTC().Format(time.RFC1123), PublisherURL: page, Publisher: company, ExpectedJobCount: len(ads)}
+	f := linkedInFeed{LastBuildDate: now.UTC().Format(http.TimeFormat), PublisherURL: page, Publisher: company, ExpectedJobCount: len(ads)}
 	for _, a := range ads {
 		j := linkedInJob{
 			PartnerJobID: cdata{a.ID}, Company: cdata{company}, Title: cdata{a.Title},
@@ -59,8 +60,9 @@ func LinkedInFeed(company, slug, publicURL string, ads []Ad, now time.Time) ([]b
 		}
 		var place []string
 		if a.Location != nil && strings.TrimSpace(*a.Location) != "" {
+			// An ad's location is free text ("Our client hub, Shah Alam"), not
+			// always a city, so it goes in location (LinkedIn reads it whole).
 			place = append(place, strings.TrimSpace(*a.Location))
-			j.City = &cdata{strings.TrimSpace(*a.Location)}
 		}
 		if a.Country != nil && *a.Country != "" {
 			place = append(place, *a.Country)
@@ -91,48 +93,76 @@ func LinkedInFeed(company, slug, publicURL string, ads []Ad, now time.Time) ([]b
 	return buf.Bytes(), nil
 }
 
-// descriptionHTML writes an ad's text as the simple HTML LinkedIn shows: a
-// paragraph a block, lines starting "- " or "• " as a list, the text escaped.
+// The ad text's marks, as the careers page reads them (web/src/careersAd.ts):
+// "- ", "• " or "* " points, "## Pay" or "**Pay**" headings, **bold** words.
+var (
+	bulletMark  = regexp.MustCompile(`^[-•*]\s+`)
+	hashHeading = regexp.MustCompile(`^#{1,6}\s+(.+)$`)
+	boldHeading = regexp.MustCompile(`^\*\*([^*]+)\*\*:?$`)
+	boldWords   = regexp.MustCompile(`\*\*([^*]+)\*\*`)
+)
+
+// adHeading returns the heading a line is, if it is one.
+func adHeading(line string) (string, bool) {
+	if m := hashHeading.FindStringSubmatch(line); m != nil {
+		return strings.TrimSuffix(strings.TrimPrefix(m[1], "**"), "**"), true
+	}
+	if m := boldHeading.FindStringSubmatch(line); m != nil {
+		return m[1], true
+	}
+	return "", false
+}
+
+// inlineHTML escapes a line and keeps its **bold** words bold.
+func inlineHTML(line string) string {
+	return boldWords.ReplaceAllString(html.EscapeString(line), "<strong>$1</strong>")
+}
+
+// descriptionHTML writes an ad's text as the simple HTML LinkedIn shows:
+// paragraphs (split by blank lines), headings in bold, points as a list, the
+// text escaped so nothing typed into an ad becomes markup.
 func descriptionHTML(text string) string {
 	var out strings.Builder
-	for _, block := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n\n") {
-		lines := strings.Split(strings.TrimSpace(block), "\n")
-		inList := false
-		var para []string
-		flush := func() {
-			if len(para) > 0 {
-				out.WriteString("<p>" + strings.Join(para, "<br>") + "</p>")
-				para = nil
-			}
-		}
-		for _, line := range lines {
-			line = strings.TrimSpace(line)
-			if line == "" {
-				continue
-			}
-			item, isItem := strings.CutPrefix(line, "- ")
-			if !isItem {
-				item, isItem = strings.CutPrefix(line, "• ")
-			}
-			if isItem {
-				flush()
-				if !inList {
-					out.WriteString("<ul>")
-					inList = true
-				}
-				out.WriteString("<li>" + html.EscapeString(item) + "</li>")
-				continue
-			}
-			if inList {
-				out.WriteString("</ul>")
-				inList = false
-			}
-			para = append(para, html.EscapeString(line))
-		}
-		flush()
-		if inList {
-			out.WriteString("</ul>")
+	var para []string
+	inList := false
+	flush := func() {
+		if len(para) > 0 {
+			out.WriteString("<p>" + strings.Join(para, "<br>") + "</p>")
+			para = nil
 		}
 	}
+	endList := func() {
+		if inList {
+			out.WriteString("</ul>")
+			inList = false
+		}
+	}
+	for _, line := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			flush()
+			endList()
+			continue
+		}
+		if heading, ok := adHeading(line); ok {
+			flush()
+			endList()
+			out.WriteString("<p><strong>" + html.EscapeString(strings.TrimSpace(heading)) + "</strong></p>")
+			continue
+		}
+		if m := bulletMark.FindString(line); m != "" {
+			flush()
+			if !inList {
+				out.WriteString("<ul>")
+				inList = true
+			}
+			out.WriteString("<li>" + inlineHTML(line[len(m):]) + "</li>")
+			continue
+		}
+		endList()
+		para = append(para, inlineHTML(line))
+	}
+	flush()
+	endList()
 	return out.String()
 }

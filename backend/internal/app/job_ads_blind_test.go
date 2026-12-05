@@ -93,6 +93,9 @@ func TestBlindJobAds(t *testing.T) {
 		assert.Equal(t, "Our client hub, Shah Alam", public.Location.MustGet(), "the location goes out blind too")
 		feed := a.request(http.MethodGet, "/v1/public/careers/"+me.Tenant.CareersSlug+"/jobs.xml", "", nil)
 		assert.NotContains(t, string(feed.Body), "Maju")
+		linkedIn := a.request(http.MethodGet, "/v1/public/careers/"+me.Tenant.CareersSlug+"/linkedin.xml", "", nil)
+		assert.Contains(t, string(linkedIn.Body), "Ops Manager at our client", "LinkedIn's feed has the blind ad")
+		assert.NotContains(t, string(linkedIn.Body), "Maju", "and never the client's name")
 	})
 
 	t.Run("remade from the ad on request", func(t *testing.T) {
