@@ -2,7 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
+import { CheckIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
+import { ApolloAlreadyIn, mayBeInHyPlug } from "./FindHRMatch";
 
 type Connection = Schemas["ApolloConnection"];
 type ConnectionAction = Schemas["ApolloConnectionAction"]["action"];
@@ -10,6 +12,16 @@ type Lookup = Schemas["ApolloLookup"];
 type LookupAction = Schemas["ApolloLookupRequest"]["action"];
 
 const connectionKey = ["hr-apollo-connection"] as const;
+
+/** One person's lookup, shared by the dialog and their row (which shows it unlocking). */
+export const lookupKey = (companyId: string, profileUrl: string) => ["hr-apollo-lookup", companyId, profileUrl] as const;
+export async function postLookup(companyId: string, profileUrl: string, action: LookupAction, confirmation?: string, signal?: AbortSignal, replace?: string) {
+  return unwrap(await api.POST("/v1/companies/{companyId}/hr-scan/apollo", {
+    params: { path: { companyId } }, body: { profileUrl, action, confirmation, replace }, signal,
+  }));
+}
+/** Sent to Apollo and not back yet. */
+export const unlocking = (state: Lookup["state"] | undefined) => state === "queued" || state === "sending";
 export function useHRApollo(enabled: boolean) {
   return useQuery({
     queryKey: connectionKey, enabled,
@@ -81,8 +93,6 @@ const issues: Partial<Record<Lookup["state"], string>> = {
   disconnected: "Connect your own Apollo account first.",
   previous_connection: "This person already had a lookup on another connection. Check Apollo for the result and any credit use.",
   busy: "Another lookup is in progress on this Apollo connection.",
-  queued: "Queued. You can close this window and come back to check.",
-  sending: "Checking Apollo…",
   mismatch: "Apollo couldn’t verify the LinkedIn profile and employer together.",
   pending: "Apollo is still processing this lookup. Check again for the result.",
   unconfirmed: "Apollo couldn’t confirm the result. A credit may have been used.",
@@ -111,21 +121,33 @@ const statusLabel: Record<NonNullable<Lookup["emailStatus"]>, string> = {
   user_managed: "User-managed", unknown: "Verification unknown",
 };
 
-export function ApolloLookupDialog({ companyId, companyName, person, onClose, openConnection }: {
+/** Seconds since `from`, ticking while `on`. */
+function useSeconds(from: number | null, on: boolean) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!on) return;
+    const t = window.setInterval(() => { setNow(Date.now()); }, 1000);
+    return () => { window.clearInterval(t); };
+  }, [on]);
+  return from === null ? null : Math.max(0, Math.round((now - from) / 1000));
+}
+
+export function ApolloLookupDialog({ companyId, companyName, person, onClose, openConnection, onUnlock }: {
   companyId: string; companyName: string; person: Schemas["HrScanPerson"]; onClose: () => void; openConnection: () => void;
+  /** Told once the lookup is sent, so the row can show it unlocking after this closes. */
+  onUnlock?: () => void;
 }) {
   const cache = useQueryClient();
-  const key = ["hr-apollo-lookup", companyId, person.url] as const;
-  const send = async (action: LookupAction, confirmation?: string, signal?: AbortSignal, replace?: string) => unwrap(
-    await api.POST("/v1/companies/{companyId}/hr-scan/apollo", {
-      params: { path: { companyId } }, body: { profileUrl: person.url, action, confirmation, replace }, signal,
-    }),
-  );
+  const key = lookupKey(companyId, person.url);
+  const send = (action: LookupAction, confirmation?: string, signal?: AbortSignal, replace?: string) =>
+    postLookup(companyId, person.url, action, confirmation, signal, replace);
   const [polling, setPolling] = useState(true);
   const [confirmed, setConfirmed] = useState(0); // each confirmation is watched for its own 75 seconds
+  const [sentAt, setSentAt] = useState<number | null>(null);
+  const [saved, setSaved] = useState(false);
   const lookup = useQuery({
     queryKey: key, queryFn: ({ signal }) => send("preview", undefined, signal), gcTime: 0,
-    refetchInterval: (query) => polling && (query.state.data?.state === "queued" || query.state.data?.state === "sending") ? 2500 : false,
+    refetchInterval: (query) => polling && unlocking(query.state.data?.state) ? 2500 : false,
   });
   useEffect(() => {
     const stop = window.setTimeout(() => { setPolling(false); }, 75_000);
@@ -139,7 +161,10 @@ export function ApolloLookupDialog({ companyId, companyName, person, onClose, op
       if (action === "unlock") {
         setPolling(true);
         setConfirmed((n) => n + 1);
+        setSentAt(Date.now());
+        onUnlock?.();
       } else if (action === "save") {
+        setSaved(next.state === "existing");
         // The address is on the contact now: the scan and contact lists show it.
         void cache.invalidateQueries({ queryKey: ["hr-scan", companyId] });
         void cache.invalidateQueries({ queryKey: ["contacts"] });
@@ -151,13 +176,34 @@ export function ApolloLookupDialog({ companyId, companyName, person, onClose, op
     },
   });
   const result = lookup.data;
+  const sending = change.isPending && change.variables.action === "unlock";
+  const inFlight = sending || unlocking(result?.state);
+  const seconds = useSeconds(sentAt, inFlight);
+  const askingCredit = (result?.state === "ready" || result?.state === "cancelled") && !!result.confirmation;
   return <ApolloDialog title="Work email" onClose={onClose}>
     <p className="hr-apollo-person"><strong>{person.name}</strong> · {companyName}</p>
     <ErrorMessage error={change.error ?? lookup.error} />
     {lookup.isPending && <p role="status">Checking HyPlug…</p>}
+    {/* Someone in HyPlug may be them: shown before a credit is spent on an email HyPlug may have. */}
+    {result && result.state !== "existing" && result.state !== "found" && mayBeInHyPlug(person) && person.match &&
+      <ApolloAlreadyIn match={person.match} asking={askingCredit} />}
     {result && <div aria-live="polite">
-      {result.email && <p className="hr-apollo-address"><strong>{result.email}</strong><br />
-        <span className="muted">{result.state === "existing" ? "Already in HyPlug. No Apollo credit used." : statusLabel[result.emailStatus ?? "unknown"]}</span></p>}
+      {inFlight && <div className="hr-apollo-box busy" role="status">
+        <span className="hr-apollo-spinner" aria-hidden="true" />
+        <span><strong>{result.state === "sending" ? "Apollo is looking up their work email…" : sending ? "Unlocking…" : "Queued for Apollo…"}</strong>
+          {seconds !== null && <span className="muted"> {seconds}s</span>}
+          <br /><span className="muted small">You can close this window: their row shows when it is done.</span></span>
+      </div>}
+      {result.email && result.state === "found" && <div className="hr-apollo-box done hr-apollo-address">
+        <CheckIcon />
+        <span><strong>Email unlocked</strong><br /><strong className="hr-apollo-email">{result.email}</strong><br />
+          <span className="muted">{statusLabel[result.emailStatus ?? "unknown"]}</span></span>
+      </div>}
+      {result.email && result.state === "existing" && <div className={`hr-apollo-box${saved ? " done" : ""} hr-apollo-address`}>
+        {saved && <CheckIcon />}
+        <span>{saved && <><strong>Saved to their contact</strong><br /></>}<strong className="hr-apollo-email">{result.email}</strong><br />
+          <span className="muted">{saved ? "Their row shows it now." : "Already in HyPlug. No Apollo credit used."}</span></span>
+      </div>}
       {result.state === "found" && !result.contactEmail && <button type="button" className="primary" disabled={change.isPending}
         onClick={() => { change.mutate({ action: "save" }); }}>{change.isPending ? "Saving…" : "Save to contact"}</button>}
       {result.state === "found" && result.contactEmail && <>
@@ -171,11 +217,11 @@ export function ApolloLookupDialog({ companyId, companyName, person, onClose, op
       </>}
       {issues[result.state] && <p>{(result.state === "cancelled" || result.state === "limited") && result.reason ? absent[result.reason] : issues[result.state]}</p>}
       {result.state === "not_found" && <p>{absent[result.reason ?? "email_not_returned"]} Check Apollo for any credit use.</p>}
-      {(result.state === "ready" || result.state === "cancelled") && result.confirmation && <>
+      {askingCredit && !sending && <>
         <p>This lookup may use a credit from your Apollo account, even if no email is returned.</p>
         <button type="button" className="primary" disabled={change.isPending}
           onClick={() => { change.mutate({ action: "unlock", confirmation: result.confirmation }); }}>
-          {change.isPending ? "Confirming…" : "Confirm credit use"}
+          {person.match?.email ? "Unlock anyway (uses a credit)" : "Confirm credit use"}
         </button>
       </>}
       {(result.state === "unconfirmed" || result.state === "pending") && <button type="button" disabled={change.isPending}

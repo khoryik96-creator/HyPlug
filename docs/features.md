@@ -1597,11 +1597,19 @@ running.
   Muhammad and Abdul) or **Similar name** (one name inside the other, two
   words or more: "Aisyah Ahmad", "Nur Aisyah binti Ahmad"). Other contacts
   who may also be them are counted. Above the list: how many are in
-  HyPlug, may be, or are new. Each recruiter connects their own Apollo
+  HyPlug, may be, or are new, each a filter (**Show**: Everyone, In HyPlug,
+  May be, New) to go through who HyPlug has before looking anyone up
+  (1.135.0). Each recruiter connects their own Apollo
   account in **Settings › Integrations** (or from Find HR), which also says how
   the server is set up for it when it is not (docs/apollo-hr.md; 1.39.0).
   Apollo's **Work email** is not offered for
-  someone whose work address HyPlug has at this company already. From
+  someone whose work address HyPlug has at this company already; for someone
+  who is or may be in HyPlug otherwise, its button is amber, and the lookup
+  shows that contact (company, email to copy, others who may be them) before
+  any credit is used ("Unlock anyway"). A lookup shows itself going: a
+  spinner and the seconds in the window and on the person's row (which keeps
+  checking once the window is closed), then **Email unlocked** in green on
+  both, and **Saved to their contact** once saved (1.135.0). From
   Leads, a lead's company has the same Find HR. Clicking a row
   chooses it (All / None too); clicking a name opens their LinkedIn profile.
   Chosen people get their joining dates read from their profile (only those

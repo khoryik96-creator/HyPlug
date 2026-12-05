@@ -1,10 +1,17 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { api, type Company, type Schemas } from "../api/client";
 import * as companion from "../companion";
 import { ok, renderWithClient } from "../test-utils";
 import { FindHR } from "./FindHR";
+
+beforeAll(() => { // jsdom has no modal dialogs
+  if (typeof HTMLDialogElement.prototype.showModal !== "function") {
+    Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value(this: HTMLDialogElement) { this.open = true; } });
+    Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value(this: HTMLDialogElement) { this.open = false; } });
+  }
+});
 
 afterEach(() => {
   cleanup();
@@ -62,7 +69,19 @@ describe("Find HR", () => {
     expect(aisha.textContent).toContain("aisha@majubank.my may not arrive");
     expect(aisha.textContent).toContain("1 more contact may be them");
     expect(aisha.textContent).not.toContain("at Maju Bank Berhad"); // the company searched goes without saying
-    expect(screen.getByText("1 in HyPlug · 1 may be · 2 new · 2 with an email")).toBeTruthy();
+    // Narrowed to who HyPlug has, or may have, to go through them first.
+    const show = screen.getByRole("group", { name: "Show" });
+    expect([...show.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Everyone 4", "In HyPlug 1", "May be 1", "New 2"]);
+    expect(show.textContent).toContain("2 with an email");
+    const names = () => [...document.querySelectorAll("tbody .hr-name")].map((a) => a.textContent);
+    fireEvent.click(screen.getByRole("button", { name: "In HyPlug 1" }));
+    expect(names()).toEqual(["Kumar Selvam"]);
+    fireEvent.click(screen.getByRole("button", { name: "May be 1" }));
+    expect(names()).toEqual(["Aisha Rahman"]);
+    expect(screen.getByRole("button", { name: "May be 1" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "New 2" }));
+    expect(names()).toEqual(["Farah Aziz", "Daniel Lee"]);
+    fireEvent.click(screen.getByRole("button", { name: "Everyone 4" }));
     // Copying an email does not choose the row.
     fireEvent.click(screen.getByRole("button", { name: "aisha@majubank.my: copy email" }));
     expect(aisha.closest("tr")?.getAttribute("aria-selected")).toBe("false");
@@ -85,6 +104,37 @@ describe("Find HR", () => {
     expect(screen.queryByRole("button", { name: "Work email for Ana Lim" })).toBeNull();
     expect(screen.getByRole("button", { name: "Work email for Raj Kumar" }), "a personal address is not their work email").toBeTruthy();
     expect(screen.getByRole("button", { name: "raj@gmail.com: copy email" }).closest("td")?.textContent).toContain("personal");
+  });
+
+  it("marks the email button of someone who may be in HyPlug, and shows a lookup unlocking and unlocked on their row", async () => {
+    vi.spyOn(companion, "useCompanion").mockReturnValue({ ready: true, version: "1.2.0" });
+    const aisha = scan.people[3] as Schemas["HrScanPerson"];
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/contacts/apollo"
+      ? { state: "connected", accountName: "Recruiter", authorizationUrl: null }
+      : { scan: { ...scan, people: [person({}), aisha] } }))) as never);
+    let state: Schemas["ApolloLookup"]["state"] = "ready";
+    vi.spyOn(api, "POST").mockImplementation(((_path: string, init: { body: Schemas["ApolloLookupRequest"] }) => {
+      if (init.body.action === "unlock") state = "queued";
+      return Promise.resolve(ok(state === "ready" ? { state, confirmation: "a".repeat(64) }
+        : state === "found" ? { state, email: "farah@majubank.my", emailStatus: "verified" } : { state }));
+    }) as never);
+    renderWithClient(<FindHR company={company} canCreate canUseApollo />);
+    const maybe = await screen.findByRole("button", { name: "Work email for Aisha Rahman" });
+    expect(maybe.className).toContain("maybe");
+    expect(maybe.getAttribute("data-tip")).toBe("May be in HyPlug already: look before unlocking");
+    const farah = screen.getByRole("button", { name: "Work email for Farah Aziz" });
+    expect(farah.className).not.toContain("maybe");
+
+    fireEvent.click(farah);
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm credit use" }));
+    await screen.findByText("Queued for Apollo…");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    const row = () => screen.getByRole("button", { name: "Work email for Farah Aziz" });
+    await waitFor(() => { expect(row().getAttribute("aria-busy")).toBe("true"); });
+    expect(row().getAttribute("data-tip")).toBe("Unlocking their work email…");
+    state = "found";
+    await waitFor(() => { expect(row().className).toContain("found"); }, { timeout: 5000 });
+    expect(row().getAttribute("data-tip")).toBe("Work email unlocked: open to save it");
   });
 
   it("chooses by clicking a row (not its name), All and None, and adds the chosen as contacts with a guessed email", async () => {

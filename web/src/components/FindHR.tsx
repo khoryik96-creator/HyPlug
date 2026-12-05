@@ -1,7 +1,8 @@
 // Company › Find HR: its people in HR on LinkedIn, read by the companion in
 // the recruiter's own browser, a page at a time (country, job titles and
 // pages chosen here). Who is a contact already, or may be (the same or a
-// similar name, anywhere in the agency), is shown with their email; chosen
+// similar name, anywhere in the agency), is shown with their email, and the
+// list can be narrowed to them (or to the new) to go through first; chosen
 // people are added as contacts (their email guessed from colleagues', then
 // verified like every new address). A click on a name opens the profile.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,10 +11,11 @@ import { useEffect, useState } from "react";
 import { api, ApiError, type Company, type Schemas, unwrap } from "../api/client";
 import { companionAtLeast, companionCall, operationId, useCompanion } from "../companion";
 import { linkedinDates } from "../labels";
-import { MailIcon, PlusIcon } from "./ActionIcons";
+import { PlusIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 import { ApolloConnectionDialog, ApolloLookupDialog, useHRApollo } from "./FindHRApollo";
-import { HRMatch, HRMatchSummary, workEmailKnown } from "./FindHRMatch";
+import { ApolloEmailAction } from "./FindHRApolloRow";
+import { HRMatch, HRMatchFilter, type HRShow, shownUnder, workEmailKnown } from "./FindHRMatch";
 import { activeRuns, newRun, type Run, runScan, splitName, stopRun } from "./findHrRun";
 import { companyPage } from "./linkedinCompany";
 
@@ -39,6 +41,8 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false }: { 
   const apollo = useHRApollo(canUseApollo);
   const [showApollo, setShowApollo] = useState(false);
   const [apolloPerson, setApolloPerson] = useState<Person | null>(null);
+  const [sent, setSent] = useState<Record<string, number>>({}); // Apollo lookups sent from here, by profile: their rows show them going
+  const [filter, setFilter] = useState<HRShow>("everyone");
   // A run goes on while another tab of the company is shown; shown again here, it is picked up.
   const [running, setRunning] = useState<Run | null>(() => activeRuns.get(company.id) ?? null);
   const [note, setNote] = useState(() => activeRuns.get(company.id)?.note ?? "");
@@ -83,7 +87,8 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false }: { 
   };
 
   const people = s?.people ?? [];
-  const visible = people.filter((p) => showHidden || !p.hidden);
+  const listed = people.filter((p) => showHidden || !p.hidden);
+  const visible = listed.filter((p) => shownUnder(filter, p));
   const choosable = visible.filter((p) => !p.contactId);
   const chosen = people.filter((p) => picked.includes(p.url));
   const toggle = (p: Person) => { if (!p.contactId) setPicked((x) => (x.includes(p.url) ? x.filter((u) => u !== p.url) : [...x, p.url])); };
@@ -193,7 +198,7 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false }: { 
               <button type="button" className={picked.length === 0 ? "on" : undefined} onClick={() => { setPicked([]); }}>None</button>
             </span>
           </span>
-          <HRMatchSummary people={visible} />
+          <HRMatchFilter people={listed} show={filter} onShow={setFilter} />
           {picked.length > 0 && canCreate && <>
             <button type="button" disabled={dates.isPending || !!running || chosen.every(datesRead)} onClick={() => { dates.mutate(); }}>{dates.isPending ? (datesAt ? `Reading dates… ${String(datesAt.done)} of ${String(datesAt.of)}` : "Reading dates…")
               : `Joining dates (${String(chosen.filter((p) => !datesRead(p)).length)})`}</button>
@@ -216,14 +221,14 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false }: { 
                   <td>
                     <HRMatch person={p} />
                     {/* No Apollo credit for a work email HyPlug has already. */}
-                    {canUseApollo && apollo.data && apollo.data.state !== "disabled" && p.current !== false && !workEmailKnown(p) &&
-                      <button type="button" className="icon-action icon-outline hr-email-action" aria-label={`Work email for ${p.name}`} data-tip="Find their work email"
-                        onClick={(e) => { e.stopPropagation(); setApolloPerson(p); }}><MailIcon /></button>}
+                    {canUseApollo && apollo.data && apollo.data.state !== "disabled" && p.current !== false && (!workEmailKnown(p) || p.url in sent) &&
+                      <ApolloEmailAction companyId={company.id} person={p} sentAt={sent[p.url]} onOpen={() => { setApolloPerson(p); }} />}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          {visible.length === 0 && <p className="muted small">No one {filter === "in" ? "in HyPlug" : filter === "maybe" ? "who may be in HyPlug" : "new"} here.</p>}
         </div>
         {people.some((p) => p.hidden) && (
           <button type="button" className="link small" onClick={() => { setShowHidden(!showHidden); }}>
@@ -234,6 +239,7 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false }: { 
       {showApollo ? <ApolloConnectionDialog connection={apollo} onClose={() => { setShowApollo(false); }} />
         : apolloPerson && <ApolloLookupDialog key={apolloPerson.url} companyId={company.id} companyName={s?.linkedinCompanyName ?? company.name} person={apolloPerson}
           onClose={() => { setApolloPerson(null); }}
+          onUnlock={() => { setSent((x) => ({ ...x, [apolloPerson.url]: Date.now() })); }}
           openConnection={() => { setShowApollo(true); }} />}
       {s?.status === "done" && people.length === 0 && <p className="muted">LinkedIn showed no one with these job titles here.</p>}
     </section>

@@ -29,8 +29,8 @@ function serve(answer: (body: LookupRequest, call: number) => Lookup) {
     Promise.resolve(ok(answer(init.body, ++calls)))) as never);
 }
 
-function open() {
-  renderWithClient(<ApolloLookupDialog companyId="comp_1" companyName="Maju Bank" person={person} onClose={vi.fn()} openConnection={vi.fn()} />);
+function open(who: Schemas["HrScanPerson"] = person, onUnlock = vi.fn()) {
+  renderWithClient(<ApolloLookupDialog companyId="comp_1" companyName="Maju Bank" person={who} onClose={vi.fn()} openConnection={vi.fn()} onUnlock={onUnlock} />);
 }
 
 describe("Apollo work email", () => {
@@ -59,8 +59,11 @@ describe("Apollo work email", () => {
       ? { state: "existing", email: "farah@maju.example" }
       : { state: "found", email: "farah@maju.example", emailStatus: "verified" });
     open();
+    // Unlocked: plainly so, in green, before it is saved.
+    expect((await screen.findByText("Email unlocked")).closest(".hr-apollo-box")?.className).toContain("done");
     fireEvent.click(await screen.findByRole("button", { name: "Save to contact" }));
-    expect(await screen.findByText("Already in HyPlug. No Apollo credit used.")).toBeTruthy();
+    expect(await screen.findByText("Saved to their contact")).toBeTruthy();
+    expect(screen.queryByText("Already in HyPlug. No Apollo credit used."), "saved just now, not found in HyPlug").toBeNull();
     expect(post.mock.calls.some((c) => (c[1] as { body: LookupRequest }).body.action === "save")).toBe(true);
     expect(screen.queryByRole("button", { name: "Save to contact" })).toBeNull();
   });
@@ -75,7 +78,7 @@ describe("Apollo work email", () => {
     expect(await screen.findByText(/Replace it with farah@maju.example\?/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Keep farah.aziz@gmail.com" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Replace" }));
-    expect(await screen.findByText("Already in HyPlug. No Apollo credit used.")).toBeTruthy();
+    expect(await screen.findByText("Saved to their contact")).toBeTruthy();
     const replaced = post.mock.calls.map((c) => (c[1] as { body: LookupRequest }).body).find((b) => b.replace);
     expect(replaced?.replace).toBe("farah.aziz@gmail.com");
   });
@@ -96,5 +99,44 @@ describe("Apollo work email", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
     await waitFor(() => { expect(post.mock.calls.length).toBeGreaterThan(before); });
     expect(screen.queryByRole("button", { name: "Refresh status" })).toBeNull();
+  });
+
+  it("shows the lookup going, with the seconds, and tells the row it was sent", async () => {
+    let state: Lookup["state"] = "ready";
+    serve((body) => {
+      if (body.action === "unlock") state = "sending";
+      return state === "ready" ? { state, confirmation } : { state };
+    });
+    const onUnlock = vi.fn();
+    open(person, onUnlock);
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm credit use" }));
+    const going = await screen.findByText("Apollo is looking up their work email…");
+    const box = going.closest(".hr-apollo-box") as HTMLElement;
+    expect(box.getAttribute("role")).toBe("status");
+    expect(box.querySelector(".hr-apollo-spinner")).toBeTruthy();
+    expect(box.textContent).toMatch(/\d+s/);
+    expect(box.textContent).toContain("their row shows when it is done");
+    expect(onUnlock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Confirm credit use" })).toBeNull();
+  });
+
+  it("says who in HyPlug may be them, with their email, before a credit is used", async () => {
+    serve(() => ({ state: "ready", confirmation }));
+    open({ ...person, match: { kind: "similar_name", contactId: "ct_2", name: "Nur Farah binti Aziz", title: null, companyId: "comp_9",
+      companyName: "Contoh Holdings", sameCompany: false, email: "farah@contoh.example", emailCheckStatus: "valid", emailPersonal: false, left: true, more: 1 } });
+    const note = await screen.findByRole("note", { name: "May be in HyPlug already" });
+    expect(note.textContent).toContain("May be in HyPlug already (similar name)");
+    expect(note.textContent).toContain("at Contoh Holdings");
+    expect(note.textContent).toContain("left");
+    expect(note.textContent).toContain("1 more contact may be them");
+    expect(note.textContent).toContain("Check them before using a credit.");
+    expect(screen.getByRole("link", { name: "Nur Farah binti Aziz" }).getAttribute("href")).toBe("#/contacts/ct_2");
+    expect(screen.getByRole("button", { name: "farah@contoh.example: copy email" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Unlock anyway (uses a credit)" })).toBeTruthy();
+    cleanup();
+    serve(() => ({ state: "ready", confirmation }));
+    open(); // no one like them in HyPlug
+    expect(await screen.findByRole("button", { name: "Confirm credit use" })).toBeTruthy();
+    expect(screen.queryByRole("note")).toBeNull();
   });
 });

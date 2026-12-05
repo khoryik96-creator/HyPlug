@@ -49,14 +49,47 @@ export function HRMatch({ person }: { person: Person }) {
   );
 }
 
-/** How many found are in HyPlug, may be, or are new. */
-export function HRMatchSummary({ people }: { people: Person[] }) {
-  const known = people.filter((p) => p.match?.kind === "profile").length;
-  const maybe = people.filter((p) => p.match && p.match.kind !== "profile").length;
-  const emails = people.filter((p) => p.match?.email).length;
+/** Someone in HyPlug is or may be them, without their work email at this company: look before unlocking it. */
+export const mayBeInHyPlug = (p: Person) => !!p.match && !workEmailKnown(p);
+
+/** Before an Apollo lookup: who in HyPlug is or may be them, with the email saved, so a credit is not spent on it. */
+export function ApolloAlreadyIn({ match: m, asking }: { match: Match; asking: boolean }) {
+  const where = m.sameCompany ? null : `at ${m.companyName}`;
   return (
-    <span className="muted small hr-match-summary">
-      {known} in HyPlug · {maybe} may be · {people.length - known - maybe} new{emails > 0 && <> · {emails} with an email</>}
+    <div className="hr-apollo-box warn" role="note" aria-label="May be in HyPlug already">
+      <span>
+        <strong>{m.kind === "profile" ? "In HyPlug already" : `May be in HyPlug already (${KIND[m.kind].label.toLowerCase()})`}</strong><br />
+        <a href={`#/contacts/${m.contactId}`}>{m.name}</a>{where && <span className="muted"> {where}</span>}
+        {m.left && <span className="hr-match-left"> · left</span>}<br />
+        {m.email ? <span className="hr-match-email"><CopyText text={m.email} what="email" />{m.emailPersonal && <span className="muted"> personal</span>}</span>
+          : <span className="muted">No email saved</span>}
+        {m.more > 0 && <><br /><span className="muted small">{m.more === 1 ? "1 more contact may be them" : `${String(m.more)} more contacts may be them`}</span></>}
+        {asking && <><br /><span className="small">Check them before using a credit.</span></>}
+      </span>
+    </div>
+  );
+}
+
+export type HRShow = "everyone" | "in" | "maybe" | "new";
+/** Whether a person is shown under a filter of the "In HyPlug" column. */
+export const shownUnder = (show: HRShow, p: Person) =>
+  show === "everyone" || (show === "in" ? p.match?.kind === "profile" : show === "maybe" ? !!p.match && p.match.kind !== "profile" : !p.match);
+
+/** How many found are in HyPlug, may be, or are new: each a filter, to go through who HyPlug has before looking anyone up. */
+export function HRMatchFilter({ people, show, onShow }: { people: Person[]; show: HRShow; onShow: (show: HRShow) => void }) {
+  const count = (s: HRShow) => people.filter((p) => shownUnder(s, p)).length;
+  const emails = people.filter((p) => p.match?.email).length;
+  const options: [HRShow, string][] = [["everyone", "Everyone"], ["in", "In HyPlug"], ["maybe", "May be"], ["new", "New"]];
+  return (
+    <span className="choose hr-match-filter" role="group" aria-label="Show">
+      <span className="choose-label" aria-hidden="true">Show</span>
+      <span className="segmented">
+        {options.map(([value, label]) => (
+          <button key={value} type="button" className={show === value ? "on" : undefined} aria-pressed={show === value}
+            onClick={() => { onShow(value); }}>{label} {String(count(value))}</button>
+        ))}
+      </span>
+      {emails > 0 && <span className="muted small">{emails} with an email</span>}
     </span>
   );
 }
