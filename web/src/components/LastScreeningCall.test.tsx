@@ -1,0 +1,47 @@
+import { cleanup, screen, within } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+
+import { api, type Note } from "../api/client";
+import { ok, renderWithClient } from "../test-utils";
+import { LastScreeningCall } from "./LastScreeningCall";
+
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+const note = (id: string, kind: Note["kind"], body: string, at: string): Note => ({
+  id, subjectType: "candidate", subjectId: "cand_1", kind, body, sensitive: false, authorId: "usr_1", authorName: "Aina Rahman", createdAt: at, mentions: [],
+});
+
+const serve = (notes: Note[]) => vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+  path === "/v1/notes" ? { hiddenSensitive: 0, items: notes }
+    : path === "/v1/candidates/{candidateId}/screening-calls" ? { items: [{ id: "scl_2", kind: "screening", calledOn: "2026-12-02", calledBy: "usr_1", calledByName: "Aina",
+      noteId: "note_2", salaryRecorded: true, createdAt: "2026-12-02T09:00:00Z",
+      salarySnapshot: { currentSalary: { amount: "8500", currency: "MYR", period: "month" }, expectedSalary: null, salaryNotes: null } }] }
+      : {},
+))) as never);
+
+it("shows the last screening call beside an update call, with the salary given on it (1.133.6)", async () => {
+  serve([
+    note("note_3", "update_call", "Next steps: Monday", "2026-12-03T09:00:00Z"),
+    note("note_2", "screening", "RFL: Contract role\nLF: Regional finance", "2026-12-02T09:00:00Z"),
+    note("note_1", "screening", "RFL: An older call", "2026-11-20T09:00:00Z"),
+  ]);
+  renderWithClient(<LastScreeningCall candidateId="cand_1" permissions={["notes:read"]} />);
+  const last = await screen.findByText("Last screening call");
+  const box = last.closest("details") as HTMLDetailsElement;
+  expect(box.open).toBe(true);
+  expect(within(box).getByText("Contract role")).toBeTruthy();
+  expect(within(box).queryByText("An older call")).toBeNull(); // the last one only
+  expect(await within(box).findByText("RM 8,500 / month")).toBeTruthy();
+});
+
+it("shows nothing without a screening call, or to a role that may not read notes", async () => {
+  const get = serve([note("note_3", "update_call", "Next steps: Monday", "2026-12-03T09:00:00Z")]);
+  renderWithClient(<LastScreeningCall candidateId="cand_1" permissions={["notes:read"]} />);
+  await vi.waitFor(() => { expect(get.mock.calls.some((c) => c[0] === "/v1/notes")).toBe(true); });
+  expect(screen.queryByText("Last screening call")).toBeNull();
+  cleanup();
+  get.mockClear();
+  renderWithClient(<LastScreeningCall candidateId="cand_1" permissions={[]} />);
+  expect(screen.queryByText("Last screening call")).toBeNull();
+  expect(get.mock.calls.some((c) => c[0] === "/v1/notes")).toBe(false); // not even asked for
+});

@@ -26,6 +26,29 @@ it("shows the candidate's call notes beside the CV, newest first, one kind at a 
   expect(within(aside).getAllByRole("article")).toHaveLength(1);
 });
 
+it("shows salary and notice now at the top, and the salary given on each screening call (1.133.5)", async () => {
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+    path === "/v1/notes" ? { hiddenSensitive: 0, items: [note("note_1", "screening", "RFL: Contract role", "2026-12-01T09:00:00Z")] }
+      : path === "/v1/candidates/{candidateId}" ? {
+        id: "cand_1", restrictedFields: [], noticePeriod: { value: 1, unit: "month" },
+        compensation: { version: 1, updatedAt: "2026-12-01T09:00:00Z", salaryNotes: "Prefers fixed pay",
+          currentSalary: { amount: "9000", currency: "MYR", period: "month", description: "RM 9,000, 1 month bonus", breakdown: "RM9,000 + 1 month of performance bonus" },
+          expectedSalary: { min: "11000", max: null, currency: "MYR", period: "month", description: "around 11k" } } }
+        : path === "/v1/candidates/{candidateId}/screening-calls" ? { items: [{ id: "scl_1", kind: "screening", calledOn: "2026-12-01", calledBy: "usr_1", calledByName: "Aina",
+          noteId: "note_1", salaryRecorded: true, createdAt: "2026-12-01T09:00:00Z",
+          salarySnapshot: { currentSalary: { amount: "8500", currency: "MYR", period: "month" }, expectedSalary: null, salaryNotes: null } }] }
+          : {},
+  ))) as never);
+  renderWithClient(<CallNotesAside candidateId="cand_1" />);
+  const now = await screen.findByRole("region", { name: "Salary and notice" });
+  expect(within(now).getByText("1 month")).toBeTruthy();
+  expect(within(now).getByText("RM9,000 + 1 month of performance bonus")).toBeTruthy(); // the breakdown, written one way
+  expect(within(now).getByText(/RM 11,000/)).toBeTruthy();
+  expect(within(now).getByText("Prefers fixed pay")).toBeTruthy();
+  const call = await screen.findByRole("article");
+  expect(await within(call).findByText("RM 8,500 / month")).toBeTruthy(); // what was said on that call
+});
+
 function Toggle() {
   const [shown, set, canRead] = useCallNotesShown();
   return <>{canRead && <CallNotesToggle shown={shown} onToggle={set} />}{shown && <p>Notes here</p>}</>;

@@ -40,7 +40,7 @@ it("keeps a call's salary wording and notes separate from the current profile an
   const view=renderWithClient(<ScreeningCalls candidateId="cand_1" permissions={["candidates:read","candidates.compensation:read"]}/>);
   expect(await screen.findByText("9k + 500 fixed allowance")).toBeTruthy();
   expect(screen.getByText("Old discussion retained")).toBeTruthy();
-  expect(screen.getByText("MYR 11000 – 12000 / month")).toBeTruthy();
+  expect(screen.getByText("RM 11,000 – 12,000 / month")).toBeTruthy(); // written as salary is everywhere (1.133.6)
   view.rerender(<ScreeningCalls candidateId="cand_1" permissions={["candidates:read"]}/>);
   expect(screen.queryByText("Old discussion retained")).toBeNull();
   expect(screen.queryByText("9k + 500 fixed allowance")).toBeNull();

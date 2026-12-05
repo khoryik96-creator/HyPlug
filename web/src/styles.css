@@ -131,6 +131,10 @@ main.list-page { max-width: 1600px; padding: 0 1.5rem; }
 .screening-cv { position: sticky; top: 0.5rem; }
 .screening-cv pre.extracted { max-height: 85vh; overflow: auto; }
 .screening-side textarea { width: 100%; box-sizing: border-box; }
+/* The last screening call above an update call's form (1.133.6). */
+.last-screening { margin-bottom: 0.75rem; padding: 0.7rem 0.9rem; }
+.last-screening > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem; }
+.last-screening .call-qa { margin: 0.5rem 0 0; }
 @media (max-width: 900px) { .screening { grid-template-columns: 1fr; } .screening-cv { position: static; } }
 /* Timeline of stage moves. */
 .timeline { list-style: none; margin: 0 0 0.75rem; padding-left: 0.9rem; border-left: 2px solid #e5e7eb; }

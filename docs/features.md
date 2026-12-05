@@ -452,6 +452,15 @@ break where Word breaks them; before, the server had none of them and drew
 every PDF in a wider font, cutting off the name and overflowing the About box.
 A PDF made before 1.86.0 is made again when its CV is next edited or formatted.
 
+**Call notes beside a formatted CV ✅ (1.129.0)**: the CV editor (either
+one) docks on the left and the candidate's screening, update and reference
+call notes show on the right, newest first (Hide call notes keeps it hidden in
+this browser; only roles that read notes see it). From 1.133.5 it starts with
+**Salary & notice** as they are now (notice period, current salary and its
+breakdown written one way, expected salary, salary notes) and each screening
+call shows the salary given on it; salary only for roles that see salaries. An update call (1.133.6) shows the
+last screening call above its form: what was said and the salary given on it.
+
 **Renaming a formatted CV ✅ (1.85.0)**: the pencil beside the CV's name in its
 editor's bar (the Word-like editor's or the page editor's) renames it: the
 name it is downloaded and attached under. Enter or ✓ saves it, Escape keeps the

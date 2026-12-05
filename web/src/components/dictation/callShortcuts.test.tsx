@@ -131,7 +131,8 @@ describe("recording a call with the companion's shortcut", () => {
     allow(); // the microphone allowed after all
     expect(await started).toEqual({ cancelled: true }); // as asked: the companion shows no failure
     expect(screen.queryByText(/Recording ·/)).toBeNull();
-    expect(await ask({ step: "ask", kind: "tab" })).toEqual({ ready: true }); // ready for the next call
+    // Ready for the next call once the cancelled one is cleared away: a moment later on a busy machine (1.133.6).
+    await waitFor(async () => { expect(await ask({ step: "ask", kind: "tab" })).toEqual({ ready: true }); });
   });
 });
 

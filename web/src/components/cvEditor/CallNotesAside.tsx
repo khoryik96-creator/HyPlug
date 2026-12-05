@@ -1,14 +1,17 @@
 // The candidate's call notes beside a formatted CV being edited (1.129.0):
 // the CV on the left, what was said on the screening, update and reference
-// calls on the right, newest first, to write the CV from. Read only.
+// calls on the right, newest first, to write the CV from. Read only. With
+// salary and notice at the top, and each screening call's salary (1.133.5).
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { api, type Note, unwrap } from "../../api/client";
+import { api, type Note, type Schemas, unwrap } from "../../api/client";
 import { notesKey } from "../../api/keys";
 import { NOTE_KIND } from "../../labels";
 import { CallQA } from "../callLines";
 import { ErrorMessage } from "../ErrorMessage";
+import { ScreeningSalarySnapshot } from "../ScreeningSalarySnapshot";
+import { SalaryNow, useCallSalaries } from "./CallSalary";
 import { fullWhen, shortWhen } from "../when";
 
 /** The calls written up as notes, in the order they are offered. */
@@ -23,6 +26,7 @@ export function CallNotesAside({ candidateId }: { candidateId: string }) {
   });
   const calls = (notes.data?.items ?? []).filter((n): n is Note & { kind: Kind } => (KINDS as readonly string[]).includes(n.kind));
   const shown = calls.filter((n) => kind === "all" || n.kind === kind);
+  const salaries = useCallSalaries(candidateId);
   return (
     <aside className="cv-editor-calls" aria-label="Call notes">
       <h3>Call notes</h3>
@@ -34,6 +38,7 @@ export function CallNotesAside({ candidateId }: { candidateId: string }) {
           ))}
         </div>
       )}
+      <SalaryNow candidateId={candidateId} />
       <ErrorMessage error={notes.error} />
       {notes.data && calls.length === 0 && <p className="muted small">No screening, update or reference call notes yet.</p>}
       {shown.map((n) => (
@@ -43,6 +48,7 @@ export function CallNotesAside({ candidateId }: { candidateId: string }) {
             <span className="muted small" title={fullWhen(n.createdAt)}>{shortWhen(n.createdAt)} · {n.authorName}</span>
           </header>
           {n.kind === "reference" ? <p className="pre">{n.body}</p> : <CallQA body={n.body} />}
+          {salaries.get(n.id) && <ScreeningSalarySnapshot value={salaries.get(n.id) as Schemas["ScreeningSalarySnapshot"]} />}
         </article>
       ))}
     </aside>

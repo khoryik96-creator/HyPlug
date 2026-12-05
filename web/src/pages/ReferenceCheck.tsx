@@ -7,6 +7,7 @@ import { CallCv } from "../components/CallCv";
 import { type CallList, useCallItems } from "../components/CallItems";
 import { CallNoteForm } from "../components/CallNoteForm";
 import { ErrorMessage } from "../components/ErrorMessage";
+import { LastScreeningCall } from "../components/LastScreeningCall";
 import { useTabName } from "../components/openRecords";
 
 /** The calls with a candidate written up in sections from Settings › Dropdowns (the screening call has its own form). */
@@ -41,7 +42,11 @@ export function CandidateCall({ candidateId, type, permissions }: { candidateId:
         <h2>{call.label}: {c.fullName}</h2>
         <div className="screening">
           <CallCv candidateId={candidateId} canSeeCv={permissions.includes("documents:read")} />
-          <div className="screening-side">{form}</div>
+          <div className="screening-side">
+            {/* What was said on the last screening call, to refer to (1.133.6). */}
+            <LastScreeningCall candidateId={candidateId} permissions={permissions} />
+            {form}
+          </div>
         </div>
       </main>
     );
