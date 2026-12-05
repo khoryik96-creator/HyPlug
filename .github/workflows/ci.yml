@@ -255,6 +255,18 @@ jobs:
           fi
           pnpm build
           pnpm e2e
+      # A test that passed only when run again: named in a warning, with its trace below (1.133.2).
+      - name: Flaky browser tests
+        if: always()
+        run: python3 .github/scripts/e2e-flaky.py web/test-results/report.json
+      - name: Traces of browser tests that failed
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-traces
+          path: web/test-results/**/trace.zip
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Service logs
         if: always()
         run: tail -n 50 "$RUNNER_TEMP"/*.log
