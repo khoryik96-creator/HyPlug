@@ -1417,8 +1417,13 @@ running.
   boards can link to; the `#/` ones keep working), describes each ad for
   Google for Jobs (schema.org JobPosting), and publishes an XML job feed of
   its open ads (`/v1/public/careers/<company>/jobs.xml`, the source/job
-  format Indeed and aggregators read). Posting through the boards' partner
-  programmes comes once those accounts exist.
+  format Indeed and aggregators read). LinkedIn job wrapping reads a feed in
+  LinkedIn's own format (`/v1/public/careers/<company>/linkedin.xml`, the "in"
+  button beside the job feed on a job's ads): each open ad with its title,
+  description, location, job type and workplace, and an apply link that counts
+  the applicant as coming from LinkedIn. LinkedIn sets the wrapping up for
+  companies with job slots, given this address. Posting through the boards'
+  partner programmes comes once those accounts exist.
 - **Interviews** ✅: on each of a candidate's jobs (candidate page), recruiters
   schedule interviews in an Outlook-style composer (see
   [calendar.md](calendar.md#scheduling-behavior)): title, date, start and end

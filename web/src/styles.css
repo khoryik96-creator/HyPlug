@@ -1988,3 +1988,7 @@ mark.mention { background: color-mix(in srgb, #2563eb 12%, #fff); color: #1d4ed8
 .timeline li.linked { background: color-mix(in srgb, #2563eb 7%, #fff); border-left-color: #2563eb; border-radius: 0 8px 8px 0; }
 /* A dropdown option's name in Settings: wide enough to read a call's question whole (1.128.0). */
 .settings-list-panel .option-label { width: min(100%, 30rem); }
+
+/* LinkedIn's "in", as a small icon (the LinkedIn job feed link, 1.134.0). */
+.linkedin-mark { display: inline-grid; place-items: center; width: 1.05rem; height: 1.05rem; border-radius: 3px; background: #0a66c2; color: #fff;
+  font: 700 0.7rem/1 system-ui, sans-serif; }

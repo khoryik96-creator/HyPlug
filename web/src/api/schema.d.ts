@@ -1001,6 +1001,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/public/careers/{slug}/linkedin.xml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["CareersSlugPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The careers page's open ads as LinkedIn's XML job feed
+         * @description For LinkedIn's job wrapping: the address LinkedIn is given to post the open ads as LinkedIn jobs, and take each down once it is no longer here. LinkedIn's format (partnerJobId, applyUrl, jobtype, workplaceTypes, ...); each apply link is its ad on the careers page with ?via=linkedin, so applicants count as from LinkedIn.
+         */
+        get: operations["getCareersLinkedInFeed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/public/careers/{slug}/ads/{adId}": {
         parameters: {
             query?: never;
@@ -16398,6 +16420,29 @@ export interface operations {
         };
     };
     getCareersFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["CareersSlugPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": string;
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getCareersLinkedInFeed: {
         parameters: {
             query?: never;
             header?: never;

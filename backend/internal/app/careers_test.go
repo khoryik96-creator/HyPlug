@@ -77,6 +77,17 @@ func TestCareersPageAndApplying(t *testing.T) {
 	assert.Contains(t, string(feed.Body), "/careers/"+me.Tenant.CareersSlug+"/"+live.Id+"?via=indeed")
 	assert.NotContains(t, string(feed.Body), "Draft only")
 
+	// LinkedIn's feed, for job wrapping (1.134.0): the same open ads, in LinkedIn's format.
+	linkedIn := a.request(http.MethodGet, page+"/linkedin.xml", "", nil)
+	require.Equal(t, http.StatusOK, linkedIn.Status, "%s", linkedIn.Body)
+	assert.Contains(t, linkedIn.Header.Get("Content-Type"), "application/xml")
+	assert.Contains(t, string(linkedIn.Body), "<partnerJobId><![CDATA["+live.Id+"]]></partnerJobId>")
+	assert.Contains(t, string(linkedIn.Body), "<title><![CDATA[Senior Accountant]]></title>")
+	assert.Contains(t, string(linkedIn.Body), "/careers/"+me.Tenant.CareersSlug+"/"+live.Id+"?via=linkedin")
+	assert.Contains(t, string(linkedIn.Body), "<expectedJobCount>1</expectedJobCount>")
+	assert.NotContains(t, string(linkedIn.Body), "Draft only")
+	assert.Equal(t, http.StatusNotFound, a.request(http.MethodGet, "/v1/public/careers/no-such-company/linkedin.xml", "", nil).Status)
+
 	t.Run("another company's ad is not found under this address", func(t *testing.T) {
 		other := testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token
 		var otherMe api.Me

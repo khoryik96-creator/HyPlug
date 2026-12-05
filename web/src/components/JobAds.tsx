@@ -78,6 +78,9 @@ export function JobAds({ job, canEdit }: { job: JobOrder; canEdit: boolean }) {
           {me.data && <>
             <IconLink label="Careers page" icon={<ShareIcon />} external href={careersUrl(window.location.origin, me.data.tenant.careersSlug)} />
             <IconLink label="Job feed" icon={<LinkIcon />} external href={`${window.location.origin}/v1/public/careers/${me.data.tenant.careersSlug}/jobs.xml`} />
+            {/* The address LinkedIn is given for job wrapping (1.134.0). */}
+            <IconLink label="LinkedIn job feed (job wrapping)" icon={<span className="linkedin-mark" aria-hidden="true">in</span>} external
+              href={`${window.location.origin}/v1/public/careers/${me.data.tenant.careersSlug}/linkedin.xml`} />
           </>}
           {canEdit && !editing && <NewAdMenu kept={kept} reading={stillReading}
             onFromJd={() => { start(true); }} onBlank={() => { start(false); }} onFile={(f) => { fromFiles([f]); }} />}

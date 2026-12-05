@@ -1895,6 +1895,25 @@ paths:
             application/xml:
               schema: {type: string}
         '404': {$ref: '#/components/responses/NotFound'}
+  /v1/public/careers/{slug}/linkedin.xml:
+    parameters:
+      - $ref: '#/components/parameters/CareersSlugPath'
+    get:
+      operationId: getCareersLinkedInFeed
+      tags: [careers]
+      summary: The careers page's open ads as LinkedIn's XML job feed
+      description: >
+        For LinkedIn's job wrapping: the address LinkedIn is given to post the open ads as LinkedIn jobs, and take each down once it is no longer here. LinkedIn's format (partnerJobId, applyUrl, jobtype, workplaceTypes, ...); each apply link is its ad on the careers page with ?via=linkedin, so applicants count as from LinkedIn.
+
+      x-permission: public
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/xml:
+              schema: {type: string}
+        '404': {$ref: '#/components/responses/NotFound'}
   /v1/public/careers/{slug}/ads/{adId}:
     parameters:
       - $ref: '#/components/parameters/CareersSlugPath'

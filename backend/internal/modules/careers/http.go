@@ -44,6 +44,15 @@ func (h *HTTP) GetCareersFeed(ctx context.Context, req api.GetCareersFeedRequest
 	return api.GetCareersFeed200ApplicationxmlResponse{Body: bytes.NewReader(out), ContentLength: int64(len(out))}, nil
 }
 
+// GetCareersLinkedInFeed handles GET /v1/public/careers/{slug}/linkedin.xml.
+func (h *HTTP) GetCareersLinkedInFeed(ctx context.Context, req api.GetCareersLinkedInFeedRequestObject) (api.GetCareersLinkedInFeedResponseObject, error) {
+	out, err := h.svc.LinkedInFeed(ctx, req.Slug)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetCareersLinkedInFeed200ApplicationxmlResponse{Body: bytes.NewReader(out), ContentLength: int64(len(out))}, nil
+}
+
 // GetCareersAd handles GET /v1/public/careers/{slug}/ads/{adId}.
 func (h *HTTP) GetCareersAd(ctx context.Context, req api.GetCareersAdRequestObject) (api.GetCareersAdResponseObject, error) {
 	ad, err := h.svc.Ad(ctx, req.Slug, req.AdId)

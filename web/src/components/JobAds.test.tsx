@@ -192,6 +192,9 @@ describe("job ads", () => {
     renderWithClient(<JobAds job={job} canEdit={false} />);
     await screen.findByRole("article", { name: "Senior Auditor" });
     expect((await screen.findByRole("link", { name: "Careers page" })).getAttribute("href")).toBe(`${window.location.origin}/careers/demo-company`);
+    // The address to give LinkedIn for job wrapping (1.134.0), beside the job feed.
+    expect(screen.getByRole("link", { name: "LinkedIn job feed (job wrapping)" }).getAttribute("href"))
+      .toBe(`${window.location.origin}/v1/public/careers/demo-company/linkedin.xml`);
     // They may fold the panel and the ad, pick a version to read, and download the ad (Word, PDF); not change it.
     expect(screen.queryAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(
       ["Job ads", "Senior Auditor", "Blind", "As written", "Side by side", "Download the blind ad as Word", "Download the blind ad as PDF"],

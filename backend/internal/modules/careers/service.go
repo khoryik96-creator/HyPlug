@@ -33,6 +33,15 @@ func (s *Service) Feed(ctx context.Context, slug string) ([]byte, error) {
 	return Feed(name, slug, s.publicURL, ads, time.Now())
 }
 
+// LinkedInFeed returns the page's ads as LinkedIn's XML job feed (job wrapping).
+func (s *Service) LinkedInFeed(ctx context.Context, slug string) ([]byte, error) {
+	name, ads, err := s.Page(ctx, slug)
+	if err != nil {
+		return nil, err
+	}
+	return LinkedInFeed(name, slug, s.publicURL, ads, time.Now())
+}
+
 // tenant turns a page address into the company's tenant scope.
 func (s *Service) tenant(ctx context.Context, slug string) (authz.Principal, string, error) {
 	tenantID, name, ok, err := s.deps.Tenants.CareersTenant(ctx, slug)
