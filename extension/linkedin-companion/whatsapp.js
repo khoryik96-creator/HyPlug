@@ -169,7 +169,7 @@
         else document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true}));
         // WhatsApp may not take a key press made up by a page: if its viewer is still open, it is said.
         const shown = pressed;
-        setTimeout(() => { if (shown.isConnected) toast('WhatsApp\'s file viewer is still open', 'Close it with Esc or its ×.', ''); }, 600);
+        setTimeout(() => { if (shown.isConnected && shown.getClientRects().length > 0) toast('WhatsApp\'s file viewer is still open', 'Close it with Esc or its ×.', ''); }, 600);
       },
     };
   }

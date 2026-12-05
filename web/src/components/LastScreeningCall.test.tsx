@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { api, type Note } from "../api/client";
 import { ok, renderWithClient } from "../test-utils";
-import { LastScreeningCall } from "./LastScreeningCall";
+import { heldOn, LastScreeningCall, lastScreening } from "./LastScreeningCall";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
@@ -25,7 +25,7 @@ it("shows the last screening call beside an update call, with the salary given o
     note("note_2", "screening", "RFL: Contract role\nLF: Regional finance", "2026-12-02T09:00:00Z"),
     note("note_1", "screening", "RFL: An older call", "2026-11-20T09:00:00Z"),
   ]);
-  renderWithClient(<LastScreeningCall candidateId="cand_1" permissions={["notes:read"]} />);
+  renderWithClient(<LastScreeningCall candidateId="cand_1" permissions={["notes:read", "candidates.compensation:read"]} />);
   const last = await screen.findByText("Last screening call");
   const box = last.closest("details") as HTMLDetailsElement;
   expect(box.open).toBe(true);
@@ -44,4 +44,21 @@ it("shows nothing without a screening call, or to a role that may not read notes
   renderWithClient(<LastScreeningCall candidateId="cand_1" permissions={[]} />);
   expect(screen.queryByText("Last screening call")).toBeNull();
   expect(get.mock.calls.some((c) => c[0] === "/v1/notes")).toBe(false); // not even asked for
+});
+
+it("is the call held last: a call logged later for an earlier day is not (review of 1.133.6)", () => {
+  const today = note("note_b", "screening", "RFL: This morning", "2026-12-05T02:00:00Z");
+  const backdated = note("note_c", "screening", "Call on 4 Dec 2026 by Aina Rahman\n\nRFL: Yesterday's, logged late", "2026-12-05T09:00:00Z");
+  expect(heldOn(backdated)).toBe("2026-12-04");
+  expect(lastScreening([backdated, today])?.id).toBe("note_b");
+});
+
+it("asks for the calls' salaries only for a role that sees salaries, and says when sensitive notes are hidden", async () => {
+  const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+    path === "/v1/notes" ? { hiddenSensitive: 1, items: [note("note_2", "screening", "RFL: Contract role", "2026-12-02T09:00:00Z")] } : { items: [] },
+  ))) as never);
+  renderWithClient(<LastScreeningCall candidateId="cand_1" permissions={["notes:read"]} />);
+  expect(await screen.findByText("Last screening call")).toBeTruthy();
+  expect(screen.getByText(/a later screening call may be among them/)).toBeTruthy();
+  expect(get.mock.calls.some((c) => c[0] === "/v1/candidates/{candidateId}/screening-calls")).toBe(false); // no salary view counted
 });

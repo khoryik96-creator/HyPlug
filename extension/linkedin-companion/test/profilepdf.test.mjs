@@ -189,6 +189,16 @@ test('each address the page noted is tried until one is a PDF (a picture\'s is p
   assert.deepEqual(bytesOf(answer.result.pdf), pdf);
 });
 
+test('a noted PDF that failed for a moment is tried again; one too large says so', async () => {
+  let failures = 1;
+  const flaky = async () => (failures-- > 0 ? {ok: false, headers: {get: () => null}} : {ok: true, headers: {get: () => null}, arrayBuffer: async () => pdf.buffer.slice(0)});
+  const again = browser({fast: true, fetch: flaky, page: linkedin(tab => { tab.noted = [ambry]; })});
+  assert.deepEqual(bytesOf((await again.send(ask())).result.pdf), pdf, 'the second try');
+  const big = async () => ({ok: true, headers: {get: name => (name === 'content-length' ? String(11 * 1024 * 1024) : null)}, arrayBuffer: async () => pdf.buffer.slice(0)});
+  const large = browser({fast: true, fetch: big, page: linkedin(tab => { tab.noted = [ambry]; })});
+  assert.match((await large.send(ask())).error, /larger than HyPlug takes/);
+});
+
 test('once the PDF is taken, a late copy of it is kept out of Downloads, never a file from another LinkedIn tab', async () => {
   let b;
   b = browser({fast: true, fetch: served(), page: linkedin(() => {

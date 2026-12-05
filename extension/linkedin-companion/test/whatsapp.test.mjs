@@ -204,6 +204,31 @@ test("a PDF WhatsApp opens in its viewer: the viewer's download is pressed and t
   assert.equal(btn.textContent, '✓ Uploaded · Siti Aminah ↗');
 });
 
+test("says so when WhatsApp's viewer stays open after the file is taken, and not when it is only hidden", async () => {
+  for (const visible of [true, false]) {
+    let handOver;
+    const w = chat(m => (m.action === 'whatsappCatchDownload' ? new Promise(resolve => { handOver = resolve; })
+      : Promise.resolve({status: 'created', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'})));
+    const doc = w.document;
+    const row = doc.querySelectorAll('[data-id]')[2];
+    row.querySelector('[data-icon="audio-download"]').parentElement.remove();
+    row.firstElementChild.setAttribute('role', 'button');
+    row.firstElementChild.addEventListener('click', e => {
+      if (e.target.closest('.hyplug-acts')) return;
+      const viewer = doc.createElement('div'); // a viewer with no Close WhatsApp's way: it stays
+      viewer.innerHTML = '<div role="button" aria-label="Download"><span data-icon="download"></span></div>';
+      const download = viewer.firstElementChild;
+      download.getClientRects = () => (visible ? [{}] : []);
+      download.addEventListener('click', () => { handOver({url: 'blob:https://web.whatsapp.com/doc-4', name: 'CV.pdf'}); });
+      doc.getElementById('app').append(viewer);
+    });
+    row.querySelector('[data-what="cv"]').click();
+    for (let i = 0; i < 6; i++) await settle();
+    const said = [...doc.querySelectorAll('.hyplug-toast')].some(t => /viewer is still open/.test(t.textContent));
+    assert.equal(said, visible, visible ? 'still shown: said' : 'hidden: nothing said');
+  }
+});
+
 test('a second click while it is busy does nothing: one import', async () => {
   let answer;
   const sent = [];

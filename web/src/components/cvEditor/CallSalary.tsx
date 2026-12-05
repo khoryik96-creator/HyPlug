@@ -42,9 +42,11 @@ export function SalaryNow({ candidateId }: { candidateId: string }) {
 }
 
 /** Each screening call's salary, by its note (only those the role may see). */
-export function useCallSalaries(candidateId: string): Map<string, Schemas["ScreeningSalarySnapshot"]> {
+export function useCallSalaries(candidateId: string, enabled = true): Map<string, Schemas["ScreeningSalarySnapshot"]> {
   const calls = useQuery({
     queryKey: screeningCallsKey(candidateId),
+    // Asked for only when shown: the server counts each answer with a salary as a salary view.
+    enabled,
     queryFn: async () => unwrap(await api.GET("/v1/candidates/{candidateId}/screening-calls", { params: { path: { candidateId } } })).items,
     refetchOnWindowFocus: (q) => !callsShowSalary(q.state.data),
   });

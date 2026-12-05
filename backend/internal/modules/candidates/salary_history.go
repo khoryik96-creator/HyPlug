@@ -3,6 +3,7 @@ package candidates
 import (
 	"context"
 	"encoding/json"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -53,9 +54,24 @@ func loadCallSalaries(ctx context.Context, tx pgx.Tx, calls []ScreeningCall) err
 		if err := json.Unmarshal(r.Snapshot, &snapshot); err != nil {
 			return err
 		}
+		withBreakdownNow(&snapshot)
 		if i, ok := byID[r.CallID]; ok {
 			calls[i].SalarySnapshot = &snapshot
 		}
 	}
 	return nil
+}
+
+// withBreakdownNow writes a call's current salary breakdown as it is written
+// today (FormatSalaryBreakdown), from what was typed: a call saved before
+// 1.129.0 has none stored, and one stored keeps the wording of its day
+// (review of 1.133.6). What was typed (description) is kept as it was.
+func withBreakdownNow(s *api.ScreeningSalarySnapshot) {
+	cur, err := s.CurrentSalary.Get()
+	if err != nil || cur.Description == nil || strings.TrimSpace(*cur.Description) == "" {
+		return
+	}
+	b := FormatSalaryBreakdown(*cur.Description, cur.Currency, string(cur.Period))
+	cur.Breakdown = &b
+	s.CurrentSalary.Set(cur)
 }

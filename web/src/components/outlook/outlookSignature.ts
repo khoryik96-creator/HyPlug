@@ -63,7 +63,12 @@ const TEMPLATE = "[data-template]";
  */
 export function withTemplate(html: string, templateId: string, body: string): string {
   const root = parse(html);
-  root.querySelectorAll(TEMPLATE).forEach((t) => { t.remove(); });
+  // Only one in what is being written: a template block in the quoted message (an email written from
+  // a template, answered) is the quote's, kept (review of 1.133.3).
+  const quote = quoteStart(root);
+  root.querySelectorAll(TEMPLATE).forEach((t) => {
+    if (!quote || (!quote.contains(t) && (t.compareDocumentPosition(quote) & Node.DOCUMENT_POSITION_FOLLOWING))) t.remove();
+  });
   const block = parse("").ownerDocument.createElement("div");
   block.dataset.template = templateId;
   block.innerHTML = body;

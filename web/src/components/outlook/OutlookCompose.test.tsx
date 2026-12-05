@@ -244,6 +244,9 @@ describe("signature and template placement", () => {
     expect(twice.indexOf("Template B")).toBeLessThan(twice.indexOf("Old"));
     expect(twice.match(/data-signature/g)).toHaveLength(1);
     expect(ownPart(twice)).toBe("<p>Template B</p>"); // saved as its words, not its block
+    // Answering an email written from a template: the quoted one's block is the quote's, kept.
+    const answer = withTemplate(`<p><br></p><hr><blockquote><div data-template="etp_a">Their templated email</div></blockquote>`, "etp_b", "<p>Template B</p>");
+    expect(answer).toContain("Their templated email");
   });
 
   it("names the fields still in brackets, in the subject or the message", () => {

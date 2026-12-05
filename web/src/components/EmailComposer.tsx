@@ -66,6 +66,7 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
   const onlyJob = applications.length === 1 && !interviewId ? applications[0]?.id : undefined;
   const aboutTouched = useRef(false);
   const pickedTemplate = useRef(""); // the template picked, to be filled again for the job once it is known
+  const filled = useRef<{ subject: string; html: string } | null>(null); // the template as it was put in
   const [form, setForm] = useState({ templateId: "", to: defaultTo, cc: "", bcc: "", subject: "" });
   // Whom the fields are filled from: the candidate (and a job), or the contact (and their company).
   const who = contactId ? { contactId } : { candidateId };
@@ -121,6 +122,7 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
     onSuccess: (d, { templateId }) => {
       setForm((f) => ({ ...f, templateId, to: d.to.join(", "), subject: d.subject }));
       setHtml(d.bodyHtml ?? plainToHtml(d.body));
+      filled.current = { subject: d.subject, html: d.bodyHtml ?? plainToHtml(d.body) };
       setReset((n) => n + 1);
       setMissing(d.missing);
     },
@@ -133,7 +135,9 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
   useEffect(() => {
     if (!onlyJob || about || aboutTouched.current) return;
     setAbout(onlyJob);
-    if (pickedTemplate.current) pick(pickedTemplate.current, onlyJob); // picked before their jobs came: filled for it
+    // Picked before their jobs came: filled again for the job, unless something was typed since (never lost).
+    const untouched = !filled.current || (filled.current.subject === subject && textOf(filled.current.html) === textOf(html));
+    if (pickedTemplate.current && untouched) pick(pickedTemplate.current, onlyJob);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onlyJob, about]);
 

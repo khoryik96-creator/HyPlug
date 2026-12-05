@@ -202,7 +202,8 @@ async function profilePdf(op, args) {
     throw safeError('This companion cannot take a PDF from LinkedIn: download it again from Settings › LinkedIn companion and load it in place of this one.');
   }
   const watch = catchPdf(args.url);
-  const triedNoted = new Set();
+  const triedNoted = new Map(); // a noted address: how often it was tried (a network error is tried again)
+  let notedProblem = ''; // why the PDF noted could not be taken (too large), said if time runs out
   let name = '', clicked = false, pdf = '';
   try {
     await withTab(op, args.url + '/', async tabId => {
@@ -220,9 +221,16 @@ async function profilePdf(op, args) {
         // Made by the page, its download blocked or still to come: each address noted is tried once,
         // until one is a PDF (one may be a picture's).
         for (const noted of await notedPdfs(tabId)) {
-          if (triedNoted.has(noted)) continue;
-          triedNoted.add(noted);
-          try { pdf = await pdfBytes(noted, tabId); } catch { continue; }
+          const tries = triedNoted.get(noted) || 0;
+          if (tries >= 3) continue;
+          triedNoted.set(noted, tries + 1);
+          try { pdf = await pdfBytes(noted, tabId); } catch (e) {
+            const why = String(e?.message || '');
+            // Not a PDF (a picture's address) or too large: not tried again; too large is said.
+            if (/did not hand over a PDF|larger than/.test(why)) triedNoted.set(noted, 3);
+            if (/larger than/.test(why)) notedProblem = why;
+            continue;
+          }
           watch.caught.url = noted;
           watch.caught.tabId = tabId;
           return {done: true};
@@ -232,7 +240,7 @@ async function profilePdf(op, args) {
       pdf = await pdfBytes(watch.caught.url, tabId);
       return {done: true};
     }, undefined, () => (clicked
-      ? `LinkedIn did not hand over the PDF (${watch.caught.seen.length ? `it started a download from ${watch.caught.seen.join(', ')}` : 'it started no download after Save to PDF'}). Try again, or save it yourself (More › Save to PDF) and drop it here.`
+      ? notedProblem || `LinkedIn did not hand over the PDF (${watch.caught.seen.length ? `it started a download from ${watch.caught.seen.join(', ')}` : 'it started no download after Save to PDF'}). Try again, or save it yourself (More › Save to PDF) and drop it here.`
       : 'LinkedIn showed no Save to PDF on this profile. Save it yourself (More › Save to PDF) and drop it here.'),
     // LinkedIn may take a while to make a long profile's PDF, more so in a background tab: a minute
     // and more (1.13.0; 20 seconds before), well within the three minutes HyPlug waits.

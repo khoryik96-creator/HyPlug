@@ -71,6 +71,31 @@ func TestScreeningKeepsSalaryNotesAndEarlierCallFigures(t *testing.T) {
 	assert.NotContains(t, string(r.Body), "salarySnapshot")
 	assert.NotContains(t, string(r.Body), "Original salary note")
 }
+// A call's salary breakdown is written as it is written now, from what was typed: a call saved before
+// 1.129.0 stored none (review of 1.133.6).
+func TestACallsSalaryBreakdownIsWrittenAsItIsNow(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	c := a.createCandidate(owner, map[string]any{"firstName": "Synthetic Old Call"})
+	r := a.request("POST", "/v1/candidates/"+c.Id+"/screening-calls", owner, map[string]any{"version": c.Version, "compensation": map[string]any{"expectedVersion": 0,
+		"currentSalary": map[string]any{"amount": "9400", "currency": "MYR", "period": "month", "description": "9000, 400 allowance"}, "expectedSalary": nil}})
+	require.Equal(t, 200, r.Status, "%s", r.Body)
+	var call api.ScreeningCallResult
+	r.JSON(&call)
+	// As a call saved before 1.129.0: no breakdown stored.
+	_, err := testutil.Current.Admin.Exec(context.Background(), `UPDATE screening_call_salary SET snapshot = snapshot #- '{currentSalary,breakdown}' WHERE call_id = $1`, call.Call.Id)
+	require.NoError(t, err)
+	var history api.ScreeningCallList
+	a.request("GET", "/v1/candidates/"+c.Id+"/screening-calls", owner, nil).JSON(&history)
+	require.Len(t, history.Items, 1)
+	cur := history.Items[0].SalarySnapshot.CurrentSalary.MustGet()
+	require.NotNil(t, cur.Breakdown)
+	assert.Contains(t, *cur.Breakdown, "RM 9,000 + RM 400")
+	assert.Equal(t, "9000, 400 allowance", *cur.Description, "what was typed, kept")
+}
+
 func TestScreeningChangesSubindustryWithoutChangingItsParent(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
