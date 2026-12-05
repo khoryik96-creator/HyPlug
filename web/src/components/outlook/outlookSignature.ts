@@ -50,7 +50,24 @@ export function ownPart(html: string): string {
     quote.remove();
   }
   root.querySelectorAll(SIGNATURE).forEach((s) => { s.remove(); });
+  // A template put in is saved as its words, not as the block that marked it (1.133.3).
+  root.querySelectorAll(TEMPLATE).forEach((t) => { t.replaceWith(...Array.from(t.childNodes)); });
   return root.innerHTML.trim();
+}
+
+const TEMPLATE = "[data-template]";
+
+/**
+ * A template put in at the message's start, in a block marking it as one (1.133.3): picking another
+ * puts that one in its place, never one above the other; the quoted message and signature stay.
+ */
+export function withTemplate(html: string, templateId: string, body: string): string {
+  const root = parse(html);
+  root.querySelectorAll(TEMPLATE).forEach((t) => { t.remove(); });
+  const block = parse("").ownerDocument.createElement("div");
+  block.dataset.template = templateId;
+  block.innerHTML = body;
+  return atStart(root.innerHTML, block.outerHTML);
 }
 
 /** The message with html put at its start (a template in a reply goes above the quoted message). */

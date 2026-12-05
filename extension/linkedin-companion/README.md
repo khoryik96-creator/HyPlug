@@ -182,14 +182,19 @@ closes the viewer (its Close, or Escape). The button turns amber with a
 spinner and says each step ("Getting the file from WhatsApp…", "Uploading to
 HyPlug…"), then green with the link; a second click while it works does
 nothing. The buttons sit under the file's bubble, on its side of the chat
-(the right for files you sent), and follow the window's width.
+(the right for files you sent), and follow the window's width (lined up once
+per chat width, every size read before any is written: no lag while typing).
+If WhatsApp's viewer stays open after the file is taken, an alert says to
+close it.
 The same release waits longer for LinkedIn's PDF of a profile (Get PDF in
 HyPlug's import box): up to some 75 seconds after Save to PDF, not 20, as a
 long profile's PDF in a background tab can take that long. And it no longer
-needs the download at all: before clicking Save to PDF it notes, in
-LinkedIn's own page (`notePdfs`, the page's world), the PDF the page makes
-(blob:), a link it opens or clicks, and a LinkedIn file address (ambry) in
-its requests' answers; the PDF is taken from there when the browser blocks
+needs the download at all: it notes, in LinkedIn's own page (`notePdfs`, the
+page's world), what comes after Save to PDF is clicked (what came before, a
+Featured document's file say, is forgotten): the PDF the page makes (blob:,
+kept a minute after the page lets it go, to be read), a link it opens or
+clicks, and a LinkedIn file address (ambry) in its requests' answers (read
+through Response and XMLHttpRequest), each tried until one is a PDF; the PDF is taken from there when the browser blocks
 the download (Brave's Shields, or Chrome's rule on downloads no one clicked
 in a background tab, said "it started no download after Save to PDF"). A
 late download of it is still kept out of Downloads.

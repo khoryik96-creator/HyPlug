@@ -13,7 +13,7 @@ import { ErrorMessage } from "../ErrorMessage";
 import { plainToHtml, valuesToTokens } from "../clientEmail/richText";
 import { useBanners } from "../clientEmail/useBanners";
 import { useFieldValues } from "../clientEmail/useFieldValues";
-import { atStart, ownPart } from "./outlookSignature";
+import { ownPart, withTemplate } from "./outlookSignature";
 
 export const emailSignatureKey = ["email-signature"] as const;
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -61,8 +61,8 @@ export function OutlookComposeTools({ data, html, subject, permissions, onInsert
     setName(t?.name ?? "");
     if (!t) return;
     if (!subject.trim()) onSubject(t.subject);
-    // A plain-text template is text: escaped, never read as markup.
-    onInsert(atStart(html, t.bodyHtml ?? plainToHtml(t.body)));
+    // A plain-text template is text: escaped, never read as markup. One picked before is replaced.
+    onInsert(withTemplate(html, t.id, t.bodyHtml ?? plainToHtml(t.body)));
   };
   const save = useMutation({
     mutationFn: async (asNew: boolean) => {

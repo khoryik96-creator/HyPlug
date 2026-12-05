@@ -65,7 +65,7 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
   // A candidate on one job only: the email is about it, its fields ([Job title], [Client company]) filled in.
   const onlyJob = applications.length === 1 && !interviewId ? applications[0]?.id : undefined;
   const aboutTouched = useRef(false);
-  useEffect(() => { if (onlyJob && !about && !aboutTouched.current) setAbout(onlyJob); }, [onlyJob, about]);
+  const pickedTemplate = useRef(""); // the template picked, to be filled again for the job once it is known
   const [form, setForm] = useState({ templateId: "", to: defaultTo, cc: "", bcc: "", subject: "" });
   // Whom the fields are filled from: the candidate (and a job), or the contact (and their company).
   const who = contactId ? { contactId } : { candidateId };
@@ -126,9 +126,16 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
     },
   });
   const pick = (templateId: string, app = about) => {
+    pickedTemplate.current = templateId;
     setForm((f) => ({ ...f, templateId }));
     if (templateId) draft.mutate({ templateId, applicationId: app });
   };
+  useEffect(() => {
+    if (!onlyJob || about || aboutTouched.current) return;
+    setAbout(onlyJob);
+    if (pickedTemplate.current) pick(pickedTemplate.current, onlyJob); // picked before their jobs came: filled for it
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onlyJob, about]);
 
   // Start with the template asked for, once the templates are loaded.
   const started = useRef(false);

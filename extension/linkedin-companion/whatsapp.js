@@ -167,6 +167,9 @@
         const close = outsideChat(FIND.viewerClose)[0];
         if (close) close.click();
         else document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true}));
+        // WhatsApp may not take a key press made up by a page: if its viewer is still open, it is said.
+        const shown = pressed;
+        setTimeout(() => { if (shown.isConnected) toast('WhatsApp\'s file viewer is still open', 'Close it with Esc or its ×.', ''); }, 600);
       },
     };
   }
@@ -301,39 +304,49 @@
       for (const b of acts.children) if (b.dataset.what !== was.what) b.hidden = true;
       state(acts.querySelector(`[data-what="${was.what}"]`), 'done', was.text, was.href);
     }
-    row.append(acts); // under the message, lined up with its bubble (align)
-    align(row, acts);
+    row.append(acts); // under the message, lined up with its bubble (alignAll)
   }
 
-  /**
-   * Lines the buttons up under the file's bubble, on its side: the right for messages you sent. The
-   * bubble is the widest box around the file still narrower than the message's row.
-   */
-  function align(row, acts) {
+  /** Where the buttons go under the file's bubble (the widest box around it still narrower than the row): null when not laid out. */
+  function measure(row) {
     const file = first(row, FIND.picture) || first(row, FIND.file);
     const rowBox = row.getBoundingClientRect();
-    if (!file || !rowBox.width) return; // not laid out yet
+    if (!file || !rowBox.width) return null;
     let bubble = file.getBoundingClientRect();
     for (let el = file.parentElement; el && el !== row; el = el.parentElement) {
       const box = el.getBoundingClientRect();
       if (box.width > 0 && box.width < rowBox.width - 24) bubble = box;
     }
     const out = bubble.left + bubble.width / 2 > rowBox.left + rowBox.width / 2;
-    acts.dataset.side = out ? 'out' : 'in';
-    acts.style.marginLeft = out ? '0' : `${Math.max(0, Math.round(bubble.left - rowBox.left))}px`;
-    acts.style.marginRight = out ? `${Math.max(0, Math.round(rowBox.right - bubble.right))}px` : '0';
+    return {out, left: `${Math.max(0, Math.round(bubble.left - rowBox.left))}px`, right: `${Math.max(0, Math.round(rowBox.right - bubble.right))}px`};
+  }
+
+  /**
+   * Lines the buttons up under each file's bubble, on its side (the right for messages you sent), for
+   * the rows not lined up yet at the chat's width: every size read first, then every margin written,
+   * so the page is laid out once, not once a row (1.13.0: WhatsApp stays smooth while you type).
+   */
+  function alignAll(chat) {
+    const width = String(chat.clientWidth);
+    const todo = [...chat.querySelectorAll(`${FIND.message[0]} > .hyplug-acts`)].filter(acts => acts.dataset.alignedAt !== width);
+    const plans = todo.map(acts => [acts, measure(acts.parentElement)]);
+    for (const [acts, m] of plans) {
+      if (!m) continue;
+      acts.dataset.alignedAt = width;
+      acts.dataset.side = m.out ? 'out' : 'in';
+      acts.style.marginLeft = m.out ? '0' : m.left;
+      acts.style.marginRight = m.out ? m.right : '0';
+    }
   }
 
   const scan = () => {
     const chat = document.querySelector(FIND.chat[0]);
     if (!chat) return;
-    for (const row of chat.querySelectorAll(FIND.message[0])) {
-      addButtons(row);
-      const acts = row.querySelector(':scope > .hyplug-acts');
-      if (acts) align(row, acts); // the window or the side panel may have changed its width
-    }
+    for (const row of chat.querySelectorAll(FIND.message[0])) addButtons(row);
+    alignAll(chat);
   };
-  addEventListener('resize', () => { scan(); });
+  let resized = 0;
+  addEventListener('resize', () => { cancelAnimationFrame(resized); resized = requestAnimationFrame(scan); });
   // WhatsApp's page changes all the time: looked at again at most every 400 ms.
   let queued = false;
   new MutationObserver(() => {

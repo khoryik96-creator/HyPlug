@@ -5,7 +5,7 @@ import { api, type Schemas } from "../../api/client";
 import { ok, renderWithClient } from "../../test-utils";
 import { unfilledFields } from "./OutlookComposeTools";
 import { OutlookDraftEditor } from "./OutlookDraftEditor";
-import { atStart, ownPart, withSignature } from "./outlookSignature";
+import { atStart, ownPart, withSignature, withTemplate } from "./outlookSignature";
 
 beforeAll(() => {
   if (typeof HTMLDialogElement.prototype.showModal !== "function") {
@@ -233,6 +233,17 @@ describe("signature and template placement", () => {
     const html = `<p>Dear Samuel,</p><div data-signature="true">${signature}</div><hr><blockquote>Old</blockquote>`;
     expect(ownPart(html)).toBe("<p>Dear Samuel,</p>");
     expect(atStart("<p><br></p><hr><blockquote>Old</blockquote>", "<p>New</p>")).toBe("<p>New</p><hr><blockquote>Old</blockquote>");
+  });
+
+  it("puts another template in place of the one picked before, never one above the other (1.133.3)", () => {
+    const reply = `<p><br></p><div data-signature="true">${signature}</div><hr><blockquote>Old</blockquote>`;
+    const once = withTemplate(reply, "etp_a", "<p>Template A</p>");
+    const twice = withTemplate(once, "etp_b", "<p>Template B</p>");
+    expect(twice).not.toContain("Template A");
+    expect(twice.match(/Template B/g)).toHaveLength(1);
+    expect(twice.indexOf("Template B")).toBeLessThan(twice.indexOf("Old"));
+    expect(twice.match(/data-signature/g)).toHaveLength(1);
+    expect(ownPart(twice)).toBe("<p>Template B</p>"); // saved as its words, not its block
   });
 
   it("names the fields still in brackets, in the subject or the message", () => {

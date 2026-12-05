@@ -3,6 +3,8 @@
 // stopped and taken off the list, the file fetched with the recruiter's
 // sign-in, only from LinkedIn, and only a PDF.
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
 import {test} from 'node:test';
 
 import {browser, op, profile} from './browser.mjs';
@@ -169,12 +171,67 @@ test("a PDF the page made, its download blocked by Chrome (no download at all), 
   assert.deepEqual(bytesOf(answer.result.pdf), pdf, 'read in its tab');
 });
 
-test("a LinkedIn file address the page was given (its download blocked) is fetched with the sign-in; a late download of it stays out of Downloads", async () => {
+test("a LinkedIn file address the page was given (its download blocked) is fetched with the sign-in", async () => {
   served.asked = [];
   const b = browser({fast: true, fetch: served(), page: linkedin(tab => { tab.noted = [ambry]; })});
   const answer = await b.send(ask());
   assert.deepEqual(bytesOf(answer.result.pdf), pdf);
   assert.deepEqual(served.asked, [{url: ambry, credentials: 'include'}]);
+});
+
+test('each address the page noted is tried until one is a PDF (a picture\'s is passed over)', async () => {
+  const picture = 'https://www.linkedin.com/ambry/?x-li-ambry-ep=AQ-picture';
+  const fetch = async url => ({ok: true, headers: {get: () => null},
+    arrayBuffer: async () => (url === picture ? new TextEncoder().encode('\x89PNG') : pdf).buffer.slice(0)});
+  const b = browser({fast: true, fetch, page: linkedin(tab => { tab.noted = [picture, ambry]; })});
+  const answer = await b.send(ask());
+  assert.equal(answer.error, undefined);
+  assert.deepEqual(bytesOf(answer.result.pdf), pdf);
+});
+
+test('once the PDF is taken, a late copy of it is kept out of Downloads, never a file from another LinkedIn tab', async () => {
+  let b;
+  b = browser({fast: true, fetch: served(), page: linkedin(() => {
+    b.download({id: 21, url: ambry, mime: 'application/pdf'});
+    b.download({id: 22, url: ambry, mime: 'application/pdf'}); // its late copy
+    b.download({id: 23, url: 'https://www.linkedin.com/ambry/?x-li-ambry-ep=AQ-message-file', mime: 'application/pdf', referrer: 'https://www.linkedin.com/'});
+  })});
+  assert.ok((await b.send(ask())).result.pdf);
+  assert.deepEqual(b.done.cancelled, [21, 22], "another tab's download is left alone");
+});
+
+// ---- notePdfs itself, in a stand-in LinkedIn page (its own world).
+
+function linkedinPage() {
+  const {JSDOM} = createRequire(new URL('../../../web/package.json', import.meta.url))('jsdom');
+  const dom = new JSDOM('<body></body>', {url: 'https://www.linkedin.com/in/ana-lim/', runScripts: 'outside-only'});
+  const w = dom.window;
+  w.Response = Response; // jsdom has none: Node's
+  let revoked = [];
+  w.URL.createObjectURL = o => `blob:https://www.linkedin.com/${o.type.includes('pdf') ? 'pdf' : 'png'}-${String(revoked.length)}`;
+  w.URL.revokeObjectURL = u => { revoked.push(u); };
+  w.HTMLAnchorElement.prototype.click = () => {};
+  const source = readFileSync(new URL('../profilepdf.js', import.meta.url), 'utf8');
+  w.eval(source.slice(source.indexOf('function notePdfs()'), source.indexOf('// What the page noted')));
+  return {w, revoked: () => revoked};
+}
+
+test("the page notes LinkedIn's PDF after the click, never before, and keeps a blob: PDF to be read", async () => {
+  const {w, revoked} = linkedinPage();
+  w.eval('notePdfs()');
+  // Before the click: a Featured document's address in an answer.
+  await new w.Response('{"url":"https:\\/\\/www.linkedin.com\\/ambry\\/?x-li-ambry-ep=AQ-featured"}', {headers: {'content-type': 'application/json'}}).json();
+  assert.equal(w.hyplugNotedPdfs.length, 1);
+  w.eval('notePdfs()'); // again, just before Save to PDF is clicked: what came before is forgotten
+  assert.deepEqual([...w.hyplugNotedPdfs], []);
+  // After it: Save to PDF's answer, escaped as JSON, and the file the page makes and clicks.
+  await new w.Response('{"value":"https:\\/\\/www.linkedin.com\\/ambry\\/?x-li-ambry-ep=AQ-pdf\\u0026x=1"}').text();
+  const blob = w.URL.createObjectURL(new w.Blob(['%PDF'], {type: 'application/pdf'}));
+  w.URL.createObjectURL(new w.Blob(['x'], {type: 'image/png'}));
+  const a = w.document.createElement('a'); a.href = blob; a.click();
+  assert.deepEqual([...w.hyplugNotedPdfs], ['https://www.linkedin.com/ambry/?x-li-ambry-ep=AQ-pdf&x=1', blob], 'not the picture');
+  w.URL.revokeObjectURL(blob);
+  assert.deepEqual(revoked(), [], 'kept a minute, to be read');
 });
 
 test('says what LinkedIn did when no PDF came: no download at all, or a download of another kind', async () => {

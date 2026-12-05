@@ -219,6 +219,38 @@ test('a second click while it is busy does nothing: one import', async () => {
   assert.equal(sent.length, 1);
 });
 
+test('the buttons line up under the bubble, on its side, measured once at a width (WhatsApp stays smooth)', async () => {
+  const w = chat(async () => ({}));
+  const doc = w.document;
+  const main = doc.getElementById('main');
+  let width = 1000, measured = 0;
+  Object.defineProperty(main, 'clientWidth', {get: () => width});
+  const rect = (left, right) => ({left, right, width: right - left, top: 0, bottom: 20, height: 20});
+  w.Element.prototype.getBoundingClientRect = function () {
+    measured++;
+    if (this.matches('[data-id]')) return rect(0, width);
+    if (this.matches('img')) return this.closest('[data-id="false_60123456789@c.us_BBB"]') ? rect(80, 380) : rect(width - 380, width - 80);
+    return rect(0, width); // the row's inner box: as wide as the row
+  };
+  const shift = () => new Promise(resolve => { setTimeout(resolve, 450); });
+  doc.body.append(doc.createElement('i')); // a change: WhatsApp's page is looked at again
+  await shift();
+  const acts = doc.querySelector('[data-id="false_60123456789@c.us_BBB"] > .hyplug-acts');
+  assert.equal(acts.dataset.side, 'in');
+  assert.equal(acts.style.marginLeft, '80px');
+  const sent = doc.querySelector('[data-id="false_60123456789@c.us_FFF"] > .hyplug-acts');
+  assert.equal(sent.dataset.side, 'out', "a sent message's buttons on the right");
+  assert.equal(sent.style.marginRight, '80px');
+  measured = 0;
+  doc.body.append(doc.createElement('i'));
+  await shift();
+  assert.equal(measured, 0, 'the same width: nothing measured again');
+  width = 800;
+  doc.body.append(doc.createElement('i'));
+  await shift();
+  assert.ok(measured > 0, 'a new width: lined up again');
+});
+
 /** The pages of a PDF the companion made (counted from its page objects). */
 const pagesOf = base64 => (atob(base64).match(/\/Type \/Page /g) || []).length;
 
