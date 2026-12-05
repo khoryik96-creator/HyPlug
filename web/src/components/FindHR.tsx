@@ -114,14 +114,17 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false }: { 
     onSettled: () => { setDatesAt(null); },
   });
   // A person as a contact, with their likely email (checked with their mail server once saved, like every new address).
-  const addContact = async (p: Person) => {
+  // When `strict`, a guess the server refuses is an error; adding several, the contact is kept without it and the rest go on.
+  const addContact = async (p: Person, strict = false) => {
     // Found by Find HR, so HR: tagged with the hr role (unless the agency removed it from its roles).
     const body = { companyId: company.id, ...splitName(p.name), title: p.title.slice(0, 200) || null, linkedinUrl: p.url };
     const c = await api.POST("/v1/contacts", { body: { ...body, role: "hr" } }).then(unwrap).catch((e: unknown) => {
       if (e instanceof ApiError && e.code === "VALIDATION_FAILED") return api.POST("/v1/contacts", { body }).then(unwrap);
       throw e;
     });
-    if (p.emailGuess) unwrap(await api.PATCH("/v1/contacts/{contactId}", { params: { path: { contactId: c.id } }, body: { version: c.version, email: p.emailGuess.email } }));
+    if (!p.emailGuess) return;
+    const saved = await api.PATCH("/v1/contacts/{contactId}", { params: { path: { contactId: c.id } }, body: { version: c.version, email: p.emailGuess.email } });
+    if (strict) unwrap(saved);
   };
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: key });
@@ -132,9 +135,12 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false }: { 
     onSuccess: async () => { setPicked([]); await refresh(); },
   });
   // From the Apollo window: try the free guess first, on their contact here (or a new one).
+  // Only on a new contact, or their own contact here without an address: never a second contact
+  // for a profile that has one elsewhere (Add skips them too), never in place of an address.
+  const guessable = (p: Person) => !p.match || p.match.kind !== "profile" || (p.match.sameCompany && !p.match.email);
   const tryGuess = async (p: Person) => {
     const own = p.match?.kind === "profile" && p.match.sameCompany ? p.match.contactId : null;
-    if (!own) await addContact(p);
+    if (!own) await addContact(p, true);
     else if (p.emailGuess) {
       const c = unwrap(await api.GET("/v1/contacts/{contactId}", { params: { path: { contactId: own } } }));
       unwrap(await api.PATCH("/v1/contacts/{contactId}", { params: { path: { contactId: own } }, body: { version: c.version, email: p.emailGuess.email } }));
@@ -228,15 +234,15 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false }: { 
                   </td>
                   <td className={`hr-tier t${p.tier}`} title="A: recruitment and HR leads · B: HR managers and partners · C: other HR roles">{p.tier}</td>
                   <td className="nowrap">{p.joined ? linkedinDates(p.joined) : p.current === false ? <span className="muted">left {linkedinDates(p.left)}</span> : <span className="muted">—</span>}</td>
-                  <td className="hr-in-cell">
+                  <td><div className="hr-in-cell">
                     <div>
                       <HRMatch person={p} />
-                      {p.emailGuess && !workEmailKnown(p) && <HRGuess guess={p.emailGuess} />}
+                      {p.emailGuess && p.current !== false && !workEmailKnown(p) && <HRGuess guess={p.emailGuess} />}
                     </div>
                     {/* No Apollo credit for a work email HyPlug has already. */}
                     {canUseApollo && apollo.data && apollo.data.state !== "disabled" && p.current !== false && (!workEmailKnown(p) || p.url in sent) &&
                       <ApolloEmailAction companyId={company.id} person={p} sentAt={sent[p.url]} onOpen={() => { setApolloPerson(p); }} />}
-                  </td>
+                  </div></td>
                 </tr>
               ))}
             </tbody>
@@ -252,8 +258,7 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false }: { 
       {showApollo ? <ApolloConnectionDialog connection={apollo} onClose={() => { setShowApollo(false); }} />
         : apolloPerson && <ApolloLookupDialog key={apolloPerson.url} companyId={company.id} companyName={s?.linkedinCompanyName ?? company.name} person={apolloPerson}
           onClose={() => { setApolloPerson(null); }}
-          onUseGuess={canCreate && !(apolloPerson.match?.kind === "profile" && apolloPerson.match.sameCompany && apolloPerson.match.email)
-            ? () => tryGuess(apolloPerson) : undefined /* never in place of an address their contact has */}
+          onUseGuess={canCreate && guessable(apolloPerson) ? () => tryGuess(apolloPerson) : undefined}
           onUnlock={(fresh) => { setSent((x) => (!fresh && apolloPerson.url in x ? x : { ...x, [apolloPerson.url]: Date.now() })); }}
           openConnection={() => { setShowApollo(true); }} />}
       {s?.status === "done" && people.length === 0 && <p className="muted">LinkedIn showed no one with these job titles here.</p>}

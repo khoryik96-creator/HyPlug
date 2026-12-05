@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { api, type Company, type Schemas } from "../api/client";
 import * as companion from "../companion";
-import { ok, renderWithClient } from "../test-utils";
+import { invalidField, ok, renderWithClient } from "../test-utils";
 import { FindHR } from "./FindHR";
 
 beforeAll(() => { // jsdom has no modal dialogs
@@ -278,5 +278,34 @@ describe("Find HR", () => {
     await waitFor(() => { expect(patch).toHaveBeenCalledTimes(2); });
     expect(patch.mock.calls[1]?.[1]).toEqual({ params: { path: { contactId: "ct_4" } }, body: { version: 4, email: "raj.kumar@majubank.my" } });
     expect(post.mock.calls.filter((c) => c[0] === "/v1/contacts").length).toBe(posts);
+  });
+
+  it("adds the rest when one guessed email is refused, offers no new contact for a profile that has one elsewhere, and no guess for former staff", async () => {
+    vi.spyOn(companion, "useCompanion").mockReturnValue({ ready: true, version: "1.2.0" });
+    const guess = (email: string) => ({ email, pattern: "first.last", matches: 2, of: 2 });
+    const moved = person({ url: "https://www.linkedin.com/in/kumar", name: "Kumar Selvam", contactId: "ct_1", match: match({}), emailGuess: guess("kumar.selvam@majubank.my") });
+    const left = person({ url: "https://www.linkedin.com/in/lee", name: "Lee Chong", current: false, emailGuess: guess("lee.chong@majubank.my") });
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/contacts/apollo"
+      ? { state: "connected", accountName: "Recruiter", authorizationUrl: null }
+      : { scan: { ...scan, people: [person({ emailGuess: guess("farah.aziz@majubank.my") }),
+        person({ url: "https://www.linkedin.com/in/daniel", name: "Daniel Lee", emailGuess: guess("daniel.lee@majubank.my") }), moved, left] } }))) as never);
+    let n = 0;
+    const post = vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/contacts"
+      ? { id: `ct_${String(++n)}0`, version: 1 } : { state: "ready", confirmation: "a".repeat(64) }))) as never);
+    const patch = vi.spyOn(api, "PATCH").mockImplementationOnce((() => Promise.resolve(invalidField("email", "already another contact's"))) as never)
+      .mockResolvedValue(ok({}));
+    renderWithClient(<FindHR company={company} canCreate canUseApollo />);
+    expect((await screen.findByText("Lee Chong")).closest("tr")?.querySelector(".hr-guess"), "they left: no use for their email").toBeNull();
+
+    fireEvent.click(screen.getByText("Farah Aziz").closest("tr") as HTMLElement);
+    fireEvent.click(screen.getByText("Daniel Lee").closest("tr") as HTMLElement);
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 as contacts" }));
+    await waitFor(() => { expect(patch).toHaveBeenCalledTimes(2); });
+    expect(post.mock.calls.filter((c) => c[0] === "/v1/contacts")).toHaveLength(2);
+    expect(screen.queryByText("already another contact's")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Work email for Kumar Selvam" }));
+    expect((await screen.findByRole("note", { name: "Free guess" })).textContent).toContain("kumar.selvam@majubank.my");
+    expect(screen.queryByRole("button", { name: "Add as contact with this email" }), "a contact at Contoh Holdings has this profile").toBeNull();
   });
 });

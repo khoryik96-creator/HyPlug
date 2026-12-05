@@ -2027,7 +2027,5 @@ mark.mention { background: color-mix(in srgb, #2563eb 12%, #fff); color: #1d4ed8
 .hr-apollo-box.guess strong:first-child { color: #0369a1; }
 .hr-guess-use { margin-top: 0.45rem; }
 /* The In HyPlug cell: who they are (and their likely email) beside the work email button. */
-table.hr-people td.hr-in-cell { vertical-align: middle; }
-td.hr-in-cell > div { display: inline-block; vertical-align: middle; }
-td.hr-in-cell { white-space: nowrap; }
-td.hr-in-cell > div { white-space: normal; }
+.hr-in-cell { display: flex; align-items: center; gap: 0.25rem; }
+.hr-in-cell > div { min-width: 0; }

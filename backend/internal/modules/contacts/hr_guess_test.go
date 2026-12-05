@@ -21,6 +21,8 @@ func TestHRGuessName(t *testing.T) {
 		"Muhammad Hafiz bin Abdul Rahman":  {"Muhammad Hafiz", "Abdul Rahman"},
 		"Kavitha a/p Subramaniam":          {"Kavitha", "Subramaniam"},
 		"Madonna":                          {"Madonna", ""},
+		"FARAH AZIZ BINTI AHMAD":           {"FARAH AZIZ", "AHMAD"},
+		"LIM WEI LING":                     {"LIM WEI", "LING"},
 		"Daniel Lee | Talent Acquisition":  {"Daniel", "Lee"},
 		"Siti Hajar - HR Business Partner": {"Siti", "Hajar"},
 		"":                                 {"", ""},

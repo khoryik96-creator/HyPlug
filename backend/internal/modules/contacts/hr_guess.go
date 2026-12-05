@@ -51,7 +51,7 @@ func HRGuessName(full string) (first, last string) {
 		}
 		words = words[1:]
 	}
-	for len(words) > 2 && credential(words[len(words)-1]) {
+	for len(words) > 2 && !allCapitals(words) && credential(words[len(words)-1]) {
 		words = words[:len(words)-1]
 	}
 	for i, w := range words {
@@ -66,6 +66,16 @@ func HRGuessName(full string) (first, last string) {
 		return words[0], ""
 	}
 	return strings.Join(words[:len(words)-1], " "), words[len(words)-1]
+}
+
+// allCapitals: a name written in capitals, whose words are names, not credentials.
+func allCapitals(words []string) bool {
+	for _, w := range words {
+		if strings.ToUpper(w) != w {
+			return false
+		}
+	}
+	return true
 }
 
 // credential is a word like CHRP, SHRM-CP or MBA: two to eight capitals.
