@@ -1604,7 +1604,8 @@ running.
   the server is set up for it when it is not (docs/apollo-hr.md; 1.39.0).
   Apollo's **Work email** is not offered for
   someone whose work address HyPlug has at this company already; for someone
-  who is or may be in HyPlug otherwise, its button is amber, and the lookup
+  who is or may be in HyPlug otherwise (not their own contact here with no
+  email saved yet), its button is amber, and the lookup
   shows that contact (company, email to copy, others who may be them) before
   any credit is used ("Unlock anyway"). A lookup shows itself going: a
   spinner and the seconds in the window and on the person's row (which keeps

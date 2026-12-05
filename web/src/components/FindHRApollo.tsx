@@ -134,8 +134,8 @@ function useSeconds(from: number | null, on: boolean) {
 
 export function ApolloLookupDialog({ companyId, companyName, person, onClose, openConnection, onUnlock }: {
   companyId: string; companyName: string; person: Schemas["HrScanPerson"]; onClose: () => void; openConnection: () => void;
-  /** Told once the lookup is sent, so the row can show it unlocking after this closes. */
-  onUnlock?: () => void;
+  /** Told when a lookup is sent (`sent`), or found still going when this opens, so the row shows it after this closes. */
+  onUnlock?: (sent: boolean) => void;
 }) {
   const cache = useQueryClient();
   const key = lookupKey(companyId, person.url);
@@ -162,7 +162,7 @@ export function ApolloLookupDialog({ companyId, companyName, person, onClose, op
         setPolling(true);
         setConfirmed((n) => n + 1);
         setSentAt(Date.now());
-        onUnlock?.();
+        onUnlock?.(true);
       } else if (action === "save") {
         setSaved(next.state === "existing");
         // The address is on the contact now: the scan and contact lists show it.
@@ -176,6 +176,8 @@ export function ApolloLookupDialog({ companyId, companyName, person, onClose, op
     },
   });
   const result = lookup.data;
+  const going = unlocking(result?.state);
+  useEffect(() => { if (going) onUnlock?.(false); }, [going]); // eslint-disable-line react-hooks/exhaustive-deps -- once each time it is found going
   const sending = change.isPending && change.variables.action === "unlock";
   const inFlight = sending || unlocking(result?.state);
   const seconds = useSeconds(sentAt, inFlight);

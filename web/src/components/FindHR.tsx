@@ -228,7 +228,7 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false }: { 
               ))}
             </tbody>
           </table>
-          {visible.length === 0 && <p className="muted small">No one {filter === "in" ? "in HyPlug" : filter === "maybe" ? "who may be in HyPlug" : "new"} here.</p>}
+          {visible.length === 0 && filter !== "everyone" && <p className="muted small">No one {filter === "in" ? "in HyPlug" : filter === "maybe" ? "who may be in HyPlug" : "new"} here.</p>}
         </div>
         {people.some((p) => p.hidden) && (
           <button type="button" className="link small" onClick={() => { setShowHidden(!showHidden); }}>
@@ -239,7 +239,7 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false }: { 
       {showApollo ? <ApolloConnectionDialog connection={apollo} onClose={() => { setShowApollo(false); }} />
         : apolloPerson && <ApolloLookupDialog key={apolloPerson.url} companyId={company.id} companyName={s?.linkedinCompanyName ?? company.name} person={apolloPerson}
           onClose={() => { setApolloPerson(null); }}
-          onUnlock={() => { setSent((x) => ({ ...x, [apolloPerson.url]: Date.now() })); }}
+          onUnlock={(fresh) => { setSent((x) => (!fresh && apolloPerson.url in x ? x : { ...x, [apolloPerson.url]: Date.now() })); }}
           openConnection={() => { setShowApollo(true); }} />}
       {s?.status === "done" && people.length === 0 && <p className="muted">LinkedIn showed no one with these job titles here.</p>}
     </section>

@@ -49,8 +49,14 @@ export function HRMatch({ person }: { person: Person }) {
   );
 }
 
-/** Someone in HyPlug is or may be them, without their work email at this company: look before unlocking it. */
-export const mayBeInHyPlug = (p: Person) => !!p.match && !workEmailKnown(p);
+/**
+ * Someone in HyPlug is or may be them, with an email or elsewhere: look before unlocking theirs.
+ * Not their own contact here with no email saved: that is just who the lookup is for.
+ */
+export const mayBeInHyPlug = (p: Person) => {
+  const m = p.match;
+  return !!m && !workEmailKnown(p) && !(m.kind === "profile" && m.sameCompany && !m.email);
+};
 
 /** Before an Apollo lookup: who in HyPlug is or may be them, with the email saved, so a credit is not spent on it. */
 export function ApolloAlreadyIn({ match: m, asking }: { match: Match; asking: boolean }) {

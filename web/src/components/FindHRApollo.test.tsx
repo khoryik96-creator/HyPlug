@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { api, type Schemas } from "../api/client";
 import { ok, renderWithClient } from "../test-utils";
 import { ApolloLookupDialog } from "./FindHRApollo";
+import { ApolloEmailAction } from "./FindHRApolloRow";
 
 type Lookup = Schemas["ApolloLookup"];
 type LookupRequest = Schemas["ApolloLookupRequest"];
@@ -116,7 +117,7 @@ describe("Apollo work email", () => {
     expect(box.querySelector(".hr-apollo-spinner")).toBeTruthy();
     expect(box.textContent).toMatch(/\d+s/);
     expect(box.textContent).toContain("their row shows when it is done");
-    expect(onUnlock).toHaveBeenCalledTimes(1);
+    expect(onUnlock).toHaveBeenCalledWith(true); // sent from here: the row watches it afresh
     expect(screen.queryByRole("button", { name: "Confirm credit use" })).toBeNull();
   });
 
@@ -138,5 +139,40 @@ describe("Apollo work email", () => {
     open(); // no one like them in HyPlug
     expect(await screen.findByRole("button", { name: "Confirm credit use" })).toBeTruthy();
     expect(screen.queryByRole("note")).toBeNull();
+  });
+
+  it("tells the row about a lookup still going when the window is opened on it again", async () => {
+    serve(() => ({ state: "queued" }));
+    const onUnlock = vi.fn();
+    open(person, onUnlock);
+    await screen.findByText("Queued for Apollo…");
+    expect(onUnlock).toHaveBeenCalledWith(false); // found going, not sent from here
+  });
+});
+
+describe("a Find HR row's work email button", () => {
+  it("turns again for a lookup sent again after the last one's watch ran out", async () => {
+    serve(() => ({ state: "queued" }));
+    const props = { companyId: "comp_1", person, onOpen: vi.fn() };
+    const { rerender } = renderWithClient(<ApolloEmailAction {...props} sentAt={Date.now() - 4 * 60_000} />);
+    const button = await screen.findByRole("button", { name: "Work email for Farah Aziz" });
+    await waitFor(() => { expect(button.getAttribute("data-tip")).toBe("Find their work email"); }); // watched long enough
+    rerender(<ApolloEmailAction {...props} sentAt={Date.now()} />);
+    await waitFor(() => { expect(screen.getByRole("button", { name: "Work email for Farah Aziz" }).getAttribute("aria-busy")).toBe("true"); });
+  });
+
+  it("is amber only when someone else in HyPlug may be them, or has an email for them", () => {
+    const own = { kind: "profile", contactId: "ct_1", name: "Farah Aziz", title: null, companyId: "comp_1", companyName: "Maju Bank",
+      sameCompany: true, email: null, emailCheckStatus: null, emailPersonal: false, left: false, more: 0 } as const;
+    renderWithClient(<ApolloEmailAction companyId="comp_1" person={{ ...person, match: own }} sentAt={undefined} onOpen={vi.fn()} />);
+    expect(screen.getByRole("button").className, "their own contact here, no email yet: nothing to look at first").not.toContain("maybe");
+    cleanup();
+    renderWithClient(<ApolloEmailAction companyId="comp_1" person={{ ...person, match: { ...own, email: "farah@gmail.com", emailPersonal: true } }}
+      sentAt={undefined} onOpen={vi.fn()} />);
+    expect(screen.getByRole("button").className, "a personal address is worth a look").toContain("maybe");
+    cleanup();
+    renderWithClient(<ApolloEmailAction companyId="comp_1" person={{ ...person, match: { ...own, kind: "same_name", contactId: "ct_7" } }}
+      sentAt={undefined} onOpen={vi.fn()} />);
+    expect(screen.getByRole("button").className).toContain("maybe");
   });
 });

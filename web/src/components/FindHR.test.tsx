@@ -208,6 +208,14 @@ describe("Find HR", () => {
     activeRuns.delete("comp_1");
   });
 
+  it("says no one is under a filter only for a filter, not when everyone found is hidden", async () => {
+    vi.spyOn(companion, "useCompanion").mockReturnValue({ ready: true, version: "1.2.0" });
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ scan: { ...scan, people: [person({ hidden: "an intern or trainee" })] } }));
+    renderWithClient(<FindHR company={company} canCreate canUseApollo={false} />);
+    await screen.findByRole("button", { name: /1 hidden/ });
+    expect(screen.queryByText(/^No one/)).toBeNull();
+  });
+
   it("asks for the company's LinkedIn page first", () => {
     serve();
     renderWithClient(<FindHR company={{ ...company, linkedinUrl: null }} canCreate canUseApollo={false} />);

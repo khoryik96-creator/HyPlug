@@ -42,11 +42,13 @@ function SentLookup({ companyId, person, sentAt, onOpen }: { companyId: string; 
     refetchInterval: (q) => unlocking(q.state.data?.state) && Date.now() - sentAt < WATCH_MS ? 3000 : false,
   });
   // Watched for a while only: then (or when it cannot be checked) the row stops turning; the window checks again.
-  const [watching, setWatching] = useState(() => Date.now() - sentAt < WATCH_MS);
+  // The send whose watch ran out: one sent again (a new sentAt) is watched afresh.
+  const [ranOut, setRanOut] = useState<number | null>(() => (Date.now() - sentAt < WATCH_MS ? null : sentAt));
   useEffect(() => {
-    const t = window.setTimeout(() => { setWatching(false); }, Math.max(0, sentAt + WATCH_MS - Date.now()));
+    const t = window.setTimeout(() => { setRanOut(sentAt); }, Math.max(0, sentAt + WATCH_MS - Date.now()));
     return () => { window.clearTimeout(t); };
   }, [sentAt]);
+  const watching = ranOut !== sentAt;
   const state = lookup.data?.state;
   const going = watching && !lookup.isError && (unlocking(state) || (state === undefined && lookup.isPending));
   if (state === "existing") {
