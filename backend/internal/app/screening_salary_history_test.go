@@ -71,6 +71,7 @@ func TestScreeningKeepsSalaryNotesAndEarlierCallFigures(t *testing.T) {
 	assert.NotContains(t, string(r.Body), "salarySnapshot")
 	assert.NotContains(t, string(r.Body), "Original salary note")
 }
+
 // A call's salary breakdown is written as it is written now, from what was typed: a call saved before
 // 1.129.0 stored none (review of 1.133.6).
 func TestACallsSalaryBreakdownIsWrittenAsItIsNow(t *testing.T) {
