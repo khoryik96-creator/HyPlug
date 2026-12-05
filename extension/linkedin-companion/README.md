@@ -186,7 +186,7 @@ nothing. The buttons sit under the file's bubble, on its side of the chat
 per chat width, every size read before any is written: no lag while typing).
 If WhatsApp's viewer stays open after the file is taken, an alert says to
 close it.
-The same release waits longer for LinkedIn's PDF of a profile (Get PDF in
+(1.13.1 carries the code review's fixes to both, below.) The same release waits longer for LinkedIn's PDF of a profile (Get PDF in
 HyPlug's import box): up to some 75 seconds after Save to PDF, not 20, as a
 long profile's PDF in a background tab can take that long. And it no longer
 needs the download at all: it notes, in LinkedIn's own page (`notePdfs`, the
