@@ -1610,7 +1610,15 @@ running.
   any credit is used ("Unlock anyway"). A lookup shows itself going: a
   spinner and the seconds in the window and on the person's row (which keeps
   checking once the window is closed), then **Email unlocked** in green on
-  both, and **Saved to their contact** once saved (1.135.0). From
+  both, and **Saved to their contact** once saved (1.135.0). Before any
+  of that, each person shows their **Likely** work email, free: how their
+  colleagues' addresses at the company are spelled (first.last@, flast@...,
+  from two colleagues at least; credentials, "(She/Her)", titles such as
+  Dr or Dato' left out, and with bin/binti the father's name as the last).
+  The Apollo window offers it first: **Add as contact with this email**
+  saves it (on their contact here if they have one without an email), and
+  their mail server is asked whether it exists, at no credit. Adding chosen
+  people as contacts gives each this guess too (1.136.0). From
   Leads, a lead's company has the same Find HR. Clicking a row
   chooses it (All / None too); clicking a name opens their LinkedIn profile.
   Chosen people get their joining dates read from their profile (only those

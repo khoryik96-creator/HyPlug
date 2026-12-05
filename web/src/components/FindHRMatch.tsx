@@ -22,9 +22,22 @@ const CHECK: Partial<Record<NonNullable<Match["emailCheckStatus"]>, string>> = {
 
 const stop = (e: MouseEvent) => { e.stopPropagation(); };
 
-/** Their work email is in HyPlug already: this profile, at this company, a work (not free mail) address. */
+/** Their work email is in HyPlug already: this profile, at this company, a work (not free mail) address not known to bounce. */
 export const workEmailKnown = (p: Person) =>
-  !!p.match && p.match.kind === "profile" && p.match.sameCompany && !!p.match.email && !p.match.emailPersonal;
+  !!p.match && p.match.kind === "profile" && p.match.sameCompany && !!p.match.email && !p.match.emailPersonal && p.match.emailCheckStatus !== "invalid";
+
+/** How sure a guess is, in words: "3 of 3 colleagues' addresses are spelled first.last@". */
+export const guessBasis = (g: Schemas["EmailGuess"]) =>
+  `${String(g.matches)} of ${String(g.of)} colleagues' addresses are spelled ${g.pattern}@`;
+
+/** Their likely work email, free, from colleagues' addresses: not checked until it is saved on a contact. */
+export function HRGuess({ guess }: { guess: Schemas["EmailGuess"] }) {
+  return (
+    <div className="hr-guess small" title={`${guessBasis(guess)}. Not checked yet: saved on a contact, it is checked with their mail server.`} onClick={stop}>
+      <span className="hr-guess-label">Likely</span> <CopyText text={guess.email} what="email" />
+    </div>
+  );
+}
 
 /** The "In HyPlug" cell: New, or the contact they are or may be, with their email. */
 export function HRMatch({ person }: { person: Person }) {

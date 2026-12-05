@@ -2016,3 +2016,18 @@ mark.mention { background: color-mix(in srgb, #2563eb 12%, #fff); color: #1d4ed8
 .hr-match-filter .segmented button { white-space: nowrap; }
 @media (max-width: 480px) { .hr-match-filter .segmented button { padding-inline: 0.5rem; font-size: 0.8rem; } }
 @media (prefers-reduced-motion: reduce) { .hr-apollo-spinner { animation: none; } }
+
+/* Find HR's free email guesses (1.136.0): on a row, and in the Apollo window before a credit. */
+.hr-guess { margin-top: 0.2rem; }
+.hr-guess-label { display: inline-block; border-radius: 999px; padding: 0 0.45rem; font-size: 0.72rem; font-weight: 650; background: #e0f2fe; color: #0369a1; }
+.hr-guess .copy-text, .hr-apollo-box.guess .copy-text { all: unset; cursor: copy; color: var(--accent); font-weight: 600; overflow-wrap: anywhere; }
+.hr-guess .copy-text:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.hr-guess .copy-done, .hr-apollo-box.guess .copy-done { margin-inline-start: 0.35rem; color: #15803d; font-weight: 600; }
+.hr-apollo-box.guess { border-color: #7dd3fc; background: #f0f9ff; }
+.hr-apollo-box.guess strong:first-child { color: #0369a1; }
+.hr-guess-use { margin-top: 0.45rem; }
+/* The In HyPlug cell: who they are (and their likely email) beside the work email button. */
+table.hr-people td.hr-in-cell { vertical-align: middle; }
+td.hr-in-cell > div { display: inline-block; vertical-align: middle; }
+td.hr-in-cell { white-space: nowrap; }
+td.hr-in-cell > div { white-space: normal; }

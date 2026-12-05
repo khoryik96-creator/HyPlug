@@ -21,7 +21,7 @@ afterEach(() => {
 const company = { id: "comp_1", name: "Maju Bank Berhad", linkedinUrl: "https://www.linkedin.com/company/maju-bank/" } as Company;
 const person = (over: Partial<Schemas["HrScanPerson"]>): Schemas["HrScanPerson"] => ({
   url: "https://www.linkedin.com/in/farah", name: "Farah Aziz", title: "Head of Talent Acquisition", location: "Kuala Lumpur", tier: "A",
-  hidden: null, joined: "2023-03", left: null, current: true, contactId: null, contactName: null, duplicateOf: null, duplicateName: null, match: null, ...over,
+  hidden: null, joined: "2023-03", left: null, current: true, contactId: null, contactName: null, duplicateOf: null, duplicateName: null, match: null, emailGuess: null, ...over,
 });
 const match = (over: Partial<Schemas["HrScanMatch"]>): Schemas["HrScanMatch"] => ({
   kind: "profile", contactId: "ct_1", name: "Kumar Selvam", title: "HR Director", companyId: "comp_2", companyName: "Contoh Holdings",
@@ -32,7 +32,8 @@ const scan: Schemas["HrScan"] = {
   keywords: ["HR"], queries: ['"HR"'], pages: 3, status: "done", next: null, pagesRead: 3, error: null, startedAt: "2026-11-17T00:00:00Z", updatedAt: "2026-11-17T00:00:00Z",
   people: [
     person({}),
-    person({ url: "https://www.linkedin.com/in/daniel", name: "Daniel Lee", title: "HR Business Partner", tier: "B", joined: null, current: null }),
+    person({ url: "https://www.linkedin.com/in/daniel", name: "Daniel Lee", title: "HR Business Partner", tier: "B", joined: null, current: null,
+      emailGuess: { email: "daniel.lee@majubank.my", pattern: "first.last", matches: 3, of: 3 } }),
     person({ url: "https://www.linkedin.com/in/kumar", name: "Kumar Selvam", tier: "B", contactId: "ct_1", contactName: "Kumar Selvam", match: match({}) }),
     person({ url: "https://www.linkedin.com/in/aisha", name: "Aisha Rahman", tier: "A", duplicateOf: "ct_2", duplicateName: "Nur Aisha binti Rahman",
       match: match({ kind: "similar_name", contactId: "ct_2", name: "Nur Aisha binti Rahman", title: null, companyId: "comp_1", companyName: "Maju Bank Berhad",
@@ -230,5 +231,52 @@ describe("Find HR", () => {
     expect(screen.queryByRole("heading", { name: /Find HR/ }), "the panel's own title names it").toBeNull();
     expect(screen.getByRole("link", { name: "Maju Bank Berhad on LinkedIn ↗" }).getAttribute("href")).toBe("https://www.linkedin.com/company/maju-bank/");
     expect(screen.getByRole("button", { name: "All 3" })).toBeTruthy();
+  });
+
+  it("shows each person's likely email, free, from colleagues' addresses, and tries it before Apollo", async () => {
+    vi.spyOn(companion, "useCompanion").mockReturnValue({ ready: true, version: "1.2.0" });
+    const guess = { email: "farah.aziz@majubank.my", pattern: "first.last", matches: 3, of: 4 };
+    const bounced = person({ url: "https://www.linkedin.com/in/ana", name: "Ana Lim", contactId: "ct_3", emailGuess: { ...guess, email: "ana.lim@majubank.my" },
+      match: match({ contactId: "ct_3", name: "Ana Lim", companyId: "comp_1", companyName: "Maju Bank Berhad", sameCompany: true, email: "ana@majubank.my", emailCheckStatus: "invalid" }) });
+    const own = person({ url: "https://www.linkedin.com/in/raj", name: "Raj Kumar", contactId: "ct_4", emailGuess: { ...guess, email: "raj.kumar@majubank.my" },
+      match: match({ contactId: "ct_4", name: "Raj Kumar", companyId: "comp_1", companyName: "Maju Bank Berhad", sameCompany: true, email: null, emailCheckStatus: null }) });
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/contacts/apollo"
+      ? { state: "connected", accountName: "Recruiter", authorizationUrl: null }
+      : path === "/v1/contacts/{contactId}" ? { id: "ct_3", version: 4 }
+        : { scan: { ...scan, people: [person({ emailGuess: guess }), bounced, own] } }))) as never);
+    const post = vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/contacts"
+      ? { id: "ct_9", version: 1 } : { state: "ready", confirmation: "a".repeat(64) }))) as never);
+    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok({}));
+    renderWithClient(<FindHR company={company} canCreate canUseApollo />);
+    const farahRow = (await screen.findByRole("button", { name: "farah.aziz@majubank.my: copy email" })).closest("tr") as HTMLElement;
+    expect(farahRow.querySelector(".hr-guess")?.textContent).toContain("Likely");
+    expect(farahRow.querySelector(".hr-guess")?.getAttribute("title")).toContain("3 of 4 colleagues' addresses are spelled first.last@");
+    // A work email known to bounce is not one HyPlug has: Apollo is offered.
+    expect(screen.getByRole("button", { name: "Work email for Ana Lim" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Work email for Farah Aziz" }));
+    const free = await screen.findByRole("note", { name: "Free guess" });
+    expect(free.textContent).toContain("Their mail server is asked whether it exists: no Apollo credit.");
+    expect(screen.getByRole("button", { name: "Unlock anyway (uses a credit)" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add as contact with this email" }));
+    await waitFor(() => { expect(patch).toHaveBeenCalled(); });
+    const created = (post.mock.calls as unknown as [string, { body: { linkedinUrl?: string } }][]).find(([path]) => path === "/v1/contacts");
+    expect(created?.[1].body.linkedinUrl).toBe("https://www.linkedin.com/in/farah");
+    expect((patch.mock.calls[0]?.[1] as unknown as { body: unknown }).body).toEqual({ version: 1, email: "farah.aziz@majubank.my" });
+    await waitFor(() => { expect(screen.queryByRole("dialog")).toBeNull(); });
+
+    // Their own contact here with an address (even one that bounced): never replaced from here.
+    fireEvent.click(screen.getByRole("button", { name: "Work email for Ana Lim" }));
+    await screen.findByRole("note", { name: "Free guess" });
+    expect(screen.queryByRole("button", { name: "Add as contact with this email" }), "never in place of an address their contact has").toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+    // Their own contact here without one: the guess goes on it, at its version, with no new contact.
+    const posts = post.mock.calls.filter((c) => c[0] === "/v1/contacts").length;
+    fireEvent.click(screen.getByRole("button", { name: "Work email for Raj Kumar" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add as contact with this email" }));
+    await waitFor(() => { expect(patch).toHaveBeenCalledTimes(2); });
+    expect(patch.mock.calls[1]?.[1]).toEqual({ params: { path: { contactId: "ct_4" } }, body: { version: 4, email: "raj.kumar@majubank.my" } });
+    expect(post.mock.calls.filter((c) => c[0] === "/v1/contacts").length).toBe(posts);
   });
 });

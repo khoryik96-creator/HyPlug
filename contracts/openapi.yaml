@@ -13855,7 +13855,7 @@ components:
       enum: [running, stopped, done]
     HrScanPerson:
       type: object
-      required: [url, name, title, location, tier, hidden, joined, left, current, contactId, contactName, duplicateOf, duplicateName, match]
+      required: [url, name, title, location, tier, hidden, joined, left, current, contactId, contactName, duplicateOf, duplicateName, match, emailGuess]
       properties:
         url: {type: string}
         name: {type: string}
@@ -13881,6 +13881,12 @@ components:
           nullable: true
           description: The contact in HyPlug who is, or may be, this person (the likeliest), anywhere in the agency; null for none.
           allOf: [{$ref: '#/components/schemas/HrScanMatch'}]
+        emailGuess:
+          nullable: true
+          description: >
+            Their likely work email, free: how their colleagues' addresses at this company are spelled (first.last@, flast@, ...). Null when HyPlug has their work email here already, or colleagues' addresses show no clear pattern. Not checked until it is saved on a contact.
+
+          allOf: [{$ref: '#/components/schemas/EmailGuess'}]
     HrScanMatch:
       type: object
       required: [kind, contactId, name, title, companyId, companyName, sameCompany, email, emailCheckStatus, emailPersonal, left, more]

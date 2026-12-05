@@ -8873,6 +8873,8 @@ export interface components {
             duplicateName: string | null;
             /** @description The contact in HyPlug who is, or may be, this person (the likeliest), anywhere in the agency; null for none. */
             match: components["schemas"]["HrScanMatch"] | null;
+            /** @description Their likely work email, free: how their colleagues' addresses at this company are spelled (first.last@, flast@, ...). Null when HyPlug has their work email here already, or colleagues' addresses show no clear pattern. Not checked until it is saved on a contact. */
+            emailGuess: components["schemas"]["EmailGuess"] | null;
         };
         HrScanMatch: {
             /**

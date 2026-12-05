@@ -15,7 +15,7 @@ import { PlusIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 import { ApolloConnectionDialog, ApolloLookupDialog, useHRApollo } from "./FindHRApollo";
 import { ApolloEmailAction } from "./FindHRApolloRow";
-import { HRMatch, HRMatchFilter, type HRShow, shownUnder, workEmailKnown } from "./FindHRMatch";
+import { HRGuess, HRMatch, HRMatchFilter, type HRShow, shownUnder, workEmailKnown } from "./FindHRMatch";
 import { activeRuns, newRun, type Run, runScan, splitName, stopRun } from "./findHrRun";
 import { companyPage } from "./linkedinCompany";
 
@@ -113,25 +113,35 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false }: { 
     },
     onSettled: () => { setDatesAt(null); },
   });
+  // A person as a contact, with their likely email (checked with their mail server once saved, like every new address).
+  const addContact = async (p: Person) => {
+    // Found by Find HR, so HR: tagged with the hr role (unless the agency removed it from its roles).
+    const body = { companyId: company.id, ...splitName(p.name), title: p.title.slice(0, 200) || null, linkedinUrl: p.url };
+    const c = await api.POST("/v1/contacts", { body: { ...body, role: "hr" } }).then(unwrap).catch((e: unknown) => {
+      if (e instanceof ApiError && e.code === "VALIDATION_FAILED") return api.POST("/v1/contacts", { body }).then(unwrap);
+      throw e;
+    });
+    if (p.emailGuess) unwrap(await api.PATCH("/v1/contacts/{contactId}", { params: { path: { contactId: c.id } }, body: { version: c.version, email: p.emailGuess.email } }));
+  };
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: key });
+    await queryClient.invalidateQueries({ queryKey: ["contacts"] });
+  };
   const add = useMutation({
-    mutationFn: async () => {
-      for (const p of chosen.filter((x) => !x.contactId)) {
-        // Found by Find HR, so HR: tagged with the hr role (unless the agency removed it from its roles).
-        const body = { companyId: company.id, ...splitName(p.name), title: p.title.slice(0, 200) || null, linkedinUrl: p.url };
-        const c = await api.POST("/v1/contacts", { body: { ...body, role: "hr" } }).then(unwrap).catch((e: unknown) => {
-          if (e instanceof ApiError && e.code === "VALIDATION_FAILED") return api.POST("/v1/contacts", { body }).then(unwrap);
-          throw e;
-        });
-        const guess = unwrap(await api.GET("/v1/contacts/{contactId}/email-suggestion", { params: { path: { contactId: c.id } } })).suggestion;
-        if (guess) await api.PATCH("/v1/contacts/{contactId}", { params: { path: { contactId: c.id } }, body: { version: c.version, email: guess.email } });
-      }
-    },
-    onSuccess: async () => {
-      setPicked([]);
-      await queryClient.invalidateQueries({ queryKey: key });
-      await queryClient.invalidateQueries({ queryKey: ["contacts"] });
-    },
+    mutationFn: async () => { for (const p of chosen.filter((x) => !x.contactId)) await addContact(p); },
+    onSuccess: async () => { setPicked([]); await refresh(); },
   });
+  // From the Apollo window: try the free guess first, on their contact here (or a new one).
+  const tryGuess = async (p: Person) => {
+    const own = p.match?.kind === "profile" && p.match.sameCompany ? p.match.contactId : null;
+    if (!own) await addContact(p);
+    else if (p.emailGuess) {
+      const c = unwrap(await api.GET("/v1/contacts/{contactId}", { params: { path: { contactId: own } } }));
+      unwrap(await api.PATCH("/v1/contacts/{contactId}", { params: { path: { contactId: own } }, body: { version: c.version, email: p.emailGuess.email } }));
+    }
+    await refresh();
+    setApolloPerson(null);
+  };
 
   if (!page) return <section className="panel"><h3>Find HR</h3><p className="muted">Add the company&apos;s LinkedIn page (Edit company) to find its HR people.</p></section>;
   const settings = !s || editing;
@@ -218,8 +228,11 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false }: { 
                   </td>
                   <td className={`hr-tier t${p.tier}`} title="A: recruitment and HR leads · B: HR managers and partners · C: other HR roles">{p.tier}</td>
                   <td className="nowrap">{p.joined ? linkedinDates(p.joined) : p.current === false ? <span className="muted">left {linkedinDates(p.left)}</span> : <span className="muted">—</span>}</td>
-                  <td>
-                    <HRMatch person={p} />
+                  <td className="hr-in-cell">
+                    <div>
+                      <HRMatch person={p} />
+                      {p.emailGuess && !workEmailKnown(p) && <HRGuess guess={p.emailGuess} />}
+                    </div>
                     {/* No Apollo credit for a work email HyPlug has already. */}
                     {canUseApollo && apollo.data && apollo.data.state !== "disabled" && p.current !== false && (!workEmailKnown(p) || p.url in sent) &&
                       <ApolloEmailAction companyId={company.id} person={p} sentAt={sent[p.url]} onOpen={() => { setApolloPerson(p); }} />}
@@ -239,6 +252,8 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false }: { 
       {showApollo ? <ApolloConnectionDialog connection={apollo} onClose={() => { setShowApollo(false); }} />
         : apolloPerson && <ApolloLookupDialog key={apolloPerson.url} companyId={company.id} companyName={s?.linkedinCompanyName ?? company.name} person={apolloPerson}
           onClose={() => { setApolloPerson(null); }}
+          onUseGuess={canCreate && !(apolloPerson.match?.kind === "profile" && apolloPerson.match.sameCompany && apolloPerson.match.email)
+            ? () => tryGuess(apolloPerson) : undefined /* never in place of an address their contact has */}
           onUnlock={(fresh) => { setSent((x) => (!fresh && apolloPerson.url in x ? x : { ...x, [apolloPerson.url]: Date.now() })); }}
           openConnection={() => { setShowApollo(true); }} />}
       {s?.status === "done" && people.length === 0 && <p className="muted">LinkedIn showed no one with these job titles here.</p>}

@@ -206,6 +206,13 @@ func (s *Service) hrScanToAPI(ctx context.Context, tx pgx.Tx, row store.HrScan) 
 	if err != nil {
 		return api.HrScan{}, err
 	}
+	guesses, err := hrEmailGuesses(ctx, tx, row.CompanyID, people, func(i int) bool {
+		best, _, ok := BestHRMatch(matches[i], row.CompanyID)
+		return ok && hasWorkEmailHere(best, row.CompanyID)
+	})
+	if err != nil {
+		return api.HrScan{}, err
+	}
 	out := api.HrScan{
 		CompanyId: row.CompanyID, LinkedinCompanyId: row.LinkedinCompanyID, LinkedinCompanyName: row.LinkedinCompanyName,
 		Keywords: row.Keywords, Queries: HRQueries(row.Keywords), Pages: int(row.Pages), Status: api.HrScanStatus(row.Status),
@@ -239,6 +246,10 @@ func (s *Service) hrScanToAPI(ctx context.Context, tx pgx.Tx, row store.HrScan) 
 		person.DuplicateOf.SetNull()
 		person.DuplicateName.SetNull()
 		person.Match.SetNull()
+		person.EmailGuess.SetNull()
+		if g := guesses[i]; g != nil {
+			person.EmailGuess.Set(api.EmailGuess{Email: g.Email, Pattern: g.Pattern, Matches: g.Matches, Of: g.Of})
+		}
 		if best, more, ok := BestHRMatch(matches[i], row.CompanyID); ok {
 			if best.Kind == HRMatchProfile {
 				person.ContactId.Set(best.ID)

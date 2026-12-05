@@ -3,8 +3,9 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { CheckIcon } from "./ActionIcons";
+import { CopyText } from "./CopyButton";
 import { ErrorMessage } from "./ErrorMessage";
-import { ApolloAlreadyIn, mayBeInHyPlug } from "./FindHRMatch";
+import { ApolloAlreadyIn, guessBasis, mayBeInHyPlug } from "./FindHRMatch";
 
 type Connection = Schemas["ApolloConnection"];
 type ConnectionAction = Schemas["ApolloConnectionAction"]["action"];
@@ -132,10 +133,27 @@ function useSeconds(from: number | null, on: boolean) {
   return from === null ? null : Math.max(0, Math.round((now - from) / 1000));
 }
 
-export function ApolloLookupDialog({ companyId, companyName, person, onClose, openConnection, onUnlock }: {
+/** Their likely email, free (colleagues' addresses): tried on a contact first, its mail server asked, before a credit is spent. */
+function FreeGuess({ guess, onUse }: { guess: Schemas["EmailGuess"]; onUse?: () => Promise<void> }) {
+  const use = useMutation({ mutationFn: async () => { await onUse?.(); } });
+  return <div className="hr-apollo-box guess" role="note" aria-label="Free guess">
+    <span><strong>Free guess from colleagues’ addresses</strong><br />
+      <span className="hr-match-email"><CopyText text={guess.email} what="email" /></span><br />
+      <span className="muted small">{guessBasis(guess)}. Not checked yet.</span>
+      {onUse && <><br /><button type="button" className="hr-guess-use" disabled={use.isPending} onClick={() => { use.mutate(); }}>
+        {use.isPending ? "Saving…" : "Add as contact with this email"}</button><br />
+        <span className="muted small">Their mail server is asked whether it exists: no Apollo credit.</span></>}
+      <ErrorMessage error={use.error} />
+    </span>
+  </div>;
+}
+
+export function ApolloLookupDialog({ companyId, companyName, person, onClose, openConnection, onUnlock, onUseGuess }: {
   companyId: string; companyName: string; person: Schemas["HrScanPerson"]; onClose: () => void; openConnection: () => void;
   /** Told when a lookup is sent (`sent`), or found still going when this opens, so the row shows it after this closes. */
   onUnlock?: (sent: boolean) => void;
+  /** Saves their free guess on a contact (checked with the mail server) instead of a lookup. */
+  onUseGuess?: () => Promise<void>;
 }) {
   const cache = useQueryClient();
   const key = lookupKey(companyId, person.url);
@@ -189,6 +207,8 @@ export function ApolloLookupDialog({ companyId, companyName, person, onClose, op
     {/* Someone in HyPlug may be them: shown before a credit is spent on an email HyPlug may have. */}
     {result && result.state !== "existing" && result.state !== "found" && mayBeInHyPlug(person) && person.match &&
       <ApolloAlreadyIn match={person.match} asking={askingCredit} />}
+    {result && person.emailGuess && !inFlight && result.state !== "existing" && result.state !== "found" &&
+      <FreeGuess guess={person.emailGuess} onUse={onUseGuess} />}
     {result && <div aria-live="polite">
       {inFlight && <div className="hr-apollo-box busy" role="status">
         <span className="hr-apollo-spinner" aria-hidden="true" />
@@ -223,7 +243,7 @@ export function ApolloLookupDialog({ companyId, companyName, person, onClose, op
         <p>This lookup may use a credit from your Apollo account, even if no email is returned.</p>
         <button type="button" className="primary" disabled={change.isPending}
           onClick={() => { change.mutate({ action: "unlock", confirmation: result.confirmation }); }}>
-          {person.match?.email ? "Unlock anyway (uses a credit)" : "Confirm credit use"}
+          {person.match?.email || person.emailGuess ? "Unlock anyway (uses a credit)" : "Confirm credit use"}
         </button>
       </>}
       {(result.state === "unconfirmed" || result.state === "pending") && <button type="button" disabled={change.isPending}

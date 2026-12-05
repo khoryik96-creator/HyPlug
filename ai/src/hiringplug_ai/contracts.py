@@ -11434,6 +11434,12 @@ class HrScanPerson(BaseModel):
             description="The contact in HyPlug who is, or may be, this person (the likeliest), anywhere in the agency; null for none."
         ),
     ]
+    emailGuess: Annotated[
+        EmailGuess | None,
+        Field(
+            description="Their likely work email, free: how their colleagues' addresses at this company are spelled (first.last@, flast@, ...). Null when HyPlug has their work email here already, or colleagues' addresses show no clear pattern. Not checked until it is saved on a contact.\n"
+        ),
+    ]
 
 
 class HrScan(BaseModel):
