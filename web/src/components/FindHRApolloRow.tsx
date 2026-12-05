@@ -2,6 +2,7 @@
 // when someone in HyPlug may be them already (look first), turning while it is
 // unlocked, green once the email is back (open it to save) or saved.
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 
 import type { Schemas } from "../api/client";
 import { MailCheckIcon, MailIcon } from "./ActionIcons";
@@ -40,11 +41,18 @@ function SentLookup({ companyId, person, sentAt, onOpen }: { companyId: string; 
     queryFn: ({ signal }) => postLookup(companyId, person.url, "preview", undefined, signal),
     refetchInterval: (q) => unlocking(q.state.data?.state) && Date.now() - sentAt < WATCH_MS ? 3000 : false,
   });
+  // Watched for a while only: then (or when it cannot be checked) the row stops turning; the window checks again.
+  const [watching, setWatching] = useState(() => Date.now() - sentAt < WATCH_MS);
+  useEffect(() => {
+    const t = window.setTimeout(() => { setWatching(false); }, Math.max(0, sentAt + WATCH_MS - Date.now()));
+    return () => { window.clearTimeout(t); };
+  }, [sentAt]);
   const state = lookup.data?.state;
+  const going = watching && !lookup.isError && (unlocking(state) || (state === undefined && lookup.isPending));
   if (state === "existing") {
     return <span className="hr-apollo-saved" role="img" aria-label={`Work email unlocked and saved for ${person.name}`}
       data-tip="Unlocked with Apollo and saved"><MailCheckIcon /></span>;
   }
   return <EmailButton person={person} onOpen={onOpen}
-    state={unlocking(state) || state === undefined ? "busy" : state === "found" ? "found" : undefined} />;
+    state={going ? "busy" : state === "found" ? "found" : undefined} />;
 }

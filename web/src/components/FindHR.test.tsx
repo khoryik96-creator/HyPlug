@@ -137,6 +137,24 @@ describe("Find HR", () => {
     expect(row().getAttribute("data-tip")).toBe("Work email unlocked: open to save it");
   });
 
+  it("stops showing a lookup as going when its row cannot check on it", async () => {
+    vi.spyOn(companion, "useCompanion").mockReturnValue({ ready: true, version: "1.2.0" });
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/contacts/apollo"
+      ? { state: "connected", accountName: "Recruiter", authorizationUrl: null } : { scan: { ...scan, people: [person({})] } }))) as never);
+    let down = false;
+    vi.spyOn(api, "POST").mockImplementation(((_path: string, init: { body: Schemas["ApolloLookupRequest"] }) => {
+      if (down) return Promise.reject(new Error("offline"));
+      if (init.body.action === "unlock") down = true;
+      return Promise.resolve(ok(init.body.action === "unlock" ? { state: "queued" } : { state: "ready", confirmation: "a".repeat(64) }));
+    }) as never);
+    renderWithClient(<FindHR company={company} canCreate canUseApollo />);
+    fireEvent.click(await screen.findByRole("button", { name: "Work email for Farah Aziz" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm credit use" }));
+    await screen.findByText("Queued for Apollo…");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => { expect(screen.getByRole("button", { name: "Work email for Farah Aziz" }).getAttribute("aria-busy")).toBeNull(); }, { timeout: 6000 });
+  }, 10_000);
+
   it("chooses by clicking a row (not its name), All and None, and adds the chosen as contacts with a guessed email", async () => {
     serve();
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "ct_9", version: 1 }));
