@@ -12,7 +12,7 @@ import re
 from .dates import RANGE_RE
 from .job_groups import role_title
 from .layout import Line, heading_key
-from .vocab import is_place, is_town
+from .vocab import is_town
 
 EMAIL_RE = re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.IGNORECASE)
 LINKEDIN_RE = re.compile(
@@ -229,43 +229,56 @@ def location(lines: list[Line]) -> tuple[str, str] | None:
         if m := LOCATION_LABEL_RE.match(line.text):
             quote = m.group(1).strip()
             return _short_place(quote), quote
+    titled = None
     for line in lines[:8]:
         # "Pune, Maharashtra, India | 98604 70944 | vinod@...": the place among the contacts.
         for text in (p.strip() for p in _CONTACTS_SPLIT.split(line.text)):
-            if len(text) > 80 or not _COUNTRY_TAIL.search(text) or EMAIL_RE.search(text) or "," not in text:
-                continue
-            if place := _place_part(text, line):
-                return _short_place(place), place
+            if len(text) <= 80 and _COUNTRY_TAIL.search(text) and not EMAIL_RE.search(text) and "," in text:
+                if _headline(text):
+                    titled = titled or _places_after_title(text, line)
+                    continue
+                return _short_place(text), text
+    # "Data Analyst, Kuala Lumpur, Malaysia": only when the header gives no
+    # address, even one HyPlug cannot place ("No 12, Jalan Contoh, Petaling Jaya").
+    if titled and not any(_an_address(p.strip()) for x in lines[:12] for p in _CONTACTS_SPLIT.split(x.text)):
+        return _short_place(titled), titled
     return None
 
 
 _CONTACTS_SPLIT = re.compile(r"\s[|•·]\s|\s{3,}|\t")
-_AT = re.compile(r"\s(?:at|@)\s")
 
 
-def _place_part(text: str, line: Line) -> str | None:
-    """The place a piece names: all of it ("Pune, Maharashtra, India"), the
-    places after a title ("Nurse, Pune, Maharashtra, India", "Engineer,
-    Tampines, Singapore"), or none for a title and anything else after it:
-    an employer ("Regional Manager, Grab Singapore", "Engineer at Grab,
-    Singapore", "Engineer, Grab, Singapore"), a wish ("Engineer, Open to
-    relocate, Singapore"), a field, a skill, a status or another country
-    ("Engineer, Singapore, Malaysia"). After a title, every part is a town,
-    state or country HyPlug knows, the country last, and the line is no
-    job's (none in its work history, nor with its dates). An address has no
-    title: a title's word inside a place's name ("Damansara Commercial
-    Centre, Petaling Jaya", "Head Street, George Town") is no title, nor is
-    a piece with an address's numbers."""
-    first = re.search(r",|\s(?:at|@)\s", text)
-    if not first or not role_title(text[: first.start()]) or re.search(r"\d", text):
-        return text
-    if _AT.search(text) or line.section == "experience" or RANGE_RE.search(line.text):
+def _an_address(text: str) -> bool:
+    """A piece with a comma and an address's number ("No 12, Jalan Contoh,
+    47810 Petaling Jaya"), or one naming a country that no title leads."""
+    if "," not in text or EMAIL_RE.search(text):
+        return False
+    return bool(re.search(r"\d", text)) or (bool(_COUNTRY_TAIL.search(text)) and not _headline(text))
+
+
+def _places_after_title(text: str, line: Line) -> str | None:
+    """The places after a title ("Data Analyst, Kuala Lumpur, Malaysia",
+    "Nurse, Pune, Maharashtra, India"): a town or state and then its country,
+    every part one HyPlug knows. Not a title with a country alone ("Head of
+    Sales, Singapore": often the market covered), nor an employer ("Engineer,
+    Grab, Singapore", "Engineer at Grab, Singapore"), a field, a wish or a
+    second country, nor a job's line (in the work history, or dated)."""
+    if re.search(r"\s(?:at|@)\s", text) or line.section == "experience" or RANGE_RE.search(line.text):
         return None
-    rest = text[first.end() :].strip()
-    *towns, country = [p.strip() for p in rest.split(",")]
-    if not (_COUNTRY_TAIL.search(country) and is_town(country)):
+    _title, *towns, country = (p.strip() for p in text.split(","))
+    if not towns or not (_COUNTRY_TAIL.search(country) and is_town(country)):
         return None
-    return None if any(_COUNTRY_TAIL.search(p) or not is_town(p) for p in towns) else rest
+    if any(_COUNTRY_TAIL.search(p) or not is_town(p) for p in towns):
+        return None
+    return text.split(",", 1)[1].strip()
+
+
+def _headline(text: str) -> bool:
+    """A title and employer ("Regional Manager, Grab Singapore", "Engineer at
+    Grab, Singapore"), not an address: it starts with a title, and has none of
+    an address's numbers. A title's word inside a place's name ("Damansara
+    Commercial Centre, Petaling Jaya", "Head Street, George Town") is no title."""
+    return role_title(re.split(r",|\s(?:at|@)\s", text)[0]) and not re.search(r"\d", text)
 
 
 def _short_place(address: str) -> str:
@@ -311,32 +324,20 @@ DEMONYMS = {
 NATIONALITY_RE = re.compile(
     r"\b(?:nationality|citizenship|warganegara(?:an)?)\s*[:：]?\s*([A-Za-z][A-Za-z ]{2,30})", re.I
 )
-# A resident's or pass holder's status in words ("Permanent Resident",
-# "Employment Pass", "work permit", "S Pass"). Shared with residence.py, which
-# adds "PR" and "EP" where they are a status.
-STATUS_WORDS = (
-    r"(?i:\bpermanent\s+residen(?:t|ce|cy)\b|\b(?:employment|dependant|dependent|work|student|residence|"
-    r"resident|long[- ]term\s+visit)(?:['\u2019]?s)?\s+pass\b"
-    r"|\b(?:work|working|residence|resident|employment)\s+(?:permit|visa)\b|\bvisa\s*(?:status|holder|type)\b)"
-    r"|\bS[\s-]?(?:Pass|PASS)\b"
+# A country's name and then a residence there, and nothing more in the field
+# ("Singapore PR", "Singapore (PR)", "Singapore [P.R.]", "Singapore Permanent
+# Resident holder"): someone who lives there, not its citizen. Not a people's
+# name ("Malaysian PR": hers), a pass, permit or visa (held by another
+# country's national: "India S Pass"), a status set apart by a comma or a
+# slash ("Malaysia, PR Singapore"), nor one followed by more ("Singapore PR
+# (Malaysian)", "India PR of Singapore"). Not China: "China P.R." is the
+# People's Republic.
+_PR_COUNTRIES = {"singapore", "malaysia", "indonesia", "philippines", "india"}
+_SP = r"[^\S\t\r\n]"  # one space, never a tab
+_RESIDENT_THERE = re.compile(
+    rf"(?:{_SP}|{_SP}?[(\[]{_SP}?)(?:PR|P\.R\.?|(?i:permanent{_SP}+residen(?:t|ce|cy)))"
+    rf"(?:{_SP}+(?i:holder))?{_SP}?[)\]]?(?=$|{_CONTACTS_SPLIT.pattern})"
 )
-# Residence right after a country's name ("Singapore PR", "Singapore (PR)",
-# "Singapore, P.R.", "India Permanent Resident"), or a pass right after
-# Singapore's, the country that issues it ("Singapore EP holder", "Singapore
-# S Pass"): someone who lives there, not its citizen. Not after a people's
-# name, whose pass is held elsewhere ("Indian (EP holder)", "Malaysian
-# Permanent Resident of Singapore"); not another country's name with a
-# Singapore pass ("India S Pass", "China Work Permit"); nor a residence said
-# to be elsewhere ("India (PR of Singapore)"); and never in the next field,
-# after a tab or a column's spaces ("Nationality: Malaysia    Visa Status:
-# Singapore PR").
-_SPACE = r"[^\S\t\r\n]"  # one space
-_NOT_ELSEWHERE = r"(?!\s*(?i:of|in)\b)"
-_ITS_RESIDENT = re.compile(
-    rf"(?:{_SPACE}?[(\[,/\-–—]{_SPACE}?|{_SPACE})"
-    rf"(?:PR\b|P\.R\b\.?|(?i:permanent{_SPACE}+residen(?:t|ce|cy)\b)){_NOT_ELSEWHERE}"
-)
-_ITS_PASS = re.compile(rf"{_SPACE}(?:EP\b|{STATUS_WORDS}){_NOT_ELSEWHERE}")
 
 
 def nationality(lines: list[Line]) -> tuple[str, str] | None:
@@ -348,10 +349,8 @@ def nationality(lines: list[Line]) -> tuple[str, str] | None:
             for demonym, code in sorted(DEMONYMS.items(), key=lambda kv: -len(kv[0])):
                 if word.startswith(demonym):
                     after = m.start(1) + len(demonym)
-                    if (is_place(demonym) and _ITS_RESIDENT.match(line.text, after)) or (
-                        demonym == "singapore" and _ITS_PASS.match(line.text, after)
-                    ):
-                        break  # a resident or pass holder there
+                    if demonym in _PR_COUNTRIES and _RESIDENT_THERE.match(line.text, after):
+                        break  # a permanent resident there
                     return code, line.text[m.start() : m.end()].strip()
     return None
 

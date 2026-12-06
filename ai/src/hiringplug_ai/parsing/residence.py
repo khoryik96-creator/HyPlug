@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from .contacts import DEMONYMS, NATIONALITY_RE, STATUS_WORDS
+from .contacts import DEMONYMS, NATIONALITY_RE
 from .layout import Line
 
 COUNTRIES = {
@@ -126,7 +126,10 @@ def _countries_in(text: str) -> set[str]:
 _PLACE_WORDS = "|".join(sorted(map(re.escape, {*COUNTRIES, *DEMONYMS}), key=len, reverse=True))
 _CODES = "|".join(sorted({*COUNTRIES.values(), "UK"}))  # "MY PR", "SG PR"
 _NOT_A_CITIZEN = re.compile(
-    STATUS_WORDS + r"|(?:^|[:：]\s*)(?:PR|EP)\b(?!\s*[A-Za-z&]|-\w)|\b(?:PR|EP)\s+(?i:holder|status)\b"
+    r"(?i:\bpermanent\s+residen(?:t|ce|cy)\b|\b(?:employment|dependant|dependent|work|student|residence|"
+    r"resident|long[- ]term\s+visit)(?:['\u2019]?s)?\s+pass\b"
+    r"|\b(?:work|working|residence|resident|employment)\s+(?:permit|visa)\b|\bvisa\s*(?:status|holder|type)\b)"
+    r"|\bS[\s-]?(?:Pass|PASS)\b|(?:^|[:：]\s*)(?:PR|EP)\b(?!\s*[A-Za-z&]|-\w)|\b(?:PR|EP)\s+(?i:holder|status)\b"
     r"|\b(?:(?i:" + _PLACE_WORDS + r")|" + _CODES + r")\s*\(?PR\b"
 )
 

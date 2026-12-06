@@ -13,7 +13,6 @@ from dataclasses import replace
 from itertools import pairwise
 from typing import TYPE_CHECKING
 
-from .job_parts import EMPLOYMENT, EVENT, WORK_TITLE
 from .vocab import COMPANY_RE, LEGAL_SUFFIX_RE, ROLE_RE
 
 if TYPE_CHECKING:
@@ -110,19 +109,22 @@ _TECH = (
 # year: "Expo 2020" is an event).
 _ONE_TECH = rf"{_TECH}(?:\s*v?\d{{1,2}}(?:\.\d+)*\+?)?(?:\s*\([^)]*\))?"
 _STACK = re.compile(rf"{_ONE_TECH}(?:\s*[/+&]\s*{_ONE_TECH})*", re.IGNORECASE)
-_VERSIONED = re.compile(r"\s*\([^)]*\)|(?<!\d)\s*v?\d{1,2}(?:\.\d+)*\+?$")
 
-
-def technology(name: str, skills: frozenset[str] = frozenset()) -> bool:
-    """A technology or a stack of them ("SwiftUI + Combine"), or a stack with one the CV lists
-    among its skills ("Hasura 2 + Swift"); a single name it lists ("Shopee") may be an employer."""
-    if _STACK.fullmatch(name):
-        return True
-    parts = [_VERSIONED.sub("", p).strip().lower() for p in re.split(r"\s*[/+&]\s*", name)]
-    known = [bool(_STACK.fullmatch(p)) for p in parts]
-    return len(parts) > 1 and any(known) and all(k or p in skills for p, k in zip(parts, known, strict=True))
-
-
+# A trade ("Barista"), and a side job's title: how it is held, then a trade, and nothing else
+# ("Part-time Barista", "Freelance Photographer"; not "Weekend project", "Freelance Portfolio").
+_TRADE = (
+    r"(?:barista|tutor|waiter|waitress|cashier|(?:delivery\s+)?rider|driver|promoter|crew|photographer|"
+    r"translator|writer|(?:sales|retail)\s+assistant|cook|chef|lifeguard|model|host|emcee)"
+)
+_HELD = r"(?:(?:part|full)[-\s]?time|freelance|contract|weekend|casual|temporary|seasonal|locum)"
+_SIDE_JOB = re.compile(rf"{_HELD}\s+{_TRADE}", re.IGNORECASE)
+# What a person is, never a project's name: a trade, or a role in a vendor's programme ("Community
+# Builder | AWS", "Ambassador | Figma"), which keeps the vendor for its employer.
+_A_PERSON = re.compile(
+    rf"(?:{_HELD}\s+)?{_TRADE}|(?:[\w-]+\s+){{0,2}}(?:ambassador|builder|advocate|champion|evangelist|"
+    r"mentor|speaker|organi[sz]er|volunteer|moderator|instructor|trainer|expert|fellow|contributor|maintainer)",
+    re.IGNORECASE,
+)
 # Under a side job's title, a project's tagline or a sub-heading, never an employer: a figure, a
 # link, a label ("Stack: Swift"), "Personal project", "Open source", "Wallet app for SMEs".
 _NOT_A_NAME = re.compile(
@@ -130,7 +132,11 @@ _NOT_A_NAME = re.compile(
     r"selected|notable|awards?|stack|users|downloads)\b",
     re.IGNORECASE,
 )
-_HOW_HELD = re.compile(r"self[-\s]?employed|online|weekends?", re.IGNORECASE)  # "Online": no employer
+_HOW_HELD = re.compile(
+    r"\(?\s*(?:(?:part|full)[-\s]?time|contract(?:ual)?|freelance|internship|remote|casual|temporary|temp|"
+    r"seasonal|permanent|self[-\s]?employed|online|weekends?)\s*\)?",
+    re.IGNORECASE,
+)  # "Online": no employer
 _JOINING = frozenset({"&", "and", "of", "the", "de"})
 
 
@@ -139,58 +145,47 @@ def _a_name(text: str) -> bool:
     not words ("Made coffee for customers", "Weekends only"), nor how a job is held ("Online")."""
     return (
         not _NOT_A_NAME.search(text)
-        and not (EMPLOYMENT.fullmatch(text) or _HOW_HELD.fullmatch(text))
+        and not _HOW_HELD.fullmatch(text)
         and not text.endswith(".")  # a sentence's full stop ("Built it.")
         and all(w.lower() in _JOINING or w.lstrip("(\"'\u2018\u201c")[:1].isupper() for w in text.split())
     )
 
 
-def _own_employer(job: Job, holder: Job, skills: frozenset[str]) -> bool:
+def _own_employer(job: Job, holder: Job) -> bool:
     """Whether a job dated inside holder names an employer of its own: one
     written like a firm's name; or one, not a list ("· React Native, Expo ·")
-    nor a technology ("ChatBuddy · Swift 5", "Hasura 2 + Swift"), that
-    its own dated line sets apart ("Barista — Kopi Sampel", "Tutor at Kumon");
-    or, for a side job's title ("Part-time Barista | dates", not "Weekend
-    project"), a name alone on the line next to its dates as holder's
-    employer is ("Kopi Sampel", not "Made coffee for customers"; under
-    "Software Engineer II | dates" over "Contoh Apps"). Not a name split off a
-    list in its title ("AI products: ChatBuddy, LearnBuddy"), nor one taken
-    from another line nearby ("Kotlin, Compose" under "AI developer tooling";
-    holder's employer; a project's tagline or a sub-heading)."""
+    nor a technology after a project's name ("ChatBuddy · Swift 5"; but a
+    barista's "Unity" is a café, a community builder's "AWS" a programme's
+    vendor), that its own dated line sets apart ("Barista — Kopi Sampel",
+    "Tutor at Kumon"), or that a side job ("Part-time Barista | dates") has
+    alone on the line next to its dates, as holder has its employer
+    ("Software Engineer II | dates" over "Contoh Apps"). Not a name split off
+    a list in its title ("AI products: ChatBuddy, LearnBuddy", "(React
+    Native, Expo)"), nor one taken from another line nearby ("Kotlin,
+    Compose" under "AI developer tooling"; holder's employer; a project's
+    tagline)."""
     company = job.company
     if not company:
         return False
     if COMPANY_RE.search(company) or LEGAL_SUFFIX_RE.search(company):
         return True
-    if "," in company or technology(company, skills):
-        return False
-    if job.apart:
-        return True
     title = job.title or ""
-    return (
-        job.beside
-        and holder.beside
-        and company != holder.company
-        and bool(WORK_TITLE.match(title))
-        and not EVENT.search(title)
-        and _a_name(company)
-    )
+    if "," in company or (_STACK.fullmatch(company) and not _A_PERSON.fullmatch(title)):
+        return False
+    side_job = bool(job.beside and holder.beside and _SIDE_JOB.fullmatch(title) and _a_name(company))
+    return job.apart or (side_job and company != holder.company)
 
 
-def without_projects(jobs: list[Job], skills: frozenset[str] = frozenset()) -> list[Job]:
+def without_projects(jobs: list[Job]) -> list[Job]:
     """jobs without the projects listed under a job as if they were jobs:
     "AI products: BlinkLife (React Native, Expo) · 06/2026 – Present" under
     "Senior iOS Developer — Mindvalley · 07/2024 – Present": dated inside it,
-    with no role and no employer of its own. skills: the CV's, in lowercase."""
+    with no role and no employer of its own."""
     out: list[Job] = []
     for job in jobs:
         holder = next((o for o in reversed(out) if o.company and role_title(o.title)), None)
-        if (
-            holder
-            and _span_within(job, holder)
-            and not role_title(job.title)
-            and not _own_employer(job, holder, skills)
-        ):
+        own = _own_employer(job, holder) if holder else False
+        if holder and _span_within(job, holder) and not role_title(job.title) and not own:
             continue
         out.append(job)
     return out

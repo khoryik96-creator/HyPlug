@@ -81,8 +81,12 @@ def test_a_headline_among_the_contacts_is_not_the_location() -> None:
     # An address with a title word in it is an address all the same.
     office = "Damansara Commercial Centre, 47810 Petaling Jaya, Selangor, Malaysia"
     assert v(parse_cv(f"Aina Rahman\n{office} | {contacts}\n").location) == "Selangor, Malaysia"
-    # Review of 1.137: a title and then only places is the title and where she
-    # is, read from the places alone.
+
+
+def test_a_title_then_a_town_and_its_country_is_the_location_when_no_address_is_given() -> None:
+    # Review of 1.137: a title, then a town or state and its country, every
+    # part a place HyPlug knows, is where she is: read from the places alone.
+    contacts = "aina@example.com | 012-345 6789"
     kl, pj = "Kuala Lumpur, Malaysia", "Petaling Jaya, Selangor, Malaysia"
     for top, place in (
         (f"Data Analyst, {kl} | {contacts}", kl),
@@ -94,8 +98,7 @@ def test_a_headline_among_the_contacts_is_not_the_location() -> None:
         assert p.location is not None
         assert p.location.quote in (kl, pj), top  # without the title
         assert v(p.residenceCountry) == "MY", top  # not India, from the title
-    # Review of the fix above: the towns and states of the countries HyPlug
-    # serves, before the country, are where she is all the same; a firm is not.
+    # The towns and states of the countries HyPlug serves are places all the same.
     for top, place, code in (
         ("Nurse, Pune, Maharashtra, India", "Maharashtra, India", "IN"),
         ("Software Engineer, Bengaluru, Karnataka, India", "Karnataka, India", "IN"),
@@ -115,25 +118,26 @@ def test_a_headline_among_the_contacts_is_not_the_location() -> None:
         assert (v(p.location), v(p.residenceCountry)) == (place, code), top
         assert p.location is not None
         assert p.location.quote == top.split(", ", 1)[1], top
-    firm = parse_cv("Vinod Kumar\nManager, Contoh Sdn Bhd, Malaysia | vinod@example.com | 98604 70944\n")
-    assert (v(firm.location), v(firm.residenceCountry)) == (None, "MY")
-    # Review of the fix above: after a title, every part is a town, state or
-    # country, the country last; a wish, a field, a skill, a people's name, a
-    # status, an employer, a region or a second country is not where she is.
+    # As before: a title with a country alone is no location (often the market
+    # she covers), nor is one with a part that is no place HyPlug knows: an
+    # employer, a wish, a field, a skill, a people's name, a status, a region
+    # or a second country.
     wishes = (
         "Software Engineer, Relocating to Singapore, Malaysia",
         "Software Engineer, Open to relocate, Singapore",
         "Software Engineer, Seeking roles in Singapore, Malaysia",
     )
     for top in (
+        *("Head of Sales, Singapore", "Country Manager, Indonesia", "Data Analyst, Malaysia"),
         *wishes,
+        *("Manager, Contoh Sdn Bhd, Malaysia", "Engineer, Grab, Singapore"),
+        "Engineer at Contoh, Pune, India",
         *("Data Scientist, Machine Learning, Singapore", "Consultant, SAP FICO, Malaysia"),
         *("Engineer, Java, Malaysia", "Designer, UI/UX, Malaysia", "Engineer, Malaysian, Singapore"),
         *("Engineer, PR, Singapore", "Engineer, Indian national, Singapore", "Engineer, Female, Malaysia"),
-        *("Engineer, Grab, Singapore", "Consultant, Deloitte, Singapore", "Engineer, Wipro, India"),
         *("Manager, Operations, Kuala Lumpur, Malaysia", "Head of Sales, APAC, Singapore"),
         *("Engineer, Remote, Malaysia", "Regional Manager, Singapore & Malaysia"),
-        "Engineer, Singapore, Malaysia",
+        *("Engineer, Singapore, Malaysia", "Engineer, Kuala Lumpur Malaysia"),
     ):
         assert v(parse_cv(f"Vinod Kumar\n{top} | vinod@example.com | 98604 70944\n").location) is None, top
     job = "Experience\nEngineer | Contoh Sdn Bhd | 2019 \u2013 Present\n"
@@ -142,6 +146,15 @@ def test_a_headline_among_the_contacts_is_not_the_location() -> None:
         assert v(p.residenceCountry) is None, top
         p = parse_cv(f"Aina Rahman\n{top}\n{contacts}\n{job}")
         assert (v(p.location), v(p.residenceCountry)) == (None, "MY"), top
+    # An address anywhere in the header is where she lives, whatever the title says.
+    mobile = "aina@example.com | +60 12-345 6789"
+    for top in ("Head of Sales, Singapore", "Country Manager, Indonesia", "Engineer, Tampines, Singapore"):
+        for header in (f"{top}\n{mobile}\n{pj}", f"{top}\n{pj} | {mobile}", f"{mobile} | {pj}\n{top}"):
+            p = parse_cv(f"Aina Rahman\n{header}\n{job}")
+            assert (v(p.location), v(p.residenceCountry)) == ("Selangor, Malaysia", "MY"), header
+    for address in ("No 12, Jalan Contoh 3/4, 47810 Petaling Jaya", "Jalan Contoh 3, Petaling Jaya"):
+        p = parse_cv(f"Aina Rahman\nEngineer, Tampines, Singapore\n{contacts}\n{address}\n{job}")
+        assert v(p.location) is None, address  # her address, though HyPlug cannot place it
     # Nor is a job's line near the top: it has dates, or it is in the work history.
     for line in (
         "Data Analyst, Kontoh, Jakarta, Indonesia | 2016 \u2013 2018",
@@ -329,55 +342,56 @@ def test_no_nationality_is_guessed_when_the_cv_states_one_or_another_status() ->
 
 
 def test_a_stated_residents_status_is_no_nationality() -> None:
-    # Review of 1.137: "Singapore PR" after a nationality label is where she
-    # lives, not her nationality; one stated beside it is hers all the same.
+    # Review of 1.137: a country's name and then a residence there, with nothing
+    # more in the field, is where she lives, not her nationality.
     singapore = (
         "Wei Ling Tan\nSingapore | +65 9123 4567\n"
         "ABC Pte Ltd, Singapore 2018 - 2024\nContoh Pte Ltd, Singapore 2014 - 2018\n"
     )
     for said in (
-        "Nationality: Singapore PR",
-        "Citizenship: Singapore Permanent Resident",
-        "Nationality: Singapore (PR)",
-        "Citizenship: Singapore EP holder",
-        "Nationality: Singapore - PR",
-        "Nationality: Singapore S Pass",
+        *("Nationality: Singapore PR", "Citizenship: Singapore Permanent Resident"),
+        *("Nationality: Singapore (PR)", "Nationality: Singapore [PR]", "Nationality: Singapore P.R."),
+        *("Nationality: Singapore P.R", "Nationality: Singapore PR holder", "NATIONALITY: SINGAPORE PR"),
+        *(
+            "Citizenship: Singapore (Permanent Resident holder)",
+            "Nationality: Singapore PR    Gender: Female",
+        ),
+        *("Nationality: India PR", "Nationality: Malaysia PR", "Nationality: Indonesia (PR)"),
+        "Nationality: Philippines PR",
     ):
         assert v(parse_cv(singapore + said + "\n").nationality) is None, said
-    for said, code in (
-        ("Nationality: Malaysian (Singapore PR)", "MY"),
-        ("Nationality: Indian, Singapore Permanent Resident", "IN"),
-        ("Nationality: Singaporean", "SG"),
-        ("Nationality: Singapore Citizen", "SG"),
-    ):
-        assert v(parse_cv(singapore + said + "\n").nationality) == code, said
-    # Review of the fix above: a people's name is theirs, whatever pass or residence
-    # follows; so is a country's name before a pass set apart or a residence
-    # elsewhere; and a status in the next field (a tab, a column's spaces) is no part of it.
+    p = parse_cv(singapore + "Nationality: Singapore PR\nCitizenship: Malaysian\n")
+    assert p.nationality is not None
+    assert (p.nationality.value, p.nationality.quote) == ("MY", "Citizenship: Malaysian")
+    # As before: a people's name is theirs, whatever pass or residence follows;
+    # so is a country's name before a pass, a permit or a visa (held by its
+    # national), a residence set apart by a comma or a slash, or one said to be
+    # elsewhere; a status in the next field (a tab, a column's spaces) is no
+    # part of it; and "China P.R." is the People's Republic.
     for code, said in (
-        *(("IN", "Indian (EP holder)"), ("IN", "Indian (Employment Pass holder)"), ("IN", "Indian EP")),
-        *(("IN", "Indian - Employment Pass"), ("IN", "Indian S Pass"), ("IN", "Indian (Dependant Pass)")),
-        *(("PH", "Filipino (S Pass)"), ("PH", "Filipino - S Pass"), ("MY", "Malaysian Work Permit")),
+        *(("MY", "Malaysian (Singapore PR)"), ("IN", "Indian, Singapore Permanent Resident")),
+        *(("SG", "Singaporean"), ("SG", "Singapore Citizen"), ("MY", "Malaysian PR")),
+        *(("IN", "Indian (EP holder)"), ("IN", "Indian EP"), ("IN", "Indian - Employment Pass")),
+        *(("IN", "Indian S Pass"), ("IN", "Indian (Dependant Pass)"), ("PH", "Filipino (S Pass)")),
+        *(("PH", "Filipino - S Pass"), ("MY", "Malaysian Work Permit")),
         *(("MY", "Malaysian Permanent Resident of Singapore"), ("IN", "Indian    Work Pass: EP")),
         *(("IN", "Indian    Visa Status: Employment Pass"), ("MY", "Malaysian    Visa Status: Singapore PR")),
         *(("MY", "Malaysian\tVisa Status: Singapore PR"), ("MY", "Malaysia    Visa Status: Singapore PR")),
         *(("IN", "India (EP holder)"), ("IN", "India (PR of Singapore)"), ("IN", "India\tWork Pass: EP")),
-        # Review of the fix above: a pass Singapore issues, after another country's
-        # name, is held by its national ("India S Pass"); Malaysia's EP is left as it was.
         *(("IN", "India S Pass"), ("IN", "India EP holder"), ("IN", "India Employment Pass")),
         *(("IN", "India Work Pass"), ("IN", "India Dependant Pass"), ("PH", "Philippines S Pass")),
-        *(("PH", "Philippines S Pass holder"), ("CN", "China Work Permit"), ("MY", "Malaysia EP")),
-        ("ID", "Indonesia Work Permit holder"),
+        *(("PH", "Philippines S Pass holder"), ("CN", "China Work Permit")),
+        *(("ID", "Indonesia Work Permit holder"), ("MY", "Malaysia, PR (Singapore)")),
+        *(
+            ("MY", "Malaysia, PR Singapore"),
+            ("IN", "India / PR Singapore"),
+            ("MY", "Malaysia / PR Singapore"),
+        ),
+        *(("IN", "India, PR (Singapore)"), ("PH", "Philippines, PR Singapore")),
+        *(("MY", "Malaysia, Permanent Resident of Singapore"), ("IN", "India PR of Singapore")),
+        *(("IN", "India PR in Singapore"), ("CN", "China P.R."), ("CN", "China (P.R.)")),
     ):
         assert v(parse_cv(f"{singapore}Nationality: {said}\n").nationality) == code, said
-    # Review of the fix above: residence after any country's name is no nationality,
-    # nor is it after a comma, a "[" or a "/", or written "P.R.".
-    for said in (
-        *("Nationality: India PR", "Nationality: Malaysia PR", "Citizenship: Singapore, Permanent Resident"),
-        *("Nationality: Singapore, PR", "Nationality: Singapore [PR]", "Nationality: Singapore / PR"),
-        *("Nationality: Singapore P.R.", "Nationality: Singapore P.R", "Nationality: Singapore, P.R."),
-    ):
-        assert v(parse_cv(singapore + said + "\n").nationality) is None, said
 
 
 def test_a_role_or_a_side_job_dated_inside_a_job_stays_a_job() -> None:

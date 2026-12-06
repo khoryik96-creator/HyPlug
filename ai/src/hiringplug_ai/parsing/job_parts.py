@@ -1,9 +1,9 @@
 """What a job line's pieces are (a title, a company, a place), and what it holds
 besides its title and employer: a client or customer served, a team or its
 size, an aside, a career break, "Promoted to" before a title, the areas or
-department a role covers ("Payment, Cards", "Senior Manager - Operations"), how
-the job is held ("Part-time"). Kept apart from what the work-history reader
-(experience.py) takes for the employer.
+department a role covers ("Payment, Cards", "Senior Manager - Operations").
+Kept apart from what the work-history reader (experience.py) takes for the
+employer.
 """
 
 from __future__ import annotations
@@ -90,33 +90,6 @@ def scope(segment: str) -> bool:
         )
         and sum(1 for p in parts if SCOPE_WORD.search(p)) * 2 >= len(parts)  # mostly areas of work
     )
-
-
-# How a job is held, written as a piece of its line ("Barista | Kopi Sampel | Part-time").
-EMPLOYMENT = re.compile(
-    r"\(?\s*(?:(?:part|full)[-\s]?time|contract(?:ual)?|freelance|internship|remote|casual|temporary|temp|"
-    r"seasonal|permanent)\s*\)?",
-    re.IGNORECASE,
-)
-# A level or grade after a title: "Engineer - Level 2", "L2", "Grade 5".
-_GRADE = re.compile(r"(?:level|grade|band)\s*\d{1,2}|l\d{1,2}", re.IGNORECASE)
-
-
-def held(piece: str) -> bool:
-    """How a job is held ("Contract", "Part-time") or its grade ("Level 2"): never its employer."""
-    return bool(EMPLOYMENT.fullmatch(piece) or _GRADE.fullmatch(piece))
-
-
-# A side job's title, not a project's name: how it is held, then what it is ("Part-time Barista",
-# "Freelance Tutor", "Weekend Barista"); never a project or an event ("Weekend project", "Casual game").
-WORK_TITLE = re.compile(
-    r"(?:(?:part|full)[-\s]?time|freelance|contract|weekend|casual|temporary|seasonal|locum)\s+\w",
-    re.IGNORECASE,
-)
-EVENT = re.compile(
-    r"\b(?:projects?|hackathon|game|audit|campaign|platform|app|tools?|challenge|competition|contest)\b",
-    re.IGNORECASE,
-)
 
 
 def department(segment: str) -> bool:

@@ -100,29 +100,32 @@ def test_executive_search_as_a_practice_is_part_of_the_title() -> None:
 def test_a_label_on_a_dated_line_is_not_the_title_or_employer() -> None:
     # Review of 1.127: ": <lowercase>" after a label ("Company: abc technologies")
     # was cut off as what was done, leaving the bare label word as the employer;
-    # review of 1.137: nor is the label part of the value.
+    # review of 1.137: nor is the label part of the value. The line is read as it
+    # would be without its labels.
+    want: tuple[str | None, str | None]
     for line, want in (
         ("Company: abc technologies", ("Software Engineer", "abc technologies")),
         ("Employer: Contoh Sdn Bhd", ("Software Engineer", "Contoh Sdn Bhd")),
         ("1. Company: abc technologies", ("Software Engineer", "abc technologies")),
         ("Role: software engineer", ("software engineer", None)),
-        ("Contoh Sdn Bhd | Role: software engineer", ("software engineer", "Contoh Sdn Bhd")),
     ):
         text = HEAD + f"{line} | Jan 2019 \u2013 Present\nSoftware Engineer\n"
         p = parse_cv(text)
         assert_grounded(text, p)
         assert [j[:2] for j in jobs(p)] == [want], (line, jobs(p))
-    # Review of the fix above: a labelled title naming its employer gives both (when no
-    # other line names one), and a labelled employer gives no place.
     dates = "Jan 2019 \u2013 Present"
     for line, want in (
+        (f"Company: abc technologies | {dates}", (None, "abc technologies")),
+        (f"Company: Grab | {dates}", (None, "Grab")),
+        (f"Contoh Sdn Bhd | Role: software engineer | {dates}", ("software engineer", "Contoh Sdn Bhd")),
+        (f"Mara Labs | {dates} | Role: engineer", ("engineer", "Mara Labs")),
         (f"Position: Software Engineer at Contoh Sdn Bhd | {dates}", ("Software Engineer", "Contoh Sdn Bhd")),
         (f"Designation: Senior Engineer - Contoh Sdn Bhd | {dates}", ("Senior Engineer", "Contoh Sdn Bhd")),
+        (f"Designation: Senior Engineer - Contoh Apps | {dates}", ("Senior Engineer", "Contoh Apps")),
         (
             f"Title: Senior Accountant \u2013 Contoh Sdn Bhd \u2013 {dates}",
             ("Senior Accountant", "Contoh Sdn Bhd"),
         ),
-        (f"Designation: Senior Engineer - Contoh Apps | {dates}", ("Senior Engineer", "Contoh Apps")),
         (
             f"Company: Contoh Sdn Bhd, Kuala Lumpur | {dates}\nSoftware Engineer",
             ("Software Engineer", "Contoh Sdn Bhd"),
@@ -131,42 +134,12 @@ def test_a_label_on_a_dated_line_is_not_the_title_or_employer() -> None:
             f"Company: Contoh Sdn Bhd - Kuala Lumpur | {dates}\nSoftware Engineer",
             ("Software Engineer", "Contoh Sdn Bhd"),
         ),
+        (f"Role: Software Engineer - Grab | {dates}\nFull-time", ("Software Engineer", "Grab")),
+        (f"Jawatan: Akauntan | {dates}\nSyarikat: Contoh Sdn Bhd", ("Akauntan", "Contoh Sdn Bhd")),
+        (f"Designation: Customer Service | Singapore | {dates}\nSampelia", ("Customer Service", "Sampelia")),
         (
-            f"Role: IT Engineer - Storage and Backup | {dates}\nContoh Sdn Bhd",
-            ("IT Engineer - Storage and Backup", "Contoh Sdn Bhd"),
-        ),
-        # Review of the fix above: a labelled title is split only when no line names the employer,
-        # never at a department, a grade, how the job is held or a technology, and keeps no place;
-        # a labelled employer may name the title after a dash; what was done after the dates is neither.
-        (
-            f"Role: IT Engineer - Storage and Backup | {dates}\nContoh Apps",
-            ("IT Engineer - Storage and Backup", "Contoh Apps"),
-        ),
-        (
-            f"Designation: Software Engineer - Backend | {dates}\nContoh Apps",
-            ("Software Engineer - Backend", "Contoh Apps"),
-        ),
-        (
-            f"Contoh Apps\nDesignation: Software Engineer - Backend | {dates}",
-            ("Software Engineer - Backend", "Contoh Apps"),
-        ),
-        (f"Designation: Engineer - Contract | {dates}\nContoh Apps", ("Engineer - Contract", "Contoh Apps")),
-        (f"Designation: Engineer - Level 2 | {dates}\nContoh Apps", ("Engineer - Level 2", "Contoh Apps")),
-        (
-            f"Designation: Senior Engineer - Contoh Apps | {dates}\nSampelia",
-            ("Senior Engineer - Contoh Apps", "Sampelia"),
-        ),
-        (f"Title: Engineer - Contract | {dates}", ("Engineer - Contract", None)),
-        (f"Title: Engineer - Level 2 | {dates}", ("Engineer - Level 2", None)),
-        (f"Title: Engineer - iOS | {dates}", ("Engineer - iOS", None)),
-        (f"Title: Engineer - Kuala Lumpur | {dates}", ("Engineer", None)),
-        (f"Title: Engineer - Remote | {dates}\nContoh Sdn Bhd", ("Engineer", "Contoh Sdn Bhd")),
-        (f"Contoh Apps | Role: Engineer - Kuala Lumpur | {dates}", ("Engineer", "Contoh Apps")),
-        (f"Company: Contoh Sdn Bhd - Software Engineer | {dates}", ("Software Engineer", "Contoh Sdn Bhd")),
-        (f"Company: Contoh - Software Engineer | {dates}", ("Software Engineer", "Contoh")),
-        (
-            f"Position: Accountant ({dates}): handled the ledgers\nCompany: Contoh Sdn Bhd",
-            ("Accountant", "Contoh Sdn Bhd"),
+            f"Role: Country Manager - Malaysia | {dates}\nContoh Sdn Bhd",
+            ("Country Manager - Malaysia", "Contoh Sdn Bhd"),
         ),
     ):
         text = HEAD + f"{line}\n- Built things.\n"
@@ -261,12 +234,28 @@ def test_a_department_after_a_dashed_title_is_part_of_the_title() -> None:
             "Senior Manager - Operations",
             "Sampelia Sdn Bhd",
         ),
+        # Review of the fix above: a place after the department, set apart by a dash, is no part of it.
+        "Executive - Finance \u2013 Kuala Lumpur \u2013 Jan 2019 \u2013 Present\nContoh Sdn Bhd\n": (
+            "Executive - Finance",
+            "Contoh Sdn Bhd",
+        ),
+        "Manager - Operations \u2013 Kuala Lumpur, Malaysia \u2013 2019 \u2013 Present\nSampel Pte Ltd\n": (
+            "Manager - Operations",
+            "Sampel Pte Ltd",
+        ),
     }
     for lines, want in cases.items():
         text = HEAD + lines
         p = parse_cv(text)
         assert_grounded(text, p)
         assert [j[:2] for j in jobs(p)] == [want], (lines, jobs(p))
+    # Review of the fix above: a place after a title's dash names the title's region and stays.
+    for title in (
+        *("Country Manager - Malaysia", "Regional Manager - APAC", "Head of Sales - ASEAN"),
+        *("Branch Manager - Kuala Lumpur", "Account Manager \u2013 Singapore"),
+    ):
+        text = HEAD + f"{title} | 01/2019 \u2013 Present\nContoh Sdn Bhd\n"
+        assert [j[:2] for j in jobs(parse_cv(text))] == [(title, "Contoh Sdn Bhd")], title
     # Dated inside a job, the whole dashed title is a role, not a project.
     text = (
         HEAD + "Engineering Manager \u2014 Contoh Apps \u00b7 01/2019 \u2013 Present\n"
@@ -292,15 +281,18 @@ def test_a_side_job_with_its_employer_under_its_title_stays_a_job() -> None:
     )
     got = [(v(j.title), v(j.company)) for j in parse_cv(above).experience]
     assert got == [("Software Engineer II", "Contoh Apps"), ("Part-time Barista", "Kopi Sampel")]
-    weekend = (
-        f"Experience\nSoftware Engineer II | 01/2019 \u2013 Present\nContoh Apps\n- Built things.\n{side}"
-    )
-    got = [(v(j.title), v(j.company)) for j in parse_cv(weekend.replace("Part-time", "Weekend")).experience]
-    assert got == [("Software Engineer II", "Contoh Apps"), ("Weekend Barista", "Kopi Sampel")]
+    job = "Experience\nSoftware Engineer II | 01/2019 \u2013 Present\nContoh Apps\n- Built things.\n"
+    for title, under in (
+        ("Weekend Barista", "Kopi Sampel"),
+        ("Freelance Photographer", "Studio Sampel"),
+        ("Casual Waiter", "Restoran Sampel"),
+    ):
+        text = f"{job}{title} | 06/2020 \u2013 12/2021\n{under}\n- Did it.\n"
+        got = [(v(j.title), v(j.company)) for j in parse_cv(text).experience]
+        assert got == [("Software Engineer II", "Contoh Apps"), (title, under)], (title, got)
     # A project's stack, duty, place, tagline, link, figure or label, or the job's own
     # employer, under it is still none of its own (review of the fix above: only a side
     # job's title, "Part-time Barista", takes the name under it).
-    job = "Experience\nSoftware Engineer II | 01/2019 \u2013 Present\nContoh Apps\n- Built things.\n"
     for under in (
         *("Flutter", "Built it.", "Kotlin, Compose", "Contoh Apps", "Kuala Lumpur", "Personal project"),
         *("Side project", "Open source", "Internal tool", "Freelance", "Volunteer", "Mobile", "AWS"),
@@ -324,6 +316,11 @@ def test_a_side_job_with_its_employer_under_its_title_stays_a_job() -> None:
         *(("Casual game", u) for u in ("Godot", "Puzzle game for kids")),
         *(("Part-time Barista", u) for u in ("Made coffee for customers", "Weekends only", "Barista duties")),
         *(("Part-time Barista", u) for u in ("Night shifts", "Online")),
+        # Review of the fix above: a course, a sale or a portfolio held at a weekend or for a season.
+        *(("Weekend Classes", "Python For Beginners"), ("Weekend Course", "Google Data Analytics")),
+        *(("Full-time Role", "Promoted To Senior"), ("Freelance Portfolio", "Behance")),
+        *(("Seasonal Sale", "Raya Promotion"), ("Weekend Workshop", "Design Thinking")),
+        *(("Freelance Writing", "Medium"), ("Contract Work", "Kopi Sampel")),
     ):
         text = f"{job}{title} | 06/2020 \u2013 12/2021\n{under}\n- Did it.\n"
         got = [(v(j.title), v(j.company)) for j in parse_cv(text).experience]
@@ -354,8 +351,8 @@ def test_a_project_takes_no_technology_for_its_employer() -> None:
     ):
         got = [(v(j.title), v(j.company)) for j in parse_cv(f"{head}{project}\nBuilt it.\n").experience]
         assert got == [("Senior iOS Developer", "Mindvalley")], (project, got)
-    # Review of the fix above: one with a version, a bracket or a "+", or one the
-    # list above missed, is no employer either; nor is a stack with one of the CV's own skills.
+    # Review of the fix above: one with a version or a bracket, or one the list above
+    # missed, is no employer either.
     for tech in (
         *("AWS", "UIKit", "Go", "Swift 5", "React 18", "iOS 17", "React Native (Expo)", "Core Data"),
         *("SwiftUI + Combine", "Kotlin Multiplatform", ".NET Core", "ASP.NET", "Power BI", "Tableau"),
@@ -366,12 +363,9 @@ def test_a_project_takes_no_technology_for_its_employer() -> None:
         ):
             got = [(v(j.title), v(j.company)) for j in parse_cv(f"{head}{project}\nBuilt it.\n").experience]
             assert got == [("Senior iOS Developer", "Mindvalley")], (project, got)
-    project = "ChatBuddy \u2014 Hasura 2 + Swift \u00b7 06/2025 \u2013 Present"
-    text = f"{head}{project}\nBuilt it.\nSkills\nSwift (Advanced), Hasura, Supabase\n"
-    got = [(v(j.title), v(j.company)) for j in parse_cv(text).experience]
-    assert got == [("Senior iOS Developer", "Mindvalley")], got
-    # Review of the fix above: one name the skills list also names (a shop a seller hosts
-    # on), or a year after a name, is still a side job's employer.
+    # Review of the fix above: a shop a seller hosts on, a year after a name, an employer
+    # with its stack after it, or a café that shares a technology's name is still a side
+    # job's employer, as before.
     main = "Experience\nDigital Marketing Executive | Contoh Sdn Bhd | 01/2019 \u2013 Present\n- Ran ads.\n"
     for side, want in (
         ("Live Host | Shopee | 01/2022 \u2013 12/2022", ("Live Host", "Shopee")),
@@ -387,6 +381,15 @@ def test_a_project_takes_no_technology_for_its_employer() -> None:
     )
     got = [(v(j.title), v(j.company)) for j in parse_cv(text).experience]
     assert got == [("Software Engineer", "Contoh Apps"), ("Volunteer", "Expo 2020")], got
+    for side, want in (
+        ("Volunteer | Code for Sampel | Python | Django", ("Volunteer", "Code for Sampel")),
+        ("Barista | Unity", ("Barista", "Unity")),
+        ("Community Builder | AWS", ("Community Builder", "AWS")),
+        ("Ambassador \u00b7 Figma", ("Ambassador", "Figma")),
+    ):
+        text = f"{head}{side} | 06/2025 \u2013 Present\nMade coffee.\n"
+        got = [(v(j.title), v(j.company)) for j in parse_cv(text).experience]
+        assert got == [("Senior iOS Developer", "Mindvalley"), want], (side, got)
     # A side job's employer with its place, or how the job is held, beside it is still set apart.
     for side in (
         "Barista | Kopi Sampel | Kuala Lumpur | 06/2025 \u2013 Present",

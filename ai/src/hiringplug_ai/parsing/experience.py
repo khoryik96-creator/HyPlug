@@ -20,10 +20,9 @@ import re
 from dataclasses import dataclass
 
 from .dates import DateRange, find_range
-from .job_groups import technology, with_employers, without_projects
-from .job_parts import EMPLOYMENT, department, held, is_school, kind, scope, tidied
+from .job_groups import with_employers, without_projects
+from .job_parts import department, is_school, kind, scope, tidied
 from .layout import BULLET, Line, is_bullet
-from .skills import skills
 from .table_rows import by_columns, header_above
 from .vocab import (
     COMPANY_RE,
@@ -63,6 +62,7 @@ _CLIENT = re.compile(
 _STRONG_SPLIT = re.compile(r"\s*\|\s*|\s+[-–—]\s+|\s+·\s+|\s*•\s*|\s{3,}")
 _SEPARATED = re.compile(f"({_STRONG_SPLIT.pattern})")
 _DASHED = re.compile(r"\s[-–—]\s")
+_DASHES = ("-", "–", "—")
 _COMMA_SPLIT = re.compile(r",\s+(?=[A-Z0-9(])")
 _AT = re.compile(r"\s+(?:at|@)\s+")
 _DANGLING = re.compile(r"(?:\b(?:of|and|at|from|in|for|the)|[&,\-–])$", re.I)
@@ -172,13 +172,24 @@ def from_text(text: str) -> Found:
 
 
 def _unplaced(text: str) -> str:
-    """A dashed title, its places off ("Executive - Finance | Kuala Lumpur"); "" if split by "|" too."""
+    """A dashed title without the places a "|", "·" or a column gap sets apart ("Executive - Finance |
+    Kuala Lumpur"); a place after a dash is part of a title made of titles ("Country Manager -
+    Malaysia"), never of one with a department ("Executive - Finance - Kuala Lumpur")."""
     parts = _SEPARATED.split(text)
     named = [k for k in range(0, len(parts), 2) if (p := _clean(parts[k])) and not is_place(p)]
-    if not named or any(sep.strip() not in ("-", "–", "—") for sep in parts[named[0] + 1 : named[-1] : 2]):
+    if not named:
         return ""
-    kept = _COMMA_SPLIT.split("".join(parts[named[0] : named[-1] + 1]))
-    while len(kept) > 1 and is_place(_clean(kept[-1])):  # never one inside: "Contoh, KL, Executive - IT"
+    first, last = named[0], named[-1]
+    if all(kind(_clean(parts[k])) == "title" for k in named):
+        while first > 0 and parts[first - 1].strip() in _DASHES:
+            first -= 2
+        while last + 2 < len(parts) and parts[last + 1].strip() in _DASHES:
+            last += 2
+        return _clean("".join(parts[first : last + 1]))
+    if any(sep.strip() not in _DASHES for sep in parts[first + 1 : last : 2]):
+        return ""  # "Analyst - Data | Data": a name after the department
+    kept = _COMMA_SPLIT.split("".join(parts[first : last + 1]))
+    while len(kept) > 1 and not re.search(r"[()]", kept[-1]) and is_place(_clean(kept[-1])):  # "Finance, KL"
         kept.pop()
     return _clean(", ".join(kept))
 
@@ -191,7 +202,7 @@ def _pieces(text: str) -> list[str]:
     for sep, piece in zip(parts[1::2], parts[2::2], strict=True):
         seg = _clean(piece)
         if (
-            sep.strip() in ("-", "–", "—")
+            sep.strip() in _DASHES
             and department(seg)
             and kind(seg) != "company"
             and kind(_clean(out[-1])) == "title"
@@ -321,8 +332,7 @@ def experience(lines: list[Line]) -> list[Job]:
         job = _job(section, i, start, end, dates_first=dates_first)
         if job:
             jobs.append(job)
-    listed = frozenset(value.lower() for value, _ in skills(lines))  # "ChatBuddy | Hasura": a skill
-    return without_projects(with_employers(jobs), listed)[:30]
+    return without_projects(with_employers(jobs))[:30]
 
 
 def _headlines(section: list[str], indexes: range) -> list[str]:
@@ -389,43 +399,18 @@ def _is_label(line: str, upto: int) -> bool:
     )
 
 
-_PIECES = re.compile(r"\s*\|\s*|\s+·\s+|\s*•\s*|\s{3,}")  # not at dashes: "Role: Senior Manager - Operations"
-
-
-def _unlabelled(text: str) -> tuple[str | None, str | None, str, tuple[str, str] | None, str | None]:
-    """The title and employer labelled on a dated line ("Company: abc technologies, Kuala Lumpur",
-    "Position: Engineer at Contoh Sdn Bhd"), the rest of the line, a labelled title's own split ("Senior
-    Engineer - Contoh Apps": if no line names the employer) and an employer's ("Contoh - Engineer")."""
-    title = company = named = by = None
-    cut: tuple[str, str] | None = None
-    for piece in _PIECES.split(text):
-        label = _NUMBERING.sub("", piece.strip())
-        if not _owns_labels(label):
-            continue
-        text = text.replace(piece, " ", 1)
-        if (m := _COMPANY_LABEL.match(label)) and not company:
-            t, c, u = from_text(m.group(1))
-            company, by = (c or u[0], t) if t and (c or u) else (_placeless(m.group(1)) or None, by)
-        elif (m := _TITLE_LABEL.match(label)) and not title:  # never "(dates): what was done" after it
-            v = m.group(1)[: d.start()] if (d := _DESCRIBED.search(m.group(1))) else m.group(1)
-            t, c, u = from_text(v)
-            title, named = (t, c) if t and c else (_unplaced(v) or _clean(v) or None, named)
-            cut = (t, u[0]) if t and u and not c else cut
-    return title, company or named, text, cut, by
-
-
-def _placeless(text: str) -> str:
-    """ "Contoh Sdn Bhd, Kuala Lumpur", "Contoh Sdn Bhd - Kuala Lumpur" -> "Contoh Sdn Bhd"."""
-    text = _clean(text)
-    while (m := list(_STRONG_SPLIT.finditer(text))) and is_place(_clean(text[m[-1].end() :])):
-        text = _clean(text[: m[-1].start()])
-    return _without_places(text) or text
+def _label_off(value: str | None, *labels: re.Pattern[str]) -> str | None:
+    """A value read off a labelled dated line without its label ("Company: abc technologies" -> "abc
+    technologies", "1. Role: Engineer" -> "Engineer"): one of labels, both if none is given."""
+    piece = _NUMBERING.sub("", (value or "").strip())
+    m = next((m for label in labels or (_COMPANY_LABEL, _TITLE_LABEL) if (m := label.match(piece))), None)
+    return (_clean(m.group(1)) or None) if m else value
 
 
 def _names(text: str) -> list[str]:
     """A line's pieces that are not places, labels off: "Kopi Sampel | Kuala Lumpur" -> ["Kopi Sampel"]."""
     pieces = _STRONG_SPLIT.split(re.sub(r"\s+(?:at|@)\s+(?![a-z])", " | ", text))
-    return [n for p in pieces if (n := _without_places(_COMPANY_LABEL.sub(r"\1", p.strip())))]
+    return [n for p in pieces if (n := _without_places(_label_off(p) or ""))]
 
 
 _EMPTIED = re.compile(r"\(\s*\)")  # the brackets the dates were in
@@ -447,11 +432,11 @@ def _job(section: list[str], i: int, start: int, end: int, *, dates_first: bool)
         # A table's row ("Contoh Sdn Bhd | Accountant | 2019 - 2021"): its own cells, never a neighbour's.
         title, company = _clean(columns[0]) or None, _clean(columns[1]) or None
         return Job(title=title, company=company, dates=dates, apart=True) if title or company else None
-    # "Company: abc technologies | Jan 2019 - Present": the labelled value, never the label.
-    own_t, own_c, unlabelled, cut, by = _unlabelled(rest)
-    if not _OTHER_LABEL.match(unlabelled.strip()) and headline(_clean(unlabelled) or "x"):
-        title, company, unknown = from_text(unlabelled)
-    title, company = own_t or title, own_c or company
+    if not _OTHER_LABEL.match(rest.strip()) and headline(_clean(rest) or "x"):
+        title, company, unknown = from_text(rest)
+        # "Company: abc technologies | Jan 2019 - Present": the labelled value, never the label.
+        title, company = _label_off(title, _TITLE_LABEL), _label_off(company, _COMPANY_LABEL)
+        unknown = [_label_off(u) or u for u in unknown]
     # Labelled lines on the job's own side first ("Duration:" above "Role:" and
     # "Organization:" in a table row): never the neighbouring job's.
     before = section[max(start, i - 4) : i][::-1]  # nearest first
@@ -461,10 +446,11 @@ def _job(section: list[str], i: int, start: int, end: int, *, dates_first: bool)
     table_row = _table_row(section, i, start)
     below_dates = dates_first or table_row
     near, far = (after, before) if below_dates else (before, after)
-    lt, lc = _labelled([section[i], *near])
+    # The dated line's labelled pieces ("Role: Engineer | Remote | dates": "Engineer") first.
+    lt, lc = _labelled([_NUMBERING.sub("", p.strip()) for p in _STRONG_SPLIT.split(rest)] + near)
     # A table row left a cell empty: the neighbouring row never fills it.
     ft, fc = _labelled(far) if not table_row else (None, None)
-    lt, lc = own_t or lt or ft, own_c or lc or fc
+    lt, lc = lt or ft, lc or fc
     title, company = title or lt, company or lc
     above = _joined(_headlines(section, range(i - 1, start - 1, -1))[::-1])[::-1]  # nearest first
     below = _joined(_headlines(section, range(i + 1, end)))
@@ -476,7 +462,6 @@ def _job(section: list[str], i: int, start: int, end: int, *, dates_first: bool)
         t, c, u = from_text(text)
         title, company = title or t, company or c
         unknown += u
-    title = title or by  # "Company: Contoh - Software Engineer" and no line naming the title
     # Names without a title or company word fill what is still missing:
     # "ExxonMobil IT | Jan 2025 - Present" under a line with the title.
     for name in unknown:
@@ -484,16 +469,11 @@ def _job(section: list[str], i: int, start: int, end: int, *, dates_first: bool)
             title = name
         elif company is None and name != title:
             company = name
-    if cut and company is None and not (held(cut[1]) or technology(cut[1])):  # never "- Contract", "- iOS"
-        title, company = cut
     title, company = tidied(title, company, lt, lc)
     if not (title or company) or is_school(title, company):
         return None
-    # "Barista — Kopi Sampel", "Tutor at Kumon": the employer set apart (but "Data platform at scale"), not
-    # a list: two technologies after the name ("ChatBuddy | Flutter | Firebase"), or over three names.
-    names = _names(rest)
-    many = len([n for n in names if not EMPLOYMENT.fullmatch(n)]) > 3
-    apart = company in names and not (many or sum(map(technology, names[1:])) >= 2)
+    # "Barista — Kopi Sampel", "Tutor at Kumon": the employer set apart (but "Data platform at scale").
+    apart = company in _names(rest)
     # "Part-time Barista | 06/2020 - 12/2021" over "Kopi Sampel": alone on the line next to the dates.
     side = (below if below_dates else above)[:1]
     beside = bool(side) and _names(side[0]) == [company]
