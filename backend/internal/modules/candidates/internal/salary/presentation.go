@@ -56,9 +56,14 @@ func withPluses(raw string) string {
 // payPart: a part that names pay, not just one with a figure in it: a
 // component, an amount in a currency, or a bare amount. "2 months notice",
 // "last drawn Dec 2024" and "3 years experience" are remarks (review of 1.136.0).
+// Every kind of part Calculate reads as pay counts too ("500 fixed", "200
+// shift", "2 months variable", "RSU 20k", "2 months"), so the breakdown joins
+// what the calculator adds or sets aside.
 func payPart(p string) bool {
 	n := clean(p)
-	return componentWord.MatchString(p) || allowanceRE.MatchString(p) || guaranteedRE.MatchString(n) || ordinalRE.MatchString(n) ||
+	return componentWord.MatchString(p) || knownAllowanceRE.MatchString(n) ||
+		variableRE.MatchString(n) || conditionalRE.MatchString(n) || bonusRE.MatchString(n) ||
+		guaranteedRE.MatchString(n) || ordinalRE.MatchString(n) || monthBonusRE.MatchString(n) ||
 		totalMonths.MatchString(n) || Currency(p) != "" || bareAmount.MatchString(p)
 }
 
