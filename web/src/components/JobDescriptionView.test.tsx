@@ -74,6 +74,21 @@ describe("a job's description", () => {
     expect(screen.getByText("Lead the finance team.")).toBeTruthy();
   });
 
+  it("shows the text of a scan browsers cannot draw (TIFF), not a broken picture, and asks for no Word preview of it", async () => {
+    const scan = { fileName: "JD scan.tif", contentType: "image/tiff",
+      details: { title: null, location: null, country: null, workType: null, workArrangement: null, salaryText: null, closesOn: null, description: "Lead the finance team." } };
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [jd(scan)] }));
+    const fetch = vi.spyOn(files, "fetchFile");
+    const post = vi.spyOn(api, "POST");
+    renderWithClient(<JobDescriptionView jobId="job_1" pasted="Pasted text" />);
+    expect(await screen.findByText("Lead the finance team.")).toBeTruthy();
+    expect(screen.getByText(/A TIFF picture: browsers cannot show it here/)).toBeTruthy();
+    expect(screen.queryByText(/Making a preview/)).toBeNull();
+    expect(document.querySelector("img")).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it("shows what was pasted when no file was uploaded", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [] }));
     renderWithClient(<JobDescriptionView jobId="job_1" pasted="Pasted text" />);

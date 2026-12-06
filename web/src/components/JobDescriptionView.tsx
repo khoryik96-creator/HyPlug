@@ -1,6 +1,7 @@
 // A job's description on Job details (and the job's ads): the latest uploaded
 // job description file, shown as it looks, like a CV (a PDF or picture as it
-// is; a Word, RTF or ODT file as its PDF copy), else the description pasted in.
+// is; a Word, RTF or ODT file as its PDF copy; a picture browsers cannot draw,
+// HEIC or TIFF, as its text), else the description pasted in.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
@@ -9,7 +10,7 @@ import { jobJdFilesKey } from "../api/keys";
 import { ErrorMessage } from "./ErrorMessage";
 import { useFileUrl } from "./FileViewer";
 import { PdfFrame } from "./PdfFrame";
-import { browserShows } from "../fileShown";
+import { browserShows, notShown } from "../fileShown";
 
 type JdFile = Schemas["JdFile"];
 const inline = (f: JdFile) => browserShows(f.contentType);
@@ -40,7 +41,8 @@ export function JdFilePreview({ jobId, file }: { jobId: string; file: JdFile }) 
     mutationFn: async () => unwrap(await api.POST("/v1/jd-files/{jdFileId}/pdf", { params: { path: { jdFileId: file.id } } })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: jobJdFilesKey(jobId) }),
   });
-  const office = !inline(file) && file.contentType !== "text/plain";
+  const picture = file.contentType.startsWith("image/"); // one browsers draw is inline; HEIC or TIFF: its text, said why
+  const office = !inline(file) && !picture && file.contentType !== "text/plain";
   const needsCopy = office && file.pdfStatus === null;
   const { mutate, isIdle } = make;
   useEffect(() => { if (needsCopy && isIdle) mutate(); }, [needsCopy, isIdle, mutate]);
@@ -54,6 +56,7 @@ export function JdFilePreview({ jobId, file }: { jobId: string; file: JdFile }) 
           : <>
             {/* Its text meanwhile: a preview being made (or one that never comes) does not hide it. */}
             {office && (file.pdfStatus === "queued" || (needsCopy && !make.isError)) && <p className="muted small" role="status">Making a preview of the Word file… its text meanwhile:</p>}
+            {picture && <p className="muted small">{notShown(file.contentType)}</p>}
             <ErrorMessage error={make.error} />
             {file.details?.description
               ? <p className="pre job-description cv-like">{file.details.description}</p>
