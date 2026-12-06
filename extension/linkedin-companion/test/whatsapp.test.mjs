@@ -290,6 +290,25 @@ test("Import CV on an album takes all its photos as one CV: one PDF, a page each
   assert.equal(pagesOf(sent[0].file.data), 3);
 });
 
+test('an album of more photos than WhatsApp draws ("+2" on its last tile) is not imported with pages missing', async () => {
+  const sent = [];
+  const w = chat(async m => { sent.push(m); return {status: 'created'}; });
+  const doc = w.document;
+  const row = doc.createElement('div');
+  row.setAttribute('data-id', 'false_60123456789@c.us_GGG');
+  row.innerHTML = `<div>${[1, 2, 3, 4].map(i => `<div><img src="blob:https://web.whatsapp.com/big-${String(i)}"></div>`).join('')}<div><div>+2</div></div></div>`;
+  doc.getElementById('main').append(row);
+  await settle();
+  await settle();
+  const btn = row.querySelector('[data-what="cv"]');
+  assert.equal(btn.textContent, 'Import CV (6 pictures)', 'all its photos counted, not the 4 drawn');
+  btn.click();
+  await settle();
+  assert.equal(sent.length, 0, 'nothing imported');
+  assert.equal(btn.dataset.state, 'failed');
+  assert.match(doc.querySelector('.hyplug-toast.bad').textContent, /only 4 of this album's 6 photos/);
+});
+
 test('separate photos picked with "Add to one CV" are imported together from the bar, in the chat\'s order', async () => {
   const sent = [];
   const w = chat(async m => { sent.push(m); return {status: 'created', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'}; });

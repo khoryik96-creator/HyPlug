@@ -13,7 +13,8 @@
  * A CV sent as several photos is one CV (1.12.0): Import CV on an album (one
  * message of several photos) takes them all, and separate photos are picked
  * with "Add to one CV", then imported together from the bar that shows; the
- * photos become one PDF, a page each (photospdf.js).
+ * photos become one PDF, a page each (photospdf.js). An album of more photos
+ * than WhatsApp draws ("+N") is not imported with pages missing (1.13.3).
  *
  * - Nothing is read until a button is clicked, and then only that file and
  *   the chat's name (and number, when WhatsApp shows one). No message is
@@ -32,6 +33,8 @@
     title: ['header span[dir="auto"][title]', 'header span[dir="auto"]'],
     message: ['[data-id]'],
     picture: ['img[src^="blob:https://web.whatsapp.com"]'],
+    // An album draws 4 photos at most, "+N" on the last (the others are not in the page): that text, alone in its box.
+    albumMore: /^\+\s?(\d{1,3})$/,
     file: ['[data-icon^="document"]', '[data-icon*="pdf"]', '[data-icon*="doc-"]', '[data-icon="audio-download"]'],
     fileName: ['span[title]', '[title$=".pdf"]', '[title$=".docx"]', '[title$=".doc"]'],
     download: ['[data-icon="audio-download"]', '[data-icon="download"]', '[data-icon*="download"]'],
@@ -101,6 +104,16 @@
   // ---- The file: a picture is read from the page; a document through WhatsApp's own download, caught by the companion.
   const day = () => new Date().toISOString().slice(0, 10);
   const pictures = row => FIND.picture.flatMap(s => [...row.querySelectorAll(s)]);
+  /** An album's photos WhatsApp does not draw (its last tile's "+N"), 0 for none (1.13.3). */
+  function notDrawn(row) {
+    if (pictures(row).length < 2) return 0;
+    for (const el of row.querySelectorAll('div,span')) {
+      if (el.children.length || el.closest('.hyplug-acts')) continue;
+      const more = FIND.albumMore.exec(el.textContent.trim());
+      if (more) return Number(more[1]);
+    }
+    return 0;
+  }
   /** Pictures as one PDF, a page each, in the order given. */
   async function asOnePdf(blobs) {
     const pages = [];
@@ -111,6 +124,8 @@
   async function fileOf(row) {
     const imgs = pictures(row);
     if (imgs.length > 1) { // an album: its photos, one CV
+      const more = notDrawn(row);
+      if (more) throw new Error(`WhatsApp shows only ${imgs.length} of this album's ${imgs.length + more} photos here, so a CV made from them would miss pages. Ask for the CV as a document, or save the album's photos and import them in HyPlug.`);
       const blobs = await Promise.all(imgs.map(async img => (await fetch(img.src)).blob()));
       return {blob: await asOnePdf(blobs), name: `WhatsApp pictures ${day()} (${imgs.length} pages).pdf`};
     }
@@ -289,8 +304,9 @@
     if (row.querySelector('.hyplug-acts') || !(first(row, FIND.picture) || first(row, FIND.file))) return;
     const acts = document.createElement('div');
     acts.className = 'hyplug-acts';
-    const single = pictures(row).length === 1; // a single photo may be one page of a CV sent as several
-    for (const [what, label] of [['cv', pictures(row).length > 1 ? `Import CV (${pictures(row).length} pictures)` : 'Import CV'], ['job', 'Create job'], ...(single ? [['pick', '＋ Add to one CV']] : [])]) {
+    const shown = pictures(row).length, all = shown + notDrawn(row);
+    const single = shown === 1; // a single photo may be one page of a CV sent as several
+    for (const [what, label] of [['cv', all > 1 ? `Import CV (${all} pictures)` : 'Import CV'], ['job', 'Create job'], ...(single ? [['pick', '＋ Add to one CV']] : [])]) {
       const btn = document.createElement('a');
       btn.className = 'hyplug-btn'; btn.dataset.what = what; btn.textContent = label; btn.setAttribute('role', 'button'); btn.tabIndex = 0;
       btn.addEventListener('click', event => {
