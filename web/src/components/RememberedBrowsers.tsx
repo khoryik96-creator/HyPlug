@@ -56,7 +56,7 @@ export function RememberLimit({ value, statusKey }: { value: number; statusKey: 
   });
   return (
     <>
-      <label className="field">Remember a browser after the code for at most
+      <label className="field remember-limit">Remember a browser after the code for at most
         <select value={value} disabled={set.isPending} onChange={(e) => {
           const next = Number(e.target.value) as Limit;
           if (next !== 0 || window.confirm("Never remember browsers? Every browser remembered at your company is forgotten: the code is asked at each sign-in.")) set.mutate(next);
