@@ -178,6 +178,26 @@ test('a message WhatsApp draws again gets its buttons back, an imported one stil
   assert.equal(row.querySelector('[data-what="job"]').hidden, true);
 });
 
+test("WhatsApp's blob: addresses are kept a minute only while a file is being taken, not all the time", async () => {
+  const keep = readFileSync(new URL('../whatsappkeep.js', import.meta.url), 'utf8');
+  let ask;
+  const revoked = [];
+  const w = chat(m => (m.action === 'whatsappCatchDownload' ? new Promise(resolve => { ask = resolve; }) : Promise.resolve({status: 'created'})));
+  w.URL.revokeObjectURL = u => { revoked.push(u); };
+  w.eval(keep); // WhatsApp's own page, at its start
+  w.URL.revokeObjectURL('blob:https://web.whatsapp.com/thumb-1');
+  assert.deepEqual(revoked, ['blob:https://web.whatsapp.com/thumb-1'], 'a thumbnail WhatsApp lets go: let go at once');
+  w.document.querySelectorAll('[data-id]')[2].querySelector('[data-what="cv"]').click();
+  await settle();
+  w.URL.revokeObjectURL('blob:https://web.whatsapp.com/doc-9'); // the file being downloaded
+  assert.equal(revoked.length, 1, 'while the companion takes the file: kept, to be read');
+  ask({url: 'blob:https://web.whatsapp.com/doc-9', name: 'CV.pdf'});
+  await settle();
+  w.URL.revokeObjectURL('blob:https://web.whatsapp.com/thumb-2');
+  assert.deepEqual(revoked.at(-1), 'blob:https://web.whatsapp.com/thumb-2', 'taken: let go at once again');
+  w.close(); // the kept address's minute
+});
+
 test('a document WhatsApp already has (no download arrow): the file itself is clicked to hand it over', async () => {
   const w = chat(async m => (m.action === 'whatsappCatchDownload' ? {url: 'blob:https://web.whatsapp.com/doc-2', name: 'CV.pdf'} : {status: 'created', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'}));
   const row = w.document.querySelectorAll('[data-id]')[2];

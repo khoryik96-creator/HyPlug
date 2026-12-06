@@ -121,6 +121,15 @@
     return new Blob([globalThis.hyplugPhotosPdf.photosPdf(pages)], {type: 'application/pdf'});
   }
 
+  // While a document is taken, WhatsApp's page keeps the addresses it lets go a minute (whatsappkeep.js): marked
+  // on the page until when, at most the companion's wait and its viewer's, and unmarked once the file is read.
+  let taking = 0;
+  function keepBlobs(on) {
+    taking = Math.max(0, taking + (on ? 1 : -1));
+    if (taking) document.documentElement.setAttribute('data-hyplug-keep-until', String(Date.now() + 30000));
+    else document.documentElement.removeAttribute('data-hyplug-keep-until');
+  }
+
   async function fileOf(row) {
     const imgs = pictures(row);
     if (imgs.length > 1) { // an album: its photos, one CV
@@ -138,16 +147,19 @@
     // Its download arrow; once WhatsApp has the file (no arrow), the file itself, which downloads it again.
     const download = first(row, FIND.download) || (named || first(row, FIND.file))?.closest('[role="button"]') || named;
     if (!download) throw new Error('WhatsApp shows no way to take this file. Send the page report from the companion\'s popup.');
-    // The companion is told to catch the download first (not awaited: it answers once caught), then WhatsApp's own arrow is clicked.
-    const caught = chrome.runtime.sendMessage({action: 'whatsappCatchDownload'});
-    await new Promise(resolve => { setTimeout(resolve, 200); });
-    const before = new Set(outsideChat(FIND.viewerDownload));
-    (download.closest('[role="button"]') || download).click();
-    const viewer = throughViewer(before);
-    const got = await caught.finally(viewer.stop);
-    if (!got?.url) throw new Error(got?.error || 'WhatsApp did not hand over the file. Try again.');
-    const blob = await (await fetch(got.url)).blob();
-    return {blob, name: got.name || named?.getAttribute('title') || 'WhatsApp file'};
+    keepBlobs(true);
+    try {
+      // The companion is told to catch the download first (not awaited: it answers once caught), then WhatsApp's own arrow is clicked.
+      const caught = chrome.runtime.sendMessage({action: 'whatsappCatchDownload'});
+      await new Promise(resolve => { setTimeout(resolve, 200); });
+      const before = new Set(outsideChat(FIND.viewerDownload));
+      (download.closest('[role="button"]') || download).click();
+      const viewer = throughViewer(before);
+      const got = await caught.finally(viewer.stop);
+      if (!got?.url) throw new Error(got?.error || 'WhatsApp did not hand over the file. Try again.');
+      const blob = await (await fetch(got.url)).blob();
+      return {blob, name: got.name || named?.getAttribute('title') || 'WhatsApp file'};
+    } finally { keepBlobs(false); }
   }
 
   /** Buttons matching any of these that are not in the chat (nor ours): WhatsApp's viewer and the like. */
