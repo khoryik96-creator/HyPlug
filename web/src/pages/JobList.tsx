@@ -54,7 +54,7 @@ export function JobList({ canCreate, canExport = false }: { canCreate: boolean; 
   // A job description handed over from an email ("Create job"): the Add job form opens with it.
   const [handed, setHanded] = useState(takeJd);
   const [adding, setAdding] = useState(handed !== null);
-  // One handed over while Jobs is open: the form opens again, with it.
+  // One handed over while Jobs is open: the form opens with it, or the open one reads it (what was typed stays).
   useEffect(() => onJdHanded(() => {
     const file = takeJd();
     if (file) { setHanded(file); setAdding(true); }
@@ -106,7 +106,8 @@ export function JobList({ canCreate, canExport = false }: { canCreate: boolean; 
         </div>
       </div>
       {adding && (
-        <JobForm key={handed ? `${handed.name}-${String(handed.lastModified)}` : "new"} job={null} jdFile={handed} onDone={() => { setAdding(false); }} onSaved={(j) => { window.location.hash = `#/jobs/${j.id}`; }} />
+        // Closed (cancelled or saved), its JD goes with it: the next Add job starts blank.
+        <JobForm job={null} jdFile={handed} onDone={() => { setAdding(false); setHanded(null); }} onSaved={(j) => { window.location.hash = `#/jobs/${j.id}`; }} />
       )}
       <div className="segmented job-views" role="group" aria-label="Which jobs">
         {views.map(([v, label]) => (

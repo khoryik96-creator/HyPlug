@@ -22,7 +22,8 @@ export async function sendJd(jobId: string | undefined, file: File): Promise<Sch
 
 /**
  * A drop zone for the job description; calls onRead once with what was read
- * from it. `start` is a file dropped before this was shown (on the ads panel).
+ * from it. `start` is a file dropped elsewhere: before this was shown (on the
+ * ads panel), or on the Jobs page while the Add job form is open.
  */
 export function JdDrop({ jobId, start, onRead, readText = "Check it, then save.", label = "Drop the client's JD", compact = false }: {
   jobId?: string;
@@ -55,10 +56,11 @@ export function JdDrop({ jobId, start, onRead, readText = "Check it, then save."
       onRead(latest.details, latest.fileName, latest.id);
     }
   }, [latest, onRead]);
-  const started = useRef(false);
+  // Each file given is sent once; another given later is sent too, as one dropped on the box is.
+  const started = useRef<File | null>(null);
   useEffect(() => {
-    if (start && !started.current) {
-      started.current = true;
+    if (start && started.current !== start) {
+      started.current = start;
       upload.mutate(start);
     }
   }, [start, upload]);

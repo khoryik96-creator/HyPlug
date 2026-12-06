@@ -21,7 +21,7 @@ import { keepSaved } from "../api/keepSaved";
 export function JobForm({ job, company = null, jdFile = null, onDone, onSaved }: {
   job: JobOrder | null;
   company?: PickedCompany | null;
-  /** A job description to read at once (from an email's attachment). */
+  /** A job description to read at once (from an email's attachment); another given later is read into the form as one dropped on it. */
   jdFile?: File | null;
   onDone: () => void;
   onSaved?: (job: JobOrder) => void;
