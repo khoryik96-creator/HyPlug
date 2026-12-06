@@ -251,6 +251,36 @@ describe("pages kept for what was typed and not saved (1.125.0)", () => {
       await waitFor(() => { expect(screen.getByTestId("kept").textContent).toBe(""); });
       expect(document.querySelector(".page-slot[hidden]"), "saved: nothing to keep").toBeNull();
     });
+
+    it("waits for the form's own save only, not for others going on in the app (review of 1.136.0)", async () => {
+      // A form that stays once saved, beside an assistant whose answer takes a while.
+      function StaysForm() {
+        const [notes, setNotes] = useState("");
+        const save = useMutation({ mutationFn: sent });
+        const ask = useMutation({ mutationFn: () => new Promise<never>(() => undefined) });
+        return (
+          <form aria-label="Notes on the call" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+            <textarea aria-label="Notes" value={notes} onChange={(e) => { setNotes(e.target.value); }} />
+            {save.isSuccess && <p>Saved</p>}
+            <button type="submit" disabled={save.isPending}>Save</button>
+            <button type="button" onClick={() => { ask.mutate(); }}>Ask the assistant</button>
+          </form>
+        );
+      }
+      renderWithClient(<Pages Form={StaysForm} />);
+      const kept = () => screen.getByTestId("kept").textContent;
+      fireEvent.click(screen.getByRole("button", { name: "Ask the assistant" })); // going on before Save…
+      fireEvent.input(notes(), { target: { value: "Ben Tan, HR" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => { expect(answer).toBeDefined(); });
+      fireEvent.click(screen.getByRole("button", { name: "Ask the assistant" })); // …and while it is going
+      expect(kept(), "kept while its own save is going").toBe(`${FORM}:${TYPED}`);
+
+      act(() => { answer?.resolve(); });
+      expect(await screen.findByText("Saved")).toBeTruthy();
+      await waitFor(() => { expect(kept(), "saved: closing its tab asks nothing, the assistant still answering").toBe(""); });
+      expect(notes().value).toBe("Ben Tan, HR");
+    });
   });
 
   it("does not keep a page for a search typed, nor for a form closed without saving", () => {
