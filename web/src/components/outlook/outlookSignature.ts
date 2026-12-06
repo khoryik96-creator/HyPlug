@@ -3,6 +3,7 @@
 // person's signature, added once, between the two, as Outlook does.
 
 const SIGNATURE = "[data-signature]";
+const TEMPLATE = "[data-template]";
 
 function parse(html: string): HTMLElement {
   return new DOMParser().parseFromString(`<body><div>${html}</div></body>`, "text/html").body.firstElementChild as HTMLElement;
@@ -11,6 +12,7 @@ function parse(html: string): HTMLElement {
 /** The node where the quoted message starts (a rule or a quote at the top level), if any. */
 function quoteStart(root: HTMLElement): Element | null {
   for (const node of Array.from(root.children)) {
+    if (node.matches(TEMPLATE)) continue; // a template put in is what is being written, a rule in it too (review of 1.136.0)
     if (node.matches("hr, blockquote") || node.querySelector(":scope > hr")) return node;
   }
   return null;
@@ -54,8 +56,6 @@ export function ownPart(html: string): string {
   root.querySelectorAll(TEMPLATE).forEach((t) => { t.replaceWith(...Array.from(t.childNodes)); });
   return root.innerHTML.trim();
 }
-
-const TEMPLATE = "[data-template]";
 
 /**
  * A template put in at the message's start, in a block marking it as one (1.133.3): picking another
