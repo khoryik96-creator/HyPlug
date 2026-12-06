@@ -25,8 +25,8 @@ How to write an entry (newest at the top, one per task):
 - Branch: claude/relaxed-hopper-ex7y3v
 - Touches: fixes only where the review finds a real bug, in what 1.136.1 and 1.137.0 changed (identity two-step sign-in, web components, the AI worker's CV reading, the companion)
 - Started: 6 Dec 2026    Last update: 6 Dec 2026
-- State: in progress (1.137.0 merged; review running)
-- Next: fix what the review confirms (each with a test that fails without the fix), task verify, PR, merge when CI is green; then the ISO 27001 product gaps, one at a time
+- State: in progress (review found 14; two fix passes pushed to the branch, a third running; VERSION 1.137.1, CV reader to become rules@10, companion 1.13.4)
+- Next: finish the third pass (no CV or salary output worse than before the fixes), rules@10 and docs, screenshots, task verify, PR, merge when CI is green; then the ISO 27001 product gaps, one at a time
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
