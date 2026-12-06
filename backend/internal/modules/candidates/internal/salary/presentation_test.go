@@ -46,8 +46,9 @@ func TestAPartIncludedInAnotherIsNotAdded(t *testing.T) {
 }
 
 // Review of 1.136.0: a remark after a comma is not a pay item because it has a figure.
-// Review of 1.136.1: "per month" goes right after the amount, before the
-// remark, and a period typed with the amount is not added again.
+// Review of 1.136.1: "per month" goes after the amount and the words typed
+// with it, before the remark, and a period typed with the amount is not added
+// again.
 func TestARemarkWithAFigureIsNotAdded(t *testing.T) {
 	for raw, want := range map[string]string{
 		"RM 8,000, 2 months notice":            "RM 8,000 per month, 2 months notice",
@@ -55,7 +56,7 @@ func TestARemarkWithAFigureIsNotAdded(t *testing.T) {
 		"RM 9,000, 3 years experience":         "RM 9,000 per month, 3 years experience",
 		"RM9k, 30 days notice":                 "RM 9,000 per month, 30 days notice",
 		"S$7,000, notice 1 month":              "SGD 7,000 per month, notice 1 month",
-		"RM 8,000 (basic), 2 months notice":    "RM 8,000 per month (basic), 2 months notice",
+		"RM 8,000 (basic), 2 months notice":    "RM 8,000 (basic) per month, 2 months notice",
 		"RM 8,000, 2 months notice, AWS":       "RM 8,000 per month, 2 months notice, AWS",
 		"RM 8,000, 2 months notice\n  ":        "RM 8,000 per month, 2 months notice",
 		"RM 8,000 per month, 2 months notice":  "RM 8,000 per month, 2 months notice",
@@ -72,6 +73,43 @@ func TestARemarkWithAFigureIsNotAdded(t *testing.T) {
 		assert.Equal(t, want, FormatBreakdown(raw, "MYR", "month"), raw)
 	}
 	assert.Equal(t, "RM 8,000, monthly", FormatBreakdown("RM 8,000, monthly", "MYR", "year"), "the period typed is kept")
+}
+
+// Review of the 1.136.1 fixes: "per month" goes after the words typed with
+// the base amount, before its first remark or next item, never between them:
+// a unit ("lakhs", "juta", "bn") or a currency name stays with its figure, and
+// a period the calculator does not read ("a year", "per hr") stays with its
+// amount, as on a line without the remark.
+func TestPerMonthComesAfterTheWordsTypedWithTheAmount(t *testing.T) {
+	for raw, want := range map[string]string{
+		"INR 12 lakhs, 2 months notice":               "INR 12 lakhs per month, 2 months notice",
+		"INR 1.5 lakh, 30 days notice":                "INR 1.50 lakh per month, 30 days notice",
+		"INR 2 cr, negotiable":                        "INR 2 cr per month, negotiable",
+		"INR 12 L, 2 months notice":                   "INR 12 L per month, 2 months notice",
+		"INR 18 lakh CTC, 60 days notice":             "INR 18 lakh CTC per month, 60 days notice",
+		"INR 12 lakhs + 10% variable, 60 days notice": "INR 12 lakhs per month + 10% variable, 60 days notice",
+		"IDR 15 juta, 2 months notice":                "IDR 15 juta per month, 2 months notice",
+		"IDR 15 juta, 1 month notice":                 "IDR 15 juta per month, 1 month notice",
+		"RM 8 thousand, 2 months notice":              "RM 8 thousand per month, 2 months notice",
+		"USD 1.2 bn, negotiable":                      "USD 1.20 bn per month, negotiable",
+		"RM 8,000 ringgit, 2 months notice":           "RM 8,000 ringgit per month, 2 months notice",
+		"PHP 50,000 pesos, 1 month notice":            "PHP 50,000 pesos per month, 1 month notice",
+		"RM 120k a year, 2 months notice":             "RM 120,000 a year per month, 2 months notice",
+		"RM 25 per hr, negotiable":                    "RM 25 per hr per month, negotiable",
+		"RM 96,000 p.a, 2 months notice":              "RM 96,000 p.a per month, 2 months notice",
+		"SGD 120k per yr, 2 months notice":            "SGD 120,000 per yr per month, 2 months notice",
+		"RM 96k P.A, negotiable":                      "RM 96,000 P.A per month, negotiable",
+		"RM 25 per hr + OT, negotiable":               "RM 25 per hr per month + OT, negotiable",
+		"RM 600 per wk, negotiable":                   "RM 600 per wk per month, negotiable",
+		"RM 3,000 every two weeks, negotiable":        "RM 3,000 every two weeks per month, negotiable",
+		"RM 8,000 (basic, nett), 2 months notice":     "RM 8,000 (basic, nett) per month, 2 months notice",
+		"RM 8,000 basic,, 2 months notice":            "RM 8,000 basic per month,, 2 months notice",
+	} {
+		assert.Equal(t, want, FormatBreakdown(raw, "MYR", "month"), raw)
+	}
+	for _, base := range []string{"RM 120k a year", "RM 25 per hr", "INR 12 lakhs", "IDR 15 juta", "USD 1.2 bn"} {
+		assert.Equal(t, FormatBreakdown(base, "MYR", "month")+", 2 months notice", FormatBreakdown(base+", 2 months notice", "MYR", "month"), base)
+	}
 }
 
 // Review of 1.136.1: on a line with a remark, the base is kept as typed: it
@@ -147,5 +185,27 @@ func TestCommaPartsTheCalculatorReadsAreJoined(t *testing.T) {
 	assert.Equal(t, "8500.00", Calculate("RM 8,000, 500 fixed", "", DefaultRules()).Monthly.String(), "the calculator adds the 500 the breakdown shows")
 	for _, raw := range []string{"RM 9,000, negotiable", "RM 9,000, 1 month notice, negotiable", "RM 9,000, 30 days notice"} {
 		assert.NotContains(t, FormatBreakdown(raw, "MYR", "month"), "+", raw)
+	}
+}
+
+// Final check of the review fixes: a base with a period the calculator does
+// not read, or a later line with one, gets "per month" only where it got one
+// before; and it never goes inside a bracket the "+" split open.
+func TestPerMonthOnlyWhereItWasAddedBefore(t *testing.T) {
+	for raw, want := range map[string]string{
+		"RM96k a year, 5 years experience":                    "RM 96,000 a year, 5 years experience",
+		"$25 per hr, 3 years experience":                      "USD 25 per hr, 3 years experience",
+		"S$96k p.a, EPF 13%, 2 months notice":                 "SGD 96,000 p.a, 13% EPF, 2 months notice",
+		"RM8k & AWS, 3 years experience\nper annum":           "RM 8,000 & AWS, 3 years experience + per annum",
+		"RM8k, 3 years experience":                            "RM 8,000 per month, 3 years experience",
+		"RM8k, 1 year experience":                             "RM 8,000 per month, 1 year experience",
+		"RM 9,000 (basic + fixed allowance), 2 months notice": "RM 9,000 per month (basic + fixed allowance), 2 months notice",
+		"INR 12 lakhs (fixed + variable), 60 days notice":     "INR 12 lakhs per month (fixed + variable), 60 days notice",
+		"RM 9,000 (basic; nett), 2 months notice":             "RM 9,000 per month (basic + nett), 2 months notice",
+	} {
+		assert.Equal(t, want, FormatBreakdown(raw, "MYR", "month"), raw)
+	}
+	for _, raw := range []string{"RM96k a year, 5 years experience", "$25 per hr, 3 years experience", "RM8k & AWS, 3 years experience\nper annum"} {
+		assert.NotContains(t, breakdown(raw, "MYR", "month"), "per month", "as before: "+raw)
 	}
 }

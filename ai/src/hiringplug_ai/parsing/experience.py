@@ -41,7 +41,6 @@ class Job:
     company: str | None
     dates: DateRange
     apart: bool = False  # its employer a piece of its own dated line ("Barista — Kopi Sampel"): job_groups
-    beside: bool = False  # its employer the line next to its dated line, where this CV puts employers
 
 
 _COMPANY_LABEL = re.compile(
@@ -386,16 +385,29 @@ def _owns_labels(text: str) -> bool:
     return bool(_TITLE_LABEL.match(text) or _COMPANY_LABEL.match(text))
 
 
+# A title's or employer's label, its colon, then the value's first letter: "Role: e".
+_LABEL_COLON = re.compile(
+    r"(?:role|position|designation|job\s*title|title|jawatan|company(?:\s+name)?|employer|organi[sz]ation|"
+    r"syarikat)\s*[:：]\s*\w",
+    re.I,
+)
+
+
 def _is_label(line: str, upto: int) -> bool:
     """Whether the colon line[:upto] ends at ("Company: a") is a label's ("Company: abc",
     "Project: e-banking"), naming the value after it, not what was done: a
-    label that starts the line, or one naming the title or employer anywhere
-    on it ("Contoh Sdn Bhd | Role: engineer"). Never numbering or an aside:
-    "(1) Mara Labs (2015 - 2016): built the chat app"."""
+    label that starts the line, or the colon of one naming the title or
+    employer anywhere on it ("Contoh Sdn Bhd | Role: engineer"; but in
+    "Contoh Sdn Bhd | Role: Engineer (dates): built it" the second colon is
+    what was done). Never numbering or an aside: "(1) Mara Labs (2015 -
+    2016): built the chat app"."""
     text = _NUMBERING.sub("", line.strip())
     piece = _NUMBERING.sub("", _STRONG_SPLIT.split(line[:upto])[-1].strip())
-    return (
-        _owns_labels(piece) or _owns_labels(text) or bool(_OTHER_LABEL.match(text) or _PART_LABEL.match(text))
+    return bool(
+        _LABEL_COLON.fullmatch(piece)
+        or _owns_labels(text)
+        or _OTHER_LABEL.match(text)
+        or _PART_LABEL.match(text)
     )
 
 
@@ -424,7 +436,7 @@ def _job(section: list[str], i: int, start: int, end: int, *, dates_first: bool)
     rest = section[i].replace(dates.quote, " ", 1)
     # "Mara Labs, India (2015 - 2016): built the chat app": the job, then what was done in it.
     rest = _EMPTIED.sub(" ", rest)
-    if (m := _DESCRIBED.search(rest)) and not _is_label(rest, m.end()):
+    if m := next((m for m in _DESCRIBED.finditer(rest) if not _is_label(rest, m.end())), None):
         rest = rest[: m.start()]
     title = company = None
     unknown: list[str] = []
@@ -474,7 +486,4 @@ def _job(section: list[str], i: int, start: int, end: int, *, dates_first: bool)
         return None
     # "Barista — Kopi Sampel", "Tutor at Kumon": the employer set apart (but "Data platform at scale").
     apart = company in _names(rest)
-    # "Part-time Barista | 06/2020 - 12/2021" over "Kopi Sampel": alone on the line next to the dates.
-    side = (below if below_dates else above)[:1]
-    beside = bool(side) and _names(side[0]) == [company]
-    return Job(title=title, company=company, dates=dates, apart=apart, beside=beside)
+    return Job(title=title, company=company, dates=dates, apart=apart)

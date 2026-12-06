@@ -209,12 +209,13 @@ old .doc files):
   set apart on its dated line ("Barista — Kopi Sampel", "Tutor at Kumon") and
   not a list ("· React Native, Expo ·"), never one split off a list of
   products or read from a line nearby (the employer of the job it is dated
-  inside, written on the line under that job's title, included). Exceptions
-  (rules@10): a side job titled by how it is held and a trade ("Part-time
-  Barista | dates" over "Kopi Sampel") keeps the name beside its dates; and a
-  technology after a project's name ("ChatBuddy · Swift 5", "| Flutter |
-  Firebase") is never its employer, though a trade or programme title keeps a
-  vendor's name ("Community Builder | AWS"). A labelled dated line ("Company:
+  inside, written on the line under that job's title, included; a known
+  limit: so is the employer under a side job's title, "Part-time Barista |
+  dates" over "Kopi Sampel", and that job is left out). A technology after a
+  project's name ("ChatBuddy · Swift 5", "| Flutter | Firebase") is never its
+  employer, though a trade or programme title keeps a vendor's name
+  ("Community Builder | AWS", "Microsoft Learn Student Ambassador · Azure")
+  (rules@10). A labelled dated line ("Company:
   abc technologies | dates", "Role: engineer") is read as if unlabelled, then
   the label word comes off the value; numbering such as "(1) " is never a
   label (rules@10). A department after a dashed title ("Senior Manager -

@@ -112,6 +112,9 @@ _TOWN_SIDE = {"north", "south", "east", "west", "central", "metro"}
 _TOWN_SIDE |= {"utara", "selatan", "barat", "timur", "pusat"}  # in Malay and Indonesian
 # Places in PLACES that are no town: how or across which region someone works.
 _NO_TOWN = {"remote", "hybrid", "onsite", "wfh", "asia", "apac", "asean", "region"}
+# A wish, not where someone is: "Seeking roles in Singapore", "Open to relocate",
+# "Target Role: Engineer, Bengaluru, India".
+WANTS = re.compile(r"(?i)\b(?:seeking|looking|open to|relocat\w*|willing|prefer\w*|target\w*|interested)\b")
 
 DURATION_RE = re.compile(
     r"\(?\s*\d+\s*(?:years?|yrs?)(?:,?\s*(?:and\s+)?\d+\s*(?:months?|mos?))?\s*\)?"

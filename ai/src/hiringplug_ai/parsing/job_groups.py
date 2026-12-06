@@ -110,70 +110,47 @@ _TECH = (
 _ONE_TECH = rf"{_TECH}(?:\s*v?\d{{1,2}}(?:\.\d+)*\+?)?(?:\s*\([^)]*\))?"
 _STACK = re.compile(rf"{_ONE_TECH}(?:\s*[/+&]\s*{_ONE_TECH})*", re.IGNORECASE)
 
-# A trade ("Barista"), and a side job's title: how it is held, then a trade, and nothing else
-# ("Part-time Barista", "Freelance Photographer"; not "Weekend project", "Freelance Portfolio").
+# A trade ("Barista"), and how a job is held ("Part-time Barista", "Freelance Photographer").
 _TRADE = (
     r"(?:barista|tutor|waiter|waitress|cashier|(?:delivery\s+)?rider|driver|promoter|crew|photographer|"
     r"translator|writer|(?:sales|retail)\s+assistant|cook|chef|lifeguard|model|host|emcee)"
 )
 _HELD = r"(?:(?:part|full)[-\s]?time|freelance|contract|weekend|casual|temporary|seasonal|locum)"
-_SIDE_JOB = re.compile(rf"{_HELD}\s+{_TRADE}", re.IGNORECASE)
-# What a person is, never a project's name: a trade, or a role in a vendor's programme ("Community
-# Builder | AWS", "Ambassador | Figma"), which keeps the vendor for its employer.
+# What a person is, never a project's name: a trade, a role in a vendor's programme ("Community
+# Builder | AWS", "Ambassador | Figma", "AWS Hero | AWS", "PMC Member | Airflow"), or work done for
+# it under contract ("Contractor | AWS", "Freelance | Figma"), which keeps the vendor for its employer.
 _A_PERSON = re.compile(
-    rf"(?:{_HELD}\s+)?{_TRADE}|(?:[\w-]+\s+){{0,2}}(?:ambassador|builder|advocate|champion|evangelist|"
-    r"mentor|speaker|organi[sz]er|volunteer|moderator|instructor|trainer|expert|fellow|contributor|maintainer)",
+    rf"(?:{_HELD}\s+)?{_TRADE}|(?:[\w-]+\s+)*(?:co-)?(?:ambassador|builder|advocate|champion|evangelist|"
+    r"mentor|speaker|organi[sz]er|volunteer|moderator|instructor|trainer|expert|fellow|contributor|maintainer|"
+    r"hero|captain|mvp|gde|committer|member|judge|creator|(?:sub)?contract(?:or)?|freelance(?:r|\s+[\w-]+)?|"
+    r"insider|part[-\s]?time|reviewer|annotator|host|author|educator|apprentice|relations|devrel|visionary|"
+    r"super\s+user)",
     re.IGNORECASE,
 )
-# Under a side job's title, a project's tagline or a sub-heading, never an employer: a figure, a
-# link, a label ("Stack: Swift"), "Personal project", "Open source", "Wallet app for SMEs".
-_NOT_A_NAME = re.compile(
-    r"[\d:/@]|\w\.\w|\b(?:projects?|internal|personal|side|open[-\s]?source|team|app|tools?|highlights?|"
-    r"selected|notable|awards?|stack|users|downloads)\b",
-    re.IGNORECASE,
-)
-_HOW_HELD = re.compile(
-    r"\(?\s*(?:(?:part|full)[-\s]?time|contract(?:ual)?|freelance|internship|remote|casual|temporary|temp|"
-    r"seasonal|permanent|self[-\s]?employed|online|weekends?)\s*\)?",
-    re.IGNORECASE,
-)  # "Online": no employer
-_JOINING = frozenset({"&", "and", "of", "the", "de"})
 
 
-def _a_name(text: str) -> bool:
-    """Written as a name: every word capitalised but its joining words ("Kopi Sampel", "Kopi & Co"),
-    not words ("Made coffee for customers", "Weekends only"), nor how a job is held ("Online")."""
-    return (
-        not _NOT_A_NAME.search(text)
-        and not _HOW_HELD.fullmatch(text)
-        and not text.endswith(".")  # a sentence's full stop ("Built it.")
-        and all(w.lower() in _JOINING or w.lstrip("(\"'\u2018\u201c")[:1].isupper() for w in text.split())
-    )
-
-
-def _own_employer(job: Job, holder: Job) -> bool:
-    """Whether a job dated inside holder names an employer of its own: one
+def _own_employer(job: Job) -> bool:
+    """Whether a job dated inside another names an employer of its own: one
     written like a firm's name; or one, not a list ("· React Native, Expo ·")
     nor a technology after a project's name ("ChatBuddy · Swift 5"; but a
     barista's "Unity" is a café, a community builder's "AWS" a programme's
     vendor), that its own dated line sets apart ("Barista — Kopi Sampel",
-    "Tutor at Kumon"), or that a side job ("Part-time Barista | dates") has
-    alone on the line next to its dates, as holder has its employer
-    ("Software Engineer II | dates" over "Contoh Apps"). Not a name split off
-    a list in its title ("AI products: ChatBuddy, LearnBuddy", "(React
-    Native, Expo)"), nor one taken from another line nearby ("Kotlin,
-    Compose" under "AI developer tooling"; holder's employer; a project's
-    tagline)."""
+    "Tutor at Kumon"). Not a name split off a list in its title ("AI
+    products: ChatBuddy, LearnBuddy", "(React Native, Expo)"), nor one taken
+    from another line nearby ("Kotlin, Compose" under "AI developer tooling";
+    the employer of the job it is dated inside; a project's tagline; the name
+    under a side job's title, "Part-time Barista | dates" over "Kopi Sampel":
+    that side job is left out, a known limit)."""
     company = job.company
     if not company:
         return False
     if COMPANY_RE.search(company) or LEGAL_SUFFIX_RE.search(company):
         return True
     title = job.title or ""
-    if "," in company or (_STACK.fullmatch(company) and not _A_PERSON.fullmatch(title)):
+    # No project's name before the technology when no title was read ("Campus Ambassador | AWS").
+    if "," in company or (_STACK.fullmatch(company) and title and not _A_PERSON.fullmatch(title)):
         return False
-    side_job = bool(job.beside and holder.beside and _SIDE_JOB.fullmatch(title) and _a_name(company))
-    return job.apart or (side_job and company != holder.company)
+    return job.apart
 
 
 def without_projects(jobs: list[Job]) -> list[Job]:
@@ -184,7 +161,7 @@ def without_projects(jobs: list[Job]) -> list[Job]:
     out: list[Job] = []
     for job in jobs:
         holder = next((o for o in reversed(out) if o.company and role_title(o.title)), None)
-        own = _own_employer(job, holder) if holder else False
+        own = _own_employer(job) if holder else False
         if holder and _span_within(job, holder) and not role_title(job.title) and not own:
             continue
         out.append(job)

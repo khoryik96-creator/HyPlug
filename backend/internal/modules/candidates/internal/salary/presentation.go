@@ -108,10 +108,11 @@ func separator(r rune) bool { return r == '+' || r == ';' || r == '\n' }
 // came after the remark. So the base's part of that line is written as typed,
 // only its amount written as on any line, and an item that the remark makes
 // read otherwise is written as typed. On its own, the line then gets
-// "per month" right after the base amount: "RM 8,000 per month, 2 months
-// notice", "RM 8,000 per month + AWS, 2 months notice". Everything else reads
-// as before: ok is false for any other input, or when the base is not plainly
-// an amount.
+// "per month" after the base's amount and the words typed with it, before
+// its remark or next item: "RM 8,000 per month, 2 months notice", "INR 12
+// lakhs per month, 2 months notice", "RM 8,000 per month + AWS, 2 months
+// notice". Everything else reads as before: ok is false for any other input,
+// or when the base is not plainly an amount.
 func withRemark(raw, currency, period string) (string, bool) {
 	lines := strings.Split(raw, "\n")
 	for len(lines) > 0 && strings.TrimSpace(lines[0]) == "" {
@@ -139,7 +140,7 @@ func withRemark(raw, currency, period string) (string, bool) {
 	}
 	// "per month" as before: none when the base's part says a period or
 	// "per month" is written. When the line says no period at all, it goes
-	// right after the amount if the line is alone, at the end if not; when
+	// after the base's own words if the line is alone, at the end if not; when
 	// only another part of the line says one ("RM 8,000 + RM 400 allowance,
 	// per annum"), it stays where it was, if it was added at all.
 	shown := strings.Join(first, " + ")
@@ -154,6 +155,13 @@ func withRemark(raw, currency, period string) (string, bool) {
 		}
 		return result, true
 	}
+	if own, _ := ownWords(strings.TrimSpace(rest)); periodWord.MatchString(own) || len(later) > 0 && (periodWord.MatchString(strings.Join(later, " ")) || saysPeriod(strings.Join(later, " "))) {
+		// A period the calculator does not read ("RM96k a year, 5 years
+		// experience", "\nper annum"): "per month" only if it was there before.
+		if !strings.HasSuffix(breakdown(raw, currency, period), " per month") {
+			return result, true
+		}
+	}
 	if len(later) > 0 {
 		return result + " per month", true
 	}
@@ -161,11 +169,52 @@ func withRemark(raw, currency, period string) (string, bool) {
 	if after != "" && !afterAmount.MatchString(after) || rangeWord.MatchString(after) || currencyWord.MatchString(after) {
 		return "", false
 	}
-	if after != "" && !strings.HasPrefix(after, ",") {
-		after = " " + after
-	}
-	first[0] = amount + " per month" + after
+	own, remark := ownWords(after)
+	first[0] = amount + beforeBracket(own, " per month") + remark
 	return strings.Join(first, " + "), true
+}
+
+// beforeBracket adds words after the base's own words, or before the first
+// bracket they leave open ("RM 9,000 (basic + fixed allowance)" split at its
+// "+"), so they never land inside it: "RM 9,000 per month (basic + ...".
+func beforeBracket(own, words string) string {
+	open := []int{}
+	for i, r := range own {
+		switch {
+		case r == '(':
+			open = append(open, i)
+		case r == ')' && len(open) > 0:
+			open = open[:len(open)-1]
+		}
+	}
+	if len(open) == 0 {
+		return own + words
+	}
+	return strings.TrimRight(own[:open[0]], " \t") + words + " " + own[open[0]:]
+}
+
+// ownWords splits what follows the base amount into the words typed with it
+// ("lakhs", "a year", "(basic, nett)"), with a space before them, and the
+// remark from the first comma after them on: "per month" goes between the two,
+// never between the amount and its words ("INR 12 lakhs per month, 2 months
+// notice", not "INR 12 per month lakhs").
+func ownWords(after string) (own, remark string) {
+	if strings.HasPrefix(after, ",") {
+		return "", after
+	}
+	own = after
+	for _, at := range commaParts.FindAllStringIndex(after, -1) {
+		if before := after[:at[0]]; strings.Count(before, "(") <= strings.Count(before, ")") {
+			// The remark starts at the first of doubled commas ("basic,, 2 months notice").
+			own = strings.TrimRight(before, ", \t")
+			remark = strings.TrimSpace(after[len(own):])
+			break
+		}
+	}
+	if own != "" {
+		own = " " + own
+	}
+	return own, remark
 }
 
 // lineItem is an item after the base on its line, as on any line, unless the
@@ -185,14 +234,15 @@ func lineItem(part, currency string) string {
 	return shown
 }
 
-// afterAmount: what may follow "per month" written right after the amount: a
-// remark, a pay item, an aside or a word; not "-9,000" or "/-". Not the
-// second figure of a range ("RM 8,000 to 9,000") or a currency written after
-// the amount ("8,000 RM"): "per month" then stays at the end.
+// afterAmount: what may follow the base amount when "per month" is written
+// after its words: a remark, a pay item, an aside or a word; not "-9,000" or
+// "/-". Not the second figure of a range ("RM 8,000 to 9,000") or a currency
+// written after the amount ("8,000 RM"): "per month" then stays at the end.
 var (
 	afterAmount  = regexp.MustCompile(`^(?:,|\+|;|\(|[A-Za-z])`)
 	rangeWord    = regexp.MustCompile(`(?i)^(?:to|or|till|until)\b`)
 	currencyWord = regexp.MustCompile(`(?i)^(?:RM|MYR|SGD|USD|HKD|AUD|GBP|EUR|INR|IDR|BND|THB|PHP|VND|CNY|Rs)\b`)
+	periodWord   = regexp.MustCompile(`(?i)\b(?:a\s+)?(?:yr|year|annum|hr|hour|wk|week|diem)\b|\bp\.?\s?a\b|p/a|\bph\b|\bpd\b|every\s+\w+\s+weeks?|per\s+(?:shift|project|session)`)
 	monthShort   = regexp.MustCompile(`(?i)^(?:p\.?m\b|a\s+month\b|per\s+(?:calendar\s+)?(?:mo|mth|mnth|month)\b|m(?:o?n)?thly\b|/\s*m\b)`)
 )
 

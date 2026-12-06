@@ -12,7 +12,7 @@ import re
 from .dates import RANGE_RE
 from .job_groups import role_title
 from .layout import Line, heading_key
-from .vocab import is_town
+from .vocab import WANTS, is_town
 
 EMAIL_RE = re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.IGNORECASE)
 LINKEDIN_RE = re.compile(
@@ -262,10 +262,16 @@ def _places_after_title(text: str, line: Line) -> str | None:
     every part one HyPlug knows. Not a title with a country alone ("Head of
     Sales, Singapore": often the market covered), nor an employer ("Engineer,
     Grab, Singapore", "Engineer at Grab, Singapore"), a field, a wish or a
-    second country, nor a job's line (in the work history, or dated)."""
+    second country, nor a job's line (in the work history, or dated), nor a
+    wish or a label before the title ("Seeking: Data Analyst, Kuala Lumpur,
+    Malaysia", "Aspiring Data Analyst, ...", "Objective: ..."): the job she
+    would like or applies for, and where."""
     if re.search(r"\s(?:at|@)\s", text) or line.section == "experience" or RANGE_RE.search(line.text):
         return None
-    _title, *towns, country = (p.strip() for p in text.split(","))
+    title, *towns, country = (p.strip() for p in text.split(","))
+    # "Aspiring" here only: where she lives still reads the line's places, as before (residence.py).
+    if ":" in title or WANTS.search(text) or re.search(r"(?i)\baspiring\b", text):
+        return None
     if not towns or not (_COUNTRY_TAIL.search(country) and is_town(country)):
         return None
     if any(_COUNTRY_TAIL.search(p) or not is_town(p) for p in towns):
@@ -324,15 +330,14 @@ DEMONYMS = {
 NATIONALITY_RE = re.compile(
     r"\b(?:nationality|citizenship|warganegara(?:an)?)\s*[:：]?\s*([A-Za-z][A-Za-z ]{2,30})", re.I
 )
-# A country's name and then a residence there, and nothing more in the field
+# Singapore's name and then a residence there, and nothing more in the field
 # ("Singapore PR", "Singapore (PR)", "Singapore [P.R.]", "Singapore Permanent
 # Resident holder"): someone who lives there, not its citizen. Not a people's
 # name ("Malaysian PR": hers), a pass, permit or visa (held by another
 # country's national: "India S Pass"), a status set apart by a comma or a
 # slash ("Malaysia, PR Singapore"), nor one followed by more ("Singapore PR
-# (Malaysian)", "India PR of Singapore"). Not China: "China P.R." is the
-# People's Republic.
-_PR_COUNTRIES = {"singapore", "malaysia", "indonesia", "philippines", "india"}
+# (Malaysian)"). Only Singapore's: another country's ("Philippines (PR)",
+# "Malaysia PR") most likely names her citizenship, as before.
 _SP = r"[^\S\t\r\n]"  # one space, never a tab
 _RESIDENT_THERE = re.compile(
     rf"(?:{_SP}|{_SP}?[(\[]{_SP}?)(?:PR|P\.R\.?|(?i:permanent{_SP}+residen(?:t|ce|cy)))"
@@ -349,7 +354,7 @@ def nationality(lines: list[Line]) -> tuple[str, str] | None:
             for demonym, code in sorted(DEMONYMS.items(), key=lambda kv: -len(kv[0])):
                 if word.startswith(demonym):
                     after = m.start(1) + len(demonym)
-                    if demonym in _PR_COUNTRIES and _RESIDENT_THERE.match(line.text, after):
+                    if demonym == "singapore" and _RESIDENT_THERE.match(line.text, after):
                         break  # a permanent resident there
                     return code, line.text[m.start() : m.end()].strip()
     return None
