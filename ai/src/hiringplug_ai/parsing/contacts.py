@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 
 from .layout import Line, heading_key
+from .vocab import ROLE_RE
 
 EMAIL_RE = re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.IGNORECASE)
 LINKEDIN_RE = re.compile(
@@ -230,11 +231,19 @@ def location(lines: list[Line]) -> tuple[str, str] | None:
         # "Pune, Maharashtra, India | 98604 70944 | vinod@...": the place among the contacts.
         for text in (p.strip() for p in _CONTACTS_SPLIT.split(line.text)):
             if len(text) <= 80 and _COUNTRY_TAIL.search(text) and not EMAIL_RE.search(text) and "," in text:
+                if _headline(text):
+                    continue
                 return _short_place(text), text
     return None
 
 
 _CONTACTS_SPLIT = re.compile(r"\s[|•·]\s|\s{3,}|\t")
+
+
+def _headline(text: str) -> bool:
+    """A title and employer ("Regional Manager, Grab Singapore"), not an
+    address: a role's word, and none of an address's numbers."""
+    return bool(ROLE_RE.search(text)) and not re.search(r"\d", text)
 
 
 def _short_place(address: str) -> str:

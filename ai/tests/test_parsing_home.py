@@ -69,6 +69,20 @@ def test_the_place_among_the_contacts_line_is_the_location() -> None:
     assert v(p.phone) == "9800000002"  # without its country code: the app reads it in India
 
 
+def test_a_headline_among_the_contacts_is_not_the_location() -> None:
+    # Review of 1.127: "Regional Manager, Grab Singapore" names a country after a
+    # comma, but it is a title and an employer, not where she lives.
+    contacts = "aina@example.com | 012-345 6789"
+    for top in (
+        f"Regional Manager, Contoh Singapore | {contacts}",
+        f"Regional Manager, Contoh Singapore\n{contacts}",
+    ):
+        assert v(parse_cv(f"Aina Rahman\n{top}\n").location) is None, top
+    # An address with a title word in it is an address all the same.
+    office = "Damansara Commercial Centre, 47810 Petaling Jaya, Selangor, Malaysia"
+    assert v(parse_cv(f"Aina Rahman\n{office} | {contacts}\n").location) == "Selangor, Malaysia"
+
+
 def test_nationality_from_a_cv_all_in_one_country() -> None:
     # Lives, worked and studied in India; no nationality written: Indian.
     p = parse_cv(VINOD_LIKE)
