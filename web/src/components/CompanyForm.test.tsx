@@ -102,6 +102,24 @@ describe("company form", () => {
     expect(sentBody(patch)).toMatchObject({ version: 2, city: "Petaling Jaya" });
   });
 
+  it("saves a number typed without its + with it, Save pressed before the server has read it (review of 1.136.0)", async () => {
+    // The server reads it a moment after it is asked; a company's phone is saved as sent.
+    vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { query?: { number?: string } } }) => {
+      if (path !== "/v1/candidates/phone-reading") return Promise.resolve(ok({ lists: [], mandatory: [] }));
+      const e164 = init?.params?.query?.number === "60 3-2070 8833" ? "+60320708833" : null;
+      return new Promise((answer) => { setTimeout(() => { answer(ok({ e164 })); }, 50); });
+    }) as never);
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(company));
+    const onSaved = vi.fn();
+    renderWithClient(<CompanyForm company={null} onDone={vi.fn()} onSaved={onSaved} />);
+    change("Name", "Maybank");
+    change("Phone", "60 3-2070 8833");
+    fireEvent.blur(screen.getByLabelText("Phone")); // pressing Save leaves the box…
+    fireEvent.click(screen.getByRole("button", { name: "Add company" })); // …and the click saves at once
+    await waitFor(() => { expect(onSaved).toHaveBeenCalled(); });
+    expect(sentBody(post)).toMatchObject({ name: "Maybank", phone: "+60 3-2070 8833" }); // not tel:60…, a local number
+  });
+
   it("saves over the industry the AI picked meanwhile, keeping both", async () => {
     const fresh = { ...company, industry: null, industrySelections: { catalogueVersion: 1, ids: [] }, industryPending: true };
     const picked = { ...fresh, version: 3, industry: "Financial Services", industrySelections: { catalogueVersion: 1, ids: ["industry_banking"], primaryId: "industry_banking" }, industryPending: false };

@@ -15,7 +15,7 @@ import { labelFor, useFieldSettings } from "./useFieldSettings";
 import { fieldErrors, FormInvalid, sameBody } from "./forms";
 import { SaveError } from "./SaveError";
 import { keepSaved } from "../api/keepSaved";
-import { phoneBox } from "../phonePlus";
+import { phoneBox, phonesRead } from "../phonePlus";
 
 type TextKey = "firstName" | "lastName" | "title" | "email" | "phone" | "mobile" | "linkedinUrl";
 
@@ -37,9 +37,10 @@ export function ContactForm({ contact, company = null, onDone, onSaved }: {
   const canRole = useCan("contacts.role:update"); // a new contact's role is theirs to set; changing one needs the permission
   const save = useMutation({
     mutationFn: async () => {
-      const problems = contactProblems(form);
+      const typed = await phonesRead(form, opened.form, ["phone", "mobile"]); // a number typed without its "+": saved with it
+      const problems = contactProblems(typed);
       if (Object.keys(problems).length > 0) throw new FormInvalid(problems);
-      const fields = contactFields(form);
+      const fields = contactFields(typed);
       if (!opened.id) return unwrap(await api.POST("/v1/contacts", { body: fields }));
       if (sameBody(fields, contactFields(opened.form))) return null; // nothing changed
       return unwrap(await api.PATCH("/v1/contacts/{contactId}", {

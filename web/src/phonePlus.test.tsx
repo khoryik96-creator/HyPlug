@@ -3,7 +3,7 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "./api/client";
-import { phoneBox, withPlus } from "./phonePlus";
+import { phoneBox, phonesRead, withPlus } from "./phonePlus";
 import { ok } from "./test-utils";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -50,6 +50,19 @@ describe("a phone number typed without its +", () => {
     await waitFor(() => { expect(get).toHaveBeenCalledWith("/v1/candidates/phone-reading", { params: { query: { number: "812 3456 7890" } } }); });
     await new Promise((r) => setTimeout(r, 20));
     expect(box.value).toBe("812 3456 7890");
+  });
+
+  it("is put in when a form is saved too, where the server reads it so (review of 1.136.0)", async () => {
+    const opened = { phone: "919860470944", mobile: "", office: "" }; // saved before 1.124.0, without its "+"
+    const { get } = renderBox({ "919860470944": "+919860470944", "60123456789": "+60123456789", "812 3456 7890": "+6281234567890" });
+    expect(await phonesRead({ phone: "919860470944", mobile: "60123456789", office: "812 3456 7890" }, opened, ["phone", "mobile", "office"]))
+      .toEqual({ phone: "919860470944", mobile: "+60123456789", office: "812 3456 7890" }); // a phone left as it was opened is sent as it was
+    const asked = (get.mock.calls as unknown[][]).map((call) => (call[1] as { params: { query: { number: string } } }).params.query.number);
+    expect(asked.sort()).toEqual(["60123456789", "812 3456 7890"]);
+
+    get.mockRejectedValue(new Error("offline"));
+    expect(await phonesRead({ ...opened, mobile: "447911123456" }, opened, ["mobile"]), "not read: as typed, for the server to say")
+      .toEqual({ ...opened, mobile: "447911123456" });
   });
 
   it("asks nothing for a number that is plainly local", () => {
