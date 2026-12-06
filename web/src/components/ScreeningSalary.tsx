@@ -5,6 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
+import { figure } from "./candidateLook";
 import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
 import { KeepCaretTextarea } from "./KeepCaretTextarea";
@@ -13,7 +14,7 @@ import { salaryProblems, type SalaryFormState } from "./salaryFormState";
 
 type Calculation = Schemas["SalaryCalculation"];
 
-const amount = (v: string) => Number(v).toLocaleString("en-MY", { maximumFractionDigits: 2 });
+const amount = figure; // as the profile and CV show it: 12.50 an hour, 5,000 a month
 const currency = (code: string) => (code.toUpperCase() === "MYR" ? "RM" : code.toUpperCase());
 
 /** How long a used button stays outlined in green: 5 minutes. */

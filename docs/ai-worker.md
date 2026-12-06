@@ -199,10 +199,11 @@ old .doc files):
   (`job_groups.without_projects`), and "Name, Place (dates): what was done"
   is that employer (rules@8, 1.128.1). A title with a level, a hyphen or a
   dash ("Software Engineer III", "Co-founder", "Senior Manager - Operations")
-  is a role; an employer is a job's own when written like a firm's name, the
-  same as the job it is dated inside, or set apart on its dated line
-  ("Barista — Kopi Sampel", "Tutor at Kumon"), never one split off a list of
-  products or read from a line nearby. A labelled dated line ("Company: abc
+  is a role; an employer is a job's own when written like a firm's name, or
+  set apart on its dated line ("Barista — Kopi Sampel", "Tutor at Kumon") and
+  not a list ("· React Native, Expo ·"), never one split off a list of
+  products or read from a line nearby (the employer of the job it is dated
+  inside, written on the line under that job's title, included). A labelled dated line ("Company: abc
   technologies | dates") keeps its label (rules@9).
 - `education.py`, `skills.py`: by qualification and institution words; skills
   from skills sections only, without levels, rating bars, prose or job lines,

@@ -69,7 +69,8 @@ type Salary = NonNullable<Compensation["currentSalary"]>;
 type Range = NonNullable<Compensation["expectedSalary"]>;
 
 /** A figure in whole units ("10,000"), or with both cents when it has any ("12.50", not "12.5"): an hourly rate keeps its cents. */
-function figure(amount: string): string {
+/** An amount as shown: whole when it has no cents, else with both cents (12.50, not 12.5). */
+export function figure(amount: string): string {
   const n = Number(amount);
   const digits = Math.round(n * 100) % 100 === 0 ? 0 : 2;
   return n.toLocaleString("en-MY", { minimumFractionDigits: digits, maximumFractionDigits: digits });

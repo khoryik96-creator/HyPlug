@@ -29,7 +29,8 @@ function readWithPlus(typed: string): Promise<boolean> {
   const asked = reading.get(number);
   if (asked) return asked;
   const read = api.GET("/v1/candidates/phone-reading", { params: { query: { number } } })
-    .then((res) => unwrap(res).e164 === `+${number.replace(/\D/g, "")}`)
+    // A trunk 0 in brackets after the country code ("44 (0)20 …") is not dialled from abroad.
+    .then((res) => unwrap(res).e164 === `+${number.replace(/\(\s*0\s*\)/, "").replace(/\D/g, "")}`)
     .catch(() => false)
     .finally(() => { reading.delete(number); });
   reading.set(number, read);

@@ -130,6 +130,44 @@ test('a download taken but never proven a PDF (its file could not be fetched) is
   assert.deepEqual(b.done.removed, []);
 });
 
+test("a download from another tab held while a noted address is read is given back, not erased, when the noted one is the PDF", async () => {
+  const attachment = 'https://media.licdn.com/dms/prv/document/message-attachment';
+  let b;
+  const fetch = async url => {
+    // The recruiter downloads a message's attachment in another tab while the noted address is being read.
+    if (url === ambry) b.download({id: 61, url: attachment, mime: 'application/octet-stream', filename: '', referrer: 'https://www.linkedin.com/'});
+    return {ok: true, headers: {get: () => null}, arrayBuffer: async () => pdf.buffer.slice(0)};
+  };
+  b = browser({fast: true, fetch, page: linkedin(tab => { tab.noted = [ambry]; })});
+  const answer = await b.send(ask());
+  assert.equal(answer.error, undefined);
+  assert.deepEqual(bytesOf(answer.result.pdf), pdf);
+  assert.deepEqual(b.done.given, [attachment], 'never proven a PDF: downloaded again, as the recruiter asked');
+  assert.deepEqual(b.done.removed, [], 'its file never deleted');
+});
+
+test("a download from this profile that is not a PDF fails at once (LinkedIn's answer was not one)", async () => {
+  const b = browser({fast: true, fetch: served(new TextEncoder().encode('<html>Sign in</html>')), page: linkedin(() => {
+    b.download({id: 62, url: ambry, mime: 'application/pdf', referrer: profile + '/'});
+  })});
+  const answer = await b.send(ask());
+  assert.equal(answer.error, 'LinkedIn did not hand over a PDF. Try again.', 'said at once, not after waiting out every read');
+});
+
+test('a tab LinkedIn opened with an address that is not a PDF is closed when given back', async () => {
+  const picture = 'https://www.linkedin.com/ambry/?x-li-ambry-ep=AQ-picture&x-ambry-um-filename=Profile.pdf';
+  const fetch = async url => ({ok: true, headers: {get: () => null},
+    arrayBuffer: async () => (url === picture ? new TextEncoder().encode('\x89PNG') : pdf).buffer.slice(0)});
+  const b = browser({fast: true, fetch, page: linkedin(tab => {
+    b.tabs.set(31, {id: 31, url: 'about:blank', status: 'complete', active: false, windowId: 7, openerTabId: tab.id, groupId: -1});
+    b.navigate(31, picture);
+    setTimeout(() => { b.download({id: 63, url: ambry, mime: 'application/pdf', referrer: profile + '/'}); }, 0);
+  })});
+  const answer = await b.send(ask());
+  assert.equal(answer.error, undefined);
+  assert.equal(b.tabs.has(31), false, 'the tab with the picture closed');
+});
+
 test('says when LinkedIn shows no Save to PDF, and how to do it by hand', async () => {
   const b = browser({fast: true, page: () => ({loading: true, step: 'more', name: 'Ana Lim'})});
   assert.match((await b.send(ask())).error, /no Save to PDF on this profile.*More › Save to PDF/);

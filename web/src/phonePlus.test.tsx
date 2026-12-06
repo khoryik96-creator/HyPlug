@@ -42,6 +42,13 @@ describe("a phone number typed without its +", () => {
     await waitFor(() => { expect(box.value).toBe("+919860470944"); });
   });
 
+  it("is put in for a number with its trunk 0 in brackets, which the server reads without it (final review of 1.136.1)", async () => {
+    const { box } = renderBox({ "44 (0)20 7946 0958": "+442079460958" });
+    fireEvent.change(box, { target: { value: "44 (0)20 7946 0958" } });
+    fireEvent.blur(box);
+    await waitFor(() => { expect(box.value).toBe("+44 (0)20 7946 0958"); });
+  });
+
   it("is not put in where the server reads a local number of the agency's country (review of 1.136.0)", async () => {
     // An Indonesian mobile, typed in an agency whose country (HP_DEFAULT_PHONE_REGION) is Indonesia: not +81, Japan.
     const { get, box } = renderBox({ "812 3456 7890": "+6281234567890" });

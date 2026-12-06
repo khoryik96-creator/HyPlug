@@ -131,11 +131,12 @@
     else document.documentElement.removeAttribute('data-hyplug-keep-until');
   }
 
-  async function fileOf(row) {
+  async function fileOf(row, what = 'cv') {
     const imgs = pictures(row);
-    if (imgs.length > 1) { // an album: its photos, one CV
+    if (imgs.length > 1) { // an album: its photos, one CV (or job description)
       const more = notDrawn(row);
-      if (more) throw new Error(`WhatsApp shows only ${imgs.length} of this album's ${imgs.length + more} photos here, so a CV made from them would miss pages. Ask for the CV as a document, or save the album's photos and import them in HyPlug.`);
+      const it = what === 'job' ? 'job description' : 'CV';
+      if (more) throw new Error(`WhatsApp shows only ${imgs.length} of this album's ${imgs.length + more} photos here, so a ${it} made from them would miss pages. Ask for the ${it} as a document, or save the album's photos and ${what === 'job' ? 'drop them on Add job' : 'import them'} in HyPlug.`);
       const blobs = await Promise.all(imgs.map(async img => (await fetch(img.src)).blob()));
       return {blob: await asOnePdf(blobs), name: `WhatsApp pictures ${day()} (${imgs.length} pages).pdf`};
     }
@@ -223,7 +224,7 @@
     if (other) other.hidden = true;
     state(btn, 'busy', pictures(row).length ? 'Reading the picture…' : 'Getting the file from WhatsApp…');
     try {
-      const {blob, name} = await fileOf(row);
+      const {blob, name} = await fileOf(row, what);
       if (blob.size > 20 * 1024 * 1024) throw new Error('The file is over 20 MB.');
       state(btn, 'busy', what === 'cv' ? 'Uploading to HyPlug…' : 'Opening Add job…');
       const answer = await chrome.runtime.sendMessage({

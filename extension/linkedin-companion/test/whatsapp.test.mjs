@@ -353,6 +353,27 @@ test("Import CV on an album takes all its photos as one CV: one PDF, a page each
   assert.equal(pagesOf(sent[0].file.data), 3);
 });
 
+test('Create job on an album with photos not drawn says a job description would miss pages, not a CV', async () => {
+  const sent = [];
+  const w = chat(async m => { sent.push(m); return {status: 'created'}; });
+  const doc = w.document;
+  const row = doc.createElement('div');
+  row.setAttribute('data-id', 'false_60123456789@c.us_HHH');
+  row.innerHTML = `<div>${[1, 2, 3, 4].map(i => `<div><img src="blob:https://web.whatsapp.com/jd-${String(i)}"></div>`).join('')}<div><div>+2</div></div></div>`;
+  doc.getElementById('main').append(row);
+  await settle();
+  await settle();
+  const real = w.setTimeout;
+  w.setTimeout = (f, ms, ...rest) => real(f, ms === 8000 ? 0 : ms, ...rest);
+  row.querySelector('[data-what="job"]').click();
+  await new Promise(resolve => { setTimeout(resolve, 20); });
+  assert.equal(sent.length, 0, 'nothing sent');
+  const said = doc.querySelector('.hyplug-toast.bad').textContent;
+  assert.match(said, /only 4 of this album's 6 photos here, so a job description made from them would miss pages\. Ask for the job description as a document/);
+  assert.doesNotMatch(said, /CV/);
+  w.setTimeout = real;
+});
+
 test('an album of more photos than WhatsApp draws ("+2" on its last tile) is not imported with pages missing', async () => {
   const sent = [];
   const w = chat(async m => { sent.push(m); return {status: 'created'}; });

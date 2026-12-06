@@ -76,7 +76,7 @@ function fromAnotherPage(referrer, profileUrl) {
 // https://www.linkedin.com/, and so is a download from LinkedIn's home page),
 // cannot be told from this profile's: it may be taken as this profile's PDF.
 function catchPdf(profileUrl) {
-  const caught = {url: '', tabId: null, armed: false, proven: false, held: [], given: new Set(), seen: []};
+  const caught = {url: '', mine: false, tabId: null, armed: false, proven: false, held: [], given: new Set(), seen: []};
   // Off the Downloads list, and out of the folder if it finished before it was stopped.
   const erase = id => chrome.downloads.search({id})
     .then(found => (found?.[0]?.state === 'complete' ? chrome.downloads.removeFile(id) : null))
@@ -112,11 +112,12 @@ function catchPdf(profileUrl) {
     // The PDF taken already: only a late copy of it is kept out of Downloads (its address, or from
     // this profile), never a file downloaded meanwhile from another LinkedIn tab.
     if (caught.url && url !== caught.url && about !== profileOf(profileUrl)) return;
-    if (!caught.url) caught.url = url; // one taken already (noted in the page): this late download only kept out of Downloads
+    const mine = about !== '' && about === profileOf(profileUrl); // its referrer names this profile
+    if (!caught.url) { caught.url = url; caught.mine = mine; } // one taken already (noted in the page): this late download only kept out of Downloads
     const id = item.id;
     const stopped = chrome.downloads.cancel(id).catch(() => {});
     if (caught.proven) void stopped.then(() => erase(id)); // a late copy of the PDF taken
-    else caught.held.push({id, url, stopped});
+    else caught.held.push({id, url, stopped, mine});
   };
   const onUpdated = (tabId, change, tab) => {
     const url = change?.url || '';
@@ -130,21 +131,31 @@ function catchPdf(profileUrl) {
     caught,
     arm() { caught.armed = true; },
     stop() { chrome.downloads.onCreated.removeListener(onDownload); chrome.tabs.onUpdated.removeListener(onUpdated); },
-    /** The bytes of caught.url are a PDF: what was held (it, and copies from this profile) leaves the list. */
+    /**
+     * The bytes of caught.url are a PDF: what was held of it (its address, or from this profile) leaves
+     * the list; anything else held (a download from another tab while a noted address was read) is given
+     * back, as its bytes were never proven a PDF.
+     */
     async keep() {
       caught.proven = true;
-      await Promise.all(caught.held.splice(0).map(h => h.stopped.then(() => erase(h.id))));
+      const held = caught.held.splice(0);
+      const ours = held.filter(h => h.url === caught.url || h.mine);
+      const again = new Set();
+      for (const h of held.filter(x => !ours.includes(x))) { caught.given.add(h.url); await giveBackOne(h, again); }
+      await Promise.all(ours.map(h => h.stopped.then(() => erase(h.id))));
     },
     /**
      * caught.url is not a PDF (or, all: Get PDF ended without one): not LinkedIn's PDF but the recruiter's
      * file. Its downloads are given back, and the next download held (from this profile) is tried.
      */
     async giveBack(all = false) {
-      const bad = caught.url;
+      const bad = caught.url, badTab = caught.tabId;
       if (bad) caught.given.add(bad);
       const back = caught.held.filter(h => all || h.url === bad);
       caught.held = caught.held.filter(h => !back.includes(h));
-      caught.url = caught.held[0]?.url || ''; caught.tabId = null;
+      caught.url = caught.held[0]?.url || ''; caught.mine = caught.held[0]?.mine || false; caught.tabId = null;
+      // A tab LinkedIn opened with the address that was not a PDF is closed, unless looked at.
+      if (bad && Number.isInteger(badTab)) await closePdfTab(badTab, bad);
       const again = new Set();
       for (const h of back) { caught.given.add(h.url); await giveBackOne(h, again); }
     },
@@ -300,7 +311,8 @@ async function profilePdf(op, args) {
         return {loading: true};
       }
       try { pdf = await pdfBytes(watch.caught.url, tabId); } catch (e) {
-        if (!/did not hand over a PDF/.test(String(e?.message || ''))) throw e;
+        // Not a PDF from this profile's own page: LinkedIn's answer was not one, said at once.
+        if (!/did not hand over a PDF/.test(String(e?.message || '')) || watch.caught.mine) throw e;
         // Not a PDF, so not LinkedIn's: the recruiter's file (from another LinkedIn tab) is given back to
         // Downloads, and LinkedIn's PDF is still waited for.
         notedProblem ||= 'LinkedIn did not hand over a PDF (a download that came was not one: it was left in Downloads). Try again, or save it yourself (More › Save to PDF) and drop it here.';

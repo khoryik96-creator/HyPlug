@@ -244,3 +244,17 @@ it("starts the 5 minutes again on a second click, and stops on a new calculation
     vi.useRealTimers();
   }
 });
+
+it("shows a rate with cents as the profile and CV do: 12.50, not 12.5 (final review of 1.136.1)", async () => {
+  vi.spyOn(api,"GET").mockResolvedValue(ok({ allowances:true, bonus:true, bonusOnAllowances:false, cents:false }));
+  vi.spyOn(api,"POST").mockResolvedValue(ok({ base:"12.50", allowances:"0", bonus:"0", monthly:"12.50", annualMonths:12, hasCurrent:true, reviewRequired:false,
+    expectedMin:"15.50", warnings:[], excluded:[], currentCurrency:"SGD", expectedCurrency:"SGD", currentPeriod:"hour", expectedPeriod:"hour" }));
+  renderWithClient(<Harness />);
+  fireEvent.change(screen.getByLabelText("Current salary breakdown"),{target:{value:"SGD 12.50/hr"}});
+  fireEvent.change(screen.getByLabelText("Expected salary"),{target:{value:"SGD 15.50/hr"}});
+  await waitFor(() => { expect(screen.getByRole<HTMLButtonElement>("button",{name:"Calculate"}).disabled).toBe(false); });
+  fireEvent.click(screen.getByRole("button",{name:"Calculate"}));
+  await screen.findByRole("button",{name:"Use these figures"});
+  expect(screen.getByText("SGD 12.50 per hour")).toBeTruthy();
+  expect(screen.getByText(/Expected per hour: SGD 15\.50/)).toBeTruthy();
+});

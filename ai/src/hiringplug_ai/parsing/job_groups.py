@@ -94,17 +94,19 @@ def role_title(title: str | None) -> bool:
     return any(ROLE_RE.fullmatch(w) and nxt.lower() in ("of", "for", "to") for w, nxt in pairwise(words))
 
 
-def _own_employer(job: Job, holder: Job) -> bool:
+def _own_employer(job: Job) -> bool:
     """Whether a job names an employer of its own: one written like a firm's
-    name, the holder's, or one its own dated line sets apart ("Barista — Kopi
-    Sampel", "Tutor at Kumon"). Not a name split off a list in its title
-    ("AI products: ChatBuddy, LearnBuddy", "(React Native, Expo)") nor one
-    taken from a line nearby ("Kotlin, Compose" under "AI developer tooling")."""
+    name, or one its own dated line sets apart ("Barista — Kopi Sampel",
+    "Tutor at Kumon") that is not a list ("· React Native, Expo ·"). Not a
+    name split off a list in its title ("AI products: ChatBuddy, LearnBuddy",
+    "(React Native, Expo)"), nor one taken from a line nearby ("Kotlin,
+    Compose" under "AI developer tooling"; the job's own employer on the line
+    under its title)."""
     if not job.company:
         return False
     if COMPANY_RE.search(job.company) or LEGAL_SUFFIX_RE.search(job.company):
         return True
-    return job.apart or bool(holder.company and job.company.casefold() == holder.company.casefold())
+    return job.apart and "," not in job.company
 
 
 def without_projects(jobs: list[Job]) -> list[Job]:
@@ -119,7 +121,7 @@ def without_projects(jobs: list[Job]) -> list[Job]:
             holder
             and _span_within(job, holder)
             and not role_title(job.title)
-            and not _own_employer(job, holder)
+            and not _own_employer(job)
         ):
             continue
         out.append(job)
