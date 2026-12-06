@@ -172,7 +172,9 @@ in ids masked) for fixing it, never a name, number or message.
 
 From 1.12.0 a CV sent as several photos is one CV: Import CV on an album
 takes all its photos (WhatsApp draws four at most, "+N" on the last: from
-1.13.3 a larger album is not imported with pages missing, it says so), and
+1.13.3 a larger album is not imported with pages missing: its button says so
+before any click, *Can't import: only 4 of 6 pictures shown*, and a click
+says to ask for the CV as a document), and
 single photos have **＋ Add to one CV** (kept by message: a photo WhatsApp
 draws again stays picked, and one no longer in the page is said, 1.13.3), which
 gathers them in a bar (*Import N pictures as one CV*). `photospdf.js` makes

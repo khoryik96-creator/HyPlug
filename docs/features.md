@@ -2261,7 +2261,12 @@ sourcers, hiring managers): speak instead of typing.
   separate photos are picked with **＋ Add to one CV**, then imported
   together from the bar that shows (*Import 3 pictures as one CV*, or Clear),
   in the chat's order. The photos become one PDF, a page each, read like a
-  scanned CV.
+  scanned CV. WhatsApp draws four photos of an album at most ("+2" on the
+  last): a larger album is not imported with pages missing (companion
+  1.13.3); its button says so before any click (*Can't import: only 4 of 6
+  pictures shown*), and a click says to ask for the CV as a document. A
+  picked photo stays picked when WhatsApp draws its message again; one no
+  longer in the open chat stops the import, and the alert says how many.
 - **A WhatsApp call recorded with a shortcut** (1.81.0, LinkedIn companion 1.9.0):
   with a candidate's notes or call open in HyPlug, **Ctrl+Shift+8** pressed on
   the call's tab (WhatsApp Web, or any call in a tab) starts recording at once,

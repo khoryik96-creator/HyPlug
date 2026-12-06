@@ -58,6 +58,7 @@
     .hyplug-btn[data-state=busy]{border-color:#f59e0b;background:#fff7ed;color:#b45309;cursor:default}
     .hyplug-btn[data-state=done]{border-color:#22c55e;background:#f0fdf4;color:#15803d}
     .hyplug-btn[data-state=failed]{border-color:#ef4444;background:#fef2f2;color:#b91c1c}
+    .hyplug-btn[data-short]:not([data-state]){border-color:#f59e0b;border-style:dashed;color:#b45309}
     .hyplug-btn[data-what=pick]{border-style:dashed}
     .hyplug-btn[data-what=pick][aria-pressed=true]{border-style:solid;background:#f3f0fd}
     .hyplug-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;display:flex;align-items:center;gap:10px;background:#1d1b2c;color:#fff;border-radius:12px;padding:8px 10px 8px 14px;font:14px system-ui,sans-serif;box-shadow:0 6px 20px #1d1b2c40;z-index:2147483645}
@@ -243,7 +244,7 @@
       state(btn, 'failed', `Failed: ${e?.message || 'try again'} · Try again`);
       btn.dataset.state = 'failed';
       toast(what === 'cv' ? 'Import failed' : 'Create job failed', e?.message || '', '', true);
-      setTimeout(() => { if (btn.dataset.state === 'failed') { delete btn.dataset.state; btn.textContent = what === 'cv' ? 'Import CV' : 'Create job'; if (other) other.hidden = false; } }, 8000);
+      setTimeout(() => { if (btn.dataset.state === 'failed') { delete btn.dataset.state; btn.textContent = btn.dataset.label || (what === 'cv' ? 'Import CV' : 'Create job'); if (other) other.hidden = false; } }, 8000);
     }
   }
 
@@ -316,11 +317,18 @@
     if (row.querySelector('.hyplug-acts') || !(first(row, FIND.picture) || first(row, FIND.file))) return;
     const acts = document.createElement('div');
     acts.className = 'hyplug-acts';
-    const shown = pictures(row).length, all = shown + notDrawn(row);
+    const shown = pictures(row).length, more = notDrawn(row), all = shown + more;
     const single = shown === 1; // a single photo may be one page of a CV sent as several
-    for (const [what, label] of [['cv', all > 1 ? `Import CV (${all} pictures)` : 'Import CV'], ['job', 'Create job'], ...(single ? [['pick', '＋ Add to one CV']] : [])]) {
+    // An album WhatsApp does not draw whole cannot be imported: said on the button before any click (1.13.3).
+    const cv = more ? `Can't import: only ${shown} of ${all} pictures shown` : all > 1 ? `Import CV (${all} pictures)` : 'Import CV';
+    for (const [what, label] of [['cv', cv], ['job', 'Create job'], ...(single ? [['pick', '＋ Add to one CV']] : [])]) {
       const btn = document.createElement('a');
       btn.className = 'hyplug-btn'; btn.dataset.what = what; btn.textContent = label; btn.setAttribute('role', 'button'); btn.tabIndex = 0;
+      btn.dataset.label = label;
+      if (what === 'cv' && more) {
+        btn.dataset.short = 'true';
+        btn.title = `WhatsApp shows only ${shown} of this album's ${all} photos, so a CV made from them would miss pages. Ask for the CV as a document.`;
+      }
       btn.addEventListener('click', event => {
         if (btn.dataset.state === 'done') return; // the link opens the candidate or the job
         event.preventDefault(); event.stopPropagation();

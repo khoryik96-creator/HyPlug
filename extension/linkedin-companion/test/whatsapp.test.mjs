@@ -364,12 +364,21 @@ test('an album of more photos than WhatsApp draws ("+2" on its last tile) is not
   await settle();
   await settle();
   const btn = row.querySelector('[data-what="cv"]');
-  assert.equal(btn.textContent, 'Import CV (6 pictures)', 'all its photos counted, not the 4 drawn');
+  // Said before any click: all its photos counted, not the 4 drawn, and that it cannot be imported.
+  assert.equal(btn.textContent, "Can't import: only 4 of 6 pictures shown");
+  assert.equal(btn.dataset.short, 'true');
+  assert.match(btn.title, /only 4 of this album's 6 photos.*Ask for the CV as a document/);
+  // Clicked anyway: the reason, and nothing imported; then the button says it again (not a plain "Import CV").
+  const real = w.setTimeout;
+  w.setTimeout = (f, ms, ...rest) => real(f, ms === 8000 ? 0 : ms, ...rest);
   btn.click();
-  await settle();
+  await new Promise(resolve => { setTimeout(resolve, 20); });
   assert.equal(sent.length, 0, 'nothing imported');
-  assert.equal(btn.dataset.state, 'failed');
   assert.match(doc.querySelector('.hyplug-toast.bad').textContent, /only 4 of this album's 6 photos/);
+  await settle();
+  assert.equal(btn.dataset.state, undefined);
+  assert.equal(btn.textContent, "Can't import: only 4 of 6 pictures shown");
+  w.setTimeout = real;
 });
 
 test('separate photos picked with "Add to one CV" are imported together from the bar, in the chat\'s order', async () => {
