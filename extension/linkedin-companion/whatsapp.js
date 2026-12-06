@@ -220,8 +220,12 @@
     }
   }
 
-  // ---- Separate photos picked for one CV, in the chat's order, and the bar that imports them.
+  // ---- Separate photos picked for one CV, in the chat's order, and the bar that imports them. Picked by
+  // message (data-id), not by element: WhatsApp draws a message again as the chat scrolls (1.13.3).
   const picked = new Set();
+  const pickedRows = () => [...(document.querySelector(FIND.chat[0]) || document).querySelectorAll(FIND.message[0])]
+    .filter(row => picked.has(row.getAttribute('data-id')));
+  const pickLabel = on => (on ? '✓ Picked' : '＋ Add to one CV');
   const bar = document.createElement('div');
   bar.className = 'hyplug-bar';
   bar.hidden = true;
@@ -233,21 +237,27 @@
   bar.append(count, go, clear);
   document.body.append(bar);
   function showBar() {
-    for (const row of [...picked]) if (!row.isConnected) picked.delete(row);
     bar.hidden = picked.size < 1;
     count.textContent = `${picked.size} picture${picked.size === 1 ? '' : 's'} picked`;
     go.textContent = picked.size > 1 ? `Import ${picked.size} pictures as one CV` : 'Pick another, or import this one';
     go.disabled = false;
   }
   function unpick() {
-    for (const row of picked) row.querySelector('[data-what="pick"]')?.setAttribute('aria-pressed', 'false');
+    for (const row of pickedRows()) {
+      const btn = row.querySelector('[data-what="pick"]');
+      if (btn) { btn.setAttribute('aria-pressed', 'false'); btn.textContent = pickLabel(false); }
+    }
     picked.clear();
     showBar();
   }
   clear.addEventListener('click', unpick);
   go.addEventListener('click', async () => {
-    const rows = [...picked].filter(r => r.isConnected)
-      .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+    const rows = pickedRows(); // in the chat's order
+    const gone = picked.size - rows.length;
+    if (gone > 0) { // drawn out of the page (scrolled far away, another chat): not a CV with a page missing
+      toast(`${gone} picked picture${gone === 1 ? ' is' : 's are'} not in the open chat`, 'Scroll back to every picked picture (in its chat), then import again, or Clear.', '', true);
+      return;
+    }
     if (!rows.length) return;
     go.disabled = true;
     go.textContent = 'Importing…';
@@ -289,13 +299,14 @@
         if (what === 'pick') {
           const on = btn.getAttribute('aria-pressed') !== 'true';
           btn.setAttribute('aria-pressed', String(on));
-          btn.textContent = on ? '✓ Picked' : '＋ Add to one CV';
-          if (on) picked.add(row); else picked.delete(row);
+          btn.textContent = pickLabel(on);
+          if (on) picked.add(row.getAttribute('data-id')); else picked.delete(row.getAttribute('data-id'));
           showBar();
           return;
         }
         void run(row, what, btn);
       });
+      if (what === 'pick' && picked.has(row.getAttribute('data-id'))) { btn.setAttribute('aria-pressed', 'true'); btn.textContent = pickLabel(true); }
       acts.append(btn);
     }
     // Drawn again after an import: shown as it ended, its link kept.

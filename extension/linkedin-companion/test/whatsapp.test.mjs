@@ -310,6 +310,48 @@ test('separate photos picked with "Add to one CV" are imported together from the
   assert.match(w.document.querySelector('.hyplug-toast').textContent, /From 2 pictures/);
 });
 
+test('a picked photo WhatsApp draws again stays picked, and is imported with the others', async () => {
+  const sent = [];
+  const w = chat(async m => { sent.push(m); return {status: 'created', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'}; });
+  const doc = w.document;
+  doc.querySelectorAll('[data-id]')[1].querySelector('[data-what="pick"]').click();
+  doc.querySelectorAll('[data-id]')[4].querySelector('[data-what="pick"]').click();
+  // Scrolling (or another chat and back): WhatsApp draws the first photo's message anew.
+  const old = doc.querySelectorAll('[data-id]')[1];
+  const fresh = old.cloneNode(false);
+  fresh.innerHTML = '<div><img src="blob:https://web.whatsapp.com/pic-1"></div>';
+  old.replaceWith(fresh);
+  await settle();
+  await settle();
+  const pick = fresh.querySelector('[data-what="pick"]');
+  assert.equal(pick.getAttribute('aria-pressed'), 'true', 'shown as picked');
+  assert.equal(pick.textContent, '✓ Picked');
+  const bar = doc.querySelector('.hyplug-bar');
+  assert.match(bar.textContent, /2 pictures picked/);
+  bar.querySelector('.go').click();
+  await settle();
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].key, 'picked:false_60123456789@c.us_BBB,false_60123456789@c.us_FFF');
+  assert.equal(pagesOf(sent[0].file.data), 2, 'both pages');
+});
+
+test('a picked photo no longer in the page: nothing is imported, and it is said', async () => {
+  const sent = [];
+  const w = chat(async m => { sent.push(m); return {status: 'created'}; });
+  const doc = w.document;
+  doc.querySelectorAll('[data-id]')[1].querySelector('[data-what="pick"]').click();
+  doc.querySelectorAll('[data-id]')[4].querySelector('[data-what="pick"]').click();
+  doc.querySelectorAll('[data-id]')[1].remove(); // scrolled far away: WhatsApp drew it out of the page
+  await settle();
+  const bar = doc.querySelector('.hyplug-bar');
+  assert.match(bar.textContent, /2 pictures picked/, 'still picked');
+  bar.querySelector('.go').click();
+  await settle();
+  assert.equal(sent.length, 0, 'not a CV with a page missing');
+  assert.match(doc.querySelector('.hyplug-toast.bad').textContent, /1 picked picture is not in the open chat/);
+  assert.equal(bar.hidden, false);
+});
+
 test('a pick can be taken back, and Clear drops them all', () => {
   const w = chat(async () => ({}));
   const rows = w.document.querySelectorAll('[data-id]');
