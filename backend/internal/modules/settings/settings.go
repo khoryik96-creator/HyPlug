@@ -21,7 +21,8 @@ import (
 )
 
 // Uses counts the records that hold an option of a list (a contact's role, a
-// company's category), so one still in use is hidden rather than removed.
+// company's category, a candidate's source), so one deleted while still in
+// use is kept for them, marked removed.
 type Uses interface {
 	OptionUses(ctx context.Context, tx pgx.Tx, list, key string) (int, error)
 }

@@ -13,11 +13,15 @@ import (
 )
 
 // optionUses counts the records holding a Settings option: contacts by role,
-// companies by category, claims by receipt or claim type.
+// companies by category, claims by receipt or claim type, candidates by
+// source or notice period. The other lists' options are held by no record by
+// key: fixed or built-in (always kept), words, or questions whose answers
+// carry their labels.
 type optionUses struct {
-	contacts  *contacts.Module
-	companies *companies.Module
-	claims    *claims.Module
+	contacts   *contacts.Module
+	companies  *companies.Module
+	claims     *claims.Module
+	candidates *candidates.Module
 }
 
 func (u optionUses) OptionUses(ctx context.Context, tx pgx.Tx, list, key string) (int, error) {
@@ -28,6 +32,8 @@ func (u optionUses) OptionUses(ctx context.Context, tx pgx.Tx, list, key string)
 		return u.companies.CountInCategory(ctx, tx, key)
 	case claims.ReceiptTypeList, claims.ClaimTypeList:
 		return u.claims.OptionUses(ctx, tx, list, key)
+	case candidates.SourceList, candidates.NoticeList:
+		return u.candidates.OptionUses(ctx, tx, list, key)
 	}
 	return 0, nil
 }

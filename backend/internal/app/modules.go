@@ -255,8 +255,8 @@ func NewModules(d Deps) *Modules {
 		KeysSecret: d.Config.MailConnections.KeysSecret, PublicURL: d.Config.PublicURL,
 		Dropbox: claims.App{ClientID: d.Config.Dropbox.AppKey, ClientSecret: d.Config.Dropbox.AppSecret},
 	})
-	m.Settings.CountUsesWith(optionUses{m.Contacts, m.Companies, m.Claims}) // records holding an option keep it
-	m.Settings.RenameWith(optionRenames{m.Candidates, m.Identity})          // a renamed word is renamed on candidates
+	m.Settings.CountUsesWith(optionUses{m.Contacts, m.Companies, m.Claims, m.Candidates}) // records holding an option keep it
+	m.Settings.RenameWith(optionRenames{m.Candidates, m.Identity})                        // a renamed word is renamed on candidates
 	m.InterviewPrep = interviewprep.New(d.Pool, interviewprep.Deps{
 		Jobs: interviewPrepJobs{m.Jobs}, Companies: interviewPrepCompanies{m.Companies},
 		AI: cvReadingAI{aiLedger{m.AIUsage}, m.AIProviders}, // prep material, in the same monthly allowance

@@ -235,9 +235,6 @@ func (s *Service) carryOver(ctx context.Context, tx pgx.Tx, name string, renames
 	return out, nil
 }
 
-// checkRemovedUnused refuses to remove an option records still hold (a
-// contact's role, a company's category): they would show a bare key. Hiding
-// it keeps it for them and out of new choices.
 // stillUsed is which of the options deleted in a save records still have
 // (they are kept, removed, so those records show their names).
 func (s *Service) stillUsed(ctx context.Context, tx pgx.Tx, name string, before, options []Option) (map[string]bool, error) {
