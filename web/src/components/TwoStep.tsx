@@ -6,6 +6,7 @@ import qrcode from "qrcode-generator";
 import { useMemo, useState } from "react";
 
 import { api, ApiError, type Schemas, unwrap } from "../api/client";
+import { twoStepStatusKey as statusKey } from "../api/keys";
 import { setToken } from "../auth";
 import { deviceLabel, keepDeviceToken } from "../rememberedDevices";
 import { CopyButton } from "./CopyButton";
@@ -138,7 +139,7 @@ export function TwoStepAtSignIn({ next, onSignedIn, onCancel }: { next: NonNulla
         <ErrorMessage error={setup.error} />
       </>}
       <RememberChoice max={next.rememberMaxDays} value={days} onChange={setDays} />
-      <ErrorMessage error={send.error} />
+      <ErrorMessage error={send.error} fields />
       <div className="row full">
         <button type="submit" disabled={send.isPending || (next.kind === "setup" && !setup.data)}>{next.kind === "code" ? "Sign in" : "Turn on and sign in"}</button>
         <button type="button" className="link" onClick={onCancel}>Start again</button>
@@ -147,7 +148,6 @@ export function TwoStepAtSignIn({ next, onSignedIn, onCancel }: { next: NonNulla
   );
 }
 
-const statusKey = ["me", "two-step"] as const;
 
 /** Your account › Two-step sign-in: set it up, new recovery codes, or turn it off (with your password, or the app's code if you have none). */
 export function MyTwoStep({ hasPassword = true }: { hasPassword?: boolean }) {

@@ -52,13 +52,16 @@ the signing-in person's own that still counts skips the code (audited as
 `user.signed_in` with `twoStep: remembered_device`). A browser stops counting
 when its days are up, when the company's limit has passed since it was
 remembered, and once the person's sessions are ended (a password change or
-reset, Sign out everywhere, a deactivation): it must have been remembered at
-or after `tokens_valid_after`. Turning two-step off, or an owner or admin
-resetting it, forgets them all; Your account lists them (this browser marked)
-to forget one or all. A reset or invitation link never skips the code. Owners
-choose the longest a browser may be remembered (Roles and access: never, 30,
-60 or 90 days; 90 by default): a shorter limit shortens those remembered
-already, and never forgets them all.
+reset, a deactivation): it must have been remembered at or after
+`tokens_valid_after`. Turning two-step off, or an owner or admin resetting it,
+forgets them all; Your account lists them (this browser marked) to forget one
+or all, which is what to do for a lost laptop (signing out ends only the
+session of the browser signed out). A reset or invitation link never skips the
+code. Owners choose the longest a browser may be remembered (Roles and access:
+never, 30, 60 or 90 days; 90 by default): a shorter limit shortens those
+remembered already, for good (a longer one later does not bring them back),
+and Never forgets them all. Changing the limit waits for sign-ins under way,
+so none remembers a browser for longer than the new limit.
 
 **Sign in with Microsoft** (✅ backend, 1.46.0; the sign-in page waits for the
 owner's choice of layout): an owner turns it on in Roles and access with the

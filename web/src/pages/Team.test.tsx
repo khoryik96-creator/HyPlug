@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../api/client";
+import { MyTwoStep } from "../components/TwoStep";
 import { ok, renderWithClient, sentBody } from "../test-utils";
 import { ChangePassword, Team } from "./Team";
 
@@ -239,6 +240,21 @@ describe("how each person signs in", () => {
 });
 
 describe("your password", () => {
+  it("reads your two-step sign-in again once changed: remembered browsers stop counting", async () => {
+    const status = (devices: unknown[]) => ok({ enabled: true, enabledAt: "2026-11-20T00:00:00Z", recoveryCodesLeft: 10, required: false, rememberMaxDays: 90, devices });
+    const get = vi.spyOn(api, "GET")
+      .mockResolvedValueOnce(status([{ id: "rdev_01m95akvdbyjeah75a985wvbpr", label: "Chrome on Windows", createdAt: "2026-12-01T12:00:00Z", expiresAt: "2027-03-01T12:00:00Z", lastUsedAt: null }]))
+      .mockResolvedValue(status([]));
+    vi.spyOn(api, "PUT").mockResolvedValue(ok({ token: "tok_new", expiresAt: "2026-12-07T00:00:00Z" }));
+    renderWithClient(<><ChangePassword /><MyTwoStep /></>);
+    expect(await screen.findByText("Remembered browsers")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "an-old-password-1" } });
+    fireEvent.change(screen.getByLabelText("New password (at least 10 characters)"), { target: { value: "a-new-password-2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+    await waitFor(() => { expect(screen.queryByText("Remembered browsers")).toBeNull(); });
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
   it("says there is none to change for someone who signs in with Microsoft", () => {
     renderWithClient(<ChangePassword hasPassword={false} />);
     expect(screen.getByText(/You sign in with Microsoft/)).toBeTruthy();

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError, type Schemas } from "../api/client";
 import { getToken } from "../auth";
 import { deviceTokens } from "../rememberedDevices";
-import { ok, renderWithClient, sentBody } from "../test-utils";
+import { invalidField, ok, renderWithClient, sentBody } from "../test-utils";
 import { MyTwoStep, nextStepOf, TwoStepAtSignIn } from "./TwoStep";
 
 afterEach(() => {
@@ -54,6 +54,17 @@ describe("two-step sign-in", () => {
     await waitFor(() => { expect(onSignedIn).toHaveBeenCalled(); });
     expect(sentBody(post)).toEqual({ challenge: "c1", code: "287082", rememberDays: 60, deviceLabel: "Chrome on Windows" });
     expect(deviceTokens()).toEqual(["dev-token"]);
+  });
+
+  it("says why a remember choice is refused (the owner lowered the limit meanwhile)", async () => {
+    vi.spyOn(api, "POST").mockResolvedValue(invalidField("rememberDays", "your company lets a browser be remembered for at most 30 days"));
+    const onSignedIn = vi.fn();
+    renderWithClient(<TwoStepAtSignIn next={{ kind: "code", challenge: "c1", rememberMaxDays: 90 }} onSignedIn={onSignedIn} onCancel={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText(/Remember this browser/), { target: { value: "90" } });
+    fill("Code from the app, or a recovery code", "287082");
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByText("Remember this browser: your company lets a browser be remembered for at most 30 days")).toBeTruthy();
+    expect(onSignedIn).not.toHaveBeenCalled();
   });
 
   it("offers no remembering when the company does not allow it", () => {
@@ -150,7 +161,7 @@ describe("your two-step sign-in", () => {
   it("lists the browsers remembered for you, marks this one, and forgets one", async () => {
     localStorage.setItem("hiringplug.rememberedDevices", JSON.stringify([{ id: "rdev_01m95akvdbyjeah75a985wvbpr", token: "dev-token", expiresAt: "2099-01-05T00:00:00Z" }]));
     const devices = [
-      { id: "rdev_01m95akvdbyjeah75a985wvbpr", label: "Chrome on Windows", createdAt: "2026-12-01T03:00:00Z", expiresAt: "2027-03-01T03:00:00Z", lastUsedAt: null },
+      { id: "rdev_01m95akvdbyjeah75a985wvbpr", label: "Chrome on Windows", createdAt: "2026-12-01T03:00:00Z", expiresAt: "2027-03-01T12:00:00Z", lastUsedAt: null },
       { id: "rdev_01m95akvdbyjeah75a985wvbps", label: "Safari on iPhone", createdAt: "2026-11-20T03:00:00Z", expiresAt: "2026-12-20T03:00:00Z", lastUsedAt: "2026-12-02T03:00:00Z" },
     ];
     vi.spyOn(api, "GET").mockResolvedValue(ok({ enabled: true, enabledAt: "2026-11-20T00:00:00Z", recoveryCodesLeft: 10, required: false, rememberMaxDays: 90, devices }));

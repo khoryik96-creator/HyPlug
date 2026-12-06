@@ -7,6 +7,7 @@ import { fieldErrors } from "./forms";
 function fieldWords(field: string): string {
   if (field === "linkedinUrl") return "LinkedIn";
   if (field === "companyId") return "Company";
+  if (field === "rememberDays") return "Remember this browser";
   const words = field.replace(/([A-Z])/g, " $1").toLowerCase();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }

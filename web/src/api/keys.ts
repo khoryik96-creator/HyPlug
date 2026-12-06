@@ -61,3 +61,5 @@ export const whatsAppTemplatesKey = ["whatsapp-templates"] as const;
 export const whatsAppDraftsKey = ["whatsapp-draft"] as const;
 /** The company's named roles (roles of its own). */
 export const namedRolesKey = ["access", "named-roles"] as const;
+/** Your two-step sign-in (and remembered browsers): a password change ends those, so it reads this again. */
+export const twoStepStatusKey = ["me", "two-step"] as const;

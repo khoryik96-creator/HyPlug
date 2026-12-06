@@ -6,8 +6,8 @@ package identity
 // token and sends it with its sign-ins; only the token's hash is stored. A
 // device stops counting when it expires, when the company's limit has passed
 // since it was remembered, and once the person's sessions are ended (a
-// password changed or reset, signed out everywhere, deactivated). Turning
-// two-step sign-in off, or an owner resetting it, forgets them all. A password
+// password changed or reset, a deactivation). Turning two-step sign-in off,
+// or an owner resetting it, forgets them all, as Forget does one. A password
 // link never skips the code (nextStep is given no tokens there).
 
 import (
@@ -198,7 +198,8 @@ func (m *Module) ForgetMyDevice(ctx context.Context, p authz.Principal, id strin
 
 // SetTwoStepRemember sets the longest anyone at the company may have a
 // browser remembered (0: never, and those remembered are forgotten). A lower
-// limit shortens the browsers remembered already.
+// limit shortens the browsers remembered already, for good: a higher one
+// later does not bring them back.
 func (m *Module) SetTwoStepRemember(ctx context.Context, p authz.Principal, maxDays int) error {
 	if maxDays != 0 && RememberDaysProblem(maxDays, 90) != "" {
 		return apperr.Validation(apperr.FieldErrors{{Field: "maxDays", Message: "must be 0, 30, 60 or 90"}})
@@ -209,10 +210,21 @@ func (m *Module) SetTwoStepRemember(ctx context.Context, p authz.Principal, maxD
 		if err != nil || n == 0 {
 			return err
 		}
+		// Everyone's row next (as in SetTwoStepRequired): a sign-in under way
+		// holds the person's row from before it reads the limit until it has
+		// remembered the browser, so it finishes first and its device is
+		// shortened or forgotten below; one that starts now waits, and reads
+		// the new limit.
+		if err := q.HoldTeam(ctx); err != nil {
+			return err
+		}
 		if maxDays == 0 {
-			if err := q.ForgetCompanyRememberedDevices(ctx); err != nil {
-				return err
-			}
+			err = q.ForgetCompanyRememberedDevices(ctx)
+		} else if err = q.ShortenRememberedDevices(ctx, int32(maxDays)); err == nil {
+			err = q.DropEndedRememberedDevices(ctx)
+		}
+		if err != nil {
+			return err
 		}
 		return audit.Record(ctx, tx, audit.Entry{Action: "agency.two_step_remember_days", EntityType: "tenant", EntityID: p.TenantID, Changes: map[string]any{"maxDays": maxDays}})
 	})

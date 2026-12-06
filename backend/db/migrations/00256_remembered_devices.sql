@@ -5,8 +5,8 @@
 -- only its SHA-256 hash is kept here. A device stops counting when it
 -- expires, when the company's limit (below) has passed since it was
 -- remembered, or once the person's sessions are ended (a password changed or
--- reset, signed out everywhere, deactivated): it must have been remembered
--- at or after tokens_valid_after.
+-- reset, deactivated): it must have been remembered at or after
+-- tokens_valid_after. A lower limit shortens the rows for good.
 CREATE TABLE remembered_device (
   id           text PRIMARY KEY DEFAULT new_id('rdev') CHECK (id ~ '^rdev_[0-9a-hjkmnp-tv-z]{26}$'),
   tenant_id    text NOT NULL REFERENCES tenant (id),

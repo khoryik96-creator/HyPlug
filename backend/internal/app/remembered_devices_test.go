@@ -51,7 +51,7 @@ func TestRememberThisDevice(t *testing.T) {
 	setPassword(t, recruiter.ID, testPassword)
 	ownerEmail, recruiterEmail := emailOf(api.RoleOwner, tenant.ID), emailOf(api.RoleRecruiter, tenant.ID)
 	secret, _ := twoStepOn(t, a, owner.Token)
-	recruiterSecret, _ := twoStepOn(t, a, recruiter.Token)
+	recruiterSecret, recruiterRecovery := twoStepOn(t, a, recruiter.Token)
 	signIn := func(email, password string, devices ...string) *response {
 		body := map[string]any{"email": email, "password": password}
 		if devices != nil {
@@ -131,7 +131,25 @@ func TestRememberThisDevice(t *testing.T) {
 	require.Equal(t, http.StatusNoContent, a.request(http.MethodDelete, "/v1/me/two-step/devices/"+recruiterDevice.Id, recruiterSession.Token, nil).Status)
 	assert.Empty(t, myTwoStep(t, a, recruiterSession.Token).Devices)
 	challengeOf(t, signIn(recruiterEmail, testPassword, recruiterDevice.Token), api.ErrorCodeTWOSTEPREQUIRED)
+	var others []string
+	for _, code := range recruiterRecovery[:2] { // two more browsers (the app's next code was used above)
+		res = a.request(http.MethodPost, "/v1/auth/two-step", "", map[string]any{"challenge": challengeOf(t, signIn(recruiterEmail, testPassword), api.ErrorCodeTWOSTEPREQUIRED), "code": code, "rememberDays": 30})
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		recruiterSession = api.Session{}
+		res.JSON(&recruiterSession)
+		require.NotNil(t, recruiterSession.RememberedDevice)
+		others = append(others, recruiterSession.RememberedDevice.Token)
+	}
+	require.Len(t, myTwoStep(t, a, recruiterSession.Token).Devices, 2)
 	require.Equal(t, http.StatusNoContent, a.request(http.MethodDelete, "/v1/me/two-step/devices", recruiterSession.Token, nil).Status)
+	assert.Empty(t, myTwoStep(t, a, recruiterSession.Token).Devices)
+	for _, token := range others {
+		challengeOf(t, signIn(recruiterEmail, testPassword, token), api.ErrorCodeTWOSTEPREQUIRED)
+	}
+	page := a.auditLog(session.Token, "?entityId="+recruiter.ID+"&limit=200")
+	assert.Equal(t, recruiterDevice.Id, auditEntryOf(t, page, "user.remembered_device_forgotten", recruiter.ID).Changes["device"])
+	assert.EqualValues(t, 2, auditEntryOf(t, page, "user.remembered_devices_forgotten", recruiter.ID).Changes["count"])
+	assert.EqualValues(t, 30, auditEntryOf(t, a.auditLog(session.Token, "?entityId="+tenant.ID+"&limit=200"), "agency.two_step_remember_days", tenant.ID).Changes["maxDays"])
 
 	// "Never" forgets every browser at the company and refuses remembering.
 	require.Equal(t, http.StatusOK, a.request(http.MethodPut, "/v1/agency/two-step/remember", session.Token, map[string]any{"maxDays": 0}).Status)
@@ -185,4 +203,136 @@ func TestRememberedDeviceEndsWithSessions(t *testing.T) {
 	assert.Zero(t, n)
 	twoStepOn(t, a, session.Token)
 	challengeOf(t, a.request(http.MethodPost, "/v1/auth/sign-in", "", map[string]any{"email": email, "password": newPassword, "rememberedDevices": []string{token}}), api.ErrorCodeTWOSTEPREQUIRED)
+}
+
+// A lower limit ends what was remembered for good: raising it again later
+// brings nothing back.
+func TestLowerRememberLimitIsForGood(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
+	owner, recruiter := tenant.Users[api.RoleOwner], tenant.Users[api.RoleRecruiter]
+	setPassword(t, recruiter.ID, testPassword)
+	email := emailOf(api.RoleRecruiter, tenant.ID)
+	secret, recovery := twoStepOn(t, a, recruiter.Token)
+	remember := func(code string) api.RememberedDeviceToken {
+		t.Helper()
+		challenge := challengeOf(t, a.request(http.MethodPost, "/v1/auth/sign-in", "", map[string]any{"email": email, "password": testPassword}), api.ErrorCodeTWOSTEPREQUIRED)
+		res := a.request(http.MethodPost, "/v1/auth/two-step", "", map[string]any{"challenge": challenge, "code": code, "rememberDays": 90})
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		var s api.Session
+		res.JSON(&s)
+		require.NotNil(t, s.RememberedDevice)
+		return *s.RememberedDevice
+	}
+	setLimit := func(days int) {
+		t.Helper()
+		require.Equal(t, http.StatusOK, a.request(http.MethodPut, "/v1/agency/two-step/remember", owner.Token, map[string]any{"maxDays": days}).Status)
+	}
+	signInWith := func(token string) *response {
+		return a.request(http.MethodPost, "/v1/auth/sign-in", "", map[string]any{"email": email, "password": testPassword, "rememberedDevices": []string{token}})
+	}
+
+	// Two browsers remembered for 90 days: one 40 days ago, one now.
+	old, fresh := remember(nextCode(t, secret, 1)), remember(recovery[0])
+	_, err := testutil.Current.Admin.Exec(context.Background(),
+		`UPDATE remembered_device SET created_at = now() - interval '40 days', expires_at = now() + interval '50 days' WHERE id = $1`, old.Id)
+	require.NoError(t, err)
+
+	// The owner allows 30 days, then 90 again.
+	setLimit(30)
+	setLimit(90)
+	challengeOf(t, signInWith(old.Token), api.ErrorCodeTWOSTEPREQUIRED)
+	var n int
+	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(), `SELECT count(*) FROM remembered_device WHERE id = $1`, old.Id).Scan(&n))
+	assert.Zero(t, n, "ended by the lower limit, so forgotten")
+	res := signInWith(fresh.Token)
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	var s api.Session
+	res.JSON(&s)
+	devices := myTwoStep(t, a, s.Token).Devices
+	require.Len(t, devices, 1)
+	assert.Equal(t, fresh.Id, devices[0].Id)
+	assert.WithinDuration(t, time.Now().Add(30*24*time.Hour), devices[0].ExpiresAt, time.Minute, "still 30 days, not 90 again")
+}
+
+// Remembering when the company requires two-step and the app is added at
+// sign-in; an owner's reset forgets the person's browsers.
+func TestRememberAtRequiredSetupAndReset(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
+	owner, recruiter := tenant.Users[api.RoleOwner], tenant.Users[api.RoleRecruiter]
+	setPassword(t, recruiter.ID, testPassword)
+	email := emailOf(api.RoleRecruiter, tenant.ID)
+	twoStepOn(t, a, owner.Token)
+	require.Equal(t, http.StatusOK, a.request(http.MethodPut, "/v1/agency/two-step/remember", owner.Token, map[string]any{"maxDays": 60}).Status)
+	require.Equal(t, http.StatusOK, a.request(http.MethodPut, "/v1/agency/two-step", owner.Token, map[string]any{"required": true}).Status)
+	time.Sleep(1100 * time.Millisecond) // sessions end at the next whole second
+
+	res := a.request(http.MethodPost, "/v1/auth/sign-in", "", map[string]any{"email": email, "password": testPassword})
+	challenge := challengeOf(t, res, api.ErrorCodeTWOSTEPSETUPREQUIRED)
+	assert.EqualValues(t, 60, rememberMaxDaysOf(t, res))
+	var setup api.TwoStepSetup
+	res = a.request(http.MethodPost, "/v1/auth/two-step/setup", "", map[string]any{"challenge": challenge})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	res.JSON(&setup)
+	code := nextCode(t, setup.Secret, 0)
+	res = a.request(http.MethodPost, "/v1/auth/two-step/setup/confirm", "", map[string]any{"challenge": challenge, "code": code, "rememberDays": 90})
+	assert.Equal(t, http.StatusBadRequest, res.Status, "over the company's limit: %s", res.Body)
+	res = a.request(http.MethodPost, "/v1/auth/two-step/setup/confirm", "", map[string]any{"challenge": challenge, "code": code, "rememberDays": 60, "deviceLabel": "Edge on Windows"})
+	require.Equal(t, http.StatusOK, res.Status, "the code was not spent, nor the app turned on: %s", res.Body)
+	var enabled api.TwoStepEnabled
+	res.JSON(&enabled)
+	require.NotNil(t, enabled.Session.RememberedDevice)
+	device := *enabled.Session.RememberedDevice
+	assert.WithinDuration(t, time.Now().Add(60*24*time.Hour), device.ExpiresAt, time.Minute)
+
+	// Its next sign-in takes only the password.
+	res = a.request(http.MethodPost, "/v1/auth/sign-in", "", map[string]any{"email": email, "password": testPassword, "rememberedDevices": []string{device.Token}})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+
+	// An owner resets the recruiter's two-step sign-in (a lost phone): their browsers are forgotten.
+	require.Equal(t, http.StatusNoContent, a.request(http.MethodDelete, "/v1/team/"+recruiter.ID+"/two-step", owner.Token, nil).Status)
+	var n int
+	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(), `SELECT count(*) FROM remembered_device WHERE user_id = $1`, recruiter.ID).Scan(&n))
+	assert.Zero(t, n)
+	assert.EqualValues(t, 1, auditEntryOf(t, a.auditLog(owner.Token, "?entityId="+recruiter.ID+"&limit=200"), "user.remembered_devices_forgotten", recruiter.ID).Changes["count"])
+	time.Sleep(1100 * time.Millisecond)
+	challengeOf(t, a.request(http.MethodPost, "/v1/auth/sign-in", "", map[string]any{"email": email, "password": testPassword, "rememberedDevices": []string{device.Token}}), api.ErrorCodeTWOSTEPSETUPREQUIRED)
+}
+
+// "Never" waits for a sign-in under way that is remembering a browser (it
+// holds the person's row), so that browser is forgotten too.
+func TestNeverWaitsForASignInUnderWay(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
+	owner, recruiter := tenant.Users[api.RoleOwner], tenant.Users[api.RoleRecruiter]
+	ctx := context.Background()
+
+	// A sign-in of the recruiter's, as SignInTwoStep does it: their row held, the browser remembered, not yet committed.
+	tx, err := testutil.Current.Admin.Begin(ctx)
+	require.NoError(t, err)
+	defer func() { _ = tx.Rollback(ctx) }()
+	_, err = tx.Exec(ctx, `SELECT id FROM app_user WHERE id = $1 FOR NO KEY UPDATE`, recruiter.ID)
+	require.NoError(t, err)
+	_, err = tx.Exec(ctx, `INSERT INTO remembered_device (tenant_id, user_id, token_hash, label, expires_at)
+		VALUES ($1, $2, sha256('a-token'::bytea), 'A browser', now() + interval '90 days')`, tenant.ID, recruiter.ID)
+	require.NoError(t, err)
+
+	done := make(chan int, 1)
+	go func() {
+		done <- a.request(http.MethodPut, "/v1/agency/two-step/remember", owner.Token, map[string]any{"maxDays": 0}).Status
+	}()
+	select {
+	case status := <-done:
+		t.Fatalf("Never finished (%d) while the sign-in was under way", status)
+	case <-time.After(500 * time.Millisecond):
+	}
+	require.NoError(t, tx.Commit(ctx))
+	require.Equal(t, http.StatusOK, <-done)
+	var n int
+	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT count(*) FROM remembered_device WHERE user_id = $1`, recruiter.ID).Scan(&n))
+	assert.Zero(t, n, "the browser remembered meanwhile is forgotten too")
 }
