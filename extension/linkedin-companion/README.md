@@ -206,7 +206,16 @@ late download of it is still kept out of Downloads.
 1.13.3 carries the next code review's fixes: Get PDF never takes a download
 whose referrer is another LinkedIn page (a message, the feed) nor, once Save
 to PDF is clicked, one whose type names another kind of file (a Word file, a
-zip); each recording shortcut says again what it records at
+zip). A download it takes is stopped at once but leaves the Downloads list
+only once its bytes prove a PDF; one that is not a PDF is given back
+(downloaded again, as Chrome would have) and LinkedIn's PDF is still waited
+for, and whatever is held when Get PDF ends without a PDF is given back too.
+Still open: Chrome does not say which tab a download came from, so a PDF the
+recruiter downloads in another LinkedIn tab while Get PDF waits, with a
+referrer that names no page (LinkedIn's file servers are given only
+`https://www.linkedin.com/`, and so is a download from LinkedIn's home page),
+cannot be told from this profile's and may be taken as its PDF. Each
+recording shortcut says again what it records at
 `chrome://extensions/shortcuts`; and after an update (or the self-update's
 reload) the worker registers the WhatsApp Web scripts again with the new
 version's files whenever web.whatsapp.com is still allowed (Off takes that

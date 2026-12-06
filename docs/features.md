@@ -2558,6 +2558,12 @@ browser's Downloads list) and closes the tab. The PDF, named *LinkedIn - Their
 Name.pdf*, joins the files to import and is imported as LinkedIn; CVs dropped
 beside it keep the source chosen for them (each source its own import, 1.82.1).
 Only that profile's PDF is taken, not one another LinkedIn tab saves meanwhile.
+A download is kept out of Downloads only once it proves to be a PDF: a file of
+the recruiter's own that it took meanwhile (from another LinkedIn tab, whose
+address LinkedIn's file server hides) is given back to Downloads, and the wait
+for the profile's PDF goes on (companion 1.13.3). A PDF downloaded that way
+from another LinkedIn tab meanwhile cannot be told apart from the profile's,
+so download nothing else from LinkedIn while Get PDF works.
 It is read like any LinkedIn PDF. HyPlug's server never reads LinkedIn. Before that,
 HyPlug looks for a candidate already holding that LinkedIn profile, however
 its address is written, with anything after the person's part too ("/en",

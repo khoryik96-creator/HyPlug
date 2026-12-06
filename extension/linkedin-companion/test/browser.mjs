@@ -65,8 +65,9 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
     },
   };
   chrome.tabGroups = {update: async (id, props) => { Object.assign(groups.get(id), props); }};
-  // Downloads: what was stopped, deleted and taken off the list.
-  const done = {cancelled: [], removed: [], erased: [], states: new Map()};
+  // Downloads: what was stopped, deleted, taken off the list, and downloaded again by the companion (given).
+  const done = {cancelled: [], removed: [], erased: [], given: [], states: new Map()};
+  let nextDownload = 900;
   if (downloads) {
     chrome.downloads = {
       onCreated: {addListener: f => listeners.download.push(f), removeListener: f => { listeners.download.splice(listeners.download.indexOf(f), 1); }},
@@ -74,6 +75,12 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
       search: async ({id}) => [{id, state: done.states.get(id) || 'interrupted'}],
       removeFile: async id => { done.removed.push(id); },
       erase: async ({id}) => { done.erased.push(id); return [id]; },
+      download: async ({url}) => {
+        const id = nextDownload++;
+        done.given.push(url);
+        listeners.download.forEach(f => f({id, url, finalUrl: url, mime: '', filename: ''})); // Chrome tells every listener
+        return id;
+      },
     };
   }
   // Shortcuts, capture and the toolbar icon. hyplug(tabId, ask) is the HyPlug
