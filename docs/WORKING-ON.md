@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Code review of 1.114.0 to 1.136.0
+- Who: Claude (account A), the session that made 1.114.0 (@-tagging in notes)
+- Branch: claude/relaxed-hopper-ex7y3v
+- Touches: fixes only where the review finds a real bug, across backend modules, the AI worker, the companion and web components changed since 1.114.0
+- Started: 6 Dec 2026    Last update: 6 Dec 2026
+- State: in progress (reviewing; no fixes pushed yet)
+- Next: fix the confirmed findings with a test each, raise VERSION, task verify, open a PR
+
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
