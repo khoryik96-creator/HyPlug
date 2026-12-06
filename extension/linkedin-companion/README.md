@@ -154,8 +154,9 @@ from another LinkedIn tab saving someone else's PDF meanwhile.
 
 **Use in WhatsApp Web** in the popup asks Chrome for web.whatsapp.com (an
 optional permission, so nothing changes until then) and registers
-`whatsappkeep.js` (in WhatsApp's own page, at its start: a download's
-`blob:` address is let go a minute later, so it can still be read) and
+`whatsappkeep.js` (in WhatsApp's own page, at its start: while a file is
+being taken, a download's `blob:` address is let go a minute later, so it can
+still be read; from 1.13.3 only then) and
 `whatsapp.js` (the buttons). Under each file and picture in the open chat
 it puts **Import CV** and **Create job**. A click takes that file (a picture
 from the page; a document through WhatsApp's own download, which
@@ -170,7 +171,10 @@ copies the open chat's shape (element kinds, icon names and counts, digits
 in ids masked) for fixing it, never a name, number or message.
 
 From 1.12.0 a CV sent as several photos is one CV: Import CV on an album
-takes all its photos, and single photos have **＋ Add to one CV**, which
+takes all its photos (WhatsApp draws four at most, "+N" on the last: from
+1.13.3 a larger album is not imported with pages missing, it says so), and
+single photos have **＋ Add to one CV** (kept by message: a photo WhatsApp
+draws again stays picked, and one no longer in the page is said, 1.13.3), which
 gathers them in a bar (*Import N pictures as one CV*). `photospdf.js` makes
 them one PDF, a page per photo (each drawn as a JPEG on a canvas and put in
 as it is; the PDF is written by hand, no library).
@@ -198,4 +202,12 @@ through Response and XMLHttpRequest), each tried until one is a PDF; the PDF is 
 the download (Brave's Shields, or Chrome's rule on downloads no one clicked
 in a background tab, said "it started no download after Save to PDF"). A
 late download of it is still kept out of Downloads.
+
+1.13.3 carries the next code review's fixes: Get PDF never takes a download
+whose referrer is another LinkedIn page (a message, the feed) nor, once Save
+to PDF is clicked, one whose type names another kind of file (a Word file, a
+zip); each recording shortcut says again what it records at
+`chrome://extensions/shortcuts`; and after an update the worker registers the
+WhatsApp Web scripts again with the new version's files, while they are on
+(Chrome keeps a registration through updates: 1.11's lacked `photospdf.js`).
 
