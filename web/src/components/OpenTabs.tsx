@@ -13,7 +13,7 @@
 // top as the page scrolls. A record's page kept behind the one shown (a call
 // still recorded or sorted there) is marked red on its tab, which goes back
 // to it; closing that tab asks first.
-import { type MouseEvent, useEffect, useRef, useState } from "react";
+import { type MouseEvent, useEffect, useState } from "react";
 
 import { useNotifications } from "./Notifications";
 import { dropPages, useKeptPages } from "./keptPages";
@@ -44,19 +44,6 @@ export function OpenTabs({ hash }: { hash: string }) {
   const [find, setFind] = useState("");
   const bell = useNotifications(useCan("notifications:read"));
   useEffect(() => { if (here) { openTab(here.href, here.kind); seenTab(here.href); } }, [here?.href, here?.kind]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Typed into a form on this page (not a search box): closing its tab asks first.
-  const typed = useRef(false);
-  useEffect(() => {
-    typed.current = false;
-    const onInput = (e: Event) => {
-      const field = e.target as HTMLElement | null;
-      if (field?.closest("form") && !field.closest(".open-tabs") && (field as HTMLInputElement).type !== "search") typed.current = true;
-    };
-    const onSave = () => { typed.current = false; }; // saved: nothing left unsaved
-    document.addEventListener("input", onInput, true);
-    document.addEventListener("submit", onSave, true);
-    return () => { document.removeEventListener("input", onInput, true); document.removeEventListener("submit", onSave, true); };
-  }, [hash]);
   // Something finished on an open record you are not looking at: its tab lights green.
   useEffect(() => {
     for (const it of bell.data?.items ?? []) {
@@ -111,10 +98,11 @@ export function OpenTabs({ hash }: { hash: string }) {
   const close = (hrefs: string[]) => {
     const leaving = !!here && hrefs.includes(here.href);
     const working = kept.filter((k) => hrefs.includes(recordOf(k.key)?.href ?? ""));
+    // Work going on, or typed and not saved (typedHold.ts: on the page shown too), asks first.
     if (working.length > 0) {
       if (!window.confirm(`${working.map((k) => k.why).join(". ")}. Close and lose it?`)) return;
       dropPages(working.map((k) => k.key));
-    } else if (leaving && typed.current && !window.confirm("Close this page? What you typed on it is not saved.")) return;
+    }
     closeTabs(hrefs);
     setSelected((s) => s.filter((h) => !hrefs.includes(h)));
     if (!here || !leaving) return;
