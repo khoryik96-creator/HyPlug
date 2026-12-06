@@ -74,8 +74,9 @@ export function salaryText(s: Salary): [string, string] {
   return [money(s.currency, s.amount), `/ ${PAY_PERIOD[s.period]}`];
 }
 
+/** One figure when there is no maximum or it equals the minimum ("RM 10,000", not "RM 10,000 – 10,000"). */
 export function rangeText(r: Range): [string, string] {
-  const amount = r.max ? `${money(r.currency, r.min)} – ${Number(r.max).toLocaleString("en-MY")}` : money(r.currency, r.min);
+  const amount = r.max && Number(r.max) !== Number(r.min) ?`${money(r.currency, r.min)} – ${Number(r.max).toLocaleString("en-MY")}` : money(r.currency, r.min);
   return [amount, `/ ${PAY_PERIOD[r.period]}`];
 }
 
