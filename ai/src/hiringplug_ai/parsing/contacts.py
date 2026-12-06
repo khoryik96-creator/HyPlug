@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import re
 
+from .job_groups import role_title
 from .layout import Line, heading_key
-from .vocab import ROLE_RE
 
 EMAIL_RE = re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.IGNORECASE)
 LINKEDIN_RE = re.compile(
@@ -241,9 +241,11 @@ _CONTACTS_SPLIT = re.compile(r"\s[|•·]\s|\s{3,}|\t")
 
 
 def _headline(text: str) -> bool:
-    """A title and employer ("Regional Manager, Grab Singapore"), not an
-    address: a role's word, and none of an address's numbers."""
-    return bool(ROLE_RE.search(text)) and not re.search(r"\d", text)
+    """A title and employer ("Regional Manager, Grab Singapore", "Engineer at
+    Grab, Singapore"), not an address: it starts with a title, and has none of
+    an address's numbers. A title's word inside a place's name ("Damansara
+    Commercial Centre, Petaling Jaya", "Head Street, George Town") is no title."""
+    return role_title(re.split(r",|\s(?:at|@)\s", text)[0]) and not re.search(r"\d", text)
 
 
 def _short_place(address: str) -> str:

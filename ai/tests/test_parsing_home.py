@@ -83,6 +83,22 @@ def test_a_headline_among_the_contacts_is_not_the_location() -> None:
     assert v(parse_cv(f"Aina Rahman\n{office} | {contacts}\n").location) == "Selangor, Malaysia"
 
 
+def test_an_address_with_a_titles_word_and_no_postcode_is_the_location() -> None:
+    # Review of the fix above: "Commercial", "Head" and other title words name
+    # places too; only a piece that starts with a title is a headline.
+    contacts = "aina@example.com | 012-345 6789"
+    places = {
+        "Subang Commercial Square, Subang Jaya, Selangor, Malaysia": "Selangor, Malaysia",
+        "Damansara Commercial Centre, Petaling Jaya, Malaysia": "Petaling Jaya, Malaysia",
+        "Head Street, George Town, Penang, Malaysia": "Penang, Malaysia",
+    }
+    for address, place in places.items():
+        for top in (f"{address} | {contacts}", f"{address}\n{contacts}"):
+            assert v(parse_cv(f"Aina Rahman\n{top}\n").location) == place, top
+    headline = f"Senior Software Engineer at Contoh, Singapore | {contacts}"
+    assert v(parse_cv(f"Aina Rahman\n{headline}\n").location) is None
+
+
 def test_nationality_from_a_cv_all_in_one_country() -> None:
     # Lives, worked and studied in India; no nationality written: Indian.
     p = parse_cv(VINOD_LIKE)
