@@ -170,7 +170,8 @@ describe("your two-step sign-in", () => {
     expect(await screen.findByText("Remembered browsers")).toBeTruthy();
     expect(screen.getByText("Chrome on Windows").parentElement?.textContent).toContain("This browser");
     expect(screen.getByText("Safari on iPhone").parentElement?.textContent).not.toContain("This browser");
-    expect(screen.getByText(/until 1 Mar 2027/)).toBeTruthy();
+    const until = new Date("2027-03-01T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }); // in this machine's zone
+    expect(screen.getByText(new RegExp(`until ${until}`))).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Forget Chrome on Windows" }));
     await waitFor(() => { expect(del).toHaveBeenCalled(); });
     expect(del.mock.calls[0]?.[0]).toBe("/v1/me/two-step/devices/{deviceId}");

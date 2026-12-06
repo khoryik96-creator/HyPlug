@@ -7,7 +7,7 @@ package identity
 // device stops counting when it expires, when the company's limit has passed
 // since it was remembered, and once the person's sessions are ended (a
 // password changed or reset, a deactivation). Turning two-step sign-in off,
-// or an owner resetting it, forgets them all, as Forget does one. A password
+// or an owner or admin resetting it, forgets them all, as Forget does one. A password
 // link never skips the code (nextStep is given no tokens there).
 
 import (

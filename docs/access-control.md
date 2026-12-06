@@ -55,9 +55,11 @@ remembered, and once the person's sessions are ended (a password change or
 reset, a deactivation): it must have been remembered at or after
 `tokens_valid_after`. Turning two-step off, or an owner or admin resetting it,
 forgets them all; Your account lists them (this browser marked) to forget one
-or all, which is what to do for a lost laptop (signing out ends only the
-session of the browser signed out). A reset or invitation link never skips the
-code. Owners choose the longest a browser may be remembered (Roles and access:
+or all. Forget only stops a browser skipping the code: a tab still open there
+stays signed in. For a lost laptop, change your password (or have an owner or
+admin reset your two-step sign-in): that ends every session, an open tab there
+included, and every remembered browser. A reset or invitation link never skips
+the code. Owners choose the longest a browser may be remembered (Roles and access:
 never, 30, 60 or 90 days; 90 by default): a shorter limit shortens those
 remembered already, for good (a longer one later does not bring them back),
 and Never forgets them all. Changing the limit waits for sign-ins under way,
