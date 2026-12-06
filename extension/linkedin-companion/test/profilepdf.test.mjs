@@ -210,6 +210,24 @@ test('once the PDF is taken, a late copy of it is kept out of Downloads, never a
   assert.deepEqual(b.done.cancelled, [21, 22], "another tab's download is left alone");
 });
 
+test("while it waits, the recruiter's own downloads in other LinkedIn tabs are left alone (a message's CV, a PDF attachment)", async () => {
+  served.asked = [];
+  const messaging = 'https://www.linkedin.com/messaging/thread/2-abc/';
+  const docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  const b = browser({fast: true, fetch: served(), page: linkedin(() => {
+    b.download({id: 31, url: 'https://www.linkedin.com/dms/prv/document/CV', mime: docx, filename: '', referrer: messaging});
+    b.download({id: 32, url: 'https://www.linkedin.com/ambry/?x-li-ambry-ep=AQ-attachment&x-ambry-um-filename=CV.pdf', mime: 'application/pdf', referrer: messaging});
+    b.download({id: 33, url: 'https://media.licdn.com/dms/document/CV', mime: docx, referrer: 'https://www.linkedin.com/'}); // a file server: given only LinkedIn's address
+    b.download({id: 34, url: 'https://www.linkedin.com/dms/prv/archive', mime: 'application/zip', referrer: 'https://www.linkedin.com/feed/'});
+    b.download({id: 35, url: ambry, mime: 'application/pdf', referrer: profile + '/'});
+  })});
+  const answer = await b.send(ask());
+  assert.equal(answer.error, undefined);
+  assert.deepEqual(served.asked.map(a => a.url), [ambry], "only this profile's PDF is read");
+  assert.deepEqual(b.done.cancelled, [35], 'the others reach Downloads as the recruiter asked');
+  assert.deepEqual(b.done.erased, [35]);
+});
+
 // ---- notePdfs itself, in a stand-in LinkedIn page (its own world).
 
 function linkedinPage() {

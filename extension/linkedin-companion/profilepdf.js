@@ -41,16 +41,28 @@ function profileOf(url) {
   } catch { return ''; }
 }
 
+// A download's type that names no kind of file: LinkedIn's PDF may come so.
+const unnamedType = /^(?:|application\/(?:octet-stream|x-download|force-download|download)|binary\/octet-stream)$/i;
+// Whether a download's referrer is a page other than this profile (or its own pages): another tab's.
+function fromAnotherPage(referrer, profileUrl) {
+  if (!referrer) return false;
+  try { if (new URL(referrer).pathname === '/') return false; } catch { return false; }
+  return profileOf(referrer) !== profileOf(profileUrl);
+}
+
 // Watches, while a profile's "Save to PDF" runs, for the PDF LinkedIn hands
 // the browser: a download (stopped and taken off the Downloads list: HyPlug
 // keeps it, not the Downloads folder), or a tab LinkedIn opens with it. A
 // download from a page about someone else (another LinkedIn tab saving its
 // own PDF meanwhile) is left alone.
 //
-// Once Save to PDF was clicked (armed: 1.10.3), any download from LinkedIn is
-// taken whatever its address or type says (LinkedIn changes them; its bytes
-// must still be a PDF), and every download seen is noted (its site and type,
-// never its address) to say what LinkedIn did if no PDF came.
+// Once Save to PDF was clicked (armed: 1.10.3), a download from LinkedIn is
+// taken whatever its address says (LinkedIn changes it; its bytes must still
+// be a PDF), unless its type names another kind of file (a page, a picture, a
+// Word file, a zip: 1.13.3), and every download seen is noted (its site and
+// type, never its address) to say what LinkedIn did if no PDF came. A download
+// whose referrer is any other LinkedIn page (a message, the feed: the
+// recruiter's own, from another tab) is never taken (1.13.3).
 function catchPdf(profileUrl) {
   const caught = {url: '', tabId: null, armed: false, seen: []};
   const onDownload = item => {
@@ -60,13 +72,14 @@ function catchPdf(profileUrl) {
       try { site = new URL(String(url).replace(/^blob:/, '')).hostname; } catch { /* kept as unknown */ }
       caught.seen.push(`${site} (${item?.mime || 'no type'})`);
     }
-    // Armed, LinkedIn's download is taken unless its type says it is something else (a page, a picture).
-    const fromLinkedIn = typeof url === 'string' && (pdfHost.test(url) || pdfBlob.test(url)) && !/^(?:text|image|video|audio)\//i.test(item?.mime || '');
+    // Armed, LinkedIn's download is taken when its type says nothing (none, or just bytes).
+    const fromLinkedIn = typeof url === 'string' && (pdfHost.test(url) || pdfBlob.test(url)) && unnamedType.test(item?.mime || '');
     if (!(linkedinPdf(url, item.mime, item.filename) || (caught.armed && fromLinkedIn))) return;
-    // A referrer naming someone else is another tab's PDF; one naming no one (LinkedIn's file server
-    // is given only https://www.linkedin.com/) may be this one.
+    // A referrer naming another page (someone else's profile, a message, the feed) is another tab's
+    // download; one naming no page (LinkedIn's file server is given only https://www.linkedin.com/)
+    // may be this one.
     const about = profileOf(item.referrer || '');
-    if (about && about !== profileOf(profileUrl)) return;
+    if (fromAnotherPage(item.referrer, profileUrl)) return;
     // The PDF taken already: only a late copy of it is kept out of Downloads (its address, or from
     // this profile), never a file downloaded meanwhile from another LinkedIn tab.
     if (caught.url && url !== caught.url && about !== profileOf(profileUrl)) return;
