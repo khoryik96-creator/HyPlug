@@ -20,7 +20,7 @@ import { OutlookCandidateDetails } from "./OutlookCandidateDetails";
 import { type ComposeContext, OutlookComposeTools, useComposeData } from "./OutlookComposeTools";
 import { OutlookDialog, useOutlookDock } from "./OutlookDialog";
 import { maxDraftFileSize, OutlookDraftFiles, useCvViews, useDraftAttach } from "./OutlookDraftFiles";
-import { hasSignature, withSignature } from "./outlookSignature";
+import { hasSignature, ownPart, withOwnPart, withSignature } from "./outlookSignature";
 import { useFileDrop } from "./useFileDrop";
 import { formOf, inputOf } from "./outlookDraftForm";
 
@@ -90,15 +90,16 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
   // The page's candidate is ready to have their details put in (their name shows once read).
   const packages = useCandidatePackages(about.candidateId ? [{ candidateId: about.candidateId, name: "This candidate" }] : []);
   // The first candidate under Candidate details & CVs fills the fields ([Expected salary]); none: the page's contact, if any (1.133.0).
-  const first = packages.people[0];
-  const candidate = first ? { id: first.candidateId, name: first.name } : null;
-  const tools = useComposeData(candidate ? { candidateId: candidate.id } : about.contactId ? { contactId: about.contactId } : {}, form);
+  const tools = useComposeData(about, form, packages.people[0]?.candidateId);
+  // Still to the page's candidate or contact (a client's email with candidates added stays the client's): whom the AI writes to.
+  const toWhom = about.candidateId ? "candidate" : "client";
+  const names = { them: tools.recipientName, others: packages.people.filter((p) => p.candidateId !== about.candidateId).map((p) => p.name) };
   // Fields in the subject show the candidate's values, as in the message (the editor fills those).
   const subject = tools.values ? fillTokens(form.subject, tools.fields, tools.values) : form.subject;
   const filled = { ...form, subject };
   /** Puts new content in the message (a template, the signature), and shows it. */
   const replaceMessage = (html: string) => { setForm((f) => ({ ...f, html })); setEditorReset((n) => n + 1); };
-  const spoken = useSpokenEmail({ recipient: candidate || about.candidateId ? "candidate" : "client", names: { them: tools.values?.["[Full name]"] ?? candidate?.name }, html: form.html, // said aloud, then tidied
+  const spoken = useSpokenEmail({ recipient: toWhom, names, html: form.html, // said aloud, then tidied
     subject: form.subject, insert: packages.insertLoose, replace: replaceMessage, setSubject: (s) => { setForm((f) => ({ ...f, subject: s })); }, canSpeak: permissions.includes("dictations:create") });
   // A message just started gets the signature, once (when it has loaded), as Outlook adds it.
   const [signed, setSigned] = useState(!fresh);
@@ -263,8 +264,8 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
               toolsPanel={<>{attach.panel}<div ref={setAiPanel} /></>} corner={spoken.mic}
               extraTools={<button type="button" className="tool" disabled={!tools.signature} title={tools.signature ? undefined : "Write your signature in Settings > Your account"}
                 onClick={() => { replaceMessage(withSignature(form.html, tools.signature)); }}>Insert signature</button>}
-              toolsEnd={<AiEmailHelp recipient={candidate ? "candidate" : "client"} subject={subject} html={form.html} names={{ them: tools.values?.["[Full name]"] ?? candidate?.name }} panelIn={aiPanel}
-                onApply={(s, h) => { if (s) update("subject", s); replaceMessage(h); }} />} />{spoken.bar}
+              toolsEnd={<AiEmailHelp recipient={toWhom} subject={subject} html={ownPart(form.html)} names={names} panelIn={aiPanel}
+                onApply={(s, h) => { if (s) update("subject", s); replaceMessage(withOwnPart(form.html, h)); }} />} />{spoken.bar}
           </div>}
       </fieldset>
       <OutlookDraftFiles draft={draft} disabled={locked || action.isPending} views={cvViews} {...(draft?.bodyTruncated ? attach : {})} onRemove={(attachment) => { viewOf(attachment.fileName); run({ remove: attachment.id }); }} />

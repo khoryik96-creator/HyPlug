@@ -58,6 +58,21 @@ export function ownPart(html: string): string {
 }
 
 /**
+ * The message with what the person wrote (above the quoted message, the signature aside) replaced by html
+ * (the AI's version of it): the signature and the quoted message stay as they are (review of 1.136.0).
+ */
+export function withOwnPart(html: string, own: string): string {
+  const root = parse(html);
+  const quote = quoteStart(root);
+  for (const node of Array.from(root.childNodes)) {
+    if (node === quote) break;
+    if (!(node instanceof Element && (node.matches(SIGNATURE) || node.querySelector(SIGNATURE)))) node.remove();
+  }
+  root.prepend(...Array.from(parse(own).childNodes));
+  return root.innerHTML;
+}
+
+/**
  * A template put in at the message's start, in a block marking it as one (1.133.3): picking another
  * puts that one in its place, never one above the other; the quoted message and signature stay.
  */
