@@ -26,8 +26,12 @@ export function CallNotesAside({ candidateId }: { candidateId: string }) {
   });
   const calls = (notes.data?.items ?? []).filter((n): n is Note & { kind: Kind } => (KINDS as readonly string[]).includes(n.kind));
   const shown = calls.filter((n) => kind === "all" || n.kind === kind);
-  // Asked for only while a screening note is shown (a salary view is counted): not for update or reference calls alone.
-  const salaries = useCallSalaries(candidateId, shown.some((n) => n.kind === "screening"));
+  // Asked for once a screening note is shown (each answer with a salary is counted as a salary view): not for
+  // update or reference calls alone, and not again when the calls shown are switched away and back.
+  const screeningShown = shown.some((n) => n.kind === "screening");
+  const [askedFor, setAskedFor] = useState<string | null>(null);
+  if (screeningShown && askedFor !== candidateId) setAskedFor(candidateId);
+  const salaries = useCallSalaries(candidateId, screeningShown || askedFor === candidateId);
   return (
     <aside className="cv-editor-calls" aria-label="Call notes">
       <h3>Call notes</h3>
