@@ -81,9 +81,10 @@ export function GlobalSearch({ permissions }: { permissions: Permission[] }) {
     const skipped = found[i]?.data?.skipped ?? 0;
     const failed = found[i]?.isError === true;
     const said = parts.some((p) => p.rows.length > 0 || !!p.error || !!p.note || !!p.title); // something to show
-    // Pending: still coming, or being searched again (what shows may have changed since, a record added or gone).
-    const pending = (found[i]?.isPending === true || found[i]?.isFetching === true) && q !== "";
-    return { box, parts, skipped, pending, failed, shows: said || failed || skipped > 0 };
+    const pending = found[i]?.isPending === true && q !== ""; // still coming: "Searching…"
+    // Or searched again (a record added or gone since): what was found shows meanwhile, but Enter waits for the new answer.
+    const fetching = pending || found[i]?.isFetching === true;
+    return { box, parts, skipped, pending, fetching, failed, shows: said || failed || skipped > 0 };
   });
   const rows = groups.flatMap((g) => g.parts.flatMap((p) => p.rows));
   const at = rows.findIndex((r) => r.key === active);
@@ -99,7 +100,7 @@ export function GlobalSearch({ permissions }: { permissions: Permission[] }) {
   const shown = open && q !== "";
   const enter = () => {
     const want = text.trim();
-    const settled = q === want && !searching; // the results shown are all in, for what is typed
+    const settled = q === want && !groups.some((g) => g.fetching); // the results shown are all in, and fresh, for what is typed
     const pick = rows[at] ?? (settled ? rows[0] : undefined);
     if (pick) { go(pick.href); return; }
     if (!want || settled) return; // nothing found

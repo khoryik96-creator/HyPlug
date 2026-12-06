@@ -13,6 +13,7 @@ from dataclasses import replace
 from itertools import pairwise
 from typing import TYPE_CHECKING
 
+from .job_parts import EMPLOYMENT, WORK_TITLE
 from .vocab import COMPANY_RE, LEGAL_SUFFIX_RE, ROLE_RE
 
 if TYPE_CHECKING:
@@ -96,44 +97,74 @@ def role_title(title: str | None) -> bool:
 
 # Technologies after a project's name ("ChatBuddy · Swift", "BlinkLife — SwiftUI"): never its employer.
 _TECH = (
-    r"(?:swift(?:ui)?|kotlin|java(?:script)?|typescript|python|golang|rust|ruby|rails|php|laravel|dart|flutter|"
-    r"react(?:\s*native|\.?js)?|next\.?js|vue(?:\.?js)?|angular(?:js)?|svelte|node(?:\.?js)?|express|django|"
-    r"flask|fastapi|spring(?:\s*boot)?|\.net|c#|c\+\+|objective-c|expo|firebase|supabase|azure|gcp|docker|"
-    r"kubernetes|terraform|postgres(?:ql)?|mysql|mongodb|redis|graphql|sqlite|(?:jetpack\s*)?compose|unity|"
-    r"tensorflow|pytorch|langchain|xamarin|ionic|android|ios|html5?|css3?|tailwind(?:\s*css)?|figma|kafka|"
-    r"elasticsearch|spark|airflow|webrtc|llms?)"
+    r"(?:swift(?:ui)?|uikit|appkit|combine|core\s*data|realm|rxswift|objective-c|kotlin(?:\s*multiplatform)?|"
+    r"java(?:script)?|typescript|python|golang|go|rust|ruby(?:\s+on\s+rails)?|rails|php|laravel|dart|flutter|"
+    r"react(?:\s*native|\.?js)?|next\.?js|vue(?:\.?js)?|nuxt(?:\.?js)?|angular(?:js)?|svelte|node(?:\.?js)?|"
+    r"express(?:\.?js)?|nest\.?js|django|flask|fastapi|(?:java\s+)?spring(?:\s*boot)?|(?:asp\s*)?\.net(?:\s*core)?|"
+    r"c#|c\+\+|expo|firebase|supabase|aws|azure|gcp|docker|kubernetes|k8s|terraform|postgres(?:ql)?|mysql|"
+    r"mongodb|redis|graphql|sqlite|(?:jetpack\s*)?compose|unity|tensorflow|pytorch|langchain|xamarin|ionic|"
+    r"android|ios|html5?|css3?|tailwind(?:\s*css)?|figma|kafka|elasticsearch|spark|airflow|webrtc|llms?|"
+    r"power\s*bi|tableau)"
 )
-_STACK = re.compile(rf"{_TECH}(?:\s*[/+&]\s*{_TECH})*", re.IGNORECASE)
+# One with its version or what it ran on: "Swift 5", "iOS 17", "React Native (Expo)".
+_ONE_TECH = rf"{_TECH}(?:\s*v?\d+(?:\.\d+)*\+?)?(?:\s*\([^)]*\))?"
+_STACK = re.compile(rf"{_ONE_TECH}(?:\s*[/+&]\s*{_ONE_TECH})*", re.IGNORECASE)
+_VERSIONED = re.compile(r"\s*\([^)]*\)|\s*v?\d+(?:\.\d+)*\+?$")
 
 
-def _own_employer(job: Job, holder: Job) -> bool:
+def _technology(name: str, skills: frozenset[str]) -> bool:
+    """A technology or a stack of them ("SwiftUI + Combine"), or one the CV lists among its skills."""
+    if _STACK.fullmatch(name):
+        return True
+    parts = [_VERSIONED.sub("", p).strip().lower() for p in re.split(r"\s*[/+&]\s*", name)]
+    return all(p in skills or _STACK.fullmatch(p) for p in parts)
+
+
+# Under a side job's title, a project's tagline or a sub-heading, never an employer: a figure, a
+# link, a label ("Stack: Swift"), "Personal project", "Open source", "Wallet app for SMEs".
+_NOT_A_NAME = re.compile(
+    r"[\d:/@]|\w\.\w|\b(?:projects?|internal|personal|side|open[-\s]?source|team|app|tools?|highlights?|"
+    r"selected|notable|awards?|stack|users|downloads)\b",
+    re.IGNORECASE,
+)
+
+
+def _own_employer(job: Job, holder: Job, skills: frozenset[str]) -> bool:
     """Whether a job dated inside holder names an employer of its own: one
     written like a firm's name; or one, not a list ("· React Native, Expo ·")
-    nor a technology ("ChatBuddy · Swift"), that its own dated line sets apart
-    ("Barista — Kopi Sampel", "Tutor at Kumon") or that sits alone on the line
-    next to its dates as holder's does ("Part-time Barista | dates" over
-    "Kopi Sampel", under "Software Engineer II | dates" over "Contoh Apps").
-    Not a name split off a list in its title ("AI products: ChatBuddy,
-    LearnBuddy"), nor one taken from another line nearby ("Kotlin, Compose"
-    under "AI developer tooling"; holder's employer)."""
+    nor a technology ("ChatBuddy · Swift 5", or one of the CV's skills), that
+    its own dated line sets apart ("Barista — Kopi Sampel", "Tutor at Kumon");
+    or, for a side job's title ("Part-time Barista | dates"), a name alone on
+    the line next to its dates as holder's employer is ("Kopi Sampel", under
+    "Software Engineer II | dates" over "Contoh Apps"). Not a name split off a
+    list in its title ("AI products: ChatBuddy, LearnBuddy"), nor one taken
+    from another line nearby ("Kotlin, Compose" under "AI developer tooling";
+    holder's employer; a project's tagline or a sub-heading)."""
     company = job.company
     if not company:
         return False
     if COMPANY_RE.search(company) or LEGAL_SUFFIX_RE.search(company):
         return True
-    if "," in company or _STACK.fullmatch(company):
+    if "," in company or _technology(company, skills):
         return False
     if job.apart:
         return True
-    # A sentence's full stop ("Built it.") is no employer's.
-    return job.beside and holder.beside and company != holder.company and not company.endswith(".")
+    return (
+        job.beside
+        and holder.beside
+        and company != holder.company
+        and bool(WORK_TITLE.search(job.title or ""))
+        and not _NOT_A_NAME.search(company)
+        and not EMPLOYMENT.fullmatch(company)
+        and not company.endswith(".")  # a sentence's full stop ("Built it.")
+    )
 
 
-def without_projects(jobs: list[Job]) -> list[Job]:
+def without_projects(jobs: list[Job], skills: frozenset[str] = frozenset()) -> list[Job]:
     """jobs without the projects listed under a job as if they were jobs:
     "AI products: BlinkLife (React Native, Expo) · 06/2026 – Present" under
     "Senior iOS Developer — Mindvalley · 07/2024 – Present": dated inside it,
-    with no role and no employer of its own."""
+    with no role and no employer of its own. skills: the CV's, in lowercase."""
     out: list[Job] = []
     for job in jobs:
         holder = next((o for o in reversed(out) if o.company and role_title(o.title)), None)
@@ -141,7 +172,7 @@ def without_projects(jobs: list[Job]) -> list[Job]:
             holder
             and _span_within(job, holder)
             and not role_title(job.title)
-            and not _own_employer(job, holder)
+            and not _own_employer(job, holder, skills)
         ):
             continue
         out.append(job)

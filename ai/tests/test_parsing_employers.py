@@ -111,6 +111,34 @@ def test_a_label_on_a_dated_line_is_not_the_title_or_employer() -> None:
         p = parse_cv(text)
         assert_grounded(text, p)
         assert [j[:2] for j in jobs(p)] == [want], (line, jobs(p))
+    # Review of the fix above: a labelled title naming its employer gives both (when no
+    # other line names one), and a labelled employer gives no place.
+    dates = "Jan 2019 \u2013 Present"
+    for line, want in (
+        (f"Position: Software Engineer at Contoh Sdn Bhd | {dates}", ("Software Engineer", "Contoh Sdn Bhd")),
+        (f"Designation: Senior Engineer - Contoh Sdn Bhd | {dates}", ("Senior Engineer", "Contoh Sdn Bhd")),
+        (
+            f"Title: Senior Accountant \u2013 Contoh Sdn Bhd \u2013 {dates}",
+            ("Senior Accountant", "Contoh Sdn Bhd"),
+        ),
+        (f"Designation: Senior Engineer - Contoh Apps | {dates}", ("Senior Engineer", "Contoh Apps")),
+        (
+            f"Company: Contoh Sdn Bhd, Kuala Lumpur | {dates}\nSoftware Engineer",
+            ("Software Engineer", "Contoh Sdn Bhd"),
+        ),
+        (
+            f"Company: Contoh Sdn Bhd - Kuala Lumpur | {dates}\nSoftware Engineer",
+            ("Software Engineer", "Contoh Sdn Bhd"),
+        ),
+        (
+            f"Role: IT Engineer - Storage and Backup | {dates}\nContoh Sdn Bhd",
+            ("IT Engineer - Storage and Backup", "Contoh Sdn Bhd"),
+        ),
+    ):
+        text = HEAD + f"{line}\n- Built things.\n"
+        p = parse_cv(text)
+        assert_grounded(text, p)
+        assert [j[:2] for j in jobs(p)] == [want], (line, jobs(p))
     # A project dated inside its employer's span is no job of its own called "Project".
     text = (
         HEAD + "Contoh Limited, Bangalore | Jan 2015 \u2013 Dec 2020\n"
@@ -158,6 +186,18 @@ def test_a_department_after_a_dashed_title_is_part_of_the_title() -> None:
             "Senior Manager - Operations",
             "Contoh Apps",
         ),
+        # Review of the fix above: on one line with an employer that does not read like a firm.
+        "Senior Manager - Operations | Sampelia | 01/2019 \u2013 Present\n": (
+            "Senior Manager - Operations",
+            "Sampelia",
+        ),
+        "Senior Manager - Operations \u00b7 Sampelia \u00b7 01/2019 \u2013 Present\n": (
+            "Senior Manager - Operations",
+            "Sampelia",
+        ),
+        "Assistant Manager - HR | Kontoh | 2019 \u2013 Present\n": ("Assistant Manager - HR", "Kontoh"),
+        "Manager - Finance | Lorema | 2019 \u2013 Present\n": ("Manager - Finance", "Lorema"),
+        "Engineer - Data | Contoh Apps | 01/2019 \u2013 Present\n": ("Engineer - Data", "Contoh Apps"),
     }
     for lines, want in cases.items():
         text = HEAD + lines

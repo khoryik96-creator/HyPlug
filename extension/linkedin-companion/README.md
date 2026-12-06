@@ -212,6 +212,12 @@ zip). A download it takes is stopped at once but leaves the Downloads list
 only once its bytes prove a PDF; one that is not a PDF is given back
 (downloaded again, as Chrome would have) and LinkedIn's PDF is still waited
 for, and whatever is held when Get PDF ends without a PDF is given back too.
+1.13.4 (the review of those fixes): a tab LinkedIn opens from the companion's
+own background tab that holds no PDF fails at once (that is LinkedIn's answer);
+one opened from a profile tab the recruiter looked at is closed and the wait
+goes on. When no PDF came, the message says a download was left in Downloads
+only when one really was given back; otherwise it says a tab LinkedIn opened
+did not hold one, or a download that came was not one.
 Still open: Chrome does not say which tab a download came from, so a PDF the
 recruiter downloads in another LinkedIn tab while Get PDF waits, with a
 referrer that names no page (LinkedIn's file servers are given only

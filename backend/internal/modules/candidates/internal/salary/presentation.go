@@ -33,30 +33,51 @@ var (
 // bareAmount: a part that is only a figure ("400", "1.5k").
 var bareAmount = regexp.MustCompile(`(?i)^\s*[0-9][0-9,]*(?:\.[0-9]+)?\s*k?\s*$`)
 
+// periodPart: a comma part that only says how often the pay is ("per annum",
+// "monthly", "daily", "annual package"): the pay's period, not a remark
+// (review of the 1.136.1 fixes). annualRE or nonMonthlyRE reads every word in
+// otherPeriods, so FormatBreakdown can tell them from monthPeriods.
+const (
+	monthPeriods = `per\s+(?:month|mth|mo)|monthly|a\s+month|/\s*(?:month|mth|mo)`
+	otherPeriods = `per\s+(?:annum|annual|year|day|week|hour)|annual(?:ly)?|yearly|daily|weekly|hourly|fortnightly|bi[- ]weekly|pa|p\.a\.|lpa|p\.[hdw]\.|an\s+hour|a\s+(?:day|week)|/\s*(?:yr|year|annum|annual|pa|h|hr|hour|d|day|w|wk|week)`
+	payNouns     = `package|salary|pay|rate|income|gross|nett?|basic|base|ctc|total|wages?`
+)
+
+var periodPart = regexp.MustCompile(`(?i)^\s*(?:paid\s+)?(?:` + monthPeriods + `|(?:` + otherPeriods + `)(?:\s+(?:` + payNouns + `))?)\s*$`)
+
 // withPluses is raw with its parts joined by +: commas between salary
 // components ("RM 9,000, RM 400 allowance, performance bonus") become " + "
-// (1.129.0). From the first part that is not one ("2 months notice"), or that
-// says it is included in another ("inclusive of 2,000 allowance"), the rest
-// of the line is a remark: given back apart, as typed, so the pay before it
-// is still read one item at a time (review of 1.136.1). A line whose first
-// part has no figure, or says what it includes, stays as written.
-func withPluses(raw string) (string, []string) {
-	var out, remarks []string
+// (1.129.0). A part that is only a period ("per annum") is given back apart
+// as the pay's period. From the first other part that is not pay ("2 months
+// notice"), or that says it is included in another ("inclusive of 2,000
+// allowance"), the rest of the line is a remark: given back apart, so the pay
+// before it is still read one item at a time (review of 1.136.1). A line
+// whose first part has no figure, or says what it includes, stays as written.
+func withPluses(raw string) (pay string, periods, remarks []string) {
+	var out []string
 	for _, line := range strings.Split(raw, "\n") {
 		parts := commaParts.Split(line, -1)
 		if len(parts) > 1 && strings.ContainsAny(parts[0], "0123456789") && !includedWord.MatchString(parts[0]) {
-			pay := 1
-			for pay < len(parts) && payPart(parts[pay]) && !includedWord.MatchString(parts[pay]) {
-				pay++
+			kept := []string{parts[0]}
+			for _, part := range parts[1:] {
+				if periodPart.MatchString(part) {
+					periods = append(periods, strings.TrimSpace(part))
+				} else {
+					kept = append(kept, part)
+				}
 			}
-			if pay < len(parts) {
-				remarks = append(remarks, commaParts.Split(line, pay+1)[pay])
+			n := 1
+			for n < len(kept) && payPart(kept[n]) && !includedWord.MatchString(kept[n]) {
+				n++
 			}
-			line = strings.Join(parts[:pay], " + ")
+			if n < len(kept) {
+				remarks = append(remarks, strings.Join(kept[n:], ", "))
+			}
+			line = strings.Join(kept[:n], " + ")
 		}
 		out = append(out, line)
 	}
-	return strings.Join(out, "\n"), remarks
+	return strings.Join(out, "\n"), periods, remarks
 }
 
 // payPart: a part that names pay, not just one with a figure in it: a
@@ -80,7 +101,7 @@ func FormatBreakdown(raw, currency, period string) string {
 	if strings.TrimSpace(raw) == "" {
 		return ""
 	}
-	pay, remarks := withPluses(raw)
+	pay, periods, remarks := withPluses(raw)
 	parts := strings.FieldsFunc(componentPlus(pay), func(r rune) bool { return r == '+' || r == ';' || r == '\n' })
 	for i, part := range parts {
 		parts[i] = displayComponent(strings.TrimSpace(part), currency, i == 0)
@@ -90,8 +111,21 @@ func FormatBreakdown(raw, currency, period string) string {
 	if len(parts) > 0 {
 		base = strings.ToLower(parts[0])
 	}
-	if period == "month" && displayedMoney.MatchString(result) && !annualRE.MatchString(base) && !nonMonthlyRE.MatchString(base) && !strings.Contains(strings.ToLower(result), "per month") {
+	// A period typed after a comma counts as one typed after the amount.
+	said := strings.Join(periods, " ")
+	notMonthly := annualRE.MatchString(said) || nonMonthlyRE.MatchString(said)
+	baseSaid := annualRE.MatchString(base) || nonMonthlyRE.MatchString(base)
+	if period == "month" && displayedMoney.MatchString(result) && !baseSaid && !notMonthly && !strings.Contains(strings.ToLower(result), "per month") {
 		result += " per month"
+	}
+	// It follows the amounts, unless it is the month just written there:
+	// "RM 96,000 per annum", "RM 500 daily", "RM 8,000 per month". After an
+	// amount that says its own period, it stays apart as typed.
+	if said != "" && (notMonthly || !strings.Contains(strings.ToLower(result), "per month")) {
+		if baseSaid {
+			result += ","
+		}
+		result += " " + CleanWording(said)
 	}
 	// A remark comes after the amounts and their period: "RM 8,000 per month, 2 months notice".
 	for _, remark := range remarks {

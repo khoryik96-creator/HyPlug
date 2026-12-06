@@ -79,6 +79,37 @@ func TestPayBeforeARemarkIsStillJoined(t *testing.T) {
 	assert.InDelta(t, 13, Calculate("RM 8,000 + AWS, 2 months notice", "", DefaultRules()).AnnualMonths, 0)
 }
 
+// Review of the 1.136.1 fixes: a period typed after a comma is the pay's
+// period, not a remark, so a yearly or daily figure never reads "per month"
+// and a monthly one says it once.
+func TestAPeriodAfterACommaIsThePaysPeriod(t *testing.T) {
+	for raw, want := range map[string]string{
+		"RM 96,000, per annum":                      "RM 96,000 per annum",
+		"SGD 120,000, per year":                     "SGD 120,000 per year",
+		"RM 96,000, annually":                       "RM 96,000 annually",
+		"RM 96,000, p.a.":                           "RM 96,000 p.a.",
+		"RM 96k, per annum":                         "RM 96,000 per annum",
+		"RM 96,000, annual package":                 "RM 96,000 annual package",
+		"RM 500, daily":                             "RM 500 daily",
+		"RM 500, weekly":                            "RM 500 weekly",
+		"RM 500, hourly":                            "RM 500 hourly",
+		"RM 8,000, per month":                       "RM 8,000 per month",
+		"RM 8,000, monthly":                         "RM 8,000 per month",
+		"RM 8,000, /month":                          "RM 8,000 per month",
+		"RM 8,000, per month, 2 months notice":      "RM 8,000 per month, 2 months notice",
+		"RM 8,000, 14 months bonus, per month":      "RM 8,000 + 14th month fixed/contractual bonus per month",
+		"RM 96,000, per annum, 2 months notice":     "RM 96,000 per annum, 2 months notice",
+		"RM 96,000, 2 months notice, per annum":     "RM 96,000 per annum, 2 months notice",
+		"RM 96,000 + RM 4,800 allowance, per annum": "RM 96,000 + RM 4,800 fixed allowance per annum",
+		"RM 96,000 per annum, 2 months notice":      "RM 96,000 per annum, 2 months notice",
+		"RM 96,000 per annum, per annum":            "RM 96,000 per annum, per annum",
+		"RM 8,000, annual leave 14 days":            "RM 8,000 per month, annual leave 14 days",
+	} {
+		assert.Equal(t, want, FormatBreakdown(raw, "MYR", "month"), raw)
+	}
+	assert.Equal(t, "RM 8,000 monthly", FormatBreakdown("RM 8,000, monthly", "MYR", "year"), "kept when no per month is written")
+}
+
 // Review of the 1.136.0 fix: every part the calculator reads as pay is still
 // joined with +, so the line does not fall back to the raw text.
 func TestCommaPartsTheCalculatorReadsAreJoined(t *testing.T) {

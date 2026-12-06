@@ -1,7 +1,8 @@
-"""What a job line holds besides its title and employer: a client or customer
-served, a team or its size, an aside, a career break, "Promoted to" before a
-title, the areas or department a role covers ("Payment, Cards", "Senior
-Manager - Operations"). Kept apart from what the work-history reader
+"""What a job line's pieces are (a title, a company, a place), and what it holds
+besides its title and employer: a client or customer served, a team or its
+size, an aside, a career break, "Promoted to" before a title, the areas or
+department a role covers ("Payment, Cards", "Senior Manager - Operations"), how
+the job is held ("Part-time"). Kept apart from what the work-history reader
 (experience.py) takes for the employer.
 """
 
@@ -9,7 +10,18 @@ from __future__ import annotations
 
 import re
 
-from .vocab import INSTITUTION_RE, LEGAL_SUFFIX_RE, QUALIFICATION_RE, ROLE_RE
+from .vocab import (
+    COMPANY_RE,
+    FIRM_NAME_RE,
+    INSTITUTION_RE,
+    LEGAL_SUFFIX_RE,
+    QUALIFICATION_RE,
+    ROLE_RE,
+    TABLE_HEADER_RE,
+    is_firm_name,
+    is_place,
+    is_sentence,
+)
 
 # Neither an employer nor a title: a client or customer served, a team or its
 # size, vendors, a career break, or a bracketed aside ("(Solutioned from KL Hub)").
@@ -35,6 +47,63 @@ SCOPE_WORD = re.compile(
     re.IGNORECASE,
 )
 _FUNCTION = re.compile(r"it|admin(?:istration)?|legal|accounts?|audit|tax|strategy|quality|research", re.I)
+
+
+def kind(piece: str) -> str:
+    """'company', 'title', '' (could be either) or 'skip' (a place, a sentence,
+    a school, a table's header row)."""
+    if (
+        not re.search(r"[^\W\d_]{2}", piece)
+        or is_place(piece)
+        or is_sentence(piece)
+        or TABLE_HEADER_RE.match(piece)
+    ):
+        return "skip"
+    if LEGAL_SUFFIX_RE.search(piece):
+        return "company"
+    firm = is_firm_name(piece)
+    company = firm or bool(COMPANY_RE.search(piece))
+    role = bool(ROLE_RE.search(FIRM_NAME_RE.sub(" ", piece) if firm else piece))
+    if not (company or role) and (INSTITUTION_RE.search(piece) or QUALIFICATION_RE.search(piece)):
+        return "skip"
+    if company and not role:
+        return "company"
+    if role:
+        return "title"
+    return ""
+
+
+def scope(segment: str) -> bool:
+    """A list of short areas ("User, Order, Payment, Customer Service"), not a
+    company or a place ("Google, Mountain View, CA", "Shell, Petronas, Exxon")."""
+    parts = [p.strip() for p in segment.split(",")]
+    return (
+        len(parts) >= 3
+        and not LEGAL_SUFFIX_RE.search(segment)
+        and all(
+            p
+            and len(p.split()) <= 3
+            and not is_place(p)
+            and not re.fullmatch(r"[A-Z]{2,3}", p)  # a state or country code ("CA")
+            and kind(p) != "company"
+            for p in parts
+        )
+        and sum(1 for p in parts if SCOPE_WORD.search(p)) * 2 >= len(parts)  # mostly areas of work
+    )
+
+
+# How a job is held, written as a piece of its line ("Barista | Kopi Sampel | Part-time").
+EMPLOYMENT = re.compile(
+    r"\(?\s*(?:(?:part|full)[-\s]?time|contract(?:ual)?|freelance|internship|remote|casual|temporary|temp|"
+    r"seasonal|permanent)\s*\)?",
+    re.IGNORECASE,
+)
+# A title held as work, not a project's name: "Part-time Barista", "Freelance Tutor", "Weekend Barista".
+WORK_TITLE = re.compile(
+    r"\b(?:(?:part|full)[-\s]?time|freelance|contract|intern(?:ship)?|weekend|casual|temporary|seasonal|"
+    r"locum|volunteer)\b",
+    re.IGNORECASE,
+)
 
 
 def department(segment: str) -> bool:

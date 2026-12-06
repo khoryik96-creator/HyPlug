@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 
 from .job_groups import role_title
+from .job_parts import SCOPE_WORD, kind
 from .layout import Line, heading_key
 from .vocab import is_place
 
@@ -239,24 +240,44 @@ def location(lines: list[Line]) -> tuple[str, str] | None:
 
 
 _CONTACTS_SPLIT = re.compile(r"\s[|•·]\s|\s{3,}|\t")
-_AFTER_TITLE = re.compile(r",|\s(?:at|@)\s")
+_AT = re.compile(r"\s(?:at|@)\s")
+# The field a title covers, written after it ("Manager, Business Development").
+_FIELD = re.compile(
+    r"\b(?:business|development|human|relations|communications?|culture|people|assurance|intelligence|"
+    r"management|research|design|affairs|projects?|programmes?|strategy|transformation)\b",
+    re.I,
+)
 
 
 def _place_part(text: str) -> str | None:
     """The place a piece names: all of it ("Pune, Maharashtra, India"), the
-    places after a title ("Data Analyst, Kuala Lumpur, Malaysia"), or none
-    for a title and employer ("Regional Manager, Grab Singapore", "Engineer
-    at Grab, Singapore"). An address has no title: a title's word inside a
-    place's name ("Damansara Commercial Centre, Petaling Jaya", "Head Street,
-    George Town") is no title, nor is a piece with an address's numbers."""
-    first = _AFTER_TITLE.search(text)
+    places after a title and its field ("Nurse, Pune, Maharashtra, India",
+    "Engineer, Tampines, Singapore", "Manager, Operations, Kuala Lumpur,
+    Malaysia"), or none for a title and employer ("Regional Manager, Grab
+    Singapore", "Engineer at Grab, Singapore", "Manager, Contoh Sdn Bhd,
+    Malaysia"). After a title, the last part is a place HyPlug knows; the
+    others may be places it does not know, but no firm, title or field. An
+    address has no title: a title's word inside a place's name ("Damansara
+    Commercial Centre, Petaling Jaya", "Head Street, George Town") is no
+    title, nor is a piece with an address's numbers."""
+    first = re.search(r",|\s(?:at|@)\s", text)
     if not first or not role_title(text[: first.start()]) or re.search(r"\d", text):
         return text
-    rest = text[first.end() :].strip()
-    places = [p.strip() for p in _AFTER_TITLE.split(rest) if p.strip()]
-    if places and all(is_place(p) for p in places) and _COUNTRY_TAIL.search(rest):
-        return rest
-    return None
+    if _AT.search(text):
+        return None
+    rest = text[first.end() :]
+    while (m := re.match(r"([^,]+),", rest)) and not is_place(m.group(1)) and _field(m.group(1)):
+        rest = rest[m.end() :]  # the title's field, before the places
+    parts = [p.strip() for p in rest.split(",") if p.strip()]
+    if not parts or not is_place(parts[-1]) or not _COUNTRY_TAIL.search(rest):
+        return None
+    if any(not is_place(p) and (kind(p) or _field(p)) for p in parts):
+        return None  # a firm, a title or a field among them
+    return rest.strip()
+
+
+def _field(part: str) -> bool:
+    return kind(part) == "title" or bool(SCOPE_WORD.search(part) or _FIELD.search(part))
 
 
 def _short_place(address: str) -> str:
@@ -311,11 +332,19 @@ STATUS_WORDS = (
     r"|\b(?:work|working|residence|resident|employment)\s+(?:permit|visa)\b|\bvisa\s*(?:status|holder|type)\b)"
     r"|\bS[\s-]?(?:Pass|PASS)\b"
 )
-# A status right after the country ("Singapore PR", "Singapore (PR)",
-# "Singapore Permanent Resident"): someone who lives there, not its citizen.
-# Another country's status further on is not the nationality's
-# ("Malaysian (Singapore PR)" is Malaysian).
-_ITS_STATUS = re.compile(r"[A-Za-z]*\s*(?:[(\-–—]\s*)?(?:(?:PR|EP)\b|" + STATUS_WORDS + ")")
+# A country's own status right after its name: residence ("Singapore PR",
+# "Singapore (PR)", "Singapore Permanent Resident") or a pass it names
+# ("Singapore EP holder", "Singapore S Pass"). Someone who lives there, not
+# its citizen. Not after a people's name, whose pass is held elsewhere
+# ("Indian (EP holder)", "Malaysian Permanent Resident of Singapore"); not a
+# pass set apart ("India (EP holder)") nor a residence said to be elsewhere
+# ("India (PR of Singapore)"); and never in the next field, after a tab or
+# a column's spaces ("Nationality: Malaysia    Visa Status: Singapore PR").
+_SPACE = r"[^\S\t\r\n]"  # one space
+_ITS_STATUS = re.compile(
+    rf"(?:(?:{_SPACE}?[(\-–—]{_SPACE}?|{_SPACE})(?:PR\b|(?i:permanent{_SPACE}+residen(?:t|ce|cy)\b))"
+    rf"|{_SPACE}(?:EP\b|{STATUS_WORDS}))(?!\s*(?i:of|in)\b)"
+)
 
 
 def nationality(lines: list[Line]) -> tuple[str, str] | None:
@@ -326,7 +355,7 @@ def nationality(lines: list[Line]) -> tuple[str, str] | None:
             word = m.group(1).strip().lower()
             for demonym, code in sorted(DEMONYMS.items(), key=lambda kv: -len(kv[0])):
                 if word.startswith(demonym):
-                    if _ITS_STATUS.match(line.text, m.start(1) + len(demonym)):
+                    if is_place(demonym) and _ITS_STATUS.match(line.text, m.start(1) + len(demonym)):
                         break  # a resident or pass holder there
                     return code, line.text[m.start() : m.end()].strip()
     return None

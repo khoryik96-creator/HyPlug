@@ -252,6 +252,37 @@ describe("the search for everything", () => {
     await waitFor(() => { expect(window.location.hash).toBe("#/candidates/cand_annlim"); });
   });
 
+  it("keeps saying nothing matches, not searching, while a search that found nothing is searched again (review of 1.137.0)", async () => {
+    // Added since the first search; the candidates searched again wait until let through; the rest find nothing.
+    const people = new Set<string>();
+    let hold = false;
+    let letThrough = (): void => undefined;
+    const asked: string[] = [];
+    vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { query?: { q?: string } } }) => {
+      const q = init?.params?.query?.q ?? "";
+      if (path !== "/v1/candidates/find") return Promise.resolve(ok({ items: [], nextCursor: null }));
+      asked.push(q);
+      const items = people.has(q) ? [{ id: "cand_7", fullName: q, currentTitle: null, currentCompany: null, email: null, phone: null, employer: null, score: null }] : [];
+      const answer = ok({ skipped: 0, searches: [{ text: q, kind: "name", company: null, error: null, note: null, more: false, similar: [], items }] });
+      return hold ? new Promise((resolve) => { letThrough = () => { resolve(answer); }; }) : Promise.resolve(answer);
+    }) as never);
+    renderWithClient(<GlobalSearch permissions={ALL} />);
+    fireEvent.focus(box());
+    fireEvent.change(box(), { target: { value: "Nur Hana" } });
+    await screen.findByText("Nothing matches “Nur Hana”.");
+    fireEvent.change(box(), { target: { value: "Ben" } });
+    await screen.findByText("Nothing matches “Ben”.");
+    people.add("Nur Hana");
+    hold = true;
+    fireEvent.change(box(), { target: { value: "Nur Hana" } }); // typed again: shown as cached, and searched again
+    await waitFor(() => { expect(asked.filter((q) => q === "Nur Hana")).toHaveLength(2); });
+    expect(screen.getByText("Nothing matches “Nur Hana”.")).toBeTruthy();
+    expect(screen.queryByText("Searching…"), "no flash of searching over what was found").toBeNull();
+    act(() => { letThrough(); });
+    expect(await screen.findByRole("option", { name: /Nur Hana/ })).toBeTruthy(); // the new answer, once in
+    expect(screen.queryByText(/Nothing matches/)).toBeNull();
+  });
+
   it("opens from its magnifier (a laptop's bar shows only that until used)", () => {
     serve();
     renderWithClient(<GlobalSearch permissions={ALL} />);
