@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 
+from .contacts import DEMONYMS, NATIONALITY_RE
 from .layout import Line
 
 COUNTRIES = {
@@ -114,14 +115,26 @@ def _countries_in(text: str) -> set[str]:
     return found
 
 
+# A status that says the person is not (or not only) a citizen where they live:
+# a permanent resident, or on a pass, permit or visa. "PR" counts only in
+# capitals, labelled or with a country ("Singapore PR"), not "PR campaigns".
+_PLACE_WORDS = "|".join(sorted(map(re.escape, {*COUNTRIES, *DEMONYMS}), key=len, reverse=True))
+_NOT_A_CITIZEN = re.compile(
+    r"(?i:\bpermanent\s+residen(?:t|ce|cy)\b"
+    r"|\b(?:employment|dependant|dependent|work|student|residence|resident|long[- ]term\s+visit)\s+pass\b"
+    r"|\b(?:work|working|residence|resident|employment)\s+(?:permit|visa)\b|\bvisa\s*(?:status|holder|type)\b)"
+    r"|(?:^|[:：(]\s*)PR\b|\bPR\s+(?:holder|status)\b|\b(?i:" + _PLACE_WORDS + r")\s+PR\b"
+)
+
+
 def home_country(lines: list[Line], residence: tuple[str, str] | None) -> tuple[str, str] | None:
     """The country a CV that does not state a nationality is all about: where
     the person lives, when every country the CV names, place by place and in
     its phone numbers, is that one, named on two lines or more (lived,
     studied and worked in India: Indian). Someone who has lived or worked in
     another country, or whose CV says little, is not guessed."""
-    if not residence:
-        return None
+    if not residence or any(NATIONALITY_RE.search(x.text) or _NOT_A_CITIZEN.search(x.text) for x in lines):
+        return None  # a nationality or a status written, though HyPlug cannot read it
     code, named = residence[0], []
     for line in lines:
         found = _countries_in(line.text)

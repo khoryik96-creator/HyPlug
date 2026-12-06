@@ -185,3 +185,28 @@ def test_a_role_held_inside_a_job_stays_a_job() -> None:
     )
     titles = [v(j.title) for j in parse_cv(text).experience]
     assert titles == ["Head of Finance", "Finance Manager"]
+
+
+def test_no_nationality_is_guessed_when_the_cv_states_one_or_another_status() -> None:
+    # Review of 1.127: a nationality HyPlug has no demonym for, or a resident's or
+    # pass holder's status, is not the country the person lives in.
+    base = (
+        "John Tan\nKuala Lumpur, Malaysia | 012-345 6789\n"
+        "ABC Sdn Bhd, Petaling Jaya 2018 - 2024\nContoh Sdn Bhd, Shah Alam 2014 - 2018\n"
+    )
+    assert v(parse_cv(base).nationality) == "MY"
+    for said in (
+        "Nationality: German",
+        "Nationality: Nigerian",
+        "Citizenship: Canadian",
+        "Nationality: Others",
+        "Permanent Resident of Malaysia",
+        "Malaysian PR",
+        "Status: PR",
+        "Employment Pass (Malaysia)",
+        "Work permit holder",
+        "Visa status: Dependant Pass",
+    ):
+        assert v(parse_cv(base + said + "\n").nationality) is None, said
+    # Words that only look like one: still all in Malaysia.
+    assert v(parse_cv(base + "Ran PR campaigns for clients\n").nationality) == "MY"
