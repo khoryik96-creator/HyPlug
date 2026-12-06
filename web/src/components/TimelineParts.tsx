@@ -83,8 +83,12 @@ export function NoteReader({ note, actions }: { note?: Note; actions?: ReactNode
         {note.sensitive && <span className="activity-sensitive">🔒 Sensitive</span>}
         {actions && <span className="activity-reader-actions">{actions}</span>}
       </header>
+      {/* Too long for one line (the reader beside the list, a phone), it breaks between its parts, never inside a date. */}
       <p className="activity-reader-when muted">
-        {held ? `Call on ${fullDay(held.on)} · logged by ${note.authorName}, ${fullWhen(note.createdAt)}` : fullWhen(note.createdAt)}
+        {held ? <>
+          <span className="activity-when-part">Call on {fullDay(held.on)}</span>{" · "}
+          <span className="activity-when-part">logged by {note.authorName}, <span className="activity-when-part">{fullWhen(note.createdAt)}</span></span>
+        </> : fullWhen(note.createdAt)}
       </p>
       {qa ? <CallQA body={note.body} />
         : <p className="pre activity-reader-body"><NoteText body={note.body} mentions={note.mentions} /></p>}

@@ -119,7 +119,12 @@ describe("timeline", () => {
     renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read"]} />);
     const reader = await screen.findByRole("article", { name: "Note" });
     expect(within(reader).getByText("by Hafiz")).toBeTruthy(); // who made the call, not who logged it
-    expect(within(reader).getByText(/^Call on Sunday 8 November 2026 · logged by Aina Rahman, Monday 9 November 2026, /)).toBeTruthy();
+    const when = reader.querySelector(".activity-reader-when");
+    expect(when?.textContent).toMatch(/^Call on Sunday 8 November 2026 · logged by Aina Rahman, Monday 9 November 2026, \d/);
+    // Too long for one line beside the list or on a phone: it breaks between its parts, never inside a date.
+    const parts = [...(when?.querySelectorAll(".activity-when-part") ?? [])].map((p) => p.textContent);
+    expect(parts[0]).toBe("Call on Sunday 8 November 2026");
+    expect(parts.at(-1)).toMatch(/^Monday 9 November 2026, \d/);
     expect(within(reader).getByText("wants regional scope")).toBeTruthy();
   });
 
