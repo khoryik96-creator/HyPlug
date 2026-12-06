@@ -10,11 +10,30 @@ import (
 
 // SignInTwoStep handles POST /v1/auth/two-step.
 func (h *HTTP) SignInTwoStep(ctx context.Context, req api.SignInTwoStepRequestObject) (api.SignInTwoStepResponseObject, error) {
-	s, err := h.m.SignInTwoStep(ctx, clientip.From(ctx), req.Body.Challenge, req.Body.Code)
+	s, err := h.m.SignInTwoStep(ctx, clientip.From(ctx), req.Body.Challenge, req.Body.Code, rememberOf(*req.Body))
 	if err != nil {
 		return nil, err
 	}
-	return api.SignInTwoStep200JSONResponse{Token: s.Token, ExpiresAt: s.ExpiresAt}, nil
+	return api.SignInTwoStep200JSONResponse(sessionToAPI(s)), nil
+}
+
+func rememberOf(b api.TwoStepSignIn) Remember {
+	var r Remember
+	if b.RememberDays != nil {
+		r.Days = int(*b.RememberDays)
+	}
+	if b.DeviceLabel != nil {
+		r.Label = *b.DeviceLabel
+	}
+	return r
+}
+
+func sessionToAPI(s Session) api.Session {
+	out := api.Session{Token: s.Token, ExpiresAt: s.ExpiresAt}
+	if d := s.RememberedDevice; d != nil {
+		out.RememberedDevice = &api.RememberedDeviceToken{Id: d.ID, Token: d.Token, ExpiresAt: d.ExpiresAt}
+	}
+	return out
 }
 
 // StartTwoStepAtSignIn handles POST /v1/auth/two-step/setup.
@@ -28,15 +47,23 @@ func (h *HTTP) StartTwoStepAtSignIn(ctx context.Context, req api.StartTwoStepAtS
 
 // ConfirmTwoStepAtSignIn handles POST /v1/auth/two-step/setup/confirm.
 func (h *HTTP) ConfirmTwoStepAtSignIn(ctx context.Context, req api.ConfirmTwoStepAtSignInRequestObject) (api.ConfirmTwoStepAtSignInResponseObject, error) {
-	s, codes, err := h.m.ConfirmTwoStepAtSignIn(ctx, clientip.From(ctx), req.Body.Challenge, req.Body.Code)
+	s, codes, err := h.m.ConfirmTwoStepAtSignIn(ctx, clientip.From(ctx), req.Body.Challenge, req.Body.Code, rememberOf(*req.Body))
 	if err != nil {
 		return nil, err
 	}
-	return api.ConfirmTwoStepAtSignIn200JSONResponse{Session: api.Session{Token: s.Token, ExpiresAt: s.ExpiresAt}, RecoveryCodes: codes}, nil
+	return api.ConfirmTwoStepAtSignIn200JSONResponse{Session: sessionToAPI(s), RecoveryCodes: codes}, nil
 }
 
 func statusToAPI(s TwoStepStatus) api.TwoStepStatus {
-	out := api.TwoStepStatus{Enabled: s.Enabled, RecoveryCodesLeft: s.RecoveryCodesLeft, Required: s.Required}
+	out := api.TwoStepStatus{Enabled: s.Enabled, RecoveryCodesLeft: s.RecoveryCodesLeft, Required: s.Required,
+		RememberMaxDays: s.RememberMaxDays, Devices: make([]api.RememberedDevice, len(s.Devices))}
+	for i, d := range s.Devices {
+		out.Devices[i] = api.RememberedDevice{Id: d.ID, Label: d.Label, CreatedAt: d.CreatedAt, ExpiresAt: d.ExpiresAt}
+		out.Devices[i].LastUsedAt.SetNull()
+		if d.LastUsedAt != nil {
+			out.Devices[i].LastUsedAt.Set(*d.LastUsedAt)
+		}
+	}
 	out.EnabledAt.SetNull()
 	if s.EnabledAt != nil {
 		out.EnabledAt.Set(*s.EnabledAt)
@@ -103,4 +130,28 @@ func (h *HTTP) SetTwoStepRequired(ctx context.Context, req api.SetTwoStepRequire
 		return nil, err
 	}
 	return api.SetTwoStepRequired200JSONResponse{Required: req.Body.Required}, nil
+}
+
+// ForgetMyDevices handles DELETE /v1/me/two-step/devices.
+func (h *HTTP) ForgetMyDevices(ctx context.Context, _ api.ForgetMyDevicesRequestObject) (api.ForgetMyDevicesResponseObject, error) {
+	if err := h.m.ForgetMyDevices(ctx, authz.MustFromContext(ctx)); err != nil {
+		return nil, err
+	}
+	return api.ForgetMyDevices204Response{}, nil
+}
+
+// ForgetMyDevice handles DELETE /v1/me/two-step/devices/{deviceId}.
+func (h *HTTP) ForgetMyDevice(ctx context.Context, req api.ForgetMyDeviceRequestObject) (api.ForgetMyDeviceResponseObject, error) {
+	if err := h.m.ForgetMyDevice(ctx, authz.MustFromContext(ctx), req.DeviceId); err != nil {
+		return nil, err
+	}
+	return api.ForgetMyDevice204Response{}, nil
+}
+
+// SetTwoStepRemember handles PUT /v1/agency/two-step/remember.
+func (h *HTTP) SetTwoStepRemember(ctx context.Context, req api.SetTwoStepRememberRequestObject) (api.SetTwoStepRememberResponseObject, error) {
+	if err := h.m.SetTwoStepRemember(ctx, authz.MustFromContext(ctx), int(req.Body.MaxDays)); err != nil {
+		return nil, err
+	}
+	return api.SetTwoStepRemember200JSONResponse{MaxDays: req.Body.MaxDays}, nil
 }

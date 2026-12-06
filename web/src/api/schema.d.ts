@@ -3573,6 +3573,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/two-step/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget every browser remembered for you; the code is asked at your next sign-in on each */
+        delete: operations["forgetMyDevices"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/two-step/devices/{deviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deviceId: components["schemas"]["RememberedDeviceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget one browser remembered for you */
+        delete: operations["forgetMyDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/team/{userId}/two-step": {
         parameters: {
             query?: never;
@@ -3602,6 +3638,23 @@ export interface paths {
         get?: never;
         /** Require two-step sign-in of everyone at the company (those without it are signed out and set it up at their next sign-in) */
         put: operations["setTwoStepRequired"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agency/two-step/remember": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** The longest anyone at the company may have a browser remembered after the code (never, 30, 60 or 90 days) */
+        put: operations["setTwoStepRemember"];
         post?: never;
         delete?: never;
         options?: never;
@@ -10724,12 +10777,50 @@ export interface components {
             password: string;
             /** @description The company's careers page address (slug), when the account is at several companies. */
             company?: string;
+            /** @description Tokens this browser was given when devices were remembered (Session.rememberedDevice). One remembered for this person, still counting, skips the authenticator code. */
+            rememberedDevices?: string[];
         };
         Session: {
             /** @description Send it as Authorization: Bearer <token>. */
             token: string;
             /** Format: date-time */
             expiresAt: string;
+            rememberedDevice?: components["schemas"]["RememberedDeviceToken"];
+        };
+        /** @description Given when the code was entered with rememberDays: this browser keeps the token and sends it with its next sign-ins (SignInInput.rememberedDevices). */
+        RememberedDeviceToken: {
+            id: components["schemas"]["RememberedDeviceId"];
+            token: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        /** @example rdev_01jbz6w0m0k8q9x2r3s4t5v6w7 */
+        RememberedDeviceId: string;
+        RememberedDevice: {
+            id: components["schemas"]["RememberedDeviceId"];
+            /** @description e.g. "Chrome on Windows". */
+            label: string;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description The sooner of the days chosen and the company's limit.
+             */
+            expiresAt: string;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+        };
+        /**
+         * @description Remember this browser for this many days, so the code is not asked here again (at most the company's limit).
+         * @enum {integer}
+         */
+        RememberDays: 30 | 60 | 90;
+        TwoStepRemember: {
+            /**
+             * @description The longest a browser may be remembered after the code; 0 never remembers one (and forgets those remembered).
+             * @enum {integer}
+             */
+            maxDays: 0 | 30 | 60 | 90;
         };
         TwoStepChallenge: {
             /** @description From the sign-in answer's details.challenge (valid 10 minutes). */
@@ -10739,6 +10830,9 @@ export interface components {
             challenge: string;
             /** @description The app's 6-digit code, or a recovery code (abcde-fghjk). */
             code: string;
+            rememberDays?: components["schemas"]["RememberDays"];
+            /** @description What to call this browser in the list of remembered devices, e.g. "Chrome on Windows". */
+            deviceLabel?: string;
         };
         TwoStepCode: {
             code: string;
@@ -10769,6 +10863,10 @@ export interface components {
             recoveryCodesLeft: number;
             /** @description The company requires two-step sign-in of everyone. */
             required: boolean;
+            /** @description The longest the company lets a browser be remembered after the code (0: never). */
+            rememberMaxDays: number;
+            /** @description Browsers remembered for you that still skip the code, newest first. */
+            devices: components["schemas"]["RememberedDevice"][];
         };
         TwoStepPolicy: {
             required: boolean;
@@ -21722,6 +21820,47 @@ export interface operations {
             429: components["responses"]["TooManyAttempts"];
         };
     };
+    forgetMyDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forgotten */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    forgetMyDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deviceId: components["schemas"]["RememberedDeviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forgotten */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     resetTwoStep: {
         parameters: {
             query?: never;
@@ -21771,6 +21910,33 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["TwoStepNotEnabled"];
+        };
+    };
+    setTwoStepRemember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoStepRemember"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoStepRemember"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
         };
     };
     startMicrosoftSignIn: {

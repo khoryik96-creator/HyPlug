@@ -7,19 +7,39 @@ import { useMemo, useState } from "react";
 
 import { api, ApiError, type Schemas, unwrap } from "../api/client";
 import { setToken } from "../auth";
+import { deviceLabel, keepDeviceToken } from "../rememberedDevices";
 import { CopyButton } from "./CopyButton";
 import { ErrorMessage } from "./ErrorMessage";
+import { RememberedBrowsers, RememberLimit } from "./RememberedBrowsers";
 
-/** What a sign-in (or a password link) asks for next: a code, or setting the app up first. */
-export type NextStep = { kind: "code" | "setup"; challenge: string } | null;
+/** What a sign-in (or a password link) asks for next: a code, or setting the app up first; and the longest this browser may be remembered then. */
+export type NextStep = { kind: "code" | "setup"; challenge: string; rememberMaxDays: number } | null;
 
 export function nextStepOf(error: unknown): NextStep {
   if (!(error instanceof ApiError)) return null;
   const challenge = typeof error.details.challenge === "string" ? error.details.challenge : "";
   if (!challenge) return null;
-  if (error.code === "TWO_STEP_REQUIRED") return { kind: "code", challenge };
-  if (error.code === "TWO_STEP_SETUP_REQUIRED") return { kind: "setup", challenge };
+  const rememberMaxDays = typeof error.details.rememberMaxDays === "number" ? error.details.rememberMaxDays : 0;
+  if (error.code === "TWO_STEP_REQUIRED") return { kind: "code", challenge, rememberMaxDays };
+  if (error.code === "TWO_STEP_SETUP_REQUIRED") return { kind: "setup", challenge, rememberMaxDays };
   return null;
+}
+
+type RememberDays = Schemas["RememberDays"];
+
+/** Remember this browser for 30, 60 or 90 days (up to the company's limit): only the password is asked here until then. */
+function RememberChoice({ max, value, onChange }: { max: number; value: RememberDays | 0; onChange: (v: RememberDays | 0) => void }) {
+  const choices = ([30, 60, 90] as const).filter((d) => d <= max);
+  if (!choices.length) return null;
+  return (
+    <label className="field full">Remember this browser
+      <select value={value} onChange={(e) => { onChange(Number(e.target.value) as RememberDays | 0); }}>
+        <option value={0}>No, ask for the code every time</option>
+        {choices.map((d) => <option key={d} value={d}>For {d} days</option>)}
+      </select>
+      <span className="muted small">Only your password is asked on this browser until then. Not on a shared computer.</span>
+    </label>
+  );
 }
 
 /** A QR code as SVG squares (no script, no image request). */
@@ -79,17 +99,20 @@ function SetupSteps({ setup, code, onCode }: { setup: Schemas["TwoStepSetup"]; c
 /** After the password: the code, or setting the app up when the company requires it. */
 export function TwoStepAtSignIn({ next, onSignedIn, onCancel }: { next: NonNullable<NextStep>; onSignedIn: () => void; onCancel: () => void }) {
   const [code, setCode] = useState("");
+  const [days, setDays] = useState<RememberDays | 0>(0);
   const [codes, setCodes] = useState<string[] | null>(null);
   const [token, setPending] = useState("");
+  const remember = days ? { rememberDays: days, deviceLabel: deviceLabel(navigator.userAgent) } : {};
   const setup = useQuery({
     queryKey: ["two-step-setup", next.challenge], enabled: next.kind === "setup", gcTime: 0, staleTime: Infinity, retry: false,
     queryFn: async () => unwrap(await api.POST("/v1/auth/two-step/setup", { body: { challenge: next.challenge } })),
   });
   const send = useMutation({
     mutationFn: async () => next.kind === "code"
-      ? { session: unwrap(await api.POST("/v1/auth/two-step", { body: { challenge: next.challenge, code } })), recoveryCodes: null }
-      : unwrap(await api.POST("/v1/auth/two-step/setup/confirm", { body: { challenge: next.challenge, code } })),
+      ? { session: unwrap(await api.POST("/v1/auth/two-step", { body: { challenge: next.challenge, code, ...remember } })), recoveryCodes: null }
+      : unwrap(await api.POST("/v1/auth/two-step/setup/confirm", { body: { challenge: next.challenge, code, ...remember } })),
     onSuccess: (r) => {
+      if (r.session.rememberedDevice) keepDeviceToken(r.session.rememberedDevice);
       if (r.recoveryCodes) { setPending(r.session.token); setCodes(r.recoveryCodes); return; } // shown before going on
       setToken(r.session.token);
       onSignedIn();
@@ -114,6 +137,7 @@ export function TwoStepAtSignIn({ next, onSignedIn, onCancel }: { next: NonNulla
         {setup.data && <SetupSteps setup={setup.data} code={code} onCode={setCode} />}
         <ErrorMessage error={setup.error} />
       </>}
+      <RememberChoice max={next.rememberMaxDays} value={days} onChange={setDays} />
       <ErrorMessage error={send.error} />
       <div className="row full">
         <button type="submit" disabled={send.isPending || (next.kind === "setup" && !setup.data)}>{next.kind === "code" ? "Sign in" : "Turn on and sign in"}</button>
@@ -157,6 +181,7 @@ export function MyTwoStep({ hasPassword = true }: { hasPassword?: boolean }) {
           ? "Add an authenticator app so a stolen password alone cannot sign in as you."
           : "You sign in with Microsoft, which checks it is you with your work account's own security (HyPlug's code is not asked then). Add an app only if you will also sign in with a password."}</>}
         {s.required && <span className="muted"> Your company requires it.</span>}</p>}
+      {s && s.devices.length > 0 && <RememberedBrowsers devices={s.devices} statusKey={statusKey} />}
       {codes && <RecoveryCodes codes={codes} />}
       {s && mode === "" && (
         <div className="row">
@@ -218,6 +243,7 @@ export function RequireTwoStep() {
       </label>
       {!s.enabled && !s.required && <p className="muted small">Set it up for yourself first (<a href="#/account">Your account</a>).</p>}
       <ErrorMessage error={set.error} />
+      <RememberLimit value={s.rememberMaxDays} statusKey={statusKey} />
     </section>
   );
 }

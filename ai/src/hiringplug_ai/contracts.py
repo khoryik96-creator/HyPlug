@@ -4593,6 +4593,10 @@ class Tenant(BaseModel):
     name: str
 
 
+class RememberedDevice(RootModel[str]):
+    root: Annotated[str, Field(max_length=100, min_length=1)]
+
+
 class SignInInput(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -4606,11 +4610,54 @@ class SignInInput(BaseModel):
             max_length=100,
         ),
     ] = None
+    rememberedDevices: Annotated[
+        list[RememberedDevice] | None,
+        Field(
+            description="Tokens this browser was given when devices were remembered (Session.rememberedDevice). One remembered for this person, still counting, skips the authenticator code.",
+            max_length=10,
+        ),
+    ] = None
 
 
-class Session(BaseModel):
-    token: Annotated[str, Field(description="Send it as Authorization: Bearer <token>.")]
-    expiresAt: AwareDatetime
+class RememberedDeviceId(RootModel[str]):
+    root: Annotated[
+        str, Field(examples=["rdev_01jbz6w0m0k8q9x2r3s4t5v6w7"], pattern="^rdev_[0-9a-hjkmnp-tv-z]{26}$")
+    ]
+
+
+class RememberedDevice1(BaseModel):
+    id: RememberedDeviceId
+    label: Annotated[str, Field(description='e.g. "Chrome on Windows".')]
+    createdAt: AwareDatetime
+    expiresAt: Annotated[
+        AwareDatetime, Field(description="The sooner of the days chosen and the company's limit.")
+    ]
+    lastUsedAt: Annotated[AwareDatetime | None, Field(...)]
+
+
+class RememberDays(IntEnum):
+    integer_30 = 30
+    integer_60 = 60
+    integer_90 = 90
+
+
+class MaxDays(IntEnum):
+    integer_0 = 0
+    integer_30 = 30
+    integer_60 = 60
+    integer_90 = 90
+
+
+class TwoStepRemember(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    maxDays: Annotated[
+        MaxDays,
+        Field(
+            description="The longest a browser may be remembered after the code; 0 never remembers one (and forgets those remembered)."
+        ),
+    ]
 
 
 class TwoStepChallenge(BaseModel):
@@ -4640,6 +4687,14 @@ class TwoStepSignIn(BaseModel):
             min_length=1,
         ),
     ]
+    rememberDays: RememberDays | None = None
+    deviceLabel: Annotated[
+        str | None,
+        Field(
+            description='What to call this browser in the list of remembered devices, e.g. "Chrome on Windows".',
+            max_length=80,
+        ),
+    ] = None
 
 
 class TwoStepCode(BaseModel):
@@ -4668,16 +4723,19 @@ class TwoStepRecoveryCodes(BaseModel):
     ]
 
 
-class TwoStepEnabled(BaseModel):
-    session: Session
-    recoveryCodes: list[str]
-
-
 class TwoStepStatus(BaseModel):
     enabled: bool
     enabledAt: Annotated[AwareDatetime | None, Field(...)]
     recoveryCodesLeft: int
     required: Annotated[bool, Field(description="The company requires two-step sign-in of everyone.")]
+    rememberMaxDays: Annotated[
+        int,
+        Field(description="The longest the company lets a browser be remembered after the code (0: never)."),
+    ]
+    devices: Annotated[
+        list[RememberedDevice1],
+        Field(description="Browsers remembered for you that still skip the code, newest first."),
+    ]
 
 
 class TwoStepPolicy(BaseModel):
@@ -10329,6 +10387,12 @@ class Me(BaseModel):
     permissions: list[Permission]
 
 
+class RememberedDeviceToken(BaseModel):
+    id: RememberedDeviceId
+    token: str
+    expiresAt: AwareDatetime
+
+
 class TeamMember(BaseModel):
     invitationEmail: Annotated[
         InvitationEmail | None,
@@ -11601,6 +11665,17 @@ class Preferences(BaseModel):
             description="You hid the dashboard's getting-started checklist (false: it shows while a step you can do is left)."
         ),
     ] = None
+
+
+class Session(BaseModel):
+    token: Annotated[str, Field(description="Send it as Authorization: Bearer <token>.")]
+    expiresAt: AwareDatetime
+    rememberedDevice: RememberedDeviceToken | None = None
+
+
+class TwoStepEnabled(BaseModel):
+    session: Session
+    recoveryCodes: list[str]
 
 
 class JdFile(BaseModel):

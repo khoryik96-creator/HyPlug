@@ -28,6 +28,19 @@ describe("signing in", () => {
     expect(getToken()).toBe("tok_1");
   });
 
+  it("sends the tokens of browsers remembered here, so the code can be skipped", async () => {
+    localStorage.setItem("hiringplug.rememberedDevices", JSON.stringify([{ id: "rdev_01m95akvdbyjeah75a985wvbpr", token: "dev-token", expiresAt: "2099-01-05T00:00:00Z" }]));
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ token: "tok_1", expiresAt: "2026-11-04T00:00:00Z" }));
+    const onSignedIn = vi.fn();
+    renderWithClient(<SignIn onSignedIn={onSignedIn} />);
+    fill("Email", "siti@contoh.my");
+    fill("Password", "purple-gecko-41");
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => { expect(onSignedIn).toHaveBeenCalled(); });
+    expect(sentBody(post)).toEqual({ email: "siti@contoh.my", password: "purple-gecko-41", rememberedDevices: ["dev-token"] });
+    localStorage.clear();
+  });
+
   it("asks for the code from the app when two-step sign-in is on", async () => {
     const post = vi.spyOn(api, "POST")
       .mockResolvedValueOnce(failure("TWO_STEP_REQUIRED", "Enter the code.", { challenge: "c1" }, 401))

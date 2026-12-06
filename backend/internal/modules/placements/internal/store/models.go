@@ -1881,6 +1881,17 @@ type RecruiterTask struct {
 	SubjectID      *string
 }
 
+type RememberedDevice struct {
+	ID         string
+	TenantID   string
+	UserID     string
+	TokenHash  []byte
+	Label      string
+	CreatedAt  time.Time
+	ExpiresAt  time.Time
+	LastUsedAt *time.Time
+}
+
 type RestoreMarker struct {
 	ID                bool
 	BackupName        string
@@ -2089,6 +2100,7 @@ type Tenant struct {
 	MicrosoftRequired        bool
 	MicrosoftAcctMissingApp  *string
 	MicrosoftConnectsOutlook bool
+	TwoStepRememberMaxDays   int16
 }
 
 type TenantPolicy struct {

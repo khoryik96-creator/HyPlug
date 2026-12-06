@@ -3007,7 +3007,11 @@ sign-in. After they have been away, the last five minutes count down with
 out the others: only **Sign out** does). ✅ **Two-step sign-in**: a code from an authenticator app after the
 password (set up under Your account with a QR code, ten recovery codes);
 owners can require it for everyone, and owners and admins reset it for
-someone who lost their phone. 🟡 **Sign in with Microsoft** (1.46.0, the
+someone who lost their phone. ✅ **Remember this browser** (1.137.0): with the
+code, choose to have the browser remembered for 30, 60 or 90 days so only the
+password is asked there until then; Your account lists the remembered
+browsers to forget, and owners set the longest allowed (never, 30, 60 or 90
+days; [how it is kept safe](access-control.md)). 🟡 **Sign in with Microsoft** (1.46.0, the
 API; the sign-in page next): owners let the team sign in with accounts of the
 company's own Microsoft organisation, and can require it (then only owners
 still use a password); only people already on the Team page get in, an

@@ -330,6 +330,45 @@ func (q *Queries) EndUserSessions(ctx context.Context, id string) error {
 	return err
 }
 
+const forgetCompanyRememberedDevices = `-- name: ForgetCompanyRememberedDevices :exec
+DELETE FROM remembered_device WHERE tenant_id = app_current_tenant()
+`
+
+// When the company stops letting devices be remembered.
+func (q *Queries) ForgetCompanyRememberedDevices(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, forgetCompanyRememberedDevices)
+	return err
+}
+
+const forgetRememberedDevice = `-- name: ForgetRememberedDevice :execrows
+DELETE FROM remembered_device WHERE user_id = $1 AND id = $2
+`
+
+type ForgetRememberedDeviceParams struct {
+	UserID string
+	ID     string
+}
+
+func (q *Queries) ForgetRememberedDevice(ctx context.Context, arg ForgetRememberedDeviceParams) (int64, error) {
+	result, err := q.db.Exec(ctx, forgetRememberedDevice, arg.UserID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const forgetRememberedDevices = `-- name: ForgetRememberedDevices :execrows
+DELETE FROM remembered_device WHERE user_id = $1
+`
+
+func (q *Queries) ForgetRememberedDevices(ctx context.Context, userID string) (int64, error) {
+	result, err := q.db.Exec(ctx, forgetRememberedDevices, userID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getNamedRole = `-- name: GetNamedRole :one
 SELECT id, tenant_id, version, name, base_role, permissions, known_permissions, candidate_scope, job_candidates, updated_by, updated_at FROM named_role WHERE id = $1
 `
@@ -1278,6 +1317,17 @@ func (q *Queries) ParkMicrosoftFlow(ctx context.Context, arg ParkMicrosoftFlowPa
 	return parked, err
 }
 
+const pruneRememberedDevices = `-- name: PruneRememberedDevices :exec
+DELETE FROM remembered_device d WHERE d.user_id = $1 AND (d.expires_at <= now()
+  OR d.id NOT IN (SELECT k.id FROM remembered_device k WHERE k.user_id = d.user_id ORDER BY k.created_at DESC, k.id DESC LIMIT 20))
+`
+
+// Keeps the newest 20 of a person's devices, and none that has expired.
+func (q *Queries) PruneRememberedDevices(ctx context.Context, userID string) error {
+	_, err := q.db.Exec(ctx, pruneRememberedDevices, userID)
+	return err
+}
+
 const pruneRevokedSessions = `-- name: PruneRevokedSessions :exec
 DELETE FROM revoked_session WHERE expires_at < now()
 `
@@ -1285,6 +1335,92 @@ DELETE FROM revoked_session WHERE expires_at < now()
 func (q *Queries) PruneRevokedSessions(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, pruneRevokedSessions)
 	return err
+}
+
+const rememberDevice = `-- name: RememberDevice :one
+
+WITH at AS (
+  SELECT greatest(now(), (SELECT tokens_valid_after FROM app_user WHERE id = $1)) AS t
+)
+INSERT INTO remembered_device (tenant_id, user_id, token_hash, label, created_at, expires_at)
+SELECT app_current_tenant(), $1, $2, $3, at.t, at.t + make_interval(days => $4::int) FROM at
+RETURNING id, expires_at
+`
+
+type RememberDeviceParams struct {
+	UserID    string
+	TokenHash []byte
+	Label     string
+	Days      int32
+}
+
+type RememberDeviceRow struct {
+	ID        string
+	ExpiresAt time.Time
+}
+
+// Remembered devices (00256) --------------------------------------------------
+// Remembers a browser for days: never before the person's sessions were last
+// ended (a device remembered then would not count).
+func (q *Queries) RememberDevice(ctx context.Context, arg RememberDeviceParams) (RememberDeviceRow, error) {
+	row := q.db.QueryRow(ctx, rememberDevice,
+		arg.UserID,
+		arg.TokenHash,
+		arg.Label,
+		arg.Days,
+	)
+	var i RememberDeviceRow
+	err := row.Scan(&i.ID, &i.ExpiresAt)
+	return i, err
+}
+
+const rememberedDevices = `-- name: RememberedDevices :many
+SELECT d.id, d.label, d.created_at, d.last_used_at,
+  least(d.expires_at, d.created_at + make_interval(days => t.two_step_remember_max_days))::timestamptz AS expires_at
+FROM remembered_device d
+JOIN tenant t ON t.id = d.tenant_id
+JOIN app_user u ON u.tenant_id = d.tenant_id AND u.id = d.user_id
+WHERE d.user_id = $1
+  AND d.expires_at > now()
+  AND d.created_at + make_interval(days => t.two_step_remember_max_days) > now()
+  AND d.created_at >= coalesce(u.tokens_valid_after, '-infinity'::timestamptz)
+ORDER BY d.created_at DESC, d.id DESC
+`
+
+type RememberedDevicesRow struct {
+	ID         string
+	Label      string
+	CreatedAt  time.Time
+	LastUsedAt *time.Time
+	ExpiresAt  time.Time
+}
+
+// The person's devices that still count, newest first; expires_at is the
+// sooner of their own end and the company's limit.
+func (q *Queries) RememberedDevices(ctx context.Context, userID string) ([]RememberedDevicesRow, error) {
+	rows, err := q.db.Query(ctx, rememberedDevices, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RememberedDevicesRow
+	for rows.Next() {
+		var i RememberedDevicesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Label,
+			&i.CreatedAt,
+			&i.LastUsedAt,
+			&i.ExpiresAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const renameFavourite = `-- name: RenameFavourite :one
@@ -1616,6 +1752,19 @@ func (q *Queries) SetTwoStepPending(ctx context.Context, arg SetTwoStepPendingPa
 	return err
 }
 
+const setTwoStepRememberMaxDays = `-- name: SetTwoStepRememberMaxDays :execrows
+UPDATE tenant SET two_step_remember_max_days = $1 WHERE id = app_current_tenant() AND two_step_remember_max_days <> $1
+`
+
+// Rows changed: 0 when it was so already.
+func (q *Queries) SetTwoStepRememberMaxDays(ctx context.Context, maxDays int16) (int64, error) {
+	result, err := q.db.Exec(ctx, setTwoStepRememberMaxDays, maxDays)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setTwoStepRequired = `-- name: SetTwoStepRequired :execrows
 UPDATE tenant SET two_step_required = $1 WHERE id = app_current_tenant() AND two_step_required <> $1
 `
@@ -1788,6 +1937,17 @@ func (q *Queries) TeamUserIDs(ctx context.Context, teamID *string) ([]string, er
 		return nil, err
 	}
 	return items, nil
+}
+
+const twoStepRememberMaxDays = `-- name: TwoStepRememberMaxDays :one
+SELECT two_step_remember_max_days FROM tenant WHERE id = app_current_tenant()
+`
+
+func (q *Queries) TwoStepRememberMaxDays(ctx context.Context) (int16, error) {
+	row := q.db.QueryRow(ctx, twoStepRememberMaxDays)
+	var two_step_remember_max_days int16
+	err := row.Scan(&two_step_remember_max_days)
+	return two_step_remember_max_days, err
 }
 
 const twoStepRequired = `-- name: TwoStepRequired :one
@@ -2035,6 +2195,32 @@ func (q *Queries) UseRecoveryCode(ctx context.Context, arg UseRecoveryCodeParams
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const useRememberedDevice = `-- name: UseRememberedDevice :one
+UPDATE remembered_device d SET last_used_at = now()
+FROM tenant t, app_user u
+WHERE t.id = d.tenant_id AND u.tenant_id = d.tenant_id AND u.id = d.user_id
+  AND d.user_id = $1 AND d.token_hash = ANY ($2::bytea[])
+  AND d.expires_at > now()
+  AND d.created_at + make_interval(days => t.two_step_remember_max_days) > now()
+  AND d.created_at >= coalesce(u.tokens_valid_after, '-infinity'::timestamptz)
+RETURNING d.id
+`
+
+type UseRememberedDeviceParams struct {
+	UserID string
+	Hashes [][]byte
+}
+
+// One of these tokens' hashes is a device remembered for the person that
+// still counts: not expired, within the company's limit since it was
+// remembered, and remembered after their sessions were last ended.
+func (q *Queries) UseRememberedDevice(ctx context.Context, arg UseRememberedDeviceParams) (string, error) {
+	row := q.db.QueryRow(ctx, useRememberedDevice, arg.UserID, arg.Hashes)
+	var id string
+	err := row.Scan(&id)
+	return id, err
 }
 
 const useTwoStepStep = `-- name: UseTwoStepStep :execrows

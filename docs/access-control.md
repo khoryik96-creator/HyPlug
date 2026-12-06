@@ -42,6 +42,24 @@ someone's two-step (a lost phone; only owners reset owners, and nobody resets
 someone above their own role), which signs them out; the Team page shows who
 has it on.
 
+**Remember this browser** (✅ 1.137.0): with the code, a person can have the
+browser remembered for 30, 60 or 90 days, so only the password is asked there
+until then. The server gives the browser a random 256-bit token (kept in its
+local storage; only the token's SHA-256 hash is stored, table
+`remembered_device`), and each sign-in sends the browser's tokens
+(`rememberedDevices`, at most 10: several people may share a browser); one of
+the signing-in person's own that still counts skips the code (audited as
+`user.signed_in` with `twoStep: remembered_device`). A browser stops counting
+when its days are up, when the company's limit has passed since it was
+remembered, and once the person's sessions are ended (a password change or
+reset, Sign out everywhere, a deactivation): it must have been remembered at
+or after `tokens_valid_after`. Turning two-step off, or an owner or admin
+resetting it, forgets them all; Your account lists them (this browser marked)
+to forget one or all. A reset or invitation link never skips the code. Owners
+choose the longest a browser may be remembered (Roles and access: never, 30,
+60 or 90 days; 90 by default): a shorter limit shortens those remembered
+already, and never forgets them all.
+
 **Sign in with Microsoft** (✅ backend, 1.46.0; the sign-in page waits for the
 owner's choice of layout): an owner turns it on in Roles and access with the
 company's Microsoft organisation (the Entra *Directory (tenant) ID*;

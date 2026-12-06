@@ -22,7 +22,6 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/identity/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authn"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
@@ -44,6 +43,11 @@ type TwoStepStatus struct {
 	EnabledAt         *time.Time
 	RecoveryCodesLeft int
 	Required          bool
+	// RememberMaxDays is the longest the company lets a browser be
+	// remembered after the code (0: never); Devices are those remembered for
+	// the person that still count.
+	RememberMaxDays int
+	Devices         []RememberedDevice
 }
 
 // TwoStepSetup is an authenticator secret being added.
@@ -99,32 +103,44 @@ func wrongCode() error {
 }
 
 // nextStep is what follows a right password: a session, or a challenge for
-// the code (or to set the app up first, when the company requires it).
-func (m *Module) nextStep(ctx context.Context, q *store.Queries, u store.UserAuthRow) (*apperr.Error, error) {
+// the code (or to set the app up first, when the company requires it). One of
+// devices (tokens of browsers remembered after a code) skips the code when it
+// still counts for u: device is then its id.
+func (m *Module) nextStep(ctx context.Context, q *store.Queries, u store.UserAuthRow, devices []string) (next *apperr.Error, device string, err error) {
 	ts, err := q.GetTwoStep(ctx, u.ID)
 	if err != nil && !database.IsNoRows(err) {
-		return nil, err
+		return nil, "", err
 	}
 	if err == nil && ts.EnabledAt != nil {
-		return m.challengeError(api.ErrorCodeTWOSTEPREQUIRED, "Enter the code from your authenticator app.", u, false)
+		if device, err = rememberedDevice(ctx, q, u.ID, devices); err != nil || device != "" {
+			return nil, device, err
+		}
+		next, err = m.challengeError(ctx, q, api.ErrorCodeTWOSTEPREQUIRED, "Enter the code from your authenticator app.", u, false)
+		return next, "", err
 	}
 	required, err := q.TwoStepRequired(ctx)
 	if err != nil || !required {
-		return nil, err
+		return nil, "", err
 	}
-	return m.challengeError(api.ErrorCodeTWOSTEPSETUPREQUIRED, "Your company requires two-step sign-in: add an authenticator app.", u, true)
+	next, err = m.challengeError(ctx, q, api.ErrorCodeTWOSTEPSETUPREQUIRED, "Your company requires two-step sign-in: add an authenticator app.", u, true)
+	return next, "", err
 }
 
 // challengeError is a challenge for u's code. It holds when u's sessions
 // were last ended: a password changed or reset, or a deactivation, since
-// ends it (withChallenge).
-func (m *Module) challengeError(code api.ErrorCode, message string, u store.UserAuthRow, setup bool) (*apperr.Error, error) {
+// ends it (withChallenge). It says the longest the browser may be
+// remembered then (rememberMaxDays).
+func (m *Module) challengeError(ctx context.Context, q *store.Queries, code api.ErrorCode, message string, u store.UserAuthRow, setup bool) (*apperr.Error, error) {
 	if len(m.twoStep.challenge) == 0 {
 		return nil, errTwoStepOff
 	}
+	limit, err := q.TwoStepRememberMaxDays(ctx)
+	if err != nil {
+		return nil, err
+	}
 	token := SignChallenge(m.twoStep.challenge, Challenge{TenantID: u.TenantID, UserID: u.ID, Setup: setup,
 		ValidAfter: unixOrZero(u.TokensValidAfter), Expires: m.now().Add(challengeLife).Unix()})
-	return apperr.New(code, message).WithDetail("challenge", token), nil
+	return apperr.New(code, message).WithDetail("challenge", token).WithDetail("rememberMaxDays", int(limit)), nil
 }
 
 func unixOrZero(t *time.Time) int64 {
@@ -132,38 +148,6 @@ func unixOrZero(t *time.Time) int64 {
 		return 0
 	}
 	return t.Unix()
-}
-
-// withChallenge runs fn for the person a challenge names, in their company,
-// once the attempt is allowed: their row held, while they are active and
-// their sessions were not ended since the challenge (their password was
-// changed or reset meanwhile, say).
-func (m *Module) withChallenge(ctx context.Context, clientAddr, token string, setup bool, fn func(tx pgx.Tx, q *store.Queries, u store.UserAuthRow) error) error {
-	c, err := ReadChallenge(m.twoStep.challenge, token, m.now())
-	if err != nil || c.Setup != setup {
-		return signInExpired()
-	}
-	if !m.limits.twoStep.Allow(clientAddr) || !m.limits.twoStepUser.Allow(c.UserID) {
-		return tooMany()
-	}
-	return database.InTx(ctx, m.pool, authz.System(c.TenantID), func(tx pgx.Tx) error {
-		q := store.New(tx)
-		u, err := holdUser(ctx, q, c.UserID)
-		if database.IsNoRows(err) || (err == nil && (!u.Active || unixOrZero(u.TokensValidAfter) != c.ValidAfter)) {
-			return signInExpired()
-		}
-		if err != nil {
-			return err
-		}
-		if setup { // a password alone never replaces an app already on
-			if ts, err := q.GetTwoStep(ctx, u.ID); err == nil && ts.EnabledAt != nil {
-				return signInExpired()
-			} else if err != nil && !database.IsNoRows(err) {
-				return err
-			}
-		}
-		return fn(tx, q, u)
-	})
 }
 
 // checkCode accepts an app code (once, near its time) or, if allowRecovery,
@@ -195,43 +179,6 @@ func (m *Module) checkCode(ctx context.Context, q *store.Queries, tenantID, user
 		return "", firstErr(err, wrongCode()) // used at the same moment by another sign-in
 	}
 	return "app", nil
-}
-
-// signedIn records a password sign-in and mints its session (never before
-// the user's sessions were last ended; refused once the company requires
-// Microsoft, unless they are an owner).
-func (m *Module) signedIn(ctx context.Context, tx pgx.Tx, q *store.Queries, u store.UserAuthRow, how string) (Session, error) {
-	if PasswordRefused(u.MicrosoftRequired, u.Role) {
-		return Session{}, microsoftRequired()
-	}
-	if err := q.SignedIn(ctx, u.ID); err != nil {
-		return Session{}, err
-	}
-	if err := audit.Record(ctx, tx, audit.Entry{Action: "user.signed_in", EntityType: "user", EntityID: u.ID, Changes: map[string]any{"twoStep": how}}); err != nil {
-		return Session{}, err
-	}
-	now, err := databaseSecond(ctx, q)
-	if err != nil {
-		return Session{}, err
-	}
-	if u.TokensValidAfter != nil && now.Before(*u.TokensValidAfter) {
-		now = *u.TokensValidAfter
-	}
-	return m.session(u.TenantID, u.ID, authn.MethodPassword, now)
-}
-
-// SignInTwoStep finishes a sign-in with the app's code or a recovery code.
-func (m *Module) SignInTwoStep(ctx context.Context, clientAddr, challenge, code string) (Session, error) {
-	var out Session
-	err := m.withChallenge(ctx, clientAddr, challenge, false, func(tx pgx.Tx, q *store.Queries, u store.UserAuthRow) error {
-		how, err := m.checkCode(ctx, q, u.TenantID, u.ID, code, true)
-		if err != nil {
-			return err
-		}
-		out, err = m.signedIn(ctx, tx, q, u, how)
-		return err
-	})
-	return out, err
 }
 
 // newSetup makes a new secret for the person, kept pending until a code
@@ -277,33 +224,6 @@ func (m *Module) enable(ctx context.Context, tx pgx.Tx, q *store.Queries, tenant
 	return codes, audit.Record(ctx, tx, audit.Entry{Action: "user.two_step_enabled", EntityType: "user", EntityID: userID})
 }
 
-// StartTwoStepAtSignIn adds an app while signing in (the company requires it).
-func (m *Module) StartTwoStepAtSignIn(ctx context.Context, clientAddr, challenge string) (TwoStepSetup, error) {
-	var out TwoStepSetup
-	err := m.withChallenge(ctx, clientAddr, challenge, true, func(_ pgx.Tx, q *store.Queries, u store.UserAuthRow) error {
-		var err error
-		out, err = m.newSetup(ctx, q, u.TenantID, u.ID, u.Email)
-		return err
-	})
-	return out, err
-}
-
-// ConfirmTwoStepAtSignIn turns two-step sign-in on with the app's first code
-// and signs the person in.
-func (m *Module) ConfirmTwoStepAtSignIn(ctx context.Context, clientAddr, challenge, code string) (Session, []string, error) {
-	var out Session
-	var codes []string
-	err := m.withChallenge(ctx, clientAddr, challenge, true, func(tx pgx.Tx, q *store.Queries, u store.UserAuthRow) error {
-		var err error
-		if codes, err = m.enable(ctx, tx, q, u.TenantID, u.ID, code); err != nil {
-			return err
-		}
-		out, err = m.signedIn(ctx, tx, q, u, "app")
-		return err
-	})
-	return out, codes, err
-}
-
 // MyTwoStep is the signed-in person's two-step sign-in.
 func (m *Module) MyTwoStep(ctx context.Context, p authz.Principal) (TwoStepStatus, error) {
 	var out TwoStepStatus
@@ -322,6 +242,14 @@ func twoStepStatus(ctx context.Context, q *store.Queries, userID string) (TwoSte
 		return out, err
 	}
 	out.Required = required
+	limit, err := q.TwoStepRememberMaxDays(ctx)
+	if err != nil {
+		return out, err
+	}
+	out.RememberMaxDays = int(limit)
+	if out.Devices, err = rememberedDevices(ctx, q, userID); err != nil {
+		return out, err
+	}
 	ts, err := q.GetTwoStep(ctx, userID)
 	if database.IsNoRows(err) {
 		return out, nil
@@ -403,6 +331,9 @@ func (m *Module) DisableMyTwoStep(ctx context.Context, p authz.Principal, passwo
 		if _, err := q.DisableTwoStep(ctx, p.UserID); err != nil {
 			return err
 		}
+		if err := forgetDevices(ctx, tx, q, p.UserID); err != nil {
+			return err
+		}
 		if err := audit.Record(ctx, tx, audit.Entry{Action: "user.two_step_disabled", EntityType: "user", EntityID: p.UserID}); err != nil {
 			return err
 		}
@@ -433,6 +364,9 @@ func (m *Module) ResetTwoStep(ctx context.Context, p authz.Principal, userID str
 			return teamProblem("Only an admin or owner can reset an admin's two-step sign-in.")
 		}
 		if _, err := q.DisableTwoStep(ctx, userID); err != nil {
+			return err
+		}
+		if err := forgetDevices(ctx, tx, q, userID); err != nil {
 			return err
 		}
 		if err := q.EndUserSessions(ctx, userID); err != nil {
