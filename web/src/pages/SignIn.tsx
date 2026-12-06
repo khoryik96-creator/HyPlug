@@ -7,6 +7,7 @@ import { ErrorMessage } from "../components/ErrorMessage";
 import { MicrosoftButton, OrDivider } from "../components/MicrosoftButton";
 import { SignInFrame } from "../components/SignInFrame";
 import { nextStepOf, TwoStepAtSignIn } from "../components/TwoStep";
+import { deviceTokens } from "../rememberedDevices";
 
 type Company = { slug: string; name: string };
 
@@ -15,9 +16,12 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
   const [mode, setMode] = useState<"sign-in" | "forgot" | "sent">("sign-in");
   const [form, setForm] = useState({ email: "", password: "", company: "" });
   const signIn = useMutation({
-    mutationFn: async () => unwrap(await api.POST("/v1/auth/sign-in", {
-      body: { email: form.email.trim(), password: form.password, ...(form.company ? { company: form.company } : {}) },
-    })),
+    mutationFn: async () => {
+      const devices = deviceTokens(); // a browser remembered after a code skips it
+      return unwrap(await api.POST("/v1/auth/sign-in", {
+        body: { email: form.email.trim(), password: form.password, ...(form.company ? { company: form.company } : {}), ...(devices.length ? { rememberedDevices: devices } : {}) },
+      }));
+    },
     onSuccess: (s) => { setToken(s.token); onSignedIn(); },
   });
   const reset = useMutation({

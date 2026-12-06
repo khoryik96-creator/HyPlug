@@ -16,11 +16,15 @@ func (h *HTTP) SignIn(ctx context.Context, req api.SignInRequestObject) (api.Sig
 	if b.Company != nil {
 		company = *b.Company
 	}
-	s, err := h.m.SignIn(ctx, clientip.From(ctx), string(b.Email), b.Password, company)
+	var devices []string
+	if b.RememberedDevices != nil {
+		devices = *b.RememberedDevices
+	}
+	s, err := h.m.SignIn(ctx, clientip.From(ctx), string(b.Email), b.Password, company, devices)
 	if err != nil {
 		return nil, err
 	}
-	return api.SignIn200JSONResponse{Token: s.Token, ExpiresAt: s.ExpiresAt}, nil
+	return api.SignIn200JSONResponse(sessionToAPI(s)), nil
 }
 
 // RequestPasswordReset handles POST /v1/auth/password-resets.

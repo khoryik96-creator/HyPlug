@@ -69,6 +69,8 @@ func tooMany() error {
 type Session struct {
 	Token     string
 	ExpiresAt time.Time
+	// RememberedDevice is set when the browser was just remembered.
+	RememberedDevice *DeviceToken
 }
 
 // databaseSecond is the database's clock, to the second (tokens carry whole
@@ -125,8 +127,9 @@ func holdUser(ctx context.Context, q *store.Queries, userID string) (store.UserA
 }
 
 // SignIn checks an email and password. When they match accounts at several
-// companies, company (the careers page slug) chooses one.
-func (m *Module) SignIn(ctx context.Context, clientAddr, email, password, company string) (Session, error) {
+// companies, company (the careers page slug) chooses one. devices are the
+// tokens of browsers remembered after a code (one may skip the code).
+func (m *Module) SignIn(ctx context.Context, clientAddr, email, password, company string, devices []string) (Session, error) {
 	email = normEmail(email)
 	if !m.limits.signIn(clientAddr, email) {
 		return Session{}, tooMany()
@@ -185,7 +188,8 @@ func (m *Module) SignIn(ctx context.Context, clientAddr, email, password, compan
 		if PasswordRefused(u.MicrosoftRequired, u.Role) {
 			return microsoftRequired()
 		}
-		if next, err = m.nextStep(ctx, q, u); err != nil || next != nil {
+		var device string
+		if next, device, err = m.nextStep(ctx, q, u, devices); err != nil || next != nil {
 			return err
 		}
 		if now, err = databaseSecond(ctx, q); err != nil {
@@ -197,7 +201,11 @@ func (m *Module) SignIn(ctx context.Context, clientAddr, email, password, compan
 		if err := q.SignedIn(ctx, a.UserID); err != nil {
 			return err
 		}
-		return audit.Record(ctx, tx, audit.Entry{Action: "user.signed_in", EntityType: "user", EntityID: a.UserID})
+		var changes map[string]any
+		if device != "" {
+			changes = map[string]any{"twoStep": "remembered_device", "device": device}
+		}
+		return audit.Record(ctx, tx, audit.Entry{Action: "user.signed_in", EntityType: "user", EntityID: a.UserID, Changes: changes})
 	})
 	if err != nil {
 		return Session{}, err

@@ -4,7 +4,7 @@ import { useNamedRoles } from "./NamedRoles";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { setToken } from "../auth";
-import { teamsKey } from "../api/keys";
+import { teamsKey, twoStepStatusKey } from "../api/keys";
 import { EditIcon, IconButton, TrashIcon } from "../components/ActionIcons";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Menu } from "../components/Menu";
@@ -275,12 +275,14 @@ function Invite({ myRole }: { myRole: Schemas["Role"] }) {
 export function ChangePassword({ hasPassword = true }: { hasPassword?: boolean }) {
   const [form, setForm] = useState({ currentPassword: "", newPassword: "" });
   const [done, setDone] = useState(false);
+  const cache = useQueryClient();
   const change = useMutation({
     mutationFn: async () => unwrap(await api.PUT("/v1/me/password", { body: form })),
     onSuccess: (s) => {
       setToken(s.token); // this browser's new session
       setForm({ currentPassword: "", newPassword: "" });
       setDone(true);
+      void cache.invalidateQueries({ queryKey: twoStepStatusKey }); // remembered browsers stop counting
     },
   });
   if (!hasPassword) {

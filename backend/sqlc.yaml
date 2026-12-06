@@ -7,7 +7,7 @@ sql:
   - &module
     engine: postgresql
     schema: db/migrations
-    queries: db/queries/identity.sql
+    queries: [db/queries/identity.sql, db/queries/identity_devices.sql]
     gen:
       go: &go
         package: store

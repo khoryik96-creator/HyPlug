@@ -125,6 +125,7 @@ describe("top bar", () => {
     vi.spyOn(api, "GET").mockImplementation((path: string) => {
       if (path === "/v1/me") return Promise.resolve(ok(testMe(permissions)));
       if (path === "/v1/settings/fields") return Promise.resolve(ok(testFieldSettings()));
+      if (path === "/v1/me/two-step") return Promise.resolve(ok({ enabled: false, enabledAt: null, recoveryCodesLeft: 0, required: false, rememberMaxDays: 90, devices: [] }));
       return Promise.resolve(ok({ items: [] }));
     });
     setToken("test-token");

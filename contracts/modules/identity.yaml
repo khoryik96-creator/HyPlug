@@ -63,10 +63,10 @@ x-module:
       description: The invitation or password reset link was used, replaced or has expired.
     TWO_STEP_REQUIRED:
       status: 401
-      description: The password was right; send the authenticator app's code (or a recovery code) with `details.challenge` to /v1/auth/two-step.
+      description: The password was right; send the authenticator app's code (or a recovery code) with `details.challenge` to /v1/auth/two-step. `details.rememberMaxDays` is the longest this browser may be remembered then (0, 30, 60 or 90).
     TWO_STEP_SETUP_REQUIRED:
       status: 401
-      description: The company requires two-step sign-in and this person has not set it up; add an authenticator app with `details.challenge` (/v1/auth/two-step/setup).
+      description: The company requires two-step sign-in and this person has not set it up; add an authenticator app with `details.challenge` (/v1/auth/two-step/setup). `details.rememberMaxDays` as for TWO_STEP_REQUIRED.
     TWO_STEP_NOT_ENABLED:
       status: 422
       description: Set up two-step sign-in for yourself before requiring it of everyone.
@@ -308,6 +308,29 @@ paths:
         '422': { $ref: '#/components/responses/TeamChangeNotAllowed' }
         '429': { $ref: '#/components/responses/TooManyAttempts' }
 
+  /v1/me/two-step/devices:
+    delete:
+      operationId: forgetMyDevices
+      tags: [identity]
+      summary: Forget every browser remembered for you; the code is asked at your next sign-in on each
+      x-permission: authenticated
+      responses:
+        '204': { description: Forgotten }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /v1/me/two-step/devices/{deviceId}:
+    parameters:
+      - { name: deviceId, in: path, required: true, schema: { $ref: '#/components/schemas/RememberedDeviceId' } }
+    delete:
+      operationId: forgetMyDevice
+      tags: [identity]
+      summary: Forget one browser remembered for you
+      x-permission: authenticated
+      responses:
+        '204': { description: Forgotten }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /v1/team/{userId}/two-step:
     parameters:
       - { name: userId, in: path, required: true, schema: { $ref: '#/components/schemas/UserId' } }
@@ -343,6 +366,27 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/TwoStepNotEnabled' }
+
+  /v1/agency/two-step/remember:
+    put:
+      operationId: setTwoStepRemember
+      tags: [identity]
+      summary: The longest anyone at the company may have a browser remembered after the code (never, 30, 60 or 90 days)
+      x-permission: identity.roles:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TwoStepRemember' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TwoStepRemember' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /v1/auth/microsoft/start:
     post:
@@ -1336,12 +1380,52 @@ components:
         email: { type: string, format: email, maxLength: 254 }
         password: { type: string, minLength: 1, maxLength: 200 }
         company: { type: string, maxLength: 100, description: "The company's careers page address (slug), when the account is at several companies." }
+        rememberedDevices:
+          type: array
+          maxItems: 10
+          items: { type: string, minLength: 1, maxLength: 100 }
+          description: "Tokens this browser was given when devices were remembered (Session.rememberedDevice). One remembered for this person, still counting, skips the authenticator code."
     Session:
       type: object
       required: [token, expiresAt]
       properties:
         token: { type: string, description: "Send it as Authorization: Bearer <token>." }
         expiresAt: { type: string, format: date-time }
+        rememberedDevice: { $ref: '#/components/schemas/RememberedDeviceToken' }
+    RememberedDeviceToken:
+      type: object
+      description: "Given when the code was entered with rememberDays: this browser keeps the token and sends it with its next sign-ins (SignInInput.rememberedDevices)."
+      required: [id, token, expiresAt]
+      properties:
+        id: { $ref: '#/components/schemas/RememberedDeviceId' }
+        token: { type: string }
+        expiresAt: { type: string, format: date-time }
+    RememberedDeviceId:
+      type: string
+      pattern: '^rdev_[0-9a-hjkmnp-tv-z]{26}$'
+      example: rdev_01jbz6w0m0k8q9x2r3s4t5v6w7
+    RememberedDevice:
+      type: object
+      required: [id, label, createdAt, expiresAt, lastUsedAt]
+      properties:
+        id: { $ref: '#/components/schemas/RememberedDeviceId' }
+        label: { type: string, description: 'e.g. "Chrome on Windows".' }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time, description: "The sooner of the days chosen and the company's limit." }
+        lastUsedAt: { type: string, format: date-time, nullable: true }
+    RememberDays:
+      type: integer
+      enum: [30, 60, 90]
+      description: Remember this browser for this many days, so the code is not asked here again (at most the company's limit).
+    TwoStepRemember:
+      type: object
+      additionalProperties: false
+      required: [maxDays]
+      properties:
+        maxDays:
+          type: integer
+          enum: [0, 30, 60, 90]
+          description: The longest a browser may be remembered after the code; 0 never remembers one (and forgets those remembered).
     TwoStepChallenge:
       type: object
       additionalProperties: false
@@ -1355,6 +1439,8 @@ components:
       properties:
         challenge: { type: string, minLength: 1, maxLength: 1000 }
         code: { type: string, minLength: 1, maxLength: 20, description: "The app's 6-digit code, or a recovery code (abcde-fghjk)." }
+        rememberDays: { $ref: '#/components/schemas/RememberDays' }
+        deviceLabel: { type: string, maxLength: 80, description: 'What to call this browser in the list of remembered devices, e.g. "Chrome on Windows".' }
     TwoStepCode:
       type: object
       additionalProperties: false
@@ -1392,12 +1478,17 @@ components:
           items: { type: string }
     TwoStepStatus:
       type: object
-      required: [enabled, enabledAt, recoveryCodesLeft, required]
+      required: [enabled, enabledAt, recoveryCodesLeft, required, rememberMaxDays, devices]
       properties:
         enabled: { type: boolean }
         enabledAt: { type: string, format: date-time, nullable: true }
         recoveryCodesLeft: { type: integer }
         required: { type: boolean, description: The company requires two-step sign-in of everyone. }
+        rememberMaxDays: { type: integer, description: "The longest the company lets a browser be remembered after the code (0: never)." }
+        devices:
+          type: array
+          items: { $ref: '#/components/schemas/RememberedDevice' }
+          description: Browsers remembered for you that still skip the code, newest first.
     TwoStepPolicy:
       type: object
       additionalProperties: false

@@ -217,8 +217,8 @@ func (m *Module) UseLink(ctx context.Context, clientAddr, token, password string
 		if err := audit.Record(ctx, tx, audit.Entry{Action: action, EntityType: "user", EntityID: u.ID}); err != nil {
 			return err
 		}
-		u.TokensValidAfter = &now // a two-step challenge is for this password only
-		if next, err = m.nextStep(ctx, q, u); err != nil || next != nil {
+		u.TokensValidAfter = &now                                                 // a two-step challenge is for this password only
+		if next, _, err = m.nextStep(ctx, q, u, nil); err != nil || next != nil { // a link never skips the code
 			return err
 		}
 		out, err = m.session(l.TenantID, u.ID, authn.MethodPassword, now)

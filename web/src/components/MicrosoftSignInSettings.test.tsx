@@ -16,7 +16,7 @@ const settings = (over: Partial<Schemas["MicrosoftSignInSettings"]> = {}): Schem
   enabled: false, organisationId: null, required: false, callbackUrl: CALLBACK, appSource: "agency", clientId: "c1d2", acctClaimMissing: false, connectsOutlook: false, ...over,
 });
 const access: Schemas["AccessSettings"] = { roles: [], permissions: [] };
-const twoStep = { enabled: true, enabledAt: null, recoveryCodesLeft: 10, required: false };
+const twoStep = { enabled: true, enabledAt: null, recoveryCodesLeft: 10, required: false, rememberMaxDays: 90, devices: [] };
 
 function serve(ms: Schemas["MicrosoftSignInSettings"]) {
   return vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(

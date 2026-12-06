@@ -25,7 +25,7 @@ describe("Your account › Microsoft sign-in", () => {
     expect(screen.queryByRole("region", { name: "Microsoft sign-in" })).toBeNull();
   });
 
-  const twoStep = (enabled: boolean) => vi.spyOn(api, "GET").mockResolvedValue(ok({ enabled, required: false, enabledAt: null, recoveryCodesLeft: 0 }));
+  const twoStep = (enabled: boolean) => vi.spyOn(api, "GET").mockResolvedValue(ok({ enabled, required: false, enabledAt: null, recoveryCodesLeft: 0, rememberMaxDays: 90, devices: [] }));
 
   it("connects an owner's account with their password and two-step code: this tab keeps that it is connecting, and sends only the value's SHA-256", async () => {
     twoStep(true);
