@@ -25,8 +25,8 @@ How to write an entry (newest at the top, one per task):
 - Branch: claude/relaxed-hopper-ex7y3v
 - Touches: fixes only where the review finds a real bug, across backend modules, the AI worker, the companion and web components changed since 1.114.0
 - Started: 6 Dec 2026    Last update: 6 Dec 2026
-- State: in progress (reviewing; no fixes pushed yet)
-- Next: fix the confirmed findings with a test each, raise VERSION, task verify, open a PR
+- State: in progress (all 43 findings fixed and pushed as 1.136.1; final review and task verify running)
+- Next: screenshots of changed screens, open the PR, merge when CI is green, then the remember-device feature (two-step sign-in, identity module, Team and Settings screens)
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
