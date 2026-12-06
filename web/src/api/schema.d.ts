@@ -5253,7 +5253,7 @@ export interface paths {
         };
         /**
          * The teammates who can be tagged with @ in a note on a record
-         * @description Active teammates, other than you, who may read notes on this record (a candidate out of someone's scope leaves them out). seesSensitive says whether they may also read a sensitive note.
+         * @description Active teammates, you among them, who may read notes on this record (a candidate out of someone's scope leaves them out). seesSensitive says whether they may also read a sensitive note.
          */
         get: operations["listMentionable"];
         put?: never;
@@ -12523,9 +12523,9 @@ export interface components {
             sensitive?: boolean;
             /** @description The whole call this note was taken from, as recorded: saved with it as its own sensitive note (kind transcript; needs notes.sensitive:read and candidates.compensation:read, as the salary talk is in it). */
             transcript?: string;
-            /** @description Teammates tagged with @ in the note: each is told in their bell (and the morning email). Each must be an active teammate who may read the note (a sensitive one too); tagging yourself does nothing. */
+            /** @description Teammates tagged with @ in the note: each is told in their bell (and the morning email). Each must be an active teammate who may read the note (a sensitive one too). You may tag yourself: it puts a reminder of the note in your own bell. */
             mentions?: components["schemas"]["UserId"][];
-            /** @description Days to be reminded of the note (/date in it): each becomes a task of yours due that day, in your bell on the day, linking to the record. Not before yesterday (time zones), nor more than 5 years ahead. Deleting the note deletes them. */
+            /** @description Days to be reminded of the note (/date in it): each becomes a task of yours due that day, in your bell on the day, linking to the record. Not before yesterday, nor more than 5 years and a day ahead (time zones). Deleting the note deletes them. */
             reminders?: string[];
         };
         /** @enum {string} */
@@ -12547,7 +12547,7 @@ export interface components {
             items: components["schemas"]["ActivityEntry"][];
         };
         /**
-         * @description applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); profile_created: a CV you uploaded (any way: a drop box, Import, an Outlook attachment, a LinkedIn link) was read and made a profile, or was added to the candidate it belongs to (last 2 days; in the bell only); job_created: a job you made from a job description (dropped, or an email's attachment) (last 2 days; in the bell only); client_answer: a client approved or rejected a candidate on a shortlist link you sent (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read); stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read) and companies (with companies:read) nobody touched for a year; never in the bell; mention: a teammate tagged you with @ in a note on a record you can see (last 7 days); blind_ad: the AI's blind version of an ad you asked for is ready, or could not be written (last 2 days; in the bell only); ad_published: an ad you published, or on a job you own, went on the careers page (last 2 days; in the bell only).
+         * @description applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); profile_created: a CV you uploaded (any way: a drop box, Import, an Outlook attachment, a LinkedIn link) was read and made a profile, or was added to the candidate it belongs to (last 2 days; in the bell only); job_created: a job you made from a job description (dropped, or an email's attachment) (last 2 days; in the bell only); client_answer: a client approved or rejected a candidate on a shortlist link you sent (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read); stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read) and companies (with companies:read) nobody touched for a year; never in the bell; mention: a teammate, or you yourself, tagged you with @ in a note on a record you can see (last 7 days); blind_ad: the AI's blind version of an ad you asked for is ready, or could not be written (last 2 days; in the bell only); ad_published: an ad you published, or on a job you own, went on the careers page (last 2 days; in the bell only).
          * @enum {string}
          */
         NotificationKind: "applicant" | "task" | "offer_approval" | "interview" | "cv_formatted" | "profile_created" | "job_created" | "client_answer" | "ai_limit" | "stale_records" | "mention" | "blind_ad" | "ad_published";
