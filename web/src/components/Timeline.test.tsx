@@ -110,6 +110,16 @@ describe("timeline", () => {
     expect(screen.getByRole("article", { name: "Note" }).textContent).toContain("Client feedback"); // the one left
   });
 
+  it("reads a call logged later, or by someone else, as made by its caller on its day (review of 1.136.0)", async () => {
+    const logged = { ...note, id: "note_late", body: "Call on 8 Nov 2026 by Hafiz\n\nRFL: wants regional scope", authorName: "Aina Rahman", createdAt: "2026-11-09T09:00:00Z" };
+    mockReads(0, [logged]);
+    renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read"]} />);
+    const reader = await screen.findByRole("article", { name: "Note" });
+    expect(within(reader).getByText("by Hafiz")).toBeTruthy(); // who made the call, not who logged it
+    expect(within(reader).getByText(/^Call on Sunday 8 November 2026 · logged by Aina Rahman, Monday 9 November 2026, /)).toBeTruthy();
+    expect(within(reader).getByText("wants regional scope")).toBeTruthy();
+  });
+
   it("opens on a contact's latest business development or update call, among the calls", async () => {
     const contactId = "cont_01jbz6w0m0k8q9x2r3s4t5v6w7";
     const plain = { ...note, id: "note_plain", subjectType: "contact" as const, subjectId: contactId, kind: "general" as const, body: "Prefers email.", createdAt: "2026-11-10T09:00:00Z" };

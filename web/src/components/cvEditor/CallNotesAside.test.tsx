@@ -49,6 +49,32 @@ it("shows salary and notice now at the top, and the salary given on each screeni
   expect(await within(call).findByText("RM 8,500 / month")).toBeTruthy(); // what was said on that call
 });
 
+it("says who made a call and when, not who logged it later (review of 1.136.0)", async () => {
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+    path === "/v1/notes" ? { hiddenSensitive: 0, items: [note("note_1", "screening", "Call on 8 Nov 2026 by Hafiz\n\nRFL: Contract role", "2026-11-09T09:00:00Z")] }
+      : path === "/v1/candidates/{candidateId}/screening-calls" ? { items: [] } : {},
+  ))) as never);
+  renderWithClient(<CallNotesAside candidateId="cand_1" />);
+  const call = await screen.findByRole("article", { name: "Screening, 8 Nov 2026" });
+  expect(call.querySelector("header")?.textContent).toBe("Screening8 Nov 2026 · Hafiz");
+});
+
+it("asks for the calls' salaries only while a screening note is shown: each answer with one counts as a salary view (review of 1.136.0)", async () => {
+  let items = [note("note_3", "update_call", "Next steps: Monday", "2026-12-03T09:00:00Z")];
+  const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+    path === "/v1/notes" ? { hiddenSensitive: 1, items } : path === "/v1/candidates/{candidateId}/screening-calls" ? { items: [] } : {},
+  ))) as never);
+  const asked = () => get.mock.calls.some((c) => c[0] === "/v1/candidates/{candidateId}/screening-calls");
+  renderWithClient(<CallNotesAside candidateId="cand_1" />);
+  await screen.findByRole("article");
+  expect(asked(), "no screening note shown (none, or hidden for this role)").toBe(false);
+  cleanup();
+  items = [...items, note("note_1", "screening", "RFL: Contract role", "2026-12-01T09:00:00Z")];
+  renderWithClient(<CallNotesAside candidateId="cand_1" />);
+  await screen.findByText("Contract role");
+  await waitFor(() => { expect(asked()).toBe(true); });
+});
+
 function Toggle() {
   const [shown, set, canRead] = useCallNotesShown();
   return <>{canRead && <CallNotesToggle shown={shown} onToggle={set} />}{shown && <p>Notes here</p>}</>;

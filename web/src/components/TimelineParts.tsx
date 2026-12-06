@@ -5,9 +5,9 @@ import type { ReactNode } from "react";
 
 import type { Schemas } from "../api/client";
 import { NOTE_KIND } from "../labels";
-import { CallQA } from "./callLines";
+import { CallQA, callHeld } from "./callLines";
 import { NoteText } from "./MentionPicker";
-import { fullWhen, shortWhen } from "./when";
+import { fullDay, fullWhen, shortWhen } from "./when";
 
 type Note = Schemas["Note"];
 type Kind = Schemas["NoteKind"];
@@ -70,18 +70,23 @@ export function ChangeRow({ who, text, at }: { who: string; text: string; at: st
 /** The chosen note in full: kind, who and the whole date, then all of it. */
 export function NoteReader({ note, actions }: { note?: Note; actions?: ReactNode }) {
   if (!note) return <article className="activity-reader" aria-label="Note"><p className="muted">Choose a note to read it here.</p></article>;
+  // A call's questions and answers laid out; one that tags someone as written, so the tags show.
+  const qa = isCall(note) && note.mentions.length === 0;
+  // A call made by someone else, or logged on a later day: its caller and day, from the first line left out below.
+  const held = qa ? callHeld(note.body) : null;
   return (
     <article className="activity-reader" aria-label="Note">
       <header className="activity-reader-head">
         <KindIcon kind={note.kind} />
         <strong className={`activity-kind k-${note.kind}`}>{NOTE_KIND[note.kind]}</strong>
-        <span className="muted">by {note.authorName}</span>
+        <span className="muted">by {held?.by ?? note.authorName}</span>
         {note.sensitive && <span className="activity-sensitive">🔒 Sensitive</span>}
         {actions && <span className="activity-reader-actions">{actions}</span>}
       </header>
-      <p className="activity-reader-when muted">{fullWhen(note.createdAt)}</p>
-      {/* A call's questions and answers laid out; one that tags someone as written, so the tags show. */}
-      {isCall(note) && note.mentions.length === 0 ? <CallQA body={note.body} />
+      <p className="activity-reader-when muted">
+        {held ? `Call on ${fullDay(held.on)} · logged by ${note.authorName}, ${fullWhen(note.createdAt)}` : fullWhen(note.createdAt)}
+      </p>
+      {qa ? <CallQA body={note.body} />
         : <p className="pre activity-reader-body"><NoteText body={note.body} mentions={note.mentions} /></p>}
     </article>
   );

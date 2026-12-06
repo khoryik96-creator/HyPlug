@@ -7,12 +7,12 @@ import { useState } from "react";
 
 import { api, type Note, type Schemas, unwrap } from "../../api/client";
 import { notesKey } from "../../api/keys";
-import { NOTE_KIND } from "../../labels";
-import { CallQA } from "../callLines";
+import { formatDay, NOTE_KIND } from "../../labels";
+import { CallQA, callHeld, callWhenWho } from "../callLines";
 import { ErrorMessage } from "../ErrorMessage";
 import { ScreeningSalarySnapshot } from "../ScreeningSalarySnapshot";
 import { SalaryNow, useCallSalaries } from "./CallSalary";
-import { fullWhen, shortWhen } from "../when";
+import { shortWhen } from "../when";
 
 /** The calls written up as notes, in the order they are offered. */
 const KINDS = ["screening", "update_call", "reference"] as const;
@@ -26,7 +26,8 @@ export function CallNotesAside({ candidateId }: { candidateId: string }) {
   });
   const calls = (notes.data?.items ?? []).filter((n): n is Note & { kind: Kind } => (KINDS as readonly string[]).includes(n.kind));
   const shown = calls.filter((n) => kind === "all" || n.kind === kind);
-  const salaries = useCallSalaries(candidateId);
+  // Asked for only while a screening note is shown (a salary view is counted): not for update or reference calls alone.
+  const salaries = useCallSalaries(candidateId, shown.some((n) => n.kind === "screening"));
   return (
     <aside className="cv-editor-calls" aria-label="Call notes">
       <h3>Call notes</h3>
@@ -41,16 +42,20 @@ export function CallNotesAside({ candidateId }: { candidateId: string }) {
       <SalaryNow candidateId={candidateId} />
       <ErrorMessage error={notes.error} />
       {notes.data && calls.length === 0 && <p className="muted small">No screening, update or reference call notes yet.</p>}
-      {shown.map((n) => (
-        <article key={n.id} className="cv-editor-call" aria-label={`${NOTE_KIND[n.kind]}, ${shortWhen(n.createdAt)}`}>
-          <header>
-            <strong>{NOTE_KIND[n.kind]}{n.sensitive && " 🔒"}</strong>
-            <span className="muted small" title={fullWhen(n.createdAt)}>{shortWhen(n.createdAt)} · {n.authorName}</span>
-          </header>
-          {n.kind === "reference" ? <p className="pre">{n.body}</p> : <CallQA body={n.body} />}
-          {salaries.get(n.id) && <ScreeningSalarySnapshot value={salaries.get(n.id) as Schemas["ScreeningSalarySnapshot"]} />}
-        </article>
-      ))}
+      {shown.map((n) => {
+        // When it was and who made it: a call logged later, or by someone else, says so in its first line.
+        const held = callHeld(n.body), when = callWhenWho(n);
+        return (
+          <article key={n.id} className="cv-editor-call" aria-label={`${NOTE_KIND[n.kind]}, ${held ? formatDay(held.on) : shortWhen(n.createdAt)}`}>
+            <header>
+              <strong>{NOTE_KIND[n.kind]}{n.sensitive && " 🔒"}</strong>
+              <span className="muted small" title={when.title}>{when.text}</span>
+            </header>
+            {n.kind === "reference" ? <p className="pre">{n.body}</p> : <CallQA body={n.body} />}
+            {salaries.get(n.id) && <ScreeningSalarySnapshot value={salaries.get(n.id) as Schemas["ScreeningSalarySnapshot"]} />}
+          </article>
+        );
+      })}
     </aside>
   );
 }
