@@ -160,7 +160,11 @@ old .doc files):
   is where the person lives, named on two lines or more (rules@5, 1.124.0):
   someone who lived, studied or worked in another country is not guessed,
   however it is written (UK, Dubai, London, a "+" code from elsewhere:
-  rules@7, 1.127.1). A
+  rules@7, 1.127.1), nor is a CV that writes a nationality HyPlug has no
+  word for ("Nationality: German") or a status that is not a citizen's:
+  permanent resident, PR (in capitals, as a status: "Singapore PR", not
+  "PR Executive"), or a pass, permit or visa ("Dependant's Pass", "S Pass",
+  "EP holder"; rules@9). A
   number without a country code is then read in that country by Go, not the
   agency's (`candidates.cvPhone`). Employer-sector classification runs in the Go industries
   module after extraction/grounding; see [industries.md](industries.md).
@@ -169,7 +173,10 @@ old .doc files):
   range; never joined across lines; bare 8-digit runs only as Singapore
   mobiles; never an IC, NRIC or passport number); LinkedIn; location;
   nationality; notice period. A location among the contacts ("Pune, Maharashtra,
-  India | 98604 70944 | ...") is read from its part of the line. Never a referee's email, phone or LinkedIn:
+  India | 98604 70944 | ...") is read from its part of the line, unless that
+  part starts with a title ("Regional Manager, Grab Singapore"); a title's
+  word inside a place's name ("Damansara Commercial Centre") is no title
+  (rules@9). Never a referee's email, phone or LinkedIn:
   lines under a References / Referees heading are skipped until the next
   heading (a known one, or a short line naming a part of a CV such as
   "Contact Me"), for a dozen lines at most, and not at all when the referees
@@ -190,7 +197,13 @@ old .doc files):
   a title and a company (sidebars and page breaks move work history). Projects
   dated inside a job, with no role and no employer of their own, are not jobs
   (`job_groups.without_projects`), and "Name, Place (dates): what was done"
-  is that employer (rules@8, 1.128.1).
+  is that employer (rules@8, 1.128.1). A title with a level, a hyphen or a
+  dash ("Software Engineer III", "Co-founder", "Senior Manager - Operations")
+  is a role; an employer is a job's own when written like a firm's name, the
+  same as the job it is dated inside, or set apart on its dated line
+  ("Barista — Kopi Sampel", "Tutor at Kumon"), never one split off a list of
+  products or read from a line nearby. A labelled dated line ("Company: abc
+  technologies | dates") keeps its label (rules@9).
 - `education.py`, `skills.py`: by qualification and institution words; skills
   from skills sections only, without levels, rating bars, prose or job lines,
   keeping brackets together ("AWS (EC2, EKS, S3)").
