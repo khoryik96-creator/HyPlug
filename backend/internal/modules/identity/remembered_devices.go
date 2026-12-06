@@ -111,13 +111,11 @@ func checkRemember(ctx context.Context, q *store.Queries, r Remember) error {
 	return nil
 }
 
-// rememberDevice remembers the browser the code was just entered on.
+// rememberDevice remembers the browser the code was just entered on (for
+// r.Days, already checked).
 func rememberDevice(ctx context.Context, tx pgx.Tx, q *store.Queries, userID string, r Remember) (*DeviceToken, error) {
-	if r.Days == 0 {
-		return nil, nil
-	}
 	token, hash := newDeviceToken()
-	row, err := q.RememberDevice(ctx, store.RememberDeviceParams{UserID: userID, TokenHash: hash, Label: DeviceLabel(r.Label), Days: int32(r.Days)})
+	row, err := q.RememberDevice(ctx, store.RememberDeviceParams{UserID: userID, TokenHash: hash, Label: DeviceLabel(r.Label), Days: int32(r.Days)}) //nolint:gosec // 30, 60 or 90 (checkRemember)
 	if err != nil {
 		return nil, err
 	}
@@ -206,7 +204,7 @@ func (m *Module) SetTwoStepRemember(ctx context.Context, p authz.Principal, maxD
 	}
 	return database.InTx(ctx, m.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		n, err := q.SetTwoStepRememberMaxDays(ctx, int16(maxDays))
+		n, err := q.SetTwoStepRememberMaxDays(ctx, int16(maxDays)) //nolint:gosec // 0, 30, 60 or 90 (checked above)
 		if err != nil || n == 0 {
 			return err
 		}
@@ -220,7 +218,7 @@ func (m *Module) SetTwoStepRemember(ctx context.Context, p authz.Principal, maxD
 		}
 		if maxDays == 0 {
 			err = q.ForgetCompanyRememberedDevices(ctx)
-		} else if err = q.ShortenRememberedDevices(ctx, int32(maxDays)); err == nil {
+		} else if err = q.ShortenRememberedDevices(ctx, int32(maxDays)); err == nil { //nolint:gosec // 30, 60 or 90
 			err = q.DropEndedRememberedDevices(ctx)
 		}
 		if err != nil {

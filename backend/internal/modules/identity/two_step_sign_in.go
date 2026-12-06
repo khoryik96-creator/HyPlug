@@ -86,7 +86,9 @@ func (m *Module) SignInTwoStep(ctx context.Context, clientAddr, challenge, code 
 		if out, err = m.signedIn(ctx, tx, q, u, how); err != nil {
 			return err
 		}
-		out.RememberedDevice, err = rememberDevice(ctx, tx, q, u.ID, remember)
+		if remember.Days > 0 {
+			out.RememberedDevice, err = rememberDevice(ctx, tx, q, u.ID, remember)
+		}
 		return err
 	})
 	return out, err
@@ -119,7 +121,9 @@ func (m *Module) ConfirmTwoStepAtSignIn(ctx context.Context, clientAddr, challen
 		if out, err = m.signedIn(ctx, tx, q, u, "app"); err != nil {
 			return err
 		}
-		out.RememberedDevice, err = rememberDevice(ctx, tx, q, u.ID, remember)
+		if remember.Days > 0 {
+			out.RememberedDevice, err = rememberDevice(ctx, tx, q, u.ID, remember)
+		}
 		return err
 	})
 	return out, codes, err
