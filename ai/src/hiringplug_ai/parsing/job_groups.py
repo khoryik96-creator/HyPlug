@@ -13,7 +13,7 @@ from dataclasses import replace
 from itertools import pairwise
 from typing import TYPE_CHECKING
 
-from .job_parts import EMPLOYMENT, WORK_TITLE
+from .job_parts import EMPLOYMENT, EVENT, WORK_TITLE
 from .vocab import COMPANY_RE, LEGAL_SUFFIX_RE, ROLE_RE
 
 if TYPE_CHECKING:
@@ -106,18 +106,21 @@ _TECH = (
     r"android|ios|html5?|css3?|tailwind(?:\s*css)?|figma|kafka|elasticsearch|spark|airflow|webrtc|llms?|"
     r"power\s*bi|tableau)"
 )
-# One with its version or what it ran on: "Swift 5", "iOS 17", "React Native (Expo)".
-_ONE_TECH = rf"{_TECH}(?:\s*v?\d+(?:\.\d+)*\+?)?(?:\s*\([^)]*\))?"
+# One with its version or what it ran on: "Swift 5", "iOS 17", "React Native (Expo)" (never a
+# year: "Expo 2020" is an event).
+_ONE_TECH = rf"{_TECH}(?:\s*v?\d{{1,2}}(?:\.\d+)*\+?)?(?:\s*\([^)]*\))?"
 _STACK = re.compile(rf"{_ONE_TECH}(?:\s*[/+&]\s*{_ONE_TECH})*", re.IGNORECASE)
-_VERSIONED = re.compile(r"\s*\([^)]*\)|\s*v?\d+(?:\.\d+)*\+?$")
+_VERSIONED = re.compile(r"\s*\([^)]*\)|(?<!\d)\s*v?\d{1,2}(?:\.\d+)*\+?$")
 
 
-def _technology(name: str, skills: frozenset[str]) -> bool:
-    """A technology or a stack of them ("SwiftUI + Combine"), or one the CV lists among its skills."""
+def technology(name: str, skills: frozenset[str] = frozenset()) -> bool:
+    """A technology or a stack of them ("SwiftUI + Combine"), or a stack with one the CV lists
+    among its skills ("Hasura 2 + Swift"); a single name it lists ("Shopee") may be an employer."""
     if _STACK.fullmatch(name):
         return True
     parts = [_VERSIONED.sub("", p).strip().lower() for p in re.split(r"\s*[/+&]\s*", name)]
-    return all(p in skills or _STACK.fullmatch(p) for p in parts)
+    known = [bool(_STACK.fullmatch(p)) for p in parts]
+    return len(parts) > 1 and any(known) and all(k or p in skills for p, k in zip(parts, known, strict=True))
 
 
 # Under a side job's title, a project's tagline or a sub-heading, never an employer: a figure, a
@@ -127,15 +130,29 @@ _NOT_A_NAME = re.compile(
     r"selected|notable|awards?|stack|users|downloads)\b",
     re.IGNORECASE,
 )
+_HOW_HELD = re.compile(r"self[-\s]?employed|online|weekends?", re.IGNORECASE)  # "Online": no employer
+_JOINING = frozenset({"&", "and", "of", "the", "de"})
+
+
+def _a_name(text: str) -> bool:
+    """Written as a name: every word capitalised but its joining words ("Kopi Sampel", "Kopi & Co"),
+    not words ("Made coffee for customers", "Weekends only"), nor how a job is held ("Online")."""
+    return (
+        not _NOT_A_NAME.search(text)
+        and not (EMPLOYMENT.fullmatch(text) or _HOW_HELD.fullmatch(text))
+        and not text.endswith(".")  # a sentence's full stop ("Built it.")
+        and all(w.lower() in _JOINING or w.lstrip("(\"'\u2018\u201c")[:1].isupper() for w in text.split())
+    )
 
 
 def _own_employer(job: Job, holder: Job, skills: frozenset[str]) -> bool:
     """Whether a job dated inside holder names an employer of its own: one
     written like a firm's name; or one, not a list ("· React Native, Expo ·")
-    nor a technology ("ChatBuddy · Swift 5", or one of the CV's skills), that
+    nor a technology ("ChatBuddy · Swift 5", "Hasura 2 + Swift"), that
     its own dated line sets apart ("Barista — Kopi Sampel", "Tutor at Kumon");
-    or, for a side job's title ("Part-time Barista | dates"), a name alone on
-    the line next to its dates as holder's employer is ("Kopi Sampel", under
+    or, for a side job's title ("Part-time Barista | dates", not "Weekend
+    project"), a name alone on the line next to its dates as holder's
+    employer is ("Kopi Sampel", not "Made coffee for customers"; under
     "Software Engineer II | dates" over "Contoh Apps"). Not a name split off a
     list in its title ("AI products: ChatBuddy, LearnBuddy"), nor one taken
     from another line nearby ("Kotlin, Compose" under "AI developer tooling";
@@ -145,18 +162,18 @@ def _own_employer(job: Job, holder: Job, skills: frozenset[str]) -> bool:
         return False
     if COMPANY_RE.search(company) or LEGAL_SUFFIX_RE.search(company):
         return True
-    if "," in company or _technology(company, skills):
+    if "," in company or technology(company, skills):
         return False
     if job.apart:
         return True
+    title = job.title or ""
     return (
         job.beside
         and holder.beside
         and company != holder.company
-        and bool(WORK_TITLE.search(job.title or ""))
-        and not _NOT_A_NAME.search(company)
-        and not EMPLOYMENT.fullmatch(company)
-        and not company.endswith(".")  # a sentence's full stop ("Built it.")
+        and bool(WORK_TITLE.match(title))
+        and not EVENT.search(title)
+        and _a_name(company)
     )
 
 

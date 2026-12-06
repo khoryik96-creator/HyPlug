@@ -88,6 +88,30 @@ _PLACE_GROUPS = (
 )
 PLACES = frozenset(word for group in _PLACE_GROUPS for word in group.split())
 _PLACE_FILLER = {"of", "and", "&", "the", "/", "-", "–", "·", "|", "(", ")"}
+# More states, towns and areas of the countries HyPlug serves, only to read
+# where someone lives (is_town): the work-history and name readers keep PLACES.
+_TOWN_GROUPS = (
+    "setapak sentul kepong",
+    "tampines jurong woodlands punggol sengkang bedok yishun hougang serangoon",
+    "makati taguig pasig cebu davao mandaluyong pasay",
+    "surabaya bandung medan batam yogyakarta semarang tangerang bekasi",
+    "maharashtra karnataka telangana haryana kerala gujarat rajasthan punjab bihar odisha goa assam bengal",
+    "ahmedabad kochi cochin lucknow jaipur chandigarh indore nagpur coimbatore trivandrum mysore mysuru",
+    "mangalore mangaluru vadodara bhubaneswar visakhapatnam thane madurai",
+)
+_TOWNS = frozenset(word for group in _TOWN_GROUPS for word in group.split())
+# Towns whose words are a name or a word on their own ("Tamil", "Jalil", "Ang").
+_TOWN_NAMES = re.compile(
+    r"\b(?:tamil\s+nadu|(?:uttar|madhya|andhra|himachal)\s+pradesh|navi\s+mumbai|quezon\s+city|"
+    r"bukit\s+(?:jalil|bintang|batok|panjang|timah)|wangsa\s+maju|ang\s+mo\s+kio|choa\s+chu\s+kang|"
+    r"toa\s+payoh|pasir\s+ris)\b"
+)
+# A part of a town, beside its name: "Bangsar South", "Jurong West", "Metro
+# Manila", "Jakarta Selatan".
+_TOWN_SIDE = {"north", "south", "east", "west", "central", "metro"}
+_TOWN_SIDE |= {"utara", "selatan", "barat", "timur", "pusat"}  # in Malay and Indonesian
+# Places in PLACES that are no town: how or across which region someone works.
+_NO_TOWN = {"remote", "hybrid", "onsite", "wfh", "asia", "apac", "asean", "region"}
 
 DURATION_RE = re.compile(
     r"\(?\s*\d+\s*(?:years?|yrs?)(?:,?\s*(?:and\s+)?\d+\s*(?:months?|mos?))?\s*\)?"
@@ -117,6 +141,21 @@ _SMALL_WORDS = {
 def is_place(text: str) -> bool:
     words = [w for w in re.split(r"[\s,/|·()\-–]+", text.lower().strip(" .")) if w]
     return bool(words) and all(w in PLACES or w in _PLACE_FILLER for w in words)
+
+
+def is_town(text: str) -> bool:
+    """One town, state or country someone lives in ("Tampines", "Makati
+    City", "Bangsar South", "Tamil Nadu", "Malaysia"); not several ("Pune
+    and Mumbai", "Singapore & Malaysia"), a region or a way of working
+    ("APAC", "Remote"), nor a side alone ("South")."""
+    low = text.lower().strip(" .")
+    if re.search(r"[&/]|\band\b", low):
+        return False
+    named = bool(_TOWN_NAMES.search(low))
+    words = [w for w in re.split(r"[\s,|·()\-–]+", _TOWN_NAMES.sub(" ", low)) if w]
+    towns = [w for w in words if (w in PLACES or w in _TOWNS) and w not in _NO_TOWN]
+    rest = [w for w in words if w not in towns and w not in _TOWN_SIDE and w not in ("of", "the")]
+    return (named or bool(towns)) and not rest
 
 
 def is_sentence(text: str) -> bool:

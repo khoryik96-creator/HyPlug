@@ -98,10 +98,23 @@ EMPLOYMENT = re.compile(
     r"seasonal|permanent)\s*\)?",
     re.IGNORECASE,
 )
-# A title held as work, not a project's name: "Part-time Barista", "Freelance Tutor", "Weekend Barista".
+# A level or grade after a title: "Engineer - Level 2", "L2", "Grade 5".
+_GRADE = re.compile(r"(?:level|grade|band)\s*\d{1,2}|l\d{1,2}", re.IGNORECASE)
+
+
+def held(piece: str) -> bool:
+    """How a job is held ("Contract", "Part-time") or its grade ("Level 2"): never its employer."""
+    return bool(EMPLOYMENT.fullmatch(piece) or _GRADE.fullmatch(piece))
+
+
+# A side job's title, not a project's name: how it is held, then what it is ("Part-time Barista",
+# "Freelance Tutor", "Weekend Barista"); never a project or an event ("Weekend project", "Casual game").
 WORK_TITLE = re.compile(
-    r"\b(?:(?:part|full)[-\s]?time|freelance|contract|intern(?:ship)?|weekend|casual|temporary|seasonal|"
-    r"locum|volunteer)\b",
+    r"(?:(?:part|full)[-\s]?time|freelance|contract|weekend|casual|temporary|seasonal|locum)\s+\w",
+    re.IGNORECASE,
+)
+EVENT = re.compile(
+    r"\b(?:projects?|hackathon|game|audit|campaign|platform|app|tools?|challenge|competition|contest)\b",
     re.IGNORECASE,
 )
 

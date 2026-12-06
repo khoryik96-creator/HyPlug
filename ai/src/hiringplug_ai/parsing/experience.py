@@ -20,8 +20,8 @@ import re
 from dataclasses import dataclass
 
 from .dates import DateRange, find_range
-from .job_groups import with_employers, without_projects
-from .job_parts import EMPLOYMENT, department, is_school, kind, scope, tidied
+from .job_groups import technology, with_employers, without_projects
+from .job_parts import EMPLOYMENT, department, held, is_school, kind, scope, tidied
 from .layout import BULLET, Line, is_bullet
 from .skills import skills
 from .table_rows import by_columns, header_above
@@ -159,8 +159,8 @@ def from_text(text: str) -> Found:
         title = _whole_title(text, title, company)
     elif not company and title and _DASHED.search(text):
         # "IT Engineer - Storage and Backup DevOps Engineer", "Senior Manager - Operations":
-        # dashes inside one title (a department is no employer).
-        whole = _clean(text)
+        # dashes inside one title (a department is no employer), its places no part of it.
+        whole = _unplaced(text)
         if (
             kind(segments[0]) == "title"
             and all(kind(seg) == "title" or department(seg) for seg in segments[1:])
@@ -169,6 +169,18 @@ def from_text(text: str) -> Found:
         ):
             title, unknown = whole, []
     return title, company, unknown
+
+
+def _unplaced(text: str) -> str:
+    """A dashed title, its places off ("Executive - Finance | Kuala Lumpur"); "" if split by "|" too."""
+    parts = _SEPARATED.split(text)
+    named = [k for k in range(0, len(parts), 2) if (p := _clean(parts[k])) and not is_place(p)]
+    if not named or any(sep.strip() not in ("-", "–", "—") for sep in parts[named[0] + 1 : named[-1] : 2]):
+        return ""
+    kept = _COMMA_SPLIT.split("".join(parts[named[0] : named[-1] + 1]))
+    while len(kept) > 1 and is_place(_clean(kept[-1])):  # never one inside: "Contoh, KL, Executive - IT"
+        kept.pop()
+    return _clean(", ".join(kept))
 
 
 def _pieces(text: str) -> list[str]:
@@ -380,12 +392,11 @@ def _is_label(line: str, upto: int) -> bool:
 _PIECES = re.compile(r"\s*\|\s*|\s+·\s+|\s*•\s*|\s{3,}")  # not at dashes: "Role: Senior Manager - Operations"
 
 
-def _unlabelled(text: str) -> tuple[str | None, str | None, str, tuple[str, str] | None]:
-    """The title and employer labelled on a dated line ("Company: abc technologies,
-    Kuala Lumpur | Jan 2019 – Present", "Position: Engineer at Contoh Sdn Bhd"),
-    the rest of the line without them, and a labelled title's own split ("Senior
-    Engineer - Contoh Apps"), to use only when no other line names the employer."""
-    title = company = named = None
+def _unlabelled(text: str) -> tuple[str | None, str | None, str, tuple[str, str] | None, str | None]:
+    """The title and employer labelled on a dated line ("Company: abc technologies, Kuala Lumpur",
+    "Position: Engineer at Contoh Sdn Bhd"), the rest of the line, a labelled title's own split ("Senior
+    Engineer - Contoh Apps": if no line names the employer) and an employer's ("Contoh - Engineer")."""
+    title = company = named = by = None
     cut: tuple[str, str] | None = None
     for piece in _PIECES.split(text):
         label = _NUMBERING.sub("", piece.strip())
@@ -393,12 +404,14 @@ def _unlabelled(text: str) -> tuple[str | None, str | None, str, tuple[str, str]
             continue
         text = text.replace(piece, " ", 1)
         if (m := _COMPANY_LABEL.match(label)) and not company:
-            company = _placeless(m.group(1)) or None
-        elif (m := _TITLE_LABEL.match(label)) and not title:
             t, c, u = from_text(m.group(1))
-            title, named = (t, c) if t and c else (_clean(m.group(1)) or None, named)
+            company, by = (c or u[0], t) if t and (c or u) else (_placeless(m.group(1)) or None, by)
+        elif (m := _TITLE_LABEL.match(label)) and not title:  # never "(dates): what was done" after it
+            v = m.group(1)[: d.start()] if (d := _DESCRIBED.search(m.group(1))) else m.group(1)
+            t, c, u = from_text(v)
+            title, named = (t, c) if t and c else (_unplaced(v) or _clean(v) or None, named)
             cut = (t, u[0]) if t and u and not c else cut
-    return title, company or named, text, cut
+    return title, company or named, text, cut, by
 
 
 def _placeless(text: str) -> str:
@@ -435,7 +448,7 @@ def _job(section: list[str], i: int, start: int, end: int, *, dates_first: bool)
         title, company = _clean(columns[0]) or None, _clean(columns[1]) or None
         return Job(title=title, company=company, dates=dates, apart=True) if title or company else None
     # "Company: abc technologies | Jan 2019 - Present": the labelled value, never the label.
-    own_t, own_c, unlabelled, cut = _unlabelled(rest)
+    own_t, own_c, unlabelled, cut, by = _unlabelled(rest)
     if not _OTHER_LABEL.match(unlabelled.strip()) and headline(_clean(unlabelled) or "x"):
         title, company, unknown = from_text(unlabelled)
     title, company = own_t or title, own_c or company
@@ -463,8 +476,7 @@ def _job(section: list[str], i: int, start: int, end: int, *, dates_first: bool)
         t, c, u = from_text(text)
         title, company = title or t, company or c
         unknown += u
-    if cut and company is None:  # "Designation: Engineer - Contoh Apps", and no employer's line
-        title, company = cut
+    title = title or by  # "Company: Contoh - Software Engineer" and no line naming the title
     # Names without a title or company word fill what is still missing:
     # "ExxonMobil IT | Jan 2025 - Present" under a line with the title.
     for name in unknown:
@@ -472,13 +484,16 @@ def _job(section: list[str], i: int, start: int, end: int, *, dates_first: bool)
             title = name
         elif company is None and name != title:
             company = name
+    if cut and company is None and not (held(cut[1]) or technology(cut[1])):  # never "- Contract", "- iOS"
+        title, company = cut
     title, company = tidied(title, company, lt, lc)
     if not (title or company) or is_school(title, company):
         return None
-    # "Barista — Kopi Sampel", "Tutor at Kumon": the employer set apart (but "Data platform at
-    # scale"), not one of a list ("ChatBuddy | Flutter | Firebase"; "| Part-time" is none).
+    # "Barista — Kopi Sampel", "Tutor at Kumon": the employer set apart (but "Data platform at scale"), not
+    # a list: two technologies after the name ("ChatBuddy | Flutter | Firebase"), or over three names.
     names = _names(rest)
-    apart = company in names and len([n for n in names if not EMPLOYMENT.fullmatch(n)]) <= 2
+    many = len([n for n in names if not EMPLOYMENT.fullmatch(n)]) > 3
+    apart = company in names and not (many or sum(map(technology, names[1:])) >= 2)
     # "Part-time Barista | 06/2020 - 12/2021" over "Kopi Sampel": alone on the line next to the dates.
     side = (below if below_dates else above)[:1]
     beside = bool(side) and _names(side[0]) == [company]

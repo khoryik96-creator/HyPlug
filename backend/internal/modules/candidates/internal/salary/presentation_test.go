@@ -66,12 +66,17 @@ func TestARemarkWithAFigureIsNotAdded(t *testing.T) {
 // and the remark is kept after them as typed.
 func TestPayBeforeARemarkIsStillJoined(t *testing.T) {
 	for raw, want := range map[string]string{
-		"RM 8,000, 14 months bonus, 2 months notice":  "RM 8,000 + 14th month fixed/contractual bonus per month, 2 months notice",
-		"RM 8,000, 14 months bonus, negotiable":       "RM 8,000 + 14th month fixed/contractual bonus per month, negotiable",
-		"RM 8,000 + AWS, 2 months notice":             "RM 8,000 + 13th month fixed/contractual bonus per month, 2 months notice",
-		"RM 8,000, RM 400 allowance, 1 month notice":  "RM 8,000 + RM 400 fixed allowance per month, 1 month notice",
-		"RM 9,000, inclusive of 2,000 allowance":      "RM 9,000 per month, inclusive of 2,000 allowance",
-		"RM 8,000, 2 months notice\nRM 400 allowance": "RM 8,000 + RM 400 fixed allowance per month, 2 months notice",
+		"RM 8,000, 14 months bonus, 2 months notice": "RM 8,000 + 14th month fixed/contractual bonus per month, 2 months notice",
+		"RM 8,000, 14 months bonus, negotiable":      "RM 8,000 + 14th month fixed/contractual bonus per month, negotiable",
+		"RM 8,000 + AWS, 2 months notice":            "RM 8,000 + 13th month fixed/contractual bonus per month, 2 months notice",
+		"RM 8,000, RM 400 allowance, 1 month notice": "RM 8,000 + RM 400 fixed allowance per month, 1 month notice",
+		"RM 9,000, inclusive of 2,000 allowance":     "RM 9,000 per month, inclusive of 2,000 allowance",
+		// Review of the 1.136.1 fixes: a remark stays on its line, and a later
+		// line is read as before 1.136.1.
+		"RM 8,000, 2 months notice\nRM 400 allowance":              "RM 8,000, 2 months notice + RM 400 fixed allowance per month",
+		"RM 8,000, 2 months notice\nRM 400 allowance, per month":   "RM 8,000, 2 months notice + RM 400 fixed allowance, per month",
+		"RM 8,000, 14 months bonus, 2 months notice\nRM 400 bonus": "RM 8,000 + 14th month fixed/contractual bonus, 2 months notice + RM 400 bonus per month",
+		"RM 8,000, 2 months notice\n  ":                            "RM 8,000 per month, 2 months notice",
 	} {
 		assert.Equal(t, want, FormatBreakdown(raw, "MYR", "month"), raw)
 	}
@@ -99,15 +104,57 @@ func TestAPeriodAfterACommaIsThePaysPeriod(t *testing.T) {
 		"RM 8,000, per month, 2 months notice":      "RM 8,000 per month, 2 months notice",
 		"RM 8,000, 14 months bonus, per month":      "RM 8,000 + 14th month fixed/contractual bonus per month",
 		"RM 96,000, per annum, 2 months notice":     "RM 96,000 per annum, 2 months notice",
-		"RM 96,000, 2 months notice, per annum":     "RM 96,000 per annum, 2 months notice",
 		"RM 96,000 + RM 4,800 allowance, per annum": "RM 96,000 + RM 4,800 fixed allowance per annum",
 		"RM 96,000 per annum, 2 months notice":      "RM 96,000 per annum, 2 months notice",
 		"RM 96,000 per annum, per annum":            "RM 96,000 per annum, per annum",
 		"RM 8,000, annual leave 14 days":            "RM 8,000 per month, annual leave 14 days",
+		// Review of the 1.136.1 fixes, again: read without brackets or closing
+		// punctuation, and with a pay word before or after it.
+		"RM 96,000, per annum.":                  "RM 96,000 per annum",
+		"RM 96,000, (per annum)":                 "RM 96,000 per annum",
+		"RM 96,000, (p.a.)":                      "RM 96,000 p.a.",
+		"RM 96,000, (annual)":                    "RM 96,000 annual",
+		"RM 96,000, per annum (gross)":           "RM 96,000 per annum (gross)",
+		"RM 96,000, gross per annum":             "RM 96,000 gross per annum",
+		"RM 96,000, nett per annum":              "RM 96,000 nett per annum",
+		"RM 96,000, CTC per annum":               "RM 96,000 CTC per annum",
+		"RM 96,000, total annual package":        "RM 96,000 total annual package",
+		"RM 500, rate per day":                   "RM 500 rate per day",
+		"RM 50, rate per hour":                   "RM 50 rate per hour",
+		"RM 500, daily.":                         "RM 500 daily",
+		"RM 8,000, nett per month":               "RM 8,000 nett per month",
+		"RM 8,000, monthly gross":                "RM 8,000 gross per month",
+		"RM 8,000, annual increment 5%":          "RM 8,000 per month, annual increment 5%",
+		"RM 96,000, per annum, RM 400 allowance": "RM 96,000 per annum + RM 400 fixed allowance",
 	} {
 		assert.Equal(t, want, FormatBreakdown(raw, "MYR", "month"), raw)
 	}
 	assert.Equal(t, "RM 8,000 monthly", FormatBreakdown("RM 8,000, monthly", "MYR", "year"), "kept when no per month is written")
+}
+
+// Review of the 1.136.1 fixes, again: only a period right after the base is
+// the pay's period. One after a later item, or on a later line, stays where it
+// was typed and never takes the place of the base's "per month".
+func TestAPeriodAfterALaterItemStaysWithIt(t *testing.T) {
+	for raw, want := range map[string]string{
+		"RM 2,500 per month, OT, hourly":                  "RM 2,500 per month, OT, hourly",
+		"RM 2,500 per month, RM 15 meal allowance, daily": "RM 2,500 + RM 15 fixed meal allowance per month, daily",
+		"SGD 8,000 per month, AWS, annually":              "SGD 8,000 + 13th month fixed/contractual bonus per month, annually",
+		"RM 6,000 per month, RM 6,000 bonus, yearly":      "RM 6,000 + RM 6,000 bonus per month, yearly",
+		"RM 8,000/month, RM 12,000 bonus, per annum":      "RM 8,000 + RM 12,000 bonus per month, per annum",
+		"Basic RM 6,000, monthly\nBonus RM 6,000, yearly": "Basic RM 6,000 monthly + bonus RM 6,000, yearly",
+		"RM 96,000, per annum\nRM 400 allowance, monthly": "RM 96,000 per annum + RM 400 fixed allowance, monthly",
+		"RM 8,000 per month, per annum":                   "RM 8,000 per month, per annum",
+		"RM 8,000, 2 months notice per month":             "RM 8,000, 2 months notice per month",
+		// As before 1.136.1, a clear period in the remark means no "per month".
+		"RM 96,000, 2 months notice, per annum": "RM 96,000, 2 months notice, per annum",
+		"RM 8,000, RM 30 meal allowance, daily": "RM 8,000 + RM 30 fixed meal allowance, daily",
+	} {
+		assert.Equal(t, want, FormatBreakdown(raw, "MYR", "month"), raw)
+	}
+	// The calculator stores these per month, as the breakdown says.
+	assert.Equal(t, "month", Calculate("RM 2,500 per month, OT, hourly", "", DefaultRules()).CurrentPeriod)
+	assert.Equal(t, "2500.00", Calculate("RM 2,500 per month, OT, hourly", "", DefaultRules()).Monthly.String())
 }
 
 // Review of the 1.136.0 fix: every part the calculator reads as pay is still

@@ -94,8 +94,8 @@ def test_a_headline_among_the_contacts_is_not_the_location() -> None:
         assert p.location is not None
         assert p.location.quote in (kl, pj), top  # without the title
         assert v(p.residenceCountry) == "MY", top  # not India, from the title
-    # Review of the fix above: places HyPlug does not know before the last are
-    # where she is all the same, and so is a title's field before them; a firm is not.
+    # Review of the fix above: the towns and states of the countries HyPlug
+    # serves, before the country, are where she is all the same; a firm is not.
     for top, place, code in (
         ("Nurse, Pune, Maharashtra, India", "Maharashtra, India", "IN"),
         ("Software Engineer, Bengaluru, Karnataka, India", "Karnataka, India", "IN"),
@@ -104,14 +104,52 @@ def test_a_headline_among_the_contacts_is_not_the_location() -> None:
         ("Engineer, Makati City, Philippines", "Makati City, Philippines", "PH"),
         ("Engineer, Tampines, Singapore", "Tampines, Singapore", "SG"),
         ("Data Analyst, Bangsar South, Kuala Lumpur, Malaysia", "Kuala Lumpur, Malaysia", "MY"),
-        ("Manager, Operations, Bangsar South, Kuala Lumpur, Malaysia", "Kuala Lumpur, Malaysia", "MY"),
+        ("Engineer, Chennai, Tamil Nadu, India", "Tamil Nadu, India", "IN"),
+        ("Engineer, Quezon City, Metro Manila, Philippines", "Metro Manila, Philippines", "PH"),
+        ("Engineer, Jurong West, Singapore", "Jurong West, Singapore", "SG"),
+        ("Engineer, Surabaya, Indonesia", "Surabaya, Indonesia", "ID"),
+        ("Engineer, Jakarta Selatan, Indonesia", "Jakarta Selatan, Indonesia", "ID"),
+        ("Engineer, Bukit Jalil, Kuala Lumpur, Malaysia", "Kuala Lumpur, Malaysia", "MY"),
     ):
         p = parse_cv(f"Vinod Kumar\n{top} | vinod@example.com | 98604 70944\n")
         assert (v(p.location), v(p.residenceCountry)) == (place, code), top
         assert p.location is not None
-        assert p.location.quote == top.split(", ", 1)[1].removeprefix("Operations, "), top
+        assert p.location.quote == top.split(", ", 1)[1], top
     firm = parse_cv("Vinod Kumar\nManager, Contoh Sdn Bhd, Malaysia | vinod@example.com | 98604 70944\n")
     assert (v(firm.location), v(firm.residenceCountry)) == (None, "MY")
+    # Review of the fix above: after a title, every part is a town, state or
+    # country, the country last; a wish, a field, a skill, a people's name, a
+    # status, an employer, a region or a second country is not where she is.
+    wishes = (
+        "Software Engineer, Relocating to Singapore, Malaysia",
+        "Software Engineer, Open to relocate, Singapore",
+        "Software Engineer, Seeking roles in Singapore, Malaysia",
+    )
+    for top in (
+        *wishes,
+        *("Data Scientist, Machine Learning, Singapore", "Consultant, SAP FICO, Malaysia"),
+        *("Engineer, Java, Malaysia", "Designer, UI/UX, Malaysia", "Engineer, Malaysian, Singapore"),
+        *("Engineer, PR, Singapore", "Engineer, Indian national, Singapore", "Engineer, Female, Malaysia"),
+        *("Engineer, Grab, Singapore", "Consultant, Deloitte, Singapore", "Engineer, Wipro, India"),
+        *("Manager, Operations, Kuala Lumpur, Malaysia", "Head of Sales, APAC, Singapore"),
+        *("Engineer, Remote, Malaysia", "Regional Manager, Singapore & Malaysia"),
+        "Engineer, Singapore, Malaysia",
+    ):
+        assert v(parse_cv(f"Vinod Kumar\n{top} | vinod@example.com | 98604 70944\n").location) is None, top
+    job = "Experience\nEngineer | Contoh Sdn Bhd | 2019 \u2013 Present\n"
+    for top in wishes:  # nor where she lives: that is where she would like to work
+        p = parse_cv(f"Vinod Kumar\n{top} | vinod@example.com | 98604 70944\n")
+        assert v(p.residenceCountry) is None, top
+        p = parse_cv(f"Aina Rahman\n{top}\n{contacts}\n{job}")
+        assert (v(p.location), v(p.residenceCountry)) == (None, "MY"), top
+    # Nor is a job's line near the top: it has dates, or it is in the work history.
+    for line in (
+        "Data Analyst, Kontoh, Jakarta, Indonesia | 2016 \u2013 2018",
+        "Data Analyst, Jakarta, Indonesia | 2016 \u2013 2018",
+        "Data Analyst, Kuala Lumpur, Malaysia",
+    ):
+        p = parse_cv(f"Aina Rahman\n{contacts}\nExperience\n{line}\n- Built things.\n")
+        assert v(p.location) is None, line
 
 
 def test_an_address_with_a_titles_word_and_no_postcode_is_the_location() -> None:
@@ -324,8 +362,22 @@ def test_a_stated_residents_status_is_no_nationality() -> None:
         *(("IN", "Indian    Visa Status: Employment Pass"), ("MY", "Malaysian    Visa Status: Singapore PR")),
         *(("MY", "Malaysian\tVisa Status: Singapore PR"), ("MY", "Malaysia    Visa Status: Singapore PR")),
         *(("IN", "India (EP holder)"), ("IN", "India (PR of Singapore)"), ("IN", "India\tWork Pass: EP")),
+        # Review of the fix above: a pass Singapore issues, after another country's
+        # name, is held by its national ("India S Pass"); Malaysia's EP is left as it was.
+        *(("IN", "India S Pass"), ("IN", "India EP holder"), ("IN", "India Employment Pass")),
+        *(("IN", "India Work Pass"), ("IN", "India Dependant Pass"), ("PH", "Philippines S Pass")),
+        *(("PH", "Philippines S Pass holder"), ("CN", "China Work Permit"), ("MY", "Malaysia EP")),
+        ("ID", "Indonesia Work Permit holder"),
     ):
         assert v(parse_cv(f"{singapore}Nationality: {said}\n").nationality) == code, said
+    # Review of the fix above: residence after any country's name is no nationality,
+    # nor is it after a comma, a "[" or a "/", or written "P.R.".
+    for said in (
+        *("Nationality: India PR", "Nationality: Malaysia PR", "Citizenship: Singapore, Permanent Resident"),
+        *("Nationality: Singapore, PR", "Nationality: Singapore [PR]", "Nationality: Singapore / PR"),
+        *("Nationality: Singapore P.R.", "Nationality: Singapore P.R", "Nationality: Singapore, P.R."),
+    ):
+        assert v(parse_cv(singapore + said + "\n").nationality) is None, said
 
 
 def test_a_role_or_a_side_job_dated_inside_a_job_stays_a_job() -> None:
@@ -403,96 +455,3 @@ def test_a_project_takes_no_employer_from_its_job_or_a_stack_set_apart() -> None
     ):
         got = [(v(j.title), v(j.company)) for j in parse_cv(f"{head}{project}\nBuilt it.\n").experience]
         assert got == [("Senior iOS Developer", "Mindvalley")], (project, got)
-
-
-def test_a_side_job_with_its_employer_under_its_title_stays_a_job() -> None:
-    # Review of 1.137: "title | dates" over its employer, as the job it is dated
-    # inside has it; a side job whose title names no role was dropped as a project.
-    side = "Part-time Barista | 06/2020 \u2013 12/2021\nKopi Sampel\n- Made coffee.\n"
-    for main in ("Software Engineer II", "Co-founder", "Senior Software Engineer"):
-        text = f"Experience\n{main} | 01/2019 \u2013 Present\nContoh Apps\n- Built things.\n{side}"
-        got = [(v(j.title), v(j.company)) for j in parse_cv(text).experience]
-        assert got == [(main, "Contoh Apps"), ("Part-time Barista", "Kopi Sampel")], (main, got)
-    above = (
-        "Experience\nContoh Apps\nSoftware Engineer II | 01/2019 \u2013 Present\n- Built things.\n"
-        "Kopi Sampel\nPart-time Barista | 06/2020 \u2013 12/2021\n- Made coffee.\n"
-    )
-    got = [(v(j.title), v(j.company)) for j in parse_cv(above).experience]
-    assert got == [("Software Engineer II", "Contoh Apps"), ("Part-time Barista", "Kopi Sampel")]
-    weekend = (
-        f"Experience\nSoftware Engineer II | 01/2019 \u2013 Present\nContoh Apps\n- Built things.\n{side}"
-    )
-    got = [(v(j.title), v(j.company)) for j in parse_cv(weekend.replace("Part-time", "Weekend")).experience]
-    assert got == [("Software Engineer II", "Contoh Apps"), ("Weekend Barista", "Kopi Sampel")]
-    # A project's stack, duty, place, tagline, link, figure or label, or the job's own
-    # employer, under it is still none of its own (review of the fix above: only a side
-    # job's title, "Part-time Barista", takes the name under it).
-    job = "Experience\nSoftware Engineer II | 01/2019 \u2013 Present\nContoh Apps\n- Built things.\n"
-    for under in (
-        *("Flutter", "Built it.", "Kotlin, Compose", "Contoh Apps", "Kuala Lumpur", "Personal project"),
-        *("Side project", "Open source", "Internal tool", "Freelance", "Volunteer", "Mobile", "AWS"),
-        *("Node.js + AWS", "Swift / UIKit", "Go", "Vue 3", "React 18", "Java Spring", "Ruby on Rails"),
-        *("Stack: Swift", "Award: Best App", "100k downloads", "github.com/aina/chatbuddy"),
-        *("Shipped to 2M users", "Wallet app for SMEs", "Payments team", "Contoh Apps (internal)"),
-    ):
-        text = f"{job}Payments revamp | 2025 \u2013 Present\n{under}\n- Built it.\n"
-        got = [(v(j.title), v(j.company)) for j in parse_cv(text).experience]
-        assert got == [("Software Engineer II", "Contoh Apps")], (under, got)
-    tagline = "ChatBuddy | 06/2025 \u2013 Present\nSwiftUI app for kids\n- Built it.\n"
-    got = [(v(j.title), v(j.company)) for j in parse_cv(job + tagline).experience]
-    assert got == [("Software Engineer II", "Contoh Apps")], got
-    # Employers above their dates: a sub-heading over a project is none of its employer.
-    for heading in ("Selected projects", "Highlights", "Personal project", "Open source", "Notable work"):
-        text = (
-            "Experience\nContoh Apps\nSoftware Engineer II | 01/2019 \u2013 Present\n- Built things.\n"
-            f"{heading}\nPayments revamp | 2025 \u2013 Present\n- Built it.\n"
-        )
-        got = [(v(j.title), v(j.company)) for j in parse_cv(text).experience]
-        assert got == [("Software Engineer II", "Contoh Apps")], (heading, got)
-
-
-def test_a_project_takes_no_technology_for_its_employer() -> None:
-    # Review of 1.137: a stack split by "|" or "\u00b7" on a project's dated line, or
-    # one technology after its name, is no employer set apart.
-    head = "Experience\nSenior iOS Developer \u2014 Mindvalley \u00b7 07/2024 \u2013 Present\n"
-    for project in (
-        "ChatBuddy | Flutter | Firebase | 06/2025 \u2013 Present",
-        "ChatBuddy \u00b7 Swift \u00b7 06/2025 \u2013 Present",
-        "BlinkLife (iOS app) \u2014 SwiftUI \u00b7 06/2025 \u2013 Present",
-        "ChatBuddy | React Native / Expo | 06/2025 \u2013 Present",
-    ):
-        got = [(v(j.title), v(j.company)) for j in parse_cv(f"{head}{project}\nBuilt it.\n").experience]
-        assert got == [("Senior iOS Developer", "Mindvalley")], (project, got)
-    # Review of the fix above: one with a version, a bracket or a "+", or one the
-    # list above missed, is no employer either; nor is one of the CV's own skills.
-    for tech in (
-        *("AWS", "UIKit", "Go", "Swift 5", "React 18", "iOS 17", "React Native (Expo)", "Core Data"),
-        *("SwiftUI + Combine", "Kotlin Multiplatform", ".NET Core", "ASP.NET", "Power BI", "Tableau"),
-    ):
-        for project in (
-            f"ChatBuddy \u2014 {tech} \u00b7 06/2025 \u2013 Present",
-            f"ChatBuddy | {tech} | 06/2025 \u2013 Present",
-        ):
-            got = [(v(j.title), v(j.company)) for j in parse_cv(f"{head}{project}\nBuilt it.\n").experience]
-            assert got == [("Senior iOS Developer", "Mindvalley")], (project, got)
-    for project in (
-        "ChatBuddy | Hasura | 06/2025 \u2013 Present",
-        "ChatBuddy \u2014 Hasura 2 + Swift \u00b7 06/2025 \u2013 Present",
-    ):
-        text = f"{head}{project}\nBuilt it.\nSkills\nSwift (Advanced), Hasura, Supabase\n"
-        got = [(v(j.title), v(j.company)) for j in parse_cv(text).experience]
-        assert got == [("Senior iOS Developer", "Mindvalley")], (project, got)
-    # A side job's employer with its place, or how the job is held, beside it is still set apart.
-    for side in (
-        "Barista | Kopi Sampel | Kuala Lumpur | 06/2025 \u2013 Present",
-        "Barista \u2014 Kopi Sampel \u00b7 06/2025 \u2013 Present",
-        "Barista | Kopi Sampel | Part-time | 06/2025 \u2013 Present",
-        "Barista \u00b7 Kopi Sampel \u00b7 Full-time \u00b7 06/2025 \u2013 Present",
-        "Barista | Kopi Sampel | (Contract) | 06/2025 \u2013 Present",
-        *(
-            f"Barista | Kopi Sampel | {held} | 06/2025 \u2013 Present"
-            for held in ("Freelance", "Casual", "Temporary")
-        ),
-    ):
-        got = [(v(j.title), v(j.company)) for j in parse_cv(f"{head}{side}\nMade coffee.\n").experience]
-        assert got == [("Senior iOS Developer", "Mindvalley"), ("Barista", "Kopi Sampel")], (side, got)
