@@ -402,6 +402,12 @@ def _owns_labels(text: str) -> bool:
     return bool(_TITLE_LABEL.match(text) or _COMPANY_LABEL.match(text))
 
 
+def _is_label(text: str) -> bool:
+    """Whether a line starts with a label ("Company: abc", "Project: e-banking"):
+    its colon names the value after it, not what was done."""
+    return _owns_labels(text) or bool(_OTHER_LABEL.match(text) or _NOT_A_JOB_PART.match(text))
+
+
 _EMPTIED = re.compile(r"\(\s*\)")  # the brackets the dates were in
 _DESCRIBED = re.compile(r":\s+[a-z]")  # ": architected the app": what was done, not who for
 
@@ -413,7 +419,7 @@ def _job(section: list[str], i: int, start: int, end: int, *, dates_first: bool)
     rest = section[i].replace(dates.quote, " ", 1)
     # "Mara Labs, India (2015 - 2016): built the chat app": the job, then what was done in it.
     rest = _EMPTIED.sub(" ", rest)
-    if m := _DESCRIBED.search(rest):
+    if (m := _DESCRIBED.search(rest)) and not _is_label(rest.strip()):
         rest = rest[: m.start()]
     title = company = None
     unknown: list[str] = []

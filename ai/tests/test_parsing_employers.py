@@ -94,3 +94,23 @@ def test_executive_search_as_a_practice_is_part_of_the_title() -> None:
     }
     for line, want in lines.items():
         assert jobs(parse_cv(HEAD + line + "\n"))[0][:2] == want, line
+
+
+def test_a_label_on_a_dated_line_is_not_the_title_or_employer() -> None:
+    # Review of 1.127: ": <lowercase>" after a label ("Company: abc technologies")
+    # was cut off as what was done, leaving the bare label word as the employer.
+    for line in ("Company: abc technologies", "Role: software engineer"):
+        text = HEAD + f"{line} | Jan 2019 \u2013 Present\nSoftware Engineer\n"
+        p = parse_cv(text)
+        assert_grounded(text, p)
+        found = {x for job in jobs(p) for x in job[:2]}
+        assert not found & {"Company", "Role"}, (line, jobs(p))
+    # A project dated inside its employer's span is no job of its own called "Project".
+    text = (
+        HEAD + "Contoh Limited, Bangalore | Jan 2015 \u2013 Dec 2020\n"
+        "Project: e-banking portal for a bank | Jan 2016 \u2013 Dec 2017\nBuilt it.\n"
+    )
+    p = parse_cv(text)
+    assert_grounded(text, p)
+    assert [j[1] for j in jobs(p)] == ["Contoh Limited"]
+    assert "Project" not in {j[0] for j in jobs(p)}
