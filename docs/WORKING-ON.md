@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Remember this browser at two-step sign-in
+### Code review of 1.136.1 and 1.137.0
 - Who: Claude (account A), the session that made 1.114.0 (@-tagging in notes)
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: identity module (two-step sign-in, migration 00256), the sign-in code step, Your account (two-step), Roles and access (two-step for everyone)
+- Touches: fixes only where the review finds a real bug, in what 1.136.1 and 1.137.0 changed (identity two-step sign-in, web components, the AI worker's CV reading, the companion)
 - Started: 6 Dec 2026    Last update: 6 Dec 2026
-- State: in progress (built and tested as 1.137.0; review running)
-- Next: fix what the review finds, task verify, open the PR, merge when CI is green; then the ISO 27001 product gaps, one at a time
+- State: in progress (1.137.0 merged; review running)
+- Next: fix what the review confirms (each with a test that fails without the fix), task verify, PR, merge when CI is green; then the ISO 27001 product gaps, one at a time
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
