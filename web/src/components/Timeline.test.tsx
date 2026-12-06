@@ -3,14 +3,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type ActivityEntry, type Note } from "../api/client";
 import { Dashboard } from "../pages/Dashboard";
-import { ok, renderWithClient, sentBody } from "../test-utils";
+import { layOutActivity, ok, renderWithClient, sentBody } from "../test-utils";
 import { describe as sentence } from "./activityText";
 import { SCREENING_TEMPLATE, Timeline } from "./Timeline";
 import { shortWhen } from "./when";
 
+const scrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  if (scrollIntoView) Object.defineProperty(Element.prototype, "scrollIntoView", scrollIntoView);
+  else Reflect.deleteProperty(Element.prototype, "scrollIntoView"); // jsdom has none
 });
 
 const subjectId = "cand_01jbz6w0m0k8q9x2r3s4t5v6w7";
@@ -118,6 +121,27 @@ describe("timeline", () => {
     expect(within(reader).getByText("by Hafiz")).toBeTruthy(); // who made the call, not who logged it
     expect(within(reader).getByText(/^Call on Sunday 8 November 2026 · logged by Aina Rahman, Monday 9 November 2026, /)).toBeTruthy();
     expect(within(reader).getByText("wants regional scope")).toBeTruthy();
+  });
+
+  it("brings the note chosen into view when the reader is under the list, as laid out, not by the window's width (review of 1.136.0)", async () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    mockReads(0, [{ ...note, id: "note_new", kind: "general", body: "Newer note" }, { ...note, id: "note_old", kind: "general", body: "Older note", createdAt: "2026-10-02T09:00:00Z" }]);
+    // A wide window (no phone width), the mail pane docked beside the record: the section is narrow, so stacked.
+    layOutActivity(true);
+    renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read"]} />);
+    const list = await screen.findByRole("list", { name: "Notes and changes" });
+    fireEvent.click(within(list).getByText("Older note"));
+    expect(scrolled).toHaveBeenCalledWith({ block: "start" });
+    expect((scrolled.mock.contexts[0] as Element).className).toBe("activity-reader-wrap");
+
+    cleanup();
+    scrolled.mockClear();
+    layOutActivity(false); // beside the list: nothing to scroll to
+    renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read"]} />);
+    fireEvent.click(within(await screen.findByRole("list", { name: "Notes and changes" })).getByText("Older note"));
+    expect(screen.getByRole("article", { name: "Note" }).textContent).toContain("Older note");
+    expect(scrolled).not.toHaveBeenCalled();
   });
 
   it("opens on a contact's latest business development or update call, among the calls", async () => {

@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Note } from "../api/client";
-import { invalidField, ok, renderWithClient, sentBody, testMe } from "../test-utils";
+import { invalidField, layOutActivity, ok, renderWithClient, sentBody, testMe } from "../test-utils";
 import { NoteForm } from "./NoteForm";
 import { Timeline } from "./Timeline";
 
@@ -152,16 +152,15 @@ describe("a note with tags", () => {
     expect(screen.getByText("Newer note").closest("li")?.className).toBe("activity-note");
   });
 
-  it("on a phone, brings the linked note's reader into view (it is under the list)", async () => {
+  it("on a phone, or beside a docked pane, brings the linked note's reader into view (it is under the list)", async () => {
     const scrolled = vi.fn();
     Element.prototype.scrollIntoView = scrolled;
-    Object.defineProperty(window, "matchMedia", { configurable: true, value: (q: string) => ({ matches: q.includes("max-width"), media: q }) });
+    layOutActivity(true); // stacked as laid out, whatever the window's width (review of 1.136.0)
     window.location.hash = `#/candidates/${subjectId}?tab=activity&note=note_tagged`;
     serve([note]);
     renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read"]} />);
     await waitFor(() => { expect(scrolled).toHaveBeenCalledWith({ block: "start" }); });
     expect((scrolled.mock.contexts[0] as Element).className).toBe("activity-reader-wrap");
-    Reflect.deleteProperty(window, "matchMedia");
   });
 
   it("keeps the tags on a call note in the reader, and names each note's writer in the list", async () => {
