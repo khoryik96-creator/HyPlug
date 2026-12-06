@@ -117,12 +117,7 @@ def without_projects(jobs: list[Job]) -> list[Job]:
     out: list[Job] = []
     for job in jobs:
         holder = next((o for o in reversed(out) if o.company and role_title(o.title)), None)
-        if (
-            holder
-            and _span_within(job, holder)
-            and not role_title(job.title)
-            and not _own_employer(job)
-        ):
+        if holder and _span_within(job, holder) and not role_title(job.title) and not _own_employer(job):
             continue
         out.append(job)
     return out

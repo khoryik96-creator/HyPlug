@@ -309,14 +309,22 @@ def test_a_project_takes_no_employer_from_its_job_or_a_stack_set_apart() -> None
     # Final review of the fix above: the employer of the job a project is
     # dated inside, on the line under that job's title, is not the project's
     # own; nor is a tech stack set apart on the project's dated line.
-    under = "Experience\nSenior Android Developer{dates}\nContoh Apps, Kuala Lumpur\n{project}\n- Built the new checkout.\n"
+    under = (
+        "Experience\nSenior Android Developer{dates}\nContoh Apps, Kuala Lumpur\n{project}\n"
+        "- Built the new checkout.\n"
+    )
     for dates, project, title in (
         (" | 07/2024 \u2013 Present", "Payments revamp | 2025 \u2013 Present", "Senior Android Developer"),
-        (", Mobile Platform · 07/2024 \u2013 Present",
-         "AI products: ChatBuddy and LearnBuddy (React Native, Expo, TypeScript) · 06/2026 \u2013 Present",
-         "Senior Android Developer, Mobile Platform"),
+        (
+            ", Mobile Platform · 07/2024 \u2013 Present",
+            "AI products: ChatBuddy and LearnBuddy (React Native, Expo, TypeScript) · 06/2026 \u2013 Present",
+            "Senior Android Developer, Mobile Platform",
+        ),
     ):
-        got = [(v(j.title), v(j.company)) for j in parse_cv(under.format(dates=dates, project=project)).experience]
+        got = [
+            (v(j.title), v(j.company))
+            for j in parse_cv(under.format(dates=dates, project=project)).experience
+        ]
         assert got == [(title, "Contoh Apps")], (project, got)
     head = "Experience\nSenior iOS Developer — Mindvalley · 07/2024 \u2013 Present\n"
     for project in (
