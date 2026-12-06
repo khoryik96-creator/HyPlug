@@ -21,6 +21,11 @@
 .global-search-row { display: grid; gap: 0.1rem; padding: 0.45rem 0.6rem; border-radius: 8px; color: inherit; text-decoration: none; }
 .global-search-row.active, .global-search-row:hover { background: var(--accent-soft, #f3f0fd); }
 .global-search-name { display: flex; align-items: center; gap: 0.4rem; font-weight: 600; }
+/* Several candidate searches at once (split by commas): each its own results, titled; what was said of a search
+   (why it could not be run, a note on it, searches left out) under it. */
+.global-search-part + .global-search-part { margin-top: 0.3rem; }
+.global-search-title { margin: 0.35rem 0.6rem 0.1rem; font-size: 0.82rem; font-weight: 650; }
+.global-search-results .global-search-said { margin: 0.15rem 0.6rem 0.35rem; }
 /* A laptop's bar has no room to spare beside the menu: the search is its magnifier until used (a click, Ctrl+K or /),
    then opens over the bar. */
 @media (min-width: 701px) and (max-width: 1400px) {
