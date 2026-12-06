@@ -49,6 +49,10 @@ type listDef struct {
 // MaxHint is the longest hint an option may carry.
 const MaxHint = 300
 
+// MaxLabel is the longest an option's name may be (the contract and the
+// database say so too).
+const MaxLabel = 100
+
 // withHints is opts with a hint for each option: key, label, hint, ...
 func withHints(triples ...string) []Option {
 	out := make([]Option, 0, len(triples)/3)
@@ -354,7 +358,11 @@ func KeepDeleted(name string, before, after []Option, used func(key string) bool
 		kept := old
 		kept.Hidden, kept.Removed, kept.BuiltIn = true, true, false
 		if labels[strings.ToLower(kept.Label)] { // its name taken by another option now: told apart
-			kept.Label += " (removed)"
+			const removed = " (removed)"
+			if r := []rune(kept.Label); len(r) > MaxLabel-len(removed) { // cut so a name stays within MaxLabel
+				kept.Label = strings.TrimSpace(string(r[:MaxLabel-len(removed)]))
+			}
+			kept.Label += removed
 		}
 		out = append(out, kept)
 	}
