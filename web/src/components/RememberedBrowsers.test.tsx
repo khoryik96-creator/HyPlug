@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
-import { ok, renderWithClient, sentBody } from "../test-utils";
+import { failure, ok, renderWithClient, sentBody } from "../test-utils";
 import { deviceTokens, keepDeviceToken } from "../rememberedDevices";
 import { RememberedBrowsers, RememberLimit } from "./RememberedBrowsers";
 
@@ -53,5 +53,27 @@ describe("remembered browsers (Your account)", () => {
     await waitFor(() => { expect(del).toHaveBeenCalled(); });
     expect(del.mock.calls[0]?.[0]).toBe("/v1/me/two-step/devices");
     await waitFor(() => { expect(deviceTokens()).toEqual(["a-colleague's"]); });
+  });
+
+  it("counts a browser forgotten elsewhere meanwhile as forgotten: no error, and the list read again (review of 1.137.0)", async () => {
+    keepDeviceToken({ id: "rdev_01m95akvdbyjeah75a985wvbpr", token: "mine", expiresAt: "2099-01-05T00:00:00Z" });
+    const devices = [{ id: "rdev_01m95akvdbyjeah75a985wvbpr", label: "Chrome on Windows", createdAt: "2026-12-01T12:00:00Z", expiresAt: "2027-03-01T12:00:00Z", lastUsedAt: null }];
+    // Forget all in another tab, the company's limit set to Never, or a reset: the server has it no more.
+    const del = vi.spyOn(api, "DELETE").mockResolvedValue(failure("NOT_FOUND", "That remembered browser does not exist or you cannot see it.", undefined, 404));
+    const { client } = renderWithClient(<RememberedBrowsers devices={devices} statusKey={key} />);
+    const reread = vi.spyOn(client, "invalidateQueries");
+    fireEvent.click(screen.getByRole("button", { name: "Forget Chrome on Windows" }));
+    await waitFor(() => { expect(reread).toHaveBeenCalledWith({ queryKey: key }); });
+    expect(del.mock.calls[0]?.[0]).toBe("/v1/me/two-step/devices/{deviceId}");
+    expect(deviceTokens()).toEqual([]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("still says why another failure to forget did not go through", async () => {
+    const devices = [{ id: "rdev_01m95akvdbyjeah75a985wvbpr", label: "Chrome on Windows", createdAt: "2026-12-01T12:00:00Z", expiresAt: "2027-03-01T12:00:00Z", lastUsedAt: null }];
+    vi.spyOn(api, "DELETE").mockResolvedValue(failure("SERVICE_UNAVAILABLE", "HyPlug is busy. Try again in a moment.", undefined, 503));
+    renderWithClient(<RememberedBrowsers devices={devices} statusKey={key} />);
+    fireEvent.click(screen.getByRole("button", { name: "Forget Chrome on Windows" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("HyPlug is busy. Try again in a moment.");
   });
 });

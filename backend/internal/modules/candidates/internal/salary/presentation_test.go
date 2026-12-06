@@ -46,17 +46,37 @@ func TestAPartIncludedInAnotherIsNotAdded(t *testing.T) {
 }
 
 // Review of 1.136.0: a remark after a comma is not a pay item because it has a figure.
+// Review of 1.136.1: "per month" goes with the amount, before the remark.
 func TestARemarkWithAFigureIsNotAdded(t *testing.T) {
 	for raw, want := range map[string]string{
-		"RM 8,000, 2 months notice":      "RM 8,000, 2 months notice per month",
-		"RM 12,000, last drawn Dec 2024": "RM 12,000, last drawn Dec 2024 per month",
-		"RM 9,000, 3 years experience":   "RM 9,000, 3 years experience per month",
-		"RM 9,000, RM 400":               "RM 9,000 + RM 400 per month",
-		"9000, 400 transport":            "RM 9,000 + RM 400 fixed transport per month",
-		"RM 12,000, 13.5 months total":   "RM 12,000 + 13.5th month fixed/contractual bonus per month",
+		"RM 8,000, 2 months notice":            "RM 8,000 per month, 2 months notice",
+		"RM 8,000 per month, 2 months notice":  "RM 8,000 per month, 2 months notice",
+		"RM 12,000, last drawn Dec 2024":       "RM 12,000 per month, last drawn Dec 2024",
+		"RM 9,000, 3 years experience":         "RM 9,000 per month, 3 years experience",
+		"RM 120,000 per year, 2 months notice": "RM 120,000 per year, 2 months notice",
+		"RM 9,000, RM 400":                     "RM 9,000 + RM 400 per month",
+		"9000, 400 transport":                  "RM 9,000 + RM 400 fixed transport per month",
+		"RM 12,000, 13.5 months total":         "RM 12,000 + 13.5th month fixed/contractual bonus per month",
 	} {
 		assert.Equal(t, want, FormatBreakdown(raw, "MYR", "month"), raw)
 	}
+}
+
+// Review of 1.136.1: pay items before a remark are still read one by one,
+// and the remark is kept after them as typed.
+func TestPayBeforeARemarkIsStillJoined(t *testing.T) {
+	for raw, want := range map[string]string{
+		"RM 8,000, 14 months bonus, 2 months notice":  "RM 8,000 + 14th month fixed/contractual bonus per month, 2 months notice",
+		"RM 8,000, 14 months bonus, negotiable":       "RM 8,000 + 14th month fixed/contractual bonus per month, negotiable",
+		"RM 8,000 + AWS, 2 months notice":             "RM 8,000 + 13th month fixed/contractual bonus per month, 2 months notice",
+		"RM 8,000, RM 400 allowance, 1 month notice":  "RM 8,000 + RM 400 fixed allowance per month, 1 month notice",
+		"RM 9,000, inclusive of 2,000 allowance":      "RM 9,000 per month, inclusive of 2,000 allowance",
+		"RM 8,000, 2 months notice\nRM 400 allowance": "RM 8,000 + RM 400 fixed allowance per month, 2 months notice",
+	} {
+		assert.Equal(t, want, FormatBreakdown(raw, "MYR", "month"), raw)
+	}
+	// The breakdown counts the same months as the calculator.
+	assert.InDelta(t, 13, Calculate("RM 8,000 + AWS, 2 months notice", "", DefaultRules()).AnnualMonths, 0)
 }
 
 // Review of the 1.136.0 fix: every part the calculator reads as pay is still

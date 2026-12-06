@@ -98,13 +98,19 @@ def test_executive_search_as_a_practice_is_part_of_the_title() -> None:
 
 def test_a_label_on_a_dated_line_is_not_the_title_or_employer() -> None:
     # Review of 1.127: ": <lowercase>" after a label ("Company: abc technologies")
-    # was cut off as what was done, leaving the bare label word as the employer.
-    for line in ("Company: abc technologies", "Role: software engineer"):
+    # was cut off as what was done, leaving the bare label word as the employer;
+    # review of 1.137: nor is the label part of the value.
+    for line, want in (
+        ("Company: abc technologies", ("Software Engineer", "abc technologies")),
+        ("Employer: Contoh Sdn Bhd", ("Software Engineer", "Contoh Sdn Bhd")),
+        ("1. Company: abc technologies", ("Software Engineer", "abc technologies")),
+        ("Role: software engineer", ("software engineer", None)),
+        ("Contoh Sdn Bhd | Role: software engineer", ("software engineer", "Contoh Sdn Bhd")),
+    ):
         text = HEAD + f"{line} | Jan 2019 \u2013 Present\nSoftware Engineer\n"
         p = parse_cv(text)
         assert_grounded(text, p)
-        found = {x for job in jobs(p) for x in job[:2]}
-        assert not found & {"Company", "Role"}, (line, jobs(p))
+        assert [j[:2] for j in jobs(p)] == [want], (line, jobs(p))
     # A project dated inside its employer's span is no job of its own called "Project".
     text = (
         HEAD + "Contoh Limited, Bangalore | Jan 2015 \u2013 Dec 2020\n"
@@ -114,3 +120,56 @@ def test_a_label_on_a_dated_line_is_not_the_title_or_employer() -> None:
     assert_grounded(text, p)
     assert [j[1] for j in jobs(p)] == ["Contoh Limited"]
     assert "Project" not in {j[0] for j in jobs(p)}
+
+
+def test_numbering_is_not_a_label_or_an_aside() -> None:
+    # Review of 1.137: "(1) " was read as an aside, so ": built the chat app"
+    # stayed on the line and the employer was lost.
+    text = HEAD + (
+        "(1) Mara Labs, India (2015 - 2016): built the chat app\n"
+        "(2) Sampel Tech, Malaysia (2016 - 2018): ran the servers\n"
+    )
+    p = parse_cv(text)
+    assert_grounded(text, p)
+    assert [j[:2] for j in jobs(p)] == [(None, "Mara Labs"), (None, "Sampel Tech")]
+
+
+def test_a_department_after_a_dashed_title_is_part_of_the_title() -> None:
+    # Review of 1.137: "Senior Manager - Operations" is one title, never the
+    # employer "Operations"; the employer is on its own line.
+    cases = {
+        "Senior Manager - Operations | 01/2019 \u2013 Present\nContoh Apps\n": (
+            "Senior Manager - Operations",
+            "Contoh Apps",
+        ),
+        "Contoh Apps\nSenior Manager - Finance | 01/2019 \u2013 Present\n": (
+            "Senior Manager - Finance",
+            "Contoh Apps",
+        ),
+        "Assistant Manager - HR | 01/2019 \u2013 Present\nContoh Sdn Bhd\n": (
+            "Assistant Manager - HR",
+            "Contoh Sdn Bhd",
+        ),
+        "Manager - Risk & Compliance | Contoh Bank Berhad | 01/2019 \u2013 Present\n": (
+            "Manager - Risk & Compliance",
+            "Contoh Bank Berhad",
+        ),
+        "Role: Senior Manager - Operations | 01/2019 \u2013 Present\nContoh Apps\n": (
+            "Senior Manager - Operations",
+            "Contoh Apps",
+        ),
+    }
+    for lines, want in cases.items():
+        text = HEAD + lines
+        p = parse_cv(text)
+        assert_grounded(text, p)
+        assert [j[:2] for j in jobs(p)] == [want], (lines, jobs(p))
+    # Dated inside a job, the whole dashed title is a role, not a project.
+    text = (
+        HEAD + "Engineering Manager \u2014 Contoh Apps \u00b7 01/2019 \u2013 Present\n"
+        "Senior Manager - Operations \u00b7 01/2019 \u2013 12/2021\n"
+    )
+    assert [j[:2] for j in jobs(parse_cv(text))] == [
+        ("Engineering Manager", "Contoh Apps"),
+        ("Senior Manager - Operations", None),
+    ]

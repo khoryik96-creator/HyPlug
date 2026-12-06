@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Permission } from "../api/client";
+import { candidatesKey } from "../api/keys";
 import { ok, renderWithClient } from "../test-utils";
 import { hashParam } from "../hashQuery";
 import { GlobalSearch } from "./GlobalSearch";
@@ -159,6 +160,96 @@ describe("the search for everything", () => {
     expect(within(screen.getByRole("group", { name: "Candidates: Nobody" })).getByText("No candidates match “Nobody”.")).toBeTruthy();
     expect(screen.getByText("1 more search was left out: six at a time.")).toBeTruthy();
     expect(duplicate.mock.calls.flat().join(" ")).not.toMatch(/same key/);
+  });
+
+  it("does not open a result for an Enter left waiting once the person has moved on (review of 1.137.0)", async () => {
+    // The candidates (a person named as typed) come only when let through; the rest find nothing.
+    const held: (() => void)[] = [];
+    vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { query?: { q?: string } } }) => {
+      const q = init?.params?.query?.q ?? "";
+      if (path !== "/v1/candidates/find") return Promise.resolve(ok({ items: [], nextCursor: null }));
+      const person = { id: `cand_${q.replace(/\W/g, "").toLowerCase()}`, fullName: q, currentTitle: null, currentCompany: null, email: null, phone: null, employer: null, score: null };
+      return new Promise((resolve) => { held.push(() => { resolve(ok({ skipped: 0, searches: [{ text: q, kind: "name", company: null, error: null, note: null, more: false, similar: [], items: [person] }] })); }); });
+    }) as never);
+    const letThrough = async () => { await act(async () => { held.splice(0).forEach((f) => { f(); }); await new Promise((r) => { setTimeout(r, 0); }); }); };
+    const enter = () => { fireEvent.submit(box().closest("form") as HTMLFormElement); };
+    const moves: [string, () => void][] = [
+      ["Escape", () => { fireEvent.keyDown(box(), { key: "Escape" }); }],
+      ["a click elsewhere (a link in the menu)", () => { fireEvent.mouseDown(document.body); }],
+      ["typing on, back to the same words", () => { fireEvent.change(box(), { target: { value: "Siti A" } }); fireEvent.change(box(), { target: { value: "Siti" } }); }],
+    ];
+    for (const [move, make] of moves) {
+      renderWithClient(<GlobalSearch permissions={ALL} />);
+      fireEvent.focus(box());
+      fireEvent.change(box(), { target: { value: "Siti" } });
+      enter(); // before the search has run
+      make();
+      await letThrough();
+      expect(window.location.hash, move).toBe("");
+      cleanup();
+    }
+
+    // See all for what is typed, while an Enter waits: the list stays.
+    renderWithClient(<GlobalSearch permissions={ALL} />);
+    fireEvent.focus(box());
+    fireEvent.change(box(), { target: { value: "Siti" } });
+    await waitFor(() => { expect(held).toHaveLength(1); });
+    await letThrough();
+    const candidates = await screen.findByRole("region", { name: "Candidates" });
+    fireEvent.change(box(), { target: { value: "Siti Rahman" } });
+    enter();
+    fireEvent.click(within(candidates).getByRole("link", { name: "See all" }));
+    await waitFor(() => { expect(window.location.hash).toBe("#/candidates?q=Siti%20Rahman"); });
+    await letThrough();
+    expect(window.location.hash, "the list stays").toBe("#/candidates?q=Siti%20Rahman");
+
+    // Nothing moved: the Enter opens the first result once it is in.
+    fireEvent.focus(box());
+    fireEvent.change(box(), { target: { value: "Ann Lim" } });
+    enter();
+    await letThrough();
+    expect(window.location.hash).toBe("#/candidates/cand_annlim");
+  });
+
+  it("opens with Enter what the search finds now, not a result cached before a change (review of 1.137.0)", async () => {
+    // People added after a first search found nobody; while hold is on, the next candidate search waits until let through.
+    const people = new Set<string>();
+    let hold = false;
+    let letThrough = (): void => undefined;
+    const asked: string[] = [];
+    vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { query?: { q?: string } } }) => {
+      const q = init?.params?.query?.q ?? "";
+      if (path !== "/v1/candidates/find") return Promise.resolve(ok({ items: [], nextCursor: null }));
+      asked.push(q);
+      const items = people.has(q) ? [{ id: `cand_${q.replace(/\W/g, "").toLowerCase()}`, fullName: q, currentTitle: null, currentCompany: null, email: null, phone: null, employer: null, score: null }] : [];
+      const answer = ok({ skipped: 0, searches: [{ text: q, kind: "name", company: null, error: null, note: null, more: false, similar: [], items }] });
+      return hold ? new Promise((resolve) => { letThrough = () => { resolve(answer); }; }) : Promise.resolve(answer);
+    }) as never);
+    const { client } = renderWithClient(<GlobalSearch permissions={ALL} />);
+    const enter = () => { fireEvent.submit(box().closest("form") as HTMLFormElement); };
+    const searchedThenAdded = async (name: string) => {
+      fireEvent.focus(box());
+      fireEvent.change(box(), { target: { value: name } });
+      await screen.findByText(`Nothing matches “${name}”.`);
+      fireEvent.change(box(), { target: { value: "Ben" } });
+      await screen.findByText("Nothing matches “Ben”.");
+      people.add(name);
+      await act(async () => { await client.invalidateQueries({ queryKey: candidatesKey }); }); // as adding a candidate does
+    };
+
+    await searchedThenAdded("Siti Aminah");
+    fireEvent.change(box(), { target: { value: "Siti Aminah" } }); // pasted, and Enter at once
+    enter();
+    await waitFor(() => { expect(window.location.hash).toBe("#/candidates/cand_sitiaminah"); });
+
+    // Enter once the old result shows, while it is being searched again: the new result, once in.
+    await searchedThenAdded("Ann Lim");
+    hold = true;
+    fireEvent.change(box(), { target: { value: "Ann Lim" } });
+    await waitFor(() => { expect(asked.filter((q) => q === "Ann Lim")).toHaveLength(2); }); // shown as cached, and searched again
+    enter();
+    act(() => { letThrough(); });
+    await waitFor(() => { expect(window.location.hash).toBe("#/candidates/cand_annlim"); });
   });
 
   it("opens from its magnifier (a laptop's bar shows only that until used)", () => {

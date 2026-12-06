@@ -94,19 +94,39 @@ def role_title(title: str | None) -> bool:
     return any(ROLE_RE.fullmatch(w) and nxt.lower() in ("of", "for", "to") for w, nxt in pairwise(words))
 
 
-def _own_employer(job: Job) -> bool:
-    """Whether a job names an employer of its own: one written like a firm's
-    name, or one its own dated line sets apart ("Barista — Kopi Sampel",
-    "Tutor at Kumon") that is not a list ("· React Native, Expo ·"). Not a
-    name split off a list in its title ("AI products: ChatBuddy, LearnBuddy",
-    "(React Native, Expo)"), nor one taken from a line nearby ("Kotlin,
-    Compose" under "AI developer tooling"; the job's own employer on the line
-    under its title)."""
-    if not job.company:
+# Technologies after a project's name ("ChatBuddy · Swift", "BlinkLife — SwiftUI"): never its employer.
+_TECH = (
+    r"(?:swift(?:ui)?|kotlin|java(?:script)?|typescript|python|golang|rust|ruby|rails|php|laravel|dart|flutter|"
+    r"react(?:\s*native|\.?js)?|next\.?js|vue(?:\.?js)?|angular(?:js)?|svelte|node(?:\.?js)?|express|django|"
+    r"flask|fastapi|spring(?:\s*boot)?|\.net|c#|c\+\+|objective-c|expo|firebase|supabase|azure|gcp|docker|"
+    r"kubernetes|terraform|postgres(?:ql)?|mysql|mongodb|redis|graphql|sqlite|(?:jetpack\s*)?compose|unity|"
+    r"tensorflow|pytorch|langchain|xamarin|ionic|android|ios|html5?|css3?|tailwind(?:\s*css)?|figma|kafka|"
+    r"elasticsearch|spark|airflow|webrtc|llms?)"
+)
+_STACK = re.compile(rf"{_TECH}(?:\s*[/+&]\s*{_TECH})*", re.IGNORECASE)
+
+
+def _own_employer(job: Job, holder: Job) -> bool:
+    """Whether a job dated inside holder names an employer of its own: one
+    written like a firm's name; or one, not a list ("· React Native, Expo ·")
+    nor a technology ("ChatBuddy · Swift"), that its own dated line sets apart
+    ("Barista — Kopi Sampel", "Tutor at Kumon") or that sits alone on the line
+    next to its dates as holder's does ("Part-time Barista | dates" over
+    "Kopi Sampel", under "Software Engineer II | dates" over "Contoh Apps").
+    Not a name split off a list in its title ("AI products: ChatBuddy,
+    LearnBuddy"), nor one taken from another line nearby ("Kotlin, Compose"
+    under "AI developer tooling"; holder's employer)."""
+    company = job.company
+    if not company:
         return False
-    if COMPANY_RE.search(job.company) or LEGAL_SUFFIX_RE.search(job.company):
+    if COMPANY_RE.search(company) or LEGAL_SUFFIX_RE.search(company):
         return True
-    return job.apart and "," not in job.company
+    if "," in company or _STACK.fullmatch(company):
+        return False
+    if job.apart:
+        return True
+    # A sentence's full stop ("Built it.") is no employer's.
+    return job.beside and holder.beside and company != holder.company and not company.endswith(".")
 
 
 def without_projects(jobs: list[Job]) -> list[Job]:
@@ -117,7 +137,12 @@ def without_projects(jobs: list[Job]) -> list[Job]:
     out: list[Job] = []
     for job in jobs:
         holder = next((o for o in reversed(out) if o.company and role_title(o.title)), None)
-        if holder and _span_within(job, holder) and not role_title(job.title) and not _own_employer(job):
+        if (
+            holder
+            and _span_within(job, holder)
+            and not role_title(job.title)
+            and not _own_employer(job, holder)
+        ):
             continue
         out.append(job)
     return out

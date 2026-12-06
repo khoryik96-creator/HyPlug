@@ -11,6 +11,7 @@ import re
 
 from .job_groups import role_title
 from .layout import Line, heading_key
+from .vocab import is_place
 
 EMAIL_RE = re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.IGNORECASE)
 LINKEDIN_RE = re.compile(
@@ -230,22 +231,32 @@ def location(lines: list[Line]) -> tuple[str, str] | None:
     for line in lines[:8]:
         # "Pune, Maharashtra, India | 98604 70944 | vinod@...": the place among the contacts.
         for text in (p.strip() for p in _CONTACTS_SPLIT.split(line.text)):
-            if len(text) <= 80 and _COUNTRY_TAIL.search(text) and not EMAIL_RE.search(text) and "," in text:
-                if _headline(text):
-                    continue
-                return _short_place(text), text
+            if len(text) > 80 or not _COUNTRY_TAIL.search(text) or EMAIL_RE.search(text) or "," not in text:
+                continue
+            if place := _place_part(text):
+                return _short_place(place), place
     return None
 
 
 _CONTACTS_SPLIT = re.compile(r"\s[|•·]\s|\s{3,}|\t")
+_AFTER_TITLE = re.compile(r",|\s(?:at|@)\s")
 
 
-def _headline(text: str) -> bool:
-    """A title and employer ("Regional Manager, Grab Singapore", "Engineer at
-    Grab, Singapore"), not an address: it starts with a title, and has none of
-    an address's numbers. A title's word inside a place's name ("Damansara
-    Commercial Centre, Petaling Jaya", "Head Street, George Town") is no title."""
-    return role_title(re.split(r",|\s(?:at|@)\s", text)[0]) and not re.search(r"\d", text)
+def _place_part(text: str) -> str | None:
+    """The place a piece names: all of it ("Pune, Maharashtra, India"), the
+    places after a title ("Data Analyst, Kuala Lumpur, Malaysia"), or none
+    for a title and employer ("Regional Manager, Grab Singapore", "Engineer
+    at Grab, Singapore"). An address has no title: a title's word inside a
+    place's name ("Damansara Commercial Centre, Petaling Jaya", "Head Street,
+    George Town") is no title, nor is a piece with an address's numbers."""
+    first = _AFTER_TITLE.search(text)
+    if not first or not role_title(text[: first.start()]) or re.search(r"\d", text):
+        return text
+    rest = text[first.end() :].strip()
+    places = [p.strip() for p in _AFTER_TITLE.split(rest) if p.strip()]
+    if places and all(is_place(p) for p in places) and _COUNTRY_TAIL.search(rest):
+        return rest
+    return None
 
 
 def _short_place(address: str) -> str:
@@ -291,14 +302,32 @@ DEMONYMS = {
 NATIONALITY_RE = re.compile(
     r"\b(?:nationality|citizenship|warganegara(?:an)?)\s*[:：]?\s*([A-Za-z][A-Za-z ]{2,30})", re.I
 )
+# A resident's or pass holder's status in words ("Permanent Resident",
+# "Employment Pass", "work permit", "S Pass"). Shared with residence.py, which
+# adds "PR" and "EP" where they are a status.
+STATUS_WORDS = (
+    r"(?i:\bpermanent\s+residen(?:t|ce|cy)\b|\b(?:employment|dependant|dependent|work|student|residence|"
+    r"resident|long[- ]term\s+visit)(?:['\u2019]?s)?\s+pass\b"
+    r"|\b(?:work|working|residence|resident|employment)\s+(?:permit|visa)\b|\bvisa\s*(?:status|holder|type)\b)"
+    r"|\bS[\s-]?(?:Pass|PASS)\b"
+)
+# A status right after the country ("Singapore PR", "Singapore (PR)",
+# "Singapore Permanent Resident"): someone who lives there, not its citizen.
+# Another country's status further on is not the nationality's
+# ("Malaysian (Singapore PR)" is Malaysian).
+_ITS_STATUS = re.compile(r"[A-Za-z]*\s*(?:[(\-–—]\s*)?(?:(?:PR|EP)\b|" + STATUS_WORDS + ")")
 
 
 def nationality(lines: list[Line]) -> tuple[str, str] | None:
+    """A stated nationality ("Nationality: Malaysian"), not a country its
+    holder only lives in ("Citizenship: Singapore PR")."""
     for line in lines:
         if m := NATIONALITY_RE.search(line.text):
             word = m.group(1).strip().lower()
             for demonym, code in sorted(DEMONYMS.items(), key=lambda kv: -len(kv[0])):
                 if word.startswith(demonym):
+                    if _ITS_STATUS.match(line.text, m.start(1) + len(demonym)):
+                        break  # a resident or pass holder there
                     return code, line.text[m.start() : m.end()].strip()
     return None
 

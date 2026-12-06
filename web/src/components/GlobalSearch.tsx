@@ -8,7 +8,7 @@
 // not be run says why (a number not whole), and a note on one shows with it.
 // Ctrl+K (or /) goes to it from anywhere; the arrows move through the
 // results, Enter opens one (typed and not searched yet, the first result for
-// what is typed, once it is), Escape closes them.
+// what is typed, once it is: moving on meanwhile cancels it), Escape closes them.
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
@@ -50,6 +50,7 @@ export function GlobalSearch({ permissions }: { permissions: Permission[] }) {
   const [active, setActive] = useState<string | null>(null); // the row picked (its key: it stays picked as other groups come in)
   const input = useRef<HTMLInputElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
+  const waiting = useRef(0); // the Enter waiting for results, by number: Escape, a click elsewhere, typing or opening something cancel it
   const q = useSettled(text.trim());
   const found = useQueries({ queries: boxes.map((box) => ({ ...quick(box, q), enabled: open && q !== "" })) });
 
@@ -69,7 +70,7 @@ export function GlobalSearch({ permissions }: { permissions: Permission[] }) {
   // A click elsewhere closes the results.
   useEffect(() => {
     if (!open) return undefined;
-    const away = (e: MouseEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
+    const away = (e: MouseEvent) => { if (!wrap.current?.contains(e.target as Node)) { waiting.current += 1; setOpen(false); } };
     document.addEventListener("mousedown", away);
     return () => { document.removeEventListener("mousedown", away); };
   }, [open]);
@@ -80,11 +81,15 @@ export function GlobalSearch({ permissions }: { permissions: Permission[] }) {
     const skipped = found[i]?.data?.skipped ?? 0;
     const failed = found[i]?.isError === true;
     const said = parts.some((p) => p.rows.length > 0 || !!p.error || !!p.note || !!p.title); // something to show
-    return { box, parts, skipped, pending: found[i]?.isPending === true && q !== "", failed, shows: said || failed || skipped > 0 };
+    // Pending: still coming, or being searched again (what shows may have changed since, a record added or gone).
+    const pending = (found[i]?.isPending === true || found[i]?.isFetching === true) && q !== "";
+    return { box, parts, skipped, pending, failed, shows: said || failed || skipped > 0 };
   });
   const rows = groups.flatMap((g) => g.parts.flatMap((p) => p.rows));
   const at = rows.findIndex((r) => r.key === active);
+  const moveOn = () => { waiting.current += 1; };
   const go = (href: string) => {
+    moveOn();
     openAt(href);
     setOpen(false);
     setText("");
@@ -98,10 +103,12 @@ export function GlobalSearch({ permissions }: { permissions: Permission[] }) {
     const pick = rows[at] ?? (settled ? rows[0] : undefined);
     if (pick) { go(pick.href); return; }
     if (!want || settled) return; // nothing found
-    // Typed (or pasted) and not searched yet, or not all in: the first result for what is typed, once it is in.
-    void Promise.all(boxes.map(async (box) => partsOf(box, await client.query({ ...quick(box, want), staleTime: "static" }).catch(() => undefined)))).then((all) => {
+    // Typed (or pasted) and not searched yet, or not all in: the first result for what is typed, once it is in
+    // (searched again, not as cached: a search shared with one under way).
+    const mine = ++waiting.current;
+    void Promise.all(boxes.map(async (box) => partsOf(box, await client.query(quick(box, want)).catch(() => undefined)))).then((all) => {
       const first = all.flat().flatMap((p) => p.rows)[0];
-      if (first && input.current?.value.trim() === want) go(first.href); // unless typed on meanwhile
+      if (first && waiting.current === mine && input.current?.value.trim() === want) go(first.href); // unless moved on meanwhile
     });
   };
 
@@ -118,9 +125,9 @@ export function GlobalSearch({ permissions }: { permissions: Permission[] }) {
           role="combobox" aria-expanded={shown} aria-controls="global-search-results" aria-autocomplete="list"
           aria-activedescendant={shown && at >= 0 ? `global-search-${String(active)}` : undefined}
           onFocus={() => { setOpen(true); }}
-          onChange={(e) => { setText(e.target.value); setActive(null); setOpen(true); }}
+          onChange={(e) => { moveOn(); setText(e.target.value); setActive(null); setOpen(true); }}
           onKeyDown={(e) => {
-            if (e.key === "Escape") { setOpen(false); input.current?.blur(); return; }
+            if (e.key === "Escape") { moveOn(); setOpen(false); input.current?.blur(); return; }
             if (e.key === "ArrowDown" && rows.length) { e.preventDefault(); setActive(rows[(at + 1) % rows.length]?.key ?? null); }
             if (e.key === "ArrowUp" && rows.length) { e.preventDefault(); setActive(rows[at <= 0 ? rows.length - 1 : at - 1]?.key ?? null); }
           }} />
@@ -134,7 +141,7 @@ export function GlobalSearch({ permissions }: { permissions: Permission[] }) {
             <section key={g.box.label} className="global-search-group" aria-label={g.box.label}>
               <header className="global-search-group-head">
                 <span>{g.box.label}</span>
-                <a href={`${g.box.list}?q=${encodeURIComponent(text.trim())}`} onClick={() => { setOpen(false); }}>See all</a>
+                <a href={`${g.box.list}?q=${encodeURIComponent(text.trim())}`} onClick={() => { moveOn(); setOpen(false); }}>See all</a>
               </header>
               {g.failed && <p className="error small">Could not search {g.box.label.toLowerCase()}. Try again.</p>}
               {g.parts.map((p, n) => (

@@ -3,7 +3,7 @@
 // remembered at the company.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { api, type Schemas, unwrap } from "../api/client";
+import { api, ApiError, type Schemas, unwrap } from "../api/client";
 import { deviceIds, dropDeviceTokens } from "../rememberedDevices";
 import { ErrorMessage } from "./ErrorMessage";
 import { shortWhen } from "./when";
@@ -16,8 +16,13 @@ export function RememberedBrowsers({ devices, statusKey }: { devices: Schemas["R
   const here = deviceIds();
   const forget = useMutation({
     mutationFn: async (id: string | null) => {
-      if (id) unwrap(await api.DELETE("/v1/me/two-step/devices/{deviceId}", { params: { path: { deviceId: id } } }));
-      else unwrap(await api.DELETE("/v1/me/two-step/devices"));
+      if (!id) { unwrap(await api.DELETE("/v1/me/two-step/devices")); return; }
+      try {
+        unwrap(await api.DELETE("/v1/me/two-step/devices/{deviceId}", { params: { path: { deviceId: id } } }));
+      } catch (err) {
+        // Gone already (forgotten in another tab, by the company's limit, or a reset): forgotten all the same.
+        if (!(err instanceof ApiError && err.code === "NOT_FOUND")) throw err;
+      }
     },
     onSuccess: async (_, id) => {
       dropDeviceTokens(id ? [id] : devices.map((d) => d.id));

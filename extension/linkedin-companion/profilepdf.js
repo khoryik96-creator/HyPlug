@@ -85,13 +85,17 @@ function catchPdf(profileUrl) {
     .catch(() => {});
   // Downloaded again as it was asked for (the recruiter's), and the stopped one taken off the list; one
   // that finished before it was stopped, or a page's own file (blob:, which cannot be fetched again), stays.
+  // True when the file is in Downloads after all (finished already, or downloaded again).
   const giveBackOne = async (h, again) => {
     await h.stopped;
     const [found] = await chrome.downloads.search({id: h.id}).catch(() => []);
-    if (found?.state === 'complete' || pdfBlob.test(h.url)) return;
-    if (again.has(h.url)) { await chrome.downloads.erase({id: h.id}).catch(() => {}); return; }
+    if (found?.state === 'complete') return true;
+    if (pdfBlob.test(h.url)) return false;
+    if (again.has(h.url)) { await chrome.downloads.erase({id: h.id}).catch(() => {}); return true; }
     again.add(h.url);
-    if (Number.isInteger(await chrome.downloads.download({url: h.url}).catch(() => null))) await chrome.downloads.erase({id: h.id}).catch(() => {});
+    if (!Number.isInteger(await chrome.downloads.download({url: h.url}).catch(() => null))) return false;
+    await chrome.downloads.erase({id: h.id}).catch(() => {});
+    return true;
   };
   const onDownload = item => {
     const url = item?.finalUrl || item?.url;
@@ -123,7 +127,9 @@ function catchPdf(profileUrl) {
     const url = change?.url || '';
     if (caught.url || !url || !linkedinPdf(url) || caught.given.has(url)) return;
     if (!owned.has(tabId) && !owned.has(tab?.openerTabId) && !viewed.has(tab?.openerTabId)) return;
-    caught.url = url; caught.tabId = tabId;
+    // Opened from our own background tab: LinkedIn's answer (not a PDF is said at once). From a tab the
+    // recruiter looked at, it may be their own click: not a PDF, and the wait goes on.
+    caught.url = url; caught.tabId = tabId; caught.mine = owned.has(tabId) || owned.has(tab?.openerTabId);
   };
   chrome.downloads.onCreated.addListener(onDownload);
   chrome.tabs.onUpdated.addListener(onUpdated);
@@ -147,6 +153,7 @@ function catchPdf(profileUrl) {
     /**
      * caught.url is not a PDF (or, all: Get PDF ended without one): not LinkedIn's PDF but the recruiter's
      * file. Its downloads are given back, and the next download held (from this profile) is tried.
+     * True when one of them is in Downloads now.
      */
     async giveBack(all = false) {
       const bad = caught.url, badTab = caught.tabId;
@@ -157,7 +164,9 @@ function catchPdf(profileUrl) {
       // A tab LinkedIn opened with the address that was not a PDF is closed, unless looked at.
       if (bad && Number.isInteger(badTab)) await closePdfTab(badTab, bad);
       const again = new Set();
-      for (const h of back) { caught.given.add(h.url); await giveBackOne(h, again); }
+      let left = false;
+      for (const h of back) { caught.given.add(h.url); left = (await giveBackOne(h, again)) || left; }
+      return left;
     },
   };
 }
@@ -311,12 +320,16 @@ async function profilePdf(op, args) {
         return {loading: true};
       }
       try { pdf = await pdfBytes(watch.caught.url, tabId); } catch (e) {
-        // Not a PDF from this profile's own page: LinkedIn's answer was not one, said at once.
+        // Not a PDF from this profile's own page (or a tab our background tab opened): LinkedIn's answer
+        // was not one, said at once.
         if (!/did not hand over a PDF/.test(String(e?.message || '')) || watch.caught.mine) throw e;
         // Not a PDF, so not LinkedIn's: the recruiter's file (from another LinkedIn tab) is given back to
-        // Downloads, and LinkedIn's PDF is still waited for.
-        notedProblem ||= 'LinkedIn did not hand over a PDF (a download that came was not one: it was left in Downloads). Try again, or save it yourself (More › Save to PDF) and drop it here.';
-        await watch.giveBack();
+        // Downloads, or the tab is closed, and LinkedIn's PDF is still waited for. Said by where it came from.
+        const fromTab = Number.isInteger(watch.caught.tabId);
+        const left = await watch.giveBack();
+        const what = left ? 'a download that came was not one: it was left in Downloads'
+          : fromTab ? 'a tab LinkedIn opened did not hold one' : 'a download that came was not one';
+        notedProblem ||= `LinkedIn did not hand over a PDF (${what}). Try again, or save it yourself (More › Save to PDF) and drop it here.`;
         return {loading: true};
       }
       await watch.keep();

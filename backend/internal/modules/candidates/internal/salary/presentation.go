@@ -35,22 +35,28 @@ var bareAmount = regexp.MustCompile(`(?i)^\s*[0-9][0-9,]*(?:\.[0-9]+)?\s*k?\s*$`
 
 // withPluses is raw with its parts joined by +: commas between salary
 // components ("RM 9,000, RM 400 allowance, performance bonus") become " + "
-// (1.129.0); a line with a part that is not one, or that says it is included
-// in another ("inclusive of 2,000 allowance"), stays as written.
-func withPluses(raw string) string {
-	var out []string
+// (1.129.0). From the first part that is not one ("2 months notice"), or that
+// says it is included in another ("inclusive of 2,000 allowance"), the rest
+// of the line is a remark: given back apart, as typed, so the pay before it
+// is still read one item at a time (review of 1.136.1). A line whose first
+// part has no figure, or says what it includes, stays as written.
+func withPluses(raw string) (string, []string) {
+	var out, remarks []string
 	for _, line := range strings.Split(raw, "\n") {
 		parts := commaParts.Split(line, -1)
-		components := len(parts) > 1
-		for i, p := range parts {
-			components = components && !includedWord.MatchString(p) && (i == 0 && strings.ContainsAny(p, "0123456789") || payPart(p))
-		}
-		if components {
-			line = strings.Join(parts, " + ")
+		if len(parts) > 1 && strings.ContainsAny(parts[0], "0123456789") && !includedWord.MatchString(parts[0]) {
+			pay := 1
+			for pay < len(parts) && payPart(parts[pay]) && !includedWord.MatchString(parts[pay]) {
+				pay++
+			}
+			if pay < len(parts) {
+				remarks = append(remarks, commaParts.Split(line, pay+1)[pay])
+			}
+			line = strings.Join(parts[:pay], " + ")
 		}
 		out = append(out, line)
 	}
-	return strings.Join(out, "\n")
+	return strings.Join(out, "\n"), remarks
 }
 
 // payPart: a part that names pay, not just one with a figure in it: a
@@ -74,7 +80,8 @@ func FormatBreakdown(raw, currency, period string) string {
 	if strings.TrimSpace(raw) == "" {
 		return ""
 	}
-	parts := strings.FieldsFunc(componentPlus(withPluses(raw)), func(r rune) bool { return r == '+' || r == ';' || r == '\n' })
+	pay, remarks := withPluses(raw)
+	parts := strings.FieldsFunc(componentPlus(pay), func(r rune) bool { return r == '+' || r == ';' || r == '\n' })
 	for i, part := range parts {
 		parts[i] = displayComponent(strings.TrimSpace(part), currency, i == 0)
 	}
@@ -85,6 +92,12 @@ func FormatBreakdown(raw, currency, period string) string {
 	}
 	if period == "month" && displayedMoney.MatchString(result) && !annualRE.MatchString(base) && !nonMonthlyRE.MatchString(base) && !strings.Contains(strings.ToLower(result), "per month") {
 		result += " per month"
+	}
+	// A remark comes after the amounts and their period: "RM 8,000 per month, 2 months notice".
+	for _, remark := range remarks {
+		if remark = strings.TrimSpace(remark); remark != "" {
+			result += ", " + CleanWording(remark)
+		}
 	}
 	return result
 }
@@ -170,7 +183,7 @@ func displayComponent(raw, currency string, base bool) string {
 	if base && !annualRE.MatchString(normalized) && !nonMonthlyRE.MatchString(normalized) {
 		tail = strings.TrimSpace(displayPeriod.ReplaceAllString(tail, ""))
 	}
-	if strings.HasPrefix(tail, ",") { // a remark after the amount: "RM 8,000, 2 months notice"
+	if strings.HasPrefix(tail, ",") { // a remark with no space after the comma: "RM 8,000,negotiable"
 		return strings.TrimSpace(code + " " + groupDisplayAmount(n) + tail)
 	}
 	return strings.TrimSpace(code + " " + groupDisplayAmount(n) + " " + tail)
