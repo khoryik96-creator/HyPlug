@@ -66,20 +66,46 @@ def _span_within(inner: Job, outer: Job) -> bool:
 
 
 _ASIDE = re.compile(r"\s*\([^)]*\)?")  # "(React Native, Expo, TypeScript)", cut off or whole
+# A level after a title: "Software Engineer III", "Senior Engineer 2", "Analyst, Sr."
+_LEVEL = re.compile(r"(?i)^(?:i{1,3}|iv|v|\d{1,2}|sr|jr|senior|junior|level)\.?$")
+_DASH = re.compile(r"\s[-–—]\s")  # "Senior Manager - Operations"
+
+
+def _ends_in_a_role(words: list[str]) -> bool:
+    while words and _LEVEL.match(words[-1]):
+        words = words[:-1]
+    if not words:
+        return False
+    return any(ROLE_RE.fullmatch(w) for w in words[-1].strip(".").split("-"))  # "Co-founder"
 
 
 def role_title(title: str | None) -> bool:
     """A job's title, not a project's name: it ends in a role ("Senior iOS
-    Developer, Mobile Platform") or names one over its field ("Head of
-    Finance"); "AI developer tooling" and "Mindvalley iOS app" do not."""
+    Developer, Mobile Platform", "Software Engineer III", "Co-founder") or
+    names one over its field ("Head of Finance", "Senior Manager -
+    Operations"); "AI developer tooling" and "Mindvalley iOS app" do not."""
     if not title:
         return False
-    head = _ASIDE.sub(" ", title).split(",")[0].split(":")[-1].split()
-    if not head:
-        return False
-    if ROLE_RE.fullmatch(head[-1].strip(".")):
+    head = _ASIDE.sub(" ", title).split(",")[0].split(":")[-1]
+    parts = [p.split() for p in _DASH.split(head)]
+    if any(_ends_in_a_role(words) for words in parts):
         return True
-    return any(ROLE_RE.fullmatch(w) and nxt.lower() in ("of", "for", "to") for w, nxt in pairwise(head))
+    words = head.split()
+    return any(ROLE_RE.fullmatch(w) and nxt.lower() in ("of", "for", "to") for w, nxt in pairwise(words))
+
+
+def _own_employer(job: Job, holder: Job) -> bool:
+    """Whether a job names an employer of its own: one written like a firm's
+    name, the holder's, or any other not cut out of an aside in its title
+    ("AI products: BlinkLife (React Native, Expo)" is read as at "Expo")."""
+    if not job.company:
+        return False
+    if COMPANY_RE.search(job.company) or LEGAL_SUFFIX_RE.search(job.company):
+        return True
+    if holder.company and job.company.casefold() == holder.company.casefold():
+        return True
+    title = job.title or ""
+    return title.count("(") <= title.count(")")
 
 
 def without_projects(jobs: list[Job]) -> list[Job]:
@@ -90,10 +116,12 @@ def without_projects(jobs: list[Job]) -> list[Job]:
     out: list[Job] = []
     for job in jobs:
         holder = next((o for o in reversed(out) if o.company and role_title(o.title)), None)
-        employer = bool(
-            job.company and (COMPANY_RE.search(job.company) or LEGAL_SUFFIX_RE.search(job.company))
-        )
-        if holder and _span_within(job, holder) and not role_title(job.title) and not employer:
+        if (
+            holder
+            and _span_within(job, holder)
+            and not role_title(job.title)
+            and not _own_employer(job, holder)
+        ):
             continue
         out.append(job)
     return out

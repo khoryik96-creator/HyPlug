@@ -210,3 +210,26 @@ def test_no_nationality_is_guessed_when_the_cv_states_one_or_another_status() ->
         assert v(parse_cv(base + said + "\n").nationality) is None, said
     # Words that only look like one: still all in Malaysia.
     assert v(parse_cv(base + "Ran PR campaigns for clients\n").nationality) == "MY"
+
+
+def test_a_role_or_a_side_job_dated_inside_a_job_stays_a_job() -> None:
+    # Review of 1.127: a title with a level, a hyphen or a dash, or a job at an
+    # employer of its own, under a current role, is no project.
+    head = "Experience\nEngineering Manager — Contoh Apps · 01/2019 \u2013 Present\n"
+    for title in (
+        "Software Engineer III",
+        "Senior Software Engineer 2",
+        "Co-founder",
+        "SVP",
+        "Senior Manager - Operations",
+    ):
+        text = head + f"{title} · 01/2019 \u2013 12/2021\n"  # no employer written: the title says it
+        titles = [v(j.title) for j in parse_cv(text).experience]
+        assert len(titles) == 2, (title, titles)
+    same = head + "Software Engineer III — Contoh Apps · 01/2019 \u2013 12/2021\n"
+    assert [v(j.company) for j in parse_cv(same).experience] == ["Contoh Apps", "Contoh Apps"]
+    side = head + "Barista — Kopi Sampel · 06/2020 \u2013 12/2021\n"
+    assert [(v(j.title), v(j.company)) for j in parse_cv(side).experience] == [
+        ("Engineering Manager", "Contoh Apps"),
+        ("Barista", "Kopi Sampel"),
+    ]
