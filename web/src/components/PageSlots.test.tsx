@@ -2,9 +2,10 @@
 // the page behind, its work going on; coming back finds it as it was left,
 // the call sorted in. Its record's tab is marked meanwhile and goes back to
 // it; closing that tab asks first.
+import { useMutation } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { type ReactNode, useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../api/client";
 import { ok, renderWithClient, testMe } from "../test-utils";
@@ -131,7 +132,7 @@ describe("pages kept for what was typed and not saved (1.125.0)", () => {
     );
   }
 
-  function Pages() {
+  function Pages({ Form = FormPage }: { Form?: () => ReactNode }) {
     const [shown, setShown] = useState(FORM);
     const kept = useKeptPages();
     return (
@@ -139,7 +140,7 @@ describe("pages kept for what was typed and not saved (1.125.0)", () => {
         <button type="button" onClick={() => { setShown("#/contacts"); }}>Elsewhere</button>
         <button type="button" onClick={() => { setShown(FORM); }}>Back</button>
         <output data-testid="kept">{kept.map((k) => `${k.key}:${k.why}`).join("|")}</output>
-        <PageSlots shown={shown} render={(k) => (k === FORM ? <FormPage /> : <p>Contacts page</p>)} />
+        <PageSlots shown={shown} render={(k) => (k === FORM ? <Form /> : <p>Contacts page</p>)} />
       </>
     );
   }
@@ -184,6 +185,102 @@ describe("pages kept for what was typed and not saved (1.125.0)", () => {
     notes().dispatchEvent(new Event(TYPED_EVENT, { bubbles: true })); // as Dictate says it
     fireEvent.click(screen.getByRole("button", { name: "Elsewhere" }));
     expect(screen.getByTestId("kept").textContent).toBe(`${FORM}:${TYPED}`);
+  });
+
+  it("lets the page go once its form is saved, closed or emptied, while it is still shown (review of 1.136.0)", async () => {
+    renderWithClient(<Pages />);
+    const kept = () => screen.getByTestId("kept").textContent;
+    fireEvent.input(notes(), { target: { value: "Still keen" } });
+    expect(kept()).toBe(`${FORM}:${TYPED}`);
+    fireEvent.submit(notes().closest("form") as HTMLFormElement);
+    await waitFor(() => { expect(kept(), "saved: closing its tab asks nothing").toBe(""); });
+
+    fireEvent.input(notes(), { target: { value: "A draft" } });
+    expect(kept()).toBe(`${FORM}:${TYPED}`);
+    fireEvent.input(notes(), { target: { value: "" } });
+    expect(kept(), "emptied").toBe("");
+
+    fireEvent.input(notes(), { target: { value: "Another draft" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => { expect(kept(), "closed").toBe(""); });
+  });
+
+  describe("a save that takes a moment", () => {
+    let answer: { resolve: () => void; reject: (e: Error) => void } | undefined;
+    const sent = () => new Promise<void>((resolve, reject) => { answer = { resolve, reject }; });
+    beforeEach(() => { answer = undefined; });
+
+    function SavedForm() {
+      const [open, setOpen] = useState(true);
+      const [notes, setNotes] = useState("");
+      const save = useMutation({ mutationFn: sent, onSuccess: () => { setOpen(false); } });
+      if (!open) return <p>Saved</p>;
+      return (
+        <form aria-label="New contact" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+          <textarea aria-label="Notes" value={notes} onChange={(e) => { setNotes(e.target.value); }} />
+          {save.error && <p role="alert">{save.error.message}</p>}
+          <button type="submit" disabled={save.isPending}>Save</button>
+        </form>
+      );
+    }
+
+    it("is waited for while it is going: a refusal that comes once you have left is there when you come back", async () => {
+      renderWithClient(<Pages Form={SavedForm} />);
+      fireEvent.input(notes(), { target: { value: "Ben Tan, HR" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => { expect(answer).toBeDefined(); });
+      fireEvent.click(screen.getByRole("button", { name: "Elsewhere" }));
+      expect(screen.getByTestId("kept").textContent, "kept while its save is going").toBe(`${FORM}:${TYPED}`);
+      expect(document.querySelector(".page-slot[hidden] textarea")).not.toBeNull();
+
+      act(() => { answer?.reject(new Error("That email belongs to another contact.")); });
+      await waitFor(() => { expect(document.querySelector(".page-slot[hidden] [role=alert]")?.textContent).toBe("That email belongs to another contact."); });
+      expect(screen.getByTestId("kept").textContent, "a refused save loses nothing").toBe(`${FORM}:${TYPED}`);
+      fireEvent.click(screen.getByRole("button", { name: "Back" }));
+      expect(notes().value).toBe("Ben Tan, HR");
+    });
+
+    it("lets the page go once it has gone through, away from it too", async () => {
+      renderWithClient(<Pages Form={SavedForm} />);
+      fireEvent.input(notes(), { target: { value: "Ben Tan, HR" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => { expect(answer).toBeDefined(); });
+      expect(screen.getByTestId("kept").textContent, "kept while its save is going").toBe(`${FORM}:${TYPED}`);
+      fireEvent.click(screen.getByRole("button", { name: "Elsewhere" }));
+      act(() => { answer?.resolve(); });
+      await waitFor(() => { expect(screen.getByTestId("kept").textContent).toBe(""); });
+      expect(document.querySelector(".page-slot[hidden]"), "saved: nothing to keep").toBeNull();
+    });
+
+    it("waits for the form's own save only, not for others going on in the app (review of 1.136.0)", async () => {
+      // A form that stays once saved, beside an assistant whose answer takes a while.
+      function StaysForm() {
+        const [notes, setNotes] = useState("");
+        const save = useMutation({ mutationFn: sent });
+        const ask = useMutation({ mutationFn: () => new Promise<never>(() => undefined) });
+        return (
+          <form aria-label="Notes on the call" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+            <textarea aria-label="Notes" value={notes} onChange={(e) => { setNotes(e.target.value); }} />
+            {save.isSuccess && <p>Saved</p>}
+            <button type="submit" disabled={save.isPending}>Save</button>
+            <button type="button" onClick={() => { ask.mutate(); }}>Ask the assistant</button>
+          </form>
+        );
+      }
+      renderWithClient(<Pages Form={StaysForm} />);
+      const kept = () => screen.getByTestId("kept").textContent;
+      fireEvent.click(screen.getByRole("button", { name: "Ask the assistant" })); // going on before Save…
+      fireEvent.input(notes(), { target: { value: "Ben Tan, HR" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => { expect(answer).toBeDefined(); });
+      fireEvent.click(screen.getByRole("button", { name: "Ask the assistant" })); // …and while it is going
+      expect(kept(), "kept while its own save is going").toBe(`${FORM}:${TYPED}`);
+
+      act(() => { answer?.resolve(); });
+      expect(await screen.findByText("Saved")).toBeTruthy();
+      await waitFor(() => { expect(kept(), "saved: closing its tab asks nothing, the assistant still answering").toBe(""); });
+      expect(notes().value).toBe("Ben Tan, HR");
+    });
   });
 
   it("does not keep a page for a search typed, nor for a form closed without saving", () => {

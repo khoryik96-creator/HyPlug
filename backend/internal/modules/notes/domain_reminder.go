@@ -20,8 +20,10 @@ const MaxReminders = 5
 const reminderTitleLen = 120
 
 // CheckReminders checks a note's reminder days against today (UTC): none
-// before yesterday (someone ahead of UTC is a day on), none more than five
-// years ahead, at most MaxReminders. They come back as days, sorted, once each.
+// before yesterday, none more than five years and a day ahead (the day either
+// side is someone else's today: behind UTC it can still be yesterday, ahead
+// of it already tomorrow), at most MaxReminders. They come back as days,
+// sorted, once each.
 func CheckReminders(days []time.Time, today time.Time) ([]time.Time, apperr.FieldErrors) {
 	var errs apperr.FieldErrors
 	if len(days) > MaxReminders {
@@ -29,7 +31,7 @@ func CheckReminders(days []time.Time, today time.Time) ([]time.Time, apperr.Fiel
 		return nil, errs
 	}
 	y, m, d := today.Date()
-	first, last := time.Date(y, m, d-1, 0, 0, 0, 0, time.UTC), time.Date(y+5, m, d, 0, 0, 0, 0, time.UTC)
+	first, last := time.Date(y, m, d-1, 0, 0, 0, 0, time.UTC), time.Date(y+5, m, d+1, 0, 0, 0, 0, time.UTC)
 	out := make([]time.Time, 0, len(days))
 	for _, day := range days {
 		dy, dm, dd := day.Date()

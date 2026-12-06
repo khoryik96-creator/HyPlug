@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -170,4 +171,52 @@ func TestContactsAndCompaniesHaveMandatoryFieldsToo(t *testing.T) {
 		}})
 		assert.Equal(t, []string{"fields[0].mandatory", "fields[1].mandatory"}, fieldNames(t, res.Error()))
 	})
+}
+
+// A source or notice period candidates still have is kept when deleted in
+// Settings (marked removed), binned candidates' too, so they still show its
+// name; one nobody has goes.
+func TestDeletedSourcesAndNoticePeriodsAreKeptForTheirCandidates(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleAdmin, api.RoleRecruiter)
+	admin, recruiter := tenant.Users[api.RoleAdmin].Token, tenant.Users[api.RoleRecruiter].Token
+	put := func(name string, options []map[string]any) api.FieldList {
+		t.Helper()
+		res := a.request(http.MethodPut, "/v1/settings/fields/lists/"+name, admin, map[string]any{"options": options})
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		var l api.FieldList
+		res.JSON(&l)
+		return l
+	}
+	removed := func(l api.FieldList) map[string]string {
+		out := map[string]string{}
+		for _, o := range l.Options {
+			if o.Removed != nil && *o.Removed {
+				out[o.Key] = o.Label
+			}
+		}
+		return out
+	}
+
+	sources := []map[string]any{{"key": "jobstreet", "label": "JobStreet"}, {"key": "linkedin", "label": "LinkedIn"},
+		{"key": "referral", "label": "Referral"}, {"key": "careers_page", "label": "Careers page"}, {"key": "direct", "label": "Direct"},
+		{"key": "other", "label": "Other"}}
+	put("candidate_source", append(slices.Clone(sources), map[string]any{"key": "job_fair_2026", "label": "Job fair 2026"},
+		map[string]any{"key": "roadshow", "label": "Roadshow"}, map[string]any{"key": "unused", "label": "Unused"}))
+	a.createCandidate(recruiter, map[string]any{"firstName": "Aina", "source": "job_fair_2026"})
+	binned := a.createCandidate(recruiter, map[string]any{"firstName": "Bala", "source": "roadshow"})
+	require.Equal(t, http.StatusCreated, a.bin(admin, map[string]any{"kind": "candidate", "id": binned.Id}).Status)
+	got := put("candidate_source", sources)
+	assert.Equal(t, map[string]string{"job_fair_2026": "Job fair 2026", "roadshow": "Roadshow"}, removed(got),
+		"kept for the candidates that have them, binned ones too")
+	assert.NotContains(t, optionKeys(api.FieldSettings{Lists: []api.FieldList{got}}, api.FieldListNameCandidateSource), "unused", "nobody has it: gone")
+
+	notices := []map[string]any{{"key": "0_day", "label": "Immediately"}, {"key": "1_week", "label": "1 week"}, {"key": "2_week", "label": "2 weeks"},
+		{"key": "1_month", "label": "1 month"}, {"key": "2_month", "label": "2 months"}, {"key": "3_month", "label": "3 months"}}
+	put("notice_period", append(slices.Clone(notices), map[string]any{"key": "6_week", "label": "6 weeks (negotiable)"},
+		map[string]any{"key": "5_day", "label": "5 days"}))
+	a.createCandidate(recruiter, map[string]any{"firstName": "Chong", "noticePeriod": map[string]any{"value": 6, "unit": "week"}})
+	assert.Equal(t, map[string]string{"6_week": "6 weeks (negotiable)"}, removed(put("notice_period", notices)),
+		"kept for the candidate who has it; 5 days goes")
 }

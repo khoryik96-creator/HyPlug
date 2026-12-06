@@ -27,7 +27,8 @@ type Props = {
   /** What the box starts with; changing `resetKey` puts it back in. */
   html: string;
   resetKey: number;
-  onChange: (html: string) => void;
+  /** The message changed; fieldsFilled: only by fields put in as their values (a template's, when the values came). */
+  onChange: (html: string, fieldsFilled?: boolean) => void;
   fields?: Schemas["EmailField"][];
   banners?: Schemas["EmailBanner"][];
   bannerUrls?: Record<string, string>;
@@ -105,7 +106,7 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
   useEffect(() => {
     if (box.current && fillTypedFields(box.current, fields, vals)) {
       reported.current = box.current.innerHTML;
-      onChange(reported.current);
+      onChange(reported.current, true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetKey, vals, fields]);

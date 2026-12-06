@@ -17,6 +17,13 @@ export function shortWhen(iso: string, now = new Date()): string {
   return t.getFullYear() === now.getFullYear() ? dayMonth : `${dayMonth} ${String(t.getFullYear())}`;
 }
 
+/** A day (YYYY-MM-DD) in full, e.g. Wednesday 2 December 2026. */
+export function fullDay(day: string): string {
+  const t = new Date(`${day}T00:00:00Z`);
+  const part = (o: Intl.DateTimeFormatOptions) => t.toLocaleDateString("en-GB", { ...o, timeZone: "UTC" });
+  return `${part({ weekday: "long" })} ${part({ day: "numeric", month: "long", year: "numeric" })}`;
+}
+
 /** The whole date and time, e.g. Wednesday 2 December 2026, 2:05 pm. */
 export function fullWhen(iso: string): string {
   const t = new Date(iso);

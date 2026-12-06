@@ -781,6 +781,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/candidates/phone-reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How a phone number as typed is read when saved
+         * @description As a candidate's phone is read when saved: first as a local number of the agency's country (HP_DEFAULT_PHONE_REGION); only a number that is none there but is a whole international number typed without its "+" (11 digits or more, starting with neither 0 nor 1) is read with the "+" put in front. A phone box puts that "+" in when it is left only when the server reads the number so (1.124.0), never turning a local number into another country's.
+         */
+        get: operations["readPhoneNumber"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/candidates/used-values": {
         parameters: {
             query?: never;
@@ -5253,7 +5273,7 @@ export interface paths {
         };
         /**
          * The teammates who can be tagged with @ in a note on a record
-         * @description Active teammates, other than you, who may read notes on this record (a candidate out of someone's scope leaves them out). seesSensitive says whether they may also read a sensitive note.
+         * @description Active teammates, you among them, who may read notes on this record (a candidate out of someone's scope leaves them out). seesSensitive says whether they may also read a sensitive note.
          */
         get: operations["listMentionable"];
         put?: never;
@@ -8118,6 +8138,10 @@ export interface components {
             title: string | null;
             /** @description true: works there now; false: worked there. */
             current: boolean;
+        };
+        PhoneReading: {
+            /** @description The number as it is saved (international form, +60123456789); null when it is no valid phone number. */
+            e164: string | null;
         };
         UsedValues: {
             tags: string[];
@@ -12523,9 +12547,9 @@ export interface components {
             sensitive?: boolean;
             /** @description The whole call this note was taken from, as recorded: saved with it as its own sensitive note (kind transcript; needs notes.sensitive:read and candidates.compensation:read, as the salary talk is in it). */
             transcript?: string;
-            /** @description Teammates tagged with @ in the note: each is told in their bell (and the morning email). Each must be an active teammate who may read the note (a sensitive one too); tagging yourself does nothing. */
+            /** @description Teammates tagged with @ in the note: each is told in their bell (and the morning email). Each must be an active teammate who may read the note (a sensitive one too). You may tag yourself: it puts a reminder of the note in your own bell. */
             mentions?: components["schemas"]["UserId"][];
-            /** @description Days to be reminded of the note (/date in it): each becomes a task of yours due that day, in your bell on the day, linking to the record. Not before yesterday (time zones), nor more than 5 years ahead. Deleting the note deletes them. */
+            /** @description Days to be reminded of the note (/date in it): each becomes a task of yours due that day, in your bell on the day, linking to the record. Not before yesterday, nor more than 5 years and a day ahead (time zones). Deleting the note deletes them. */
             reminders?: string[];
         };
         /** @enum {string} */
@@ -12547,7 +12571,7 @@ export interface components {
             items: components["schemas"]["ActivityEntry"][];
         };
         /**
-         * @description applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); profile_created: a CV you uploaded (any way: a drop box, Import, an Outlook attachment, a LinkedIn link) was read and made a profile, or was added to the candidate it belongs to (last 2 days; in the bell only); job_created: a job you made from a job description (dropped, or an email's attachment) (last 2 days; in the bell only); client_answer: a client approved or rejected a candidate on a shortlist link you sent (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read); stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read) and companies (with companies:read) nobody touched for a year; never in the bell; mention: a teammate tagged you with @ in a note on a record you can see (last 7 days); blind_ad: the AI's blind version of an ad you asked for is ready, or could not be written (last 2 days; in the bell only); ad_published: an ad you published, or on a job you own, went on the careers page (last 2 days; in the bell only).
+         * @description applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); profile_created: a CV you uploaded (any way: a drop box, Import, an Outlook attachment, a LinkedIn link) was read and made a profile, or was added to the candidate it belongs to (last 2 days; in the bell only); job_created: a job you made from a job description (dropped, or an email's attachment) (last 2 days; in the bell only); client_answer: a client approved or rejected a candidate on a shortlist link you sent (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read); stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read) and companies (with companies:read) nobody touched for a year; never in the bell; mention: a teammate, or you yourself, tagged you with @ in a note on a record you can see (last 7 days); blind_ad: the AI's blind version of an ad you asked for is ready, or could not be written (last 2 days; in the bell only); ad_published: an ad you published, or on a job you own, went on the careers page (last 2 days; in the bell only).
          * @enum {string}
          */
         NotificationKind: "applicant" | "task" | "offer_approval" | "interview" | "cv_formatted" | "profile_created" | "job_created" | "client_answer" | "ai_limit" | "stale_records" | "mention" | "blind_ad" | "ad_published";
@@ -16116,6 +16140,31 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    readPhoneNumber: {
+        parameters: {
+            query: {
+                /** @description As typed, for example 919860470944 or 012-345 6789 */
+                number: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneReading"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
         };
     };
     listCandidateUsedValues: {

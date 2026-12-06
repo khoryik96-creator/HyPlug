@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -159,6 +160,18 @@ func TestDeletedOptionsAreKeptForTheRecordsAndTheAppOnly(t *testing.T) {
 
 	words := KeepDeleted("it_skill", []Option{{Key: "Java", Label: "Java"}}, nil, func(string) bool { return true })
 	assert.Empty(t, words, "words: records keep their words")
+}
+
+func TestARemovedOptionsNameStaysWithinTheLongestALabelMayBe(t *testing.T) {
+	// A 95-character category a company has, deleted and added again under the
+	// same name in one save: kept, told apart, still at most 100 characters
+	// (the database refuses longer ones).
+	long := strings.Repeat("é", 95)
+	got := KeepDeleted("company_category", []Option{{Key: "long", Label: long}}, []Option{{Key: "long_2", Label: long}},
+		func(string) bool { return true })
+	require.Len(t, got, 2)
+	assert.Equal(t, strings.Repeat("é", MaxLabel-len(" (removed)"))+" (removed)", got[1].Label)
+	assert.Equal(t, MaxLabel, utf8.RuneCountInString(got[1].Label))
 }
 
 func TestBenefitItemsCarryHints(t *testing.T) {

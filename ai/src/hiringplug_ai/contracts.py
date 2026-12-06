@@ -1740,6 +1740,15 @@ class CandidateFoundEmployer(BaseModel):
     current: Annotated[bool, Field(description="true: works there now; false: worked there.")]
 
 
+class PhoneReading(BaseModel):
+    e164: Annotated[
+        str | None,
+        Field(
+            description="The number as it is saved (international form, +60123456789); null when it is no valid phone number."
+        ),
+    ]
+
+
 class UsedValues(BaseModel):
     tags: list[str]
     skills: list[str]
@@ -6849,14 +6858,14 @@ class NoteCreate(BaseModel):
     mentions: Annotated[
         list[UserId] | None,
         Field(
-            description="Teammates tagged with @ in the note: each is told in their bell (and the morning email). Each must be an active teammate who may read the note (a sensitive one too); tagging yourself does nothing.\n",
+            description="Teammates tagged with @ in the note: each is told in their bell (and the morning email). Each must be an active teammate who may read the note (a sensitive one too). You may tag yourself: it puts a reminder of the note in your own bell.\n",
             max_length=20,
         ),
     ] = None
     reminders: Annotated[
         list[date] | None,
         Field(
-            description="Days to be reminded of the note (/date in it): each becomes a task of yours due that day, in your bell on the day, linking to the record. Not before yesterday (time zones), nor more than 5 years ahead. Deleting the note deletes them.\n",
+            description="Days to be reminded of the note (/date in it): each becomes a task of yours due that day, in your bell on the day, linking to the record. Not before yesterday, nor more than 5 years and a day ahead (time zones). Deleting the note deletes them.\n",
             max_length=5,
         ),
     ] = None

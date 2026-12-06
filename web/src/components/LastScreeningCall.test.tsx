@@ -2,7 +2,7 @@ import { cleanup, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { api, type Note } from "../api/client";
-import { ok, renderWithClient } from "../test-utils";
+import { ok, renderWithClient, testMe } from "../test-utils";
 import { heldOn, LastScreeningCall, lastScreening } from "./LastScreeningCall";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -51,6 +51,29 @@ it("is the call held last: a call logged later for an earlier day is not (review
   const backdated = note("note_c", "screening", "Call on 4 Dec 2026 by Aina Rahman\n\nRFL: Yesterday's, logged late", "2026-12-05T09:00:00Z");
   expect(heldOn(backdated)).toBe("2026-12-04");
   expect(lastScreening([backdated, today])?.id).toBe("note_b");
+});
+
+it("says who made the call and when, not who logged it later (review of 1.136.0)", async () => {
+  serve([note("note_2", "screening", "Call on 8 Nov 2026 by Hafiz\n\nRFL: Contract role", "2026-11-09T09:00:00Z")]);
+  renderWithClient(<LastScreeningCall candidateId="cand_1" permissions={["notes:read"]} />);
+  const summary = (await screen.findByText("Last screening call")).closest("summary") as HTMLElement;
+  expect(summary.textContent).toContain("8 Nov 2026 · Hafiz");
+  expect(summary.textContent).not.toContain("Aina Rahman");
+});
+
+it("counts a call written on the day it was held as the agency's day, not UTC's (review of 1.136.0)", async () => {
+  // Kuala Lumpur, 07:30 on 5 Dec: still 4 Dec in UTC. Hafiz's call of 4 Dec, logged that afternoon, is the older one.
+  const early = note("note_early", "screening", "RFL: This morning's call", "2026-12-04T23:30:00Z");
+  const backdated = note("note_late", "screening", "Call on 4 Dec 2026 by Hafiz\n\nRFL: Yesterday's call", "2026-12-05T07:00:00Z");
+  expect(heldOn(early, "Asia/Kuala_Lumpur")).toBe("2026-12-05");
+  expect(lastScreening([backdated, early], "Asia/Kuala_Lumpur")?.id).toBe("note_early");
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+    path === "/v1/me" ? testMe(["notes:read"]) : path === "/v1/notes" ? { hiddenSensitive: 0, items: [backdated, early] } : { items: [] },
+  ))) as never);
+  renderWithClient(<LastScreeningCall candidateId="cand_1" permissions={["notes:read"]} />);
+  const box = (await screen.findByText("Last screening call")).closest("details") as HTMLElement;
+  await within(box).findByText("This morning's call"); // the agency's day, from its time zone
+  expect(within(box).queryByText("Yesterday's call")).toBeNull();
 });
 
 it("asks for the calls' salaries only for a role that sees salaries, and says when sensitive notes are hidden", async () => {

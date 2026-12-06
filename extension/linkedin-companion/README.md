@@ -154,8 +154,9 @@ from another LinkedIn tab saving someone else's PDF meanwhile.
 
 **Use in WhatsApp Web** in the popup asks Chrome for web.whatsapp.com (an
 optional permission, so nothing changes until then) and registers
-`whatsappkeep.js` (in WhatsApp's own page, at its start: a download's
-`blob:` address is let go a minute later, so it can still be read) and
+`whatsappkeep.js` (in WhatsApp's own page, at its start: while a file is
+being taken, a download's `blob:` address is let go a minute later, so it can
+still be read; from 1.13.3 only then) and
 `whatsapp.js` (the buttons). Under each file and picture in the open chat
 it puts **Import CV** and **Create job**. A click takes that file (a picture
 from the page; a document through WhatsApp's own download, which
@@ -170,7 +171,12 @@ copies the open chat's shape (element kinds, icon names and counts, digits
 in ids masked) for fixing it, never a name, number or message.
 
 From 1.12.0 a CV sent as several photos is one CV: Import CV on an album
-takes all its photos, and single photos have **＋ Add to one CV**, which
+takes all its photos (WhatsApp draws four at most, "+N" on the last: from
+1.13.3 a larger album is not imported with pages missing: its button says so
+before any click, *Can't import: only 4 of 6 pictures shown*, and a click
+says to ask for the CV as a document), and
+single photos have **＋ Add to one CV** (kept by message: a photo WhatsApp
+draws again stays picked, and one no longer in the page is said, 1.13.3), which
 gathers them in a bar (*Import N pictures as one CV*). `photospdf.js` makes
 them one PDF, a page per photo (each drawn as a JPEG on a canvas and put in
 as it is; the PDF is written by hand, no library).
@@ -198,4 +204,24 @@ through Response and XMLHttpRequest), each tried until one is a PDF; the PDF is 
 the download (Brave's Shields, or Chrome's rule on downloads no one clicked
 in a background tab, said "it started no download after Save to PDF"). A
 late download of it is still kept out of Downloads.
+
+1.13.3 carries the next code review's fixes: Get PDF never takes a download
+whose referrer is another LinkedIn page (a message, the feed) nor, once Save
+to PDF is clicked, one whose type names another kind of file (a Word file, a
+zip). A download it takes is stopped at once but leaves the Downloads list
+only once its bytes prove a PDF; one that is not a PDF is given back
+(downloaded again, as Chrome would have) and LinkedIn's PDF is still waited
+for, and whatever is held when Get PDF ends without a PDF is given back too.
+Still open: Chrome does not say which tab a download came from, so a PDF the
+recruiter downloads in another LinkedIn tab while Get PDF waits, with a
+referrer that names no page (LinkedIn's file servers are given only
+`https://www.linkedin.com/`, and so is a download from LinkedIn's home page),
+cannot be told from this profile's and may be taken as its PDF. Each
+recording shortcut says again what it records at
+`chrome://extensions/shortcuts`; and after an update (or the self-update's
+reload) the worker registers the WhatsApp Web scripts again with the new
+version's files whenever web.whatsapp.com is still allowed (Off takes that
+access back, so allowed means on) and they are missing or differ: Chrome may
+keep an older registration through an update (1.11's lacked `photospdf.js`)
+or drop it.
 

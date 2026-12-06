@@ -1,13 +1,22 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { type ReactNode, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Permission, type Schemas } from "../api/client";
 import { ok, renderWithClient, testMe } from "../test-utils";
+import { forgetPages, useKeptPages } from "./keptPages";
 import { INLINE, inlineTabs, OpenTabs } from "./OpenTabs";
 import { forgetTabs, MAX_TABS, nameTab, openTab, recordOf, resetTabs, setTabsOwner } from "./openRecords";
+import { PageSlots } from "./PageSlots";
 
 beforeEach(() => { resetTabs(); });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); forgetPages(); });
+
+/** A record's page as the app shows it: in its slot (which keeps what is typed in it), under the tabs. */
+function onPage(hash: string, page: ReactNode) {
+  function Kept() { return <output data-testid="kept">{useKeptPages().length}</output>; }
+  return <><OpenTabs hash={hash} /><Kept /><PageSlots shown={hash} render={() => page} /></>;
+}
 
 function bell(items: Schemas["Notification"][] = [], permissions: Permission[] = ["notifications:read"]) {
   return vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/me" ? ok(testMe(permissions))
@@ -189,24 +198,51 @@ describe("open records", () => {
   it("asks before closing the page you typed into", () => {
     bell();
     const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
-    renderWithClient(<><OpenTabs hash="#/candidates/cand_01a" /><form><input aria-label="Notes" /></form></>);
+    renderWithClient(onPage("#/candidates/cand_01a", <form><input aria-label="Notes" /></form>));
     act(() => { nameTab("#/candidates/cand_01a", "Aina"); });
     fireEvent.input(screen.getByRole("textbox", { name: "Notes" }), { target: { value: "Wants 15k" } });
     fireEvent.click(screen.getByRole("button", { name: "Close Aina" }));
-    expect(ask).toHaveBeenCalled();
+    expect(ask).toHaveBeenCalledWith("What you typed is not saved yet. Close and lose it?");
     expect(screen.getByRole("link", { name: /Aina/ })).toBeTruthy(); // kept: said no
   });
 
-  it("closes without asking once what you typed is saved", () => {
+  it("closes without asking once what you typed is saved, or closed or emptied unsaved (review of 1.136.0)", async () => {
     bell();
     const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
-    renderWithClient(<><OpenTabs hash="#/candidates/cand_01a" /><form onSubmit={(e) => { e.preventDefault(); }}><input aria-label="Notes" /></form></>);
-    act(() => { nameTab("#/candidates/cand_01a", "Aina"); });
-    fireEvent.input(screen.getByRole("textbox", { name: "Notes" }), { target: { value: "Wants 15k" } });
-    fireEvent.submit(screen.getByRole("textbox", { name: "Notes" }).closest("form") as HTMLFormElement);
-    fireEvent.click(screen.getByRole("button", { name: "Close Aina" }));
-    expect(ask).not.toHaveBeenCalled();
-    expect(screen.queryByRole("link", { name: /Aina/ })).toBeNull();
+    function Page() {
+      const [open, setOpen] = useState(true);
+      if (!open) return <p>Closed</p>;
+      return (
+        <form onSubmit={(e) => { e.preventDefault(); }}>
+          <input aria-label="Notes" />
+          <button type="button" onClick={() => { setOpen(false); }}>Cancel</button>
+        </form>
+      );
+    }
+    renderWithClient(onPage("#/candidates/cand_01a", <Page />));
+    const notes = () => screen.getByRole("textbox", { name: "Notes" });
+    const kept = () => screen.getByTestId("kept").textContent;
+    /** Closes Aina's tab once the page has settled, and opens it again. */
+    const closeOnceSettled = async (why: string) => {
+      act(() => { openTab("#/candidates/cand_01a", "candidate"); nameTab("#/candidates/cand_01a", "Aina"); });
+      await waitFor(() => { expect(kept(), why).toBe("0"); });
+      fireEvent.click(screen.getByRole("button", { name: "Close Aina" }));
+      expect(ask, why).not.toHaveBeenCalled();
+      expect(screen.queryByRole("link", { name: /Aina/ }), why).toBeNull();
+    };
+
+    fireEvent.input(notes(), { target: { value: "Wants 15k" } });
+    fireEvent.submit(notes().closest("form") as HTMLFormElement);
+    await closeOnceSettled("saved");
+
+    fireEvent.input(notes(), { target: { value: "A draft" } });
+    fireEvent.input(notes(), { target: { value: "" } });
+    await closeOnceSettled("emptied");
+
+    fireEvent.input(notes(), { target: { value: "Another draft" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await closeOnceSettled("closed unsaved");
+    window.location.hash = "";
   });
 
   it("asks nobody for the bell's list without the permission", async () => {

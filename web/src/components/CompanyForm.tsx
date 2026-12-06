@@ -15,7 +15,7 @@ import { fieldErrors, FormInvalid, sameBody } from "./forms";
 import { SaveError } from "./SaveError";
 import { labelFor, useFieldSettings } from "./useFieldSettings";
 import { keepSaved } from "../api/keepSaved";
-import { phoneBox } from "../phonePlus";
+import { phoneBox, phonesRead } from "../phonePlus";
 
 type TextKey = "name" | "website" | "linkedinUrl" | "industry" | "phone" | "city" | "country" | "registrationNumber";
 
@@ -89,9 +89,10 @@ export function CompanyForm({ company, onDone, onSaved }: {
   });
   const save = useMutation({
     mutationFn: async () => {
-      const problems = companyProblems(form);
+      const typed = await phonesRead(form, opened.form, ["phone"]); // a number typed without its "+": saved with it
+      const problems = companyProblems(typed);
       if (Object.keys(problems).length > 0) throw new FormInvalid(problems);
-      const fields = companyFields(form);
+      const fields = companyFields(typed);
       if (!opened.id) {
         const fill = {
           ...(form.website.trim() ? { fillFromWebsite: true, nameGuessed } : {}),

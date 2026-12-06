@@ -92,6 +92,17 @@ func (h *HTTP) ListCandidateUsedValues(ctx context.Context, _ api.ListCandidateU
 	return api.ListCandidateUsedValues200JSONResponse{Tags: u.Tags, Skills: u.Skills, Industries: u.Industries, Specializations: u.Specializations, Certifications: u.Certifications}, nil
 }
 
+// ReadPhoneNumber handles GET /v1/candidates/phone-reading: a number as a
+// candidate's phone is read when saved, so a phone box puts a "+" in only
+// where the server would.
+func (h *HTTP) ReadPhoneNumber(_ context.Context, req api.ReadPhoneNumberRequestObject) (api.ReadPhoneNumberResponseObject, error) {
+	var e164 *string
+	if read, ok := NormalizePhone(req.Params.Number, h.svc.phoneRegion); ok {
+		e164 = &read
+	}
+	return api.ReadPhoneNumber200JSONResponse{E164: orNull(e164)}, nil
+}
+
 // CreateCandidate handles POST /v1/candidates.
 func (h *HTTP) CreateCandidate(ctx context.Context, req api.CreateCandidateRequestObject) (api.CreateCandidateResponseObject, error) {
 	b := req.Body

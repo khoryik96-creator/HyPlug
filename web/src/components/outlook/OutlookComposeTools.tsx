@@ -1,10 +1,11 @@
 // HyPlug's email tools in the Outlook Mail editor (new mail, reply,
 // reply all, forward): templates (use, save, save as new, delete) beside
 // the template, as in HyPlug's own email (1.133.0). The first candidate under
-// Candidate details & CVs fills fields such as [Expected salary]; the
-// signature is under More formatting.
+// Candidate details & CVs fills fields such as [Expected salary] (a contact's
+// page keeps its own, such as [Client contact]); the signature is under More
+// formatting.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { api, type Permission, unwrap } from "../../api/client";
 import { emailTemplatesKey } from "../../api/keys";
@@ -20,23 +21,42 @@ const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 export type ComposeContext = { candidateId?: string; contactId?: string };
 
+/** The field values asked for one person (the key and body of their preview). */
+const contextOf = (who: ComposeContext) => ({
+  key: ["email-context", "outlook", who.candidateId ?? "", who.contactId ?? ""],
+  body: { subject: "", bodyHtml: "", timeZone: timeZone(), ...(who.candidateId ? { candidateId: who.candidateId } : {}), ...(who.contactId ? { contactId: who.contactId } : {}) },
+});
+
 /**
- * What the editor needs: templates' fields, the chosen candidate's values (salary fields' once one is in
- * the message or subject: asked for then, and counted as shown), banners, the signature.
+ * What the editor needs: templates' fields, their values (salary fields' once one is in the message or subject:
+ * asked for then, and counted as shown), banners, the signature. `about` is whom the email is to (the page's
+ * candidate or contact); `candidateId`, the candidate whose details fill the fields (the first under Candidate
+ * details & CVs), if any. The one it is to keeps their name (recipientName, for the AI), and a contact their own
+ * fields ([Client contact], [Client company]): a candidate added never makes a client's email theirs (review of 1.136.0).
  */
-export function useComposeData(about: ComposeContext, message: { html: string; subject: string }) {
+export function useComposeData(about: ComposeContext, message: { html: string; subject: string }, candidateId?: string) {
   const templates = useQuery({ queryKey: emailTemplatesKey, queryFn: async () => unwrap(await api.GET("/v1/email-templates")) });
   const banners = useBanners();
   const signature = useQuery({ queryKey: emailSignatureKey, queryFn: async () => unwrap(await api.GET("/v1/email-signature")) });
-  const context = useFieldValues({
-    key: ["email-context", "outlook", about.candidateId ?? "", about.contactId ?? ""],
-    body: { subject: "", bodyHtml: "", timeZone: timeZone(), ...(about.candidateId ? { candidateId: about.candidateId } : {}), ...(about.contactId ? { contactId: about.contactId } : {}) },
-    html: message.html, subject: message.subject,
-  });
+  const context = useFieldValues({ ...contextOf(candidateId ? { candidateId } : about), html: message.html, subject: message.subject });
+  // Whom it is to, when another candidate's details fill the fields: their values, read apart.
+  const apart = !!candidateId && (!!about.contactId || (!!about.candidateId && about.candidateId !== candidateId));
+  const recipient = useFieldValues({ ...contextOf(about), html: "", enabled: apart });
+  const theirs = apart ? recipient.values : about.candidateId || about.contactId ? context.values : undefined;
+  const fields = templates.data?.fields;
+  const contactValues = apart && about.contactId ? recipient.values : undefined;
+  const values = useMemo(() => {
+    if (!contactValues || !fields) return context.values;
+    // The contact's own fields, never their name in the candidate's (as the server's values for a shortlist to a contact).
+    const candidates = new Set(fields.filter((f) => f.key.startsWith("candidate.")).map((f) => f.token));
+    return { ...Object.fromEntries(Object.entries(contactValues).filter(([token]) => !candidates.has(token))), ...context.values };
+  }, [context.values, contactValues, fields]);
   return {
-    templates: templates.data?.items ?? [], fields: templates.data?.fields ?? [], values: context.values, withheld: context.withheld, filling: context.filling,
+    templates: templates.data?.items ?? [], fields: fields ?? [], values, withheld: context.withheld, filling: context.filling,
+    /** The full name of the one it is to (the page's candidate or contact), if any. */
+    recipientName: theirs?.["[Full name]"],
     banners: banners.banners, bannerUrls: banners.urls, uploadBanner: banners.upload,
-    signature: signature.data?.bodyHtml ?? "", signatureLoaded: signature.isSuccess, error: templates.error ?? context.error ?? banners.upload.error,
+    signature: signature.data?.bodyHtml ?? "", signatureLoaded: signature.isSuccess, error: templates.error ?? context.error ?? recipient.error ?? banners.upload.error,
   };
 }
 

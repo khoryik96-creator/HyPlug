@@ -152,6 +152,16 @@ func TestSlashPayPeriods(t *testing.T) {
 		require.NotNil(t, r.ExpectedMin, said)
 	}
 	assert.Equal(t, "day", Calculate("RM350 per day", "same as current", DefaultRules()).ExpectedPeriod)
+	// Review of 1.136.0: a rate keeps its cents whatever the cents rule says
+	// (that rule rounds a monthly total), and the note reads "An hourly rate".
+	r := Calculate("SGD 12.50/hr", "SGD 15.50/hr", DefaultRules())
+	assert.Equal(t, "12.50", r.Monthly.String())
+	require.NotNil(t, r.ExpectedMin)
+	assert.Equal(t, "15.50", r.ExpectedMin.String())
+	assert.Equal(t, "13.75", Calculate("SGD 12.50/hr", "10%", DefaultRules()).ExpectedMin.String(), "a raise on a rate")
+	assert.Equal(t, "10000.00", Calculate("9999.50", "", DefaultRules()).Monthly.String(), "a month still rounds")
+	assert.Contains(t, Calculate("SGD 12.50/hr", "", DefaultRules()).Warnings, "An hourly rate: kept per hour, with no monthly equivalent.")
+	assert.Contains(t, Calculate("RM350 per day", "", DefaultRules()).Warnings, "A daily rate: kept per day, with no monthly equivalent.")
 	assert.True(t, Calculate("RM900 a week", "", DefaultRules()).ReviewRequired, "a week: no such pay period")
 	for _, suffix := range []string{"/wk", "/week", " fortnightly"} { // no such pay period to keep
 		assert.True(t, Calculate("900"+suffix, "", DefaultRules()).ReviewRequired, suffix)

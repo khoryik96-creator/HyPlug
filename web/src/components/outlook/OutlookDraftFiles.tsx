@@ -3,6 +3,7 @@ import { type ReactNode, useRef, useState } from "react";
 
 import type { Schemas } from "../../api/client";
 import { FileIcon, PaperclipIcon } from "../ActionIcons";
+import { copyText } from "../CopyButton";
 import { adLinkHtml, jobFile, JobFilePicker } from "../JobFilePicker";
 import { OutlookAttachments } from "./OutlookAttachments";
 
@@ -51,11 +52,10 @@ export function useDraftAttach({ disabled, onAdd, onInsert }: { disabled: boolea
         if (choice.kind === "original") { attachJd.mutate(choice); return; }
         setPicking(false);
         if (onInsert) { onInsert(adLinkHtml(choice)); return; }
-        // A message edited only in Outlook (too long here): the link to paste there.
-        void navigator.clipboard.writeText(choice.url).then(
-          () => { setCopied(`Link to the ad copied: paste it in the message in Outlook.`); },
-          () => { setCopied(`Paste this link to the ad in the message in Outlook: ${choice.url}`); },
-        );
+        // A message edited only in Outlook (too long here): the link to paste there (shown, where it could not be copied).
+        void copyText(choice.url).then((done) => {
+          setCopied(done ? "Link to the ad copied: paste it in the message in Outlook." : `Paste this link to the ad in the message in Outlook: ${choice.url}`);
+        });
       }} onClose={() => { setPicking(false); }} />}
     {copied && <p className="muted small" role="status">{copied}</p>}
   </>;

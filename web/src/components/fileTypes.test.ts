@@ -9,9 +9,10 @@ it("offers iPhone pictures (HEIC) for CVs and job descriptions, as the server re
   }
 });
 
-it("shows a PDF or a picture in the page, but not an iPhone picture (HEIC), which browsers cannot draw", async () => {
+it("shows a PDF or a picture in the page, but not an iPhone picture (HEIC) nor a TIFF scan, which browsers cannot draw", async () => {
   const { browserShows } = await import("../fileShown");
-  expect(["application/pdf", "image/jpeg", "image/png", "image/webp"].every(browserShows)).toBe(true);
+  expect(["application/pdf", "image/jpeg", "image/png", "image/webp", "image/bmp"].every(browserShows)).toBe(true);
   expect(browserShows("image/heic")).toBe(false);
+  expect(browserShows("image/tiff")).toBe(false);
   expect(browserShows("application/msword")).toBe(false);
 });

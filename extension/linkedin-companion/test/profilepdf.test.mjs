@@ -88,8 +88,84 @@ test('what LinkedIn hands over must be a PDF, and not larger than HyPlug takes',
   const page = () => linkedin(() => { b.download({id: 10, url: ambry, mime: 'application/pdf'}); });
   let b = browser({fast: true, fetch: served(new TextEncoder().encode('<html>Sign in</html>')), page: page()});
   assert.match((await b.send(ask())).error, /did not hand over a PDF/);
+  assert.deepEqual(b.done.given, [ambry], 'not a PDF: given back to Downloads, not lost');
   b = browser({fast: true, fetch: served(pdf, {'content-length': String(11 * 1024 * 1024)}), page: page()});
   assert.match((await b.send(ask())).error, /larger than HyPlug takes/);
+  assert.deepEqual(b.done.given, [ambry], 'not taken: given back');
+});
+
+test("a file of the recruiter's taken meanwhile (LinkedIn's file server, no type) is given back once its bytes are not a PDF, and LinkedIn's PDF is still taken", async () => {
+  const attachment = 'https://media.licdn.com/dms/prv/document/message-attachment';
+  const docx = new TextEncoder().encode('PK\x03\x04 a Word file');
+  const asked = [];
+  const fetch = async url => {
+    asked.push(url);
+    return {ok: true, headers: {get: () => null}, arrayBuffer: async () => (url === attachment ? docx : pdf).buffer.slice(0)};
+  };
+  const later = (hops, then) => (hops ? setTimeout(() => later(hops - 1, then), 0) : then());
+  const b = browser({fast: true, fetch, page: linkedin(() => {
+    // From a message in another tab: its file server is given only LinkedIn's address, and its type says nothing.
+    b.download({id: 41, url: attachment, mime: 'application/octet-stream', filename: '', referrer: 'https://www.linkedin.com/'});
+    later(30, () => b.download({id: 42, url: ambry, mime: 'application/pdf', referrer: profile + '/'}));
+  })});
+  const answer = await b.send(ask());
+  assert.equal(answer.error, undefined);
+  assert.deepEqual(bytesOf(answer.result.pdf), pdf, "LinkedIn's PDF, not the Word file");
+  assert.deepEqual(asked, [attachment, ambry]);
+  assert.deepEqual(b.done.given, [attachment], 'the Word file downloaded again, as the recruiter asked');
+  assert.deepEqual(b.done.cancelled, [41, 42], 'its new download is not stopped');
+  assert.deepEqual(b.done.erased.sort(), [41, 42], 'the stopped copy off the list (the new one stays), and the PDF');
+  assert.deepEqual(b.done.removed, []);
+});
+
+test('a download taken but never proven a PDF (its file could not be fetched) is given back when Get PDF ends, not erased', async () => {
+  const file = 'https://media.licdn.com/dms/prv/document/x';
+  const failing = async () => ({ok: false, headers: {get: () => null}});
+  const b = browser({fast: true, fetch: failing, page: linkedin(() => {
+    b.download({id: 51, url: file, mime: '', referrer: 'https://www.linkedin.com/'});
+  })});
+  assert.match((await b.send(ask())).error, /did not hand over the PDF/);
+  assert.deepEqual(b.done.given, [file]);
+  assert.deepEqual(b.done.erased, [51], 'the stopped copy only, once downloaded again');
+  assert.deepEqual(b.done.removed, []);
+});
+
+test("a download from another tab held while a noted address is read is given back, not erased, when the noted one is the PDF", async () => {
+  const attachment = 'https://media.licdn.com/dms/prv/document/message-attachment';
+  let b;
+  const fetch = async url => {
+    // The recruiter downloads a message's attachment in another tab while the noted address is being read.
+    if (url === ambry) b.download({id: 61, url: attachment, mime: 'application/octet-stream', filename: '', referrer: 'https://www.linkedin.com/'});
+    return {ok: true, headers: {get: () => null}, arrayBuffer: async () => pdf.buffer.slice(0)};
+  };
+  b = browser({fast: true, fetch, page: linkedin(tab => { tab.noted = [ambry]; })});
+  const answer = await b.send(ask());
+  assert.equal(answer.error, undefined);
+  assert.deepEqual(bytesOf(answer.result.pdf), pdf);
+  assert.deepEqual(b.done.given, [attachment], 'never proven a PDF: downloaded again, as the recruiter asked');
+  assert.deepEqual(b.done.removed, [], 'its file never deleted');
+});
+
+test("a download from this profile that is not a PDF fails at once (LinkedIn's answer was not one)", async () => {
+  const b = browser({fast: true, fetch: served(new TextEncoder().encode('<html>Sign in</html>')), page: linkedin(() => {
+    b.download({id: 62, url: ambry, mime: 'application/pdf', referrer: profile + '/'});
+  })});
+  const answer = await b.send(ask());
+  assert.equal(answer.error, 'LinkedIn did not hand over a PDF. Try again.', 'said at once, not after waiting out every read');
+});
+
+test('a tab LinkedIn opened with an address that is not a PDF is closed when given back', async () => {
+  const picture = 'https://www.linkedin.com/ambry/?x-li-ambry-ep=AQ-picture&x-ambry-um-filename=Profile.pdf';
+  const fetch = async url => ({ok: true, headers: {get: () => null},
+    arrayBuffer: async () => (url === picture ? new TextEncoder().encode('\x89PNG') : pdf).buffer.slice(0)});
+  const b = browser({fast: true, fetch, page: linkedin(tab => {
+    b.tabs.set(31, {id: 31, url: 'about:blank', status: 'complete', active: false, windowId: 7, openerTabId: tab.id, groupId: -1});
+    b.navigate(31, picture);
+    setTimeout(() => { b.download({id: 63, url: ambry, mime: 'application/pdf', referrer: profile + '/'}); }, 0);
+  })});
+  const answer = await b.send(ask());
+  assert.equal(answer.error, undefined);
+  assert.equal(b.tabs.has(31), false, 'the tab with the picture closed');
 });
 
 test('says when LinkedIn shows no Save to PDF, and how to do it by hand', async () => {
@@ -208,6 +284,24 @@ test('once the PDF is taken, a late copy of it is kept out of Downloads, never a
   })});
   assert.ok((await b.send(ask())).result.pdf);
   assert.deepEqual(b.done.cancelled, [21, 22], "another tab's download is left alone");
+});
+
+test("while it waits, the recruiter's own downloads in other LinkedIn tabs are left alone (a message's CV, a PDF attachment)", async () => {
+  served.asked = [];
+  const messaging = 'https://www.linkedin.com/messaging/thread/2-abc/';
+  const docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  const b = browser({fast: true, fetch: served(), page: linkedin(() => {
+    b.download({id: 31, url: 'https://www.linkedin.com/dms/prv/document/CV', mime: docx, filename: '', referrer: messaging});
+    b.download({id: 32, url: 'https://www.linkedin.com/ambry/?x-li-ambry-ep=AQ-attachment&x-ambry-um-filename=CV.pdf', mime: 'application/pdf', referrer: messaging});
+    b.download({id: 33, url: 'https://media.licdn.com/dms/document/CV', mime: docx, referrer: 'https://www.linkedin.com/'}); // a file server: given only LinkedIn's address
+    b.download({id: 34, url: 'https://www.linkedin.com/dms/prv/archive', mime: 'application/zip', referrer: 'https://www.linkedin.com/feed/'});
+    b.download({id: 35, url: ambry, mime: 'application/pdf', referrer: profile + '/'});
+  })});
+  const answer = await b.send(ask());
+  assert.equal(answer.error, undefined);
+  assert.deepEqual(served.asked.map(a => a.url), [ambry], "only this profile's PDF is read");
+  assert.deepEqual(b.done.cancelled, [35], 'the others reach Downloads as the recruiter asked');
+  assert.deepEqual(b.done.erased, [35]);
 });
 
 // ---- notePdfs itself, in a stand-in LinkedIn page (its own world).

@@ -20,7 +20,7 @@ LEGAL_SUFFIX_RE = re.compile(
 )
 ROLE_RE = re.compile(
     r"\b(?:engineer|developer|programmer|architect|manager|lead|leader|analyst|consultant|director|specialist|"
-    r"executive|administrator|admin|officer|designer|scientist|head|vp|cto|cfo|ceo|coo|cio|accountant|assistant|"
+    r"executive|administrator|admin|officer|designer|scientist|head|[sea]?vp|cto|cfo|ceo|coo|cio|accountant|assistant|"
     r"clerk|intern|internship|trainee|supervisor|technician|coordinator|associate|recruiter|auditor|"
     r"representative|advisor|adviser|nurse|teacher|lecturer|tutor|cashier|driver|chef|cook|operator|"
     r"controller|planner|buyer|merchandiser|tester|writer|editor|founder|owner|secretary|dba|devops|sre|"

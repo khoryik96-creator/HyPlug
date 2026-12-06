@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Permission } from "../api/client";
@@ -84,6 +84,81 @@ describe("the search for everything", () => {
     expect(get.mock.calls.map((c) => c[0])).toEqual(["/v1/jobs"]);
     view.rerender(<GlobalSearch permissions={["notes:read"]} />);
     expect(screen.queryByRole("combobox")).toBeNull();
+  });
+
+  it("opens with Enter what was typed, not what was shown for the text a moment before (review of 1.136.0)", async () => {
+    const person = (id: string, fullName: string) => ({ id, fullName, currentTitle: null, currentCompany: null, email: null, phone: null, employer: null, score: null });
+    const people: Record<string, ReturnType<typeof person>[]> = {
+      "Siti": [person("cand_1", "Siti Aminah")], "Siti Rahman": [person("cand_2", "Siti Rahman")], "Accountant": [person("cand_3", "Ann Lim")],
+    };
+    let jobsFirst: (() => void) | undefined;
+    vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { query?: { q?: string } } }) => {
+      const q = init?.params?.query?.q ?? "";
+      if (path === "/v1/candidates/find") {
+        const answer = ok({ skipped: 0, searches: [{ text: q, kind: "name", company: null, error: null, note: null, more: false, similar: [], items: people[q] ?? [] }] });
+        // The candidates for "Accountant" come after the jobs.
+        return q === "Accountant" ? new Promise((resolve) => { jobsFirst = () => { resolve(answer); }; }) : Promise.resolve(answer);
+      }
+      if (path === "/v1/contacts") return Promise.resolve(ok({ items: q === "Ben Tan" ? [{ id: "cont_1", fullName: "Ben Tan", title: null, companyName: null, email: null, mobile: null, phone: null }] : [], nextCursor: null }));
+      if (path === "/v1/jobs") return Promise.resolve(ok({ items: q === "Accountant" ? [{ id: "jo_1", title: "Accountant", companyName: "Contoh Berhad", location: "KL", status: "open" }] : [], nextCursor: null }));
+      return Promise.resolve(ok({ items: [], nextCursor: null }));
+    }) as never);
+    renderWithClient(<GlobalSearch permissions={ALL} />);
+    const enter = () => { fireEvent.submit(box().closest("form") as HTMLFormElement); };
+    fireEvent.focus(box());
+    fireEvent.change(box(), { target: { value: "Siti" } });
+    await screen.findByRole("option", { name: /Siti Aminah/ });
+    fireEvent.change(box(), { target: { value: "Siti Rahman" } });
+    enter(); // before the search for it has run
+    await waitFor(() => { expect(window.location.hash).toBe("#/candidates/cand_2"); });
+
+    fireEvent.focus(box());
+    fireEvent.change(box(), { target: { value: "Ben Tan" } }); // pasted, and Enter at once
+    enter();
+    await waitFor(() => { expect(window.location.hash).toBe("#/contacts/cont_1"); });
+
+    fireEvent.focus(box());
+    fireEvent.change(box(), { target: { value: "Accountant" } });
+    await screen.findByRole("option", { name: /Accountant/ });
+    fireEvent.keyDown(box(), { key: "ArrowDown" }); // the job, while the candidates are still coming
+    expect(screen.getByRole("option", { selected: true }).textContent).toContain("Accountant");
+    act(() => { jobsFirst?.(); });
+    await waitFor(() => { expect(screen.getByRole("region", { name: "Candidates" })).toBeTruthy(); });
+    expect(screen.getByRole("option", { selected: true }).textContent, "the row picked stays picked").toContain("Contoh Berhad");
+    enter();
+    expect(window.location.hash).toBe("#/jobs/jo_1");
+  });
+
+  it("shows each candidate search's own results, and why one found nothing (review of 1.136.0)", async () => {
+    const person = (id: string, fullName: string) => ({ id, fullName, currentTitle: null, currentCompany: null, email: null, phone: null, employer: null, score: null });
+    const search = (text: string, more: Record<string, unknown>) => ({ text, kind: "name", company: null, error: null, note: null, more: false, similar: [], items: [], ...more });
+    const sitis = [1, 2, 3, 4, 5].map((n) => person(`cand_${String(n)}`, `Siti ${String(n)}`));
+    vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { query?: { q?: string } } }) => {
+      const q = init?.params?.query?.q ?? "";
+      if (path !== "/v1/candidates/find") return Promise.resolve(ok({ items: [], nextCursor: null }));
+      if (q === "0123") return Promise.resolve(ok({ skipped: 0, searches: [search("0123", { kind: "phone", error: "Enter a complete phone number. You can include + and a country code." })] }));
+      return Promise.resolve(ok({ skipped: 1, searches: [
+        search("Siti", { items: sitis, more: true }),
+        search("Ben Tan", { items: [person("cand_9", "Ben Tan"), sitis[0]] }),
+        search("012 345 6789", { kind: "phone", items: [sitis[1]], note: "No country code was typed: read as a Malaysian number." }),
+        search("Nobody", {}),
+      ] }));
+    }) as never);
+    const duplicate = vi.spyOn(console, "error");
+    renderWithClient(<GlobalSearch permissions={ALL} />);
+    fireEvent.focus(box());
+    fireEvent.change(box(), { target: { value: "0123" } });
+    expect(await screen.findByText("Enter a complete phone number. You can include + and a country code.")).toBeTruthy();
+    expect(screen.queryByText(/Nothing matches/)).toBeNull();
+
+    fireEvent.change(box(), { target: { value: "Siti, Ben Tan, 012 345 6789, Nobody, a, b, c" } });
+    const ben = await screen.findByRole("group", { name: "Candidates: Ben Tan" });
+    expect(within(ben).getAllByRole("option").map((o) => o.textContent)).toEqual(["Ben Tan", "Siti 1"]);
+    expect(within(screen.getByRole("group", { name: "Candidates: Siti" })).getAllByRole("option")).toHaveLength(5);
+    expect(screen.getByText("No country code was typed: read as a Malaysian number.")).toBeTruthy();
+    expect(within(screen.getByRole("group", { name: "Candidates: Nobody" })).getByText("No candidates match “Nobody”.")).toBeTruthy();
+    expect(screen.getByText("1 more search was left out: six at a time.")).toBeTruthy();
+    expect(duplicate.mock.calls.flat().join(" ")).not.toMatch(/same key/);
   });
 
   it("opens from its magnifier (a laptop's bar shows only that until used)", () => {

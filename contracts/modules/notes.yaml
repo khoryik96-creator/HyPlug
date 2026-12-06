@@ -76,7 +76,7 @@ paths:
       tags: [notes]
       summary: The teammates who can be tagged with @ in a note on a record
       description: >
-        Active teammates, other than you, who may read notes on this record (a
+        Active teammates, you among them, who may read notes on this record (a
         candidate out of someone's scope leaves them out). seesSensitive says
         whether they may also read a sensitive note.
       x-permission: notes:create
@@ -228,7 +228,8 @@ components:
           description: >
             Teammates tagged with @ in the note: each is told in their bell (and
             the morning email). Each must be an active teammate who may read the
-            note (a sensitive one too); tagging yourself does nothing.
+            note (a sensitive one too). You may tag yourself: it puts a
+            reminder of the note in your own bell.
           items: { $ref: '#/components/schemas/UserId' }
         reminders:
           type: array
@@ -237,8 +238,8 @@ components:
           description: >
             Days to be reminded of the note (/date in it): each becomes a task
             of yours due that day, in your bell on the day, linking to the
-            record. Not before yesterday (time zones), nor more than 5 years
-            ahead. Deleting the note deletes them.
+            record. Not before yesterday, nor more than 5 years and a day
+            ahead (time zones). Deleting the note deletes them.
           items: { type: string, format: date }
 
     ActivityEntityType:

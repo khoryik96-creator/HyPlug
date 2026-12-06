@@ -1,33 +1,32 @@
 // The last screening call beside an update call (1.133.6): what was said on
 // it (as questions and answers) and the salary given on it, to refer to while
 // calling again. The last by the day the call was held (a call logged later
-// for an earlier day says so in its first line). Folded open; nothing when
-// there was none, or for a role that may not read notes.
+// for an earlier day says so in its first line), and who made it. Folded
+// open; nothing when there was none, or for a role that may not read notes.
 import { useQuery } from "@tanstack/react-query";
 
 import { api, type Note, type Permission, unwrap } from "../api/client";
 import { notesKey } from "../api/keys";
-import { CallQA } from "./callLines";
+import { CallQA, callHeld, callWhenWho } from "./callLines";
 import { useCallSalaries } from "./cvEditor/CallSalary";
+import { localDay } from "./noteDates";
 import { ScreeningSalarySnapshot } from "./ScreeningSalarySnapshot";
-import { fullWhen, shortWhen } from "./when";
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** The day a screening call was held: its "Call on 2 Dec 2026 by …" line, or the day it was written. */
-export function heldOn(note: Note): string {
-  const m = /^Call on (\d{1,2}) ([A-Z][a-z]{2}) (\d{4}) by /.exec(note.body);
-  const month = m ? MONTHS.indexOf(m[2] ?? "") + 1 : 0;
-  if (m && month > 0) return `${m[3] ?? ""}-${String(month).padStart(2, "0")}-${(m[1] ?? "").padStart(2, "0")}`;
-  return note.createdAt.slice(0, 10);
+/**
+ * The day a screening call was held: its "Call on 2 Dec 2026 by …" line, or the day it was written where the
+ * agency is (timeZone, as the server tells a call of today; where you are without one).
+ */
+export function heldOn(note: Note, timeZone?: string): string {
+  return callHeld(note.body)?.on ?? localDay(0, new Date(note.createdAt), timeZone);
 }
 
 /** The screening note of the call held last (written last, among calls held the same day). */
-export function lastScreening(notes: Note[]): Note | undefined {
-  let last: Note | undefined;
+export function lastScreening(notes: Note[], timeZone?: string): Note | undefined {
+  let last: Note | undefined, lastOn = "";
   for (const n of notes) {
     if (n.kind !== "screening") continue;
-    if (!last || heldOn(n) > heldOn(last) || (heldOn(n) === heldOn(last) && n.createdAt > last.createdAt)) last = n;
+    const on = heldOn(n, timeZone);
+    if (!last || on > lastOn || (on === lastOn && n.createdAt > last.createdAt)) [last, lastOn] = [n, on];
   }
   return last;
 }
@@ -39,17 +38,20 @@ export function LastScreeningCall({ candidateId, permissions }: { candidateId: s
     queryFn: async () => unwrap(await api.GET("/v1/notes", { params: { query: { subjectType: "candidate", subjectId: candidateId } } })),
     enabled: canRead,
   });
-  const last = lastScreening(notes.data?.items ?? []);
+  const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")), staleTime: 5 * 60_000, enabled: canRead });
+  const zone = typeof me.data?.timeZone === "string" ? me.data.timeZone : undefined; // the agency's days
+  const last = lastScreening(notes.data?.items ?? [], zone);
   // Its salary only when it is shown (a salary view is counted): a note there, and a role that sees salaries.
   const salaries = useCallSalaries(candidateId, canRead && !!last && permissions.includes("candidates.compensation:read"));
   if (!canRead || !last) return null;
   const salary = salaries.get(last.id);
   const hidden = notes.data?.hiddenSensitive ?? 0;
+  const when = callWhenWho(last);
   return (
     <details className="panel last-screening" open>
       <summary>
         <strong>Last screening call</strong>{" "}
-        <span className="muted small" title={fullWhen(last.createdAt)}>{shortWhen(last.createdAt)} · {last.authorName}{last.sensitive && " · 🔒"}</span>
+        <span className="muted small" title={when.title}>{when.text}{last.sensitive && " · 🔒"}</span>
       </summary>
       <CallQA body={last.body} />
       {salary && <ScreeningSalarySnapshot value={salary} />}

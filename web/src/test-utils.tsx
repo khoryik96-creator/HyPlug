@@ -178,6 +178,20 @@ export function fakeMicPermission(state: PermissionState) {
   };
 }
 
+/**
+ * Notes and activity laid out as the browser would (jsdom lays nothing out): its reader beside the list, or under
+ * it (stacked) when the section is narrow, as on a phone or beside a docked pane.
+ */
+export function layOutActivity(stacked: boolean) {
+  const box = (left: number, top: number, width: number, height: number) =>
+    ({ left, top, width, height, x: left, y: top, right: left + width, bottom: top + height, toJSON: () => ({}) }) as DOMRect;
+  return vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    if (this.classList.contains("activity-list")) return box(0, 0, stacked ? 720 : 368, 600);
+    if (this.classList.contains("activity-reader-wrap")) return stacked ? box(0, 614, 720, 400) : box(382, 0, 338, 400);
+    return box(0, 0, 0, 0);
+  });
+}
+
 /** Each button sits in the message's Formatting toolbar, left of its Insert field (Attach file, Attach JD: 1.111.1). */
 export function expectLeftOfInsertField(...buttons: HTMLElement[]) {
   for (const button of buttons) {

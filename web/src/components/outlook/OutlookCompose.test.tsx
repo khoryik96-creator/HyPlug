@@ -249,6 +249,17 @@ describe("signature and template placement", () => {
     expect(answer).toContain("Their templated email");
   });
 
+  it("takes a template with a rule of its own for what is written, not for the quoted message (review of 1.136.0)", () => {
+    const reply = `<p><br></p><div data-signature="true">${signature}</div><hr><blockquote>Old</blockquote>`;
+    const once = withTemplate(reply, "etp_a", "<p>Hi</p><hr><p>Profiles below</p>");
+    expect(ownPart(once)).toBe("<p>Hi</p><hr><p>Profiles below</p>"); // saved whole as a template
+    const twice = withTemplate(once, "etp_b", "<p>Template B</p>");
+    expect(twice).not.toContain("Profiles below"); // replaced, never one above the other
+    expect(twice).toContain("Old");
+    const signed = withSignature(withTemplate("<p><br></p><hr><blockquote>Old</blockquote>", "etp_a", "<p>Hi</p><hr><p>Below</p>"), signature);
+    expect(signed.indexOf("Nadia"), "the signature below the template").toBeGreaterThan(signed.indexOf("Below"));
+  });
+
   it("names the fields still in brackets, in the subject or the message", () => {
     const tokens = ["[Client contact]", "[Notice period]", "[Full name]"];
     expect(unfilledFields("<p>Hi [Client contact], <b>Safwat</b> has [Notice period] notice.</p>", "Update on Safwat", tokens))

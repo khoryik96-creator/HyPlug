@@ -11,6 +11,7 @@ import { activityKey, notesKey, screeningCallsKey } from "../api/keys";
 import { NOTE_KIND } from "../labels";
 import { IconButton, TrashIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
+import { notificationsKey } from "./Notifications";
 
 /** The kind of note, as the question says it ("this update call note"). */
 const what = (n: Schemas["Note"]) => `this ${NOTE_KIND[n.kind].toLowerCase()}${/note$/i.test(NOTE_KIND[n.kind]) ? "" : " note"}`;
@@ -26,6 +27,9 @@ export function DeleteNote({ note, onDeleted }: { note: Schemas["Note"]; onDelet
         client.invalidateQueries({ queryKey: activityKey(note.subjectType, note.subjectId) }),
         ...(note.subjectType === "candidate" ? [client.invalidateQueries({ queryKey: screeningCallsKey(note.subjectId) })] : []),
         client.invalidateQueries({ queryKey: ["reports"] }), // the dashboard's and reports' call counts
+        // Its /date reminders go with it: out of your tasks, and today's out of the bell.
+        client.invalidateQueries({ queryKey: ["tasks"] }),
+        client.invalidateQueries({ queryKey: notificationsKey }),
       ]);
     },
   });

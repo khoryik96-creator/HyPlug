@@ -196,3 +196,11 @@ test('ended by the shortcut while it was starting: as asked, no warning', async 
   assert.deepEqual(await b.press('record-call-tab', whatsapp), {cancelled: true});
   assert.equal(b.icon.text, '');
 });
+
+test("each shortcut says what it records on Chrome's shortcuts page, not the companion's summary", () => {
+  const manifest = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
+  const said = Object.fromEntries(Object.entries(manifest.commands).map(([name, c]) => [name, c.description]));
+  assert.match(said['record-call-tab'], /this tab's call \(WhatsApp Web\)/);
+  assert.match(said['record-call-screen'], /WhatsApp app's call/);
+  for (const d of Object.values(said)) assert.notEqual(d, manifest.description);
+});

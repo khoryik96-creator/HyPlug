@@ -116,3 +116,51 @@ it("offers no drop to someone who cannot add jobs", async () => {
   await screen.findByRole("heading", { name: "Jobs" });
   expect(screen.queryByText(/Drop a JD anywhere/)).toBeNull();
 });
+
+// Each upload answers with its own read JD (a Response can be read only once).
+const readJds = () => vi.spyOn(globalThis, "fetch").mockImplementation((_url, init) => {
+  const file = (init?.body as FormData).get("file") as File;
+  return Promise.resolve(new Response(JSON.stringify({
+    id: `jdf_${file.name}`, jobId: null, fileName: file.name, status: "read", error: null,
+    details: { title: file.name.replace(/\..*$/u, ""), description: `What ${file.name} says.` }, createdAt: "2026-12-03T00:00:00Z",
+  }), { status: 201 }));
+});
+const fieldsAndNoJobs = () => vi.spyOn(api, "GET").mockImplementation(((path: string) =>
+  Promise.resolve(path === "/v1/settings/fields" ? ok(testFieldSettings()) : ok({ items: [], nextCursor: null }))) as never);
+const dropping = (file: File) => ({ dataTransfer: { types: ["Files"], files: [file], dropEffect: "" } });
+
+it("opens Add job blank after a dropped JD's form was cancelled (the cancelled JD is not sent or read again)", async () => {
+  fieldsAndNoJobs();
+  const sent = readJds();
+  renderWithClient(<JobList canCreate />);
+  await screen.findByRole("button", { name: "Add job" });
+  fireEvent.drop(screen.getByRole("main"), dropping(new File(["Wrong client"], "Wrong client JD.pdf")));
+  await waitFor(() => { expect(screen.getByLabelText<HTMLInputElement>("Job title").value).toBe("Wrong client JD"); });
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Add job" }));
+  await act(async () => { await new Promise((r) => setTimeout(r, 20)); }); // time for an upload to be sent and read
+  expect(sent).toHaveBeenCalledTimes(1);
+  expect(screen.getByLabelText<HTMLInputElement>("Job title").value, "blank, to type a job by hand").toBe("");
+});
+
+it("fills the open Add job form from a JD dropped on the page or handed over, keeping what was typed", async () => {
+  fieldsAndNoJobs();
+  const sent = readJds();
+  renderWithClient(<JobList canCreate />);
+  fireEvent.click(await screen.findByRole("button", { name: "Add job" }));
+  fireEvent.change(screen.getByLabelText("Location"), { target: { value: "Penang" } });
+  fireEvent.change(screen.getByLabelText("Openings"), { target: { value: "3" } });
+  // Onto the form's description, not its own drop box.
+  fireEvent.drop(screen.getByLabelText("Description"), dropping(new File(["Tax"], "Tax Manager.pdf")));
+  await waitFor(() => { expect(screen.getByLabelText<HTMLInputElement>("Job title").value).toBe("Tax Manager"); });
+  expect(screen.getByLabelText<HTMLInputElement>("Location").value, "typed: kept").toBe("Penang");
+  expect(screen.getByLabelText<HTMLInputElement>("Openings").value).toBe("3");
+  expect(screen.getByLabelText<HTMLTextAreaElement>("Description").value).toBe("What Tax Manager.pdf says.");
+  // Create job from WhatsApp or Outlook while it is open: the same, the last JD's words replaced.
+  act(() => { handJd(new File(["Audit"], "Audit Lead.docx")); });
+  await waitFor(() => { expect(screen.getByLabelText<HTMLInputElement>("Job title").value).toBe("Audit Lead"); });
+  expect(screen.getByLabelText<HTMLInputElement>("Location").value).toBe("Penang");
+  expect(screen.getByLabelText<HTMLInputElement>("Openings").value).toBe("3");
+  expect(screen.getByLabelText<HTMLTextAreaElement>("Description").value).toBe("What Audit Lead.docx says.");
+  expect(sent).toHaveBeenCalledTimes(2);
+});

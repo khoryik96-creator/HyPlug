@@ -71,6 +71,28 @@ describe("contact form", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add contact" }));
     await waitFor(() => { expect(sentBody(post)).toMatchObject({ companyId: contact.companyId, role: null }); });
   });
+
+  it("saves a number typed without its + with it, Save pressed before the server has read it (review of 1.136.0)", async () => {
+    // How the server reads each number, a moment after it is asked: a contact's phone is saved as sent.
+    const get = vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { query?: { number?: string } } }) => {
+      if (path === "/v1/settings/fields") return Promise.resolve(ok(testFieldSettings()));
+      if (path !== "/v1/candidates/phone-reading") return Promise.resolve(ok({ items: [], nextCursor: null }));
+      const e164 = { "919860470944": "+919860470944", "812 3456 7890": "+6281234567890" }[init?.params?.query?.number ?? ""] ?? null;
+      return new Promise((answer) => { setTimeout(() => { answer(ok({ e164 })); }, 50); });
+    }) as never);
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(contact));
+    renderWithClient(<ContactForm contact={null} company={{ id: contact.companyId, name: "Maybank" }} onDone={vi.fn()} />);
+    change("First name", "Wei");
+    change("Office phone", "812 3456 7890"); // a local number where the agency is (Indonesia, say): no "+"
+    change("Mobile", "919860470944");
+    fireEvent.blur(screen.getByLabelText("Mobile")); // pressing Save leaves the box…
+    fireEvent.click(screen.getByRole("button", { name: "Add contact" })); // …and the click saves at once
+    await waitFor(() => { expect(post).toHaveBeenCalled(); });
+    expect(sentBody(post)).toMatchObject({ mobile: "+919860470944", phone: "812 3456 7890" });
+    const asked = (get.mock.calls as unknown[][]).filter((call) => call[0] === "/v1/candidates/phone-reading")
+      .map((call) => (call[1] as { params: { query: { number: string } } }).params.query.number);
+    expect(asked.sort(), "the box's reading waited for, not asked twice").toEqual(["812 3456 7890", "919860470944"]);
+  });
 });
 
 describe("contact page", () => {

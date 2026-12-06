@@ -38,7 +38,8 @@ func calculateExpected(out *Result, text string, rules Rules) {
 		out.ExpectedPeriod = period // a daily or hourly rate, kept as it is (1.129.0)
 	}
 	set := func(lo, hi *big.Rat) {
-		lo, hi = rounded(lo, rules.Cents), rounded(hi, rules.Cents)
+		cents := rules.Cents || out.ExpectedPeriod != "month" // a daily or hourly rate keeps its cents
+		lo, hi = rounded(lo, cents), rounded(hi, cents)
 		if !validMoney(lo) || !validMoney(hi) || lo.Cmp(hi) > 0 {
 			review(out, "Expected salary is outside the supported range.")
 			return

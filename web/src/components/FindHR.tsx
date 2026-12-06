@@ -114,25 +114,34 @@ export function FindHR({ company, canCreate, canUseApollo, compact = false }: { 
     onSettled: () => { setDatesAt(null); },
   });
   // A person as a contact, with their likely email (checked with their mail server once saved, like every new address).
-  // When `strict`, a guess the server refuses is an error; adding several, the contact is kept without it and the rest go on.
+  // The guess is sent with the contact, so a refused guess makes no contact without it. When `strict`, that is an
+  // error; adding several, the contact is made without it and the rest go on.
   const addContact = async (p: Person, strict = false) => {
     // Found by Find HR, so HR: tagged with the hr role (unless the agency removed it from its roles).
     const body = { companyId: company.id, ...splitName(p.name), title: p.title.slice(0, 200) || null, linkedinUrl: p.url };
-    const c = await api.POST("/v1/contacts", { body: { ...body, role: "hr" } }).then(unwrap).catch((e: unknown) => {
-      if (e instanceof ApiError && e.code === "VALIDATION_FAILED") return api.POST("/v1/contacts", { body }).then(unwrap);
+    const create = (b: typeof body & { email?: string }) => api.POST("/v1/contacts", { body: { ...b, role: "hr" } }).then(unwrap).catch((e: unknown) => {
+      if (e instanceof ApiError && e.code === "VALIDATION_FAILED") return api.POST("/v1/contacts", { body: b }).then(unwrap);
       throw e;
     });
-    if (!p.emailGuess) return;
-    const saved = await api.PATCH("/v1/contacts/{contactId}", { params: { path: { contactId: c.id } }, body: { version: c.version, email: p.emailGuess.email } });
-    if (strict) unwrap(saved);
+    if (!p.emailGuess) return create(body);
+    return create({ ...body, email: p.emailGuess.email }).catch((e: unknown) => {
+      if (strict || !(e instanceof ApiError)) throw e;
+      return create(body);
+    });
   };
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: key });
     await queryClient.invalidateQueries({ queryKey: ["contacts"] });
   };
   const add = useMutation({
-    mutationFn: async () => { for (const p of chosen.filter((x) => !x.contactId)) await addContact(p); },
-    onSuccess: async () => { setPicked([]); await refresh(); },
+    mutationFn: async () => {
+      for (const p of chosen.filter((x) => !x.contactId)) {
+        await addContact(p);
+        setPicked((x) => x.filter((u) => u !== p.url)); // added: not again if a later one fails
+      }
+    },
+    onSuccess: () => { setPicked([]); },
+    onSettled: refresh, // those added show as contacts, even after a failure
   });
   // From the Apollo window: try the free guess first, on their contact here (or a new one).
   // Only on a new contact, or their own contact here without an address: never a second contact

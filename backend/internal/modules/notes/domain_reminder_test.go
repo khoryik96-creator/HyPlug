@@ -13,10 +13,12 @@ func TestRemindersAreDaysFromYesterdayToFiveYearsAhead(t *testing.T) {
 	d := func(y int, m time.Month, day int) time.Time { return time.Date(y, m, day, 0, 0, 0, 0, time.UTC) }
 	got, errs := CheckReminders([]time.Time{d(2026, 12, 9), d(2026, 12, 3), d(2026, 12, 9)}, today)
 	assert.Empty(t, errs)
-	assert.Equal(t, []time.Time{d(2026, 12, 3), d(2026, 12, 9)}, got, "sorted, once each; yesterday allowed (a time zone ahead)")
+	assert.Equal(t, []time.Time{d(2026, 12, 3), d(2026, 12, 9)}, got, "sorted, once each; yesterday allowed (a time zone behind UTC)")
 	_, errs = CheckReminders([]time.Time{d(2026, 12, 2)}, today)
 	assert.Len(t, errs, 1, "already past")
 	_, errs = CheckReminders([]time.Time{d(2031, 12, 5)}, today)
+	assert.Empty(t, errs, "five years from the day of a time zone ahead of UTC, already the 5th there")
+	_, errs = CheckReminders([]time.Time{d(2031, 12, 6)}, today)
 	assert.Len(t, errs, 1, "more than 5 years ahead")
 	_, errs = CheckReminders(make([]time.Time, 6), today)
 	assert.Len(t, errs, 1, "at most 5")

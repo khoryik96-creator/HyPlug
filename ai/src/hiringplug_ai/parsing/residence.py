@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 
+from .contacts import DEMONYMS, NATIONALITY_RE
 from .layout import Line
 
 COUNTRIES = {
@@ -114,14 +115,33 @@ def _countries_in(text: str) -> set[str]:
     return found
 
 
+# A status that says the person is not (or not only) a citizen where they live:
+# a permanent resident, or on a pass, permit or visa ("Dependant's Pass", "S
+# Pass", "EP holder"). Written anywhere, even in a duty ("Processed Employment
+# Pass renewals"), it stops the guess: no guess is better than a wrong one.
+# "PR" and "EP" count only in capitals and as a status: labelled or on their
+# own ("Status: PR", "EP (Singapore)"), held ("PR holder"), and PR after a
+# country or its code ("Singapore PR", "MY PR"); not "PR campaigns", "PR
+# Executive" or "Public Relations (PR)".
+_PLACE_WORDS = "|".join(sorted(map(re.escape, {*COUNTRIES, *DEMONYMS}), key=len, reverse=True))
+_CODES = "|".join(sorted({*COUNTRIES.values(), "UK"}))  # "MY PR", "SG PR"
+_NOT_A_CITIZEN = re.compile(
+    r"(?i:\bpermanent\s+residen(?:t|ce|cy)\b|\b(?:employment|dependant|dependent|work|student|residence|"
+    r"resident|long[- ]term\s+visit)(?:['\u2019]?s)?\s+pass\b"
+    r"|\b(?:work|working|residence|resident|employment)\s+(?:permit|visa)\b|\bvisa\s*(?:status|holder|type)\b)"
+    r"|\bS[\s-]?(?:Pass|PASS)\b|(?:^|[:：]\s*)(?:PR|EP)\b(?!\s*[A-Za-z&]|-\w)|\b(?:PR|EP)\s+(?i:holder|status)\b"
+    r"|\b(?:(?i:" + _PLACE_WORDS + r")|" + _CODES + r")\s*\(?PR\b"
+)
+
+
 def home_country(lines: list[Line], residence: tuple[str, str] | None) -> tuple[str, str] | None:
     """The country a CV that does not state a nationality is all about: where
     the person lives, when every country the CV names, place by place and in
     its phone numbers, is that one, named on two lines or more (lived,
     studied and worked in India: Indian). Someone who has lived or worked in
     another country, or whose CV says little, is not guessed."""
-    if not residence:
-        return None
+    if not residence or any(NATIONALITY_RE.search(x.text) or _NOT_A_CITIZEN.search(x.text) for x in lines):
+        return None  # a nationality or a status written, though HyPlug cannot read it
     code, named = residence[0], []
     for line in lines:
         found = _countries_in(line.text)

@@ -66,7 +66,9 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
   const onlyJob = applications.length === 1 && !interviewId ? applications[0]?.id : undefined;
   const aboutTouched = useRef(false);
   const pickedTemplate = useRef(""); // the template picked, to be filled again for the job once it is known
-  const filled = useRef<{ subject: string; html: string } | null>(null); // the template as it was put in
+  // The template as it was put in (its fields as the editor filled them): what was typed since is never filled over.
+  const filled = useRef<{ to: string; subject: string; html: string } | null>(null);
+  const lastPick = useRef(0); // the latest template fill asked for: one asked before it and answered after is not put in
   const [form, setForm] = useState({ templateId: "", to: defaultTo, cc: "", bcc: "", subject: "" });
   // Whom the fields are filled from: the candidate (and a job), or the contact (and their company).
   const who = contactId ? { contactId } : { candidateId };
@@ -115,28 +117,38 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
   });
 
   const draft = useMutation({
-    mutationFn: async ({ templateId, applicationId: app }: { templateId: string; applicationId: string }) =>
+    mutationFn: async ({ templateId, applicationId: app }: { templateId: string; applicationId: string; pick: number }) =>
       unwrap(await api.POST("/v1/email-drafts", {
         body: { templateId, ...who, applicationId: app || undefined, interviewId, timeZone: timeZone() },
       })),
-    onSuccess: (d, { templateId }) => {
-      setForm((f) => ({ ...f, templateId, to: d.to.join(", "), subject: d.subject }));
-      setHtml(d.bodyHtml ?? plainToHtml(d.body));
-      filled.current = { subject: d.subject, html: d.bodyHtml ?? plainToHtml(d.body) };
+    onSuccess: (d, { templateId, pick: asked }) => {
+      if (asked !== lastPick.current) return;
+      const to = d.to.join(", "), body = d.bodyHtml ?? plainToHtml(d.body);
+      setForm((f) => ({ ...f, templateId, to, subject: d.subject }));
+      setHtml(body);
+      filled.current = { to, subject: d.subject, html: body };
       setReset((n) => n + 1);
       setMissing(d.missing);
     },
   });
   const pick = (templateId: string, app = about) => {
     pickedTemplate.current = templateId;
+    filled.current = null;
+    lastPick.current += 1;
     setForm((f) => ({ ...f, templateId }));
-    if (templateId) draft.mutate({ templateId, applicationId: app });
+    if (templateId) draft.mutate({ templateId, applicationId: app, pick: lastPick.current });
+  };
+  // The editor filling the template's fields leaves it as it was put in; anything else changed it.
+  const changeHtml = (next: string, fieldsFilled?: boolean) => {
+    if (fieldsFilled && filled.current?.html === html) filled.current.html = next;
+    setHtml(next);
   };
   useEffect(() => {
     if (!onlyJob || about || aboutTouched.current) return;
     setAbout(onlyJob);
-    // Picked before their jobs came: filled again for the job, unless something was typed since (never lost).
-    const untouched = !filled.current || (filled.current.subject === subject && textOf(filled.current.html) === textOf(html));
+    // Picked before their jobs came: filled again for the job, unless the To, subject or message changed since (never lost).
+    const was = filled.current;
+    const untouched = !was || (was.to === form.to && was.subject === form.subject && was.html === html);
     if (pickedTemplate.current && untouched) pick(pickedTemplate.current, onlyJob);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onlyJob, about]);
@@ -209,7 +221,7 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
       </div>}
       <div className="field full">
         <span className="message-label">Message</span>
-        <RichEditor compact iconTools={iconTools} readOnly={spoken.tidying} invalid={!!(errors.body ?? errors.bodyHtml) || unfilled.length>0 || (tried && !textOf(html))} html={html} resetKey={reset} onChange={setHtml} fields={fields} banners={banners}
+        <RichEditor compact iconTools={iconTools} readOnly={spoken.tidying} invalid={!!(errors.body ?? errors.bodyHtml) || unfilled.length>0 || (tried && !textOf(html))} html={html} resetKey={reset} onChange={changeHtml} fields={fields} banners={banners}
           bannerUrls={urls} onUploadBanner={canManageTemplates ? (f) => { uploadBanner.mutate(f); } : undefined}
           values={values} withheld={context.withheld} inserting={packages.inserting} onFocus={() => { inSubject.current = false; }}
           insertElsewhere={(f, value) => {

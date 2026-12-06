@@ -19,7 +19,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
-// Mentionable returns the active teammates, other than p, who may read notes
+// Mentionable returns the active teammates, p among them, who may read notes
 // on a record, by name.
 func (s *Service) Mentionable(ctx context.Context, p authz.Principal, subjectType, subjectID string) ([]Mentionable, error) {
 	out := []Mentionable{}

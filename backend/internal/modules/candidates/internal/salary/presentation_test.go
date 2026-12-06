@@ -44,3 +44,39 @@ func TestAPartIncludedInAnotherIsNotAdded(t *testing.T) {
 	got := FormatBreakdown("RM 9,000, inclusive of 2,000 allowance", "MYR", "month")
 	assert.NotContains(t, got, "+", "included in the 9,000, not on top of it: %s", got)
 }
+
+// Review of 1.136.0: a remark after a comma is not a pay item because it has a figure.
+func TestARemarkWithAFigureIsNotAdded(t *testing.T) {
+	for raw, want := range map[string]string{
+		"RM 8,000, 2 months notice":      "RM 8,000, 2 months notice per month",
+		"RM 12,000, last drawn Dec 2024": "RM 12,000, last drawn Dec 2024 per month",
+		"RM 9,000, 3 years experience":   "RM 9,000, 3 years experience per month",
+		"RM 9,000, RM 400":               "RM 9,000 + RM 400 per month",
+		"9000, 400 transport":            "RM 9,000 + RM 400 fixed transport per month",
+		"RM 12,000, 13.5 months total":   "RM 12,000 + 13.5th month fixed/contractual bonus per month",
+	} {
+		assert.Equal(t, want, FormatBreakdown(raw, "MYR", "month"), raw)
+	}
+}
+
+// Review of the 1.136.0 fix: every part the calculator reads as pay is still
+// joined with +, so the line does not fall back to the raw text.
+func TestCommaPartsTheCalculatorReadsAreJoined(t *testing.T) {
+	for raw, want := range map[string]string{
+		"RM 16,000, RM 400 allowance, AWS, 3 months performance, 16% EPF": "RM 16,000 + RM 400 fixed allowance + 13th month fixed/contractual bonus + 3 months performance + 16% EPF per month",
+		"RM 8,000, 500 fixed":               "RM 8,000 + RM 500 fixed per month",
+		"RM 8,000, 500 guaranteed":          "RM 8,000 + RM 500 guaranteed per month",
+		"RM 12,000, 200 shift, 1 month AWS": "RM 12,000 + RM 200 shift + 1 month fixed/contractual bonus per month",
+		"RM 9,000, 2 months variable":       "RM 9,000 + 2 months variable per month",
+		"RM 9,000, RSU 20k":                 "RM 9,000 + RSU 20k per month",
+		"RM 9,000, 300 overtime":            "RM 9,000 + RM 300 overtime per month",
+		"RM 9,000, 2 months":                "RM 9,000 + 2 months per month",
+		"RM 9,000, 14 months bonus":         "RM 9,000 + 14th month fixed/contractual bonus per month",
+	} {
+		assert.Equal(t, want, FormatBreakdown(raw, "MYR", "month"), raw)
+	}
+	assert.Equal(t, "8500.00", Calculate("RM 8,000, 500 fixed", "", DefaultRules()).Monthly.String(), "the calculator adds the 500 the breakdown shows")
+	for _, raw := range []string{"RM 9,000, negotiable", "RM 9,000, 1 month notice, negotiable", "RM 9,000, 30 days notice"} {
+		assert.NotContains(t, FormatBreakdown(raw, "MYR", "month"), "+", raw)
+	}
+}

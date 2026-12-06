@@ -14,8 +14,8 @@ export const op = 'clc_01jbz6w0m0k8q9x2r3s4t5v6w7';
 export const plain = value => (value === undefined ? value : JSON.parse(JSON.stringify(value)));
 
 export function browser({page = () => ({joined: '2019-04', left: '2025-08', current: false}), origins = [app], grouping = true, fast = false, fetch = undefined, downloads = true,
-  hyplug = () => undefined, screen = {streamId: 'screen-stream', audio: true}, fromStore = false} = {}) {
-  const listeners = {message: [], activated: [], removed: [], updated: [], download: [], command: []};
+  hyplug = () => undefined, screen = {streamId: 'screen-stream', audio: true}, fromStore = false, allowed = [], registered = []} = {}) {
+  const listeners = {message: [], activated: [], removed: [], updated: [], download: [], command: [], installed: []};
   const tabs = new Map([[1, {id: 1, url: app + '/#/companies/comp_1', status: 'complete', active: true, windowId: 7, groupId: -1}]]);
   const groups = new Map();
   let nextGroup = 100;
@@ -26,7 +26,9 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
     set: async values => { Object.assign(store[name], values); },
   });
   const chrome = {
-    runtime: {id: 'companion', getManifest: () => ({version: '1.0.0', ...(fromStore ? {update_url: 'https://clients2.google.com/service/update2/crx'} : {})}), getURL: path => 'chrome-extension://companion/' + path, onMessage: {addListener: f => listeners.message.push(f)}},
+    runtime: {id: 'companion', getManifest: () => ({version: '1.0.0', ...(fromStore ? {update_url: 'https://clients2.google.com/service/update2/crx'} : {})}), getURL: path => 'chrome-extension://companion/' + path, onMessage: {addListener: f => listeners.message.push(f)}, onInstalled: {addListener: f => listeners.installed.push(f)}},
+    // Optional sites allowed (allowed) and the scripts registered for them (registered), as Chrome keeps them.
+    permissions: {contains: async ({origins}) => origins.every(o => allowed.includes(o))},
     storage: {local: area('local'), session: area('session')},
     tabs: {
       create: async ({url, active, windowId, openerTabId}) => {
@@ -54,11 +56,18 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
         if (!args) return [{result: !!tab.reader}]; // is the reader there?
         return [{result: page(tab, args)}];
       },
+      getRegisteredContentScripts: async ({ids} = {}) => registered.filter(r => !ids || ids.includes(r.id)).map(r => ({...r})),
+      registerContentScripts: async scripts => {
+        for (const sc of scripts) if (registered.some(r => r.id === sc.id)) throw Error(`Duplicate script ID '${sc.id}'`);
+        registered.push(...scripts.map(sc => ({...sc})));
+      },
+      unregisterContentScripts: async ({ids}) => { registered.splice(0, registered.length, ...registered.filter(r => !ids.includes(r.id))); },
     },
   };
   chrome.tabGroups = {update: async (id, props) => { Object.assign(groups.get(id), props); }};
-  // Downloads: what was stopped, deleted and taken off the list.
-  const done = {cancelled: [], removed: [], erased: [], states: new Map()};
+  // Downloads: what was stopped, deleted, taken off the list, and downloaded again by the companion (given).
+  const done = {cancelled: [], removed: [], erased: [], given: [], states: new Map()};
+  let nextDownload = 900;
   if (downloads) {
     chrome.downloads = {
       onCreated: {addListener: f => listeners.download.push(f), removeListener: f => { listeners.download.splice(listeners.download.indexOf(f), 1); }},
@@ -66,6 +75,12 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
       search: async ({id}) => [{id, state: done.states.get(id) || 'interrupted'}],
       removeFile: async id => { done.removed.push(id); },
       erase: async ({id}) => { done.erased.push(id); return [id]; },
+      download: async ({url}) => {
+        const id = nextDownload++;
+        done.given.push(url);
+        listeners.download.forEach(f => f({id, url, finalUrl: url, mime: '', filename: ''})); // Chrome tells every listener
+        return id;
+      },
     };
   }
   // Shortcuts, capture and the toolbar icon. hyplug(tabId, ask) is the HyPlug
@@ -122,6 +137,8 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
     if (tab) tabs.get(tab.id).invoked = true;
     return context.hiringplugCompanion.callShortcut(command, tab && {...tabs.get(tab.id)}).then(plain);
   };
-  return {send, tabs, groups, look, context, done, download, navigate, press, calls, icon, listeners};
+  // The companion installed or updated (Chrome's onInstalled): what its listeners did, once done.
+  const installed = reason => Promise.all(listeners.installed.map(f => f({reason})));
+  return {send, tabs, groups, look, context, done, download, navigate, press, calls, icon, listeners, installed, registered};
 }
 

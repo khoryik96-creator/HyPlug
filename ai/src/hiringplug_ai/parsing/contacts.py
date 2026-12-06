@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 
+from .job_groups import role_title
 from .layout import Line, heading_key
 
 EMAIL_RE = re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.IGNORECASE)
@@ -230,11 +231,21 @@ def location(lines: list[Line]) -> tuple[str, str] | None:
         # "Pune, Maharashtra, India | 98604 70944 | vinod@...": the place among the contacts.
         for text in (p.strip() for p in _CONTACTS_SPLIT.split(line.text)):
             if len(text) <= 80 and _COUNTRY_TAIL.search(text) and not EMAIL_RE.search(text) and "," in text:
+                if _headline(text):
+                    continue
                 return _short_place(text), text
     return None
 
 
 _CONTACTS_SPLIT = re.compile(r"\s[|•·]\s|\s{3,}|\t")
+
+
+def _headline(text: str) -> bool:
+    """A title and employer ("Regional Manager, Grab Singapore", "Engineer at
+    Grab, Singapore"), not an address: it starts with a title, and has none of
+    an address's numbers. A title's word inside a place's name ("Damansara
+    Commercial Centre, Petaling Jaya", "Head Street, George Town") is no title."""
+    return role_title(re.split(r",|\s(?:at|@)\s", text)[0]) and not re.search(r"\d", text)
 
 
 def _short_place(address: str) -> str:

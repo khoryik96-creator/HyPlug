@@ -13,7 +13,8 @@
  * A CV sent as several photos is one CV (1.12.0): Import CV on an album (one
  * message of several photos) takes them all, and separate photos are picked
  * with "Add to one CV", then imported together from the bar that shows; the
- * photos become one PDF, a page each (photospdf.js).
+ * photos become one PDF, a page each (photospdf.js). An album of more photos
+ * than WhatsApp draws ("+N") is not imported with pages missing (1.13.3).
  *
  * - Nothing is read until a button is clicked, and then only that file and
  *   the chat's name (and number, when WhatsApp shows one). No message is
@@ -32,6 +33,8 @@
     title: ['header span[dir="auto"][title]', 'header span[dir="auto"]'],
     message: ['[data-id]'],
     picture: ['img[src^="blob:https://web.whatsapp.com"]'],
+    // An album draws 4 photos at most, "+N" on the last (the others are not in the page): that text, alone in its box.
+    albumMore: /^\+\s?(\d{1,3})$/,
     file: ['[data-icon^="document"]', '[data-icon*="pdf"]', '[data-icon*="doc-"]', '[data-icon="audio-download"]'],
     fileName: ['span[title]', '[title$=".pdf"]', '[title$=".docx"]', '[title$=".doc"]'],
     download: ['[data-icon="audio-download"]', '[data-icon="download"]', '[data-icon*="download"]'],
@@ -55,6 +58,7 @@
     .hyplug-btn[data-state=busy]{border-color:#f59e0b;background:#fff7ed;color:#b45309;cursor:default}
     .hyplug-btn[data-state=done]{border-color:#22c55e;background:#f0fdf4;color:#15803d}
     .hyplug-btn[data-state=failed]{border-color:#ef4444;background:#fef2f2;color:#b91c1c}
+    .hyplug-btn[data-short]:not([data-state]){border-color:#f59e0b;border-style:dashed;color:#b45309}
     .hyplug-btn[data-what=pick]{border-style:dashed}
     .hyplug-btn[data-what=pick][aria-pressed=true]{border-style:solid;background:#f3f0fd}
     .hyplug-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;display:flex;align-items:center;gap:10px;background:#1d1b2c;color:#fff;border-radius:12px;padding:8px 10px 8px 14px;font:14px system-ui,sans-serif;box-shadow:0 6px 20px #1d1b2c40;z-index:2147483645}
@@ -101,6 +105,16 @@
   // ---- The file: a picture is read from the page; a document through WhatsApp's own download, caught by the companion.
   const day = () => new Date().toISOString().slice(0, 10);
   const pictures = row => FIND.picture.flatMap(s => [...row.querySelectorAll(s)]);
+  /** An album's photos WhatsApp does not draw (its last tile's "+N"), 0 for none (1.13.3). */
+  function notDrawn(row) {
+    if (pictures(row).length < 2) return 0;
+    for (const el of row.querySelectorAll('div,span')) {
+      if (el.children.length || el.closest('.hyplug-acts')) continue;
+      const more = FIND.albumMore.exec(el.textContent.trim());
+      if (more) return Number(more[1]);
+    }
+    return 0;
+  }
   /** Pictures as one PDF, a page each, in the order given. */
   async function asOnePdf(blobs) {
     const pages = [];
@@ -108,9 +122,21 @@
     return new Blob([globalThis.hyplugPhotosPdf.photosPdf(pages)], {type: 'application/pdf'});
   }
 
-  async function fileOf(row) {
+  // While a document is taken, WhatsApp's page keeps the addresses it lets go a minute (whatsappkeep.js): marked
+  // on the page until when, at most the companion's wait and its viewer's, and unmarked once the file is read.
+  let taking = 0;
+  function keepBlobs(on) {
+    taking = Math.max(0, taking + (on ? 1 : -1));
+    if (taking) document.documentElement.setAttribute('data-hyplug-keep-until', String(Date.now() + 30000));
+    else document.documentElement.removeAttribute('data-hyplug-keep-until');
+  }
+
+  async function fileOf(row, what = 'cv') {
     const imgs = pictures(row);
-    if (imgs.length > 1) { // an album: its photos, one CV
+    if (imgs.length > 1) { // an album: its photos, one CV (or job description)
+      const more = notDrawn(row);
+      const it = what === 'job' ? 'job description' : 'CV';
+      if (more) throw new Error(`WhatsApp shows only ${imgs.length} of this album's ${imgs.length + more} photos here, so a ${it} made from them would miss pages. Ask for the ${it} as a document, or save the album's photos and ${what === 'job' ? 'drop them on Add job' : 'import them'} in HyPlug.`);
       const blobs = await Promise.all(imgs.map(async img => (await fetch(img.src)).blob()));
       return {blob: await asOnePdf(blobs), name: `WhatsApp pictures ${day()} (${imgs.length} pages).pdf`};
     }
@@ -123,16 +149,19 @@
     // Its download arrow; once WhatsApp has the file (no arrow), the file itself, which downloads it again.
     const download = first(row, FIND.download) || (named || first(row, FIND.file))?.closest('[role="button"]') || named;
     if (!download) throw new Error('WhatsApp shows no way to take this file. Send the page report from the companion\'s popup.');
-    // The companion is told to catch the download first (not awaited: it answers once caught), then WhatsApp's own arrow is clicked.
-    const caught = chrome.runtime.sendMessage({action: 'whatsappCatchDownload'});
-    await new Promise(resolve => { setTimeout(resolve, 200); });
-    const before = new Set(outsideChat(FIND.viewerDownload));
-    (download.closest('[role="button"]') || download).click();
-    const viewer = throughViewer(before);
-    const got = await caught.finally(viewer.stop);
-    if (!got?.url) throw new Error(got?.error || 'WhatsApp did not hand over the file. Try again.');
-    const blob = await (await fetch(got.url)).blob();
-    return {blob, name: got.name || named?.getAttribute('title') || 'WhatsApp file'};
+    keepBlobs(true);
+    try {
+      // The companion is told to catch the download first (not awaited: it answers once caught), then WhatsApp's own arrow is clicked.
+      const caught = chrome.runtime.sendMessage({action: 'whatsappCatchDownload'});
+      await new Promise(resolve => { setTimeout(resolve, 200); });
+      const before = new Set(outsideChat(FIND.viewerDownload));
+      (download.closest('[role="button"]') || download).click();
+      const viewer = throughViewer(before);
+      const got = await caught.finally(viewer.stop);
+      if (!got?.url) throw new Error(got?.error || 'WhatsApp did not hand over the file. Try again.');
+      const blob = await (await fetch(got.url)).blob();
+      return {blob, name: got.name || named?.getAttribute('title') || 'WhatsApp file'};
+    } finally { keepBlobs(false); }
   }
 
   /** Buttons matching any of these that are not in the chat (nor ours): WhatsApp's viewer and the like. */
@@ -195,7 +224,7 @@
     if (other) other.hidden = true;
     state(btn, 'busy', pictures(row).length ? 'Reading the picture…' : 'Getting the file from WhatsApp…');
     try {
-      const {blob, name} = await fileOf(row);
+      const {blob, name} = await fileOf(row, what);
       if (blob.size > 20 * 1024 * 1024) throw new Error('The file is over 20 MB.');
       state(btn, 'busy', what === 'cv' ? 'Uploading to HyPlug…' : 'Opening Add job…');
       const answer = await chrome.runtime.sendMessage({
@@ -216,12 +245,16 @@
       state(btn, 'failed', `Failed: ${e?.message || 'try again'} · Try again`);
       btn.dataset.state = 'failed';
       toast(what === 'cv' ? 'Import failed' : 'Create job failed', e?.message || '', '', true);
-      setTimeout(() => { if (btn.dataset.state === 'failed') { delete btn.dataset.state; btn.textContent = what === 'cv' ? 'Import CV' : 'Create job'; if (other) other.hidden = false; } }, 8000);
+      setTimeout(() => { if (btn.dataset.state === 'failed') { delete btn.dataset.state; btn.textContent = btn.dataset.label || (what === 'cv' ? 'Import CV' : 'Create job'); if (other) other.hidden = false; } }, 8000);
     }
   }
 
-  // ---- Separate photos picked for one CV, in the chat's order, and the bar that imports them.
+  // ---- Separate photos picked for one CV, in the chat's order, and the bar that imports them. Picked by
+  // message (data-id), not by element: WhatsApp draws a message again as the chat scrolls (1.13.3).
   const picked = new Set();
+  const pickedRows = () => [...(document.querySelector(FIND.chat[0]) || document).querySelectorAll(FIND.message[0])]
+    .filter(row => picked.has(row.getAttribute('data-id')));
+  const pickLabel = on => (on ? '✓ Picked' : '＋ Add to one CV');
   const bar = document.createElement('div');
   bar.className = 'hyplug-bar';
   bar.hidden = true;
@@ -233,21 +266,27 @@
   bar.append(count, go, clear);
   document.body.append(bar);
   function showBar() {
-    for (const row of [...picked]) if (!row.isConnected) picked.delete(row);
     bar.hidden = picked.size < 1;
     count.textContent = `${picked.size} picture${picked.size === 1 ? '' : 's'} picked`;
     go.textContent = picked.size > 1 ? `Import ${picked.size} pictures as one CV` : 'Pick another, or import this one';
     go.disabled = false;
   }
   function unpick() {
-    for (const row of picked) row.querySelector('[data-what="pick"]')?.setAttribute('aria-pressed', 'false');
+    for (const row of pickedRows()) {
+      const btn = row.querySelector('[data-what="pick"]');
+      if (btn) { btn.setAttribute('aria-pressed', 'false'); btn.textContent = pickLabel(false); }
+    }
     picked.clear();
     showBar();
   }
   clear.addEventListener('click', unpick);
   go.addEventListener('click', async () => {
-    const rows = [...picked].filter(r => r.isConnected)
-      .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+    const rows = pickedRows(); // in the chat's order
+    const gone = picked.size - rows.length;
+    if (gone > 0) { // drawn out of the page (scrolled far away, another chat): not a CV with a page missing
+      toast(`${gone} picked picture${gone === 1 ? ' is' : 's are'} not in the open chat`, 'Scroll back to every picked picture (in its chat), then import again, or Clear.', '', true);
+      return;
+    }
     if (!rows.length) return;
     go.disabled = true;
     go.textContent = 'Importing…';
@@ -279,23 +318,32 @@
     if (row.querySelector('.hyplug-acts') || !(first(row, FIND.picture) || first(row, FIND.file))) return;
     const acts = document.createElement('div');
     acts.className = 'hyplug-acts';
-    const single = pictures(row).length === 1; // a single photo may be one page of a CV sent as several
-    for (const [what, label] of [['cv', pictures(row).length > 1 ? `Import CV (${pictures(row).length} pictures)` : 'Import CV'], ['job', 'Create job'], ...(single ? [['pick', '＋ Add to one CV']] : [])]) {
+    const shown = pictures(row).length, more = notDrawn(row), all = shown + more;
+    const single = shown === 1; // a single photo may be one page of a CV sent as several
+    // An album WhatsApp does not draw whole cannot be imported: said on the button before any click (1.13.3).
+    const cv = more ? `Can't import: only ${shown} of ${all} pictures shown` : all > 1 ? `Import CV (${all} pictures)` : 'Import CV';
+    for (const [what, label] of [['cv', cv], ['job', 'Create job'], ...(single ? [['pick', '＋ Add to one CV']] : [])]) {
       const btn = document.createElement('a');
       btn.className = 'hyplug-btn'; btn.dataset.what = what; btn.textContent = label; btn.setAttribute('role', 'button'); btn.tabIndex = 0;
+      btn.dataset.label = label;
+      if (what === 'cv' && more) {
+        btn.dataset.short = 'true';
+        btn.title = `WhatsApp shows only ${shown} of this album's ${all} photos, so a CV made from them would miss pages. Ask for the CV as a document.`;
+      }
       btn.addEventListener('click', event => {
         if (btn.dataset.state === 'done') return; // the link opens the candidate or the job
         event.preventDefault(); event.stopPropagation();
         if (what === 'pick') {
           const on = btn.getAttribute('aria-pressed') !== 'true';
           btn.setAttribute('aria-pressed', String(on));
-          btn.textContent = on ? '✓ Picked' : '＋ Add to one CV';
-          if (on) picked.add(row); else picked.delete(row);
+          btn.textContent = pickLabel(on);
+          if (on) picked.add(row.getAttribute('data-id')); else picked.delete(row.getAttribute('data-id'));
           showBar();
           return;
         }
         void run(row, what, btn);
       });
+      if (what === 'pick' && picked.has(row.getAttribute('data-id'))) { btn.setAttribute('aria-pressed', 'true'); btn.textContent = pickLabel(true); }
       acts.append(btn);
     }
     // Drawn again after an import: shown as it ended, its link kept.

@@ -214,6 +214,11 @@ FROM contact c LEFT JOIN contact_mailbox_check m ON m.contact_id = c.id AND m.em
 WHERE c.company_id = @company_id AND c.id <> @contact_id AND c.email IS NOT NULL AND m.status IS DISTINCT FROM 'invalid'
 ORDER BY c.id LIMIT 500;
 
+-- Which of these addresses (lower case) a contact has already: a Find HR guess
+-- that is one bounced, or is someone else's, so it is no guess to offer.
+-- name: EmailsInUse :many
+SELECT DISTINCT email::text FROM contact WHERE email = ANY(@emails::text[]);
+
 -- A real email to the address bounced: its mailbox is gone (stronger than any
 -- check, and kept by the monthly re-checks).
 -- name: MarkMailboxBounced :many

@@ -2254,13 +2254,19 @@ sourcers, hiring managers): speak instead of typing.
   shape (no names, numbers or messages) for fixing the buttons when WhatsApp
   changes its page. The WhatsApp app takes no add-ons: there, drag the file
   onto HyPlug: a CV anywhere on Candidates, a JD anywhere on Jobs (1.120.0,
-  which opens Add job filled in from it).
+  which opens Add job filled in from it; with Add job open, it fills in that
+  form as a JD dropped on its own box does, and what was typed stays).
   **A CV sent as several photos** (1.119.0, companion 1.12.0) is one CV:
   Import CV on an album (one message of several photos) takes them all, and
   separate photos are picked with **＋ Add to one CV**, then imported
   together from the bar that shows (*Import 3 pictures as one CV*, or Clear),
   in the chat's order. The photos become one PDF, a page each, read like a
-  scanned CV.
+  scanned CV. WhatsApp draws four photos of an album at most ("+2" on the
+  last): a larger album is not imported with pages missing (companion
+  1.13.3); its button says so before any click (*Can't import: only 4 of 6
+  pictures shown*), and a click says to ask for the CV as a document. A
+  picked photo stays picked when WhatsApp draws its message again; one no
+  longer in the open chat stops the import, and the alert says how many.
 - **A WhatsApp call recorded with a shortcut** (1.81.0, LinkedIn companion 1.9.0):
   with a candidate's notes or call open in HyPlug, **Ctrl+Shift+8** pressed on
   the call's tab (WhatsApp Web, or any call in a tab) starts recording at once,
@@ -2557,6 +2563,12 @@ browser's Downloads list) and closes the tab. The PDF, named *LinkedIn - Their
 Name.pdf*, joins the files to import and is imported as LinkedIn; CVs dropped
 beside it keep the source chosen for them (each source its own import, 1.82.1).
 Only that profile's PDF is taken, not one another LinkedIn tab saves meanwhile.
+A download is kept out of Downloads only once it proves to be a PDF: a file of
+the recruiter's own that it took meanwhile (from another LinkedIn tab, whose
+address LinkedIn's file server hides) is given back to Downloads, and the wait
+for the profile's PDF goes on (companion 1.13.3). A PDF downloaded that way
+from another LinkedIn tab meanwhile cannot be told apart from the profile's,
+so download nothing else from LinkedIn while Get PDF works.
 It is read like any LinkedIn PDF. HyPlug's server never reads LinkedIn. Before that,
 HyPlug looks for a candidate already holding that LinkedIn profile, however
 its address is written, with anything after the person's part too ("/en",

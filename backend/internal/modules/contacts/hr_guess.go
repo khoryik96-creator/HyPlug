@@ -7,6 +7,7 @@ package contacts
 import (
 	"context"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -95,9 +96,12 @@ func credential(w string) bool {
 
 // hrEmailGuesses is, for each person (by place), the address their colleagues'
 // addresses suggest, or nil; skip says whose work email HyPlug has already.
+// No guess is an address a contact has: their own that bounced, or someone
+// else's (it could not be saved on them).
 func hrEmailGuesses(ctx context.Context, tx pgx.Tx, companyID string, people []HRPerson, skip func(i int) bool) ([]*EmailGuess, error) {
 	out := make([]*EmailGuess, len(people))
-	rows, err := store.New(tx).ColleagueAddresses(ctx, store.ColleagueAddressesParams{CompanyID: companyID, ContactID: ""})
+	q := store.New(tx)
+	rows, err := q.ColleagueAddresses(ctx, store.ColleagueAddressesParams{CompanyID: companyID, ContactID: ""})
 	if err != nil || len(rows) < 2 {
 		return out, err // a pattern needs two colleagues at least
 	}
@@ -105,13 +109,28 @@ func hrEmailGuesses(ctx context.Context, tx pgx.Tx, companyID string, people []H
 	for i, r := range rows {
 		colleagues[i] = Person{FirstName: r.FirstName, LastName: r.LastName, Email: r.Email}
 	}
+	var emails []string
 	for i, p := range people {
 		if skip(i) {
 			continue
 		}
 		first, last := HRGuessName(p.Name)
 		if g, ok := GuessEmail(Person{FirstName: first, LastName: last}, colleagues); ok && !PersonalAddress(g.Email) {
+			g.Email = strings.ToLower(g.Email)
 			out[i] = &g
+			emails = append(emails, g.Email)
+		}
+	}
+	if len(emails) == 0 {
+		return out, nil
+	}
+	held, err := q.EmailsInUse(ctx, emails)
+	if err != nil {
+		return nil, err
+	}
+	for i, g := range out {
+		if g != nil && slices.Contains(held, g.Email) {
+			out[i] = nil
 		}
 	}
 	return out, nil

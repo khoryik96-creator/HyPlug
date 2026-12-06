@@ -65,3 +65,11 @@ it("says an iPhone picture (HEIC) cannot be shown here, and offers its download,
   expect(document.querySelector("img")).toBeNull();
   expect(screen.getByRole("button", { name: "Download IMG_0042.HEIC" })).toBeTruthy();
 });
+it("says a TIFF scan cannot be shown here either, and offers its download, rather than a broken picture (review of 1.136.0)", async () => {
+  const tiff: Document = { ...doc("doc_tiff"), fileName: "CV scan.tif", contentType: "image/tiff" };
+  render(<CvPane unified docs={[tiff]} doc={tiff} selected={tiff.id} onSelect={vi.fn()}/>);
+  expect(await screen.findByText(/A TIFF picture: browsers cannot show it here/)).toBeTruthy();
+  expect(fetchDocumentFile).not.toHaveBeenCalled();
+  expect(document.querySelector("img")).toBeNull();
+  expect(screen.getByRole("button", { name: "Download CV scan.tif" })).toBeTruthy();
+});

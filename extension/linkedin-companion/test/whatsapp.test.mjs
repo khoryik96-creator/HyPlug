@@ -67,6 +67,49 @@ test("WhatsApp's download of the file is caught: stopped, taken off the list, it
   assert.deepEqual(b.done.erased, [41]);
 });
 
+test("after an update, WhatsApp Web's buttons run this version's files, not those an older companion registered", async () => {
+  const older = () => [
+    {id: 'whatsapp-keep', matches: [WA + '/*'], js: ['whatsappkeep.js'], world: 'MAIN', runAt: 'document_start'},
+    {id: 'whatsapp', matches: [WA + '/*'], js: ['whatsapp.js'], runAt: 'document_idle'}, // 1.11: before photospdf.js
+  ];
+  const b = browser({allowed: [WA + '/*'], registered: older()});
+  await b.installed('update');
+  assert.deepEqual(plain(b.registered.find(r => r.id === 'whatsapp').js), ['photospdf.js', 'whatsapp.js']);
+  assert.deepEqual(plain(b.registered.map(r => r.id)).sort(), ['whatsapp', 'whatsapp-keep']);
+  // Turned off (Off takes the access back), an older registration left behind: nothing registered again.
+  const taken = browser({registered: older()});
+  await taken.installed('update');
+  assert.deepEqual(plain(taken.registered.find(r => r.id === 'whatsapp').js), ['whatsapp.js']);
+  // Never on: nothing registered.
+  const never = browser();
+  await never.installed('update');
+  assert.deepEqual(never.registered, []);
+});
+
+test('after an update that dropped the registration, WhatsApp Web still allowed: its scripts are registered again', async () => {
+  // Chrome may drop scripts registered at run time when the companion is updated or reloaded (the self-update reloads it).
+  const b = browser({allowed: [WA + '/*']});
+  await b.installed('update');
+  assert.deepEqual(plain(b.registered.map(r => [r.id, r.js, r.world || 'ISOLATED', r.runAt])), [
+    ['whatsapp-keep', ['whatsappkeep.js'], 'MAIN', 'document_start'],
+    ['whatsapp', ['photospdf.js', 'whatsapp.js'], 'ISOLATED', 'document_idle'],
+  ]);
+  // Half of it gone: both made again, once each.
+  const half = browser({allowed: [WA + '/*'], registered: [{id: 'whatsapp', matches: [WA + '/*'], js: ['photospdf.js', 'whatsapp.js'], runAt: 'document_idle'}]});
+  await half.installed('update');
+  assert.deepEqual(plain(half.registered.map(r => r.id)).sort(), ['whatsapp', 'whatsapp-keep']);
+  // Already this version's: left as it is (not made again).
+  const kept = plain(b.registered);
+  const same = browser({allowed: [WA + '/*'], registered: kept.map(r => ({...r}))});
+  const objects = [...same.registered];
+  await same.installed('update');
+  assert.deepEqual(same.registered.map((r, i) => r === objects[i]), [true, true], 'the same registrations, untouched');
+  // A first install registers nothing: Use in WhatsApp Web in the popup does.
+  const fresh = browser({allowed: [WA + '/*']});
+  await fresh.installed('install');
+  assert.deepEqual(fresh.registered, []);
+});
+
 // ---- The page's side: a stand-in for a WhatsApp Web chat.
 
 function chat(sendMessage) {
@@ -157,6 +200,26 @@ test('a message WhatsApp draws again gets its buttons back, an imported one stil
   assert.equal(btn.textContent, '✓ Uploaded · Siti Aminah ↗');
   assert.equal(btn.getAttribute('href'), app + '/#/candidates/cand_1');
   assert.equal(row.querySelector('[data-what="job"]').hidden, true);
+});
+
+test("WhatsApp's blob: addresses are kept a minute only while a file is being taken, not all the time", async () => {
+  const keep = readFileSync(new URL('../whatsappkeep.js', import.meta.url), 'utf8');
+  let ask;
+  const revoked = [];
+  const w = chat(m => (m.action === 'whatsappCatchDownload' ? new Promise(resolve => { ask = resolve; }) : Promise.resolve({status: 'created'})));
+  w.URL.revokeObjectURL = u => { revoked.push(u); };
+  w.eval(keep); // WhatsApp's own page, at its start
+  w.URL.revokeObjectURL('blob:https://web.whatsapp.com/thumb-1');
+  assert.deepEqual(revoked, ['blob:https://web.whatsapp.com/thumb-1'], 'a thumbnail WhatsApp lets go: let go at once');
+  w.document.querySelectorAll('[data-id]')[2].querySelector('[data-what="cv"]').click();
+  await settle();
+  w.URL.revokeObjectURL('blob:https://web.whatsapp.com/doc-9'); // the file being downloaded
+  assert.equal(revoked.length, 1, 'while the companion takes the file: kept, to be read');
+  ask({url: 'blob:https://web.whatsapp.com/doc-9', name: 'CV.pdf'});
+  await settle();
+  w.URL.revokeObjectURL('blob:https://web.whatsapp.com/thumb-2');
+  assert.deepEqual(revoked.at(-1), 'blob:https://web.whatsapp.com/thumb-2', 'taken: let go at once again');
+  w.close(); // the kept address's minute
 });
 
 test('a document WhatsApp already has (no download arrow): the file itself is clicked to hand it over', async () => {
@@ -290,6 +353,55 @@ test("Import CV on an album takes all its photos as one CV: one PDF, a page each
   assert.equal(pagesOf(sent[0].file.data), 3);
 });
 
+test('Create job on an album with photos not drawn says a job description would miss pages, not a CV', async () => {
+  const sent = [];
+  const w = chat(async m => { sent.push(m); return {status: 'created'}; });
+  const doc = w.document;
+  const row = doc.createElement('div');
+  row.setAttribute('data-id', 'false_60123456789@c.us_HHH');
+  row.innerHTML = `<div>${[1, 2, 3, 4].map(i => `<div><img src="blob:https://web.whatsapp.com/jd-${String(i)}"></div>`).join('')}<div><div>+2</div></div></div>`;
+  doc.getElementById('main').append(row);
+  await settle();
+  await settle();
+  const real = w.setTimeout;
+  w.setTimeout = (f, ms, ...rest) => real(f, ms === 8000 ? 0 : ms, ...rest);
+  row.querySelector('[data-what="job"]').click();
+  await new Promise(resolve => { setTimeout(resolve, 20); });
+  assert.equal(sent.length, 0, 'nothing sent');
+  const said = doc.querySelector('.hyplug-toast.bad').textContent;
+  assert.match(said, /only 4 of this album's 6 photos here, so a job description made from them would miss pages\. Ask for the job description as a document/);
+  assert.doesNotMatch(said, /CV/);
+  w.setTimeout = real;
+});
+
+test('an album of more photos than WhatsApp draws ("+2" on its last tile) is not imported with pages missing', async () => {
+  const sent = [];
+  const w = chat(async m => { sent.push(m); return {status: 'created'}; });
+  const doc = w.document;
+  const row = doc.createElement('div');
+  row.setAttribute('data-id', 'false_60123456789@c.us_GGG');
+  row.innerHTML = `<div>${[1, 2, 3, 4].map(i => `<div><img src="blob:https://web.whatsapp.com/big-${String(i)}"></div>`).join('')}<div><div>+2</div></div></div>`;
+  doc.getElementById('main').append(row);
+  await settle();
+  await settle();
+  const btn = row.querySelector('[data-what="cv"]');
+  // Said before any click: all its photos counted, not the 4 drawn, and that it cannot be imported.
+  assert.equal(btn.textContent, "Can't import: only 4 of 6 pictures shown");
+  assert.equal(btn.dataset.short, 'true');
+  assert.match(btn.title, /only 4 of this album's 6 photos.*Ask for the CV as a document/);
+  // Clicked anyway: the reason, and nothing imported; then the button says it again (not a plain "Import CV").
+  const real = w.setTimeout;
+  w.setTimeout = (f, ms, ...rest) => real(f, ms === 8000 ? 0 : ms, ...rest);
+  btn.click();
+  await new Promise(resolve => { setTimeout(resolve, 20); });
+  assert.equal(sent.length, 0, 'nothing imported');
+  assert.match(doc.querySelector('.hyplug-toast.bad').textContent, /only 4 of this album's 6 photos/);
+  await settle();
+  assert.equal(btn.dataset.state, undefined);
+  assert.equal(btn.textContent, "Can't import: only 4 of 6 pictures shown");
+  w.setTimeout = real;
+});
+
 test('separate photos picked with "Add to one CV" are imported together from the bar, in the chat\'s order', async () => {
   const sent = [];
   const w = chat(async m => { sent.push(m); return {status: 'created', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'}; });
@@ -308,6 +420,48 @@ test('separate photos picked with "Add to one CV" are imported together from the
   assert.equal(bar.hidden, true, 'done: the picks cleared');
   assert.equal(rows[1].querySelector('[data-what="cv"]').textContent, '✓ Uploaded · Siti Aminah ↗');
   assert.match(w.document.querySelector('.hyplug-toast').textContent, /From 2 pictures/);
+});
+
+test('a picked photo WhatsApp draws again stays picked, and is imported with the others', async () => {
+  const sent = [];
+  const w = chat(async m => { sent.push(m); return {status: 'created', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'}; });
+  const doc = w.document;
+  doc.querySelectorAll('[data-id]')[1].querySelector('[data-what="pick"]').click();
+  doc.querySelectorAll('[data-id]')[4].querySelector('[data-what="pick"]').click();
+  // Scrolling (or another chat and back): WhatsApp draws the first photo's message anew.
+  const old = doc.querySelectorAll('[data-id]')[1];
+  const fresh = old.cloneNode(false);
+  fresh.innerHTML = '<div><img src="blob:https://web.whatsapp.com/pic-1"></div>';
+  old.replaceWith(fresh);
+  await settle();
+  await settle();
+  const pick = fresh.querySelector('[data-what="pick"]');
+  assert.equal(pick.getAttribute('aria-pressed'), 'true', 'shown as picked');
+  assert.equal(pick.textContent, '✓ Picked');
+  const bar = doc.querySelector('.hyplug-bar');
+  assert.match(bar.textContent, /2 pictures picked/);
+  bar.querySelector('.go').click();
+  await settle();
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].key, 'picked:false_60123456789@c.us_BBB,false_60123456789@c.us_FFF');
+  assert.equal(pagesOf(sent[0].file.data), 2, 'both pages');
+});
+
+test('a picked photo no longer in the page: nothing is imported, and it is said', async () => {
+  const sent = [];
+  const w = chat(async m => { sent.push(m); return {status: 'created'}; });
+  const doc = w.document;
+  doc.querySelectorAll('[data-id]')[1].querySelector('[data-what="pick"]').click();
+  doc.querySelectorAll('[data-id]')[4].querySelector('[data-what="pick"]').click();
+  doc.querySelectorAll('[data-id]')[1].remove(); // scrolled far away: WhatsApp drew it out of the page
+  await settle();
+  const bar = doc.querySelector('.hyplug-bar');
+  assert.match(bar.textContent, /2 pictures picked/, 'still picked');
+  bar.querySelector('.go').click();
+  await settle();
+  assert.equal(sent.length, 0, 'not a CV with a page missing');
+  assert.match(doc.querySelector('.hyplug-toast.bad').textContent, /1 picked picture is not in the open chat/);
+  assert.equal(bar.hidden, false);
 });
 
 test('a pick can be taken back, and Clear drops them all', () => {

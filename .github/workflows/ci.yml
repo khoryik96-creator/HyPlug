@@ -94,8 +94,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/go-backend
         with: { backup-tools: "true" }
+      - name: Go modules, fetched as the runner user
+        # The root step below shares this user's module cache. Had root
+        # fetched into it (on a cache miss, e.g. after a go.sum change), the
+        # folders it made would be root's, and the later steps' fetches (the
+        # tools, the generated module) would fail with "permission denied".
+        # So root finds every module it needs here and may fetch none
+        # (GOPROXY=off).
+        run: go mod download
       - name: File-ownership tests, as root (a restore runs as root in Docker; not root, they fail, never skip)
-        run: sudo -E env "PATH=$PATH" "GOMODCACHE=$(go env GOMODCACHE)" "GOCACHE=$RUNNER_TEMP/go-root-cache" go test -count=1 ./internal/platform/backup/
+        run: sudo -E env "PATH=$PATH" "GOMODCACHE=$(go env GOMODCACHE)" GOPROXY=off "GOCACHE=$RUNNER_TEMP/go-root-cache" go test -count=1 ./internal/platform/backup/
       - name: A newly generated module passes every check
         run: |
           task new:module -- name=ci_samples entity=ci_sample

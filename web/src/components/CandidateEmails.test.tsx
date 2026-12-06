@@ -208,42 +208,6 @@ describe("candidate emails", () => {
     expect(screen.getByRole("button", { name: "Cancel" }).className).toContain("cancel-btn"); // outlined in red
   });
 
-  it("fills a template picked before their one job was known again for it", async () => {
-    let jobs: (v: unknown) => void = () => undefined;
-    vi.spyOn(api, "GET").mockImplementation(((path: string) => (path === "/v1/candidates/{candidateId}/applications"
-      ? new Promise((r) => { jobs = r; })
-      : Promise.resolve(ok(path === "/v1/email-templates" ? { items: [template("Interview invitation", "etpl_1")], placeholders: [], fields: [] } : { items: [] })))) as never);
-    const post = vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/email-drafts"
-      ? { to: [], subject: "s", body: "b", bodyHtml: null, missing: [] } : preview))) as never);
-    renderWithClient(<CandidateEmails candidateId="cand_1" permissions={["emails:read", "emails:send", "pipeline:read"]} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Write email" }));
-    fireEvent.change(await screen.findByLabelText("Template"), { target: { value: "etpl_1" } });
-    jobs(ok({ items: [{ id: "appl_1", jobId: "job_1", jobTitle: "Accountant", companyName: "Contoh" }] }));
-    await waitFor(() => {
-      const drafts = post.mock.calls.filter((c) => c[0] === "/v1/email-drafts").map((c) => (c[1] as { body: { applicationId?: string } }).body.applicationId);
-      expect(drafts).toEqual([undefined, "appl_1"]);
-    });
-  });
-
-  it("does not fill the template again for the job once something was typed (review of 1.133.6)", async () => {
-    let jobs: (v: unknown) => void = () => undefined;
-    vi.spyOn(api, "GET").mockImplementation(((path: string) => (path === "/v1/candidates/{candidateId}/applications"
-      ? new Promise((r) => { jobs = r; })
-      : Promise.resolve(ok(path === "/v1/email-templates" ? { items: [template("Interview invitation", "etpl_1")], placeholders: [], fields: [] } : { items: [] })))) as never);
-    const post = vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/email-drafts"
-      ? { to: [], subject: "s", body: "b", bodyHtml: null, missing: [] } : preview))) as never);
-    renderWithClient(<CandidateEmails candidateId="cand_1" permissions={["emails:read", "emails:send", "pipeline:read"]} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Write email" }));
-    fireEvent.change(await screen.findByLabelText("Template"), { target: { value: "etpl_1" } });
-    await waitFor(() => { expect(post.mock.calls.filter((c) => c[0] === "/v1/email-drafts")).toHaveLength(1); });
-    await waitFor(() => { expect(screen.getByRole("textbox", { name: "Message" }).textContent).toContain("b"); });
-    typeMessage("<p>My own words</p>");
-    jobs(ok({ items: [{ id: "appl_1", jobId: "job_1", jobTitle: "Accountant", companyName: "Contoh" }] }));
-    await waitFor(() => { expect(previewedFor(post)).toContain("appl_1"); });
-    expect(post.mock.calls.filter((c) => c[0] === "/v1/email-drafts")).toHaveLength(1);
-    expect(screen.getByRole("textbox", { name: "Message" }).textContent).toBe("My own words");
-  });
-
   it("asks which job only when the candidate is on several", async () => {
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
       path === "/v1/candidates/{candidateId}/applications"

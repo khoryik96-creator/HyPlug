@@ -89,7 +89,7 @@ components:
         ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read);
         stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read)
         and companies (with companies:read) nobody touched for a year; never in the bell;
-        mention: a teammate tagged you with @ in a note on a record you can see (last 7 days);
+        mention: a teammate, or you yourself, tagged you with @ in a note on a record you can see (last 7 days);
         blind_ad: the AI's blind version of an ad you asked for is ready, or could not be written (last 2 days; in the bell only);
         ad_published: an ad you published, or on a job you own, went on the careers page (last 2 days; in the bell only).
     Notification:

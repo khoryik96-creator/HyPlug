@@ -9,6 +9,48 @@ import (
 	"context"
 )
 
+const countCandidatesWithNotice = `-- name: CountCandidatesWithNotice :one
+SELECT count(*)::integer FROM candidate WHERE notice_period_value = $1 AND notice_period_unit = $2
+`
+
+type CountCandidatesWithNoticeParams struct {
+	Value *int32
+	Unit  *string
+}
+
+func (q *Queries) CountCandidatesWithNotice(ctx context.Context, arg CountCandidatesWithNoticeParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countCandidatesWithNotice, arg.Value, arg.Unit)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countCandidatesWithSource = `-- name: CountCandidatesWithSource :one
+SELECT count(*)::integer FROM candidate WHERE source = $1
+`
+
+func (q *Queries) CountCandidatesWithSource(ctx context.Context, source *string) (int32, error) {
+	row := q.db.QueryRow(ctx, countCandidatesWithSource, source)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const currentCandidateTenant = `-- name: CurrentCandidateTenant :one
+
+SELECT app_current_tenant()::text
+`
+
+// Deleting an option of the company's candidate source or notice period list
+// (Settings) keeps it while candidates have it: these count them, run as the
+// system with app.show_binned on (everyone's, binned ones too).
+func (q *Queries) CurrentCandidateTenant(ctx context.Context) (string, error) {
+	row := q.db.QueryRow(ctx, currentCandidateTenant)
+	var column_1 string
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const renameCandidateWord = `-- name: RenameCandidateWord :many
 
 SELECT app_rename_candidate_word($1::text, $2::text, $3::text)::text AS id

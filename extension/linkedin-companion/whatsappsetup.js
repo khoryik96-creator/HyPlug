@@ -3,7 +3,8 @@
  * (Chrome asks once for web.whatsapp.com) or off, and a page report for
  * fixing them when WhatsApp changes its page: the shape of the open chat
  * (which kinds of element, icons and attributes are there, how many), never
- * a name, a number or a word of a message.
+ * a name, a number or a word of a message. Also loaded by the worker, which
+ * registers the scripts again after an update (1.13.3).
  */
 (() => {
   const WA = 'https://web.whatsapp.com/*';
@@ -14,6 +15,24 @@
 
   const isOn = async () => (await chrome.permissions.contains({origins: [WA]}))
     && (await chrome.scripting.getRegisteredContentScripts({ids: ['whatsapp']})).length > 0;
+
+  /**
+   * After an update (worker.js, runtime.onInstalled): Chrome may keep the scripts as an older companion
+   * registered them (1.11.x had no photospdf.js), or drop them. While web.whatsapp.com is still allowed
+   * (Off takes that access back, so allowed means on), they are registered again whenever they are missing
+   * or differ from this version's (1.13.3).
+   */
+  async function refresh() {
+    if (!await chrome.permissions.contains({origins: [WA]})) return false;
+    const now = await chrome.scripting.getRegisteredContentScripts({ids: SCRIPTS.map(s => s.id)});
+    const same = now.length === SCRIPTS.length && SCRIPTS.every(s => now.some(r => r.id === s.id
+      && JSON.stringify(r.js) === JSON.stringify(s.js) && JSON.stringify(r.matches) === JSON.stringify(s.matches)
+      && (r.world || 'ISOLATED') === (s.world || 'ISOLATED') && r.runAt === s.runAt));
+    if (same) return false;
+    if (now.length) await chrome.scripting.unregisterContentScripts({ids: now.map(r => r.id)});
+    await chrome.scripting.registerContentScripts(SCRIPTS);
+    return true;
+  }
 
   async function turnOn() {
     if (!await chrome.permissions.request({origins: [WA]})) return 'Not turned on: access to WhatsApp Web was not allowed.';
@@ -57,5 +76,5 @@
     return 'Copied: paste it to whoever looks after HyPlug. It has no names, numbers or messages.';
   }
 
-  globalThis.hiringplugWhatsApp = {isOn, turnOn, turnOff, report, shape};
+  globalThis.hiringplugWhatsApp = {isOn, refresh, turnOn, turnOff, report, shape};
 })();

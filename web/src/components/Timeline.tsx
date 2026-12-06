@@ -23,8 +23,12 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "all", label: "All" }, { key: "calls", label: "Calls" }, { key: "references", label: "Reference checks" },
   { key: "notes", label: "Notes" }, { key: "changes", label: "Changes" },
 ];
-/** Whether the list and reader are stacked (a phone or narrow window). */
-const narrow = () => typeof window.matchMedia === "function" && window.matchMedia("(max-width: 760px)").matches;
+/**
+ * Whether the list and reader are stacked, as laid out: the reader starts left of the list's right edge, so under it.
+ * The section's own width decides that (a phone, a narrow window, or a mail or calendar pane docked beside it), not the window's.
+ */
+const stacked = (list: HTMLElement | null, reader: HTMLElement | null) =>
+  !!list && !!reader && reader.getBoundingClientRect().left < list.getBoundingClientRect().right;
 
 // A kept full call (transcript) is one of the calls, but never the one the reader opens on.
 const filterOf = (n: Note): Filter => (isCall(n) || n.kind === "transcript" ? "calls" : n.kind === "reference" ? "references" : "notes");
@@ -47,6 +51,7 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
   const [linked] = useState(() => hashParam("note"));
   const [chosenId, setChosenId] = useState(linked);
   const reader = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   const notes = useQuery({
     queryKey: notesKey(subjectType, subjectId),
     queryFn: async () => unwrap(await api.GET("/v1/notes", { params: { query: { subjectType, subjectId } } })),
@@ -67,12 +72,13 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
 
   const allNotes = notes.data?.items ?? [];
   const linkedThere = linked !== "" && allNotes.some((n) => n.id === linked);
-  // A linked note is read at once: on a wide screen its row is brought into view beside the reader;
-  // on a narrow one, where the reader is under the list, the reader is.
+  // A linked note is read at once: with the reader beside the list its row is brought into view;
+  // with the reader under the list, the reader is.
   useEffect(() => {
     if (!linkedThere) return;
-    const el = narrow() ? reader.current : document.getElementById(`note-${linked}`);
-    if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: narrow() ? "start" : "center" });
+    const under = stacked(list.current, reader.current);
+    const el = under ? reader.current : document.getElementById(`note-${linked}`);
+    if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: under ? "start" : "center" });
   }, [linked, linkedThere]);
   const hasCalls = (calls.data?.length ?? 0) > 0;
 
@@ -99,9 +105,9 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
     ?? shownNotes[0];
   const choose = (id: string) => {
     setChosenId(id);
-    // Stacked on a narrow screen: bring the note into view under the list.
+    // Stacked (a narrow section): bring the note into view under the list.
     const el = reader.current;
-    if (narrow() && el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "start" });
+    if (stacked(list.current, el) && el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "start" });
   };
 
   return (
@@ -129,7 +135,7 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
       )}
       {items.length === 0 ? <p className="muted">Nothing yet.</p> : (
         <div className={`activity-split${shownNotes.length === 0 ? " no-reader" : ""}`}>
-          <ul className="activity-list" aria-label="Notes and changes">
+          <ul ref={list} className="activity-list" aria-label="Notes and changes">
             {shown.map((i) => i.note
               ? <NoteRow key={i.key} note={i.note} chosen={i.note.id === chosen?.id} linked={i.key === linked} onChoose={() => { choose(i.key); }} />
               : <ChangeRow key={i.key} who={i.who} text={i.text} at={i.at} />)}
