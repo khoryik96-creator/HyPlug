@@ -490,6 +490,32 @@ func (q *Queries) DeleteMergedContact(ctx context.Context, id string) (int64, er
 	return result.RowsAffected(), nil
 }
 
+const emailsInUse = `-- name: EmailsInUse :many
+SELECT DISTINCT email::text FROM contact WHERE email = ANY($1::text[])
+`
+
+// Which of these addresses (lower case) a contact has already: a Find HR guess
+// that is one bounced, or is someone else's, so it is no guess to offer.
+func (q *Queries) EmailsInUse(ctx context.Context, emails []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, emailsInUse, emails)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var email string
+		if err := rows.Scan(&email); err != nil {
+			return nil, err
+		}
+		items = append(items, email)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const endMailboxCheck = `-- name: EndMailboxCheck :execrows
 UPDATE contact_mailbox_check SET status = 'unknown', reason = $1, recheck_at = NULL, checked_at = now()
 WHERE contact_id = $2 AND email = $3 AND status = 'checking'
