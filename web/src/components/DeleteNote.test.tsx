@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { api, type Note } from "../api/client";
 import { ok, renderWithClient } from "../test-utils";
+import { notificationsKey } from "./Notifications";
 import { Timeline } from "./Timeline";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -34,6 +35,21 @@ it("lets an owner or admin delete a call note from the reader, asking first (1.1
   fireEvent.click(button);
   await waitFor(() => { expect(del).toHaveBeenCalledWith("/v1/notes/{noteId}", { params: { path: { noteId: "note_01upd" } } }); });
   await waitFor(() => { expect(screen.queryByText(/Call back on Monday/)).toBeNull(); });
+});
+
+it("takes the note's /date reminders out of the tasks and the bell at once: they go with it (review of 1.136.0)", async () => {
+  serve([call]);
+  vi.spyOn(api, "DELETE").mockResolvedValue({ data: undefined, response: new Response(null, { status: 204 }) });
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  const { client } = renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read", "notes:manage"]} />);
+  const refreshed = vi.spyOn(client, "invalidateQueries");
+  const reader = await screen.findByRole("article", { name: "Note" });
+  fireEvent.click(await within(reader).findByRole("button", { name: "Delete note" }));
+  await waitFor(() => {
+    const keys = refreshed.mock.calls.map((c) => c[0]?.queryKey);
+    expect(keys).toContainEqual(["tasks"]);
+    expect(keys).toContainEqual(notificationsKey);
+  });
 });
 
 it("offers no Delete to those who may not delete others' notes", async () => {
