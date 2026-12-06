@@ -1740,6 +1740,15 @@ class CandidateFoundEmployer(BaseModel):
     current: Annotated[bool, Field(description="true: works there now; false: worked there.")]
 
 
+class PhoneReading(BaseModel):
+    e164: Annotated[
+        str | None,
+        Field(
+            description="The number as it is saved (international form, +60123456789); null when it is no valid phone number."
+        ),
+    ]
+
+
 class UsedValues(BaseModel):
     tags: list[str]
     skills: list[str]

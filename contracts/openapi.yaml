@@ -1639,6 +1639,29 @@ paths:
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/candidates/phone-reading:
+    get:
+      operationId: readPhoneNumber
+      tags: [candidates]
+      summary: How a phone number as typed is read when saved
+      description: >
+        As a candidate's phone is read when saved: first as a local number of the agency's country (HP_DEFAULT_PHONE_REGION); only a number that is none there but is a whole international number typed without its "+" (11 digits or more, starting with neither 0 nor 1) is read with the "+" put in front. A phone box puts that "+" in when it is left only when the server reads the number so (1.124.0), never turning a local number into another country's.
+
+      x-permission: authenticated
+      parameters:
+        - name: number
+          in: query
+          required: true
+          description: "As typed, for example 919860470944 or 012-345 6789"
+          schema: {type: string, minLength: 1, maxLength: 64}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PhoneReading'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
   /v1/candidates/used-values:
     get:
       operationId: listCandidateUsedValues
@@ -12898,6 +12921,14 @@ components:
         company: {type: string}
         title: {type: string, nullable: true}
         current: {type: boolean, description: "true: works there now; false: worked there."}
+    PhoneReading:
+      type: object
+      required: [e164]
+      properties:
+        e164:
+          type: string
+          nullable: true
+          description: The number as it is saved (international form, +60123456789); null when it is no valid phone number.
     UsedValues:
       type: object
       required: [tags, skills, industries, specializations, certifications]

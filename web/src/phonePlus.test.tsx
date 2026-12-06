@@ -1,10 +1,12 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { api } from "./api/client";
 import { phoneBox, withPlus } from "./phonePlus";
+import { ok } from "./test-utils";
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("a phone number typed without its +", () => {
   it("gets its + when it can only be a whole international number", () => {
@@ -20,16 +22,41 @@ describe("a phone number typed without its +", () => {
     }
   });
 
-  it("is put in when the box is left", () => {
+  /** A phone box, and how the server reads each number (as a candidate's phone is read when saved). */
+  function renderBox(reads: Record<string, string | null>) {
+    const get = vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { query?: { number?: string } } }) =>
+      Promise.resolve(path === "/v1/candidates/phone-reading" ? ok({ e164: reads[init?.params?.query?.number ?? ""] ?? null }) : ok({}))) as never);
     function Box() {
       const [value, setValue] = useState("");
       return <input aria-label="Phone" value={value} onChange={(e) => { setValue(e.target.value); }} {...phoneBox(setValue)} />;
     }
     render(<Box />);
-    const box = screen.getByLabelText<HTMLInputElement>("Phone");
+    return { get, box: screen.getByLabelText<HTMLInputElement>("Phone") };
+  }
+
+  it("is put in when the box is left", async () => {
+    const { box } = renderBox({ "919860470944": "+919860470944" });
     fireEvent.change(box, { target: { value: "919860470944" } });
     expect(box.value, "not while typing").toBe("919860470944");
     fireEvent.blur(box);
-    expect(box.value).toBe("+919860470944");
+    await waitFor(() => { expect(box.value).toBe("+919860470944"); });
+  });
+
+  it("is not put in where the server reads a local number of the agency's country (review of 1.136.0)", async () => {
+    // An Indonesian mobile, typed in an agency whose country (HP_DEFAULT_PHONE_REGION) is Indonesia: not +81, Japan.
+    const { get, box } = renderBox({ "812 3456 7890": "+6281234567890" });
+    fireEvent.change(box, { target: { value: "812 3456 7890" } });
+    fireEvent.blur(box);
+    await waitFor(() => { expect(get).toHaveBeenCalledWith("/v1/candidates/phone-reading", { params: { query: { number: "812 3456 7890" } } }); });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(box.value).toBe("812 3456 7890");
+  });
+
+  it("asks nothing for a number that is plainly local", () => {
+    const { get, box } = renderBox({});
+    fireEvent.change(box, { target: { value: "012-345 6789" } });
+    fireEvent.blur(box);
+    expect(get).not.toHaveBeenCalled();
+    expect(box.value).toBe("012-345 6789");
   });
 });

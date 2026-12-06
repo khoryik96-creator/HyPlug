@@ -781,6 +781,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/candidates/phone-reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How a phone number as typed is read when saved
+         * @description As a candidate's phone is read when saved: first as a local number of the agency's country (HP_DEFAULT_PHONE_REGION); only a number that is none there but is a whole international number typed without its "+" (11 digits or more, starting with neither 0 nor 1) is read with the "+" put in front. A phone box puts that "+" in when it is left only when the server reads the number so (1.124.0), never turning a local number into another country's.
+         */
+        get: operations["readPhoneNumber"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/candidates/used-values": {
         parameters: {
             query?: never;
@@ -8118,6 +8138,10 @@ export interface components {
             title: string | null;
             /** @description true: works there now; false: worked there. */
             current: boolean;
+        };
+        PhoneReading: {
+            /** @description The number as it is saved (international form, +60123456789); null when it is no valid phone number. */
+            e164: string | null;
         };
         UsedValues: {
             tags: string[];
@@ -16116,6 +16140,31 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    readPhoneNumber: {
+        parameters: {
+            query: {
+                /** @description As typed, for example 919860470944 or 012-345 6789 */
+                number: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneReading"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
         };
     };
     listCandidateUsedValues: {
