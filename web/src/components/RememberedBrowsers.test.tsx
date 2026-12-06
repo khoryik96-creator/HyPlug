@@ -47,7 +47,7 @@ describe("remembered browsers (Your account)", () => {
       { id: "rdev_01m95akvdbyjeah75a985wvbpr", label: "Chrome on Windows", createdAt: "2026-12-01T12:00:00Z", expiresAt: "2027-03-01T12:00:00Z", lastUsedAt: null },
       { id: "rdev_01m95akvdbyjeah75a985wvbps", label: "Safari on iPhone", createdAt: "2026-11-20T12:00:00Z", expiresAt: "2026-12-20T12:00:00Z", lastUsedAt: null },
     ];
-    const del = vi.spyOn(api, "DELETE").mockResolvedValue({ data: undefined, error: undefined, response: new Response(null, { status: 204 }) } as never);
+    const del = vi.spyOn(api, "DELETE").mockResolvedValue({ data: undefined, error: undefined, response: new Response(null, { status: 204 }) });
     renderWithClient(<RememberedBrowsers devices={devices} statusKey={key} />);
     fireEvent.click(screen.getByRole("button", { name: "Forget all" }));
     await waitFor(() => { expect(del).toHaveBeenCalled(); });
