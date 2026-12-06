@@ -52,6 +52,37 @@ func TestLinkedInFeedLeavesOutWhatAnAdDoesNotSay(t *testing.T) {
 	assert.Contains(t, string(empty), "<expectedJobCount>0</expectedJobCount>", "no open ads: LinkedIn takes its jobs down")
 }
 
+// Text pasted from a PDF or Word can hold characters XML forbids (a form
+// feed, a vertical tab, NUL, broken UTF-8). CDATA keeps bytes as they are, so
+// one of them in any ad would make the whole feed unreadable to LinkedIn.
+func TestLinkedInFeedStaysWellFormedWithCharactersXMLForbids(t *testing.T) {
+	loc, country := "Kuala\x0cLumpur\x00", "M\x01Y"
+	out, err := LinkedInFeed("Contoh\x0b& Co", "contoh", "https://hire.example", []Ad{{
+		ID: "ad_3", Title: "Senior\x0bAccountant\x1f", Location: &loc, Country: &country,
+		Description: "Benefits\x0cmedical\x08 and \xffdental\uffff\n- bonus\x0b", PublishedAt: time.Now(),
+	}}, time.Now())
+	require.NoError(t, err)
+	var parsed struct {
+		Publisher string `xml:"publisher"`
+		Jobs      []struct {
+			Company     string `xml:"company"`
+			Title       string `xml:"title"`
+			Description string `xml:"description"`
+			Location    string `xml:"location"`
+			Country     string `xml:"country"`
+		} `xml:"job"`
+	}
+	require.NoError(t, xml.Unmarshal(out, &parsed), "%s", out)
+	require.Len(t, parsed.Jobs, 1)
+	assert.Equal(t, "Contoh & Co", parsed.Publisher)
+	j := parsed.Jobs[0]
+	assert.Equal(t, "Contoh & Co", j.Company, "a form feed or vertical tab reads as a space")
+	assert.Equal(t, "Senior Accountant", j.Title)
+	assert.Equal(t, "<p>Benefits medical and \ufffddental</p><ul><li>bonus</li></ul>", j.Description)
+	assert.Equal(t, "Kuala Lumpur, MY", j.Location)
+	assert.Equal(t, "MY", j.Country)
+}
+
 // The ad's marks as the careers page reads them: "* " and spaced points,
 // "## " and **bold** headings, **bold** words; a line of spaces ends a paragraph.
 func TestLinkedInDescriptionKeepsTheAdsMarks(t *testing.T) {

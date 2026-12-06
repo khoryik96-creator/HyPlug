@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 type linkedInFeed struct {
@@ -52,21 +53,23 @@ var (
 // LinkedInFeed renders a careers page's ads as LinkedIn's XML job feed.
 func LinkedInFeed(company, slug, publicURL string, ads []Ad, now time.Time) ([]byte, error) {
 	page := publicURL + "/careers/" + url.PathEscape(slug)
+	company = xmlText(company)
 	f := linkedInFeed{LastBuildDate: now.UTC().Format(http.TimeFormat), PublisherURL: page, Publisher: company, ExpectedJobCount: len(ads)}
 	for _, a := range ads {
 		j := linkedInJob{
-			PartnerJobID: cdata{a.ID}, Company: cdata{company}, Title: cdata{a.Title},
-			Description: cdata{descriptionHTML(a.Description)}, ApplyURL: cdata{page + "/" + a.ID + "?via=linkedin"},
+			PartnerJobID: cdata{a.ID}, Company: cdata{company}, Title: cdata{xmlText(a.Title)},
+			Description: cdata{descriptionHTML(xmlText(a.Description))}, ApplyURL: cdata{page + "/" + a.ID + "?via=linkedin"},
 		}
 		var place []string
-		if a.Location != nil && strings.TrimSpace(*a.Location) != "" {
+		if a.Location != nil && strings.TrimSpace(xmlText(*a.Location)) != "" {
 			// An ad's location is free text ("Our client hub, Shah Alam"), not
 			// always a city, so it goes in location (LinkedIn reads it whole).
-			place = append(place, strings.TrimSpace(*a.Location))
+			place = append(place, strings.TrimSpace(xmlText(*a.Location)))
 		}
-		if a.Country != nil && *a.Country != "" {
-			place = append(place, *a.Country)
-			j.Country = &cdata{*a.Country}
+		if a.Country != nil && xmlText(*a.Country) != "" {
+			country := xmlText(*a.Country)
+			place = append(place, country)
+			j.Country = &cdata{country}
 		}
 		if len(place) > 0 {
 			j.Location = &cdata{strings.Join(place, ", ")}
@@ -91,6 +94,24 @@ func LinkedInFeed(company, slug, publicURL string, ads []Ad, now time.Time) ([]b
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// xmlText keeps only what XML allows. CDATA writes text byte for byte, so
+// one form feed or vertical tab pasted from a PDF or Word (characters XML
+// forbids) would make the whole feed unreadable and LinkedIn would take every
+// job down. Those two read as a space; the other characters XML forbids are
+// left out, and broken UTF-8 becomes U+FFFD.
+func xmlText(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r == '\v' || r == '\f':
+			return ' '
+		case r == '\t' || r == '\n' || r == '\r', r >= 0x20 && r <= 0xD7FF,
+			r >= 0xE000 && r <= 0xFFFD, r >= 0x10000 && r <= utf8.MaxRune:
+			return r
+		}
+		return -1
+	}, s)
 }
 
 // The ad text's marks, as the careers page reads them (web/src/careersAd.ts):
