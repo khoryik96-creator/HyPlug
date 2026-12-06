@@ -68,7 +68,14 @@ export function waFor(kind: WaKind, current: WorkAuth | null | undefined, pass?:
 type Salary = NonNullable<Compensation["currentSalary"]>;
 type Range = NonNullable<Compensation["expectedSalary"]>;
 
-const money = (currency: string, amount: string) => `${currency === "MYR" ? "RM" : currency} ${Number(amount).toLocaleString("en-MY", { maximumFractionDigits: 2 })}`;
+/** A figure in whole units ("10,000"), or with both cents when it has any ("12.50", not "12.5"): an hourly rate keeps its cents. */
+function figure(amount: string): string {
+  const n = Number(amount);
+  const digits = Math.round(n * 100) % 100 === 0 ? 0 : 2;
+  return n.toLocaleString("en-MY", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
+const money = (currency: string, amount: string) => `${currency === "MYR" ? "RM" : currency} ${figure(amount)}`;
 
 export function salaryText(s: Salary): [string, string] {
   return [money(s.currency, s.amount), `/ ${PAY_PERIOD[s.period]}`];
@@ -76,7 +83,7 @@ export function salaryText(s: Salary): [string, string] {
 
 /** One figure when there is no maximum or it equals the minimum ("RM 10,000", not "RM 10,000 – 10,000"). */
 export function rangeText(r: Range): [string, string] {
-  const amount = r.max && Number(r.max) !== Number(r.min) ?`${money(r.currency, r.min)} – ${Number(r.max).toLocaleString("en-MY")}` : money(r.currency, r.min);
+  const amount = r.max && Number(r.max) !== Number(r.min) ? `${money(r.currency, r.min)} – ${figure(r.max)}` : money(r.currency, r.min);
   return [amount, `/ ${PAY_PERIOD[r.period]}`];
 }
 
