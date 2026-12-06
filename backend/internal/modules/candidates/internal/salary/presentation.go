@@ -30,6 +30,9 @@ var (
 	includedWord  = regexp.MustCompile(`(?i)\b(?:incl(?:\.|uding|usive)?|of\s+which|i\.e\.)\b`)
 )
 
+// bareAmount: a part that is only a figure ("400", "1.5k").
+var bareAmount = regexp.MustCompile(`(?i)^\s*[0-9][0-9,]*(?:\.[0-9]+)?\s*k?\s*$`)
+
 // withPluses is raw with its parts joined by +: commas between salary
 // components ("RM 9,000, RM 400 allowance, performance bonus") become " + "
 // (1.129.0); a line with a part that is not one, or that says it is included
@@ -39,8 +42,8 @@ func withPluses(raw string) string {
 	for _, line := range strings.Split(raw, "\n") {
 		parts := commaParts.Split(line, -1)
 		components := len(parts) > 1
-		for _, p := range parts {
-			components = components && !includedWord.MatchString(p) && (strings.ContainsAny(p, "0123456789") || componentWord.MatchString(p))
+		for i, p := range parts {
+			components = components && !includedWord.MatchString(p) && (i == 0 && strings.ContainsAny(p, "0123456789") || payPart(p))
 		}
 		if components {
 			line = strings.Join(parts, " + ")
@@ -48,6 +51,15 @@ func withPluses(raw string) string {
 		out = append(out, line)
 	}
 	return strings.Join(out, "\n")
+}
+
+// payPart: a part that names pay, not just one with a figure in it: a
+// component, an amount in a currency, or a bare amount. "2 months notice",
+// "last drawn Dec 2024" and "3 years experience" are remarks (review of 1.136.0).
+func payPart(p string) bool {
+	n := clean(p)
+	return componentWord.MatchString(p) || allowanceRE.MatchString(p) || guaranteedRE.MatchString(n) || ordinalRE.MatchString(n) ||
+		totalMonths.MatchString(n) || Currency(p) != "" || bareAmount.MatchString(p)
 }
 
 // FormatBreakdown expands recruiter shorthand for email presentation. Stored
@@ -152,6 +164,9 @@ func displayComponent(raw, currency string, base bool) string {
 	}
 	if base && !annualRE.MatchString(normalized) && !nonMonthlyRE.MatchString(normalized) {
 		tail = strings.TrimSpace(displayPeriod.ReplaceAllString(tail, ""))
+	}
+	if strings.HasPrefix(tail, ",") { // a remark after the amount: "RM 8,000, 2 months notice"
+		return strings.TrimSpace(code + " " + groupDisplayAmount(n) + tail)
 	}
 	return strings.TrimSpace(code + " " + groupDisplayAmount(n) + " " + tail)
 }

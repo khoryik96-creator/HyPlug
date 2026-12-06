@@ -44,3 +44,17 @@ func TestAPartIncludedInAnotherIsNotAdded(t *testing.T) {
 	got := FormatBreakdown("RM 9,000, inclusive of 2,000 allowance", "MYR", "month")
 	assert.NotContains(t, got, "+", "included in the 9,000, not on top of it: %s", got)
 }
+
+// Review of 1.136.0: a remark after a comma is not a pay item because it has a figure.
+func TestARemarkWithAFigureIsNotAdded(t *testing.T) {
+	for raw, want := range map[string]string{
+		"RM 8,000, 2 months notice":      "RM 8,000, 2 months notice per month",
+		"RM 12,000, last drawn Dec 2024": "RM 12,000, last drawn Dec 2024 per month",
+		"RM 9,000, 3 years experience":   "RM 9,000, 3 years experience per month",
+		"RM 9,000, RM 400":               "RM 9,000 + RM 400 per month",
+		"9000, 400 transport":            "RM 9,000 + RM 400 fixed transport per month",
+		"RM 12,000, 13.5 months total":   "RM 12,000 + 13.5th month fixed/contractual bonus per month",
+	} {
+		assert.Equal(t, want, FormatBreakdown(raw, "MYR", "month"), raw)
+	}
+}

@@ -218,7 +218,7 @@ func Calculate(current, expected string, rules Rules, currency ...string) (out R
 				}
 				// A daily or hourly rate is kept as that rate: nothing added to it (1.129.0).
 				out.CurrentPeriod = period
-				inform(&out, "A "+map[string]string{"day": "daily", "hour": "hourly"}[period]+" rate: kept per "+period+", with no monthly equivalent.")
+				inform(&out, map[string]string{"day": "A daily", "hour": "An hourly"}[period]+" rate: kept per "+period+", with no monthly equivalent.")
 			}
 			if annualRE.MatchString(part) {
 				n = quo(n, twelve)
@@ -262,7 +262,7 @@ func Calculate(current, expected string, rules Rules, currency ...string) (out R
 		if out.Allowances.rat().Sign() != 0 || out.months.Cmp(twelve) != 0 {
 			review(&out, "Enter a daily or hourly rate on its own; give allowances and bonuses in the salary notes.")
 		}
-		out.Monthly = moneyOf(rounded(out.Base.rat(), rules.Cents))
+		out.Monthly = moneyOf(rounded(out.Base.rat(), true)) // a rate keeps its cents: rules.Cents rounds a monthly total
 		calculateExpected(&out, expected, rules)
 		return out
 	}
