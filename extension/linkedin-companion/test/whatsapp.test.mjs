@@ -76,14 +76,38 @@ test("after an update, WhatsApp Web's buttons run this version's files, not thos
   await b.installed('update');
   assert.deepEqual(plain(b.registered.find(r => r.id === 'whatsapp').js), ['photospdf.js', 'whatsapp.js']);
   assert.deepEqual(plain(b.registered.map(r => r.id)).sort(), ['whatsapp', 'whatsapp-keep']);
-  // Turned off (or never on): left off, even with the access still allowed.
-  const off = browser({allowed: [WA + '/*']});
-  await off.installed('update');
-  assert.deepEqual(off.registered, []);
-  // The access taken back: nothing registered again.
+  // Turned off (Off takes the access back), an older registration left behind: nothing registered again.
   const taken = browser({registered: older()});
   await taken.installed('update');
   assert.deepEqual(plain(taken.registered.find(r => r.id === 'whatsapp').js), ['whatsapp.js']);
+  // Never on: nothing registered.
+  const never = browser();
+  await never.installed('update');
+  assert.deepEqual(never.registered, []);
+});
+
+test('after an update that dropped the registration, WhatsApp Web still allowed: its scripts are registered again', async () => {
+  // Chrome may drop scripts registered at run time when the companion is updated or reloaded (the self-update reloads it).
+  const b = browser({allowed: [WA + '/*']});
+  await b.installed('update');
+  assert.deepEqual(plain(b.registered.map(r => [r.id, r.js, r.world || 'ISOLATED', r.runAt])), [
+    ['whatsapp-keep', ['whatsappkeep.js'], 'MAIN', 'document_start'],
+    ['whatsapp', ['photospdf.js', 'whatsapp.js'], 'ISOLATED', 'document_idle'],
+  ]);
+  // Half of it gone: both made again, once each.
+  const half = browser({allowed: [WA + '/*'], registered: [{id: 'whatsapp', matches: [WA + '/*'], js: ['photospdf.js', 'whatsapp.js'], runAt: 'document_idle'}]});
+  await half.installed('update');
+  assert.deepEqual(plain(half.registered.map(r => r.id)).sort(), ['whatsapp', 'whatsapp-keep']);
+  // Already this version's: left as it is (not made again).
+  const kept = plain(b.registered);
+  const same = browser({allowed: [WA + '/*'], registered: kept.map(r => ({...r}))});
+  const objects = [...same.registered];
+  await same.installed('update');
+  assert.deepEqual(same.registered.map((r, i) => r === objects[i]), [true, true], 'the same registrations, untouched');
+  // A first install registers nothing: Use in WhatsApp Web in the popup does.
+  const fresh = browser({allowed: [WA + '/*']});
+  await fresh.installed('install');
+  assert.deepEqual(fresh.registered, []);
 });
 
 // ---- The page's side: a stand-in for a WhatsApp Web chat.

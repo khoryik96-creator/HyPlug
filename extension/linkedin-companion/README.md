@@ -207,7 +207,10 @@ late download of it is still kept out of Downloads.
 whose referrer is another LinkedIn page (a message, the feed) nor, once Save
 to PDF is clicked, one whose type names another kind of file (a Word file, a
 zip); each recording shortcut says again what it records at
-`chrome://extensions/shortcuts`; and after an update the worker registers the
-WhatsApp Web scripts again with the new version's files, while they are on
-(Chrome keeps a registration through updates: 1.11's lacked `photospdf.js`).
+`chrome://extensions/shortcuts`; and after an update (or the self-update's
+reload) the worker registers the WhatsApp Web scripts again with the new
+version's files whenever web.whatsapp.com is still allowed (Off takes that
+access back, so allowed means on) and they are missing or differ: Chrome may
+keep an older registration through an update (1.11's lacked `photospdf.js`)
+or drop it.
 

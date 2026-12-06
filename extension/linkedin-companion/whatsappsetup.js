@@ -17,17 +17,19 @@
     && (await chrome.scripting.getRegisteredContentScripts({ids: ['whatsapp']})).length > 0;
 
   /**
-   * Chrome keeps the scripts as they were registered, through updates: turned on with an older
-   * companion, WhatsApp Web would run that one's files (1.11.x had no photospdf.js). While it is on,
-   * the registration is made again whenever it differs from this version's (1.13.3).
+   * After an update (worker.js, runtime.onInstalled): Chrome may keep the scripts as an older companion
+   * registered them (1.11.x had no photospdf.js), or drop them. While web.whatsapp.com is still allowed
+   * (Off takes that access back, so allowed means on), they are registered again whenever they are missing
+   * or differ from this version's (1.13.3).
    */
   async function refresh() {
-    if (!await isOn()) return false;
+    if (!await chrome.permissions.contains({origins: [WA]})) return false;
     const now = await chrome.scripting.getRegisteredContentScripts({ids: SCRIPTS.map(s => s.id)});
-    const same = SCRIPTS.every(s => now.some(r => r.id === s.id && JSON.stringify(r.js) === JSON.stringify(s.js)
+    const same = now.length === SCRIPTS.length && SCRIPTS.every(s => now.some(r => r.id === s.id
+      && JSON.stringify(r.js) === JSON.stringify(s.js) && JSON.stringify(r.matches) === JSON.stringify(s.matches)
       && (r.world || 'ISOLATED') === (s.world || 'ISOLATED') && r.runAt === s.runAt));
     if (same) return false;
-    await chrome.scripting.unregisterContentScripts({ids: now.map(r => r.id)});
+    if (now.length) await chrome.scripting.unregisterContentScripts({ids: now.map(r => r.id)});
     await chrome.scripting.registerContentScripts(SCRIPTS);
     return true;
   }
