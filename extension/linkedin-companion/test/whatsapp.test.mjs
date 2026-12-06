@@ -67,6 +67,25 @@ test("WhatsApp's download of the file is caught: stopped, taken off the list, it
   assert.deepEqual(b.done.erased, [41]);
 });
 
+test("after an update, WhatsApp Web's buttons run this version's files, not those an older companion registered", async () => {
+  const older = () => [
+    {id: 'whatsapp-keep', matches: [WA + '/*'], js: ['whatsappkeep.js'], world: 'MAIN', runAt: 'document_start'},
+    {id: 'whatsapp', matches: [WA + '/*'], js: ['whatsapp.js'], runAt: 'document_idle'}, // 1.11: before photospdf.js
+  ];
+  const b = browser({allowed: [WA + '/*'], registered: older()});
+  await b.installed('update');
+  assert.deepEqual(plain(b.registered.find(r => r.id === 'whatsapp').js), ['photospdf.js', 'whatsapp.js']);
+  assert.deepEqual(plain(b.registered.map(r => r.id)).sort(), ['whatsapp', 'whatsapp-keep']);
+  // Turned off (or never on): left off, even with the access still allowed.
+  const off = browser({allowed: [WA + '/*']});
+  await off.installed('update');
+  assert.deepEqual(off.registered, []);
+  // The access taken back: nothing registered again.
+  const taken = browser({registered: older()});
+  await taken.installed('update');
+  assert.deepEqual(plain(taken.registered.find(r => r.id === 'whatsapp').js), ['whatsapp.js']);
+});
+
 // ---- The page's side: a stand-in for a WhatsApp Web chat.
 
 function chat(sendMessage) {

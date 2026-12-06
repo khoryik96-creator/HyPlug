@@ -3,7 +3,8 @@
  * (Chrome asks once for web.whatsapp.com) or off, and a page report for
  * fixing them when WhatsApp changes its page: the shape of the open chat
  * (which kinds of element, icons and attributes are there, how many), never
- * a name, a number or a word of a message.
+ * a name, a number or a word of a message. Also loaded by the worker, which
+ * registers the scripts again after an update (1.13.3).
  */
 (() => {
   const WA = 'https://web.whatsapp.com/*';
@@ -14,6 +15,22 @@
 
   const isOn = async () => (await chrome.permissions.contains({origins: [WA]}))
     && (await chrome.scripting.getRegisteredContentScripts({ids: ['whatsapp']})).length > 0;
+
+  /**
+   * Chrome keeps the scripts as they were registered, through updates: turned on with an older
+   * companion, WhatsApp Web would run that one's files (1.11.x had no photospdf.js). While it is on,
+   * the registration is made again whenever it differs from this version's (1.13.3).
+   */
+  async function refresh() {
+    if (!await isOn()) return false;
+    const now = await chrome.scripting.getRegisteredContentScripts({ids: SCRIPTS.map(s => s.id)});
+    const same = SCRIPTS.every(s => now.some(r => r.id === s.id && JSON.stringify(r.js) === JSON.stringify(s.js)
+      && (r.world || 'ISOLATED') === (s.world || 'ISOLATED') && r.runAt === s.runAt));
+    if (same) return false;
+    await chrome.scripting.unregisterContentScripts({ids: now.map(r => r.id)});
+    await chrome.scripting.registerContentScripts(SCRIPTS);
+    return true;
+  }
 
   async function turnOn() {
     if (!await chrome.permissions.request({origins: [WA]})) return 'Not turned on: access to WhatsApp Web was not allowed.';
@@ -57,5 +74,5 @@
     return 'Copied: paste it to whoever looks after HyPlug. It has no names, numbers or messages.';
   }
 
-  globalThis.hiringplugWhatsApp = {isOn, turnOn, turnOff, report, shape};
+  globalThis.hiringplugWhatsApp = {isOn, refresh, turnOn, turnOff, report, shape};
 })();

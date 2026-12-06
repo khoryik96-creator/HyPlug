@@ -405,7 +405,9 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   return true;
 });
 
-// A profile's PDF, for a new candidate (profilePdf); a call recorded with a shortcut; a file from WhatsApp Web.
-importScripts('profilepdf.js', 'callshortcuts.js', 'whatsappimport.js');
+// A profile's PDF, for a new candidate (profilePdf); a call recorded with a shortcut; a file from WhatsApp Web,
+// whose scripts are registered again with this version's files after an update (whatsappsetup.js).
+importScripts('profilepdf.js', 'callshortcuts.js', 'whatsappimport.js', 'whatsappsetup.js');
+chrome.runtime.onInstalled.addListener(({reason}) => (reason === 'update' ? globalThis.hiringplugWhatsApp.refresh().catch(() => false) : undefined));
 
 globalThis.hiringplugCompanion = {handle, owned, viewed, callShortcut}; // for tests
