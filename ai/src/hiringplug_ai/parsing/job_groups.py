@@ -94,19 +94,63 @@ def role_title(title: str | None) -> bool:
     return any(ROLE_RE.fullmatch(w) and nxt.lower() in ("of", "for", "to") for w, nxt in pairwise(words))
 
 
+# Technologies after a project's name ("ChatBuddy · Swift", "BlinkLife — SwiftUI"): never its employer.
+_TECH = (
+    r"(?:swift(?:ui)?|uikit|appkit|combine|core\s*data|realm|rxswift|objective-c|kotlin(?:\s*multiplatform)?|"
+    r"java(?:script)?|typescript|python|golang|go|rust|ruby(?:\s+on\s+rails)?|rails|php|laravel|dart|flutter|"
+    r"react(?:\s*native|\.?js)?|next\.?js|vue(?:\.?js)?|nuxt(?:\.?js)?|angular(?:js)?|svelte|node(?:\.?js)?|"
+    r"express(?:\.?js)?|nest\.?js|django|flask|fastapi|(?:java\s+)?spring(?:\s*boot)?|(?:asp\s*)?\.net(?:\s*core)?|"
+    r"c#|c\+\+|expo|firebase|supabase|aws|azure|gcp|docker|kubernetes|k8s|terraform|postgres(?:ql)?|mysql|"
+    r"mongodb|redis|graphql|sqlite|(?:jetpack\s*)?compose|unity|tensorflow|pytorch|langchain|xamarin|ionic|"
+    r"android|ios|html5?|css3?|tailwind(?:\s*css)?|figma|kafka|elasticsearch|spark|airflow|webrtc|llms?|"
+    r"power\s*bi|tableau)"
+)
+# One with its version or what it ran on: "Swift 5", "iOS 17", "React Native (Expo)" (never a
+# year: "Expo 2020" is an event).
+_ONE_TECH = rf"{_TECH}(?:\s*v?\d{{1,2}}(?:\.\d+)*\+?)?(?:\s*\([^)]*\))?"
+_STACK = re.compile(rf"{_ONE_TECH}(?:\s*[/+&]\s*{_ONE_TECH})*", re.IGNORECASE)
+
+# A trade ("Barista"), and how a job is held ("Part-time Barista", "Freelance Photographer").
+_TRADE = (
+    r"(?:barista|tutor|waiter|waitress|cashier|(?:delivery\s+)?rider|driver|promoter|crew|photographer|"
+    r"translator|writer|(?:sales|retail)\s+assistant|cook|chef|lifeguard|model|host|emcee)"
+)
+_HELD = r"(?:(?:part|full)[-\s]?time|freelance|contract|weekend|casual|temporary|seasonal|locum)"
+# What a person is, never a project's name: a trade, a role in a vendor's programme ("Community
+# Builder | AWS", "Ambassador | Figma", "AWS Hero | AWS", "PMC Member | Airflow"), or work done for
+# it under contract ("Contractor | AWS", "Freelance | Figma"), which keeps the vendor for its employer.
+_A_PERSON = re.compile(
+    rf"(?:{_HELD}\s+)?{_TRADE}|(?:[\w-]+\s+)*(?:co-)?(?:ambassador|builder|advocate|champion|evangelist|"
+    r"mentor|speaker|organi[sz]er|volunteer|moderator|instructor|trainer|expert|fellow|contributor|maintainer|"
+    r"hero|captain|mvp|gde|committer|member|judge|creator|(?:sub)?contract(?:or)?|freelance(?:r|\s+[\w-]+)?|"
+    r"insider|part[-\s]?time|reviewer|annotator|host|author|educator|apprentice|relations|devrel|visionary|"
+    r"super\s+user)",
+    re.IGNORECASE,
+)
+
+
 def _own_employer(job: Job) -> bool:
-    """Whether a job names an employer of its own: one written like a firm's
-    name, or one its own dated line sets apart ("Barista — Kopi Sampel",
-    "Tutor at Kumon") that is not a list ("· React Native, Expo ·"). Not a
-    name split off a list in its title ("AI products: ChatBuddy, LearnBuddy",
-    "(React Native, Expo)"), nor one taken from a line nearby ("Kotlin,
-    Compose" under "AI developer tooling"; the job's own employer on the line
-    under its title)."""
-    if not job.company:
+    """Whether a job dated inside another names an employer of its own: one
+    written like a firm's name; or one, not a list ("· React Native, Expo ·")
+    nor a technology after a project's name ("ChatBuddy · Swift 5"; but a
+    barista's "Unity" is a café, a community builder's "AWS" a programme's
+    vendor), that its own dated line sets apart ("Barista — Kopi Sampel",
+    "Tutor at Kumon"). Not a name split off a list in its title ("AI
+    products: ChatBuddy, LearnBuddy", "(React Native, Expo)"), nor one taken
+    from another line nearby ("Kotlin, Compose" under "AI developer tooling";
+    the employer of the job it is dated inside; a project's tagline; the name
+    under a side job's title, "Part-time Barista | dates" over "Kopi Sampel":
+    that side job is left out, a known limit)."""
+    company = job.company
+    if not company:
         return False
-    if COMPANY_RE.search(job.company) or LEGAL_SUFFIX_RE.search(job.company):
+    if COMPANY_RE.search(company) or LEGAL_SUFFIX_RE.search(company):
         return True
-    return job.apart and "," not in job.company
+    title = job.title or ""
+    # No project's name before the technology when no title was read ("Campus Ambassador | AWS").
+    if "," in company or (_STACK.fullmatch(company) and title and not _A_PERSON.fullmatch(title)):
+        return False
+    return job.apart
 
 
 def without_projects(jobs: list[Job]) -> list[Job]:
@@ -117,7 +161,8 @@ def without_projects(jobs: list[Job]) -> list[Job]:
     out: list[Job] = []
     for job in jobs:
         holder = next((o for o in reversed(out) if o.company and role_title(o.title)), None)
-        if holder and _span_within(job, holder) and not role_title(job.title) and not _own_employer(job):
+        own = _own_employer(job) if holder else False
+        if holder and _span_within(job, holder) and not role_title(job.title) and not own:
             continue
         out.append(job)
     return out

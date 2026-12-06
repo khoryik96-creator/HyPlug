@@ -10,6 +10,7 @@ import re
 
 from .contacts import DEMONYMS, NATIONALITY_RE
 from .layout import Line
+from .vocab import WANTS
 
 COUNTRIES = {
     "malaysia": "MY", "singapore": "SG", "indonesia": "ID", "philippines": "PH", "thailand": "TH",
@@ -60,7 +61,6 @@ def is_place_name(text: str) -> bool:
     return bool(t) and bool(_COUNTRY_RE.fullmatch(t) or _MY_RE.fullmatch(t) or _KL_RE.fullmatch(t))
 
 
-_WANTS = re.compile(r"(?i)\b(?:seeking|looking|open to|relocat\w*|willing|prefer\w*|target\w*|interested)\b")
 _LIVES = re.compile(r"(?i)\b(?:based in|lives? in|living in|located in|resides? in|address|alamat)\b")
 
 
@@ -68,7 +68,7 @@ def _address_like(text: str) -> bool:
     """A header line that says where someone is, not where they would like
     to work or whom they work for: a labelled place, or one with an address's
     digits or commas."""
-    if _WANTS.search(text):
+    if WANTS.search(text):
         return False
     return bool(_LIVES.search(text) or re.search(r"\d|,", text))
 

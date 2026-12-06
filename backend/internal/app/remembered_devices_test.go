@@ -2,6 +2,8 @@ package app_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"fmt"
 	"net/http"
 	"testing"
 	"time"
@@ -300,6 +302,66 @@ func TestRememberAtRequiredSetupAndReset(t *testing.T) {
 	assert.EqualValues(t, 1, auditEntryOf(t, a.auditLog(owner.Token, "?entityId="+recruiter.ID+"&limit=200"), "user.remembered_devices_forgotten", recruiter.ID).Changes["count"])
 	time.Sleep(1100 * time.Millisecond)
 	challengeOf(t, a.request(http.MethodPost, "/v1/auth/sign-in", "", map[string]any{"email": email, "password": testPassword, "rememberedDevices": []string{device.Token}}), api.ErrorCodeTWOSTEPSETUPREQUIRED)
+}
+
+// A person keeps their newest 20 browsers: remembering a 21st forgets the one
+// remembered longest ago, though it had not ended.
+func TestRememberedDevicesKeepTheNewest20(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner]
+	setPassword(t, owner.ID, testPassword)
+	email := emailOf(api.RoleOwner, tenant.ID)
+	secret, recovery := twoStepOn(t, a, owner.Token)
+	ctx := context.Background()
+	signInWith := func(token string) *response {
+		return a.request(http.MethodPost, "/v1/auth/sign-in", "", map[string]any{"email": email, "password": testPassword, "rememberedDevices": []string{token}})
+	}
+	remember := func(code string) api.RememberedDeviceToken {
+		t.Helper()
+		challenge := challengeOf(t, a.request(http.MethodPost, "/v1/auth/sign-in", "", map[string]any{"email": email, "password": testPassword}), api.ErrorCodeTWOSTEPREQUIRED)
+		res := a.request(http.MethodPost, "/v1/auth/two-step", "", map[string]any{"challenge": challenge, "code": code, "rememberDays": 90})
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		var s api.Session
+		res.JSON(&s)
+		require.NotNil(t, s.RememberedDevice)
+		return *s.RememberedDevice
+	}
+
+	// 20 browsers remembered a minute apart, the first 20 minutes ago. The
+	// first through the API, the other 19 written directly: a person has only
+	// so many codes (and code attempts) in a test's few seconds.
+	first := remember(nextCode(t, secret, 1))
+	_, err := testutil.Current.Admin.Exec(ctx, `UPDATE remembered_device SET created_at = now() - interval '20 minutes' WHERE id = $1`, first.Id)
+	require.NoError(t, err)
+	tokenOf := func(i int) string { return fmt.Sprintf("mara-labs-browser-%02d", i) }
+	for i := 2; i <= 20; i++ {
+		hash := sha256.Sum256([]byte(tokenOf(i)))
+		_, err = testutil.Current.Admin.Exec(ctx, `INSERT INTO remembered_device (tenant_id, user_id, token_hash, label, created_at, expires_at)
+			SELECT $1, $2, $3, 'Firefox on Linux', at, at + interval '90 days' FROM (SELECT now() - make_interval(mins => $4::int) AS at) w`,
+			tenant.ID, owner.ID, hash[:], 21-i)
+		require.NoError(t, err)
+	}
+	res := signInWith(first.Token)
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	var s api.Session
+	res.JSON(&s)
+	require.Len(t, myTwoStep(t, a, s.Token).Devices, 20, "all 20 count")
+
+	// The 21st forgets the first; the other 20 still skip the code.
+	newest := remember(recovery[0])
+	challengeOf(t, signInWith(first.Token), api.ErrorCodeTWOSTEPREQUIRED)
+	res = signInWith(tokenOf(2))
+	require.Equal(t, http.StatusOK, res.Status, "the oldest one kept: %s", res.Body)
+	res = signInWith(newest.Token)
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	devices := myTwoStep(t, a, s.Token).Devices
+	require.Len(t, devices, 20)
+	assert.Equal(t, newest.Id, devices[0].Id, "newest first")
+	for _, d := range devices {
+		assert.NotEqual(t, first.Id, d.Id)
+	}
 }
 
 // "Never" waits for a sign-in under way that is remembering a browser (it

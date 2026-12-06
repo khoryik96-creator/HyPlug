@@ -259,6 +259,72 @@ def test_no_nationality_is_guessed_when_the_cv_states_one_or_another_status() ->
         assert v(parse_cv(base + said + "\n").nationality) == "MY", said
 
 
+def test_a_stated_residents_status_is_no_nationality() -> None:
+    # Review of 1.137: Singapore's name and then a residence there, with nothing
+    # more in the field, is where she lives, not her nationality.
+    singapore = (
+        "Wei Ling Tan\nSingapore | +65 9123 4567\n"
+        "ABC Pte Ltd, Singapore 2018 - 2024\nContoh Pte Ltd, Singapore 2014 - 2018\n"
+    )
+    for said in (
+        *("Nationality: Singapore PR", "Citizenship: Singapore Permanent Resident"),
+        *("Nationality: Singapore (PR)", "Nationality: Singapore [PR]", "Nationality: Singapore P.R."),
+        *("Nationality: Singapore P.R", "Nationality: Singapore PR holder", "NATIONALITY: SINGAPORE PR"),
+        *(
+            "Citizenship: Singapore (Permanent Resident holder)",
+            "Nationality: Singapore PR    Gender: Female",
+        ),
+    ):
+        assert v(parse_cv(singapore + said + "\n").nationality) is None, said
+    p = parse_cv(singapore + "Nationality: Singapore PR\nCitizenship: Malaysian\n")
+    assert p.nationality is not None
+    assert (p.nationality.value, p.nationality.quote) == ("MY", "Citizenship: Malaysian")
+    # Review of the fix above: another country's name before "PR" on a Singapore CV most
+    # likely names her citizenship, Singapore's PR held, and is read as before.
+    nurse = (
+        "Maria Santos\nmaria@example.com | +65 9123 4567\n"
+        "Blk 123 Tampines Street 11, #05-67, Singapore 521123\n"
+        "Experience\nStaff Nurse | Sampel Hospital Pte Ltd | 2018 - Present\n"
+    )
+    for code, said in (
+        *(("PH", "Philippines (PR)"), ("PH", "Philippines PR"), ("MY", "Malaysia PR")),
+        *(("MY", "Malaysia (PR)"), ("MY", "Malaysia [PR]"), ("MY", "Malaysia Permanent Resident")),
+        *(("IN", "India (PR)"), ("IN", "India PR"), ("ID", "Indonesia PR"), ("ID", "Indonesia (PR)")),
+    ):
+        for cv in (nurse, singapore):
+            p = parse_cv(f"{cv}Nationality: {said}\n")
+            assert (v(p.nationality), v(p.residenceCountry)) == (code, "SG"), said
+    # As before: a people's name is theirs, whatever pass or residence follows;
+    # so is a country's name before a pass, a permit or a visa (held by its
+    # national), a residence set apart by a comma or a slash, or one said to be
+    # elsewhere; a status in the next field (a tab, a column's spaces) is no
+    # part of it; and "China P.R." is the People's Republic.
+    for code, said in (
+        *(("MY", "Malaysian (Singapore PR)"), ("IN", "Indian, Singapore Permanent Resident")),
+        *(("SG", "Singaporean"), ("SG", "Singapore Citizen"), ("MY", "Malaysian PR")),
+        *(("IN", "Indian (EP holder)"), ("IN", "Indian EP"), ("IN", "Indian - Employment Pass")),
+        *(("IN", "Indian S Pass"), ("IN", "Indian (Dependant Pass)"), ("PH", "Filipino (S Pass)")),
+        *(("PH", "Filipino - S Pass"), ("MY", "Malaysian Work Permit")),
+        *(("MY", "Malaysian Permanent Resident of Singapore"), ("IN", "Indian    Work Pass: EP")),
+        *(("IN", "Indian    Visa Status: Employment Pass"), ("MY", "Malaysian    Visa Status: Singapore PR")),
+        *(("MY", "Malaysian\tVisa Status: Singapore PR"), ("MY", "Malaysia    Visa Status: Singapore PR")),
+        *(("IN", "India (EP holder)"), ("IN", "India (PR of Singapore)"), ("IN", "India\tWork Pass: EP")),
+        *(("IN", "India S Pass"), ("IN", "India EP holder"), ("IN", "India Employment Pass")),
+        *(("IN", "India Work Pass"), ("IN", "India Dependant Pass"), ("PH", "Philippines S Pass")),
+        *(("PH", "Philippines S Pass holder"), ("CN", "China Work Permit")),
+        *(("ID", "Indonesia Work Permit holder"), ("MY", "Malaysia, PR (Singapore)")),
+        *(
+            ("MY", "Malaysia, PR Singapore"),
+            ("IN", "India / PR Singapore"),
+            ("MY", "Malaysia / PR Singapore"),
+        ),
+        *(("IN", "India, PR (Singapore)"), ("PH", "Philippines, PR Singapore")),
+        *(("MY", "Malaysia, Permanent Resident of Singapore"), ("IN", "India PR of Singapore")),
+        *(("IN", "India PR in Singapore"), ("CN", "China P.R."), ("CN", "China (P.R.)")),
+    ):
+        assert v(parse_cv(f"{singapore}Nationality: {said}\n").nationality) == code, said
+
+
 def test_a_role_or_a_side_job_dated_inside_a_job_stays_a_job() -> None:
     # Review of 1.127: a title with a level, a hyphen or a dash, or a job at an
     # employer of its own, under a current role, is no project.

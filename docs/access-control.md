@@ -55,7 +55,9 @@ remembered, and once the person's sessions are ended (a password change or
 reset, a deactivation): it must have been remembered at or after
 `tokens_valid_after`. Turning two-step off, or an owner or admin resetting it,
 forgets them all; Your account lists them (this browser marked) to forget one
-or all. Forget only stops a browser skipping the code: a tab still open there
+or all (one already forgotten elsewhere meanwhile, by another tab, the
+company's limit or a reset, just leaves the list). A person keeps their newest
+20 remembered browsers: remembering a 21st forgets the oldest. Forget only stops a browser skipping the code: a tab still open there
 stays signed in. For a lost laptop, change your password (or have an owner or
 admin reset your two-step sign-in): that ends every session, an open tab there
 included, and every remembered browser. A reset or invitation link never skips

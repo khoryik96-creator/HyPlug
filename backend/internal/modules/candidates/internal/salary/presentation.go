@@ -74,7 +74,15 @@ func FormatBreakdown(raw, currency, period string) string {
 	if strings.TrimSpace(raw) == "" {
 		return ""
 	}
-	parts := strings.FieldsFunc(componentPlus(withPluses(raw)), func(r rune) bool { return r == '+' || r == ';' || r == '\n' })
+	if result, ok := withRemark(raw, currency, period); ok {
+		return result
+	}
+	return breakdown(raw, currency, period)
+}
+
+// breakdown is FormatBreakdown for every line read part by part.
+func breakdown(raw, currency, period string) string {
+	parts := strings.FieldsFunc(componentPlus(withPluses(raw)), separator)
 	for i, part := range parts {
 		parts[i] = displayComponent(strings.TrimSpace(part), currency, i == 0)
 	}
@@ -87,6 +95,243 @@ func FormatBreakdown(raw, currency, period string) string {
 		result += " per month"
 	}
 	return result
+}
+
+func separator(r rune) bool { return r == '+' || r == ';' || r == '\n' }
+
+// withRemark (review of 1.136.1): the line holding the base pay, the first
+// that is not blank, when withPluses keeps it whole because a part after its
+// first comma is not pay ("RM 8,000, 2 months notice"). Read as one
+// component, its base was lost ("RM 8,000, 14 months bonus, 2 months notice"
+// read as a 14th month) or labelled "fixed", an item was misread with the
+// remark after it ("AWS, 2 months notice" as a 14th month), and "per month"
+// came after the remark. So the base's part of that line is written as typed,
+// only its amount written as on any line, and an item that the remark makes
+// read otherwise is written as typed. On its own, the line then gets
+// "per month" after the base's amount and the words typed with it, before
+// its remark or next item: "RM 8,000 per month, 2 months notice", "INR 12
+// lakhs per month, 2 months notice", "RM 8,000 per month + AWS, 2 months
+// notice". Everything else reads as before: ok is false for any other input,
+// or when the base is not plainly an amount.
+func withRemark(raw, currency, period string) (string, bool) {
+	lines := strings.Split(raw, "\n")
+	for len(lines) > 0 && strings.TrimSpace(lines[0]) == "" {
+		lines = lines[1:]
+	}
+	if len(lines) == 0 || !hasRemark(lines[0]) {
+		return "", false
+	}
+	fields := strings.FieldsFunc(componentPlus(lines[0]), separator)
+	amount, rest, ok := leadingAmount(CleanWording(strings.TrimSpace(fields[0])), currency)
+	if !ok {
+		return "", false
+	}
+	first := []string{amount + rest}
+	for _, part := range fields[1:] {
+		if part = strings.TrimSpace(part); part != "" {
+			first = append(first, lineItem(part, currency))
+		}
+	}
+	var later []string
+	for _, part := range strings.FieldsFunc(componentPlus(withPluses(strings.Join(lines[1:], "\n"))), separator) {
+		if part = strings.TrimSpace(part); part != "" {
+			later = append(later, displayComponent(part, currency, false))
+		}
+	}
+	// "per month" as before: none when the base's part says a period or
+	// "per month" is written. When the line says no period at all, it goes
+	// after the base's own words if the line is alone, at the end if not; when
+	// only another part of the line says one ("RM 8,000 + RM 400 allowance,
+	// per annum"), it stays where it was, if it was added at all.
+	shown := strings.Join(first, " + ")
+	result := strings.Join(append([]string{shown}, later...), " + ")
+	if period != "month" || !displayedMoney.MatchString(amount) || saysPeriod(first[0]) || saysPeriod(clean(first[0])) ||
+		saysMonth(rest) || strings.Contains(strings.ToLower(result), "per month") {
+		return result, true
+	}
+	if saysPeriod(shown) || saysPeriod(clean(shown)) {
+		if strings.HasSuffix(breakdown(raw, currency, period), " per month") {
+			result += " per month"
+		}
+		return result, true
+	}
+	if own, _ := ownWords(strings.TrimSpace(rest)); periodWord.MatchString(own) || len(later) > 0 && (periodWord.MatchString(strings.Join(later, " ")) || saysPeriod(strings.Join(later, " "))) {
+		// A period the calculator does not read ("RM96k a year, 5 years
+		// experience", "\nper annum"): "per month" only if it was there before.
+		if !strings.HasSuffix(breakdown(raw, currency, period), " per month") {
+			return result, true
+		}
+	}
+	if len(later) > 0 {
+		return result + " per month", true
+	}
+	after := strings.TrimSpace(rest)
+	if after != "" && !afterAmount.MatchString(after) || rangeWord.MatchString(after) || currencyWord.MatchString(after) {
+		return "", false
+	}
+	own, remark := ownWords(after)
+	first[0] = amount + beforeBracket(own, " per month") + remark
+	return strings.Join(first, " + "), true
+}
+
+// beforeBracket adds words after the base's own words, or before the first
+// bracket they leave open ("RM 9,000 (basic + fixed allowance)" split at its
+// "+"), so they never land inside it: "RM 9,000 per month (basic + ...".
+func beforeBracket(own, words string) string {
+	open := []int{}
+	for i, r := range own {
+		switch {
+		case r == '(':
+			open = append(open, i)
+		case r == ')' && len(open) > 0:
+			open = open[:len(open)-1]
+		}
+	}
+	if len(open) == 0 {
+		return own + words
+	}
+	return strings.TrimRight(own[:open[0]], " \t") + words + " " + own[open[0]:]
+}
+
+// ownWords splits what follows the base amount into the words typed with it
+// ("lakhs", "a year", "(basic, nett)"), with a space before them, and the
+// remark from the first comma after them on: "per month" goes between the two,
+// never between the amount and its words ("INR 12 lakhs per month, 2 months
+// notice", not "INR 12 per month lakhs").
+func ownWords(after string) (own, remark string) {
+	if strings.HasPrefix(after, ",") {
+		return "", after
+	}
+	own = after
+	for _, at := range commaParts.FindAllStringIndex(after, -1) {
+		if before := after[:at[0]]; strings.Count(before, "(") <= strings.Count(before, ")") {
+			// The remark starts at the first of doubled commas ("basic,, 2 months notice").
+			own = strings.TrimRight(before, ", \t")
+			remark = strings.TrimSpace(after[len(own):])
+			break
+		}
+	}
+	if own != "" {
+		own = " " + own
+	}
+	return own, remark
+}
+
+// lineItem is an item after the base on its line, as on any line, unless the
+// remark typed after it changes how it reads ("AWS, 2 months notice" read as
+// a 14th month, "AWS" alone as the 13th): it is then written as typed.
+func lineItem(part, currency string) string {
+	shown := displayComponent(part, currency, false)
+	parts := commaParts.Split(part, -1)
+	for i, p := range parts {
+		if i > 0 && strings.TrimSpace(p) != "" && !payPart(p) {
+			if strings.HasSuffix(shown, "fixed/contractual bonus") && shown != displayComponent(strings.Join(parts[:i], ", "), currency, false) {
+				return CleanWording(part)
+			}
+			break
+		}
+	}
+	return shown
+}
+
+// afterAmount: what may follow the base amount when "per month" is written
+// after its words: a remark, a pay item, an aside or a word; not "-9,000" or
+// "/-". Not the second figure of a range ("RM 8,000 to 9,000") or a currency
+// written after the amount ("8,000 RM"): "per month" then stays at the end.
+var (
+	afterAmount  = regexp.MustCompile(`^(?:,|\+|;|\(|[A-Za-z])`)
+	rangeWord    = regexp.MustCompile(`(?i)^(?:to|or|till|until)\b`)
+	currencyWord = regexp.MustCompile(`(?i)^(?:RM|MYR|SGD|USD|HKD|AUD|GBP|EUR|INR|IDR|BND|THB|PHP|VND|CNY|Rs)\b`)
+	periodWord   = regexp.MustCompile(`(?i)\b(?:a\s+)?(?:yr|year|annum|hr|hour|wk|week|diem)\b|\bp\.?\s?a\b|p/a|\bph\b|\bpd\b|every\s+\w+\s+weeks?|per\s+(?:shift|project|session)`)
+	monthShort   = regexp.MustCompile(`(?i)^(?:p\.?m\b|a\s+month\b|per\s+(?:calendar\s+)?(?:mo|mth|mnth|month)\b|m(?:o?n)?thly\b|/\s*m\b)`)
+)
+
+// saysMonth: the base's words, after its amount, say "a month" in a short
+// form, right after the amount ("RM 8,000 p.m., ...") or as a whole part
+// ("RM 8,000, a month"), so no "per month" is added to it.
+func saysMonth(rest string) bool {
+	if monthShort.MatchString(strings.TrimSpace(rest)) {
+		return true
+	}
+	for _, part := range commaParts.Split(rest, -1)[1:] {
+		part = strings.TrimSuffix(strings.TrimSpace(part), ".")
+		if match := monthShort.FindString(part); match != "" && len(strings.TrimSuffix(match, ".")) == len(part) {
+			return true
+		}
+	}
+	return false
+}
+
+// hasRemark: a line with a part after its first comma that is not pay.
+func hasRemark(line string) bool {
+	parts := commaParts.Split(line, -1)
+	for _, p := range parts[1:] {
+		if strings.TrimSpace(p) != "" && !payPart(p) {
+			return true
+		}
+	}
+	return false
+}
+
+// saysPeriod: text that says how often it is paid.
+func saysPeriod(text string) bool {
+	return annualRE.MatchString(text) || nonMonthlyRE.MatchString(text) || displayPeriod.MatchString(text)
+}
+
+// leadingAmount is text's first amount written as displayComponent writes a
+// base ("RM 8,000"), and the rest of text as typed. ok is false where
+// displayComponent would not write that amount as money (a count, range,
+// tenure, unreadable or small figure), or when the typed amount is not the one
+// it reads (other digit grouping).
+func leadingAmount(text, currency string) (amount, rest string, ok bool) {
+	head := commaParts.Split(text, 2)[0]
+	normalized := clean(head)
+	if tenureRE.MatchString(normalized) || variableRE.MatchString(normalized) && !allowanceRE.MatchString(normalized) &&
+		(displayMonths.MatchString(head) || strings.Contains(head, "%") || strings.Contains(strings.ToLower(head), "epf")) {
+		return "", "", false
+	}
+	for _, group := range groupedRE.FindAllString(text, -1) {
+		if !westernGroupRE.MatchString(group) && !indianGroupRE.MatchString(group) {
+			return "", "", false
+		}
+	}
+	match := displayMoney.FindStringSubmatch(groupedNumbers(text))
+	typed := displayMoney.FindStringSubmatch(text)
+	if match == nil || typed == nil || typed[1] != match[1] || typed[3] != match[3] ||
+		strings.ReplaceAll(typed[2], ",", "") != match[2] || strings.TrimSpace(groupedNumbers(typed[4])) != strings.TrimSpace(match[4]) {
+		return "", "", false
+	}
+	tail := strings.TrimSpace(match[4])
+	if strings.HasPrefix(tail, "%") || displayMonths.MatchString(text) || strings.Contains(tail, "(unit not specified)") || strings.HasPrefix(tail, "-") || strings.HasPrefix(tail, "–") {
+		return "", "", false
+	}
+	n, ok := decimal(match[2])
+	if !ok {
+		return "", "", false
+	}
+	n = mul(n, magnitude(strings.ToLower(match[3])))
+	if n.Cmp(maxMoney) > 0 || match[1] == "" && match[3] == "" && n.Cmp(hundred) < 0 {
+		return "", "", false
+	}
+	code := Currency(text)
+	if code == "" {
+		code = currency
+	}
+	if code == "" {
+		return "", "", false
+	}
+	if code == "MYR" {
+		code = "RM"
+	}
+	// The rest as typed, with the space before it that displayMoney reads
+	// with the amount ("RM 8,000 per month", "RM 8,000/month").
+	rest = typed[4]
+	if strings.HasPrefix(strings.TrimSpace(rest), ",") {
+		rest = strings.TrimSpace(rest)
+	} else if at := len(text) - len(rest); at > 0 && strings.TrimSpace(text[at-1:at]) == "" {
+		rest = " " + rest
+	}
+	return code + " " + groupDisplayAmount(n), rest, true
 }
 
 func displayComponent(raw, currency string, base bool) string {

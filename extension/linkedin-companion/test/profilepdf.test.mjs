@@ -15,11 +15,11 @@ const ask = (args = {}) => ({action: 'profilePdf', args: {operation_id: op, url:
 const bytesOf = base64 => Uint8Array.from(atob(base64), c => c.charCodeAt(0));
 
 // LinkedIn's page: More opened, then Save to PDF clicked; after the click,
-// LinkedIn hands the browser its PDF (handOver).
-function linkedin(handOver) {
+// LinkedIn hands the browser its PDF (handOver). made: the bytes of a file the page made (blob:).
+function linkedin(handOver, made = pdf) {
   let steps = 0;
   return (tab, args) => {
-    if (String(args[0]).startsWith('blob:')) return btoa(String.fromCharCode(...pdf)); // a page's own file, read in it
+    if (String(args[0]).startsWith('blob:')) return btoa(String.fromCharCode(...made)); // a page's own file, read in it
     steps++;
     if (steps === 1) return {loading: true, step: 'menu', name: 'Ana Lim'};
     if (steps === 2) { setTimeout(() => handOver(tab), 0); return {clicked: true, name: 'Ana Lim'}; }
@@ -87,7 +87,7 @@ test("only LinkedIn's PDF is taken: another site's download is left alone", asyn
 test('what LinkedIn hands over must be a PDF, and not larger than HyPlug takes', async () => {
   const page = () => linkedin(() => { b.download({id: 10, url: ambry, mime: 'application/pdf'}); });
   let b = browser({fast: true, fetch: served(new TextEncoder().encode('<html>Sign in</html>')), page: page()});
-  assert.match((await b.send(ask())).error, /did not hand over a PDF/);
+  assert.match((await b.send(ask())).error, /did not hand over a PDF \(a download that came was not one: it was left in Downloads\)/);
   assert.deepEqual(b.done.given, [ambry], 'not a PDF: given back to Downloads, not lost');
   b = browser({fast: true, fetch: served(pdf, {'content-length': String(11 * 1024 * 1024)}), page: page()});
   assert.match((await b.send(ask())).error, /larger than HyPlug takes/);
@@ -154,18 +154,53 @@ test("a download from this profile that is not a PDF fails at once (LinkedIn's a
   assert.equal(answer.error, 'LinkedIn did not hand over a PDF. Try again.', 'said at once, not after waiting out every read');
 });
 
-test('a tab LinkedIn opened with an address that is not a PDF is closed when given back', async () => {
-  const picture = 'https://www.linkedin.com/ambry/?x-li-ambry-ep=AQ-picture&x-ambry-um-filename=Profile.pdf';
-  const fetch = async url => ({ok: true, headers: {get: () => null},
-    arrayBuffer: async () => (url === picture ? new TextEncoder().encode('\x89PNG') : pdf).buffer.slice(0)});
-  const b = browser({fast: true, fetch, page: linkedin(tab => {
-    b.tabs.set(31, {id: 31, url: 'about:blank', status: 'complete', active: false, windowId: 7, openerTabId: tab.id, groupId: -1});
-    b.navigate(31, picture);
-    setTimeout(() => { b.download({id: 63, url: ambry, mime: 'application/pdf', referrer: profile + '/'}); }, 0);
+const picture = 'https://www.linkedin.com/ambry/?x-li-ambry-ep=AQ-picture&x-ambry-um-filename=Profile.pdf';
+const pictureOrPdf = async url => ({ok: true, headers: {get: () => null},
+  arrayBuffer: async () => (url === picture ? new TextEncoder().encode('\x89PNG') : pdf).buffer.slice(0)});
+// A tab opened from the profile's tab (opener), going to the picture's address.
+const opened = (b, id, opener) => {
+  b.tabs.set(id, {id, url: 'about:blank', status: 'complete', active: false, windowId: 7, openerTabId: opener, groupId: -1});
+  b.navigate(id, picture);
+};
+
+test("a tab our own background tab opened that holds no PDF fails at once (LinkedIn's answer was not one), and is closed", async () => {
+  const b = browser({fast: true, fetch: pictureOrPdf, page: linkedin(tab => { opened(b, 31, tab.id); })});
+  const answer = await b.send(ask());
+  assert.equal(answer.error, 'LinkedIn did not hand over a PDF. Try again.', 'said at once, not after waiting out every read');
+  assert.equal(b.tabs.has(31), false, 'the tab with the picture closed');
+  assert.deepEqual(b.done.given, [], 'nothing went to Downloads');
+});
+
+test('a tab opened from the profile tab the recruiter looked at, not a PDF, is closed and the wait goes on', async () => {
+  const b = browser({fast: true, fetch: pictureOrPdf, page: linkedin(tab => {
+    b.look(tab.id); // the recruiter's now: a tab it opens may be their own click
+    setTimeout(() => {
+      opened(b, 31, tab.id);
+      setTimeout(() => { b.download({id: 63, url: ambry, mime: 'application/pdf', referrer: profile + '/'}); }, 0);
+    }, 0);
   })});
   const answer = await b.send(ask());
   assert.equal(answer.error, undefined);
+  assert.deepEqual(bytesOf(answer.result.pdf), pdf);
   assert.equal(b.tabs.has(31), false, 'the tab with the picture closed');
+});
+
+test('when no PDF came, what was not one is said by where it came from: a tab, or a download not left in Downloads', async () => {
+  const b = browser({fast: true, fetch: pictureOrPdf, page: linkedin(tab => {
+    b.look(tab.id);
+    setTimeout(() => { opened(b, 31, tab.id); }, 0);
+  })});
+  const fromTab = (await b.send(ask())).error;
+  assert.match(fromTab, /did not hand over a PDF \(a tab LinkedIn opened did not hold one\)/);
+  assert.doesNotMatch(fromTab, /Downloads/, 'nothing was downloaded');
+  assert.deepEqual(b.done.given, []);
+  // A file the page made (blob:) that is not a PDF cannot be downloaded again: it is not in Downloads.
+  const made = browser({fast: true, page: linkedin(() => {
+    made.download({id: 64, url: 'blob:https://www.linkedin.com/7c8d9e0f', mime: ''});
+  }, new TextEncoder().encode('<html>Sign in</html>'))});
+  const fromPage = (await made.send(ask())).error;
+  assert.match(fromPage, /did not hand over a PDF \(a download that came was not one\)/);
+  assert.deepEqual(made.done.given, []);
 });
 
 test('says when LinkedIn shows no Save to PDF, and how to do it by hand', async () => {

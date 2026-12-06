@@ -21,17 +21,14 @@ from dataclasses import dataclass
 
 from .dates import DateRange, find_range
 from .job_groups import with_employers, without_projects
+from .job_parts import department, is_school, kind, scope, tidied
 from .layout import BULLET, Line, is_bullet
 from .table_rows import by_columns, header_above
 from .vocab import (
     COMPANY_RE,
-    FIRM_NAME_RE,
-    INSTITUTION_RE,
     LEGAL_SUFFIX_RE,
-    QUALIFICATION_RE,
     ROLE_RE,
     TABLE_HEADER_RE,
-    is_firm_name,
     is_place,
     is_sentence,
     strip_duration,
@@ -57,23 +54,14 @@ _OTHER_LABEL = re.compile(
 )
 _NUMBERING = re.compile(r"^\(?\d{1,2}[.)]\s+")
 _DURATION_LABEL = re.compile(r"^(?:duration|period)\s*[:：]", re.I)
-# Neither an employer nor a title: a client or customer served, a team or its
-# size, vendors, a career break, or a bracketed aside ("(Solutioned from KL Hub)").
-_NOT_A_JOB_PART = re.compile(
-    r"^(?:\(|(?:clients?|customers?|vendors?)\s*[:：]|(?:sabbatical|career\s+break)\b|"
-    r"team\s*(?:[:\[(]|size|of\b)|project\s*(?:[:\[(]|name\b)|(?:management|department|division|unit)\s*,|"
-    r"(?:earlier|previous|other|past|prior)\s+(?:roles?|positions?|experience|employment)\s*$)",
-    re.IGNORECASE,
-)
-_ACCOUNT_PREFIX = re.compile(r"^(?:clients?|customers?|vendors?)\b", re.I)
-_TEAM_SIZE = re.compile(r"\s*[·|•,-]?\s*\bteam\s*(?:size)?\s*:?\s*[\[(]?\s*\d+\s*[\])]?\s*$", re.IGNORECASE)
-_SHOUTED = re.compile(r"^(?=.*[A-Z]{2})[A-Z0-9&.,()'/ -]+$")  # "IBM GDC MALAYSIA": an employer's name
-_PROMOTED = re.compile(r"^(?:promoted|appointed|transferred|elevated)\s+(?:to|as)\s+", re.IGNORECASE)
+_PART_LABEL = re.compile(r"^(?:clients?|customers?|vendors?)\s*[:：]", re.I)  # "Clients: a bank"
 _CLIENT = re.compile(
     r"\s*[-–(]?\s*\bclients?\s*[:：][^|]*", re.I
 )  # "Coforge client :UOB | DBA" -> employer Coforge
 _STRONG_SPLIT = re.compile(r"\s*\|\s*|\s+[-–—]\s+|\s+·\s+|\s*•\s*|\s{3,}")
+_SEPARATED = re.compile(f"({_STRONG_SPLIT.pattern})")
 _DASHED = re.compile(r"\s[-–—]\s")
+_DASHES = ("-", "–", "—")
 _COMMA_SPLIT = re.compile(r",\s+(?=[A-Z0-9(])")
 _AT = re.compile(r"\s+(?:at|@)\s+")
 _DANGLING = re.compile(r"(?:\b(?:of|and|at|from|in|for|the)|[&,\-–])$", re.I)
@@ -131,30 +119,6 @@ def headline(text: str) -> bool:
     )
 
 
-def kind(piece: str) -> str:
-    """'company', 'title', '' (could be either) or 'skip' (a place, a sentence,
-    a school, a table's header row)."""
-    if (
-        not re.search(r"[^\W\d_]{2}", piece)
-        or is_place(piece)
-        or is_sentence(piece)
-        or TABLE_HEADER_RE.match(piece)
-    ):
-        return "skip"
-    if LEGAL_SUFFIX_RE.search(piece):
-        return "company"
-    firm = is_firm_name(piece)
-    company = firm or bool(COMPANY_RE.search(piece))
-    role = bool(ROLE_RE.search(FIRM_NAME_RE.sub(" ", piece) if firm else piece))
-    if not (company or role) and (INSTITUTION_RE.search(piece) or QUALIFICATION_RE.search(piece)):
-        return "skip"
-    if company and not role:
-        return "company"
-    if role:
-        return "title"
-    return ""
-
-
 def _without_places(segment: str) -> str:
     """ "CIMB Bank, Kuala Lumpur" -> "CIMB Bank"."""
     parts = _COMMA_SPLIT.split(segment)
@@ -175,13 +139,13 @@ def from_text(text: str) -> Found:
             _STRONG_SPLIT.split(text[m[-1].end() :])[0]
         )  # "Acme · Bangalore" -> "Acme"
         return head or None, employer or None, []
-    pieces = _STRONG_SPLIT.split(text)
+    pieces = _pieces(text)
     segments = [x for x in (_without_places(seg) for seg in pieces) if len(x) >= 2]
     # A name with its place after a comma ("Mara Innovation Labs, India"): an employer.
     placed = {_without_places(seg) for seg in pieces if "," in seg and _without_places(seg) != _clean(seg)}
     if len(segments) == 1 and kind(segments[0]) == "":  # one segment, maybe "Title, Company"
         segments = [x for x in (_clean(p) for p in _COMMA_SPLIT.split(segments[0])) if len(x) >= 2]
-    if len(segments) > 1 and kind(segments[0]) == "title" and all(_scope(seg) for seg in segments[1:]):
+    if len(segments) > 1 and kind(segments[0]) == "title" and all(scope(seg) for seg in segments[1:]):
         # "Product Management Lead — Payment, Cards, Digital Product": what the role
         # covers, not an employer (that is on its own line).
         return _clean(text), None, []
@@ -193,41 +157,59 @@ def from_text(text: str) -> Found:
     if company and title:
         title = _whole_title(text, title, company)
     elif not company and title and _DASHED.search(text):
-        # "IT Engineer - Storage and Backup DevOps Engineer": dashes inside one title.
-        whole = _clean(text)
-        if all(kind(seg) == "title" for seg in segments) and kind(whole) == "title" and headline(whole):
+        # "IT Engineer - Storage and Backup DevOps Engineer", "Senior Manager - Operations":
+        # dashes inside one title (a department is no employer), its places no part of it.
+        whole = _unplaced(text)
+        if (
+            kind(segments[0]) == "title"
+            and all(kind(seg) == "title" or department(seg) for seg in segments[1:])
+            and kind(whole) == "title"
+            and headline(whole)
+        ):
             title, unknown = whole, []
     return title, company, unknown
 
 
-# Words of the areas a role covers ("Payment, Cards, Digital Product").
-_SCOPE_WORD = re.compile(
-    r"\b(?:payments?|cards?|digital|products?|users?|orders?|customers?|services?|sales|marketing|operations|"
-    r"finance|risk|compliance|data|platforms?|growth|partnerships?|retail|corporate|wealth|lending|loans?|"
-    r"deposits?|treasury|technology|engineering|analytics|merchants?|checkout|onboarding|fraud|apps?|"
-    r"web|mobile|infrastructure|security|logistics|supply chain|procurement|hr|talent|brand|content|"
-    r"ecommerce|e-commerce|consumer|enterprise|sme|b2b|b2c)\b",
-    re.IGNORECASE,
-)
+def _unplaced(text: str) -> str:
+    """A dashed title without the places a "|", "·" or a column gap sets apart ("Executive - Finance |
+    Kuala Lumpur"); a place after a dash is part of a title made of titles ("Country Manager -
+    Malaysia"), never of one with a department ("Executive - Finance - Kuala Lumpur")."""
+    parts = _SEPARATED.split(text)
+    named = [k for k in range(0, len(parts), 2) if (p := _clean(parts[k])) and not is_place(p)]
+    if not named:
+        return ""
+    first, last = named[0], named[-1]
+    if all(kind(_clean(parts[k])) == "title" for k in named):
+        while first > 0 and parts[first - 1].strip() in _DASHES:
+            first -= 2
+        while last + 2 < len(parts) and parts[last + 1].strip() in _DASHES:
+            last += 2
+        return _clean("".join(parts[first : last + 1]))
+    if any(sep.strip() not in _DASHES for sep in parts[first + 1 : last : 2]):
+        return ""  # "Analyst - Data | Data": a name after the department
+    kept = _COMMA_SPLIT.split("".join(parts[first : last + 1]))
+    while len(kept) > 1 and not re.search(r"[()]", kept[-1]) and is_place(_clean(kept[-1])):  # "Finance, KL"
+        kept.pop()
+    return _clean(", ".join(kept))
 
 
-def _scope(segment: str) -> bool:
-    """A list of short areas ("User, Order, Payment, Customer Service"), not a
-    company or a place ("Google, Mountain View, CA", "Shell, Petronas, Exxon")."""
-    parts = [p.strip() for p in segment.split(",")]
-    return (
-        len(parts) >= 3
-        and not LEGAL_SUFFIX_RE.search(segment)
-        and all(
-            p
-            and len(p.split()) <= 3
-            and not is_place(p)
-            and not re.fullmatch(r"[A-Z]{2,3}", p)  # a state or country code ("CA")
-            and kind(p) != "company"
-            for p in parts
-        )
-        and sum(1 for p in parts if _SCOPE_WORD.search(p)) * 2 >= len(parts)  # mostly areas of work
-    )
+def _pieces(text: str) -> list[str]:
+    """text split at its separators, a department kept with the title before it across a
+    dash: "Senior Manager - Operations | Grab" -> ["Senior Manager - Operations", "Grab"]."""
+    parts = _SEPARATED.split(text)
+    out = parts[:1]
+    for sep, piece in zip(parts[1::2], parts[2::2], strict=True):
+        seg = _clean(piece)
+        if (
+            sep.strip() in _DASHES
+            and department(seg)
+            and kind(seg) != "company"
+            and kind(_clean(out[-1])) == "title"
+        ):
+            out[-1] += sep + piece
+        else:
+            out.append(piece)
+    return out
 
 
 def _assign(segments: list[str]) -> Found:
@@ -403,10 +385,44 @@ def _owns_labels(text: str) -> bool:
     return bool(_TITLE_LABEL.match(text) or _COMPANY_LABEL.match(text))
 
 
-def _is_label(text: str) -> bool:
-    """Whether a line starts with a label ("Company: abc", "Project: e-banking"):
-    its colon names the value after it, not what was done."""
-    return _owns_labels(text) or bool(_OTHER_LABEL.match(text) or _NOT_A_JOB_PART.match(text))
+# A title's or employer's label, its colon, then the value's first letter: "Role: e".
+_LABEL_COLON = re.compile(
+    r"(?:role|position|designation|job\s*title|title|jawatan|company(?:\s+name)?|employer|organi[sz]ation|"
+    r"syarikat)\s*[:：]\s*\w",
+    re.I,
+)
+
+
+def _is_label(line: str, upto: int) -> bool:
+    """Whether the colon line[:upto] ends at ("Company: a") is a label's ("Company: abc",
+    "Project: e-banking"), naming the value after it, not what was done: a
+    label that starts the line, or the colon of one naming the title or
+    employer anywhere on it ("Contoh Sdn Bhd | Role: engineer"; but in
+    "Contoh Sdn Bhd | Role: Engineer (dates): built it" the second colon is
+    what was done). Never numbering or an aside: "(1) Mara Labs (2015 -
+    2016): built the chat app"."""
+    text = _NUMBERING.sub("", line.strip())
+    piece = _NUMBERING.sub("", _STRONG_SPLIT.split(line[:upto])[-1].strip())
+    return bool(
+        _LABEL_COLON.fullmatch(piece)
+        or _owns_labels(text)
+        or _OTHER_LABEL.match(text)
+        or _PART_LABEL.match(text)
+    )
+
+
+def _label_off(value: str | None, *labels: re.Pattern[str]) -> str | None:
+    """A value read off a labelled dated line without its label ("Company: abc technologies" -> "abc
+    technologies", "1. Role: Engineer" -> "Engineer"): one of labels, both if none is given."""
+    piece = _NUMBERING.sub("", (value or "").strip())
+    m = next((m for label in labels or (_COMPANY_LABEL, _TITLE_LABEL) if (m := label.match(piece))), None)
+    return (_clean(m.group(1)) or None) if m else value
+
+
+def _names(text: str) -> list[str]:
+    """A line's pieces that are not places, labels off: "Kopi Sampel | Kuala Lumpur" -> ["Kopi Sampel"]."""
+    pieces = _STRONG_SPLIT.split(re.sub(r"\s+(?:at|@)\s+(?![a-z])", " | ", text))
+    return [n for p in pieces if (n := _without_places(_label_off(p) or ""))]
 
 
 _EMPTIED = re.compile(r"\(\s*\)")  # the brackets the dates were in
@@ -420,7 +436,7 @@ def _job(section: list[str], i: int, start: int, end: int, *, dates_first: bool)
     rest = section[i].replace(dates.quote, " ", 1)
     # "Mara Labs, India (2015 - 2016): built the chat app": the job, then what was done in it.
     rest = _EMPTIED.sub(" ", rest)
-    if (m := _DESCRIBED.search(rest)) and not _is_label(rest.strip()):
+    if m := next((m for m in _DESCRIBED.finditer(rest) if not _is_label(rest, m.end())), None):
         rest = rest[: m.start()]
     title = company = None
     unknown: list[str] = []
@@ -430,6 +446,9 @@ def _job(section: list[str], i: int, start: int, end: int, *, dates_first: bool)
         return Job(title=title, company=company, dates=dates, apart=True) if title or company else None
     if not _OTHER_LABEL.match(rest.strip()) and headline(_clean(rest) or "x"):
         title, company, unknown = from_text(rest)
+        # "Company: abc technologies | Jan 2019 - Present": the labelled value, never the label.
+        title, company = _label_off(title, _TITLE_LABEL), _label_off(company, _COMPANY_LABEL)
+        unknown = [_label_off(u) or u for u in unknown]
     # Labelled lines on the job's own side first ("Duration:" above "Role:" and
     # "Organization:" in a table row): never the neighbouring job's.
     before = section[max(start, i - 4) : i][::-1]  # nearest first
@@ -439,7 +458,8 @@ def _job(section: list[str], i: int, start: int, end: int, *, dates_first: bool)
     table_row = _table_row(section, i, start)
     below_dates = dates_first or table_row
     near, far = (after, before) if below_dates else (before, after)
-    lt, lc = _labelled([section[i], *near])
+    # The dated line's labelled pieces ("Role: Engineer | Remote | dates": "Engineer") first.
+    lt, lc = _labelled([_NUMBERING.sub("", p.strip()) for p in _STRONG_SPLIT.split(rest)] + near)
     # A table row left a cell empty: the neighbouring row never fills it.
     ft, fc = _labelled(far) if not table_row else (None, None)
     lt, lc = lt or ft, lc or fc
@@ -461,38 +481,9 @@ def _job(section: list[str], i: int, start: int, end: int, *, dates_first: bool)
             title = name
         elif company is None and name != title:
             company = name
-    title, company = _tidied(title, company, lt, lc)
-    if not (title or company) or _is_school(title, company):
+    title, company = tidied(title, company, lt, lc)
+    if not (title or company) or is_school(title, company):
         return None
     # "Barista — Kopi Sampel", "Tutor at Kumon": the employer set apart (but "Data platform at scale").
-    pieces = _STRONG_SPLIT.split(re.sub(r"\s+(?:at|@)\s+(?![a-z])", " | ", rest))
-    apart = company in {_without_places(_COMPANY_LABEL.sub(r"\1", p.strip())) for p in pieces}
+    apart = company in _names(rest)
     return Job(title=title, company=company, dates=dates, apart=apart)
-
-
-def _tidied(
-    title: str | None, company: str | None, lt: str | None, lc: str | None
-) -> tuple[str | None, str | None]:
-    """A job's title and employer without what is neither (a client, a team,
-    an aside; lt and lc came labelled), "Promoted to" off the title, and a
-    name in capitals taken for the employer."""
-    if title and (
-        _NOT_A_JOB_PART.match(title)
-        or (title != lt and _ACCOUNT_PREFIX.match(title) and not ROLE_RE.search(title))
-    ):
-        title = None
-    if company and (_NOT_A_JOB_PART.match(company) or (company != lc and _ACCOUNT_PREFIX.match(company))):
-        company = None
-    if title:
-        # "Promoted to X · Team:[4]" -> X
-        title = _TEAM_SIZE.sub("", _PROMOTED.sub("", title)).strip() or None
-    if title and company is None and not ROLE_RE.search(title) and _SHOUTED.match(title):
-        title, company = None, title  # "IBM GDC MALAYSIA | Mar 2018 - May 2021": a name, not a role
-    return title, company
-
-
-def _is_school(title: str | None, company: str | None) -> bool:
-    text = f"{title or ''} {company or ''}"
-    return bool(INSTITUTION_RE.search(text) or QUALIFICATION_RE.search(text)) and not (
-        ROLE_RE.search(text) or LEGAL_SUFFIX_RE.search(text)
-    )
