@@ -176,7 +176,13 @@ old .doc files):
   India | 98604 70944 | ...") is read from its part of the line, unless that
   part starts with a title ("Regional Manager, Grab Singapore"); a title's
   word inside a place's name ("Damansara Commercial Centre") is no title
-  (rules@9). Never a referee's email, phone or LinkedIn:
+  (rules@9). With no address near the top, a "Title, Town, Country" header
+  whose parts after the title are all known places, two or more, gives those
+  places ("Data Analyst, Kuala Lumpur, Malaysia"); a title with a country
+  alone ("Head of Sales, Singapore") or a job wish ("Seeking: Data Analyst,
+  Kuala Lumpur, Malaysia") never does (rules@10). A stated "Singapore PR",
+  "Singapore (P.R.)" or "Singapore Permanent Resident" is a status, not a
+  nationality: none is read (rules@10). Never a referee's email, phone or LinkedIn:
   lines under a References / Referees heading are skipped until the next
   heading (a known one, or a short line naming a part of a CV such as
   "Contact Me"), for a dozen lines at most, and not at all when the referees
@@ -203,8 +209,19 @@ old .doc files):
   set apart on its dated line ("Barista — Kopi Sampel", "Tutor at Kumon") and
   not a list ("· React Native, Expo ·"), never one split off a list of
   products or read from a line nearby (the employer of the job it is dated
-  inside, written on the line under that job's title, included). A labelled dated line ("Company: abc
-  technologies | dates") keeps its label (rules@9).
+  inside, written on the line under that job's title, included). Exceptions
+  (rules@10): a side job titled by how it is held and a trade ("Part-time
+  Barista | dates" over "Kopi Sampel") keeps the name beside its dates; and a
+  technology after a project's name ("ChatBuddy · Swift 5", "| Flutter |
+  Firebase") is never its employer, though a trade or programme title keeps a
+  vendor's name ("Community Builder | AWS"). A labelled dated line ("Company:
+  abc technologies | dates", "Role: engineer") is read as if unlabelled, then
+  the label word comes off the value; numbering such as "(1) " is never a
+  label (rules@10). A department after a dashed title ("Senior Manager -
+  Operations", "Assistant Manager - HR") stays in the title, so the employer
+  line fills the employer; a place set apart by "|", "·" or a column gap is
+  dropped, a region after a dash ("Country Manager - Malaysia") kept
+  (rules@10).
 - `education.py`, `skills.py`: by qualification and institution words; skills
   from skills sections only, without levels, rating bars, prose or job lines,
   keeping brackets together ("AWS (EC2, EKS, S3)").
