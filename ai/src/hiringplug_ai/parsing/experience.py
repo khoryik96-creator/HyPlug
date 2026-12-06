@@ -43,6 +43,7 @@ class Job:
     title: str | None
     company: str | None
     dates: DateRange
+    apart: bool = False  # its employer a piece of its own dated line ("Barista — Kopi Sampel"): job_groups
 
 
 _COMPANY_LABEL = re.compile(
@@ -426,7 +427,7 @@ def _job(section: list[str], i: int, start: int, end: int, *, dates_first: bool)
     if columns := by_columns(header_above(section, i), rest):
         # A table's row ("Contoh Sdn Bhd | Accountant | 2019 - 2021"): its own cells, never a neighbour's.
         title, company = _clean(columns[0]) or None, _clean(columns[1]) or None
-        return Job(title=title, company=company, dates=dates) if title or company else None
+        return Job(title=title, company=company, dates=dates, apart=True) if title or company else None
     if not _OTHER_LABEL.match(rest.strip()) and headline(_clean(rest) or "x"):
         title, company, unknown = from_text(rest)
     # Labelled lines on the job's own side first ("Duration:" above "Role:" and
@@ -463,7 +464,10 @@ def _job(section: list[str], i: int, start: int, end: int, *, dates_first: bool)
     title, company = _tidied(title, company, lt, lc)
     if not (title or company) or _is_school(title, company):
         return None
-    return Job(title=title, company=company, dates=dates)
+    # "Barista — Kopi Sampel", "Tutor at Kumon": the employer set apart (but "Data platform at scale").
+    pieces = _STRONG_SPLIT.split(re.sub(r"\s+(?:at|@)\s+(?![a-z])", " | ", rest))
+    apart = company in {_without_places(_COMPANY_LABEL.sub(r"\1", p.strip())) for p in pieces}
+    return Job(title=title, company=company, dates=dates, apart=apart)
 
 
 def _tidied(

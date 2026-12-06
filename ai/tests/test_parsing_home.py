@@ -242,8 +242,31 @@ def test_a_role_or_a_side_job_dated_inside_a_job_stays_a_job() -> None:
         assert len(titles) == 2, (title, titles)
     same = head + "Software Engineer III — Contoh Apps · 01/2019 \u2013 12/2021\n"
     assert [v(j.company) for j in parse_cv(same).experience] == ["Contoh Apps", "Contoh Apps"]
-    side = head + "Barista — Kopi Sampel · 06/2020 \u2013 12/2021\n"
-    assert [(v(j.title), v(j.company)) for j in parse_cv(side).experience] == [
-        ("Engineering Manager", "Contoh Apps"),
-        ("Barista", "Kopi Sampel"),
-    ]
+    for side in (
+        "Barista — Kopi Sampel · 06/2020 \u2013 12/2021",
+        "Barista at Kopi Sampel · 06/2020 \u2013 12/2021",
+        "Kopi Sampel, Kuala Lumpur · 06/2020 \u2013 12/2021\nBarista",
+    ):
+        assert [(v(j.title), v(j.company)) for j in parse_cv(f"{head}{side}\n").experience] == [
+            ("Engineering Manager", "Contoh Apps"),
+            ("Barista", "Kopi Sampel"),
+        ], side
+
+
+def test_a_project_takes_no_employer_from_a_list_or_a_line_nearby() -> None:
+    # Review of the fix above: a project's "employer" split off its list of
+    # products, or read from the tech stack or the duty under it, is none of its own.
+    head = (
+        "Experience\n"
+        "Senior Android Developer, Mobile Platform — Contoh Apps, Kuala Lumpur · 07/2024 \u2013 Present\n"
+    )
+    for project in (
+        "AI products: ChatBuddy, LearnBuddy · 06/2026 \u2013 Present\nLed a three-person squad.",
+        "AI developer tooling · 2025 \u2013 Present\nKotlin, Compose\nCreated a CLI.",
+        "AI developer tooling · 2025 \u2013 Present\nTech: React Native, Expo\nCreated a CLI.",
+        "Payments revamp · 2025 \u2013 Present\nBuilt it.",
+        "ChatBuddy app (React Native) · 2025 \u2013 Present\nBuilt it.",
+        "Data platform at scale · 2025 \u2013 Present\nBuilt it.",
+    ):
+        got = [(v(j.title), v(j.company)) for j in parse_cv(f"{head}{project}\n").experience]
+        assert got == [("Senior Android Developer, Mobile Platform", "Contoh Apps")], (project, got)

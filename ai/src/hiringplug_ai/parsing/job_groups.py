@@ -96,16 +96,15 @@ def role_title(title: str | None) -> bool:
 
 def _own_employer(job: Job, holder: Job) -> bool:
     """Whether a job names an employer of its own: one written like a firm's
-    name, the holder's, or any other not cut out of an aside in its title
-    ("AI products: BlinkLife (React Native, Expo)" is read as at "Expo")."""
+    name, the holder's, or one its own dated line sets apart ("Barista — Kopi
+    Sampel", "Tutor at Kumon"). Not a name split off a list in its title
+    ("AI products: ChatBuddy, LearnBuddy", "(React Native, Expo)") nor one
+    taken from a line nearby ("Kotlin, Compose" under "AI developer tooling")."""
     if not job.company:
         return False
     if COMPANY_RE.search(job.company) or LEGAL_SUFFIX_RE.search(job.company):
         return True
-    if holder.company and job.company.casefold() == holder.company.casefold():
-        return True
-    title = job.title or ""
-    return title.count("(") <= title.count(")")
+    return job.apart or bool(holder.company and job.company.casefold() == holder.company.casefold())
 
 
 def without_projects(jobs: list[Job]) -> list[Job]:
