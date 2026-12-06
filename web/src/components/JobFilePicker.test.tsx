@@ -178,6 +178,19 @@ it("copies the ad's link for an Outlook draft edited only in Outlook (no message
   expect((await screen.findByRole("status")).textContent).toMatch(/copied: paste it in the message in Outlook/);
 });
 
+it("gives the ad's link to paste where the browser cannot copy it (HyPlug over plain http; review of 1.136.0)", async () => {
+  serveJobs();
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+  Object.defineProperty(document, "execCommand", { configurable: true, value: vi.fn().mockReturnValue(false) });
+  renderWithClient(<DraftAttach onAdd={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: /Attach JD/ }));
+  fireEvent.click(await screen.findByRole("radio", { name: "Accountant · Maju Foods" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Accountant" }));
+  expect((await screen.findByRole("status")).textContent).toBe(`Paste this link to the ad in the message in Outlook: ${adUrl("ad_job_2")}`);
+  Reflect.deleteProperty(navigator, "clipboard");
+  Reflect.deleteProperty(document, "execCommand");
+});
+
 it("clears the earlier private link's note when an ad's link goes in a WhatsApp message", async () => {
   serveJobs();
   vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(
