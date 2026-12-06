@@ -236,10 +236,27 @@ def test_no_nationality_is_guessed_when_the_cv_states_one_or_another_status() ->
         "Employment Pass (Malaysia)",
         "Work permit holder",
         "Visa status: Dependant Pass",
+        "Dependant's Pass",
+        "EP holder",
+        "MY PR",
+        "PR (Malaysia)",
     ):
         assert v(parse_cv(base + said + "\n").nationality) is None, said
-    # Words that only look like one: still all in Malaysia.
-    assert v(parse_cv(base + "Ran PR campaigns for clients\n").nationality) == "MY"
+    singapore = (
+        "Wei Ling Tan\nSingapore | +65 9123 4567\n"
+        "ABC Pte Ltd, Singapore 2018 - 2024\nContoh Pte Ltd, Singapore 2014 - 2018\n"
+    )
+    assert v(parse_cv(singapore).nationality) == "SG"
+    for said in ("S Pass holder", "S-Pass", "SG PR", "Dependant\u2019s Pass"):
+        assert v(parse_cv(singapore + said + "\n").nationality) is None, said
+    # Words that only look like one ("PR" in public relations): still all in Malaysia.
+    for said in (
+        "Ran PR campaigns for clients",
+        "PR Executive at ABC Sdn Bhd",
+        "PR & Communications Lead",
+        "Public Relations (PR)",
+    ):
+        assert v(parse_cv(base + said + "\n").nationality) == "MY", said
 
 
 def test_a_role_or_a_side_job_dated_inside_a_job_stays_a_job() -> None:

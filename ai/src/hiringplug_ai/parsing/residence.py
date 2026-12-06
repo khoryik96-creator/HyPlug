@@ -116,14 +116,21 @@ def _countries_in(text: str) -> set[str]:
 
 
 # A status that says the person is not (or not only) a citizen where they live:
-# a permanent resident, or on a pass, permit or visa. "PR" counts only in
-# capitals, labelled or with a country ("Singapore PR"), not "PR campaigns".
+# a permanent resident, or on a pass, permit or visa ("Dependant's Pass", "S
+# Pass", "EP holder"). Written anywhere, even in a duty ("Processed Employment
+# Pass renewals"), it stops the guess: no guess is better than a wrong one.
+# "PR" and "EP" count only in capitals and as a status: labelled or on their
+# own ("Status: PR", "EP (Singapore)"), held ("PR holder"), and PR after a
+# country or its code ("Singapore PR", "MY PR"); not "PR campaigns", "PR
+# Executive" or "Public Relations (PR)".
 _PLACE_WORDS = "|".join(sorted(map(re.escape, {*COUNTRIES, *DEMONYMS}), key=len, reverse=True))
+_CODES = "|".join(sorted({*COUNTRIES.values(), "UK"}))  # "MY PR", "SG PR"
 _NOT_A_CITIZEN = re.compile(
-    r"(?i:\bpermanent\s+residen(?:t|ce|cy)\b"
-    r"|\b(?:employment|dependant|dependent|work|student|residence|resident|long[- ]term\s+visit)\s+pass\b"
+    r"(?i:\bpermanent\s+residen(?:t|ce|cy)\b|\b(?:employment|dependant|dependent|work|student|residence|"
+    r"resident|long[- ]term\s+visit)(?:['\u2019]?s)?\s+pass\b"
     r"|\b(?:work|working|residence|resident|employment)\s+(?:permit|visa)\b|\bvisa\s*(?:status|holder|type)\b)"
-    r"|(?:^|[:：(]\s*)PR\b|\bPR\s+(?:holder|status)\b|\b(?i:" + _PLACE_WORDS + r")\s+PR\b"
+    r"|\bS[\s-]?(?:Pass|PASS)\b|(?:^|[:：]\s*)(?:PR|EP)\b(?!\s*[A-Za-z&]|-\w)|\b(?:PR|EP)\s+(?i:holder|status)\b"
+    r"|\b(?:(?i:" + _PLACE_WORDS + r")|" + _CODES + r")\s*\(?PR\b"
 )
 
 
