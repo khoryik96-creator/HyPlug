@@ -1,53 +1,18 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { api, type Company, type Schemas } from "../api/client";
+import { api, type Schemas } from "../api/client";
 import * as companion from "../companion";
-import { invalidField, ok, renderWithClient } from "../test-utils";
+import { failure, ok, renderWithClient } from "../test-utils";
 import { FindHR } from "./FindHR";
+import { company, match, person, scan, serve, withDialogs } from "./findHRFixtures";
 
-beforeAll(() => { // jsdom has no modal dialogs
-  if (typeof HTMLDialogElement.prototype.showModal !== "function") {
-    Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value(this: HTMLDialogElement) { this.open = true; } });
-    Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value(this: HTMLDialogElement) { this.open = false; } });
-  }
-});
+withDialogs();
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
-
-const company = { id: "comp_1", name: "Maju Bank Berhad", linkedinUrl: "https://www.linkedin.com/company/maju-bank/" } as Company;
-const person = (over: Partial<Schemas["HrScanPerson"]>): Schemas["HrScanPerson"] => ({
-  url: "https://www.linkedin.com/in/farah", name: "Farah Aziz", title: "Head of Talent Acquisition", location: "Kuala Lumpur", tier: "A",
-  hidden: null, joined: "2023-03", left: null, current: true, contactId: null, contactName: null, duplicateOf: null, duplicateName: null, match: null, emailGuess: null, ...over,
-});
-const match = (over: Partial<Schemas["HrScanMatch"]>): Schemas["HrScanMatch"] => ({
-  kind: "profile", contactId: "ct_1", name: "Kumar Selvam", title: "HR Director", companyId: "comp_2", companyName: "Contoh Holdings",
-  sameCompany: false, email: "kumar@contoh.example", emailCheckStatus: "valid", emailPersonal: false, left: false, more: 0, ...over,
-});
-const scan: Schemas["HrScan"] = {
-  companyId: "comp_1", linkedinCompanyId: "123", linkedinCompanyName: "Maju Bank", country: "MY", countryName: "Malaysia", geoId: "106808692",
-  keywords: ["HR"], queries: ['"HR"'], pages: 3, status: "done", next: null, pagesRead: 3, error: null, startedAt: "2026-11-17T00:00:00Z", updatedAt: "2026-11-17T00:00:00Z",
-  people: [
-    person({}),
-    person({ url: "https://www.linkedin.com/in/daniel", name: "Daniel Lee", title: "HR Business Partner", tier: "B", joined: null, current: null,
-      emailGuess: { email: "daniel.lee@majubank.my", pattern: "first.last", matches: 3, of: 3 } }),
-    person({ url: "https://www.linkedin.com/in/kumar", name: "Kumar Selvam", tier: "B", contactId: "ct_1", contactName: "Kumar Selvam", match: match({}) }),
-    person({ url: "https://www.linkedin.com/in/aisha", name: "Aisha Rahman", tier: "A", duplicateOf: "ct_2", duplicateName: "Nur Aisha binti Rahman",
-      match: match({ kind: "similar_name", contactId: "ct_2", name: "Nur Aisha binti Rahman", title: null, companyId: "comp_1", companyName: "Maju Bank Berhad",
-        sameCompany: true, email: "aisha@majubank.my", emailCheckStatus: "risky", left: true, more: 1 }) }),
-    person({ url: "https://www.linkedin.com/in/nurul", name: "Nurul Huda", title: "HR Intern", tier: "C", hidden: "an intern or trainee" }),
-  ],
-};
-
-function serve() {
-  vi.spyOn(companion, "useCompanion").mockReturnValue({ ready: true, version: "1.2.0" });
-  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path.endsWith("/email-suggestion")
-    ? { suggestion: { email: "daniel.lee@majubank.my", pattern: "first.last", matches: 3, of: 3 } }
-    : { scan }))) as never);
-}
 
 describe("Find HR", () => {
   it("lists who it found, best first, with who is a contact already or may be, and joining dates", async () => {
@@ -159,7 +124,6 @@ describe("Find HR", () => {
   it("chooses by clicking a row (not its name), All and None, and adds the chosen as contacts with a guessed email", async () => {
     serve();
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "ct_9", version: 1 }));
-    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok({}));
     renderWithClient(<FindHR company={company} canCreate canUseApollo={false} />);
     const daniel = (await screen.findByText("Daniel Lee")).closest("tr") as HTMLElement;
     fireEvent.click(screen.getByRole("link", { name: "Farah Aziz" }));
@@ -173,10 +137,9 @@ describe("Find HR", () => {
 
     fireEvent.click(daniel);
     fireEvent.click(screen.getByRole("button", { name: "Add 1 as contacts" }));
-    await waitFor(() => { expect(patch).toHaveBeenCalled(); });
+    await waitFor(() => { expect(post).toHaveBeenCalled(); });
     expect((post.mock.calls[0]?.[1] as unknown as { body: unknown }).body).toEqual({ companyId: "comp_1", firstName: "Daniel", lastName: "Lee",
-      title: "HR Business Partner", linkedinUrl: "https://www.linkedin.com/in/daniel", role: "hr" }); // found as HR, tagged HR
-    expect((patch.mock.calls[0]?.[1] as unknown as { body: unknown }).body).toEqual({ version: 1, email: "daniel.lee@majubank.my" });
+      title: "HR Business Partner", linkedinUrl: "https://www.linkedin.com/in/daniel", email: "daniel.lee@majubank.my", role: "hr" }); // found as HR, tagged HR
   });
 
   it("reads joining dates only for those not read yet, so a second click carries on where a failure stopped", async () => {
@@ -259,11 +222,11 @@ describe("Find HR", () => {
     expect(free.textContent).toContain("Their mail server is asked whether it exists: no Apollo credit.");
     expect(screen.getByRole("button", { name: "Unlock anyway (uses a credit)" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Add as contact with this email" }));
-    await waitFor(() => { expect(patch).toHaveBeenCalled(); });
-    const created = (post.mock.calls as unknown as [string, { body: { linkedinUrl?: string } }][]).find(([path]) => path === "/v1/contacts");
-    expect(created?.[1].body.linkedinUrl).toBe("https://www.linkedin.com/in/farah");
-    expect((patch.mock.calls[0]?.[1] as unknown as { body: unknown }).body).toEqual({ version: 1, email: "farah.aziz@majubank.my" });
     await waitFor(() => { expect(screen.queryByRole("dialog")).toBeNull(); });
+    const created = (post.mock.calls as unknown as [string, { body: { linkedinUrl?: string; email?: string } }][]).find(([path]) => path === "/v1/contacts");
+    expect(created?.[1].body.linkedinUrl).toBe("https://www.linkedin.com/in/farah");
+    expect(created?.[1].body.email, "made with the guess, in one request").toBe("farah.aziz@majubank.my");
+    expect(patch).not.toHaveBeenCalled();
 
     // Their own contact here with an address (even one that bounced): never replaced from here.
     fireEvent.click(screen.getByRole("button", { name: "Work email for Ana Lim" }));
@@ -275,8 +238,8 @@ describe("Find HR", () => {
     const posts = post.mock.calls.filter((c) => c[0] === "/v1/contacts").length;
     fireEvent.click(screen.getByRole("button", { name: "Work email for Raj Kumar" }));
     fireEvent.click(await screen.findByRole("button", { name: "Add as contact with this email" }));
-    await waitFor(() => { expect(patch).toHaveBeenCalledTimes(2); });
-    expect(patch.mock.calls[1]?.[1]).toEqual({ params: { path: { contactId: "ct_4" } }, body: { version: 4, email: "raj.kumar@majubank.my" } });
+    await waitFor(() => { expect(patch).toHaveBeenCalledTimes(1); });
+    expect(patch.mock.calls[0]?.[1]).toEqual({ params: { path: { contactId: "ct_4" } }, body: { version: 4, email: "raj.kumar@majubank.my" } });
     expect(post.mock.calls.filter((c) => c[0] === "/v1/contacts").length).toBe(posts);
   });
 
@@ -290,18 +253,19 @@ describe("Find HR", () => {
       : { scan: { ...scan, people: [person({ emailGuess: guess("farah.aziz@majubank.my") }),
         person({ url: "https://www.linkedin.com/in/daniel", name: "Daniel Lee", emailGuess: guess("daniel.lee@majubank.my") }), moved, left] } }))) as never);
     let n = 0;
-    const post = vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/contacts"
-      ? { id: `ct_${String(++n)}0`, version: 1 } : { state: "ready", confirmation: "a".repeat(64) }))) as never);
-    const patch = vi.spyOn(api, "PATCH").mockImplementationOnce((() => Promise.resolve(invalidField("email", "already another contact's"))) as never)
-      .mockResolvedValue(ok({}));
+    const post = vi.spyOn(api, "POST").mockImplementation(((path: string, init: { body: { email?: string } }) => Promise.resolve(path !== "/v1/contacts"
+      ? ok({ state: "ready", confirmation: "a".repeat(64) })
+      : init.body.email === "farah.aziz@majubank.my" ? failure("CONTACT_DUPLICATE_EMAIL", "already another contact's", undefined, 409)
+        : ok({ id: `ct_${String(++n)}0`, version: 1 }))) as never);
     renderWithClient(<FindHR company={company} canCreate canUseApollo />);
     expect((await screen.findByText("Lee Chong")).closest("tr")?.querySelector(".hr-guess"), "they left: no use for their email").toBeNull();
 
     fireEvent.click(screen.getByText("Farah Aziz").closest("tr") as HTMLElement);
     fireEvent.click(screen.getByText("Daniel Lee").closest("tr") as HTMLElement);
     fireEvent.click(screen.getByRole("button", { name: "Add 2 as contacts" }));
-    await waitFor(() => { expect(patch).toHaveBeenCalledTimes(2); });
-    expect(post.mock.calls.filter((c) => c[0] === "/v1/contacts")).toHaveLength(2);
+    await waitFor(() => { expect(n).toBe(2); });
+    const made = (post.mock.calls as unknown as [string, { body: { email?: string } }][]).filter(([path]) => path === "/v1/contacts").map(([, i]) => i.body.email);
+    expect(made, "Farah made without the refused guess, Daniel with his").toEqual(["farah.aziz@majubank.my", undefined, "daniel.lee@majubank.my"]);
     expect(screen.queryByText("already another contact's")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Work email for Kumar Selvam" }));
