@@ -16,8 +16,7 @@ describe("Settings navigation", () => {
     const entries = entriesFor(["settings:manage", "emails:send", "calendars:use", "intake:create"]);
     const href = (query: string) => searchSettings(entries, query)[0]?.href;
     expect(href("who can see salary?")).toBe("#/settings/salary#salary-in-emails");
-    expect(href("How do I connect Outlook?")).toBe("#/email-connection");
-    expect(href("change notice period")).toBe("#/settings/lists#notice-period");
+    expect(href("How do I connect Outlook?")).toBe("#/email-connection#connect-email");
     expect(href("calendar")).toBe("#/calendar");
     expect(href("upload CVs")).toBe("#/import");
     expect(href("nonsense")).toBeUndefined();
@@ -52,11 +51,29 @@ describe("Settings navigation", () => {
 
   it("only indexes permitted Settings pages and usable feature shortcuts", () => {
     const entries = entriesFor([]);
-    expect(entries.map(({ href }) => href)).toEqual(["#/account", "#/my-dropdowns", "#/ai-provider", "#/companion", "#/help"]);
+    expect(entries.filter(({ href }) => !href.slice(1).includes("#")).map(({ href }) => href)).toEqual(["#/account", "#/my-dropdowns", "#/ai-provider", "#/companion", "#/help"]);
     expect(searchSettings(entries, "who can see salary")).toEqual([]);
-    expect(searchSettings(entries, "Outlook")).toEqual([]);
+    expect(searchSettings(entries, "Outlook Mail")).toEqual([]);
     expect(searchSettings(entries, "upload CVs")).toEqual([]);
     expect(searchSettings(entriesFor(["emails:send"]), "Outlook Mail")[0]?.href).toBe("#/outlook");
     expect(searchSettings(entries, "help")[0]?.href, "the help, for everyone").toBe("#/help");
+  });
+
+  it("finds the company's own dropdowns by name or option, for those who may edit them (1.143.0)", () => {
+    const lists = [
+      { name: "screening_call", label: "Screening call", options: [{ label: "Interested" }, { label: "Not reachable" }] },
+      { name: "notice_period", label: "Notice period", options: [{ label: "Immediate" }, { label: "1 month" }] },
+      { name: "candidate_source", label: "Candidate source", options: [{ label: "LinkedIn" }, { label: "JobStreet" }] },
+      { name: "industry", label: "Industry", options: [{ label: "FMCG" }] },
+    ] as unknown as Parameters<typeof settingsSearchEntries>[2];
+    const pages = (permissions: Permission[]) => groupSettings(menu("settings", permissions));
+    const entries = settingsSearchEntries(pages(["settings:manage"]), ["settings:manage"], lists);
+    const first = (query: string) => searchSettings(entries, query)[0];
+    expect(first("screening")).toMatchObject({ label: "Screening call", href: "#/settings/lists#screening-call", group: "Dropdowns & categories" });
+    expect(first("change notice period")?.href).toBe("#/settings/lists#notice-period");
+    expect(first("jobstreet")?.href, "found by an option").toBe("#/settings/lists#candidate-source");
+    expect(entries.some((e) => e.label === "Industry"), "industries have their own page").toBe(false);
+    expect(new Set(entries.map((e) => e.href)).size, "each listed once").toBe(entries.length);
+    expect(settingsSearchEntries(pages(["settings:read"]), ["settings:read"], lists).some((e) => e.label === "Screening call"), "only where the lists can be edited").toBe(false);
   });
 });

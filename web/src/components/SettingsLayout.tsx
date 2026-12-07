@@ -1,9 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useRef, useState, type ReactNode } from "react";
 
-import type { Permission } from "../api/client";
+import { api, type Permission, unwrap } from "../api/client";
+import { fieldSettingsKey } from "../api/keys";
 import type { Route } from "../routes";
 import { groupSettings, searchSettings, settingsSearchEntries } from "./settingsNavigation";
-import { focusCurrentSetting } from "./useSettingsAnchor";
+import { focusCurrentSetting, useRevealSetting } from "./useSettingsAnchor";
 import "./settings-shell.css";
 
 export function SettingsLayout({ section, pages, permissions, children }: {
@@ -11,8 +13,14 @@ export function SettingsLayout({ section, pages, permissions, children }: {
 }) {
   const [query, setQuery] = useState("");
   const groups = groupSettings(pages);
-  const matches = searchSettings(settingsSearchEntries(groups, permissions), query);
   const searching = Boolean(query.trim());
+  const body = useRef<HTMLDivElement>(null);
+  useRevealSetting(body);
+  // The company's own dropdowns are searched too, by name and option, once
+  // someone searches and may edit them (1.143.0).
+  const editsLists = pages.some((route) => route.section === "settings-lists");
+  const fields = useQuery({ queryKey: fieldSettingsKey, queryFn: async () => unwrap(await api.GET("/v1/settings/fields")), enabled: searching && editsLists });
+  const matches = searchSettings(settingsSearchEntries(groups, permissions, editsLists ? fields.data?.lists : []), query);
 
   return (
     <div className="settings-layout">
@@ -73,7 +81,7 @@ export function SettingsLayout({ section, pages, permissions, children }: {
             </details>
           ))}
         </nav>
-        <div className="settings-body">{children}</div>
+        <div className="settings-body" ref={body}>{children}</div>
       </div>
     </div>
   );
