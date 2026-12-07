@@ -240,7 +240,9 @@ resets 1 hour), a new one ends the old, and only their SHA-256 is stored. On
 the command line, `hp tenant` prints the first owner's link and
 `hp password-link -user usr_...` makes one for anyone. Developers can still
 use tokens (`hp dev-setup`, `hp token`; they do not say how they were signed
-in, so a company that requires Microsoft refuses them to non-owners).
+in, so a company that requires Microsoft refuses them to non-owners). Both
+refuse to run on a server (`HP_ENV=production`, 1.140.0): a token there would
+sign in as anyone, past two-step sign-in, and leave no trace.
 
 **Team rules** (`identity.team:manage`: owners and admins): nobody changes
 their own role or deactivates themselves; only owners make, change or
