@@ -21,10 +21,12 @@ x-module:
       description: Record placements and change them (start date, guarantee, status, invoice).
       roles: [owner, admin, recruiter]
     placements.fees:read:
-      description: See a placement's agreed salary and fee.
+      description: See a placement's agreed salary and fee (only with candidates.compensation:read, as the fee shows the salary).
+      sensitive: true
       roles: [owner, admin, recruiter]
     placements.fees:update:
       description: Set or change a placement's agreed salary and fee.
+      sensitive: true
       roles: [owner, admin, recruiter]
   errorCodes:
     PLACEMENT_NOT_ALLOWED:

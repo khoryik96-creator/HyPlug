@@ -120,6 +120,14 @@ HP_BACKUP_TENANT=
 
 Notes:
 
+- **Database passwords:** all three are required: without one, the server
+  does not start (an update stops before restarting anything, and says
+  which). The admin password is fixed when the database is first created.
+  A server first started without `HP_DB_ADMIN_PASSWORD` has the laptop's
+  admin password, `postgres`: change it inside the database first, then put
+  the same in `deploy/.env`:
+  `docker compose -f deploy/docker-compose.yml exec postgres psql -U postgres -c "ALTER USER postgres PASSWORD '<new>'"`.
+  The other two are set by HyPlug itself at every start.
 - **Email:** ask your provider for its SMTP settings. Also add the SPF and
   DKIM records it gives you to your domain's DNS, or emails land in spam.
 - **Off-site storage:** make a private bucket in the provider's region

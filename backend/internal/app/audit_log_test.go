@@ -4,17 +4,21 @@ import (
 	"bytes"
 	"context"
 	"encoding/csv"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
 
@@ -297,4 +301,33 @@ func TestTheAuditLogDownloads(t *testing.T) {
 	require.Len(t, exp.Items, 2)
 	assert.Equal(t, admin.ID, exp.Items[0].ActorId)
 	assert.Equal(t, map[string]any{"list": "audit_log", "count": float64(1), "format": "csv"}, exp.Items[1].Changes)
+}
+
+// The app's own database login can add audit entries but never change or
+// remove one, whoever is signed in: the database refuses it.
+func TestTheAppCannotRewriteTheAuditLog(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner]
+	a.createCandidate(owner.Token, map[string]any{"firstName": "Aisha", "lastName": "Rahman"})
+	p := authz.NewPrincipal(tenant.ID, owner.ID, "", "", api.RoleOwner)
+	for _, statement := range []string{
+		`UPDATE audit_log SET actor_id = 'system'`,
+		`DELETE FROM audit_log`,
+		`TRUNCATE audit_log`,
+	} {
+		err := database.InTx(context.Background(), a.deps.Pool, p, func(tx pgx.Tx) error {
+			_, err := tx.Exec(context.Background(), statement)
+			return err
+		})
+		var pgErr *pgconn.PgError
+		require.True(t, errors.As(err, &pgErr), "%s: %v", statement, err)
+		assert.Equal(t, "42501", pgErr.Code, statement)
+	}
+	var entries int
+	require.NoError(t, database.InTx(context.Background(), a.deps.Pool, p, func(tx pgx.Tx) error {
+		return tx.QueryRow(context.Background(), `SELECT count(*) FROM audit_log`).Scan(&entries)
+	}))
+	assert.Positive(t, entries, "adding and reading entries still works")
 }

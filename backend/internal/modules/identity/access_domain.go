@@ -52,6 +52,11 @@ func CheckAccess(in Access) (Access, error) {
 	if slices.Contains(perms, api.PermissionIdentityRolesManage) {
 		errs.Add("permissions", "only owners may choose what roles can do")
 	}
+	// A placement's fee and agreed salary show what the candidate earns: only
+	// for a role that may see salaries.
+	if slices.Contains(perms, api.PermissionPlacementsFeesRead) && !slices.Contains(perms, api.PermissionCandidatesCompensationRead) {
+		errs.Add("permissions", "a role that sees placement fees must also see salaries (the fee shows the agreed salary)")
+	}
 	if in.Scope != ScopeAll && in.Scope != ScopeTeam && in.Scope != ScopeOwn {
 		errs.Add("candidateScope", "must be all, team or own")
 	}
@@ -62,13 +67,20 @@ func CheckAccess(in Access) (Access, error) {
 // WithLaterDefaults is a company's saved permissions for role, plus the
 // permissions added since it was saved (not in known) that role has by
 // default: a new feature reaches the roles meant to have it, until the owner
-// chooses otherwise. What the owner took away stays away.
+// chooses otherwise. What the owner took away stays away. Placement fees go
+// with salaries: a role saved with fees but not salaries (before that rule)
+// has no fees.
 func WithLaterDefaults(role string, saved, known []api.Permission) []api.Permission {
 	out := slices.Clone(saved)
 	for _, perm := range authz.PermissionsForRole(api.Role(role)) {
 		if !slices.Contains(known, perm) && !slices.Contains(out, perm) {
 			out = append(out, perm)
 		}
+	}
+	if !slices.Contains(out, api.PermissionCandidatesCompensationRead) {
+		out = slices.DeleteFunc(out, func(p api.Permission) bool {
+			return p == api.PermissionPlacementsFeesRead || p == api.PermissionPlacementsFeesUpdate
+		})
 	}
 	slices.Sort(out)
 	return out

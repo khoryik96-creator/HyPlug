@@ -440,14 +440,16 @@ to the kept candidate (`app_move_salary_views`).
 
 Known gaps, not counted: the placements dashboard shows each placement's
 fee and fee percentage, from which the salary can be worked out (fee × 100
-÷ percentage); and the market map. Give `placements.fees:read` only to
-roles that may know salaries.
+÷ percentage); and the market map. So `placements.fees:read` (marked
+sensitive) is only given with `candidates.compensation:read`: Roles and
+access refuses a role that has fees without salaries.
 
 The **audit log** page reads `audit_log` with `auditlog:read`. Row-level
 security still applies: entries about candidates and applications outside
 the reader's scope are left out; entries about other records (an offer, an
 email, an interview) about such a candidate are not, so give the permission
-only to roles that see every candidate.
+only to roles that see every candidate. The app's database login may add
+and read audit entries, never change or remove one (migration 00257).
 
 ## Company isolation
 

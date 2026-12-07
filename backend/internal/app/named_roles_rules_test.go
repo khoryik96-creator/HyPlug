@@ -73,7 +73,7 @@ func TestANamedRoleIsARoleToTheTeamRules(t *testing.T) {
 
 	// An admin without salaries does not give them back to themselves.
 	limited := a.namedRole(owner.Token, "Admin without salaries", "admin",
-		withoutPerms(authz.PermissionsForRole(api.RoleAdmin), api.PermissionCandidatesCompensationRead))
+		withoutPerms(authz.PermissionsForRole(api.RoleAdmin), api.PermissionCandidatesCompensationRead, api.PermissionPlacementsFeesRead))
 	given(patch(owner.Token, admin.ID, map[string]any{"namedRoleId": limited.Id}))
 	refused(patch(admin.Token, admin.ID, map[string]any{"namedRoleId": nil}), "your own role")
 	refused(patch(admin.Token, admin.ID, map[string]any{"role": "admin"}), "your own role")
@@ -82,7 +82,7 @@ func TestANamedRoleIsARoleToTheTeamRules(t *testing.T) {
 
 	// A team lead (a recruiter let to manage the team) leaves an admin's named role alone.
 	lead := a.namedRole(owner.Token, "Team lead", "recruiter", append(
-		withoutPerms(authz.PermissionsForRole(api.RoleRecruiter), api.PermissionCandidatesCompensationRead), api.PermissionIdentityTeamManage))
+		withoutPerms(authz.PermissionsForRole(api.RoleRecruiter), api.PermissionCandidatesCompensationRead, api.PermissionPlacementsFeesRead), api.PermissionIdentityTeamManage))
 	given(patch(owner.Token, recruiter.ID, map[string]any{"namedRoleId": lead.Id}))
 	other := a.namedRole(owner.Token, "Another admin", "admin", nil)
 	refused(patch(recruiter.Token, admin.ID, map[string]any{"namedRoleId": nil}), "Only an admin or owner")

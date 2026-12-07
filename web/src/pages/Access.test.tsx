@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../api/client";
 import { Owner } from "../components/Owner";
-import { ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
+import { failure, ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
 import { Access, scopeText } from "./Access";
 import { CandidateList } from "./CandidateList";
 
@@ -48,6 +48,18 @@ describe("roles and access", () => {
     fireEvent.click(save);
     await waitFor(() => { expect(put).toHaveBeenCalled(); });
     expect(sentBody(put)).toEqual({ version: 0, permissions: ["candidates:read"], candidateScope: "own", jobCandidates: true });
+  });
+
+  it("says why a role was refused, such as fees without salaries", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok(settings));
+    vi.spyOn(api, "PUT").mockResolvedValue(failure("VALIDATION_FAILED", "Some fields are invalid.",
+      { fields: [{ field: "permissions", message: "a role that sees placement fees must also see salaries (the fee shows the agreed salary)" }] }, 400));
+    renderWithClient(<Access />);
+    const recruiter = await screen.findByRole("region", { name: "Recruiter" });
+    fireEvent.click(within(recruiter).getByLabelText(/See salary/));
+    fireEvent.click(within(recruiter).getByRole("button", { name: "Save recruiter" }));
+    expect((await within(recruiter).findByRole("alert")).textContent)
+      .toContain("Permissions: a role that sees placement fees must also see salaries (the fee shows the agreed salary)");
   });
 
   it("gives a changed role its defaults back", async () => {

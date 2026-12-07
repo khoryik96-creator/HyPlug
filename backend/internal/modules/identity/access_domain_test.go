@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -27,6 +28,25 @@ func TestARolesChoicesAreTidiedAndTheOwnerIsFixed(t *testing.T) {
 	assert.Equal(t, authz.PermissionsForRole(api.RoleSourcer), d.Permissions)
 	assert.Equal(t, ScopeAll, d.Scope)
 	assert.False(t, d.Custom)
+}
+
+// A placement's fee shows the agreed salary, so it goes only to a role that
+// may see salaries; every role's defaults keep to that.
+func TestPlacementFeesOnlyWithSalaries(t *testing.T) {
+	_, err := CheckAccess(Access{Role: "viewer", Scope: ScopeAll, Permissions: []api.Permission{api.PermissionPlacementsRead, api.PermissionPlacementsFeesRead}})
+	require.Error(t, err, "fees without salaries")
+	_, err = CheckAccess(Access{Role: "viewer", Scope: ScopeAll, Permissions: []api.Permission{api.PermissionPlacementsRead, api.PermissionPlacementsFeesRead, api.PermissionCandidatesCompensationRead}})
+	require.NoError(t, err, "fees with salaries")
+	saved := []api.Permission{api.PermissionPlacementsRead, api.PermissionPlacementsFeesRead, api.PermissionPlacementsFeesUpdate}
+	all := AllPermissions()
+	assert.Equal(t, []api.Permission{api.PermissionPlacementsRead}, WithLaterDefaults("viewer", saved, all),
+		"a role saved before the rule loses fees, not placements")
+	assert.ElementsMatch(t, append(slices.Clone(saved), api.PermissionCandidatesCompensationRead),
+		WithLaterDefaults("viewer", append(slices.Clone(saved), api.PermissionCandidatesCompensationRead), all))
+	for _, role := range []string{"admin", "recruiter", "sourcer", "hiring_manager", "viewer"} {
+		_, err := CheckAccess(DefaultAccess(role))
+		require.NoError(t, err, role)
+	}
 }
 
 func TestWhichCandidatesAUserSees(t *testing.T) {

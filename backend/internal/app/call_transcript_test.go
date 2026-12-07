@@ -252,7 +252,7 @@ func TestAKeptCallNeedsTheSalaryPermissionToo(t *testing.T) {
 	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
 
 	noSalaries := a.namedRole(owner.Token, "Recruiter without salaries", "recruiter",
-		withoutPerms(authz.PermissionsForRole(api.RoleRecruiter), api.PermissionCandidatesCompensationRead))
+		withoutPerms(authz.PermissionsForRole(api.RoleRecruiter), api.PermissionCandidatesCompensationRead, api.PermissionPlacementsFeesRead))
 	moved := a.request(http.MethodPatch, "/v1/team/"+recruiter.ID, owner.Token, map[string]any{"namedRoleId": noSalaries.Id})
 	require.Equal(t, http.StatusOK, moved.Status, "%s", moved.Body)
 	require.Contains(t, a.me(recruiter.Token).Permissions, api.PermissionNotesSensitiveRead)
@@ -326,7 +326,7 @@ func TestAMergeMovesAKeptCallItsMergerCannotRead(t *testing.T) {
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 
 	noSalaries := a.namedRole(owner.Token, "Merger without salaries", "recruiter",
-		withoutPerms(authz.PermissionsForRole(api.RoleRecruiter), api.PermissionCandidatesCompensationRead))
+		withoutPerms(authz.PermissionsForRole(api.RoleRecruiter), api.PermissionCandidatesCompensationRead, api.PermissionPlacementsFeesRead))
 	require.Equal(t, http.StatusOK, a.request(http.MethodPatch, "/v1/team/"+recruiter.ID, owner.Token, map[string]any{"namedRoleId": noSalaries.Id}).Status)
 	merged := a.request(http.MethodPost, "/v1/candidates/"+keep.Id+"/merge", recruiter.Token, map[string]any{"duplicateId": dup.Id, "version": keep.Version})
 	require.Equal(t, http.StatusOK, merged.Status, "%s", merged.Body)

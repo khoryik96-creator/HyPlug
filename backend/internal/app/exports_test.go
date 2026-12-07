@@ -134,7 +134,7 @@ func TestCandidateExport(t *testing.T) {
 			rec = r
 		}
 	}
-	a.setRole(owner, "admin", map[string]any{"version": rec.Version, "permissions": without(rec.Permissions, api.PermissionCandidatesCompensationRead, api.PermissionCandidatesCompensationUpdate),
+	a.setRole(owner, "admin", map[string]any{"version": rec.Version, "permissions": without(rec.Permissions, api.PermissionCandidatesCompensationRead, api.PermissionCandidatesCompensationUpdate, api.PermissionPlacementsFeesRead),
 		"candidateScope": "all", "jobCandidates": true}, http.StatusOK)
 	book := xlsxRows(t, a.request(http.MethodPost, "/v1/candidates/export", admin, map[string]any{"format": "xlsx"}))
 	require.Len(t, book["Candidates"], 4)

@@ -111,6 +111,50 @@ class DeployFiles(unittest.TestCase):
         self.assertRegex(NGINX, r"location = /health/ready \{[^}]*proxy_pass http://api:8080;")
 
 
+def logged(uri: str) -> str:
+    """The address as nginx's access log writes it (its map, run in Python)."""
+    pattern, value = re.search(r'map \$request_uri \$logged_uri \{\n  "~(.*)" "(.*)";', NGINX).groups()
+    m = re.match(pattern, uri)
+    return value.replace("$1", m.group(1)).replace("$2", m.group(2)) if m else uri
+
+
+class SecretLinksStayOutOfLogs(unittest.TestCase):
+    """Booking pages, client shortlists, shared files and invitation or
+    password links are opened by their secret: nginx never logs it."""
+
+    def secret_api_paths(self):
+        # The API's paths a secret opens: public, or a sign-in link, with a
+        # token in the path.
+        found = re.findall(r"^  (/v1/(?:public|auth/links)/[^:]*\{\w*[Tt]oken\}[^:]*):", CONTRACT, re.M)
+        self.assertGreaterEqual(len(found), 5, "the shortlist, booking, shared file and sign-in link paths")
+        return found
+
+    def test_every_secret_in_a_path_is_starred_out(self):
+        pages = ["/book/{token}", "/shortlist/{token}"]
+        for path in pages + self.secret_api_paths():
+            uri = re.sub(r"\{\w*[Tt]oken\}", "SECRET", path, count=1)
+            uri = re.sub(r"\{\w+\}", "x", uri) + "?day=2026-12-07"
+            self.assertNotIn("SECRET", logged(uri), path)
+            self.assertTrue(logged(uri).endswith("?day=2026-12-07"), path)
+        self.assertEqual(logged("/v1/candidates?page=2"), "/v1/candidates?page=2", "other addresses as they are")
+
+    def test_the_log_has_no_whole_address_or_referer(self):
+        self.assertIn("access_log /var/log/nginx/access.log without_secrets;", NGINX)
+        log_format = re.search(r"log_format without_secrets '([^']*)';", NGINX).group(1)
+        for whole in ("$request ", "$request_uri", "$http_referer", "$args", "$query_string"):
+            self.assertNotIn(whole, log_format + " ")
+        self.assertIn("$logged_uri", log_format)
+        for prefix in ("/v1/public/", "/v1/auth/links/"):
+            self.assertRegex(NGINX, rf"location {re.escape(prefix)} \{{ error_log /var/log/nginx/error.log crit;[^}}]*proxy_pass http://api:8080;",
+                             "its error log would name the whole address")
+        for path in self.secret_api_paths():
+            self.assertTrue(path.startswith(("/v1/public/", "/v1/auth/links/")), path)
+
+    def test_a_secret_left_in_would_be_caught(self):
+        self.assertIn("SECRET", logged("/v1/public/new-thing/SECRET"))
+        self.assertIn("SECRET", logged("/v1/bookings/SECRET"))
+
+
 class ProductionFiles(unittest.TestCase):
     """deploy/docker-compose.prod.yml: a server reached at its own address, with HTTPS."""
 
@@ -151,6 +195,20 @@ class ProductionFiles(unittest.TestCase):
         for service in ("bootstrap", "api", "worker", "backup"):
             self.assertRegex(PROD, rf"  {service}:\n    environment: \*production", f"{service} runs in production mode")
         self.assertRegex(PROD, r"mailpit:\n    profiles: \[laptop-only\]", "the mail catcher is not started on a server")
+
+    def test_a_server_never_uses_the_published_database_passwords(self):
+        # Required (":?"), not defaulted: compose stops before anything
+        # restarts, so an update without them leaves the server as it was.
+        for setting, url in (("HP_DATABASE_URL", "hp_api:${HP_DB_API_PASSWORD:?"),
+                             ("HP_DATABASE_ADMIN_URL", "postgres:${HP_DB_ADMIN_PASSWORD:?"),
+                             ("HP_AI_DATABASE_URL", "hp_ai:${HP_DB_AI_PASSWORD:?")):
+            self.assertIn(f"  {setting}: postgres://{url}", PROD, setting)
+            self.assertIn(f"  {setting}: postgres://{url.replace(':?', ':-')}", COMPOSE, "a laptop keeps its defaults")
+        production = re.search(r"x-production: &production\n((?:  .*\n)+)", PROD).group(1)
+        self.assertIn("HP_DB_ADMIN_PASSWORD:?", production, "every service in production mode gets them")
+        self.assertRegex(PROD, r"\n  ai-worker:\n    environment:\n(?:      .*\n)*      HP_AI_DATABASE_URL: postgres://hp_ai:\$\{HP_DB_AI_PASSWORD:\?",
+                         "the AI worker is not in production mode, so it gets its own")
+        self.assertNotRegex(PROD, r"HP_DB_\w+_PASSWORD:-", "no default on a server")
 
     def test_the_speech_model_stays_loaded_on_a_server(self):
         # Loaded as the AI worker starts and kept: the mic's words come back

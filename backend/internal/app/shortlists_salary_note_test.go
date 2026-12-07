@@ -54,7 +54,7 @@ func TestASalaryInAClientLinkNoteStaysWithThoseWhoMaySeeIt(t *testing.T) {
 	assert.Equal(t, 1, kinds)
 
 	// Recruiters may no longer see salaries: the note is left out for them, the other note is not.
-	noSalary := without(authz.PermissionsForRole(api.RoleRecruiter), api.PermissionCandidatesCompensationRead, api.PermissionCandidatesCompensationUpdate)
+	noSalary := without(authz.PermissionsForRole(api.RoleRecruiter), api.PermissionCandidatesCompensationRead, api.PermissionCandidatesCompensationUpdate, api.PermissionPlacementsFeesRead)
 	a.setRole(owner, "recruiter", map[string]any{"version": 0, "permissions": noSalary, "candidateScope": "all", "jobCandidates": true}, http.StatusOK)
 	got := notes(recruiter)
 	assert.True(t, got[siti].Note.IsNull(), "hidden: it holds the salary")
