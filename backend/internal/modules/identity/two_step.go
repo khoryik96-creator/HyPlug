@@ -383,15 +383,17 @@ func (m *Module) ResetTwoStep(ctx context.Context, p authz.Principal, userID str
 // owners and admins (admins nil: unchanged), signing out those it now
 // applies to who have not set it up; or stops requiring it. Requiring it
 // needs the owner to have it first. Saved as it was, it does nothing: those
-// who signed in with Microsoft since (no code) stay signed in.
-func (m *Module) SetTwoStepRequired(ctx context.Context, p authz.Principal, everyone bool, admins *bool) error {
-	return database.InTx(ctx, m.pool, p, func(tx pgx.Tx) error {
+// who signed in with Microsoft since (no code) stay signed in. It returns
+// whether it is required of owners and admins now.
+func (m *Module) SetTwoStepRequired(ctx context.Context, p authz.Principal, everyone bool, admins *bool) (bool, error) {
+	var forAdmins bool
+	err := database.InTx(ctx, m.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		before, err := q.TwoStepRequired(ctx)
 		if err != nil {
 			return err
 		}
-		forAdmins := before.TwoStepRequiredAdmins
+		forAdmins = before.TwoStepRequiredAdmins
 		if admins != nil {
 			forAdmins = *admins
 		}
@@ -416,13 +418,17 @@ func (m *Module) SetTwoStepRequired(ctx context.Context, p authz.Principal, ever
 			if err := q.HoldTeam(ctx); err != nil { // everyone's row first (as in ResetTwoStep)
 				return err
 			}
-			if err := q.EndSessionsWithoutTwoStep(ctx, !everyone); err != nil {
+			// Only those it now applies to: required of everyone already, the
+			// rest were signed out then (and Microsoft sign-ins since stay).
+			newlyEveryone := everyone && changedAll > 0
+			if err := q.EndSessionsWithoutTwoStep(ctx, !newlyEveryone); err != nil {
 				return err
 			}
 		}
 		return audit.Record(ctx, tx, audit.Entry{Action: "agency.two_step_required", EntityType: "tenant", EntityID: p.TenantID,
 			Changes: map[string]any{"required": everyone, "requiredForAdmins": forAdmins}})
 	})
+	return forAdmins, err
 }
 
 // TwoStepUsers is who has two-step sign-in on (for the team list).

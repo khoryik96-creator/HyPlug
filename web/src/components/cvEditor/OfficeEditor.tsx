@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, type Document, type Schemas, unwrap } from "../../api/client";
 import { CloseIcon, IconButton } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
+import { stillWorking } from "../SessionKeeper";
 import { CvName } from "./CvName";
 import "./editor.css";
 import { CallNotesAside, CallNotesToggle, useCallNotesShown } from "./CallNotesAside";
@@ -89,6 +90,8 @@ export function OfficeEditor({ doc, onClose }: { doc: Document; onClose: (opened
           ...given.config, type: "desktop", width: "100%", height: "100%",
           events: {
             onAppReady: () => { setReady(true); },
+            // Typing in the editor's frame is not seen by this window: it is still work.
+            onDocumentStateChange: () => { stillWorking(); },
             onError: (e: { data?: { errorDescription?: string } }) => { setProblem(new Error(e.data?.errorDescription ?? "The editor stopped.")); },
           },
         });

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../../api/client";
 import { ok, renderWithClient } from "../../test-utils";
+import { WORKING_EVENT } from "../SessionKeeper";
 import { loadOffice } from "./OfficeEditor";
 import { useEditCv } from "./useEditCv";
 
@@ -67,6 +68,19 @@ describe("a formatted CV in the Word-like editor", () => {
     expect(made[0]?.config).toMatchObject({ ...editor.config, width: "100%", height: "100%" });
     expect(screen.queryByText("Blind")).toBeNull();
     expect(screen.queryByRole("status", { name: /Opening/ })).toBeNull();
+  });
+
+  it("counts typing in the editor's frame as working, so the tab is not signed out as idle", async () => {
+    serve(edit({ editor }));
+    await openIt();
+    const working = vi.fn();
+    window.addEventListener(WORKING_EVENT, working);
+    try {
+      (made[0]?.config.events as { onDocumentStateChange: (e: { data: boolean }) => void }).onDocumentStateChange({ data: true });
+      expect(working).toHaveBeenCalledOnce();
+    } finally {
+      window.removeEventListener(WORKING_EVENT, working);
+    }
   });
 
   it("says a blind CV is checked before it is saved", async () => {

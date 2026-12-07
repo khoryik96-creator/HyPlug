@@ -163,9 +163,7 @@ func (m *Module) SignIn(ctx context.Context, clientAddr, email, password, compan
 		if refused { // the password was right: say what to do instead
 			return Session{}, microsoftRequired()
 		}
-		for _, a := range wrong {
-			m.recordFailedSignIn(ctx, a.TenantID, a.UserID, ActionSignInFailed, clientAddr)
-		}
+		m.recordFailedSignInsLater(ctx, wrong, clientAddr)
 		return Session{}, apperr.New(api.ErrorCodeSIGNINFAILED, "The email or password is wrong.")
 	case 1:
 	default:

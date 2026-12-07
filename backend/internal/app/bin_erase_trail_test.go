@@ -37,6 +37,9 @@ func TestACandidateDeletedForGoodLeavesNoTrail(t *testing.T) {
 	gone := a.createCandidate(recruiter, map[string]any{"firstName": "Nurul", "lastName": "Hidayah", "email": email, "phone": "+60123456789"})
 	keptEmail := "farid.kamal." + tenant.ID + "@mail.test"
 	kept := a.createCandidate(recruiter, map[string]any{"firstName": "Farid", "lastName": "Kamal", "email": keptEmail})
+	// Another person with the same name: a name is not theirs alone, so their
+	// history must not be erased with someone else's.
+	namesake := a.createCandidate(recruiter, map[string]any{"firstName": "Nurul", "lastName": "Hidayah", "email": "n.hidayah." + tenant.ID + "@mail.test"})
 	company := a.createCompany(recruiter, map[string]any{"name": "Contoh Berhad"})
 	job := a.createJob(recruiter, map[string]any{"companyId": company.Id, "title": "Accountant"})
 	// A change records the old and new values, so the audit now names them.
@@ -45,6 +48,8 @@ func TestACandidateDeletedForGoodLeavesNoTrail(t *testing.T) {
 	res = a.request(http.MethodPatch, "/v1/candidates/"+kept.Id, recruiter, map[string]any{"version": kept.Version, "email": "farid.k." + tenant.ID + "@mail.test"})
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 	keptEmail = "farid.k." + tenant.ID + "@mail.test"
+	res = a.request(http.MethodPatch, "/v1/candidates/"+namesake.Id, recruiter, map[string]any{"version": namesake.Version, "currentCompany": "Nurul Hidayah Trading"})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 	app := a.addToJob(recruiter, job.Id, gone.Id)
 	a.addToJob(recruiter, job.Id, kept.Id)
 	runCoreJobsUntilIdle(t, a, tenant.ID)
@@ -81,6 +86,11 @@ func TestACandidateDeletedForGoodLeavesNoTrail(t *testing.T) {
 	assert.Equal(t, 1, deleted, "and the deletion itself is recorded (who binned them and when)")
 
 	assert.Positive(t, naming("audit_log", "changes", keptEmail), "others' entries are untouched")
+	var namesakeErased int
+	require.NoError(t, db.QueryRow(ctx, `SELECT count(*) FROM audit_log WHERE tenant_id = $1 AND entity_id = $2 AND changes = '{"erased": true}'`,
+		tenant.ID, namesake.Id).Scan(&namesakeErased))
+	assert.Zero(t, namesakeErased, "someone with the same name keeps their history")
+	assert.Positive(t, naming("audit_log", "changes", "Nurul Hidayah Trading"), "and its details")
 	assert.Positive(t, naming("webhook_delivery", "payload", keptEmail), "others' deliveries are kept")
 	assert.Equal(t, http.StatusOK, a.request(http.MethodGet, "/v1/candidates/"+kept.Id, recruiter, nil).Status)
 }

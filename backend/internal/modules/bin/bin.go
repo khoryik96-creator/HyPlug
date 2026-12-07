@@ -32,8 +32,14 @@ type Candidates interface {
 	Bin(ctx context.Context, tx pgx.Tx, id string) (string, error)
 	Restore(ctx context.Context, tx pgx.Tx, id string) error // ErrTaken when another has its email
 	Binned(ctx context.Context, tx pgx.Tx, ids []string) ([]string, error)
-	EraseTrail(ctx context.Context, tx pgx.Tx, id string) ([]string, error)
 	Purge(ctx context.Context, tx pgx.Tx, id string) error
+}
+
+// AuditLog erases a candidate's details from the audit log (who did what,
+// and when, stays), just before they are deleted for good; it returns what it
+// looked for (emails, phones, ids) so other records can forget them too.
+type AuditLog interface {
+	EraseCandidateTrail(ctx context.Context, tx pgx.Tx, candidateID string) ([]string, error)
 }
 
 // Webhooks forgets the deliveries that name a candidate deleted for good.
@@ -108,6 +114,7 @@ type Deps struct {
 	Pipeline   Pipeline
 	Files      Files
 	Webhooks   Webhooks
+	AuditLog   AuditLog
 	Taken      Taken
 	DeleteFile func(string) error
 }

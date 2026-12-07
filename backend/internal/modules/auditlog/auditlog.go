@@ -115,3 +115,12 @@ func (m *Module) MoveCandidate(ctx context.Context, tx pgx.Tx, fromID, toID stri
 
 // UseClock sets the module's clock (tests: a day's boundaries).
 func (m *Module) UseClock(now func() time.Time) { m.service.now = now }
+
+// EraseCandidateTrail erases a candidate in the Bin from the audit log just
+// before they are deleted for good: the entries about them, their
+// applications, or naming their email, phone or ids keep who did what and
+// when, but not the details. It returns what it looked for (emails, phones,
+// ids), so other records can forget them too.
+func (m *Module) EraseCandidateTrail(ctx context.Context, tx pgx.Tx, candidateID string) ([]string, error) {
+	return store.New(tx).EraseCandidateTrail(ctx, candidateID)
+}

@@ -96,3 +96,62 @@ func TestANewCompanyRequiresTwoStepOfItsAdmins(t *testing.T) {
 	challengeOf(t, a.request(http.MethodPost, "/v1/auth/sign-in", "", map[string]any{"email": emailOf(api.RoleOwner, tenant.ID), "password": testPassword}),
 		api.ErrorCodeTWOSTEPSETUPREQUIRED)
 }
+
+// Requiring it of owners and admins too, once everyone has to use it, signs
+// out only the owners and admins without it: a recruiter signed in since (with
+// Microsoft: no code asked) stays signed in, as on any save that does not
+// newly require it of them. The answer says what was saved.
+func TestRequiringTwoStepOfAdminsTooSignsOutOnlyThem(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleAdmin, api.RoleRecruiter)
+	owner := tenant.Users[api.RoleOwner]
+	twoStepOn(t, a, owner.Token)
+	res := a.request(http.MethodPut, "/v1/agency/two-step", owner.Token, map[string]any{"required": true, "requiredForAdmins": false})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	time.Sleep(1100 * time.Millisecond) // sessions end at the next whole second
+
+	// Signed in since, with Microsoft.
+	signedInSince := func(role api.Role) string {
+		token, err := testutil.Verifier().Mint(tenant.ID, tenant.Users[role].ID, time.Hour)
+		require.NoError(t, err)
+		require.Equal(t, http.StatusOK, a.request(http.MethodGet, "/v1/me", token, nil).Status)
+		return token
+	}
+	admin, recruiter := signedInSince(api.RoleAdmin), signedInSince(api.RoleRecruiter)
+
+	res = a.request(http.MethodPut, "/v1/agency/two-step", owner.Token, map[string]any{"required": true, "requiredForAdmins": true})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	time.Sleep(1100 * time.Millisecond)
+	assert.Equal(t, http.StatusUnauthorized, a.request(http.MethodGet, "/v1/me", admin, nil).Status, "newly required of the admin")
+	assert.Equal(t, http.StatusOK, a.request(http.MethodGet, "/v1/me", recruiter, nil).Status, "not newly required of a recruiter")
+
+	var saved api.TwoStepPolicy
+	res = a.request(http.MethodPut, "/v1/agency/two-step", owner.Token, map[string]any{"required": false})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	res.JSON(&saved)
+	assert.False(t, saved.Required)
+	require.NotNil(t, saved.RequiredForAdmins, "left out: the answer still says what was kept")
+	assert.True(t, *saved.RequiredForAdmins)
+}
+
+// Made an admin while it is required of owners and admins, someone without it
+// is signed out, to set it up at their next sign-in, as an admin without it
+// was when it was required.
+func TestAMemberMadeAdminSetsUpTwoStepWhenAdminsNeedIt(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter, api.RoleSourcer)
+	owner, recruiter, sourcer := tenant.Users[api.RoleOwner], tenant.Users[api.RoleRecruiter], tenant.Users[api.RoleSourcer]
+	twoStepOn(t, a, owner.Token)
+	res := a.request(http.MethodPut, "/v1/agency/two-step", owner.Token, map[string]any{"required": false, "requiredForAdmins": true})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+
+	res = a.request(http.MethodPatch, "/v1/team/"+recruiter.ID, owner.Token, map[string]any{"role": api.RoleAdmin})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	res = a.request(http.MethodPatch, "/v1/team/"+sourcer.ID, owner.Token, map[string]any{"role": api.RoleRecruiter})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	time.Sleep(1100 * time.Millisecond) // sessions end at the next whole second
+	assert.Equal(t, http.StatusUnauthorized, a.request(http.MethodGet, "/v1/me", recruiter.Token, nil).Status, "now an admin, without it")
+	assert.Equal(t, http.StatusOK, a.request(http.MethodGet, "/v1/me", sourcer.Token, nil).Status, "not required of a recruiter")
+}

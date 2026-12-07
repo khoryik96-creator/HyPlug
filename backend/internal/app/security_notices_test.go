@@ -5,11 +5,13 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/auditlog"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
 
@@ -42,6 +44,21 @@ func failedSignIns(t *testing.T, tenantID string) map[string][]string {
 	return out
 }
 
+// failedSignInsOnceRecorded is failedSignIns once n wrong passwords are
+// recorded (after the answer: see TestAWrongPasswordIsAnsweredBeforeItIsRecorded),
+// or as they are after a few seconds.
+func failedSignInsOnceRecorded(t *testing.T, tenantID string, n int) map[string][]string {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		out := failedSignIns(t, tenantID)
+		if len(out["user.sign_in_failed"]) >= n || time.Now().After(deadline) {
+			return out
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
 // Someone guessing a person's password, or their two-step code, is recorded
 // in the company's audit log with the address it came from, and once it keeps
 // happening the people who may read the audit log are told (the bell and the
@@ -64,7 +81,7 @@ func TestOwnersAreToldWhenSomeoneKeepsFailingToSignIn(t *testing.T) {
 	}
 	assert.Equal(t, http.StatusUnauthorized, guess("nobody."+tenant.ID+"@test.local", "not-the-password"))
 	assert.Equal(t, map[string][]string{"user.sign_in_failed": {"203.0.113.7", "203.0.113.7", "203.0.113.7", "203.0.113.7"}},
-		failedSignIns(t, tenant.ID), "an email nobody has is not recorded")
+		failedSignInsOnceRecorded(t, tenant.ID, 4), "an email nobody has is not recorded")
 	assert.Empty(t, a.securityItems(owner.Token), "a few are people mistyping")
 
 	// The admin has two-step sign-in: the right password and a wrong code counts too.
@@ -76,6 +93,7 @@ func TestOwnersAreToldWhenSomeoneKeepsFailingToSignIn(t *testing.T) {
 	assert.Equal(t, []string{"198.51.100.4"}, failedSignIns(t, tenant.ID)["user.two_step_failed"])
 
 	require.Equal(t, http.StatusUnauthorized, guess(email, "still-not-it"))
+	require.Len(t, failedSignInsOnceRecorded(t, tenant.ID, 5)["user.sign_in_failed"], 5)
 	items := a.securityItems(owner.Token)
 	require.Len(t, items, 1)
 	assert.True(t, strings.HasPrefix(items[0].Title, "5 failed sign-ins as "), items[0].Title)
@@ -102,4 +120,54 @@ func TestOwnersAreToldWhenSomeoneKeepsFailingToSignIn(t *testing.T) {
 		assert.Empty(t, a.securityItems(admin.Token))
 		assert.NotEmpty(t, a.securityItems(owner.Token), "only for who turned them off")
 	})
+}
+
+// Anyone can fail to sign in, with no account at all: a flood of failures,
+// more than are read at once, hides none of the other security notices.
+func TestAFloodOfFailedSignInsHidesNoOtherSecurityNotice(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
+	owner, recruiter := tenant.Users[api.RoleOwner], tenant.Users[api.RoleRecruiter]
+	res := a.request(http.MethodPost, "/v1/api-keys", owner.Token, map[string]any{"name": "Payroll sync", "role": "recruiter"})
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	_, err := testutil.Current.Admin.Exec(context.Background(), `INSERT INTO audit_log (tenant_id, actor_id, action, entity_type, entity_id, changes)
+		SELECT $1, 'system', 'user.sign_in_failed', 'user', $2, '{"from": "203.0.113.7"}'::jsonb FROM generate_series(1, $3::int)`,
+		tenant.ID, recruiter.ID, auditlog.RecentLimit+100)
+	require.NoError(t, err)
+
+	var titles []string
+	for _, it := range a.securityItems(owner.Token) {
+		titles = append(titles, it.Title)
+	}
+	assert.Contains(t, titles, "New API key", "made before the flood")
+	assert.Len(t, titles, 2, "the key, and the failures: %v", titles)
+}
+
+// A wrong password is answered without waiting for it to be recorded: how
+// long the answer takes must not tell an email with an account (recorded)
+// from one nobody has (nothing to record).
+func TestAWrongPasswordIsAnsweredBeforeItIsRecorded(t *testing.T) {
+	// Not parallel: it holds back every audit entry for a moment.
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
+	setPassword(t, tenant.Users[api.RoleRecruiter].ID, testPassword)
+	ctx := context.Background()
+	hold, err := testutil.Current.Admin.Begin(ctx)
+	require.NoError(t, err)
+	_, err = hold.Exec(ctx, `LOCK TABLE audit_log IN SHARE MODE`) // no entry can be written
+	require.NoError(t, err)
+
+	answered := make(chan int, 1)
+	go func() {
+		answered <- a.request(http.MethodPost, "/v1/auth/sign-in", "", map[string]any{"email": emailOf(api.RoleRecruiter, tenant.ID), "password": "not-the-password"}).Status
+	}()
+	select {
+	case status := <-answered:
+		assert.Equal(t, http.StatusUnauthorized, status)
+	case <-time.After(5 * time.Second):
+		t.Error("the answer waited for the failed sign-in to be recorded")
+	}
+	require.NoError(t, hold.Rollback(ctx))
+	assert.Len(t, failedSignInsOnceRecorded(t, tenant.ID, 1)["user.sign_in_failed"], 1, "recorded once it could be")
 }

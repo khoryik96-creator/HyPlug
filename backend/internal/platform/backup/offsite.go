@@ -30,6 +30,10 @@ type Offsite struct {
 	Remote string   // for rclone: ":s3:bucket/path", or a folder
 	Env    []string // rclone's settings (the storage keys), given to rclone alone
 	Rclone string   // the program ("" finds rclone on PATH)
+	// before is where copies went before they were encrypted (Encrypted):
+	// once enough encrypted ones are kept, this server's older unencrypted
+	// ones are removed, as any old backup is.
+	before *Offsite
 }
 
 // On says whether off-site copies are set up.
@@ -57,7 +61,7 @@ func S3Offsite(bucket, endpoint, region, accessKey, secretKey string) Offsite {
 }
 
 // encryptedFolder holds the encrypted copies, beside any made before
-// encryption was turned on (those stay as they were, readable without it).
+// encryption was turned on (readable without it, until retire removes them).
 const encryptedFolder = "encrypted"
 
 // Encrypted is o with everything sealed by password before it leaves this
@@ -77,7 +81,8 @@ func (o Offsite) Encrypted(ctx context.Context, password string) (Offsite, error
 	env := append(slices.Clone(o.Env), "RCLONE_CONFIG_HPOFFSITE_TYPE=crypt",
 		"RCLONE_CONFIG_HPOFFSITE_REMOTE="+o.path(encryptedFolder),
 		"RCLONE_CONFIG_HPOFFSITE_PASSWORD="+strings.TrimSpace(obscured))
-	return Offsite{Remote: "hpoffsite:", Env: env, Rclone: o.Rclone}, nil
+	plain := o
+	return Offsite{Remote: "hpoffsite:", Env: env, Rclone: o.Rclone, before: &plain}, nil
 }
 
 func (o Offsite) path(parts ...string) string {
@@ -146,7 +151,42 @@ func copyOffsite(ctx context.Context, o Offsite, dir, name, server string, keep 
 		there = slices.DeleteFunc(there, func(n string) bool { return n == ours[0] })
 		ours = ours[1:]
 	}
-	return o.pruneRemoved(ctx, there)
+	if err := o.pruneRemoved(ctx, there); err != nil {
+		return err
+	}
+	if o.before != nil && len(ours) >= keep { // a full set encrypted: the unencrypted ones are older
+		return o.before.retire(ctx, server)
+	}
+	return nil
+}
+
+// retire removes this server's unencrypted copies, made before encryption
+// was turned on, then the uploaded files beside them once no server's
+// unencrypted backup is left that could need them.
+func (o Offsite) retire(ctx context.Context, server string) error {
+	there, err := o.backups(ctx)
+	if err != nil {
+		return err
+	}
+	left := 0
+	for _, n := range there {
+		if m, ok := o.manifest(ctx, n); ok && server != "" && m.Server == server {
+			if _, err := o.rclone(ctx, "purge", o.path(n)); err != nil {
+				return err
+			}
+			continue
+		}
+		left++
+	}
+	if left > 0 {
+		return nil
+	}
+	for _, folder := range []string{filesFolder, removedFolder} {
+		if _, err := o.rclone(ctx, "purge", o.path(folder)); err != nil && !strings.Contains(err.Error(), "directory not found") {
+			return err
+		}
+	}
+	return nil
 }
 
 // The uploaded files set aside at a backup (gone from the server by then).

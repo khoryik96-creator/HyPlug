@@ -23,9 +23,14 @@ const FailedSignInsAlert = 5
 // BigExport is how many records exported at once make a notice.
 const BigExport = 500
 
-// SecurityActions are the audit entries the security notices read.
+// SignInFailures are the failed sign-ins the security notices read. They are
+// read apart from SecurityActions: anyone can fail to sign in, so a flood of
+// them must not push the other entries out of what is read.
+var SignInFailures = []string{"user.sign_in_failed", "user.two_step_failed"}
+
+// SecurityActions are the other audit entries the security notices read.
 var SecurityActions = []string{
-	"user.sign_in_failed", "user.two_step_failed", "user.updated", "user.two_step_disabled", "user.two_step_reset",
+	"user.updated", "user.two_step_disabled", "user.two_step_reset",
 	"role.access_changed", "role.access_reset", "role.named_created", "role.named_changed", "role.named_deleted",
 	"api_key.created",
 	"candidate.exported", "contact.exported", "company.exported", "job.exported", "placement.exported",
@@ -90,17 +95,22 @@ func securityItems(entries []SecurityEntry, loc *time.Location) []Item {
 func securityItem(e SecurityEntry) (Item, bool) {
 	it := Item{ID: KindSecurity + ":" + e.ID, Kind: KindSecurity, At: e.At, Detail: "By " + someone(e.Actor), Href: "#/settings/audit-log"}
 	switch {
-	case e.Action == "user.updated":
-		role, ok := e.Changes["role"].(map[string]any)
-		if !ok {
+	case e.Action == "user.updated": // linked to the whole log: "Roles and access" is role.* alone
+		role, isRole := e.Changes["role"].(map[string]any)
+		_, isNamed := e.Changes["namedRoleId"].(map[string]any)
+		switch {
+		case isRole:
+			to, _ := role["to"].(string)
+			it.Title = fmt.Sprintf("%s is now %s", someone(e.Subject), aRole(to))
+			if from, _ := role["from"].(string); from != "" {
+				it.Detail += ", was " + aRole(from)
+			}
+		case isNamed: // a named role of the same base role given or taken
+			it.Title = fmt.Sprintf("What %s may do changed", someone(e.Subject))
+			it.Detail += ", given another role"
+		default:
 			return Item{}, false
 		}
-		to, _ := role["to"].(string)
-		it.Title = fmt.Sprintf("%s is now %s", someone(e.Subject), aRole(to))
-		if from, _ := role["from"].(string); from != "" {
-			it.Detail += ", was " + aRole(from)
-		}
-		it.Href = "#/settings/audit-log?what=roles"
 	case e.Action == "user.two_step_disabled":
 		it.Title = "Two-step sign-in turned off for " + someone(e.Subject)
 	case e.Action == "user.two_step_reset":

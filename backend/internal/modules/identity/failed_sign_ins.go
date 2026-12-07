@@ -3,10 +3,12 @@ package identity
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/identity/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
@@ -35,6 +37,22 @@ func (m *Module) recordFailedSignIn(ctx context.Context, tenantID, userID, actio
 	if err != nil {
 		logx.From(ctx).Warn("could not record a failed sign-in", "error", err)
 	}
+}
+
+// recordFailedSignInsLater records wrong passwords for these accounts without
+// holding up the answer: how long it takes must not tell an email with an
+// account (recorded) from one nobody has (nothing to record).
+func (m *Module) recordFailedSignInsLater(ctx context.Context, wrong []store.AccountsByEmailRow, clientAddr string) {
+	if len(wrong) == 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	go func() {
+		defer cancel()
+		for _, a := range wrong {
+			m.recordFailedSignIn(ctx, a.TenantID, a.UserID, ActionSignInFailed, clientAddr)
+		}
+	}()
 }
 
 // isSignInFailed says whether err is the "wrong password or code" answer.
