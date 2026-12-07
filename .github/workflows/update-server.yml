@@ -2,7 +2,7 @@ name: Update the server
 
 # The button that updates HyPlug on your server: Actions > Update the server >
 # Run workflow (Branch: main). It never runs by itself. It sends the newest
-# main, only once CI has passed on it, signing in with a key that can do
+# main, only once CI has passed on it (waiting for CI still checking it), signing in with a key that can do
 # nothing on the server but update HyPlug (deploy/update-from-github.sh).
 # Setting it up, once: docs/playbooks/deploy-to-a-server.md, "The Update
 # button on GitHub". A run that fails says why at the top of its page, and
@@ -35,6 +35,8 @@ jobs:
           echo "::error title=Run it on main::Under Run workflow, choose Branch: main. Only main goes to the server; nothing was changed."
           exit 1
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 31 # the versions before, for one that changes only docs/WORKING-ON.md (ci-passed.sh)
       - name: Has CI passed on this version?
         env:
           GH_TOKEN: ${{ github.token }}
