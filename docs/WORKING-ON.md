@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Signature in every email written in HyPlug (1.140.3)
+- Who: Claude (account A), the session that made 1.114.0 (@-tagging in notes)
+- Branch: claude/email-signature (new)
+- Touches: web/src/components/EmailComposer.tsx, clientEmail/ (ClientEmail, SaveAsTemplate, useStartSigned)
+- Started: 7 Dec 2026    Last update: 7 Dec 2026
+- State: in progress
+- Next: verify, PR, merge on the owner's word
+
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
