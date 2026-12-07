@@ -67,8 +67,11 @@ _LETTERS_AFTER = (
     "MIA|CFP|FRM|CAIA|ITIL|P\\.Eng|CIPD|CHRP|SHRM-CP|SHRM|CSCP|CPIM|CQE|CSM|PSM|LSSBB|LSSGB|CCNA|CCNP|CCIE"
 )
 _TRAILING_LETTERS = re.compile(rf"(?:[\s,]+(?:{_LETTERS_AFTER})\.?)+$")
-# "TAN PEI YIN Senior ...", "THAM AH MENG (JORDAN) Curriculum Vitae", "TERRY GOH 60142002101"
-_CAPS_RUN = re.compile(r"^((?:[A-Z][A-Z'’.\-/]*\s+){1,5}[A-Z][A-Z'’.\-/]*)(?=\s+(?:[A-Z]?[a-z]|\(|\d)|\s*$)")
+# "TAN PEI YIN Senior ...", "THAM AH MENG (JORDAN) Curriculum Vitae", "TERRY GOH 60142002101",
+# "IZZUDDIN NOOR CONTACT:" (a label of the column beside it, read on the same line)
+_CAPS_RUN = re.compile(
+    r"^((?:[A-Z][A-Z'’.\-/]*\s+){1,5}[A-Z][A-Z'’.\-/]*)(?=\s+(?:[A-Z]?[a-z]|\(|\d|[A-Z]+\s*[:：])|\s*$)"
+)
 _OCR_I = re.compile(r"(?<=[^\W\d_])[\]!](?=\s|$)")
 
 
@@ -137,9 +140,12 @@ def _plausible(value: str, supported: bool) -> bool:
         return False
     if all(w.lower().strip(".,") in PLACES for w in words) or section_of(value):
         return False
-    # "mindset to explore new frontiers": the end of a sentence, not a name
-    # (a name written in lowercase counts only with the email's or link's backing).
-    if not supported and all(w.islower() for w in words):
+    # "mindset to explore new frontiers", "outcomes with Capex/Opex ownership":
+    # the end of a sentence, not a name (a name written in lowercase counts only
+    # with the email's or link's backing; otherwise it starts with a capital or
+    # a particle: "bin Ahmad" is the end of one written over two lines).
+    lowercase = all(w.islower() for w in words) or (words[0].islower() and words[0] not in _PARTICLES)
+    if not supported and lowercase:
         return False
     # "Dynamic and result-oriented": a capitalised start, then ordinary lowercase words.
     return not (words[0][0].isupper() and any(w.islower() and w.lower() not in _PARTICLES for w in words[1:]))

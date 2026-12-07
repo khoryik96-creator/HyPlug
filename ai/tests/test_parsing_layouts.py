@@ -204,3 +204,28 @@ def test_a_name_beside_its_email_and_with_letters_after_it() -> None:
         found = parse_cv(cv).fullName
         assert found is not None
         assert found.value == name
+
+
+# A banner: the name, and beside it a CONTACT column whose label PDF text puts
+# on the name's line; under them a summary whose line ends mid-sentence.
+CONTACT_BANNER = """HARITH ZAKARIA CONTACT:
++60 12 345 6789
+Regional Strategy | Transformation | Digital harith.z@example.com
+Innovation Executive
+INDUSTRY:
+Plantation, Financial
+EXECUTIVE SUMMARY
+Strategy executive with 15+ years of experience leading corporate transformation
+programmes with measurable operational and financial
+outcomes with Capex/Opex ownership.
+"""
+
+
+def test_a_name_beside_a_contact_label_and_not_a_sentence_end() -> None:
+    assert v(parse_cv(CONTACT_BANNER).fullName) == "Harith Zakaria"
+    # Even without the email's backing, the name is found, never the sentence's end.
+    no_email = CONTACT_BANNER.replace("harith.z@example.com", "")
+    assert v(parse_cv(no_email).fullName) == "Harith Zakaria"
+    # A summary line that ends a sentence is never a name, capitals inside or not.
+    summary = CONTACT_BANNER[CONTACT_BANNER.index("EXECUTIVE SUMMARY") :]
+    assert v(parse_cv(summary).fullName) is None
