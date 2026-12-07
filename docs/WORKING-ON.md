@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Resize a table's columns in an email (1.141.0)
+### The CVs going with a client email, shown; Attach CV shows the CV attached (1.142.0)
 - Who: Claude (account A), the session that made 1.114.0 (@-tagging in notes)
-- Branch: claude/table-resize
-- Touches: web/src/components/clientEmail/RichEditor.tsx and tableResize.ts; the emails module's HTML policy (a table cell's width)
+- Branch: claude/client-email-cvs (PR #94)
+- Touches: web/src/components/clientEmail/ (Attachments, AttachedProfiles, Shortlist, tableResize); outlook/AttachCv.tsx
 - Started: 7 Dec 2026    Last update: 7 Dec 2026
-- State: in progress
-- Next: verify, PR, merge on the owner's word
+- State: in progress (1.141.0 merged)
+- Next: CI green, merge (the owner said to merge once green)
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
