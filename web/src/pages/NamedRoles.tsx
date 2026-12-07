@@ -46,7 +46,7 @@ export function NamedRoles({ catalog }: { catalog: Info[] }) {
         </label>
         <button type="submit" disabled={!adding.name.trim() || create.isPending}>Add role</button>
       </form>
-      <ErrorMessage error={create.error} />
+      <ErrorMessage error={create.error} fields />
     </section>
   );
 }
@@ -86,7 +86,7 @@ function NamedRoleCard({ role: r, catalog }: { role: NamedRole; catalog: Info[] 
         <button type="button" className="link danger-link" disabled={remove.isPending}
           onClick={() => { if (window.confirm(`Remove the role ${r.name}?`)) remove.mutate(); }}>Remove role</button>
       </div>
-      <ErrorMessage error={save.error ?? remove.error} />
+      <ErrorMessage error={save.error ?? remove.error} fields />
     </details>
   );
 }

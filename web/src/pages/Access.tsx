@@ -77,7 +77,7 @@ function RoleCard({ access: a, catalog }: { access: RoleAccess; catalog: Info[] 
           <button type="button" disabled={!changed || save.isPending} onClick={() => { save.mutate(); }}>Save {ROLE[a.role].toLowerCase()}</button>
           {a.custom && <button type="button" className="link" disabled={reset.isPending} onClick={() => { reset.mutate(); }}>Back to the defaults</button>}
         </div>
-        <ErrorMessage error={save.error ?? reset.error} />
+        <ErrorMessage error={save.error ?? reset.error} fields />
       </details>
     </section>
   );
