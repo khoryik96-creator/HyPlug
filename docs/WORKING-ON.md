@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### CV reader: a name beside a "CONTACT:" column, and sentence fragments taken as names
+- Who: Claude (account A), the session that made 1.114.0 (@-tagging in notes)
+- Branch: claude/relaxed-hopper-ex7y3v
+- Touches: ai/src/hiringplug_ai/parsing/names.py and its tests, the CV reader's rules version (ai parsing, documents domain.go)
+- Started: 7 Dec 2026    Last update: 7 Dec 2026
+- State: in progress
+- Next: fix, test with a made-up CV of the same layout, PR as 1.140.1
+
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
