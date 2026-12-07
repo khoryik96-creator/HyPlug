@@ -1,5 +1,7 @@
-import type { Permission } from "../api/client";
+import type { Permission, Schemas } from "../api/client";
 import { resolve, type Route } from "../routes";
+import { settingsParts } from "./settingsIndex";
+import { settingSlug } from "./useSettingsAnchor";
 
 export const settingsGroups = [
   { label: "My settings", sections: ["account", "my-dropdowns"] },
@@ -20,7 +22,7 @@ const aliases: Record<string, string> = {
   "cv-templates": "format resume résumé CV Studio document styling",
   "email-connection": "connect outlook microsoft gmail google SMTP mailbox inbox sign in login OAuth Entra application registration",
   "email-templates": "candidate email messages banner canned replies",
-  "whatsapp-templates": "whatsapp chat message text phone",
+  "whatsapp-templates": "whatsapp chat message text phone ask for an updated CV follow up introduce a role",
   "booking-calendars": "team interview availability scheduling bookings calendar",
   automations: "rules automatic workflow reminders email triggers",
   settings: "agency name branding required fields",
@@ -38,23 +40,6 @@ const aliases: Record<string, string> = {
   system: "configuration uptime application status background jobs retries",
   backups: "database restore export data backup recovery",
   bin: "recycle trash deleted records restore",
-};
-
-const subsections: Record<string, { label: string; id: string; words: string }[]> = {
-  settings: [
-    { label: "Mandatory fields", id: "mandatory-fields", words: "require required candidate job contact company fields information" },
-  ],
-  "settings-salary": [
-    { label: "Salary in emails", id: "salary-in-emails", words: "see salary compensation visibility sent email roles" },
-    { label: "Salary calculation", id: "salary-calculation", words: "salary formula fixed bonus allowances monthly equivalent screening breakdown" },
-  ],
-  "settings-lists": [
-    { label: "Notice period", id: "notice-period", words: "dropdown options notice days months immediately" },
-    { label: "Company categories", id: "company-categories", words: "signed client prospect VIP colour" },
-    { label: "Contact roles", id: "contact-roles", words: "hiring manager HR contact colour categories" },
-    { label: "Company benefits template", id: "benefits-template", words: "benefit client perks pre offer process steps" },
-    { label: "Expense claims", id: "claims", words: "receipt and claim types dropdown options" },
-  ],
 };
 
 const features = [
@@ -76,16 +61,33 @@ export function groupSettings(pages: Route[]) {
 
 type SearchEntry = { label: string; href: string; group: string; words: string };
 
-export function settingsSearchEntries(groups: ReturnType<typeof groupSettings>, permissions: readonly Permission[]): SearchEntry[] {
+/**
+ * The company's own dropdown lists ("Screening call", "Notice period"...), found
+ * by name or by any of their options, each linking to its editor on the page.
+ * Industries have their own page, so they are not listed here.
+ */
+function listEntries(lists: readonly Pick<Schemas["FieldList"], "name" | "label" | "options">[], href: string, group: string): SearchEntry[] {
+  return lists.filter((list) => list.name !== "industry").map((list) => ({
+    label: list.label,
+    href: `${href}#${settingSlug(list.label)}`,
+    group,
+    words: `dropdown list options choices ${list.options.map((option) => option.label).join(" ")}`,
+  }));
+}
+
+export function settingsSearchEntries(groups: ReturnType<typeof groupSettings>, permissions: readonly Permission[],
+  lists: readonly Pick<Schemas["FieldList"], "name" | "label" | "options">[] = []): SearchEntry[] {
   const settings = groups.flatMap(({ label: group, pages }) => pages.flatMap(({ section, menu }) => {
     if (!menu) return [];
     return [
       { label: menu.label, href: menu.href, group, words: aliases[section] ?? "" },
-      ...(subsections[section] ?? []).map(({ label, id, words }) => ({ label, href: `${menu.href}#${id}`, group: menu.label, words })),
+      ...(settingsParts[section] ?? []).map(({ label, words, anchor }) => ({ label, href: `${menu.href}#${anchor ?? settingSlug(label)}`, group: menu.label, words })),
     ];
   }));
+  const listsPage = groups.flatMap((g) => g.pages).find((route) => route.section === "settings-lists")?.menu;
+  const unique = new Map([...settings, ...(listsPage ? listEntries(lists, listsPage.href, listsPage.label) : [])].map((entry) => [entry.href, entry]));
   return [
-    ...settings,
+    ...unique.values(),
     ...features.filter((feature) =>
       (!feature.permission || permissions.includes(feature.permission)) &&
       resolve(feature.href, permissions).route.section === feature.section

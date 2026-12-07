@@ -2916,6 +2916,13 @@ press Enter to open the top match. Results can link straight to a setting
 or an available feature such as Outlook Mail, Calendar, or CV import.
 Search uses page names and keywords in the browser.
 
+Search also finds every part of a settings page by its heading and by the
+fields under it (“rounding”, “bank details”, “2FA”), and each of the company's
+own dropdowns by its name or any of its options (“screening” finds the
+Screening call dropdown). A result opens the page at that part, unfolding the
+section it is in, and the part glows for a moment (1.143.0). A test checks
+that every heading on the settings pages can be found.
+
 **Dropdowns & categories** groups editors into collapsible sections.
 Folding a section keeps edits until you leave the page. A link to a section
 opens its editor.
