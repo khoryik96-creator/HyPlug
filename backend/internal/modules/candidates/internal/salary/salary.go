@@ -71,7 +71,7 @@ var (
 	sameRE         = regexp.MustCompile(`(?i)\b(same|similar|maintain|match|follow|lateral|horizontal)\b|no\s+(increment|increase|change)|as\s+current|current\s+(salary|package)`)
 	percentRE      = regexp.MustCompile(`(?i)(-?\d+(?:\.\d+)?)\s*(?:%|percent)?\s*(?:-|–|~|to)\s*(-?\d+(?:\.\d+)?)\s*(?:%|percent)|(-?\d+(?:\.\d+)?)\s*(?:%|percent)`)
 	rangeRE        = regexp.MustCompile(`(?i)(\d+(?:\.\d+)?)\s*(k|million|mil|lakhs?|lacs?|lpa|l|crores?|cr|m)?\s*(?:-|–|~|to)\s*(\d+(?:\.\d+)?)\s*(k|million|mil|lakhs?|lacs?|lpa|l|crores?|cr|m)?\b`)
-	annualRE       = regexp.MustCompile(`(?i)\bannual|per\s+(annum|annual|year)|yearly|\bpa\b|p\.a\.|\blpa\b|/\s*(?:yr|year|annum|annual|pa)\b`)
+	annualRE       = regexp.MustCompile(`(?i)\bannual|per\s+(annum|annual|year|yr)\b|\d\s*(?:k|m|mil|million|lakhs?|lacs?|l|crores?|cr)?\s+(?:(?:gross|nett?|total|basic|base|fixed|salary|package|ctc)\s+)?(?:a|in\s+a|every|each)\s+year\b|yearly|\bpa\b|\bp\.a\b|\blpa\b|/\s*(?:yr|year|annum|annual|pa)\b`)
 	nonMonthlyRE   = regexp.MustCompile(`(?i)hourly|per\s+hour|\ban\s+hour\b|p\.h\.|daily|per\s+day|\ba\s+day\b|p\.d\.|weekly|per\s+week|\ba\s+week\b|p\.w\.|fortnight|bi[- ]weekly|/\s*(?:h|hr|hour|d|day|w|wk|week)\b`)
 )
 

@@ -78,8 +78,8 @@ describe("screening call", () => {
     expect(within(form).queryByText(/Subindustry/)).toBeNull(); // industries come from the CV and the Details section
     expect(within(form).getByText(/called by Aina/)).toBeTruthy();
     expect(within(form).queryByText("Source")).toBeNull(); // not asked on the call
-    fireEvent.change(within(form).getAllByLabelText("From (or the single figure)")[0] as HTMLElement, { target: { value: "9,500" } });
-    fireEvent.change(within(form).getAllByLabelText("Currency")[1] as HTMLElement, { target: { value: "sgd" } });
+    fireEvent.change(within(form).getByRole("textbox", { name: "Expected salary from" }), { target: { value: "9,500" } });
+    fireEvent.change(within(form).getByRole("combobox", { name: "Expected salary currency" }), { target: { value: "SGD" } });
     fireEvent.click(within(form).getByRole("button", { name: "Save the call" }));
     expect(window.location.hash).toBe(`#/candidates/${c.id}/screening`);
 
@@ -171,7 +171,7 @@ it("returns to the profile with a notice when a later call kept its salary", asy
     call: { id: "scl_older", calledOn: "2026-11-01", calledBy: "usr_1", calledByName: "Aina", noteId: null, salaryRecorded: true, createdAt: "2026-11-09T00:00:00Z" }, salaryApplied: false }));
   renderWithClient(<ScreeningCall candidateId={c.id} permissions={CALLER} />);
   const form = await screen.findByRole("form", { name: "Screening call" });
-  fireEvent.change(within(form).getByLabelText("Amount"), { target: { value: "9000" } });
+  fireEvent.change(within(form).getByRole("textbox", { name: "Current salary amount" }), { target: { value: "9000" } });
   fireEvent.click(within(form).getByRole("button", { name: "Save the call" }));
   await waitFor(() => { expect(window.location.hash).toBe(`#/candidates/${c.id}?screeningSalary=kept`); });
 });
@@ -184,10 +184,8 @@ it("saves the freshly applied salary when save is clicked immediately", async ()
     : ok({candidate:c,noteId:null,sourceKept:false,call:{id:"scl_new",calledOn:today,calledBy:"usr_1",calledByName:"Aina",noteId:null,salaryRecorded:true,createdAt:"2026-11-09T00:00:00Z"},salaryApplied:true}))) as never);
   renderWithClient(<ScreeningCall candidateId={c.id} permissions={CALLER} />);
   fireEvent.change(await screen.findByLabelText("Current salary breakdown"),{target:{value:"9k + 400 allowance"}});
-  fireEvent.change(screen.getByLabelText("Expected salary"),{target:{value:"10%"}});
-  await waitFor(() => { expect(screen.getByRole<HTMLButtonElement>("button",{name:"Calculate"}).disabled).toBe(false); });
-  fireEvent.click(screen.getByRole("button",{name:"Calculate"}));
-  fireEvent.click(await screen.findByRole("button",{name:"Use these figures"}));
+  fireEvent.change(screen.getByLabelText("Expected salary", { selector: "input" }),{target:{value:"10%"}});
+  await waitFor(() => { expect(screen.getByRole<HTMLInputElement>("textbox",{name:"Current salary amount"}).value).toBe("9,400"); }, { timeout: 3000 }); // worked out and put in as typed
   fireEvent.click(screen.getByRole("button",{name:"Save the call"}));
   await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
   expect(sentBody(post,1)).toMatchObject({compensation:{currentSalary:{amount:"9400"},expectedSalary:{min:"10340"}}});
@@ -202,12 +200,9 @@ it("keeps a daily rate per day: no monthly equivalent needed (1.129.0)", async (
     : ok({ candidate: c, noteId: null, sourceKept: false, call: { id: "scl_new", calledOn: today, calledBy: "usr_1", calledByName: "Aina", noteId: null, salaryRecorded: true, createdAt: "2026-11-09T00:00:00Z" }, salaryApplied: true }))) as never);
   renderWithClient(<ScreeningCall candidateId={c.id} permissions={CALLER} />);
   fireEvent.change(await screen.findByLabelText("Current salary breakdown"), { target: { value: "RM350 per day" } });
-  fireEvent.change(screen.getByLabelText("Expected salary"), { target: { value: "RM400 per day" } });
-  await waitFor(() => { expect(screen.getByRole<HTMLButtonElement>("button", { name: "Calculate" }).disabled).toBe(false); });
-  fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
-  expect(await screen.findByText("Daily rate")).toBeTruthy();
-  expect(screen.getAllByText(/350.* per day$/).length).toBeGreaterThan(0);
-  fireEvent.click(await screen.findByRole("button", { name: "Use these figures" }));
+  fireEvent.change(screen.getByLabelText("Expected salary", { selector: "input" }), { target: { value: "RM400 per day" } });
+  expect(await screen.findByText("Per day", {}, { timeout: 3000 })).toBeTruthy();
+  expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Current salary amount" }).value).toBe("350");
   fireEvent.click(screen.getByRole("button", { name: "Save the call" }));
   await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
   expect(sentBody(post, 1)).toMatchObject({ compensation: { currentSalary: { amount: "350.00", period: "day" }, expectedSalary: { min: "400.00", period: "day" } } });

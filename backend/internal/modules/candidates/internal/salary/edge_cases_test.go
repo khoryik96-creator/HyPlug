@@ -122,6 +122,27 @@ func TestNegatedAndExplicitGuaranteedBonuses(t *testing.T) {
 	assert.True(t, Calculate("9k + 15% contractual bonus", "", DefaultRules()).ReviewRequired)
 }
 
+// "108k a year", "in a year", "every year": a yearly figure, as "per annum" is (1.144.0).
+func TestYearlyInWords(t *testing.T) {
+	for _, suffix := range []string{" a year", " in a year", " every year", " each year", " per year", " per annum", " yearly", " per yr", " p.a", " P.A."} {
+		r := Calculate("SGD 108k"+suffix, "120k"+suffix, DefaultRules())
+		assert.False(t, r.ReviewRequired, suffix)
+		assert.Equal(t, 9000.0, r.Monthly.Float64(), suffix)
+		require.NotNil(t, r.ExpectedMin, suffix)
+		assert.Equal(t, 10000.0, r.ExpectedMin.Float64(), suffix)
+	}
+	assert.Equal(t, 9000.0, Calculate("9k a month", "", DefaultRules()).Monthly.Float64(), "a month stays monthly")
+	assert.Equal(t, 10000.0, Calculate("120k gross a year", "", DefaultRules()).Monthly.Float64())
+	// "a year" said of something else, not of the figure, leaves the salary monthly.
+	for current, expected := range map[string]string{"8k (last raise a year ago)": "10k can join in a year", "8k since a year ago": "10k, review every year"} {
+		r := Calculate(current, expected, DefaultRules())
+		assert.Equal(t, 8000.0, r.Monthly.Float64(), current)
+		if r.ExpectedMin != nil {
+			assert.Equal(t, 10000.0, r.ExpectedMin.Float64(), expected)
+		}
+	}
+}
+
 func TestSlashPayPeriods(t *testing.T) {
 	for _, suffix := range []string{"/yr", "/year", "/annum"} {
 		r := Calculate("108k"+suffix, "120k"+suffix, DefaultRules())
