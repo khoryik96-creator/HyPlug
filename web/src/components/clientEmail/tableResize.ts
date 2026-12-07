@@ -1,7 +1,9 @@
 // Resizing a table's columns in the message, as in Outlook and Word: drag a
 // column's right edge (the pointer shows ↔ there). The width is kept on each
 // of the column's cells, as a style and as Outlook's width, so the email
-// shows it too (1.141.0).
+// shows it too (1.141.0). Letting go sets every column to the width it is
+// shown at, as Outlook does: the message box fits a wide table to itself,
+// and the email would otherwise show it wider than it looked here.
 import { useRef, type RefObject } from "react";
 
 const EDGE = 5; // how near (px) a cell's edge the pointer must be
@@ -32,6 +34,13 @@ export function setColumnWidth(cell: HTMLTableCellElement, width: number) {
   }
 }
 
+/** Every column of cell's table set to the width it is shown at. */
+function keepShownWidths(cell: HTMLTableCellElement) {
+  const first = cell.closest("table")?.rows[0];
+  const widths = Array.from(first?.cells ?? []).map((c) => [c, widthOf(c)] as const); // all measured before any changes
+  for (const [c, width] of widths) setColumnWidth(c, width);
+}
+
 /** The width inside the cell's padding, where the drag starts from. */
 function widthOf(cell: HTMLTableCellElement): number {
   const style = getComputedStyle(cell);
@@ -44,6 +53,7 @@ export function useTableResize(box: RefObject<HTMLDivElement | null>, done: () =
   const drag = useRef<{ cell: HTMLTableCellElement; x: number; width: number } | null>(null);
   const end = (e: React.PointerEvent) => {
     if (!drag.current) return;
+    keepShownWidths(drag.current.cell);
     drag.current = null;
     box.current?.classList.remove("col-resizing");
     if (box.current?.hasPointerCapture(e.pointerId)) box.current.releasePointerCapture(e.pointerId);
