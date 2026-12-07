@@ -27,9 +27,6 @@ export function ScreeningSalary({ form, patch, set, errors }: {
   const [checkErrors, setCheckErrors] = useState<Record<string, string>>({});
   const [unusedWording, setUnusedWording] = useState<string[]>([]);
   const [filled, setFilled] = useState(false);
-  // The figures go in once worked out from wording the recruiter changed; not
-  // over figures already saved when the call opens.
-  const [wantFill, setWantFill] = useState(!!form.calculationPending);
   const current = form.currentDescription ?? describeCurrent(form);
   const expected = form.expectedDescription ?? describeExpected(form);
   const hint = form.currentCurrency.trim().toUpperCase();
@@ -37,38 +34,43 @@ export function ScreeningSalary({ form, patch, set, errors }: {
   const calculate = useMutation({
     mutationFn: async (body: Ask) => unwrap(await api.POST("/v1/salary-calculations", { body })),
   });
-  const result = calculate.data;
   const asked = calculate.variables;
-  // A result counts only for the wording it was worked out from.
-  const fresh = !!result && !!asked && asked.current === current && asked.expected === expected;
+  // A result (or a failure) counts only for the wording it was worked out from.
+  const forNow = !!asked && asked.current === current && asked.expected === expected;
+  const result = forNow ? calculate.data : undefined;
+  const failed = forNow ? calculate.error : null;
+  const fresh = !!result;
   const nothingToUse = fresh && !result.hasCurrent && !result.expectedMin;
-  const needsReview = fresh && (result.reviewRequired || (!!expected.trim() && !result.expectedMin));
+  const needsReview = fresh && (result.reviewRequired || (!!current.trim() && !result.hasCurrent) || (!!expected.trim() && !result.expectedMin));
+  // Wording changed since the figures were settled: the call opened with them
+  // saved, or they were kept, so nothing is put over them until it changes.
+  const pending = !!form.calculationPending;
 
-  /** The worked-out figures into the form, as "Use these figures" did before 1.144.0, if still wanted for this wording. */
+  /** The worked-out figures into the form, as "Use these figures" did before 1.144.0, while the wording still reads so. */
   const fill = (r: Calculation, v: Ask) => {
-    if (!wantFill || v.current !== current || v.expected !== expected) return;
-    setWantFill(false);
-    if (!r.hasCurrent && !r.expectedMin) return; // nothing read: the figures stay to be typed
-    // A figure the calculation could not read keeps what the form had, and so
-    // does its wording: new wording never sits next to a figure it did not give.
+    if (!pending || v.current !== current || v.expected !== expected) return;
+    const currentRead = r.hasCurrent;
     const expectedRead = !!r.expectedMin;
+    if (!currentRead && !expectedRead) return; // nothing read: the figures stay to be typed
+    // Wording that could not be read stays as typed beside the figure it had,
+    // to be checked; an emptied wording clears its salary.
+    const unread = [!currentRead && current.trim() ? "current" : "", !expectedRead && expected.trim() ? "expected" : ""].filter(Boolean);
+    // Points to check: the figures go in, but are settled only when the recruiter keeps them, as before.
+    const settled = !r.reviewRequired && !unread.length;
     patch({
-      // Emptied wording clears that salary; wording that could not be read keeps what was saved.
-      currentAmount: r.hasCurrent ? r.monthly : current.trim() ? form.currentAmount : "",
-      currentPeriod: r.hasCurrent ? r.currentPeriod : form.currentPeriod, // a daily or hourly rate stays one (1.129.0)
-      currentCurrency: r.currentCurrency ?? form.currentCurrency,
-      currentDescription: r.hasCurrent ? current : current.trim() ? undefined : "",
-      expectedMin: expectedRead ? r.expectedMin ?? "" : expected.trim() ? form.expectedMin : "",
-      expectedMax: expectedRead ? r.expectedMax ?? "" : expected.trim() ? form.expectedMax : "",
-      expectedPeriod: expectedRead ? r.expectedPeriod : form.expectedPeriod,
-      expectedCurrency: r.expectedCurrency ?? form.expectedCurrency,
-      expectedDescription: expectedRead ? expected : expected.trim() ? undefined : "",
-      calculationPending: false,
-      currentNeedsReview: false,
-      expectedNeedsReview: false,
+      ...(currentRead
+        // a daily or hourly rate stays one (1.129.0)
+        ? { currentAmount: r.monthly, currentPeriod: r.currentPeriod, currentCurrency: r.currentCurrency ?? form.currentCurrency, currentDescription: current }
+        : current.trim() ? {} : { currentAmount: "", currentDescription: "" }),
+      ...(expectedRead
+        ? { expectedMin: r.expectedMin ?? "", expectedMax: r.expectedMax ?? "", expectedPeriod: r.expectedPeriod,
+            expectedCurrency: r.expectedCurrency ?? form.expectedCurrency, expectedDescription: expected }
+        : expected.trim() ? {} : { expectedMin: "", expectedMax: "", expectedDescription: "" }),
+      ...(settled ? { calculationPending: false, currentNeedsReview: false, expectedNeedsReview: false }
+        : unread.length ? { currentNeedsReview: unread.includes("current"), expectedNeedsReview: unread.includes("expected") } : {}),
     });
     setFilled(true);
-    setUnusedWording([!r.hasCurrent && current.trim() ? "current" : "", !expectedRead && expected.trim() ? "expected" : ""].filter(Boolean));
+    setUnusedWording(unread);
   };
   // The answer arrives after later renders: it is put in by the newest fill, which knows the wording as it now reads.
   const latestFill = useRef(fill);
@@ -86,9 +88,14 @@ export function ScreeningSalary({ form, patch, set, errors }: {
   }, [current, expected, hint, asked, mutate]);
 
   const edit = (value: Partial<SalaryFormState>) => {
-    setWantFill(true);
     setFilled(false);
     setCheckErrors({});
+    const next = { ...form, ...value };
+    if (!(next.currentDescription ?? describeCurrent(next)).trim() && !(next.expectedDescription ?? describeExpected(next)).trim()) {
+      // All the wording removed: no salary, as an emptied wording clears its own.
+      patch({ ...value, currentAmount: "", expectedMin: "", expectedMax: "", calculationPending: false, currentNeedsReview: false, expectedNeedsReview: false });
+      return;
+    }
     patch({
       ...value,
       ...(value.currentDescription !== undefined ? { currentNeedsReview: true } : {}),
@@ -129,7 +136,7 @@ export function ScreeningSalary({ form, patch, set, errors }: {
     }
   };
 
-  const waiting = isPending || (wantFill && !fresh && !calculate.error && (!!current.trim() || !!expected.trim()));
+  const waiting = isPending || (pending && !forNow && (!!current.trim() || !!expected.trim()));
   return (
     <section className="full screening-salary" aria-label="Salary calculation">
       <div className="row"><h3>Salary</h3></div>
@@ -149,14 +156,14 @@ export function ScreeningSalary({ form, patch, set, errors }: {
           <SalaryReceipt form={form} set={manual} parts={fresh ? result : undefined} errors={{ ...errors, ...checkErrors }}>
             {fresh && result.excluded.length > 0 && <p className="muted small">Excluded: {result.excluded.join(" · ")}</p>}
             {fresh && result.warnings.map((w) => <p className={needsReview ? "warning small" : "small"} key={w}>{w}</p>)}
-            {needsReview && !nothingToUse && <p className="warning small" role="alert">Check the points above, and change any figure that is wrong.</p>}
-            {nothingToUse && <p className="warning small" role="alert">No figure could be read from the wording: type the figures here.</p>}
+            {pending && needsReview && !nothingToUse && <p className="warning small" role="alert">Check the points above, and change any figure that is wrong.</p>}
+            {pending && nothingToUse && <p className="warning small" role="alert">No figure could be read from the wording: type the figures here.</p>}
             {filled && !needsReview && <p className="small muted" role="status">Filled in from the wording. Change any figure here.</p>}
-            {filled && unusedWording.length > 0 && (
-              <p className="warning small">The {unusedWording.join(" and ")} salary could not be read, so its figure and wording stay as they were.</p>
+            {filled && pending && unusedWording.length > 0 && (
+              <p className="warning small">The {unusedWording.join(" and ")} salary could not be read, so its figure stays as it was.</p>
             )}
-            <ErrorMessage error={calculate.error} />
-            {form.calculationPending && !waiting && (
+            <ErrorMessage error={failed} />
+            {pending && !waiting && (
               <p className="small">
                 Check the figures, then <button type="button" className="link" onClick={keepFigures}>keep these figures</button>.
               </p>

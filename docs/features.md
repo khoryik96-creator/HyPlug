@@ -2130,7 +2130,10 @@ allowances and bonus, then the expected salary, in the same type. They go into
 the form by themselves; any figure, its currency or its period can be changed on
 the receipt, and a change by hand stays until the wording changes again (figures
 saved earlier are not replaced when a call opens). Currency and period are read
-from the wording ("INR 30k", "12 lakhs every year"). **Save the call** saves both
+from the wording ("INR 30k", "12 lakhs every year"); a currency the menu does
+not list is typed under **Other…**. Wording put in for the recruiter, as when
+the call notes are sorted, is worked out the same way. Removing all the salary
+wording clears the salary. **Save the call** saves both
 the reviewed amounts and original wording in the protected compensation record. The
 candidate card shows the fixed figure, excluding performance pay, employer EPF and
 conditional allowances. Bonuses without guaranteed terms stay visibly excluded
@@ -2140,8 +2143,9 @@ Daily/hourly/weekly rates need working-time information and cannot be assumed mo
 Salary is calculated in Go and is never sent to AI. Annual fixed allowances are
 spread over 12 months. Mixed currencies, negative amounts and ambiguous current
 ranges require review; percentage expectations cannot silently change currency.
-Yearly figures (`/yr`, `per annum`, `p.a`, `per yr`, `a year`, `every year`,
-`each year`, `yearly`) are converted to monthly; hourly, daily,
+Yearly figures (`/yr`, `per annum`, `p.a`, `per yr`, `yearly`, and `a year`,
+`in a year`, `every year`, `each year` said right after the figure: "120k a
+year", not "raise a year ago") are converted to monthly; hourly, daily,
 weekly and fortnightly rates require review. Negated bonuses such as `no AWS`
 are excluded. Multiple expected figures or clauses must be clarified rather
 than silently dropping amounts; decreases use a negative percentage.
@@ -2150,9 +2154,11 @@ basic pay is missing or invalid. A fixed bonus expressed as a percentage needs
 its basis clarified before applying the figures.
 An expected salary can be recorded without a current salary.
 Space-grouped amounts, em-dash ranges, `pct`/`per cent` and `plus` separators
-are accepted. Points to check are highlighted on the receipt. When the wording
-gives no figure, or the calculation fails, the figures are typed on the receipt
-and **keep these figures** confirms them, including unchanged prefilled figures;
+are accepted. Points to check are highlighted on the receipt: the figures go in,
+but the call saves only once they are changed or kept. Wording that cannot be
+read stays as typed, beside the figure it had. When the wording gives no figure,
+or the calculation fails, the figures are typed on the receipt and **keep these
+figures** confirms them, including unchanged prefilled figures;
 invalid/missing amounts, currencies and reversed ranges are still refused. The server always calculates with the company's
 saved rules (the browser cannot choose a formula), so salary updaters need no
 access to Settings; money is counted exactly, never with floating point.

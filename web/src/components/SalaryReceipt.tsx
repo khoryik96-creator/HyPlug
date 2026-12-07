@@ -75,19 +75,33 @@ function Amount({ label, value, onValue, placeholder = "—" }: { label: string;
   );
 }
 
+/** Chosen in the currency menu to type a code it does not list. */
+const OTHER = "other";
+
 /** The currency and period menus: set from the wording, changed here when it was read wrong. */
 function Units({ label, form, set, currency, period }: {
   label: string; form: SalaryFormState; set: Set;
   currency: "currentCurrency" | "expectedCurrency"; period: "currentPeriod" | "expectedPeriod";
 }) {
+  const [typing, setTyping] = useState(false);
   const code = form[currency].trim().toUpperCase();
   const codes = !code || CURRENCIES.includes(code) ? CURRENCIES : [code, ...CURRENCIES];
   return (
     <span className="receipt-units">
-      <select aria-label={`${label} currency`} value={code} onChange={(e) => { set(currency, e.target.value); }}>
-        {!code && <option value="">—</option>}
-        {codes.map((c) => <option key={c} value={c}>{c}</option>)}
-      </select>
+      {typing ? (
+        // Any currency can be typed, as on the salary form: JPY, AED...
+        <input aria-label={`${label} currency`} className="code" size={3} maxLength={3} value={form[currency]}
+          ref={(input) => { input?.focus(); }} onChange={(e) => { set(currency, e.target.value); }} onBlur={() => { setTyping(false); }} />
+      ) : (
+        <select aria-label={`${label} currency`} value={code} onChange={(e) => {
+          if (e.target.value === OTHER) setTyping(true);
+          else set(currency, e.target.value);
+        }}>
+          {!code && <option value="">—</option>}
+          {codes.map((c) => <option key={c} value={c}>{c}</option>)}
+          <option value={OTHER}>Other…</option>
+        </select>
+      )}
       <select aria-label={`${label} per`} value={form[period]} onChange={(e) => { set(period, e.target.value as SalaryFormState[typeof period]); }}>
         {keysOf(PAY_PERIOD).map((p) => <option key={p} value={p}>{PAY_PERIOD[p]}</option>)}
       </select>

@@ -132,6 +132,15 @@ func TestYearlyInWords(t *testing.T) {
 		assert.Equal(t, 10000.0, r.ExpectedMin.Float64(), suffix)
 	}
 	assert.Equal(t, 9000.0, Calculate("9k a month", "", DefaultRules()).Monthly.Float64(), "a month stays monthly")
+	assert.Equal(t, 10000.0, Calculate("120k gross a year", "", DefaultRules()).Monthly.Float64())
+	// "a year" said of something else, not of the figure, leaves the salary monthly.
+	for current, expected := range map[string]string{"8k (last raise a year ago)": "10k can join in a year", "8k since a year ago": "10k, review every year"} {
+		r := Calculate(current, expected, DefaultRules())
+		assert.Equal(t, 8000.0, r.Monthly.Float64(), current)
+		if r.ExpectedMin != nil {
+			assert.Equal(t, 10000.0, r.ExpectedMin.Float64(), expected)
+		}
+	}
 }
 
 func TestSlashPayPeriods(t *testing.T) {
