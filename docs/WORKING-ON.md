@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Settings search finds what is inside the pages; compact salary panel
+- Who: Claude (account A), session 01YVRGF2PLWLP4scbQx8dEbz
+- Branch: claude/settings-search (1.143.0), then a branch for the salary panel (1.144.0)
+- Touches: web/src/components/SettingsLayout.tsx, settingsNavigation.ts, settingsIndex.ts, useSettingsAnchor.ts; next web/src/components/ScreeningSalary.tsx
+- Started: 7 Dec 2026    Last update: 7 Dec 2026
+- State: in progress
+- Next: open the 1.143.0 PR; then the screening call's salary as the owner chose (option B): breakdown on the left, a receipt on the right that calculates as you type, currency and period read from the wording (changeable), Fixed monthly and Expected in the same type
+
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
