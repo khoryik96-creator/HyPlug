@@ -29,6 +29,19 @@ func TestARolesChoicesAreTidiedAndTheOwnerIsFixed(t *testing.T) {
 	assert.False(t, d.Custom)
 }
 
+// A placement's fee shows the agreed salary, so it goes only to a role that
+// may see salaries; every role's defaults keep to that.
+func TestPlacementFeesOnlyWithSalaries(t *testing.T) {
+	_, err := CheckAccess(Access{Role: "viewer", Scope: ScopeAll, Permissions: []api.Permission{api.PermissionPlacementsRead, api.PermissionPlacementsFeesRead}})
+	require.Error(t, err, "fees without salaries")
+	_, err = CheckAccess(Access{Role: "viewer", Scope: ScopeAll, Permissions: []api.Permission{api.PermissionPlacementsRead, api.PermissionPlacementsFeesRead, api.PermissionCandidatesCompensationRead}})
+	require.NoError(t, err, "fees with salaries")
+	for _, role := range []string{"admin", "recruiter", "sourcer", "hiring_manager", "viewer"} {
+		_, err := CheckAccess(DefaultAccess(role))
+		require.NoError(t, err, role)
+	}
+}
+
 func TestWhichCandidatesAUserSees(t *testing.T) {
 	assert.Equal(t, authz.Scope{}, ScopeFor(Access{Scope: ScopeAll, JobCandidates: true}, "usr_me", nil), "all")
 	assert.Equal(t, authz.Scope{Users: []string{"usr_me"}, Jobs: true}, ScopeFor(Access{Scope: ScopeOwn, JobCandidates: true}, "usr_me", []string{"usr_b"}))

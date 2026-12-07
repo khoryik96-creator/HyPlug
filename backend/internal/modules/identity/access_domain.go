@@ -52,6 +52,11 @@ func CheckAccess(in Access) (Access, error) {
 	if slices.Contains(perms, api.PermissionIdentityRolesManage) {
 		errs.Add("permissions", "only owners may choose what roles can do")
 	}
+	// A placement's fee and agreed salary show what the candidate earns: only
+	// for a role that may see salaries.
+	if slices.Contains(perms, api.PermissionPlacementsFeesRead) && !slices.Contains(perms, api.PermissionCandidatesCompensationRead) {
+		errs.Add("permissions", "seeing placement fees shows the agreed salary: also allow seeing salaries, or take fees away")
+	}
 	if in.Scope != ScopeAll && in.Scope != ScopeTeam && in.Scope != ScopeOwn {
 		errs.Add("candidateScope", "must be all, team or own")
 	}

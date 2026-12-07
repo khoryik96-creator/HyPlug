@@ -8,6 +8,7 @@
 # - The web app is no longer opened on port 3000: only Caddy reaches it.
 # - The app runs in production mode: it refuses to start with a published
 #   password or secret, the mail catcher, or an address that is not https.
+#   Without the three database passwords in deploy/.env nothing starts.
 # - No mail catcher: email goes to your mail server (HP_SMTP_* in deploy/.env).
 # - Each night's backup is also copied off this server (offsite, below).
 # All settings are in deploy/.env: see docs/playbooks/deploy-to-a-server.md.
@@ -16,6 +17,11 @@ x-production: &production
   HP_ENV: production
   HP_PUBLIC_URL: https://${HP_DOMAIN:?set HP_DOMAIN in deploy/.env, e.g. app.youragency.com}
   HP_SMTP_TLS: ${HP_SMTP_TLS:-starttls}
+  # Never the published laptop passwords: without your own in deploy/.env,
+  # an update stops here, before anything restarts.
+  HP_DATABASE_URL: postgres://hp_api:${HP_DB_API_PASSWORD:?set HP_DB_API_PASSWORD in deploy/.env (see the deploy playbook)}@postgres:5432/hiringplug?sslmode=disable
+  HP_DATABASE_ADMIN_URL: postgres://postgres:${HP_DB_ADMIN_PASSWORD:?set HP_DB_ADMIN_PASSWORD in deploy/.env to the database admin password (see the deploy playbook)}@postgres:5432/hiringplug?sslmode=disable
+  HP_AI_DATABASE_URL: postgres://hp_ai:${HP_DB_AI_PASSWORD:?set HP_DB_AI_PASSWORD in deploy/.env (see the deploy playbook)}@postgres:5432/hiringplug?sslmode=disable
 
 services:
   caddy:
@@ -53,6 +59,7 @@ services:
   ai-worker:
     environment:
       HP_AI_DICTATION_IDLE_MINUTES: ${HP_AI_DICTATION_IDLE_MINUTES:-1440}
+      HP_AI_DATABASE_URL: postgres://hp_ai:${HP_DB_AI_PASSWORD:?set HP_DB_AI_PASSWORD in deploy/.env (see the deploy playbook)}@postgres:5432/hiringplug?sslmode=disable
 
   # Not on a server: it would hold every email instead of sending it.
   mailpit:
