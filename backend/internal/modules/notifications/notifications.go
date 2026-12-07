@@ -3,7 +3,8 @@
 // approval, your interviews today and tomorrow, the CVs you had formatted,
 // notes that tag you with @, and (for who may see the company's AI use) this month's AI use reaching
 // the warning level or the limit, an ad's blind version ready and an ad
-// published (1.121.0). Nothing is copied: the
+// published (1.121.0), and (for who may read the audit log) security notices
+// (1.140.0). Nothing is copied: the
 // list is worked out from the other modules' records when asked, as the
 // user (so they see only what they may see). This module keeps only, per
 // user, when they last looked and whether they want the morning email.
@@ -67,6 +68,9 @@ type Sources interface {
 	// AILimits is the levels the company's AI use reached in now's month
 	// (its warning percent, AILimitLevel).
 	AILimits(ctx context.Context, tx pgx.Tx, now time.Time) ([]AILimit, error)
+	// SecurityEntries is the company's audit entries with these actions
+	// since then, named (the audit log).
+	SecurityEntries(ctx context.Context, tx pgx.Tx, actions []string, since time.Time) ([]SecurityEntry, error)
 	// Stale counts the contacts (when contacts is true) and companies (when
 	// companies is true) nobody touched since then (the morning email's
 	// monthly line); those not asked for are 0.

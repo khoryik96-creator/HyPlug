@@ -25,6 +25,7 @@ func binDeps(m *Modules, deleteFile func(string) error) bin.Deps {
 		Candidates: m.Candidates, Contacts: m.Contacts, Companies: m.Companies, Jobs: m.Jobs,
 		Pipeline: binPipeline{m.Pipeline, m.Placements, m.Assistant, m},
 		Files:    binFiles{m.Documents, m.Notes, m.Assistant, m.Automations},
+		Webhooks: m.Integrations,
 		Taken: func(err error) bool {
 			return errors.Is(err, candidates.ErrEmailTaken) || errors.Is(err, contacts.ErrEmailTaken) || errors.Is(err, companies.ErrNameTaken)
 		},

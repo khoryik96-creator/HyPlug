@@ -187,6 +187,10 @@ x-error-codes:
     module: shared
     status: 422
     description: 'An export holds at most 10,000 rows: narrow the search. `details.limit` is the most.'
+  FILE_INFECTED:
+    module: shared
+    status: 422
+    description: The file contains a virus and was not kept. `details.found` names it.
   FOLDER_OWNER_ONLY:
     module: folders
     status: 403
@@ -6160,7 +6164,7 @@ paths:
     put:
       operationId: setTwoStepRequired
       tags: [identity]
-      summary: Require two-step sign-in of everyone at the company (those without it are signed out and set it up at their next sign-in)
+      summary: Require two-step sign-in of everyone at the company, or of its owners and admins (those without it are signed out and set it up at their next sign-in)
       x-permission: identity.roles:manage
       requestBody:
         required: true
@@ -10906,6 +10910,7 @@ components:
         - EMAIL_DO_NOT_CONTACT
         - EMAIL_UNDELIVERABLE
         - EXPORT_TOO_LARGE
+        - FILE_INFECTED
         - FOLDER_OWNER_ONLY
         - FORBIDDEN
         - INTERNAL
@@ -16918,12 +16923,16 @@ components:
           items: {type: string}
     TwoStepStatus:
       type: object
-      required: [enabled, enabledAt, recoveryCodesLeft, required, rememberMaxDays, devices]
+      required: [enabled, enabledAt, recoveryCodesLeft, required, requiredForAdmins, requiredOfYou, rememberMaxDays, devices]
       properties:
         enabled: {type: boolean}
         enabledAt: {type: string, format: date-time, nullable: true}
         recoveryCodesLeft: {type: integer}
         required: {type: boolean, description: The company requires two-step sign-in of everyone.}
+        requiredForAdmins:
+          type: boolean
+          description: The company requires two-step sign-in of its owners and admins (a new company does, from 1.140.0).
+        requiredOfYou: {type: boolean, description: "You must keep two-step sign-in on (everyone must, or you are an owner or admin and they must)."}
         rememberMaxDays: {type: integer, description: "The longest the company lets a browser be remembered after the code (0: never)."}
         devices:
           type: array
@@ -16934,7 +16943,8 @@ components:
       additionalProperties: false
       required: [required]
       properties:
-        required: {type: boolean}
+        required: {type: boolean, description: Require it of everyone.}
+        requiredForAdmins: {type: boolean, description: "Require it of owners and admins (left out: unchanged)."}
     SignInMethod:
       type: string
       description: password, or microsoft (Sign in with Microsoft).
@@ -19239,9 +19249,9 @@ components:
           items: {$ref: '#/components/schemas/ActivityEntry'}
     NotificationKind:
       type: string
-      enum: [applicant, task, offer_approval, interview, cv_formatted, profile_created, job_created, client_answer, ai_limit, stale_records, mention, blind_ad, ad_published]
+      enum: [applicant, task, offer_approval, interview, cv_formatted, profile_created, job_created, client_answer, ai_limit, stale_records, mention, blind_ad, ad_published, security]
       description: >
-        applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); profile_created: a CV you uploaded (any way: a drop box, Import, an Outlook attachment, a LinkedIn link) was read and made a profile, or was added to the candidate it belongs to (last 2 days; in the bell only); job_created: a job you made from a job description (dropped, or an email's attachment) (last 2 days; in the bell only); client_answer: a client approved or rejected a candidate on a shortlist link you sent (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read); stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read) and companies (with companies:read) nobody touched for a year; never in the bell; mention: a teammate, or you yourself, tagged you with @ in a note on a record you can see (last 7 days); blind_ad: the AI's blind version of an ad you asked for is ready, or could not be written (last 2 days; in the bell only); ad_published: an ad you published, or on a job you own, went on the careers page (last 2 days; in the bell only).
+        applicant: someone applied to a job you own (last 7 days); task: a task of yours due today or overdue; offer_approval: an offer waiting for your approval; interview: an interview of yours today or tomorrow; cv_formatted: a CV you had formatted CV Studio's way is ready, or could not be made (last 2 days); profile_created: a CV you uploaded (any way: a drop box, Import, an Outlook attachment, a LinkedIn link) was read and made a profile, or was added to the candidate it belongs to (last 2 days; in the bell only); job_created: a job you made from a job description (dropped, or an email's attachment) (last 2 days; in the bell only); client_answer: a client approved or rejected a candidate on a shortlist link you sent (last 7 days); ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read); stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read) and companies (with companies:read) nobody touched for a year; never in the bell; mention: a teammate, or you yourself, tagged you with @ in a note on a record you can see (last 7 days); blind_ad: the AI's blind version of an ad you asked for is ready, or could not be written (last 2 days; in the bell only); ad_published: an ad you published, or on a job you own, went on the careers page (last 2 days; in the bell only); security: something the company's owners should know about, from the audit log (with auditlog:read; last 7 days): 5 or more failed sign-ins (wrong password or two-step code) for one person in a day, a person's role changed, what a role may do changed, a new API key, two-step sign-in turned off or reset for someone, or 500 or more records exported at once.
 
     Notification:
       type: object

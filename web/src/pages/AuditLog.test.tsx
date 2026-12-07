@@ -77,7 +77,7 @@ describe("Settings › Audit log", () => {
     fireEvent.change(screen.getByLabelText("What"), { target: { value: "sign-ins" } });
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-11-01" } });
     await waitFor(() => {
-      expect(calls(get, "/v1/audit-log").at(-1)).toEqual({ actor: "usr_wei", action: "user.signed_in", from: "2026-11-01", limit: 50 });
+      expect(calls(get, "/v1/audit-log").at(-1)).toEqual({ actor: "usr_wei", action: "user.signed_in,user.sign_in_failed,user.two_step_failed", from: "2026-11-01", limit: 50 });
     });
     expect(window.location.hash).toBe("#/settings/audit-log?who=usr_wei&what=sign-ins&from=2026-11-01&to=2026-11-24");
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-11-20" } });

@@ -6,7 +6,7 @@
 //	hp tenant -name "Acme Recruitment" -owner-email you@acme.com -owner-name "Your Name"
 //	hp user -tenant tnt_... -email a@b.com -name "A B" -role recruiter
 //	hp password-link -user usr_...   (a link to choose a password)
-//	hp token -user usr_... [-ttl 12h]  print a sign-in token for a user (development)
+//	hp token -user usr_... [-ttl 12h]  print a sign-in token for a user (development only)
 //	hp backup [-every 24h]             back up the database and files into HP_BACKUP_DIR
 //	hp restore -yes NAME               put a backup back (stop the API and workers first); -resume-outbound, -resume-paid-ai let held jobs run
 //	hp fetch [NAME]                    copy a backup from off the server into HP_BACKUP_DIR (the newest unless named); then hp restore it
@@ -232,6 +232,11 @@ func createTenant(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	// Owners and admins add an authenticator app at their first sign-in (an
+	// owner can change it under Roles and access).
+	if err := app.RequireTwoStepOfAdmins(ctx, admin, tenantID); err != nil {
+		return err
+	}
 	userID, err := app.CreateUser(ctx, admin, tenantID, *ownerEmail, *ownerName, api.RoleOwner)
 	if err != nil {
 		return err
@@ -245,7 +250,7 @@ func createTenant(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("\nThe owner chooses their password here (valid 7 days):\n%s\n", link)
+	fmt.Printf("\nThe owner chooses their password here (valid 7 days), then adds an authenticator app:\n%s\n", link)
 	return nil
 }
 
@@ -279,6 +284,11 @@ func printToken(ctx context.Context, args []string) error {
 	ttl := fs.Duration("ttl", 12*time.Hour, "how long the token is valid")
 	if _, err := c.parse(fs, args); err != nil {
 		return err
+	}
+	// On a server a token would sign in as anyone, past two-step sign-in and
+	// leaving no trace; people there get a password link instead.
+	if os.Getenv("HP_ENV") == config.EnvProduction {
+		return errors.New("token refuses to run with HP_ENV=production: send a password link instead (hp password-link -user usr_...)")
 	}
 	cfg, err := config.Load(os.Getenv)
 	if err != nil {

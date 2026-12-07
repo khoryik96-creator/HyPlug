@@ -51,6 +51,33 @@ describe("staying signed in", () => {
     expect(onSignOut).not.toHaveBeenCalled();
   });
 
+  it("signs out a tab nobody has used for an hour, counting down its last five minutes", async () => {
+    setToken(tokenEnding(Date.now() + 12 * 3_600_000));
+    const post = vi.spyOn(api, "POST");
+    const onExpired = vi.fn();
+    render(<SessionKeeper onSignOut={vi.fn()} onExpired={onExpired} />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(56 * 60_000); });
+    expect(screen.getByRole("alertdialog").textContent).toContain("You will be signed out in 4:00");
+    fireEvent.click(screen.getByRole("button", { name: "Stay signed in" }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(post).not.toHaveBeenCalled(); // the sign-in had hours left: nothing to renew
+    await act(async () => { await vi.advanceTimersByTimeAsync(61 * 60_000); });
+    expect(onExpired).toHaveBeenCalled();
+  });
+
+  it("keeps a tab someone is using past the hour", async () => {
+    setToken(tokenEnding(Date.now() + 12 * 3_600_000));
+    const onExpired = vi.fn();
+    render(<SessionKeeper onSignOut={vi.fn()} onExpired={onExpired} />);
+    for (let i = 0; i < 9; i++) {
+      await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60_000); });
+      fireEvent.keyDown(window, { key: "a" });
+    }
+    expect(onExpired).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
   it("ends this tab's sign-in when the time is up, without signing out the session", async () => {
     setToken(tokenEnding(Date.now() + 3_000));
     const onSignOut = vi.fn();

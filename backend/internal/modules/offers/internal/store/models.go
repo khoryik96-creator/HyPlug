@@ -2101,6 +2101,7 @@ type Tenant struct {
 	MicrosoftAcctMissingApp  *string
 	MicrosoftConnectsOutlook bool
 	TwoStepRememberMaxDays   int16
+	TwoStepRequiredAdmins    bool
 }
 
 type TenantPolicy struct {

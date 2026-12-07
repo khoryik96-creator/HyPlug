@@ -69,6 +69,16 @@ func TestRestoreRefusesWithoutYes(t *testing.T) {
 	}
 }
 
+// On a server, hp token would sign in as anyone without two-step sign-in and
+// leave no trace, so it refuses there before touching the database.
+func TestTokenRefusesOnAServer(t *testing.T) {
+	t.Setenv("HP_ENV", "production")
+	err := run(context.Background(), "token", []string{"-user", "usr_01hzzzzzzzzzzzzzzzzzzzzzzz"})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "token refuses to run with HP_ENV=production")
+	assert.Contains(t, err.Error(), "hp password-link")
+}
+
 func TestHelpExitsZero(t *testing.T) {
 	for _, cmd := range []string{"restore", "fetch", "tenant", "backup", "repair-files", "migrate"} {
 		err := run(context.Background(), cmd, []string{"-h"})

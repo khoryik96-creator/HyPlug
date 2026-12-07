@@ -42,7 +42,9 @@ type TwoStepStatus struct {
 	Enabled           bool
 	EnabledAt         *time.Time
 	RecoveryCodesLeft int
-	Required          bool
+	Required          bool // of everyone
+	RequiredForAdmins bool // of owners and admins
+	RequiredOfYou     bool // of this person (TwoStepNeeded)
 	// RememberMaxDays is the longest the company lets a browser be
 	// remembered after the code (0: never); Devices are those remembered for
 	// the person that still count.
@@ -119,7 +121,7 @@ func (m *Module) nextStep(ctx context.Context, q *store.Queries, u store.UserAut
 		return next, "", err
 	}
 	required, err := q.TwoStepRequired(ctx)
-	if err != nil || !required {
+	if err != nil || !TwoStepNeeded(required.TwoStepRequired, required.TwoStepRequiredAdmins, u.Role) {
 		return nil, "", err
 	}
 	next, err = m.challengeError(ctx, q, api.ErrorCodeTWOSTEPSETUPREQUIRED, "Your company requires two-step sign-in: add an authenticator app.", u, true)
@@ -229,19 +231,20 @@ func (m *Module) MyTwoStep(ctx context.Context, p authz.Principal) (TwoStepStatu
 	var out TwoStepStatus
 	err := database.InTx(ctx, m.pool, p, func(tx pgx.Tx) error {
 		var err error
-		out, err = twoStepStatus(ctx, store.New(tx), p.UserID)
+		out, err = twoStepStatus(ctx, store.New(tx), p.UserID, string(p.Role))
 		return err
 	})
 	return out, err
 }
 
-func twoStepStatus(ctx context.Context, q *store.Queries, userID string) (TwoStepStatus, error) {
+func twoStepStatus(ctx context.Context, q *store.Queries, userID, role string) (TwoStepStatus, error) {
 	var out TwoStepStatus
 	required, err := q.TwoStepRequired(ctx)
 	if err != nil {
 		return out, err
 	}
-	out.Required = required
+	out.Required, out.RequiredForAdmins = required.TwoStepRequired, required.TwoStepRequiredAdmins
+	out.RequiredOfYou = TwoStepNeeded(out.Required, out.RequiredForAdmins, role)
 	limit, err := q.TwoStepRememberMaxDays(ctx)
 	if err != nil {
 		return out, err
@@ -325,7 +328,7 @@ func (m *Module) DisableMyTwoStep(ctx context.Context, p authz.Principal, passwo
 		if err := m.provePerson(ctx, q, u, password, code); err != nil {
 			return err
 		}
-		if required, err := q.TwoStepRequired(ctx); err != nil || required {
+		if required, err := q.TwoStepRequired(ctx); err != nil || TwoStepNeeded(required.TwoStepRequired, required.TwoStepRequiredAdmins, u.Role) {
 			return firstErr(err, teamProblem("Your company requires two-step sign-in; only an owner can stop requiring it."))
 		}
 		if _, err := q.DisableTwoStep(ctx, p.UserID); err != nil {
@@ -337,7 +340,7 @@ func (m *Module) DisableMyTwoStep(ctx context.Context, p authz.Principal, passwo
 		if err := audit.Record(ctx, tx, audit.Entry{Action: "user.two_step_disabled", EntityType: "user", EntityID: p.UserID}); err != nil {
 			return err
 		}
-		out, err = twoStepStatus(ctx, q, p.UserID)
+		out, err = twoStepStatus(ctx, q, p.UserID, u.Role)
 		return err
 	})
 	return out, err
@@ -376,15 +379,24 @@ func (m *Module) ResetTwoStep(ctx context.Context, p authz.Principal, userID str
 	})
 }
 
-// SetTwoStepRequired requires two-step sign-in of everyone (signing out those
-// without it), or stops requiring it. The owner needs it first. Saved as it
-// was, it does nothing: those who signed in with Microsoft since (no code)
-// stay signed in.
-func (m *Module) SetTwoStepRequired(ctx context.Context, p authz.Principal, required bool) error {
+// SetTwoStepRequired requires two-step sign-in of everyone, or of the
+// owners and admins (admins nil: unchanged), signing out those it now
+// applies to who have not set it up; or stops requiring it. Requiring it
+// needs the owner to have it first. Saved as it was, it does nothing: those
+// who signed in with Microsoft since (no code) stay signed in.
+func (m *Module) SetTwoStepRequired(ctx context.Context, p authz.Principal, everyone bool, admins *bool) error {
 	return database.InTx(ctx, m.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		if required {
-			mine, err := twoStepStatus(ctx, q, p.UserID)
+		before, err := q.TwoStepRequired(ctx)
+		if err != nil {
+			return err
+		}
+		forAdmins := before.TwoStepRequiredAdmins
+		if admins != nil {
+			forAdmins = *admins
+		}
+		if newly := (everyone && !before.TwoStepRequired) || (forAdmins && !before.TwoStepRequiredAdmins); newly {
+			mine, err := twoStepStatus(ctx, q, p.UserID, string(p.Role))
 			if err != nil {
 				return err
 			}
@@ -392,18 +404,24 @@ func (m *Module) SetTwoStepRequired(ctx context.Context, p authz.Principal, requ
 				return apperr.New(api.ErrorCodeTWOSTEPNOTENABLED, "Set up two-step sign-in for yourself first (Your account).")
 			}
 		}
-		if n, err := q.SetTwoStepRequired(ctx, required); err != nil || n == 0 {
+		changedAll, err := q.SetTwoStepRequired(ctx, everyone)
+		if err != nil {
 			return err
 		}
-		if required {
+		changedAdmins, err := q.SetTwoStepRequiredForAdmins(ctx, forAdmins)
+		if err != nil || changedAll+changedAdmins == 0 {
+			return err
+		}
+		if (everyone && changedAll > 0) || (forAdmins && changedAdmins > 0) {
 			if err := q.HoldTeam(ctx); err != nil { // everyone's row first (as in ResetTwoStep)
 				return err
 			}
-			if err := q.EndSessionsWithoutTwoStep(ctx); err != nil {
+			if err := q.EndSessionsWithoutTwoStep(ctx, !everyone); err != nil {
 				return err
 			}
 		}
-		return audit.Record(ctx, tx, audit.Entry{Action: "agency.two_step_required", EntityType: "tenant", EntityID: p.TenantID, Changes: map[string]any{"required": required}})
+		return audit.Record(ctx, tx, audit.Entry{Action: "agency.two_step_required", EntityType: "tenant", EntityID: p.TenantID,
+			Changes: map[string]any{"required": everyone, "requiredForAdmins": forAdmins}})
 	})
 }
 

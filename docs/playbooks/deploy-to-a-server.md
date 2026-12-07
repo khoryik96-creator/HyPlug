@@ -113,6 +113,7 @@ HP_OFFSITE_S3_ENDPOINT=s3.ap-southeast-1.wasabisys.com
 HP_OFFSITE_S3_REGION=ap-southeast-1
 HP_OFFSITE_S3_ACCESS_KEY=
 HP_OFFSITE_S3_SECRET_KEY=
+HP_OFFSITE_PASSWORD=
 
 # Filled in at step 6
 HP_BACKUP_TENANT=
@@ -133,6 +134,18 @@ Notes:
 - **Off-site storage:** make a private bucket in the provider's region
   nearest you, and a key limited to that bucket. For AWS itself, leave
   `HP_OFFSITE_S3_ENDPOINT` empty.
+  - **Encrypted:** with `HP_OFFSITE_PASSWORD` (`openssl rand -hex 16`) each
+    copy is encrypted on this server before it leaves, names included, so
+    the storage company or a leaked key sees nothing. Keep the password in
+    your password manager too: without it no backup comes back.
+  - **Cannot be erased:** turn on **Object Lock** when you make the bucket
+    (Wasabi, AWS, Backblaze B2 and most others offer it; it can only be
+    chosen when the bucket is made), in compliance mode with a default
+    retention of 30 days, and a lifecycle rule that removes old versions
+    after 31 days. Then nobody, not this server's key, not someone who broke
+    into the server, not even you, can delete or overwrite a copy for 30
+    days: HyPlug's own clean-up of old backups only hides them, and they can
+    be brought back.
 - **AI (optional):** see `HP_AI_PROVIDER` in `.env.example`.
 - **Dictation (speech to text):** the AI worker's image carries a Whisper
   speech model, read on this server (no audio leaves it). The default,
@@ -440,7 +453,7 @@ A container near 100% of its limit, or restarting by itself (`docker ps`
 shows *Up* a few minutes while the others show hours), needs a higher limit.
 The limits are `HP_MEM_POSTGRES`, `HP_MEM_API`, `HP_MEM_WORKER`,
 `HP_MEM_AI_WORKER`, `HP_MEM_BACKUP`, `HP_MEM_WEB`, `HP_MEM_CADDY`,
-`HP_MEM_OFFICE` and `HP_MEM_BOOTSTRAP` (sizes like `512m` or `4g`; `0` removes a limit). Add the one
+`HP_MEM_OFFICE`, `HP_MEM_CLAMAV` and `HP_MEM_BOOTSTRAP` (sizes like `512m` or `4g`; `0` removes a limit). Add the one
 to change to `deploy/.env`, for example `HP_MEM_AI_WORKER=12g`, then apply it:
 
 ```bash
@@ -499,6 +512,40 @@ docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml --
 
 ```bash
 docker volume rm hiringplug_office-db hiringplug_office-files
+```
+
+## Virus checks on uploaded files (optional)
+
+With it on, every file HyPlug keeps (CVs, job descriptions, receipts, email
+attachments, recordings...) is first checked by ClamAV, a free virus checker
+that runs in its own container on your server. A file with a virus is refused
+with its name ("This file contains a virus (...) and was not kept") and nothing
+is saved. While the checker cannot be reached (it is restarting, or still
+loading its virus list after the first start), files are not taken in
+unchecked: people are asked to try again in a minute.
+
+Files go to it inside Docker only and never leave the server. It fetches its
+virus list from ClamAV several times a day. It needs about 1.3 GB of memory
+(twice that for a minute while it loads a new list). To turn it on, add to
+`deploy/.env` (with the Word-like editor on too: `COMPOSE_PROFILES=office,antivirus`):
+
+```bash
+COMPOSE_PROFILES=antivirus
+HP_CLAMAV_ADDR=clamav:3310
+```
+
+Then start it (the first start downloads the virus list and takes a few
+minutes; uploads wait until it is ready):
+
+```bash
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml up -d
+```
+
+It checks files up to 25 MB: keep `HP_MAX_UPLOAD_BYTES` below that (the
+default is 10 MB). To turn it off, take the two lines out of `deploy/.env`, then:
+
+```bash
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml --profile antivirus rm -sf clamav
 ```
 
 ## Another app on the same server

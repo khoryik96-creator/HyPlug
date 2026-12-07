@@ -55,6 +55,8 @@ export function whatHappened(entry: Pick<AuditEntry, "action" | "changes">): str
   const verb = dot < 0 ? "" : action.slice(dot + 1);
   switch (action) {
     case "user.signed_in": return "Signed in";
+    case "user.sign_in_failed": return "Someone failed to sign in: wrong password";
+    case "user.two_step_failed": return "Someone failed to sign in: wrong two-step code";
     case "user.signed_out": return "Signed out";
     case "note.created": return "Added a note";
     case "application.created": return "Added to a job";

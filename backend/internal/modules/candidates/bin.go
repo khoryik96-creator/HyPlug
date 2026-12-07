@@ -78,6 +78,13 @@ func (m *Module) Binned(ctx context.Context, tx pgx.Tx, ids []string) ([]string,
 	return store.New(tx).BinnedCandidates(ctx, ids)
 }
 
+// EraseTrail erases a binned candidate's details from the audit log (who
+// did what, and when, stays), just before Purge; it returns the details
+// (emails, phones, full name, their ids) so other records can forget them.
+func (m *Module) EraseTrail(ctx context.Context, tx pgx.Tx, id string) ([]string, error) {
+	return store.New(tx).EraseCandidateTrail(ctx, id)
+}
+
 // Purge deletes a binned candidate for good (with their salary, history,
 // emails and consent; CVs, jobs and notes are removed by their modules first).
 func (m *Module) Purge(ctx context.Context, tx pgx.Tx, id string) error {

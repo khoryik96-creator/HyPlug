@@ -99,6 +99,13 @@ func (m *Module) KeyNames(ctx context.Context, tx pgx.Tx, ids []string) (map[str
 
 // JobHandlers returns the module's handlers for the core queue (none run in
 // the queue's transaction: see OutsideJobHandlers).
+// ForgetDeliveries deletes the webhook deliveries that name any of values
+// (a candidate deleted for good: their email, phone, name or ids).
+func (m *Module) ForgetDeliveries(ctx context.Context, tx pgx.Tx, values []string) error {
+	_, err := store.New(tx).DeleteDeliveriesNaming(ctx, values)
+	return err
+}
+
 func (m *Module) JobHandlers() jobqueue.Handlers { return jobqueue.Handlers{} }
 
 // OutsideJobHandlers returns the module's jobs that wait on another server

@@ -60,7 +60,8 @@ queue. Every module's API is a contract in `contracts/modules/*.yaml`.
   prints demo users and tokens (owner, recruiter, sourcer, viewer; password
   `demo-password-2026`). `hp tenant -name … -owner-email … -owner-name …`
   makes a fresh, empty company (to see the getting-started checklist) and
-  `hp token -user usr_…` a sign-in token for it.
+  `hp token -user usr_…` a sign-in token for it (on your machine only: it
+  refuses on a server).
 - Several helpers on one machine: give each its own database
   (`/hiringplug_<name>` in the three `HP_DATABASE*`/`HP_AI_DATABASE_URL`
   settings of its own `.env`), its own API port (`HP_HTTP_ADDR`) and point

@@ -236,16 +236,22 @@ DELETE FROM user_two_step WHERE user_id = @user_id;
 SELECT user_id FROM user_two_step WHERE enabled_at IS NOT NULL;
 
 -- name: TwoStepRequired :one
-SELECT two_step_required FROM tenant WHERE id = app_current_tenant();
+SELECT two_step_required, two_step_required_admins FROM tenant WHERE id = app_current_tenant();
 
 -- Rows changed: 0 when it was so already.
 -- name: SetTwoStepRequired :execrows
 UPDATE tenant SET two_step_required = @required WHERE id = app_current_tenant() AND two_step_required <> @required;
 
--- Requiring two-step sign-in signs out everyone who has not set it up.
+-- Rows changed: 0 when it was so already.
+-- name: SetTwoStepRequiredForAdmins :execrows
+UPDATE tenant SET two_step_required_admins = @required WHERE id = app_current_tenant() AND two_step_required_admins <> @required;
+
+-- Requiring two-step sign-in signs out everyone (or every owner and admin)
+-- who has not set it up.
 -- name: EndSessionsWithoutTwoStep :exec
 UPDATE app_user SET tokens_valid_after = greatest(date_trunc('second', clock_timestamp()) + interval '1 second', tokens_valid_after + interval '1 second', microsoft_sessions_after + interval '1 second')
-WHERE active AND id NOT IN (SELECT user_id FROM user_two_step WHERE enabled_at IS NOT NULL);
+WHERE active AND id NOT IN (SELECT user_id FROM user_two_step WHERE enabled_at IS NOT NULL)
+  AND (NOT @admins_only::boolean OR role IN ('owner', 'admin'));
 
 -- Ends every session of theirs: after this second by the database's clock,
 -- and after every earlier end (a session issued at one is ended too).

@@ -165,6 +165,21 @@ describe("NotificationBell", () => {
     expect(item?.querySelector("a")?.getAttribute("href")).toBe("#/settings/ai-usage");
   });
 
+  it("lists security notices, opening the audit log's sign-ins", async () => {
+    const href = "#/settings/audit-log?what=sign-ins&from=2026-12-07&to=2026-12-07";
+    vi.spyOn(api, "GET").mockResolvedValue(ok(list({ items: [
+      { id: "security:sign_ins:usr_1:2026-12-07", kind: "security", title: "6 failed sign-ins as Aisha Rahman", detail: "A wrong password or two-step code, the last from 203.0.113.7", href, at: "2026-12-07T01:30:00Z", new: true },
+    ] })));
+    vi.spyOn(api, "POST").mockResolvedValue(noContent());
+    renderWithClient(<NotificationBell />);
+    fireEvent.click(await screen.findByLabelText("Notifications: 1 new"));
+    const menu = await screen.findByRole("dialog", { name: "Notifications" });
+    expect(within(menu).getByText("Security")).toBeTruthy();
+    const item = within(menu).getByText("6 failed sign-ins as Aisha Rahman").closest("li");
+    expect(item?.className).toContain("kind-security");
+    expect(item?.querySelector("a")?.getAttribute("href")).toBe(href);
+  });
+
   it("says who tagged you in a note, opening that note", async () => {
     const href = "#/companies/comp_1?tab=activity&note=note_1";
     vi.spyOn(api, "GET").mockResolvedValue(ok(list({ items: [

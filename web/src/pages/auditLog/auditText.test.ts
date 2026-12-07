@@ -9,6 +9,8 @@ const said = (action: string, changes: Record<string, unknown> = {}) => whatHapp
 describe("audit log sentences", () => {
   it("has its own words for the common entries", () => {
     expect(said("user.signed_in")).toBe("Signed in");
+    expect(said("user.sign_in_failed")).toBe("Someone failed to sign in: wrong password");
+    expect(said("user.two_step_failed")).toBe("Someone failed to sign in: wrong two-step code");
     expect(said("application.moved", { stage: { from: "applied", to: "interview" } })).toBe("Moved to Interview");
     expect(said("candidate.exported", { count: 212, salaries: true })).toBe("Exported candidates (212)");
     expect(said("company.exported", { count: 3 })).toBe("Exported companies (3)");
@@ -79,7 +81,7 @@ describe("audit log filters", () => {
   it("turns What into the action the API finds", () => {
     const later = new Date(2026, 11, 2, 9, 0);
     const f = { who: "system", what: "sign-ins", from: "2026-11-01", to: "2026-11-24" };
-    expect(changesQuery(f, later)).toEqual({ actor: "system", action: "user.signed_in", from: "2026-11-01", to: "2026-11-24" });
+    expect(changesQuery(f, later)).toEqual({ actor: "system", action: "user.signed_in,user.sign_in_failed,user.two_step_failed", from: "2026-11-01", to: "2026-11-24" });
     expect(changesQuery({ ...f, who: "", what: "pipeline", from: "" }, later)).toEqual({ action: "application", to: "2026-11-24" });
     // Some kinds are written under several actions: formatted CVs, and each settings page's own.
     expect(changesQuery({ ...f, who: "", what: "documents" }, later).action?.split(",")).toEqual(expect.arrayContaining(["document", "cv"]));

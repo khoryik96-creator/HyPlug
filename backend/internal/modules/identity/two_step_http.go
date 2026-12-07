@@ -56,7 +56,7 @@ func (h *HTTP) ConfirmTwoStepAtSignIn(ctx context.Context, req api.ConfirmTwoSte
 
 func statusToAPI(s TwoStepStatus) api.TwoStepStatus {
 	out := api.TwoStepStatus{Enabled: s.Enabled, RecoveryCodesLeft: s.RecoveryCodesLeft, Required: s.Required,
-		RememberMaxDays: s.RememberMaxDays, Devices: make([]api.RememberedDevice, len(s.Devices))}
+		RequiredForAdmins: s.RequiredForAdmins, RequiredOfYou: s.RequiredOfYou, RememberMaxDays: s.RememberMaxDays, Devices: make([]api.RememberedDevice, len(s.Devices))}
 	for i, d := range s.Devices {
 		out.Devices[i] = api.RememberedDevice{Id: d.ID, Label: d.Label, CreatedAt: d.CreatedAt, ExpiresAt: d.ExpiresAt}
 		out.Devices[i].LastUsedAt.SetNull()
@@ -126,10 +126,10 @@ func (h *HTTP) ResetTwoStep(ctx context.Context, req api.ResetTwoStepRequestObje
 
 // SetTwoStepRequired handles PUT /v1/agency/two-step.
 func (h *HTTP) SetTwoStepRequired(ctx context.Context, req api.SetTwoStepRequiredRequestObject) (api.SetTwoStepRequiredResponseObject, error) {
-	if err := h.m.SetTwoStepRequired(ctx, authz.MustFromContext(ctx), req.Body.Required); err != nil {
+	if err := h.m.SetTwoStepRequired(ctx, authz.MustFromContext(ctx), req.Body.Required, req.Body.RequiredForAdmins); err != nil {
 		return nil, err
 	}
-	return api.SetTwoStepRequired200JSONResponse{Required: req.Body.Required}, nil
+	return api.SetTwoStepRequired200JSONResponse{Required: req.Body.Required, RequiredForAdmins: req.Body.RequiredForAdmins}, nil
 }
 
 // ForgetMyDevices handles DELETE /v1/me/two-step/devices.

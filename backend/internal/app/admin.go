@@ -114,6 +114,13 @@ func CreateTenant(ctx context.Context, admin *pgxpool.Pool, name string) (string
 	return id, err
 }
 
+// RequireTwoStepOfAdmins makes the tenant require two-step sign-in of its
+// owners and admins (a company made with hp tenant starts so).
+func RequireTwoStepOfAdmins(ctx context.Context, admin *pgxpool.Pool, tenantID string) error {
+	_, err := admin.Exec(ctx, `UPDATE tenant SET two_step_required_admins = true WHERE id = $1`, tenantID)
+	return err
+}
+
 // CreateUser adds a user to a tenant and returns their ID.
 func CreateUser(ctx context.Context, admin *pgxpool.Pool, tenantID, email, name string, role api.Role) (string, error) {
 	if !role.Valid() {

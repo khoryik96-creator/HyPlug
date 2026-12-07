@@ -899,7 +899,15 @@ for each of their jobs, with **Score fit** / **Score again**.
   Your account › Notifications** has a switch for each kind and for the
   **morning email**: at 8:00 agency time (HP_TIME_ZONE) the same list by
   email, only on mornings when there is something (applicants since the last
-  email). It goes on while you are away and comes back with you. A CV you had
+  email). It goes on while you are away and comes back with you. **Security
+  notices ✅ (1.140.0)**, for who may read the audit log (`auditlog:read`;
+  owners and admins), from the last 7 days: 5 or more failed sign-ins for one
+  person in a day (a wrong password, or the right one and a wrong two-step
+  code; each failure is in the audit log with the address it came from, and
+  an email nobody has is not recorded), a person's role changed, what a role
+  may do changed, a new API key, two-step sign-in turned off or reset for
+  someone, or 500 or more records exported at once. Each opens the audit log;
+  they can be turned off like the other kinds. A CV you had
   formatted CV Studio's way is said the moment it is ready (or could not be
   made), by the candidate's name, for two days: the bell lights **green** with
   the count (1.39.0; bell only, not the morning email). **Made from files ✅
@@ -1634,7 +1642,12 @@ running.
   contacts and jobs: move them to another company you choose, or delete them
   with it. A record with a placement is never deleted (placements and invoices
   are money records). Deleting, restoring and the final deletion are recorded
-  in the audit log, which never names the person (a company is named). While a record is in the Bin its email or name is free; if
+  in the audit log, which never names the person (a company is named).
+  When a candidate is deleted for good, nothing personal about them is left
+  behind (1.140.0): the details of every audit entry about them or their
+  applications, or naming their email, phone or full name, are erased
+  (who did what, and when, is kept), and the webhook deliveries that named
+  them are deleted. While a record is in the Bin its email or name is free; if
   another record takes it, restoring says so.
 - **Copy** ✅: one click copies a candidate's email or phone number, and
   on a contact's card their email, mobile or office phone (1.108.0); it
@@ -2797,6 +2810,12 @@ Malaysia's Personal Data Protection Act, for the candidates you hold. **HyPlug
 never deletes or anonymises anything by itself, and keeps records until you
 decide otherwise**: it shows you what needs deciding and records what you did.
 
+- **Virus checks on uploaded files** (optional, 1.140.0): with ClamAV turned
+  on (`HP_CLAMAV_ADDR`; [how](playbooks/deploy-to-a-server.md#virus-checks-on-uploaded-files-optional)),
+  every file HyPlug keeps is checked first. A file with a virus is refused
+  with its name and not saved; while the checker cannot be reached, files wait
+  ("try again in a minute") rather than go in unchecked.
+
 - **Consent** on every candidate's page (**Data protection**): given or
   withdrawn, how (careers page application, email, phone, in person, signed
   document) and when, with a note. Applying on the careers page records it
@@ -3003,10 +3022,12 @@ name. ✅ A sign-in lasts 12 hours and is renewed quietly (the same session)
 while someone is using HyPlug, in its last hour and never past 24 hours from
 signing in (a fresh sign-in each day); every open tab takes the renewed
 sign-in. After they have been away, the last five minutes count down with
-**Stay signed in** before they are signed out (a tab left idle never signs
-out the others: only **Sign out** does). ✅ **Two-step sign-in**: a code from an authenticator app after the
+**Stay signed in** before they are signed out, and so does a tab nobody has
+used for an hour (1.140.0; a tab left idle never signs out the others: only
+**Sign out** does). ✅ **Two-step sign-in**: a code from an authenticator app after the
 password (set up under Your account with a QR code, ten recovery codes);
-owners can require it for everyone, and owners and admins reset it for
+owners can require it for everyone, or only of owners and admins (1.140.0; a
+company made with hp tenant starts so), and owners and admins reset it for
 someone who lost their phone. ✅ **Remember this browser** (1.137.0): with the
 code, choose to have the browser remembered for 30, 60 or 90 days so only the
 password is asked there until then; Your account lists the remembered

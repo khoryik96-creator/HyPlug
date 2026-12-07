@@ -138,7 +138,7 @@ func (m *Module) SignIn(ctx context.Context, clientAddr, email, password, compan
 	if err != nil {
 		return Session{}, err
 	}
-	var matches []store.AccountsByEmailRow
+	var matches, wrong []store.AccountsByEmailRow
 	checked := false
 	for _, a := range accounts {
 		if !a.Active || a.PasswordHash == "" || (company != "" && a.CareersSlug != company) {
@@ -147,6 +147,8 @@ func (m *Module) SignIn(ctx context.Context, clientAddr, email, password, compan
 		checked = true
 		if CheckPassword(a.PasswordHash, password) {
 			matches = append(matches, a)
+		} else {
+			wrong = append(wrong, a)
 		}
 	}
 	if !checked {
@@ -160,6 +162,9 @@ func (m *Module) SignIn(ctx context.Context, clientAddr, email, password, compan
 	case 0:
 		if refused { // the password was right: say what to do instead
 			return Session{}, microsoftRequired()
+		}
+		for _, a := range wrong {
+			m.recordFailedSignIn(ctx, a.TenantID, a.UserID, ActionSignInFailed, clientAddr)
 		}
 		return Session{}, apperr.New(api.ErrorCodeSIGNINFAILED, "The email or password is wrong.")
 	case 1:

@@ -54,6 +54,9 @@ x-error-codes:
   # contacts, jobs, placements) answers with it, through platform/sheet.
   EXPORT_TOO_LARGE: { status: 422, description: "An export holds at most 10,000 rows: narrow the search. `details.limit` is the most." }
   SERVICE_UNAVAILABLE: { status: 503, description: A dependency is temporarily unavailable. Retry later. }
+  # Shared here, not in a module: every stored file is checked (platform/blob)
+  # when the server runs a virus scanner (HP_CLAMAV_ADDR).
+  FILE_INFECTED: { status: 422, description: "The file contains a virus and was not kept. `details.found` names it." }
 
 paths: {}
 

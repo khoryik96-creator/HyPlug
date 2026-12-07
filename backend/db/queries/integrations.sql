@@ -72,3 +72,9 @@ UPDATE webhook SET secret = @sealed WHERE secret = @plain;
 -- name: FailPendingDelivery :execrows
 UPDATE webhook_delivery SET status = 'failed', last_error = @last_error, next_attempt_at = NULL
 WHERE id = @id AND status = 'pending';
+
+-- Webhook deliveries that name any of values (a person deleted for good):
+-- gone, sent or not.
+-- name: DeleteDeliveriesNaming :execrows
+DELETE FROM webhook_delivery d
+WHERE EXISTS (SELECT 1 FROM unnest(@values::text[]) AS v WHERE length(v) >= 6 AND strpos(lower(d.payload::text), lower(v)) > 0);

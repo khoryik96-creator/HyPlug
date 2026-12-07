@@ -36,6 +36,8 @@ export const KINDS: { kind: Kind; label: string; short: string; permission: Perm
   { kind: "mention", label: "Notes that tag you with @ (candidates, contacts, companies, jobs)", short: "Mention", permission: "notes:read" },
   { kind: "blind_ad", label: "Blind ads the AI wrote for you, ready or not written", short: "Blind ad", permission: "jobs:read" },
   { kind: "ad_published", label: "Ads on the careers page: ones you published, or on jobs you own", short: "Ad live", permission: "jobs:read" },
+  { kind: "security", label: "Security: repeated failed sign-ins, role changes, new API keys, two-step turned off, big exports", short: "Security",
+    permission: "auditlog:read" },
   // Only in the morning email, on the 1st: never in the bell.
   { kind: "stale_records", label: "Contacts and companies nobody touched for a year (in the morning email on the 1st)", short: "Stale",
     permission: ["contacts:read", "companies:read"] },

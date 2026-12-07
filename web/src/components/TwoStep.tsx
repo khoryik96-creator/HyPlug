@@ -180,14 +180,14 @@ export function MyTwoStep({ hasPassword = true }: { hasPassword?: boolean }) {
         : <><span className="badge draft">Off</span> {hasPassword
           ? "Add an authenticator app so a stolen password alone cannot sign in as you."
           : "You sign in with Microsoft, which checks it is you with your work account's own security (HyPlug's code is not asked then). Add an app only if you will also sign in with a password."}</>}
-        {s.required && <span className="muted"> Your company requires it.</span>}</p>}
+        {s.requiredOfYou && <span className="muted"> Your company requires it{s.required ? "" : " of owners and admins"}.</span>}</p>}
       {s && s.devices.length > 0 && <RememberedBrowsers devices={s.devices} statusKey={statusKey} />}
       {codes && <RecoveryCodes codes={codes} />}
       {s && mode === "" && (
         <div className="row">
           <button type="button" onClick={() => { open("setup"); start.mutate(); }}>{s.enabled ? "Move to another app" : "Set up"}</button>
           {s.enabled && <button type="button" className="link" onClick={() => { open("codes"); }}>New recovery codes</button>}
-          {s.enabled && !s.required && <button type="button" className="link danger" onClick={() => { open("off"); }}>Turn off</button>}
+          {s.enabled && !s.requiredOfYou && <button type="button" className="link danger" onClick={() => { open("off"); }}>Turn off</button>}
         </div>
       )}
       {mode === "setup" && (
@@ -221,27 +221,38 @@ export function MyTwoStep({ hasPassword = true }: { hasPassword?: boolean }) {
   );
 }
 
-/** Roles and access › Two-step sign-in for everyone (owners). */
+/** Roles and access › Two-step sign-in for everyone, or for owners and admins (owners). */
 export function RequireTwoStep() {
   const cache = useQueryClient();
   const status = useQuery({ queryKey: statusKey, queryFn: async () => unwrap(await api.GET("/v1/me/two-step")) });
   const set = useMutation({
-    mutationFn: async (required: boolean) => unwrap(await api.PUT("/v1/agency/two-step", { body: { required } })),
+    mutationFn: async (body: { required: boolean; requiredForAdmins: boolean }) => unwrap(await api.PUT("/v1/agency/two-step", { body })),
     onSuccess: async () => { await cache.invalidateQueries({ queryKey: statusKey }); await cache.invalidateQueries({ queryKey: ["team"] }); },
   });
   const s = status.data;
   if (!s) return null;
+  const change = (required: boolean, requiredForAdmins: boolean, who: string) => {
+    const tighter = (required && !s.required) || (requiredForAdmins && !s.requiredForAdmins);
+    if (!tighter || window.confirm(`Require two-step sign-in of ${who}? Those without it are signed out and set it up at their next sign-in.`)) {
+      set.mutate({ required, requiredForAdmins });
+    }
+  };
+  const cannotStart = !s.enabled;
   return (
     <section className="panel" aria-label="Two-step sign-in for everyone">
-      <h3>Two-step sign-in for everyone</h3>
+      <h3>Two-step sign-in</h3>
+      <p className="muted small">A code from an authenticator app after the password. People who sign in with Microsoft are checked by their work account's own security instead.</p>
       <label className="row">
-        <input type="checkbox" checked={s.required} disabled={set.isPending || (!s.required && !s.enabled)}
-          onChange={(e) => {
-            if (!e.target.checked || window.confirm("Require two-step sign-in? Everyone without it is signed out and sets it up at their next sign-in.")) set.mutate(e.target.checked);
-          }} />
-        Require a code from an authenticator app after the password
+        <input type="checkbox" checked={s.required || s.requiredForAdmins} disabled={set.isPending || s.required || (!s.requiredForAdmins && cannotStart)}
+          onChange={(e) => { change(s.required, e.target.checked, "owners and admins"); }} />
+        Require it of owners and admins
       </label>
-      {!s.enabled && !s.required && <p className="muted small">Set it up for yourself first (<a href="#/account">Your account</a>).</p>}
+      <label className="row">
+        <input type="checkbox" checked={s.required} disabled={set.isPending || (!s.required && cannotStart)}
+          onChange={(e) => { change(e.target.checked, s.requiredForAdmins, "everyone"); }} />
+        Require it of everyone
+      </label>
+      {cannotStart && !s.required && !s.requiredForAdmins && <p className="muted small">Set it up for yourself first (<a href="#/account">Your account</a>).</p>}
       <ErrorMessage error={set.error} />
       <RememberLimit value={s.rememberMaxDays} statusKey={statusKey} />
     </section>

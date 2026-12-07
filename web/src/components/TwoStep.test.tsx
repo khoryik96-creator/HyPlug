@@ -5,7 +5,7 @@ import { api, ApiError, type Schemas } from "../api/client";
 import { getToken } from "../auth";
 import { deviceTokens } from "../rememberedDevices";
 import { invalidField, ok, renderWithClient, sentBody } from "../test-utils";
-import { MyTwoStep, nextStepOf, TwoStepAtSignIn } from "./TwoStep";
+import { MyTwoStep, nextStepOf, RequireTwoStep, TwoStepAtSignIn } from "./TwoStep";
 
 afterEach(() => {
   cleanup();
@@ -95,7 +95,7 @@ describe("two-step sign-in", () => {
 
 describe("your two-step sign-in", () => {
   it("sets it up from Your account", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok({ enabled: false, recoveryCodesLeft: 0, required: false, rememberMaxDays: 90, devices: [] }));
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ enabled: false, recoveryCodesLeft: 0, required: false, requiredForAdmins: false, requiredOfYou: false, rememberMaxDays: 90, devices: [] }));
     const post = vi.spyOn(api, "POST")
       .mockResolvedValueOnce(ok(setup))
       .mockResolvedValueOnce(ok({ recoveryCodes: ["abcde-fghjk"] }));
@@ -109,7 +109,7 @@ describe("your two-step sign-in", () => {
   });
 
   it("turns it off with the password, unless the company requires it", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok({ enabled: true, enabledAt: "2026-11-20T00:00:00Z", recoveryCodesLeft: 1, required: false, rememberMaxDays: 90, devices: [] }));
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ enabled: true, enabledAt: "2026-11-20T00:00:00Z", recoveryCodesLeft: 1, required: false, requiredForAdmins: false, requiredOfYou: false, rememberMaxDays: 90, devices: [] }));
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({}));
     renderWithClient(<MyTwoStep />);
     expect(await screen.findByText(/1 recovery code left/)).toBeTruthy();
@@ -121,7 +121,7 @@ describe("your two-step sign-in", () => {
   });
 
   it("turns it off with the app's code for someone without a password", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok({ enabled: true, enabledAt: "2026-11-20T00:00:00Z", recoveryCodesLeft: 3, required: false, rememberMaxDays: 90, devices: [] }));
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ enabled: true, enabledAt: "2026-11-20T00:00:00Z", recoveryCodesLeft: 3, required: false, requiredForAdmins: false, requiredOfYou: false, rememberMaxDays: 90, devices: [] }));
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({}));
     renderWithClient(<MyTwoStep hasPassword={false} />);
     fireEvent.click(await screen.findByRole("button", { name: "Turn off" }));
@@ -133,29 +133,50 @@ describe("your two-step sign-in", () => {
   });
 
   it("speaks of Microsoft, not a stolen password, to someone without a password", async () => {
-    const get = vi.spyOn(api, "GET").mockResolvedValue(ok({ enabled: false, enabledAt: null, recoveryCodesLeft: 0, required: false, rememberMaxDays: 90, devices: [] }));
+    const get = vi.spyOn(api, "GET").mockResolvedValue(ok({ enabled: false, enabledAt: null, recoveryCodesLeft: 0, required: false, requiredForAdmins: false, requiredOfYou: false, rememberMaxDays: 90, devices: [] }));
     renderWithClient(<MyTwoStep hasPassword={false} />);
     const off = await screen.findByText(/You sign in with Microsoft/);
     expect(off.textContent).toContain("HyPlug's code is not asked then");
     expect(screen.queryByText(/stolen password/)).toBeNull();
     cleanup();
-    get.mockResolvedValue(ok({ enabled: true, enabledAt: "2026-11-20T00:00:00Z", recoveryCodesLeft: 4, required: false, rememberMaxDays: 90, devices: [] }));
+    get.mockResolvedValue(ok({ enabled: true, enabledAt: "2026-11-20T00:00:00Z", recoveryCodesLeft: 4, required: false, requiredForAdmins: false, requiredOfYou: false, rememberMaxDays: 90, devices: [] }));
     renderWithClient(<MyTwoStep hasPassword={false} />);
     const on = await screen.findByText(/You sign in with Microsoft/);
     expect(on.textContent).toContain("asked only if you ever sign in with a password");
     expect(on.textContent).toContain("4 recovery codes left");
     expect(screen.queryByText(/after your password/)).toBeNull();
     cleanup();
-    get.mockResolvedValue(ok({ enabled: false, enabledAt: null, recoveryCodesLeft: 0, required: false, rememberMaxDays: 90, devices: [] }));
+    get.mockResolvedValue(ok({ enabled: false, enabledAt: null, recoveryCodesLeft: 0, required: false, requiredForAdmins: false, requiredOfYou: false, rememberMaxDays: 90, devices: [] }));
     renderWithClient(<MyTwoStep />);
     expect(await screen.findByText(/a stolen password alone cannot sign in as you/)).toBeTruthy();
   });
 
   it("has no Turn off while the company requires it", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok({ enabled: true, enabledAt: "2026-11-20T00:00:00Z", recoveryCodesLeft: 10, required: true, rememberMaxDays: 90, devices: [] }));
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ enabled: true, enabledAt: "2026-11-20T00:00:00Z", recoveryCodesLeft: 10, required: true, requiredForAdmins: false, requiredOfYou: true, rememberMaxDays: 90, devices: [] }));
     renderWithClient(<MyTwoStep />);
     expect(await screen.findByText(/Your company requires it/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Turn off" })).toBeNull();
+  });
+
+  it("says when the company requires it of owners and admins, with no Turn off", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ enabled: true, enabledAt: "2026-11-20T00:00:00Z", recoveryCodesLeft: 10, required: false, requiredForAdmins: true, requiredOfYou: true, rememberMaxDays: 90, devices: [] }));
+    renderWithClient(<MyTwoStep />);
+    expect(await screen.findByText(/Your company requires it of owners and admins/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Turn off" })).toBeNull();
+  });
+
+  it("lets an owner require it of owners and admins only, or of everyone", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ enabled: true, enabledAt: "2026-11-20T00:00:00Z", recoveryCodesLeft: 10, required: false, requiredForAdmins: false, requiredOfYou: false, rememberMaxDays: 90, devices: [] }));
+    const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({ required: false, requiredForAdmins: true }));
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderWithClient(<RequireTwoStep />);
+    fireEvent.click(await screen.findByLabelText("Require it of owners and admins"));
+    await waitFor(() => { expect(put).toHaveBeenCalled(); });
+    expect(sentBody(put)).toEqual({ required: false, requiredForAdmins: true });
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("of owners and admins?"));
+    fireEvent.click(screen.getByLabelText("Require it of everyone"));
+    await waitFor(() => { expect(put).toHaveBeenCalledTimes(2); });
+    expect(sentBody(put, 1)).toEqual({ required: true, requiredForAdmins: false });
   });
 
   it("lists the browsers remembered for you, marks this one, and forgets one", async () => {
@@ -164,7 +185,7 @@ describe("your two-step sign-in", () => {
       { id: "rdev_01m95akvdbyjeah75a985wvbpr", label: "Chrome on Windows", createdAt: "2026-12-01T03:00:00Z", expiresAt: "2027-03-01T12:00:00Z", lastUsedAt: null },
       { id: "rdev_01m95akvdbyjeah75a985wvbps", label: "Safari on iPhone", createdAt: "2026-11-20T03:00:00Z", expiresAt: "2026-12-20T03:00:00Z", lastUsedAt: "2026-12-02T03:00:00Z" },
     ];
-    vi.spyOn(api, "GET").mockResolvedValue(ok({ enabled: true, enabledAt: "2026-11-20T00:00:00Z", recoveryCodesLeft: 10, required: false, rememberMaxDays: 90, devices }));
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ enabled: true, enabledAt: "2026-11-20T00:00:00Z", recoveryCodesLeft: 10, required: false, requiredForAdmins: false, requiredOfYou: false, rememberMaxDays: 90, devices }));
     const del = vi.spyOn(api, "DELETE").mockResolvedValue({ data: undefined, error: undefined, response: new Response(null, { status: 204 }) });
     renderWithClient(<MyTwoStep />);
     expect(await screen.findByText("Remembered browsers")).toBeTruthy();

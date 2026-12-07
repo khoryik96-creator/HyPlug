@@ -33,11 +33,17 @@ deactivation) it no longer works. The secret is sealed with
 AES-GCM under a key derived from `HP_AUTH_JWT_SECRET`; recovery codes are kept
 as SHA-256 hashes. Codes are rate-limited per address and per person. A reset
 or invitation link sets the password but still asks for the code. Turning it
-off needs the password. Owners can **require** it for everyone (Roles and
-access, once their own is on): people without it are signed out and set it up
-at their next sign-in, before any token is issued (saving it when it is
-required already signs nobody out: Microsoft sign-ins, which skip the code,
-go on). Owners and admins can reset
+off needs the password. Owners can **require** it for everyone, or only of
+owners and admins (1.140.0; Roles and access, once their own is on): those it
+applies to who are without it are signed out and set it up at their next
+sign-in, before any token is issued, and cannot turn it off (saving it when it
+is required already signs nobody out: Microsoft sign-ins, which skip the code
+because Microsoft checks the person with the work account's own security, go
+on). A company made with `hp tenant` requires it of its owners and admins
+from the start (`tenant.two_step_required_admins`); companies made before keep
+what they chose. A browser tab nobody has used for an hour signs itself out
+(the last five minutes counted down, "Stay signed in" keeps it), so a computer
+left unlocked does not stay in HyPlug. Owners and admins can reset
 someone's two-step (a lost phone; only owners reset owners, and nobody resets
 someone above their own role), which signs them out; the Team page shows who
 has it on.
@@ -240,7 +246,17 @@ resets 1 hour), a new one ends the old, and only their SHA-256 is stored. On
 the command line, `hp tenant` prints the first owner's link and
 `hp password-link -user usr_...` makes one for anyone. Developers can still
 use tokens (`hp dev-setup`, `hp token`; they do not say how they were signed
-in, so a company that requires Microsoft refuses them to non-owners).
+in, so a company that requires Microsoft refuses them to non-owners). Both
+refuse to run on a server (`HP_ENV=production`, 1.140.0): a token there would
+sign in as anyone, past two-step sign-in, and leave no trace.
+
+**Failed sign-ins** (1.140.0): a wrong password for an account, or the right
+password and a wrong two-step code, is recorded in that company's audit log
+(`user.sign_in_failed`, `user.two_step_failed`, with the address it came
+from; nothing for an email no account has). Five or more for one person in a
+day, and other changes that matter (roles, what a role may do, API keys,
+two-step turned off, big exports), become security notices for who may read
+the audit log (see features.md, Notifications).
 
 **Team rules** (`identity.team:manage`: owners and admins): nobody changes
 their own role or deactivates themselves; only owners make, change or
@@ -449,7 +465,11 @@ security still applies: entries about candidates and applications outside
 the reader's scope are left out; entries about other records (an offer, an
 email, an interview) about such a candidate are not, so give the permission
 only to roles that see every candidate. The app's database login may add
-and read audit entries, never change or remove one (migration 00257).
+and read audit entries, never change or remove one (migration 00257). The
+one exception goes through a database function the app can only call for a
+candidate in the Bin who is being deleted for good
+(`app_erase_candidate_trail`, migration 00258): their entries keep who did
+what and when, but lose the details.
 
 ## Company isolation
 

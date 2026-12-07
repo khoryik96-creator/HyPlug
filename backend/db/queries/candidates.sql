@@ -496,3 +496,8 @@ FROM candidate_work WHERE candidate_id = ANY(@ids::text[]) ORDER BY candidate_id
 UPDATE candidate c SET availability = 'placed', availability_since = now(), version = c.version + 1, updated_at = now()
   FROM candidate was WHERE c.id = sqlc.arg(id) AND was.id = c.id AND was.availability IS DISTINCT FROM 'placed'
 RETURNING was.availability;
+
+-- A binned candidate's details are erased from the audit log before they are
+-- deleted for good (00258); returns the details looked for.
+-- name: EraseCandidateTrail :one
+SELECT app_erase_candidate_trail(@id::text)::text[] AS erased;

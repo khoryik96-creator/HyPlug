@@ -1,5 +1,6 @@
 // Keeps a working person signed in, and warns an idle one before signing out.
-// A sign-in lasts 12 hours. While someone is using the app it is renewed
+// A tab nobody has used for an hour is signed out too (1.140.0), so a
+// computer left unlocked does not stay in HyPlug. A sign-in lasts 12 hours. While someone is using the app it is renewed
 // quietly in its last half hour (the same session, 12 hours from then, never
 // past a day from signing in), and every tab of the session takes the renewed
 // token. After they have been away, the last five minutes count down with
@@ -18,6 +19,8 @@ export const RENEW_WITHIN = 30 * MINUTE;
 export const ACTIVE_WITHIN = 10 * MINUTE;
 /** The countdown before signing out. */
 export const WARN_WITHIN = 5 * MINUTE;
+/** A tab not used for this long is signed out (its last WARN_WITHIN counted down). */
+export const IDLE_LIMIT = 60 * MINUTE;
 
 /** When a sign-in token ends (ms), from its own claims; null when unreadable. */
 export function tokenExpiry(token: string | null): number | null {
@@ -71,10 +74,11 @@ export function SessionKeeper({ onSignOut, onExpired }: { onSignOut: () => void;
       const exp = tokenExpiry(getToken());
       if (exp === null) { setLeft(null); return; }
       const remaining = exp - Date.now();
-      if (remaining <= 0) { onExpired(); return; }
+      const idleLeft = lastActive.current + IDLE_LIMIT - Date.now();
+      if (remaining <= 0 || idleLeft <= 0) { onExpired(); return; }
       const working = Date.now() - lastActive.current < ACTIVE_WITHIN;
       if (remaining < RENEW_WITHIN && working && remaining > WARN_WITHIN && Date.now() - lastTry.current > MINUTE) void renew();
-      setLeft(remaining);
+      setLeft(Math.min(remaining, idleLeft));
     };
     tick();
     const timer = window.setInterval(tick, 1000);
@@ -94,7 +98,11 @@ export function SessionKeeper({ onSignOut, onExpired }: { onSignOut: () => void;
       {failed === "renew" && <span className="warning small">Could not renew: sign in again to carry on.</span>}
       {failed === "limit" && <span className="warning small">You have been signed in for a day: sign in again to carry on.</span>}
       <div className="row">
-        {failed !== "limit" && <button type="button" className="primary" autoFocus onClick={() => { void renew(); }}>Stay signed in</button>}
+        {failed !== "limit" && <button type="button" className="primary" autoFocus onClick={() => {
+          lastActive.current = Date.now(); // pressed with the keyboard counts too
+          const remaining = (tokenExpiry(getToken()) ?? 0) - Date.now();
+          if (remaining <= WARN_WITHIN) void renew(); else setLeft(null); // only idle: nothing to renew
+        }}>Stay signed in</button>}
         <button type="button" className="link" onClick={onSignOut}>Sign out</button>
       </div>
     </div>
