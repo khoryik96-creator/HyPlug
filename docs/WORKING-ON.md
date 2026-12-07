@@ -20,14 +20,6 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Security gaps 2 to 12 (from the ISO 27001 check)
-- Who: Claude (account A), the session that made 1.114.0 (@-tagging in notes)
-- Branch: claude/relaxed-hopper-ex7y3v
-- Touches: first PR: the audit log's database privileges (a new migration), deploy/nginx config (no secret links in logs), config (default database passwords refused in production), placements.fees:read marked sensitive. Then backups (deploy/, backups), candidate delete (candidates, auditlog, webhooks), then identity (failed sign-ins, alerts, two-step, `hp token`), upload scanning, branch protection
-- Started: 7 Dec 2026    Last update: 7 Dec 2026
-- State: quick wins merged as 1.139.0 (gaps 3, 5, 8, 9); gaps 2, 4, 6, 7, 10, 11, 12 built, being checked
-- Next: one PR for 1.140.0 with gaps 2 to 12; merge when its CI passes and the owner says so
-
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
