@@ -31,7 +31,7 @@ export function SettingsLayout({ section, pages, permissions, children }: {
           const first = matches[0];
           if (first) {
             setQuery("");
-            if (window.location.hash === first.href) focusCurrentSetting();
+            if (window.location.hash === first.href) focusCurrentSetting(body.current ?? document);
             else window.location.hash = first.href;
           }
         }}>
@@ -59,7 +59,7 @@ export function SettingsLayout({ section, pages, permissions, children }: {
               <a href={item.href} onClick={(e) => {
                 if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
                 setQuery("");
-                if (window.location.hash === item.href) focusCurrentSetting();
+                if (window.location.hash === item.href) focusCurrentSetting(body.current ?? document);
               }}>
                 <span className="search-name">{item.label}</span>
                 <span className="search-detail">{item.group}</span>

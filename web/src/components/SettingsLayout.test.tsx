@@ -62,3 +62,20 @@ it("matches a heading by its first words, and an id before any heading", () => {
   expect(findSetting("consent")).toBeNull();
   document.body.innerHTML = "";
 });
+
+it("shows the part on the settings page, not a heading of the same name elsewhere, when the open page's result is chosen again (review of 1.143.0)", async () => {
+  window.location.hash = "#/settings/lists#screening-call";
+  const permissions = ["settings:manage"] as const;
+  vi.spyOn(api, "GET").mockImplementation((() => Promise.resolve(ok({ lists, mandatory: [] }))) as never);
+  renderWithClient(<>
+    <aside><h3 tabIndex={-1}>Screening call</h3></aside>
+    <SettingsLayout section="settings-lists" pages={menu("settings", [...permissions])} permissions={permissions}><ListsPage /></SettingsLayout>
+  </>);
+  fireEvent.click(screen.getByRole("button", { name: "Load" }));
+  const onPage = await screen.findByRole("heading", { name: "Screening call", level: 4 });
+  await waitFor(() => { expect(document.activeElement).toBe(onPage); });
+  onPage.blur();
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search settings and features" }), { target: { value: "screening" } });
+  fireEvent.click(await screen.findByRole("link", { name: /Screening call/ }));
+  expect(document.activeElement).toBe(onPage);
+});
