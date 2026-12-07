@@ -191,6 +191,7 @@ describe("candidate details in an Outlook message", () => {
     expect(screen.queryByText(/^Attached /)).toBeNull();
     finishUpload(new Response(JSON.stringify({ ...draft, hasAttachments: true, version: "attached" })));
     expect(await screen.findByText("Attached Safwat Ahmad CV.pdf")).toBeTruthy();
+    expect((pick as HTMLSelectElement).selectedOptions[0]?.textContent, "the menu shows the CV attached, not Attach CV… again").toMatch(/^📎 .*\(PDF\)/);
     expect(send.disabled).toBe(false);
     vi.unstubAllGlobals();
   });

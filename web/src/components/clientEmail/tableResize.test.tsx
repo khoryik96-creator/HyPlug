@@ -7,19 +7,22 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
-// jsdom draws nothing and has no pointer capture: each cell is 100px wide, one after another.
+// jsdom draws nothing and has no pointer capture: each cell is 100px wide (or
+// the width set on it, plus padding), one after another.
 beforeEach(() => {
   Object.assign(HTMLElement.prototype, { setPointerCapture: vi.fn(), releasePointerCapture: vi.fn(), hasPointerCapture: () => true });
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
     const left = this instanceof HTMLTableCellElement ? this.cellIndex * 100 : 0;
-    return { left, right: left + 100, width: 100, top: 0, bottom: 20, height: 20, x: left, y: 0, toJSON: () => ({}) };
+    const set = parseFloat(this.style.width);
+    const width = Number.isNaN(set) ? 100 : set + 10;
+    return { left, right: left + width, width, top: 0, bottom: 20, height: 20, x: left, y: 0, toJSON: () => ({}) };
   });
 });
 
 // Padded 5px either side: a 100px cell is 90px inside.
 const PAD = 'style="padding:0 5px"';
-const TABLE = `<table style="border-collapse:collapse"><thead><tr><th>Candidate</th><th ${PAD}>Notice period</th><th ${PAD}>Remark</th></tr></thead>`
-  + `<tbody><tr><td>Nurul Huda</td><td ${PAD}>Immediate</td><td style="padding:0 5px;min-width:140px">Great attitude</td></tr></tbody></table>`;
+const TABLE = `<table style="border-collapse:collapse"><thead><tr><th ${PAD}>Candidate</th><th ${PAD}>Notice period</th><th ${PAD}>Remark</th></tr></thead>`
+  + `<tbody><tr><td ${PAD}>Nurul Huda</td><td ${PAD}>Immediate</td><td style="padding:0 5px;min-width:140px">Great attitude</td></tr></tbody></table>`;
 
 // Resizing a table's columns in the message, as in Outlook (1.141.0).
 describe("resizing a table's column in the message", () => {
@@ -38,7 +41,7 @@ describe("resizing a table's column in the message", () => {
     fireEvent.pointerUp(box, { clientX: 258, pointerId: 1 });
     expect(notice.getAttribute("style")).toContain("width: 150px");
     expect(screen.getByText("Immediate").getAttribute("width"), "Outlook's width too").toBe("150");
-    expect(screen.getByText("Candidate").getAttribute("width"), "the other columns are left as they were").toBeNull();
+    expect(screen.getByText("Nurul Huda").getAttribute("width"), "the others keep the width they are shown at, as Outlook does").toBe("90");
     expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('width="150"'));
   });
 
@@ -48,13 +51,14 @@ describe("resizing a table's column in the message", () => {
     fireEvent.pointerDown(screen.getByText("Remark"), { clientX: 250, button: 0, pointerId: 1 }); // in the middle: a click, no drag
     fireEvent.pointerMove(remark, { clientX: 280, pointerId: 1 });
     fireEvent.pointerUp(remark, { pointerId: 1 });
-    expect(screen.getByText("Remark").getAttribute("width")).toBeNull();
+    expect(screen.getByText("Remark").getAttribute("width"), "no drag: nothing set").toBeNull();
     // Notice period ends at 200, where Remark starts: just inside Remark is Notice period's edge.
     fireEvent.pointerDown(screen.getByText("Remark"), { clientX: 203, button: 0, pointerId: 1 });
     fireEvent.pointerMove(remark, { clientX: 153, pointerId: 1 });
     fireEvent.pointerUp(remark, { pointerId: 1 });
     expect(screen.getByText("Immediate").getAttribute("width")).toBe("40");
-    expect(remark.getAttribute("style"), "Remark keeps its own").toContain("min-width");
+    expect(remark.getAttribute("width"), "Remark at the width it is shown at").toBe("90");
+    expect(remark.getAttribute("style"), "its least width gives way to it").not.toContain("min-width");
   });
 
   it("does nothing in a message that cannot be changed", () => {
