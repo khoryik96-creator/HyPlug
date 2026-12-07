@@ -31,7 +31,8 @@ export const saysSomething = (html: string) => bodyText(html.replace(/data-signa
 /** The person's signature (Settings > Your account), "" when there is none or it cannot be read. */
 export function useSignature(enabled = true): string {
   const q = useQuery({ queryKey: emailSignatureKey, queryFn: async () => unwrap(await api.GET("/v1/email-signature")), enabled, retry: false, staleTime: 300_000 });
-  return q.data?.bodyHtml.trim() ?? "";
+  const html: unknown = q.data?.bodyHtml; // a reply without one is no signature
+  return typeof html === "string" ? html.trim() : "";
 }
 
 /**

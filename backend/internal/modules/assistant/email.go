@@ -28,6 +28,7 @@ type EmailAsk struct {
 	Mode, Recipient                               string
 	Style, Instruction, Subject, Draft, TheirText *string
 	ApplicationID                                 *string
+	Signed                                        bool // ends with the sender's signature: no sign-off
 }
 
 // checkEmailAsk says what is missing for the mode.
@@ -83,6 +84,9 @@ func (s *Service) DraftEmail(ctx context.Context, p authz.Principal, a EmailAsk)
 			Mode: api.AssistantEmailMode(a.Mode), Recipient: api.AssistantEmailRecipient(a.Recipient), Ai: ai,
 			Instruction: apiconv.OrNull(noPay(a.Instruction)), Subject: apiconv.OrNull(noPay(a.Subject)),
 			Draft: apiconv.OrNull(noPay(a.Draft)), TheirMessage: apiconv.OrNull(noPay(a.TheirText)),
+		}
+		if a.Signed {
+			job.Signed = &a.Signed
 		}
 		if a.Style != nil {
 			st := api.AssistantEmailStyle(*a.Style)

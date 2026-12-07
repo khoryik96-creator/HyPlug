@@ -192,7 +192,7 @@ jobs:
   web:
     name: Web app
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20 # lint ~2 min, tests ~5 to 9 (317 files), build ~1
     defaults:
       run: { working-directory: web }
     steps:

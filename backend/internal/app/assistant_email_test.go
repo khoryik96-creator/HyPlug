@@ -61,6 +61,7 @@ func TestTheAIWritesEmailsWithoutSeeingPay(t *testing.T) {
 	assert.Equal(t, "Finance Manager", asked.JobTitle.MustGet())
 	assert.Equal(t, "Maju Bhd", asked.ClientCompany.MustGet())
 	assert.NotEmpty(t, asked.Agency)
+	assert.Nil(t, asked.Signed, "not signed: the AI may sign off")
 
 	var got api.AssistantEmailDraft
 	a.request(http.MethodGet, "/v1/assistant/email-drafts/"+queued.Id, token, nil).JSON(&got)
@@ -177,4 +178,30 @@ func TestTheAIHelpsWithEmailsWithoutJobsAccess(t *testing.T) {
 	})
 	assert.False(t, asked.JobTitle.IsSpecified() && !asked.JobTitle.IsNull(), "the job is not told")
 	assert.False(t, asked.ClientCompany.IsSpecified() && !asked.ClientCompany.IsNull(), "nor the client")
+}
+
+// An email that already ends with the sender's signature is written without a
+// sign-off: the AI is told so (1.140.3).
+func TestTheAIIsToldTheEmailIsSigned(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, assistantOn)
+	ctx := context.Background()
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	aiConn, err := pgx.Connect(ctx, testutil.Current.AIURL)
+	require.NoError(t, err)
+	defer func() { _ = aiConn.Close(ctx) }()
+
+	res := a.request(http.MethodPost, "/v1/assistant/email-drafts", token, map[string]any{
+		"mode": "write", "recipient": "candidate", "instruction": "Ask ⟦NAME⟧ for a good time to call.", "signed": true,
+	})
+	require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
+	var queued api.AssistantEmailDraft
+	res.JSON(&queued)
+	asked := aiWritesEmail(t, a, aiConn, queued.Id, api.AssistantEmailedJob{
+		Subject: nullable.NewNullableWithValue("A call"), Body: nullable.NewNullableWithValue("Hi ⟦NAME⟧,\n\nWhen suits you?"),
+		Error: nullable.NewNullNullable[string](), Model: nullable.NewNullableWithValue("deepseek-chat"), InputTokens: 10, OutputTokens: 5,
+	})
+	require.NotNil(t, asked.Signed)
+	assert.True(t, *asked.Signed)
 }

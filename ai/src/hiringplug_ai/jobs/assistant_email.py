@@ -113,6 +113,11 @@ def prompt(p: AssistantEmailJob) -> str:
             f"Write the recruiter's reply to the email below from {to}. Answer what they asked or said; "
             "where the recruiter does not say how to answer something, say they will come back on it."
         )
+    if p.signed and p.style not in SPOKEN:
+        task += (
+            " The email already ends with the sender's signature: end with the last paragraph, "
+            "no sign-off and no name."
+        )
     parts = [f"Task: {task}", f"The sender works at: {p.agency or 'the agency'}"]
     if p.jobTitle:
         parts.append(f"About the job: {p.jobTitle}" + (f" at {p.clientCompany}" if p.clientCompany else ""))

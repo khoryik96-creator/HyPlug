@@ -1,7 +1,7 @@
 import { MailDeliveryNotice } from "./MailDeliveryNotice";
 import { EmailRecipients } from "./EmailRecipients";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AiEmailHelp } from "./aiEmail/AiEmailHelp";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
@@ -13,6 +13,8 @@ import { ShortlistPanel, useShortlist } from "./clientEmail/Shortlist";
 import { useCandidatePackages } from "./clientEmail/useCandidatePackages";
 import { useSpokenEmail } from "./dictation/useSpokenEmail";
 import { RichEditor } from "./clientEmail/RichEditor";
+import { unsigned, useStartSigned, withUnsigned } from "./clientEmail/useStartSigned";
+import { hasSignature } from "./outlook/outlookSignature";
 import { SaveAsTemplate } from "./clientEmail/SaveAsTemplate";
 import { atCursor, editorText as textOf, fillTokens, plainToHtml, showBanners, withoutCaretMarks } from "./clientEmail/richText";
 import { useBanners } from "./clientEmail/useBanners";
@@ -75,6 +77,15 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
   const [html, setHtml] = useState("");
   const [tried, setTried] = useState(false); // Send was pressed: an empty message is outlined
   const [reset, setReset] = useState(0); // puts html back into the editor (a template)
+  // Starts with the person's signature (as put in, a template's fill is still "untouched").
+  const signature = useStartSigned((change) => {
+    setHtml((h) => {
+      const next = change(h);
+      if (filled.current?.html === h) filled.current.html = next;
+      return next;
+    });
+    setReset((n) => n + 1);
+  });
   const [missing, setMissing] = useState<string[]>([]);
   const packages=useCandidatePackages();
   // To a candidate, other candidates' details may go, but never their salary (the server refuses it too).
@@ -123,7 +134,7 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
       })),
     onSuccess: (d, { templateId, pick: asked }) => {
       if (asked !== lastPick.current) return;
-      const to = d.to.join(", "), body = d.bodyHtml ?? plainToHtml(d.body);
+      const to = d.to.join(", "), body = signature.sign(d.bodyHtml ?? plainToHtml(d.body));
       setForm((f) => ({ ...f, templateId, to, subject: d.subject }));
       setHtml(body);
       filled.current = { to, subject: d.subject, html: body };
@@ -182,10 +193,12 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
   });
   const errors = emailFieldErrors(send.error);
   const unfilled = missing.filter((key) => `${subject}\n${textOf(html)}`.includes(`[${key}]`));
+  const own = useMemo(() => unsigned(html), [html]); // what they wrote: a signature alone is not a message
+  const written = textOf(own);
   const set = (field: keyof typeof form) => (e: { target: { value: string } }) => { setForm({ ...form, [field]: e.target.value }); };
 
   return (
-    <form className="panel form-grid" aria-label="Write email" onSubmit={(e) => { e.preventDefault(); setTried(true); if (unfilled.length === 0 && textOf(html) && !spoken.tidying) send.mutate(); }}>
+    <form className="panel form-grid" aria-label="Write email" onSubmit={(e) => { e.preventDefault(); setTried(true); if (unfilled.length === 0 && written && !spoken.tidying) send.mutate(); }}>
       <MailDeliveryNotice/>
       <ErrorMessage error={templates.error ?? draft.error ?? uploadBanner.error} />
       {/* The template, and making or changing templates, together (1.133.0). */}
@@ -221,7 +234,7 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
       </div>}
       <div className="field full">
         <span className="message-label">Message</span>
-        <RichEditor compact iconTools={iconTools} readOnly={spoken.tidying} invalid={!!(errors.body ?? errors.bodyHtml) || unfilled.length>0 || (tried && !textOf(html))} html={html} resetKey={reset} onChange={changeHtml} fields={fields} banners={banners}
+        <RichEditor compact iconTools={iconTools} readOnly={spoken.tidying} invalid={!!(errors.body ?? errors.bodyHtml) || unfilled.length>0 || (tried && !written)} html={html} resetKey={reset} onChange={changeHtml} fields={fields} banners={banners}
           bannerUrls={urls} onUploadBanner={canManageTemplates ? (f) => { uploadBanner.mutate(f); } : undefined}
           values={values} withheld={context.withheld} inserting={packages.inserting} onFocus={() => { inSubject.current = false; }}
           insertElsewhere={(f, value) => {
@@ -229,9 +242,10 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
             setForm((cur) => ({ ...cur, subject: atCursor(subjectBox.current, subject, value ?? f.token) }));
             return true;
           }} tools={attach.tools} toolsPanel={<>{attach.panel}<div ref={setAiPanel} /></>}
-          toolsEnd={<AiEmailHelp recipient={contactId ? "client" : "candidate"} subject={subject} html={html} applicationId={about || undefined}
+          extraTools={signature.tool}
+          toolsEnd={<AiEmailHelp recipient={contactId ? "client" : "candidate"} subject={subject} html={own} signed={hasSignature(html)} applicationId={about || undefined}
             names={{ them: values?.["[Full name]"] }} panelIn={aiPanel}
-            onApply={(s, h) => { if (s) setForm((f) => ({ ...f, subject: s })); setHtml(h); setReset((n) => n + 1); }} />}
+            onApply={(s, h) => { if (s) setForm((f) => ({ ...f, subject: s })); setHtml(withUnsigned(html, h)); setReset((n) => n + 1); }} />}
           corner={spoken.mic} />
         {spoken.bar}
       </div>

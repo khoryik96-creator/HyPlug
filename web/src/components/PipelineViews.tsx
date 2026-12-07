@@ -41,6 +41,8 @@ interface Shared {
   apps: Application[];
   picked: string[];
   onPick?: (a: Application, on: boolean) => void;
+  /** Shift-click: everyone from the last one clicked to this one, in the order shown (their column's when not given). */
+  onPickRun?: (a: Application, shown?: Application[]) => void;
   canMove: boolean;
   busy: boolean;
   onMove: (m: MoveRequest) => void;
@@ -61,14 +63,16 @@ function nextStep(a: Application, columns: Column[]): { to: Column; label: strin
 }
 
 /** Clicking anywhere but a control (their name included) chooses the person. */
-const choose = (props: Shared, a: Application) => (e: React.MouseEvent) => {
+const choose = (props: Shared, a: Application, shown?: Application[]) => (e: React.MouseEvent) => {
   const target = e.target as HTMLElement;
   if (!props.onPick || target.closest("a:not(.pick-name), button, input, select, label, form")) return;
-  if (target.closest("a.pick-name") && opens(e)) return; // a tap, Enter or a new tab: opening them
-  props.onPick(a, !props.picked.includes(a.id));
+  if (target.closest("a.pick-name") && opens(e)) return; // a tap, Enter or a middle click: opening them
+  if (e.shiftKey && props.onPickRun) { window.getSelection()?.removeAllRanges(); props.onPickRun(a, shown); return; }
+  props.onPick(a, !props.picked.includes(a.id)); // a click, or Ctrl/Cmd-click: this one
 };
 
-const opensElsewhere = (e: React.MouseEvent) => e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0;
+// Ctrl/Cmd- and Shift-click choose (as in a file list); a middle click opens a new tab.
+const opensElsewhere = (e: React.MouseEvent) => e.button !== 0;
 /** A tap (touch, pen) or a click with no mouse (Enter, a screen reader) opens the profile: only a mouse click chooses. */
 const opens = (e: React.MouseEvent) => {
   const pointer = (e.nativeEvent as PointerEvent).pointerType;
@@ -78,17 +82,22 @@ const opens = (e: React.MouseEvent) => {
 /**
  * Their name. Where people can be chosen, a mouse click chooses them (the
  * line's own click) and a double-click opens their profile; a tap on a phone,
- * Enter, a screen reader, Ctrl/Cmd-click and a middle click open it (on a
+ * Enter, a screen reader and a middle click open it (on a
  * phone the rest of the line chooses). Elsewhere it is a plain link.
  */
-function PickName({ props, a, title }: { props: Shared; a: Application; title?: string }) {
+function PickName({ props, a, title, shown }: { props: Shared; a: Application; title?: string; shown?: Application[] }) {
   const href = `#/candidates/${a.candidateId}`;
   if (!props.onPick) return <a href={href} title={title}>{a.candidateName}</a>;
   return (
     <a href={href} className="pick-name" title={`${title ? `${title}\n` : ""}Click to choose · double-click to open`}
       onClick={(e) => { if (!opens(e)) e.preventDefault(); }}
       onDoubleClick={() => { window.location.hash = href; }}
-      onKeyDown={(e) => { if (e.key === " ") { e.preventDefault(); props.onPick?.(a, !props.picked.includes(a.id)); } }}>{a.candidateName}</a>
+      onKeyDown={(e) => {
+        if (e.key !== " ") return;
+        e.preventDefault(); // Space chooses (as a click), Shift+Space a run
+        if (e.shiftKey && props.onPickRun) props.onPickRun(a, shown);
+        else props.onPick?.(a, !props.picked.includes(a.id));
+      }}>{a.candidateName}</a>
   );
 }
 
@@ -148,10 +157,10 @@ export function PipelineSteps(props: Shared & {
           const days = daysInStage(a, now);
           const match = props.fit.get(a.id);
           return (
-            <div role="listitem" key={a.id} className={`step-row${props.picked.includes(a.id) ? " picked" : ""}${props.onPick ? " pickable" : ""}`} onClick={choose(props, a)}>
+            <div role="listitem" key={a.id} className={`step-row${props.picked.includes(a.id) ? " picked" : ""}${props.onPick ? " pickable" : ""}`} onClick={choose(props, a, shown)}>
               <Initials name={a.candidateName} status={a.candidateAvailability} />
               <span className="who-text">
-                <PickName props={props} a={a} />
+                <PickName props={props} a={a} shown={shown} />
                 {props.picked.includes(a.id) && <span className="visually-hidden"> (chosen)</span>}
                 {a.candidateTitle && <span className="who-title">{a.candidateTitle}</span>}
               </span>

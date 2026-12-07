@@ -234,9 +234,13 @@ describe("pipeline board", () => {
     expect(screen.queryByText("1 chosen")).toBeNull();
     fireEvent.doubleClick(name);
     expect(window.location.hash).toBe(`#/candidates/${siti.candidateId}`);
-    // Enter on the name (a click with no mouse) and Ctrl-click still open it, without choosing.
+    // Enter on the name (a click with no mouse) still opens it, without choosing.
     expect(fireEvent.click(name, { detail: 0 })).toBe(true);
-    expect(fireEvent.click(name, { detail: 1, ctrlKey: true })).toBe(true);
+    expect(screen.queryByText("1 chosen")).toBeNull();
+    // Ctrl-click chooses, as in a file list (1.140.3); a middle click opens a new tab.
+    expect(fireEvent.click(name, { detail: 1, ctrlKey: true })).toBe(false);
+    expect(screen.getByText("1 chosen")).toBeTruthy();
+    fireEvent.click(name, { detail: 1, ctrlKey: true });
     expect(screen.queryByText("1 chosen")).toBeNull();
     // A tap on a phone (no double-tap there) opens them too.
     for (const pointerType of ["touch", "pen"]) {
