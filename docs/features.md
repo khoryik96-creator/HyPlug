@@ -1535,7 +1535,9 @@ running.
   start with; also current company, nationality, expat status; the choice is
   remembered). **Remark** (1.130.0) adds an empty last column (or a
   "Remark:" line under each block) to write your own remarks in; it is
-  never counted as not on record. Each candidate's own values go in, editable; what is not on
+  never counted as not on record. A table's column is made wider or
+  narrower by dragging its right edge, as in Outlook (1.141.0); the email
+  keeps the widths. Each candidate's own values go in, editable; what is not on
   record shows as "—" and is listed. Fields left in the message are the
   job's, its client's and the sender's, never one candidate's. The email is
   kept on each candidate's emails, and the job's activity says "emailed the
