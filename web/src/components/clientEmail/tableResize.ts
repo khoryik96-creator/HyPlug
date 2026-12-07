@@ -1,0 +1,72 @@
+// Resizing a table's columns in the message, as in Outlook and Word: drag a
+// column's right edge (the pointer shows ↔ there). The width is kept on each
+// of the column's cells, as a style and as Outlook's width, so the email
+// shows it too (1.141.0).
+import { useRef, type RefObject } from "react";
+
+const EDGE = 5; // how near (px) a cell's edge the pointer must be
+const MIN_WIDTH = 30;
+
+/** The cell whose right edge is at x (the pointer over that cell or just inside the next one), if any. */
+export function edgeCell(target: EventTarget | null, x: number, box: HTMLElement): HTMLTableCellElement | null {
+  if (!(target instanceof Element)) return null;
+  const cell = target.closest("td, th");
+  if (!(cell instanceof HTMLTableCellElement) || !box.contains(cell)) return null;
+  const { left, right } = cell.getBoundingClientRect();
+  if (Math.abs(right - x) <= EDGE) return cell;
+  const before = cell.previousElementSibling;
+  return Math.abs(x - left) <= EDGE && before instanceof HTMLTableCellElement ? before : null;
+}
+
+/** Sets the width of cell's column: the same place in every row (these tables merge no cells). */
+export function setColumnWidth(cell: HTMLTableCellElement, width: number) {
+  const px = Math.max(MIN_WIDTH, Math.round(width));
+  const table = cell.closest("table");
+  const at = cell.cellIndex;
+  for (const row of table ? Array.from(table.rows) : []) {
+    const c = row.cells[at];
+    if (!c) continue;
+    c.style.width = `${String(px)}px`;
+    c.style.removeProperty("min-width");
+    c.setAttribute("width", String(px));
+  }
+}
+
+/** The width inside the cell's padding, where the drag starts from. */
+function widthOf(cell: HTMLTableCellElement): number {
+  const style = getComputedStyle(cell);
+  const padding = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+  return cell.getBoundingClientRect().width - padding;
+}
+
+/** The message box's pointer handlers; done is told once a column was resized. */
+export function useTableResize(box: RefObject<HTMLDivElement | null>, done: () => void, off: boolean) {
+  const drag = useRef<{ cell: HTMLTableCellElement; x: number; width: number } | null>(null);
+  const end = (e: React.PointerEvent) => {
+    if (!drag.current) return;
+    drag.current = null;
+    box.current?.classList.remove("col-resizing");
+    if (box.current?.hasPointerCapture(e.pointerId)) box.current.releasePointerCapture(e.pointerId);
+    done();
+  };
+  return {
+    onPointerMove: (e: React.PointerEvent) => {
+      const el = box.current;
+      if (!el || off) return;
+      const d = drag.current;
+      if (d) { setColumnWidth(d.cell, d.width + e.clientX - d.x); return; }
+      el.classList.toggle("col-edge", edgeCell(e.target, e.clientX, el) !== null);
+    },
+    onPointerDown: (e: React.PointerEvent) => {
+      const el = box.current;
+      const cell = el && !off && e.button === 0 ? edgeCell(e.target, e.clientX, el) : null;
+      if (!el || !cell) return;
+      e.preventDefault(); // a drag, not the caret or a selection
+      el.setPointerCapture(e.pointerId);
+      el.classList.add("col-resizing");
+      drag.current = { cell, x: e.clientX, width: widthOf(cell) };
+    },
+    onPointerUp: end,
+    onPointerCancel: end,
+  };
+}

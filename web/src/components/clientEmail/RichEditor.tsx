@@ -10,6 +10,7 @@ import {
   StrikeIcon,
 } from "../ActionIcons";
 import { exec, fillTypedFields, insertHtml, insertValue, plainToHtml, restoreRange, saveRange, setFontSize, showBanners, spacedAt } from "./richText";
+import { useTableResize } from "./tableResize";
 
 const NONE: Record<string, string> = {};
 const NO_FIELDS: Schemas["EmailField"][] = [];
@@ -73,6 +74,7 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
   const box = useRef<HTMLDivElement>(null);
   const reported = useRef("");
   const cursor = useRef<Range | null>(null); // where it was before a toolbar dropdown took the focus
+  const resizing = useTableResize(box, () => { changed(); }, readOnly);
 
   useEffect(() => {
     if (!box.current) return;
@@ -260,7 +262,7 @@ export function RichEditor({ compact = false, iconTools = false, invalid = false
       <div className={corner ? "rich-box-wrap with-corner" : "rich-box-wrap"}>
       <div ref={box} className="rich-box" contentEditable={!readOnly} suppressContentEditableWarning role="textbox" aria-multiline="true"
         aria-label="Message" aria-invalid={invalid || undefined} aria-readonly={readOnly || undefined} tabIndex={0}
-        onInput={typed} onBlur={changed} onKeyUp={remember} onMouseUp={remember} onFocus={onFocus}
+        onInput={typed} onBlur={changed} onKeyUp={remember} onMouseUp={remember} onFocus={onFocus} {...resizing}
         onDrop={plainPaste ? (event) => { event.preventDefault(); } : undefined}
         onPaste={plainPaste ? (event) => {
           event.preventDefault();
