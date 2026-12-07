@@ -1,27 +1,22 @@
 // The screening call's salary: the recruiter types the breakdown as said on
-// the call, the server calculates a fixed monthly figure with the company's
-// saved rules, and the recruiter applies it (or enters reviewed figures).
+// the call, and beside it the server works out the figures with the company's
+// saved rules as they type, and puts them in (1.144.0: no Calculate or Use
+// button). Any figure, currency or period can then be changed on the receipt.
 import { useMutation } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
-import { figure } from "./candidateLook";
 import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
 import { KeepCaretTextarea } from "./KeepCaretTextarea";
-import { SalaryFields } from "./SalaryForm";
+import { SalaryReceipt } from "./SalaryReceipt";
 import { salaryProblems, type SalaryFormState } from "./salaryFormState";
 
+type Ask = Schemas["SalaryCalculationInput"];
 type Calculation = Schemas["SalaryCalculation"];
 
-const amount = figure; // as the profile and CV show it: 12.50 an hour, 5,000 a month
-const currency = (code: string) => (code.toUpperCase() === "MYR" ? "RM" : code.toUpperCase());
-
-/** How long a used button stays outlined in green: 5 minutes. */
-export const USED_GLOW_MS = 5 * 60 * 1000;
-
-/** What a rate kept as it is says instead of a monthly equivalent (1.129.0). */
-const RATE: Partial<Record<string, string>> = { day: "Daily rate", hour: "Hourly rate" };
+/** How long after the last key press the salary is worked out. */
+export const AUTO_CALCULATE_MS = 600;
 
 export function ScreeningSalary({ form, patch, set, errors }: {
   form: SalaryFormState;
@@ -29,79 +24,81 @@ export function ScreeningSalary({ form, patch, set, errors }: {
   set: <K extends keyof SalaryFormState>(key: K, value: SalaryFormState[K]) => void;
   errors: Record<string, string>;
 }) {
-  const manualFields = useRef<HTMLDetailsElement>(null);
-  const blockedId = useId();
-  const [manualErrors, setManualErrors] = useState<Record<string, string>>({});
-  const [applied, setApplied] = useState(false);
-  // The button last used stays outlined in green for a while, so it is plain
-  // the figures went in. Using it again starts the time again; a new
-  // calculation (new figures, not used yet) ends it.
-  const [used, setUsed] = useState<{ button: "calculated" | "entered"; at: number } | null>(null);
-  useEffect(() => {
-    if (!used) return;
-    const t = window.setTimeout(() => { setUsed(null); }, USED_GLOW_MS);
-    return () => { window.clearTimeout(t); };
-  }, [used]);
+  const [checkErrors, setCheckErrors] = useState<Record<string, string>>({});
   const [unusedWording, setUnusedWording] = useState<string[]>([]);
+  const [filled, setFilled] = useState(false);
+  // The figures go in once worked out from wording the recruiter changed; not
+  // over figures already saved when the call opens.
+  const [wantFill, setWantFill] = useState(!!form.calculationPending);
   const current = form.currentDescription ?? describeCurrent(form);
   const expected = form.expectedDescription ?? describeExpected(form);
-  const [tried, setTried] = useState(false); // Calculate was pressed: missing salaries are outlined
-  const noSalary = tried && !current.trim() && !expected.trim();
-  const selectedCurrency = form.currentCurrency.trim().toUpperCase();
+  const hint = form.currentCurrency.trim().toUpperCase();
 
   const calculate = useMutation({
-    mutationFn: async (body: Schemas["SalaryCalculationInput"]) => unwrap(await api.POST("/v1/salary-calculations", { body })),
-    onMutate: () => { setUsed(null); },
+    mutationFn: async (body: Ask) => unwrap(await api.POST("/v1/salary-calculations", { body })),
   });
   const result = calculate.data;
   const asked = calculate.variables;
-  // A result counts only for the wording and currency it was calculated from.
-  const fresh = result && asked && asked.current === current && asked.expected === expected
-    && ((asked.currentCurrency ?? "") === selectedCurrency || result.currentCurrency === selectedCurrency);
-  // Points to check: shown highlighted, but the recruiter decides and may
-  // still use the figures. Only a result with no figure at all has nothing to use.
-  const needsReview = result && (result.reviewRequired || (!!expected.trim() && !result.expectedMin));
-  const nothingToUse = result && !result.hasCurrent && !result.expectedMin;
+  // A result counts only for the wording it was worked out from.
+  const fresh = !!result && !!asked && asked.current === current && asked.expected === expected;
+  const nothingToUse = fresh && !result.hasCurrent && !result.expectedMin;
+  const needsReview = fresh && (result.reviewRequired || (!!expected.trim() && !result.expectedMin));
+
+  /** The worked-out figures into the form, as "Use these figures" did before 1.144.0, if still wanted for this wording. */
+  const fill = (r: Calculation, v: Ask) => {
+    if (!wantFill || v.current !== current || v.expected !== expected) return;
+    setWantFill(false);
+    if (!r.hasCurrent && !r.expectedMin) return; // nothing read: the figures stay to be typed
+    // A figure the calculation could not read keeps what the form had, and so
+    // does its wording: new wording never sits next to a figure it did not give.
+    const expectedRead = !!r.expectedMin;
+    patch({
+      // Emptied wording clears that salary; wording that could not be read keeps what was saved.
+      currentAmount: r.hasCurrent ? r.monthly : current.trim() ? form.currentAmount : "",
+      currentPeriod: r.hasCurrent ? r.currentPeriod : form.currentPeriod, // a daily or hourly rate stays one (1.129.0)
+      currentCurrency: r.currentCurrency ?? form.currentCurrency,
+      currentDescription: r.hasCurrent ? current : current.trim() ? undefined : "",
+      expectedMin: expectedRead ? r.expectedMin ?? "" : expected.trim() ? form.expectedMin : "",
+      expectedMax: expectedRead ? r.expectedMax ?? "" : expected.trim() ? form.expectedMax : "",
+      expectedPeriod: expectedRead ? r.expectedPeriod : form.expectedPeriod,
+      expectedCurrency: r.expectedCurrency ?? form.expectedCurrency,
+      expectedDescription: expectedRead ? expected : expected.trim() ? undefined : "",
+      calculationPending: false,
+      currentNeedsReview: false,
+      expectedNeedsReview: false,
+    });
+    setFilled(true);
+    setUnusedWording([!r.hasCurrent && current.trim() ? "current" : "", !expectedRead && expected.trim() ? "expected" : ""].filter(Boolean));
+  };
+  // The answer arrives after later renders: it is put in by the newest fill, which knows the wording as it now reads.
+  const latestFill = useRef(fill);
+  useEffect(() => { latestFill.current = fill; });
+
+  // Worked out a moment after typing stops (and once for wording already there).
+  const { mutate, isPending } = calculate;
+  useEffect(() => {
+    if (!current.trim() && !expected.trim()) return;
+    if (asked && asked.current === current && asked.expected === expected) return;
+    const t = window.setTimeout(() => {
+      mutate({ current, expected, ...(hint ? { currentCurrency: hint } : {}) }, { onSuccess: (r, v) => { latestFill.current(r, v); } });
+    }, AUTO_CALCULATE_MS);
+    return () => { window.clearTimeout(t); };
+  }, [current, expected, hint, asked, mutate]);
 
   const edit = (value: Partial<SalaryFormState>) => {
-    setApplied(false);
-    setManualErrors({});
+    setWantFill(true);
+    setFilled(false);
+    setCheckErrors({});
     patch({
       ...value,
       ...(value.currentDescription !== undefined ? { currentNeedsReview: true } : {}),
       ...(value.expectedDescription !== undefined ? { expectedNeedsReview: true } : {}),
       calculationPending: true,
     });
-    calculate.reset();
   };
 
-  const useFigures = () => {
-    if (!fresh || nothingToUse) return;
-    // A figure the calculation could not read keeps what the form had, and so
-    // does its wording: new wording never sits next to a figure it did not give.
-    const expectedRead = !!result.expectedMin;
-    const unread = [!result.hasCurrent && current.trim() ? "current" : "", !expectedRead && expected.trim() ? "expected" : ""].filter(Boolean);
-    patch({
-      // Emptied wording clears that salary; wording that could not be read keeps what was saved.
-      currentAmount: result.hasCurrent ? result.monthly : current.trim() ? form.currentAmount : "",
-      currentPeriod: result.hasCurrent ? result.currentPeriod : form.currentPeriod, // a daily or hourly rate stays one (1.129.0)
-      currentCurrency: result.currentCurrency ?? form.currentCurrency,
-      currentDescription: result.hasCurrent ? current : current.trim() ? undefined : "",
-      expectedMin: expectedRead ? result.expectedMin ?? "" : expected.trim() ? form.expectedMin : "",
-      expectedMax: expectedRead ? result.expectedMax ?? "" : expected.trim() ? form.expectedMax : "",
-      expectedPeriod: expectedRead ? result.expectedPeriod : form.expectedPeriod,
-      expectedCurrency: result.expectedCurrency ?? form.expectedCurrency,
-      expectedDescription: expectedRead ? expected : expected.trim() ? undefined : "",
-      calculationPending: false,
-      currentNeedsReview: false,
-      expectedNeedsReview: false,
-    });
-    setApplied(true);
-    setUnusedWording(unread);
-    setUsed({ button: "calculated", at: Date.now() });
-  };
-
-  const useManualFigures = () => {
+  // The figures as they stand, confirmed when the wording could not give them all.
+  const keepFigures = () => {
     const problems = salaryProblems({ ...form, calculationPending: false });
     if (current.trim() && !form.currentAmount.trim()) {
       problems["currentSalary.amount"] = "Enter a reviewed current amount, or clear its description.";
@@ -109,27 +106,16 @@ export function ScreeningSalary({ form, patch, set, errors }: {
     if (expected.trim() && !form.expectedMin.trim()) {
       problems["expectedSalary.min"] = "Enter a reviewed expected amount, or clear its description.";
     }
-    setManualErrors(problems);
+    setCheckErrors(problems);
     if (Object.keys(problems).length) return;
     patch({ calculationPending: false, currentNeedsReview: false, expectedNeedsReview: false });
-    calculate.reset();
-    setApplied(true);
-    setUsed({ button: "entered", at: Date.now() });
   };
 
-  const openManual = () => {
-    if (!manualFields.current) return;
-    manualFields.current.open = true;
-    manualFields.current.querySelector<HTMLInputElement>("input")?.focus();
-  };
-
-  // A figure typed by hand: an expectation that depends on the current salary
+  // A figure changed by hand: an expectation that depends on the current salary
   // ("10% increment") has to be checked again.
   const manual = <K extends keyof SalaryFormState>(key: K, value: SalaryFormState[K]) => {
-    setApplied(false);
-    setManualErrors({});
+    setCheckErrors({});
     set(key, value);
-    calculate.reset();
     const relative = dependsOnCurrent(expected);
     if (key === "currentAmount") {
       const recheck = !!form.expectedNeedsReview || relative;
@@ -143,96 +129,42 @@ export function ScreeningSalary({ form, patch, set, errors }: {
     }
   };
 
+  const waiting = isPending || (wantFill && !fresh && !calculate.error && (!!current.trim() || !!expected.trim()));
   return (
     <section className="full screening-salary" aria-label="Salary calculation">
       <div className="row"><h3>Salary</h3></div>
-      <Field label="Current salary breakdown" error={errors["currentSalary.description"] ?? (noSalary ? "enter this or the expected salary" : undefined)}>
-        <KeepCaretTextarea rows={3} maxLength={2000} value={current} onValue={(v) => { edit({ currentDescription: v }); }} />
-      </Field>
-      <Field label="Expected salary" error={errors["expectedSalary.description"] ?? (noSalary ? "enter this or the current salary" : undefined)}>
-        <input maxLength={2000} value={expected} onChange={(e) => { edit({ expectedDescription: e.target.value }); }} />
-      </Field>
-      <Field label="Salary notes" error={errors.salaryNotes}>
-        <textarea rows={3} maxLength={10000} value={form.salaryNotes ?? ""} onChange={(e) => { set("salaryNotes", e.target.value); }} />
-      </Field>
-      <div className="row">
-        <button
-          type="button"
-          disabled={calculate.isPending}
-          onClick={() => {
-            setTried(true);
-            if (!current.trim() && !expected.trim()) return;
-            setApplied(false);
-            calculate.mutate({ current, expected, ...(selectedCurrency ? { currentCurrency: selectedCurrency } : {}) });
-          }}
-        >
-          Calculate
-        </button>
+      <div className="salary-split">
+        <div className="salary-said">
+          <Field label="Current salary breakdown" error={errors["currentSalary.description"]}>
+            <KeepCaretTextarea rows={3} maxLength={2000} value={current} onValue={(v) => { edit({ currentDescription: v }); }} />
+          </Field>
+          <Field label="Expected salary" error={errors["expectedSalary.description"]}>
+            <input maxLength={2000} value={expected} onChange={(e) => { edit({ expectedDescription: e.target.value }); }} />
+          </Field>
+          <Field label="Salary notes" error={errors.salaryNotes}>
+            <textarea rows={2} maxLength={10000} value={form.salaryNotes ?? ""} onChange={(e) => { set("salaryNotes", e.target.value); }} />
+          </Field>
+        </div>
+        <aside className={waiting ? "salary-receipt working" : "salary-receipt"} aria-label="Salary figures" aria-busy={waiting}>
+          <SalaryReceipt form={form} set={manual} parts={fresh ? result : undefined} errors={{ ...errors, ...checkErrors }}>
+            {fresh && result.excluded.length > 0 && <p className="muted small">Excluded: {result.excluded.join(" · ")}</p>}
+            {fresh && result.warnings.map((w) => <p className={needsReview ? "warning small" : "small"} key={w}>{w}</p>)}
+            {needsReview && !nothingToUse && <p className="warning small" role="alert">Check the points above, and change any figure that is wrong.</p>}
+            {nothingToUse && <p className="warning small" role="alert">No figure could be read from the wording: type the figures here.</p>}
+            {filled && !needsReview && <p className="small muted" role="status">Filled in from the wording. Change any figure here.</p>}
+            {filled && unusedWording.length > 0 && (
+              <p className="warning small">The {unusedWording.join(" and ")} salary could not be read, so its figure and wording stay as they were.</p>
+            )}
+            <ErrorMessage error={calculate.error} />
+            {form.calculationPending && !waiting && (
+              <p className="small">
+                Check the figures, then <button type="button" className="link" onClick={keepFigures}>keep these figures</button>.
+              </p>
+            )}
+          </SalaryReceipt>
+        </aside>
       </div>
-      <ErrorMessage error={calculate.error} />
-      {!fresh && !!calculate.error && <button type="button" onClick={openManual}>Enter figures manually</button>}
-
-      {fresh && (
-        <div className="salary-breakdown">
-          <h4>{result.currentPeriod === "month" ? "Fixed monthly calculation" : "Salary calculation"}</h4>
-          {result.hasCurrent && result.currentPeriod === "month" && <Breakdown result={result} />}
-          <div className="salary-total">
-            <strong>{RATE[result.currentPeriod] ?? "Fixed monthly equivalent"}</strong>
-            <span>{result.hasCurrent ? `${currency(result.currentCurrency ?? form.currentCurrency)} ${amount(result.monthly)}${result.currentPeriod === "month" ? "" : ` per ${result.currentPeriod}`}` : "—"}</span>
-          </div>
-          {result.expectedMin && (
-            <p>
-              Expected {result.expectedPeriod === "month" ? "monthly" : `per ${result.expectedPeriod}`}: {currency(result.expectedCurrency ?? form.expectedCurrency)} {amount(result.expectedMin)}
-              {result.expectedMax ? ` – ${amount(result.expectedMax)}` : ""}
-            </p>
-          )}
-          {result.excluded.length > 0 && <p className="muted small">Excluded: {result.excluded.join(" · ")}</p>}
-          {result.warnings.map((w) => <p className={needsReview ? "warning small" : "small"} key={w}>{w}</p>)}
-          {needsReview && (
-            <p className="warning small" id={blockedId} role="alert">
-              Check the points above. You can still use these figures, or enter reviewed figures manually.
-            </p>
-          )}
-          <div className="row">
-            <button type="button" className={used?.button === "calculated" ? "used" : undefined} disabled={!!nothingToUse}
-              aria-describedby={needsReview ? blockedId : undefined} onClick={useFigures}>
-              Use these figures
-            </button>
-            {(needsReview || nothingToUse) && <button type="button" onClick={openManual}>Enter figures manually</button>}
-          </div>
-        </div>
-      )}
-
-      <details ref={manualFields}>
-        <summary>Salary figures and currencies</summary>
-        <div className="form-grid">
-          <SalaryFields form={form} set={manual} errors={{ ...errors, ...manualErrors }} />
-        </div>
-        <button type="button" className={used?.button === "entered" ? "used" : undefined} onClick={useManualFigures}>
-          Use entered figures
-        </button>
-      </details>
-      {applied && <p className="small" role="status">Figures applied. Save the call.</p>}
-      {applied && unusedWording.length > 0 && (
-        <p className="warning small">
-          The {unusedWording.join(" and ")} salary could not be read, so its figure and wording stay as they were. Enter it under Salary figures to change it.
-        </p>
-      )}
-      {form.calculationPending && !fresh && <p className="small">Calculate and review the salary before saving.</p>}
     </section>
-  );
-}
-
-function Breakdown({ result }: { result: Calculation }) {
-  return (
-    <dl>
-      <dt>Basic salary</dt>
-      <dd>{amount(result.base)}</dd>
-      <dt>Fixed allowances</dt>
-      <dd>{amount(result.allowances)}</dd>
-      <dt>Guaranteed bonus / month <small>({result.annualMonths} months total)</small></dt>
-      <dd>{amount(result.bonus)}</dd>
-    </dl>
   );
 }
 

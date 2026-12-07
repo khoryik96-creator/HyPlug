@@ -1,9 +1,9 @@
-import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { api } from "../api/client";
 import { failure, ok, renderWithClient, sentBody } from "../test-utils";
-import { ScreeningSalary, USED_GLOW_MS } from "./ScreeningSalary";
+import { ScreeningSalary } from "./ScreeningSalary";
 import { formFromCompensation, salaryProblems, type SalaryFormState, toCompensationBody } from "./salaryFormState";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -14,247 +14,177 @@ function Harness({ initial }: { initial?: SalaryFormState } = {}) {
     <output data-testid="body">{JSON.stringify(toCompensationBody(form,0))}</output><output data-testid="problems">{JSON.stringify(salaryProblems(form))}</output></>;
 }
 
-it("requires review, preserves the wording, and only applies the calculated monthly figures", async () => {
-  vi.spyOn(api,"GET").mockResolvedValue(ok({ allowances:true, bonus:true, bonusOnAllowances:false, cents:false }));
-  const post = vi.spyOn(api,"POST").mockResolvedValue(ok({ base:"16000.00", allowances:"400.00", bonus:"2000.00", monthly:"18400.00", annualMonths:13.5, hasCurrent:true, reviewRequired:false,
-    expectedMin:"20240.00", warnings:[], excluded:["3 months performance", "16% epf"], currentCurrency:"MYR", expectedCurrency:"MYR" }));
+const calc = (r: Record<string, unknown>) => ok({ base:"0", allowances:"0", bonus:"0", monthly:"0", annualMonths:12, hasCurrent:true, reviewRequired:false,
+  warnings:[], excluded:[], currentPeriod:"month", expectedPeriod:"month", ...r });
+const body = () => screen.getByTestId("body").textContent;
+const problems = () => screen.getByTestId("problems").textContent;
+const type = (label: string, value: string) => { fireEvent.change(screen.getByLabelText(label, { selector: "input, textarea" }), { target: { value } }); };
+/** Waits until the figures were worked out (and put in) for the wording as typed. */
+const worked = (post: ReturnType<typeof vi.spyOn>, times = 1) => waitFor(() => { expect(post).toHaveBeenCalledTimes(times); expect(screen.getByRole("complementary", { name: "Salary figures" }).getAttribute("aria-busy")).toBe("false"); }, { timeout: 3000 });
+
+it("works the figures out as the wording is typed and puts them in, keeping the wording and notes (1.144.0)", async () => {
+  const post = vi.spyOn(api,"POST").mockResolvedValue(calc({ base:"16000.00", allowances:"400.00", bonus:"2000.00", monthly:"18400.00", annualMonths:13.5,
+    expectedMin:"20240.00", excluded:["3 months performance", "16% epf"], currentCurrency:"MYR", expectedCurrency:"MYR" }));
   renderWithClient(<Harness initial={{...formFromCompensation(null),salaryNotes:"Original pay notes: confirm next review date."}} />);
   const description="16k monthly + 400 allowance + 13.5th bonus + 3 months performance + 16% epf";
-  fireEvent.change(screen.getByLabelText("Current salary breakdown"),{target:{value:description}});
-  fireEvent.change(screen.getByLabelText("Expected salary"),{target:{value:"10% lateral"}});
-  expect(screen.getByTestId("problems").textContent).toContain("Calculate and review");
-  await waitFor(() => { expect(screen.getByRole<HTMLButtonElement>("button",{name:"Calculate"}).disabled).toBe(false); });
-  fireEvent.click(screen.getByRole("button",{name:"Calculate"}));
-  await screen.findByRole("button",{name:"Use these figures"});
-  expect(sentBody(post)).not.toHaveProperty("rules"); // the server uses the company's saved rules
-  expect(screen.getByTestId("body").textContent).not.toContain("18400");
-  fireEvent.click(screen.getByRole("button",{name:"Use these figures"}));
-  expect(screen.getByTestId("body").textContent).toContain('"amount":"18400.00"');
-  expect(screen.getByTestId("body").textContent).toContain(description);
-  expect(screen.getByLabelText<HTMLTextAreaElement>("Salary notes").value).toBe("Original pay notes: confirm next review date.");
-  expect(screen.getByTestId("body").textContent).toContain('"min":"20240.00"');
-  expect(screen.getByTestId("problems").textContent).toBe("{}");
+  type("Current salary breakdown", description);
+  type("Expected salary", "10% lateral");
+  expect(problems()).toContain("Check the salary figures");
+  expect(screen.queryByRole("button",{name:"Calculate"}), "no Calculate button").toBeNull();
+  await worked(post);
   expect(sentBody(post)).toMatchObject({current:description,expected:"10% lateral"});
-  fireEvent.change(screen.getByLabelText("Current salary breakdown"),{target:{value:"18k"}});
-  expect(screen.queryByRole("button",{name:"Use these figures"})).toBeNull();
-  expect(screen.getByTestId("problems").textContent).toContain("Calculate and review");
-  fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "18000" } });
-  expect(screen.getByTestId("problems").textContent).toContain("Calculate and review");
-  fireEvent.change(screen.getByLabelText("From (or the single figure)"), { target: { value: "19800" } });
-  expect(screen.getByTestId("problems").textContent).toBe("{}");
-  expect(screen.getByTestId("body").textContent).toContain('"amount":"18000"');
-  expect(screen.getByTestId("body").textContent).toContain("Original pay notes: confirm next review date.");
+  expect(sentBody(post)).not.toHaveProperty("rules"); // the server uses the company's saved rules
+  expect(screen.queryByRole("button",{name:"Use these figures"}), "no Use button: they went in").toBeNull();
+  expect(body()).toContain('"amount":"18400.00"');
+  expect(body()).toContain(description);
+  expect(body()).toContain('"min":"20240.00"');
+  expect(body()).toContain("Original pay notes: confirm next review date.");
+  expect(problems()).toBe("{}");
+  expect(screen.getByText("Basic salary")).toBeTruthy();
+  expect(screen.getByText("Excluded: 3 months performance · 16% epf")).toBeTruthy();
+  expect(screen.getByRole<HTMLInputElement>("textbox",{name:"Current salary amount"}).value, "shown as the profile shows it").toBe("18,400");
+});
+
+it("keeps a figure changed by hand until the wording changes, then works it out again", async () => {
+  const post = vi.spyOn(api,"POST").mockResolvedValueOnce(calc({ base:"16000", monthly:"16000", currentCurrency:"MYR" }))
+    .mockResolvedValueOnce(calc({ base:"18000", monthly:"18000", currentCurrency:"MYR" }));
+  renderWithClient(<Harness />);
+  type("Current salary breakdown", "16k");
+  await worked(post);
+  expect(body()).toContain('"amount":"16000"');
+  type("Current salary amount", "16500");
+  expect(body()).toContain('"amount":"16500"');
+  expect(problems()).toBe("{}");
+  await new Promise((r) => setTimeout(r, 800));
+  expect(post, "a figure changed by hand is not worked out again").toHaveBeenCalledTimes(1);
+  expect(body()).toContain('"amount":"16500"');
+  type("Current salary breakdown", "18k");
+  await worked(post, 2);
+  expect(body()).toContain('"amount":"18000"');
+});
+
+it("does not put worked-out figures over those saved when a call opens", async () => {
+  const post = vi.spyOn(api,"POST").mockResolvedValue(calc({ base:"9500", monthly:"9500", currentCurrency:"MYR" }));
+  renderWithClient(<Harness initial={{...formFromCompensation(null),currentAmount:"9000",currentDescription:"9.5k"}} />);
+  await worked(post);
+  expect(body()).toContain('"amount":"9000"');
 });
 
 it.each([{current:"",expected:"22k",hasCurrent:false,expectedMin:"22000.00"},{current:"0",expected:"",hasCurrent:true,expectedMin:undefined}])("supports expected-only and known zero salaries: $current / $expected", async ({current,expected,hasCurrent,expectedMin}) => {
-  vi.spyOn(api,"GET").mockResolvedValue(ok({allowances:true,bonus:true,bonusOnAllowances:false,cents:false}));
-  vi.spyOn(api,"POST").mockResolvedValue(ok({base:"0",allowances:"0",bonus:"0",monthly:"0.00",annualMonths:12,hasCurrent,reviewRequired:false,expectedMin,warnings:[],excluded:[]}));
+  const post = vi.spyOn(api,"POST").mockResolvedValue(calc({monthly:"0.00",hasCurrent,expectedMin}));
   renderWithClient(<Harness />);
-  if(current) fireEvent.change(screen.getByLabelText("Current salary breakdown"),{target:{value:current}});
-  if(expected) fireEvent.change(screen.getByLabelText("Expected salary"),{target:{value:expected}});
-  if(!hasCurrent) {const field=screen.getAllByLabelText<HTMLInputElement>("Currency")[0];if(!field) throw new Error("Missing current currency");fireEvent.change(field,{target:{value:""}}); }
-  await waitFor(() => {expect(screen.getByRole<HTMLButtonElement>("button",{name:"Calculate"}).disabled).toBe(false);});
-  fireEvent.click(screen.getByRole("button",{name:"Calculate"}));
-  const use=await screen.findByRole<HTMLButtonElement>("button",{name:"Use these figures"});
-  expect(use.disabled).toBe(false);fireEvent.click(use);
-  expect(screen.getByTestId("problems").textContent).toBe("{}");
-  expect(screen.getByTestId("body").textContent).toContain(hasCurrent?'"amount":"0.00"':'"currentSalary":null');
-  if(expectedMin) expect(screen.getByTestId("body").textContent).toContain(expectedMin);
+  if(current) type("Current salary breakdown", current);
+  if(expected) type("Expected salary", expected);
+  await worked(post);
+  expect(problems()).toBe("{}");
+  expect(body()).toContain(hasCurrent?'"amount":"0.00"':'"currentSalary":null');
+  if(expectedMin) expect(body()).toContain(expectedMin);
 });
 
-it("discards a preview after the figures or currency change", async () => {
-  vi.spyOn(api,"GET").mockResolvedValue(ok({allowances:true,bonus:true,bonusOnAllowances:false,cents:false}));
-  vi.spyOn(api,"POST").mockResolvedValue(ok({base:"16000",allowances:"0",bonus:"0",monthly:"16000",annualMonths:12,hasCurrent:true,reviewRequired:false,currentCurrency:"MYR",warnings:[],excluded:[]}));
+it("reads currency and period from the wording, and each can be changed by hand", async () => {
+  const post = vi.spyOn(api,"POST").mockResolvedValue(calc({ base:"30000", monthly:"30000", currentCurrency:"INR", expectedMin:"100000", expectedCurrency:"INR" }));
   renderWithClient(<Harness />);
-  fireEvent.change(screen.getByLabelText("Current salary breakdown"),{target:{value:"16k"}});
-  await waitFor(() => {expect(screen.getByRole<HTMLButtonElement>("button",{name:"Calculate"}).disabled).toBe(false);});
-  fireEvent.click(screen.getByRole("button",{name:"Calculate"}));await screen.findByRole("button",{name:"Use these figures"});
-  fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "17000" } });
-  expect(screen.queryByRole("button",{name:"Use these figures"})).toBeNull();
-  fireEvent.click(screen.getByRole("button",{name:"Calculate"}));
-  await screen.findByRole("button",{name:"Use these figures"});
-  const currentCurrency=screen.getAllByLabelText<HTMLInputElement>("Currency")[0];
-  if(!currentCurrency) throw new Error("Current currency field missing");
-  fireEvent.change(currentCurrency,{target:{value:"SGD"}});
-  expect(screen.queryByRole("button",{name:"Use these figures"})).toBeNull();
-  fireEvent.change(currentCurrency,{target:{value:"MYR"}});
-  fireEvent.click(screen.getByRole("button",{name:"Calculate"}));
-  await screen.findByRole("button",{name:"Use these figures"});
+  type("Current salary breakdown", "INR 30k");
+  type("Expected salary", "12 lakhs every year");
+  await worked(post);
+  expect(screen.getByRole<HTMLSelectElement>("combobox",{name:"Current salary currency"}).value).toBe("INR");
+  expect(screen.getByRole<HTMLSelectElement>("combobox",{name:"Expected salary currency"}).value).toBe("INR");
+  fireEvent.change(screen.getByRole("combobox",{name:"Expected salary currency"}),{target:{value:"SGD"}});
+  fireEvent.change(screen.getByRole("combobox",{name:"Current salary per"}),{target:{value:"year"}});
+  expect(body()).toContain('"currency":"SGD"');
+  expect(body()).toContain('"period":"year"');
+  expect(screen.getByText("Per year")).toBeTruthy();
 });
 
-
-it("does not let an unrelated expected figure approve an unreviewed current salary", () => {
-  vi.spyOn(api,"GET").mockResolvedValue(ok({ allowances:true, bonus:true, bonusOnAllowances:false, cents:false }));
-  renderWithClient(<Harness />);
-  fireEvent.change(screen.getByLabelText("Current salary breakdown"), { target: { value: "25k + AWS" } });
-  fireEvent.change(screen.getByLabelText("To (optional)"), { target: { value: "30000" } });
-  expect(screen.getByTestId("problems").textContent).toContain("Calculate and review");
-});
-
-it("highlights what needs review but still lets the recruiter use the figures", async () => {
-  vi.spyOn(api,"POST").mockResolvedValue(ok({ base:"15000",allowances:"500",bonus:"1875",monthly:"17375",annualMonths:13.5,hasCurrent:true,reviewRequired:true,
+it("highlights what needs review, with the figures in to change", async () => {
+  const post = vi.spyOn(api,"POST").mockResolvedValue(calc({ base:"15000",allowances:"500",bonus:"1875",monthly:"17375",annualMonths:13.5,reviewRequired:true,
     expectedMin:"19113",expectedMax:"20850",warnings:["Choose one fixed salary or guaranteed bonus figure, not a range."],excluded:["rsu"] }));
   renderWithClient(<Harness />);
-  fireEvent.change(screen.getByLabelText("Current salary breakdown"), { target: { value: "rm15k + 13.5th month + rsu + 500 allowance + 2-4 months bonus" } });
-  fireEvent.change(screen.getByLabelText("Expected salary"), { target: { value: "10-20%" } });
-  fireEvent.click(screen.getByRole("button",{name:"Calculate"}));
-  const button = await screen.findByRole<HTMLButtonElement>("button",{name:"Use these figures"});
+  type("Current salary breakdown", "rm15k + 13.5th month + rsu + 500 allowance + 2-4 months bonus");
+  type("Expected salary", "10-20%");
+  await worked(post);
   expect(screen.getByText("Choose one fixed salary or guaranteed bonus figure, not a range.").className).toContain("warning");
-  expect(button.disabled).toBe(false);
-  fireEvent.click(button);
-  expect(screen.getByText("Figures applied. Save the call.")).toBeTruthy();
-  expect(screen.getByTestId("problems").textContent).toBe("{}");
-  expect(screen.getByTestId("body").textContent).toContain('"amount":"17375"');
-  expect(screen.getByTestId("body").textContent).toContain('"min":"19113"');
+  expect(screen.getByRole("alert").textContent).toContain("change any figure that is wrong");
+  expect(body()).toContain('"amount":"17375"');
+  expect(body()).toContain('"min":"19113"');
 });
 
 it("keeps the saved figure and its wording for a salary the calculation could not read", async () => {
-  vi.spyOn(api, "POST").mockResolvedValue(ok({ base:"15000",allowances:"0",bonus:"0",monthly:"15000",annualMonths:12,hasCurrent:true,reviewRequired:true,
-    warnings:["Enter one expected salary or percentage range."],excluded:[] }));
-  const saved = { ...formFromCompensation(null), expectedMin: "11000", expectedDescription: "11k flexible" };
-  renderWithClient(<Harness initial={saved} />);
-  fireEvent.change(screen.getByLabelText("Current salary breakdown"), { target: { value: "rm15k" } });
-  fireEvent.change(screen.getByLabelText("Expected salary"), { target: { value: "12k or 20% whichever higher" } });
-  fireEvent.click(screen.getByRole("button",{name:"Calculate"}));
-  fireEvent.click(await screen.findByRole("button",{name:"Use these figures"}));
-  const body = JSON.parse(screen.getByTestId("body").textContent) as { currentSalary: { amount: string; description?: string }; expectedSalary: { min: string; description?: string } };
-  expect(body.currentSalary).toMatchObject({ amount: "15000", description: "rm15k" });
-  expect(body.expectedSalary.min).toBe("11000"); // the figure it had
-  expect(body.expectedSalary.description).toBeUndefined(); // not the new wording beside the old figure
+  const post = vi.spyOn(api, "POST").mockResolvedValue(calc({ base:"15000",monthly:"15000",reviewRequired:true,warnings:["Enter one expected salary or percentage range."] }));
+  renderWithClient(<Harness initial={{ ...formFromCompensation(null), expectedMin: "11000", expectedDescription: "11k flexible" }} />);
+  type("Current salary breakdown", "rm15k");
+  type("Expected salary", "12k or 20% whichever higher");
+  await worked(post);
+  const sent = JSON.parse(body()) as { currentSalary: { amount: string; description?: string }; expectedSalary: { min: string; description?: string } };
+  expect(sent.currentSalary).toMatchObject({ amount: "15000", description: "rm15k" });
+  expect(sent.expectedSalary.min).toBe("11000"); // the figure it had
+  expect(sent.expectedSalary.description).toBeUndefined(); // not the new wording beside the old figure
   expect(screen.getByText(/expected salary could not be read, so its figure and wording stay as they were/)).toBeTruthy();
 });
 
 it("clears a salary whose wording was emptied", async () => {
-  vi.spyOn(api, "POST").mockResolvedValue(ok({ base:"15000",allowances:"0",bonus:"0",monthly:"15000",annualMonths:12,hasCurrent:true,reviewRequired:false,warnings:[],excluded:[] }));
+  const post = vi.spyOn(api, "POST").mockResolvedValue(calc({ base:"15000",monthly:"15000" }));
   renderWithClient(<Harness initial={{ ...formFromCompensation(null), expectedMin: "11000", expectedDescription: "11k" }} />);
-  fireEvent.change(screen.getByLabelText("Current salary breakdown"), { target: { value: "rm15k" } });
-  fireEvent.change(screen.getByLabelText("Expected salary"), { target: { value: "" } }); // the recruiter removes it
-  fireEvent.click(screen.getByRole("button",{name:"Calculate"}));
-  fireEvent.click(await screen.findByRole("button",{name:"Use these figures"}));
-  expect(JSON.parse(screen.getByTestId("body").textContent) as { expectedSalary: unknown }).toMatchObject({ expectedSalary: null });
+  type("Current salary breakdown", "rm15k");
+  type("Expected salary", ""); // the recruiter removes it
+  await worked(post);
+  expect(JSON.parse(body()) as { expectedSalary: unknown }).toMatchObject({ expectedSalary: null });
 });
 
-it("cannot use a calculation that read no figure at all", async () => {
-  vi.spyOn(api,"POST").mockResolvedValue(ok({ base:"0",allowances:"0",bonus:"0",monthly:"0",annualMonths:12,hasCurrent:false,reviewRequired:true,warnings:["Enter a basic salary."],excluded:[] }));
+it("puts nothing in when no figure could be read, and the figures can be typed and kept", async () => {
+  const post = vi.spyOn(api,"POST").mockResolvedValue(calc({ hasCurrent:false,reviewRequired:true,warnings:["Enter a basic salary."] }));
   renderWithClient(<Harness />);
-  fireEvent.change(screen.getByLabelText("Current salary breakdown"), { target: { value: "salary unknown" } });
-  fireEvent.click(screen.getByRole("button",{name:"Calculate"}));
-  const button = await screen.findByRole<HTMLButtonElement>("button",{name:"Use these figures"});
-  expect(button.disabled).toBe(true);
-  expect(screen.getByRole("button",{name:"Enter figures manually"})).toBeTruthy();
-});
-
-it("offers explicit manual review when the scanner cannot resolve a bonus", async () => {
-  vi.spyOn(api,"GET").mockResolvedValue(ok({allowances:true,bonus:true,bonusOnAllowances:false,cents:false}));
-  vi.spyOn(api,"POST").mockResolvedValue(ok({base:"9000",allowances:"0",bonus:"0",monthly:"9000",annualMonths:12,hasCurrent:true,reviewRequired:true,warnings:["Enter the guaranteed bonus as extra months or total annual months."],excluded:[]}));
-  renderWithClient(<Harness initial={{...formFromCompensation(null),currentAmount:"9000",expectedMin:"11000"}} />);
-  fireEvent.change(screen.getByLabelText("Current salary breakdown"),{target:{value:"9k + fixed bonus"}});
-  await waitFor(() => {expect(screen.getByRole<HTMLButtonElement>("button",{name:"Calculate"}).disabled).toBe(false);});
-  fireEvent.click(screen.getByRole("button",{name:"Calculate"}));
-  await screen.findByRole("button",{name:"Use these figures"});
-  fireEvent.click(screen.getByRole("button",{name:"Enter figures manually"}));
-  expect(screen.getByLabelText("Amount")).toBe(document.activeElement);
-  fireEvent.click(screen.getByRole("button",{name:"Use entered figures"}));
-  expect(screen.getByTestId("problems").textContent).toBe("{}");
-  expect(screen.getByTestId("body").textContent).toContain('"amount":"9000"');
-  expect(screen.getByText("Figures applied. Save the call.")).toBeTruthy();
-});
-
-it("does not confirm empty, invalid or backwards manual figures", () => {
-  vi.spyOn(api,"GET").mockResolvedValue(ok({allowances:true,bonus:true,bonusOnAllowances:false,cents:false}));
-  renderWithClient(<Harness />);
-  fireEvent.change(screen.getByLabelText("Current salary breakdown"),{target:{value:"9k + fixed bonus"}});
-  fireEvent.click(screen.getByText("Salary figures and currencies"));
-  fireEvent.click(screen.getByRole("button",{name:"Use entered figures"}));
+  type("Current salary breakdown", "salary unknown");
+  await worked(post);
+  expect(screen.getByRole("alert").textContent).toContain("No figure could be read");
+  expect(problems()).toContain("Check the salary figures");
+  fireEvent.click(screen.getByRole("button",{name:"keep these figures"}));
   expect(screen.getByText("Enter a reviewed current amount, or clear its description.")).toBeTruthy();
-  expect(screen.getByTestId("problems").textContent).toContain("Calculate and review");
-  fireEvent.change(screen.getByLabelText("Amount"),{target:{value:"9000"}});
-  fireEvent.change(screen.getByLabelText("From (or the single figure)"),{target:{value:"13000"}});
-  fireEvent.change(screen.getByLabelText("To (optional)"),{target:{value:"12000"}});
-  fireEvent.click(screen.getByRole("button",{name:"Use entered figures"}));
-  expect(screen.getByText("The upper figure must be at least the lower figure.")).toBeTruthy();
+  type("Current salary amount", "9000");
+  expect(problems()).toBe("{}");
+  expect(body()).toContain('"amount":"9000"');
 });
 
-it.each(["+10%", "10pct", "10 per cent", "10% plus bonus"])("rechecks expected pay after a manual base change for %s", async (expected) => {
-  vi.spyOn(api,"GET").mockResolvedValue(ok({allowances:true,bonus:true,bonusOnAllowances:false,cents:false}));
-  vi.spyOn(api,"POST").mockResolvedValue(ok({base:"10000",allowances:"0",bonus:"0",monthly:"10000",annualMonths:12,hasCurrent:true,reviewRequired:false,expectedMin:"11000",warnings:[],excluded:[]}));
-  renderWithClient(<Harness />);
-  fireEvent.change(screen.getByLabelText("Current salary breakdown"),{target:{value:"10k"}});
-  fireEvent.change(screen.getByLabelText("Expected salary"),{target:{value:expected}});
-  await waitFor(() => {expect(screen.getByRole<HTMLButtonElement>("button",{name:"Calculate"}).disabled).toBe(false);});
-  fireEvent.click(screen.getByRole("button",{name:"Calculate"}));
-  fireEvent.click(await screen.findByRole("button",{name:"Use these figures"}));
-  fireEvent.change(screen.getByLabelText("Amount"),{target:{value:"12000"}});
-  expect(screen.getByTestId("problems").textContent).toContain("Calculate and review");
-});
-
-it("keeps reviewed manual entry available when the calculation fails", async () => {
+it("keeps figures typed by hand when the calculation fails", async () => {
   vi.spyOn(api,"POST").mockResolvedValue(failure("SERVICE_UNAVAILABLE","Could not calculate.",undefined,503));
-  renderWithClient(<Harness initial={{...formFromCompensation(null),currentAmount:"9000",expectedMin:"11000"}} />);
-  fireEvent.click(screen.getByRole("button",{name:"Calculate"}));
-  fireEvent.click(await screen.findByRole("button",{name:"Enter figures manually"}));
-  fireEvent.click(screen.getByRole("button",{name:"Use entered figures"}));
-  expect(screen.getByTestId("problems").textContent).toBe("{}");
-  expect(screen.getByText("Figures applied. Save the call.")).toBeTruthy();
+  renderWithClient(<Harness initial={{...formFromCompensation(null),currentAmount:"9000",expectedMin:"11000",calculationPending:true}} />);
+  expect(await screen.findByText("Could not calculate.", {}, { timeout: 3000 })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"keep these figures"}));
+  expect(problems()).toBe("{}");
 });
 
-it("outlines the button used in green for 5 minutes", async () => {
-  vi.spyOn(api,"GET").mockResolvedValue(ok({allowances:true,bonus:true,bonusOnAllowances:false,cents:false}));
-  vi.spyOn(api,"POST").mockResolvedValue(ok({base:"9000",allowances:"0",bonus:"0",monthly:"9000.00",annualMonths:12,hasCurrent:true,reviewRequired:false,warnings:[],excluded:[]}));
+it("does not keep backwards figures", async () => {
+  const post = vi.spyOn(api,"POST").mockResolvedValue(calc({ hasCurrent:false,reviewRequired:true }));
   renderWithClient(<Harness />);
-  fireEvent.change(screen.getByLabelText("Current salary breakdown"),{target:{value:"9k"}});
-  await waitFor(() => {expect(screen.getByRole<HTMLButtonElement>("button",{name:"Calculate"}).disabled).toBe(false);});
-  fireEvent.click(screen.getByRole("button",{name:"Calculate"}));
-  const use = await screen.findByRole("button",{name:"Use these figures"});
-  expect(use.className).not.toContain("used");
-  vi.useFakeTimers();
-  try {
-    fireEvent.click(use);
-    expect(screen.getByRole("button",{name:"Use these figures"}).className).toContain("used");
-    act(() => { vi.advanceTimersByTime(USED_GLOW_MS - 1000); });
-    expect(screen.getByRole("button",{name:"Use these figures"}).className, "still green after 4 minutes 59").toContain("used");
-    act(() => { vi.advanceTimersByTime(1000); });
-    expect(screen.getByRole("button",{name:"Use these figures"}).className).not.toContain("used");
-  } finally {
-    vi.useRealTimers();
-  }
+  type("Current salary breakdown", "9k + fixed bonus");
+  await worked(post);
+  type("Current salary amount", "9000");
+  type("Expected salary from", "13000");
+  type("Expected salary to", "12000");
+  expect(problems()).toContain("The upper figure must be at least the lower figure.");
 });
 
-it("starts the 5 minutes again on a second click, and stops on a new calculation", async () => {
-  vi.spyOn(api,"GET").mockResolvedValue(ok({allowances:true,bonus:true,bonusOnAllowances:false,cents:false}));
-  const post = vi.spyOn(api,"POST").mockResolvedValue(ok({base:"9000",allowances:"0",bonus:"0",monthly:"9000.00",annualMonths:12,hasCurrent:true,reviewRequired:false,warnings:[],excluded:[]}));
+it.each(["+10%", "10pct", "10 per cent", "10% plus bonus"])("rechecks expected pay after a current figure is changed by hand for %s", async (expected) => {
+  const post = vi.spyOn(api,"POST").mockResolvedValue(calc({base:"10000",monthly:"10000",expectedMin:"11000"}));
   renderWithClient(<Harness />);
-  fireEvent.change(screen.getByLabelText("Current salary breakdown"),{target:{value:"9k"}});
-  await waitFor(() => {expect(screen.getByRole<HTMLButtonElement>("button",{name:"Calculate"}).disabled).toBe(false);});
-  fireEvent.click(screen.getByRole("button",{name:"Calculate"}));
-  const figures = () => screen.getByRole("button",{name:"Use these figures"});
-  await screen.findByRole("button",{name:"Use these figures"});
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  try {
-    fireEvent.click(figures());
-    act(() => { vi.advanceTimersByTime(USED_GLOW_MS - 60_000); });
-    fireEvent.click(figures());
-    act(() => { vi.advanceTimersByTime(USED_GLOW_MS - 1000); });
-    expect(figures().className, "the second click started the 5 minutes again").toContain("used");
-
-    fireEvent.click(screen.getByRole("button",{name:"Calculate"}));
-    await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
-    await waitFor(() => { expect(figures().className, "new figures, not used yet").not.toContain("used"); });
-  } finally {
-    vi.useRealTimers();
-  }
+  type("Current salary breakdown", "10k");
+  type("Expected salary", expected);
+  await worked(post);
+  expect(problems()).toBe("{}");
+  type("Current salary amount", "12000");
+  expect(problems()).toContain("Check the salary figures");
+  type("Expected salary from", "13200");
+  expect(problems()).toBe("{}");
 });
 
 it("shows a rate with cents as the profile and CV do: 12.50, not 12.5 (final review of 1.136.1)", async () => {
-  vi.spyOn(api,"GET").mockResolvedValue(ok({ allowances:true, bonus:true, bonusOnAllowances:false, cents:false }));
-  vi.spyOn(api,"POST").mockResolvedValue(ok({ base:"12.50", allowances:"0", bonus:"0", monthly:"12.50", annualMonths:12, hasCurrent:true, reviewRequired:false,
-    expectedMin:"15.50", warnings:[], excluded:[], currentCurrency:"SGD", expectedCurrency:"SGD", currentPeriod:"hour", expectedPeriod:"hour" }));
+  const post = vi.spyOn(api,"POST").mockResolvedValue(calc({ base:"12.50", monthly:"12.50", expectedMin:"15.50", currentCurrency:"SGD", expectedCurrency:"SGD", currentPeriod:"hour", expectedPeriod:"hour" }));
   renderWithClient(<Harness />);
-  fireEvent.change(screen.getByLabelText("Current salary breakdown"),{target:{value:"SGD 12.50/hr"}});
-  fireEvent.change(screen.getByLabelText("Expected salary"),{target:{value:"SGD 15.50/hr"}});
-  await waitFor(() => { expect(screen.getByRole<HTMLButtonElement>("button",{name:"Calculate"}).disabled).toBe(false); });
-  fireEvent.click(screen.getByRole("button",{name:"Calculate"}));
-  await screen.findByRole("button",{name:"Use these figures"});
-  expect(screen.getByText("SGD 12.50 per hour")).toBeTruthy();
-  expect(screen.getByText(/Expected per hour: SGD 15\.50/)).toBeTruthy();
+  type("Current salary breakdown", "SGD 12.50/hr");
+  type("Expected salary", "SGD 15.50/hr");
+  await worked(post);
+  expect(screen.getByText("Per hour")).toBeTruthy();
+  expect(screen.getByText("Expected per hour")).toBeTruthy();
+  expect(screen.getByRole<HTMLInputElement>("textbox",{name:"Current salary amount"}).value).toBe("12.50");
+  expect(screen.getByRole<HTMLInputElement>("textbox",{name:"Expected salary from"}).value).toBe("15.50");
 });

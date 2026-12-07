@@ -86,7 +86,7 @@ const CURRENCY = /^[A-Z]{3}$/;
  */
 export function salaryProblems(f: SalaryFormState): Record<string, string> {
   const problems: Record<string, string> = {};
-  if (f.calculationPending) problems[f.expectedNeedsReview && !f.currentNeedsReview ? "expectedSalary.description" : "currentSalary.description"] = "Calculate and review the salary before saving.";
+  if (f.calculationPending) problems[f.expectedNeedsReview && !f.currentNeedsReview ? "expectedSalary.description" : "currentSalary.description"] = "Check the salary figures before saving.";
   for (const key of ["currentAmount", "expectedMin", "expectedMax"] as const) {
     const amount = plainAmount(f[key]);
     if (amount !== "" && !AMOUNT.test(amount)) {

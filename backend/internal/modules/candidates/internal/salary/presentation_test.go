@@ -78,8 +78,9 @@ func TestARemarkWithAFigureIsNotAdded(t *testing.T) {
 // Review of the 1.136.1 fixes: "per month" goes after the words typed with
 // the base amount, before its first remark or next item, never between them:
 // a unit ("lakhs", "juta", "bn") or a currency name stays with its figure, and
-// a period the calculator does not read ("a year", "per hr") stays with its
-// amount, as on a line without the remark.
+// a period the calculator does not read ("per hr") stays with its amount, as
+// on a line without the remark; a yearly one ("a year", "per yr", 1.144.0) is
+// not followed by "per month".
 func TestPerMonthComesAfterTheWordsTypedWithTheAmount(t *testing.T) {
 	for raw, want := range map[string]string{
 		"INR 12 lakhs, 2 months notice":               "INR 12 lakhs per month, 2 months notice",
@@ -94,11 +95,11 @@ func TestPerMonthComesAfterTheWordsTypedWithTheAmount(t *testing.T) {
 		"USD 1.2 bn, negotiable":                      "USD 1.20 bn per month, negotiable",
 		"RM 8,000 ringgit, 2 months notice":           "RM 8,000 ringgit per month, 2 months notice",
 		"PHP 50,000 pesos, 1 month notice":            "PHP 50,000 pesos per month, 1 month notice",
-		"RM 120k a year, 2 months notice":             "RM 120,000 a year per month, 2 months notice",
+		"RM 120k a year, 2 months notice":             "RM 120,000 a year, 2 months notice",
 		"RM 25 per hr, negotiable":                    "RM 25 per hr per month, negotiable",
-		"RM 96,000 p.a, 2 months notice":              "RM 96,000 p.a per month, 2 months notice",
-		"SGD 120k per yr, 2 months notice":            "SGD 120,000 per yr per month, 2 months notice",
-		"RM 96k P.A, negotiable":                      "RM 96,000 P.A per month, negotiable",
+		"RM 96,000 p.a, 2 months notice":              "RM 96,000 p.a, 2 months notice",
+		"SGD 120k per yr, 2 months notice":            "SGD 120,000 per yr, 2 months notice",
+		"RM 96k P.A, negotiable":                      "RM 96,000 P.A, negotiable",
 		"RM 25 per hr + OT, negotiable":               "RM 25 per hr per month + OT, negotiable",
 		"RM 600 per wk, negotiable":                   "RM 600 per wk per month, negotiable",
 		"RM 3,000 every two weeks, negotiable":        "RM 3,000 every two weeks per month, negotiable",
