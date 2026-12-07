@@ -10,6 +10,7 @@ import { getToken } from "../../auth";
 import { FileIcon, PaperclipIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
 import { adLinkHtml, jobFile, JobFilePicker } from "../JobFilePicker";
+import { type AttachedProfile, AttachedProfiles } from "./AttachedProfiles";
 
 export type CvChoice = Schemas["EmailCvAttachment"];
 type Upload = Schemas["EmailAttachment"];
@@ -76,10 +77,10 @@ export function useEmailAttach({ uploads, onUploads, onBusy, jobId, onInsert }: 
 }
 
 /** The files going with the email (added with useEmailAttach's buttons): the candidate's CVs to tick, and those uploaded. */
-export function Attachments({ candidateId, canSeeCvs, cvs, onCvs, uploads, onUploads, others = 0 }: {
+export function Attachments({ candidateId, canSeeCvs, cvs, onCvs, uploads, onUploads, others = [] }: {
   candidateId: string;
-  /** Files chosen elsewhere (each candidate's profile, on an email about several). */
-  others?: number;
+  /** Files chosen elsewhere (each candidate's profile, on an email about several), listed here too (1.142.0). */
+  others?: AttachedProfile[];
   canSeeCvs: boolean;
   cvs: CvChoice[];
   onCvs: (v: CvChoice[]) => void;
@@ -102,7 +103,7 @@ export function Attachments({ candidateId, canSeeCvs, cvs, onCvs, uploads, onUpl
     <section className="email-attachments" aria-label="Attachments">
       <div className="email-attachments-head">
         <span className="email-attachments-title">Attachments</span>
-        <span className="muted small">{count + others} of 10 · 20 MB in all</span>
+        <span className="muted small">{count + others.length} of 10 · 20 MB in all</span>
       </div>
       {canSeeCvs && (
         <div className="email-attachments-cvs">
@@ -123,6 +124,7 @@ export function Attachments({ candidateId, canSeeCvs, cvs, onCvs, uploads, onUpl
           ))}
         </div>
       )}
+      <AttachedProfiles profiles={others} />
       {uploads.length > 0 && (
         <ul className="file-chips" aria-label="Files attached">
           {uploads.map((u) => (

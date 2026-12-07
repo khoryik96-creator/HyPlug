@@ -1536,8 +1536,12 @@ running.
   remembered). **Remark** (1.130.0) adds an empty last column (or a
   "Remark:" line under each block) to write your own remarks in; it is
   never counted as not on record. A table's column is made wider or
-  narrower by dragging its right edge, as in Outlook (1.141.0); the email
-  keeps the widths. Each candidate's own values go in, editable; what is not on
+  narrower by dragging its right edge, as in Outlook (1.141.0); letting go
+  keeps every column at the width shown, and the email keeps the widths
+  (1.142.0). The CVs going with the email are listed under **Attachments** by
+  name ("Siti Aisyah: Siti_CV.pdf", a Word profile going as PDF named as the
+  PDF) and counted there; a click opens one to check before sending, or
+  downloads it when it has no preview (1.142.0). Each candidate's own values go in, editable; what is not on
   record shows as "—" and is listed. Fields left in the message are the
   job's, its client's and the sender's, never one candidate's. The email is
   kept on each candidate's emails, and the job's activity says "emailed the
@@ -3280,7 +3284,8 @@ your own signature (Settings > Your account), and Send later; **Candidate
 details & CVs** puts candidates in as a block each (or one table) with the
 details chosen, salary included for roles that may see salaries, as the
 client email does, and each candidate's row has **📎 Attach CV…** to attach
-a stored CV or its formatted Word or PDF version when available. Send and
+a stored CV or its formatted Word or PDF version when available; once
+attached, the menu shows that CV (1.142.0). Send and
 Schedule wait for the selected attachment to finish uploading. The page uses the width of the screen: drag
 the bars between the folders, the list and the reading pane, or either side of
 the editor, to resize them (kept in this browser). Download attachments of up to

@@ -12,6 +12,7 @@ import { salaryValues } from "./useFieldValues";
 import { STAGE } from "../../labels";
 import { IconButton, RefreshIcon, TrashIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
+import type { AttachedProfile } from "./AttachedProfiles";
 import { blocksHtml, choiceKey, type CvChoice, DEFAULT_DETAILS, DETAILS, type Layout, missingDetails, type Person, type Profile, profilesOf, tableHtml } from "./shortlistHtml";
 
 /** A candidate on the email; profile undefined: their newest profile (none if they have none). */
@@ -57,6 +58,12 @@ export function useShortlist(people: Shortlisted[], canSeeCvs: boolean) {
     return chosen === undefined ? profiles[i]?.[0]?.choice ?? null : chosen;
   };
   const cvs = people.map((_, i) => profileOf(i)).filter((c): c is CvChoice => c !== null);
+  /** The CVs going, each with whose it is (to list with the email's attachments). */
+  const attached: AttachedProfile[] = people.flatMap((p, i) => {
+    const c = profileOf(i);
+    const doc = c ? docs[i]?.data?.find((d) => d.id === c.documentId) : undefined;
+    return c && doc ? [{ who: p.name, doc, asPdf: Boolean(c.asPdf) }] : [];
+  });
   const personAt = (i: number, read = values[i]?.data): Person => ({
     id: people[i]?.candidateId,
     name: read?.fieldValues["[Full name]"] ?? people[i]?.name ?? "",
@@ -96,7 +103,7 @@ export function useShortlist(people: Shortlisted[], canSeeCvs: boolean) {
     ...(canSeeCvs ? docs.map((q) => q.refetch()) : []),
   ]);
   const error = values.find((v) => v.error)?.error ?? docs.find((d, i) => wantsDocs(i) && d.error)?.error;
-  return { profiles, profileOf, cvs, personAt, knownAt, withSalary, loading, snapshot, refresh, error };
+  return { profiles, profileOf, cvs, attached, personAt, knownAt, withSalary, loading, snapshot, refresh, error };
 }
 
 const read = <T,>(key: string, fallback: T): T => {

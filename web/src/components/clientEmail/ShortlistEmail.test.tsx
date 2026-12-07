@@ -17,10 +17,10 @@ const values: Record<string, Record<string, string>> = {
   appl_n: { "[Full name]": "Nurul Huda", "[Expected salary]": "RM 11,000 per month", "[Notice period]": "1 month" },
 };
 const docs: Record<string, unknown[]> = {
-  cand_f: [{ id: "doc_f", source: "original", fileName: "Farid CV.pdf", createdAt: "2026-11-01T00:00:00Z", pdfStatus: null }],
+  cand_f: [{ id: "doc_f", source: "original", fileName: "Farid CV.pdf", contentType: "application/pdf", sizeBytes: 120_000, createdAt: "2026-11-01T00:00:00Z", pdfStatus: null }],
   cand_n: [
-    { id: "doc_n1", source: "original", fileName: "Nurul CV.pdf", createdAt: "2026-11-01T00:00:00Z", pdfStatus: null },
-    { id: "doc_n2", source: "formatted", fileName: "Hyppies CV - Nurul Huda.docx", createdAt: "2026-11-05T00:00:00Z", pdfStatus: "ready" },
+    { id: "doc_n1", source: "original", fileName: "Nurul CV.pdf", contentType: "application/pdf", sizeBytes: 90_000, createdAt: "2026-11-01T00:00:00Z", pdfStatus: null },
+    { id: "doc_n2", source: "formatted", fileName: "Hyppies CV - Nurul Huda.docx", contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", sizeBytes: 60_000, createdAt: "2026-11-05T00:00:00Z", pdfStatus: "ready" },
   ],
 };
 
@@ -96,5 +96,26 @@ describe("emailing the client about several candidates", () => {
     });
     expect([...table.querySelectorAll("th")].map((th) => th.textContent)).toEqual(["Candidate", "Current salary", "Expected salary", "Notice period"]);
     expect(table.querySelectorAll("tbody tr")).toHaveLength(3);
+  });
+
+  it("lists each one's CV with the email's attachments, named as sent, and opens it to check", async () => {
+    const fetched = vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, status: 200, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) } as Response);
+    Object.assign(URL, { createObjectURL: vi.fn(() => "blob:cv"), revokeObjectURL: vi.fn() });
+    const { panel } = setup();
+    const attachments = within(panel).getByRole("region", { name: "Attachments" });
+    const cvs = await within(attachments).findByRole("list", { name: "Candidates' CVs attached" });
+    await waitFor(() => { expect(within(cvs).getAllByRole("listitem")).toHaveLength(2); });
+    expect(cvs.textContent).toContain("Farid Hassan: Farid CV.pdf");
+    expect(cvs.textContent, "a Word profile going as its PDF is named as the PDF").toContain("Nurul Huda: Hyppies CV - Nurul Huda.pdf");
+    expect(attachments.textContent).toContain("2 of 10");
+
+    fireEvent.click(within(cvs).getByRole("button", { name: "Nurul Huda: Hyppies CV - Nurul Huda.pdf" }));
+    const viewer = await screen.findByRole("dialog", { name: "Nurul Huda: Hyppies CV - Nurul Huda.pdf" });
+    await waitFor(() => { expect(fetched).toHaveBeenCalledWith("/v1/documents/doc_n2/pdf", expect.anything()); });
+    fireEvent.click(within(viewer).getByRole("button", { name: "Close" }));
+
+    fireEvent.change(within(panel).getByLabelText("Profile to attach for Farid Hassan"), { target: { value: "" } }); // no attachment
+    await waitFor(() => { expect(within(cvs).getAllByRole("listitem")).toHaveLength(1); });
+    expect(attachments.textContent).toContain("1 of 10");
   });
 });
