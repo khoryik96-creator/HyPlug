@@ -25,8 +25,8 @@ How to write an entry (newest at the top, one per task):
 - Branch: claude/relaxed-hopper-ex7y3v
 - Touches: first PR: the audit log's database privileges (a new migration), deploy/nginx config (no secret links in logs), config (default database passwords refused in production), placements.fees:read marked sensitive. Then backups (deploy/, backups), candidate delete (candidates, auditlog, webhooks), then identity (failed sign-ins, alerts, two-step, `hp token`), upload scanning, branch protection
 - Started: 7 Dec 2026    Last update: 7 Dec 2026
-- State: in progress (the four quick wins: gaps 3, 5, 8, 9)
-- Next: quick wins as one PR; then gaps 2 and 11; then 4, 6, 7, 10, 12
+- State: quick wins merged as 1.139.0 (gaps 3, 5, 8, 9); gaps 2, 4, 6, 7, 10, 11, 12 built, being checked
+- Next: one PR for 1.140.0 with gaps 2 to 12; merge when its CI passes and the owner says so
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
