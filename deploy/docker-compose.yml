@@ -200,7 +200,7 @@ services:
 
   # Catches email sent from the app (development): http://localhost:8025.
   mailpit:
-    image: axllent/mailpit:v1.21
+    image: axllent/mailpit:v1.34
     restart: unless-stopped
     mem_limit: 256m
     ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
@@ -246,7 +246,7 @@ services:
   # are sent to it inside Docker and never leave the server; it fetches only
   # its virus list from ClamAV, several times a day.
   clamav:
-    image: clamav/clamav:1.4.3
+    image: clamav/clamav:1.5.5
     profiles: [antivirus]
     restart: unless-stopped
     mem_limit: ${HP_MEM_CLAMAV:-4g}
