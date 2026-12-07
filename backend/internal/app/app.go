@@ -31,6 +31,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/logx"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/mail"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/mailcheck"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/virusscan"
 )
 
 // maxJSONBodyBytes limits JSON request bodies (uploads have their own limit).
@@ -87,6 +88,9 @@ func NewDeps(ctx context.Context, cfg config.Config, logger *slog.Logger) (Deps,
 	files, err := blob.New(cfg.FilesDir, cfg.FilesURLSecret, cfg.InternalBaseURL)
 	if err != nil {
 		return fail(err)
+	}
+	if cfg.ClamAVAddr != "" { // every file checked for viruses before it is kept
+		files.ScanWith(virusscan.Scanner{Addr: cfg.ClamAVAddr}.Scan)
 	}
 	// A file link works only while the AI job carrying it waits or runs.
 	files.RequireLiveJob(func(ctx context.Context, key, sig string) (bool, error) {

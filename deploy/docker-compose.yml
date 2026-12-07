@@ -66,6 +66,9 @@ x-backend-env: &backend-env
   # unless HP_OFFICE_URL is set (see .env.example).
   HP_OFFICE_URL: ${HP_OFFICE_URL:-}
   HP_OFFICE_JWT_SECRET: ${HP_OFFICE_JWT_SECRET:-}
+  # Virus checks on every file kept (the "clamav" service below): off unless
+  # HP_CLAMAV_ADDR is set (see .env.example).
+  HP_CLAMAV_ADDR: ${HP_CLAMAV_ADDR:-}
 
 services:
   postgres:
@@ -237,11 +240,25 @@ services:
       retries: 3
       start_period: 3m
 
+  # Checks every file for viruses before it is kept (ClamAV, free). Off
+  # unless turned on: COMPOSE_PROFILES=antivirus in deploy/.env, with
+  # HP_CLAMAV_ADDR=clamav:3310 (docs/playbooks/deploy-to-a-server.md). Files
+  # are sent to it inside Docker and never leave the server; it fetches only
+  # its virus list from ClamAV, several times a day.
+  clamav:
+    image: clamav/clamav:1.4.3
+    profiles: [antivirus]
+    restart: unless-stopped
+    mem_limit: ${HP_MEM_CLAMAV:-4g}
+    # The virus list (about 0.3 GB), kept across restarts.
+    volumes: [clamav-db:/var/lib/clamav]
+
 volumes:
   pgdata:
   files:
   office-db:
   office-files:
+  clamav-db:
 
 networks:
   # The Word-like editor's network (the "office" service): the API and the

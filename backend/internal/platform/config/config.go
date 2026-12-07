@@ -48,6 +48,9 @@ type Config struct {
 
 	FilesDir       string // HP_FILES_DIR: where uploaded files are stored
 	FilesURLSecret []byte // HP_FILES_URL_SECRET: signs download links for workers
+	// ClamAVAddr is ClamAV's scanning service (host:port): every file is
+	// checked for viruses before it is kept. Empty: files are not checked.
+	ClamAVAddr string // HP_CLAMAV_ADDR
 	// BackupDir is where the server's backups are (shown in Settings ›
 	// Backups); empty: this API shows none. BackupTenant is the agency that
 	// runs the server and may see them; empty: the only agency, if just one.
@@ -127,6 +130,7 @@ func Load(getenv func(string) string) (Config, error) {
 	c := Config{
 		Env:               r.oneOf("HP_ENV", EnvDevelopment, EnvDevelopment, EnvTest, EnvProduction),
 		HTTPAddr:          r.str("HP_HTTP_ADDR", ":8080"),
+		ClamAVAddr:        r.str("HP_CLAMAV_ADDR", ""),
 		ShutdownTimeout:   r.duration("HP_SHUTDOWN_TIMEOUT", 15*time.Second),
 		WorkerConcurrency: int(r.int64("HP_WORKER_CONCURRENCY", 4)),
 		DatabaseURL:       r.url("HP_DATABASE_URL", ""),

@@ -29,6 +29,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/logx"
 )
 
@@ -51,6 +53,15 @@ type Store struct {
 	// sig for key (nil: any link with a good signature works until it
 	// expires).
 	live func(ctx context.Context, key, sig string) (bool, error)
+	// scan looks for a virus in a file before it is kept (nil: not checked).
+	scan func(data []byte) (found string, err error)
+}
+
+// ScanWith checks every file with scan before keeping it: a file with a
+// virus is refused (FILE_INFECTED), and one that cannot be checked waits
+// (SERVICE_UNAVAILABLE: the scanner is down or still starting).
+func (s *Store) ScanWith(scan func(data []byte) (found string, err error)) {
+	s.scan = scan
 }
 
 // RequireLiveJob makes a link work only while live says a job waiting or
@@ -73,6 +84,15 @@ func (s *Store) Put(key string, data []byte) error {
 	path, err := s.path(key)
 	if err != nil {
 		return err
+	}
+	if s.scan != nil {
+		found, err := s.scan(data)
+		if err != nil {
+			return apperr.New(api.ErrorCodeSERVICEUNAVAILABLE, "Files cannot be checked for viruses right now. Try again in a minute.").WithCause(err)
+		}
+		if found != "" {
+			return apperr.New(api.ErrorCodeFILEINFECTED, "This file contains a virus ("+found+") and was not kept.").WithDetail("found", found)
+		}
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return fmt.Errorf("blob: %w", err)

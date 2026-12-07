@@ -2810,6 +2810,12 @@ Malaysia's Personal Data Protection Act, for the candidates you hold. **HyPlug
 never deletes or anonymises anything by itself, and keeps records until you
 decide otherwise**: it shows you what needs deciding and records what you did.
 
+- **Virus checks on uploaded files** (optional, 1.140.0): with ClamAV turned
+  on (`HP_CLAMAV_ADDR`; [how](playbooks/deploy-to-a-server.md#virus-checks-on-uploaded-files-optional)),
+  every file HyPlug keeps is checked first. A file with a virus is refused
+  with its name and not saved; while the checker cannot be reached, files wait
+  ("try again in a minute") rather than go in unchecked.
+
 - **Consent** on every candidate's page (**Data protection**): given or
   withdrawn, how (careers page application, email, phone, in person, signed
   document) and when, with a note. Applying on the careers page records it
