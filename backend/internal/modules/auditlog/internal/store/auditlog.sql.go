@@ -12,6 +12,20 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const eraseCandidateTrail = `-- name: EraseCandidateTrail :one
+SELECT app_erase_candidate_trail($1::text)::text[] AS erased
+`
+
+// A candidate in the Bin about to be deleted for good: the audit log entries
+// that name them keep who did what and when, but not the details
+// (00258, 00261). Returns what was looked for (emails, phones, ids).
+func (q *Queries) EraseCandidateTrail(ctx context.Context, id string) ([]string, error) {
+	row := q.db.QueryRow(ctx, eraseCandidateTrail, id)
+	var erased []string
+	err := row.Scan(&erased)
+	return erased, err
+}
+
 const listSalaryViews = `-- name: ListSalaryViews :many
 SELECT id, user_id, kind, candidate_id,
        (CASE WHEN candidate_id IS NOT NULL THEN 1

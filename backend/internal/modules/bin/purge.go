@@ -99,7 +99,7 @@ func (s *Service) purgeRecords(ctx context.Context, tx pgx.Tx, e store.BinEntry)
 	case "candidate":
 		// First, while they and their applications are still there: nothing
 		// personal of theirs stays in the audit log or the webhook records.
-		erased, err := d.Candidates.EraseTrail(ctx, tx, e.RecordID)
+		erased, err := d.AuditLog.EraseCandidateTrail(ctx, tx, e.RecordID)
 		if err != nil {
 			return nil, err
 		}

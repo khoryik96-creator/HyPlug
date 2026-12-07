@@ -137,7 +137,9 @@ Notes:
   - **Encrypted:** with `HP_OFFSITE_PASSWORD` (`openssl rand -hex 16`) each
     copy is encrypted on this server before it leaves, names included, so
     the storage company or a leaked key sees nothing. Keep the password in
-    your password manager too: without it no backup comes back.
+    your password manager too: without it no backup comes back. Copies go to
+    an `encrypted` folder; the unencrypted ones made before are deleted once
+    as many encrypted ones are kept (`HP_BACKUP_KEEP`).
   - **Cannot be erased:** turn on **Object Lock** when you make the bucket
     (Wasabi, AWS, Backblaze B2 and most others offer it; it can only be
     chosen when the bucket is made), in compliance mode with a default

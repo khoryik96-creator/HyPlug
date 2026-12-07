@@ -286,6 +286,11 @@ func (m *Module) UpdateMember(ctx context.Context, p authz.Principal, userID str
 				return err
 			}
 		}
+		if newActive && newRole != row.Role {
+			if err := endSessionsIfTwoStepNowNeeded(ctx, q, userID, row.Role, newRole); err != nil {
+				return err
+			}
+		}
 		if newRole != row.Role || namedChanged || !newActive { // a reconnect link was sent for who they were: whoever holds it no longer signs in as them
 			if err := q.EndLinks(ctx, store.EndLinksParams{UserID: userID, Kind: "reconnect"}); err != nil {
 				return err
@@ -308,4 +313,27 @@ func Status(member TeamMember) string {
 	default:
 		return "deactivated"
 	}
+}
+
+// endSessionsIfTwoStepNowNeeded signs out someone whose new role makes
+// two-step sign-in required of them (required of owners and admins only)
+// when they have not set it up, as requiring it signs out those it applies
+// to: they set it up at their next sign-in.
+func endSessionsIfTwoStepNowNeeded(ctx context.Context, q *store.Queries, userID, from, to string) error {
+	required, err := q.TwoStepRequired(ctx)
+	if err != nil {
+		return err
+	}
+	everyone, admins := required.TwoStepRequired, required.TwoStepRequiredAdmins
+	if TwoStepNeeded(everyone, admins, from) || !TwoStepNeeded(everyone, admins, to) {
+		return nil
+	}
+	ts, err := q.GetTwoStep(ctx, userID)
+	if err != nil && !database.IsNoRows(err) {
+		return err
+	}
+	if err == nil && ts.EnabledAt != nil {
+		return nil
+	}
+	return q.EndUserSessions(ctx, userID)
 }

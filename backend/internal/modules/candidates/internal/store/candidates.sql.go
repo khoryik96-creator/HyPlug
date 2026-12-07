@@ -212,19 +212,6 @@ func (q *Queries) DeleteCandidate(ctx context.Context, id string) (int64, error)
 	return result.RowsAffected(), nil
 }
 
-const eraseCandidateTrail = `-- name: EraseCandidateTrail :one
-SELECT app_erase_candidate_trail($1::text)::text[] AS erased
-`
-
-// A binned candidate's details are erased from the audit log before they are
-// deleted for good (00258); returns the details looked for.
-func (q *Queries) EraseCandidateTrail(ctx context.Context, id string) ([]string, error) {
-	row := q.db.QueryRow(ctx, eraseCandidateTrail, id)
-	var erased []string
-	err := row.Scan(&erased)
-	return erased, err
-}
-
 const findCandidateIDByEmail = `-- name: FindCandidateIDByEmail :one
 SELECT id FROM candidate WHERE email = $1 OR alt_email = $1
 ORDER BY (email = $1) DESC, id LIMIT 1

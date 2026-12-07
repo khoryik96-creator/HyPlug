@@ -201,9 +201,15 @@ func (s *Service) items(ctx context.Context, tx pgx.Tx, p authz.Principal, state
 		}
 	}
 	if p.Can(api.PermissionAuditlogRead) && wants(KindSecurity) {
-		if in.Security, err = s.src.SecurityEntries(ctx, tx, SecurityActions, now.AddDate(0, 0, -SecurityDays)); err != nil {
+		since := now.AddDate(0, 0, -SecurityDays)
+		if in.Security, err = s.src.SecurityEntries(ctx, tx, SecurityActions, since); err != nil {
 			return nil, err
 		}
+		var failures []SecurityEntry // apart: each read is capped, and these anyone can make
+		if failures, err = s.src.SecurityEntries(ctx, tx, SignInFailures, since); err != nil {
+			return nil, err
+		}
+		in.Security = append(in.Security, failures...)
 	}
 	var ids []string
 	for _, r := range in.Applicants {

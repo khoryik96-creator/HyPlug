@@ -41,7 +41,8 @@ is required already signs nobody out: Microsoft sign-ins, which skip the code
 because Microsoft checks the person with the work account's own security, go
 on). A company made with `hp tenant` requires it of its owners and admins
 from the start (`tenant.two_step_required_admins`); companies made before keep
-what they chose. A browser tab nobody has used for an hour signs itself out
+what they chose. A browser nobody has used for an hour signs itself out (using
+any of its tabs counts for all of them)
 (the last five minutes counted down, "Stay signed in" keeps it), so a computer
 left unlocked does not stay in HyPlug. Owners and admins can reset
 someone's two-step (a lost phone; only owners reset owners, and nobody resets
@@ -468,8 +469,10 @@ only to roles that see every candidate. The app's database login may add
 and read audit entries, never change or remove one (migration 00257). The
 one exception goes through a database function the app can only call for a
 candidate in the Bin who is being deleted for good
-(`app_erase_candidate_trail`, migration 00258): their entries keep who did
-what and when, but lose the details.
+(`app_erase_candidate_trail`, migrations 00258 and 00261): their entries keep
+who did what and when, but lose the details. It erases the entries about them
+or their applications, and those naming their email, phone or record, from a
+month before they first appear; never by name, which someone else may share.
 
 ## Company isolation
 

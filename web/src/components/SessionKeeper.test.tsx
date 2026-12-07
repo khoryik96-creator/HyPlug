@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api/client";
 import { clearToken, getToken, setToken } from "../auth";
 import { failure, ok } from "../test-utils";
-import { SessionKeeper, tokenExpiry } from "./SessionKeeper";
+import { LAST_ACTIVE_KEY, SessionKeeper, stillWorking, tokenExpiry } from "./SessionKeeper";
 
 const tokenEnding = (ms: number) => {
   const payload = btoa(JSON.stringify({ sub: "usr_1", exp: Math.floor(ms / 1000) })).replace(/=+$/, "");
@@ -17,6 +17,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   clearToken();
+  localStorage.removeItem(LAST_ACTIVE_KEY);
 });
 
 describe("staying signed in", () => {
@@ -76,6 +77,38 @@ describe("staying signed in", () => {
     }
     expect(onExpired).not.toHaveBeenCalled();
     expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("keeps a tab past the hour while someone works in an editor's frame (keys there never reach the window)", async () => {
+    setToken(tokenEnding(Date.now() + 12 * 3_600_000));
+    const onExpired = vi.fn();
+    render(<SessionKeeper onSignOut={vi.fn()} onExpired={onExpired} />);
+    for (let i = 0; i < 9; i++) {
+      await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60_000); });
+      stillWorking();
+    }
+    expect(onExpired).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("keeps a background tab past the hour while another tab is being used", async () => {
+    setToken(tokenEnding(Date.now() + 12 * 3_600_000));
+    const onExpired = vi.fn();
+    render(<SessionKeeper onSignOut={vi.fn()} onExpired={onExpired} />);
+    for (let i = 0; i < 9; i++) {
+      await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60_000); });
+      localStorage.setItem(LAST_ACTIVE_KEY, String(Date.now())); // keys in another tab
+    }
+    expect(onExpired).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("tells the other tabs it is being used", async () => {
+    setToken(tokenEnding(Date.now() + 12 * 3_600_000));
+    render(<SessionKeeper onSignOut={vi.fn()} onExpired={vi.fn()} />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(30 * 60_000); });
+    fireEvent.keyDown(window, { key: "a" });
+    expect(Number(localStorage.getItem(LAST_ACTIVE_KEY))).toBe(Date.now());
   });
 
   it("ends this tab's sign-in when the time is up, without signing out the session", async () => {

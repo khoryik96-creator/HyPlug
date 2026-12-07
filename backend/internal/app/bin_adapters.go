@@ -26,6 +26,7 @@ func binDeps(m *Modules, deleteFile func(string) error) bin.Deps {
 		Pipeline: binPipeline{m.Pipeline, m.Placements, m.Assistant, m},
 		Files:    binFiles{m.Documents, m.Notes, m.Assistant, m.Automations},
 		Webhooks: m.Integrations,
+		AuditLog: binAuditLog{m},
 		Taken: func(err error) bool {
 			return errors.Is(err, candidates.ErrEmailTaken) || errors.Is(err, contacts.ErrEmailTaken) || errors.Is(err, companies.ErrNameTaken)
 		},
@@ -99,4 +100,11 @@ func (a binFiles) DeleteNotes(ctx context.Context, tx pgx.Tx, subjectType string
 		return err
 	}
 	return a.notes.DeleteFor(ctx, tx, subjectType, ids)
+}
+
+// binAuditLog reaches the audit log module, made after the Bin.
+type binAuditLog struct{ m *Modules }
+
+func (a binAuditLog) EraseCandidateTrail(ctx context.Context, tx pgx.Tx, candidateID string) ([]string, error) {
+	return a.m.AuditLog.EraseCandidateTrail(ctx, tx, candidateID)
 }

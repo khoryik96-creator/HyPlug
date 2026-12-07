@@ -52,6 +52,7 @@ func TestSecurityNoticesForChangesThatMatter(t *testing.T) {
 	items := securityItems([]SecurityEntry{
 		entry("user.updated", map[string]any{"role": map[string]any{"from": "recruiter", "to": "admin"}}),
 		entry("user.updated", map[string]any{"teamId": map[string]any{"from": "", "to": "tm_1"}}),
+		entry("user.updated", map[string]any{"namedRoleId": map[string]any{"from": "", "to": "nrole_1"}}),
 		entry("user.two_step_disabled", nil),
 		entry("user.two_step_reset", nil),
 		entry("role.access_changed", map[string]any{"role": "recruiter"}),
@@ -68,6 +69,7 @@ func TestSecurityNoticesForChangesThatMatter(t *testing.T) {
 	}
 	assert.Equal(t, []string{
 		"Siti Aisyah is now an admin | By Farid Kamal, was a recruiter",
+		"What Siti Aisyah may do changed | By Farid Kamal, given another role",
 		"Two-step sign-in turned off for Siti Aisyah | By Farid Kamal",
 		"Two-step sign-in reset for Siti Aisyah | By Farid Kamal",
 		"What a role may do changed | By Farid Kamal",
@@ -75,6 +77,8 @@ func TestSecurityNoticesForChangesThatMatter(t *testing.T) {
 		"Farid Kamal exported 1,234 candidates | A download of many records at once",
 		"Farid Kamal exported 500 companies | A download of many records at once",
 	}, titles, "a team change and a small export are not notices")
+	assert.Equal(t, "#/settings/audit-log", items[0].Href, "a person's role: in the whole log (Roles and access is what roles may do)")
+	assert.Equal(t, "#/settings/audit-log?what=roles", items[4].Href)
 }
 
 func TestSecurityNoticesAreInTheMorningEmail(t *testing.T) {

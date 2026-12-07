@@ -1,6 +1,7 @@
 // Keeps a working person signed in, and warns an idle one before signing out.
-// A tab nobody has used for an hour is signed out too (1.140.0), so a
-// computer left unlocked does not stay in HyPlug. A sign-in lasts 12 hours. While someone is using the app it is renewed
+// A browser nobody has used for an hour is signed out too (1.140.0), so a
+// computer left unlocked does not stay in HyPlug; using any of its tabs counts
+// for all of them. A sign-in lasts 12 hours. While someone is using the app it is renewed
 // quietly in its last half hour (the same session, 12 hours from then, never
 // past a day from signing in), and every tab of the session takes the renewed
 // token. After they have been away, the last five minutes count down with
@@ -21,6 +22,32 @@ export const ACTIVE_WITHIN = 10 * MINUTE;
 export const WARN_WITHIN = 5 * MINUTE;
 /** A tab not used for this long is signed out (its last WARN_WITHIN counted down). */
 export const IDLE_LIMIT = 60 * MINUTE;
+
+/**
+ * Work the window does not see (keys and clicks in an editor in a frame, such
+ * as the Word-like editor) is told with this event, or it would count as idle.
+ */
+export const WORKING_EVENT = "hyplug:working";
+export function stillWorking() { window.dispatchEvent(new Event(WORKING_EVENT)); }
+
+/**
+ * The last time any tab of this browser was used, shared through storage, so
+ * a tab left in the background is not signed out (and its shared data, such
+ * as the mail cache, cleared) while another tab is being worked in.
+ */
+export const LAST_ACTIVE_KEY = "hyplug:last-active";
+const SHARE_EVERY = 5_000; // written at most this often, not at every key
+function sharedLastActive(): number {
+  try {
+    const n = Number(window.localStorage.getItem(LAST_ACTIVE_KEY));
+    return Number.isFinite(n) && n <= Date.now() ? n : 0; // a time ahead of the clock is ignored
+  } catch {
+    return 0;
+  }
+}
+function shareLastActive(at: number) {
+  try { window.localStorage.setItem(LAST_ACTIVE_KEY, String(at)); } catch { /* private mode: this tab alone */ }
+}
 
 /** When a sign-in token ends (ms), from its own claims; null when unreadable. */
 export function tokenExpiry(token: string | null): number | null {
@@ -64,16 +91,24 @@ export function SessionKeeper({ onSignOut, onExpired }: { onSignOut: () => void;
     }
   };
 
+  const lastShared = useRef(0);
+  const markActive = () => {
+    const now = Date.now();
+    lastActive.current = now;
+    if (now - lastShared.current >= SHARE_EVERY) { lastShared.current = now; shareLastActive(now); }
+  };
+
   useEffect(() => {
-    const active = () => { lastActive.current = Date.now(); };
+    const active = markActive;
     active(); // opening the page counts as using it
-    const events = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
+    const events = ["pointerdown", "keydown", "wheel", "touchstart", WORKING_EVENT] as const;
     for (const e of events) window.addEventListener(e, active, { passive: true });
     const tick = () => {
       // Read each time: another tab of this session may have renewed it.
       const exp = tokenExpiry(getToken());
       if (exp === null) { setLeft(null); return; }
       const remaining = exp - Date.now();
+      lastActive.current = Math.max(lastActive.current, sharedLastActive()); // used in another tab
       const idleLeft = lastActive.current + IDLE_LIMIT - Date.now();
       if (remaining <= 0 || idleLeft <= 0) { onExpired(); return; }
       const working = Date.now() - lastActive.current < ACTIVE_WITHIN;
@@ -99,7 +134,7 @@ export function SessionKeeper({ onSignOut, onExpired }: { onSignOut: () => void;
       {failed === "limit" && <span className="warning small">You have been signed in for a day: sign in again to carry on.</span>}
       <div className="row">
         {failed !== "limit" && <button type="button" className="primary" autoFocus onClick={() => {
-          lastActive.current = Date.now(); // pressed with the keyboard counts too
+          markActive(); // pressed with the keyboard counts too
           const remaining = (tokenExpiry(getToken()) ?? 0) - Date.now();
           if (remaining <= WARN_WITHIN) void renew(); else setLeft(null); // only idle: nothing to renew
         }}>Stay signed in</button>}

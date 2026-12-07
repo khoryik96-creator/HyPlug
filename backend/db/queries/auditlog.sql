@@ -33,3 +33,8 @@ WHERE (sqlc.narg(user_id)::text IS NULL OR user_id = sqlc.narg(user_id))
 ORDER BY day DESC, id DESC
 LIMIT @row_limit;
 
+-- A candidate in the Bin about to be deleted for good: the audit log entries
+-- that name them keep who did what and when, but not the details
+-- (00258, 00261). Returns what was looked for (emails, phones, ids).
+-- name: EraseCandidateTrail :one
+SELECT app_erase_candidate_trail(@id::text)::text[] AS erased;

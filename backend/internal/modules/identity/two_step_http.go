@@ -126,10 +126,12 @@ func (h *HTTP) ResetTwoStep(ctx context.Context, req api.ResetTwoStepRequestObje
 
 // SetTwoStepRequired handles PUT /v1/agency/two-step.
 func (h *HTTP) SetTwoStepRequired(ctx context.Context, req api.SetTwoStepRequiredRequestObject) (api.SetTwoStepRequiredResponseObject, error) {
-	if err := h.m.SetTwoStepRequired(ctx, authz.MustFromContext(ctx), req.Body.Required, req.Body.RequiredForAdmins); err != nil {
+	forAdmins, err := h.m.SetTwoStepRequired(ctx, authz.MustFromContext(ctx), req.Body.Required, req.Body.RequiredForAdmins)
+	if err != nil {
 		return nil, err
 	}
-	return api.SetTwoStepRequired200JSONResponse{Required: req.Body.Required, RequiredForAdmins: req.Body.RequiredForAdmins}, nil
+	// As saved: requiredForAdmins left out kept what it was.
+	return api.SetTwoStepRequired200JSONResponse{Required: req.Body.Required, RequiredForAdmins: &forAdmins}, nil
 }
 
 // ForgetMyDevices handles DELETE /v1/me/two-step/devices.

@@ -1645,8 +1645,9 @@ running.
   in the audit log, which never names the person (a company is named).
   When a candidate is deleted for good, nothing personal about them is left
   behind (1.140.0): the details of every audit entry about them or their
-  applications, or naming their email, phone or full name, are erased
-  (who did what, and when, is kept), and the webhook deliveries that named
+  applications, or naming their email or phone, are erased (who did what,
+  and when, is kept; not by name, 1.140.2: someone with the same name keeps
+  their history), and the webhook deliveries that named
   them are deleted. While a record is in the Bin its email or name is free; if
   another record takes it, restoring says so.
 - **Copy** ✅: one click copies a candidate's email or phone number, and
@@ -3024,7 +3025,8 @@ signing in (a fresh sign-in each day); every open tab takes the renewed
 sign-in. After they have been away, the last five minutes count down with
 **Stay signed in** before they are signed out, and so does a tab nobody has
 used for an hour (1.140.0; a tab left idle never signs out the others: only
-**Sign out** does). ✅ **Two-step sign-in**: a code from an authenticator app after the
+**Sign out** does; 1.140.2: a tab in the background stays while another tab
+of the browser is being used). ✅ **Two-step sign-in**: a code from an authenticator app after the
 password (set up under Your account with a QR code, ten recovery codes);
 owners can require it for everyone, or only of owners and admins (1.140.0; a
 company made with hp tenant starts so), and owners and admins reset it for
