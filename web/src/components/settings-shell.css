@@ -74,7 +74,11 @@
 .settings-part + .settings-part { border-top: 1px solid var(--line); }
 .settings-part > summary { padding-inline: 0; }
 .settings-part > .panel { margin-top: .45rem; }
-.settings-body [id] { scroll-margin-block-start: 1rem; }
+/* A part a search result jumps to stops clear of the sticky top bar, and glows for a moment (1.143.0). */
+.settings-body :is([id], h2, h3, h4, h5, summary, legend) { scroll-margin-block-start: 6rem; }
+.settings-body .setting-found { border-radius: 6px; animation: setting-found 2.4s ease-out; }
+@keyframes setting-found { 0%, 40% { background: var(--accent-soft); box-shadow: 0 0 0 6px var(--accent-soft); } 100% { background: transparent; box-shadow: 0 0 0 6px transparent; } }
+@media (prefers-reduced-motion: reduce) { .settings-body .setting-found { animation: none; outline: 2px solid var(--accent); } }
 @container (max-width: 680px) {
   .settings-columns { grid-template-columns: minmax(0, 1fr); }
   .settings-nav { position: static; max-height: none; }
