@@ -282,6 +282,7 @@ components:
         draft: { type: string, maxLength: 20000, description: "Your draft as text (improve; optional for reply)." }
         theirMessage: { type: string, maxLength: 20000, description: "The email they sent (reply)." }
         applicationId: { type: string, maxLength: 40, description: "A candidate's application: its job's title and company are given to the AI." }
+        signed: { type: boolean, description: "The email already ends with the sender's signature: the AI writes no sign-off or name (1.140.3)." }
     AssistantEmailStatus:
       type: string
       enum: [queued, done, failed]
@@ -311,6 +312,7 @@ components:
         jobTitle: { type: string, nullable: true }
         clientCompany: { type: string, nullable: true }
         agency: { type: string, description: "The agency the sender works for." }
+        signed: { type: boolean, description: "The email already ends with the sender's signature: no sign-off or name." }
         ai:
           allOf: [{ $ref: '#/components/schemas/AiAccess' }]
           description: The provider the company chose; left out = the server's own (HP_AI_*).

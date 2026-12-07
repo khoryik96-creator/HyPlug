@@ -264,7 +264,7 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
               toolsPanel={<>{attach.panel}<div ref={setAiPanel} /></>} corner={spoken.mic}
               extraTools={<button type="button" className="tool" disabled={!tools.signature} title={tools.signature ? undefined : "Write your signature in Settings > Your account"}
                 onClick={() => { replaceMessage(withSignature(form.html, tools.signature)); }}>Insert signature</button>}
-              toolsEnd={<AiEmailHelp recipient={toWhom} subject={subject} html={ownPart(form.html)} names={names} panelIn={aiPanel}
+              toolsEnd={<AiEmailHelp recipient={toWhom} subject={subject} html={ownPart(form.html)} signed={hasSignature(form.html)} names={names} panelIn={aiPanel}
                 onApply={(s, h) => { if (s) update("subject", s); replaceMessage(withOwnPart(form.html, h)); }} />} />{spoken.bar}
           </div>}
       </fieldset>

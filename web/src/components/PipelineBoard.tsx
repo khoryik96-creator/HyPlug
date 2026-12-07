@@ -20,6 +20,7 @@ import { needsDetails, StagePrompt } from "./StagePrompt";
 import { type Column, columnOf, columnsFor, STANDARD, useJobStages } from "./stages/columns";
 import { JobStagesControl } from "./stages/JobStagesControl";
 import { type MoveRequest, useMoveApplication, useMoveApplications } from "./useMoveApplication";
+import { usePicking } from "./usePicking";
 
 /**
  * A job's pipeline: a column per stage, closed applications listed below.
@@ -73,8 +74,8 @@ export function PipelineBoard({ jobId, canUpdate, permissions = [], onClientLink
   const fit = new Map((matches.data?.items ?? []).map((m) => [m.applicationId, m]));
   const [bestFirst, setBestFirst] = useState(false);
   const [fitShown, setFitShown] = useState<Application | null>(null);
-  // Candidates chosen for one email to the client, in the board's order.
-  const [picked, setPicked] = useState<string[]>([]);
+  // Candidates chosen (for one email to the client, a move…), in the board's order.
+  const { picked, setPicked, setSelected, pick, pickRun } = usePicking();
   const [shortlist, setShortlist] = useState<Shortlisted[] | null>(null);
   const [separately, setSeparately] = useState<Person[] | null>(null);
   const canEmail = permissions.includes("emails:send");
@@ -82,10 +83,6 @@ export function PipelineBoard({ jobId, canUpdate, permissions = [], onClientLink
   const [formatting, setFormatting] = useState<BatchPerson[] | null>(null);
   const canPick = canEmail || canUpdate || canFormat || Boolean(onClientLink);
   const chosenApps = apps.filter((a) => picked.includes(a.id));
-  const setSelected = (selected: Application[], on: boolean) => {
-    const ids = new Set(selected.map((a) => a.id));
-    setPicked((before) => on ? [...new Set([...before, ...ids])] : before.filter((id) => !ids.has(id)));
-  };
   const chooseUnloaded = useMutation({
     mutationFn: async (column?: Column) => {
       const scope = column?.stage ?? "all";
@@ -109,7 +106,10 @@ export function PipelineBoard({ jobId, canUpdate, permissions = [], onClientLink
     else move.mutate(m);
   };
   const moveChosen = (to: Omit<MoveRequest, "app">) => {
-    const requests = chosenApps.filter((a) => a.stage !== to.stage).map((app) => ({ app, ...to }));
+    // Those already in the column are left; a job's own steps share a kind (Screening, Shortlisted), so the column decides.
+    const target = columns.find((c) => c.stage === to.stage && c.step === to.step);
+    const there = (a: Application) => (target ? columnOf(a, columns)?.key === target.key : a.stage === to.stage);
+    const requests = chosenApps.filter((a) => !there(a)).map((app) => ({ app, ...to }));
     const ask = requests.filter((m) => needsDetails(m, permissions));
     if (ask.length > 0) {
       setAsking((q) => [...q, ...ask]);
@@ -122,7 +122,6 @@ export function PipelineBoard({ jobId, canUpdate, permissions = [], onClientLink
   const [emailing, setEmailing] = useState<Application | null>(null);
   const moveError = move.error ?? moveMany.error;
   const stale = moveError instanceof ApiError && moveError.code === "CONFLICT_STALE_VERSION";
-  const pick = (a: Application, on: boolean) => { setPicked((cur) => (on ? [...cur, a.id] : cur.filter((id) => id !== a.id))); };
   const scoreOf = (a: Application) => fit.get(a.id)?.score ?? -1;
   // The order people are shown in, in both views: best fit first when asked, else the longest waiting.
   const shownOrder = (a: Application, b: Application) => (bestFirst ? scoreOf(b) - scoreOf(a) : longestFirst(now)(a, b));
@@ -166,6 +165,7 @@ export function PipelineBoard({ jobId, canUpdate, permissions = [], onClientLink
   const shared = {
     picked, onPick: canPick ? pick : undefined, canMove: canUpdate, busy: move.isPending || moveMany.isPending, onMove: requestMove,
     upcoming, now, fit, onShowFit: setFitShown, columns,
+    onPickRun: canPick ? (a: Application, shown?: Application[]) => { const col = columnOf(a, columns); pickRun(a, shown ?? (col ? inColumn(col.key).sort(shownOrder) : [a])); } : undefined,
   };
   const shownMatch = fitShown ? fit.get(fitShown.id) : undefined;
 
@@ -275,7 +275,9 @@ export function PipelineBoard({ jobId, canUpdate, permissions = [], onClientLink
               onDrop={(e) => {
                 e.preventDefault();
                 setOver(null);
-                if (dragging && elsewhere(dragging)) requestMove({ app: dragging, stage: col.stage, step: col.step });
+                // A chosen card dragged takes the others chosen with it.
+                if (dragging && elsewhere(dragging) && picked.length > 1 && picked.includes(dragging.id)) moveChosen({ stage: col.stage, step: col.step });
+                else if (dragging && elsewhere(dragging)) requestMove({ app: dragging, stage: col.stage, step: col.step });
                 setDragging(null);
               }}
             >

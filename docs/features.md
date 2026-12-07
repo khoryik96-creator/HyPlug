@@ -743,7 +743,9 @@ Every email window (to a candidate, a client contact, or many at once) has
   to answer); the AI drafts the reply.
 
 What it writes is shown first; **Use this** puts it in the email (to edit
-and send as usual), **Discard** drops it. Before anything goes to the AI, the
+and send as usual) above your signature, **Discard** drops it. The AI sees
+only what you wrote, not your signature, and when the email ends with it the
+AI writes no sign-off or name of its own (1.140.3). Before anything goes to the AI, the
 browser swaps names, email addresses, phone numbers, amounts (pay included),
 links and fields for placeholders, and puts them back, exactly as they were,
 in what comes back; the server also takes out salary lines. What was sent is
@@ -813,9 +815,12 @@ for each of their jobs, with **Score fit** / **Score again**.
 - **The job's pipeline toolbar**: Steps and Board as tabs beside the title;
   Add a candidate on the left; the order (longest waiting, or best fit once
   anyone is scored) and Score on the right. People are chosen by clicking
-  them, their name included (a double-click, Enter or Ctrl/Cmd-click opens
-  their profile); a board column's count chooses its stage, and in Steps
-  "Choose all N" chooses those shown.
+  them, their name included, as in a file list (1.140.3): a click or
+  Ctrl/Cmd-click chooses or unchooses one, Shift-click everyone from the last
+  one clicked to this one as the list shows them (Shift+Space from the
+  keyboard; a double-click, Enter or a middle click opens their profile); a
+  board column's count chooses its stage, and in Steps "Choose all N"
+  chooses those shown.
 - **Possible candidates** on each job's page (folded under the pipeline): those
   whose work matches the job **by meaning** (its title and the needs its
   description lists, read as in Search by meaning; each with why, the job's
@@ -1473,8 +1478,8 @@ running.
 - **Email the client** ✅ (CV Studio's composer): **Email client** on any
   candidate on a job (the job's board, or the candidate's job list) opens a
   composer addressed to the job's hiring contact, from you (replies come to
-  you). Templates keep the subject, the formatted message, its signature and
-  banner: pick one and **Use selected template**, or **Save changes**, **Save
+  you). Templates keep the subject, the formatted message and its banner
+  (never the sender's own signature, 1.140.3): pick one and **Use selected template**, or **Save changes**, **Save
   as new**, **Delete template** (roles that manage templates). To, **CC** and
   **BCC** (bcc addresses get it but are never listed in it). Every box for
   addresses (To, Cc and Bcc here and in Outlook, an invite's attendees, an
@@ -1505,9 +1510,13 @@ running.
   two icons beside it (+ save as template, ✎ edit templates), About only when
   the candidate is on several jobs (on one, it is that one), ✦ AI at the end
   of the message's toolbar, Bullets and Link as icons, the mic inside the
-  message, Cancel outlined in red. In Outlook, Insert signature is under More
-  formatting, and the first candidate under Candidate details & CVs fills the
-  fields (no separate candidate picker).
+  message, Cancel outlined in red. Every email written in HyPlug (to a
+  candidate, a contact or a client, from their page, a job or Outlook)
+  starts with your own signature below an empty line, as Outlook adds it; a
+  template or the AI's version keeps it below, and **Insert signature** under
+  More formatting puts it back if deleted (1.140.3). In Outlook, the first
+  candidate under Candidate details & CVs fills the fields (no separate
+  candidate picker).
   **Banners** are images uploaded once (PNG,
   JPEG or GIF, up to 1 MB) and shown inside the email, not linked. Only the
   toolbar's formatting is kept (no scripts, no images loading from elsewhere),
@@ -1714,8 +1723,10 @@ running.
   link on it); and the **Board**, a
   column per stage with one line per person (longest waiting first, red edge
   after 14 days, 8 shown then "+N more", "›" for the next step; drag a line
-  to another column). Clicking a person chooses them for emailing or moving
-  several at once. Closed
+  to another column; dragging one of those chosen takes them all, 1.140.3).
+  Clicking a person chooses them for emailing or moving several at once,
+  between any two of the job's stages, also two of one kind such as
+  Screening and Shortlisted (1.140.3). Closed
   applications are listed below with their reasons and can be reopened. A
   candidate's page lists their jobs and adds them to another. The rules are in
   one place (`pipeline/domain.go`) and tested for every from → to move: a

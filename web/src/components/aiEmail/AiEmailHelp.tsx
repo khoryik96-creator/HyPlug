@@ -22,11 +22,13 @@ const STYLES: [Style, string][] = [
   ["grammar", "Check grammar"], ["rewrite", "Rewrite"], ["friendlier", "Friendlier"], ["formal", "More formal"], ["shorter", "Shorter"],
 ];
 
-export function AiEmailHelp({ recipient, subject, html, applicationId, names, onApply, panelIn }: {
+export function AiEmailHelp({ recipient, subject, html, signed = false, applicationId, names, onApply, panelIn }: {
   recipient: Schemas["AssistantEmailRecipient"];
   subject: string;
   /** The email as it is now (the editor's HTML). */
   html: string;
+  /** It ends with the sender's signature (not in html): the AI adds no sign-off. */
+  signed?: boolean;
   /** About a candidate's application: the AI is told the job and client. */
   applicationId?: string;
   names: Names;
@@ -64,6 +66,7 @@ export function AiEmailHelp({ recipient, subject, html, applicationId, names, on
       if (draft && mode !== "write") body.draft = draft;
       if (mode === "reply") body.theirMessage = maskText(theirs, hold, who);
       if (applicationId) body.applicationId = applicationId;
+      if (signed) body.signed = true;
       setHeld(hold);
       return unwrap(await api.POST("/v1/assistant/email-drafts", { body }));
     },

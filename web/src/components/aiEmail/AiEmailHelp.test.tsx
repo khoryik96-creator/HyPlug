@@ -44,6 +44,7 @@ describe("AI help with an email", () => {
     expect(sent.mode).toBe("write");
     expect(sent.applicationId).toBe("appl_01jbz6w0m0k8q9x2r3s4t5v6w7");
     expect(sent.instruction).toBe("Invite ⟦NAME⟧ to interview Thursday; the role pays ⟦1⟧");
+    expect(sent, "no signature below: the AI may sign off").not.toHaveProperty("signed");
 
     const result = await screen.findByRole("region", { name: "What the AI wrote" });
     expect(result.textContent).toContain("Hi Siti,");
@@ -53,16 +54,16 @@ describe("AI help with an email", () => {
     expect(onApply).toHaveBeenCalledWith("Interview on Thursday", expect.stringContaining("<p>Hi Siti,</p>"));
   });
 
-  it("improves the draft in the style picked", async () => {
+  it("improves the draft in the style picked (signed: no sign-off from the AI)", async () => {
     const post = serve(true, { subject: null, body: "Dear ⟦NAME⟧,\n\nPlease find the CVs attached." });
     const onApply = vi.fn();
-    renderWithClient(<AiEmailHelp recipient="client" subject="Shortlist" html="<p>hi Wei Tan here r the cvs</p>" names={{ them: "Wei Tan" }} onApply={onApply} />);
+    renderWithClient(<AiEmailHelp recipient="client" subject="Shortlist" html="<p>hi Wei Tan here r the cvs</p>" names={{ them: "Wei Tan" }} signed onApply={onApply} />);
     fireEvent.click(await screen.findByRole("button", { name: "✦ AI" }));
     expect(screen.getByRole("button", { name: "Improve my draft" }).getAttribute("aria-pressed")).toBe("true");
     await waitFor(() => { expect(screen.getByRole<HTMLButtonElement>("button", { name: "More formal" }).disabled).toBe(false); });
     fireEvent.click(screen.getByRole("button", { name: "More formal" }));
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
-    expect(sentBody(post)).toMatchObject({ mode: "improve", style: "formal", recipient: "client", subject: "Shortlist", draft: "hi ⟦1⟧ here r the cvs" }); // the whole name, back as written
+    expect(sentBody(post)).toMatchObject({ mode: "improve", style: "formal", recipient: "client", subject: "Shortlist", draft: "hi ⟦1⟧ here r the cvs", signed: true }); // the whole name, back as written
     fireEvent.click(await screen.findByRole("button", { name: "Use this" }));
     expect(onApply).toHaveBeenCalledWith(null, "<p>Dear Wei,</p><p>Please find the CVs attached.</p>");
   });

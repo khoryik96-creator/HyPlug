@@ -1,12 +1,13 @@
 // Emailing the client about a candidate, laid out like CV Studio's composer:
-// templates (saved with the subject, the formatted message, its signature
-// and banner), To / CC / BCC, a formatted message with fields such as
+// templates (saved with the subject, the formatted message and banner; the
+// sender's signature goes in below, 1.140.3), To / CC / BCC, a formatted
+// message with fields such as
 // [Expected salary] showing the candidate's value at once (editable, the
 // record untouched), and attachments.
 import { MailDeliveryNotice, useMailbox } from "../MailDeliveryNotice";
 import { EmailRecipients } from "../EmailRecipients";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { LocalLinkWarning } from "../LocalLinkWarning";
 import { AiEmailHelp } from "../aiEmail/AiEmailHelp";
 
@@ -26,6 +27,8 @@ import { type Shortlisted, ShortlistPanel, useShortlist } from "./Shortlist";
 import { useCandidatePackages } from "./useCandidatePackages";
 import { useFieldValues } from "./useFieldValues";
 import { useBanners } from "./useBanners";
+import { unsigned, useStartSigned, withUnsigned } from "./useStartSigned";
+import { hasSignature } from "../outlook/outlookSignature";
 
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -52,6 +55,8 @@ export function ClientEmail({ candidateId = "", applicationId, shortlist, jobId,
   const [typedTo, setTypedTo] = useState<string | null>(null); // null: the job's hiring contact
   const [html, setHtml] = useState("");
   const [reset, setReset] = useState(0);
+  const signature = useStartSigned((change) => { setHtml(change); setReset((n) => n + 1); });
+  const own = useMemo(() => unsigned(html), [html]); // what they wrote, without their signature
   const [cvs, setCvs] = useState<CvChoice[]>([]);
   const [uploading,setUploading]=useState(false);
   const [uploads, setUploads] = useState<Schemas["EmailAttachment"][]>([]);
@@ -96,14 +101,14 @@ export function ClientEmail({ candidateId = "", applicationId, shortlist, jobId,
   const useTemplate = () => {
     if (!selected) return;
     setForm((f) => ({ ...f, subject: selected.subject }));
-    setHtml(selected.bodyHtml ?? plainToHtml(selected.body));
+    setHtml(signature.sign(selected.bodyHtml ?? plainToHtml(selected.body)));
     setName(selected.name);
     setReset((n) => n + 1);
   };
   const saveTemplate = useMutation({
     mutationFn: async (asNew: boolean) => {
       // The candidate's details go back in as fields (the message's are turned back by the server).
-      const body = { name: name.trim(), subject: valuesToTokens(subject, values ?? {}), bodyHtml: withoutCaretMarks(html) };
+      const body = { name: name.trim(), subject: valuesToTokens(subject, values ?? {}), bodyHtml: withoutCaretMarks(own) }; // without the sender's signature
       if (asNew || !selected) return unwrap(await api.POST("/v1/email-templates", { body }));
       return unwrap(await api.PUT("/v1/email-templates/{templateId}", { params: { path: { templateId: selected.id } }, body: { ...body, version: selected.version } }));
     },
@@ -189,8 +194,8 @@ export function ClientEmail({ candidateId = "", applicationId, shortlist, jobId,
           <ErrorMessage error={list.error} />
         </>
       )}
-      <AiEmailHelp recipient="client" subject={subject} html={html}
-        onApply={(sub, h) => { if (sub) setForm((f) => ({ ...f, subject: sub })); setHtml(h); setReset((n) => n + 1); }}
+      <AiEmailHelp recipient="client" subject={subject} html={own} signed={hasSignature(html)}
+        onApply={(sub, h) => { if (sub) setForm((f) => ({ ...f, subject: sub })); setHtml(withUnsigned(html, h)); setReset((n) => n + 1); }}
         names={names} />
       <span className="message-label">Message{spoken.mic}</span>
       <RichEditor compact readOnly={spoken.tidying} invalid={!!(errors.body ?? errors.bodyHtml) || !!preview?.missing.length} html={html} resetKey={reset} onChange={setHtml} fields={fields} banners={banners}
@@ -200,7 +205,7 @@ export function ClientEmail({ candidateId = "", applicationId, shortlist, jobId,
           if (!inSubject.current) return false;
           setForm((cur) => ({ ...cur, subject: atCursor(subjectBox.current, subject, value ?? f.token) }));
           return true;
-        }} tools={attach.tools} toolsPanel={attach.panel} />
+        }} tools={attach.tools} toolsPanel={attach.panel} extraTools={signature.tool} />
       {spoken.bar}
       <ErrorMessage error={uploadBanner.error} />
       {!permissions.includes("candidates.compensation:read") && <p className="muted small">Salary fields need a role that may see salaries.</p>}

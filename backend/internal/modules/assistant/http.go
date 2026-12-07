@@ -50,7 +50,7 @@ func (h *HTTP) AskAssistant(ctx context.Context, req api.AskAssistantRequestObje
 func (h *HTTP) DraftEmailWithAi(ctx context.Context, req api.DraftEmailWithAiRequestObject) (api.DraftEmailWithAiResponseObject, error) {
 	b := req.Body
 	ask := EmailAsk{Mode: string(b.Mode), Recipient: string(b.Recipient), Instruction: b.Instruction, Subject: b.Subject,
-		Draft: b.Draft, TheirText: b.TheirMessage, ApplicationID: b.ApplicationId}
+		Draft: b.Draft, TheirText: b.TheirMessage, ApplicationID: b.ApplicationId, Signed: b.Signed != nil && *b.Signed}
 	if b.Style != nil {
 		st := string(*b.Style)
 		ask.Style = &st

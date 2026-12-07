@@ -913,6 +913,12 @@ class AssistantEmailRequest(BaseModel):
             max_length=40,
         ),
     ] = None
+    signed: Annotated[
+        bool | None,
+        Field(
+            description="The email already ends with the sender's signature: the AI writes no sign-off or name (1.140.3)."
+        ),
+    ] = None
 
 
 class AssistantEmailStatus(StrEnum):
@@ -945,6 +951,10 @@ class AssistantEmailJob(BaseModel):
     jobTitle: str | None = None
     clientCompany: str | None = None
     agency: Annotated[str, Field(description="The agency the sender works for.")]
+    signed: Annotated[
+        bool | None,
+        Field(description="The email already ends with the sender's signature: no sign-off or name."),
+    ] = None
     ai: Annotated[
         AiAccess | None,
         Field(description="The provider the company chose; left out = the server's own (HP_AI_*)."),

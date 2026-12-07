@@ -1,6 +1,7 @@
 // "Save as a new template" under an email being written: its subject and
 // message become a template for everyone, the candidate's details put back
-// as fields. Changing the company's templates stays with admins (Settings).
+// as fields, the sender's signature left out. Changing the company's
+// templates stays with admins (Settings).
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
@@ -9,6 +10,7 @@ import { emailTemplatesKey } from "../../api/keys";
 import { filledIn } from "../../requiredFields";
 import { IconButton, PlusIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
+import { unsigned } from "./useStartSigned";
 import { valuesToTokens, withoutCaretMarks } from "./richText";
 
 export function SaveAsTemplate({ subject, html, values }: { subject: string; html: string; values: Record<string, string> | undefined }) {
@@ -19,7 +21,7 @@ export function SaveAsTemplate({ subject, html, values }: { subject: string; htm
   const save = useMutation({
     mutationFn: async () => unwrap(await api.POST("/v1/email-templates", {
       // The message's filled-in values are turned back into fields by the server.
-      body: { name: name.trim(), subject: valuesToTokens(subject, values ?? {}), bodyHtml: withoutCaretMarks(html) },
+      body: { name: name.trim(), subject: valuesToTokens(subject, values ?? {}), bodyHtml: withoutCaretMarks(unsigned(html)) },
     })),
     onSuccess: async () => { setNaming(false); await queryClient.invalidateQueries({ queryKey: emailTemplatesKey }); },
   });

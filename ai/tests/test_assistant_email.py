@@ -134,6 +134,23 @@ def test_said_aloud_with_a_signature_keeps_names_and_follows_spoken_words_to_the
     assert "no greeting and no sign-off (no sender's name at the end)" in user
 
 
+def test_a_signed_email_gets_no_sign_off() -> None:
+    reply = Completion(
+        text="Subject: A call\n\nHi ⟦NAME⟧, when suits you?", model="m", input_tokens=1, output_tokens=1
+    )
+    for asked in (
+        job(instruction="Ask for a good time to call.", signed=True),
+        job(mode="improve", style="rewrite", draft="hi ⟦NAME⟧ when suits", signed=True),
+    ):
+        ai = FakeProvider(reply)
+        result(assistant_email.run(asked, deps(ai)))
+        _, user = ai.calls[0]
+        assert "the sender's signature: end with the last paragraph, no sign-off and no name" in user
+    ai = FakeProvider(reply)
+    result(assistant_email.run(job(instruction="Ask for a good time to call."), deps(ai)))
+    assert "no sign-off" not in ai.calls[0][1], "not signed: the AI signs off as before"
+
+
 def test_a_reply_answers_their_email() -> None:
     ai = FakeProvider(
         Completion(text="Hi ⟦NAME⟧,\n\nThanks, noted.", model="m", input_tokens=1, output_tokens=1)

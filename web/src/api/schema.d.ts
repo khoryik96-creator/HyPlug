@@ -7261,6 +7261,8 @@ export interface components {
             theirMessage?: string;
             /** @description A candidate's application: its job's title and company are given to the AI. */
             applicationId?: string;
+            /** @description The email already ends with the sender's signature: the AI writes no sign-off or name (1.140.3). */
+            signed?: boolean;
         };
         /** @enum {string} */
         AssistantEmailStatus: "queued" | "done" | "failed";
@@ -7288,6 +7290,8 @@ export interface components {
             clientCompany?: string | null;
             /** @description The agency the sender works for. */
             agency: string;
+            /** @description The email already ends with the sender's signature: no sign-off or name. */
+            signed?: boolean;
             /** @description The provider the company chose; left out = the server's own (HP_AI_*). */
             ai?: components["schemas"]["AiAccess"];
         };
