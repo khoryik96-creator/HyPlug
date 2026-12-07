@@ -350,7 +350,7 @@ paths:
     put:
       operationId: setTwoStepRequired
       tags: [identity]
-      summary: Require two-step sign-in of everyone at the company (those without it are signed out and set it up at their next sign-in)
+      summary: Require two-step sign-in of everyone at the company, or of its owners and admins (those without it are signed out and set it up at their next sign-in)
       x-permission: identity.roles:manage
       requestBody:
         required: true
@@ -1478,12 +1478,16 @@ components:
           items: { type: string }
     TwoStepStatus:
       type: object
-      required: [enabled, enabledAt, recoveryCodesLeft, required, rememberMaxDays, devices]
+      required: [enabled, enabledAt, recoveryCodesLeft, required, requiredForAdmins, requiredOfYou, rememberMaxDays, devices]
       properties:
         enabled: { type: boolean }
         enabledAt: { type: string, format: date-time, nullable: true }
         recoveryCodesLeft: { type: integer }
         required: { type: boolean, description: The company requires two-step sign-in of everyone. }
+        requiredForAdmins:
+          type: boolean
+          description: The company requires two-step sign-in of its owners and admins (a new company does, from 1.140.0).
+        requiredOfYou: { type: boolean, description: "You must keep two-step sign-in on (everyone must, or you are an owner or admin and they must)." }
         rememberMaxDays: { type: integer, description: "The longest the company lets a browser be remembered after the code (0: never)." }
         devices:
           type: array
@@ -1494,7 +1498,8 @@ components:
       additionalProperties: false
       required: [required]
       properties:
-        required: { type: boolean }
+        required: { type: boolean, description: Require it of everyone. }
+        requiredForAdmins: { type: boolean, description: "Require it of owners and admins (left out: unchanged)." }
     SignInMethod:
       type: string
       description: password, or microsoft (Sign in with Microsoft).

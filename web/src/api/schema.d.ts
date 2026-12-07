@@ -3636,7 +3636,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Require two-step sign-in of everyone at the company (those without it are signed out and set it up at their next sign-in) */
+        /** Require two-step sign-in of everyone at the company, or of its owners and admins (those without it are signed out and set it up at their next sign-in) */
         put: operations["setTwoStepRequired"];
         post?: never;
         delete?: never;
@@ -10863,13 +10863,20 @@ export interface components {
             recoveryCodesLeft: number;
             /** @description The company requires two-step sign-in of everyone. */
             required: boolean;
+            /** @description The company requires two-step sign-in of its owners and admins (a new company does, from 1.140.0). */
+            requiredForAdmins: boolean;
+            /** @description You must keep two-step sign-in on (everyone must, or you are an owner or admin and they must). */
+            requiredOfYou: boolean;
             /** @description The longest the company lets a browser be remembered after the code (0: never). */
             rememberMaxDays: number;
             /** @description Browsers remembered for you that still skip the code, newest first. */
             devices: components["schemas"]["RememberedDevice"][];
         };
         TwoStepPolicy: {
+            /** @description Require it of everyone. */
             required: boolean;
+            /** @description Require it of owners and admins (left out: unchanged). */
+            requiredForAdmins?: boolean;
         };
         /**
          * @description password, or microsoft (Sign in with Microsoft).

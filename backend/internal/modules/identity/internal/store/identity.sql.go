@@ -311,11 +311,13 @@ func (q *Queries) EndMicrosoftSessions(ctx context.Context, userID *string) erro
 const endSessionsWithoutTwoStep = `-- name: EndSessionsWithoutTwoStep :exec
 UPDATE app_user SET tokens_valid_after = greatest(date_trunc('second', clock_timestamp()) + interval '1 second', tokens_valid_after + interval '1 second', microsoft_sessions_after + interval '1 second')
 WHERE active AND id NOT IN (SELECT user_id FROM user_two_step WHERE enabled_at IS NOT NULL)
+  AND (NOT $1::boolean OR role IN ('owner', 'admin'))
 `
 
-// Requiring two-step sign-in signs out everyone who has not set it up.
-func (q *Queries) EndSessionsWithoutTwoStep(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, endSessionsWithoutTwoStep)
+// Requiring two-step sign-in signs out everyone (or every owner and admin)
+// who has not set it up.
+func (q *Queries) EndSessionsWithoutTwoStep(ctx context.Context, adminsOnly bool) error {
+	_, err := q.db.Exec(ctx, endSessionsWithoutTwoStep, adminsOnly)
 	return err
 }
 
@@ -1629,6 +1631,19 @@ func (q *Queries) SetTwoStepRequired(ctx context.Context, required bool) (int64,
 	return result.RowsAffected(), nil
 }
 
+const setTwoStepRequiredForAdmins = `-- name: SetTwoStepRequiredForAdmins :execrows
+UPDATE tenant SET two_step_required_admins = $1 WHERE id = app_current_tenant() AND two_step_required_admins <> $1
+`
+
+// Rows changed: 0 when it was so already.
+func (q *Queries) SetTwoStepRequiredForAdmins(ctx context.Context, required bool) (int64, error) {
+	result, err := q.db.Exec(ctx, setTwoStepRequiredForAdmins, required)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setUserNamedRole = `-- name: SetUserNamedRole :exec
 UPDATE app_user SET named_role_id = $1 WHERE id = $2
 `
@@ -1791,14 +1806,19 @@ func (q *Queries) TeamUserIDs(ctx context.Context, teamID *string) ([]string, er
 }
 
 const twoStepRequired = `-- name: TwoStepRequired :one
-SELECT two_step_required FROM tenant WHERE id = app_current_tenant()
+SELECT two_step_required, two_step_required_admins FROM tenant WHERE id = app_current_tenant()
 `
 
-func (q *Queries) TwoStepRequired(ctx context.Context) (bool, error) {
+type TwoStepRequiredRow struct {
+	TwoStepRequired       bool
+	TwoStepRequiredAdmins bool
+}
+
+func (q *Queries) TwoStepRequired(ctx context.Context) (TwoStepRequiredRow, error) {
 	row := q.db.QueryRow(ctx, twoStepRequired)
-	var two_step_required bool
-	err := row.Scan(&two_step_required)
-	return two_step_required, err
+	var i TwoStepRequiredRow
+	err := row.Scan(&i.TwoStepRequired, &i.TwoStepRequiredAdmins)
+	return i, err
 }
 
 const twoStepUsers = `-- name: TwoStepUsers :many

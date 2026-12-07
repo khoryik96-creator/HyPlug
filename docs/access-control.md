@@ -33,11 +33,17 @@ deactivation) it no longer works. The secret is sealed with
 AES-GCM under a key derived from `HP_AUTH_JWT_SECRET`; recovery codes are kept
 as SHA-256 hashes. Codes are rate-limited per address and per person. A reset
 or invitation link sets the password but still asks for the code. Turning it
-off needs the password. Owners can **require** it for everyone (Roles and
-access, once their own is on): people without it are signed out and set it up
-at their next sign-in, before any token is issued (saving it when it is
-required already signs nobody out: Microsoft sign-ins, which skip the code,
-go on). Owners and admins can reset
+off needs the password. Owners can **require** it for everyone, or only of
+owners and admins (1.140.0; Roles and access, once their own is on): those it
+applies to who are without it are signed out and set it up at their next
+sign-in, before any token is issued, and cannot turn it off (saving it when it
+is required already signs nobody out: Microsoft sign-ins, which skip the code
+because Microsoft checks the person with the work account's own security, go
+on). A company made with `hp tenant` requires it of its owners and admins
+from the start (`tenant.two_step_required_admins`); companies made before keep
+what they chose. A browser tab nobody has used for an hour signs itself out
+(the last five minutes counted down, "Stay signed in" keeps it), so a computer
+left unlocked does not stay in HyPlug. Owners and admins can reset
 someone's two-step (a lost phone; only owners reset owners, and nobody resets
 someone above their own role), which signs them out; the Team page shows who
 has it on.

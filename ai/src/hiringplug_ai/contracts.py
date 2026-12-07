@@ -4728,6 +4728,18 @@ class TwoStepStatus(BaseModel):
     enabledAt: Annotated[AwareDatetime | None, Field(...)]
     recoveryCodesLeft: int
     required: Annotated[bool, Field(description="The company requires two-step sign-in of everyone.")]
+    requiredForAdmins: Annotated[
+        bool,
+        Field(
+            description="The company requires two-step sign-in of its owners and admins (a new company does, from 1.140.0)."
+        ),
+    ]
+    requiredOfYou: Annotated[
+        bool,
+        Field(
+            description="You must keep two-step sign-in on (everyone must, or you are an owner or admin and they must)."
+        ),
+    ]
     rememberMaxDays: Annotated[
         int,
         Field(description="The longest the company lets a browser be remembered after the code (0: never)."),
@@ -4742,7 +4754,10 @@ class TwoStepPolicy(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    required: bool
+    required: Annotated[bool, Field(description="Require it of everyone.")]
+    requiredForAdmins: Annotated[
+        bool | None, Field(description="Require it of owners and admins (left out: unchanged).")
+    ] = None
 
 
 class SignInMethod(StrEnum):

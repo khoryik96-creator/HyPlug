@@ -3016,10 +3016,12 @@ name. ✅ A sign-in lasts 12 hours and is renewed quietly (the same session)
 while someone is using HyPlug, in its last hour and never past 24 hours from
 signing in (a fresh sign-in each day); every open tab takes the renewed
 sign-in. After they have been away, the last five minutes count down with
-**Stay signed in** before they are signed out (a tab left idle never signs
-out the others: only **Sign out** does). ✅ **Two-step sign-in**: a code from an authenticator app after the
+**Stay signed in** before they are signed out, and so does a tab nobody has
+used for an hour (1.140.0; a tab left idle never signs out the others: only
+**Sign out** does). ✅ **Two-step sign-in**: a code from an authenticator app after the
 password (set up under Your account with a QR code, ten recovery codes);
-owners can require it for everyone, and owners and admins reset it for
+owners can require it for everyone, or only of owners and admins (1.140.0; a
+company made with hp tenant starts so), and owners and admins reset it for
 someone who lost their phone. ✅ **Remember this browser** (1.137.0): with the
 code, choose to have the browser remembered for 30, 60 or 90 days so only the
 password is asked there until then; Your account lists the remembered

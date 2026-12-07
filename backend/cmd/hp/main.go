@@ -232,6 +232,11 @@ func createTenant(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	// Owners and admins add an authenticator app at their first sign-in (an
+	// owner can change it under Roles and access).
+	if err := app.RequireTwoStepOfAdmins(ctx, admin, tenantID); err != nil {
+		return err
+	}
 	userID, err := app.CreateUser(ctx, admin, tenantID, *ownerEmail, *ownerName, api.RoleOwner)
 	if err != nil {
 		return err
@@ -245,7 +250,7 @@ func createTenant(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("\nThe owner chooses their password here (valid 7 days):\n%s\n", link)
+	fmt.Printf("\nThe owner chooses their password here (valid 7 days), then adds an authenticator app:\n%s\n", link)
 	return nil
 }
 

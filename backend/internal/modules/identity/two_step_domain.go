@@ -164,3 +164,10 @@ func challengeMAC(key []byte, payload string) string {
 	mac.Write([]byte("hiringplug-two-step:" + payload))
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
+
+// TwoStepNeeded says whether someone with this role must have two-step
+// sign-in on: the company requires it of everyone, or of its owners and
+// admins and they are one.
+func TwoStepNeeded(everyone, admins bool, role string) bool {
+	return everyone || (admins && RoleRank(role) >= RoleRank("admin"))
+}
