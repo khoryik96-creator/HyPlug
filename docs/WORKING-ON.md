@@ -20,14 +20,6 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Code review of 1.138.0 to 1.140.1, every finding fixed
-- Who: Claude (account A), the session that made 1.114.0 (@-tagging in notes)
-- Branch: claude/review-1-140 (new)
-- Touches: what 1.138.0 to 1.140.1 changed: CI and deploy scripts, backups, audit log, identity (sign-ins, two-step), notifications, blob/virus scanning, candidates' Bin, CV names
-- Started: 7 Dec 2026    Last update: 7 Dec 2026
-- State: in progress
-- Next: review, fix every finding with tests, PR as 1.140.2
-
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
