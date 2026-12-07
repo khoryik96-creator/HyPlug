@@ -186,6 +186,8 @@ services:
       HP_OFFSITE_S3_REGION: ${HP_OFFSITE_S3_REGION:-}
       HP_OFFSITE_S3_ACCESS_KEY: ${HP_OFFSITE_S3_ACCESS_KEY:-}
       HP_OFFSITE_S3_SECRET_KEY: ${HP_OFFSITE_S3_SECRET_KEY:-}
+      # Encrypts each copy before it leaves (contents and names).
+      HP_OFFSITE_PASSWORD: ${HP_OFFSITE_PASSWORD:-}
       # Or a folder on another disk of this computer (a USB drive, a network
       # share): HP_OFFSITE_DIR in deploy/.env is that folder, seen here as /offsite.
       HP_OFFSITE_DIR: ${HP_OFFSITE_DIR:+/offsite}

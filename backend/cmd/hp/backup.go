@@ -45,7 +45,7 @@ func backupOptions() (backup.Options, error) {
 
 // offsiteOptions reads where backups are also copied, off this server: an
 // S3-compatible bucket (HP_OFFSITE_S3_*), or a folder on another disk
-// (HP_OFFSITE_DIR). Neither: not set up.
+// (HP_OFFSITE_DIR). Neither: not set up. Encrypted with HP_OFFSITE_PASSWORD.
 func offsiteOptions() (backup.Offsite, error) {
 	bucket, dir := os.Getenv("HP_OFFSITE_S3_BUCKET"), os.Getenv("HP_OFFSITE_DIR")
 	switch {
@@ -56,11 +56,20 @@ func offsiteOptions() (backup.Offsite, error) {
 		if key == "" || secret == "" {
 			return backup.Offsite{}, errors.New("HP_OFFSITE_S3_ACCESS_KEY and HP_OFFSITE_S3_SECRET_KEY are required with HP_OFFSITE_S3_BUCKET")
 		}
-		return backup.S3Offsite(bucket, os.Getenv("HP_OFFSITE_S3_ENDPOINT"), os.Getenv("HP_OFFSITE_S3_REGION"), key, secret), nil
+		return encrypted(backup.S3Offsite(bucket, os.Getenv("HP_OFFSITE_S3_ENDPOINT"), os.Getenv("HP_OFFSITE_S3_REGION"), key, secret))
 	case dir != "":
-		return backup.Offsite{Remote: dir}, nil
+		return encrypted(backup.Offsite{Remote: dir})
 	}
 	return backup.Offsite{}, nil
+}
+
+// encrypted seals the copies with HP_OFFSITE_PASSWORD, when it is set.
+func encrypted(o backup.Offsite) (backup.Offsite, error) {
+	password := os.Getenv("HP_OFFSITE_PASSWORD")
+	if password == "" {
+		return o, nil
+	}
+	return o.Encrypted(context.Background(), password)
 }
 
 // backupOwner reads HP_BACKUP_OWNER ("uid:gid"): who the backups are handed

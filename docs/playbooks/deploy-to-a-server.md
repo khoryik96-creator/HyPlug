@@ -113,6 +113,7 @@ HP_OFFSITE_S3_ENDPOINT=s3.ap-southeast-1.wasabisys.com
 HP_OFFSITE_S3_REGION=ap-southeast-1
 HP_OFFSITE_S3_ACCESS_KEY=
 HP_OFFSITE_S3_SECRET_KEY=
+HP_OFFSITE_PASSWORD=
 
 # Filled in at step 6
 HP_BACKUP_TENANT=
@@ -133,6 +134,18 @@ Notes:
 - **Off-site storage:** make a private bucket in the provider's region
   nearest you, and a key limited to that bucket. For AWS itself, leave
   `HP_OFFSITE_S3_ENDPOINT` empty.
+  - **Encrypted:** with `HP_OFFSITE_PASSWORD` (`openssl rand -hex 16`) each
+    copy is encrypted on this server before it leaves, names included, so
+    the storage company or a leaked key sees nothing. Keep the password in
+    your password manager too: without it no backup comes back.
+  - **Cannot be erased:** turn on **Object Lock** when you make the bucket
+    (Wasabi, AWS, Backblaze B2 and most others offer it; it can only be
+    chosen when the bucket is made), in compliance mode with a default
+    retention of 30 days, and a lifecycle rule that removes old versions
+    after 31 days. Then nobody, not this server's key, not someone who broke
+    into the server, not even you, can delete or overwrite a copy for 30
+    days: HyPlug's own clean-up of old backups only hides them, and they can
+    be brought back.
 - **AI (optional):** see `HP_AI_PROVIDER` in `.env.example`.
 - **Dictation (speech to text):** the AI worker's image carries a Whisper
   speech model, read on this server (no audio leaves it). The default,

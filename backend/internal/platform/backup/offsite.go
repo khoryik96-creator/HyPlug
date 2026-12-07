@@ -56,12 +56,41 @@ func S3Offsite(bucket, endpoint, region, accessKey, secretKey string) Offsite {
 	return Offsite{Remote: ":s3:" + strings.Trim(bucket, "/"), Env: env}
 }
 
+// encryptedFolder holds the encrypted copies, beside any made before
+// encryption was turned on (those stay as they were, readable without it).
+const encryptedFolder = "encrypted"
+
+// Encrypted is o with everything sealed by password before it leaves this
+// server (rclone's crypt: the contents and the names), so the storage
+// account alone, or a leaked copy, reveals nothing. The same password is
+// needed to fetch a backup back: without it, the copies are useless.
+func (o Offsite) Encrypted(ctx context.Context, password string) (Offsite, error) {
+	if len(password) < 16 {
+		return Offsite{}, errors.New("HP_OFFSITE_PASSWORD must be at least 16 characters (openssl rand -hex 16)")
+	}
+	// rclone wants it in its own scrambled form; given on stdin, never on a
+	// command line other processes can read.
+	obscured, err := o.rcloneIn(ctx, password, "obscure", "-")
+	if err != nil {
+		return Offsite{}, err
+	}
+	env := append(slices.Clone(o.Env), "RCLONE_CONFIG_HPOFFSITE_TYPE=crypt",
+		"RCLONE_CONFIG_HPOFFSITE_REMOTE="+o.path(encryptedFolder),
+		"RCLONE_CONFIG_HPOFFSITE_PASSWORD="+strings.TrimSpace(obscured))
+	return Offsite{Remote: "hpoffsite:", Env: env, Rclone: o.Rclone}, nil
+}
+
 func (o Offsite) path(parts ...string) string {
 	return strings.TrimRight(o.Remote, "/") + "/" + strings.Join(parts, "/")
 }
 
 // rclone runs one rclone command; its output is returned on failure.
 func (o Offsite) rclone(ctx context.Context, args ...string) (string, error) {
+	return o.rcloneIn(ctx, "", args...)
+}
+
+// rcloneIn is rclone with stdin.
+func (o Offsite) rcloneIn(ctx context.Context, stdin string, args ...string) (string, error) {
 	prog := o.Rclone
 	if prog == "" {
 		p, err := exec.LookPath("rclone")
@@ -72,6 +101,7 @@ func (o Offsite) rclone(ctx context.Context, args ...string) (string, error) {
 	}
 	cmd := exec.CommandContext(ctx, prog, append([]string{"--config", os.DevNull}, args...)...) //nolint:gosec // our own settings
 	cmd.Env = append(os.Environ(), o.Env...)
+	cmd.Stdin = strings.NewReader(stdin)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("rclone %s: %w: %s", args[0], err, clip(strings.TrimSpace(string(out)), 1500))
