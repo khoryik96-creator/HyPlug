@@ -140,13 +140,12 @@ def _plausible(value: str, supported: bool) -> bool:
         return False
     if all(w.lower().strip(".,") in PLACES for w in words) or section_of(value):
         return False
-    # "mindset to explore new frontiers": the end of a sentence, not a name
-    # (a name written in lowercase counts only with the email's or link's backing).
-    if not supported and all(w.islower() for w in words):
-        return False
-    # "outcomes with Capex/Opex ownership": a sentence's end too (a name starts
-    # with a capital or a particle: "bin Ahmad" is the end of one written over two lines).
-    if not supported and words[0].islower() and words[0] not in _PARTICLES:
+    # "mindset to explore new frontiers", "outcomes with Capex/Opex ownership":
+    # the end of a sentence, not a name (a name written in lowercase counts only
+    # with the email's or link's backing; otherwise it starts with a capital or
+    # a particle: "bin Ahmad" is the end of one written over two lines).
+    lowercase = all(w.islower() for w in words) or (words[0].islower() and words[0] not in _PARTICLES)
+    if not supported and lowercase:
         return False
     # "Dynamic and result-oriented": a capitalised start, then ordinary lowercase words.
     return not (words[0][0].isupper() and any(w.islower() and w.lower() not in _PARTICLES for w in words[1:]))
