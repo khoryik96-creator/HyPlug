@@ -7,6 +7,7 @@ package virusscan
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -34,7 +35,10 @@ func (s Scanner) Scan(data []byte) (string, error) {
 	if timeout == 0 {
 		timeout = 2 * time.Minute
 	}
-	conn, err := net.DialTimeout("tcp", s.Addr, 10*time.Second)
+	// Put, which calls it, has no request to follow: the deadline below
+	// bounds the whole check instead.
+	dialer := net.Dialer{Timeout: 10 * time.Second}
+	conn, err := dialer.DialContext(context.Background(), "tcp", s.Addr)
 	if err != nil {
 		return "", fmt.Errorf("virusscan: %w", err)
 	}
