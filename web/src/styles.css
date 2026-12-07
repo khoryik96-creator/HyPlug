@@ -218,6 +218,9 @@ main.list-page { max-width: 1600px; padding: 0 1.5rem; }
    the email sets its size in its own style (only how it looks here: the email is unchanged). */
 .rich-box img { max-width: 100% !important; height: auto !important; }
 .rich-box table { max-width: 100% !important; }
+/* A table column's right edge drags to resize it (1.141.0). */
+.rich-box.col-edge, .rich-box.col-resizing, .rich-box.col-resizing * { cursor: col-resize; }
+.rich-box.col-resizing { user-select: none; }
 .attachments ul.plain, ul.plain { list-style: none; padding-left: 0; margin: 0.25rem 0; }
 /* An email's attachments: one tidy row (title, how many), then the files as chips (Attach files is in the message's toolbar). */
 /* The email composer, compact (1.133.0): templates beside their dropdown, the mic in the message, files as chips. */

@@ -80,3 +80,13 @@ func TestATableOfCandidatesKeepsItsLines(t *testing.T) {
 	assert.True(t, ShowsSalaryField(out))
 	assert.Equal(t, "Candidate  RM 9,000", TextFromHTML(out))
 }
+
+// A column resized in the message keeps its width in the email sent (1.141.0).
+func TestATablesResizedColumnKeepsItsWidth(t *testing.T) {
+	in := `<table style="border-collapse:collapse"><tr><th style="border:1px solid #c8c8d0;width:180px" width="180">Notice period</th>` +
+		`<td style="width:180px;height:400px" width="180px;x">Immediate</td></tr></table><p style="width:900px">Hi</p>`
+	out := SanitizeHTML(in)
+	assert.Contains(t, out, `<th style="border: 1px solid #c8c8d0; width: 180px" width="180">`)
+	assert.Contains(t, out, `<td style="width: 180px">Immediate</td>`, "a width only: not height, nor a width attribute that is not a number")
+	assert.Contains(t, out, `<p>Hi</p>`, "only a table's cells take a width")
+}
