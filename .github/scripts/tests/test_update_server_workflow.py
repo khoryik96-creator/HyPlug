@@ -149,8 +149,8 @@ class TheWorkflow(unittest.TestCase):
 
     def test_main_then_ci_then_the_server(self):
         steps = re.findall(r"^      - (?:name: (.+)|uses: (.+))$", WORKFLOW, re.M)
-        names = [name or uses for name, uses in steps]
-        self.assertEqual(names, ["Only main goes to the server", "actions/checkout@v4", "Has CI passed on this version?", "Update the server"])
+        names = [name or uses.split("@")[0] for name, uses in steps]  # an action without its pinned version
+        self.assertEqual(names, ["Only main goes to the server", "actions/checkout", "Has CI passed on this version?", "Update the server"])
         first = WORKFLOW[WORKFLOW.index("- name: Only main"):WORKFLOW.index("- uses: actions/checkout")]
         self.assertIn("if: github.ref != 'refs/heads/main'", first)
         self.assertIn("exit 1", first)

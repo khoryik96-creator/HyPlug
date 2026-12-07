@@ -18,10 +18,18 @@ ROOT = Path(__file__).resolve().parents[3]
 DOMAIN = "app.contoh-agency.example"
 SCRIPTS = ("update-server.sh", "update-from-github.sh", "github-update-setup.sh", "env-value.sh")
 
-# docker records how it was called (and fails when asked to); curl answers
-# that HyPlug is up.
-FAKE_DOCKER = '#!/bin/sh\necho "docker $*" >>"$CALLS"\n[ -z "${DOCKER_FAILS:-}" ] || { echo "build failed" >&2; exit 17; }\n'
+# docker records how it was called, and fails a step when asked to
+# (DOCKER_FAILS=build fails "docker compose ... build"); curl answers that
+# HyPlug is up.
+FAKE_DOCKER = """#!/bin/sh
+echo "docker $*" >>"$CALLS"
+[ -n "${DOCKER_FAILS:-}" ] || exit 0
+case " $* " in *" $DOCKER_FAILS "*) echo "$DOCKER_FAILS failed" >&2; exit 17 ;; esac
+"""
 FAKE_CURL = '#!/bin/sh\nexit 0\n'
+COMPOSE = "docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml "
+# Fresh base images and third-party images first, then the restart.
+UPDATE_STEPS = ["build --pull", "pull --ignore-buildable", "up -d --remove-orphans"]
 
 
 GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.test", "GIT_COMMITTER_NAME": "t",
@@ -83,6 +91,13 @@ class Server(unittest.TestCase):
     def docker_calls(self) -> str:
         return self.calls.read_text(encoding="utf-8") if self.calls.exists() else ""
 
+    def compose_steps(self) -> list[str]:
+        """What each docker call asked Docker Compose to do, in order."""
+        calls = self.docker_calls().splitlines()
+        for call in calls:
+            self.assertTrue(call.startswith(COMPOSE), f"{call}: the server's two compose files, every time")
+        return [call[len(COMPOSE):] for call in calls]
+
     def button(self, request: str, **env: str) -> subprocess.CompletedProcess[str]:
         """What the server runs when the button's key signs in asking request."""
         return subprocess.run(["sh", str(self.server / "deploy" / "update-from-github.sh")], cwd=self.env["HOME"],
@@ -94,7 +109,7 @@ class UpdateToACommit(Server):
         done = self.button(f"update {self.commits[2]}")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertEqual(self.head(), self.commits[2], "the version CI passed on, though main has moved on since")
-        self.assertIn("up -d --build", self.docker_calls())
+        self.assertEqual(self.compose_steps(), UPDATE_STEPS)
         self.assertIn("HyPlug 1.2.0 is running.", done.stdout)
         self.assertIn("HyPlug is running at https://(your web address)", done.stdout)
         self.assertNotIn(DOMAIN, done.stdout + done.stderr, "the run's output is public")
@@ -114,11 +129,28 @@ class UpdateToACommit(Server):
         self.assertEqual(self.head(), self.commits[1])
         self.assertEqual(self.docker_calls(), "")
 
-    def test_a_failed_build_says_so_and_fails_the_run(self):
-        done = self.button(f"update {self.commits[3]}", DOCKER_FAILS="1")
-        self.assertEqual(done.returncode, 17, "the run fails with the update")
-        self.assertIn("build failed", done.stdout, "the reason shows in the run")
-        self.assertNotIn("is running", done.stdout)
+    def test_an_update_fetches_fresh_images_before_restarting(self):
+        # The base images' and the database's and HTTPS front's security
+        # fixes come with every update: built with --pull, the images used as
+        # they are pulled, and only then the restart.
+        done = subprocess.run(["sh", "deploy/update-server.sh"], cwd=self.server, env=self.env, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.compose_steps(), UPDATE_STEPS)
+        out = done.stdout
+        self.assertLess(out.index("Building"), out.index("Getting the newest database and HTTPS front images"))
+        self.assertLess(out.index("Getting the newest database"), out.index("Restarting"))
+
+    def test_a_failed_build_or_download_says_so_and_restarts_nothing(self):
+        # The version running keeps running: nothing is started again.
+        for step, done_before in (("build", []), ("pull", ["build --pull"])):
+            with self.subTest(fails=step):
+                self.calls.unlink(missing_ok=True)
+                done = self.button(f"update {self.commits[3]}", DOCKER_FAILS=step)
+                self.assertEqual(done.returncode, 17, "the run fails with the update")
+                self.assertIn(f"{step} failed", done.stdout, "the reason shows in the run")
+                self.assertEqual(self.compose_steps(), [*done_before, UPDATE_STEPS[len(done_before)]], "it stops there")
+                self.assertNotIn("up -d --remove-orphans", self.compose_steps(), "no restart")
+                self.assertNotIn("is running", done.stdout)
 
     def test_the_key_can_ask_for_nothing_else(self):
         c = self.commits[3]

@@ -1,5 +1,6 @@
 # On a server people reach at your web address, with HTTPS. Used on top of
-# docker-compose.yml (Docker Compose 2.24 or newer):
+# docker-compose.yml (Docker Compose 2.24 or newer) by deploy/update-server.sh,
+# which also fetches the newest base images, or by hand:
 #   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build
 # What it changes:
 # - Caddy answers on ports 80 and 443 and gets the certificate for HP_DOMAIN
@@ -18,7 +19,7 @@ x-production: &production
 
 services:
   caddy:
-    image: caddy:2.8.4-alpine
+    image: caddy:2.11.9-alpine
     restart: unless-stopped
     mem_limit: ${HP_MEM_CADDY:-512m}
     ports: ["80:80", "443:443", "443:443/udp"]

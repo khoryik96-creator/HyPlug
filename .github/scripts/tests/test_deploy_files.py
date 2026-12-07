@@ -235,6 +235,48 @@ class WordEditor(unittest.TestCase):
                       "the Caddyfile changed: set the label in docker-compose.prod.yml to its new fingerprint")
 
 
+class ImagesGetSecurityFixes(unittest.TestCase):
+    """Our images take the security fixes released since their base image was
+    made, and leave out old programs they never run (deploy/*.Dockerfile)."""
+
+    def final_stage(self, name: str) -> str:
+        """What ends up in the image: the Dockerfile from its last FROM."""
+        text = (ROOT / "deploy" / name).read_text(encoding="utf-8")
+        return text[text.rindex("\nFROM "):]
+
+    def test_the_web_app_runs_on_nginxs_stable_branch_with_alpines_fixes(self):
+        stage = self.final_stage("web.Dockerfile")
+        minor = re.match(r"\nFROM nginx:1\.(\d+)-alpine\n", stage)
+        self.assertIsNotNone(minor, "nginx 1.x on Alpine")
+        self.assertEqual(int(minor.group(1)) % 2, 0,
+                         "an even minor version: the stable branch, which gets security fixes (an odd one stops getting them)")
+        self.assertIn("\nRUN apk upgrade --no-cache\n", stage)
+
+    def test_the_debian_images_install_debians_fixes(self):
+        for name in ("ai.Dockerfile", "backup.Dockerfile"):
+            with self.subTest(image=name):
+                self.assertRegex(self.final_stage(name),
+                                 r"\nRUN apt-get update \\\n && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \\\n")
+
+    def test_old_programs_the_images_never_run_are_left_out(self):
+        ai = self.final_stage("ai.Dockerfile")
+        self.assertIn(" && python -m pip uninstall --yes --root-user-action=ignore pip\n", ai,
+                      "the base image's pip (and the old packages it carries): the worker runs from uv's /app/.venv")
+        self.assertNotRegex(ai, r"\bpip3? install\b", "nothing is installed with pip")
+        self.assertIn('\nCMD ["/app/.venv/bin/hiringplug-ai"]\n', ai)
+        backup = self.final_stage("backup.Dockerfile")
+        self.assertRegex(backup, r"\n && rm -rf [^\n]*/usr/local/bin/gosu\n",
+                         "gosu, which the start script needs only to start a database")
+        self.assertIn('\nCMD ["/app/hp", "backup", "-every", "24h"]\n', backup, "this image never starts a database")
+
+    def test_images_taken_as_they_are_name_an_exact_version(self):
+        # A new version comes as a change someone reviews, never unseen. (The
+        # database's pgvector:pg16 follows PostgreSQL 16's fixes on purpose.)
+        self.assertRegex(PROD, r"\n    image: caddy:\d+\.\d+\.\d+-alpine\n")
+        backup = (ROOT / "deploy" / "backup.Dockerfile").read_text(encoding="utf-8")
+        self.assertRegex(backup, r"\nFROM rclone/rclone:\d+\.\d+\.\d+ AS rclone\n")
+
+
 class EnvValues(unittest.TestCase):
     """deploy/env-value.sh reads deploy/.env the way Docker Compose does, so the
     update script asks the right address whatever editor wrote the file."""

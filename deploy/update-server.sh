@@ -1,5 +1,6 @@
 #!/bin/sh
-# On the server: get the latest version and restart HyPlug with it.
+# On the server: get the latest version and restart HyPlug with it, built on
+# the newest base images (their security fixes come with every update).
 #   sh deploy/update-server.sh
 # Your data is kept (the database, files and backups live in Docker volumes and
 # the backups folder). Settings come from deploy/.env (see
@@ -36,8 +37,19 @@ else
   git merge --ff-only "$target"
 fi
 
-echo "Building and restarting (a few minutes)..."
-docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build --remove-orphans
+compose() {
+  docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml "$@"
+}
+# Built on the newest base images (--pull), and the newest build of the images
+# used as they are (the database, the HTTPS front; same versions): their
+# security fixes come with every update. A failed build or download stops
+# here, before anything restarts: the version running now keeps running.
+echo "Building (a few minutes)..."
+compose build --pull
+echo "Getting the newest database and HTTPS front images..."
+compose pull --ignore-buildable
+echo "Restarting..."
+compose up -d --remove-orphans
 
 echo "Waiting for the app..."
 domain=$(sh deploy/env-value.sh HP_DOMAIN deploy/.env)

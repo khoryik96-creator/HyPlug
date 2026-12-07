@@ -48,6 +48,26 @@ curl -fsSL https://get.docker.com | sh
 ufw allow OpenSSH && ufw allow 80 && ufw allow 443 && ufw --force enable
 ```
 
+The server's own security updates: installed every day by themselves, with a
+restart at 4 in the morning when one needs it (HyPlug starts again on its
+own). The restart time is the server's clock, often UTC: first set it to your
+own time zone (Malaysia below):
+
+```bash
+timedatectl set-timezone Asia/Kuala_Lumpur
+```
+
+```bash
+apt-get install -y unattended-upgrades && cat >/etc/apt/apt.conf.d/52hyplug-updates <<'EOF'
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "04:00";
+EOF
+```
+
+(To check it works, see "Security fixes" in step 9.)
+
 ```bash
 git clone https://github.com/<your-account>/hiringplug.git /opt/hiringplug && cd /opt/hiringplug
 ```
@@ -273,6 +293,11 @@ again). Avoid updating during a recorded call. Tabs left open show "HyPlug …
 is ready: reload to use it" within a few minutes, and a page they had not
 opened yet asks them to reload; nothing reloads by itself.
 
+Each update is built on the newest base images and fetches the newest
+database and HTTPS front images (the same versions, their latest builds), so
+their security fixes come with it (1.138.0). If a build or download fails,
+the update stops there and the version running keeps running.
+
 **A large install updating past 1.55.0** (stale records, migration 00206):
 that update works out when each contact and company was last touched by
 reading every contact's and company's notes, emails and jobs, and writes every
@@ -282,6 +307,27 @@ thousands of contacts, emails or notes it can take minutes, while contacts
 and companies cannot be changed. Take a backup first (Settings › Backups),
 update outside working hours, and let it finish: stopped half-way, nothing of
 it is kept and it starts again from the beginning next time.
+
+### Security fixes
+
+- **HyPlug and the images it runs on:** press **Update the server** (or run
+  the update by hand) at least once a month, and soon after a security fix
+  is out: when a Dependabot pull request for one is merged into `main`, or
+  when CI's weekly security check reports one in the database's or HTTPS
+  front's image (updating fetches the fixed image).
+  [SECURITY.md](../../SECURITY.md) says how fast each is due.
+- **The server's own system** installs its security updates every day and
+  restarts at 4 in the morning when one needs it (set up in step 3; on a
+  server set up before 1.138.0, run step 3's last two commands once). To
+  check it: `unattended-upgrade --dry-run --debug 2>&1 | tail` lists what it
+  would install, without errors;
+  `tail /var/log/unattended-upgrades/unattended-upgrades.log` shows what it
+  did; `ls /var/run/reboot-required` finds the file only while a restart is
+  waiting for 4 in the morning.
+- **Docker itself** comes from Docker's own source, which those daily updates
+  leave alone: once a month, outside working hours, run
+  `apt-get update && apt-get upgrade -y` (HyPlug stops for a minute while
+  Docker restarts, then starts again on its own).
 
 ### Going back to the previous version
 
