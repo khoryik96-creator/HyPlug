@@ -260,7 +260,9 @@ jobs:
         run: |
           "$RUNNER_TEMP/bin/api" > "$RUNNER_TEMP/api.log" 2>&1 &
           "$RUNNER_TEMP/bin/worker" > "$RUNNER_TEMP/worker.log" 2>&1 &
-          (cd ai && uv sync --frozen && uv run hiringplug-ai > "$RUNNER_TEMP/ai.log" 2>&1 &)
+          # From its environment, not "uv run": a uv process left running holds
+          # uv's cache, and setup-uv's clean-up then waits 5 minutes and fails.
+          (cd ai && uv sync --frozen && .venv/bin/hiringplug-ai > "$RUNNER_TEMP/ai.log" 2>&1 &)
           for i in $(seq 1 60); do curl -sf localhost:8080/health/ready && break; sleep 1; done
       - name: Run the end-to-end test
         working-directory: ai

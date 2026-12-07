@@ -2,7 +2,12 @@
 runner user's Go module cache. Root must never be the one to fetch into it:
 the folders it makes are root's, and every later fetch as the runner user (the
 tools, the generated module) then fails with "permission denied". That happens
-whenever the cache misses, such as after a go.sum change."""
+whenever the cache misses, such as after a go.sum change.
+
+A program left running in the background is never started with "uv run": that
+uv process holds uv's cache until the job ends, and setup-uv's clean-up, which
+prunes the cache whenever it missed (after a uv.lock change), waits 5 minutes
+for it and fails the job after every test passed."""
 
 from __future__ import annotations
 
@@ -40,3 +45,23 @@ class GoAsRoot(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def background_uv_runs(step: str) -> list[str]:
+    """The lines of a step that leave "uv run" running in the background."""
+    return [line for line in step.splitlines() if re.search(r"\buv run\b", line) and re.search(r"&\)?\s*$", line)]
+
+
+class BackgroundProgramsLeaveUvsCacheFree(unittest.TestCase):
+    def test_no_step_leaves_uv_run_running(self):
+        started = [step for steps in jobs().values() for step in steps if "hiringplug-ai" in step and "&" in step]
+        self.assertTrue(started, "the end-to-end job starts the AI worker in the background")
+        for job, steps in jobs().items():
+            for step in steps:
+                self.assertEqual(background_uv_runs(step), [], f"{job}: start it from ai/.venv/bin instead")
+
+    def test_a_background_uv_run_is_caught(self):
+        self.assertTrue(background_uv_runs('(cd ai && uv run hiringplug-ai > "$RUNNER_TEMP/ai.log" 2>&1 &)'))
+        self.assertTrue(background_uv_runs("uv run hiringplug-ai &"))
+        self.assertFalse(background_uv_runs("uv run pytest -m e2e tests/e2e"))
+        self.assertFalse(background_uv_runs('(cd ai && .venv/bin/hiringplug-ai > "$RUNNER_TEMP/ai.log" 2>&1 &)'))
