@@ -65,7 +65,7 @@ func TestACompanyChoosesWhatEachRoleMayDo(t *testing.T) {
 	require.Equal(t, http.StatusOK, a.request(http.MethodPut, "/v1/candidates/"+c.Id+"/compensation", owner, map[string]any{
 		"expectedVersion": 0, "currentSalary": map[string]any{"amount": "8500", "currency": "MYR", "period": "month"}, "expectedSalary": nil,
 	}).Status)
-	noSalary := without(rec.Permissions, api.PermissionCandidatesCompensationRead, api.PermissionCandidatesCompensationUpdate)
+	noSalary := without(rec.Permissions, api.PermissionCandidatesCompensationRead, api.PermissionCandidatesCompensationUpdate, api.PermissionPlacementsFeesRead)
 	saved := a.setRole(owner, "recruiter", map[string]any{"version": 0, "permissions": noSalary, "candidateScope": "all", "jobCandidates": true}, http.StatusOK)
 	assert.True(t, saved.Custom)
 	assert.Equal(t, 1, saved.Version)

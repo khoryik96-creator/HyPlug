@@ -35,7 +35,7 @@ func TestNamedRoles(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, a.request(http.MethodPost, "/v1/access/named-roles", owner, map[string]any{"name": "junior RECRUITER", "baseRole": "sourcer"}).Status, "names are unique")
 	assert.Equal(t, http.StatusBadRequest, a.request(http.MethodPost, "/v1/access/named-roles", owner, map[string]any{"name": "Boss", "baseRole": "owner"}).Status, "not on the owner")
 
-	without := slices.DeleteFunc(slices.Clone(junior.Permissions), func(p api.Permission) bool { return p == api.PermissionCandidatesCompensationRead })
+	without := slices.DeleteFunc(slices.Clone(junior.Permissions), func(p api.Permission) bool { return p == api.PermissionCandidatesCompensationRead || p == api.PermissionPlacementsFeesRead })
 	res = a.request(http.MethodPut, "/v1/access/named-roles/"+junior.Id, owner, map[string]any{"name": "Junior recruiter", "version": junior.Version,
 		"permissions": without, "candidateScope": "own", "jobCandidates": true})
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
