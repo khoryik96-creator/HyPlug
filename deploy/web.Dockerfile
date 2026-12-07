@@ -14,7 +14,11 @@ COPY extension/linkedin-companion /extension/linkedin-companion
 COPY extension/store /extension/store
 RUN pnpm run build
 
-FROM nginx:1.29-alpine
+# nginx's stable branch (even minor number), which gets security fixes; a
+# mainline branch (odd) stops getting them once the next one is out.
+FROM nginx:1.30-alpine
+# Alpine's security fixes released since the base image was made.
+RUN apk upgrade --no-cache
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
 COPY deploy/security-headers.conf /etc/nginx/security-headers.conf
 COPY --from=build /web/dist /usr/share/nginx/html

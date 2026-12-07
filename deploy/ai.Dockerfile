@@ -16,10 +16,16 @@ FROM python:3.13-slim
 # The fonts: look-alikes of those the CV templates use (Arial, Times New Roman,
 # Calibri, Cambria, Quattrocento Sans), the same width letter for letter, so a
 # CV's PDF breaks its lines where Word does (hiringplug_ai/fonts.py).
+# Debian's security fixes released since the base image was made come in
+# first (upgrade, without questions). The base image's own pip goes: nothing
+# here uses it (the worker runs from /app/.venv, which uv makes), and it
+# carries old copies of other packages that scanners rightly flag.
 RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
  && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng antiword libreoffice-writer-nogui nodejs npm \
     libopenblas0-pthread libgomp1 fontconfig fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea \
- && rm -rf /var/lib/apt/lists/*
+ && rm -rf /var/lib/apt/lists/* \
+ && python -m pip uninstall --yes --root-user-action=ignore pip
 COPY deploy/fonts/quattrocento-sans/ /usr/local/share/fonts/hyplug/quattrocento-sans/
 RUN fc-cache -f
 COPY --from=whisper-cpp /opt/whisper.cpp /opt/whisper.cpp

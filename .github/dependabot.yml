@@ -1,0 +1,135 @@
+# Dependabot keeps what HyPlug is built from up to date. Every Monday it looks
+# for newer versions and opens pull requests; CI checks each one like any
+# other change. Minor and patch versions come grouped (one pull request per
+# entry below, at most 5 open per entry); a new major version comes on its
+# own, as it may need changes. Before merging one into main, raise VERSION.
+#
+# Fixes for known security holes also come as soon as they are published, once
+# "Dependabot alerts" and "Dependabot security updates" are turned on in the
+# repository's Settings > Code security (the owner does that once).
+#
+# Every folder with a dependency file needs an entry here: a test checks it
+# (.github/scripts/tests/test_security_scanning.py).
+version: 2
+updates:
+  # Go: the backend.
+  - package-ecosystem: gomod
+    directory: "/backend"
+    schedule: { interval: weekly, day: monday }
+    groups:
+      go-minor-and-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+
+  # Go: the backend's tools. Go marks every module there "indirect", which
+  # Dependabot skips by default, so the tools are named. A newer oapi-codegen
+  # (or its kin-openapi) may change generated code: run task gen on its PR.
+  - package-ecosystem: gomod
+    directory: "/backend/tools"
+    schedule: { interval: weekly, day: monday }
+    allow:
+      - { dependency-name: github.com/golangci/golangci-lint/v2, dependency-type: all }
+      - { dependency-name: github.com/oapi-codegen/oapi-codegen/v2, dependency-type: all }
+      - { dependency-name: github.com/sqlc-dev/sqlc, dependency-type: all }
+      - { dependency-name: golang.org/x/vuln, dependency-type: all }
+    groups:
+      go-tools-minor-and-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+
+  # Python: the AI worker (uv.lock).
+  - package-ecosystem: uv
+    directory: "/ai"
+    schedule: { interval: weekly, day: monday }
+    groups:
+      python-minor-and-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+
+  # CV Studio's own Python requirements (its portable tests).
+  - package-ecosystem: pip
+    directory: "/ai/cvstudio/engine"
+    schedule: { interval: weekly, day: monday }
+    groups:
+      cvstudio-python-minor-and-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+
+  # The web app (pnpm-lock.yaml) and the LinkedIn companion built with it.
+  - package-ecosystem: npm
+    directory: "/web"
+    schedule: { interval: weekly, day: monday }
+    groups:
+      web-minor-and-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+
+  # CV Studio's Word renderer (Node, package-lock.json).
+  - package-ecosystem: npm
+    directory: "/ai/cvstudio/engine"
+    schedule: { interval: weekly, day: monday }
+    groups:
+      cvstudio-node-minor-and-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+
+  # The images ours are built on (deploy/*.Dockerfile).
+  - package-ecosystem: docker
+    directory: "/deploy"
+    schedule: { interval: weekly, day: monday }
+    groups:
+      images-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # The backup image's PostgreSQL tools match the database's version (16):
+      # moving to a new one is planned with the database, never a lone update.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+      # nginx's odd minor versions (1.31) are its test branch: move to the next
+      # even, stable one by hand.
+      - dependency-name: nginx
+        update-types: ["version-update:semver-minor"]
+      # The AI worker's Python moves by hand: its packages need wheels for it.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    open-pull-requests-limit: 5
+
+  # Trivy, the scanner (.github/trivy/Dockerfile): on its own, so a base-image
+  # update that fails CI never holds it back.
+  - package-ecosystem: docker
+    directory: "/.github/trivy"
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 2
+
+  # The images production runs as they come (the database, Caddy, the editor
+  # for formatted CVs) and the mail catcher (deploy/docker-compose*.yml).
+  - package-ecosystem: docker-compose
+    directory: "/deploy"
+    schedule: { interval: weekly, day: monday }
+    groups:
+      compose-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # The database's version (16): moving to a new one is planned, with a
+      # dump and restore, never a lone update.
+      - dependency-name: pgvector/pgvector
+        update-types: ["version-update:semver-major"]
+    open-pull-requests-limit: 5
+
+  # GitHub Actions, pinned to exact commits: the workflows and our own actions.
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/go-backend", "/.github/actions/document-tools"]
+    schedule: { interval: weekly, day: monday }
+    groups:
+      actions-minor-and-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+
+  # Codespaces (.devcontainer/devcontainer.json): its Docker feature.
+  - package-ecosystem: devcontainers
+    directory: "/"
+    schedule: { interval: weekly, day: monday }
+    groups:
+      devcontainer-minor-and-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5

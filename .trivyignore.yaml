@@ -1,0 +1,23 @@
+# Known security holes HyPlug accepts for now, so the scans (task audit,
+# audit:images, audit:third-party, and CI) do not fail on them. Keep it short:
+# fixing a hole (a newer version) is always better than accepting it.
+#
+# To add one: its id (CVE-...), where it is (paths: the file inside the image,
+# or purls: the package), a statement saying why it cannot harm HyPlug, and
+# expired_at: the day it stops being accepted, at most about 6 months ahead
+# (a test checks both). After that day the entry no longer counts and the scan
+# fails again, so someone looks at it again: fix the hole, or renew the entry
+# with a reason that still holds. Trivy's documentation calls this file
+# ".trivyignore.yaml" (Filtering).
+vulnerabilities:
+  # The database image (pgvector/pgvector:pg16-bookworm, used as its makers publish it)
+  # starts PostgreSQL through gosu, built with an old Go.
+  - id: CVE-2025-68121
+    paths: [usr/local/bin/gosu]
+    statement: >-
+      gosu only drops from root to the postgres user when the database
+      container starts, then runs PostgreSQL in its place. It makes no TLS
+      connection, so this hole in Go's crypto/tls package (certificates not
+      checked again when a TLS session is resumed) is never reached. The
+      image is upstream's; the server's next update takes their rebuild.
+    expired_at: 2027-03-06

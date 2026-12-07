@@ -18,6 +18,10 @@ vars:
   GENERATED: >-
     contracts/openapi.yaml backend/internal/api backend/internal/modules
     ai/src/hiringplug_ai/contracts.py web/src/api/schema.d.ts
+  # Trivy (task audit:*), built from .github/trivy; its database of known
+  # holes is kept in a Docker volume. --pull never: never an image of that
+  # name from the internet.
+  TRIVY: docker run --rm --pull never -v hyplug-trivy-cache:/root/.cache -v "{{.ROOT_DIR}}:/repo:ro" -w /repo
 
 tasks:
   default:
@@ -168,6 +172,79 @@ tasks:
       - task: lint
       - task: test
       - task: build:web
+
+  # --- Known security holes (needs internet and Docker; not part of verify) ---
+  # A high or critical hole with a fix fails the check. One that cannot harm
+  # HyPlug may be accepted for a while in .trivyignore.yaml (why, and until
+  # when). SECURITY.md says how fast each kind is fixed.
+
+  audit:
+    desc: Look for known security holes in the dependencies (needs internet and Docker; CI runs it on every push and weekly)
+    cmds: [task: audit:go, task: audit:deps]
+
+  audit:go:
+    desc: Known security holes in the Go code HyPlug calls, Go itself included (govulncheck)
+    dir: backend
+    cmds: ["{{.GO_TOOL}} govulncheck ./..."]
+
+  audit:deps:
+    desc: Known high or critical security holes with a fix in every lock file (Go, Python, web, CV Studio; Trivy)
+    deps: [audit:trivy]
+    cmds:
+      # --include-dev-deps: the build and test tools (Vite, ESLint) run on our
+      # computers and in CI and make what ships (Trivy leaves them out by default).
+      - "{{.TRIVY}} hyplug-trivy fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --include-dev-deps --exit-code 1 --ignorefile .trivyignore.yaml ."
+
+  audit:images:
+    desc: "Known high or critical security holes with a fix in images built here. Example: task audit:images -- hiringplug-backend hiringplug-web"
+    deps: [audit:trivy]
+    cmds:
+      - |
+        if [ -z "{{.CLI_ARGS}}" ]; then echo "Name the images, e.g. task audit:images -- hiringplug-backend"; exit 1; fi
+        status=0
+        for image in {{.CLI_ARGS}}; do
+          echo "== $image"
+          # The image built on this computer only, never one of the same name online.
+          {{.TRIVY}} -v /var/run/docker.sock:/var/run/docker.sock hyplug-trivy image --image-src docker --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --ignorefile .trivyignore.yaml "$image" || status=1
+        done
+        exit $status
+
+  audit:third-party:
+    desc: "Report known security holes in the images production runs as they come (the database, Caddy). FAIL_ON=CRITICAL: fail on a critical one with a fix that is not accepted"
+    deps: [audit:trivy]
+    cmds:
+      - |
+        # Each image as its compose file names it: its version is kept there only.
+        image_of() { awk -v svc="  $2:" '$0 == svc {s = 1; next} s && /^  [^ ]/ {exit} s && $1 == "image:" {print $2; exit}' "$1"; }
+        # On GitHub, also shown at the top of the run's page.
+        say() { if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::$1::$2"; else echo "$2"; fi; }
+        status=0
+        for image in "$(image_of deploy/docker-compose.yml postgres)" "$(image_of deploy/docker-compose.prod.yml caddy)"; do
+          if [ -z "$image" ]; then echo "The database's or Caddy's image was not found in deploy/docker-compose*.yml"; exit 1; fi
+          echo "== $image"
+          # As its registry has it now: what the server's next update fetches.
+          found=0
+          {{.TRIVY}} hyplug-trivy image --image-src remote --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 3 --ignorefile .trivyignore.yaml "$image" || found=$?
+          case $found in
+            0) continue ;;
+            3) say warning "$image has known high or critical security holes with a fix (listed above); its makers' next build should bring the fix" ;;
+            *) exit "$found" ;;
+          esac
+          if [ -n "{{.FAIL_ON}}" ]; then
+            failed=0
+            {{.TRIVY}} hyplug-trivy image --quiet --image-src remote --scanners vuln --severity "{{.FAIL_ON}}" --ignore-unfixed --exit-code 3 --ignorefile .trivyignore.yaml "$image" > /dev/null || failed=$?
+            case $failed in
+              0) ;;
+              3) say error "$image has a {{.FAIL_ON}} security hole with a fix that .trivyignore.yaml does not accept"; status=1 ;;
+              *) exit "$failed" ;;
+            esac
+          fi
+        done
+        exit $status
+
+  audit:trivy:
+    internal: true
+    cmds: [docker build --quiet -t hyplug-trivy .github/trivy > /dev/null]
 
   # --- Local development ---
 

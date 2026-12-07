@@ -1,17 +1,28 @@
 name: CI
 
 # Every push and pull request runs the same checks as `task verify`, split by
-# language so failures point at the right place. Merging is blocked until all
-# jobs pass (set this up in GitHub: Settings > Branches > branch protection).
+# language so failures point at the right place, plus the search for known
+# security holes in the dependencies and images (`task audit`, audit:images).
+# Merging is blocked until all jobs pass (set this up in GitHub: Settings >
+# Branches > branch protection).
+#
+# It also runs every Monday at 04:23 UTC on main, so a security hole published
+# since the last change shows up without one. GitHub emails a failed weekly
+# run to whoever last changed the schedule line below, and pauses the weekly
+# run after 60 days without any change in the repository.
 
 on:
   push:
     branches: ["**"]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: "23 4 * * 1"
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # The weekly run has a group of its own: it never stops a push's run on
+  # main (the Update button needs CI to have passed on it), nor is stopped by one.
+  group: ci-${{ github.event_name == 'schedule' && 'weekly' || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -23,10 +34,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: arduino/setup-task@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: arduino/setup-task@b91d5d2c96a56797b48ac1e0e89220bf64044611 # v2.0.0
         with: { version: 3.x, repo-token: "${{ secrets.GITHUB_TOKEN }}" }
       - run: task lint:shell test:ci
+
+  # Known security holes (CVEs) in what HyPlug is built from: Go's modules and
+  # Go itself (govulncheck: holes in code HyPlug calls), and every lock file
+  # (Trivy: Go, Python, the web app, CV Studio). A high or critical one with a
+  # fix fails; one that cannot harm HyPlug may be accepted for a while in
+  # .trivyignore.yaml. The docker job scans the images. Trivy fetches its
+  # database of holes (~150 MB) in each job that scans: it is renewed daily, so
+  # no copy is kept between runs.
+  vulnerabilities:
+    name: Known vulnerabilities in dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/go-backend # Go, its tools (govulncheck) and Task
+      - run: task audit
 
   # The Go checks run as three jobs side by side (1.120.1: one after another
   # they took 14 minutes): the tests; lint; and the root-only backup tests
@@ -46,7 +73,7 @@ jobs:
     defaults:
       run: { working-directory: backend }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { fetch-depth: 0 }
       - uses: ./.github/actions/go-backend
         with: { backup-tools: "true" }
@@ -72,7 +99,7 @@ jobs:
     defaults:
       run: { working-directory: backend }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/go-backend
       - name: Lint
         run: task lint:go
@@ -91,7 +118,7 @@ jobs:
     defaults:
       run: { working-directory: backend }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/go-backend
         with: { backup-tools: "true" }
       - name: Go modules, fetched as the runner user
@@ -125,25 +152,25 @@ jobs:
     defaults:
       run: { working-directory: ai }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Install OCR and document tools
         timeout-minutes: 6
         uses: ./.github/actions/document-tools
-      - uses: astral-sh/setup-uv@v5
-      - uses: arduino/setup-task@v2
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      - uses: arduino/setup-task@b91d5d2c96a56797b48ac1e0e89220bf64044611 # v2.0.0
         with: { version: 3.x, repo-token: "${{ secrets.GITHUB_TOKEN }}" }
       - run: uv sync --frozen
       - name: CV Studio's Word renderer (Node)
         run: npm ci --prefix cvstudio/engine
       # Search by meaning's model: pinned and checked by fetch.py, kept between runs.
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ai/.models
           key: meaning-model-${{ hashFiles('ai/src/hiringplug_ai/meaning/fetch.py') }}
       - name: Search by meaning's model
         run: uv run python -m hiringplug_ai.meaning.fetch
       # Dictation's tests read a recording with the tiny speech model (75 MB).
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ai/.models/whisper-tiny
           key: dictation-model-${{ hashFiles('ai/src/hiringplug_ai/dictation/fetch.py') }}
@@ -151,7 +178,7 @@ jobs:
         run: HP_AI_DICTATION_MODEL=tiny uv run python -m hiringplug_ai.dictation.fetch
       # whisper.cpp, dictation's other engine: built by the same script as the
       # AI worker's image, kept between runs until the script changes.
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ai/.whisper.cpp
           key: whisper-cpp-${{ runner.os }}-${{ hashFiles('deploy/whisper-cpp.sh') }}
@@ -169,15 +196,15 @@ jobs:
     defaults:
       run: { working-directory: web }
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with: { package_json_file: web/package.json }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
-      - uses: arduino/setup-task@v2
+      - uses: arduino/setup-task@b91d5d2c96a56797b48ac1e0e89220bf64044611 # v2.0.0
         with: { version: 3.x, repo-token: "${{ secrets.GITHUB_TOKEN }}" }
       - run: task setup:web
       - name: Generated API types are up to date
@@ -207,16 +234,16 @@ jobs:
       HP_FILES_DIR: ./data/files
       HP_AI_POLL_SECONDS: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       - name: Install OCR and document tools
         timeout-minutes: 6
         uses: ./.github/actions/document-tools
-      - uses: astral-sh/setup-uv@v5
-      - uses: actions/cache@v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ai/.models
           key: meaning-model-${{ hashFiles('ai/src/hiringplug_ai/meaning/fetch.py') }}
@@ -233,14 +260,16 @@ jobs:
         run: |
           "$RUNNER_TEMP/bin/api" > "$RUNNER_TEMP/api.log" 2>&1 &
           "$RUNNER_TEMP/bin/worker" > "$RUNNER_TEMP/worker.log" 2>&1 &
-          (cd ai && uv sync --frozen && uv run hiringplug-ai > "$RUNNER_TEMP/ai.log" 2>&1 &)
+          # From its environment, not "uv run": a uv process left running holds
+          # uv's cache, and setup-uv's clean-up then waits 5 minutes and fails.
+          (cd ai && uv sync --frozen && .venv/bin/hiringplug-ai > "$RUNNER_TEMP/ai.log" 2>&1 &)
           for i in $(seq 1 60); do curl -sf localhost:8080/health/ready && break; sleep 1; done
       - name: Run the end-to-end test
         working-directory: ai
         run: uv run pytest -m e2e tests/e2e
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         with: { package_json_file: web/package.json }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: pnpm
@@ -269,7 +298,7 @@ jobs:
         run: python3 .github/scripts/e2e-flaky.py web/test-results/report.json
       - name: Traces of browser tests that failed
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: e2e-traces
           path: web/test-results/**/trace.zip
@@ -282,9 +311,11 @@ jobs:
   docker:
     name: Docker images build
     runs-on: ubuntu-latest
-    timeout-minutes: 30  # the AI worker's image builds whisper.cpp
+    timeout-minutes: 40  # the AI worker's image builds whisper.cpp; the scans take ~5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: arduino/setup-task@b91d5d2c96a56797b48ac1e0e89220bf64044611 # v2.0.0
+        with: { version: 3.x, repo-token: "${{ secrets.GITHUB_TOKEN }}" }
       - run: docker build -f deploy/backend.Dockerfile -t hiringplug-backend .
       # The tiny speech model: the build is the same; turbo is 1.6 GB more to fetch.
       - run: docker build -f deploy/ai.Dockerfile --build-arg HP_AI_DICTATION_MODEL=tiny -t hiringplug-ai .
@@ -305,3 +336,17 @@ jobs:
           grep -qi "^x-frame-options: SAMEORIGIN" headers.txt
           grep -qi "^x-content-type-options: nosniff" headers.txt
       - run: docker build -f deploy/backup.Dockerfile -t hiringplug-backup .
+      # Known security holes in every image built above: a high or critical
+      # one with a fix fails (each build upgrades its system packages, so its
+      # makers' fixes are in); accepted ones are in .trivyignore.yaml.
+      - name: Known vulnerabilities in the images built here
+        run: task audit:images -- hiringplug-backend hiringplug-ai hiringplug-web hiringplug-backup
+      # The images production runs as they come (the database, Caddy). On a
+      # push or pull request their holes are warnings at the top of the run's
+      # page (no change here can fix their makers' delays). The weekly run
+      # fails on a critical one with a fix that .trivyignore.yaml does not accept.
+      - name: Known vulnerabilities in the third-party images
+        if: ${{ !cancelled() }}
+        env:
+          FAIL_ON: ${{ github.event_name == 'schedule' && 'CRITICAL' || '' }}
+        run: task audit:third-party
