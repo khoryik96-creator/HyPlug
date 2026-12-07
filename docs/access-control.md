@@ -244,6 +244,14 @@ in, so a company that requires Microsoft refuses them to non-owners). Both
 refuse to run on a server (`HP_ENV=production`, 1.140.0): a token there would
 sign in as anyone, past two-step sign-in, and leave no trace.
 
+**Failed sign-ins** (1.140.0): a wrong password for an account, or the right
+password and a wrong two-step code, is recorded in that company's audit log
+(`user.sign_in_failed`, `user.two_step_failed`, with the address it came
+from; nothing for an email no account has). Five or more for one person in a
+day, and other changes that matter (roles, what a role may do, API keys,
+two-step turned off, big exports), become security notices for who may read
+the audit log (see features.md, Notifications).
+
 **Team rules** (`identity.team:manage`: owners and admins): nobody changes
 their own role or deactivates themselves; only owners make, change or
 deactivate owners; the company always keeps an active owner (changes of the

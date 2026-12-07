@@ -1,7 +1,7 @@
 package app
 
 // The notifications module reads its list from the modules that own the
-// records (jobs, pipeline, tasks, offers, interviews, formatted CVs, client answers, AI use) and emails through
+// records (jobs, pipeline, tasks, offers, interviews, formatted CVs, client answers, AI use, the audit log's security entries) and emails through
 // identity and emails: these adapters are where they meet.
 
 import (
@@ -143,6 +143,18 @@ func (a notificationSources) AILimits(ctx context.Context, tx pgx.Tx, now time.T
 	for i, r := range rows {
 		out[i] = notifications.AILimit{Level: r.Level, At: r.ReachedAt, Month: r.Month, Until: r.ResetsAt,
 			Scope: r.Scope, Feature: aiusage.FeatureLabel(r.Scope)}
+	}
+	return out, err
+}
+
+func (a notificationSources) SecurityEntries(ctx context.Context, tx pgx.Tx, actions []string, since time.Time) ([]notifications.SecurityEntry, error) {
+	rows, err := a.m.AuditLog.Recent(ctx, tx, actions, since)
+	out := make([]notifications.SecurityEntry, len(rows))
+	for i, r := range rows {
+		out[i] = notifications.SecurityEntry{ID: r.ID, Action: r.Action, At: r.CreatedAt, Actor: r.Actor, Subject: r.Subject, Changes: r.Changes}
+		if r.EntityType == "user" {
+			out[i].SubjectID = r.EntityID
+		}
 	}
 	return out, err
 }

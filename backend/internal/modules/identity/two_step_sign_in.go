@@ -75,11 +75,15 @@ func (m *Module) signedIn(ctx context.Context, tx pgx.Tx, q *store.Queries, u st
 // With remember.Days, the browser is remembered too (Session.RememberedDevice).
 func (m *Module) SignInTwoStep(ctx context.Context, clientAddr, challenge, code string, remember Remember) (Session, error) {
 	var out Session
+	var guessed *store.UserAuthRow // the code was wrong: recorded once the attempt is over
 	err := m.withChallenge(ctx, clientAddr, challenge, false, func(tx pgx.Tx, q *store.Queries, u store.UserAuthRow) error {
 		if err := checkRemember(ctx, q, remember); err != nil {
 			return err
 		}
 		how, err := m.checkCode(ctx, q, u.TenantID, u.ID, code, true)
+		if isSignInFailed(err) {
+			guessed = &u
+		}
 		if err != nil {
 			return err
 		}
@@ -91,6 +95,9 @@ func (m *Module) SignInTwoStep(ctx context.Context, clientAddr, challenge, code 
 		}
 		return err
 	})
+	if guessed != nil && isSignInFailed(err) {
+		m.recordFailedSignIn(ctx, guessed.TenantID, guessed.ID, ActionTwoStepFailed, clientAddr)
+	}
 	return out, err
 }
 

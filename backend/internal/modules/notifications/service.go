@@ -200,6 +200,11 @@ func (s *Service) items(ctx context.Context, tx pgx.Tx, p authz.Principal, state
 			return nil, err
 		}
 	}
+	if p.Can(api.PermissionAuditlogRead) && wants(KindSecurity) {
+		if in.Security, err = s.src.SecurityEntries(ctx, tx, SecurityActions, now.AddDate(0, 0, -SecurityDays)); err != nil {
+			return nil, err
+		}
+	}
 	var ids []string
 	for _, r := range in.Applicants {
 		ids = append(ids, r.ApplicationID)

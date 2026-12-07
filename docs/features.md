@@ -899,7 +899,15 @@ for each of their jobs, with **Score fit** / **Score again**.
   Your account › Notifications** has a switch for each kind and for the
   **morning email**: at 8:00 agency time (HP_TIME_ZONE) the same list by
   email, only on mornings when there is something (applicants since the last
-  email). It goes on while you are away and comes back with you. A CV you had
+  email). It goes on while you are away and comes back with you. **Security
+  notices ✅ (1.140.0)**, for who may read the audit log (`auditlog:read`;
+  owners and admins), from the last 7 days: 5 or more failed sign-ins for one
+  person in a day (a wrong password, or the right one and a wrong two-step
+  code; each failure is in the audit log with the address it came from, and
+  an email nobody has is not recorded), a person's role changed, what a role
+  may do changed, a new API key, two-step sign-in turned off or reset for
+  someone, or 500 or more records exported at once. Each opens the audit log;
+  they can be turned off like the other kinds. A CV you had
   formatted CV Studio's way is said the moment it is ready (or could not be
   made), by the candidate's name, for two days: the bell lights **green** with
   the count (1.39.0; bell only, not the morning email). **Made from files ✅

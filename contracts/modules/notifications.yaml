@@ -75,7 +75,7 @@ components:
   schemas:
     NotificationKind:
       type: string
-      enum: [applicant, task, offer_approval, interview, cv_formatted, profile_created, job_created, client_answer, ai_limit, stale_records, mention, blind_ad, ad_published]
+      enum: [applicant, task, offer_approval, interview, cv_formatted, profile_created, job_created, client_answer, ai_limit, stale_records, mention, blind_ad, ad_published, security]
       description: >
         applicant: someone applied to a job you own (last 7 days);
         task: a task of yours due today or overdue;
@@ -91,7 +91,11 @@ components:
         and companies (with companies:read) nobody touched for a year; never in the bell;
         mention: a teammate, or you yourself, tagged you with @ in a note on a record you can see (last 7 days);
         blind_ad: the AI's blind version of an ad you asked for is ready, or could not be written (last 2 days; in the bell only);
-        ad_published: an ad you published, or on a job you own, went on the careers page (last 2 days; in the bell only).
+        ad_published: an ad you published, or on a job you own, went on the careers page (last 2 days; in the bell only);
+        security: something the company's owners should know about, from the audit log (with auditlog:read; last 7 days):
+        5 or more failed sign-ins (wrong password or two-step code) for one person in a day, a person's role changed,
+        what a role may do changed, a new API key, two-step sign-in turned off or reset for someone, or 500 or more
+        records exported at once.
     Notification:
       type: object
       required: [id, kind, title, detail, href, at, new]

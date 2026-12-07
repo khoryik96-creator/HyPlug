@@ -6968,6 +6968,7 @@ class NotificationKind(StrEnum):
     mention = "mention"
     blind_ad = "blind_ad"
     ad_published = "ad_published"
+    security = "security"
 
 
 class Notification(BaseModel):
