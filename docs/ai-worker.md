@@ -151,7 +151,11 @@ old .doc files):
   A name written a word to a line at the top ("Shrishail" over "Patil") is
   both words (rules@6, 1.126.1), when the second is a surname: backed by the
   email, LinkedIn or file name, or no place, nationality, ordinary English
-  word or heading (rules@7, 1.127.1).
+  word or heading (rules@7, 1.127.1). A name in capitals followed on its line
+  by a label of the column beside it ("IZZUDDIN NOOR CONTACT:") is the name;
+  a line starting with a lowercase word other than a particle ("outcomes with
+  Capex/Opex ownership") ends a sentence and is never a name without the
+  email's or link's backing (rules@11, 1.140.1).
   Honorifics ("Ts.", "Dr."), letters after the
   name (", PMP"), nicknames ("(Aaron)") and OCR's "BINT]" are handled.
 - `residence.py`: country of residence (address, places near the top, phone's
