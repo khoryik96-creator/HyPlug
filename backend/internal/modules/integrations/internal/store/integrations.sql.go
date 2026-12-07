@@ -66,6 +66,21 @@ func (q *Queries) ApiKeyNames(ctx context.Context, ids []string) ([]ApiKeyNamesR
 	return items, nil
 }
 
+const deleteDeliveriesNaming = `-- name: DeleteDeliveriesNaming :execrows
+DELETE FROM webhook_delivery d
+WHERE EXISTS (SELECT 1 FROM unnest($1::text[]) AS v WHERE length(v) >= 6 AND strpos(lower(d.payload::text), lower(v)) > 0)
+`
+
+// Webhook deliveries that name any of values (a person deleted for good):
+// gone, sent or not.
+func (q *Queries) DeleteDeliveriesNaming(ctx context.Context, values []string) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteDeliveriesNaming, values)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteWebhook = `-- name: DeleteWebhook :execrows
 DELETE FROM webhook WHERE id = $1
 `

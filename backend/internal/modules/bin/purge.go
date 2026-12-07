@@ -97,6 +97,15 @@ func (s *Service) purgeRecords(ctx context.Context, tx pgx.Tx, e store.BinEntry)
 	case "document":
 		return d.Files.PurgeDocument(ctx, tx, e.RecordID)
 	case "candidate":
+		// First, while they and their applications are still there: nothing
+		// personal of theirs stays in the audit log or the webhook records.
+		erased, err := d.Candidates.EraseTrail(ctx, tx, e.RecordID)
+		if err != nil {
+			return nil, err
+		}
+		if err := d.Webhooks.ForgetDeliveries(ctx, tx, erased); err != nil {
+			return nil, err
+		}
 		apps, err := d.Pipeline.ApplicationsOf(ctx, tx, []string{e.RecordID}, nil)
 		if err == nil {
 			err = d.Pipeline.Purge(ctx, tx, appIDs(apps))

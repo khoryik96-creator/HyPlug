@@ -1634,7 +1634,12 @@ running.
   contacts and jobs: move them to another company you choose, or delete them
   with it. A record with a placement is never deleted (placements and invoices
   are money records). Deleting, restoring and the final deletion are recorded
-  in the audit log, which never names the person (a company is named). While a record is in the Bin its email or name is free; if
+  in the audit log, which never names the person (a company is named).
+  When a candidate is deleted for good, nothing personal about them is left
+  behind (1.140.0): the details of every audit entry about them or their
+  applications, or naming their email, phone or full name, are erased
+  (who did what, and when, is kept), and the webhook deliveries that named
+  them are deleted. While a record is in the Bin its email or name is free; if
   another record takes it, restoring says so.
 - **Copy** ✅: one click copies a candidate's email or phone number, and
   on a contact's card their email, mobile or office phone (1.108.0); it

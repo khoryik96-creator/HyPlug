@@ -449,7 +449,11 @@ security still applies: entries about candidates and applications outside
 the reader's scope are left out; entries about other records (an offer, an
 email, an interview) about such a candidate are not, so give the permission
 only to roles that see every candidate. The app's database login may add
-and read audit entries, never change or remove one (migration 00257).
+and read audit entries, never change or remove one (migration 00257). The
+one exception goes through a database function the app can only call for a
+candidate in the Bin who is being deleted for good
+(`app_erase_candidate_trail`, migration 00258): their entries keep who did
+what and when, but lose the details.
 
 ## Company isolation
 

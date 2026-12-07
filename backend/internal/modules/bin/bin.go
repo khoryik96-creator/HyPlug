@@ -32,7 +32,13 @@ type Candidates interface {
 	Bin(ctx context.Context, tx pgx.Tx, id string) (string, error)
 	Restore(ctx context.Context, tx pgx.Tx, id string) error // ErrTaken when another has its email
 	Binned(ctx context.Context, tx pgx.Tx, ids []string) ([]string, error)
+	EraseTrail(ctx context.Context, tx pgx.Tx, id string) ([]string, error)
 	Purge(ctx context.Context, tx pgx.Tx, id string) error
+}
+
+// Webhooks forgets the deliveries that name a candidate deleted for good.
+type Webhooks interface {
+	ForgetDeliveries(ctx context.Context, tx pgx.Tx, values []string) error
 }
 
 // Contacts is the contacts module.
@@ -101,6 +107,7 @@ type Deps struct {
 	Jobs       Jobs
 	Pipeline   Pipeline
 	Files      Files
+	Webhooks   Webhooks
 	Taken      Taken
 	DeleteFile func(string) error
 }
