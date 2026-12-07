@@ -391,7 +391,11 @@ main) › **Run workflow**. It works from a phone's browser too, and never runs
 by itself. It:
 
 - sends the newest `main`, and only once CI has passed on it (a green tick);
-  otherwise it stops and changes nothing;
+  pressed while CI is still checking it (CI takes 15-20 minutes after a
+  merge), it waits for CI, up to 45 minutes, then sends it. If CI fails or
+  is stopped by a newer push, it stops and changes nothing. A commit that
+  changes only `docs/WORKING-ON.md` (the helpers' notes; CI does not run for
+  it) goes on the CI of the version before it (1.144.1);
 - signs in to the server with a key that can do nothing there but update
   HyPlug, and checks it is your server (by the server's own key), not a
   stand-in;

@@ -20,10 +20,26 @@ SCRIPTS = ROOT / ".github" / "scripts"
 WORKFLOW = (ROOT / ".github" / "workflows" / "update-server.yml").read_text(encoding="utf-8")
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 
-# gh answers with RUNS for the CI runs asked about; ssh records what it was
-# given, the known_hosts and key files as they are while it runs, and exits
-# with SSH_EXIT.
-FAKE_GH = '#!/bin/sh\necho "$*" >>"$CALLS"\n[ -z "${GH_FAILS:-}" ] || { echo "HTTP 502" >&2; exit 1; }\nprintf "%s" "$RUNS"\n'
+# gh answers with RUNS for the CI runs asked about, or, given ANSWERS
+# ({commit: [answer, ...]}), with each commit's answers in turn, the last one
+# from then on; ssh records what it was given, the known_hosts and key files
+# as they are while it runs, and exits with SSH_EXIT.
+FAKE_GH = r'''#!/usr/bin/env python3
+import json, os, sys
+args = " ".join(sys.argv[1:])
+with open(os.environ["CALLS"], "a") as f:
+    f.write(args + "\n")
+if os.environ.get("GH_FAILS"):
+    print("HTTP 502", file=sys.stderr)
+    sys.exit(1)
+answers = json.loads(os.environ.get("ANSWERS") or "{}")
+sha = args.split("head_sha=")[1].split("&")[0] if "head_sha=" in args else ""
+if sha not in answers:
+    sys.stdout.write(os.environ.get("RUNS", json.dumps({"workflow_runs": []})))
+    sys.exit(0)
+seen = sum(1 for line in open(os.environ["CALLS"]) if f"head_sha={sha}&" in line) - 1
+sys.stdout.write(answers[sha][min(seen, len(answers[sha]) - 1)])
+'''
 FAKE_SSH = r'''#!/usr/bin/env python3
 import json, os, stat, sys
 args = sys.argv[1:]
@@ -53,11 +69,13 @@ class Stand_ins(unittest.TestCase):
             (bin_dir / name).chmod(0o755)
         self.calls = self.dir / "calls"
         self.summary = self.dir / "summary.md"
+        # No waiting unless a test asks for it.
         self.env = {"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "HOME": str(self.dir), "CALLS": str(self.calls),
-                    "GITHUB_REPOSITORY": "agency/hyplug", "GITHUB_STEP_SUMMARY": str(self.summary), "TMPDIR": str(self.dir)}
+                    "GITHUB_REPOSITORY": "agency/hyplug", "GITHUB_STEP_SUMMARY": str(self.summary), "TMPDIR": str(self.dir),
+                    "CI_WAIT_SECONDS": "0", "CI_NONE_SECONDS": "0", "CI_POLL_SECONDS": "1"}
 
-    def run_script(self, name: str, **env: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run([str(SCRIPTS / name), COMMIT], cwd=ROOT, env={**self.env, **env}, capture_output=True, text=True)
+    def run_script(self, name: str, commit: str = COMMIT, cwd: Path = ROOT, **env: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run([str(SCRIPTS / name), commit], cwd=cwd, env={**self.env, **env}, capture_output=True, text=True)
 
     def calls_made(self) -> list[str]:
         return self.calls.read_text(encoding="utf-8").splitlines() if self.calls.exists() else []
@@ -93,10 +111,73 @@ class CiPassed(Stand_ins):
                 self.assertIn("server", self.summary.read_text(encoding="utf-8"), "says the server was not touched")
 
 
+    def test_waits_for_ci_still_checking_the_version_then_goes_on(self):
+        answers = {COMMIT: [runs(("in_progress", None)), runs(("in_progress", None)), runs(("completed", "success"))]}
+        done = self.run_script("ci-passed.sh", ANSWERS=json.dumps(answers), CI_WAIT_SECONDS="10")
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertIn("waiting for it", done.stdout)
+        self.assertEqual(len(self.calls_made()), 3, "asked again until CI ended")
+
+    def test_waiting_stops_when_ci_fails_or_takes_too_long(self):
+        answers = {COMMIT: [runs(("in_progress", None)), runs(("completed", "failure"))]}
+        failed = self.run_script("ci-passed.sh", ANSWERS=json.dumps(answers), CI_WAIT_SECONDS="10")
+        self.assertEqual(failed.returncode, 1)
+        self.assertIn('::error title=CI did not pass on this version::CI ended "failure"', failed.stdout)
+        self.calls.unlink()
+        slow = self.run_script("ci-passed.sh", RUNS=runs(("in_progress", None)), CI_WAIT_SECONDS="2")
+        self.assertEqual(slow.returncode, 1)
+        self.assertIn("::error title=CI is still checking this version::", slow.stdout)
+        self.assertEqual(len(self.calls_made()), 3, "gave up once the time was up")
+
+    def test_waits_a_moment_for_a_run_to_appear_after_a_push(self):
+        answers = {COMMIT: [runs(), runs(("completed", "success"))]}
+        done = self.run_script("ci-passed.sh", ANSWERS=json.dumps(answers), CI_NONE_SECONDS="5")
+        self.assertEqual(done.returncode, 0, done.stdout)
+
     def test_says_so_when_github_does_not_answer(self):
         done = self.run_script("ci-passed.sh", GH_FAILS="1", RUNS="")
         self.assertEqual(done.returncode, 1)
         self.assertIn("::error title=Could not ask GitHub whether CI passed::", done.stdout)
+
+
+class OnlyTheHelpersNotes(Stand_ins):
+    """A commit changing only docs/WORKING-ON.md (CI does not run for it) goes on the CI of the version before it."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.repo = self.dir / "repo"
+        self.repo.mkdir()
+        self.git("init", "-q")
+        self.commits = {}
+        for name, path in (("code", "backend/main.go"), ("merge", "web/app.tsx"), ("notes", "docs/WORKING-ON.md"), ("more notes", "docs/WORKING-ON.md")):
+            (self.repo / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.repo / path).write_text(name, encoding="utf-8")
+            self.git("add", "-A")
+            self.git("commit", "-qm", name)
+            self.commits[name] = self.git("rev-parse", "HEAD").strip()
+
+    def git(self, *args: str) -> str:
+        env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+        return subprocess.run(["git", *args], cwd=self.repo, env=env, check=True, capture_output=True, text=True).stdout
+
+    def check(self, answers: dict[str, list[str]], **env: str) -> subprocess.CompletedProcess[str]:
+        return self.run_script("ci-passed.sh", commit=self.commits["more notes"], cwd=self.repo, ANSWERS=json.dumps(answers), **env)
+
+    def test_goes_on_the_ci_that_passed_on_the_version_before(self):
+        done = self.check({self.commits["merge"]: [runs(("completed", "success"))]})
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertIn("changes only docs/WORKING-ON.md after it", done.stdout)
+
+    def test_waits_for_ci_on_the_version_before(self):
+        done = self.check({self.commits["merge"]: [runs(("in_progress", None)), runs(("completed", "success"))]}, CI_WAIT_SECONDS="10")
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertIn(f"CI is still checking {self.commits['merge'][:7]}", done.stdout)
+
+    def test_never_further_back_than_a_change_to_anything_else(self):
+        done = self.check({self.commits["code"]: [runs(("completed", "success"))], self.commits["merge"]: [runs(("completed", "failure"))]})
+        self.assertEqual(done.returncode, 1, "the merge changed the app and CI failed on it")
+        self.assertIn(f'CI ended "failure" on {self.commits["merge"][:7]}', done.stdout)
+        self.assertNotIn(f"head_sha={self.commits['code']}", "\n".join(self.calls_made()))
 
 
 class SignInAndUpdate(Stand_ins):
@@ -151,6 +232,7 @@ class TheWorkflow(unittest.TestCase):
         steps = re.findall(r"^      - (?:name: (.+)|uses: (.+))$", WORKFLOW, re.M)
         names = [name or uses.split("@")[0] for name, uses in steps]  # an action without its pinned version
         self.assertEqual(names, ["Only main goes to the server", "actions/checkout", "Has CI passed on this version?", "Update the server"])
+        self.assertIn("fetch-depth: 31", WORKFLOW, "the versions before, for one that changes only the helpers' notes")
         first = WORKFLOW[WORKFLOW.index("- name: Only main"):WORKFLOW.index("- uses: actions/checkout")]
         self.assertIn("if: github.ref != 'refs/heads/main'", first)
         self.assertIn("exit 1", first)

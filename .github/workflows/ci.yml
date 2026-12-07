@@ -14,6 +14,10 @@ name: CI
 on:
   push:
     branches: ["**"]
+    # The helpers' notes (AGENTS.md) are pushed straight to main; a run for
+    # them would stop the run on the merge before them, which the Update
+    # button needs. Nothing builds, tests or ships that file (1.144.1).
+    paths-ignore: ["docs/WORKING-ON.md"]
   pull_request:
   workflow_dispatch:
   schedule:
