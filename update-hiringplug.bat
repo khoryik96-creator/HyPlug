@@ -39,8 +39,23 @@ git pull --ff-only
 if errorlevel 1 echo Could not pull (local changes?). Using the code as it is.
 :build
 
-echo Building and starting HyPlug (the first time takes a few minutes)...
-docker compose -f deploy/docker-compose.yml up -d --build --remove-orphans
+rem Built on the newest base images (--pull), and the newest database image:
+rem their security fixes come with every update. Offline, the images already
+rem here are used.
+echo Building HyPlug (the first time takes a few minutes)...
+docker compose -f deploy/docker-compose.yml build --pull
+if not errorlevel 1 goto pull_images
+docker compose -f deploy/docker-compose.yml build
+if not errorlevel 1 goto pull_images
+echo Problem: Docker could not build HyPlug (see the messages above).
+echo If it mentions dockerDesktopLinuxEngine: open Docker Desktop, wait for "Engine running", and run this again.
+pause
+exit /b 1
+:pull_images
+docker compose -f deploy/docker-compose.yml pull --ignore-buildable --quiet
+if errorlevel 1 echo Could not get the newest database image (offline?): using the one already here.
+echo Starting HyPlug...
+docker compose -f deploy/docker-compose.yml up -d --remove-orphans
 if not errorlevel 1 goto wait_app
 echo Problem: Docker could not start HyPlug (see the messages above).
 echo If it mentions dockerDesktopLinuxEngine: open Docker Desktop, wait for "Engine running", and run this again.

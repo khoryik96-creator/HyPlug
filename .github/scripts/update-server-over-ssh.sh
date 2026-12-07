@@ -49,6 +49,6 @@ case $status in
   0) say "HyPlug $(cat VERSION) is on the server" "The server runs ${commit:0:7}, the newest main, and HyPlug answered. Open tabs show \"HyPlug $(cat VERSION) is ready: reload to use it\" within a few minutes." ;;
   255) fail "Could not sign in to the server" "Nothing was changed on the server. Check that the server is on, that HYPLUG_SERVER is its address, and that the three secrets are what sh deploy/github-update-setup.sh printed (run it again for new ones). A message above about the host key means the server's own key differs from HYPLUG_SERVER_HOST_KEY: if the server was not replaced, do not go on." ;;
   64) fail "The server refused the request" "Nothing was changed on the server. Its copy of HyPlug may be too old for the button: run sh deploy/update-server.sh there once." ;;
-  *) fail "The update did not finish" "The lines above, under Update the server, say why. If it stopped before the build finished, HyPlug kept running the version it had. If HyPlug did not answer afterwards, the uptime monitor emails you as well; see Keeping it up to date in docs/playbooks/deploy-to-a-server.md to go back to the previous version." ;;
+  *) fail "The update did not finish" "The lines above, under Update the server, say why. If it stopped before the line Restarting..., HyPlug kept running the version it had. If HyPlug did not answer afterwards, the uptime monitor emails you as well; see Keeping it up to date in docs/playbooks/deploy-to-a-server.md to go back to the previous version." ;;
 esac
 exit "$status"

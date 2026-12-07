@@ -28,11 +28,18 @@ Only the newest version (the number beside HyPlug's name in the top bar, the
 | Dependabot (`.github/dependabot.yml`) | Go modules, the AI worker's Python packages, the web app's and CV Studio's Node packages, the Docker base images, the GitHub Actions | Weekly pull requests; security fixes as soon as they are published (with Dependabot alerts on) |
 | CI: "Known vulnerabilities in dependencies" | `govulncheck` (Go, including the standard library, only code HyPlug calls) and Trivy on every lock file | Every push and pull request, and weekly |
 | CI: the Docker images job | Trivy on the four images HyPlug builds (API and worker, AI worker, web app, backups) | Every push and pull request, and weekly |
-| CI: third-party images | Trivy on the database and HTTPS images production runs unchanged | Reported on every run; the weekly run fails on a critical one |
+| CI: third-party images | Trivy on the images production runs unchanged: the database, the HTTPS front and the optional Word-like editor | Reported on every run; the weekly run fails on a critical one |
 
 A high or critical hole with a fix available fails CI, so it cannot be merged
-past. Run the same checks on your computer with `task audit` (needs internet
-and Docker).
+past. A Go hole in code HyPlug actually calls fails CI whatever its severity:
+it cannot be accepted, only fixed (Go ships such fixes in patch releases).
+Run the same checks on your computer with `task audit` (needs internet and
+Docker).
+
+The owner turns on, once, under the repository's Settings > Code security:
+Dependabot alerts, Dependabot security updates and private vulnerability
+reporting. A Dependabot pull request is merged like any other: CI green, and
+`VERSION` raised in the same update to `main`.
 
 ## How fast it is fixed
 
