@@ -50,6 +50,10 @@ echo "Getting the newest database and HTTPS front images..."
 compose pull --ignore-buildable
 echo "Restarting..."
 compose up -d --remove-orphans
+# The images this update replaced (no longer named or used) would otherwise
+# fill the disk, one full set per update. Volumes (the data) are never touched.
+echo "Removing the images no longer used..."
+docker image prune -f >/dev/null || echo "Could not remove the old images (the update itself is done)." >&2
 
 echo "Waiting for the app..."
 domain=$(sh deploy/env-value.sh HP_DOMAIN deploy/.env)

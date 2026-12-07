@@ -70,7 +70,10 @@ x-backend-env: &backend-env
 services:
   postgres:
     # PostgreSQL 16 with pgvector (search by meaning compares vectors in the database).
-    image: pgvector/pgvector:pg16
+    # Debian 12 named in the tag: every update fetches this image again, and
+    # "pg16" alone could move the database to a newer Debian, whose new text
+    # sorting rules would need its text indexes rebuilt. Moving is planned.
+    image: pgvector/pgvector:pg16-bookworm
     restart: unless-stopped
     # The most memory it may use (see HP_MEM_* in .env.example): a runaway
     # container is restarted alone instead of starving the server.

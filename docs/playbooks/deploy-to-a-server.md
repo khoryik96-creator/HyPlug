@@ -66,6 +66,8 @@ Unattended-Upgrade::Automatic-Reboot-Time "04:00";
 EOF
 ```
 
+Pick a restart time at least two hours away from the nightly backup (Settings
+› Backups shows when the last one ran): a restart during a backup fails it.
 (To check it works, see "Security fixes" in step 9.)
 
 ```bash
@@ -318,7 +320,8 @@ it is kept and it starts again from the beginning next time.
   [SECURITY.md](../../SECURITY.md) says how fast each is due.
 - **The server's own system** installs its security updates every day and
   restarts at 4 in the morning when one needs it (set up in step 3; on a
-  server set up before 1.138.0, run step 3's last two commands once). To
+  server set up before 1.138.0, run the time-zone and unattended-upgrades
+  commands under "The server's own security updates" in step 3 once). To
   check it: `unattended-upgrade --dry-run --debug 2>&1 | tail` lists what it
   would install, without errors;
   `tail /var/log/unattended-upgrades/unattended-upgrades.log` shows what it

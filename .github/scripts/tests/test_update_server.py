@@ -30,6 +30,8 @@ FAKE_CURL = '#!/bin/sh\nexit 0\n'
 COMPOSE = "docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml "
 # Fresh base images and third-party images first, then the restart.
 UPDATE_STEPS = ["build --pull", "pull --ignore-buildable", "up -d --remove-orphans"]
+# After a restart, the images it replaced are removed (only those no longer named or used).
+PRUNE = "docker image prune -f"
 
 
 GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.test", "GIT_COMMITTER_NAME": "t",
@@ -92,8 +94,9 @@ class Server(unittest.TestCase):
         return self.calls.read_text(encoding="utf-8") if self.calls.exists() else ""
 
     def compose_steps(self) -> list[str]:
-        """What each docker call asked Docker Compose to do, in order."""
-        calls = self.docker_calls().splitlines()
+        """What each docker call asked Docker Compose to do, in order (the
+        clean-up after a restart, checked on its own, left out)."""
+        calls = [call for call in self.docker_calls().splitlines() if call != PRUNE]
         for call in calls:
             self.assertTrue(call.startswith(COMPOSE), f"{call}: the server's two compose files, every time")
         return [call[len(COMPOSE):] for call in calls]
@@ -139,6 +142,8 @@ class UpdateToACommit(Server):
         out = done.stdout
         self.assertLess(out.index("Building"), out.index("Getting the newest database and HTTPS front images"))
         self.assertLess(out.index("Getting the newest database"), out.index("Restarting"))
+        # The images it replaced are removed once it restarted, so updates do not fill the disk.
+        self.assertEqual(self.docker_calls().splitlines()[-1], PRUNE)
 
     def test_a_failed_build_or_download_says_so_and_restarts_nothing(self):
         # The version running keeps running: nothing is started again.
@@ -150,6 +155,7 @@ class UpdateToACommit(Server):
                 self.assertIn(f"{step} failed", done.stdout, "the reason shows in the run")
                 self.assertEqual(self.compose_steps(), [*done_before, UPDATE_STEPS[len(done_before)]], "it stops there")
                 self.assertNotIn("up -d --remove-orphans", self.compose_steps(), "no restart")
+                self.assertNotIn(PRUNE, self.docker_calls(), "the images the running version uses are kept")
                 self.assertNotIn("is running", done.stdout)
 
     def test_the_key_can_ask_for_nothing_else(self):

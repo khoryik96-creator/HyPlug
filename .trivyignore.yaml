@@ -10,7 +10,7 @@
 # with a reason that still holds. Trivy's documentation calls this file
 # ".trivyignore.yaml" (Filtering).
 vulnerabilities:
-  # The database image (pgvector/pgvector:pg16, used as its makers publish it)
+  # The database image (pgvector/pgvector:pg16-bookworm, used as its makers publish it)
   # starts PostgreSQL through gosu, built with an old Go.
   - id: CVE-2025-68121
     paths: [usr/local/bin/gosu]

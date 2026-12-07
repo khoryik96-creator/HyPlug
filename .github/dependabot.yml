@@ -12,12 +12,28 @@
 # (.github/scripts/tests/test_security_scanning.py).
 version: 2
 updates:
-  # Go: the backend, and its tools (code generators, lint, govulncheck).
+  # Go: the backend.
   - package-ecosystem: gomod
-    directories: ["/backend", "/backend/tools"]
+    directory: "/backend"
     schedule: { interval: weekly, day: monday }
     groups:
       go-minor-and-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+
+  # Go: the backend's tools. Go marks every module there "indirect", which
+  # Dependabot skips by default, so the tools are named. A newer oapi-codegen
+  # (or its kin-openapi) may change generated code: run task gen on its PR.
+  - package-ecosystem: gomod
+    directory: "/backend/tools"
+    schedule: { interval: weekly, day: monday }
+    allow:
+      - { dependency-name: github.com/golangci/golangci-lint/v2, dependency-type: all }
+      - { dependency-name: github.com/oapi-codegen/oapi-codegen/v2, dependency-type: all }
+      - { dependency-name: github.com/sqlc-dev/sqlc, dependency-type: all }
+      - { dependency-name: golang.org/x/vuln, dependency-type: all }
+    groups:
+      go-tools-minor-and-patch:
         update-types: [minor, patch]
     open-pull-requests-limit: 5
 
@@ -57,10 +73,9 @@ updates:
         update-types: [minor, patch]
     open-pull-requests-limit: 5
 
-  # The images ours are built on (deploy/*.Dockerfile), and Trivy, the
-  # scanner (.github/trivy/Dockerfile).
+  # The images ours are built on (deploy/*.Dockerfile).
   - package-ecosystem: docker
-    directories: ["/deploy", "/.github/trivy"]
+    directory: "/deploy"
     schedule: { interval: weekly, day: monday }
     groups:
       images-minor-and-patch:
@@ -70,7 +85,21 @@ updates:
       # moving to a new one is planned with the database, never a lone update.
       - dependency-name: postgres
         update-types: ["version-update:semver-major"]
+      # nginx's odd minor versions (1.31) are its test branch: move to the next
+      # even, stable one by hand.
+      - dependency-name: nginx
+        update-types: ["version-update:semver-minor"]
+      # The AI worker's Python moves by hand: its packages need wheels for it.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     open-pull-requests-limit: 5
+
+  # Trivy, the scanner (.github/trivy/Dockerfile): on its own, so a base-image
+  # update that fails CI never holds it back.
+  - package-ecosystem: docker
+    directory: "/.github/trivy"
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 2
 
   # The images production runs as they come (the database, Caddy, the editor
   # for formatted CVs) and the mail catcher (deploy/docker-compose*.yml).
