@@ -20,10 +20,10 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Signature in every email; choosing and moving several on a job's board (1.140.3)
+### Resize a table's columns in an email (1.141.0)
 - Who: Claude (account A), the session that made 1.114.0 (@-tagging in notes)
-- Branch: claude/email-signature (new)
-- Touches: web/src/components/EmailComposer.tsx, clientEmail/ (ClientEmail, SaveAsTemplate, useStartSigned); the job board (PipelineBoard, PipelineViews: choosing and moving several)
+- Branch: claude/table-resize
+- Touches: web/src/components/clientEmail/RichEditor.tsx and tableResize.ts; the emails module's HTML policy (a table cell's width)
 - Started: 7 Dec 2026    Last update: 7 Dec 2026
 - State: in progress
 - Next: verify, PR, merge on the owner's word
