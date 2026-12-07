@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -36,6 +37,12 @@ func TestPlacementFeesOnlyWithSalaries(t *testing.T) {
 	require.Error(t, err, "fees without salaries")
 	_, err = CheckAccess(Access{Role: "viewer", Scope: ScopeAll, Permissions: []api.Permission{api.PermissionPlacementsRead, api.PermissionPlacementsFeesRead, api.PermissionCandidatesCompensationRead}})
 	require.NoError(t, err, "fees with salaries")
+	saved := []api.Permission{api.PermissionPlacementsRead, api.PermissionPlacementsFeesRead, api.PermissionPlacementsFeesUpdate}
+	all := AllPermissions()
+	assert.Equal(t, []api.Permission{api.PermissionPlacementsRead}, WithLaterDefaults("viewer", saved, all),
+		"a role saved before the rule loses fees, not placements")
+	assert.ElementsMatch(t, append(slices.Clone(saved), api.PermissionCandidatesCompensationRead),
+		WithLaterDefaults("viewer", append(slices.Clone(saved), api.PermissionCandidatesCompensationRead), all))
 	for _, role := range []string{"admin", "recruiter", "sourcer", "hiring_manager", "viewer"} {
 		_, err := CheckAccess(DefaultAccess(role))
 		require.NoError(t, err, role)
