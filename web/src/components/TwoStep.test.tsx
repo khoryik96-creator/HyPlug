@@ -168,12 +168,12 @@ describe("your two-step sign-in", () => {
   it("lets an owner require it of owners and admins only, or of everyone", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok({ enabled: true, enabledAt: "2026-11-20T00:00:00Z", recoveryCodesLeft: 10, required: false, requiredForAdmins: false, requiredOfYou: false, rememberMaxDays: 90, devices: [] }));
     const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({ required: false, requiredForAdmins: true }));
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     renderWithClient(<RequireTwoStep />);
     fireEvent.click(await screen.findByLabelText("Require it of owners and admins"));
     await waitFor(() => { expect(put).toHaveBeenCalled(); });
     expect(sentBody(put)).toEqual({ required: false, requiredForAdmins: true });
-    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("of owners and admins?"));
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("of owners and admins?"));
     fireEvent.click(screen.getByLabelText("Require it of everyone"));
     await waitFor(() => { expect(put).toHaveBeenCalledTimes(2); });
     expect(sentBody(put, 1)).toEqual({ required: true, requiredForAdmins: false });
