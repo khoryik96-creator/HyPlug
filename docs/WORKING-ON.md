@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### ISO 27001 product gaps, one at a time
+### ISO 27001 product gaps (paused at the owner's call)
 - Who: Claude (account A), the session that made 1.114.0 (@-tagging in notes)
 - Branch: claude/relaxed-hopper-ex7y3v
-- Touches: gap 1 first (known security holes): .github/ (Dependabot, a vulnerability-scan CI job), deploy/update-server.sh, the deploy playbook, SECURITY.md. Later, one PR each: backups (deploy/, backups), the audit log's privileges (a new migration), failed sign-ins and alerts (identity), nginx token logging, `hp token`, two-step options, default database passwords (config), placement fees permission, upload scanning, candidate purge, branch protection
-- Started: 6 Dec 2026    Last update: 6 Dec 2026
-- State: in progress (gap 1 of 12)
-- Next: gap 1: Dependabot, a CI job running govulncheck, pip-audit, pnpm audit and an image scan, updates that pull fresh base images, host patching in the playbook, SECURITY.md; then gaps 2 to 12 in order
+- Touches: nothing now. Gap 1 (known security holes) is merged as 1.138.0: SECURITY.md, Dependabot, the vulnerability scans in CI, fresh images at each update
+- Started: 6 Dec 2026    Last update: 7 Dec 2026
+- State: paused at the owner's call (the company is not going for ISO 27001 yet)
+- Next: none until the owner asks. Gaps 2 to 12 are not started: backups, the audit log's privileges (a new migration), failed sign-ins and alerts (identity), nginx token logging, `hp token`, two-step options, default database passwords (config), placement fees permission, upload scanning, candidate purge, branch protection
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
