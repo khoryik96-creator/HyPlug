@@ -68,6 +68,31 @@ is written in `.trivyignore.yaml`, with why it is safe enough and the date it
 must be looked at again (at most about six months). An expired entry fails the
 scan again, so nothing is accepted forever by accident.
 
+## Protecting main on GitHub
+
+Every change reaches `main` through a pull request whose checks have passed,
+and nobody can rewrite `main`'s history. GitHub enforces this, not the code,
+so the repository owner sets it up once (Settings > Rules > Rulesets > New
+branch ruleset):
+
+1. Name it `main`, set **Enforcement status** to **Active**, and under
+   **Target branches** add **Include default branch**.
+2. Turn on **Restrict deletions** and **Block force pushes**.
+3. Turn on **Require a pull request before merging** (no approvals needed while
+   one person owns the repository; raise it when there is a second reviewer).
+4. Turn on **Require status checks to pass**, tick **Require branches to be up
+   to date before merging**, and add these checks (they appear after CI has run
+   once): *CI tools*, *Known vulnerabilities in dependencies*, *Go backend and
+   contract*, *Go lint*, *Go backup tests as root, and a newly generated
+   module*, *Python AI worker*, *Web app*, *End to end (API + Go worker +
+   Python worker)* and *Docker images build*.
+5. Leave the **Bypass list** empty, and save.
+
+Then helpers can no longer push to `main` directly: an entry in
+[docs/WORKING-ON.md](docs/WORKING-ON.md) goes in the branch's first commit, as
+[AGENTS.md](AGENTS.md) already allows. The Update button (Actions > Update the
+server) is unchanged: it installs only a `main` whose CI passed.
+
 ## Rules every change follows
 
 The development rules in [AGENTS.md](AGENTS.md) and
