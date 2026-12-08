@@ -7,13 +7,15 @@
  * {type: 'ask', id, ask}, answered with {source: 'hiringplug-app', type:
  * 'answer', id, answer}; no answer in 5 seconds is none (an older page),
  * or in 2 minutes when it is to start recording (a microphone prompt first),
- * or in 4 when it is a file from WhatsApp to import (answered once read).
+ * or in 4 when it is a file to import (answered once read), or in 30 seconds
+ * when it is whether a LinkedIn profile can be imported (1.15.0).
  */
 (() => {
   if (globalThis.hiringplugBridge) return;
   globalThis.hiringplugBridge = true;
   const RECORD_WAIT_MS = 120000;
   const IMPORT_WAIT_MS = 240000; // a CV from WhatsApp is answered once HyPlug has read it (1.11.0)
+  const CHECK_WAIT_MS = 30000; // whether HyPlug can take a LinkedIn profile: it asks its server first (1.15.0)
   // store: installed from the Chrome Web Store (Chrome updates it), not loaded from a folder.
   const store = Boolean(chrome.runtime.getManifest().update_url);
   // Both may be installed (while moving to the store's): each marks the page (its DOM is
@@ -48,7 +50,8 @@
       done(a.answer && typeof a.answer === 'object' ? a.answer : null);
     };
     // Recording may first ask for the microphone in HyPlug: the recruiter is given time to allow it.
-    const timer = setTimeout(() => { done(null); }, m.ask.step === 'record' ? RECORD_WAIT_MS : m.ask.step === 'import' ? IMPORT_WAIT_MS : 5000);
+    const timer = setTimeout(() => { done(null); }, m.ask.step === 'record' ? RECORD_WAIT_MS : m.ask.step === 'import' ? IMPORT_WAIT_MS
+      : m.ask.step === 'importCheck' ? CHECK_WAIT_MS : 5000);
     window.addEventListener('message', listen);
     send({type: 'ask', id, ask: m.ask});
     return true; // answered later

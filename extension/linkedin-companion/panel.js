@@ -2,7 +2,7 @@
 // and the LinkedIn profile in this window's active tab, kept up to date as
 // the recruiter changes tabs (and as HyPlug is signed into or out of, in any
 // window). It asks the companion's worker (sidepanel.js), which answers only
-// this page; Undock closes the panel (dock.js).
+// this page; Undock closes the panel (dock.js); Add to HyPlug is panelimport.js.
 const $ = id => document.getElementById(id);
 const dock = globalThis.hyplugDock;
 const RECHECK_MS = 30000; // HyPlug signed into or out of where no tab event tells
@@ -69,6 +69,7 @@ async function refresh() {
     hyplugOrigin = state.hyplug.origin || '';
     showHyPlug(state.hyplug);
     showTab(state.tab);
+    globalThis.hyplugPanelImport?.update(state.tab, state.hyplug);
   } catch (e) {
     if (mine === asked) $('hyplug-status').textContent = e.message;
   }
@@ -108,8 +109,9 @@ async function start() {
     id = await dock.lookup();
   }
   windowId = id;
-  return refresh();
+  await refresh();
+  return globalThis.hyplugPanelImport?.resume();
 }
 void start();
 
-globalThis.hyplugPanel = {refresh, showHyPlug, showTab}; // for tests
+globalThis.hyplugPanel = {ask, refresh, showHyPlug, showTab}; // ask: for panelimport.js; the rest for tests

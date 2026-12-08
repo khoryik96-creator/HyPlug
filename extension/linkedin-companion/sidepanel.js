@@ -10,9 +10,11 @@
  *   panel belongs to the window, a page or frame is in a tab) from exactly
  *   chrome-extension://<this id>/panel.html. panel.html is not web-accessible,
  *   so no site can frame it; a content script or the popup is refused too.
- * - It only says what the panel shows (the connected HyPlug, whether it is
- *   open and signed in, the LinkedIn profile in the window's active tab) and
- *   opens or shows the HyPlug tab. It reads no page and sends nothing.
+ * - It says what the panel shows (the connected HyPlug, whether it is open
+ *   and signed in, the LinkedIn profile in the window's active tab), opens or
+ *   shows the HyPlug tab (at a page of it: a candidate added), and adds the
+ *   profile in front to HyPlug on the recruiter's click (sidepanelimport.js,
+ *   1.15.0). It sends nothing on LinkedIn.
  * - The tab is always the active tab of the panel's own window: a panel that
  *   could not learn its window is told so, never shown another window's tab.
  * - LinkedIn changes the address before the title when one profile leads to
@@ -103,17 +105,19 @@
     return {origin, connected: origins.length > 0, open: tabs.length > 0, signedIn: ready};
   }
 
-  /** Shows the HyPlug tab used last, or opens the connected HyPlug in a new tab of the panel's window. */
-  async function openHyPlug(windowId) {
+  /** Shows the HyPlug tab used last (at url, a page of it, when given), or opens the connected HyPlug in a new tab of the panel's window. */
+  async function openHyPlug(windowId, url) {
+    const origins = await connectedOrigins();
+    const at = typeof url === 'string' && origins.some(o => url.startsWith(o + '/')) ? url : '';
     const [tab] = await hyplugTabs();
-    if (tab) {
-      await chrome.tabs.update(tab.id, {active: true});
+    if (tab && (!at || at.startsWith(new URL(tab.url).origin + '/'))) {
+      await chrome.tabs.update(tab.id, at ? {url: at, active: true} : {active: true});
       if (chrome.windows?.update) await chrome.windows.update(tab.windowId, {focused: true}).catch(() => {});
       return {shown: true};
     }
-    const [origin] = await connectedOrigins();
+    const [origin] = origins;
     if (!origin) throw safeError('Connect a HyPlug first: open it in a tab, click the companion icon, then Connect this HyPlug.');
-    await chrome.tabs.create({url: origin + '/', windowId, active: true});
+    await chrome.tabs.create({url: at || origin + '/', windowId, active: true});
     return {opened: true};
   }
 
@@ -124,9 +128,10 @@
       const [page, app] = await Promise.all([activeTab(windowId), hyplug()]);
       return {version: chrome.runtime.getManifest().version, hyplug: app, tab: page};
     }
-    if (action === 'openHyPlug') return openHyPlug(windowId);
+    if (action === 'openHyPlug') return openHyPlug(windowId, args.url);
+    if (globalThis.hyplugProfileImport?.actions.includes(action)) return globalThis.hyplugProfileImport.handle(action, windowId);
     throw safeError('The companion does not know this action. Update it.');
   }
 
-  globalThis.hyplugSidePanel = {from, handle, configure, nameOf, profileOf};
+  globalThis.hyplugSidePanel = {from, handle, configure, nameOf, profileOf, activeTab};
 })();
