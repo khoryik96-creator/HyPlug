@@ -225,7 +225,7 @@ test('the panel offers to open HyPlug when no tab has it, and opens it', async (
   assert.equal(p.el('hyplug-state').textContent, 'HyPlug not open');
   assert.equal(p.el('open-hyplug').hidden, false);
   assert.equal(p.el('open-hyplug').textContent, 'Open HyPlug in a tab');
-  assert.equal(p.el('hyplug-hint').textContent, 'Open it in a tab (signed in) to use the companion.');
+  assert.equal(p.el('hyplug-hint').textContent, 'Open it in a tab, signed in, with the button at the top right.');
   await p.el('open-hyplug').click();
   assert.ok([...b.tabs.values()].some(t => t.url === app + '/' && t.windowId === 7));
 });
@@ -294,7 +294,7 @@ test("the header shows only a dot while HyPlug is connected and signed in (the a
   assert.deepEqual(header({origin, connected: true, open: true, signedIn: false}),
     {dot: 'dot half', state: 'Signed out', title: 'Signed out · ats.agency.test', hint: 'Sign in to HyPlug in its tab, or refresh it if it was open before the companion.'});
   assert.deepEqual(header({origin, connected: true, open: false, signedIn: false}),
-    {dot: 'dot', state: 'HyPlug not open', title: 'HyPlug not open · ats.agency.test', hint: 'Open it in a tab (signed in) to use the companion.'});
+    {dot: 'dot', state: 'HyPlug not open', title: 'HyPlug not open · ats.agency.test', hint: 'Open it in a tab, signed in, with the button at the top right.'});
   assert.deepEqual(header({origin: '', connected: false, open: false, signedIn: false}),
     {dot: 'dot', state: 'Not connected', title: 'Not connected', hint: "Open your agency's HyPlug in a tab, click the companion icon there, then Connect this HyPlug."});
   // The page: no address chip (the address is for screen readers only), and the words hidden only beside the green dot.

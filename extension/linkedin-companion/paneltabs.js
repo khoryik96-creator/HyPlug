@@ -3,7 +3,8 @@
 // again; until one is chosen it opens on Connect. The tabs are buttons
 // (role tab, aria-selected); the arrow keys, Home and End move between them.
 // Each tab carries a dot for what happens in it while the other is shown:
-// busy, done, or went wrong.
+// busy, done, or went wrong. The tab in front never has one, and a done or
+// went-wrong dot clears once its tab has been opened.
 (() => {
   const $ = id => document.getElementById(id);
   const KEY = 'hyplugPanelTab';
@@ -11,6 +12,9 @@
   const tabs = {add: [$('tab-add'), $('pane-add')], connect: [$('tab-connect'), $('pane-connect')]};
   let chosen = false; // a click or key before the kept choice was read wins over it
   let current = 'connect';
+  const badge = (key, kind) => { $('badge-' + key).className = 'badge' + (kind ? ' ' + kind : ''); };
+  // What each pane showed when it was last in front: a done or went-wrong dot already seen does not come back.
+  const seen = {add: '', connect: ''};
 
   function show(name) {
     current = name;
@@ -20,6 +24,7 @@
       tab.tabIndex = on ? 0 : -1;
       pane.hidden = !on;
     }
+    marks();
   }
   // Storage that fails (or is missing) only means the choice is not kept.
   const keep = name => Promise.resolve().then(() => chrome.storage.local.set({[KEY]: name})).catch(() => {});
@@ -45,11 +50,17 @@
     .then(got => { const kept = got?.[KEY]; if (!chosen && ORDER.includes(kept)) show(kept); })
     .catch(() => {});
 
-  const badge = (key, kind) => { $('badge-' + key).className = 'badge' + (kind ? ' ' + kind : ''); };
   function marks() {
-    badge('add', $('add-progress').textContent ? 'busy' : $('add-error').textContent ? 'bad' : !$('add-result').hidden ? 'ok' : '');
     const s = $('li-status').className;
-    badge('connect', !$('li-stop').hidden ? 'busy' : s === 'error' ? 'bad' : s === 'ok' ? 'ok' : '');
+    const kinds = {
+      add: $('add-progress').textContent ? 'busy' : $('add-error').textContent ? 'bad' : !$('add-result').hidden ? 'ok' : '',
+      connect: !$('li-stop').hidden ? 'busy' : s === 'error' ? 'bad' : s === 'ok' ? 'ok' : '',
+    };
+    for (const [key, kind] of Object.entries(kinds)) {
+      if (key === current) { seen[key] = kind; badge(key, ''); continue; }
+      if (kind === 'busy') seen[key] = ''; // a new run: its result is new, even if it is the same as the last one seen
+      badge(key, kind === 'busy' || kind !== seen[key] ? kind : '');
+    }
   }
   if (typeof MutationObserver === 'function') {
     const watch = {attributes: true, childList: true, subtree: true, characterData: true};

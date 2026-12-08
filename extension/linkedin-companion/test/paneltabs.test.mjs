@@ -101,28 +101,56 @@ test('the arrow keys, Home and End move between the tabs, focus the one chosen a
   assert.deepEqual(t.keys, ['ArrowRight', 'ArrowRight', 'ArrowLeft', 'End', 'Home'], 'only the keys it uses are taken from the page');
 });
 
-test("each tab's dot: busy, done or went wrong, as its pane changes", () => {
+test("each tab's dot: busy, then done or went wrong, only while the other tab is shown; a result seen does not come back, a new one does", async () => {
   const t = tabs();
+  await t.api.ready;
   assert.deepEqual(t.observed.map(o => o.id), ['add', 'li-status', 'li-stop']);
   const dots = () => [t.el('badge-add').className, t.el('badge-connect').className];
   t.el('li-stop').hidden = true;
   t.el('add-result').hidden = true;
   t.api.marks();
   assert.deepEqual(dots(), ['badge', 'badge']);
+  // On Connect: Add's work shows on its tab, Connect's own never does.
   t.el('add-progress').textContent = 'Saving the PDF…';
   t.el('li-stop').hidden = false;
   t.api.marks();
-  assert.deepEqual(dots(), ['badge busy', 'badge busy']);
+  assert.deepEqual(dots(), ['badge busy', 'badge'], 'the tab in front has no dot');
   t.el('add-progress').textContent = '';
   t.el('add-result').hidden = false;
   t.el('li-stop').hidden = true;
   t.el('li-status').className = 'ok';
   t.api.marks();
-  assert.deepEqual(dots(), ['badge ok', 'badge ok']);
+  assert.deepEqual(dots(), ['badge ok', 'badge']);
+  // Opening Add clears its dot; leaving it, the same result does not come back.
+  await t.el('tab-add').click();
+  assert.deepEqual(dots(), ['badge', 'badge'], "Connect's done came while Connect was in front: already seen");
+  await t.el('tab-connect').click();
+  assert.deepEqual(dots(), ['badge', 'badge'], 'both results were seen');
+  t.api.marks();
+  assert.deepEqual(dots(), ['badge', 'badge']);
+  // A new result on Add shows again: one that went wrong ...
+  t.el('add-result').hidden = true;
   t.el('add-error').textContent = 'HyPlug is not signed in.';
-  t.el('li-status').className = 'error';
-  t.observed[1].f(); // as the page's observer calls it
-  assert.deepEqual(dots(), ['badge bad', 'badge bad']);
+  t.observed[0].f(); // as the page's observer calls it
+  assert.deepEqual(dots(), ['badge bad', 'badge']);
+  // ... and a second done after a run, even though the last one seen was done too.
+  await t.el('tab-add').click();
+  await t.el('tab-connect').click();
+  t.el('add-error').textContent = '';
+  t.el('add-result').hidden = false;
+  t.api.marks();
+  assert.deepEqual(dots(), ['badge ok', 'badge']);
+  await t.el('tab-add').click();
+  await t.el('tab-connect').click();
+  assert.deepEqual(dots(), ['badge', 'badge']);
+  t.el('add-result').hidden = true;
+  t.el('add-progress').textContent = 'Saving the PDF…';
+  t.api.marks();
+  assert.deepEqual(dots(), ['badge busy', 'badge']);
+  t.el('add-progress').textContent = '';
+  t.el('add-result').hidden = false;
+  t.api.marks();
+  assert.deepEqual(dots(), ['badge ok', 'badge'], 'a new done after a run shows');
 });
 
 test('panel.html: two tab buttons named for their panes, the dots hidden from screen readers, the script after the panes it drives', () => {

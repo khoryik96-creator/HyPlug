@@ -191,6 +191,25 @@ test("LinkedIn's weekly limit: stopped for today in its words, Carry on anyway a
   assert.equal(el('li-clear').disabled, true);
 });
 
+test('a refusal other than the gap or LinkedIn\'s stop is said under the button, which stays off: the daily limit, then this person already invited', async () => {
+  const {el, fire, show} = setup();
+  await settle(100);
+  await fire('li-daily', 'change', '1');
+  await fire('li-gap', 'change', '0');
+  await show(ana);
+  await fire('li-connect-btn', 'click');
+  await settle(50);
+  await show('https://www.linkedin.com/in/ben-ortiz-example');
+  assert.match(el('li-where').textContent, /^Today's limit is reached: 1 of 1\./);
+  assert.equal(el('li-where').className, 'warn small');
+  assert.equal(el('li-connect-btn').disabled, true);
+  await fire('li-daily', 'change', '5');
+  await show(ana);
+  assert.match(el('li-where').textContent, /already opened an invitation to this person/);
+  assert.equal(el('li-where').className, 'warn small');
+  assert.equal(el('li-connect-btn').disabled, true);
+});
+
 test("Connect on a profile's own section; Recruiter and Sales Navigator are said to be unsupported", async () => {
   const {el, show} = setup();
   await show(ana + '/details/experience/');

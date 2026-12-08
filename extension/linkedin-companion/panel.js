@@ -38,7 +38,7 @@ function showHyPlug(app) {
   if (!app.connected) {
     say('', 'Not connected', "Open your agency's HyPlug in a tab, click the companion icon there, then Connect this HyPlug.", '');
   } else if (!app.open) {
-    say('', 'HyPlug not open', 'Open it in a tab (signed in) to use the companion.', 'Open HyPlug in a tab');
+    say('', 'HyPlug not open', 'Open it in a tab, signed in, with the button at the top right.', 'Open HyPlug in a tab');
   } else if (!app.signedIn) {
     say('half', 'Signed out', 'Sign in to HyPlug in its tab, or refresh it if it was open before the companion.', 'Show HyPlug');
   } else {

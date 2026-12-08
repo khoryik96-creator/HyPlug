@@ -217,7 +217,9 @@ while a limit is looser than its default.
   `aria-selected`; the arrow keys, Home and End move between them), the
   one chosen kept in `chrome.storage.local` (`hyplugPanelTab`; Connect until
   one is chosen; storage that fails only means it is not kept), and a dot on
-  each for busy, done or went wrong while the other is shown. The header
+  each for busy, done or went wrong while the other is shown (the tab in
+  front never has one; a done or went-wrong dot clears once its tab is
+  opened, and comes back only for a new result). The header
   shows only a green dot while HyPlug is connected and signed in (the
   address in its tooltip and for screen readers), and a short word
   (*Signed out*, *HyPlug not open*, *Not connected*) otherwise, with what to
