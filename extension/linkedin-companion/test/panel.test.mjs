@@ -202,9 +202,9 @@ test('the panel shows HyPlug signed in and the profile in front, and follows the
   const p = panel(b, sidePanel().api);
   await settle(20);
   assert.equal(p.el('version').textContent, 'v1.14.0');
-  assert.equal(p.el('hyplug-state').textContent, 'Connected and signed in');
-  assert.equal(p.el('hyplug-origin').textContent, 'ats.agency.test');
-  assert.equal(p.el('hyplug-badge').title, 'Connected and signed in · ats.agency.test');
+  assert.equal(p.el('hyplug-state').textContent, 'Connected');
+  assert.equal(p.el('hyplug-origin').textContent, ', ats.agency.test');
+  assert.equal(p.el('hyplug-badge').title, 'Connected · ats.agency.test');
   assert.equal(p.el('profile').hidden, true);
   assert.match(p.el('tab-state').textContent, /Not LinkedIn/);
   front(b, profile, 'Ana Lim | LinkedIn');
@@ -224,7 +224,9 @@ test('the panel offers to open HyPlug when no tab has it, and opens it', async (
   await settle(20);
   assert.equal(p.el('hyplug-state').textContent, 'HyPlug not open');
   assert.equal(p.el('open-hyplug').hidden, false);
-  assert.equal(p.el('open-hyplug').textContent, 'Open HyPlug in a tab');
+  assert.equal(p.el('open-hyplug').getAttribute('aria-label'), 'Open HyPlug in a tab');
+  assert.equal(p.el('open-hyplug').title, 'Open HyPlug in a tab');
+  assert.equal(p.el('open-hyplug').textContent, '', 'the icon is never written over with words');
   assert.equal(p.el('hyplug-hint').textContent, 'Open it in a tab, signed in, with the button at the top right.');
   await p.el('open-hyplug').click();
   assert.ok([...b.tabs.values()].some(t => t.url === app + '/' && t.windowId === 7));
@@ -255,7 +257,7 @@ test('the panel asks Chrome for its window again before it shows a tab, and says
   await settle(1100);
   assert.equal(lost.el('profile').hidden, true);
   assert.match(lost.el('tab-state').textContent, /could not tell which window/);
-  assert.equal(lost.el('hyplug-state').textContent, 'Connected and signed in');
+  assert.equal(lost.el('hyplug-state').textContent, 'Connected');
 });
 
 test('the panel follows HyPlug signed into in another window, and re-checks now and then while seen', async () => {
@@ -269,41 +271,49 @@ test('the panel follows HyPlug signed into in another window, and re-checks now 
   b.tabs.get(1).url = app + '/#/dashboard';
   p.events.updated.forEach(f => f(1, {url: app + '/#/dashboard'}, {...b.tabs.get(1)}));
   await settle(250);
-  assert.equal(p.el('hyplug-state').textContent, 'Connected and signed in');
+  assert.equal(p.el('hyplug-state').textContent, 'Connected');
   ready = false; // signed out by a timeout: no tab event at all
   assert.deepEqual(p.intervals.map(i => i.ms), [30000]);
   p.document.hidden = true;
   p.tick();
   await settle(250);
-  assert.equal(p.el('hyplug-state').textContent, 'Connected and signed in', 'not while the panel is hidden');
+  assert.equal(p.el('hyplug-state').textContent, 'Connected', 'not while the panel is hidden');
   p.document.hidden = false;
   p.tick();
   await settle(250);
   assert.equal(p.el('hyplug-state').textContent, 'Signed out');
 });
 
-test("the header shows only a dot while HyPlug is connected and signed in (the address in its tooltip), and a short word when something needs doing", () => {
+test('the header: a dot and a short word under HyPlug ("Connected" in green), the address only in the tooltip and for screen readers', () => {
   const p = panel(browser(), sidePanel().api);
   const header = app => {
     p.context.hyplugPanel.showHyPlug(app);
-    return {dot: p.el('hyplug-dot').className, state: p.el('hyplug-state').textContent, title: p.el('hyplug-badge').title, hint: p.el('hyplug-hint').textContent};
+    return {dot: p.el('hyplug-dot').className, state: p.el('hyplug-state').textContent, title: p.el('hyplug-badge').title,
+      sr: p.el('hyplug-origin').textContent, hint: p.el('hyplug-hint').textContent, open: p.el('open-hyplug').hidden ? '' : p.el('open-hyplug').getAttribute('aria-label')};
   };
   const origin = 'https://ats.agency.test';
   assert.deepEqual(header({origin, connected: true, open: true, signedIn: true}),
-    {dot: 'dot on', state: 'Connected and signed in', title: 'Connected and signed in · ats.agency.test', hint: ''});
+    {dot: 'dot on', state: 'Connected', title: 'Connected · ats.agency.test', sr: ', ats.agency.test', hint: '', open: 'Show HyPlug'});
   assert.deepEqual(header({origin, connected: true, open: true, signedIn: false}),
-    {dot: 'dot half', state: 'Signed out', title: 'Signed out · ats.agency.test', hint: 'Sign in to HyPlug in its tab, or refresh it if it was open before the companion.'});
+    {dot: 'dot half', state: 'Signed out', title: 'Signed out · ats.agency.test', sr: ', ats.agency.test', hint: 'Sign in to HyPlug in its tab, or refresh it if it was open before the companion.', open: 'Show HyPlug'});
   assert.deepEqual(header({origin, connected: true, open: false, signedIn: false}),
-    {dot: 'dot', state: 'HyPlug not open', title: 'HyPlug not open · ats.agency.test', hint: 'Open it in a tab, signed in, with the button at the top right.'});
+    {dot: 'dot', state: 'HyPlug not open', title: 'HyPlug not open · ats.agency.test', sr: ', ats.agency.test', hint: 'Open it in a tab, signed in, with the button at the top right.', open: 'Open HyPlug in a tab'});
   assert.deepEqual(header({origin: '', connected: false, open: false, signedIn: false}),
-    {dot: 'dot', state: 'Not connected', title: 'Not connected', hint: "Open your agency's HyPlug in a tab, click the companion icon there, then Connect this HyPlug."});
-  // The page: no address chip (the address is for screen readers only), and the words hidden only beside the green dot.
+    {dot: 'dot', state: 'Not connected', title: 'Not connected', sr: '', hint: "Open your agency's HyPlug in a tab, click the companion icon there, then Connect this HyPlug.", open: ''});
+  assert.equal(p.el('open-hyplug').textContent, '', 'Open HyPlug stays an icon');
+  // The page: the logo tile with its H, HyPlug and the version over the state line, the address for screen readers only, two icon buttons.
   const html = readFileSync(new URL('../panel.html', import.meta.url), 'utf8');
-  assert.match(html, /<p id="hyplug-badge" class="state"><span id="hyplug-dot" class="dot"><\/span><span id="hyplug-state">Checking…<\/span><span id="hyplug-origin" class="sr"><\/span><\/p>/);
+  assert.match(html, /<span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 5v14M17 5v14M7 12h10"\/><\/svg><\/span>\s*<div class="brand">\s*<h1>HyPlug /);
+  assert.match(html, /<p id="hyplug-badge" class="state"><span id="hyplug-dot" class="dot"><\/span><span id="hyplug-state">Checking…<\/span><span id="hyplug-origin" class="sr"><\/span><\/p>\s*<\/section>\s*<\/div>/);
+  assert.match(html, /<button id="open-hyplug" type="button" class="icon" title="Open HyPlug" aria-label="Open HyPlug" hidden><svg /);
+  assert.match(html, /<button id="undock" type="button" class="icon" title="Close the side panel" aria-label="Undock"><svg /);
   const css = readFileSync(new URL('../panel.css', import.meta.url), 'utf8');
-  assert.match(css, /\.state:has\(\.dot\.on\) #hyplug-state \{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect\(0 0 0 0\); \}/);
-  assert.match(css, /\.state:has\(\.dot\.on\) \{[^}]*background: transparent; border-color: transparent;/);
+  assert.match(css, /\.logo \{ width: 30px; height: 30px; border-radius: 9px; background: var\(--brand\);[^}]*box-shadow: /);
+  assert.match(css, /\.state \{[^}]*color: var\(--muted\); \}/);
+  assert.ok(!/\.state[^{]*\{[^}]*(background|border|border-radius|padding):/.test(css), 'the state is a line, not a chip');
+  assert.ok(!/#hyplug-state \{[^}]*position: absolute/.test(css), 'the word is shown beside the green dot too');
   assert.ok(!/\.origin\b/.test(css), 'no style shows the address');
+  assert.ok(!/#open-hyplug/.test(css), 'no trick turns words into the icon');
 });
 
 test('the panel says only what is needed: no standing descriptions or placeholders, the token hint kept', () => {

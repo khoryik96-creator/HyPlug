@@ -176,9 +176,10 @@ test("LinkedIn's weekly limit: stopped for today in its words, Carry on anyway a
   await show(ana);
   await fire('li-connect-btn', 'click');
   await settle(50);
-  assert.equal(el('li-status-title').textContent, "LinkedIn's weekly limit");
   assert.equal(el('li-stopday').hidden, false);
   assert.equal(el('li-stop-words').textContent, "You've reached the weekly invitation limit");
+  assert.equal(el('li-status-title').textContent + el('li-status-text').textContent, '', "LinkedIn's words once, in the stop's box, not again above it");
+  assert.equal(el('li-status').className, 'error', 'the Connect tab still says it went wrong');
   assert.equal(el('li-where').textContent, '', 'the stop is said once, in its box');
   asked.yes = false;
   await fire('li-carry-on', 'click');
@@ -222,4 +223,38 @@ test("Connect on a profile's own section; Recruiter and Sales Navigator are said
   await show('https://www.linkedin.com/feed/');
   assert.equal(el('li-connect-btn').disabled, true);
   assert.equal(el('li-where').textContent, '');
+});
+
+test('each result is said once: no title over words that already start with it, LinkedIn\'s own words under their name', async () => {
+  const results = [
+    {ok: true, step: 'filled', clicked: true, reason: 'Note filled: check it and press Send on LinkedIn.'},
+    {ok: true, step: 'filled', clicked: true, reason: 'Note filled, but no Send was found: press Send on LinkedIn.'},
+    {ok: true, step: 'sent', clicked: true, sendPressed: true, reason: 'Note filled and invitation sent.'},
+    {ok: true, step: 'sent-no-note', clicked: true, sendPressed: true, reason: 'Invitation sent, without a note.'},
+    {ok: true, step: 'connect-no-note', clicked: true, reason: 'The invitation is open, without a note: press Send on LinkedIn.'},
+    {ok: false, step: 'note-field', clicked: true, reason: 'The invitation opened, but its note box or "Add a note" was not found.'},
+    {ok: false, step: 'email-required', clicked: true, linkedin: 'To verify this member knows you, please enter their email', reason: 'LinkedIn answered with a message of its own.'},
+    {ok: false, step: 'stopped', reason: 'Stopped before anything was pressed.'},
+  ];
+  for (const r of results) {
+    const {el, fire, show} = setup(() => r);
+    await show(ana);
+    await fire('li-connect-btn', 'click');
+    await settle(50);
+    const title = el('li-status-title').textContent;
+    const text = el('li-status-text').textContent;
+    assert.ok(text, r.step + ': something is said');
+    assert.ok(!title || !text.toLowerCase().startsWith(title.toLowerCase()), `${r.step}: "${title}" over "${text}"`);
+    const sentences = (title + '. ' + text).split(/[.:]\s+/).map(x => x.trim().toLowerCase()).filter(Boolean);
+    assert.equal(new Set(sentences).size, sentences.length, `${r.step}: nothing said twice in "${title}" / "${text}"`);
+    if (r.linkedin) assert.deepEqual([title, text], ['LinkedIn wants their email', `LinkedIn said: "${r.linkedin}"`]);
+    else assert.deepEqual([title, text], ['', r.reason], r.step + ': the reason alone, on one line');
+  }
+  // Whoever calls it: a title the words already start with is dropped.
+  const {p, el} = setup();
+  await settle(100);
+  p.context.hyplugPanelConnect.status('Note filled: check it and press Send on LinkedIn.', 'ok', 'Note filled');
+  assert.deepEqual([el('li-status-title').textContent, el('li-status-text').textContent], ['', 'Note filled: check it and press Send on LinkedIn.']);
+  p.context.hyplugPanelConnect.status('LinkedIn said: "Try later"', 'error', 'LinkedIn could not send it');
+  assert.equal(el('li-status-title').textContent, 'LinkedIn could not send it');
 });

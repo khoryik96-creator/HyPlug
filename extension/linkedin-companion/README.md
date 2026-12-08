@@ -220,10 +220,12 @@ while a limit is looser than its default.
   each for busy, done or went wrong while the other is shown (the tab in
   front never has one; a done or went-wrong dot clears once its tab is
   opened, and comes back only for a new result). The header
-  shows only a green dot while HyPlug is connected and signed in (the
-  address in its tooltip and for screen readers), and a short word
+  shows the logo, HyPlug and its version over a state line: a green dot and
+  *Connected* while HyPlug is connected and signed in (the address only in
+  its tooltip and for screen readers), or the dot and a short word
   (*Signed out*, *HyPlug not open*, *Not connected*) otherwise, with what to
-  do in the hint below it. Only the {name} · {fullname} · {last} hint is
+  do in the hint below it; Open HyPlug and Undock are icons at the right.
+  A result is said once (LinkedIn's stop for the day only in its own box). Only the {name} · {fullname} · {last} hint is
   written out; Auto-send and Back to the defaults explain themselves in a
   tooltip, and the rest (status, warnings, results) shows only when there is
   something to say.

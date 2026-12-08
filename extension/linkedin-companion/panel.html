@@ -11,14 +11,16 @@
 </head>
 <body>
   <header class="bar">
-    <span class="logo" aria-hidden="true">H</span>
-    <h1>HyPlug <span class="sub sr">LinkedIn Companion</span> <span id="version" class="version"></span></h1>
-    <section class="conn" aria-labelledby="hyplug-title">
-      <h2 id="hyplug-title" class="sr">HyPlug</h2>
-      <p id="hyplug-badge" class="state"><span id="hyplug-dot" class="dot"></span><span id="hyplug-state">Checking…</span><span id="hyplug-origin" class="sr"></span></p>
-    </section>
-    <button id="open-hyplug" type="button" class="icon" title="Open HyPlug" hidden>Show HyPlug</button>
-    <button id="undock" type="button" class="icon quiet" title="Close the side panel" aria-label="Undock"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+    <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 5v14M17 5v14M7 12h10"/></svg></span>
+    <div class="brand">
+      <h1>HyPlug <span class="sub sr">LinkedIn Companion</span> <span id="version" class="version"></span></h1>
+      <section class="conn" aria-labelledby="hyplug-title">
+        <h2 id="hyplug-title" class="sr">HyPlug</h2>
+        <p id="hyplug-badge" class="state"><span id="hyplug-dot" class="dot"></span><span id="hyplug-state">Checking…</span><span id="hyplug-origin" class="sr"></span></p>
+      </section>
+    </div>
+    <button id="open-hyplug" type="button" class="icon" title="Open HyPlug" aria-label="Open HyPlug" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 3h4v4M13 3L7.5 8.5M11 9.5V12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2.5"/></svg></button>
+    <button id="undock" type="button" class="icon" title="Close the side panel" aria-label="Undock"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2.5"/><path d="M10 2.5v11"/></svg></button>
   </header>
   <p id="hyplug-hint" class="banner"></p>
   <p id="hyplug-status" class="banner warn" role="status"></p>
@@ -66,7 +68,7 @@
       <p class="actions"><button id="li-connect-btn" type="button">Connect + fill note</button><button id="li-stop" type="button" class="quiet" hidden>Stop</button></p>
       <p id="li-status" role="status" aria-live="polite"><strong id="li-status-title"></strong><span id="li-status-text"></span></p>
       <details id="li-details" hidden><summary>Details</summary><p id="li-debug" class="small"></p></details>
-      <div id="li-stopday" class="li-stopday" hidden>
+      <div id="li-stopday" class="li-stopday" role="alert" hidden>
         <strong>Stopped for today</strong>
         <p>LinkedIn said: <q id="li-stop-words"></q></p>
         <button id="li-carry-on" type="button" class="link">Carry on anyway</button>

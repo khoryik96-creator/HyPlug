@@ -30,7 +30,7 @@
 
 /* Connect: full width, solid, with a person-plus icon (its words are set by panel.js). */
 .pane.li .actions { margin-top: 2px; }
-#li-connect-btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; font-weight: 600; border-radius: 10px; box-shadow: 0 1px 2px rgb(0 0 0 / .08), 0 4px 12px var(--brand-glow); }
+#li-connect-btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; font-weight: 600; border-radius: 10px; box-shadow: 0 1px 2px rgb(0 0 0 / .08), 0 4px 12px var(--brand-glow); }
 #li-connect-btn::before { content: ''; width: 16px; height: 16px; flex: none; background: currentColor; -webkit-mask: var(--i-connect) center / contain no-repeat; mask: var(--i-connect) center / contain no-repeat; }
 :root { --i-connect: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='6.5' cy='5.5' r='2.5'/%3E%3Cpath d='M2 13.5c.4-2.3 2.3-3.8 4.5-3.8s4.1 1.5 4.5 3.8M12.5 5v4M10.5 7h4'/%3E%3C/svg%3E"); }
 #li-connect-btn:disabled { box-shadow: none; }

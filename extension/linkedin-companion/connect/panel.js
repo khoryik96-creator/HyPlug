@@ -32,6 +32,7 @@
     moved: 'The tab went to another page',
     'profile-mismatch': 'Another person still showing',
   };
+  const DAY_STOPS = ['weekly-limit', 'verification']; // as the worker's: they stop Connect for the day
   let shown = null; // the newest state from the worker
   let tab = {kind: 'unknown'};
   let asked = 0;
@@ -50,9 +51,11 @@
     return reply.result;
   }
 
+  // Said once: a title is dropped when the text already starts with it ("Note filled" over "Note filled: check it…").
   function status(text, kind = '', title = '') {
+    const said = title && String(text).toLowerCase().startsWith(String(title).toLowerCase());
     $('li-status').className = kind;
-    $('li-status-title').textContent = title;
+    $('li-status-title').textContent = said ? '' : title;
     $('li-status-text').textContent = text;
   }
   const editor = () => ({name: String($('li-note-name').value || ''), text: String($('li-note-text').value || '')});
@@ -186,13 +189,16 @@
     busy = true;
     showButton();
     $('li-details').hidden = true;
+    let stopped = false;
     status(shown?.settings.autoSend ? 'Working in the LinkedIn tab (Auto-send on)…' : 'Working in the LinkedIn tab…');
     try {
       const r = await ask('connect', {note: String($('li-note-text').value || '').trim()});
       // One line: the reason alone (it names the step); a title only over LinkedIn's own words.
+      // LinkedIn's stop for the day is said once, in its own box (Stopped for today, in LinkedIn's words).
       const title = WORDS[r.step] || r.step;
       const text = r.linkedin ? 'LinkedIn said: "' + r.linkedin + '"' : r.reason || '';
       status(text || title, r.ok ? 'ok' : 'error', r.linkedin ? title : '');
+      stopped = DAY_STOPS.includes(r.step);
       $('li-debug').textContent = r.debug || '';
       $('li-details').hidden = !r.debug;
     } catch (e) {
@@ -200,6 +206,7 @@
     } finally {
       busy = false;
       await refresh();
+      if (stopped && !$('li-stopday').hidden) status('', 'error'); // its box says it (the tab's dot still says it went wrong)
     }
   });
   $('li-stop').addEventListener('click', async () => {
