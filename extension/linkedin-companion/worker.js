@@ -27,6 +27,8 @@
  *   tab (WhatsApp Web) or the screen's sound (the WhatsApp app); see
  *   callshortcuts.js. The HyPlug page records; the companion only hands it
  *   the sound the recruiter chose.
+ * - It opens beside the page, in Chrome's side panel (sidepanel.js, 1.14.0),
+ *   which it answers only from its own panel.html.
  */
 const ORIGINS_KEY = 'hiringplugOrigins';
 const TABS_KEY = 'hiringplugTabs';

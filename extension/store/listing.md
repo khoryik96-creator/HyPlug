@@ -26,6 +26,9 @@ package itself is built with the web app: `linkedin-companion-store.zip`
   > - record a WhatsApp call into the candidate's notes with a shortcut: Ctrl+Shift+8 on the WhatsApp Web tab,
   >   Ctrl+Shift+9 for the WhatsApp app (the same key ends the call).
   >
+  > Open beside the page (from its icon) keeps the companion docked in Chrome's side panel next to your tabs: it
+  > shows whether your HyPlug is open and signed in, and the LinkedIn profile you have open. Undock closes it.
+  >
   > It works in your own browser with your own LinkedIn sign-in, and sends what it reads only to your agency's
   > HyPlug. It sends no messages or invitations on LinkedIn and changes nothing there. No analytics, no ads.
 
@@ -44,6 +47,8 @@ package itself is built with the web app: `linkedin-companion-store.zip`
   - *downloads*: stops the download of the PDF LinkedIn makes and takes it off the Downloads list (it goes to HyPlug).
   - *tabCapture*: when the recruiter presses the tab shortcut, hands HyPlug that tab's call sound.
   - *desktopCapture*: when the recruiter presses the app shortcut, opens Chrome's share window for the screen's sound.
+  - *sidePanel*: shows the companion docked beside the page, in Chrome's side panel, when the recruiter clicks Open
+    beside the page (the connection to HyPlug and the LinkedIn profile in the tab in front); Undock closes it.
   - *Host permissions* (linkedin.com, licdn.com): the LinkedIn pages and the PDF's file server.
   - *Optional host permissions* (any https address): the agency's own HyPlug address, different for every agency,
     asked for only when the recruiter clicks Connect this HyPlug.
