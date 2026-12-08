@@ -10,7 +10,8 @@ Arial, Carlito for Calibri), else the free font closest in width. They come
 from Debian packages, from pinned downloads (Google Fonts, Microsoft's
 Selawik), from Wine (Tahoma, Wingdings) and from deploy/fonts; fontconfig
 rules there map each Word name to its look-alike, and any other font to
-Liberation Sans. deploy/fonts/README.md says what is where and why.
+Liberation (Sans, Serif or Mono). deploy/fonts/README.md says what is where
+and why.
 
 `python -m hiringplug_ai.fonts` checks them with a real PDF (the image's build
 check in CI): each line of a Word file, in one font, must be drawn in that

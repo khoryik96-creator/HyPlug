@@ -278,7 +278,7 @@ monthly allowance. The parser records `rules@1+ai` when AI added evidence.
   Cambria, EB Garamond for Garamond, Selawik for Segoe UI, and about 120 more:
   deploy/fonts/README.md), so lines break where Word breaks them and text in a
   fixed-size box is not cut off. A font with no look-alike gets Liberation
-  Sans, not the much wider DejaVu Sans. `python -m hiringplug_ai.fonts` checks
+  Sans or Serif, not the much wider DejaVu. `python -m hiringplug_ai.fonts` checks
   them, and that Word's bullets and icons are drawn (CI runs it in the image).
   The same conversion makes the PDF a Word file attached to an Outlook email
   or draft is previewed as (`email.attachment_render_pdf`, 1.89.0).

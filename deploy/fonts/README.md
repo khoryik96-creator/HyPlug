@@ -44,8 +44,9 @@ lists what it checks.
   (Garamond to EB Garamond, Segoe UI to Selawik, Consolas to Inconsolata cut
   at Consolas's width), Symbol to LibreOffice's OpenSymbol first (or Word's
   bullets come out blank), Font Awesome 5 and 6 to 4.7, and any other font to
-  Liberation Sans, not the wider DejaVu or Noto. Each rule says its look-alike
-  and where it comes from.
+  Liberation Sans, Serif or Mono (as the Word file says it is a sans-serif,
+  serif or fixed-width font), not the wider DejaVu or Noto. Each rule says its
+  look-alike and where it comes from.
 
 Every font here is free: SIL Open Font License, Apache, GPL or LGPL with the
 font exception, or the Ubuntu Font Licence. Each downloaded family's folder
