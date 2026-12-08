@@ -1,0 +1,104 @@
+/*
+ * The worker's side of the side panel (1.14.0; panel.html is the panel).
+ * The companion can open docked beside the page, in Chrome's own side
+ * panel, as Kano's DOCK does: Chrome narrows the page to make room (nothing
+ * is covered), the panel stays as the recruiter changes tabs in that window,
+ * and Chrome's settings choose its side (an extension cannot).
+ *
+ * - On every start the panel is pointed at panel.html (sidePanel.setOptions).
+ * - Only the companion's own panel is answered: a message with no tab (a
+ *   panel belongs to the window, a page or frame is in a tab) from exactly
+ *   chrome-extension://<this id>/panel.html. panel.html is not web-accessible,
+ *   so no site can frame it; a content script or the popup is refused too.
+ * - It only says what the panel shows (the connected HyPlug, whether it is
+ *   open and signed in, the LinkedIn profile in the window's active tab) and
+ *   opens or shows the HyPlug tab. It reads no page and sends nothing.
+ */
+(() => {
+  const PANEL = 'panel.html';
+  const READY_WAIT_MS = 1500; // a signed-in HyPlug answers at once; a signed-out one never does
+
+  function configure() {
+    try {
+      const pending = chrome.sidePanel?.setOptions?.({path: PANEL, enabled: true});
+      if (pending && typeof pending.catch === 'function') pending.catch(() => {});
+    } catch { /* a Chrome without the side panel: the popup still works */ }
+  }
+  configure();
+
+  /** Whether a message comes from the companion's own side panel (Kano's kanoBgIsSidePanelPort). */
+  function from(sender) {
+    if (!sender || sender.id !== chrome.runtime.id || sender.tab) return false;
+    const base = chrome.runtime.getURL(PANEL);
+    const url = String(sender.url || '');
+    return url === base || url.startsWith(base + '?') || url.startsWith(base + '#');
+  }
+
+  // LinkedIn's tab title, "(3) Ana Lim | LinkedIn" or "Ana Lim - Talent Lead - Maju | LinkedIn": the name (Kano's fallback).
+  // A dash inside a name (Mary-Jane) stays: only " - " or " – " between parts ends it. "LinkedIn" alone is no name (still loading).
+  function nameOf(title) {
+    const name = String(title || '').replace(/^\(\d+\)\s*/, '').replace(/\s*\|.*$/, '').replace(/\s+[–-]\s.*$/, '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    return /^linkedin$/i.test(name) ? '' : name;
+  }
+
+  /** A LinkedIn profile's own address (linkedin.com/in/<them>), or '' for any other page. */
+  function profileOf(value) {
+    try {
+      const u = new URL(value);
+      const m = u.origin === 'https://www.linkedin.com' ? /^\/in\/([A-Za-z0-9_%~-]+)\/?$/.exec(u.pathname) : null;
+      return m ? 'https://www.linkedin.com/in/' + m[1] : '';
+    } catch { return ''; }
+  }
+
+  /** What the window's active tab is, for the panel: a profile (its address and name), LinkedIn, or another page. */
+  async function activeTab(windowId) {
+    const [tab] = await chrome.tabs.query({active: true, windowId}).catch(() => []);
+    const url = typeof tab?.url === 'string' ? tab.url : '';
+    const profile = profileOf(url);
+    if (profile) return {kind: 'profile', url: profile, name: nameOf(tab.title)};
+    try { if (new URL(url).hostname === 'www.linkedin.com') return {kind: 'linkedin'}; } catch { /* not a web page */ }
+    return {kind: 'other'};
+  }
+
+  /** The connected HyPlug: its address, whether a tab has it open, and whether that tab is signed in. */
+  async function hyplug() {
+    const origins = await connectedOrigins(); // worker.js
+    const tabs = await hyplugTabs(); // callshortcuts.js: the one used last first
+    let timer;
+    const late = new Promise(resolve => { timer = setTimeout(() => resolve(false), READY_WAIT_MS); });
+    const ready = tabs.length ? await Promise.race([
+      Promise.all(tabs.map(async t => !!(await askPage(t.id, {step: 'importReady'}))?.ready)).then(all => all.some(Boolean)),
+      late,
+    ]) : false;
+    clearTimeout(timer);
+    const origin = tabs.length ? new URL(tabs[0].url).origin : origins[0] || '';
+    return {origin, connected: origins.length > 0, open: tabs.length > 0, signedIn: ready};
+  }
+
+  /** Shows the HyPlug tab used last, or opens the connected HyPlug in a new tab of the panel's window. */
+  async function openHyPlug(windowId) {
+    const [tab] = await hyplugTabs();
+    if (tab) {
+      await chrome.tabs.update(tab.id, {active: true});
+      if (chrome.windows?.update) await chrome.windows.update(tab.windowId, {focused: true}).catch(() => {});
+      return {shown: true};
+    }
+    const [origin] = await connectedOrigins();
+    if (!origin) throw safeError('Connect a HyPlug first: open it in a tab, click the companion icon, then Connect this HyPlug.');
+    await chrome.tabs.create({url: origin + '/', windowId, active: true});
+    return {opened: true};
+  }
+
+  async function handle(message) {
+    const {action, args = {}} = message || {};
+    const windowId = Number.isInteger(args.windowId) && args.windowId >= 0 ? args.windowId : undefined;
+    if (action === 'panelState') {
+      const [page, app] = await Promise.all([activeTab(windowId), hyplug()]);
+      return {version: chrome.runtime.getManifest().version, hyplug: app, tab: page};
+    }
+    if (action === 'openHyPlug') return openHyPlug(windowId);
+    throw safeError('The companion does not know this action. Update it.');
+  }
+
+  globalThis.hyplugSidePanel = {from, handle, configure, nameOf, profileOf};
+})();

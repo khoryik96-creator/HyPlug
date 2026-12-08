@@ -1,14 +1,15 @@
 {
   "manifest_version": 3,
   "name": "HiringPlug LinkedIn Companion",
-  "version": "1.13.4",
+  "version": "1.14.0",
   "description": "Your agency's HyPlug in your browser: reads LinkedIn, saves profile PDFs, imports CVs from WhatsApp Web, records WhatsApp calls.",
   "minimum_chrome_version": "116",
-  "permissions": ["activeTab", "scripting", "storage", "tabGroups", "downloads", "tabCapture", "desktopCapture"],
+  "permissions": ["activeTab", "scripting", "storage", "tabGroups", "downloads", "tabCapture", "desktopCapture", "sidePanel"],
   "host_permissions": ["https://www.linkedin.com/*", "https://*.licdn.com/*"],
   "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
   "background": {"service_worker": "worker.js"},
   "action": {"default_title": "HyPlug LinkedIn Companion", "default_popup": "popup.html"},
+  "side_panel": {"default_path": "panel.html"},
   "commands": {
     "record-call-tab": {"suggested_key": {"default": "Ctrl+Shift+8"}, "description": "Record this tab's call (WhatsApp Web) into HyPlug, or end it"},
     "record-call-screen": {"suggested_key": {"default": "Ctrl+Shift+9"}, "description": "Record the WhatsApp app's call (the screen's sound) into HyPlug, or end it", "global": true}

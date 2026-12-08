@@ -396,6 +396,11 @@ async function handle(message, sender) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  // The side panel (sidepanel.js, 1.14.0): only the companion's own panel.html, never a tab.
+  if (globalThis.hyplugSidePanel?.from(sender)) {
+    globalThis.hyplugSidePanel.handle(message).then(result => reply({result}), error => reply(publicError(error)));
+    return true;
+  }
   // WhatsApp Web's Import CV and Create job (whatsappimport.js): only from WhatsApp's own page.
   if (globalThis.hyplugWhatsAppImport?.from(sender)) {
     globalThis.hyplugWhatsAppImport.handle(message, sender).then(reply, () => reply({error: 'The companion stopped. Try again.'}));
@@ -406,8 +411,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 });
 
 // A profile's PDF, for a new candidate (profilePdf); a call recorded with a shortcut; a file from WhatsApp Web,
-// whose scripts are registered again with this version's files after an update (whatsappsetup.js).
-importScripts('profilepdf.js', 'callshortcuts.js', 'whatsappimport.js', 'whatsappsetup.js');
+// whose scripts are registered again with this version's files after an update (whatsappsetup.js); the side panel.
+importScripts('profilepdf.js', 'callshortcuts.js', 'whatsappimport.js', 'whatsappsetup.js', 'sidepanel.js');
 chrome.runtime.onInstalled.addListener(({reason}) => (reason === 'update' ? globalThis.hiringplugWhatsApp.refresh().catch(() => false) : undefined));
 
 globalThis.hiringplugCompanion = {handle, owned, viewed, callShortcut}; // for tests

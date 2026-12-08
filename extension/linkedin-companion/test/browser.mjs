@@ -14,7 +14,7 @@ export const op = 'clc_01jbz6w0m0k8q9x2r3s4t5v6w7';
 export const plain = value => (value === undefined ? value : JSON.parse(JSON.stringify(value)));
 
 export function browser({page = () => ({joined: '2019-04', left: '2025-08', current: false}), origins = [app], grouping = true, fast = false, fetch = undefined, downloads = true,
-  hyplug = () => undefined, screen = {streamId: 'screen-stream', audio: true}, fromStore = false, allowed = [], registered = []} = {}) {
+  hyplug = () => undefined, screen = {streamId: 'screen-stream', audio: true}, fromStore = false, allowed = [], registered = [], sidePanel = true} = {}) {
   const listeners = {message: [], activated: [], removed: [], updated: [], download: [], command: [], installed: []};
   const tabs = new Map([[1, {id: 1, url: app + '/#/companies/comp_1', status: 'complete', active: true, windowId: 7, groupId: -1}]]);
   const groups = new Map();
@@ -64,6 +64,9 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
       unregisterContentScripts: async ({ids}) => { registered.splice(0, registered.length, ...registered.filter(r => !ids.includes(r.id))); },
     },
   };
+  // Chrome's side panel (116+): what the worker set it to (sidepanel.js).
+  const panel = {options: []};
+  if (sidePanel) chrome.sidePanel = {setOptions: async options => { panel.options.push({...options}); }};
   chrome.tabGroups = {update: async (id, props) => { Object.assign(groups.get(id), props); }};
   // Downloads: what was stopped, deleted, taken off the list, and downloaded again by the companion (given).
   const done = {cancelled: [], removed: [], erased: [], given: [], states: new Map()};
@@ -96,7 +99,9 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
     onCommand: {addListener: f => listeners.command.push(f)},
     getAll: async () => [{name: '_execute_action', shortcut: ''}, {name: 'record-call-tab', shortcut: 'Ctrl+Shift+8'}, {name: 'record-call-screen', shortcut: 'Ctrl+Shift+9'}],
   };
-  chrome.tabs.query = async ({url}) => [...tabs.values()].filter(t => url.some(u => t.url.startsWith(u.replace(/\*$/, '')))).map(t => ({...t}));
+  chrome.tabs.query = async ({url, active, windowId}) => [...tabs.values()]
+    .filter(t => (!url || url.some(u => t.url.startsWith(u.replace(/\*$/, '')))) && (active === undefined || t.active === active) && (windowId === undefined || t.windowId === windowId))
+    .map(t => ({...t}));
   chrome.tabs.sendMessage = async (id, message, options) => {
     calls.asked.push({tabId: id, frameId: options?.frameId, ...message.ask});
     const answer = hyplug(id, message.ask);
@@ -128,6 +133,8 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
   const send = (message, origin = app) => new Promise(resolve => {
     listeners.message[0](message, {id: 'companion', tab: {id: 1, windowId: 7, index: 0}, frameId: 0, origin}, resolve);
   });
+  // A message from any other part of the browser (the side panel, the popup, a frame, another extension).
+  const sendFrom = (message, sender) => new Promise(resolve => { listeners.message[0](message, sender, resolve); });
   const look = id => { tabs.get(id).active = true; listeners.activated.forEach(f => f({tabId: id})); };
   // The browser starting a download (LinkedIn handing over a file) or a tab going to an address.
   const download = item => { listeners.download.forEach(f => f(item)); };
@@ -139,6 +146,6 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
   };
   // The companion installed or updated (Chrome's onInstalled): what its listeners did, once done.
   const installed = reason => Promise.all(listeners.installed.map(f => f({reason})));
-  return {send, tabs, groups, look, context, done, download, navigate, press, calls, icon, listeners, installed, registered};
+  return {send, sendFrom, panel, tabs, groups, look, context, done, download, navigate, press, calls, icon, listeners, installed, registered};
 }
 

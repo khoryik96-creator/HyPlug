@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HyPlug LinkedIn Companion</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <header class="bar">
+    <h1>HyPlug <span class="sub">LinkedIn Companion</span> <span id="version" class="version"></span></h1>
+    <button id="undock" type="button" class="quiet" title="Close the side panel">Undock</button>
+  </header>
+  <main>
+    <section class="card" aria-labelledby="hyplug-title">
+      <h2 id="hyplug-title">HyPlug</h2>
+      <p class="state"><span id="hyplug-dot" class="dot"></span><span id="hyplug-state">Checking…</span></p>
+      <p id="hyplug-origin" class="muted"></p>
+      <p id="hyplug-hint" class="muted"></p>
+      <p><button id="open-hyplug" type="button" hidden>Open HyPlug in a tab</button></p>
+      <p id="hyplug-status" class="warn" role="status"></p>
+    </section>
+    <section class="card" aria-labelledby="tab-title">
+      <h2 id="tab-title">This tab</h2>
+      <div id="profile" class="person" hidden>
+        <span id="initials" class="avatar" aria-hidden="true"></span>
+        <span class="who"><strong id="profile-name"></strong><span id="profile-url" class="muted"></span></span>
+      </div>
+      <p id="tab-state" class="muted"></p>
+    </section>
+  </main>
+  <footer class="muted">The panel stays beside every tab in this window. Chrome chooses its side: Settings › Appearance › Side panel.</footer>
+  <script src="dock.js"></script>
+  <script src="panel.js"></script>
+</body>
+</html>

@@ -36,6 +36,18 @@ describe("the companion download", () => {
     expect(manifest.manifest_version).toBe(3);
   });
 
+  it("carries the side panel (1.14.0): the page the manifest names and every file it and the worker load", () => {
+    const files = companionFiles(dir);
+    const manifest = JSON.parse(files.get("hiringplug-linkedin-companion/manifest.json")?.toString() ?? "{}") as { side_panel?: { default_path?: string } };
+    expect(manifest.side_panel?.default_path).toBe("panel.html");
+    const panel = files.get("hiringplug-linkedin-companion/panel.html")?.toString() ?? "";
+    const worker = files.get("hiringplug-linkedin-companion/worker.js")?.toString() ?? "";
+    expect(worker).toContain("'sidepanel.js'");
+    const loaded = [...panel.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1] ?? "");
+    expect(loaded).toEqual(["panel.css", "dock.js", "panel.js"]);
+    for (const name of [...loaded, "sidepanel.js"]) expect([...files.keys()]).toContain(`hiringplug-linkedin-companion/${name}`);
+  });
+
   it("is also served as the bundle the companion updates itself from: the same files, at its manifest's version", () => {
     const bundle = companionBundle(dir);
     const zipped = [...companionFiles(dir).keys()].map((n) => n.replace("hiringplug-linkedin-companion/", "")).sort();
