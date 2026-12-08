@@ -4,7 +4,7 @@
 // note while looser than them; back to the defaults); the caps and the gap
 // counted; a profile never invited twice (Pending too); LinkedIn's stop
 // signs stopping the day (or, for one person's, only that person); any
-// section of a profile on any LinkedIn host; Stop; Clear history.
+// section of a profile (on www.linkedin.com); Stop; Clear history.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 

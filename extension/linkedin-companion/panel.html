@@ -20,7 +20,7 @@
       </section>
     </div>
     <button id="open-hyplug" type="button" class="icon" title="Open HyPlug" aria-label="Open HyPlug" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 3h4v4M13 3L7.5 8.5M11 9.5V12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2.5"/></svg></button>
-    <button id="undock" type="button" class="icon" title="Close the side panel" aria-label="Undock"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2.5"/><path d="M10 2.5v11"/></svg></button>
+    <button id="undock" type="button" class="icon" title="Undock: close the side panel" aria-label="Undock: close the side panel"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2.5"/><path d="M10 2.5v11"/></svg></button>
   </header>
   <p id="hyplug-hint" class="banner"></p>
   <p id="hyplug-status" class="banner warn" role="status"></p>
@@ -35,8 +35,8 @@
     </section>
 
     <div id="tabs" class="seg" role="tablist" aria-label="Task">
-      <button id="tab-add" type="button" role="tab" aria-controls="pane-add" aria-selected="false" tabindex="-1">Add <i id="badge-add" class="badge" aria-hidden="true"></i></button>
-      <button id="tab-connect" type="button" role="tab" aria-controls="pane-connect" aria-selected="true">Connect <i id="badge-connect" class="badge" aria-hidden="true"></i></button>
+      <button id="tab-add" type="button" role="tab" aria-controls="pane-add" aria-selected="false" tabindex="-1">Add <i id="badge-add" class="badge" aria-hidden="true"></i><span id="badge-add-text" class="sr"></span></button>
+      <button id="tab-connect" type="button" role="tab" aria-controls="pane-connect" aria-selected="true">Connect <i id="badge-connect" class="badge" aria-hidden="true"></i><span id="badge-connect-text" class="sr"></span></button>
     </div>
 
     <section id="pane-add" class="pane" role="tabpanel" aria-labelledby="tab-add" hidden>
@@ -58,8 +58,8 @@
         <button id="li-template-delete" type="button" class="icon quiet" title="Delete the selected saved note"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 2.5h4M4 4l.6 9.5h6.8L12 4M6.6 6.5v4.5M9.4 6.5v4.5"/></svg><span class="sr">Delete</span></button>
       </div>
       <div class="note">
-        <textarea id="li-note-text" rows="5" maxlength="300" placeholder="Hi {name}, …" aria-label="Connection note"></textarea>
-        <span id="li-note-count" aria-live="polite">0 / 300</span>
+        <textarea id="li-note-text" rows="5" maxlength="300" aria-label="Connection note"></textarea>
+        <span id="li-note-count">0 / 300</span><span id="li-note-live" class="sr" aria-live="polite"></span>
       </div>
       <p id="li-note-over" class="warn small"></p>
       <p class="tokens" title="{name}: first name; {fullname}: full name; {last}: last name, from the profile.">Use <code>{name}</code> · <code>{fullname}</code> · <code>{last}</code></p>
@@ -82,7 +82,7 @@
               <label>A day <input id="li-daily" type="number" min="1" step="1" inputmode="numeric"></label>
               <label>In 7 days <input id="li-weekly" type="number" min="1" step="1" inputmode="numeric"></label>
               <label>Seconds apart <input id="li-gap" type="number" min="0" step="1" inputmode="numeric"></label>
-              <label>Note length <input id="li-note-cap" type="number" min="1" max="3000" step="1" value="300" aria-label="Note limit (characters)"></label>
+              <label>Note length <input id="li-note-cap" type="number" min="1" max="3000" step="1" value="300"></label>
             </div>
             <p id="li-limits-error" class="warn small" role="alert"></p>
             <p id="li-above" class="li-note small" hidden></p>

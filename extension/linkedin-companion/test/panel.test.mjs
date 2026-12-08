@@ -306,7 +306,7 @@ test('the header: a dot and a short word under HyPlug ("Connected" in green), th
   assert.match(html, /<span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 5v14M17 5v14M7 12h10"\/><\/svg><\/span>\s*<div class="brand">\s*<h1>HyPlug /);
   assert.match(html, /<p id="hyplug-badge" class="state"><span id="hyplug-dot" class="dot"><\/span><span id="hyplug-state">Checking…<\/span><span id="hyplug-origin" class="sr"><\/span><\/p>\s*<\/section>\s*<\/div>/);
   assert.match(html, /<button id="open-hyplug" type="button" class="icon" title="Open HyPlug" aria-label="Open HyPlug" hidden><svg /);
-  assert.match(html, /<button id="undock" type="button" class="icon" title="Close the side panel" aria-label="Undock"><svg /);
+  assert.match(html, /<button id="undock" type="button" class="icon" title="Undock: close the side panel" aria-label="Undock: close the side panel"><svg /, 'its name is what its tooltip says');
   const css = readFileSync(new URL('../panel.css', import.meta.url), 'utf8');
   assert.match(css, /\.logo \{ width: 30px; height: 30px; border-radius: 9px; background: var\(--brand\);[^}]*box-shadow: /);
   assert.match(css, /\.state \{[^}]*color: var\(--muted\); \}/);
@@ -314,6 +314,26 @@ test('the header: a dot and a short word under HyPlug ("Connected" in green), th
   assert.ok(!/#hyplug-state \{[^}]*position: absolute/.test(css), 'the word is shown beside the green dot too');
   assert.ok(!/\.origin\b/.test(css), 'no style shows the address');
   assert.ok(!/#open-hyplug/.test(css), 'no trick turns words into the icon');
+  assert.ok(!/\.version \{[^}]*display: none/.test(css), 'the version shows at every width (320 px has room)');
+});
+
+test('panel colours: faint text and the Auto-send switch when off can be seen (WCAG AA 4.5:1 text, 3:1 controls)', () => {
+  const css = readFileSync(new URL('../panel.css', import.meta.url), 'utf8');
+  const li = readFileSync(new URL('../connect/panel.css', import.meta.url), 'utf8');
+  const lum = short => {
+    const hex = short.length === 4 ? '#' + [...short.slice(1)].map(x => x + x).join('') : short;
+    const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(x => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const ratio = (a, b) => { const [d, l] = [lum(a), lum(b)].sort((x, y) => x - y); return (l + 0.05) / (d + 0.05); };
+  const [light, dark] = css.split('@media (prefers-color-scheme: dark)');
+  const token = (part, name) => new RegExp('--' + name + ': (#[0-9a-f]{6}|#[0-9a-f]{3});').exec(part)[1];
+  for (const part of [light, dark]) {
+    const surface = token(part, 'surface');
+    assert.ok(ratio(token(part, 'faint'), surface) >= 4.5, 'faint text (the version, the note count, placeholders)');
+    assert.ok(ratio(token(part, 'muted'), surface) >= 3, "the off switch's outline");
+  }
+  assert.match(li, /#li-autosend:not\(:checked\) \{ box-shadow: inset 0 0 0 1px var\(--muted\); \}/, 'the off track has an outline');
 });
 
 test('the panel says only what is needed: no standing descriptions or placeholders, the token hint kept', () => {
@@ -321,6 +341,11 @@ test('the panel says only what is needed: no standing descriptions or placeholde
   for (const gone of ["As a candidate: LinkedIn's own PDF", 'in the tab in front', 'LinkedIn may still restrict', 'Chrome chooses its side', '<footer', 'placeholder="Write a note', 'placeholder="Template name"']) {
     assert.ok(!html.includes(gone), gone);
   }
+  // No placeholder but the saved note name's "Name", the field's only visible cue (the {name} hint is written out once).
+  assert.deepEqual(html.match(/placeholder="[^"]*"/g), ['placeholder="Name"']);
+  // A visible label is its field's name (no aria-label saying something else over it).
+  assert.match(html, /<label>Note length <input id="li-note-cap" [^>]*value="300">/);
+  assert.ok(!/<label>[^<]*<input[^>]*aria-label=/.test(html), 'no aria-label over a visible label');
   assert.match(html, /id="li-defaults"[^>]*title="20 a day, 80 in 7 days, 60 seconds apart/, 'the defaults are in the tooltip');
   assert.match(html, /<textarea id="li-note-text"[^>]*aria-label="Connection note"/);
   assert.match(html, /<details id="li-limits"/, 'Limits stays collapsible');

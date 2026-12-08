@@ -153,11 +153,36 @@ test("each tab's dot: busy, then done or went wrong, only while the other tab is
   assert.deepEqual(dots(), ['badge ok', 'badge'], 'a new done after a run shows');
 });
 
-test('panel.html: two tab buttons named for their panes, the dots hidden from screen readers, the script after the panes it drives', () => {
+test("each tab's dot is said in words to a screen reader too (the dot is colour only, the other pane hidden)", async () => {
+  const t = tabs();
+  await t.api.ready;
+  const said = () => [t.el('badge-add-text').textContent, t.el('badge-connect-text').textContent];
+  t.el('li-stop').hidden = true;
+  t.el('add-result').hidden = true;
+  t.api.marks();
+  assert.deepEqual(said(), ['', '']);
+  t.el('add-progress').textContent = 'Saving the PDF…';
+  t.api.marks();
+  assert.deepEqual(said(), [' (running)', '']);
+  t.el('add-progress').textContent = '';
+  t.el('add-error').textContent = 'HyPlug is not signed in.';
+  t.api.marks();
+  assert.deepEqual(said(), [' (needs attention)', '']);
+  await t.el('tab-add').click();
+  t.el('li-stop').hidden = false;
+  t.api.marks();
+  assert.deepEqual(said(), ['', ' (running)'], 'the tab in front says nothing; the other says its run');
+  t.el('li-stop').hidden = true;
+  t.el('li-status').className = 'ok';
+  t.api.marks();
+  assert.deepEqual(said(), ['', ' (done)']);
+});
+
+test('panel.html: two tab buttons named for their panes, the dots said in words (not as colour), the script after the panes it drives', () => {
   const html = readFileSync(new URL('../panel.html', import.meta.url), 'utf8');
   assert.match(html, /<div id="tabs" class="seg" role="tablist" aria-label="Task">/);
-  assert.match(html, /<button id="tab-add" type="button" role="tab" aria-controls="pane-add" aria-selected="false" tabindex="-1">Add <i id="badge-add" class="badge" aria-hidden="true"><\/i><\/button>/);
-  assert.match(html, /<button id="tab-connect" type="button" role="tab" aria-controls="pane-connect" aria-selected="true">Connect <i id="badge-connect" class="badge" aria-hidden="true"><\/i><\/button>/);
+  assert.match(html, /<button id="tab-add" type="button" role="tab" aria-controls="pane-add" aria-selected="false" tabindex="-1">Add <i id="badge-add" class="badge" aria-hidden="true"><\/i><span id="badge-add-text" class="sr"><\/span><\/button>/);
+  assert.match(html, /<button id="tab-connect" type="button" role="tab" aria-controls="pane-connect" aria-selected="true">Connect <i id="badge-connect" class="badge" aria-hidden="true"><\/i><span id="badge-connect-text" class="sr"><\/span><\/button>/);
   assert.match(html, /<section id="pane-add" class="pane" role="tabpanel" aria-labelledby="tab-add" hidden>/);
   assert.match(html, /<section id="pane-connect" class="pane li" role="tabpanel" aria-labelledby="tab-connect">/);
   assert.match(html, /<p id="add-hint" class="muted small"><\/p>\n\s*<\/div>\n\s*<p class="pane-empty">Open a person's profile to add them\.<\/p>/, 'Add says what to open, never an empty box');

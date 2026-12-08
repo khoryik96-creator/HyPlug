@@ -9,6 +9,11 @@
   const c = globalThis.hyplugPanelConnect;
   const FIELDS = [['li-daily', 'daily'], ['li-weekly', 'weekly'], ['li-gap', 'gap']];
   let tick = null;
+  // As the worker's refusal says it (connect/limits.js seconds): "45 s", "3 min", "2 h 5 min".
+  const seconds = ms => {
+    const n = Math.ceil(ms / 1000);
+    return n >= 3600 ? Math.floor(n / 3600) + ' h ' + Math.ceil((n % 3600) / 60) + ' min' : n >= 120 ? Math.ceil(n / 60) + ' min' : n + ' s';
+  };
 
   const ABOVE = {
     daily: n => `${n} a day is above the default of 20.`,
@@ -45,13 +50,13 @@
     const part = (id, n, of) => { $(id).textContent = `${n} of ${of}`; $(id + '-wrap').className = n >= of ? 'full' : ''; };
     part('li-today', s.counts.today, s.settings.daily);
     part('li-week', s.counts.week, s.settings.weekly);
-    $('li-next').textContent = s.refusal?.code === 'gap' ? 'Next in ' + Math.ceil(s.refusal.waitMs / 1000) + ' s' : '';
+    $('li-next').textContent = s.refusal?.code === 'gap' ? 'Next in ' + seconds(s.refusal.waitMs) : '';
   }
 
   async function save(args) {
     $('li-limits-error').textContent = '';
     try {
-      c.show(await c.ask('connectSettings', args));
+      await c.apply('connectSettings', args);
       return true;
     } catch (e) {
       $('li-limits-error').textContent = e.message;
@@ -73,13 +78,13 @@
   });
   $('li-clear').addEventListener('click', async () => {
     if (!globalThis.confirm('Forget which profiles were invited? Today\'s and this week\'s counts stay. A profile forgotten can be invited again.')) return;
-    try { c.show(await c.ask('connectClearHistory')); c.status('History cleared.'); } catch (e) { c.status(e.message, 'error'); }
+    try { await c.apply('connectClearHistory'); c.status('History cleared.'); } catch (e) { c.status(e.message, 'error'); }
   });
   $('li-carry-on').addEventListener('click', async () => {
     if (!globalThis.confirm('LinkedIn asked to stop. Connect again today anyway? LinkedIn may restrict the account.')) return;
-    try { c.show(await c.ask('connectCarryOn')); } catch (e) { c.status(e.message, 'error'); }
+    try { await c.apply('connectCarryOn'); } catch (e) { c.status(e.message, 'error'); }
   });
 
-  globalThis.hyplugPanelLimits = {show};
+  globalThis.hyplugPanelLimits = {show, seconds};
   if (c.state()) show(c.state());
 })();

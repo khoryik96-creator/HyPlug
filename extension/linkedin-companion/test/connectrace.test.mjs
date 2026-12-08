@@ -4,8 +4,11 @@
 // (the tab reloaded mid-run) or whose note could not be kept is still
 // counted, so the caps, the gap and "never twice" hold; an emptied note
 // limit is refused, never a 1-character note; a "try again" answer may be
-// retried the same day, counted once; any section of a profile on any
-// LinkedIn host is that profile; whose name the tab's title gives.
+// retried the same day, counted once, and a retry that pressed nothing puts
+// the first run back; a run the worker lost (restarted) reads as unknown;
+// Clear history mid-run keeps the person being invited; any section of a
+// profile is that profile, on www.linkedin.com only (another LinkedIn host is
+// said, not tried); whose name the tab's title gives.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
@@ -162,6 +165,59 @@ test('"try again" is allowed: a run that pressed Connect but stopped short may b
   }
 });
 
+test('a retry that pressed nothing (Pending, another person showing, moved, stopped) puts the first run back: still counted', async () => {
+  for (const step of ['note-field', 'send-check']) {
+    for (const second of [{step: 'find-connect', pending: true}, {step: 'profile-mismatch'}, {step: 'find-connect'}, {step: 'stopped'}]) {
+      const answers = [{ok: false, step, clicked: true, reason: 'Try again.'}, {ok: false, reason: 'x', ...second}, {ok: false, step: 'profile-mismatch', reason: 'x'}];
+      const {panel, show, runs, log} = setup({answer: () => answers.shift()});
+      const label = step + ' then ' + JSON.stringify(second);
+      show(ana);
+      await panel('connect', {note: 'Hi'});
+      const [first] = await log();
+      await panel('connect', {note: 'Hi'}); // the recruiter pressed Send by hand: LinkedIn shows Pending (or nothing pressed)
+      await panel('connect', {note: 'Hi'}).catch(() => {});
+      const entries = await log();
+      assert.equal(entries.length, 1, label + ': ' + JSON.stringify(entries));
+      assert.deepEqual([entries[0].url, entries[0].at, entries[0].counted], [ana, first.at, true], label + ': the first run stands');
+      if (second.pending) assert.equal(entries[0].step, 'pending', label + ': Pending said on it');
+      const s = (await panel('connectState')).result;
+      assert.deepEqual(s.counts, {today: 1, week: 1}, label);
+      show(ben, 7, 21);
+      assert.equal((await panel('connectState')).result.refusal.code, 'gap', label + ': another person still waits for the gap');
+      assert.ok(runs() >= 2, label);
+    }
+  }
+});
+
+test("a 'running' entry no run owns (the worker restarted mid-run) says Connect may have been pressed, not \"running now\"", async () => {
+  const {b, panel, show, runs} = setup();
+  await panel('connectSettings', {gap: 0});
+  await b.context.chrome.storage.local.set({hyplugLiInvites: [{url: ana, at: Date.now() - 60000, step: 'running', counted: true, run: '1-1'}]});
+  show(ana);
+  const s = (await panel('connectState')).result;
+  assert.equal(s.running, false);
+  assert.match(s.refusal.message, /Connect may have been pressed for this person .* check LinkedIn, then Clear history allows it again/);
+  assert.doesNotMatch(s.refusal.message, /running for this person now/);
+  assert.deepEqual(s.profile.invited.step, 'unknown');
+  assert.match((await panel('connect')).error, /Connect may have been pressed for this person/);
+  assert.equal(runs(), 0);
+  assert.deepEqual(s.counts, {today: 1, week: 1}, 'still counted');
+});
+
+test('Clear history while a run is in flight: the person being invited is still remembered', async () => {
+  let release;
+  const {panel, show, log} = setup({answer: () => new Promise(resolve => { release = resolve; })});
+  show(ana);
+  const run = panel('connect', {note: 'Hi'});
+  while (!release) await new Promise(resolve => { setTimeout(resolve, 5); });
+  await panel('connectClearHistory');
+  release({ok: true, step: 'sent', clicked: true, sendPressed: true});
+  assert.equal((await run).result.step, 'sent');
+  assert.deepEqual((await log()).map(e => [e.url, e.step, e.counted]), [[ana, 'sent', true]]);
+  await panel('connectSettings', {gap: 0});
+  assert.match((await panel('connect')).error, /never invites anyone twice/, 'never twice holds for them');
+});
+
 test('never retried: a run that filled the note, sent or left the invitation open; or a "try again" from another day', async () => {
   for (const step of ['filled', 'sent', 'connect-no-note', 'send-unconfirmed']) {
     const {panel, show, runs} = setup({answer: () => ({ok: true, step, clicked: true})});
@@ -177,8 +233,20 @@ test('never retried: a run that filled the note, sent or left the invitation ope
   assert.match((await panel('connect')).error, /never invites anyone twice/);
 });
 
-test("any section of a profile, on any LinkedIn host, is that profile; a member-id address waits for the person's own", async () => {
-  for (const url of [ana + '/details/experience/', ana + '/overlay/contact-info/', 'https://uk.linkedin.com/in/Ana-Lim-Example', 'https://linkedin.com/in/ana-lim-example?trk=x']) {
+test("another LinkedIn host (no permission there) is said up front, never tried: open it on www.linkedin.com", async () => {
+  for (const url of ['https://uk.linkedin.com/in/Ana-Lim-Example', 'https://linkedin.com/in/ana-lim-example?trk=x']) {
+    const {panel, show, injected, log} = setup();
+    show(url);
+    const s = (await panel('connectState')).result;
+    assert.equal(s.refusal.code, 'host', url);
+    assert.match(s.refusal.message, /only on www\.linkedin\.com: open this profile there/);
+    assert.match((await panel('connect', {note: 'Hi'})).error, /only on www\.linkedin\.com/, url);
+    assert.deepEqual([injected.length, (await log()).length], [0, 0], url + ': nothing injected or counted');
+  }
+});
+
+test("any section of a profile is that profile; a member-id address waits for the person's own", async () => {
+  for (const url of [ana + '/details/experience/', ana + '/overlay/contact-info/', 'https://www.linkedin.com/in/Ana-Lim-Example', ana + '?trk=x']) {
     const {panel, show, injected} = setup();
     show(url);
     assert.equal((await panel('connect', {note: 'Hi'})).result.step, 'filled', url);

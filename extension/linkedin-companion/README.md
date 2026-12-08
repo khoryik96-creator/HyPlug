@@ -246,8 +246,9 @@ while a limit is looser than its default.
   `page.js`), Kano's `kanoLiPageConnectWithNote` in small files: injected by
   the worker with `executeScript` (the files, then one call) into the
   panel's window's ACTIVE tab, only on a person's profile:
-  `linkedin.com/in/<them>` on any LinkedIn host and any section of it
-  (`/details/…`, `/overlay/…`), all kept as `www.linkedin.com/in/<them>`; a
+  `www.linkedin.com/in/<them>` and any section of it (`/details/…`,
+  `/overlay/…`); another LinkedIn host (`linkedin.com`, `uk.linkedin.com`)
+  is said to need www.linkedin.com, the only host the companion may act on; a
   member-id address (`/in/ACoA…`) is given 3 seconds to become the person's
   own. Recruiter and Sales Navigator pages are said to be unsupported. Connect is
   found in the top card or under the profile's More (also LinkedIn's

@@ -5,6 +5,7 @@
 // note above the defaults, back to the defaults), LinkedIn's stop for the
 // day and Clear history.
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 
 import {browser} from './browser.mjs';
@@ -257,4 +258,81 @@ test('each result is said once: no title over words that already start with it, 
   assert.deepEqual([el('li-status-title').textContent, el('li-status-text').textContent], ['', 'Note filled: check it and press Send on LinkedIn.']);
   p.context.hyplugPanelConnect.status('LinkedIn said: "Try later"', 'error', 'LinkedIn could not send it');
   assert.equal(el('li-status-title').textContent, 'LinkedIn could not send it');
+});
+
+test('a run this panel did not start (the panel reopened mid-run, another window): Working… and Stop show, and Stop stops it', async () => {
+  let release;
+  const {b, p, el, fire, show, injected} = setup(() => new Promise(resolve => { release = resolve; }));
+  await show(ana);
+  const run = b.sendFrom({action: 'connect', args: {windowId: 7, note: 'Hi'}}, PANEL); // not this panel's click
+  while (!release) await settle(5);
+  await p.context.hyplugPanelConnect.refresh();
+  assert.equal(el('li-stop').hidden, false, 'Stop can be reached');
+  assert.equal(el('li-connect-btn').disabled, true);
+  assert.equal(el('li-connect-btn').textContent, 'Working…');
+  await fire('li-stop', 'click');
+  const stopper = injected.at(-1);
+  assert.deepEqual([stopper.target.tabId, stopper.args.length], [20, 1], 'connectStop reached the run');
+  release({ok: false, step: 'stopped', reason: 'Stopped.'});
+  await run;
+  await p.context.hyplugPanelConnect.refresh();
+  assert.equal(el('li-stop').hidden, true);
+  assert.equal(el('li-connect-btn').textContent, 'Connect + fill note');
+});
+
+test("a change's answer computed for the last tab in front is not shown over the newer tab's state", async () => {
+  const {p, el, fire, show} = setup();
+  await settle(100);
+  await fire('li-gap', 'change', '0');
+  await show(ana);
+  await fire('li-connect-btn', 'click');
+  await settle(50);
+  await show('https://www.linkedin.com/in/ben-ortiz-example');
+  await show(ana);
+  assert.match(el('li-where').textContent, /already opened an invitation/);
+  // Auto-send turned on with Ana in front; its answer comes back only after Ben is in front.
+  const chrome = p.context.chrome;
+  const send = chrome.runtime.sendMessage;
+  let gate;
+  const held = new Promise(resolve => { gate = resolve; });
+  chrome.runtime.sendMessage = async message => { const reply = await send(message); if (message.action === 'connectSettings') await held; return reply; };
+  el('li-autosend').checked = true;
+  const change = fire('li-autosend', 'change');
+  await settle(30);
+  await show('https://www.linkedin.com/in/ben-ortiz-example');
+  assert.equal(el('li-where').textContent, '');
+  gate();
+  await change;
+  await settle(30);
+  assert.equal(el('li-where').textContent, '', "Ana's refusal is not shown for Ben");
+  assert.equal(el('li-connect-btn').disabled, false);
+  assert.equal(el('li-autosend').checked, true);
+});
+
+test('a long gap counts down in hours and minutes, as the refusal says it', async () => {
+  const {el, fire, show} = setup();
+  await show(ana);
+  await fire('li-connect-btn', 'click');
+  await settle(50);
+  await fire('li-gap', 'change', '7200');
+  await settle(50);
+  assert.match(el('li-next').textContent, /^Next in [23] h \d+ min$/);
+  await fire('li-gap', 'change', '300');
+  await settle(50);
+  assert.match(el('li-next').textContent, /^Next in \d+ min$/);
+  await fire('li-gap', 'change', '0'); // no countdown left running
+  await settle(50);
+  assert.equal(el('li-next').textContent, '');
+});
+
+test('the note count is not announced on every keystroke: a screen reader hears only reaching the limit', async () => {
+  const {el, fire} = setup();
+  await settle(100);
+  await fire('li-note-cap', 'input', '10');
+  await fire('li-note-text', 'input', 'Hi {name}');
+  assert.equal(el('li-note-live').textContent, '');
+  await fire('li-note-text', 'input', 'Hi {name}!');
+  assert.equal(el('li-note-live').textContent, 'At the limit: 10 characters.');
+  const html = readFileSync(new URL('../panel.html', import.meta.url), 'utf8');
+  assert.match(html, /<span id="li-note-count">0 \/ 300<\/span><span id="li-note-live" class="sr" aria-live="polite"><\/span>/);
 });

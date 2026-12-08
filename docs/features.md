@@ -1232,7 +1232,9 @@ for each of their jobs, with **Score fit** / **Score again**.
   one is invited twice (and Pending on LinkedIn is said); **Clear history**
   forgets the addresses, not the counts. A run that pressed Connect but
   stopped short, where the answer says to try again, may be tried again for
-  that person the same day, counted once. LinkedIn's weekly-limit and
+  that person the same day, counted once (a retry that pressed nothing
+  leaves the first run counted). Connect acts on profiles on
+  www.linkedin.com only (another LinkedIn host is said up front). LinkedIn's weekly-limit and
   security dialogs stop Connect for the rest of the day, showing LinkedIn's
   own words (**Carry on anyway** after asking); its email-required and
   unable-to-send dialogs are about that one person, who is not tried again,
@@ -1241,8 +1243,9 @@ for each of their jobs, with **Score fit** / **Score again**.
   mid-run still counts and two clicks at once never both run. **Stop** ends
   a run at its next step, never after Send, and holds when pressed before it
   began. One click,
-  one profile: no list, no queue, no timer, nothing while the panel is
-  closed. LinkedIn may still restrict an account that sends many
+  one profile: no list, no queue, no timer, nothing started while the
+  panel is closed (a run already started finishes, and the panel shows it
+  with its Stop when opened again, in any window). LinkedIn may still restrict an account that sends many
   invitations, however they are sent: the panel says so while a limit is
   looser than its default. The panel is laid out as two tabs, **Add** and
   **Connect** (the one chosen last opens again; Connect until one is

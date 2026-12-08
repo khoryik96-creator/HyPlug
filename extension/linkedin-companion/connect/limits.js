@@ -16,7 +16,8 @@
  * - A run that pressed Connect but ended before the note was in (or was
  *   stopped, moved or went wrong) may be tried again for the same person
  *   the same day, as its answer says: that entry is not counted again and
- *   holds no gap for that person (the retry takes its place).
+ *   holds no gap for that person (the retry takes its place, and gives it
+ *   back if it pressed nothing).
  * - Pure: the worker (connect/worker.js) keeps the numbers and the log.
  */
 (() => {

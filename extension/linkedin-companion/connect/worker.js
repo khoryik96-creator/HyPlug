@@ -9,7 +9,9 @@
  *   never invited before), then connect/*.js injected into that tab and the
  *   run called once (connect/page.js). One run at a time; connectStop ends
  *   it at its next step. No queue, no list of profiles, no alarms: nothing
- *   runs unless the recruiter clicks, and nothing while the panel is closed.
+ *   runs unless the recruiter clicks, and nothing starts while the panel is
+ *   closed (a run already started finishes; the panel shows it and its Stop
+ *   when opened again).
  * - Kept in this browser only (chrome.storage.local), written only here, one
  *   read-modify-write at a time: the settings, the saved notes and the log
  *   of invitations ({url, at, step, counted}; addresses and times only,
@@ -32,9 +34,15 @@
  * - A run that pressed Connect but ended before the note was in (or was
  *   stopped, or the page went wrong) may be tried again the same day for
  *   the same person, as the answer says; the retry takes the first run's
- *   place in the log, so it is counted once.
- * - The profile: www.linkedin.com/in/<them> on any LinkedIn host and any
- *   section of the profile (/details/…, /overlay/…); a member-id address
+ *   place in the log, so it is counted once. A retry that pressed nothing
+ *   puts the first run's entry back (still counted).
+ * - A 'running' entry no run of this worker owns (the worker restarted
+ *   mid-run) is read as 'unknown': Connect may have been pressed.
+ * - Clear history keeps the run in flight's entry: its person is remembered.
+ * - The profile: www.linkedin.com/in/<them>, any section of the profile
+ *   (/details/…, /overlay/…); another LinkedIn host (linkedin.com,
+ *   uk.linkedin.com) is said to need www.linkedin.com, the only one the
+ *   companion may act on (its host permission); a member-id address
  *   (/in/ACoA…) is given a moment to become the person's own. Recruiter and
  *   Sales Navigator pages are not profiles here (the log keys on /in/).
  */
@@ -85,8 +93,15 @@
     if (windowId === undefined) throw safeError('The companion could not tell which window this is. Undock, then open it beside the page again.');
     const [tab] = await chrome.tabs.query({active: true, windowId}).catch(() => []);
     const raw = typeof tab?.url === 'string' ? tab.url : '';
-    return {tab, url: profileKey(raw), where: elsewhere(raw) ? 'recruiter' : ''};
+    const url = profileKey(raw);
+    return {tab, url, where: elsewhere(raw) ? 'recruiter' : url && !www(raw) ? 'host' : ''};
   }
+  /** The only LinkedIn host the companion may run on (manifest host_permissions). */
+  const www = value => { try { return new URL(value).hostname.toLowerCase() === 'www.linkedin.com'; } catch { return false; } };
+  const HOST = 'The companion acts only on www.linkedin.com: open this profile there (www.linkedin.com/in/…), then try again.';
+
+  /** The log as it stands: a 'running' entry no run of this worker owns (it restarted mid-run) is read as 'unknown'. */
+  const live = log => log.map(e => (e.step === 'running' && e.run !== running?.run ? {...e, step: 'unknown'} : e));
 
   /** A member-id address (/in/ACoA…) LinkedIn is about to change to the person's own: waited for, up to 3 s. */
   async function settled(tab, url) {
@@ -108,15 +123,17 @@
   }
 
   async function state(windowId) {
-    const [s, {url, where}] = await Promise.all([read(), front(windowId).catch(() => ({url: ''}))]);
+    const [stored, {url, where}] = await Promise.all([read(), front(windowId).catch(() => ({url: ''}))]);
+    const s = {...stored, log: live(stored.log)};
     const now = Date.now();
     const seen = url ? s.log.find(e => e.url === url) : null;
+    const host = where === 'host' ? {code: 'host', message: HOST} : null;
     return {
       settings: s.settings, defaults: L.DEFAULTS, above: L.aboveDefaults(s.settings), counts: L.counts(s.log, now),
       stop: s.stop && s.stop.day === L.dayKey(now) ? {step: s.stop.step, linkedin: s.stop.linkedin} : null,
-      refusal: L.refusal(s, now, url), running: !!running, remembered: s.log.filter(e => e.url).length,
+      refusal: host || L.refusal(s, now, url), running: !!running, remembered: s.log.filter(e => e.url).length,
       templates: s.templates, selected: s.selected, profile: url ? {invited: seen ? {at: seen.at, step: seen.step} : null} : null,
-      ...(where ? {where} : {}),
+      ...(where === 'recruiter' ? {where} : {}),
     };
   }
 
@@ -159,13 +176,16 @@
    */
   function claim(url, run) {
     return serial(async () => {
-      const s = await read();
+      const stored = await read();
+      const s = {...stored, log: live(stored.log)};
       const now = Date.now();
       const no = L.refusal(s, now, url);
       if (no) throw safeError(no.message);
       // A retry the first run's answer asked for takes that run's place: one person, one invitation counted.
-      const log = s.log.filter(e => !(e.url === url && L.retryable(e, now)));
-      await chrome.storage.local.set({[KEY.log]: log.concat({url, at: now, step: 'running', counted: true, jitter: Math.random() * 0.5, run}).slice(-KEEP)});
+      // The first run's entry rides on the retry's, so record() can put it back if the retry pressed nothing.
+      const again = s.log.find(e => e.url === url && L.retryable(e, now));
+      const entry = {url, at: now, step: 'running', counted: true, jitter: Math.random() * 0.5, run, ...(again ? {replaced: again} : {})};
+      await chrome.storage.local.set({[KEY.log]: s.log.filter(e => e !== again).concat(entry).slice(-KEEP)});
       return s.settings;
     });
   }
@@ -173,7 +193,9 @@
   /**
    * What a run leaves: the run's entry settled from the page's answer, or, with none (the tab reloaded or went
    * away mid-run), kept counted as 'unknown' (Connect or even Send may have been pressed). Dropped only when the
-   * answer shows nothing was pressed, or LinkedIn's own dialog stopped it (then the day stops too).
+   * answer shows nothing was pressed, or LinkedIn's own dialog stopped it (then the day stops too). A retry that
+   * pressed nothing puts back the first run's entry it replaced (still counted; LinkedIn's Pending or a dialog
+   * about this person said on it). The person is the run's url, even if Clear history ran meanwhile.
    */
   function record(url, run, res) {
     return serial(async () => {
@@ -184,9 +206,11 @@
       const counted = !res || !!res.sendPressed || (!!res.clicked && !sign && !person && res.step !== 'note-limit');
       const mine = s.log.find(e => e.run === run);
       let log = s.log.filter(e => e !== mine);
-      if (counted && mine) log.push({url: mine.url, at: now, step: res ? String(res.step) : 'unknown', counted: true, jitter: mine.jitter});
+      const pending = res?.step === 'find-connect' && !!res.pending;
+      if (counted && mine) log.push({url, at: now, step: res ? String(res.step) : 'unknown', counted: true, jitter: mine.jitter});
+      else if (mine?.replaced) log.push({...mine.replaced, url, ...(person ? {step: res.step} : pending ? {step: 'pending'} : {})});
       else if (person && !log.some(e => e.url === url)) log.push({url, at: now, step: res.step, counted: false});
-      else if (res?.step === 'find-connect' && res.pending && !log.some(e => e.url === url)) log.push({url, at: now, step: 'pending', counted: false});
+      else if (pending && !log.some(e => e.url === url)) log.push({url, at: now, step: 'pending', counted: false});
       log = log.filter(e => e.url || now - e.at < 8 * L.DAY_MS).slice(-KEEP);
       const values = {[KEY.log]: log};
       if (sign) values[KEY.stop] = {day: L.dayKey(now), step: res.step, linkedin: String(res.linkedin || '').slice(0, 400)};
@@ -207,6 +231,7 @@
         if (e?.hiringplugSafe) throw e;
         throw safeError('Could not reach the LinkedIn tab (' + String(e?.message || e).slice(0, 120) + '). Reload it and try again.');
       }
+      if (where === 'host') throw safeError(HOST);
       if (where) throw safeError("Recruiter and Sales Navigator pages are not supported: open the person's own LinkedIn profile (linkedin.com/in/…), then try again.");
       if (!url) throw safeError("Open a person's LinkedIn profile (linkedin.com/in/…) in this window's tab in front, then try again.");
       me.tabId = tab.id;
@@ -280,7 +305,8 @@
     if (action === 'connectClearHistory') {
       await serial(async () => {
         const s = await read();
-        await chrome.storage.local.set({[KEY.log]: s.log.filter(e => e.counted).map(({url, ...kept}) => kept)});
+        // The run in flight keeps its entry (its person is being invited now); the rest forget their address.
+        await chrome.storage.local.set({[KEY.log]: s.log.filter(e => e.counted).map(e => (e.step === 'running' && e.run === running?.run ? e : (({url, replaced, ...kept}) => kept)(e)))});
       });
       return state(windowId);
     }

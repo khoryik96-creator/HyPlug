@@ -66,6 +66,8 @@
     $('li-note-count').textContent = n + ' / ' + cap;
     $('li-note-count').className = n >= cap ? 'over' : '';
     $('li-note-over').textContent = n > cap ? `Over the limit: only the first ${cap} characters go into LinkedIn.` : '';
+    // Said to a screen reader only at the limit (not on every keystroke); over it, the line above says it.
+    $('li-note-live').textContent = n === cap ? `At the limit: ${cap} characters.` : '';
   }
   // The note limit as a hard maxlength (typing stops there); a saved note longer than it is shown, and cut when filled.
   function applyCap(value) { cap = value; $('li-note-text').maxLength = cap; count(); }
@@ -95,9 +97,11 @@
     const button = $('li-connect-btn');
     // A profile, or a LinkedIn page the worker reads as one (a profile's /details/ or /overlay/ section, another LinkedIn host).
     const profile = tab.kind === 'profile' || (tab.kind !== 'unknown' && !!s?.profile);
-    button.disabled = busy || !profile || !s || !!s.refusal;
-    button.textContent = busy ? 'Working…' : 'Connect + fill note';
-    $('li-stop').hidden = !busy;
+    // A run in flight, this panel's or one it did not start (the panel reopened mid-run, another window's): Stop shows.
+    const active = busy || !!s?.running;
+    button.disabled = active || !profile || !s || !!s.refusal;
+    button.textContent = active ? 'Working…' : 'Connect + fill note';
+    $('li-stop').hidden = !active;
     const no = s?.refusal;
     // Only a warning or a refusal is said here (the profile row already names the profile, or says it is none),
     // and not one said elsewhere: LinkedIn's stop has its own box, the gap counts down as "Next in".
@@ -123,6 +127,13 @@
       if (mine === asked) show(s);
     } catch (e) { if (mine === asked) status(e.message, 'error'); }
   }
+  /** A change that answers with the state: shown only if no newer state was asked for meanwhile (another tab in front). */
+  async function apply(action, args = {}) {
+    const mine = ++asked;
+    const s = await ask(action, args);
+    if (mine === asked) show(s);
+    return s;
+  }
 
   /** The tab in front changed (panel.js tells): what Connect will act on. */
   function update(t) { tab = t || {kind: 'unknown'}; showButton(); void refresh(); }
@@ -138,13 +149,13 @@
   const typedCap = () => { const v = String($('li-note-cap').value).trim(); return /^\d+$/.test(v) && Number(v) >= 1 ? Math.min(3000, Number(v)) : null; };
   $('li-note-cap').addEventListener('input', () => { const n = typedCap(); if (n !== null) applyCap(n); });
   $('li-note-cap').addEventListener('change', async () => {
-    try { show(await ask('connectSettings', {noteCap: $('li-note-cap').value})); } catch (e) {
+    try { await apply('connectSettings', {noteCap: $('li-note-cap').value}); } catch (e) {
       status(e.message, 'error');
       if (shown) { $('li-note-cap').value = String(shown.settings.noteCap); applyCap(shown.settings.noteCap); }
     }
   });
   $('li-autosend').addEventListener('change', async () => {
-    try { show(await ask('connectSettings', {autoSend: !!$('li-autosend').checked})); } catch (e) { status(e.message, 'error'); }
+    try { await apply('connectSettings', {autoSend: !!$('li-autosend').checked}); } catch (e) { status(e.message, 'error'); }
   });
   $('li-template-select').addEventListener('change', async () => {
     revision++;
@@ -222,7 +233,7 @@
   globalThis.addEventListener?.('focus', () => { void refresh(); });
   globalThis.addEventListener?.('pageshow', () => { void refresh(); });
 
-  globalThis.hyplugPanelConnect = {ask, refresh, update, show, status, state: () => shown, WORDS};
+  globalThis.hyplugPanelConnect = {ask, apply, refresh, update, show, status, state: () => shown, WORDS};
   // panel.js may have shown the tab before this file loaded: ask for it once (panel.js tells every change after).
   let told = false;
   const tell = update;

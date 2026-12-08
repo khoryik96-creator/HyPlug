@@ -12,7 +12,12 @@
   const tabs = {add: [$('tab-add'), $('pane-add')], connect: [$('tab-connect'), $('pane-connect')]};
   let chosen = false; // a click or key before the kept choice was read wins over it
   let current = 'connect';
-  const badge = (key, kind) => { $('badge-' + key).className = 'badge' + (kind ? ' ' + kind : ''); };
+  // The dot, and its words for a screen reader (the dot is colour only; the other pane's status is hidden).
+  const SAID = {busy: 'running', ok: 'done', bad: 'needs attention'};
+  const badge = (key, kind) => {
+    $('badge-' + key).className = 'badge' + (kind ? ' ' + kind : '');
+    $('badge-' + key + '-text').textContent = kind ? ' (' + SAID[kind] + ')' : '';
+  };
   // What each pane showed when it was last in front: a done or went-wrong dot already seen does not come back.
   const seen = {add: '', connect: ''};
 
