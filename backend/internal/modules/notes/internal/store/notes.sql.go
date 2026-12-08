@@ -14,7 +14,7 @@ const callNotesBetween = `-- name: CallNotesBetween :many
 SELECT id, kind, author_id, created_at, subject_type, subject_id FROM note
 WHERE kind IN ('screening', 'reference', 'call', 'bd_call', 'update_call', 'internal_interview', 'client_meeting') AND created_at >= $1 AND created_at < $2
   AND (coalesce(cardinality($3::text[]), 0) = 0 OR author_id = ANY($3::text[]))
-LIMIT 50000
+LIMIT 200000
 `
 
 type CallNotesBetweenParams struct {

@@ -23,8 +23,14 @@ export const baseOf = (c: Candidate): Base => ({
   salary: formFromCompensation(c.compensation),
 });
 
-/** The profile fields a screening call asks (the rest are never sent from it). */
-const ASKED = ["nationality", "waStatus", "waBasis", "waNote", "noticeValue", "noticeUnit"] as const;
+/** The profile fields a screening call asks (the rest are never sent from it), in the groups that go together:
+ *  a work authorization's status, basis and note, a notice period's number and unit. */
+const ASKED = [["nationality"], ["waStatus", "waBasis", "waNote"], ["noticeValue", "noticeUnit"]] as const;
+/** A salary figure goes with its currency, period and wording (1.146.1): never one side's amount in the other's currency. */
+const FIGURES: (keyof SalaryFormState)[][] = [
+  ["currentAmount", "currentCurrency", "currentPeriod", "currentDescription", "currentNeedsReview"],
+  ["expectedMin", "expectedMax", "expectedCurrency", "expectedPeriod", "expectedDescription", "expectedNeedsReview"],
+];
 
 export interface Draft {
   profile: CandidateFormState;
@@ -34,23 +40,29 @@ export interface Draft {
 
 /**
  * The draft on top of the newer version: each field typed on the call is kept,
- * every other field is theirs. `clash` says a field was changed both here and
- * there, to different values (what was typed is kept, to be looked at).
+ * every other field is theirs; fields that go together are taken together, all
+ * from the call when one of them was changed on it. `clash` says such a field
+ * was changed both here and there, to different values (what was typed is
+ * kept, to be looked at).
  */
 export function rebase(old: Base, fresh: Candidate, draft: Draft): Draft & { base: Base; clash: boolean } {
   const base = baseOf(fresh);
   let clash = false;
-  const pick = <T>(was: T, mine: T, theirs: T): T => {
-    if (mine === was) return theirs;
-    if (theirs !== was && theirs !== mine) clash = true;
-    return mine;
+  /** Into out (theirs, as it comes), each group typed on the call, from mine. */
+  const merge = <T extends object>(out: T, was: T, mine: T, theirs: T, groups: readonly (readonly (keyof T)[])[]) => {
+    for (const keys of groups) {
+      if (keys.every((k) => mine[k] === was[k])) continue; // not typed here: theirs
+      if (keys.some((k) => theirs[k] !== was[k]) && keys.some((k) => theirs[k] !== mine[k])) clash = true;
+      for (const k of keys) out[k] = mine[k];
+    }
   };
   const profile = { ...base.profile };
-  for (const k of ASKED) (profile as Record<string, unknown>)[k] = pick(old.profile[k], draft.profile[k], base.profile[k]);
-  const availability = pick(old.availability, draft.availability, base.availability);
+  merge(profile, old.profile, draft.profile, base.profile, ASKED);
   const salary = { ...base.salary };
-  for (const k of Object.keys({ ...old.salary, ...draft.salary }) as (keyof SalaryFormState)[]) {
-    (salary as Record<string, unknown>)[k] = pick(old.salary[k], draft.salary[k], base.salary[k]);
-  }
-  return { base, profile, availability, salary, clash };
+  const grouped = FIGURES.flat();
+  const single = (Object.keys({ ...old.salary, ...draft.salary }) as (keyof SalaryFormState)[]).filter((k) => !grouped.includes(k));
+  merge(salary, old.salary, draft.salary, base.salary, [...FIGURES, ...single.map((k) => [k])]);
+  const status = { availability: base.availability };
+  merge(status, { availability: old.availability }, { availability: draft.availability }, { availability: base.availability }, [["availability"]]);
+  return { base, profile, availability: status.availability, salary, clash };
 }

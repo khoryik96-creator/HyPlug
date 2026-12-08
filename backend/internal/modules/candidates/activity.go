@@ -42,8 +42,9 @@ func (m *Module) ForgetCallOf(ctx context.Context, tx pgx.Tx, noteID string) err
 }
 
 // MaxReportCalls is the most screening calls one report read takes (the
-// query's LIMIT).
-const MaxReportCalls = 50000
+// query's LIMIT): enough for a team's year and more, as the performance
+// report covers years (1.146.1).
+const MaxReportCalls = 200000
 
 // ErrTooManyCalls is returned when a period holds more screening calls than
 // one read takes (MaxReportCalls): the caller asks for a shorter period

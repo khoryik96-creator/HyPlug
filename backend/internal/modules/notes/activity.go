@@ -19,8 +19,10 @@ type CallNote struct {
 	SubjectType, SubjectID string // who it was with: a candidate, contact, company or job
 }
 
-// MaxReportCalls is the most calls one report read takes (the query's LIMIT).
-const MaxReportCalls = 50000
+// MaxReportCalls is the most calls one report read takes (the query's LIMIT):
+// enough for a team's year and more, as the performance report covers years
+// (1.146.1).
+const MaxReportCalls = 200000
 
 // ErrTooManyCalls is returned when a period holds more calls than one read
 // takes (MaxReportCalls): the caller asks for a shorter period instead of

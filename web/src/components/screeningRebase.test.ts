@@ -18,3 +18,22 @@ it("keeps what was typed on the call over a newer version, and tells when the sa
   const other = rebase(old, testCandidate({ ...was, version: was.version + 1, nationality: "ID" }), typed);
   expect([other.clash, other.profile.nationality]).toEqual([true, "SG"]);
 });
+
+it("takes fields that go together from one side: never the call's salary in a currency, or notice in a unit, changed there", () => {
+  const pay = { version: 1, updatedAt: "2026-12-01T00:00:00Z", salaryNotes: null, expectedSalary: null,
+    currentSalary: { amount: "5000", currency: "SGD", period: "month" as const } };
+  const was = testCandidate({ noticePeriod: { value: 1, unit: "month" }, compensation: pay });
+  const old = baseOf(was);
+  const typed = { profile: { ...old.profile, noticeValue: "2" }, availability: null, salary: { ...old.salary, currentAmount: "6000" } };
+  const newer = (c: Parameters<typeof testCandidate>[0]) => testCandidate({ ...was, version: was.version + 1, ...c });
+
+  const unit = rebase(old, newer({ noticePeriod: { value: 1, unit: "week" } }), typed);
+  expect([unit.clash, unit.profile.noticeValue, unit.profile.noticeUnit], "2 months as said on the call, to be looked at").toEqual([true, "2", "month"]);
+
+  const currency = rebase(old, newer({ compensation: { ...pay, version: 2, currentSalary: { ...pay.currentSalary, currency: "MYR" } } }), typed);
+  expect([currency.clash, currency.salary.currentAmount, currency.salary.currentCurrency]).toEqual([true, "6000", "SGD"]);
+
+  const apart = rebase(old, newer({ compensation: { ...pay, version: 2, expectedSalary: { min: "7000", max: null, currency: "MYR", period: "month" } } }), typed);
+  expect([apart.clash, apart.salary.currentAmount, apart.salary.currentCurrency, apart.salary.expectedMin, apart.salary.expectedCurrency],
+    "the call's current salary, their expected one").toEqual([false, "6000", "SGD", "7000", "MYR"]);
+});

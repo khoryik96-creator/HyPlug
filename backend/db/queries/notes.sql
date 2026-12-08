@@ -37,7 +37,7 @@ SELECT app_move_subject_notes(@subject_type::text, @from_id::text, @to_id::text)
 SELECT id, kind, author_id, created_at, subject_type, subject_id FROM note
 WHERE kind IN ('screening', 'reference', 'call', 'bd_call', 'update_call', 'internal_interview', 'client_meeting') AND created_at >= @from_time AND created_at < @to_time
   AND (coalesce(cardinality(@author_ids::text[]), 0) = 0 OR author_id = ANY(@author_ids::text[]))
-LIMIT 50000;
+LIMIT 200000;
 
 -- Teammates tagged with @ in a note (note_mention, 00251).
 -- name: InsertMentions :exec

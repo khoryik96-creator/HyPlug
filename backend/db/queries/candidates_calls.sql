@@ -40,7 +40,7 @@ SELECT * FROM screening_call_salary WHERE call_id=ANY(@call_ids::text[]);
 SELECT id, candidate_id, called_by, called_on, note_id FROM screening_call
 WHERE called_on >= @from_day AND called_on <= @to_day AND removed_at IS NULL
   AND (coalesce(cardinality(@called_by_ids::text[]), 0) = 0 OR called_by = ANY(@called_by_ids::text[]))
-LIMIT 50000;
+LIMIT 200000;
 
 -- Which of some notes were written with a screening call (reports: such a
 -- note is the call, not another one).
