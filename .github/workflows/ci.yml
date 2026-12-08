@@ -158,7 +158,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Install OCR and document tools
-        timeout-minutes: 6
+        timeout-minutes: 15 # ~1 min from the caches; the fonts take ~5 more when their list changes
         uses: ./.github/actions/document-tools
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
       - uses: arduino/setup-task@b91d5d2c96a56797b48ac1e0e89220bf64044611 # v2.0.0
@@ -244,7 +244,7 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       - name: Install OCR and document tools
-        timeout-minutes: 6
+        timeout-minutes: 15 # ~1 min from the caches; the fonts take ~5 more when their list changes
         uses: ./.github/actions/document-tools
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -315,7 +315,7 @@ jobs:
   docker:
     name: Docker images build
     runs-on: ubuntu-latest
-    timeout-minutes: 40  # the AI worker's image builds whisper.cpp; the scans take ~5
+    timeout-minutes: 40  # the AI worker's image builds whisper.cpp and cuts fonts; the scans take ~5
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: arduino/setup-task@b91d5d2c96a56797b48ac1e0e89220bf64044611 # v2.0.0
@@ -327,7 +327,7 @@ jobs:
       # reads the known clip right with each of its processor codes.
       - name: The AI worker's image reads speech with whisper.cpp
         run: docker run --rm hiringplug-ai /app/.venv/bin/python -m hiringplug_ai.dictation.cpp
-      # A CV's PDF is drawn in look-alikes of the template's fonts, not DejaVu.
+      # A CV's PDF is drawn in look-alikes of its Word fonts, not DejaVu, and its bullets are not blank.
       - name: The AI worker's image draws a CV's PDF in its Word fonts' look-alikes
         run: docker run --rm hiringplug-ai /app/.venv/bin/python -m hiringplug_ai.fonts
       - run: docker build -f deploy/web.Dockerfile -t hiringplug-web .
