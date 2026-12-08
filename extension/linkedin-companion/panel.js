@@ -42,6 +42,7 @@ function showHyPlug(app) {
 }
 
 function showTab(tab) {
+  globalThis.hyplugPanelConnect?.update(tab); // Connect + note (connect/panel.js, 1.16.0) acts on this tab
   const profile = tab.kind === 'profile';
   if (tab.kind === 'unknown') {
     $('profile').hidden = true;

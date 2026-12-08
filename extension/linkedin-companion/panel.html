@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>HyPlug LinkedIn Companion</title>
   <link rel="stylesheet" href="panel.css">
+  <link rel="stylesheet" href="connect/panel.css">
+  <script defer src="connect/panel.js"></script>
+  <script defer src="connect/panellimits.js"></script>
 </head>
 <body>
   <header class="bar">
@@ -27,6 +30,43 @@
         <span class="who"><strong id="profile-name"></strong><span id="profile-url" class="muted"></span></span>
       </div>
       <p id="tab-state" class="muted"></p>
+    </section>
+
+    <section class="card li" aria-labelledby="li-title">
+      <h2 id="li-title">Connect + note</h2>
+      <p id="li-where" class="muted small"></p>
+      <div class="li-row">
+        <select id="li-template-select" aria-label="Saved notes"><option value="">Saved notes</option></select>
+        <button id="li-template-delete" type="button" class="quiet" title="Delete the selected saved note">Delete</button>
+      </div>
+      <textarea id="li-note-text" rows="5" maxlength="300" placeholder="Write a note…" aria-label="Connection note"></textarea>
+      <div class="li-meta"><span id="li-note-count">0 / 300</span><label>Note limit <input id="li-note-cap" type="number" min="1" max="3000" step="1" value="300" aria-label="Note limit (characters)"></label></div>
+      <p id="li-note-over" class="warn small"></p>
+      <p class="muted small" title="{name}: first name; {fullname}: full name; {last}: last name, from the profile.">Use {name} · {fullname} · {last}</p>
+      <div class="li-row"><input id="li-note-name" type="text" maxlength="60" placeholder="Template name" aria-label="Saved note name"><button id="li-note-save" type="button" class="quiet">Save</button></div>
+      <label class="li-switch" for="li-autosend"><span>Auto-send<small>Off: you press Send on LinkedIn. On: the companion presses it, once.</small></span><input type="checkbox" id="li-autosend" role="switch"></label>
+      <p class="actions"><button id="li-connect-btn" type="button">Connect + fill note</button><button id="li-stop" type="button" class="quiet" hidden>Stop</button></p>
+      <p id="li-status" role="status" aria-live="polite"></p>
+      <details id="li-details" hidden><summary>Details</summary><p id="li-debug" class="small"></p></details>
+      <div id="li-stopday" class="li-stopday" hidden>
+        <strong>Stopped for today</strong>
+        <p>LinkedIn said: <q id="li-stop-words"></q></p>
+        <button id="li-carry-on" type="button" class="link">Carry on anyway</button>
+      </div>
+      <p id="li-counts" class="li-counts"></p>
+      <details id="li-limits" class="li-limits">
+        <summary>Limits <span id="li-limits-sum" class="muted"></span></summary>
+        <div class="li-grid">
+          <label>Invitations a day <input id="li-daily" type="number" min="1" step="1" inputmode="numeric"></label>
+          <label>In 7 days <input id="li-weekly" type="number" min="1" step="1" inputmode="numeric"></label>
+          <label>Seconds between <input id="li-gap" type="number" min="0" step="1" inputmode="numeric"></label>
+        </div>
+        <p id="li-limits-error" class="warn small" role="alert"></p>
+        <p id="li-above" class="li-note small" hidden></p>
+        <p class="small"><button id="li-defaults" type="button" class="link">Back to the defaults</button> <span class="muted">20 a day, 80 in 7 days, 60 seconds apart (and a random extra of up to half that).</span></p>
+        <p class="small muted"><span id="li-remembered"></span> <button id="li-clear" type="button" class="link">Clear history</button></p>
+      </details>
+      <p class="muted small">LinkedIn may still restrict an account that sends many invitations, however they are sent. The companion connects only when you click, one profile at a time, in the tab in front.</p>
     </section>
   </main>
   <footer class="muted">The panel stays beside every tab in this window. Chrome chooses its side: Settings › Appearance › Side panel.</footer>

@@ -21,6 +21,8 @@
  * - The identity of the profile and the company is checked before and after
  *   reading; a name or job title alone is never evidence.
  * - No AI, no LinkedIn messages, nothing sent anywhere but back to the page.
+ *   The one thing it does on LinkedIn for the recruiter: Connect + note
+ *   (connect/, 1.16.0), on their click, in their own tab, within their limits.
  *   A profile's PDF is taken before it reaches the Downloads folder and goes
  *   only to the HyPlug page that asked for it.
  * - Two keyboard shortcuts start or end recording a call in HyPlug: the call's
@@ -397,10 +399,14 @@ async function handle(message, sender) {
   }
 }
 
+// The side panel's Connect + note (connect/, 1.16.0): its rails, saved notes and actions.
+importScripts('connect/limits.js', 'connect/templates.js', 'connect/worker.js');
+
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   // The side panel (sidepanel.js, 1.14.0): only the companion's own panel.html, never a tab.
   if (globalThis.hyplugSidePanel?.from(sender)) {
-    globalThis.hyplugSidePanel.handle(message).then(result => reply({result}), error => reply(publicError(error)));
+    const panel = globalThis.hyplugConnect?.actions.includes(message?.action) ? globalThis.hyplugConnect : globalThis.hyplugSidePanel;
+    panel.handle(message).then(result => reply({result}), error => reply(publicError(error)));
     return true;
   }
   // WhatsApp Web's Import CV and Create job (whatsappimport.js): only from WhatsApp's own page.

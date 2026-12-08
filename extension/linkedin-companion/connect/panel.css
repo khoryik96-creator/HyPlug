@@ -1,0 +1,49 @@
+/* The side panel's Connect + note (1.16.0), in panel.css's look, from 320 to 700 pixels wide. */
+.card.li { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; }
+.card.li h2 { margin-bottom: 0; }
+.card.li p { margin: 0; }
+.small { font-size: 12px; }
+.li-row { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.li-row > select, .li-row > input { flex: 1; min-width: 0; }
+.card.li select, .card.li input[type="text"], .card.li input[type="number"], .card.li textarea {
+  font: inherit; font-size: 13px; color: #1f2937; background: #fff; border: 1px solid #d1d5db; border-radius: 8px; padding: 6px 9px; min-width: 0;
+}
+.card.li textarea { width: 100%; min-height: 104px; resize: vertical; line-height: 1.5; }
+.card.li select:focus, .card.li input:focus, .card.li textarea:focus { outline: 2px solid #c4b5fd; border-color: #7c3aed; }
+.li-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: #4b5563; }
+.li-meta label { display: flex; align-items: center; gap: 6px; }
+.li-meta input { width: 76px; padding: 3px 6px !important; }
+#li-note-count.over { color: #b42318; font-weight: 600; }
+.li-switch { display: flex; justify-content: space-between; align-items: center; gap: 12px; cursor: pointer; }
+.li-switch span { display: flex; flex-direction: column; font-weight: 600; }
+.li-switch small { font-weight: 400; color: #4b5563; font-size: 12px; }
+#li-autosend { appearance: none; position: relative; flex: none; width: 36px; height: 20px; border-radius: 10px; background: #d1d5db; cursor: pointer; margin: 0; }
+#li-autosend::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; }
+#li-autosend:checked { background: #7c3aed; }
+#li-autosend:checked::after { left: 18px; }
+#li-autosend:focus-visible { outline: 2px solid #7c3aed; outline-offset: 2px; }
+.card.li .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+#li-connect-btn { flex: 1; font-weight: 600; padding: 8px 12px; }
+#li-connect-btn:disabled, .card.li button:disabled { opacity: .5; cursor: not-allowed; }
+#li-status { font-size: 13px; color: #4b5563; overflow-wrap: anywhere; }
+#li-status.ok { color: #067647; }
+#li-status.error { color: #b42318; }
+#li-status strong { display: block; }
+#li-details { font-size: 12px; color: #4b5563; }
+#li-debug { font-family: ui-monospace, monospace; overflow-wrap: anywhere; margin-top: 4px; }
+.li-stopday { background: #fffaeb; border: 1px solid #fedf89; color: #93370d; border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; }
+.li-stopday q { font-style: italic; overflow-wrap: anywhere; }
+.li-counts { font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.li-counts b { font-variant-numeric: tabular-nums; }
+.li-counts .full { color: #b42318; }
+.li-limits { border-top: 1px solid #eef0f3; padding-top: 8px; }
+.li-limits summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.li-limits summary .muted { font-weight: 400; }
+.li-limits[open] > * + * { margin-top: 8px; }
+.li-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.li-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #4b5563; }
+.li-grid input { width: 100%; }
+.li-grid input.bad { border-color: #b42318; }
+.li-note { background: #fffaeb; color: #93370d; border-radius: 8px; padding: 6px 10px; }
+button.link { background: none; border: none; padding: 0; color: #6d28d9; text-decoration: underline; font-size: inherit; cursor: pointer; }
+button.link:hover { background: none; color: #5b21b6; }
