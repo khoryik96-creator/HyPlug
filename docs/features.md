@@ -451,6 +451,14 @@ Carlito for Calibri, Caladea for Cambria, and Quattrocento Sans), so lines
 break where Word breaks them; before, the server had none of them and drew
 every PDF in a wider font, cutting off the name and overflowing the About box.
 A PDF made before 1.86.0 is made again when its CV is next edited or formatted.
+**Candidates' own Word CVs too ✅ (1.148.2)**: their PDF copies are drawn in
+look-alikes of about 120 more Word fonts (Garamond, Segoe UI, Tahoma, Book
+Antiqua, Century Gothic, Gill Sans, Franklin Gothic, Consolas and others) and
+about 130 Google Docs and Canva fonts, the same widths where a free copy
+exists, else the closest; a font with none gets Liberation Sans, not the much
+wider DejaVu that cut off a job in a Garamond CV's text box. Word's bullets
+and Font Awesome contact icons are drawn, not left blank, and Chinese,
+Japanese, Korean, Indian, Arabic and Thai text too (deploy/fonts/README.md).
 
 **Call notes beside a formatted CV ✅ (1.129.0)**: the CV editor (either
 one) docks on the left and the candidate's screening, update and reference
