@@ -20,14 +20,6 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Performance report: numbers open the list behind them
-- Who: Claude (account A), session 01YVRGF2PLWLP4scbQx8dEbz
-- Branch: claude/performance-click (1.146.0)
-- Touches: reports module (performance, a new performance items endpoint), contracts/modules/reports.yaml, web PerformanceReport, ActivityItems
-- Started: 8 Dec 2026    Last update: 8 Dec 2026
-- State: in progress
-- Next: each number on the Performance report (per period row and total) opens the list behind it, counted by the same rules as the number
-
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
