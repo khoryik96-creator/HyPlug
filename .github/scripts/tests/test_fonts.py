@@ -80,6 +80,9 @@ class Packages(unittest.TestCase):
             self.assertNotIn("symbol.ttf", text)
             self.assertNotIn("webdings.ttf", text)
             self.assertNotRegex(text, r"/usr/share/wine/fonts/\*|/usr/share/wine/fonts/? ")
+        # Wine 10's fonts-wine links all of Wine's fonts into /usr/share/fonts:
+        # CI installs it and drops the links (the image never installs it).
+        self.assertIn("sudo rm -rf /usr/share/fonts/truetype/wine\n", ACTION)
 
     def test_both_install_every_rule_and_the_downloads_with_the_same_fonttools(self):
         self.assertEqual([p.name for p in RULES], ["60-hyplug-look-alikes.conf", "61-hyplug-symbols.conf"])

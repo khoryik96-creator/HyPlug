@@ -31,7 +31,9 @@ lists what it checks.
   are not kept in the repository: about 110 MB.
 - **Wine's fonts** (from the fonts-wine package): Tahoma (the same widths) and
   Wingdings, and nothing else. Wine's Symbol and Webdings lack most characters
-  (Word's bullets became empty boxes).
+  (Word's bullets became empty boxes). Since Wine 10, fonts-wine links all of
+  Wine's fonts into /usr/share/fonts: CI removes the links, and the image
+  installs fonts-wine only in a build stage.
 - **In the repository**: `quattrocento-sans/`, a CV template's font, by Pablo
   Impallari, Igino Marini and Brenda Gallo, from Google Fonts
   (github.com/google/fonts, ofl/quattrocentosans), under the SIL Open Font
@@ -78,6 +80,7 @@ sudo apt-get install fonts-liberation fonts-crosextra-carlito fonts-crosextra-ca
 sudo install -D -m 644 -t /usr/local/share/fonts/hyplug deploy/fonts/*/*.ttf
 sudo install -D -m 644 -t /usr/local/share/fonts/hyplug/wine \
   /usr/share/wine/fonts/tahoma.ttf /usr/share/wine/fonts/tahomabd.ttf /usr/share/wine/fonts/wingding.ttf
+sudo rm -rf /usr/share/fonts/truetype/wine   # Wine 10 links all its fonts here; not Symbol or Webdings
 python3 -m venv /tmp/fonttools && /tmp/fonttools/bin/pip install fonttools==4.69.1
 sudo /tmp/fonttools/bin/python deploy/fonts/fetch_fonts.py /usr/local/share/fonts/hyplug   # a few minutes
 sudo install -m 644 -t /etc/fonts/conf.d deploy/fonts/*.conf
