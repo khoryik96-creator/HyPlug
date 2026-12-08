@@ -2,7 +2,9 @@
 // with the open HyPlug, saved as LinkedIn's own PDF in a background tab, and
 // handed to that HyPlug tab with its address; the panel shows how it went.
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
+import vm from 'node:vm';
 
 import {app, browser, plain, profile} from './browser.mjs';
 import {page, settle} from './page.mjs';
@@ -183,4 +185,21 @@ test('the panel shows the step under way and Stop, which stops it', async () => 
   await clicked;
   assert.match(p.el('add-error').textContent, /Stopped/);
   assert.equal(p.el('add-stop').hidden, true);
+});
+
+test("the panel's Add to HyPlug shows the profile though panel.js had its first answer before it loaded", async () => {
+  const b = companion({hyplug: hyplugSays()});
+  const chrome = {
+    windows: {getCurrent: async () => ({id: 7})},
+    runtime: {getManifest: () => ({version: '1.15.0'}), sendMessage: message => b.sendFrom(message, PANEL)},
+    tabs: {onActivated: {addListener() {}}, onUpdated: {addListener() {}}, onRemoved: {addListener() {}}},
+    storage: {onChanged: {addListener() {}}},
+  };
+  const p = page(chrome, ['dock.js', 'panel.js'], {clearInterval: () => {}});
+  await settle(30); // the first answer came: shown by panel.js alone
+  assert.equal(p.el('profile-name').textContent, 'Ana Lim');
+  p.el('add').hidden = true; // as panel.html has it
+  vm.runInContext(readFileSync(new URL('../panelimport.js', import.meta.url), 'utf8'), p.context);
+  assert.equal(p.el('add').hidden, false);
+  assert.equal(p.el('add-profile').disabled, false);
 });

@@ -99,4 +99,8 @@
   }
 
   globalThis.hyplugPanelImport = {update, resume, render, view};
+  // panel.js may have had its first answer before this loaded: shown here too.
+  const first = globalThis.hyplugPanel?.shown();
+  if (first) update(first.tab, first.hyplug);
+  void resume();
 })();

@@ -63,6 +63,25 @@ drawn in pages (no content scripts on every site).
   self-update refuses any wider `permissions`, so a companion loaded from a
   folder is updated to 1.14.0 by hand once (download, replace the folder's
   contents, ↻), as HyPlug's companion page says.
+- Add to HyPlug (1.15.0): `panelimport.js` (the panel's side) and
+  `sidepanelimport.js` (the worker's, loaded by `worker.js`). On a person's
+  profile in the window's tab in front, one click: the HyPlug tab used last
+  that answers `importReady` is asked `importCheck` (`from: 'linkedin'`,
+  `linkedinUrl`; may this person import CVs, is the profile in HyPlug
+  already: then nothing is saved), then LinkedIn's PDF is saved by
+  `profilePdf` unchanged (its own background tab in that HyPlug tab's group,
+  under the one-read lock, with an operation id the worker makes), and handed
+  to that tab as `{step: 'import', what: 'cv', from: 'linkedin', linkedinUrl,
+  file}`. HyPlug imports it (Source LinkedIn, the link kept, the server
+  skipping a profile it has) and answers once read; only its words reach the
+  panel, and a link only into that HyPlug. The panel asks `importStatus`
+  every two seconds while it runs (the step, and it keeps the worker awake),
+  `importStop` stops it until the file is with HyPlug, and **Open** shows the
+  candidate in HyPlug's tab (`openHyPlug` with a page of the connected
+  HyPlug). The bridge waits 30 seconds for `importCheck` (HyPlug asks its
+  server). No new permission. `test/importprofile.test.mjs`: the steps,
+  refusals (not a profile, no HyPlug tab, signed out, a role without
+  imports, already there), Stop, the lock, and the panel's states.
 - `test/panel.test.mjs` (with `test/page.mjs`, a small fake page): the
   panel set on start, the refusals, the states shown, the popup opening it
   inside a click (a fake Chrome that refuses `open()` outside one), and
@@ -191,7 +210,8 @@ from another LinkedIn tab saving someone else's PDF meanwhile.
   only), the tabs it opens and closes, and the checks on what it returns.
 - `bridge.js`: runs on the connected HyPlug page and passes messages.
 - `popup.html`, `popup.js`: connect or disconnect a HyPlug address; open beside the page; check for an update.
-- `panel.html`, `panel.css`, `panel.js`, `dock.js`, `sidepanel.js`: the side panel (see Beside the page).
+- `panel.html`, `panel.css`, `panel.js`, `dock.js`, `sidepanel.js`: the side panel (see Beside the page);
+  `panelimport.js`, `sidepanelimport.js`: its Add to HyPlug (1.15.0).
 - `update.html`, `update.js`, `updater.js`: the self-update (see Update).
 - `test/worker.test.mjs`: the worker with a fake browser,
   `test/updater.test.mjs`: the update with a fake folder, and

@@ -9,6 +9,7 @@ const RECHECK_MS = 30000; // HyPlug signed into or out of where no tab event tel
 let windowId = null;
 let hyplugOrigin = '';
 let asked = 0; // only the newest answer is shown
+let shown = null; // the state shown last (panelimport.js may load after it came)
 
 async function ask(action, args = {}) {
   const reply = await chrome.runtime.sendMessage({action, args: {...args, ...(windowId == null ? {} : {windowId})}});
@@ -69,6 +70,7 @@ async function refresh() {
     hyplugOrigin = state.hyplug.origin || '';
     showHyPlug(state.hyplug);
     showTab(state.tab);
+    shown = state;
     globalThis.hyplugPanelImport?.update(state.tab, state.hyplug);
   } catch (e) {
     if (mine === asked) $('hyplug-status').textContent = e.message;
@@ -109,9 +111,8 @@ async function start() {
     id = await dock.lookup();
   }
   windowId = id;
-  await refresh();
-  return globalThis.hyplugPanelImport?.resume();
+  return refresh();
 }
 void start();
 
-globalThis.hyplugPanel = {ask, refresh, showHyPlug, showTab}; // ask: for panelimport.js; the rest for tests
+globalThis.hyplugPanel = {ask, refresh, showHyPlug, showTab, shown: () => shown}; // ask: for panelimport.js; the rest for tests
