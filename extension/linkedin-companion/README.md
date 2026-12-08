@@ -35,6 +35,13 @@ drawn in pages (no content scripts on every site).
   (**Open HyPlug in a tab** or **Show HyPlug**), and the LinkedIn profile in
   the window's tab in front (the name from its tab title, the profile's own
   address), following the tab chosen, loaded or closed. **Undock** closes it.
+  Signed in counts as soon as one HyPlug tab says so (a silent one, signed
+  out or frozen, holds nothing up); a HyPlug tab in another window going
+  somewhere, and a re-check every 30 seconds while the panel is seen, keep
+  that current. The tab is only ever the panel's own window's: if Chrome
+  never says which window that is, the panel says so. LinkedIn changes the
+  address before the title when one profile leads to another, so the title
+  is no name until it has changed after the address did.
 - `dock.js` (popup and panel): Chrome opens a side panel only from a click,
   and only when `sidePanel.open({windowId})` is the first thing the click
   does, so the window id is looked up when the page loads and `open()` is

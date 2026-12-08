@@ -53,6 +53,41 @@ test('a HyPlug that is open but signed out (no answer) or not open is said so, w
   assert.deepEqual((await state(none)).result.hyplug, {origin: '', connected: false, open: false, signedIn: false});
 });
 
+test('signed in as soon as one HyPlug tab says so, though another HyPlug tab never answers', async () => {
+  const b = browser({hyplug: (tabId, ask) => (tabId === 1 && ask.step === 'importReady' ? {ready: true} : new Promise(() => {}))});
+  b.tabs.set(2, {id: 2, url: app + '/#/login', status: 'complete', active: true, windowId: 9, groupId: -1, lastAccessed: 99});
+  const started = Date.now();
+  assert.equal((await state(b)).result.hyplug.signedIn, true);
+  assert.ok(Date.now() - started < 1000, 'not held up by the silent tab');
+});
+
+test("a panel that could not learn its window is told so, never shown another window's tab", async () => {
+  const b = browser({hyplug: signedIn});
+  b.tabs.get(1).active = false;
+  b.tabs.set(20, {id: 20, url: profile, title: 'Ana Lim | LinkedIn', status: 'complete', active: true, windowId: 9, groupId: -1});
+  const reply = plain(await b.sendFrom({action: 'panelState', args: {}}, PANEL));
+  assert.deepEqual(reply.result.tab, {kind: 'unknown'});
+  assert.equal(reply.result.hyplug.signedIn, true, 'HyPlug is still shown');
+});
+
+test("after LinkedIn's address moves to another profile, the old title is no name until the title changes", async () => {
+  const b = browser();
+  front(b, profile, 'Ana Lim | LinkedIn');
+  assert.equal((await state(b)).result.tab.name, 'Ana Lim');
+  const next = 'https://www.linkedin.com/in/ben-ong-example';
+  b.navigate(20, next + '/'); // the address first, the title still Ana's
+  assert.deepEqual((await state(b)).result.tab, {kind: 'profile', url: next, name: ''});
+  const retitle = title => { const t = b.tabs.get(20); t.title = title; b.listeners.updated.forEach(f => f(20, {title}, {...t})); };
+  retitle('Ben Ong | LinkedIn');
+  assert.equal((await state(b)).result.tab.name, 'Ben Ong');
+  b.navigate(20, next + '/?miniProfileUrn=x'); // the same profile: its name stays
+  assert.equal((await state(b)).result.tab.name, 'Ben Ong');
+  const t = b.tabs.get(20);
+  Object.assign(t, {url: profile, title: 'Ana Lim | LinkedIn'}); // address and title in one event
+  b.listeners.updated.forEach(f => f(20, {url: profile, title: t.title}, {...t}));
+  assert.equal((await state(b)).result.tab.name, 'Ana Lim');
+});
+
 test('answers only its own panel: never a tab, a framed copy, the popup or another extension', async () => {
   const b = browser({hyplug: signedIn});
   const refused = [
@@ -145,10 +180,10 @@ test("the popup says why the panel did not open: an old Chrome, an unknown windo
 });
 
 /** panel.html, talking to a real worker (browser.mjs) as its own page. */
-function panel(b, panelApi) {
+function panel(b, panelApi, getCurrent = async () => ({id: 7})) {
   const events = {activated: [], updated: [], removed: [], changed: []};
   const chrome = {
-    sidePanel: panelApi, windows: {getCurrent: async () => ({id: 7})},
+    sidePanel: panelApi, windows: {getCurrent},
     runtime: {getManifest: () => ({version: '1.14.0'}), sendMessage: message => b.sendFrom(message, PANEL)},
     tabs: {
       onActivated: {addListener: f => events.activated.push(f)},
@@ -203,4 +238,42 @@ test('Undock closes the panel with Chrome 141+, and on older Chrome the panel cl
   await settle(20);
   await old.el('undock').click();
   assert.equal(old.closed.count, 1, 'window.close() from inside the panel');
+});
+
+test('the panel asks Chrome for its window again before it shows a tab, and says so if Chrome never tells', async () => {
+  const b = browser({hyplug: signedIn});
+  front(b, profile, 'Ana Lim | LinkedIn');
+  let calls = 0;
+  const p = panel(b, sidePanel().api, async () => (++calls < 2 ? Promise.reject(Error('No current window')) : {id: 7}));
+  await settle(400);
+  assert.equal(p.el('profile-name').textContent, 'Ana Lim');
+  const lost = panel(b, sidePanel().api, async () => ({}));
+  await settle(1100);
+  assert.equal(lost.el('profile').hidden, true);
+  assert.match(lost.el('tab-state').textContent, /could not tell which window/);
+  assert.equal(lost.el('hyplug-state').textContent, 'Connected and signed in');
+});
+
+test('the panel follows HyPlug signed into in another window, and re-checks now and then while seen', async () => {
+  let ready = false;
+  const b = browser({hyplug: (tabId, ask) => (ask.step === 'importReady' && ready ? {ready: true} : undefined)});
+  b.tabs.get(1).windowId = 9;
+  const p = panel(b, sidePanel().api);
+  await settle(20);
+  assert.equal(p.el('hyplug-state').textContent, 'Open, not signed in');
+  ready = true;
+  b.tabs.get(1).url = app + '/#/dashboard';
+  p.events.updated.forEach(f => f(1, {url: app + '/#/dashboard'}, {...b.tabs.get(1)}));
+  await settle(250);
+  assert.equal(p.el('hyplug-state').textContent, 'Connected and signed in');
+  ready = false; // signed out by a timeout: no tab event at all
+  assert.deepEqual(p.intervals.map(i => i.ms), [30000]);
+  p.document.hidden = true;
+  p.tick();
+  await settle(250);
+  assert.equal(p.el('hyplug-state').textContent, 'Connected and signed in', 'not while the panel is hidden');
+  p.document.hidden = false;
+  p.tick();
+  await settle(250);
+  assert.equal(p.el('hyplug-state').textContent, 'Open, not signed in');
 });

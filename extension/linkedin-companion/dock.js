@@ -12,13 +12,15 @@
  */
 (() => {
   let windowId = null;
-  const ready = (async () => {
+  /** Looks up this page's window (again, after a failure); null when Chrome does not say. */
+  async function lookup() {
     try {
       const win = await chrome.windows.getCurrent();
       windowId = Number.isInteger(win?.id) ? win.id : null;
     } catch { windowId = null; }
     return windowId;
-  })();
+  }
+  const ready = lookup();
 
   const reason = e => String(e?.message || e || '').split('\n')[0];
 
@@ -41,5 +43,5 @@
     try { Promise.resolve(chrome.sidePanel.close({windowId})).catch(itself); } catch { itself(); }
   }
 
-  globalThis.hyplugDock = {open, close, ready, windowId: () => windowId};
+  globalThis.hyplugDock = {open, close, ready, lookup, windowId: () => windowId};
 })();

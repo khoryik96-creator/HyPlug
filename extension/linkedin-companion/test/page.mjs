@@ -33,11 +33,15 @@ export function page(chrome, files, globals = {}) {
     addEventListener: (type, f) => { (listeners[type] ||= []).push(f); },
   };
   const closed = {count: 0};
-  const context = vm.createContext({chrome, document, setTimeout, clearTimeout, URL, TextEncoder, Promise, ...globals});
+  // Repeating timers are kept, not run (they would keep the test running): a test calls tick() for one round.
+  const intervals = [];
+  const setInterval = (f, ms) => { intervals.push({f, ms}); return intervals.length; };
+  const tick = () => { for (const {f} of intervals) f(); };
+  const context = vm.createContext({chrome, document, setTimeout, clearTimeout, setInterval, URL, TextEncoder, Promise, ...globals});
   context.globalThis = context;
   context.close = () => { closed.count++; };
   for (const f of files) vm.runInContext(readFileSync(new URL('../' + f, import.meta.url), 'utf8'), context);
-  return {context, el: id => document.getElementById(id), closed};
+  return {context, el: id => document.getElementById(id), closed, intervals, tick, document};
 }
 
 /** Lets pending promises and timers of up to ms settle. */

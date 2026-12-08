@@ -13,6 +13,11 @@
  * - It only says what the panel shows (the connected HyPlug, whether it is
  *   open and signed in, the LinkedIn profile in the window's active tab) and
  *   opens or shows the HyPlug tab. It reads no page and sends nothing.
+ * - The tab is always the active tab of the panel's own window: a panel that
+ *   could not learn its window is told so, never shown another window's tab.
+ * - LinkedIn changes the address before the title when one profile leads to
+ *   another, so a title is not taken as the name until it has changed after
+ *   the address did (the name would otherwise be the previous person's).
  */
 (() => {
   const PANEL = 'panel.html';
@@ -25,6 +30,18 @@
     } catch { /* a Chrome without the side panel: the popup still works */ }
   }
   configure();
+
+  // Per tab: the profile its address last went to, and the title it still had then (stale until it changes).
+  const titles = new Map();
+  chrome.tabs?.onUpdated?.addListener?.((tabId, change, tab) => {
+    if (change.url !== undefined) {
+      const profile = profileOf(change.url);
+      if (profile !== titles.get(tabId)?.profile) titles.set(tabId, {profile, stale: change.title === undefined ? String(tab?.title ?? '') : null});
+    } else if (change.title !== undefined && titles.has(tabId)) {
+      titles.get(tabId).stale = null;
+    }
+  });
+  chrome.tabs?.onRemoved?.addListener?.(tabId => { titles.delete(tabId); });
 
   /** Whether a message comes from the companion's own side panel (Kano's kanoBgIsSidePanelPort). */
   function from(sender) {
@@ -52,10 +69,15 @@
 
   /** What the window's active tab is, for the panel: a profile (its address and name), LinkedIn, or another page. */
   async function activeTab(windowId) {
+    if (windowId === undefined) return {kind: 'unknown'}; // never { active: true } alone: that is every window's tab
     const [tab] = await chrome.tabs.query({active: true, windowId}).catch(() => []);
     const url = typeof tab?.url === 'string' ? tab.url : '';
     const profile = profileOf(url);
-    if (profile) return {kind: 'profile', url: profile, name: nameOf(tab.title)};
+    if (profile) {
+      const seen = titles.get(tab.id);
+      const stale = seen?.profile === profile && seen.stale !== null && String(tab.title ?? '') === seen.stale;
+      return {kind: 'profile', url: profile, name: stale ? '' : nameOf(tab.title)};
+    }
     try { if (new URL(url).hostname === 'www.linkedin.com') return {kind: 'linkedin'}; } catch { /* not a web page */ }
     return {kind: 'other'};
   }
@@ -64,12 +86,18 @@
   async function hyplug() {
     const origins = await connectedOrigins(); // worker.js
     const tabs = await hyplugTabs(); // callshortcuts.js: the one used last first
+    // Signed in as soon as one tab says so; a tab that stays silent (signed out, a login page, frozen) waits no one.
     let timer;
-    const late = new Promise(resolve => { timer = setTimeout(() => resolve(false), READY_WAIT_MS); });
-    const ready = tabs.length ? await Promise.race([
-      Promise.all(tabs.map(async t => !!(await askPage(t.id, {step: 'importReady'}))?.ready)).then(all => all.some(Boolean)),
-      late,
-    ]) : false;
+    const ready = !tabs.length ? false : await new Promise(resolve => {
+      let left = tabs.length;
+      timer = setTimeout(() => resolve(false), READY_WAIT_MS);
+      for (const t of tabs) {
+        void askPage(t.id, {step: 'importReady'}).then(answer => {
+          if (answer?.ready) resolve(true);
+          else if (--left === 0) resolve(false);
+        });
+      }
+    });
     clearTimeout(timer);
     const origin = tabs.length ? new URL(tabs[0].url).origin : origins[0] || '';
     return {origin, connected: origins.length > 0, open: tabs.length > 0, signedIn: ready};
