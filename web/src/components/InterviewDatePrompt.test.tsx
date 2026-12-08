@@ -24,15 +24,16 @@ const SOURCER: Permission[] = ["pipeline:read", "pipeline:update"];
 const me = testMe(RECRUITER);
 
 function mockApi(apps: Application[], permissions: Permission[], interview: () => never = () => ok({ id: "intv_1", startsAt: "2026-12-15T02:00:00Z" })) {
+  let items = apps; // as the API has them: a move shows when the lists are fetched again
   vi.spyOn(api, "GET").mockImplementation(((path: string) => {
     if (path === "/v1/me") return Promise.resolve(ok(testMe(permissions)));
-    if (path === "/v1/jobs/{jobId}/applications" || path === "/v1/candidates/{candidateId}/applications") return Promise.resolve(ok({ items: apps }));
+    if (path === "/v1/jobs/{jobId}/applications" || path === "/v1/candidates/{candidateId}/applications") return Promise.resolve(ok({ items }));
     return Promise.resolve(ok({ items: [] }));
   }) as never);
-  return vi.spyOn(api, "POST").mockImplementation(((path: string, init: { params: { path: { applicationId: string } } }) => {
+  return vi.spyOn(api, "POST").mockImplementation(((path: string, init: { params: { path: { applicationId: string } }; body: { stage: Application["stage"] } }) => {
     if (path === "/v1/applications/{applicationId}/interviews") return Promise.resolve(interview());
-    const moved = apps.find((a) => a.id === init.params.path.applicationId);
-    return Promise.resolve(ok({ ...moved, stage: "interview", version: 4 }));
+    items = items.map((a) => (a.id === init.params.path.applicationId ? { ...a, stage: init.body.stage, version: a.version + 1 } : a));
+    return Promise.resolve(ok(items.find((a) => a.id === init.params.path.applicationId)));
   }) as never);
 }
 const board = (apps: Application[], permissions = RECRUITER) => {
@@ -163,6 +164,75 @@ describe("on the candidate's jobs", () => {
   });
 });
 
+describe("the questions follow the moves", () => {
+  const drag = (name: string, to: string) => {
+    fireEvent.dragStart(screen.getByRole("link", { name }).closest(".board-line") as Element, { dataTransfer: { setData: vi.fn() } });
+    fireEvent.drop(screen.getByRole("list", { name: to }));
+  };
+
+  it("two candidates dragged to Interview one straight after the other are both asked", async () => {
+    board([siti, ali]);
+    await screen.findByRole("link", { name: "Ali Hassan" });
+    drag("Siti Aisyah", "Interview");
+    drag("Ali Hassan", "Interview"); // before Siti's move has answered
+    const first = await screen.findByRole("region", { name: "Interview date for Siti Aisyah" });
+    fireEvent.click(await within(first).findByRole("button", { name: "Skip" }));
+    expect(await screen.findByRole("region", { name: "Interview date for Ali Hassan" })).toBeTruthy();
+  });
+
+  it("moved on from Interview before answering, the candidate is no longer asked", async () => {
+    board([siti]);
+    await pick("Siti Aisyah");
+    moveChosen("interview");
+    await screen.findByRole("region", { name: "Interview date for Siti Aisyah" });
+    await pick("Siti Aisyah");
+    moveChosen("submitted");
+    await waitFor(() => { expect(screen.queryByRole("region", { name: "Interview date for Siti Aisyah" })).toBeNull(); });
+  });
+
+  it("on the candidate's jobs, one taken off that job no longer holds up the next question", async () => {
+    const other = app({ id: "appl_01jbz6w0m0k8q9x2r3s4t5v6w3", jobId: "jo_01jbz6w0m0k8q9x2r3s4t5v6w8", jobTitle: "Finance Manager" });
+    let items = [siti, other];
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/me" ? me : { items }))) as never);
+    vi.spyOn(api, "POST").mockImplementation(((_: string, init: { params: { path: { applicationId: string } }; body: { stage: Application["stage"] } }) => {
+      items = items.map((a) => (a.id === init.params.path.applicationId ? { ...a, stage: init.body.stage, version: 4 } : a));
+      return Promise.resolve(ok(items.find((a) => a.id === init.params.path.applicationId)));
+    }) as never);
+    renderWithClient(<CandidateApplications candidateId={siti.candidateId} canUpdate permissions={RECRUITER} />);
+    fireEvent.change(await screen.findByRole("combobox", { name: "Move Siti Aisyah on Auditor" }), { target: { value: "interview" } });
+    await screen.findByRole("region", { name: "Interview date for Siti Aisyah" });
+    items = items.filter((a) => a.id !== siti.id); // taken off the Auditor job meanwhile
+    fireEvent.change(screen.getByRole("combobox", { name: "Move Siti Aisyah on Finance Manager" }), { target: { value: "interview" } });
+    await waitFor(() => { expect(screen.queryByRole("combobox", { name: "Move Siti Aisyah on Auditor" })).toBeNull(); });
+    const prompt = await screen.findByRole("region", { name: "Interview date for Siti Aisyah" });
+    expect(within(prompt.closest("li") as HTMLElement).getByRole("link", { name: "Finance Manager" })).toBeTruthy();
+  });
+
+  it("several Outlook appointments in the way are said once, with how many", async () => {
+    mockApi([siti], RECRUITER, () => failure("INTERVIEW_CLASH", "Busy then.", { clashes: [], calendarBusy: ["a", "b"], calendarStale: ["c"] }, 409));
+    renderWithClient(<PipelineBoard jobId={siti.jobId} canUpdate permissions={RECRUITER} />);
+    await pick("Siti Aisyah");
+    moveChosen("interview");
+    const prompt = await screen.findByRole("region", { name: "Interview date for Siti Aisyah" });
+    fireEvent.change(within(prompt).getByLabelText("Interview date"), { target: { value: "2026-12-15" } });
+    fireEvent.click(within(prompt).getByRole("button", { name: "Add to my calendar" }));
+    await within(prompt).findByRole("button", { name: "Add it anyway" });
+    expect(within(prompt).getAllByRole("listitem").map((li) => li.textContent))
+      .toEqual(["2 appointments in your calendar", "your Outlook has not synced lately, so you may be busy"]);
+  });
+
+  it("Add waits until it is known who you are", async () => {
+    mockApi([siti], RECRUITER);
+    vi.mocked(api.GET).mockImplementation(((path: string) => (path === "/v1/me" ? new Promise(() => undefined) : Promise.resolve(ok({ items: [siti] })))) as never);
+    renderWithClient(<PipelineBoard jobId={siti.jobId} canUpdate permissions={RECRUITER} />);
+    await pick("Siti Aisyah");
+    moveChosen("interview");
+    const prompt = await screen.findByRole("region", { name: "Interview date for Siti Aisyah" });
+    fireEvent.change(within(prompt).getByLabelText("Interview date"), { target: { value: "2026-12-15" } });
+    expect(within(prompt).getByRole("button", { name: "Add to my calendar" })).toHaveProperty("disabled", true);
+  });
+});
+
 describe("asksDate", () => {
   const to = (from: Application, step?: string) => ({ app: from, stage: "interview" as const, ...(step ? { step } : {}) });
   it("asks for moves into an interview stage only, never back from an offer", () => {
@@ -177,5 +247,8 @@ describe("asksDate", () => {
   it("titles the interview with the stage, candidate and job, within 100 characters", () => {
     expect(interviewTitle(siti, "2nd Interview")).toBe("2nd Interview: Siti Aisyah, Auditor at Maybank");
     expect(interviewTitle(app({ jobTitle: "x".repeat(120) }), "Interview")).toHaveLength(100);
+    const cut = interviewTitle(app({ jobTitle: `${"x".repeat(71)}${"😀".repeat(20)}` }), "Interview");
+    expect(Array.from(cut), "whole characters: an emoji is never split").toHaveLength(100);
+    expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(cut)).toBe(false);
   });
 });

@@ -103,7 +103,7 @@ export function PipelineBoard({ jobId, canUpdate, permissions = [], onClientLink
   const moveMany = useMoveApplications((ids, moved) => { setPicked((cur) => cur.filter((id) => !ids.includes(id))); dates.ask(moved); });
   // Offer and Placed ask for the offer or the placement report first, one candidate at a time.
   const [asking, setAsking] = useState<MoveRequest[]>([]);
-  const requestMove = (m: MoveRequest) => { if (needsDetails(m, permissions)) setAsking((q) => [...q, m]); else move.mutate(m, { onSuccess: () => { dates.ask([m]); } }); };
+  const requestMove = (m: MoveRequest) => { if (needsDetails(m, permissions)) setAsking((q) => [...q, m]); else dates.after(move.mutateAsync(m), m); };
   const moveChosen = (to: Omit<MoveRequest, "app">) => {
     // Those already in the column are left; a job's own steps share a kind (Screening, Shortlisted), so the column decides.
     const target = columns.find((c) => c.stage === to.stage && c.step === to.step);
@@ -225,7 +225,7 @@ export function PipelineBoard({ jobId, canUpdate, permissions = [], onClientLink
       )}
       {askingNow && (askingNow.stage === "offer" || askingNow.stage === "placed") && (
         <StagePrompt key={`${askingNow.app.id}-${askingNow.stage}`} app={askingNow.app} stage={askingNow.stage} step={askingNow.step} permissions={permissions}
-          onMove={(m) => { move.mutate(m); }} onClose={() => { setAsking((q) => q.slice(1)); }} />
+          onMove={(m) => { dates.after(move.mutateAsync(m), m); }} onClose={() => { setAsking((q) => q.slice(1)); }} />
       )}
       {dates.prompt}
       {emailing && (

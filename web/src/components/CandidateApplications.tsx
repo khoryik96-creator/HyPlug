@@ -32,12 +32,13 @@ export function CandidateApplications({ candidateId, candidateName, canUpdate, p
   const [asking, setAsking] = useState<MoveRequest | null>(null);
   // Moved to an interview stage: when is the interview? (optional, 1.147.0)
   const dates = useInterviewDates(permissions, undefined, (id) => {
-    const a = list.data?.items.find((x) => x.id === id);
-    return a?.stage === "interview" ? stageName(a.stage, a.category, cats) : undefined;
+    if (!list.data) return undefined;
+    const a = list.data.items.find((x) => x.id === id);
+    return a?.stage === "interview" ? stageName(a.stage, a.category, cats) : null; // moved on, or off this candidate
   });
   const requestMove = (m: MoveRequest) => {
     if (needsDetails(m, permissions)) setAsking(m);
-    else move.mutate(m, { onSuccess: () => { dates.ask([m]); } });
+    else dates.after(move.mutateAsync(m), m);
   };
   const [job, setJob] = useState<Picked | null>(null);
   const [emailing, setEmailing] = useState<string | null>(null); // the application the client email is about
@@ -68,7 +69,7 @@ export function CandidateApplications({ candidateId, candidateName, canUpdate, p
               </div>
             </div>
             {asking?.app.id === a.id && (asking.stage === "offer" || asking.stage === "placed") && (
-              <StagePrompt app={a} stage={asking.stage} permissions={permissions} onMove={(m) => { move.mutate(m); }} onClose={() => { setAsking(null); }} />
+              <StagePrompt app={a} stage={asking.stage} permissions={permissions} onMove={(m) => { dates.after(move.mutateAsync(m), m); }} onClose={() => { setAsking(null); }} />
             )}
             {dates.current === a.id && dates.prompt}
             <div className="app-card-body candidate-application-actions">

@@ -35,30 +35,36 @@ export function asksDate(m: MoveRequest, permissions: Permission[]): boolean {
 
 /** The interview's title: the stage, who and for which job (as the reminder and the calendar show it). */
 export const interviewTitle = (app: Application, label: string) =>
-  `${label}: ${app.candidateName}, ${app.jobTitle} at ${app.companyName}`.slice(0, 100);
+  Array.from(`${label}: ${app.candidateName}, ${app.jobTitle} at ${app.companyName}`).slice(0, 100).join(""); // whole characters
 
 /**
  * The candidates moved to an interview stage, asked one at a time: ask (after
  * the moves went through) queues those the user may note the interview of;
- * prompt is the one asked now, about the application current. columns name
- * the stage ("2nd Interview"); without them, stageOf names the stage the
- * application is shown at once moved (the job's own "1st Interview").
+ * prompt is the one asked now, about the application current. Moved again
+ * (on, back, rejected), the earlier question goes. columns name the stage
+ * ("2nd Interview"); without them, stageOf names the stage the application
+ * is shown at once moved (the job's own "1st Interview"), or is null when it
+ * is shown at no interview stage (moved on, or off the page): not asked.
  */
-export function useInterviewDates(permissions: Permission[], columns?: Column[], stageOf?: (applicationId: string) => string | undefined): {
-  ask: (moved: MoveRequest[]) => void; prompt: ReactNode; current?: string;
+export function useInterviewDates(permissions: Permission[], columns?: Column[], stageOf?: (applicationId: string) => string | null | undefined): {
+  ask: (moved: MoveRequest[]) => void; after: (moving: Promise<unknown>, m: MoveRequest) => void; prompt: ReactNode; current?: string;
 } {
   const [queue, setQueue] = useState<{ app: Application; label: string }[]>([]);
   const labelOf = (m: MoveRequest) => columns?.find((c) => c.stage === m.stage && c.step === m.step)?.label ?? STAGE.interview;
   const ask = (moved: MoveRequest[]) => {
     const asked = moved.filter((m) => asksDate(m, permissions)).map((m) => ({ app: m.app, label: labelOf(m) }));
-    if (asked.length > 0) setQueue((q) => [...q.filter((d) => !asked.some((a) => a.app.id === d.app.id)), ...asked]);
+    setQueue((q) => (q.some((d) => moved.some((m) => m.app.id === d.app.id)) || asked.length > 0
+      ? [...q.filter((d) => !moved.some((m) => m.app.id === d.app.id)), ...asked] : q));
   };
-  const now = queue[0];
+  // Asks once the move went through: mutateAsync, as mutate's own onSuccess fires for the latest call only.
+  const after = (moving: Promise<unknown>, m: MoveRequest) => { moving.then(() => { ask([m]); }, () => undefined); };
+  const live = queue.filter((d) => stageOf?.(d.app.id) !== null);
+  const now = live[0];
   const prompt = now ? (
-    <InterviewDatePrompt key={`${now.app.id}-${now.label}`} app={now.app} label={stageOf?.(now.app.id) ?? now.label} permissions={permissions} more={queue.length - 1}
-      onClose={() => { setQueue((q) => q.slice(1)); }} onSkipRest={() => { setQueue([]); }} />
+    <InterviewDatePrompt key={`${now.app.id}-${now.label}`} app={now.app} label={stageOf?.(now.app.id) ?? now.label} permissions={permissions} more={live.length - 1}
+      onClose={() => { setQueue((q) => q.filter((d) => d.app.id !== now.app.id)); }} onSkipRest={() => { setQueue([]); }} />
   ) : null;
-  return { ask, prompt, current: now?.app.id };
+  return { ask, after, prompt, current: now?.app.id };
 }
 
 export function InterviewDatePrompt({ app, label, permissions, more = 0, onClose, onSkipRest }: {
@@ -97,8 +103,9 @@ export function InterviewDatePrompt({ app, label, permissions, more = 0, onClose
   const set = (change: Partial<typeof form>) => { setForm((f) => ({ ...f, ...change })); save.reset(); };
   const clash = save.error instanceof ApiError && save.error.code === "INTERVIEW_CLASH" ? save.error.details : null;
   const clashes = (clash?.clashes as Clash[] | undefined) ?? [];
-  const busy = [...((clash?.calendarBusy as string[] | undefined) ?? []).map(() => "an appointment in your calendar"),
-    ...((clash?.calendarStale as string[] | undefined) ?? []).map(() => "your Outlook has not synced lately, so you may be busy")];
+  const appointments = ((clash?.calendarBusy as string[] | undefined) ?? []).length;
+  const busy = [appointments === 1 ? "an appointment in your calendar" : appointments > 1 ? `${String(appointments)} appointments in your calendar` : "",
+    ((clash?.calendarStale as string[] | undefined) ?? []).length > 0 ? "your Outlook has not synced lately, so you may be busy" : ""].filter(Boolean);
   const errors = fieldErrors(save.error);
   const next = more > 0 ? `Next (${String(more)} more)` : "Done";
 
@@ -139,7 +146,7 @@ export function InterviewDatePrompt({ app, label, permissions, more = 0, onClose
             <p>You are busy then:</p>
             <ul>
               {clashes.map((c, i) => <li key={i}>{c.title}, {formatWhen(c.startsAt)}</li>)}
-              {busy.map((b, i) => <li key={`busy-${String(i)}`}>{b}</li>)}
+              {busy.map((b) => <li key={b}>{b}</li>)}
             </ul>
             <p className="small">Change the time, or add it anyway.</p>
           </div>
@@ -150,7 +157,7 @@ export function InterviewDatePrompt({ app, label, permissions, more = 0, onClose
           {clash ? (
             <button type="button" className="primary" disabled={save.isPending} onClick={() => { save.mutate(true); }}>{save.isPending ? "Adding…" : "Add it anyway"}</button>
           ) : (
-            <button type="submit" className="primary" disabled={save.isPending || !form.day}>{save.isPending ? "Adding…" : "Add to my calendar"}</button>
+            <button type="submit" className="primary" disabled={save.isPending || !form.day || me.isPending}>{save.isPending ? "Adding…" : "Add to my calendar"}</button>
           )}
           <button type="button" disabled={save.isPending} onClick={onClose}>{more > 0 ? "Skip" : "Skip, no date yet"}</button>
           {more > 0 && onSkipRest && <button type="button" className="link" disabled={save.isPending} onClick={onSkipRest}>Skip all {more + 1}</button>}
