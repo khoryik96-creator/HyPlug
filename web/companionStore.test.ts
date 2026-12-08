@@ -62,6 +62,13 @@ describe("the companion for the Chrome Web Store", () => {
     expect(popup).toContain('<script src="dock.js"></script>');
   });
 
+  it("carries the side panel's Add to HyPlug (1.15.0) and Connect + note (1.16.0)", () => {
+    const names = [...files.keys()];
+    for (const kept of ["panelimport.js", "sidepanelimport.js"]) expect(names).toContain(kept);
+    const connect = ["panel.css", "panel.js", "panellimits.js", "limits.js", "templates.js", "worker.js", "dom.js", "find.js", "note.js", "send.js", "page.js"];
+    for (const kept of connect) expect(names).toContain(`connect/${kept}`);
+  });
+
   it("is the same bytes each build", () => {
     expect(zip(storeFiles(dir, storeDir)).equals(zip(storeFiles(dir, storeDir)))).toBe(true);
   });

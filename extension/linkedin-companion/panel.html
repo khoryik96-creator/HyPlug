@@ -30,6 +30,14 @@
         <span class="who"><strong id="profile-name"></strong><span id="profile-url" class="muted"></span></span>
       </div>
       <p id="tab-state" class="muted"></p>
+      <div id="add" class="add" hidden>
+        <p class="actions"><button id="add-profile" type="button">Add to HyPlug</button><button id="add-stop" type="button" class="quiet" hidden>Stop</button></p>
+        <p id="add-progress" class="muted progress" role="status"></p>
+        <p id="add-result" class="result" hidden><span id="add-text"></span><button id="add-open" type="button" class="quiet">Open</button></p>
+        <p id="add-error" class="warn" role="alert"></p>
+        <p id="add-hint" class="muted small"></p>
+        <p class="muted small">As a candidate: LinkedIn's own PDF of the profile, read like any CV, with Source LinkedIn. A profile already in HyPlug is not added again.</p>
+      </div>
     </section>
 
     <section class="card li" aria-labelledby="li-title">
@@ -72,5 +80,6 @@
   <footer class="muted">The panel stays beside every tab in this window. Chrome chooses its side: Settings › Appearance › Side panel.</footer>
   <script src="dock.js"></script>
   <script src="panel.js"></script>
+  <script src="panelimport.js"></script>
 </body>
 </html>

@@ -36,16 +36,16 @@ describe("the companion download", () => {
     expect(manifest.manifest_version).toBe(3);
   });
 
-  it("carries the side panel (1.14.0): the page the manifest names and every file it and the worker load", () => {
+  it("carries the side panel (1.14.0) and its Add to HyPlug (1.15.0): the page the manifest names and every file it and the worker load", () => {
     const files = companionFiles(dir);
     const manifest = JSON.parse(files.get("hiringplug-linkedin-companion/manifest.json")?.toString() ?? "{}") as { side_panel?: { default_path?: string } };
     expect(manifest.side_panel?.default_path).toBe("panel.html");
     const panel = files.get("hiringplug-linkedin-companion/panel.html")?.toString() ?? "";
     const worker = files.get("hiringplug-linkedin-companion/worker.js")?.toString() ?? "";
-    expect(worker).toContain("'sidepanel.js'");
+    expect(worker).toContain("'sidepanel.js', 'sidepanelimport.js'");
     const loaded = [...panel.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1] ?? "");
-    expect(loaded.filter((n) => !n.startsWith("connect/"))).toEqual(["panel.css", "dock.js", "panel.js"]);
-    for (const name of [...loaded, "sidepanel.js"]) expect([...files.keys()]).toContain(`hiringplug-linkedin-companion/${name}`);
+    expect(loaded.filter((n) => !n.startsWith("connect/"))).toEqual(["panel.css", "dock.js", "panel.js", "panelimport.js"]);
+    for (const name of [...loaded, "sidepanel.js", "sidepanelimport.js"]) expect([...files.keys()]).toContain(`hiringplug-linkedin-companion/${name}`);
   });
 
   it("carries Connect + note (1.16.0): the panel's and the worker's connect files, and every file the worker injects", () => {

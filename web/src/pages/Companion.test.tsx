@@ -70,6 +70,14 @@ describe("LinkedIn companion page", () => {
     expect(screen.getByText(/1\.14\.0 to open beside the page/)).toBeTruthy();
   });
 
+  it("says how to add a LinkedIn profile from the side panel, as a candidate with Source LinkedIn", () => {
+    render(<Companion storeLive={false} />);
+    const add = screen.getByTestId("companion-add").textContent;
+    expect(add).toContain("Add to HyPlug (from 1.15.0)");
+    expect(add).toContain("Source LinkedIn");
+    expect(add).toContain("not added again");
+  });
+
   it("says it is connected, with its version, when it is up to date", async () => {
     stop = fakeCompanion(() => null, COMPANION_LATEST).stop;
     render(<Companion storeLive={false} />);

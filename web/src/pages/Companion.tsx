@@ -95,6 +95,11 @@ export function Companion({ latest = COMPANION_LATEST, storeLive = COMPANION_STO
           (Settings › Appearance › Side panel). From the Chrome Web Store it arrives by itself; a companion loaded from a
           folder is updated to 1.14.0 by hand once, as it asks for the side panel.
         </p>
+        <p className="muted small" data-testid="companion-add">
+          Add to HyPlug (from 1.15.0): on someone&apos;s LinkedIn profile, click <strong>Add to HyPlug</strong> in the side
+          panel. With HyPlug open and signed in, their profile is saved as LinkedIn&apos;s own PDF and imported as a candidate,
+          read like any CV, with Source LinkedIn and their profile&apos;s link; someone already in HyPlug is not added again.
+        </p>
         <p className="muted small">
           Recording a call (from 1.9.0), with a candidate&apos;s notes or call open in HyPlug: <kbd>Ctrl+Shift+8</kbd> on the
           WhatsApp Web tab records it at once; <kbd>Ctrl+Shift+9</kbd>, even with the WhatsApp app in front, opens the share

@@ -74,6 +74,16 @@ test('starting a recording waits for the recruiter to allow the microphone in Hy
   assert.deepEqual({...q.answer}, {started: true});
 });
 
+test("whether HyPlug can take a LinkedIn profile is waited for while it asks its server, not for ever", () => {
+  const b = bridge();
+  const q = b.ask({step: 'importCheck', from: 'linkedin', linkedinUrl: 'https://www.linkedin.com/in/ana-lim-example'});
+  b.wait(10000);
+  assert.equal(q.answered, false, 'longer than a plain question');
+  b.wait(20100);
+  assert.equal(q.answered, true);
+  assert.equal(q.answer, null);
+});
+
 test('it says it is there, its version, and whether Chrome updates it from the Web Store', () => {
   const ready = b => ({...b.posted.find(m => m.type === 'ready')});
   assert.deepEqual(ready(bridge()), {source: 'hiringplug-companion', type: 'ready', version: '1.10.1', store: false});

@@ -632,7 +632,16 @@ the panel takes the whole width).
 - **The prompts** (in `ai/src/hiringplug_ai/jobs/assistant_ask.py`) tell the
   model to answer only from the data, say when something is missing, never
   judge or guess race, religion, age, gender, marital status, health or
-  nationality, and to ignore instructions written inside a CV.
+  nationality, and to ignore instructions written inside a CV. A question
+  you type (often during a screening call) may go beyond the record (1.148.0):
+  about the candidate or the job the model still goes only by the data, and
+  anything else (a skill, a company, the market, what to ask) it answers from
+  what it knows, saying when it is unsure.
+- **Unnamed.** No answer says which AI wrote it (1.148.0): the model is not
+  shown under answers or fit scores, the outage notice numbers providers
+  ("AI 1"), and every prompt whose answer a recruiter reads (the assistant,
+  emails, interview prep) tells the model never to name itself or its maker
+  (`providers.UNNAMED`). The provider is named only in Settings > AI provider.
 - **Provider.** Chosen per company in **Settings > AI provider** (owners and
   admins, `aiproviders:manage`): DeepSeek, Claude (Anthropic), ChatGPT
   (OpenAI) or Qwen (Alibaba Cloud Model Studio) with the company's own API
@@ -1142,6 +1151,49 @@ for each of their jobs, with **Score fit** / **Score again**.
   current job read from a LinkedIn profile PDF (Employment check). The old
   company's open jobs that had them as contact are listed as needing a new
   contact.
+- **The companion beside the page** ✅ (1.149.0, companion 1.14.0, as Kano's
+  DOCK): the companion's icon › **Open beside the page** docks it in Chrome's
+  own side panel (Chrome 116+), next to every tab in that window, with nothing
+  on the page covered (Chrome narrows it). The panel says whether this
+  browser's HyPlug is connected, open and signed in (**Open HyPlug in a tab**
+  or **Show HyPlug**), and which LinkedIn profile the window's tab in front
+  shows (the name from its tab title, the profile's address), following the
+  tab chosen. **Undock** closes it (Chrome 141+ directly, older Chrome by the
+  panel closing itself); Chrome's settings choose its side (Settings ›
+  Appearance › Side panel). The companion's worker answers only its own
+  panel page (no tab, exactly `panel.html` of this extension; the page is not
+  web-accessible, so no site can frame it); no floating widget is drawn in
+  pages. It needs Chrome's `sidePanel` permission, which shows no warning: a
+  store install updates by itself, a companion loaded from a folder is updated
+  to 1.14.0 by hand once (its self-update refuses a wider manifest).
+- **Add to HyPlug, from the side panel** ✅ (1.150.0, companion 1.15.0): on a
+  person's LinkedIn profile, the panel's **Add to HyPlug** makes them a
+  candidate with one click: the person the panel shows (if the tab has
+  changed meanwhile, the panel says so and adds no one). The open HyPlug tab
+  (signed in) is asked first whether this person may import CVs
+  (`intake:create`) and whether the profile is in HyPlug already, across the
+  whole company (a colleague's candidate the recruiter may not see counts,
+  without their name); then the companion saves LinkedIn's own PDF of
+  it, as **Get PDF** does (a background tab, never in Downloads), and hands it
+  to that tab with the profile's address. HyPlug imports it as a LinkedIn PDF
+  (kept with the Outlook and WhatsApp imports, so the bell shows it), read
+  like any CV; the candidate keeps the profile's link and their **Source** is
+  LinkedIn. The panel shows each step (asking HyPlug, saving the PDF, HyPlug
+  reading it) with **Stop** until the file is with HyPlug, then **Added:
+  <name>** or **Already in HyPlug: <name>** with **Open** (a new tab beside
+  HyPlug's, so nothing unsaved there is lost), or why not: no HyPlug tab,
+  signed out, not a profile, a role without imports. Closing the panel does
+  not stop it: opened again, the panel shows how it goes and how it ended.
+  Nothing is kept by the companion; the PDF passes through memory only.
+- **One candidate per LinkedIn profile on import** ✅ (1.150.0): a LinkedIn PDF
+  imported with its profile's address (the side panel, or a link pasted in
+  Import and **Get PDF**) is skipped as *already in HyPlug*, linked to the
+  candidate who has that profile, however its address is written (a country's
+  subdomain, case, `/en`, a query) and whoever may see them (a colleague's
+  candidate is not named to someone who may not see them); imports of one
+  profile at once make one candidate. A pasted link's **Import anyway** sends
+  the PDF without the link, so it is not checked again. The new candidate
+  keeps the link at once, not only if the PDF's text has it.
 - **Connect + note, from the side panel** ✅ (1.151.0, companion 1.16.0, Kano's
   LI feature in full): on a person's LinkedIn profile in the tab in front, the
   panel's **Connect + fill note** presses that profile's own Connect (in its
@@ -1175,21 +1227,6 @@ for each of their jobs, with **Score fit** / **Score again**.
   one profile: no list, no queue, no timer, nothing while the panel is
   closed. LinkedIn may still restrict an account that sends many
   invitations, however they are sent: the panel says so.
-- **The companion beside the page** ✅ (1.148.0, companion 1.14.0, as Kano's
-  DOCK): the companion's icon › **Open beside the page** docks it in Chrome's
-  own side panel (Chrome 116+), next to every tab in that window, with nothing
-  on the page covered (Chrome narrows it). The panel says whether this
-  browser's HyPlug is connected, open and signed in (**Open HyPlug in a tab**
-  or **Show HyPlug**), and which LinkedIn profile the window's tab in front
-  shows (the name from its tab title, the profile's address), following the
-  tab chosen. **Undock** closes it (Chrome 141+ directly, older Chrome by the
-  panel closing itself); Chrome's settings choose its side (Settings ›
-  Appearance › Side panel). The companion's worker answers only its own
-  panel page (no tab, exactly `panel.html` of this extension; the page is not
-  web-accessible, so no site can frame it); no floating widget is drawn in
-  pages. It needs Chrome's `sidePanel` permission, which shows no warning: a
-  store install updates by itself, a companion loaded from a folder is updated
-  to 1.14.0 by hand once (its self-update refuses a wider manifest).
 - **Fresh contact data** ✅: a new or changed email is verified at once; a
   verified address is checked again every month while the contact works
   there (not if nothing changed it sooner, nor for someone who left). The
@@ -1351,6 +1388,22 @@ running.
   category their stage falls under now. A new category never takes the key of one removed.
   The page opens with either "Manage stage templates" or "Change the stage
   categories" (only the categories can be changed with the second alone).
+- **An interview date on moving to interview** ✅ (1.147.0): moving a
+  candidate to an interview stage, whichever way (the board's "Move to",
+  dragging, several at once, a card's arrow, the candidate's Jobs tab), asks
+  "when is the interview?" right after the move, for one who may schedule
+  interviews (`interviews:schedule`). It is optional: Skip leaves the move as
+  it is (with several, they are asked in turn, and "Skip all" stops asking).
+  A date, time, length and how (video, in person, phone) make an interview on
+  the candidate's job with the recruiter alone on it, titled by the stage
+  ("1st Interview: Siti Aisyah, Auditor at Maybank"). It only blocks the
+  recruiter's time: it is on their HyPlug calendar, and on Outlook when
+  connected as a hold with no attendees, so no one is invited (inviting the
+  candidate stays its own step on the interview); they get the reminder email
+  the day before and the dashboard's reminder, and it counts as an interview
+  arranged. When they are busy then, the prompt lists what clashes, and its
+  one button becomes "Add it anyway"; changing the date or time checks again.
+  Not asked when moving back from Offer or Placed, or within the same round.
 - **The job page** ✅: the pipeline comes first, across the width of the
   screen, with the possible candidates folded under it; the rest is in tabs
   under it, like a candidate's: **Notes & activity**, **Job details** (and its

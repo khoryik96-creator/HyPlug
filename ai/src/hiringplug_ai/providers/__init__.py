@@ -45,6 +45,10 @@ class ProviderTimeoutError(ProviderError):
 
 TIMED_OUT = "the AI provider did not answer in time"
 
+# In every prompt whose answer a recruiter reads (or sends on): what comes
+# back never says which AI wrote it, the owner's call (1.148.0).
+UNNAMED = "Never say which AI model or company you are, and never name the AI that wrote the answer."
+
 
 class Provider(Protocol):
     def complete(self, system: str, user: str, *, max_tokens: int) -> Completion: ...

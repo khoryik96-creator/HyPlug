@@ -4233,6 +4233,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cv-imports/linkedin-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether a LinkedIn profile is in HyPlug already, before its PDF is imported
+         * @description Checked across the whole company, as an import with linkedinUrl is (1.150.0): the companion asks before it saves LinkedIn's PDF, so no PDF is saved for a profile that would be skipped. Who has it (candidateId, candidateName) is given only when you may see them.
+         */
+        get: operations["checkCvImportLinkedin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cv-imports/{cvImportId}": {
         parameters: {
             query?: never;
@@ -4265,7 +4285,7 @@ export interface paths {
         put?: never;
         /**
          * Add one file (PDF, .docx or .doc) to an import
-         * @description A file that is not a CV file is recorded as failed, so the import shows it.
+         * @description A file that is not a CV file is recorded as failed, so the import shows it. With linkedinUrl (a LinkedIn profile saved as PDF, 1.150.0) the new candidate gets that link, and a candidate who already has the profile, however its address is written and whoever may see them, makes the file a duplicate linked to them (no new candidate).
          */
         post: operations["addCvImportFile"];
         delete?: never;
@@ -11123,7 +11143,7 @@ export interface components {
         /** @example cvf_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         CvImportItemId: string;
         /**
-         * @description reading = being read; created = a new candidate, filled in from the file; added = the file went to the candidate who already has its email; unread = a new candidate named after the file (its details could not be read: fill them in); failed = not a CV file (see error); duplicate = exactly the same file is already in HyPlug (candidateId is whose): skipped, no new candidate.
+         * @description reading = being read; created = a new candidate, filled in from the file; added = the file went to the candidate who already has its email; unread = a new candidate named after the file (its details could not be read: fill them in); failed = not a CV file (see error); duplicate = exactly the same file is already in HyPlug, or a candidate already has the file's LinkedIn profile (candidateId is whose): skipped, no new candidate.
          * @enum {string}
          */
         CvImportItemStatus: "reading" | "created" | "added" | "unread" | "failed" | "duplicate";
@@ -11137,6 +11157,14 @@ export interface components {
             error: string | null;
             /** Format: date-time */
             updatedAt: string;
+        };
+        CvImportLinkedinCheck: {
+            /** @description A candidate in the company already has this LinkedIn profile. */
+            inHyplug: boolean;
+            /** @description Who has it; null when nobody does or you may not see them. */
+            candidateId: components["schemas"]["CandidateId"] | null;
+            /** @description Null when nobody has it or you may not see them. */
+            candidateName: string | null;
         };
         CvImportCounts: {
             reading: number;
@@ -23068,6 +23096,32 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    checkCvImportLinkedin: {
+        parameters: {
+            query: {
+                /** @description The LinkedIn profile (linkedin.com/in/…), however its address is written. */
+                linkedinUrl: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvImportLinkedinCheck"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getCvImport: {
         parameters: {
             query?: never;
@@ -23107,6 +23161,8 @@ export interface operations {
                 "multipart/form-data": {
                     /** Format: binary */
                     file: string;
+                    /** @description The LinkedIn profile the file was saved from (linkedin.com/in/…). */
+                    linkedinUrl?: string;
                 };
             };
         };

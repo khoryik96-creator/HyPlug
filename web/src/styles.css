@@ -1087,6 +1087,8 @@ body.dock-right { padding-right: var(--dock-w, 420px); }
 /* Details asked when a candidate moves to Offer or Placed. */
 .stage-prompt { border: 1px solid var(--accent); border-radius: 12px; padding: 0.9rem 1rem; margin: 0.6rem 0; background: var(--accent-soft); }
 .stage-prompt h4 { margin: 0 0 0.2rem; }
+.stage-prompt .interview-date { margin: 0.4rem 0 0.6rem; }
+.stage-prompt .warning { margin-bottom: 0.6rem; }
 
 /* The wide candidate table: its sideways scrollbar stays at the bottom of the window. */
 .pinned-scroll { scrollbar-width: none; }
@@ -1567,7 +1569,8 @@ dialog.hr-apollo-dialog { width: min(29rem, calc(100% - 2rem)); max-height: calc
 .bell-cv-imports li.cv-importing { border-left-color: #f59e0b; }
 .bell-cv-imports li.cv-done { border-left-color: #22c55e; }
 .bell-cv-imports li.cv-failed { border-left-color: #ef4444; }
-.bell-cv-imports .cv-file { font-weight: 600; overflow-wrap: anywhere; }
+.bell-cv-imports .cv-who { font-weight: 600; overflow-wrap: anywhere; }
+.bell-cv-imports .cv-from { overflow-wrap: anywhere; }
 .bell-button.cv-importing { box-shadow: inset 0 0 0 2px #f59e0b; }
 .bell-button.cv-failed { color: #b91c1c; background: #fee2e2; box-shadow: inset 0 0 0 1px #fca5a5; }
 

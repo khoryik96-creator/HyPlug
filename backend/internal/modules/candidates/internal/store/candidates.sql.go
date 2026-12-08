@@ -188,6 +188,20 @@ func (q *Queries) CandidateLabel(ctx context.Context, id string) (string, error)
 	return label, err
 }
 
+const candidateWithLinkedin = `-- name: CandidateWithLinkedin :one
+SELECT id::text FROM app_candidate_with_linkedin($1::text)
+`
+
+// The candidate who already has this LinkedIn profile (an address as
+// linkedin.Normalize writes it), across the company, also one the user may
+// not see (only the id; 00263): an imported profile is not added twice.
+func (q *Queries) CandidateWithLinkedin(ctx context.Context, linkedinUrl string) (string, error) {
+	row := q.db.QueryRow(ctx, candidateWithLinkedin, linkedinUrl)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
 const countCandidates = `-- name: CountCandidates :one
 SELECT count(*)::integer FROM candidate
 `
@@ -932,6 +946,18 @@ SELECT pg_advisory_xact_lock(hashtextextended('candidate email ' || app_current_
 // check above; the unique index only covers email against email.
 func (q *Queries) LockCandidateEmail(ctx context.Context, email string) error {
 	_, err := q.db.Exec(ctx, lockCandidateEmail, email)
+	return err
+}
+
+const lockCandidateLinkedin = `-- name: LockCandidateLinkedin :exec
+SELECT pg_advisory_xact_lock(hashtextextended('candidate linkedin ' || app_current_tenant() || ' ' || $1::text, 0))
+`
+
+// Holds a LinkedIn profile (the person's part of its address, lower case)
+// until the transaction ends, so two imports of the same profile at once
+// cannot both find nobody and both add them.
+func (q *Queries) LockCandidateLinkedin(ctx context.Context, profile string) error {
+	_, err := q.db.Exec(ctx, lockCandidateLinkedin, profile)
 	return err
 }
 

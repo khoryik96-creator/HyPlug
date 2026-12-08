@@ -63,6 +63,37 @@ drawn in pages (no content scripts on every site).
   self-update refuses any wider `permissions`, so a companion loaded from a
   folder is updated to 1.14.0 by hand once (download, replace the folder's
   contents, ↻), as HyPlug's companion page says.
+- Add to HyPlug (1.15.0): `panelimport.js` (the panel's side) and
+  `sidepanelimport.js` (the worker's, loaded by `worker.js`). On a person's
+  profile in the window's tab in front, one click: `importProfile` names the
+  profile the panel shows (`url`); a tab changed since is refused (*The tab
+  changed: check the profile, then try again.*), so the person added is the
+  one the recruiter chose. It answers at once (`{started, id}`), and the
+  run goes on in the worker: the HyPlug tab used last that answers
+  `importReady` is asked `importCheck` (`from: 'linkedin'`, `linkedinUrl`;
+  may this person import CVs, is the profile in HyPlug already, across the
+  whole company: then nothing is saved), then LinkedIn's PDF is saved by
+  `profilePdf` unchanged (its own background tab in that HyPlug tab's group,
+  under the one-read lock, with an operation id the worker makes), and handed
+  to that tab as `{step: 'import', what: 'cv', from: 'linkedin', linkedinUrl,
+  file}`. HyPlug imports it (Source LinkedIn, the link kept, the server
+  skipping a profile it has) and answers once read; only its words reach the
+  panel, and a link only into that HyPlug. The panel asks `importStatus`
+  every second until the run ends, then reads its outcome (`last`, by id);
+  no one message waits on HyPlug's read (Chrome ends an event after about 5
+  minutes), and the worker keeps itself awake while it runs, the panel open
+  or not. A panel opened again while one runs follows it the same way.
+  `importStop` stops it at once while HyPlug is asked or the PDF is saved,
+  and answers `stopping: false` once the file is with HyPlug (the panel then
+  shows the step again, not *Stopping…*). **Open** shows the candidate in a
+  new tab beside HyPlug's tab (`openHyPlug` with a page of the connected
+  HyPlug), so nothing unsaved in HyPlug's own tab is lost. The bridge waits
+  30 seconds for `importCheck` (HyPlug asks its server,
+  `GET /v1/cv-imports/linkedin-check`). No new permission.
+  `test/importprofile.test.mjs`: the steps, refusals (not a profile, a tab
+  changed, no HyPlug tab, signed out, a role without imports, already
+  there), Stop in each step, the lock, a panel opened again mid-run, and the
+  panel's states.
 - `test/panel.test.mjs` (with `test/page.mjs`, a small fake page): the
   panel set on start, the refusals, the states shown, the popup opening it
   inside a click (a fake Chrome that refuses `open()` outside one), and
@@ -264,7 +295,8 @@ account that sends many invitations, however they are sent; the panel says so.
   only), the tabs it opens and closes, and the checks on what it returns.
 - `bridge.js`: runs on the connected HyPlug page and passes messages.
 - `popup.html`, `popup.js`: connect or disconnect a HyPlug address; open beside the page; check for an update.
-- `panel.html`, `panel.css`, `panel.js`, `dock.js`, `sidepanel.js`: the side panel (see Beside the page).
+- `panel.html`, `panel.css`, `panel.js`, `dock.js`, `sidepanel.js`: the side panel (see Beside the page);
+  `panelimport.js`, `sidepanelimport.js`: its Add to HyPlug (1.15.0).
 - `update.html`, `update.js`, `updater.js`: the self-update (see Update).
 - `test/worker.test.mjs`: the worker with a fake browser,
   `test/updater.test.mjs`: the update with a fake folder, and
@@ -339,6 +371,11 @@ one opened from a profile tab the recruiter looked at is closed and the wait
 goes on. When no PDF came, the message says a download was left in Downloads
 only when one really was given back; otherwise it says a tab LinkedIn opened
 did not hold one, or a download that came was not one.
+1.13.5: a document imported from WhatsApp keeps its own name. When Chrome had
+not yet named the download, the first titled text in the bubble was taken,
+"5 pages", which then named the candidate; now only a name ending in a file
+type counts (the bubble's title or text), else "CV from <chat> on
+WhatsApp.pdf". HyPlug renames such a file the same way for older companions.
 Still open: Chrome does not say which tab a download came from, so a PDF the
 recruiter downloads in another LinkedIn tab while Get PDF waits, with a
 referrer that names no page (LinkedIn's file servers are given only

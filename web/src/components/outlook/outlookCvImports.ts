@@ -153,10 +153,12 @@ export async function importOutlookCv(client: QueryClient, { userId, messageId, 
  * Imports a file as a candidate (an Outlook attachment, or a file from a
  * WhatsApp chat the companion handed over: 1.117.0), kept with the others
  * so the bell and the button show how it goes. messageId and attachmentId
- * name where it came from. Returns the entry as it stands once sent.
+ * name where it came from. linkedinUrl: the LinkedIn profile a LinkedIn PDF
+ * was saved from (1.150.0), kept by the candidate and checked for by the
+ * server. Returns the entry as it stands once sent.
  */
-export async function importCvFile(client: QueryClient, { userId, messageId, attachmentId, fileName, source, file }: {
-  userId: string; messageId: string; attachmentId: string; fileName: string; source: string; file: () => Promise<Blob>;
+export async function importCvFile(client: QueryClient, { userId, messageId, attachmentId, fileName, source, file, linkedinUrl }: {
+  userId: string; messageId: string; attachmentId: string; fileName: string; source: string; file: () => Promise<Blob>; linkedinUrl?: string;
 }): Promise<CvImportEntry> {
   const entry: CvImportEntry = { userId, messageId, attachmentId, fileName, status: "uploading", at: new Date().toISOString(), seen: false };
   save([...entries.filter((e) => !same(e, userId, messageId, attachmentId)), entry]);
@@ -168,6 +170,7 @@ export async function importCvFile(client: QueryClient, { userId, messageId, att
     const imp = unwrap(await api.POST("/v1/cv-imports", { body: { source } }));
     const body = new FormData();
     body.append("file", new File([blob], fileName, { type: blob.type }));
+    if (linkedinUrl) body.append("linkedinUrl", linkedinUrl);
     const res = await fetch(`/v1/cv-imports/${encodeURIComponent(imp.id)}/files`, { method: "POST", body, headers: { Authorization: `Bearer ${getToken() ?? ""}` } }); // the newest token: a renewal may have replaced the first
     if (!res.ok) await throwFor(res);
     const item = (await res.json()) as Schemas["CvImportItem"];
