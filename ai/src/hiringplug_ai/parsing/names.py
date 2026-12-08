@@ -4,7 +4,8 @@ Candidates come from the top of the CV, in several shapes: a line on its own,
 the start of a line shared with contacts ("SOH YONG HUAT 013-2899564") or a
 title ("TAN PEI YIN Senior Oracle Engineer"), and labelled ("Name: ...").
 Each must look like a person's name (CV Studio's rules: no digits, "@",
-commas, address words or places) and not like a job title or heading.
+commas, address words or places; a Malay alias's one " @ " between its
+words is part of the name) and not like a job title or heading.
 The best candidate shares words with the email address or LinkedIn link
 ("siewnee84tan@..." -> "TAN SIEW NEE"); otherwise the first one wins.
 """
@@ -130,11 +131,50 @@ def _value(text: str) -> str:
     return text
 
 
+# Joining words of a sentence, never a word of a name written in lowercase
+# ("critical database environments for government").
+_JOINING = {
+    "a",
+    "an",
+    "and",
+    "the",
+    "for",
+    "of",
+    "to",
+    "in",
+    "on",
+    "at",
+    "by",
+    "with",
+    "from",
+    "into",
+    "across",
+    "as",
+    "or",
+}
+
+
+def _alias_free(words: list[str]) -> list[str] | None:
+    """The name's words without a Malay alias's "@" ("AHMAD BIN ALI @ ROSLI":
+    the name the person is also known by, as on the identity card); None when
+    "@" is anywhere else (first, last, or more than once)."""
+    at = [i for i, w in enumerate(words) if w == "@"]
+    if not at:
+        return words
+    if len(at) > 1 or at[0] in (0, len(words) - 1):
+        return None
+    return words[: at[0]] + words[at[0] + 1 :]
+
+
 def _plausible(value: str, supported: bool) -> bool:
-    words = value.split()
+    words = _alias_free(value.split()) or []  # none: "@" where a name has none
     if not (2 <= len(words) <= 6 or (len(words) == 1 and supported)) or len(value) > 60:
         return False
-    if any(not _WORD.match(w) for w in words) or _ADDRESS.search(value) or ROLE_RE.search(value):
+    if (
+        any(not _WORD.match(w) or w in _JOINING for w in words)
+        or _ADDRESS.search(value)
+        or ROLE_RE.search(value)
+    ):
         return False
     if COMPANY_RE.search(value):
         return False
@@ -178,12 +218,14 @@ _SUBJECT_LINES = 6
 
 
 def _keeps_using(word: str, lines: list[Line]) -> bool:
-    """Whether the CV uses the word on more lines than a name would be."""
+    """Whether the CV uses the word on more lines than a name would be: the
+    word itself, or one it starts with that is most of it ("DatabaseA" in the
+    file name, for "Database Admin": the CV keeps using database)."""
     if len(word) < 3:
         return False
-    at = re.compile(
-        rf"\b{re.escape(word)}s?\b", re.IGNORECASE
-    )  # the word ("sybase"), not one it starts ("sam": "sample")
+    stems = [word] + [word[:n] for n in range(max(5, (len(word) + 1) // 2 + 1), len(word))]
+    # the word ("sybase"), not one it starts ("sam": "sample")
+    at = re.compile(rf"\b(?:{'|'.join(re.escape(w) for w in stems)})s?\b", re.IGNORECASE)
     return sum(1 for line in lines if at.search(line.text)) > _SUBJECT_LINES
 
 

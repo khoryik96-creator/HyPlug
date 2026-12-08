@@ -83,6 +83,7 @@ _PLACE_GROUPS = (
     "penang pulau pinang george town ipoh perak kedah alor setar kelantan kota bharu terengganu pahang",
     "kuantan sabah",
     "kinabalu sarawak kuching miri labuan federal territory wp gombak seri kembangan rawang nilai",
+    "batu caves selayang pahat",
     "bangalore bengaluru hyderabad chennai mumbai pune delhi new noida gurgaon gurugram kolkata vizag",
     "jakarta bangkok manila hanoi ho chi minh city riyadh dammam doha sydney melbourne london",
 )
