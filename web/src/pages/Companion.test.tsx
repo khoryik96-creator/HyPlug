@@ -52,6 +52,15 @@ describe("LinkedIn companion page", () => {
     expect(connect?.textContent).toContain("Connect this HiringPlug on an older companion");
   });
 
+  it("says how to connect with a note from the side panel, with limits the recruiter sets, and that LinkedIn may restrict", () => {
+    render(<Companion storeLive={false} />);
+    const connect = screen.getByTestId("companion-connect").textContent;
+    expect(connect).toContain("Connect + note (from 1.16.0)");
+    expect(connect).toContain("Connect + fill note");
+    expect(connect).toContain("any number you like");
+    expect(connect).toContain("LinkedIn may still restrict an account");
+  });
+
   it("says how to open it beside the page, and that a companion from a folder takes 1.14.0 by hand once", () => {
     render(<Companion storeLive={false} />);
     const beside = screen.getByTestId("companion-beside").textContent;

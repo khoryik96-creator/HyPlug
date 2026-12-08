@@ -42,11 +42,18 @@
 
   <h2>What it keeps</h2>
   <p>Only the HyPlug addresses the recruiter connected, and for a moment which tab records a call, in the browser's own
-    extension storage. Removing the companion removes them.</p>
+    extension storage. For Connect + note it also keeps there the recruiter's saved notes and limits, and for each
+    invitation it opened the LinkedIn profile's address, the time and what happened (never the note), so no one is invited
+    twice and the day's and week's counts are right; <em>Clear history</em> forgets the addresses. None of it leaves the
+    browser. Removing the companion removes them.</p>
 
   <h2>What it never does</h2>
   <ul>
-    <li>It sends no messages, connection requests or likes on LinkedIn, and changes nothing there.</li>
+    <li>It sends no messages or likes on LinkedIn. The one thing it does there: when the recruiter clicks <em>Connect +
+      fill note</em> in its side panel, on the profile in the tab in front, it presses that person's Connect and fills the
+      recruiter's note; it presses Send only if the recruiter turned on <em>Auto-send</em>, once. Never by itself, never
+      on a list of people, never while the panel is closed, and within the daily, weekly and gap limits the recruiter
+      sets. LinkedIn may still restrict an account that sends many invitations.</li>
     <li>It does not read pages on other sites, apart from the connected HyPlug and LinkedIn.</li>
     <li>It runs no code fetched from anywhere: everything it runs is in the extension as installed.</li>
   </ul>
@@ -58,16 +65,20 @@
     <li>Access to the agency's HyPlug address (asked for when the recruiter clicks <em>Connect this HyPlug</em>): to
       take HyPlug's requests and give it the answers. The agency's own address is different for each agency.</li>
     <li><code>scripting</code>, <code>activeTab</code>, <code>tabGroups</code>: to read a LinkedIn page in a background
-      tab it opens (grouped as "HyPlug"), and to connect to the HyPlug tab.</li>
+      tab it opens (grouped as "HyPlug"), and to connect to the HyPlug tab; and, on the recruiter's click, to press
+      Connect and fill the note on the LinkedIn profile in the tab in front.</li>
     <li><code>downloads</code>: to stop the PDF's download and take it off the Downloads list.</li>
     <li><code>tabCapture</code>, <code>desktopCapture</code>: only when the recruiter presses a call shortcut, to hand
       HyPlug that tab's sound, or the screen's after Chrome's share window.</li>
-    <li><code>storage</code>: to remember the connected HyPlug addresses.</li>
+    <li><code>storage</code>: to remember the connected HyPlug addresses, and Connect + note's saved notes, limits and
+      the profiles it invited.</li>
     <li><code>sidePanel</code>: to show the companion beside the page, in Chrome's side panel, when the recruiter opens
       it there. The panel shows the connection to HyPlug and the name and address of the LinkedIn profile in the tab in
-      front, read from that tab's title and address; it keeps nothing. When the recruiter clicks <em>Add to HyPlug</em>
-      there, that profile is saved as LinkedIn's own PDF and handed, with the profile's address, to the agency's HyPlug
-      open in the browser, which imports it as a candidate; nothing else is sent.</li>
+      front, read from that tab's title and address. When the recruiter clicks <em>Add to HyPlug</em> there, that
+      profile is saved as LinkedIn's own PDF and handed, with the profile's address, to the agency's HyPlug open in the
+      browser, which imports it as a candidate. The panel also holds Connect + note, which presses Connect on that
+      profile only when the recruiter clicks; it keeps only Connect + note's saved notes, limits and invitation log (see
+      What it keeps), and an invitation goes to LinkedIn only as the recruiter asks. Nothing else is sent.</li>
   </ul>
 
   <h2>Questions</h2>

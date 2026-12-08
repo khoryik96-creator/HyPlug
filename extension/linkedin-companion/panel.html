@@ -5,41 +5,96 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>HyPlug LinkedIn Companion</title>
   <link rel="stylesheet" href="panel.css">
+  <link rel="stylesheet" href="connect/panel.css">
+  <script defer src="connect/panel.js"></script>
+  <script defer src="connect/panellimits.js"></script>
 </head>
 <body>
   <header class="bar">
-    <h1>HyPlug <span class="sub">LinkedIn Companion</span> <span id="version" class="version"></span></h1>
-    <button id="undock" type="button" class="quiet" title="Close the side panel">Undock</button>
+    <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 5v14M17 5v14M7 12h10"/></svg></span>
+    <div class="brand">
+      <h1>HyPlug <span class="sub sr">LinkedIn Companion</span> <span id="version" class="version"></span></h1>
+      <section class="conn" aria-labelledby="hyplug-title">
+        <h2 id="hyplug-title" class="sr">HyPlug</h2>
+        <p id="hyplug-badge" class="state"><span id="hyplug-dot" class="dot"></span><span id="hyplug-state">Checking…</span><span id="hyplug-origin" class="sr"></span></p>
+      </section>
+    </div>
+    <button id="open-hyplug" type="button" class="icon" title="Open HyPlug" aria-label="Open HyPlug" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 3h4v4M13 3L7.5 8.5M11 9.5V12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2.5"/></svg></button>
+    <button id="undock" type="button" class="icon" title="Undock: close the side panel" aria-label="Undock: close the side panel"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2.5"/><path d="M10 2.5v11"/></svg></button>
   </header>
+  <p id="hyplug-hint" class="banner"></p>
+  <p id="hyplug-status" class="banner warn" role="status"></p>
   <main>
-    <section class="card" aria-labelledby="hyplug-title">
-      <h2 id="hyplug-title">HyPlug</h2>
-      <p class="state"><span id="hyplug-dot" class="dot"></span><span id="hyplug-state">Checking…</span></p>
-      <p id="hyplug-origin" class="muted"></p>
-      <p id="hyplug-hint" class="muted"></p>
-      <p><button id="open-hyplug" type="button" hidden>Open HyPlug in a tab</button></p>
-      <p id="hyplug-status" class="warn" role="status"></p>
-    </section>
-    <section class="card" aria-labelledby="tab-title">
-      <h2 id="tab-title">This tab</h2>
+    <section class="who-row" aria-labelledby="tab-title">
+      <h2 id="tab-title" class="sr">This tab</h2>
       <div id="profile" class="person" hidden>
         <span id="initials" class="avatar" aria-hidden="true"></span>
         <span class="who"><strong id="profile-name"></strong><span id="profile-url" class="muted"></span></span>
       </div>
       <p id="tab-state" class="muted"></p>
+    </section>
+
+    <div id="tabs" class="seg" role="tablist" aria-label="Task">
+      <button id="tab-add" type="button" role="tab" aria-controls="pane-add" aria-selected="false" tabindex="-1">Add <i id="badge-add" class="badge" aria-hidden="true"></i><span id="badge-add-text" class="sr"></span></button>
+      <button id="tab-connect" type="button" role="tab" aria-controls="pane-connect" aria-selected="true">Connect <i id="badge-connect" class="badge" aria-hidden="true"></i><span id="badge-connect-text" class="sr"></span></button>
+    </div>
+
+    <section id="pane-add" class="pane" role="tabpanel" aria-labelledby="tab-add" hidden>
       <div id="add" class="add" hidden>
         <p class="actions"><button id="add-profile" type="button">Add to HyPlug</button><button id="add-stop" type="button" class="quiet" hidden>Stop</button></p>
         <p id="add-progress" class="muted progress" role="status"></p>
         <p id="add-result" class="result" hidden><span id="add-text"></span><button id="add-open" type="button" class="quiet">Open</button></p>
         <p id="add-error" class="warn" role="alert"></p>
         <p id="add-hint" class="muted small"></p>
-        <p class="muted small">As a candidate: LinkedIn's own PDF of the profile, read like any CV, with Source LinkedIn. A profile already in HyPlug is not added again.</p>
+      </div>
+      <p class="pane-empty">Open a person's profile to add them.</p>
+    </section>
+
+    <section id="pane-connect" class="pane li" role="tabpanel" aria-labelledby="tab-connect">
+      <h2 id="li-title" class="sr">Connect + note</h2>
+      <p id="li-where" class="muted small"></p>
+      <div class="li-row">
+        <select id="li-template-select" aria-label="Saved notes"><option value="">Saved notes</option></select>
+        <button id="li-template-delete" type="button" class="icon quiet" title="Delete the selected saved note"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6 2.5h4M4 4l.6 9.5h6.8L12 4M6.6 6.5v4.5M9.4 6.5v4.5"/></svg><span class="sr">Delete</span></button>
+      </div>
+      <div class="note">
+        <textarea id="li-note-text" rows="5" maxlength="300" aria-label="Connection note"></textarea>
+        <span id="li-note-count">0 / 300</span><span id="li-note-live" class="sr" aria-live="polite"></span>
+      </div>
+      <p id="li-note-over" class="warn small"></p>
+      <p class="tokens" title="{name}: first name; {fullname}: full name; {last}: last name, from the profile.">Use <code>{name}</code> · <code>{fullname}</code> · <code>{last}</code></p>
+      <div class="li-row"><input id="li-note-name" type="text" maxlength="60" placeholder="Name" aria-label="Saved note name"><button id="li-note-save" type="button" class="quiet">Save</button></div>
+      <label class="li-switch" for="li-autosend" title="Off: you press Send on LinkedIn. On: the companion presses it, once."><span>Auto-send</span><input type="checkbox" id="li-autosend" role="switch"></label>
+      <p class="actions"><button id="li-connect-btn" type="button">Connect + fill note</button><button id="li-stop" type="button" class="quiet" hidden>Stop</button></p>
+      <p id="li-status" role="status" aria-live="polite"><strong id="li-status-title"></strong><span id="li-status-text"></span></p>
+      <details id="li-details" hidden><summary>Details</summary><p id="li-debug" class="small"></p></details>
+      <div id="li-stopday" class="li-stopday" role="alert" hidden>
+        <strong>Stopped for today</strong>
+        <p>LinkedIn said: <q id="li-stop-words"></q></p>
+        <button id="li-carry-on" type="button" class="link">Carry on anyway</button>
+      </div>
+      <div class="li-foot">
+        <p id="li-counts" class="li-counts"><span id="li-today-wrap">Today <b id="li-today"></b></span><span id="li-week-wrap">7 days <b id="li-week"></b></span><span id="li-next"></span></p>
+        <details id="li-limits" class="li-limits">
+          <summary title="Limits"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 5.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z"/><path d="M6.9 1.5h2.2l.3 1.7 1.2.7 1.6-.6 1.1 1.9-1.3 1.1v1.4l1.3 1.1-1.1 1.9-1.6-.6-1.2.7-.3 1.7H6.9l-.3-1.7-1.2-.7-1.6.6-1.1-1.9 1.3-1.1V6.3L2.7 5.2l1.1-1.9 1.6.6 1.2-.7z"/></svg><span class="sr">Limits</span> <span id="li-limits-sum" class="sr"></span></summary>
+          <div class="li-panel">
+            <div class="li-grid">
+              <label>A day <input id="li-daily" type="number" min="1" step="1" inputmode="numeric"></label>
+              <label>In 7 days <input id="li-weekly" type="number" min="1" step="1" inputmode="numeric"></label>
+              <label>Seconds apart <input id="li-gap" type="number" min="0" step="1" inputmode="numeric"></label>
+              <label>Note length <input id="li-note-cap" type="number" min="1" max="3000" step="1" value="300"></label>
+            </div>
+            <p id="li-limits-error" class="warn small" role="alert"></p>
+            <p id="li-above" class="li-note small" hidden></p>
+            <p class="li-links small"><button id="li-defaults" type="button" class="link" title="20 a day, 80 in 7 days, 60 seconds apart (plus a random extra of up to half that)">Back to the defaults</button><span><span id="li-remembered" class="muted"></span> <button id="li-clear" type="button" class="link">Clear history</button></span></p>
+          </div>
+        </details>
       </div>
     </section>
   </main>
-  <footer class="muted">The panel stays beside every tab in this window. Chrome chooses its side: Settings › Appearance › Side panel.</footer>
   <script src="dock.js"></script>
   <script src="panel.js"></script>
   <script src="panelimport.js"></script>
+  <script src="paneltabs.js"></script>
 </body>
 </html>

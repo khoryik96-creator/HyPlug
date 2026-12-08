@@ -20,29 +20,35 @@ async function ask(action, args = {}) {
 const host = origin => { try { return new URL(origin).host; } catch { return origin; } };
 const initials = name => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || 'in';
 
+// The header's state line: a dot and a short word ("Connected" in green; otherwise what is wrong,
+// with what to do in the hint below it). The address only in its tooltip and for screen readers.
+// Open HyPlug stays an icon: what it does goes in its tooltip and its label, never over the icon.
 function showHyPlug(app) {
   const button = $('open-hyplug');
+  const where = app.origin ? host(app.origin) : '';
   const say = (dot, state, hint, label) => {
     $('hyplug-dot').className = 'dot' + (dot ? ' ' + dot : '');
     $('hyplug-state').textContent = state;
+    $('hyplug-badge').title = where ? state + ' · ' + where : state;
     $('hyplug-hint').textContent = hint;
     button.hidden = !label;
-    button.textContent = label || '';
-    button.className = app.signedIn ? 'quiet' : '';
+    button.title = label || 'Open HyPlug';
+    button.setAttribute('aria-label', label || 'Open HyPlug');
   };
-  $('hyplug-origin').textContent = app.origin ? host(app.origin) : '';
+  $('hyplug-origin').textContent = where ? ', ' + where : '';
   if (!app.connected) {
-    say('', 'Not connected yet', "Open your agency's HyPlug in a tab, click the companion icon there, then Connect this HyPlug.", '');
+    say('', 'Not connected', "Open your agency's HyPlug in a tab, click the companion icon there, then Connect this HyPlug.", '');
   } else if (!app.open) {
-    say('', 'HyPlug is not open', 'Open it in a tab (signed in) to use the companion.', 'Open HyPlug in a tab');
+    say('', 'HyPlug not open', 'Open it in a tab, signed in, with the button at the top right.', 'Open HyPlug in a tab');
   } else if (!app.signedIn) {
-    say('half', 'Open, not signed in', 'Sign in to HyPlug in its tab, or refresh it if it was open before the companion.', 'Show HyPlug');
+    say('half', 'Signed out', 'Sign in to HyPlug in its tab, or refresh it if it was open before the companion.', 'Show HyPlug');
   } else {
-    say('on', 'Connected and signed in', '', 'Show HyPlug');
+    say('on', 'Connected', '', 'Show HyPlug');
   }
 }
 
 function showTab(tab) {
+  globalThis.hyplugPanelConnect?.update(tab); // Connect + note (connect/panel.js, 1.16.0) acts on this tab
   const profile = tab.kind === 'profile';
   if (tab.kind === 'unknown') {
     $('profile').hidden = true;

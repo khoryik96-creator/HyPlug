@@ -1203,6 +1203,60 @@ for each of their jobs, with **Score fit** / **Score again**.
   profile at once make one candidate. A pasted link's **Import anyway** sends
   the PDF without the link, so it is not checked again. The new candidate
   keeps the link at once, not only if the PDF's text has it.
+- **Connect + note, from the side panel** ✅ (1.151.0, companion 1.16.0, Kano's
+  LI feature in full): on a person's LinkedIn profile in the tab in front, the
+  panel's **Connect + fill note** presses that profile's own Connect (in its
+  top card or its More menu; never a suggestion's or anyone else's Invite,
+  in the rail or the main column; also on LinkedIn's server-driven More
+  popover and a top card that is no section, as Kano finds them), only
+  while the tab still shows that profile and its top card is that person's
+  (LinkedIn changes the address before it redraws the page; otherwise
+  nothing is pressed). Any section of a profile (/details/…) on any
+  LinkedIn host counts as the profile; Recruiter and Sales Navigator pages
+  are said to be unsupported. Then
+  **Add a note**, and fills the note, checking it went in and is on screen.
+  The note box counts against its limit as you type (300 by default, any
+  whole number from 1, at most 3000; an emptied field is refused); saved notes (save, choose, delete after asking;
+  one per name, sorted, the choice remembered) fill in {name} or {first},
+  {fullname} or {full} and {last} from the profile's name. **Auto-send** is
+  off: you press Send on LinkedIn. Turned on, the companion presses Send
+  once, only in the invitation it opened, after checking the name and note
+  again, and never twice. What happened is said in plain words (note filled,
+  sent, no Connect, Pending, ...). Limits the recruiter sets under **Limits**,
+  any whole number with no maximum: invitations a day (20 by default), in the
+  last 7 days (80) and seconds between two (60, plus a random extra of up to
+  half); **Back to the defaults**; a note while one is looser than its default
+  that LinkedIn may restrict the account (only a note). Today's and the
+  week's counts show beside them. Every invitation the companion opened is
+  remembered (the profile's address and the time, in this browser), so no
+  one is invited twice (and Pending on LinkedIn is said); **Clear history**
+  forgets the addresses, not the counts. A run that pressed Connect but
+  stopped short, where the answer says to try again, may be tried again for
+  that person the same day, counted once (a retry that pressed nothing
+  leaves the first run counted). Connect acts on profiles on
+  www.linkedin.com only (another LinkedIn host is said up front). LinkedIn's weekly-limit and
+  security dialogs stop Connect for the rest of the day, showing LinkedIn's
+  own words (**Carry on anyway** after asking); its email-required and
+  unable-to-send dialogs are about that one person, who is not tried again,
+  and the next profile goes ahead. A "close to the weekly limit" warning
+  inside an invitation is no stop. A run is counted from the moment it starts, so a tab reloaded
+  mid-run still counts and two clicks at once never both run. **Stop** ends
+  a run at its next step, never after Send, and holds when pressed before it
+  began. One click,
+  one profile: no list, no queue, no timer, nothing started while the
+  panel is closed (a run already started finishes, and the panel shows it
+  with its Stop when opened again, in any window). LinkedIn may still restrict an account that sends many
+  invitations, however they are sent: the panel says so while a limit is
+  looser than its default. The panel is laid out as two tabs, **Add** and
+  **Connect** (the one chosen last opens again; Connect until one is
+  chosen; each tab's dot says busy, done or went wrong while the other is
+  shown, and clears once that tab is opened). Its header shows HyPlug and its version over a dot and a short word:
+  *Connected* in green while HyPlug is connected and signed in (the address
+  only in its tooltip), *Signed out*, *HyPlug not open* or *Not connected*
+  with what to do below it otherwise. Each result is said once.
+  Only the {name} · {fullname} · {last} hint is written out; Auto-send and
+  the defaults explain themselves in a tooltip, and status, warnings and
+  results show only when there is one.
 - **Fresh contact data** ✅: a new or changed email is verified at once; a
   verified address is checked again every month while the contact works
   there (not if nothing changed it sooner, nor for someone who left). The
