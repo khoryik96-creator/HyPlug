@@ -11,7 +11,7 @@ func TestNormalize(t *testing.T) {
 	for in, want := range map[string]string{
 		"linkedin.com/in/siti":                            "https://www.linkedin.com/in/siti",
 		"https://my.linkedin.com/in/siti-aisyah-123/?x=1": "https://www.linkedin.com/in/siti-aisyah-123",
-		"lnkd.in/abc": "https://lnkd.in/abc",
+		"lnkd.in/abc":                                     "https://lnkd.in/abc",
 	} {
 		got, ok := Normalize(in)
 		assert.True(t, ok, in)
