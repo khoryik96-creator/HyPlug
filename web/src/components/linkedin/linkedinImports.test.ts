@@ -1,0 +1,82 @@
+import { QueryClient } from "@tanstack/react-query";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { api } from "../../api/client";
+import type { LinkedInImportAsk } from "../../companion";
+import { ok } from "../../test-utils";
+import { resetCvImports } from "../outlook/outlookCvImports";
+import { answerLinkedInImport, checkLinkedIn, linkedinSource } from "./linkedinImports";
+
+afterEach(() => { vi.restoreAllMocks(); resetCvImports(); });
+
+const PDF = "%PDF-1.4 an invented LinkedIn profile";
+const profile = "https://www.linkedin.com/in/ana-lim-example";
+const ask = (linkedinUrl = profile + "/"): LinkedInImportAsk => ({
+  step: "import", what: "cv", from: "linkedin", linkedinUrl, file: { name: "LinkedIn - Ana Lim.pdf", type: "application/pdf", data: btoa(PDF) },
+});
+const fast = { total: 30, every: 10 };
+const sources = [{ key: "jobstreet", label: "JobStreet" }, { key: "linkedin", label: "LinkedIn", hidden: true }, { key: "direct", label: "Direct" }];
+
+/** HyPlug as the API answers: who is signed in, who has the profile, the sources, and the import read in turns. */
+function serve(permissions: string[], { has = [] as { id: string; fullName: string }[], statuses = [{ status: "reading" }] as Record<string, string>[] } = {}) {
+  let turn = 0;
+  const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => {
+    if (path === "/v1/me") return Promise.resolve(ok({ user: { id: "usr_aina" }, permissions }));
+    if (path === "/v1/candidates") return Promise.resolve(ok({ items: has, nextCursor: null }));
+    if (path === "/v1/settings/fields") return Promise.resolve(ok({ lists: [{ name: "candidate_source", options: sources }], mandatory: [] }));
+    const s = statuses[Math.min(turn++, statuses.length - 1)] ?? { status: "reading" };
+    return Promise.resolve(ok({ id: "cvi_1", items: [{ id: "cvf_1", fileName: "LinkedIn - Ana Lim.pdf", status: s.status,
+      candidateId: s.candidateId ?? null, candidateName: s.candidateName ?? null, error: s.error ?? null, updatedAt: "2026-12-08T10:00:00Z" }] }));
+  }) as never);
+  const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "cvi_1" }));
+  const sent = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ id: "cvf_1", fileName: "LinkedIn - Ana Lim.pdf", status: "reading", candidateId: null, candidateName: null, error: null }), { status: 201 }));
+  return { get, post, sent };
+}
+
+describe("Add to HyPlug on a LinkedIn profile", () => {
+  it("imports LinkedIn's PDF with the profile's link and the Source LinkedIn, answered once read with the candidate", async () => {
+    const { post, sent } = serve(["intake:create", "candidates:read"], { statuses: [{ status: "reading" }, { status: "created", candidateId: "cand_1", candidateName: "Ana Lim" }] });
+    expect(await answerLinkedInImport(new QueryClient(), ask(), fast))
+      .toEqual({ status: "created", candidateId: "cand_1", candidateName: "Ana Lim", url: `${window.location.origin}/#/candidates/cand_1` });
+    expect(post).toHaveBeenCalledWith("/v1/cv-imports", { body: { source: "linkedin" } });
+    const body = sent.mock.calls[0]?.[1]?.body as FormData;
+    expect(body.get("linkedinUrl")).toBe(profile);
+    expect([(body.get("file") as File).name, await (body.get("file") as File).text()]).toEqual(["LinkedIn - Ana Lim.pdf", PDF]);
+  });
+
+  it("says who is already in HyPlug with the profile, without importing it again", async () => {
+    const { post } = serve(["intake:create", "candidates:read"], { has: [{ id: "cand_7", fullName: "Ana Lim" }] });
+    const already = { status: "duplicate", candidateId: "cand_7", candidateName: "Ana Lim", url: `${window.location.origin}/#/candidates/cand_7` };
+    expect(await checkLinkedIn({ step: "importCheck", from: "linkedin", linkedinUrl: profile })).toEqual(already);
+    expect(await answerLinkedInImport(new QueryClient(), ask(), fast)).toEqual(already);
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("passes on the server's duplicate (a colleague's candidate this user may not see), with its reason", async () => {
+    const why = "Already in HyPlug: a colleague's candidate has this LinkedIn profile (ask who owns them). Skipped.";
+    serve(["intake:create"], { statuses: [{ status: "duplicate", error: why }] });
+    expect(await answerLinkedInImport(new QueryClient(), ask(), fast))
+      .toEqual({ status: "duplicate", candidateId: undefined, candidateName: undefined, url: `${window.location.origin}/#/candidates`, why });
+  });
+
+  it("is refused to a role that cannot import, before LinkedIn's PDF is saved", async () => {
+    const { post } = serve(["candidates:read"]);
+    expect(await checkLinkedIn({ step: "importCheck", from: "linkedin", linkedinUrl: profile })).toEqual({ error: "Your role cannot import CVs in HyPlug." });
+    expect(await answerLinkedInImport(new QueryClient(), ask(), fast)).toEqual({ error: "Your role cannot import CVs in HyPlug." });
+    expect(post).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+    serve(["intake:create"]);
+    expect(await checkLinkedIn({ step: "importCheck", from: "linkedin", linkedinUrl: profile })).toEqual({ ready: true });
+  });
+
+  it("refuses an address that is not a person's profile, and a file that is not one", async () => {
+    serve(["intake:create"]);
+    expect(await checkLinkedIn({ step: "importCheck", from: "linkedin", linkedinUrl: "https://www.linkedin.com/company/maju" })).toEqual({ error: "This is not a person's LinkedIn profile." });
+    expect(await answerLinkedInImport(new QueryClient(), { ...ask(), file: { ...ask().file, data: "%%%" } }, fast)).toMatchObject({ error: expect.stringMatching(/could not be read/) as string });
+  });
+
+  it("gets the Source LinkedIn: its own key, hidden or not, or a source the company named so", () => {
+    expect(linkedinSource(sources)).toBe("linkedin");
+    expect(linkedinSource([{ key: "direct", label: "Direct" }, { key: "li", label: "Linked In" }])).toBe("li");
+  });
+});

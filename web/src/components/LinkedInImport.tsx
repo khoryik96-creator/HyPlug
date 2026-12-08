@@ -3,7 +3,9 @@
 // with the recruiter's LinkedIn sign-in, and added to the files to import as
 // a LinkedIn PDF. HyPlug's server never reads LinkedIn. A candidate already
 // in HyPlug with that profile is shown instead (a LinkedIn PDF rarely has an
-// email to join them by).
+// email to join them by). The link goes with the file (1.149.0): the new
+// candidate keeps it, and the server skips a profile already in HyPlug,
+// whoever may see them; Import anyway sends the file without it.
 import { useRef, useState } from "react";
 
 import { api, unwrap } from "../api/client";
@@ -13,6 +15,8 @@ import "./linkedinLinkRow.css";
 
 /** The companion that saves a profile's PDF. */
 export const PDF_COMPANION = "1.8.0";
+/** The companion whose side panel adds the LinkedIn profile in front with one click. */
+export const PANEL_IMPORT_COMPANION = "1.15.0";
 
 interface ProfilePdf { url: string; name: string; file_name: string; pdf: string }
 
@@ -22,7 +26,8 @@ export function pdfFile(r: ProfilePdf): File {
   return new File([bytes], r.file_name, { type: "application/pdf" });
 }
 
-export function LinkedInImport({ disabled, onFile }: { disabled: boolean; onFile: (file: File) => void }) {
+/** onFile: the PDF, and the profile it was saved from (none after Import anyway: not checked again). */
+export function LinkedInImport({ disabled, onFile }: { disabled: boolean; onFile: (file: File, linkedinUrl?: string) => void }) {
   const companion = useCompanion();
   const [link, setLink] = useState("");
   const [running, setRunning] = useState<string | null>(null); // the companion's operation, while it saves the PDF
@@ -54,7 +59,7 @@ export function LinkedInImport({ disabled, onFile }: { disabled: boolean; onFile
       const r = await companionCall<ProfilePdf>("profilePdf", { operation_id: op, url: page }, 180_000);
       if (!isCurrent(op)) return; // stopped meanwhile
       const file = pdfFile(r);
-      onFile(file);
+      onFile(file, anyway ? undefined : page);
       setAdded(file.name);
       setLink("");
     } catch (e) {
@@ -100,6 +105,13 @@ export function LinkedInImport({ disabled, onFile }: { disabled: boolean; onFile
         {error && <span className="warning small" role="alert">{error}</span>}
         {companion.ready === false && (
           <span className="muted small">Needs the LinkedIn companion in this browser: <a href="#/companion">set it up</a>.</span>
+        )}
+        {ready && !busy && !error && !already && !added && (
+          <span className="muted small">
+            {companionAtLeast(companion.version, PANEL_IMPORT_COMPANION)
+              ? "Or, on a LinkedIn profile, click Add to HyPlug in the companion's side panel."
+              : <>To add a profile from LinkedIn itself with one click, update the companion (<a href="#/companion">LinkedIn companion</a>).</>}
+          </span>
         )}
         {companion.ready === true && !ready && (
           <span className="muted small">

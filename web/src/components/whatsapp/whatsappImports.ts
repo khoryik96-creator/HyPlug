@@ -7,14 +7,14 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 import { api, type Schemas, unwrap } from "../../api/client";
-import { answerCompanionImports, type CompanionImportAsk } from "../../companion";
+import type { CompanionImportAsk, WhatsAppImportAsk } from "../../companion";
 import { handJd } from "../jdHandover";
-import { emailSource, importCvFile, noteCvImport } from "../outlook/outlookCvImports";
+import { type CvImportEntry, emailSource, importCvFile, noteCvImport } from "../outlook/outlookCvImports";
 import { fieldHelpers } from "../useFieldSettings";
 
 /** What the companion is told: the candidate (or the job form) and the address to open, or why not. */
 export type ImportAnswer =
-  | { status: Schemas["CvImportItemStatus"]; candidateId?: string; candidateName?: string; url?: string }
+  | { status: Schemas["CvImportItemStatus"]; candidateId?: string; candidateName?: string; url?: string; why?: string }
   | { opened: true; url: string }
   | { error: string };
 
@@ -23,11 +23,11 @@ const WAIT_MS = 3 * 60_000;
 const POLL_MS = 3000;
 
 /** The file from its base64, or null when it is not one (or too big). */
-export function fileFrom(ask: CompanionImportAsk): File | null {
+export function fileFrom(ask: Pick<CompanionImportAsk, "file">, fallback = "WhatsApp file"): File | null {
   try {
     const bytes = Uint8Array.from(atob(ask.file.data), (c) => c.charCodeAt(0));
     if (bytes.length === 0 || bytes.length > MAX_BYTES) return null;
-    const name = ask.file.name.replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 200) || "WhatsApp file";
+    const name = ask.file.name.replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 200) || fallback;
     return new File([bytes], name, { type: ask.file.type || "application/octet-stream" });
   } catch {
     return null;
@@ -40,10 +40,11 @@ export function whatsappSource(options: { key: string; label: string }[]): strin
 }
 
 const pause = (ms: number) => new Promise((resolve) => { setTimeout(resolve, ms); });
-const link = (path: string) => `${window.location.origin}/${path}`;
+/** This HyPlug's address for a page in it ("#/candidates/…"). */
+export const link = (path: string) => `${window.location.origin}/${path}`;
 
 /** Answers one ask: imports the CV and waits for it to be read (3 minutes at most), or opens Add job. */
-export async function answerImport(client: QueryClient, ask: CompanionImportAsk, wait = { total: WAIT_MS, every: POLL_MS }): Promise<ImportAnswer> {
+export async function answerImport(client: QueryClient, ask: WhatsAppImportAsk, wait = { total: WAIT_MS, every: POLL_MS }): Promise<ImportAnswer> {
   const file = fileFrom(ask);
   if (!file) return { error: "The file could not be read, or it is over 20 MB." };
   const me = unwrap(await api.GET("/v1/me"));
@@ -60,8 +61,16 @@ export async function answerImport(client: QueryClient, ask: CompanionImportAsk,
     userId: me.user.id, messageId: `whatsapp:${ask.chat.number || ask.chat.name}`, attachmentId: ask.key || file.name,
     fileName: file.name, source, file: () => Promise.resolve(file),
   });
+  return followImport(entry, wait);
+}
+
+/**
+ * Follows an imported CV until it is read (as the bell does; 3 minutes at
+ * most), then says what became of it: the candidate and their link, or why
+ * it failed. Shared with a LinkedIn profile's PDF (1.149.0).
+ */
+export async function followImport(entry: CvImportEntry, wait = { total: WAIT_MS, every: POLL_MS }): Promise<ImportAnswer> {
   if (entry.status === "error" || !entry.importId) return { error: entry.error ?? "The CV could not be imported." };
-  // Read by the AI worker: followed until it is done, as the bell does.
   for (let waited = 0; ; waited += wait.every) {
     const item = unwrap(await api.GET("/v1/cv-imports/{cvImportId}", { params: { path: { cvImportId: entry.importId } } })).items
       .find((i) => i.id === entry.itemId);
@@ -72,13 +81,9 @@ export async function answerImport(client: QueryClient, ask: CompanionImportAsk,
       return {
         status: item.status, candidateId: item.candidateId ?? undefined, candidateName: item.candidateName ?? undefined,
         url: item.candidateId ? link(`#/candidates/${encodeURIComponent(item.candidateId)}`) : link("#/candidates"),
+        ...(item.status === "duplicate" && item.error ? { why: item.error } : {}),
       };
     }
     await pause(wait.every);
   }
-}
-
-/** Answers the companion's WhatsApp imports while signed in (PageSlots). Returns the way to stop. */
-export function answerWhatsAppImports(client: QueryClient): () => void {
-  return answerCompanionImports((ask) => answerImport(client, ask));
 }

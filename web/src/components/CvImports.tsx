@@ -33,10 +33,11 @@ type Review = {
 };
 type ImportRequest = { files: File[]; source: string };
 
-/** Sends one file to an import (multipart, so not through the typed client). */
-async function sendFile(importId: string, file: File): Promise<void> {
+/** Sends one file to an import (multipart, so not through the typed client), with the LinkedIn profile it was saved from. */
+async function sendFile(importId: string, file: File, linkedinUrl?: string): Promise<void> {
   const body = new FormData();
   body.append("file", file);
+  if (linkedinUrl) body.append("linkedinUrl", linkedinUrl); // kept by the candidate; a profile already here is skipped (1.149.0)
   const res = await fetch(`/v1/cv-imports/${importId}/files`, {
     method: "POST",
     body,
@@ -80,7 +81,7 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
   const round = useRef<File[]>([]);
   // LinkedIn's PDFs saved from a pasted link: imported as LinkedIn whatever
   // source the CVs dropped beside them have.
-  const fromLink = useRef(new Set<File>());
+  const fromLink = useRef(new Map<File, string>()); // LinkedIn's PDFs from a link: the profile each was saved from ("" none)
 
   const imports = useQuery({
     queryKey: cvImportsKey,
@@ -144,7 +145,7 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
         for (const f of group.files) {
           try {
             if (signInChanged()) throw new Error("Your sign-in changed. Open the page again before importing.");
-            await sendFile(imp.id, f);
+            await sendFile(imp.id, f, fromLink.current.get(f));
             fromLink.current.delete(f);
           } catch (e) {
             failed.push(f);
@@ -188,9 +189,9 @@ export function CvImports({ foldedHistory = false, initialFiles, initialSource =
           setFiles((had) => withNew(had, dropped));
         }} />
       {/* Or a LinkedIn profile's link: the companion saves LinkedIn's PDF of it, imported as a LinkedIn PDF. */}
-      <LinkedInImport disabled={busy} onFile={(file) => {
+      <LinkedInImport disabled={busy} onFile={(file, profile) => {
         setReview(null);
-        fromLink.current.add(file); // imported as LinkedIn, marked so in the list; the source chosen is for CVs dropped
+        fromLink.current.set(file, profile ?? ""); // imported as LinkedIn, marked so in the list; the source chosen is for CVs dropped
         setFiles((had) => withNew(had, [file]));
       }} />
       {files.length > 0 && (
