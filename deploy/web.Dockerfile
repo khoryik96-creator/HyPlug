@@ -1,5 +1,5 @@
 # The web app: built once, served by nginx, which also forwards /v1 to the API.
-FROM node:22-slim AS build
+FROM node:26-slim AS build
 RUN corepack enable
 WORKDIR /web
 COPY web/package.json web/pnpm-lock.yaml ./
