@@ -52,6 +52,16 @@ describe("the companion for the Chrome Web Store", () => {
     for (const kept of ["worker.js", "bridge.js", "popup.html", "popup.js", "profilepdf.js", "callshortcuts.js", "pdf.js", "reader.js"]) expect(names).toContain(kept);
   });
 
+  it("opens beside the page (1.14.0): its side panel's files, and the popup's button that opens it", () => {
+    const m = manifest as Manifest & { permissions?: string[]; side_panel?: { default_path?: string } };
+    expect(m.permissions).toContain("sidePanel");
+    expect(m.side_panel?.default_path).toBe("panel.html");
+    for (const kept of ["panel.html", "panel.css", "panel.js", "dock.js", "sidepanel.js"]) expect([...files.keys()]).toContain(kept);
+    const popup = files.get("popup.html")?.toString() ?? "";
+    expect(popup).toContain('id="dock"');
+    expect(popup).toContain('<script src="dock.js"></script>');
+  });
+
   it("is the same bytes each build", () => {
     expect(zip(storeFiles(dir, storeDir)).equals(zip(storeFiles(dir, storeDir)))).toBe(true);
   });

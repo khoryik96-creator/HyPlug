@@ -117,3 +117,13 @@ test('takes the newest companion among the connected HyPlugs, ignoring any that 
   assert.equal(asked[0].credentials, 'omit', 'no cookies sent');
   assert.equal(await latest([], get), null);
 });
+
+test("1.14.0's side panel permission is more access: a folder install takes it by hand once, never by itself", () => {
+  const next = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
+  assert.ok(next.permissions.includes('sidePanel'));
+  assert.deepEqual(next.side_panel, {default_path: 'panel.html'});
+  const before = {...next, version: '1.13.4', permissions: next.permissions.filter(p => p !== 'sidePanel')};
+  delete before.side_panel;
+  assert.deepEqual(widens(next, before), ['permissions']);
+  assert.deepEqual(widens({...next, version: '1.14.1'}, next), [], 'later updates go by themselves again');
+});

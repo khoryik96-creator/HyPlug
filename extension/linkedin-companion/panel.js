@@ -1,0 +1,115 @@
+// The side panel (1.14.0): whether HyPlug is connected, open and signed in,
+// and the LinkedIn profile in this window's active tab, kept up to date as
+// the recruiter changes tabs (and as HyPlug is signed into or out of, in any
+// window). It asks the companion's worker (sidepanel.js), which answers only
+// this page; Undock closes the panel (dock.js).
+const $ = id => document.getElementById(id);
+const dock = globalThis.hyplugDock;
+const RECHECK_MS = 30000; // HyPlug signed into or out of where no tab event tells
+let windowId = null;
+let hyplugOrigin = '';
+let asked = 0; // only the newest answer is shown
+
+async function ask(action, args = {}) {
+  const reply = await chrome.runtime.sendMessage({action, args: {...args, ...(windowId == null ? {} : {windowId})}});
+  if (!reply || reply.error) throw new Error(reply?.error || 'The companion did not answer. Reload it on the Extensions page.');
+  return reply.result;
+}
+
+const host = origin => { try { return new URL(origin).host; } catch { return origin; } };
+const initials = name => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || 'in';
+
+function showHyPlug(app) {
+  const button = $('open-hyplug');
+  const say = (dot, state, hint, label) => {
+    $('hyplug-dot').className = 'dot' + (dot ? ' ' + dot : '');
+    $('hyplug-state').textContent = state;
+    $('hyplug-hint').textContent = hint;
+    button.hidden = !label;
+    button.textContent = label || '';
+    button.className = app.signedIn ? 'quiet' : '';
+  };
+  $('hyplug-origin').textContent = app.origin ? host(app.origin) : '';
+  if (!app.connected) {
+    say('', 'Not connected yet', "Open your agency's HyPlug in a tab, click the companion icon there, then Connect this HyPlug.", '');
+  } else if (!app.open) {
+    say('', 'HyPlug is not open', 'Open it in a tab (signed in) to use the companion.', 'Open HyPlug in a tab');
+  } else if (!app.signedIn) {
+    say('half', 'Open, not signed in', 'Sign in to HyPlug in its tab, or refresh it if it was open before the companion.', 'Show HyPlug');
+  } else {
+    say('on', 'Connected and signed in', '', 'Show HyPlug');
+  }
+}
+
+function showTab(tab) {
+  const profile = tab.kind === 'profile';
+  if (tab.kind === 'unknown') {
+    $('profile').hidden = true;
+    $('tab-state').textContent = 'The companion could not tell which window this is. Undock, then open it beside the page again.';
+    return;
+  }
+  $('profile').hidden = !profile;
+  if (profile) {
+    const name = tab.name || 'LinkedIn profile';
+    $('initials').textContent = initials(tab.name || '');
+    $('profile-name').textContent = name;
+    $('profile-url').textContent = tab.url.replace(/^https:\/\/www\./, '');
+  }
+  $('tab-state').textContent = profile ? '' : tab.kind === 'linkedin'
+    ? "A LinkedIn page, not a person's profile. Open someone's profile to see them here."
+    : "Not LinkedIn. Open a person's LinkedIn profile to see them here.";
+}
+
+async function refresh() {
+  const mine = ++asked;
+  try {
+    const state = await ask('panelState');
+    if (mine !== asked) return;
+    $('hyplug-status').textContent = '';
+    hyplugOrigin = state.hyplug.origin || '';
+    showHyPlug(state.hyplug);
+    showTab(state.tab);
+  } catch (e) {
+    if (mine === asked) $('hyplug-status').textContent = e.message;
+  }
+}
+
+let timer = null;
+const soon = () => { clearTimeout(timer); timer = setTimeout(() => { void refresh(); }, 150); };
+
+$('open-hyplug').addEventListener('click', async () => {
+  $('hyplug-status').textContent = '';
+  try { await ask('openHyPlug'); } catch (e) { $('hyplug-status').textContent = e.message; }
+  soon();
+});
+$('undock').addEventListener('click', () => { dock.close(); });
+$('version').textContent = 'v' + chrome.runtime.getManifest().version;
+
+const originOf = url => { try { return new URL(url).origin; } catch { return ''; } };
+
+// Kept to this window's active tab: a tab chosen, loaded or renamed, closed; a HyPlug connected.
+// HyPlug itself may be in another window: its tab going somewhere (signing in or out) counts too,
+// and a slow re-check catches what no event tells (a sign-out by timeout) while the panel is seen.
+chrome.tabs.onActivated.addListener(info => { if (info.windowId === windowId) soon(); });
+chrome.tabs.onUpdated.addListener((id, change, tab) => {
+  if (tab?.windowId === windowId && (change.url || change.title || change.status === 'complete')) soon();
+  else if (hyplugOrigin && originOf(tab?.url) === hyplugOrigin && (change.url || change.status === 'complete')) soon();
+});
+chrome.tabs.onRemoved.addListener(soon);
+chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.hiringplugOrigins) soon(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) soon(); });
+setInterval(() => { if (!document.hidden) soon(); }, RECHECK_MS);
+
+// The window is needed first (the tab shown is this window's only); Chrome is asked again if it did not say.
+async function start() {
+  let id = await dock.ready;
+  for (let tries = 0; id == null && tries < 3; tries++) {
+    await new Promise(resolve => { setTimeout(resolve, 300); });
+    id = await dock.lookup();
+  }
+  windowId = id;
+  return refresh();
+}
+void start();
+
+globalThis.hyplugPanel = {refresh, showHyPlug, showTab}; // for tests

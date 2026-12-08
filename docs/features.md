@@ -1151,6 +1151,21 @@ for each of their jobs, with **Score fit** / **Score again**.
   current job read from a LinkedIn profile PDF (Employment check). The old
   company's open jobs that had them as contact are listed as needing a new
   contact.
+- **The companion beside the page** ✅ (1.149.0, companion 1.14.0, as Kano's
+  DOCK): the companion's icon › **Open beside the page** docks it in Chrome's
+  own side panel (Chrome 116+), next to every tab in that window, with nothing
+  on the page covered (Chrome narrows it). The panel says whether this
+  browser's HyPlug is connected, open and signed in (**Open HyPlug in a tab**
+  or **Show HyPlug**), and which LinkedIn profile the window's tab in front
+  shows (the name from its tab title, the profile's address), following the
+  tab chosen. **Undock** closes it (Chrome 141+ directly, older Chrome by the
+  panel closing itself); Chrome's settings choose its side (Settings ›
+  Appearance › Side panel). The companion's worker answers only its own
+  panel page (no tab, exactly `panel.html` of this extension; the page is not
+  web-accessible, so no site can frame it); no floating widget is drawn in
+  pages. It needs Chrome's `sidePanel` permission, which shows no warning: a
+  store install updates by itself, a companion loaded from a folder is updated
+  to 1.14.0 by hand once (its self-update refuses a wider manifest).
 - **Fresh contact data** ✅: a new or changed email is verified at once; a
   verified address is checked again every month while the contact works
   there (not if nothing changed it sooner, nor for someone who left). The

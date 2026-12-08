@@ -52,6 +52,15 @@ describe("LinkedIn companion page", () => {
     expect(connect?.textContent).toContain("Connect this HiringPlug on an older companion");
   });
 
+  it("says how to open it beside the page, and that a companion from a folder takes 1.14.0 by hand once", () => {
+    render(<Companion storeLive={false} />);
+    const beside = screen.getByTestId("companion-beside").textContent;
+    expect(beside).toContain("Open beside the page");
+    expect(beside).toContain("Undock");
+    expect(beside).toContain("updated to 1.14.0 by hand once");
+    expect(screen.getByText(/1\.14\.0 to open beside the page/)).toBeTruthy();
+  });
+
   it("says it is connected, with its version, when it is up to date", async () => {
     stop = fakeCompanion(() => null, COMPANION_LATEST).stop;
     render(<Companion storeLive={false} />);
