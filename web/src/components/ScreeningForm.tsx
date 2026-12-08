@@ -5,7 +5,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
-import { api, type Candidate, type Permission, type Schemas, unwrap } from "../api/client";
+import { api, ApiError, type Candidate, type Permission, type Schemas, unwrap } from "../api/client";
 import { activityKey, candidateKey, candidatesKey, notesKey, screeningCallsKey } from "../api/keys";
 import { formatDay } from "../labels";
 import { type Availability, WORK_STATUS_CHOICES } from "./candidateLook";
@@ -13,12 +13,13 @@ import { ChoiceButtons } from "./ChoiceButtons";
 import { addTo, CallTranscript, END_FIRST, endThen, type SortedCall } from "./dictation/CallTranscript";
 import { type KeptCall, KeptCallBox } from "./dictation/RecordCall";
 import { CallItems, type CallAnswers, callNote, useCallItems } from "./CallItems";
-import { type CandidateFormState, formFromCandidate, toUpdateBody } from "./candidateFormState";
+import { type CandidateFormState, toUpdateBody } from "./candidateFormState";
 import { Field } from "./Field";
 import { KeepCaretTextarea } from "./KeepCaretTextarea";
 import { fieldErrors, FormInvalid, sameBody } from "./forms";
 import { ScreeningSalary } from "./ScreeningSalary";
-import { formFromCompensation, SALARY_PATHS, salaryProblems, type SalaryFormState, toCompensationBody } from "./salaryFormState";
+import { SALARY_PATHS, salaryProblems, type SalaryFormState, toCompensationBody } from "./salaryFormState";
+import { type Base, baseOf, rebase } from "./screeningRebase";
 import { SaveError } from "./SaveError";
 import { NationalityPick, NoticeButtons, WorkAuthFields } from "./ProfileFields";
 import { useHoldPage } from "./keptPages";
@@ -30,14 +31,6 @@ const localToday = () => {
   return `${String(d.getFullYear())}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-interface Base {
-  version: number;
-  availability: Availability | null;
-  profile: CandidateFormState;
-  salaryVersion: number;
-  salary: SalaryFormState;
-}
-
 interface CallDraft {
   base: Base;
   profile: CandidateFormState;
@@ -48,14 +41,6 @@ interface CallDraft {
   salaryShown: boolean;
   transcript: string; // the whole recorded call, kept as its own sensitive note ("" for none)
 }
-const baseOf = (c: Candidate): Base => ({
-  version: c.version,
-  availability: c.availability ?? null,
-  profile: formFromCandidate(c),
-  salaryVersion: c.compensation?.version ?? 0,
-  salary: formFromCompensation(c.compensation),
-});
-
 /** The request: the profile fields asked, the work status and salary when they changed, and the notes. */
 export function screeningBody(
   base: Base, profile: CandidateFormState, salary: SalaryFormState, notes: string, sensitive: boolean, withSalary: boolean,
@@ -118,14 +103,26 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
 
   const save = useMutation({
     mutationFn: async (draft: CallDraft) => {
-      const { base, profile, availability, salary, notes, sensitive, salaryShown, transcript } = draft;
-      const problems = salaryShown ? salaryProblems(salary) : {};
+      const problems = draft.salaryShown ? salaryProblems(draft.salary) : {};
       if (Object.keys(problems).length > 0) throw new FormInvalid(problems);
-      const body = screeningBody(base, profile, salary, notes, sensitive, salaryShown, availability);
-      if (transcript) body.transcript = transcript;
-      return unwrap(await api.POST("/v1/candidates/{candidateId}/screening-calls", { params: { path: { candidateId: candidate.id } }, body }));
+      const send = async (d: CallDraft) => {
+        const body = screeningBody(d.base, d.profile, d.salary, d.notes, d.sensitive, d.salaryShown, d.availability);
+        if (d.transcript) body.transcript = d.transcript;
+        return { res: unwrap(await api.POST("/v1/candidates/{candidateId}/screening-calls", { params: { path: { candidateId: candidate.id } }, body })), draft: d };
+      };
+      try {
+        return await send(draft);
+      } catch (e) {
+        // Changed meanwhile (a CV uploaded during the call fills in their current job): saved again over the newer
+        // version, all that was typed kept, unless the same field was changed there too (1.145.0).
+        if (!(e instanceof ApiError) || e.code !== "CONFLICT_STALE_VERSION") throw e;
+        const fresh = unwrap(await api.GET("/v1/candidates/{candidateId}", { params: { path: { candidateId: candidate.id } } }));
+        const next = rebase(draft.base, fresh, draft);
+        if (next.clash) throw e;
+        return await send({ ...draft, ...next });
+      }
     },
-    onSuccess: async (res, draft) => {
+    onSuccess: async ({ res, draft }) => {
       // A read of them already on its way would bring their record from before the call, after this one, and
       // undo it (the salary notes shown old): stopped first.
       await keepSaved(queryClient, candidateKey(candidate.id), res.candidate);
@@ -228,18 +225,17 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
       <SaveError
         error={save.error}
         shown={["body", "notes", "nationality", "noticePeriod.value", "noticePeriod.unit", "workAuthorization.status", "workAuthorization.basis", "availability", ...Object.values(SALARY_PATHS)]}
-        reloadLabel="Reload their version (your notes are kept; other changes here are lost)"
+        reloadLabel="Reload their version (what you typed here is kept)"
         onReload={() => {
-          // Someone saved first: start again from their version, keeping the notes typed so far.
+          // Someone saved first: start again from their version, keeping all that was typed here.
           void queryClient.invalidateQueries({ queryKey: candidateKey(candidate.id) }).then(() => {
             const fresh = queryClient.getQueryData<Candidate>(candidateKey(candidate.id));
             if (fresh) {
-              const draft=salary;const previous=base.salary;startFrom(fresh);
-              setSalary((next)=>({ ...next,
-                ...(draft.salaryNotes!==previous.salaryNotes?{salaryNotes:draft.salaryNotes}:{}),
-                ...(draft.currentDescription!==previous.currentDescription?{currentDescription:draft.currentDescription,currentNeedsReview:true,calculationPending:true}:{}),
-                ...(draft.expectedDescription!==previous.expectedDescription?{expectedDescription:draft.expectedDescription,expectedNeedsReview:true,calculationPending:true}:{})
-              }));
+              const next = rebase(base, fresh, { profile, availability: status, salary });
+              setBase(next.base);
+              setProfile(next.profile);
+              setStatus(next.availability);
+              setSalary(next.salary);
             }
             save.reset();
           });

@@ -2116,7 +2116,12 @@ its entries open. The profile explains when a later call's salary was kept. The
 notes become a screening note (sensitive if ticked). It is all or nothing: if
 one part is refused (e.g. a salary range that runs backwards, or someone saved
 the profile meanwhile), nothing is saved, and the notes typed are kept. The
-audit log records that a call was saved, never the salary.
+audit log records that a call was saved, never the salary. A candidate
+changed during the call (a CV uploaded then fills in where they work now) no
+longer stops the save (1.145.0): the call is saved again over the newer
+version, all that was typed kept. Only when the same field asked on the call
+was changed there too is the save refused; *Reload their version* then takes
+theirs and keeps everything typed on the call, to be looked at and saved.
 
 Salary notes are separate from calculation input and remain when figures are applied or an older API client updates pay. New screening calls keep an immutable, salary-protected snapshot of the reviewed figures, original descriptions and notes, shown under **Salary history** on the candidate profile. Backdated calls keep their supplied figures without replacing a later profile salary. Older calls whose original amounts were never stored cannot be reconstructed.
 
