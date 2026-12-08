@@ -59,7 +59,7 @@ export function FitReasons({ match, open = false }: { match: Match; open?: boole
         ))}
       </ul>
       {match.outdated && <p className="warning small">The job&apos;s description or ad changed after this score: score it again.</p>}
-      {match.scoredAt && <p className="muted small">Scored {formatWhen(match.scoredAt)}{match.model && <> by {match.model}</>}</p>}
+      {match.scoredAt && <p className="muted small">Scored {formatWhen(match.scoredAt)}</p>}
     </details>
   );
 }

@@ -104,6 +104,22 @@
 
   // ---- The file: a picture is read from the page; a document through WhatsApp's own download, caught by the companion.
   const day = () => new Date().toISOString().slice(0, 10);
+  // A file's name ends in a CV's type ("Siti_CV.pdf"): never the "5 pages" or "PDF • 120 kB" under it,
+  // which named candidates "5 pages" (1.148.1), nor a sender "Ahmad.Ali" or a caption's "jobstreet.com".
+  // Its title, else its text; with none, the chat's.
+  const FILE_NAME = /\.(pdf|docx?|odt|rtf|txt|jpe?g|png|webp|heic|heif|tiff?|bmp)$/i;
+  const named = n => { const t = String(n || '').trim(); return t.length <= 200 && FILE_NAME.test(t) ? t : ''; };
+  function fileNameIn(row) {
+    for (const el of row.querySelectorAll('[title], span[dir="auto"], span')) {
+      const t = named(el.getAttribute('title')) || (el.children.length ? '' : named(el.textContent));
+      if (t) return t;
+    }
+    return '';
+  }
+  const KINDS = {'application/pdf': 'pdf', 'application/msword': 'doc', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+    'application/vnd.oasis.opendocument.text': 'odt', 'application/rtf': 'rtf', 'text/plain': 'txt',
+    'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/tiff': 'tiff', 'image/bmp': 'bmp'};
+  const fromChat = (row, blob) => `CV from ${chatOf(row).name || 'a WhatsApp chat'} on WhatsApp.${KINDS[blob.type] || 'pdf'}`;
   const pictures = row => FIND.picture.flatMap(s => [...row.querySelectorAll(s)]);
   /** An album's photos WhatsApp does not draw (its last tile's "+N"), 0 for none (1.13.3). */
   function notDrawn(row) {
@@ -145,9 +161,9 @@
       const blob = await (await fetch(img.src)).blob();
       return {blob, name: `WhatsApp picture ${day()}.${(blob.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg')}`};
     }
-    const named = first(row, FIND.fileName);
+    const titled = first(row, FIND.fileName);
     // Its download arrow; once WhatsApp has the file (no arrow), the file itself, which downloads it again.
-    const download = first(row, FIND.download) || (named || first(row, FIND.file))?.closest('[role="button"]') || named;
+    const download = first(row, FIND.download) || (titled || first(row, FIND.file))?.closest('[role="button"]') || titled;
     if (!download) throw new Error('WhatsApp shows no way to take this file. Send the page report from the companion\'s popup.');
     keepBlobs(true);
     try {
@@ -160,7 +176,7 @@
       const got = await caught.finally(viewer.stop);
       if (!got?.url) throw new Error(got?.error || 'WhatsApp did not hand over the file. Try again.');
       const blob = await (await fetch(got.url)).blob();
-      return {blob, name: got.name || named?.getAttribute('title') || 'WhatsApp file'};
+      return {blob, name: named(got.name) || fileNameIn(row) || fromChat(row, blob)};
     } finally { keepBlobs(false); }
   }
 
