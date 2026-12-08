@@ -3,7 +3,7 @@
 // with the recruiter's LinkedIn sign-in, and added to the files to import as
 // a LinkedIn PDF. HyPlug's server never reads LinkedIn. A candidate already
 // in HyPlug with that profile is shown instead (a LinkedIn PDF rarely has an
-// email to join them by). The link goes with the file (1.149.0): the new
+// email to join them by). The link goes with the file (1.150.0): the new
 // candidate keeps it, and the server skips a profile already in HyPlug,
 // whoever may see them; Import anyway sends the file without it.
 import { useRef, useState } from "react";

@@ -74,7 +74,7 @@ func (h *HTTP) AddCvImportFile(ctx context.Context, req api.AddCvImportFileReque
 		if err != nil {
 			return nil, apperr.Validation(apperr.FieldErrors{{Field: "body", Message: "is not a valid multipart/form-data form"}})
 		}
-		if part.FormName() == "linkedinUrl" { // the LinkedIn profile the file was saved from (1.149.0)
+		if part.FormName() == "linkedinUrl" { // the LinkedIn profile the file was saved from (1.150.0)
 			value, err := io.ReadAll(io.LimitReader(part, maxLinkedinURL+1))
 			if err != nil { // a cut-off body, as for the file
 				return nil, apperr.Validation(apperr.FieldErrors{{Field: "linkedinUrl", Message: "could not be read"}})

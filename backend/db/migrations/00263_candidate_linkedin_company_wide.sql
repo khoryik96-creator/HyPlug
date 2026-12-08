@@ -1,5 +1,5 @@
 -- +goose Up
--- intake (1.149.0): a LinkedIn profile imported (from the companion's side
+-- intake (1.150.0): a LinkedIn profile imported (from the companion's side
 -- panel, or a pasted link) is a duplicate of the candidate who already has
 -- that profile, across the company and whoever may see them, as one email is
 -- one candidate (00238): a recruiter who sees only their own candidates must

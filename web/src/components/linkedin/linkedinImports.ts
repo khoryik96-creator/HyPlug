@@ -1,5 +1,5 @@
 // Add to HyPlug, in the LinkedIn companion's side panel (companion 1.15.0,
-// HyPlug 1.149.0): the recruiter clicks it on a LinkedIn profile, the
+// HyPlug 1.150.0): the recruiter clicks it on a LinkedIn profile, the
 // companion first asks this page whether it can take that profile (allowed,
 // and not in HyPlug yet), then saves LinkedIn's own PDF of it and hands it
 // here. Both the check and the import look across the whole company (a

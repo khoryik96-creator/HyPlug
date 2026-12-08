@@ -20,21 +20,21 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### An optional interview date when moving a candidate to an interview stage
-- Who: Claude (account A), the owner's "an optional date when I move a candidate to interview, for a reminder and a calendar block"
-- Branch: claude/interview-date-on-move
-- Touches: web/src/components/StagePrompt.tsx, PipelineBoard.tsx, CandidateApplications.tsx, a new InterviewDatePrompt.tsx (web only: the interviews API as it is)
+### Look-alike fonts for CVs' Word fonts (1.148.2)
+- Who: Claude (account A), the owner's "include as many fonts as possible so this issue doesnt happen in the future" (a Garamond CV cut off in its PDF)
+- Branch: claude/cv-fonts
+- Touches: deploy/ai.Dockerfile, deploy/fonts/, .github/actions/document-tools, .github/scripts/document-tools.packages, ai/src/hiringplug_ai/fonts.py
 - Started: 8 Dec 2026    Last update: 8 Dec 2026
 - State: in progress
-- Next: build, tests, screenshots, task verify, PR; remove this entry once merged.
+- Next: verify by rendering, PR, code review, merge when green; remove this entry once merged.
 
 ### LinkedIn companion: side panel, Add to HyPlug, Connect + note (from Kano)
 - Who: Claude (account A), the owner's "make HP browser dockable like Kano, transplant LinkedIn auto connect from Kano, and a module to retrieve a profile and upload on HP"
 - Branch: claude/companion-side-panel, then claude/companion-add-profile, then claude/companion-connect (stacked)
-- Touches: extension/linkedin-companion (manifest, worker, panel.html/panel.js/panelimport.js, sidepanel*.js), extension/store/listing.md, web/public/companion-privacy.html, web/src/companion.ts, web/src/components/linkedin/, LinkedInImport, the Companion page, the intake module (LinkedIn link on a CV import, GET /v1/cv-imports/linkedin-check), migration 00263, docs
+- Touches: extension/linkedin-companion (manifest, worker, new panel), extension/store/listing.md, web/public/companion-privacy.html, web/src/companion.ts, LinkedInImport, the intake module (LinkedIn link on a CV import), docs
 - Started: 8 Dec 2026    Last update: 8 Dec 2026
-- State: claude/companion-side-panel (1.148.0, companion 1.14.0) and claude/companion-add-profile (1.149.0, companion 1.15.0) pushed, review fixes in, waiting for the owner; claude/companion-connect not started
-- Next: claude/companion-connect, stacked on companion-add-profile: Kano's one-profile Connect + note in the side panel with all of Kano's LinkedIn features, as the owner asked ("the auto connect, shud have all the features kano ahs like template, word limit etc"): note templates (saved, picked, filled with the person's name), the note's word and character limit shown as it is typed, and daily and weekly caps. Remove this entry once all three are merged.
+- State: in progress
+- Next: build each branch with tests and screenshots, task verify, PRs; remove this entry once merged.
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request

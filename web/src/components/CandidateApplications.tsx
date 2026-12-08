@@ -16,6 +16,7 @@ import { ErrorMessage } from "./ErrorMessage";
 import { ApplicationInterviews } from "./Interviews";
 import { searchOpenJobs, useAddToJob } from "./addToJob";
 import { type Picked, SearchPicker } from "./SearchPicker";
+import { useInterviewDates } from "./InterviewDatePrompt";
 import { needsDetails, StagePrompt } from "./StagePrompt";
 import { type MoveRequest, useMoveApplication } from "./useMoveApplication";
 
@@ -29,7 +30,16 @@ export function CandidateApplications({ candidateId, candidateName, canUpdate, p
   const move = useMoveApplication();
   // Offer and Placed ask for the offer or the placement report first.
   const [asking, setAsking] = useState<MoveRequest | null>(null);
-  const requestMove = (m: MoveRequest) => { if (needsDetails(m, permissions)) setAsking(m); else move.mutate(m); };
+  // Moved to an interview stage: when is the interview? (optional, 1.147.0)
+  const dates = useInterviewDates(permissions, undefined, (id) => {
+    if (!list.data) return undefined;
+    const a = list.data.items.find((x) => x.id === id);
+    return a?.stage === "interview" ? stageName(a.stage, a.category, cats) : null; // moved on, or off this candidate
+  });
+  const requestMove = (m: MoveRequest) => {
+    if (needsDetails(m, permissions)) setAsking(m);
+    else dates.after(move.mutateAsync(m), m);
+  };
   const [job, setJob] = useState<Picked | null>(null);
   const [emailing, setEmailing] = useState<string | null>(null); // the application the client email is about
   const add = useAddToJob(candidateId, () => { setJob(null); });
@@ -59,8 +69,9 @@ export function CandidateApplications({ candidateId, candidateName, canUpdate, p
               </div>
             </div>
             {asking?.app.id === a.id && (asking.stage === "offer" || asking.stage === "placed") && (
-              <StagePrompt app={a} stage={asking.stage} permissions={permissions} onMove={(m) => { move.mutate(m); }} onClose={() => { setAsking(null); }} />
+              <StagePrompt app={a} stage={asking.stage} permissions={permissions} onMove={(m) => { dates.after(move.mutateAsync(m), m); }} onClose={() => { setAsking(null); }} />
             )}
+            {dates.current === a.id && dates.prompt}
             <div className="app-card-body candidate-application-actions">
               {permissions.includes("matching:read") && <ApplicationFit applicationId={a.id} permissions={permissions} />}
               {permissions.includes("offers:read") && <ApplicationOffers applicationId={a.id} stage={a.stage} permissions={permissions} />}

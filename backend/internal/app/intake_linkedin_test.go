@@ -1,7 +1,7 @@
 package app_test
 
 // A LinkedIn profile imported as a candidate (the companion's side panel, or a
-// pasted link; 1.149.0): the file comes with the profile's address, which the
+// pasted link; 1.150.0): the file comes with the profile's address, which the
 // new candidate keeps, with the Source LinkedIn; a profile already in HyPlug,
 // however its address is written and whoever may see them, is a duplicate.
 

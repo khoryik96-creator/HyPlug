@@ -40,7 +40,7 @@ func PlaceholderName(fileName string) string {
 
 // CreatePlaceholder adds a candidate for an imported file, named after it,
 // owned by owner (nil for none), in the caller's transaction. linkedinURL
-// ("" for none) is the LinkedIn profile the file was saved from (1.149.0).
+// ("" for none) is the LinkedIn profile the file was saved from (1.150.0).
 func (m *Module) CreatePlaceholder(ctx context.Context, tx pgx.Tx, fileName, source, linkedinURL string, owner *string) (string, error) {
 	if m.service.industries != nil {
 		if err := m.service.industries.LockIn(ctx, tx); err != nil {

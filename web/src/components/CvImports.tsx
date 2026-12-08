@@ -37,7 +37,7 @@ type ImportRequest = { files: File[]; source: string };
 async function sendFile(importId: string, file: File, linkedinUrl?: string): Promise<void> {
   const body = new FormData();
   body.append("file", file);
-  if (linkedinUrl) body.append("linkedinUrl", linkedinUrl); // kept by the candidate; a profile already here is skipped (1.149.0)
+  if (linkedinUrl) body.append("linkedinUrl", linkedinUrl); // kept by the candidate; a profile already here is skipped (1.150.0)
   const res = await fetch(`/v1/cv-imports/${importId}/files`, {
     method: "POST",
     body,

@@ -1,6 +1,6 @@
 // Files the companion hands this page to import, answered once for the whole
 // app (PageSlots): a CV or job description from a WhatsApp Web chat (1.117.0),
-// and a LinkedIn profile's PDF from the companion's side panel (1.149.0).
+// and a LinkedIn profile's PDF from the companion's side panel (1.150.0).
 import type { QueryClient } from "@tanstack/react-query";
 
 import { answerCompanionImports } from "../companion";

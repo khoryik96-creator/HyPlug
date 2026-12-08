@@ -154,7 +154,7 @@ export async function importOutlookCv(client: QueryClient, { userId, messageId, 
  * WhatsApp chat the companion handed over: 1.117.0), kept with the others
  * so the bell and the button show how it goes. messageId and attachmentId
  * name where it came from. linkedinUrl: the LinkedIn profile a LinkedIn PDF
- * was saved from (1.149.0), kept by the candidate and checked for by the
+ * was saved from (1.150.0), kept by the candidate and checked for by the
  * server. Returns the entry as it stands once sent.
  */
 export async function importCvFile(client: QueryClient, { userId, messageId, attachmentId, fileName, source, file, linkedinUrl }: {

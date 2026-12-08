@@ -4,7 +4,7 @@
 // companion's call shortcuts: the call screen in front records, and with
 // none open the companion is told to open one first; its WhatsApp Web
 // Import CV and Create job (1.117.0); and its side panel's Add to HyPlug on a
-// LinkedIn profile (1.149.0).
+// LinkedIn profile (1.150.0).
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, Suspense, useEffect, useMemo, useRef } from "react";
 
@@ -19,7 +19,7 @@ export function PageSlots({ shown, render }: { shown: string; render: (key: stri
   const kept = useKeptPages();
   const client = useQueryClient();
   useEffect(answerCallShortcuts, []);
-  useEffect(() => answerCompanionFiles(client), [client]); // a file from a WhatsApp chat (1.117.0), a LinkedIn profile (1.149.0)
+  useEffect(() => answerCompanionFiles(client), [client]); // a file from a WhatsApp chat (1.117.0), a LinkedIn profile (1.150.0)
   const keys = [...kept.map((k) => k.key).filter((k) => k !== shown), shown];
   return keys.map((key) => <PageSlot key={key} pageKey={key} hidden={key !== shown}>{render(key)}</PageSlot>);
 }

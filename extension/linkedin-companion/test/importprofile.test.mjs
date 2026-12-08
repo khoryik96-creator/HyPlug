@@ -105,7 +105,7 @@ test('a profile already in HyPlug, or a role that may not import, is said at onc
   assert.equal(b.tabs.size, 2);
   const role = companion({hyplug: hyplugSays({check: {error: 'Your role cannot import CVs in HyPlug.'}})});
   assert.equal((await add(role)).error, 'Your role cannot import CVs in HyPlug.');
-  const old = companion({hyplug: (tabId, ask) => (ask.step === 'importReady' ? {ready: true} : null)}); // a HyPlug before 1.149.0
+  const old = companion({hyplug: (tabId, ask) => (ask.step === 'importReady' ? {ready: true} : null)}); // a HyPlug before 1.150.0
   assert.match((await add(old)).error, /HyPlug did not answer/);
 });
 

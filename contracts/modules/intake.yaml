@@ -60,7 +60,7 @@ paths:
       summary: Whether a LinkedIn profile is in HyPlug already, before its PDF is imported
       description: >
         Checked across the whole company, as an import with linkedinUrl is
-        (1.149.0): the companion asks before it saves LinkedIn's PDF, so no
+        (1.150.0): the companion asks before it saves LinkedIn's PDF, so no
         PDF is saved for a profile that would be skipped. Who has it
         (candidateId, candidateName) is given only when you may see them.
       x-permission: intake:create
@@ -107,7 +107,7 @@ paths:
       summary: Add one file (PDF, .docx or .doc) to an import
       description: >
         A file that is not a CV file is recorded as failed, so the import
-        shows it. With linkedinUrl (a LinkedIn profile saved as PDF, 1.149.0)
+        shows it. With linkedinUrl (a LinkedIn profile saved as PDF, 1.150.0)
         the new candidate gets that link, and a candidate who already has
         the profile, however its address is written and whoever may see
         them, makes the file a duplicate linked to them (no new candidate).

@@ -6,7 +6,7 @@ import type { WhatsAppImportAsk } from "../../companion";
 import { ok } from "../../test-utils";
 import { takeJd } from "../jdHandover";
 import { resetCvImports } from "../outlook/outlookCvImports";
-import { answerImport, fileFrom, whatsappSource } from "./whatsappImports";
+import { answerImport, fileFrom, nameOf, whatsappSource } from "./whatsappImports";
 
 afterEach(() => { vi.restoreAllMocks(); resetCvImports(); window.location.hash = ""; });
 
@@ -61,6 +61,17 @@ describe("a CV from a WhatsApp chat", () => {
     expect(fileFrom(ask("cv", "%%%not base64"))).toBeNull();
     expect(fileFrom(ask("cv", ""))).toBeNull();
     expect(fileFrom({ ...ask(), file: { ...ask().file, name: "../../etc/passwd" } })?.name).not.toMatch(/[\\/]/);
+  });
+
+  it("names a file WhatsApp gave no file name (\"5 pages\") after its chat, not after its page count (1.148.1)", () => {
+    const named = (name: string, type = "application/pdf") => nameOf({ ...ask(), file: { ...ask().file, name, type } });
+    expect(named("5 pages")).toBe("CV from Siti Aminah on WhatsApp.pdf");
+    expect(named("1 page", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")).toBe("CV from Siti Aminah on WhatsApp.docx");
+    expect(named("Siti_Aminah_CV.pdf"), "a file's own name is kept").toBe("Siti_Aminah_CV.pdf");
+    expect(named("Ahmad.Ali"), "a name with a dot is no file's").toBe("CV from Siti Aminah on WhatsApp.pdf");
+    expect(named("", "image/jpeg"), "a picture keeps its type").toBe("CV from Siti Aminah on WhatsApp.jpg");
+    expect(nameOf({ ...ask(), file: { ...ask().file, name: "" }, chat: { name: "", number: "" } })).toBe("CV from a WhatsApp chat on WhatsApp.pdf");
+    expect(fileFrom({ ...ask(), file: { ...ask().file, name: "5 pages" } })?.name).toBe("CV from Siti Aminah on WhatsApp.pdf");
   });
 
   it("gets WhatsApp as its source when the company's list has it, else as from an email", () => {

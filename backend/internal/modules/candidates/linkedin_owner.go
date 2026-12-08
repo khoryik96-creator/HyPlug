@@ -1,6 +1,6 @@
 package candidates
 
-// A LinkedIn profile imported as a new candidate (intake, 1.149.0): the
+// A LinkedIn profile imported as a new candidate (intake, 1.150.0): the
 // candidate who already has it, across the company, so it is not added twice.
 
 import (
