@@ -12,13 +12,15 @@ import (
 
 const callNotesBetween = `-- name: CallNotesBetween :many
 SELECT id, kind, author_id, created_at, subject_type, subject_id FROM note
-WHERE kind IN ('screening', 'reference', 'call', 'bd_call', 'update_call') AND created_at >= $1 AND created_at < $2
+WHERE kind IN ('screening', 'reference', 'call', 'bd_call', 'update_call', 'internal_interview', 'client_meeting') AND created_at >= $1 AND created_at < $2
+  AND (coalesce(cardinality($3::text[]), 0) = 0 OR author_id = ANY($3::text[]))
 LIMIT 50000
 `
 
 type CallNotesBetweenParams struct {
-	FromTime time.Time
-	ToTime   time.Time
+	FromTime  time.Time
+	ToTime    time.Time
+	AuthorIds []string
 }
 
 type CallNotesBetweenRow struct {
@@ -31,10 +33,12 @@ type CallNotesBetweenRow struct {
 }
 
 // Calls logged in a period (reports: each user's activity): screening calls,
-// reference checks, notes of a call, and business development and update
-// calls with a client's contact.
+// reference checks, notes of a call, business development and update calls
+// with a client's contact, internal interviews with a candidate, and
+// meetings with a client's contact; by these authors (everyone's when none).
+// The Go side treats a full read (LIMIT) as too much to count at once.
 func (q *Queries) CallNotesBetween(ctx context.Context, arg CallNotesBetweenParams) ([]CallNotesBetweenRow, error) {
-	rows, err := q.db.Query(ctx, callNotesBetween, arg.FromTime, arg.ToTime)
+	rows, err := q.db.Query(ctx, callNotesBetween, arg.FromTime, arg.ToTime, arg.AuthorIds)
 	if err != nil {
 		return nil, err
 	}

@@ -205,6 +205,8 @@ export const NOTE_KIND: Record<Schemas["NoteKind"], string> = {
   transcript: "Full call",
   bd_call: "Business development call",
   update_call: "Update call",
+  internal_interview: "Internal interview",
+  client_meeting: "Client meeting",
 };
 
 /** The values of a label map, in its order: the options of a select. */

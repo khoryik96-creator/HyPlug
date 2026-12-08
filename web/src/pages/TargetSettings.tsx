@@ -19,7 +19,7 @@ type Weight = Schemas["StageWeight"];
 
 export const reportSettingsKey = ["reports", "settings"];
 const EVERYONE = "";
-const EMPTY: Draft = { calls: "", cvsSent: "", interviews: "", placements: "" };
+const EMPTY: Draft = { calls: "", clientCalls: "", clientMeetings: "", internalInterviews: "", cvsSent: "", interviews: "", placements: "" };
 const CAT = "category:";
 
 const keyOf = (userId: string | null, period: Period) => `${userId ?? EVERYONE}|${period}`;
@@ -29,7 +29,10 @@ export function draftsOf(targets: Schemas["ActivityTarget"][]): Record<string, D
   const out: Record<string, Draft> = {};
   for (const t of targets) {
     const d = { ...EMPTY };
-    for (const [k] of ACTIVITIES) d[k] = t.goal[k] === null ? "" : String(t.goal[k]);
+    for (const [k] of ACTIVITIES) {
+      const n = t.goal[k];
+      d[k] = n === null || n === undefined ? "" : String(n); // a target saved before an activity was added has none
+    }
     for (const [key, n] of Object.entries(t.goal.categories ?? {})) d[CAT + key] = String(n);
     out[keyOf(t.userId, t.period)] = d;
   }
@@ -46,7 +49,7 @@ export function targetsOf(drafts: Record<string, Draft>, categories?: string[]):
   for (const [key, d] of Object.entries(drafts)) {
     if (Object.values(d).every((v) => v.trim() === "")) continue;
     const [user = "", period = "week"] = key.split("|");
-    const goal = { calls: null, cvsSent: null, interviews: null, placements: null } as Goal;
+    const goal: Goal = { calls: null, clientCalls: null, clientMeetings: null, internalInterviews: null, cvsSent: null, interviews: null, placements: null };
     for (const [k] of ACTIVITIES) goal[k] = (d[k] ?? "").trim() === "" ? null : Number(d[k]);
     const byCategory: Record<string, number> = {};
     for (const [k, v] of Object.entries(d)) {

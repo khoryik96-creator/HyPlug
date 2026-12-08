@@ -40,15 +40,19 @@ func TestTheListBehindEachActivityNumber(t *testing.T) {
 	farid := a.createCandidate(token, map[string]any{"firstName": "Farid", "lastName": "Hassan", "currentTitle": "Warehouse Lead"})
 	nurul := a.createCandidate(token, map[string]any{"firstName": "Nurul", "lastName": "Huda"})
 
-	// Calls: a screening call, a reference check, and a call, a business
-	// development call and an update call with the client's HR.
+	// Calls with candidates: a screening call, a reference check and an update
+	// call; with the client: a call, a business development call and an
+	// update call with their HR; and an internal interview.
 	res := a.request(http.MethodPost, "/v1/candidates/"+farid.Id+"/screening-calls", token, map[string]any{"version": farid.Version, "notes": "Wants regional scope"})
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 	for _, n := range []map[string]any{
 		{"subjectType": "candidate", "subjectId": nurul.Id, "kind": "reference", "body": "Former manager"},
+		{"subjectType": "candidate", "subjectId": nurul.Id, "kind": "update_call", "body": "Still interested"},
+		{"subjectType": "candidate", "subjectId": farid.Id, "kind": "internal_interview", "body": "Strong on operations"},
 		{"subjectType": "contact", "subjectId": hr.Id, "kind": "call", "body": "Briefed on the role"},
 		{"subjectType": "contact", "subjectId": hr.Id, "kind": "bd_call", "body": "Hiring needs: two finance managers"},
 		{"subjectType": "contact", "subjectId": hr.Id, "kind": "update_call", "body": "Feedback on candidates: liked Farid"},
+		{"subjectType": "contact", "subjectId": hr.Id, "kind": "client_meeting", "body": "Agenda: next year's hiring"},
 	} {
 		res = a.request(http.MethodPost, "/v1/notes", token, n)
 		require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
@@ -87,21 +91,45 @@ func TestTheListBehindEachActivityNumber(t *testing.T) {
 	calls := list(token, "calls")
 	require.Len(t, calls.Items, counts.Calls)
 	assert.Equal(t, counts.Calls, calls.Total)
-	byKind := map[string]api.ActivityItem{}
+	clientCalls := list(token, "clientCalls")
+	require.Len(t, clientCalls.Items, counts.ClientCalls)
+	internal := list(token, "internalInterviews")
+	require.Len(t, internal.Items, counts.InternalInterviews)
+	meetings := list(token, "clientMeetings")
+	require.Len(t, meetings.Items, 1)
+	assert.Equal(t, 1, counts.ClientMeetings, "a meeting with the client's HR, apart from the calls")
+	assert.Equal(t, "Aisyah Rahman", subject(meetings.Items[0]).Name)
+	assert.Equal(t, [3]int{3, 3, 1}, [3]int{counts.Calls, counts.ClientCalls, counts.InternalInterviews},
+		"calls with candidates, calls with the client, and internal interviews, each apart")
+	kinds := func(items api.ActivityItems) []string {
+		var out []string
+		for _, it := range items.Items {
+			out = append(out, it.Kind.MustGet())
+		}
+		return out
+	}
+	assert.ElementsMatch(t, []string{"screening", "reference", "update_call"}, kinds(calls))
+	assert.ElementsMatch(t, []string{"call", "bd_call", "update_call"}, kinds(clientCalls))
+	assert.Equal(t, "Farid Hassan", subject(internal.Items[0]).Name)
+	byKind, withClient := map[string]api.ActivityItem{}, map[string]api.ActivityItem{}
 	for _, it := range calls.Items {
 		byKind[it.Kind.MustGet()] = it
 		assert.Equal(t, recruiter.ID, it.By.Id)
 		assert.NotEmpty(t, it.By.Name)
 	}
+	for _, it := range clientCalls.Items {
+		withClient[it.Kind.MustGet()] = it
+	}
+	assert.Equal(t, "Nurul Huda", subject(byKind["update_call"]).Name, "an update call with a candidate is a candidate call")
 	assert.Equal(t, "Farid Hassan", subject(byKind["screening"]).Name)
 	assert.Equal(t, "Warehouse Lead", subject(byKind["screening"]).Detail.MustGet(), "the candidate's title")
 	assert.True(t, byKind["screening"].DayOnly, "a screening call is logged by its day")
 	assert.Equal(t, api.ActivityRecord{Type: "candidate", Id: nurul.Id, Name: "Nurul Huda", Detail: subject(byKind["reference"]).Detail}, subject(byKind["reference"]))
-	assert.Equal(t, api.ActivityRecordType("contact"), subject(byKind["call"]).Type, "a call with a contact names them")
-	assert.Equal(t, "Aisyah Rahman", subject(byKind["call"]).Name)
-	assert.Equal(t, "Maju Logistik Sdn Bhd", subject(byKind["call"]).Detail.MustGet(), "with their company")
+	assert.Equal(t, api.ActivityRecordType("contact"), subject(withClient["call"]).Type, "a call with a contact names them")
+	assert.Equal(t, "Aisyah Rahman", subject(withClient["call"]).Name)
+	assert.Equal(t, "Maju Logistik Sdn Bhd", subject(withClient["call"]).Detail.MustGet(), "with their company")
 	for _, kind := range []string{"bd_call", "update_call"} {
-		assert.Equal(t, "Aisyah Rahman", subject(byKind[kind]).Name, "a %s with a contact is one of the calls", kind)
+		assert.Equal(t, "Aisyah Rahman", subject(withClient[kind]).Name, "a %s with a contact is a client call", kind)
 	}
 
 	cvs := list(token, "cvsSent")

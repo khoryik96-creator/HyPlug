@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Permission } from "../api/client";
 import { ok, renderWithClient, sentBody, testCandidate, testFieldSettings } from "../test-utils";
-import { ReferenceCheck } from "./ReferenceCheck";
+import { CandidateCall, ReferenceCheck } from "./ReferenceCheck";
 
 // Who may keep a whole call: sensitive notes, and salaries (the salary talk is in it).
 const KEEPER: Permission[] = ["notes:create", "dictations:create", "notes.sensitive:read", "candidates.compensation:read"];
@@ -150,6 +150,26 @@ describe("reference check", () => {
     await waitFor(() => { expect(post.mock.calls.some((p) => p[0] === "/v1/notes")).toBe(true); });
     expect(bodyFor(post, "/v1/notes")).toMatchObject({ kind: "reference", body: "Reference call: the whole call is kept as a sensitive note.",
       transcript: "Hi, I'm calling about Aina. Would you rehire her? Yes, without a doubt." });
+  });
+
+  it("says an internal interview, not a call, is kept whole (review of 1.145.0)", async () => {
+    const c = testCandidate();
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+      path === "/v1/settings/fields" ? testFieldSettings()
+        : path === "/v1/candidates/{candidateId}/documents" ? { items: [] }
+          : path === "/v1/dictations/sorts/{sortId}" ? { id: "dso_1", status: "failed", sections: [], other: null, error: "The AI is off." }
+            : c,
+    ))) as never);
+    const post = vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(
+      path === "/v1/dictations/sorts" ? { id: "dso_1", status: "sorting", sections: [], other: null, error: null } : { id: "note_1" },
+    ))) as never);
+    renderWithClient(<CandidateCall candidateId={c.id} type="interview" permissions={KEEPER} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Record call" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Sort into the boxes" }, { timeout: 4000 }));
+    await screen.findByRole("button", { name: /Sort the call again/ }, { timeout: 4000 });
+    fireEvent.click(await saveEnabled("Save the internal interview"));
+    await waitFor(() => { expect(post.mock.calls.some((p) => p[0] === "/v1/notes")).toBe(true); });
+    expect(bodyFor(post, "/v1/notes")).toMatchObject({ kind: "internal_interview", body: "Internal interview: the whole interview is kept as a sensitive note." });
   });
 
   it("has no spoken-call box for those who may not dictate", async () => {

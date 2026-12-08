@@ -9,7 +9,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
     id: "companies-contacts",
     title: "Companies and contacts",
     summary: "Your clients and the people there: add them, fill them in from the website, verify emails.",
-    words: "client clients company companies contact contacts hiring manager hr email verifier verify website autofill terms of business find hr business development bd call update call record",
+    words: "client clients company companies contact contacts hiring manager hr email verifier verify website autofill terms of business find hr business development bd call update call client meeting meeting record",
     needs: ["companies:read", "contacts:read"],
     links: [{ label: "Companies", href: "#/companies" }, { label: "Contacts", href: "#/contacts" }],
     sections: [
@@ -28,7 +28,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
           "Contacts › Add contact, or add one from the company's page. Their LinkedIn link fills in their name and title.",
           "Verify email checks whether an address would receive mail; a contact who left the company is flagged.",
           "A contact's page has Emails: write to them with your templates and see what was sent.",
-          "The briefcase and phone icons on a contact's page open a Business development call and an Update call: speak or record the call (Record call): its words go into Call notes, the other boxes stay yours to type in, and Sort into the boxes puts them in the call's sections when you ask. Each is saved on the contact as a call, and counted in the activity report. The sections are in Settings › Dropdowns & categories.",
+          "The briefcase, phone and meeting icons on a contact's page open a Business development call, an Update call and a Client meeting: speak or record it (Record call): its words go into Call notes, the other boxes stay yours to type in, and Sort into the boxes puts them in its sections when you ask. Each is saved on the contact; the calls count as Client calls in the activity report and a meeting as a Client meeting. The sections are in Settings › Dropdowns & categories.",
         ],
       },
     ],
@@ -186,7 +186,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
     id: "reports",
     title: "Dashboard and reports",
     summary: "This week's numbers, who waits too long, conversion, sources, placements and time to fill.",
-    words: "report reports dashboard numbers kpi conversion sources time to fill placements per recruiter stats statistics market map activity calls cvs sent list",
+    words: "report reports dashboard numbers kpi conversion sources time to fill placements per recruiter stats statistics market map activity calls candidate calls client calls client meetings internal interviews cvs sent list",
     needs: ["pipeline:read", "reports:read"],
     links: [{ label: "Dashboard", href: "#/" }, { label: "Reports", href: "#/reports" }],
     sections: [
@@ -197,7 +197,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
           "The week's numbers, what needs you today, your tasks, upcoming interviews and your open jobs with how many are at each stage.",
           "Drag a block by its handle to put it where you want it; \"Reset order\" puts them back.",
           "Click a number in the open jobs to open that job at that stage.",
-          "Click a number in Your activity (calls, CVs sent, interviews, placements) to see what is behind it, right under it: who, which job, when and how. Click it again to close.",
+          "Click a number in Your activity (candidate and client calls, client meetings, internal interviews, CVs sent, interviews, placements) to see what is behind it, right under it: who, which job, when and how. Click it again to close.",
         ],
       },
       {

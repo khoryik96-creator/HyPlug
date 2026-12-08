@@ -1720,6 +1720,10 @@ button.activity-card[aria-expanded="true"] { background: color-mix(in srgb, var(
 .activity-card .kpi-label { display: flex; justify-content: space-between; gap: 0.4rem; }
 .card-chevron { color: var(--muted); font-size: 0.95rem; line-height: 1; }
 button.activity-card[aria-expanded="true"] .card-chevron { color: var(--accent); }
+/* A person's number in the activity table opens its list, as a card does. */
+button.activity-cell { font: inherit; color: inherit; text-align: left; cursor: pointer; background: none; border: 1.5px solid transparent; border-radius: 8px; padding: 0.15rem 0.35rem; margin: -0.15rem -0.35rem; }
+button.activity-cell:hover, button.activity-cell[aria-expanded="true"] { border-color: var(--accent); }
+button.activity-cell[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .activity-items { margin: 0.25rem 0 0.5rem; border: 1.5px solid var(--accent); border-radius: 12px; padding: 0.4rem 0.6rem; }
 .activity-items td { vertical-align: middle; }
 .activity-items table { border: 0; box-shadow: none; border-radius: 0; }

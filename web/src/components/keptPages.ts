@@ -63,10 +63,22 @@ export function showPage(key: string) {
   if (finished.delete(key)) changed();
 }
 
+const dropped = new Map<string, Set<() => void>>(); // page → told when it is given up
+
+/** Tells give when the page at key is given up (its tab closed, losing its work): what it
+ *  keeps of that work elsewhere (a call page's draft) goes too. Returns the way to stop. */
+export function whenDropped(key: string, give: () => void): () => void {
+  const told = dropped.get(key) ?? new Set<() => void>();
+  told.add(give);
+  dropped.set(key, told);
+  return () => { told.delete(give); if (told.size === 0) dropped.delete(key); };
+}
+
 /** The pages given up (their record's tab closed): unmounted, their work stopped. */
 export function dropPages(keys: string[]) {
   let any = false;
   for (const k of keys) {
+    for (const give of [...(dropped.get(k) ?? [])]) give();
     if (holds.delete(k)) any = true;
     if (finished.delete(k)) any = true;
   }

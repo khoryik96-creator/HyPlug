@@ -2086,7 +2086,9 @@ sections, numbers hidden from it, as on a reference check; a recorded call
 may be kept whole as a sensitive note (roles that see sensitive notes and
 salaries). Each is a note of its own kind (`bd_call`, `update_call`) on the
 contact, pinned as their latest call and counted with the calls in the
-activity report.
+activity report. What is typed on a call page is kept through a reload of the
+page in that browser tab, until it is saved, the tab is closed, or you sign out
+(1.145.0).
 
 ✅ **Work status for new candidates** (1.72.0, Settings › General › *New
 candidates*; owners and admins, `settings:manage`): the work status every
@@ -2116,7 +2118,16 @@ its entries open. The profile explains when a later call's salary was kept. The
 notes become a screening note (sensitive if ticked). It is all or nothing: if
 one part is refused (e.g. a salary range that runs backwards, or someone saved
 the profile meanwhile), nothing is saved, and the notes typed are kept. The
-audit log records that a call was saved, never the salary.
+audit log records that a call was saved, never the salary. A candidate
+changed during the call (a CV uploaded then fills in where they work now) no
+longer stops the save (1.145.0): the call is saved again over the newer
+version, all that was typed kept. Only when the same field asked on the call
+was changed there too is the save refused; *Reload their version* then takes
+theirs and keeps everything typed on the call, to be looked at and saved.
+What is typed on a call page is kept through a reload of the page in that
+browser tab (the browser's reload, or *Reload* for a new version of HyPlug),
+until it is saved, the tab is closed, or you sign out (1.145.0); brought back
+over a newer version of the candidate, it is saved as above.
 
 Salary notes are separate from calculation input and remain when figures are applied or an older API client updates pay. New screening calls keep an immutable, salary-protected snapshot of the reviewed figures, original descriptions and notes, shown under **Salary history** on the candidate profile. Backdated calls keep their supplied figures without replacing a later profile salary. Older calls whose original amounts were never stored cannot be reconstructed.
 
@@ -2461,7 +2472,10 @@ changeable), a box each; saved as a *Reference check* note on the candidate's
 timeline, each answer after its question. One referee per note. Saved, it goes back to
 the candidate's page on its Activity, the call pinned on top (1.103.1); a
 reference check, a candidate's update call and a contact's calls all do, as the
-screening call does.
+screening call does. What is typed on a call page is kept through a reload of
+the page in that browser tab, until it is saved, the tab is closed, or you
+sign out (1.145.0); a recorded call's words not yet sorted are sorted first,
+as before the reload.
 
 ✅ **A candidate's update call** (1.102.0; candidate page: *Update call*,
 the phone icon beside *Reference check*): for keeping in touch with a
@@ -2475,7 +2489,24 @@ reference check; a recorded call may be kept whole as a sensitive note.
 Saved as an *Update call* note (`update_call`, as a contact's) on the
 candidate's timeline, among the calls, pinned as their latest call and
 counted with the calls in the activity report. The contact's list is now
-named *Contact update call* in Settings, to tell the two apart.
+named *Contact update call* in Settings, to tell the two apart. What is typed
+is kept through a reload of the page in that browser tab, until it is saved,
+the tab is closed, or you sign out (1.145.0).
+
+✅ **An internal interview and a client meeting** (1.145.0): the candidate's
+page has *Internal interview* (beside *Update call*) for the agency's own
+interview of a candidate, beside their CV, written up in the sections set in
+**Settings › Dropdowns & categories › Candidate internal interview**
+(background, motivation, skills, fit, concerns, next steps; never salary,
+`candidate_internal_interview`). A contact's page has *Client meeting* (beside
+*Update call*), in the sections of **Contact client meeting** (who attended,
+agenda, roles discussed, feedback on candidates, fees and terms, next steps;
+`contact_client_meeting`). Each is spoken, recorded or typed as a call is,
+saved as its own note kind (`internal_interview`, `client_meeting`) on the
+timeline among the calls, and counted apart in the activity report and the
+Performance report, each with its own weekly and monthly target in Settings ›
+Targets & forecast. What is typed on either is kept through a reload of the
+page in that browser tab, as on every call page.
 
 ## Audit log and who was shown a salary 🟡 (1.45.0)
 
@@ -2716,9 +2747,12 @@ history before this was rebuilt from the audit log.
 
 ### Activity targets and revenue forecast ✅ (1.36.0)
 
-- **Activity against targets:** each recruiter's **calls** (screening calls,
-  reference checks and notes of a call; a screening call's own note is not a
-  second call), **CVs sent** to clients (candidates moved to Submitted, and CVs
+- **Activity against targets:** each recruiter's **candidate calls**
+  (screening and update calls, reference checks and notes of a call on a
+  candidate; a screening call's own note is not a second call), **client
+  calls** (business development and update calls and notes of a call with a
+  contact, or about a company or job), **client meetings** and **internal
+  interviews** (1.145.0; before, all calls counted as one), **CVs sent** to clients (candidates moved to Submitted, and CVs
   attached to an email to anyone but that candidate; the same candidate on the
   same day counts once), **interviews arranged** (scheduled by them) and
   **placements** (recorded and credited to them; not cancelled or backed out),
@@ -2728,10 +2762,12 @@ history before this was rebuilt from the audit log.
   Reports page; owners and admins (`reports.team:read`) see everyone who
   recruits (roles that may move candidates) in a table. Emails sent before
   1.36.0 did not record their CVs, so they count only from then on.
-- **What is behind a number (1.75.0):** click a number on the cards and the
-  list behind it opens right under them (click again to close), newest first:
-  calls (whoever was called, with their title or company, when, the kind and
-  who), CVs sent (candidate, job, when, moved to Submitted or emailed, who),
+- **What is behind a number (1.75.0):** click a number on the cards (or, on
+  the Reports page's table, a person's number: 1.145.0) and the list behind
+  it opens right under them (click again to close), newest first:
+  candidate and client calls (whoever was called, with their title or
+  company, when, the kind and who), client meetings and internal interviews
+  (who, when, who held it), CVs sent (candidate, job, when, moved to Submitted or emailed, who),
   interviews (candidate, job, when the interview is, when arranged, who),
   placements (candidate, job, start date, when recorded, who) and moves into a
   stage category. The lists are counted by the same rules as the numbers, so
@@ -2742,7 +2778,7 @@ history before this was rebuilt from the audit log.
   (`reports.settings:manage`): per week and per month, one row for everyone
   and a row per person (a person's own target replaces everyone's); an empty
   box means no target for that activity.
-- **Targets for stage categories (1.59.0):** beside those four, a target per
+- **Targets for stage categories (1.59.0):** beside those seven, a target per
   stage category of the company (1st, 2nd and Final Interview, Offer, or its
   own; the Submitted and Placed kinds are what CVs sent and Placements count):
   the candidates the person moves into a stage of it, each once however often
@@ -2759,9 +2795,11 @@ history before this was rebuilt from the audit log.
   year to date, last year, the last 12 months or chosen dates (the agency's
   calendar, in its time zone, whatever the computer's), for chosen people or
   the team (others' numbers need `reports.team:read`; the database reads only
-  the chosen people's moves and emails): **billings** (fees of placements
+  the chosen people's moves, emails and calls): **billings** (fees of placements
   that stand, by start date, per currency; with `placements.fees:read`),
-  **placements**, **CVs sent** and each stage category, with the total (year
+  **placements**, **candidate calls**, **client calls**, **client meetings**,
+  **internal interviews** (1.145.0, counted as in the activity), **CVs sent**
+  and each stage category, with the total (year
   to date); **conversion** from each category to the next (of the
   applications, a candidate on a job, moved into one in the range, how many
   reached the next or went further by now); and the **average days** from a

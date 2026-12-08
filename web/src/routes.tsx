@@ -110,6 +110,8 @@ export const ROUTES: Route[] = [
     render: (c) => <ReferenceCheck key={c.id} candidateId={c.id} permissions={c.permissions} /> },
   { section: "candidates", path: /^#\/candidates\/(cand_[0-9a-z]+)\/update-call$/,
     render: (c) => <CandidateCall key={c.id} candidateId={c.id} type="update" permissions={c.permissions} /> },
+  { section: "candidates", path: /^#\/candidates\/(cand_[0-9a-z]+)\/internal-interview$/,
+    render: (c) => <CandidateCall key={c.id} candidateId={c.id} type="interview" permissions={c.permissions} /> },
   { section: "candidates", path: /^#\/candidates\/(cand_[0-9a-z]+)\/compare$/, render: (c) => <CompareCvs key={c.id} candidateId={c.id} /> },
   { section: "candidates", path: /^#\/candidates\/(cand_[0-9a-z]+)$/,
     render: (c) => <CandidateDetail key={c.id} id={c.id} permissions={c.permissions} /> },
@@ -121,11 +123,13 @@ export const ROUTES: Route[] = [
   { section: "companies", path: /^#\/companies/, menu: { in: "main", label: "Companies", href: "#/companies" },
     render: (c) => <CompanyList canCreate={can(c, "companies:create")} canExport={can(c, "companies:export")} canFolders={can(c, "folders:use")} meId={c.me.user.id} /> },
   { section: "contacts", path: /^#\/contacts\/duplicates$/, render: () => <Duplicates kind="contacts" /> },
-  // A business development call and an update call with a contact (the route says which).
+  // A business development call, an update call and a meeting with a contact (the route says which).
   { section: "contacts", path: /^#\/contacts\/(cont_[0-9a-z]+)\/calls\/bd$/,
     render: (c) => <ContactCall key={`${c.id} bd`} contactId={c.id} type="bd" permissions={c.permissions} /> },
   { section: "contacts", path: /^#\/contacts\/(cont_[0-9a-z]+)\/calls\/update$/,
     render: (c) => <ContactCall key={`${c.id} update`} contactId={c.id} type="update" permissions={c.permissions} /> },
+  { section: "contacts", path: /^#\/contacts\/(cont_[0-9a-z]+)\/calls\/meeting$/,
+    render: (c) => <ContactCall key={`${c.id} meeting`} contactId={c.id} type="meeting" permissions={c.permissions} /> },
   { section: "contacts", path: /^#\/contacts\/(cont_[0-9a-z]+)$/,
     render: (c) => <ContactDetail key={c.id} id={c.id} permissions={c.permissions} /> },
   { section: "contacts", path: /^#\/contacts/, menu: { in: "main", label: "Contacts", href: "#/contacts" },

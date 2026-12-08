@@ -166,6 +166,22 @@ describe("timeline", () => {
     const kinds = Array.from(within(screen.getByRole("form", { name: "Add a note" })).getByLabelText<HTMLSelectElement>("Kind").options).map((o) => o.value);
     expect(kinds).not.toContain("bd_call");
     expect(kinds).not.toContain("update_call");
+    expect(kinds).not.toContain("client_meeting");
+  });
+
+  it("keeps a contact's client meeting among the calls (1.145.0)", async () => {
+    const contactId = "cont_01jbz6w0m0k8q9x2r3s4t5v6w7";
+    const plain = { ...note, id: "note_plain", subjectType: "contact" as const, subjectId: contactId, kind: "general" as const, body: "Prefers email.", createdAt: "2026-11-10T09:00:00Z" };
+    const met = { ...note, id: "note_met", subjectType: "contact" as const, subjectId: contactId, kind: "client_meeting" as const,
+      body: "Agenda: the finance roles for next year", createdAt: "2026-11-09T09:00:00Z" };
+    mockReads(0, [plain, met]);
+    renderWithClient(<Timeline subjectType="contact" subjectId={contactId} permissions={["notes:read", "notes:create", "notes.activity:read"]} />);
+    const reader = await screen.findByRole("article", { name: "Note" });
+    expect(reader.textContent).toContain("Client meeting");
+    fireEvent.click(screen.getByRole("button", { name: /^Calls/ }));
+    const list = screen.getByRole("list", { name: "Notes and changes" });
+    expect(within(list).queryByText("Prefers email.")).toBeNull();
+    expect(within(list).getByText(/finance roles/)).toBeTruthy();
   });
 
   it("shows a change as one grey line, and every time short with the whole date on pointing", async () => {

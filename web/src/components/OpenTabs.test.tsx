@@ -67,6 +67,8 @@ describe("open records", () => {
     expect(recordOf("#/candidates/cand_01abc/update-call")?.href).toBe("#/candidates/cand_01abc");
     expect(recordOf("#/contacts/cont_01abc/calls/update")?.href).toBe("#/contacts/cont_01abc");
     expect(recordOf("#/contacts/cont_01abc/calls/bd")?.href).toBe("#/contacts/cont_01abc");
+    expect(recordOf("#/candidates/cand_01abc/internal-interview")?.href).toBe("#/candidates/cand_01abc"); // 1.145.0
+    expect(recordOf("#/contacts/cont_01abc/calls/meeting")?.href).toBe("#/contacts/cont_01abc");
     expect(recordOf("#/candidates/cand_01abc?hl=SAP")?.href).toBe("#/candidates/cand_01abc");
     expect(recordOf("#/jobs/jo_01abc")?.kind).toBe("job");
     expect(recordOf("#/contacts/cont_01abc")?.kind).toBe("contact");

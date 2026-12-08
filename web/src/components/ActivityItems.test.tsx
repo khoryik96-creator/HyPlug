@@ -11,7 +11,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const counts = { calls: 3, cvsSent: 2, interviews: 0, placements: 0, categories: {} };
+const counts = { calls: 3, clientCalls: 0, clientMeetings: 0, internalInterviews: 0, cvsSent: 2, interviews: 0, placements: 0, categories: {} };
 const report: Schemas["ActivityReport"] = {
   period: "week", from: "2026-11-30", to: "2026-12-06", team: false,
   rows: [{ userId: "usr_a", userName: "Aina", done: counts, target: null }],
@@ -46,10 +46,10 @@ describe("the list behind an activity number", () => {
     const get = mockApi();
     renderWithClient(<ActivityProgress onlyUser="usr_a" title="Your activity" />);
     const panel = await screen.findByRole("region", { name: "Your activity" });
-    const calls = await within(panel).findByRole("button", { name: /^Calls/ });
+    const calls = await within(panel).findByRole("button", { name: /^Candidate calls/ });
     expect(calls.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(calls);
-    const list = await screen.findByRole("region", { name: "Calls list" });
+    const list = await screen.findByRole("region", { name: "Candidate calls list" });
     expect(calls.getAttribute("aria-expanded")).toBe("true");
     await waitFor(() => { expect(get).toHaveBeenCalledWith("/v1/reports/activity/items", { params: { query: { period: "week", activity: "calls", userId: "usr_a" } } }); });
     expect((await within(list).findByRole("link", { name: "Daniel Tan" })).getAttribute("href")).toBe("#/candidates/cand_1");
@@ -59,7 +59,7 @@ describe("the list behind an activity number", () => {
     expect(within(list).getByText("☎ Screening")).toBeTruthy();
     expect(within(list).getByText("Not visible to you"), "someone the user may not see is not named").toBeTruthy();
     fireEvent.click(calls);
-    expect(screen.queryByRole("region", { name: "Calls list" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Candidate calls list" })).toBeNull();
   });
 
   it("shows CVs sent with the job and how, and says when only the newest are listed", async () => {
@@ -77,9 +77,46 @@ describe("the list behind an activity number", () => {
   it("lists the whole team's when it shows the whole team", async () => {
     const get = mockApi();
     renderWithClient(<ActivityProgress people="team" title="Activity: Whole team" />);
-    fireEvent.click(await screen.findByRole("button", { name: /^Calls/ }));
-    await screen.findByRole("region", { name: "Calls list" });
+    fireEvent.click(await screen.findByRole("button", { name: /^Candidate calls/ }));
+    await screen.findByRole("region", { name: "Candidate calls list" });
     expect(get).toHaveBeenCalledWith("/v1/reports/activity/items", { params: { query: { period: "week", activity: "calls" } } });
+  });
+
+  it("opens a person's number in the Reports table, and only theirs", async () => {
+    const two: Schemas["ActivityReport"] = { ...report, team: true, rows: [...report.rows,
+      { userId: "usr_w", userName: "Wei", done: { ...counts, clientCalls: 4 }, target: null }] };
+    const get = vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { query?: { activity?: string } } }) => {
+      if (path === "/v1/reports/activity") return Promise.resolve(ok(two));
+      if (path === "/v1/reports/activity/items") {
+        return Promise.resolve(ok({ ...lists.calls, activity: init?.params?.query?.activity ?? "", total: 1,
+          items: [item({ kind: "bd_call", subject: record("contact", "cont_1", "Aisyah Rahman", "Cerah Teknologi") })] }));
+      }
+      return Promise.resolve(ok({ version: "0", items: [] }));
+    }) as never);
+    renderWithClient(<ActivityProgress />);
+    const wei = await screen.findByRole("row", { name: /Wei/ });
+    const number = within(wei).getByRole("button", { name: "4" });
+    expect(number.getAttribute("title")).toBe("See Wei's client calls");
+    fireEvent.click(number);
+    const list = await screen.findByRole("region", { name: "Wei: Client calls list" });
+    expect(number.getAttribute("aria-expanded")).toBe("true");
+    await waitFor(() => { expect(get).toHaveBeenCalledWith("/v1/reports/activity/items", { params: { query: { period: "week", activity: "clientCalls", userId: "usr_w" } } }); });
+    expect(await within(list).findByText("☎ Business development")).toBeTruthy();
+    fireEvent.click(number);
+    expect(screen.queryByRole("region", { name: "Wei: Client calls list" })).toBeNull();
+  });
+
+  it("lists internal interviews by the candidate interviewed", async () => {
+    const one = { ...report, rows: [{ ...report.rows[0], done: { ...counts, internalInterviews: 1 } } as Schemas["ActivityRow"]] };
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/reports/activity" ? one
+      : path === "/v1/reports/activity/items" ? { ...lists.calls, activity: "internalInterviews", total: 1,
+        items: [item({ kind: "internal_interview", subject: record("candidate", "cand_1", "Daniel Tan", "Data Engineer") })] }
+      : { version: "0", items: [] }))) as never);
+    renderWithClient(<ActivityProgress onlyUser="usr_a" title="Your activity" />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Internal interviews/ }));
+    const list = await screen.findByRole("region", { name: "Internal interviews list" });
+    expect((await within(list).findByRole("link", { name: "Daniel Tan" })).getAttribute("href")).toBe("#/candidates/cand_1");
+    expect([...list.querySelectorAll("th")].map((th) => th.textContent)).toEqual(["Interviewed", "When", "Who"]);
   });
 
   it("shows a day as that date wherever the viewer is, and a time in theirs", () => {

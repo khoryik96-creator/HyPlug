@@ -16,6 +16,7 @@ const HREF: { [K in Record["type"]]: string } = { candidate: "#/candidates/", co
 const KIND: { [kind: string]: [string, string] } = {
   screening: ["☎ Screening", "k-call"], reference: ["✓ Reference check", "k-ref"], call: ["✎ Call", "k-note"],
   bd_call: ["☎ Business development", "k-call"], update_call: ["☎ Update call", "k-call"],
+  internal_interview: ["◉ Internal interview", "k-ref"], client_meeting: ["◉ Client meeting", "k-call"],
   submitted: ["→ Submitted", "k-ref"], emailed: ["✉ Emailed", "k-call"], both: ["→ Submitted · ✉ Emailed", "k-call"],
 };
 
@@ -64,7 +65,12 @@ function columnsOf(activity: string): Column[] {
   const at = (title: string): Column => ({ title, cell: (it) => shortWhen(it.at, it.dayOnly) });
   switch (activity) {
     case "calls":
+    case "clientCalls":
       return [{ title: "Called", cell: (it) => <Named record={it.subject} /> }, at("When"), { title: "Kind", cell: (it) => <Kind kind={it.kind} /> }, who];
+    case "internalInterviews":
+      return [{ ...candidate, title: "Interviewed" }, at("When"), who];
+    case "clientMeetings":
+      return [{ title: "Met", cell: (it) => <Named record={it.subject} /> }, at("When"), who];
     case "cvsSent":
       return [candidate, job, at("Sent"), { title: "How", cell: (it) => <Kind kind={it.kind} /> }, who];
     case "interviews":

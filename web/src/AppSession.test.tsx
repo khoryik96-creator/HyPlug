@@ -9,6 +9,8 @@ import { failure, ok, testCandidate, testFieldSettings, testMe } from "./test-ut
 const me = testMe(["candidates:read"]);
 const owner = `${me.tenant.id}:${me.user.id}`;
 const tabsKey = `hp.openTabs:${owner}`;
+// What was typed on a call page and not saved (1.145.0).
+const draftKey = `hiringplug.callDraft:${owner}:candidate.reference:cand_aaaaaaaaaaaaaaaaaaaaaaaaaa`;
 const saved = JSON.stringify([{ href: "#/candidates/cand_aaaaaaaaaaaaaaaaaaaaaaaaaa", kind: "candidate", label: "Alice Tan" }]);
 
 afterEach(() => {
@@ -18,6 +20,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   window.location.hash = "";
   localStorage.removeItem(tabsKey);
+  sessionStorage.removeItem(draftKey);
 });
 
 function serve(meAnswer: unknown) {
@@ -57,6 +60,7 @@ describe("open-record tabs and signing out", () => {
   it("forgets where they were in their mail on Sign out, and signs out the session's other tabs", async () => {
     const placeKey = `hiringplug.outlook.place:${me.user.id}`;
     localStorage.setItem(placeKey, JSON.stringify({ folder: "inbox", thread: "", selected: "", draft: "" }));
+    sessionStorage.setItem(draftKey, JSON.stringify({ v: 1, other: "Would rehire" }));
     serve(ok(me));
     const token = tokenOf(Date.now() + 3_600_000);
     setToken(token);
@@ -70,6 +74,7 @@ describe("open-record tabs and signing out", () => {
       fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
       expect(await screen.findByRole("form", { name: "Sign in" })).toBeTruthy();
       expect(localStorage.getItem(placeKey)).toBeNull();
+      expect(sessionStorage.getItem(draftKey), "the call pages' drafts go with the sign-in").toBeNull();
       await waitFor(() => { expect(heard).toContainEqual({ kind: "signed-out", session: "sess_1" }); });
     } finally {
       other.close();
@@ -79,6 +84,7 @@ describe("open-record tabs and signing out", () => {
 
   it("ends only this tab when its sign-in runs out: nothing is signed out on the server, and the tabs stay", async () => {
     localStorage.setItem(tabsKey, saved);
+    sessionStorage.setItem(draftKey, JSON.stringify({ v: 1, other: "Would rehire" }));
     serve(ok(me));
     setToken(tokenOf(Date.now() + 1_500));
     window.location.hash = "#/dashboard";
@@ -87,6 +93,7 @@ describe("open-record tabs and signing out", () => {
     expect(await screen.findByRole("form", { name: "Sign in" }, { timeout: 4000 })).toBeTruthy();
     expect(vi.mocked(api.POST).mock.calls.map((c) => c[0])).not.toContain("/v1/auth/sign-out");
     expect(localStorage.getItem(tabsKey), "another tab may still be working with them").toBe(saved);
+    expect(sessionStorage.getItem(draftKey), "signing back in brings back what was typed on a call").not.toBeNull();
   });
 });
 

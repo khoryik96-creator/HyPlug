@@ -5,38 +5,36 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
-import { api, type Candidate, type Permission, type Schemas, unwrap } from "../api/client";
+import { api, ApiError, type Candidate, type Permission, type Schemas, unwrap } from "../api/client";
 import { activityKey, candidateKey, candidatesKey, notesKey, screeningCallsKey } from "../api/keys";
 import { formatDay } from "../labels";
 import { type Availability, WORK_STATUS_CHOICES } from "./candidateLook";
 import { ChoiceButtons } from "./ChoiceButtons";
 import { addTo, CallTranscript, END_FIRST, endThen, type SortedCall } from "./dictation/CallTranscript";
-import { type KeptCall, KeptCallBox } from "./dictation/RecordCall";
+import { type CallWaits, type KeptCall, KeptCallBox } from "./dictation/RecordCall";
 import { CallItems, type CallAnswers, callNote, useCallItems } from "./CallItems";
-import { type CandidateFormState, formFromCandidate, toUpdateBody } from "./candidateFormState";
+import { type CandidateFormState, toUpdateBody } from "./candidateFormState";
 import { Field } from "./Field";
 import { KeepCaretTextarea } from "./KeepCaretTextarea";
 import { fieldErrors, FormInvalid, sameBody } from "./forms";
 import { ScreeningSalary } from "./ScreeningSalary";
-import { formFromCompensation, SALARY_PATHS, salaryProblems, type SalaryFormState, toCompensationBody } from "./salaryFormState";
+import { SALARY_PATHS, salaryProblems, type SalaryFormState, toCompensationBody } from "./salaryFormState";
+import { type Base, baseOf, rebase } from "./screeningRebase";
 import { SaveError } from "./SaveError";
 import { NationalityPick, NoticeButtons, WorkAuthFields } from "./ProfileFields";
 import { useHoldPage } from "./keptPages";
 import { keepSaved } from "../api/keepSaved";
+import { RESTORED, shownAnswers } from "./callDraft";
+import { noScreeningDraft, restoreScreening, SCREENING_PAGE } from "./screeningDraft";
+import { TYPED } from "./typedHold";
+import { useCallDraft } from "./useCallDraft";
+import { useFieldSettings } from "./useFieldSettings";
 
 /** Today's date where the recruiter is (YYYY-MM-DD). */
 const localToday = () => {
   const d = new Date();
   return `${String(d.getFullYear())}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
-
-interface Base {
-  version: number;
-  availability: Availability | null;
-  profile: CandidateFormState;
-  salaryVersion: number;
-  salary: SalaryFormState;
-}
 
 interface CallDraft {
   base: Base;
@@ -48,14 +46,6 @@ interface CallDraft {
   salaryShown: boolean;
   transcript: string; // the whole recorded call, kept as its own sensitive note ("" for none)
 }
-const baseOf = (c: Candidate): Base => ({
-  version: c.version,
-  availability: c.availability ?? null,
-  profile: formFromCandidate(c),
-  salaryVersion: c.compensation?.version ?? 0,
-  salary: formFromCompensation(c.compensation),
-});
-
 /** The request: the profile fields asked, the work status and salary when they changed, and the notes. */
 export function screeningBody(
   base: Base, profile: CandidateFormState, salary: SalaryFormState, notes: string, sensitive: boolean, withSalary: boolean,
@@ -81,24 +71,30 @@ const NP = "notice_period";
 
 export function ScreeningForm({ candidate, permissions }: { candidate: Candidate; permissions: Permission[] }) {
   const queryClient = useQueryClient();
-  const [base, setBase] = useState(() => baseOf(candidate));
-  const [profile, setProfile] = useState(base.profile);
-  const [status, setStatus] = useState(base.availability); // the work status said on the call
-  const [salary, setSalary] = useState(base.salary);
-  const [notes, setNotes] = useState(""); // other notes, after the items
-  const [answers, setAnswers] = useState<CallAnswers>({});
-  const [spoken, setSpoken] = useState(""); // the call as spoken, until sorted into the boxes
-  const [call, setCall] = useState<KeptCall | null>(null); // a recorded call, once ended
+  const canNote = permissions.includes("notes:create");
+  // A whole call is a sensitive note with the salary talk in it.
+  const canKeep = canNote && permissions.includes("notes.sensitive:read") && permissions.includes("candidates.compensation:read");
+  // What was typed before the page was reloaded, until it is saved (1.145.0).
+  const dictate = canNote && permissions.includes("dictations:create");
+  const [start] = useState(() => restoreScreening(candidate, { keep: canKeep, dictate, sensitive: canNote && permissions.includes("notes.sensitive:read") }));
+  const [restored, setRestored] = useState(start !== null);
+  const [base, setBase] = useState(() => start?.base ?? baseOf(candidate));
+  const [profile, setProfile] = useState(start?.profile ?? base.profile);
+  const [status, setStatus] = useState(start ? start.availability : base.availability); // the work status said on the call
+  const [salary, setSalary] = useState(start?.salary ?? base.salary);
+  const [notes, setNotes] = useState(start?.other ?? ""); // other notes, after the items
+  const [answers, setAnswers] = useState<CallAnswers>(start?.answers ?? {});
+  const [spoken, setSpoken] = useState(start?.spoken ?? ""); // the call as spoken, until sorted into the boxes
+  const [call, setCall] = useState<KeptCall | null>(start?.call ?? null); // a recorded call, once ended
+  const waits = useRef<CallWaits | null>(start?.waits ?? null); // its words in the call notes, to sort before saving
   const items = useCallItems("screening_call");
-  const [sensitive, setSensitive] = useState(false);
+  const { loaded } = useFieldSettings(); // the company's sections, not the built-in ones shown until they load
+  const [sensitive, setSensitive] = useState(start?.sensitive ?? false);
   const [saved, setSaved] = useState<string | null>(null);
   // Who made the call and when: always you, today (not changed here).
   const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")) });
   const salaryShown = permissions.includes("candidates.compensation:update") && !candidate.restrictedFields.includes("compensation");
-  const canNote = permissions.includes("notes:create");
   const canStatus = permissions.includes("candidates.status:update");
-  // A whole call is a sensitive note with the salary talk in it.
-  const canKeep = canNote && permissions.includes("notes.sensitive:read") && permissions.includes("candidates.compensation:read");
   const [busy, setBusy] = useState<string | null>(null); // why there is nothing to save yet (a call recorded or sorted)
   // Save pressed while the call is recorded: End is shown, lit red; once ended, the form saves by itself (1.126.0).
   const [ending, setEnding] = useState(false);
@@ -108,6 +104,14 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
     if (saveNext.current && busy === null) { saveNext.current = false; form.current?.requestSubmit(); }
   });
   useHoldPage(call ? "A recorded call is not saved yet" : null); // going elsewhere keeps the page, the call in it
+  const kept = { base, profile, availability: status, salary, answers: shownAnswers(answers, loaded ? items.map((i) => i.key) : null), other: notes, spoken, sensitive, call };
+  const empty = noScreeningDraft({ ...kept, waits: null }); // a call's words waiting to be sorted are in the call notes (spoken)
+  const forget = useCallDraft(SCREENING_PAGE, candidate.id, () => {
+    const d = { ...kept, waits: waits.current }; // as the call notes told it, just before
+    return noScreeningDraft(d) ? null : d;
+  });
+  // Brought back and not saved: the page is kept going elsewhere, as typing is (typedHold.ts).
+  useHoldPage(restored && !empty ? TYPED : null);
   const startFrom = (c: Candidate) => {
     const next = baseOf(c);
     setBase(next);
@@ -118,14 +122,28 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
 
   const save = useMutation({
     mutationFn: async (draft: CallDraft) => {
-      const { base, profile, availability, salary, notes, sensitive, salaryShown, transcript } = draft;
-      const problems = salaryShown ? salaryProblems(salary) : {};
+      const problems = draft.salaryShown ? salaryProblems(draft.salary) : {};
       if (Object.keys(problems).length > 0) throw new FormInvalid(problems);
-      const body = screeningBody(base, profile, salary, notes, sensitive, salaryShown, availability);
-      if (transcript) body.transcript = transcript;
-      return unwrap(await api.POST("/v1/candidates/{candidateId}/screening-calls", { params: { path: { candidateId: candidate.id } }, body }));
+      const send = async (d: CallDraft) => {
+        const body = screeningBody(d.base, d.profile, d.salary, d.notes, d.sensitive, d.salaryShown, d.availability);
+        if (d.transcript) body.transcript = d.transcript;
+        return { res: unwrap(await api.POST("/v1/candidates/{candidateId}/screening-calls", { params: { path: { candidateId: candidate.id } }, body })), draft: d };
+      };
+      try {
+        return await send(draft);
+      } catch (e) {
+        // Changed meanwhile (a CV uploaded during the call fills in their current job): saved again over the newer
+        // version, all that was typed kept, unless the same field was changed there too (1.145.0).
+        if (!(e instanceof ApiError) || e.code !== "CONFLICT_STALE_VERSION") throw e;
+        const fresh = unwrap(await api.GET("/v1/candidates/{candidateId}", { params: { path: { candidateId: candidate.id } } }));
+        const next = rebase(draft.base, fresh, draft);
+        if (next.clash) throw e;
+        return await send({ ...draft, ...next });
+      }
     },
-    onSuccess: async (res, draft) => {
+    onSuccess: async ({ res, draft }) => {
+      forget(); // saved: not brought back
+      setRestored(false);
       // A read of them already on its way would bring their record from before the call, after this one, and
       // undo it (the salary notes shown old): stopped first.
       await keepSaved(queryClient, candidateKey(candidate.id), res.candidate);
@@ -155,7 +173,6 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
     setSaved(null);
     setSalary((f) => ({ ...f, [key]: value }));
   };
-  const dictate = permissions.includes("dictations:create");
   // What the spoken call is sorted into: the items, the salaries (when shown here) and the notice period.
   const sections = [
     ...items.map((i) => ({ key: i.key, label: i.label })),
@@ -196,10 +213,12 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
     }}>
       <h3 className="full">Screening call</h3>
       <p className="full muted call-who">{formatDay(localToday())} · called by {me.data?.user.name ?? "you"}</p>
+      {restored && !empty && <p className="full muted small" role="status">{RESTORED}</p>}
       {canNote && (
         <div className="full">
           {dictate && <CallTranscript value={spoken} onValue={(v) => { setSaved(null); setSpoken(v); }} sections={sections} dictate onSorted={sorted}
             call={call} onCall={(c) => { setSaved(null); setCall(c); }} canKeep={canKeep} onBusy={setBusy}
+            waits={start?.waits} onWaits={(w) => { waits.current = w; }}
             endNow={ending} onEndedNow={(ready) => { setEnding(false); saveNext.current = ready; }} />}
           <CallItems list="screening_call" answers={answers} onChange={(a) => { setSaved(null); setAnswers(a); }} />
           <Field label="Other notes" error={errors.body ?? errors.notes}>
@@ -228,18 +247,17 @@ export function ScreeningForm({ candidate, permissions }: { candidate: Candidate
       <SaveError
         error={save.error}
         shown={["body", "notes", "nationality", "noticePeriod.value", "noticePeriod.unit", "workAuthorization.status", "workAuthorization.basis", "availability", ...Object.values(SALARY_PATHS)]}
-        reloadLabel="Reload their version (your notes are kept; other changes here are lost)"
+        reloadLabel="Reload their version (what you typed here is kept)"
         onReload={() => {
-          // Someone saved first: start again from their version, keeping the notes typed so far.
+          // Someone saved first: start again from their version, keeping all that was typed here.
           void queryClient.invalidateQueries({ queryKey: candidateKey(candidate.id) }).then(() => {
             const fresh = queryClient.getQueryData<Candidate>(candidateKey(candidate.id));
             if (fresh) {
-              const draft=salary;const previous=base.salary;startFrom(fresh);
-              setSalary((next)=>({ ...next,
-                ...(draft.salaryNotes!==previous.salaryNotes?{salaryNotes:draft.salaryNotes}:{}),
-                ...(draft.currentDescription!==previous.currentDescription?{currentDescription:draft.currentDescription,currentNeedsReview:true,calculationPending:true}:{}),
-                ...(draft.expectedDescription!==previous.expectedDescription?{expectedDescription:draft.expectedDescription,expectedNeedsReview:true,calculationPending:true}:{})
-              }));
+              const next = rebase(base, fresh, { profile, availability: status, salary });
+              setBase(next.base);
+              setProfile(next.profile);
+              setStatus(next.availability);
+              setSalary(next.salary);
             }
             save.reset();
           });

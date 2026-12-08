@@ -9681,13 +9681,13 @@ paths:
       tags: [reports]
       summary: What is behind one activity number in a week or month, newest first (your own only, unless you may see the team's)
       description: >
-        The calls, CVs sent, interviews arranged, placements or moves into a stage category themselves, counted by the same rules as /v1/reports/activity, so the list holds as many as the number says. A candidate, contact, company or job the user may not see is not named.
+        The calls, client meetings, internal interviews, CVs sent, interviews arranged, placements or moves into a stage category themselves, counted by the same rules as /v1/reports/activity, so the list holds as many as the number says. A candidate, contact, company or job the user may not see is not named.
 
       x-permission: reports:read
       parameters:
         - {name: period, in: query, required: false, description: week (Monday to Sunday) or month; week unless given., schema: {$ref: '#/components/schemas/ActivityPeriod'}}
         - {name: day, in: query, required: false, description: Any day in the week or month (today unless given)., schema: {type: string, format: date}}
-        - {name: activity, in: query, required: true, description: "calls, cvsSent, interviews, placements, or category: and a stage category's key (category:interview).", schema: {type: string, pattern: '^(calls|cvsSent|interviews|placements|category:[a-z0-9_]{1,40})$'}}
+        - {name: activity, in: query, required: true, description: "calls (with candidates), clientCalls, clientMeetings, internalInterviews, cvsSent, interviews, placements, or category: and a stage category's key (category:interview).", schema: {type: string, pattern: '^(calls|clientCalls|clientMeetings|internalInterviews|cvsSent|interviews|placements|category:[a-z0-9_]{1,40})$'}}
         - {name: userId, in: query, required: false, description: "Whose: one person's; everyone's you may see when left out. Only your own unless you may see the team's (reports.team:read).", schema: {$ref: '#/components/schemas/UserId'}}
       responses:
         '200':
@@ -19144,8 +19144,8 @@ components:
       enum: [candidate, job, company, contact]
     NoteKind:
       type: string
-      description: "transcript: a whole call as recorded (both sides), always sensitive, kept beside the call's own note; only roles that see sensitive notes and salaries read one. bd_call: a business development call with a client's contact; update_call: an update call with a client's contact or with a candidate; each written in the sections set in Settings."
-      enum: [general, screening, interview, call, reference, whatsapp, transcript, bd_call, update_call]
+      description: "transcript: a whole call as recorded (both sides), always sensitive, kept beside the call's own note; only roles that see sensitive notes and salaries read one. bd_call: a business development call with a client's contact; update_call: an update call with a client's contact or with a candidate; internal_interview: an interview of a candidate by the agency itself; client_meeting: a meeting with a client's contact; each written in the sections set in Settings."
+      enum: [general, screening, interview, call, reference, whatsapp, transcript, bd_call, update_call, internal_interview, client_meeting]
     Note:
       type: object
       required: [id, subjectType, subjectId, kind, body, sensitive, authorId, authorName, createdAt, mentions]
@@ -20374,10 +20374,14 @@ components:
       enum: [week, month, quarter, year]
     PerformanceRow:
       type: object
-      required: [from, to, cvsSent, categories, placements, fees]
+      required: [from, to, calls, clientCalls, clientMeetings, internalInterviews, cvsSent, categories, placements, fees]
       properties:
         from: {type: string, format: date}
         to: {type: string, format: date}
+        calls: {type: integer, description: "Calls with candidates, as ActivityCounts.calls counts them."}
+        clientCalls: {type: integer, description: "Calls with clients' contacts, as ActivityCounts.clientCalls counts them."}
+        clientMeetings: {type: integer, description: Meetings with clients' contacts.}
+        internalInterviews: {type: integer, description: Internal interviews with candidates.}
         cvsSent: {type: integer, description: "CVs sent to clients (moved to submitted or emailed; a candidate once a day per person)."}
         categories:
           type: object
@@ -20432,9 +20436,12 @@ components:
       enum: [week, month]
     ActivityCounts:
       type: object
-      required: [calls, cvsSent, interviews, placements, categories]
+      required: [calls, clientCalls, clientMeetings, internalInterviews, cvsSent, interviews, placements, categories]
       properties:
-        calls: {type: integer, description: "Calls logged: screening calls, reference checks and notes of a call."}
+        calls: {type: integer, description: "Calls with candidates: screening calls, update calls, reference checks and notes of a call about a candidate."}
+        clientCalls: {type: integer, description: "Calls with clients: business development calls, update calls and notes of a call with a contact (or about a company or job)."}
+        clientMeetings: {type: integer, description: "Meetings with clients' contacts (written up as a client meeting)."}
+        internalInterviews: {type: integer, description: Internal interviews with candidates (the agency's own).}
         cvsSent: {type: integer, description: "CVs sent to clients: applications moved to submitted, and CVs attached to an email to anyone but the candidate (the same candidate on the same day counts once)."}
         interviews: {type: integer, description: Interviews arranged (scheduled by the user).}
         placements: {type: integer, description: Placements recorded and credited to the user (not cancelled).}
@@ -20448,7 +20455,10 @@ components:
       description: A target for each activity; null when none is set for it.
       required: [calls, cvsSent, interviews, placements]
       properties:
-        calls: {type: integer, nullable: true, minimum: 0, maximum: 100000}
+        calls: {type: integer, nullable: true, minimum: 0, maximum: 100000, description: Calls with candidates.}
+        clientCalls: {type: integer, nullable: true, minimum: 0, maximum: 100000, description: Calls with clients; none when left out.}
+        clientMeetings: {type: integer, nullable: true, minimum: 0, maximum: 100000, description: Client meetings; none when left out.}
+        internalInterviews: {type: integer, nullable: true, minimum: 0, maximum: 100000, description: Internal interviews; none when left out.}
         cvsSent: {type: integer, nullable: true, minimum: 0, maximum: 100000}
         interviews: {type: integer, nullable: true, minimum: 0, maximum: 100000}
         placements: {type: integer, nullable: true, minimum: 0, maximum: 100000}
@@ -20497,7 +20507,7 @@ components:
         kind:
           type: string
           nullable: true
-          description: "Calls: screening, reference (a reference check), call, bd_call (a business development call with a client's contact) or update_call (an update call with one, or with a candidate). CVs sent: submitted (moved to Submitted), emailed, or both. Null for the others."
+          description: "Calls: screening, reference (a reference check), call, bd_call (a business development call with a client's contact) or update_call (an update call with one, or with a candidate). Internal interviews: internal_interview. Client meetings: client_meeting. CVs sent: submitted (moved to Submitted), emailed, or both. Null for the others."
         by:
           type: object
           required: [id, name]
@@ -21007,9 +21017,9 @@ components:
     FieldListName:
       type: string
       description: >
-        candidate_source (a candidate's source), notice_period (keys like 1_month), industry (candidates and companies), work_type and work_arrangement (jobs and ads; fixed), screening_call and reference_check (what to ask on those calls, in order: each label is written before its answer in the call's note, e.g. "RFL: better prospects"; screening starts with RFL and LF, as notice period and salaries have their own fields on the call), company_benefits and pre_offer_process (the template for a client's benefits and its steps before an offer, on the company page; each item may carry a hint), company_category (a company's category, e.g. Signed client or VIP client, each with its colour), contact_role (what a contact does in hiring, e.g. Hiring manager or HR, each with its colour), specialization, it_skill and certification (the choices for a candidate's specialization, skills and certifications; stored as their words, like industries), claim_receipt_type (what a receipt is for, e.g. Grab fare, food, drinks: read from receipts, each with its colour), claim_type (what an expense claim is, e.g. travel or client entertainment), contact_bd_call and contact_update_call (what to cover on a business development call and on an update call with a client's contact, like reference_check), and candidate_update_call (what to cover on an update call with a candidate; never salary).
+        candidate_source (a candidate's source), notice_period (keys like 1_month), industry (candidates and companies), work_type and work_arrangement (jobs and ads; fixed), screening_call and reference_check (what to ask on those calls, in order: each label is written before its answer in the call's note, e.g. "RFL: better prospects"; screening starts with RFL and LF, as notice period and salaries have their own fields on the call), company_benefits and pre_offer_process (the template for a client's benefits and its steps before an offer, on the company page; each item may carry a hint), company_category (a company's category, e.g. Signed client or VIP client, each with its colour), contact_role (what a contact does in hiring, e.g. Hiring manager or HR, each with its colour), specialization, it_skill and certification (the choices for a candidate's specialization, skills and certifications; stored as their words, like industries), claim_receipt_type (what a receipt is for, e.g. Grab fare, food, drinks: read from receipts, each with its colour), claim_type (what an expense claim is, e.g. travel or client entertainment), contact_bd_call and contact_update_call (what to cover on a business development call and on an update call with a client's contact, like reference_check), and candidate_update_call and candidate_internal_interview (what to cover on an update call with a candidate and on the agency's own interview of one; never salary), and contact_client_meeting (what to cover at a meeting with a client's contact).
 
-      enum: [candidate_source, notice_period, industry, work_type, work_arrangement, screening_call, reference_check, company_benefits, pre_offer_process, company_category, contact_role, specialization, it_skill, certification, claim_receipt_type, claim_type, contact_bd_call, contact_update_call, candidate_update_call]
+      enum: [candidate_source, notice_period, industry, work_type, work_arrangement, screening_call, reference_check, company_benefits, pre_offer_process, company_category, contact_role, specialization, it_skill, certification, claim_receipt_type, claim_type, contact_bd_call, contact_update_call, candidate_update_call, candidate_internal_interview, contact_client_meeting]
     FieldListKind:
       type: string
       description: open = options can be added; fixed = no new options (rename, reorder, hide and delete only).
@@ -21953,7 +21963,7 @@ x-permissions:
     roles: [owner, admin]
   reports.settings:manage:
     module: reports
-    description: Set activity targets (per user, or one for everyone; for calls, CVs sent, interviews, placements and each stage category) and the forecast's weight for each stage.
+    description: Set activity targets (per user, or one for everyone; for calls with candidates and with clients, client meetings, internal interviews, CVs sent, interviews, placements and each stage category) and the forecast's weight for each stage.
     sensitive: false
     roles: [owner, admin]
   reports.team:read:
@@ -22519,7 +22529,7 @@ x-modules:
   - name: privacy
     description: 'Data protection (Malaysia''s PDPA). Each candidate''s consent (given on the careers form, or recorded by a recruiter; withdrawn means do not contact, and emails to them are refused), the requests candidates make about their data with how long each has been open, and a copy of everything held about a candidate for access requests. Nothing is ever deleted or anonymised by the app: people decide each request and record what they did.'
   - name: reports
-    description: 'How the business is doing over a period: how far candidates get (pipeline conversion), which sources bring candidates who get hired, placements and fees per recruiter, and how long jobs take to fill; each recruiter''s activity (calls, CVs sent, interviews arranged, placements) against the targets set for them; and the fees expected from the open pipeline, weighted by stage. Reports read other modules'' records; they keep only the targets and the forecast''s stage weights.'
+    description: 'How the business is doing over a period: how far candidates get (pipeline conversion), which sources bring candidates who get hired, placements and fees per recruiter, and how long jobs take to fill; each recruiter''s activity (calls with candidates and with clients, client meetings, internal interviews, CVs sent, interviews arranged, placements) against the targets set for them; and the fees expected from the open pipeline, weighted by stage. Reports read other modules'' records; they keep only the targets and the forecast''s stage weights.'
   - name: scheduling
     description: Booking links. Each user sets when they take calls (weekly hours in their time zone) and may give the private calendar address Google Calendar or Outlook offers, so their own meetings count as busy. A booking link, inserted into an email to a candidate, opens a public page with the free times; the candidate picks one, and both get a calendar invitation (an .ics invite that Gmail and Outlook add to the calendar), which blocks the time. Interviews the user is on and their other bookings count as busy too. The candidate can move the time with the same link; the user can cancel it.
   - name: settings

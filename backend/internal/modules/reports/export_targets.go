@@ -34,15 +34,18 @@ func (s *Service) Extras(ctx context.Context, p authz.Principal, first, last tim
 		}
 		return nil
 	})
-	return activity, forecast, err
+	return activity, forecast, tooMuch(err)
 }
 
 // ActivityTable is the activity sheet.
 func ActivityTable(a ActivityReport) sheet.Table {
-	t := sheet.Table{Name: "Activity", Columns: []sheet.Column{{Heading: "User"}, {Heading: "Calls", Kind: sheet.Number},
+	t := sheet.Table{Name: "Activity", Columns: []sheet.Column{{Heading: "User"}, {Heading: "Candidate calls", Kind: sheet.Number},
+		{Heading: "Client calls", Kind: sheet.Number}, {Heading: "Client meetings", Kind: sheet.Number}, {Heading: "Internal interviews", Kind: sheet.Number},
 		{Heading: "CVs sent", Kind: sheet.Number}, {Heading: "Interviews arranged", Kind: sheet.Number}, {Heading: "Placements", Kind: sheet.Number}}}
 	for _, r := range a.Rows {
-		t.Rows = append(t.Rows, []string{r.Name, strconv.Itoa(r.Done.Calls), strconv.Itoa(r.Done.CVsSent), strconv.Itoa(r.Done.Interviews), strconv.Itoa(r.Done.Placements)})
+		d := r.Done
+		t.Rows = append(t.Rows, []string{r.Name, strconv.Itoa(d.Calls), strconv.Itoa(d.ClientCalls), strconv.Itoa(d.ClientMeetings), strconv.Itoa(d.InternalInterviews),
+			strconv.Itoa(d.CVsSent), strconv.Itoa(d.Interviews), strconv.Itoa(d.Placements)})
 	}
 	return t
 }

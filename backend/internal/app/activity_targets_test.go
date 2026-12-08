@@ -36,6 +36,12 @@ func goal(calls, cvs, interviews, placements any) map[string]any {
 	return map[string]any{"calls": calls, "cvsSent": cvs, "interviews": interviews, "placements": placements}
 }
 
+// withCalls adds targets for calls with clients and internal interviews.
+func withCalls(g map[string]any, clientCalls, internalInterviews any) map[string]any {
+	g["clientCalls"], g["internalInterviews"], g["clientMeetings"] = clientCalls, internalInterviews, 4
+	return g
+}
+
 func TestActivityAgainstTargets(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
@@ -94,7 +100,7 @@ func TestActivityAgainstTargets(t *testing.T) {
 	settings := map[string]any{
 		"targets": []map[string]any{
 			{"userId": nil, "period": "week", "goal": goal(20, 5, nil, nil)},
-			{"userId": recruiter.ID, "period": "month", "goal": goal(80, 20, 8, 2)},
+			{"userId": recruiter.ID, "period": "month", "goal": withCalls(goal(80, 20, 8, 2), 30, 6)},
 		},
 		"stageWeights": []map[string]any{{"stage": "interview", "percent": 40, "monthsAhead": 1}},
 	}
@@ -120,11 +126,17 @@ func TestActivityAgainstTargets(t *testing.T) {
 	target := mine.Target.MustGet()
 	assert.Equal(t, 20, target.Calls.MustGet(), "everyone's weekly target")
 	assert.True(t, target.Interviews.IsNull())
+	assert.True(t, target.ClientCalls.IsNull(), "none set: none, though left out of what was saved")
+	assert.True(t, target.InternalInterviews.IsNull())
+	assert.True(t, target.ClientMeetings.IsNull())
 
 	month := a.activity(token, today+"&period=month")
 	assert.Equal(t, api.ActivityPeriodMonth, month.Period)
 	assert.Equal(t, 1, month.From.Day())
 	assert.Equal(t, 80, month.Rows[0].Target.MustGet().Calls.MustGet(), "their own monthly target")
+	assert.Equal(t, 30, month.Rows[0].Target.MustGet().ClientCalls.MustGet(), "a target for calls with clients")
+	assert.Equal(t, 6, month.Rows[0].Target.MustGet().InternalInterviews.MustGet(), "and for internal interviews")
+	assert.Equal(t, 4, month.Rows[0].Target.MustGet().ClientMeetings.MustGet(), "and for client meetings")
 
 	team := a.activity(owner.Token, today)
 	assert.True(t, team.Team)

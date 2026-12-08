@@ -33,10 +33,13 @@ func TestCountActivity(t *testing.T) {
 	f := Facts{
 		ScreeningCalls: []ScreeningCall{{By: "usr_a", Day: date("2026-11-18"), NoteID: &note}, {By: "usr_b", Day: date("2026-11-18")}},
 		CallNotes: []CallNote{
-			{ID: "note_1", Kind: "screening", By: "usr_a", At: at}, // the call's own note: not another call
-			{ID: "note_2", Kind: "screening", By: "usr_a", At: at},
-			{ID: "note_3", Kind: "reference", By: "usr_a", At: at},
-			{ID: "note_4", Kind: "call", By: "usr_b", At: at},
+			{ID: "note_1", Kind: "screening", By: "usr_a", At: at, SubjectType: "candidate"}, // the call's own note: not another call
+			{ID: "note_2", Kind: "screening", By: "usr_a", At: at, SubjectType: "candidate"},
+			{ID: "note_3", Kind: "reference", By: "usr_a", At: at, SubjectType: "candidate"},
+			{ID: "note_4", Kind: "call", By: "usr_b", At: at, SubjectType: "candidate"},
+			{ID: "note_5", Kind: "update_call", By: "usr_b", At: at, SubjectType: "contact"},
+			{ID: "note_6", Kind: "call", By: "usr_b", At: at, SubjectType: "job"}, // about a job: with the client
+			{ID: "note_7", Kind: "internal_interview", By: "usr_a", At: at, SubjectType: "candidate"},
 		},
 		ScreeningNotes: map[string]bool{"note_1": true},
 		Submitted:      []CVSent{{By: "usr_a", CandidateID: "cand_1", At: at}, {By: "usr_a", CandidateID: "cand_2", At: at}},
@@ -59,8 +62,8 @@ func TestCountActivity(t *testing.T) {
 	day := func(t time.Time) time.Time { return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC) }
 	got := CountActivity(f, day)
 	assert.Equal(t, map[string]*Counts{
-		"usr_a": {Calls: 3, CVsSent: 3, Placements: 1, Categories: map[string]int{"interview1": 2, "final": 1}},
-		"usr_b": {Calls: 2, CVsSent: 1, Interviews: 1, Categories: map[string]int{"interview1": 1}},
+		"usr_a": {Calls: 3, InternalInterviews: 1, CVsSent: 3, Placements: 1, Categories: map[string]int{"interview1": 2, "final": 1}},
+		"usr_b": {Calls: 2, ClientCalls: 2, CVsSent: 1, Interviews: 1, Categories: map[string]int{"interview1": 1}},
 	}, got, "the app's own work counts for no one")
 }
 

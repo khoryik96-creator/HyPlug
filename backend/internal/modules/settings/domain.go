@@ -172,11 +172,21 @@ var lists = []listDef{
 	{name: "contact_update_call", label: "Contact update call", defaults: opts(
 		"roles", "Roles update", "feedback", "Feedback on candidates", "new_needs", "New needs",
 		"news", "Company news", "next_steps", "Next steps")},
+	// What to cover at a meeting with a client's contact.
+	{name: "contact_client_meeting", label: "Client meeting", defaults: opts(
+		"attendees", "Who attended", "agenda", "Agenda", "roles", "Roles discussed", "feedback", "Feedback on candidates",
+		"terms", "Fees and terms", "next_steps", "Next steps")},
 	// What to cover on an update call with a candidate (never salary: that is
 	// the screening call's, behind its own permission).
 	{name: "candidate_update_call", label: "Candidate update call", defaults: opts(
 		"interest", "Interest and motivation", "interviews", "Interviews and offers elsewhere",
 		"availability", "Availability and notice", "feedback", "Feedback", "next_steps", "Next steps")},
+	// What to cover when the agency interviews a candidate itself, before
+	// putting them forward (never salary, as above).
+	{name: "candidate_internal_interview", label: "Candidate internal interview", defaults: opts(
+		"background", "Background and experience", "motivation", "Motivation and reasons for moving",
+		"skills", "Skills and achievements", "fit", "Fit for the role and culture",
+		"concerns", "Concerns", "next_steps", "Next steps")},
 }
 
 // words makes a list stored as its words (key and label alike).

@@ -2,6 +2,7 @@ package candidates
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -40,12 +41,25 @@ func (m *Module) ForgetCallOf(ctx context.Context, tx pgx.Tx, noteID string) err
 	return nil
 }
 
+// MaxReportCalls is the most screening calls one report read takes (the
+// query's LIMIT).
+const MaxReportCalls = 50000
+
+// ErrTooManyCalls is returned when a period holds more screening calls than
+// one read takes (MaxReportCalls): the caller asks for a shorter period
+// instead of counting some of them.
+var ErrTooManyCalls = errors.New("candidates: too many screening calls in the period")
+
 // ScreeningCallsBetween returns the screening calls made between two days
-// (inclusive), in the caller's transaction.
-func (m *Module) ScreeningCallsBetween(ctx context.Context, tx pgx.Tx, fromDay, toDay time.Time) ([]CallMade, error) {
+// (inclusive) by these people (everyone's when none), in the caller's
+// transaction.
+func (m *Module) ScreeningCallsBetween(ctx context.Context, tx pgx.Tx, fromDay, toDay time.Time, by []string) ([]CallMade, error) {
 	rows, err := store.New(tx).ScreeningCallsBetween(ctx, store.ScreeningCallsBetweenParams{
-		FromDay: pgtype.Date{Time: fromDay, Valid: true}, ToDay: pgtype.Date{Time: toDay, Valid: true},
+		FromDay: pgtype.Date{Time: fromDay, Valid: true}, ToDay: pgtype.Date{Time: toDay, Valid: true}, CalledByIds: by,
 	})
+	if err == nil && len(rows) >= MaxReportCalls {
+		return nil, ErrTooManyCalls
+	}
 	out := make([]CallMade, len(rows))
 	for i, r := range rows {
 		out[i] = CallMade{ID: r.ID, CandidateID: r.CandidateID, CalledBy: r.CalledBy, CalledOn: r.CalledOn.Time, NoteID: r.NoteID}

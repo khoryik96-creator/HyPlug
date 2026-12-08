@@ -19,6 +19,7 @@ import { careersRoute } from "./careersRoute";
 import { PageErrorBoundary } from "./components/PageErrorBoundary";
 import { OpenTabs } from "./components/OpenTabs";
 import { forgetTabs, setTabsOwner } from "./components/openRecords";
+import { clearCallDrafts, setDraftsOwner } from "./components/callDraft";
 import { forgetPages } from "./components/keptPages";
 import { PageSlots } from "./components/PageSlots";
 import { SessionKeeper } from "./components/SessionKeeper";
@@ -106,17 +107,17 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
   // (and any form being filled in) for the last loaded profile.
   if (!me.data) return me.error ? <ErrorMessage error={me.error} /> : <p className="muted">Loading…</p>;
 
-  // The open-record tabs are this user's own.
-  setTabsOwner(`${me.data.tenant.id}:${me.data.user.id}`);
+  // The open-record tabs are this user's own, and the call pages' drafts (another person's left here go).
+  setTabsOwner(`${me.data.tenant.id}:${me.data.user.id}`); setDraftsOwner(`${me.data.tenant.id}:${me.data.user.id}`);
   const permissions = me.data.permissions;
-  // Signing out (the button, or the countdown's): this person's tabs and
-  // place in their mail are forgotten, the session ends on the server, and
-  // every other tab of it signs out too.
+  // Signing out (the button, or the countdown's): this person's tabs, place
+  // in their mail and call pages' drafts (what was typed and not saved) are
+  // forgotten, the session ends on the server, and every other tab of it signs
+  // out too. A sign-in that lapsed keeps the drafts, for signing back in.
   const userId = me.data.user.id;
   const signOutEverywhere = () => {
     const token = getToken();
-    forgetTabs();
-    forgetPlace(userId);
+    forgetTabs(); forgetPlace(userId); clearCallDrafts();
     // The page's own reads stop first: one sent once the session has ended
     // would be refused (a 401) on its way out (1.129.1).
     void pauseReads(client).then(endSession).finally(() => { shareSignOut(token); onSignOut(); resumeReads(); });
@@ -300,7 +301,7 @@ export function App() {
   // (Signing out with the button also forgets the open-record tabs, so the
   // next person on this browser never sees them; a sign-in that lapsed keeps them.)
   const signOut = () => { clearToken(); void localMail.forget(); changeSession(false); }; // the emails kept in this browser go too
-  useEffect(() => { signedOutElsewhere.current = () => { forgetTabs(); signOut(); }; });
+  useEffect(() => { signedOutElsewhere.current = () => { forgetTabs(); clearCallDrafts(); signOut(); }; });
   return (
     <QueryClientProvider client={queryClient}>
       {booking ? (

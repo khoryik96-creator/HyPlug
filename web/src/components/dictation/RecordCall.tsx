@@ -12,6 +12,9 @@ export const STOP_WAITING_AFTER_MS = 30 * 1000;
 
 /** A recorded call, kept whole (as a sensitive note) when keep is on. */
 export type KeptCall = { text: string; seconds: number; keep: boolean };
+/** A recorded call's words in the call notes that are sorted before the call is saved: being recorded, or
+ *  ended and waiting for Sort (kept in a draft through a reload, 1.145.0). */
+export type CallWaits = { seconds: number; words: string };
 
 export const clock = (s: number) => `${String(Math.floor(s / 60))}:${String(s % 60).padStart(2, "0")}`;
 export const minutesOf = (seconds: number) => Math.max(1, Math.round(seconds / 60));

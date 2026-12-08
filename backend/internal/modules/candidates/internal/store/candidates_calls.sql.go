@@ -198,12 +198,14 @@ func (q *Queries) ScreeningCallNoteIDs(ctx context.Context, noteIds []string) ([
 const screeningCallsBetween = `-- name: ScreeningCallsBetween :many
 SELECT id, candidate_id, called_by, called_on, note_id FROM screening_call
 WHERE called_on >= $1 AND called_on <= $2 AND removed_at IS NULL
+  AND (coalesce(cardinality($3::text[]), 0) = 0 OR called_by = ANY($3::text[]))
 LIMIT 50000
 `
 
 type ScreeningCallsBetweenParams struct {
-	FromDay pgtype.Date
-	ToDay   pgtype.Date
+	FromDay     pgtype.Date
+	ToDay       pgtype.Date
+	CalledByIds []string
 }
 
 type ScreeningCallsBetweenRow struct {
@@ -215,9 +217,10 @@ type ScreeningCallsBetweenRow struct {
 }
 
 // Screening calls made between two days (reports: each user's activity),
-// not those removed.
+// not those removed; by these people (everyone's when none). The Go side
+// treats a full read (LIMIT) as too much to count at once.
 func (q *Queries) ScreeningCallsBetween(ctx context.Context, arg ScreeningCallsBetweenParams) ([]ScreeningCallsBetweenRow, error) {
-	rows, err := q.db.Query(ctx, screeningCallsBetween, arg.FromDay, arg.ToDay)
+	rows, err := q.db.Query(ctx, screeningCallsBetween, arg.FromDay, arg.ToDay, arg.CalledByIds)
 	if err != nil {
 		return nil, err
 	}

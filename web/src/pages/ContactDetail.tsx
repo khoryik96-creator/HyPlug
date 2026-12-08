@@ -1,7 +1,7 @@
 import { SimilarContacts } from "../components/SimilarRecords";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { BriefcaseIcon, EditIcon, IconActions, IconButton, IconLink, IconSeparator, MailCheckIcon, MailIcon, PhoneIcon, RefreshIcon, TrashIcon } from "../components/ActionIcons";
+import { BriefcaseIcon, EditIcon, IconActions, IconButton, IconLink, IconSeparator, MailCheckIcon, MailIcon, MeetingIcon, PhoneIcon, RefreshIcon, TrashIcon } from "../components/ActionIcons";
 import { DeleteRecord } from "../components/DeleteRecord";
 
 import { api, type Permission, unwrap } from "../api/client";
@@ -127,6 +127,7 @@ export function ContactDetail({ id, permissions }: { id: string; permissions: Pe
             )}
             {canCall && <IconLink label="Business development call" icon={<BriefcaseIcon />} href={`#/contacts/${c.id}/calls/bd`} />}
             {canCall && <IconLink label="Update call" icon={<PhoneIcon />} href={`#/contacts/${c.id}/calls/update`} />}
+            {canCall && <IconLink label="Client meeting" icon={<MeetingIcon />} href={`#/contacts/${c.id}/calls/meeting`} />}
             {canEmail && <IconButton label="Email" icon={<MailIcon />} onClick={() => { setWriting(true); setActive("email"); }} />}
             {canEdit && <IconButton label="Edit contact" icon={<EditIcon />} onClick={() => { setEditing(true); setActive("details"); }} />}
             {permissions.includes("bin:manage") && <><IconSeparator /><DeleteRecord kind="contact" id={c.id} icon={<TrashIcon />} /></>}

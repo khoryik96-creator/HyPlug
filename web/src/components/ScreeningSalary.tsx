@@ -45,27 +45,33 @@ export function ScreeningSalary({ form, patch, set, errors }: {
   // Wording changed since the figures were settled: the call opened with them
   // saved, or they were kept, so nothing is put over them until it changes.
   const pending = !!form.calculationPending;
+  // Opened with figures still being checked (brought back after a reload): the first reading of
+  // that same wording puts in only the figures still to check, never over one changed by hand.
+  const resumed = useRef(pending);
 
   /** The worked-out figures into the form, as "Use these figures" did before 1.144.0, while the wording still reads so. */
   const fill = (r: Calculation, v: Ask) => {
     if (!pending || v.current !== current || v.expected !== expected) return;
-    const currentRead = r.hasCurrent;
-    const expectedRead = !!r.expectedMin;
+    const keepCurrent = resumed.current && !form.currentNeedsReview;
+    const keepExpected = resumed.current && !form.expectedNeedsReview;
+    resumed.current = false;
+    const currentRead = r.hasCurrent && !keepCurrent;
+    const expectedRead = !!r.expectedMin && !keepExpected;
     if (!currentRead && !expectedRead) return; // nothing read: the figures stay to be typed
     // Wording that could not be read stays as typed beside the figure it had,
     // to be checked; an emptied wording clears its salary.
-    const unread = [!currentRead && current.trim() ? "current" : "", !expectedRead && expected.trim() ? "expected" : ""].filter(Boolean);
+    const unread = [!r.hasCurrent && current.trim() ? "current" : "", !r.expectedMin && expected.trim() ? "expected" : ""].filter(Boolean);
     // Points to check: the figures go in, but are settled only when the recruiter keeps them, as before.
     const settled = !r.reviewRequired && !unread.length;
     patch({
       ...(currentRead
         // a daily or hourly rate stays one (1.129.0)
         ? { currentAmount: r.monthly, currentPeriod: r.currentPeriod, currentCurrency: r.currentCurrency ?? form.currentCurrency, currentDescription: current }
-        : current.trim() ? {} : { currentAmount: "", currentDescription: "" }),
+        : current.trim() || keepCurrent ? {} : { currentAmount: "", currentDescription: "" }),
       ...(expectedRead
         ? { expectedMin: r.expectedMin ?? "", expectedMax: r.expectedMax ?? "", expectedPeriod: r.expectedPeriod,
             expectedCurrency: r.expectedCurrency ?? form.expectedCurrency, expectedDescription: expected }
-        : expected.trim() ? {} : { expectedMin: "", expectedMax: "", expectedDescription: "" }),
+        : expected.trim() || keepExpected ? {} : { expectedMin: "", expectedMax: "", expectedDescription: "" }),
       ...(settled ? { calculationPending: false, currentNeedsReview: false, expectedNeedsReview: false }
         : unread.length ? { currentNeedsReview: unread.includes("current"), expectedNeedsReview: unread.includes("expected") } : {}),
     });
@@ -88,6 +94,7 @@ export function ScreeningSalary({ form, patch, set, errors }: {
   }, [current, expected, hint, asked, mutate]);
 
   const edit = (value: Partial<SalaryFormState>) => {
+    resumed.current = false; // new wording: read afresh
     setFilled(false);
     setCheckErrors({});
     const next = { ...form, ...value };

@@ -15,7 +15,7 @@ import { SalaryNow, useCallSalaries } from "./CallSalary";
 import { shortWhen } from "../when";
 
 /** The calls written up as notes, in the order they are offered. */
-const KINDS = ["screening", "update_call", "reference"] as const;
+const KINDS = ["screening", "update_call", "internal_interview", "reference"] as const;
 type Kind = (typeof KINDS)[number];
 
 export function CallNotesAside({ candidateId }: { candidateId: string }) {
@@ -45,7 +45,7 @@ export function CallNotesAside({ candidateId }: { candidateId: string }) {
       )}
       <SalaryNow candidateId={candidateId} />
       <ErrorMessage error={notes.error} />
-      {notes.data && calls.length === 0 && <p className="muted small">No screening, update or reference call notes yet.</p>}
+      {notes.data && calls.length === 0 && <p className="muted small">No screening, update, interview or reference notes yet.</p>}
       {shown.map((n) => {
         // When it was and who made it: a call logged later, or by someone else, says so in its first line.
         const held = callHeld(n.body), when = callWhenWho(n);

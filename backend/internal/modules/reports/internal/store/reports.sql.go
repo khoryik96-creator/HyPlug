@@ -19,19 +19,24 @@ func (q *Queries) DeleteTargets(ctx context.Context) error {
 }
 
 const insertTarget = `-- name: InsertTarget :exec
-INSERT INTO activity_target (tenant_id, user_id, period, calls, cvs_sent, interviews, placements, categories, updated_by)
+INSERT INTO activity_target (tenant_id, user_id, period, calls, client_calls, client_meetings, internal_interviews, cvs_sent,
+                             interviews, placements, categories, updated_by)
 VALUES (app_current_tenant(), $1, $2, $3, $4,
-        $5, $6, $7::jsonb, app_current_user())
+        $5, $6, $7, $8, $9,
+        $10::jsonb, app_current_user())
 `
 
 type InsertTargetParams struct {
-	UserID     *string
-	Period     string
-	Calls      *int32
-	CvsSent    *int32
-	Interviews *int32
-	Placements *int32
-	Categories []byte
+	UserID             *string
+	Period             string
+	Calls              *int32
+	ClientCalls        *int32
+	ClientMeetings     *int32
+	InternalInterviews *int32
+	CvsSent            *int32
+	Interviews         *int32
+	Placements         *int32
+	Categories         []byte
 }
 
 func (q *Queries) InsertTarget(ctx context.Context, arg InsertTargetParams) error {
@@ -39,6 +44,9 @@ func (q *Queries) InsertTarget(ctx context.Context, arg InsertTargetParams) erro
 		arg.UserID,
 		arg.Period,
 		arg.Calls,
+		arg.ClientCalls,
+		arg.ClientMeetings,
+		arg.InternalInterviews,
 		arg.CvsSent,
 		arg.Interviews,
 		arg.Placements,
@@ -80,7 +88,7 @@ func (q *Queries) ListStageWeights(ctx context.Context) ([]ForecastStageWeight, 
 
 const listTargets = `-- name: ListTargets :many
 
-SELECT id, tenant_id, user_id, period, calls, cvs_sent, interviews, placements, updated_by, updated_at, categories FROM activity_target ORDER BY user_id NULLS FIRST, period
+SELECT id, tenant_id, user_id, period, calls, cvs_sent, interviews, placements, updated_by, updated_at, categories, client_calls, internal_interviews, client_meetings FROM activity_target ORDER BY user_id NULLS FIRST, period
 `
 
 // Queries owned by the reports module: activity targets and the forecast's
@@ -106,6 +114,9 @@ func (q *Queries) ListTargets(ctx context.Context) ([]ActivityTarget, error) {
 			&i.UpdatedBy,
 			&i.UpdatedAt,
 			&i.Categories,
+			&i.ClientCalls,
+			&i.InternalInterviews,
+			&i.ClientMeetings,
 		); err != nil {
 			return nil, err
 		}

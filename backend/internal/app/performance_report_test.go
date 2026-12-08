@@ -52,8 +52,28 @@ func TestPerformanceReport(t *testing.T) {
 	aina := a.addToJob(admin.Token, other.Id, a.createCandidate(admin.Token, map[string]any{"firstName": "Aina"}).Id)
 	moveTo(admin.Token, aina, map[string]any{"stage": "submitted"})
 
+	// Calls: with a candidate (a screening call), with the client's contact,
+	// and an internal interview; the admin's call with a candidate too.
+	hr := a.createContact(recruiter.Token, map[string]any{"companyId": company.Id, "firstName": "Lim"})
+	ali := a.createCandidate(recruiter.Token, map[string]any{"firstName": "Ali"})
+	res := a.request(http.MethodPost, "/v1/candidates/"+ali.Id+"/screening-calls", recruiter.Token, map[string]any{"version": ali.Version, "notes": "Keen"})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	for _, n := range []struct{ token, subjectType, subjectID, kind string }{
+		{recruiter.Token, "contact", hr.Id, "bd_call"},
+		{recruiter.Token, "candidate", ali.Id, "internal_interview"},
+		{recruiter.Token, "contact", hr.Id, "client_meeting"},
+		{admin.Token, "candidate", ali.Id, "update_call"},
+	} {
+		res := a.request(http.MethodPost, "/v1/notes", n.token, map[string]any{"subjectType": n.subjectType, "subjectId": n.subjectID, "kind": n.kind, "body": "Spoke today"})
+		require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	}
+
 	team := a.performance(owner, "")
 	today := time.Now().In(a.deps.Config.TimeZone) // the company's today, whatever the machine's zone
+	assert.Equal(t, [3]int{2, 1, 1}, [3]int{team.Total.Calls, team.Total.ClientCalls, team.Total.InternalInterviews},
+		"calls with candidates, with clients, and internal interviews")
+	assert.Equal(t, 2, team.Rows[len(team.Rows)-1].Calls, "this month")
+	assert.Equal(t, 1, team.Total.ClientMeetings)
 	assert.Equal(t, api.PerformanceGrainMonth, team.Grain)
 	assert.Equal(t, today.Year(), team.From.Year())
 	assert.Equal(t, time.January, team.From.Month(), "this year so far")
@@ -84,6 +104,7 @@ func TestPerformanceReport(t *testing.T) {
 	mine := a.performance(owner, "?user="+recruiter.ID+"&grain=quarter")
 	assert.Equal(t, []string{recruiter.ID}, mine.Users)
 	assert.Equal(t, 2, mine.Total.CvsSent)
+	assert.Equal(t, [3]int{1, 1, 1}, [3]int{mine.Total.Calls, mine.Total.ClientCalls, mine.Total.InternalInterviews}, "only their calls")
 	assert.Equal(t, 1, mine.DaysToFirstCv.Jobs, "only their jobs")
 	assert.Len(t, mine.Rows, (int(today.Month())+2)/3)
 	theirs := a.performance(owner, "?user="+admin.ID)
@@ -96,7 +117,7 @@ func TestPerformanceReport(t *testing.T) {
 	assert.False(t, own.Team)
 	assert.Equal(t, 2, own.Total.CvsSent)
 
-	res := a.request(http.MethodGet, "/v1/reports/performance?grain=day", owner, nil)
+	res = a.request(http.MethodGet, "/v1/reports/performance?grain=day", owner, nil)
 	assert.Equal(t, http.StatusBadRequest, res.Status)
 	res = a.request(http.MethodGet, "/v1/reports/performance?grain=week&from=2019-01-01", owner, nil)
 	assert.Equal(t, http.StatusBadRequest, res.Status, "too many weeks")

@@ -27,7 +27,7 @@ const report = (over: Partial<Schemas["Report"]> = {}): Schemas["Report"] => ({
 const noActivity: Schemas["ActivityReport"] = { period: "week", from: "2026-11-16", to: "2026-11-22", team: false, rows: [] };
 
 /** The report for the summary, the company's settings for source names, no activity. */
-const empty: Schemas["PerformanceRow"] = { from: "2026-01-01", to: "2026-11-03", cvsSent: 0, categories: {}, placements: 0, fees: [] };
+const empty: Schemas["PerformanceRow"] = { from: "2026-01-01", to: "2026-11-03", calls: 0, clientCalls: 0, clientMeetings: 0, internalInterviews: 0, cvsSent: 0, categories: {}, placements: 0, fees: [] };
 const noPerformance: Schemas["Performance"] = { grain: "month", from: "2026-01-01", to: "2026-11-03", users: [], team: false, feesHidden: false,
   rows: [], total: empty, conversions: [], daysToFirstCv: { average: null, jobs: 0 }, daysToFill: { average: null, jobs: 0 } };
 const reads = (summary: unknown) => vi.spyOn(api, "GET").mockImplementation(((path: string) =>

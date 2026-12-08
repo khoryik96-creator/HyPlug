@@ -14,7 +14,9 @@ import (
 )
 
 func goalToAPI(g Goal) api.ActivityGoal {
-	out := api.ActivityGoal{Calls: c.OrNull(g.Calls), CvsSent: c.OrNull(g.CVsSent), Interviews: c.OrNull(g.Interviews), Placements: c.OrNull(g.Placements)}
+	out := api.ActivityGoal{Calls: c.OrNull(g.Calls), ClientCalls: c.OrNull(g.ClientCalls), ClientMeetings: c.OrNull(g.ClientMeetings),
+		InternalInterviews: c.OrNull(g.InternalInterviews),
+		CvsSent:            c.OrNull(g.CVsSent), Interviews: c.OrNull(g.Interviews), Placements: c.OrNull(g.Placements)}
 	if len(g.Categories) > 0 {
 		out.Categories = &g.Categories
 	}
@@ -22,7 +24,9 @@ func goalToAPI(g Goal) api.ActivityGoal {
 }
 
 func goalFromAPI(g api.ActivityGoal) Goal {
-	out := Goal{Calls: c.ValueOrNil(g.Calls), CVsSent: c.ValueOrNil(g.CvsSent), Interviews: c.ValueOrNil(g.Interviews), Placements: c.ValueOrNil(g.Placements)}
+	out := Goal{Calls: c.ValueOrNil(g.Calls), ClientCalls: c.ValueOrNil(g.ClientCalls), ClientMeetings: c.ValueOrNil(g.ClientMeetings),
+		InternalInterviews: c.ValueOrNil(g.InternalInterviews),
+		CVsSent:            c.ValueOrNil(g.CvsSent), Interviews: c.ValueOrNil(g.Interviews), Placements: c.ValueOrNil(g.Placements)}
 	if g.Categories != nil && len(*g.Categories) > 0 {
 		out.Categories = *g.Categories
 	}
@@ -34,7 +38,8 @@ func countsToAPI(n Counts) api.ActivityCounts {
 	if categories == nil {
 		categories = map[string]int{}
 	}
-	return api.ActivityCounts{Calls: n.Calls, CvsSent: n.CVsSent, Interviews: n.Interviews, Placements: n.Placements, Categories: categories}
+	return api.ActivityCounts{Calls: n.Calls, ClientCalls: n.ClientCalls, ClientMeetings: n.ClientMeetings, InternalInterviews: n.InternalInterviews,
+		CvsSent: n.CVsSent, Interviews: n.Interviews, Placements: n.Placements, Categories: categories}
 }
 
 // ActivityToAPI is an activity report as the contract has it.

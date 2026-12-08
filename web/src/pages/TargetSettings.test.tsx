@@ -10,7 +10,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** The saved target for everyone, as sent back: none for the activities it had no number for. */
+const everyoneSent = { userId: null, period: "week", goal: { calls: 20, clientCalls: null, clientMeetings: null, internalInterviews: null, cvsSent: 5, interviews: null, placements: null } };
 const saved: Schemas["ReportSettings"] = {
+  // Saved before calls with clients and internal interviews had targets: none for them.
   targets: [{ userId: null, period: "week", goal: { calls: 20, cvsSent: 5, interviews: null, placements: null } }],
   stageWeights: [
     { stage: "submitted", percent: 10, monthsAhead: 2 }, { stage: "interview", percent: 30, monthsAhead: 1 },
@@ -19,7 +22,7 @@ const saved: Schemas["ReportSettings"] = {
 };
 const team: Schemas["ActivityReport"] = {
   period: "week", from: "2026-11-16", to: "2026-11-22", team: true,
-  rows: [{ userId: "usr_a", userName: "Aina", done: { calls: 0, cvsSent: 0, interviews: 0, placements: 0, categories: {} }, target: null }],
+  rows: [{ userId: "usr_a", userName: "Aina", done: { calls: 0, clientCalls: 0, clientMeetings: 0, internalInterviews: 0, cvsSent: 0, interviews: 0, placements: 0, categories: {} }, target: null }],
 };
 const categories: Schemas["StageCategories"] = {
   version: "0",
@@ -34,29 +37,29 @@ const reads = () => vi.spyOn(api, "GET").mockImplementation(((path: string) => P
 
 describe("targets and forecast settings", () => {
   it("leaves out a category removed since (no box could clear it)", () => {
-    const drafts = { "|week": { calls: "", cvsSent: "", interviews: "", placements: "", "category:interview": "3", "category:technical_test": "2" } };
+    const drafts = { "|week": { calls: "", clientCalls: "", clientMeetings: "", internalInterviews: "", cvsSent: "", interviews: "", placements: "", "category:interview": "3", "category:technical_test": "2" } };
     expect(targetsOf(drafts, ["interview", "offer"])).toEqual([
-      { userId: null, period: "week", goal: { calls: null, cvsSent: null, interviews: null, placements: null, categories: { interview: 3 } } }]);
+      { userId: null, period: "week", goal: { calls: null, clientCalls: null, clientMeetings: null, internalInterviews: null, cvsSent: null, interviews: null, placements: null, categories: { interview: 3 } } }]);
   });
 
   it("sends no empty target when its only number was for a category removed while the page was open", () => {
-    const drafts = { "usr_a|week": { calls: "", cvsSent: "", interviews: "", placements: "", "category:technical_test": "2" },
-      "|week": { calls: "20", cvsSent: "", interviews: "", placements: "" } };
+    const drafts = { "usr_a|week": { calls: "", clientCalls: "", clientMeetings: "", internalInterviews: "", cvsSent: "", interviews: "", placements: "", "category:technical_test": "2" },
+      "|week": { calls: "20", clientCalls: "", clientMeetings: "", internalInterviews: "", cvsSent: "", interviews: "", placements: "" } };
     expect(targetsOf(drafts, ["interview", "offer"])).toEqual([
-      { userId: null, period: "week", goal: { calls: 20, cvsSent: null, interviews: null, placements: null } }]);
+      { userId: null, period: "week", goal: { calls: 20, clientCalls: null, clientMeetings: null, internalInterviews: null, cvsSent: null, interviews: null, placements: null } }]);
   });
 
   it("keeps only the targets with a number", () => {
     const drafts = draftsOf(saved.targets);
-    expect(drafts["|week"]).toEqual({ calls: "20", cvsSent: "5", interviews: "", placements: "" });
-    expect(targetsOf({ ...drafts, "usr_a|month": { calls: "", cvsSent: "", interviews: "", placements: "" } })).toEqual(saved.targets);
+    expect(drafts["|week"]).toEqual({ calls: "20", clientCalls: "", clientMeetings: "", internalInterviews: "", cvsSent: "5", interviews: "", placements: "" });
+    expect(targetsOf({ ...drafts, "usr_a|month": { calls: "", clientCalls: "", clientMeetings: "", internalInterviews: "", cvsSent: "", interviews: "", placements: "" } })).toEqual([everyoneSent]);
   });
 
   it("saves a recruiter's own target and the stage weights", async () => {
     reads();
     const put = vi.spyOn(api, "PUT").mockResolvedValue(ok(saved));
     renderWithClient(<TargetSettings />);
-    expect((await screen.findByLabelText<HTMLInputElement>("Everyone (unless set below): Calls per week")).value).toBe("20");
+    expect((await screen.findByLabelText<HTMLInputElement>("Everyone (unless set below): Candidate calls per week")).value).toBe("20");
     fireEvent.click(screen.getByRole("button", { name: "Per month" }));
     fireEvent.change(await screen.findByLabelText("Aina: Placements per month"), { target: { value: "2" } });
     fireEvent.change(screen.getByLabelText("Interview: percent of the fee"), { target: { value: "40" } });
@@ -65,8 +68,8 @@ describe("targets and forecast settings", () => {
     await waitFor(() => { expect(put).toHaveBeenCalled(); });
     const body = (put.mock.calls[0]?.[1] as unknown as { body: Schemas["ReportSettings"] }).body;
     expect(body.targets).toEqual([
-      saved.targets[0],
-      { userId: "usr_a", period: "month", goal: { calls: null, cvsSent: null, interviews: null, placements: 2 } },
+      everyoneSent,
+      { userId: "usr_a", period: "month", goal: { calls: null, clientCalls: null, clientMeetings: null, internalInterviews: null, cvsSent: null, interviews: null, placements: 2 } },
     ]);
     expect(body.stageWeights[1]).toEqual({ stage: "interview", percent: 40, monthsAhead: 1 });
     expect(body.stageWeights[2]).toEqual({ stage: "offer", percent: 70, monthsAhead: 1 });
@@ -85,8 +88,8 @@ describe("targets and forecast settings", () => {
     await waitFor(() => { expect(put).toHaveBeenCalled(); });
     const body = (put.mock.calls[0]?.[1] as unknown as { body: Schemas["ReportSettings"] }).body;
     expect(body.targets).toEqual([
-      { ...saved.targets[0], goal: { ...saved.targets[0]?.goal, categories: { interview: 6 } } },
-      { userId: "usr_a", period: "week", goal: { calls: null, cvsSent: null, interviews: null, placements: null, categories: { interview_final: 2 } } },
+      { ...everyoneSent, goal: { ...everyoneSent.goal, categories: { interview: 6 } } },
+      { userId: "usr_a", period: "week", goal: { calls: null, clientCalls: null, clientMeetings: null, internalInterviews: null, cvsSent: null, interviews: null, placements: null, categories: { interview_final: 2 } } },
     ]);
   });
 
@@ -94,8 +97,8 @@ describe("targets and forecast settings", () => {
     reads();
     vi.spyOn(api, "PUT").mockResolvedValue(invalidField("targets.0.goal.calls", "between 0 and 100000"));
     renderWithClient(<TargetSettings />);
-    fireEvent.change(await screen.findByLabelText("Everyone (unless set below): Calls per week"), { target: { value: "30" } });
-    await screen.findByLabelText("Aina: Calls per week");
+    fireEvent.change(await screen.findByLabelText("Everyone (unless set below): Candidate calls per week"), { target: { value: "30" } });
+    await screen.findByLabelText("Aina: Candidate calls per week");
     fireEvent.click(screen.getByRole("button", { name: "Save targets and weights" }));
     expect(await screen.findByText("Everyone (unless set below), per week: between 0 and 100000")).toBeTruthy();
   });

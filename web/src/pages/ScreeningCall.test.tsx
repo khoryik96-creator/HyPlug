@@ -122,7 +122,7 @@ describe("screening call", () => {
     expect(within(within(sourcerForm).getByRole("radiogroup", { name: "Work status" })).getByRole("radio", { name: "Passive" })).toHaveProperty("disabled", true); // their status needs its own permission
   });
 
-  it("when someone saved first, starts again from their version and keeps the notes typed", async () => {
+  it("when someone changed what was asked here too, offers their version and keeps all that was typed", async () => {
     const c = testCandidate({ source: "jobstreet" });
     window.location.hash = `#/candidates/${c.id}/screening`;
     const get = reads(c);
@@ -132,24 +132,47 @@ describe("screening call", () => {
     fireEvent.change(within(form).getByLabelText("Other notes"), { target: { value: "Twenty minutes of notes" } });
     fireEvent.change(within(form).getByLabelText("Salary notes"), { target: { value: "Keep my pay discussion" } });
     pickCountry(form, "Singapore");
+    get.mockRestore();
+    reads(testCandidate({ ...c, version: 5, nationality: "ID", currentCompany: "Maju Foods" })); // a colleague set the nationality meanwhile
     fireEvent.click(within(form).getByRole("button", { name: "Save the call" }));
-    const reload = await within(form).findByRole("button", { name: "Reload their version (your notes are kept; other changes here are lost)" });
+    const reload = await within(form).findByRole("button", { name: "Reload their version (what you typed here is kept)" });
+    expect(post, "not saved over their nationality without asking").toHaveBeenCalledTimes(1);
     expect(window.location.hash).toBe(`#/candidates/${c.id}/screening`);
 
-    get.mockRestore();
-    reads(testCandidate({ ...c, version: 5, nationality: "ID" }));
     fireEvent.click(reload);
-    await waitFor(() => { expect(within(form).getByRole("button", { name: "Nationality" }).textContent).toContain("Indonesia"); });
+    await waitFor(() => { expect(within(form).queryByRole("button", { name: /Reload their version/ })).toBeNull(); });
+    expect(within(form).getByRole("button", { name: "Nationality" }).textContent).toContain("Singapore"); // what was asked on the call
     expect(within(form).getByLabelText<HTMLTextAreaElement>("Other notes").value).toBe("Twenty minutes of notes");
     expect(within(form).getByLabelText<HTMLTextAreaElement>("Salary notes").value).toBe("Keep my pay discussion");
 
-    post.mockResolvedValueOnce(ok({ candidate: testCandidate({ ...c, version: 5 }), noteId: "note_2", sourceKept: false, call: { id: "scl_1", calledOn: "2026-11-09", calledBy: "usr_1", calledByName: "Aina", noteId: null, salaryRecorded: false, createdAt: "2026-11-09T00:00:00Z" }, salaryApplied: true }));
+    post.mockResolvedValueOnce(ok({ candidate: testCandidate({ ...c, version: 6 }), noteId: "note_2", sourceKept: false, call: { id: "scl_1", calledOn: "2026-11-09", calledBy: "usr_1", calledByName: "Aina", noteId: null, salaryRecorded: false, createdAt: "2026-11-09T00:00:00Z" }, salaryApplied: true }));
     fireEvent.click(within(form).getByRole("button", { name: "Save the call" }));
     await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
-    expect(sentBody(post, 1)).toMatchObject({ version: 5, notes: "Twenty minutes of notes", compensation: {salaryNotes:"Keep my pay discussion"} });
+    expect(sentBody(post, 1)).toMatchObject({ version: 5, nationality: "SG", notes: "Twenty minutes of notes", compensation: { salaryNotes: "Keep my pay discussion" } });
+    expect(sentBody(post, 1)).not.toHaveProperty("currentCompany");
+  });
+
+  it("saves the call over a CV uploaded during it, all that was typed kept, without asking to reload (bug in 1.144)", async () => {
+    const c = testCandidate({ source: "jobstreet", nationality: "MY" });
+    window.location.hash = `#/candidates/${c.id}/screening`;
+    const get = reads(c);
+    const post = vi.spyOn(api, "POST").mockResolvedValueOnce(failure("CONFLICT_STALE_VERSION", "This candidate was changed by someone else.", undefined, 409))
+      .mockResolvedValueOnce(ok({ candidate: testCandidate({ ...c, version: 5 }), noteId: "note_2", sourceKept: false, call: { id: "scl_1", calledOn: "2026-11-09", calledBy: "usr_1", calledByName: "Aina", noteId: "note_2", salaryRecorded: false, createdAt: "2026-11-09T00:00:00Z" }, salaryApplied: true }));
+    renderWithClient(<ScreeningCall candidateId={c.id} permissions={CALLER} />);
+    const form = await screen.findByRole("form", { name: "Screening call" });
+    fireEvent.change(within(form).getByLabelText("Other notes"), { target: { value: "Twenty minutes of notes" } });
+    pickCountry(form, "Singapore");
+    choose(form, "Notice period", "2 weeks");
+    get.mockRestore();
+    // The CV uploaded meanwhile filled in where they work now: a newer version of them.
+    reads(testCandidate({ ...c, version: 4, currentTitle: "Finance Manager", currentCompany: "Maju Foods" }));
+    fireEvent.click(within(form).getByRole("button", { name: "Save the call" }));
+    await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
+    expect(sentBody(post, 1)).toEqual({ version: 4, notes: "Twenty minutes of notes", sensitive: false, nationality: "SG", noticePeriod: { value: 2, unit: "week" } });
+    expect((await screen.findByRole("status")).textContent).toContain("with the notes");
+    expect(within(form).queryByRole("button", { name: /Reload their version/ })).toBeNull();
   });
 });
-
 
 it("clears a salary draft when switching to another cached candidate", async () => {
   const first = testCandidate({ compensation: null });

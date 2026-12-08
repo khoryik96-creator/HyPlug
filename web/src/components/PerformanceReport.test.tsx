@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 const row = (from: string, to: string, over: Partial<Schemas["PerformanceRow"]> = {}): Schemas["PerformanceRow"] => ({
-  from, to, cvsSent: 0, categories: {}, placements: 0, fees: [], ...over,
+  from, to, calls: 0, clientCalls: 0, clientMeetings: 0, internalInterviews: 0, cvsSent: 0, categories: {}, placements: 0, fees: [], ...over,
 });
 const perf = (over: Partial<Schemas["Performance"]> = {}): Schemas["Performance"] => ({
   grain: "month", from: "2026-01-01", to: "2026-02-20", users: [], team: true, feesHidden: false,
@@ -70,6 +70,16 @@ describe("performance over time", () => {
     fireEvent.click(within(panel).getByRole("button", { name: /Showing Whole team/ }));
     fireEvent.click(await within(panel).findByRole("checkbox", { name: "Aina" }));
     await waitFor(() => { expect(get).toHaveBeenCalledWith("/v1/reports/performance", { params: { query: { grain: "quarter", from: undefined, to: undefined, user: ["usr_a"] } } }); });
+  });
+
+  it("shows calls with candidates and with clients, client meetings and internal interviews", async () => {
+    serve(perf({ total: row("2026-01-01", "2026-02-20", { calls: 31, clientCalls: 17, clientMeetings: 8, internalInterviews: 5 }) }));
+    renderWithClient(<PerformanceReport canChoose={false} />);
+    const panel = await screen.findByRole("region", { name: "Performance" });
+    const headers = [...(await within(panel).findAllByRole("columnheader"))].map((th) => th.textContent);
+    expect(headers.slice(3, 8)).toEqual(["Candidate calls", "Client calls", "Client meetings", "Internal interviews", "CVs sent"]);
+    const ytd = within(panel).getByRole("row", { name: /Year to date/ });
+    for (const n of ["31", "17", "8", "5"]) expect(within(ytd).getByText(n)).toBeTruthy();
   });
 
   it("leaves billings out for a role that may not see fees", async () => {

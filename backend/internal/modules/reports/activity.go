@@ -65,7 +65,7 @@ func (s *Service) Activity(ctx context.Context, p authz.Principal, period string
 		}
 		return err
 	})
-	return out, err
+	return out, tooMuch(err)
 }
 
 // activityIn counts each user's activity from first to last (days), in tx:
@@ -97,27 +97,9 @@ func (s *Service) readFacts(ctx context.Context, tx pgx.Tx, first, last time.Tim
 	start := time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, s.loc)
 	end := time.Date(last.Year(), last.Month(), last.Day()+1, 0, 0, 0, 0, s.loc)
 	src := s.deps.Activity
-	var f Facts
-	var err error
-	if f.ScreeningCalls, err = src.ScreeningCalls(ctx, tx, first, last); err != nil {
-		return f, err
-	}
-	if f.CallNotes, err = src.CallNotes(ctx, tx, start, end); err != nil {
-		return f, err
-	}
-	var screening []string
-	for _, n := range f.CallNotes {
-		if n.Kind == "screening" {
-			screening = append(screening, n.ID)
-		}
-	}
-	linked, err := src.ScreeningCallNotes(ctx, tx, screening)
+	f, err := s.readCalls(ctx, tx, first, last, by)
 	if err != nil {
 		return f, err
-	}
-	f.ScreeningNotes = map[string]bool{}
-	for _, id := range linked {
-		f.ScreeningNotes[id] = true
 	}
 	if f.Submitted, err = src.Submitted(ctx, tx, start, end, by); err != nil {
 		return f, err
@@ -133,6 +115,39 @@ func (s *Service) readFacts(ctx context.Context, tx pgx.Tx, first, last time.Tim
 	}
 	if f.CategoryMoves, err = src.CategoryMoves(ctx, tx, start, end, by); err != nil {
 		return f, err
+	}
+	return f, nil
+}
+
+// readCalls reads the calls, client meetings and internal interviews from
+// first to last (days) by these people (everyone's when none), in tx:
+// screening calls by their day, notes of a call by when they were written, and
+// which screening notes were written with a call.
+func (s *Service) readCalls(ctx context.Context, tx pgx.Tx, first, last time.Time, by []string) (Facts, error) {
+	start := time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, s.loc)
+	end := time.Date(last.Year(), last.Month(), last.Day()+1, 0, 0, 0, 0, s.loc)
+	src := s.deps.Activity
+	var f Facts
+	var err error
+	if f.ScreeningCalls, err = src.ScreeningCalls(ctx, tx, first, last, by); err != nil {
+		return f, err
+	}
+	if f.CallNotes, err = src.CallNotes(ctx, tx, start, end, by); err != nil {
+		return f, err
+	}
+	var screening []string
+	for _, n := range f.CallNotes {
+		if n.Kind == "screening" {
+			screening = append(screening, n.ID)
+		}
+	}
+	linked, err := src.ScreeningCallNotes(ctx, tx, screening)
+	if err != nil {
+		return f, err
+	}
+	f.ScreeningNotes = map[string]bool{}
+	for _, id := range linked {
+		f.ScreeningNotes[id] = true
 	}
 	return f, nil
 }
@@ -233,7 +248,8 @@ func listTargets(ctx context.Context, tx pgx.Tx) ([]Target, error) {
 	}
 	out := make([]Target, len(rows))
 	for i, r := range rows {
-		out[i] = Target{UserID: r.UserID, Period: r.Period, Goal: Goal{Calls: i32(r.Calls), CVsSent: i32(r.CvsSent), Interviews: i32(r.Interviews), Placements: i32(r.Placements)}}
+		out[i] = Target{UserID: r.UserID, Period: r.Period, Goal: Goal{Calls: i32(r.Calls), ClientCalls: i32(r.ClientCalls), ClientMeetings: i32(r.ClientMeetings),
+			InternalInterviews: i32(r.InternalInterviews), CVsSent: i32(r.CvsSent), Interviews: i32(r.Interviews), Placements: i32(r.Placements)}}
 		if err := json.Unmarshal(r.Categories, &out[i].Goal.Categories); err != nil {
 			return nil, err
 		}
@@ -310,7 +326,8 @@ func (s *Service) SaveSettings(ctx context.Context, p authz.Principal, in Settin
 				return err
 			}
 			if err := q.InsertTarget(ctx, store.InsertTargetParams{
-				UserID: t.UserID, Period: t.Period, Calls: to32(t.Goal.Calls), CvsSent: to32(t.Goal.CVsSent),
+				UserID: t.UserID, Period: t.Period, Calls: to32(t.Goal.Calls), ClientCalls: to32(t.Goal.ClientCalls),
+				ClientMeetings: to32(t.Goal.ClientMeetings), InternalInterviews: to32(t.Goal.InternalInterviews), CvsSent: to32(t.Goal.CVsSent),
 				Interviews: to32(t.Goal.Interviews), Placements: to32(t.Goal.Placements), Categories: categoriesJSON,
 			}); err != nil {
 				return err

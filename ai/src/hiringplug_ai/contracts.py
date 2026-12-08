@@ -6897,6 +6897,8 @@ class NoteKind(StrEnum):
     transcript = "transcript"
     bd_call = "bd_call"
     update_call = "update_call"
+    internal_interview = "internal_interview"
+    client_meeting = "client_meeting"
 
 
 class NoteMention(BaseModel):
@@ -7924,6 +7926,12 @@ class PerformanceGrain(StrEnum):
 class PerformanceRow(BaseModel):
     from_: Annotated[date, Field(alias="from")]
     to: date
+    calls: Annotated[int, Field(description="Calls with candidates, as ActivityCounts.calls counts them.")]
+    clientCalls: Annotated[
+        int, Field(description="Calls with clients' contacts, as ActivityCounts.clientCalls counts them.")
+    ]
+    clientMeetings: Annotated[int, Field(description="Meetings with clients' contacts.")]
+    internalInterviews: Annotated[int, Field(description="Internal interviews with candidates.")]
     cvsSent: Annotated[
         int,
         Field(
@@ -8014,7 +8022,22 @@ class ActivityPeriod(StrEnum):
 
 class ActivityCounts(BaseModel):
     calls: Annotated[
-        int, Field(description="Calls logged: screening calls, reference checks and notes of a call.")
+        int,
+        Field(
+            description="Calls with candidates: screening calls, update calls, reference checks and notes of a call about a candidate."
+        ),
+    ]
+    clientCalls: Annotated[
+        int,
+        Field(
+            description="Calls with clients: business development calls, update calls and notes of a call with a contact (or about a company or job)."
+        ),
+    ]
+    clientMeetings: Annotated[
+        int, Field(description="Meetings with clients' contacts (written up as a client meeting).")
+    ]
+    internalInterviews: Annotated[
+        int, Field(description="Internal interviews with candidates (the agency's own).")
     ]
     cvsSent: Annotated[
         int,
@@ -8043,7 +8066,16 @@ class ActivityGoal(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    calls: Annotated[int | None, Field(ge=0, le=100000)]
+    calls: Annotated[int | None, Field(description="Calls with candidates.", ge=0, le=100000)]
+    clientCalls: Annotated[
+        int | None, Field(description="Calls with clients; none when left out.", ge=0, le=100000)
+    ] = None
+    clientMeetings: Annotated[
+        int | None, Field(description="Client meetings; none when left out.", ge=0, le=100000)
+    ] = None
+    internalInterviews: Annotated[
+        int | None, Field(description="Internal interviews; none when left out.", ge=0, le=100000)
+    ] = None
     cvsSent: Annotated[int | None, Field(ge=0, le=100000)]
     interviews: Annotated[int | None, Field(ge=0, le=100000)]
     placements: Annotated[int | None, Field(ge=0, le=100000)]
@@ -8113,7 +8145,7 @@ class ActivityItem(BaseModel):
     kind: Annotated[
         str | None,
         Field(
-            description="Calls: screening, reference (a reference check), call, bd_call (a business development call with a client's contact) or update_call (an update call with one, or with a candidate). CVs sent: submitted (moved to Submitted), emailed, or both. Null for the others."
+            description="Calls: screening, reference (a reference check), call, bd_call (a business development call with a client's contact) or update_call (an update call with one, or with a candidate). Internal interviews: internal_interview. Client meetings: client_meeting. CVs sent: submitted (moved to Submitted), emailed, or both. Null for the others."
         ),
     ]
     by: By
@@ -8606,6 +8638,8 @@ class FieldListName(StrEnum):
     contact_bd_call = "contact_bd_call"
     contact_update_call = "contact_update_call"
     candidate_update_call = "candidate_update_call"
+    candidate_internal_interview = "candidate_internal_interview"
+    contact_client_meeting = "contact_client_meeting"
 
 
 class FieldListKind(StrEnum):
