@@ -34,7 +34,7 @@ func (s *Service) Extras(ctx context.Context, p authz.Principal, first, last tim
 		}
 		return nil
 	})
-	return activity, forecast, err
+	return activity, forecast, tooMuch(err)
 }
 
 // ActivityTable is the activity sheet.

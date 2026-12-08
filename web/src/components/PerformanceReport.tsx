@@ -156,7 +156,7 @@ export function PerformanceReport({ canChoose, meId }: { canChoose: boolean; meI
           </div>
           <p className="muted small">
             Candidate calls: screening and update calls, reference checks and call notes on a candidate. Client calls: business development and
-            update calls and call notes with a contact. CVs sent: candidates moved to Submitted and CVs emailed, once per candidate a day. A stage counts the candidates moved into it, once per
+            update calls and call notes with a contact or about a company or job. CVs sent: candidates moved to Submitted and CVs emailed, once per candidate a day. A stage counts the candidates moved into it, once per
             candidate in a period. Placements and billings go by the start date. The times are over the jobs owned by those shown; a job&apos;s first CV
             is its first candidate moved to Submitted or CV emailed from it, whichever came first.
           </p>

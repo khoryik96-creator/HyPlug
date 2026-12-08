@@ -2748,8 +2748,9 @@ history before this was rebuilt from the audit log.
 - **What is behind a number (1.75.0):** click a number on the cards (or, on
   the Reports page's table, a person's number: 1.145.0) and the list behind
   it opens right under them (click again to close), newest first:
-  calls (whoever was called, with their title or company, when, the kind and
-  who), CVs sent (candidate, job, when, moved to Submitted or emailed, who),
+  candidate and client calls (whoever was called, with their title or
+  company, when, the kind and who), client meetings and internal interviews
+  (who, when, who held it), CVs sent (candidate, job, when, moved to Submitted or emailed, who),
   interviews (candidate, job, when the interview is, when arranged, who),
   placements (candidate, job, start date, when recorded, who) and moves into a
   stage category. The lists are counted by the same rules as the numbers, so
@@ -2760,7 +2761,7 @@ history before this was rebuilt from the audit log.
   (`reports.settings:manage`): per week and per month, one row for everyone
   and a row per person (a person's own target replaces everyone's); an empty
   box means no target for that activity.
-- **Targets for stage categories (1.59.0):** beside those four, a target per
+- **Targets for stage categories (1.59.0):** beside those seven, a target per
   stage category of the company (1st, 2nd and Final Interview, Offer, or its
   own; the Submitted and Placed kinds are what CVs sent and Placements count):
   the candidates the person moves into a stage of it, each once however often
@@ -2777,9 +2778,11 @@ history before this was rebuilt from the audit log.
   year to date, last year, the last 12 months or chosen dates (the agency's
   calendar, in its time zone, whatever the computer's), for chosen people or
   the team (others' numbers need `reports.team:read`; the database reads only
-  the chosen people's moves and emails): **billings** (fees of placements
+  the chosen people's moves, emails and calls): **billings** (fees of placements
   that stand, by start date, per currency; with `placements.fees:read`),
-  **placements**, **CVs sent** and each stage category, with the total (year
+  **placements**, **candidate calls**, **client calls**, **client meetings**,
+  **internal interviews** (1.145.0, counted as in the activity), **CVs sent**
+  and each stage category, with the total (year
   to date); **conversion** from each category to the next (of the
   applications, a candidate on a job, moved into one in the range, how many
   reached the next or went further by now); and the **average days** from a

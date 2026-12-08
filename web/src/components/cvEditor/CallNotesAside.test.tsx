@@ -26,6 +26,19 @@ it("shows the candidate's call notes beside the CV, newest first, one kind at a 
   expect(within(aside).getAllByRole("article")).toHaveLength(1);
 });
 
+it("shows an internal interview among the call notes, and on its own if asked (1.145.0)", async () => {
+  vi.spyOn(api, "GET").mockResolvedValue(ok({ hiddenSensitive: 0, items: [
+    note("note_2", "internal_interview", "Motivation: Wants a regional role", "2026-12-02T09:00:00Z"),
+    note("note_1", "screening", "RFL: No growth since the merger", "2026-12-01T09:00:00Z"),
+  ] }));
+  renderWithClient(<CallNotesAside candidateId="cand_1" />);
+  const aside = await screen.findByRole("complementary", { name: "Call notes" });
+  expect((await within(aside).findAllByRole("article")).map((c) => c.querySelector("strong")?.textContent)).toEqual(["Internal interview", "Screening"]);
+  fireEvent.click(within(aside).getByRole("radio", { name: "Internal interview" }));
+  expect(within(aside).getAllByRole("article")).toHaveLength(1);
+  expect(within(aside).getByText("Wants a regional role")).toBeTruthy();
+});
+
 it("shows salary and notice now at the top, and the salary given on each screening call (1.133.5)", async () => {
   vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
     path === "/v1/notes" ? { hiddenSensitive: 0, items: [note("note_1", "screening", "RFL: Contract role", "2026-12-01T09:00:00Z")] }

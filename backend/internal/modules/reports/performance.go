@@ -87,9 +87,8 @@ func (s *Service) Performance(ctx context.Context, p authz.Principal, grain stri
 	return out, tooMuch(err)
 }
 
-// perfFacts reads the chosen people's CVs sent and moves (everyone's when
-// none are chosen): the database reads only theirs. Calls are read for
-// everyone; Performance keeps the chosen people's.
+// perfFacts reads the chosen people's calls, CVs sent and moves (everyone's
+// when none are chosen): the database reads only theirs.
 func (s *Service) perfFacts(ctx context.Context, tx pgx.Tx, first, last, start, end time.Time, users []string, feesHidden bool) (PerfFacts, error) {
 	var f PerfFacts
 	src := s.deps.Activity
@@ -102,7 +101,7 @@ func (s *Service) perfFacts(ctx context.Context, tx pgx.Tx, first, last, start, 
 		return f, err
 	}
 	f.CVs = append(submitted, emailed...)
-	calls, err := s.readCalls(ctx, tx, first, last)
+	calls, err := s.readCalls(ctx, tx, first, last, users)
 	if err != nil {
 		return f, err
 	}

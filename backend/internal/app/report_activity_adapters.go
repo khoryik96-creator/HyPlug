@@ -35,8 +35,9 @@ type reportActivity struct {
 	identity   *identity.Module
 }
 
-func (a reportActivity) ScreeningCalls(ctx context.Context, tx pgx.Tx, fromDay, toDay time.Time) ([]reports.ScreeningCall, error) {
-	calls, err := a.candidates.ScreeningCallsBetween(ctx, tx, fromDay, toDay)
+func (a reportActivity) ScreeningCalls(ctx context.Context, tx pgx.Tx, fromDay, toDay time.Time, by []string) ([]reports.ScreeningCall, error) {
+	calls, err := a.candidates.ScreeningCallsBetween(ctx, tx, fromDay, toDay, by)
+	err = tooMuch(err)
 	out := make([]reports.ScreeningCall, len(calls))
 	for i, c := range calls {
 		out[i] = reports.ScreeningCall{ID: c.ID, CandidateID: c.CandidateID, By: c.CalledBy, Day: c.CalledOn, NoteID: c.NoteID}
@@ -44,8 +45,9 @@ func (a reportActivity) ScreeningCalls(ctx context.Context, tx pgx.Tx, fromDay, 
 	return out, err
 }
 
-func (a reportActivity) CallNotes(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]reports.CallNote, error) {
-	logged, err := a.notes.CallsLogged(ctx, tx, from, to)
+func (a reportActivity) CallNotes(ctx context.Context, tx pgx.Tx, from, to time.Time, by []string) ([]reports.CallNote, error) {
+	logged, err := a.notes.CallsLogged(ctx, tx, from, to, by)
+	err = tooMuch(err)
 	out := make([]reports.CallNote, len(logged))
 	for i, n := range logged {
 		out[i] = reports.CallNote{ID: n.ID, Kind: n.Kind, By: n.AuthorID, At: n.At, SubjectType: n.SubjectType, SubjectID: n.SubjectID}
@@ -59,7 +61,8 @@ func (a reportActivity) ScreeningCallNotes(ctx context.Context, tx pgx.Tx, noteI
 
 // tooMuch is a source's "more than one read takes" as the reports module's.
 func tooMuch(err error) error {
-	if errors.Is(err, pipeline.ErrTooManyMoves) || errors.Is(err, emails.ErrTooManyEmails) || errors.Is(err, placements.ErrTooManyPlacements) {
+	if errors.Is(err, pipeline.ErrTooManyMoves) || errors.Is(err, emails.ErrTooManyEmails) || errors.Is(err, placements.ErrTooManyPlacements) ||
+		errors.Is(err, notes.ErrTooManyCalls) || errors.Is(err, candidates.ErrTooManyCalls) {
 		return reports.ErrTooMuchData
 	}
 	return err

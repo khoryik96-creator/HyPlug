@@ -65,7 +65,7 @@ func (s *Service) Activity(ctx context.Context, p authz.Principal, period string
 		}
 		return err
 	})
-	return out, err
+	return out, tooMuch(err)
 }
 
 // activityIn counts each user's activity from first to last (days), in tx:
@@ -97,7 +97,7 @@ func (s *Service) readFacts(ctx context.Context, tx pgx.Tx, first, last time.Tim
 	start := time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, s.loc)
 	end := time.Date(last.Year(), last.Month(), last.Day()+1, 0, 0, 0, 0, s.loc)
 	src := s.deps.Activity
-	f, err := s.readCalls(ctx, tx, first, last)
+	f, err := s.readCalls(ctx, tx, first, last, by)
 	if err != nil {
 		return f, err
 	}
@@ -119,19 +119,20 @@ func (s *Service) readFacts(ctx context.Context, tx pgx.Tx, first, last time.Tim
 	return f, nil
 }
 
-// readCalls reads the calls, client meetings and internal interviews from first to last
-// (days), in tx: screening calls by their day, notes of a call by when they
-// were written, and which screening notes were written with a call.
-func (s *Service) readCalls(ctx context.Context, tx pgx.Tx, first, last time.Time) (Facts, error) {
+// readCalls reads the calls, client meetings and internal interviews from
+// first to last (days) by these people (everyone's when none), in tx:
+// screening calls by their day, notes of a call by when they were written, and
+// which screening notes were written with a call.
+func (s *Service) readCalls(ctx context.Context, tx pgx.Tx, first, last time.Time, by []string) (Facts, error) {
 	start := time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, s.loc)
 	end := time.Date(last.Year(), last.Month(), last.Day()+1, 0, 0, 0, 0, s.loc)
 	src := s.deps.Activity
 	var f Facts
 	var err error
-	if f.ScreeningCalls, err = src.ScreeningCalls(ctx, tx, first, last); err != nil {
+	if f.ScreeningCalls, err = src.ScreeningCalls(ctx, tx, first, last, by); err != nil {
 		return f, err
 	}
-	if f.CallNotes, err = src.CallNotes(ctx, tx, start, end); err != nil {
+	if f.CallNotes, err = src.CallNotes(ctx, tx, start, end, by); err != nil {
 		return f, err
 	}
 	var screening []string

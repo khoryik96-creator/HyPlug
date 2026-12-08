@@ -136,8 +136,8 @@ type Deps struct {
 // are the people whose actions to read (everyone's when none): the database
 // reads only theirs.
 type ActivitySources interface {
-	ScreeningCalls(ctx context.Context, tx pgx.Tx, fromDay, toDay time.Time) ([]ScreeningCall, error)
-	CallNotes(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]CallNote, error)
+	ScreeningCalls(ctx context.Context, tx pgx.Tx, fromDay, toDay time.Time, by []string) ([]ScreeningCall, error)
+	CallNotes(ctx context.Context, tx pgx.Tx, from, to time.Time, by []string) ([]CallNote, error)
 	// ScreeningCallNotes returns those of some notes written with a screening call.
 	ScreeningCallNotes(ctx context.Context, tx pgx.Tx, noteIDs []string) ([]string, error)
 	Submitted(ctx context.Context, tx pgx.Tx, from, to time.Time, by []string) ([]CVSent, error)
