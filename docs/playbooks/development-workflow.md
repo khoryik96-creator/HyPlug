@@ -51,6 +51,7 @@ Ubuntu archive names in direct sources and `apt-mirrors.txt`, switches them to
 the main archive, and warns explicitly if no URL changed. Package downloads
 finish before configuration starts. Installation failures stop CI and never
 skip document tests. The action also installs the CV fonts and font rules
-from `deploy/fonts`; the downloaded fonts are cached by their list and script,
-and take about five more minutes to fetch when either changes. Each caller has
+from `deploy/fonts`; the downloaded fonts are cached by their list, script
+and the action itself (it names the fontTools version that cuts them), and take
+about five more minutes to fetch when one changes. Each caller has
 a fifteen-minute limit.

@@ -455,8 +455,9 @@ A PDF made before 1.86.0 is made again when its CV is next edited or formatted.
 look-alikes of about 120 more Word fonts (Garamond, Segoe UI, Tahoma, Book
 Antiqua, Century Gothic, Gill Sans, Franklin Gothic, Consolas and others) and
 about 130 Google Docs and Canva fonts, the same widths where a free copy
-exists, else the closest; a font with none gets Liberation Sans or Serif, not
-the much wider DejaVu that cut off a job in a Garamond CV's text box. Word's
+exists, else the closest, bold in the look-alike's own bold; a font with none
+gets Liberation Sans or Serif, not the much wider DejaVu that cut off a job in
+a Garamond CV's text box. Word's
 bullets and Font Awesome contact icons are drawn, not left blank, and Chinese,
 Japanese, Korean, Indian, Arabic and Thai text too (deploy/fonts/README.md).
 

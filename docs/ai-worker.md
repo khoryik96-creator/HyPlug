@@ -279,7 +279,9 @@ monthly allowance. The parser records `rules@1+ai` when AI added evidence.
   deploy/fonts/README.md), so lines break where Word breaks them and text in a
   fixed-size box is not cut off. A font with no look-alike gets Liberation
   Sans or Serif, not the much wider DejaVu. `python -m hiringplug_ai.fonts` checks
-  them, and that Word's bullets and icons are drawn (CI runs it in the image).
+  them, that bold text is in each look-alike's own bold (not its regular
+  thickened, which is narrower), and that Word's bullets and icons are drawn
+  (CI runs it in the image).
   The same conversion makes the PDF a Word file attached to an Outlook email
   or draft is previewed as (`email.attachment_render_pdf`, 1.89.0).
 - **Blind CVs** leave identity fields out of the data before rendering (name,
