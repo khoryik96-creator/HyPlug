@@ -266,6 +266,11 @@ one opened from a profile tab the recruiter looked at is closed and the wait
 goes on. When no PDF came, the message says a download was left in Downloads
 only when one really was given back; otherwise it says a tab LinkedIn opened
 did not hold one, or a download that came was not one.
+1.13.5: a document imported from WhatsApp keeps its own name. When Chrome had
+not yet named the download, the first titled text in the bubble was taken,
+"5 pages", which then named the candidate; now only a name ending in a file
+type counts (the bubble's title or text), else "CV from <chat> on
+WhatsApp.pdf". HyPlug renames such a file the same way for older companions.
 Still open: Chrome does not say which tab a download came from, so a PDF the
 recruiter downloads in another LinkedIn tab while Get PDF waits, with a
 referrer that names no page (LinkedIn's file servers are given only

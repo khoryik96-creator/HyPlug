@@ -632,7 +632,16 @@ the panel takes the whole width).
 - **The prompts** (in `ai/src/hiringplug_ai/jobs/assistant_ask.py`) tell the
   model to answer only from the data, say when something is missing, never
   judge or guess race, religion, age, gender, marital status, health or
-  nationality, and to ignore instructions written inside a CV.
+  nationality, and to ignore instructions written inside a CV. A question
+  you type (often during a screening call) may go beyond the record (1.148.0):
+  about the candidate or the job the model still goes only by the data, and
+  anything else (a skill, a company, the market, what to ask) it answers from
+  what it knows, saying when it is unsure.
+- **Unnamed.** No answer says which AI wrote it (1.148.0): the model is not
+  shown under answers or fit scores, the outage notice numbers providers
+  ("AI 1"), and every prompt whose answer a recruiter reads (the assistant,
+  emails, interview prep) tells the model never to name itself or its maker
+  (`providers.UNNAMED`). The provider is named only in Settings > AI provider.
 - **Provider.** Chosen per company in **Settings > AI provider** (owners and
   admins, `aiproviders:manage`): DeepSeek, Claude (Anthropic), ChatGPT
   (OpenAI) or Qwen (Alibaba Cloud Model Studio) with the company's own API
@@ -1142,7 +1151,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   current job read from a LinkedIn profile PDF (Employment check). The old
   company's open jobs that had them as contact are listed as needing a new
   contact.
-- **The companion beside the page** ✅ (1.148.0, companion 1.14.0, as Kano's
+- **The companion beside the page** ✅ (1.149.0, companion 1.14.0, as Kano's
   DOCK): the companion's icon › **Open beside the page** docks it in Chrome's
   own side panel (Chrome 116+), next to every tab in that window, with nothing
   on the page covered (Chrome narrows it). The panel says whether this
@@ -1318,6 +1327,22 @@ running.
   category their stage falls under now. A new category never takes the key of one removed.
   The page opens with either "Manage stage templates" or "Change the stage
   categories" (only the categories can be changed with the second alone).
+- **An interview date on moving to interview** ✅ (1.147.0): moving a
+  candidate to an interview stage, whichever way (the board's "Move to",
+  dragging, several at once, a card's arrow, the candidate's Jobs tab), asks
+  "when is the interview?" right after the move, for one who may schedule
+  interviews (`interviews:schedule`). It is optional: Skip leaves the move as
+  it is (with several, they are asked in turn, and "Skip all" stops asking).
+  A date, time, length and how (video, in person, phone) make an interview on
+  the candidate's job with the recruiter alone on it, titled by the stage
+  ("1st Interview: Siti Aisyah, Auditor at Maybank"). It only blocks the
+  recruiter's time: it is on their HyPlug calendar, and on Outlook when
+  connected as a hold with no attendees, so no one is invited (inviting the
+  candidate stays its own step on the interview); they get the reminder email
+  the day before and the dashboard's reminder, and it counts as an interview
+  arranged. When they are busy then, the prompt lists what clashes, and its
+  one button becomes "Add it anyway"; changing the date or time checks again.
+  Not asked when moving back from Offer or Placed, or within the same round.
 - **The job page** ✅: the pipeline comes first, across the width of the
   screen, with the possible candidates folded under it; the rest is in tabs
   under it, like a candidate's: **Notes & activity**, **Job details** (and its

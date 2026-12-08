@@ -9,8 +9,8 @@ import pytest
 from hiringplug_ai.config import ConfigError, load_config
 from hiringplug_ai.contracts import AssistantAnsweredJob, AssistantAskJob, JobKind
 from hiringplug_ai.extraction import DEFAULT_LIMITS
-from hiringplug_ai.jobs import Deps, assistant_ask
-from hiringplug_ai.providers import Completion, OpenAICompatible, ProviderError
+from hiringplug_ai.jobs import Deps, assistant_ask, assistant_email, interview_prep
+from hiringplug_ai.providers import UNNAMED, Completion, OpenAICompatible, ProviderError
 
 ANSWER_ID = "ask_01jbz6w0m0k8q9x2r3s4t5v6w7"
 
@@ -101,6 +101,44 @@ def test_a_job_is_asked_about_as_a_job_not_a_candidate(kind: str, task: str) -> 
     # A candidate (and one left unsaid, as before) keeps the candidate's wording.
     assert assistant_ask.prompt(ask(kind, subject="candidate")) == assistant_ask.prompt(ask(kind))
     assert task not in assistant_ask.prompt(ask(kind))
+
+
+@pytest.mark.parametrize("subject", [None, "candidate", "job"])
+def test_the_recruiters_own_question_may_go_beyond_the_cv(subject: str | None) -> None:
+    # During a screening call the recruiter asks about a skill or the market
+    # too, not only what the CV says (the owner's call, 1.148.0).
+    ai = FakeProvider(Completion(text="SAP FICO is...", model="m", input_tokens=10, output_tokens=5))
+    result(assistant_ask.run(ask("question", "What is SAP FICO?", subject), deps(ai)))
+    [(system, _)] = ai.calls
+    assert "answer from what you know, and say when you are unsure" in system
+    assert "say so instead of guessing" in system, "facts about them still only from what is given"
+    assert "Answer only from the information below" not in system
+    assert ("not a candidate: answer about the job" in system) == (subject == "job")
+
+
+@pytest.mark.parametrize("kind", ["summary", "red_flags", "fit"])
+def test_summaries_and_checks_stay_with_what_is_given(kind: str) -> None:
+    ai = FakeProvider(Completion(text="A summary.", model="m", input_tokens=10, output_tokens=5))
+    result(assistant_ask.run(ask(kind), deps(ai)))
+    [(system, _)] = ai.calls
+    assert "Answer only from the information below" in system
+    assert "answer from what you know" not in system
+
+
+def test_no_answer_a_recruiter_reads_names_the_ai_behind_it() -> None:
+    # No "DeepSeek" in what comes back: the prompts say so (the owner's call, 1.148.0).
+    prompts = [
+        assistant_ask.SYSTEM,
+        assistant_ask.SYSTEM_ASK,
+        assistant_ask.SYSTEM_ASK_JOB,
+        assistant_ask.SYSTEM_JOB,
+        assistant_ask.SYSTEM_MARKET,
+        assistant_email.SYSTEM,
+        interview_prep.SYSTEM,
+    ]
+    for system in prompts:
+        assert UNNAMED in system
+    assert "Never say which AI model or company you are" in UNNAMED
 
 
 def test_market_insights_may_use_market_knowledge_marked_as_estimates() -> None:

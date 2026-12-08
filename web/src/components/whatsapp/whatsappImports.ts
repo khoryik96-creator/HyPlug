@@ -22,13 +22,33 @@ const MAX_BYTES = 20 * 1024 * 1024;
 const WAIT_MS = 3 * 60_000;
 const POLL_MS = 3000;
 
+/** A CV's file types, by the type the file came with, and as a name ends (not a sender's "Ahmad.Ali" or "jobstreet.com"). */
+const KINDS: Record<string, string> = {
+  "application/pdf": "pdf", "application/msword": "doc", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "application/vnd.oasis.opendocument.text": "odt", "application/rtf": "rtf", "text/plain": "txt",
+  "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic", "image/tiff": "tiff", "image/bmp": "bmp",
+};
+const FILE_NAME = /\.(pdf|docx?|odt|rtf|txt|jpe?g|png|webp|heic|heif|tiff?|bmp)$/i;
+
+/**
+ * The file's name: as WhatsApp gave it when it is a file's ("Siti_CV.pdf"), else
+ * from the chat ("CV from Siti Aminah on WhatsApp.pdf"), which names the
+ * candidate until their CV is read. An older companion could send the
+ * "5 pages" under the file's name, which then named the candidate (1.148.1).
+ */
+export function nameOf(ask: CompanionImportAsk): string {
+  const given = ask.file.name.replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 200);
+  if (FILE_NAME.test(given)) return given;
+  const who = (ask.chat.name || "").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) || "a WhatsApp chat";
+  return `CV from ${who} on WhatsApp.${KINDS[ask.file.type] ?? "pdf"}`;
+}
+
 /** The file from its base64, or null when it is not one (or too big). */
 export function fileFrom(ask: CompanionImportAsk): File | null {
   try {
     const bytes = Uint8Array.from(atob(ask.file.data), (c) => c.charCodeAt(0));
     if (bytes.length === 0 || bytes.length > MAX_BYTES) return null;
-    const name = ask.file.name.replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 200) || "WhatsApp file";
-    return new File([bytes], name, { type: ask.file.type || "application/octet-stream" });
+    return new File([bytes], nameOf(ask), { type: ask.file.type || "application/octet-stream" });
   } catch {
     return null;
   }

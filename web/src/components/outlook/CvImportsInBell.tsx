@@ -6,7 +6,6 @@
 import { useEffect } from "react";
 
 import { setTitleCounts, titleWithCounts } from "../../pageTitle";
-import { CvImportOutcome } from "./ImportCvButton";
 import { type CvImportView, stateOf, useCvImports } from "./outlookCvImports";
 
 /** The tab's title with the counts in front (pageTitle.ts, where the tab's title is put together). */
@@ -45,11 +44,49 @@ export function CvImportList({ views, onOpen }: { views: CvImportView[]; onOpen:
       <ul>
         {[...views].reverse().slice(0, 12).map((v) => (
           <li key={`${v.messageId}/${v.attachmentId}`} className={`cv-${stateOf(v.status)}`}>
-            <span className="cv-file">{v.fileName}</span>
-            <CvImportOutcome view={v} />
+            <CvImportLine view={v} />
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+/** Where the CV came from: the companion's WhatsApp ("whatsapp:..."), else Outlook. */
+export const cameFrom = (v: CvImportView) => (v.messageId.startsWith("whatsapp:") ? "WhatsApp" : "Outlook");
+
+const HAPPENED: Record<CvImportView["status"], string> = {
+  uploading: "Sending the CV…",
+  reading: "Reading the CV…",
+  created: "New candidate",
+  unread: "New candidate: their name could not be read from the CV, fill it in",
+  added: "CV added to the candidate already in HyPlug",
+  duplicate: "Already in HyPlug: this CV was imported before",
+  failed: "The CV could not be imported.",
+  error: "The CV could not be imported.",
+};
+
+/** The name a file gives a candidate until their CV is read (the backend's PlaceholderName), to compare. */
+const asName = (fileName: string) => words(fileName.replace(/(.)\.[^.]*$/, "$1"));
+const words = (s: string) => s.replace(/[_-]/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+
+/**
+ * One import, read top down: who it is (the candidate, or the file until
+ * there is one), what happened, then where it came from and the file
+ * (1.148.1: it led with the file's name, "5 pages" for some from WhatsApp,
+ * then "Added to 5 pages"). The file is left out when it is the name shown,
+ * or no file's name (an older import's "5 pages").
+ */
+function CvImportLine({ view }: { view: CvImportView }) {
+  const failed = stateOf(view.status) === "failed";
+  const file = view.candidateId && /\.[a-z0-9]{2,5}$/i.test(view.fileName) && asName(view.fileName) !== words(view.candidateName ?? "") ? ` · ${view.fileName}` : "";
+  return (
+    <>
+      {view.candidateId
+        ? <a className="cv-who" href={`#/candidates/${encodeURIComponent(view.candidateId)}`}>{view.candidateName ?? "Open the candidate"}</a>
+        : <span className="cv-who">{view.fileName}</span>}
+      <span className={failed ? "error" : "cv-what"}>{failed ? (view.error ?? HAPPENED[view.status]) : HAPPENED[view.status]}</span>
+      <span className="cv-from muted small">From {cameFrom(view)}{file}</span>
+    </>
   );
 }

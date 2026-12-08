@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from hiringplug_ai.parsing import parse_cv
 from hiringplug_ai.parsing.layout import read_lines
-from hiringplug_ai.parsing.names import _keeps_using
+from hiringplug_ai.parsing.names import _keeps_using, _plausible
 
 from .test_parsing import v
 
@@ -400,3 +400,68 @@ def test_a_project_takes_no_employer_from_its_job_or_a_stack_set_apart() -> None
     ):
         got = [(v(j.title), v(j.company)) for j in parse_cv(f"{head}{project}\nBuilt it.\n").experience]
         assert got == [("Senior iOS Developer", "Mindvalley")], (project, got)
+
+
+ALIAS_DBA = "\n".join(
+    [
+        "                                 AHMAD FAIZAL BIN MOHD RAZAK @ ROSLI",
+        "       Senior Database Administrator | Oracle Certified Professional | 20+ Years",
+        "                     Batu Caves, Selangor Darul Ehsan | 012-000 0001 | faizal@example.com",
+        "",
+        "PROFESSIONAL SUMMARY",
+        "Results-driven Database Administrator with 20+ years of IT experience securing mission-",
+        "critical database environments for government, financial services, and healthcare. Deep",
+        "specialization spans 15 years in Oracle Database and 10 years in MySQL, less database downtime.",
+        "CORE COMPETENCIES",
+        "Databases: Oracle Database 19c, MySQL, MSSQL",
+        "Administration: database installation, database tuning, database recovery",
+        "PROFESSIONAL EXPERIENCE",
+        "Senior Database Administrator | Contoh Data Sdn Bhd          Jan 2012 - Present",
+        "• Own database administration across Oracle and MySQL database environments.",
+        "• Database health checks and database upgrades for government clients.",
+    ]
+)
+
+
+def test_a_malay_alias_name_written_with_at() -> None:
+    # "AHMAD FAIZAL BIN MOHD RAZAK @ ROSLI": the " @ " gives the name the person is
+    # also known by (as on the identity card), not an email address. It was
+    # refused, and the summary's "critical database environments for government"
+    # (the end of a sentence, broken at "mission-") taken instead, backed by
+    # "DatabaseA" in the file name, a word the CV keeps using.
+    p = parse_cv(ALIAS_DBA, file_name="Ahmad_binMohdRazak_Rosli_DatabaseA.pdf")
+    assert v(p.fullName) == "Ahmad Faizal Bin Mohd Razak @ Rosli"
+    assert p.fullName is not None
+    assert p.fullName.quote == "AHMAD FAIZAL BIN MOHD RAZAK @ ROSLI"
+
+
+def test_a_file_name_word_the_cv_keeps_using_backs_no_name() -> None:
+    # Without the name line, nothing in the CV is its name: a lowercase phrase
+    # with a joining word is a sentence, whatever the file is called.
+    without_name = ALIAS_DBA.split("\n", 1)[1]
+    assert parse_cv(without_name, file_name="Ahmad_binMohdRazak_Rosli_DatabaseA.pdf").fullName is None
+    assert _keeps_using("databasea", read_lines(ALIAS_DBA)), "DatabaseA: the CV keeps using database"
+
+
+def test_a_long_malay_name_keeps_its_alias_apart() -> None:
+    # Six words, then the alias: the name is checked as any name is (at most six
+    # words), the alias apart; before, seven words in all were too many.
+    for name in (
+        "MUHAMMAD AMIRUL HAKIM BIN MOHD ZAINAL @ ZAINUDDIN",
+        "NUR AIN SYAHIRAH BINTI MOHAMAD ZULKIFLI @ ZULKEFLI SAHARI",
+    ):
+        assert v(parse_cv(f"{name}\nPROFESSIONAL SUMMARY\nAn accountant.\n").fullName) == name.title(), name
+    too_long = "AHMAD BIN ALI @ ROSLI BIN ABU BAKAR SIDEK"
+    assert not _plausible(too_long, supported=False), "an alias is a few words"
+
+
+def test_a_lowercase_name_backed_by_the_email_may_hold_an_on_to_or_in() -> None:
+    # "an", "on", "to" and "in" join a sentence's words, but are names too.
+    assert _plausible("nguyen van an", supported=True)
+    assert _plausible("lee on kit", supported=True)
+    assert not _plausible("critical database environments for government", supported=True)
+
+
+def test_an_at_sign_is_still_no_name_on_its_own_or_in_an_address() -> None:
+    assert parse_cv("@ ROSLI\nfaizal@example.com\n").fullName is None
+    assert v(parse_cv("ROSLI @ AHMAD @ ALI\nSUMMARY\n").fullName) != "Rosli @ Ahmad @ Ali"

@@ -44,14 +44,16 @@ export function useMoveApplication() {
 /**
  * Moves several applications at once (all sent together), then refreshes the
  * lists once. Each keeps its own version check; onMoved gets the ids that
- * moved, and the first failure (if any) is the mutation's error.
+ * moved (and their requests), and the first failure (if any) is the
+ * mutation's error.
  */
-export function useMoveApplications(onMoved: (ids: string[]) => void) {
+export function useMoveApplications(onMoved: (ids: string[], moved: MoveRequest[]) => void) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (requests: MoveRequest[]) => {
       const results = await Promise.allSettled(requests.map(moveOne));
-      onMoved(requests.filter((_, i) => results[i]?.status === "fulfilled").map((r) => r.app.id));
+      const moved = requests.filter((_, i) => results[i]?.status === "fulfilled");
+      onMoved(moved.map((r) => r.app.id), moved);
       const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
       if (failed) throw failed.reason;
     },
