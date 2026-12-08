@@ -12,7 +12,8 @@
  *   so no site can frame it; a content script or the popup is refused too.
  * - It says what the panel shows (the connected HyPlug, whether it is open
  *   and signed in, the LinkedIn profile in the window's active tab), opens or
- *   shows the HyPlug tab (at a page of it: a candidate added), and adds the
+ *   shows the HyPlug tab (a page of it, a candidate added, in a new tab beside
+ *   it, so nothing unsaved there is lost), and adds the
  *   profile in front to HyPlug on the recruiter's click (sidepanelimport.js,
  *   1.15.0). It sends nothing on LinkedIn.
  * - The tab is always the active tab of the panel's own window: a panel that
@@ -105,13 +106,18 @@
     return {origin, connected: origins.length > 0, open: tabs.length > 0, signedIn: ready};
   }
 
-  /** Shows the HyPlug tab used last (at url, a page of it, when given), or opens the connected HyPlug in a new tab of the panel's window. */
+  /**
+   * Shows the HyPlug tab used last, or opens the connected HyPlug in a new tab of the panel's window.
+   * A page of it (url: a candidate added) opens in a new tab beside that HyPlug tab, as Kano's do:
+   * the tab itself is never moved away, so a half-filled form or an open dialog there is kept.
+   */
   async function openHyPlug(windowId, url) {
     const origins = await connectedOrigins();
     const at = typeof url === 'string' && origins.some(o => url.startsWith(o + '/')) ? url : '';
     const [tab] = await hyplugTabs();
     if (tab && (!at || at.startsWith(new URL(tab.url).origin + '/'))) {
-      await chrome.tabs.update(tab.id, at ? {url: at, active: true} : {active: true});
+      if (at) await chrome.tabs.create({url: at, windowId: tab.windowId, active: true, openerTabId: tab.id, ...(Number.isInteger(tab.index) ? {index: tab.index + 1} : {})});
+      else await chrome.tabs.update(tab.id, {active: true});
       if (chrome.windows?.update) await chrome.windows.update(tab.windowId, {focused: true}).catch(() => {});
       return {shown: true};
     }
@@ -129,7 +135,7 @@
       return {version: chrome.runtime.getManifest().version, hyplug: app, tab: page};
     }
     if (action === 'openHyPlug') return openHyPlug(windowId, args.url);
-    if (globalThis.hyplugProfileImport?.actions.includes(action)) return globalThis.hyplugProfileImport.handle(action, windowId);
+    if (globalThis.hyplugProfileImport?.actions.includes(action)) return globalThis.hyplugProfileImport.handle(action, windowId, args);
     throw safeError('The companion does not know this action. Update it.');
   }
 
