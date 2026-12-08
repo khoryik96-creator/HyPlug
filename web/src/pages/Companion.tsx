@@ -101,6 +101,13 @@ export function Companion({ latest = COMPANION_LATEST, storeLive = COMPANION_STO
           window here (pick the screen, tick <em>Share system audio</em>, Share). Press it again to end the call. To change the
           keys, open <code>chrome://extensions/shortcuts</code> (in Edge, <code>edge://extensions/shortcuts</code>).
         </p>
+        <p className="muted small" data-testid="companion-connect">
+          Connect + note (from 1.16.0): on someone&apos;s LinkedIn profile, write or pick a saved note in the side panel and click
+          <strong> Connect + fill note</strong>; you press Send on LinkedIn unless you turn on Auto-send. Under <strong>Limits</strong> you
+          set how many a day, in 7 days and the seconds between them, any number you like (20, 80 and 60 to start). It never
+          invites anyone twice and stops for the day when LinkedIn says to. LinkedIn may still restrict an account that sends many
+          invitations.
+        </p>
       </section>
     </main>
   );

@@ -46,14 +46,14 @@
       <div class="li-row"><input id="li-note-name" type="text" maxlength="60" placeholder="Template name" aria-label="Saved note name"><button id="li-note-save" type="button" class="quiet">Save</button></div>
       <label class="li-switch" for="li-autosend"><span>Auto-send<small>Off: you press Send on LinkedIn. On: the companion presses it, once.</small></span><input type="checkbox" id="li-autosend" role="switch"></label>
       <p class="actions"><button id="li-connect-btn" type="button">Connect + fill note</button><button id="li-stop" type="button" class="quiet" hidden>Stop</button></p>
-      <p id="li-status" role="status" aria-live="polite"></p>
+      <p id="li-status" role="status" aria-live="polite"><strong id="li-status-title"></strong><span id="li-status-text"></span></p>
       <details id="li-details" hidden><summary>Details</summary><p id="li-debug" class="small"></p></details>
       <div id="li-stopday" class="li-stopday" hidden>
         <strong>Stopped for today</strong>
         <p>LinkedIn said: <q id="li-stop-words"></q></p>
         <button id="li-carry-on" type="button" class="link">Carry on anyway</button>
       </div>
-      <p id="li-counts" class="li-counts"></p>
+      <p id="li-counts" class="li-counts"><span id="li-today-wrap">Today <b id="li-today"></b></span><span id="li-week-wrap">Last 7 days <b id="li-week"></b></span><span id="li-next"></span></p>
       <details id="li-limits" class="li-limits">
         <summary>Limits <span id="li-limits-sum" class="muted"></span></summary>
         <div class="li-grid">

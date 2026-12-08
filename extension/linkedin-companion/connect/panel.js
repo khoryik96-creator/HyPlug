@@ -45,11 +45,9 @@
   }
 
   function status(text, kind = '', title = '') {
-    const el = $('li-status');
-    el.className = kind;
-    el.replaceChildren();
-    if (title) { const b = document.createElement('strong'); b.textContent = title; el.append(b); }
-    if (text) el.append(document.createTextNode(text));
+    $('li-status').className = kind;
+    $('li-status-title').textContent = title;
+    $('li-status-text').textContent = text;
   }
   const editor = () => ({name: String($('li-note-name').value || ''), text: String($('li-note-text').value || '')});
   const draft = () => { const e = editor(); return e.name !== baseline.name || e.text !== baseline.text; };

@@ -1142,6 +1142,33 @@ for each of their jobs, with **Score fit** / **Score again**.
   current job read from a LinkedIn profile PDF (Employment check). The old
   company's open jobs that had them as contact are listed as needing a new
   contact.
+- **Connect + note, from the side panel** ✅ (1.150.0, companion 1.16.0, Kano's
+  LI feature in full): on a person's LinkedIn profile in the tab in front, the
+  panel's **Connect + fill note** presses that profile's own Connect (in its
+  top card or its More menu; never a suggestion's Invite in the rail), then
+  **Add a note**, and fills the note, checking it went in and is on screen.
+  The note box counts against its limit as you type (300 by default, any
+  limit from 1 to 3000); saved notes (save, choose, delete after asking;
+  one per name, sorted, the choice remembered) fill in {name} or {first},
+  {fullname} or {full} and {last} from the profile's name. **Auto-send** is
+  off: you press Send on LinkedIn. Turned on, the companion presses Send
+  once, only in the invitation it opened, after checking the name and note
+  again, and never twice. What happened is said in plain words (note filled,
+  sent, no Connect, Pending, ...). Limits the recruiter sets under **Limits**,
+  any whole number with no maximum: invitations a day (20 by default), in the
+  last 7 days (80) and seconds between two (60, plus a random extra of up to
+  half); **Back to the defaults**; a note while one is looser than its default
+  that LinkedIn may restrict the account (only a note). Today's and the
+  week's counts show beside them. Every invitation the companion opened is
+  remembered (the profile's address and the time, in this browser), so no
+  one is invited twice (and Pending on LinkedIn is said); **Clear history**
+  forgets the addresses, not the counts. LinkedIn's weekly-limit,
+  email-required, unable-to-send and security dialogs stop Connect for the
+  rest of the day, showing LinkedIn's own words (**Carry on anyway** after
+  asking). **Stop** ends a run at its next step, never after Send. One click,
+  one profile: no list, no queue, no timer, nothing while the panel is
+  closed. LinkedIn may still restrict an account that sends many
+  invitations, however they are sent: the panel says so.
 - **The companion beside the page** ✅ (1.148.0, companion 1.14.0, as Kano's
   DOCK): the companion's icon › **Open beside the page** docks it in Chrome's
   own side panel (Chrome 116+), next to every tab in that window, with nothing

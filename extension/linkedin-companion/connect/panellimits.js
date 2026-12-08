@@ -40,22 +40,10 @@
   }
 
   function counts(s) {
-    const line = $('li-counts');
-    const part = (label, n, of) => {
-      const span = document.createElement('span');
-      span.className = n >= of ? 'full' : '';
-      span.append(label + ' ');
-      const b = document.createElement('b');
-      b.textContent = `${n} of ${of}`;
-      span.append(b);
-      return span;
-    };
-    line.replaceChildren(part('Today', s.counts.today, s.settings.daily), part('Last 7 days', s.counts.week, s.settings.weekly));
-    if (s.refusal?.code === 'gap') {
-      const next = document.createElement('span');
-      next.textContent = 'Next in ' + Math.ceil(s.refusal.waitMs / 1000) + ' s';
-      line.append(next);
-    }
+    const part = (id, n, of) => { $(id).textContent = `${n} of ${of}`; $(id + '-wrap').className = n >= of ? 'full' : ''; };
+    part('li-today', s.counts.today, s.settings.daily);
+    part('li-week', s.counts.week, s.settings.weekly);
+    $('li-next').textContent = s.refusal?.code === 'gap' ? 'Next in ' + Math.ceil(s.refusal.waitMs / 1000) + ' s' : '';
   }
 
   async function save(args) {

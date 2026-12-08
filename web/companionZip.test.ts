@@ -44,8 +44,23 @@ describe("the companion download", () => {
     const worker = files.get("hiringplug-linkedin-companion/worker.js")?.toString() ?? "";
     expect(worker).toContain("'sidepanel.js'");
     const loaded = [...panel.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1] ?? "");
-    expect(loaded).toEqual(["panel.css", "dock.js", "panel.js"]);
+    expect(loaded.filter((n) => !n.startsWith("connect/"))).toEqual(["panel.css", "dock.js", "panel.js"]);
     for (const name of [...loaded, "sidepanel.js"]) expect([...files.keys()]).toContain(`hiringplug-linkedin-companion/${name}`);
+  });
+
+  it("carries Connect + note (1.16.0): the panel's and the worker's connect files, and every file the worker injects", () => {
+    const files = companionFiles(dir);
+    const panel = files.get("hiringplug-linkedin-companion/panel.html")?.toString() ?? "";
+    const worker = files.get("hiringplug-linkedin-companion/worker.js")?.toString() ?? "";
+    const connect = files.get("hiringplug-linkedin-companion/connect/worker.js")?.toString() ?? "";
+    const loaded = [...panel.matchAll(/(?:src|href)="(connect\/[^"]+)"/g)].map((m) => m[1] ?? "");
+    expect(loaded).toEqual(["connect/panel.css", "connect/panel.js", "connect/panellimits.js"]);
+    expect(worker).toContain("importScripts('connect/limits.js', 'connect/templates.js', 'connect/worker.js')");
+    const injected = [...(/const FILES = \[([^\]]+)\]/.exec(connect)?.[1] ?? "").matchAll(/'([^']+)'/g)].map((m) => m[1] ?? "");
+    expect(injected).toEqual(["connect/dom.js", "connect/find.js", "connect/note.js", "connect/send.js", "connect/page.js"]);
+    for (const name of [...loaded, "connect/limits.js", "connect/templates.js", "connect/worker.js", ...injected]) {
+      expect([...files.keys()]).toContain(`hiringplug-linkedin-companion/${name}`);
+    }
   });
 
   it("is also served as the bundle the companion updates itself from: the same files, at its manifest's version", () => {

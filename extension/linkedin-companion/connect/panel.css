@@ -29,6 +29,8 @@
 #li-status.ok { color: #067647; }
 #li-status.error { color: #b42318; }
 #li-status strong { display: block; }
+#li-status strong:empty { display: none; }
+#li-status:has(strong:empty + span:empty) { display: none; }
 #li-details { font-size: 12px; color: #4b5563; }
 #li-debug { font-family: ui-monospace, monospace; overflow-wrap: anywhere; margin-top: 4px; }
 .li-stopday { background: #fffaeb; border: 1px solid #fedf89; color: #93370d; border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; }
@@ -36,6 +38,7 @@
 .li-counts { font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .li-counts b { font-variant-numeric: tabular-nums; }
 .li-counts .full { color: #b42318; }
+#li-next:empty { display: none; }
 .li-limits { border-top: 1px solid #eef0f3; padding-top: 8px; }
 .li-limits summary { cursor: pointer; font-weight: 600; font-size: 13px; }
 .li-limits summary .muted { font-weight: 400; }

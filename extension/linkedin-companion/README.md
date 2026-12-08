@@ -172,6 +172,65 @@ from another LinkedIn tab saving someone else's PDF meanwhile.
 - The dates are what the profile shows, not proof: a hidden or collapsed role
   is "unclear", never "left".
 
+## Connect + note (from 1.16.0)
+
+Kano's LI feature, in full, in the side panel: on a person's profile in the
+window's tab in front, **Connect + fill note** presses that person's Connect
+and fills the note. It is the one thing the companion does on LinkedIn for
+the recruiter, and only on their click. LinkedIn may still restrict an
+account that sends many invitations, however they are sent; the panel says so.
+
+- The note: a box that counts against its limit as you type (300 by default,
+  any limit from 1 to 3000, kept; typing stops at it, and a longer saved note
+  says only the first part goes in). Saved notes (save, choose, delete after
+  asking; one per name in any case, sorted; the choice remembered; a draft
+  never overwritten): {name} or {first}, {fullname} or {full}, and {last}
+  come from the profile's name (its heading, else the tab title).
+- **Auto-send** is off: the recruiter presses Send on LinkedIn. Turned on,
+  the companion presses Send once, only when the invitation it opened has
+  exactly one, after checking the person's name and the note once more; never
+  twice, and "not confirmed" when LinkedIn leaves it open.
+- The page side (`connect/dom.js`, `find.js`, `note.js`, `send.js`,
+  `page.js`), Kano's `kanoLiPageConnectWithNote` in small files: injected by
+  the worker with `executeScript` (the files, then one call) into the
+  panel's window's ACTIVE tab, only on `linkedin.com/in/<them>`. Connect is
+  found in the top card or under the profile's More (also LinkedIn's
+  server-driven "More", inside shadow roots, as a bare `div` by its
+  `componentkey`, in French, Spanish, German, Italian, Portuguese, Korean,
+  Japanese, Indonesian and Russian wording), never in the suggestion rail or
+  the site's own menus; "Add a note" is pressed before any note box is taken
+  (LinkedIn keeps a hidden one ready), the box must be really on screen (a
+  hit-test), and the note must read back exactly. A chat already open is
+  never touched.
+- LinkedIn's own stop signs: a dialog saying the weekly invitation limit is
+  reached, that it wants the person's email, that it cannot send, or a
+  security check ends the run showing LinkedIn's words, and Connect stops for
+  the rest of the day (**Carry on anyway** after asking). Nothing in those
+  dialogs is clicked. "No free personalised notes left" ends only that run.
+- Limits the recruiter sets (`connect/limits.js`), any whole number, NO
+  maximum (the owner: "let me have the option to change the number"):
+  invitations a day (20 by default), in the last 7 days (80), seconds
+  between two (60, plus a random extra of up to half). **Back to the
+  defaults**; a note while one is looser than its default (only a note: the
+  companion uses the number). Counted: each run that pressed Connect.
+- Remembered (`chrome.storage.local`, this browser only, written only by the
+  worker, one change at a time): the settings, the saved notes, and for each
+  invitation opened the profile's address, the time and what happened (never
+  the note), so no one is invited twice; Pending on LinkedIn is remembered
+  too. **Clear history** forgets the addresses and keeps the counts.
+- **Stop** ends a run at its next step (never after Send was pressed). One
+  run at a time; no list of profiles, no queue, no alarms, nothing while the
+  panel is closed. No new permission (scripting, storage and LinkedIn were
+  there), so a companion from a folder updates by itself.
+- `connect/worker.js` (the worker's actions, from `panel.html` only),
+  `connect/templates.js` (saved notes), `connect/panel.js`,
+  `connect/panellimits.js`, `connect/panel.css` (the panel's section).
+- Tests: `test/connectpage.test.mjs` and `test/connectsafety.test.mjs` run
+  the page side in Chromium against mock LinkedIn pages (Kano's matrix and
+  cases, and the stop signs); `test/connectworker.test.mjs`,
+  `test/connecttemplates.test.mjs` and `test/connectpanel.test.mjs` the
+  worker and panel with a fake browser.
+
 ## Files
 
 - `reader.js`: CV Studio's LinkedIn reader (v24.6.585), unchanged
