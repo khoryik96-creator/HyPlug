@@ -63,7 +63,7 @@ describe("moving to Interview on the board offers an interview date", () => {
     await waitFor(() => { expect(add).toHaveProperty("disabled", false); });
     fireEvent.click(add);
     await waitFor(() => { expect(interviewCalls(post)).toHaveLength(1); });
-    const [, init] = interviewCalls(post)[0] as [string, { params: { path: { applicationId: string } }; body: Record<string, unknown> }];
+    const [, init] = interviewCalls(post)[0] as unknown as [string, { params: { path: { applicationId: string } }; body: Record<string, unknown> }];
     expect(init.params.path.applicationId).toBe(siti.id);
     expect(init.body).toMatchObject({
       title: "Interview: Siti Aisyah, Auditor at Maybank", durationMinutes: 60, mode: "phone", interviewerIds: [me.user.id], ignoreClashes: false,
