@@ -2477,6 +2477,20 @@ candidate's timeline, among the calls, pinned as their latest call and
 counted with the calls in the activity report. The contact's list is now
 named *Contact update call* in Settings, to tell the two apart.
 
+✅ **An internal interview and a client meeting** (1.145.0): the candidate's
+page has *Internal interview* (beside *Update call*) for the agency's own
+interview of a candidate, beside their CV, written up in the sections set in
+**Settings › Dropdowns & categories › Candidate internal interview**
+(background, motivation, skills, fit, concerns, next steps; never salary,
+`candidate_internal_interview`). A contact's page has *Client meeting* (beside
+*Update call*), in the sections of **Contact client meeting** (who attended,
+agenda, roles discussed, feedback on candidates, fees and terms, next steps;
+`contact_client_meeting`). Each is spoken, recorded or typed as a call is,
+saved as its own note kind (`internal_interview`, `client_meeting`) on the
+timeline among the calls, and counted apart in the activity report and the
+Performance report, each with its own weekly and monthly target in Settings ›
+Targets & forecast.
+
 ## Audit log and who was shown a salary 🟡 (1.45.0)
 
 Built in 1.45.0: the API and the page, **Settings › Audit log** (owners and
@@ -2716,9 +2730,12 @@ history before this was rebuilt from the audit log.
 
 ### Activity targets and revenue forecast ✅ (1.36.0)
 
-- **Activity against targets:** each recruiter's **calls** (screening calls,
-  reference checks and notes of a call; a screening call's own note is not a
-  second call), **CVs sent** to clients (candidates moved to Submitted, and CVs
+- **Activity against targets:** each recruiter's **candidate calls**
+  (screening and update calls, reference checks and notes of a call on a
+  candidate; a screening call's own note is not a second call), **client
+  calls** (business development and update calls and notes of a call with a
+  contact, or about a company or job), **client meetings** and **internal
+  interviews** (1.145.0; before, all calls counted as one), **CVs sent** to clients (candidates moved to Submitted, and CVs
   attached to an email to anyone but that candidate; the same candidate on the
   same day counts once), **interviews arranged** (scheduled by them) and
   **placements** (recorded and credited to them; not cancelled or backed out),
@@ -2728,8 +2745,9 @@ history before this was rebuilt from the audit log.
   Reports page; owners and admins (`reports.team:read`) see everyone who
   recruits (roles that may move candidates) in a table. Emails sent before
   1.36.0 did not record their CVs, so they count only from then on.
-- **What is behind a number (1.75.0):** click a number on the cards and the
-  list behind it opens right under them (click again to close), newest first:
+- **What is behind a number (1.75.0):** click a number on the cards (or, on
+  the Reports page's table, a person's number: 1.145.0) and the list behind
+  it opens right under them (click again to close), newest first:
   calls (whoever was called, with their title or company, when, the kind and
   who), CVs sent (candidate, job, when, moved to Submitted or emailed, who),
   interviews (candidate, job, when the interview is, when arranged, who),
