@@ -37,7 +37,7 @@ LOOK_ALIKES = {
     # The closest free font in width.
     "Aptos": "LiberationSans",
     "Aptos Narrow": "LiberationSansNarrow",
-    "Garamond": "EBGaramond12",
+    "Garamond": "EBGaramond",
     "Century Schoolbook": "C059",
     "Monotype Corsiva": "Z003",
     "Verdana": "DejaVuSans",
@@ -109,6 +109,7 @@ LOOK_ALIKES = {
     "Crimson Pro": "CrimsonPro",
     "Cormorant Garamond": "CormorantGaramond",
     "Quicksand": "Quicksand",
+    "Comic Neue": "ComicNeue",
     "Josefin Sans": "JosefinSans",
     "Archivo": "Archivo",
     "DM Sans": "DMSans",
@@ -117,6 +118,7 @@ LOOK_ALIKES = {
     "Space Grotesk": "SpaceGrotesk",
     "Spectral": "Spectral",
     "Alegreya": "Alegreya",
+    "Alegreya Sans": "AlegreyaSans",
     "Cabin": "Cabin",
     "Source Code Pro": "SourceCodePro",
     "Lexend": "Lexend",
@@ -143,6 +145,34 @@ LOOK_ALIKES = {
     "JetBrains Mono": "JetBrainsMono",
     "League Gothic": "LeagueGothic",  # cut from a width-only variable font
     "Roboto Flex": "RobotoFlex",  # cut from a font with 13 axes
+}
+
+# Fonts whose bold LibreOffice makes by thickening the regular, as Word does:
+# their look-alike has no bold. fonts.py checks every other font's bold line
+# is drawn in a bold of its own.
+NO_BOLD = {
+    # A weight in the name: Word thickens these too.
+    "Arial Black",
+    "Arial Rounded MT Bold",
+    "Segoe UI Semibold",
+    "Franklin Gothic Demi",
+    "Source Sans Pro SemiBold",
+    "Roboto Light",
+    "Montserrat SemiBold",
+    "Raleway Light",
+    # One weight only, in Word and in the look-alike.
+    "Impact",
+    "Monotype Corsiva",
+    "DM Serif Display",
+    "Bebas Neue",
+    "Abril Fatface",
+    "Great Vibes",
+    "Didact Gothic",
+    "Pacifico",
+    "League Gothic",
+    # The closest free font has no bold, though the original has one.
+    "Goudy Old Style",
+    "Glacial Indifference",
 }
 
 # Bullets and icons Word CVs type as characters of a symbol font: the font,

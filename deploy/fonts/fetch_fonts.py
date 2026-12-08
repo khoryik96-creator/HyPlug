@@ -9,12 +9,18 @@ nobody looked at. Variable fonts are cut into one static font per weight:
 LibreOffice puts a variable font into a PDF as an outline drawing under the
 wrong name, and fontconfig cannot find a weight by name ("Raleway Light")
 inside one. Each folder gets its family's licence. See README.md.
+
+Cutting runs while a server goes on serving (its update builds the image):
+with half the processors, at most 4 (FONTS_JOBS, when set, instead), as
+each cut can take 700 MB.
 """
 
 from __future__ import annotations
 
 import hashlib
+import http.client
 import io
+import os
 import shutil
 import sys
 import tempfile
@@ -68,7 +74,7 @@ def download(url: str, sha256: str) -> bytes:
             with urllib.request.urlopen(url, timeout=60) as response:  # noqa: S310 (fixed https URLs)
                 data: bytes = response.read()
             break
-        except OSError as error:
+        except (OSError, http.client.HTTPException) as error:  # a connection cut mid-file too
             if attempt == 3:
                 raise SystemExit(f"could not download {url}: {error}") from error
             time.sleep(2 * (attempt + 1))
@@ -87,15 +93,27 @@ def style_names(style: str) -> tuple[str, bool]:
     return weight, italic
 
 
-def cut(data: bytes, family: str, location: str, style: str) -> bytes:
+def axis_limits(axes: list[str], location: str, source: str) -> dict[str, float | None]:
+    """Where each of a font's axes is pinned: as named ("wght=700"), else at its default.
+
+    An axis the font does not have stops the script: a mistyped one would
+    otherwise give a font named for a width or weight it does not have.
+    """
+    pinned = {tag: float(value) for tag, value in (pair.split("=") for pair in location.split(","))}
+    unknown = sorted(set(pinned) - set(axes))
+    if unknown:
+        raise SystemExit(f"{source} has no {', '.join(unknown)} axis (it has {', '.join(axes)})")
+    return {tag: pinned.get(tag) for tag in axes}
+
+
+def cut(data: bytes, family: str, location: str, style: str, source: str = "") -> bytes:
     """One static font out of a variable one, named family + style."""
     from fontTools.ttLib import TTFont  # noqa: PLC0415 (only the cutting processes need it)
     from fontTools.varLib import instancer  # noqa: PLC0415
 
-    font = TTFont(io.BytesIO(data))
-    pinned = {tag: float(value) for tag, value in (pair.split("=") for pair in location.split(","))}
-    # Every axis is pinned: those not named at the font's default.
-    limits: dict[str, float | None] = {axis.axisTag: pinned.get(axis.axisTag) for axis in font["fvar"].axes}
+    # The source's own date, not today's: the same list always gives the same files.
+    font = TTFont(io.BytesIO(data), recalcTimestamp=False)
+    limits = axis_limits([axis.axisTag for axis in font["fvar"].axes], location, source)
     font = instancer.instantiateVariableFont(font, limits)
     name_font(font, family, style)
     out = io.BytesIO()
@@ -131,6 +149,12 @@ def name_font(font: object, family: str, style: str) -> None:
     font["head"].macStyle = (1 if bold else 0) | (2 if italic else 0)  # type: ignore[index]
 
 
+def jobs_to_run() -> int:
+    """Fonts cut at once: FONTS_JOBS, else half the processors, at most 4."""
+    half = ((os.cpu_count() or 2) + 1) // 2
+    return int(os.environ.get("FONTS_JOBS") or min(half, 4))
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         print(__doc__)
@@ -157,14 +181,15 @@ def main() -> int:
                         (folder / Path(member).name).write_bytes(archive.read(member))
             else:
                 cuts += [(folder, item, spec) for spec in item.args]
-        # Cutting takes minutes, on every processor; the biggest fonts first.
+        # Cutting takes minutes; the biggest fonts first.
         cuts.sort(key=lambda job: -len(files[job[1].source]))
-        with ProcessPoolExecutor() as pool:
+        with ProcessPoolExecutor(jobs_to_run()) as pool:
             jobs = []
             for folder, item, spec in cuts:
                 location, _, style = spec.partition(":")
                 target = folder / f"{item.family.replace(' ', '')}-{style}.ttf"
-                jobs.append((target, pool.submit(cut, files[item.source], item.family, location, style)))
+                job = pool.submit(cut, files[item.source], item.family, location, style, item.source)
+                jobs.append((target, job))
             for target, future in jobs:
                 target.write_bytes(future.result())
         # Only a complete set replaces the old one, folder by folder: other

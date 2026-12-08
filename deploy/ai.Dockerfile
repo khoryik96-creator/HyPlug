@@ -14,10 +14,13 @@ RUN bash /tmp/whisper-cpp.sh /opt/whisper.cpp
 
 # Fonts no Debian package has (deploy/fonts/README.md), on the same base:
 # Google Fonts and Selawik at pinned versions, each checked (SHA-256) by
-# fetch_fonts.py, variable fonts cut into static ones (a few minutes); and
-# three of Wine's fonts (Tahoma, Wingdings), not the rest. Only the fonts are
-# kept: fontTools and Wine's other fonts stay here.
+# fetch_fonts.py, variable fonts cut into static ones (about ten minutes, with
+# half the processors, at most 4, while the server goes on serving; FONTS_JOBS
+# instead, when given, as CI does); and three of Wine's fonts (Tahoma,
+# Wingdings), not the rest. Only the fonts are kept: fontTools and Wine's
+# other fonts stay here.
 FROM python:3.13-slim AS fonts
+ARG FONTS_JOBS
 RUN apt-get update \
  && apt-get install -y --no-install-recommends fonts-wine \
  && mkdir -p /out/wine \
@@ -44,7 +47,7 @@ RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
  && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng antiword libreoffice-writer-nogui nodejs npm \
     libopenblas0-pthread libgomp1 fontconfig fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea \
-    fonts-liberation-sans-narrow fonts-urw-base35 fonts-ebgaramond fonts-dejavu-core fonts-open-sans fonts-lato \
+    fonts-liberation-sans-narrow fonts-urw-base35 fonts-dejavu-core fonts-open-sans fonts-lato \
     fonts-roboto-slab fonts-adf-gillius fonts-font-awesome fonts-noto-color-emoji fonts-wqy-microhei \
     fonts-hosny-amiri fonts-tlwg-loma-ttf fonts-lohit-taml fonts-lohit-deva fonts-lohit-mlym fonts-lohit-telu \
     fonts-lohit-knda fonts-lohit-beng-bengali fonts-lohit-gujr fonts-lohit-guru fonts-lohit-orya \

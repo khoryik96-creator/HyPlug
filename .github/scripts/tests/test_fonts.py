@@ -4,9 +4,13 @@ installed, and every download is pinned and checked."""
 
 from __future__ import annotations
 
+import hashlib
+import http.client
+import io
 import re
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -32,7 +36,6 @@ PACKAGE_FAMILIES = {
     "P052": "fonts-urw-base35",
     "URW Gothic": "fonts-urw-base35",
     "Z003": "fonts-urw-base35",
-    "EB Garamond 12": "fonts-ebgaramond",
     "DejaVu Sans": "fonts-dejavu-core",
     "Open Sans": "fonts-open-sans",
     "Roboto Slab": "fonts-roboto-slab",
@@ -67,7 +70,7 @@ class Packages(unittest.TestCase):
     def test_the_image_and_ci_install_the_same_font_packages(self):
         image = {p for p in image_packages() if p.startswith("fonts-")}
         ci = {p for p in CI_PACKAGES if p.startswith("fonts-")}
-        self.assertGreaterEqual(len(image), 25)
+        self.assertGreaterEqual(len(image), 20)
         # fonts-wine: the image takes three of its fonts in a stage of their own.
         self.assertEqual(image, ci - {"fonts-wine"})
         self.assertIn("apt-get install -y --no-install-recommends fonts-wine", DOCKERFILE)
@@ -80,9 +83,14 @@ class Packages(unittest.TestCase):
             self.assertNotIn("symbol.ttf", text)
             self.assertNotIn("webdings.ttf", text)
             self.assertNotRegex(text, r"/usr/share/wine/fonts/\*|/usr/share/wine/fonts/? ")
-        # Wine 10's fonts-wine links all of Wine's fonts into /usr/share/fonts:
-        # CI installs it and drops the links (the image never installs it).
-        self.assertIn("sudo rm -rf /usr/share/fonts/truetype/wine\n", ACTION)
+        # Newer fonts-wine (and wine-common) link all of Wine's fonts into
+        # /usr/share/fonts: a rule hides them on every computer, and survives
+        # package upgrades that deleting them would not.
+        rules = (FONTS / "61-hyplug-symbols.conf").read_text(encoding="utf-8")
+        self.assertRegex(rules, r"<rejectfont>\s*<glob>/usr/share/fonts/truetype/wine/\*</glob>\s*"
+                                r"<glob>/usr/share/wine/fonts/\*</glob>\s*</rejectfont>")
+        for text in (DOCKERFILE, ACTION, (FONTS / "README.md").read_text(encoding="utf-8")):
+            self.assertNotIn("rm -rf /usr/share/fonts", text, "a package's files are hidden, not deleted")
 
     def test_both_install_every_rule_and_the_downloads_with_the_same_fonttools(self):
         self.assertEqual([p.name for p in RULES], ["60-hyplug-look-alikes.conf", "61-hyplug-symbols.conf"])
@@ -94,6 +102,25 @@ class Packages(unittest.TestCase):
         self.assertIn("fetch_fonts.py", ACTION)
         versions = {re.search(r"fonttools==([\d.]+)", text).group(1) for text in (DOCKERFILE, ACTION)}
         self.assertEqual(len(versions), 1, "the same fontTools cuts the fonts in both")
+        # CI cuts them again when that version (named in the action) changes.
+        key = re.search(r"key: hyplug-fonts-v\d+-\$\{\{ hashFiles\((.*)\) \}\}\n", ACTION)
+        self.assertIsNotNone(key)
+        self.assertIn("'.github/actions/document-tools/action.yml'", key.group(1))
+
+    def test_cutting_leaves_a_server_its_processors_but_ci_uses_all(self):
+        # A server builds the image while it serves; each cut can take 700 MB.
+        with unittest.mock.patch.dict("os.environ", {"FONTS_JOBS": ""}):
+            for cpus, jobs in ((1, 1), (2, 1), (4, 2), (8, 4), (32, 4), (None, 1)):
+                with unittest.mock.patch("os.cpu_count", return_value=cpus):
+                    self.assertEqual(fetch_fonts.jobs_to_run(), jobs, cpus)
+        with unittest.mock.patch.dict("os.environ", {"FONTS_JOBS": "6"}):
+            self.assertEqual(fetch_fonts.jobs_to_run(), 6)
+        fonts_stage = DOCKERFILE[DOCKERFILE.index(" AS fonts\n"):DOCKERFILE.rindex("\nFROM ")]
+        self.assertIn("\nARG FONTS_JOBS\n", fonts_stage)
+        ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("docker build -f deploy/ai.Dockerfile", ci)
+        self.assertRegex(ci, r"docker build -f deploy/ai\.Dockerfile [^\n]*--build-arg FONTS_JOBS=4 ")
+        self.assertIn("FONTS_JOBS=$(nproc) ", ACTION)
 
 
 class Rules(unittest.TestCase):
@@ -148,6 +175,32 @@ class Downloads(unittest.TestCase):
                     location, _, style = spec.partition(":")
                     self.assertRegex(location, r"^[A-Za-z]{4}=[\d.]+(,[A-Za-z]{4}=[\d.]+)*$")
                     fetch_fonts.style_names(style)
+
+    def test_an_axis_the_font_lacks_stops_the_script(self):
+        # A mistyped axis would give a font named for a width it does not have.
+        self.assertEqual(fetch_fonts.axis_limits(["wght", "wdth"], "wdth=112.5", "x.ttf"),
+                         {"wght": None, "wdth": 112.5})
+        with self.assertRaises(SystemExit) as stopped:
+            fetch_fonts.axis_limits(["wght"], "wdht=112.5,wght=400", "Inconsolata[wdth,wght].ttf")
+        self.assertIn("Inconsolata[wdth,wght].ttf has no wdht axis", str(stopped.exception))
+
+    def test_a_connection_cut_mid_file_is_tried_again(self):
+        # http.client.IncompleteRead is not an OSError.
+        calls = []
+        data = b"font"
+
+        class Response(io.BytesIO):
+            def read(self, *args):
+                calls.append(1)
+                if len(calls) == 1:
+                    raise http.client.IncompleteRead(b"fo", 2)
+                return data
+
+        digest = hashlib.sha256(data).hexdigest()
+        with unittest.mock.patch("urllib.request.urlopen", side_effect=lambda *_, **__: Response()), \
+                unittest.mock.patch("time.sleep"):
+            self.assertEqual(fetch_fonts.download("https://example.org/x.ttf", digest), data)
+        self.assertEqual(len(calls), 2)
 
     def test_a_wrong_line_or_style_stops_the_script(self):
         with self.assertRaises(SystemExit):

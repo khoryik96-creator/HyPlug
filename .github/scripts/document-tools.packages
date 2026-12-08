@@ -9,7 +9,6 @@ libopenblas-dev
 pkgconf
 fonts-liberation-sans-narrow
 fonts-urw-base35
-fonts-ebgaramond
 fonts-dejavu-core
 fonts-open-sans
 fonts-lato

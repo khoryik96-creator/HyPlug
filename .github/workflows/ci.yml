@@ -322,7 +322,8 @@ jobs:
         with: { version: 3.x, repo-token: "${{ secrets.GITHUB_TOKEN }}" }
       - run: docker build -f deploy/backend.Dockerfile -t hiringplug-backend .
       # The tiny speech model: the build is the same; turbo is 1.6 GB more to fetch.
-      - run: docker build -f deploy/ai.Dockerfile --build-arg HP_AI_DICTATION_MODEL=tiny -t hiringplug-ai .
+      # Fonts cut on all 4 processors (a server's update uses half).
+      - run: docker build -f deploy/ai.Dockerfile --build-arg HP_AI_DICTATION_MODEL=tiny --build-arg FONTS_JOBS=4 -t hiringplug-ai .
       # whisper.cpp runs in the image as the worker does (not as root) and
       # reads the known clip right with each of its processor codes.
       - name: The AI worker's image reads speech with whisper.cpp

@@ -25,18 +25,15 @@ runs:
         key: ${{ steps.packages.outputs.cache-primary-key }}
     # The fonts the AI worker's image has (deploy/fonts/README.md): the CV
     # templates' font no Ubuntu package has, three of Wine's fonts, and the
-    # rules that map Word's font names to look-alikes. fonts-wine keeps Wine's
-    # fonts in /usr/share/wine/fonts, where fontconfig never looks, and since
-    # Wine 10 links them all into /usr/share/fonts too: those links go, as
-    # Wine's Symbol and Webdings lack most characters (Word's bullets came out
-    # in Wine's Symbol, not OpenSymbol).
+    # rules that map Word's font names to look-alikes. Wine's other fonts,
+    # which newer fonts-wine links into /usr/share/fonts, are hidden by a rule
+    # (61-hyplug-symbols.conf): its Symbol and Webdings lack most characters.
     - name: Fonts kept in the repository, Wine's Tahoma and Wingdings, and the font rules
       shell: bash
       run: |
         sudo install -D -m 644 -t /usr/local/share/fonts/hyplug "$GITHUB_WORKSPACE"/deploy/fonts/*/*.ttf
         sudo install -D -m 644 -t /usr/local/share/fonts/hyplug/wine \
           /usr/share/wine/fonts/tahoma.ttf /usr/share/wine/fonts/tahomabd.ttf /usr/share/wine/fonts/wingding.ttf
-        sudo rm -rf /usr/share/fonts/truetype/wine
         sudo install -m 644 -t /etc/fonts/conf.d "$GITHUB_WORKSPACE"/deploy/fonts/*.conf
     # Downloaded and cut once for each version of the list (a few minutes),
     # then kept, like the packages.
@@ -45,14 +42,15 @@ runs:
       uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: ${{ runner.temp }}/hyplug-fonts
-        key: hyplug-fonts-v1-${{ hashFiles('deploy/fonts/downloads.txt', 'deploy/fonts/fetch_fonts.py', 'deploy/fonts/licences/*') }}
+        # This file too: it names the fontTools version that cuts them.
+        key: hyplug-fonts-v1-${{ hashFiles('deploy/fonts/downloads.txt', 'deploy/fonts/fetch_fonts.py', 'deploy/fonts/licences/*', '.github/actions/document-tools/action.yml') }}
     - name: Download the fonts in deploy/fonts/downloads.txt
       if: steps.fonts.outputs.cache-hit != 'true'
       shell: bash
       run: |
         python3 -m venv "$RUNNER_TEMP/fonttools"
         "$RUNNER_TEMP/fonttools/bin/pip" install --quiet --disable-pip-version-check fonttools==4.69.1
-        "$RUNNER_TEMP/fonttools/bin/python" -I "$GITHUB_WORKSPACE/deploy/fonts/fetch_fonts.py" "$RUNNER_TEMP/hyplug-fonts"
+        FONTS_JOBS=$(nproc) "$RUNNER_TEMP/fonttools/bin/python" -I "$GITHUB_WORKSPACE/deploy/fonts/fetch_fonts.py" "$RUNNER_TEMP/hyplug-fonts"
     - name: Save the downloaded fonts
       if: steps.fonts.outputs.cache-hit != 'true'
       uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
