@@ -96,11 +96,12 @@
     button.textContent = busy ? 'Working…' : 'Connect + fill note';
     $('li-stop').hidden = !busy;
     const no = s?.refusal;
-    $('li-where').textContent = tab.kind !== 'unknown' && s?.where === 'recruiter' ? "Recruiter and Sales Navigator are not supported: open the person's own LinkedIn profile (linkedin.com/in/…)."
-      : !profile ? "Open a person's LinkedIn profile in this tab to connect."
-        : no?.code === 'stopped-day' ? "Stopped for today: LinkedIn's words are below."
-          : no ? no.message : 'For ' + (tab.kind === 'profile' && tab.name ? tab.name : 'this profile') + ', in the tab in front.';
-    $('li-where').className = profile && no && no.code !== 'gap' ? 'warn small' : 'muted small';
+    // Only a warning or a refusal is said here (the profile row already names the profile, or says it is none),
+    // and not one said elsewhere: LinkedIn's stop has its own box, the gap counts down as "Next in".
+    const recruiter = tab.kind !== 'unknown' && s?.where === 'recruiter';
+    $('li-where').textContent = recruiter ? "Recruiter and Sales Navigator are not supported: open the person's own LinkedIn profile (linkedin.com/in/…)."
+      : !profile || no?.code === 'stopped-day' || no?.code === 'gap' ? '' : no ? no.message : '';
+    $('li-where').className = recruiter || (profile && no) ? 'warn small' : 'muted small';
   }
 
   function show(s) {
@@ -188,7 +189,10 @@
     status(shown?.settings.autoSend ? 'Working in the LinkedIn tab (Auto-send on)…' : 'Working in the LinkedIn tab…');
     try {
       const r = await ask('connect', {note: String($('li-note-text').value || '').trim()});
-      status(r.linkedin ? 'LinkedIn said: "' + r.linkedin + '"' : r.reason || '', r.ok ? 'ok' : 'error', WORDS[r.step] || r.step);
+      // One line: the reason alone (it names the step); a title only over LinkedIn's own words.
+      const title = WORDS[r.step] || r.step;
+      const text = r.linkedin ? 'LinkedIn said: "' + r.linkedin + '"' : r.reason || '';
+      status(text || title, r.ok ? 'ok' : 'error', r.linkedin ? title : '');
       $('li-debug').textContent = r.debug || '';
       $('li-details').hidden = !r.debug;
     } catch (e) {

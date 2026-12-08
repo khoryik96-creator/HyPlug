@@ -49,7 +49,7 @@ test('empty: the note count against 300, Auto-send off, the defaults, and Connec
   assert.equal(el('li-note-text').maxLength, 300);
   assert.equal(el('li-autosend').checked, false);
   assert.equal(el('li-connect-btn').disabled, true);
-  assert.match(el('li-where').textContent, /Open a person's LinkedIn profile/);
+  assert.equal(el('li-where').textContent, '', 'not a profile: the profile row says so, nothing here');
   assert.equal(el('li-today').textContent, '0 of 20');
   assert.equal(el('li-week').textContent, '0 of 80');
   assert.equal(el('li-limits-sum').textContent, '20 a day · 80 in 7 days · 60 s apart');
@@ -58,7 +58,7 @@ test('empty: the note count against 300, Auto-send off, the defaults, and Connec
   assert.equal(el('li-stopday').hidden, true);
   await show(ana);
   assert.equal(el('li-connect-btn').disabled, false);
-  assert.equal(el('li-where').textContent, 'For Ana Lim, in the tab in front.');
+  assert.equal(el('li-where').textContent, '', 'only a warning or a refusal is said here');
 });
 
 test('the count follows the note; the note limit stops typing there, and a longer saved note says it is cut', async () => {
@@ -132,19 +132,21 @@ test('Connect + fill note: working, then the result in plain words, the count, a
   release({ok: true, step: 'filled', clicked: true, reason: 'Note filled: check it and press Send on LinkedIn.'});
   await click;
   await settle(50);
-  assert.equal(el('li-status-title').textContent, 'Note filled');
+  assert.equal(el('li-status-title').textContent, '', 'one line: the reason names the step');
+  assert.match(el('li-status-text').textContent, /^Note filled: check it/);
   assert.equal(el('li-status').className, 'ok');
   assert.equal(el('li-connect-btn').textContent, 'Connect + fill note');
   assert.equal(el('li-stop').hidden, true);
   assert.equal(el('li-today').textContent, '1 of 20');
   assert.match(el('li-next').textContent, /^Next in \d+ s$/);
   assert.equal(el('li-connect-btn').disabled, true);
-  assert.match(el('li-where').textContent, /Wait \d+ s more|already opened an invitation/);
-  assert.equal(el('li-remembered').textContent, '1 profile remembered, so it is never invited twice.');
+  assert.equal(el('li-where').textContent, '', 'the wait is said once, as Next in');
+  assert.equal(el('li-remembered').textContent, '1');
+  assert.equal(el('li-remembered').title, '1 profile remembered, so it is never invited twice.');
   await fire('li-clear', 'click');
   await settle(50);
   assert.match(asked.confirm[0], /Forget which profiles were invited\? .*counts stay/);
-  assert.match(el('li-remembered').textContent, /^0 profiles remembered/);
+  assert.equal(el('li-remembered').textContent, '', 'none remembered: no count');
   assert.equal(el('li-today').textContent, '1 of 20', 'the counts stay');
 });
 
@@ -156,7 +158,7 @@ test('limits: any whole number typed is used (the note above the defaults); a ba
   await settle(50);
   assert.equal(el('li-limits-sum').textContent, '5000 a day · 80 in 7 days · 0 s apart');
   assert.equal(el('li-above').hidden, false);
-  assert.match(el('li-above').textContent, /5000 a day is above the default of 20\. 0 seconds apart is quicker than the default of 60\. LinkedIn may restrict .* only a note/);
+  assert.match(el('li-above').textContent, /5000 a day is above the default of 20\. 0 seconds apart is quicker than the default of 60\. LinkedIn may restrict accounts that invite many people quickly\.$/);
   assert.equal(el('li-today').textContent, '0 of 5000');
   await fire('li-weekly', 'change', '0');
   await settle(50);
@@ -177,7 +179,7 @@ test("LinkedIn's weekly limit: stopped for today in its words, Carry on anyway a
   assert.equal(el('li-status-title').textContent, "LinkedIn's weekly limit");
   assert.equal(el('li-stopday').hidden, false);
   assert.equal(el('li-stop-words').textContent, "You've reached the weekly invitation limit");
-  assert.match(el('li-where').textContent, /Stopped for today/);
+  assert.equal(el('li-where').textContent, '', 'the stop is said once, in its box');
   asked.yes = false;
   await fire('li-carry-on', 'click');
   assert.equal(el('li-stopday').hidden, false);
@@ -185,7 +187,7 @@ test("LinkedIn's weekly limit: stopped for today in its words, Carry on anyway a
   await fire('li-carry-on', 'click');
   await settle(50);
   assert.equal(el('li-stopday').hidden, true);
-  assert.match(el('li-remembered').textContent, /^0 profiles remembered/);
+  assert.equal(el('li-remembered').textContent, '', 'none remembered: no count');
   assert.equal(el('li-clear').disabled, true);
 });
 
@@ -193,11 +195,12 @@ test("Connect on a profile's own section; Recruiter and Sales Navigator are said
   const {el, show} = setup();
   await show(ana + '/details/experience/');
   assert.equal(el('li-connect-btn').disabled, false);
-  assert.equal(el('li-where').textContent, 'For this profile, in the tab in front.');
+  assert.equal(el('li-where').textContent, '');
   await show('https://www.linkedin.com/talent/profile/AEMAAA1');
   assert.equal(el('li-connect-btn').disabled, true);
   assert.match(el('li-where').textContent, /Recruiter and Sales Navigator are not supported/);
+  assert.equal(el('li-where').className, 'warn small');
   await show('https://www.linkedin.com/feed/');
   assert.equal(el('li-connect-btn').disabled, true);
-  assert.match(el('li-where').textContent, /Open a person's LinkedIn profile/);
+  assert.equal(el('li-where').textContent, '');
 });

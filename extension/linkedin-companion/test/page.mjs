@@ -8,7 +8,7 @@ import vm from 'node:vm';
 class Element {
   constructor(id = '') {
     this.id = id; this.textContent = ''; this.hidden = false; this.className = ''; this.children = [];
-    this.listeners = {}; this.parentElement = null;
+    this.listeners = {}; this.parentElement = null; this.attributes = {}; this.ownerDocument = null;
   }
   addEventListener(type, f) { (this.listeners[type] ||= []).push(f); }
   /** A click: its listeners run, and what they started is awaited (a page's async handlers). */
@@ -17,6 +17,9 @@ class Element {
   replaceChildren(...nodes) { this.children = []; this.append(...nodes); }
   insertBefore(node, before) { const i = this.children.indexOf(before); this.children.splice(i < 0 ? this.children.length : i, 0, node); }
   get lastChild() { return this.children[this.children.length - 1] ?? null; }
+  setAttribute(name, value) { this.attributes[name] = String(value); }
+  getAttribute(name) { return this.attributes[name] ?? null; }
+  focus() { if (this.ownerDocument) this.ownerDocument.activeElement = this; }
 }
 
 /** The page: document.getElementById makes each element on first use (with a parent, as popup.js expects). */
@@ -25,8 +28,9 @@ export function page(chrome, files, globals = {}) {
   const listeners = {};
   const document = {
     hidden: false,
+    activeElement: null,
     getElementById: id => {
-      if (!elements.has(id)) { const e = new Element(id); e.parentElement = new Element(); elements.set(id, e); }
+      if (!elements.has(id)) { const e = new Element(id); e.parentElement = new Element(); e.ownerDocument = document; elements.set(id, e); }
       return elements.get(id);
     },
     createElement: () => new Element(),

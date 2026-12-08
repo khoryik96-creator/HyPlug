@@ -2,7 +2,9 @@
 // answers only that page, and says what it shows; the popup opens the panel
 // inside the click; Undock closes it, on Chrome before 141 by itself.
 import assert from 'node:assert/strict';
+import {readFileSync, readdirSync} from 'node:fs';
 import {test} from 'node:test';
+import vm from 'node:vm';
 
 import {app, browser, plain, profile} from './browser.mjs';
 import {page, settle} from './page.mjs';
@@ -202,6 +204,7 @@ test('the panel shows HyPlug signed in and the profile in front, and follows the
   assert.equal(p.el('version').textContent, 'v1.14.0');
   assert.equal(p.el('hyplug-state').textContent, 'Connected and signed in');
   assert.equal(p.el('hyplug-origin').textContent, 'ats.agency.test');
+  assert.equal(p.el('hyplug-badge').title, 'Connected and signed in · ats.agency.test');
   assert.equal(p.el('profile').hidden, true);
   assert.match(p.el('tab-state').textContent, /Not LinkedIn/);
   front(b, profile, 'Ana Lim | LinkedIn');
@@ -219,9 +222,10 @@ test('the panel offers to open HyPlug when no tab has it, and opens it', async (
   b.tabs.delete(1);
   const p = panel(b, sidePanel().api);
   await settle(20);
-  assert.equal(p.el('hyplug-state').textContent, 'HyPlug is not open');
+  assert.equal(p.el('hyplug-state').textContent, 'HyPlug not open');
   assert.equal(p.el('open-hyplug').hidden, false);
   assert.equal(p.el('open-hyplug').textContent, 'Open HyPlug in a tab');
+  assert.equal(p.el('hyplug-hint').textContent, 'Open it in a tab (signed in) to use the companion.');
   await p.el('open-hyplug').click();
   assert.ok([...b.tabs.values()].some(t => t.url === app + '/' && t.windowId === 7));
 });
@@ -260,7 +264,7 @@ test('the panel follows HyPlug signed into in another window, and re-checks now 
   b.tabs.get(1).windowId = 9;
   const p = panel(b, sidePanel().api);
   await settle(20);
-  assert.equal(p.el('hyplug-state').textContent, 'Open, not signed in');
+  assert.equal(p.el('hyplug-state').textContent, 'Signed out');
   ready = true;
   b.tabs.get(1).url = app + '/#/dashboard';
   p.events.updated.forEach(f => f(1, {url: app + '/#/dashboard'}, {...b.tabs.get(1)}));
@@ -275,5 +279,58 @@ test('the panel follows HyPlug signed into in another window, and re-checks now 
   p.document.hidden = false;
   p.tick();
   await settle(250);
-  assert.equal(p.el('hyplug-state').textContent, 'Open, not signed in');
+  assert.equal(p.el('hyplug-state').textContent, 'Signed out');
+});
+
+test("the header shows only a dot while HyPlug is connected and signed in (the address in its tooltip), and a short word when something needs doing", () => {
+  const p = panel(browser(), sidePanel().api);
+  const header = app => {
+    p.context.hyplugPanel.showHyPlug(app);
+    return {dot: p.el('hyplug-dot').className, state: p.el('hyplug-state').textContent, title: p.el('hyplug-badge').title, hint: p.el('hyplug-hint').textContent};
+  };
+  const origin = 'https://ats.agency.test';
+  assert.deepEqual(header({origin, connected: true, open: true, signedIn: true}),
+    {dot: 'dot on', state: 'Connected and signed in', title: 'Connected and signed in · ats.agency.test', hint: ''});
+  assert.deepEqual(header({origin, connected: true, open: true, signedIn: false}),
+    {dot: 'dot half', state: 'Signed out', title: 'Signed out · ats.agency.test', hint: 'Sign in to HyPlug in its tab, or refresh it if it was open before the companion.'});
+  assert.deepEqual(header({origin, connected: true, open: false, signedIn: false}),
+    {dot: 'dot', state: 'HyPlug not open', title: 'HyPlug not open · ats.agency.test', hint: 'Open it in a tab (signed in) to use the companion.'});
+  assert.deepEqual(header({origin: '', connected: false, open: false, signedIn: false}),
+    {dot: 'dot', state: 'Not connected', title: 'Not connected', hint: "Open your agency's HyPlug in a tab, click the companion icon there, then Connect this HyPlug."});
+  // The page: no address chip (the address is for screen readers only), and the words hidden only beside the green dot.
+  const html = readFileSync(new URL('../panel.html', import.meta.url), 'utf8');
+  assert.match(html, /<p id="hyplug-badge" class="state"><span id="hyplug-dot" class="dot"><\/span><span id="hyplug-state">Checking…<\/span><span id="hyplug-origin" class="sr"><\/span><\/p>/);
+  const css = readFileSync(new URL('../panel.css', import.meta.url), 'utf8');
+  assert.match(css, /\.state:has\(\.dot\.on\) #hyplug-state \{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect\(0 0 0 0\); \}/);
+  assert.match(css, /\.state:has\(\.dot\.on\) \{[^}]*background: transparent; border-color: transparent;/);
+  assert.ok(!/\.origin\b/.test(css), 'no style shows the address');
+});
+
+test('the panel says only what is needed: no standing descriptions or placeholders, the token hint kept', () => {
+  const html = readFileSync(new URL('../panel.html', import.meta.url), 'utf8');
+  for (const gone of ["As a candidate: LinkedIn's own PDF", 'in the tab in front', 'LinkedIn may still restrict', 'Chrome chooses its side', '<footer', 'placeholder="Write a note', 'placeholder="Template name"']) {
+    assert.ok(!html.includes(gone), gone);
+  }
+  assert.match(html, /id="li-defaults"[^>]*title="20 a day, 80 in 7 days, 60 seconds apart/, 'the defaults are in the tooltip');
+  assert.match(html, /<textarea id="li-note-text"[^>]*aria-label="Connection note"/);
+  assert.match(html, /<details id="li-limits"/, 'Limits stays collapsible');
+});
+
+test('every companion file is one its self-update takes (text of a known kind), the panel\'s tabs file included', () => {
+  const dir = new URL('../', import.meta.url);
+  const files = {};
+  const walk = rel => {
+    for (const e of readdirSync(new URL(rel, dir), {withFileTypes: true})) {
+      if (e.name.startsWith('.') || (e.isDirectory() && e.name === 'test')) continue; // as the download (web/companionZip.ts)
+      if (e.isDirectory()) walk(rel + e.name + '/');
+      else files[rel + e.name] = readFileSync(new URL(rel + e.name, dir), 'utf8');
+    }
+  };
+  walk('');
+  assert.ok('paneltabs.js' in files && 'connect/panel.css' in files);
+  const context = vm.createContext({});
+  context.globalThis = context;
+  vm.runInContext(readFileSync(new URL('../updater.js', import.meta.url), 'utf8'), context);
+  const version = JSON.parse(files['manifest.json']).version;
+  assert.doesNotThrow(() => context.hiringplugUpdater.check({version, files}));
 });

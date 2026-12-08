@@ -26,13 +26,15 @@
     const above = s.above.map(k => ABOVE[k](set[k]));
     $('li-above').hidden = !above.length;
     $('li-above').textContent = above.length
-      ? above.join(' ') + ' LinkedIn may restrict an account that sends many invitations or sends them quickly. This is only a note: the companion uses your numbers.'
+      ? above.join(' ') + ' LinkedIn may restrict accounts that invite many people quickly.'
       : '';
     counts(s);
     const stop = s.stop;
     $('li-stopday').hidden = !stop;
     $('li-stop-words').textContent = stop ? stop.linkedin || (c.WORDS[stop.step] || stop.step) : '';
-    $('li-remembered').textContent = s.remembered === 1 ? '1 profile remembered, so it is never invited twice.'
+    // The count beside Clear history (none: no count); what it means is in its tooltip.
+    $('li-remembered').textContent = s.remembered ? String(s.remembered) : '';
+    $('li-remembered').title = s.remembered === 1 ? '1 profile remembered, so it is never invited twice.'
       : `${s.remembered} profiles remembered, so none is invited twice.`;
     $('li-clear').disabled = s.remembered === 0;
     clearTimeout(tick);

@@ -66,8 +66,10 @@ test("the panel's Connect section: every control, the note limit an editable num
   assert.match(html, /<textarea id="li-note-text"[^>]*maxlength="300"/);
   assert.ok(!/id="li-autosend"[^>]*\bchecked\b/.test(html), 'Auto-send is off until turned on');
   for (const id of ['li-daily', 'li-weekly', 'li-gap']) assert.ok(!new RegExp(`id="${id}"[^>]*\\bmax=`).test(html), `${id} has no maximum`);
-  assert.match(html, /LinkedIn may still restrict an account/);
-  assert.ok(html.includes('{name} · {fullname} · {last}'));
+  assert.ok(read('connect/panellimits.js').includes('LinkedIn may restrict accounts'), 'the note while a limit is looser than its default');
+  assert.match(html, /<label class="li-switch" for="li-autosend" title="Off: you press Send on LinkedIn\. On: the companion presses it, once\.">/, 'Auto-send explains itself in a tooltip');
+  assert.match(html, /id="li-template-delete"[^>]*title="Delete the selected saved note"><svg[^]*?<span class="sr">Delete<\/span>/, 'Delete is a trash icon, named for screen readers');
+  assert.match(html, /title="\{name\}: first name; \{fullname\}: full name; \{last\}: last name, from the profile\.">Use <code>\{name\}<\/code> · <code>\{fullname\}<\/code> · <code>\{last\}<\/code>/, 'the token hint, each explained in its tooltip');
 });
 
 test('the injected run keeps the limit, the rail and the one Send', () => {

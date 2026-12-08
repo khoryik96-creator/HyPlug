@@ -209,7 +209,22 @@ Kano's LI feature, in full, in the side panel: on a person's profile in the
 window's tab in front, **Connect + fill note** presses that person's Connect
 and fills the note. It is the one thing the companion does on LinkedIn for
 the recruiter, and only on their click. LinkedIn may still restrict an
-account that sends many invitations, however they are sent; the panel says so.
+account that sends many invitations, however they are sent; the panel says so
+while a limit is looser than its default.
+
+- The panel's layout: the profile in front, then two tabs, **Add** and
+  **Connect** (`paneltabs.js`): real tab buttons (`role="tab"`,
+  `aria-selected`; the arrow keys, Home and End move between them), the
+  one chosen kept in `chrome.storage.local` (`hyplugPanelTab`; Connect until
+  one is chosen; storage that fails only means it is not kept), and a dot on
+  each for busy, done or went wrong while the other is shown. The header
+  shows only a green dot while HyPlug is connected and signed in (the
+  address in its tooltip and for screen readers), and a short word
+  (*Signed out*, *HyPlug not open*, *Not connected*) otherwise, with what to
+  do in the hint below it. Only the {name} · {fullname} · {last} hint is
+  written out; Auto-send and Back to the defaults explain themselves in a
+  tooltip, and the rest (status, warnings, results) shows only when there is
+  something to say.
 
 - The note: a box that counts against its limit as you type (300 by default,
   any whole number from 1, at most 3000, kept; an emptied field, 0 or words
@@ -320,7 +335,8 @@ account that sends many invitations, however they are sent; the panel says so.
 - `bridge.js`: runs on the connected HyPlug page and passes messages.
 - `popup.html`, `popup.js`: connect or disconnect a HyPlug address; open beside the page; check for an update.
 - `panel.html`, `panel.css`, `panel.js`, `dock.js`, `sidepanel.js`: the side panel (see Beside the page);
-  `panelimport.js`, `sidepanelimport.js`: its Add to HyPlug (1.15.0).
+  `panelimport.js`, `sidepanelimport.js`: its Add to HyPlug (1.15.0);
+  `paneltabs.js`: its Add | Connect tabs (1.16.0).
 - `update.html`, `update.js`, `updater.js`: the self-update (see Update).
 - `test/worker.test.mjs`: the worker with a fake browser,
   `test/updater.test.mjs`: the update with a fake folder, and

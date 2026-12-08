@@ -1243,7 +1243,16 @@ for each of their jobs, with **Score fit** / **Score again**.
   began. One click,
   one profile: no list, no queue, no timer, nothing while the panel is
   closed. LinkedIn may still restrict an account that sends many
-  invitations, however they are sent: the panel says so.
+  invitations, however they are sent: the panel says so while a limit is
+  looser than its default. The panel is laid out as two tabs, **Add** and
+  **Connect** (the one chosen last opens again; Connect until one is
+  chosen; each tab's dot says busy, done or went wrong while the other is
+  shown). Its header shows only a green dot while HyPlug is connected and
+  signed in (the address in its tooltip), and a short word (*Signed out*,
+  *HyPlug not open*, *Not connected*) with what to do below it otherwise.
+  Only the {name} · {fullname} · {last} hint is written out; Auto-send and
+  the defaults explain themselves in a tooltip, and status, warnings and
+  results show only when there is one.
 - **Fresh contact data** ✅: a new or changed email is verified at once; a
   verified address is checked again every month while the contact works
   there (not if nothing changed it sooner, nor for someone who left). The
