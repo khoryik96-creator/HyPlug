@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### An optional interview date when moving a candidate to an interview stage
+- Who: Claude (account A), the owner's "an optional date when I move a candidate to interview, for a reminder and a calendar block"
+- Branch: claude/interview-date-on-move
+- Touches: web/src/components/StagePrompt.tsx, PipelineBoard.tsx, CandidateApplications.tsx, a new InterviewDatePrompt.tsx (web only: the interviews API as it is)
+- Started: 8 Dec 2026    Last update: 8 Dec 2026
+- State: in progress
+- Next: build, tests, screenshots, task verify, PR; remove this entry once merged.
+
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
