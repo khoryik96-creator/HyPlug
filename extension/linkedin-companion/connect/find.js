@@ -24,9 +24,11 @@
   const moreExact = /^(more|plus|más|mais|mehr|meer|더 보기|더보기|さらに表示|その他)$/i;
   // Whose invitation a label names ("Invite Ana Lim to connect", "Inviter Ana Lim à se connecter").
   const INVITES = [/^invite (.+?) to connect/i, /^inviter (.+?) à se connecter/i, /^(.+?) einladen, sich zu vernetzen/i, /^invitar a (.+?) a conectar/i];
-  // Never page chrome, a feed post, a carousel or a suggestion card ("People you may know", "More profiles for you").
-  const ELSEWHERE = 'nav, header, [role="banner"], [role="navigation"], .global-nav, .feed-shared-update-v2, .update-components-actor, .scaffold-layout__aside, '
-    + '.artdeco-carousel, [class*="carousel" i], [class*="pymk" i], [class*="browsemap" i], [data-view-name*="pymk" i], [data-view-name*="browsemap" i], [componentkey*="pymk" i]';
+  // Never a feed post, a carousel or a suggestion card ("People you may know", "More profiles for you").
+  const ELSEWHERE = '.feed-shared-update-v2, .update-components-actor, .scaffold-layout__aside, .artdeco-carousel, [class*="carousel" i], '
+    + '[class*="pymk" i], [class*="browsemap" i], [data-view-name*="pymk" i], [data-view-name*="browsemap" i], [componentkey*="pymk" i]';
+  // Nor, for More, the site's own menus (Kano's inChrome).
+  const CHROME = 'nav, header, [role="banner"], [role="navigation"], .global-nav';
   // An open menu: where the profile's More puts its Connect.
   const MENU = '[role="menu"], [role="menuitem"], .artdeco-dropdown__content, .artdeco-dropdown__item';
   const words = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(Boolean);
@@ -73,7 +75,7 @@
       .find(el => d.visible(el) && (d.norm(el.textContent) === 'pending' || d.norm(el.getAttribute('aria-label')).includes('pending')));
 
     // The profile's "…" overflow: by componentkey, a localized "More actions", an exact "More", or a menu trigger.
-    const isMore = el => d.clickable(el) && !elsewhere(el)
+    const isMore = el => d.clickable(el) && !elsewhere(el) && !el.closest(CHROME)
       && (/overflow|more[_-]?actions/i.test(String(el.getAttribute('componentkey') || ''))
         || moreAria.test(String(el.getAttribute('aria-label') || ''))
         || moreExact.test(d.norm(el.getAttribute('aria-label')))
