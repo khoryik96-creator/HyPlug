@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Reports: candidate and client calls, internal interviews, numbers that open their list
+- Who: Claude (account A), session 01YVRGF2PLWLP4scbQx8dEbz
+- Branch: claude/report-calls (1.145.0)
+- Touches: reports module (activity, performance, targets), notes kinds, a candidate's internal interview page, web ActivityProgress, PerformanceReport, TargetSettings, Reports
+- Started: 8 Dec 2026    Last update: 8 Dec 2026
+- State: in progress
+- Next: Calls split into Candidate calls and Client calls (BD and update calls with contacts); Internal interview (a candidate call page like the update call) with its own metric; targets for each; calls on the Performance report; numbers on Reports open their list
+
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
