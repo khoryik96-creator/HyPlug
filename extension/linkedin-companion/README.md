@@ -21,6 +21,84 @@ LinkedIn sign-in**: HyPlug's server never reads LinkedIn.
    back. Addresses connected before are checked when the popup opens, and one
    that is not a HyPlug is marked, beside its **Disconnect**.
 
+## Beside the page (from 1.14.0)
+
+Like Kano's DOCK, the companion opens in Chrome's own side panel: the popup's
+**Open beside the page** (or Chrome's side panel menu). Chrome narrows the
+page to make room, so nothing is covered, and the panel stays beside every tab
+in that window; Chrome's settings choose its side (Settings › Appearance ›
+Side panel), an extension cannot. Only the side panel: no floating widget is
+drawn in pages (no content scripts on every site).
+
+- `panel.html`, `panel.css`, `panel.js`: the panel, 320 to 700 pixels wide.
+  It shows whether this browser's HyPlug is connected, open and signed in
+  (**Open HyPlug in a tab** or **Show HyPlug**), and the LinkedIn profile in
+  the window's tab in front (the name from its tab title, the profile's own
+  address), following the tab chosen, loaded or closed. **Undock** closes it.
+  Signed in counts as soon as one HyPlug tab says so (a silent one, signed
+  out or frozen, holds nothing up); a HyPlug tab in another window going
+  somewhere, and a re-check every 30 seconds while the panel is seen, keep
+  that current. The tab is only ever the panel's own window's: if Chrome
+  never says which window that is, the panel says so. LinkedIn changes the
+  address before the title when one profile leads to another, so the title
+  is no name until it has changed after the address did.
+- `dock.js` (popup and panel): Chrome opens a side panel only from a click,
+  and only when `sidePanel.open({windowId})` is the first thing the click
+  does, so the window id is looked up when the page loads and `open()` is
+  called synchronously in the click; a failure says why (Chrome before 116,
+  an unknown window, Chrome's own reason). Undock uses `sidePanel.close` on
+  Chrome 141+, else the panel closes itself (`window.close()`); switching the
+  panel off would close it in every window.
+- `sidepanel.js` (loaded by `worker.js`): points the panel at `panel.html`
+  on every start (`sidePanel.setOptions`), and answers only the companion's
+  own panel: a message with no tab, from exactly
+  `chrome-extension://<its id>/panel.html` (Kano's check). A page, a frame, a
+  content script, the popup or another extension is refused, and
+  `panel.html` is not web-accessible, so no site can frame it. Its actions:
+  `panelState` (the HyPlug and the tab in front; a signed-in HyPlug answers
+  `importReady` at once, so it waits 1.5 seconds at most) and `openHyPlug`.
+  It reads no page and sends nothing anywhere.
+- The `sidePanel` permission shows no warning when installed, so the Chrome
+  Web Store's companion updates by itself once Google has reviewed it. The
+  self-update refuses any wider `permissions`, so a companion loaded from a
+  folder is updated to 1.14.0 by hand once (download, replace the folder's
+  contents, ↻), as HyPlug's companion page says.
+- Add to HyPlug (1.15.0): `panelimport.js` (the panel's side) and
+  `sidepanelimport.js` (the worker's, loaded by `worker.js`). On a person's
+  profile in the window's tab in front, one click: `importProfile` names the
+  profile the panel shows (`url`); a tab changed since is refused (*The tab
+  changed: check the profile, then try again.*), so the person added is the
+  one the recruiter chose. It answers at once (`{started, id}`), and the
+  run goes on in the worker: the HyPlug tab used last that answers
+  `importReady` is asked `importCheck` (`from: 'linkedin'`, `linkedinUrl`;
+  may this person import CVs, is the profile in HyPlug already, across the
+  whole company: then nothing is saved), then LinkedIn's PDF is saved by
+  `profilePdf` unchanged (its own background tab in that HyPlug tab's group,
+  under the one-read lock, with an operation id the worker makes), and handed
+  to that tab as `{step: 'import', what: 'cv', from: 'linkedin', linkedinUrl,
+  file}`. HyPlug imports it (Source LinkedIn, the link kept, the server
+  skipping a profile it has) and answers once read; only its words reach the
+  panel, and a link only into that HyPlug. The panel asks `importStatus`
+  every second until the run ends, then reads its outcome (`last`, by id);
+  no one message waits on HyPlug's read (Chrome ends an event after about 5
+  minutes), and the worker keeps itself awake while it runs, the panel open
+  or not. A panel opened again while one runs follows it the same way.
+  `importStop` stops it at once while HyPlug is asked or the PDF is saved,
+  and answers `stopping: false` once the file is with HyPlug (the panel then
+  shows the step again, not *Stopping…*). **Open** shows the candidate in a
+  new tab beside HyPlug's tab (`openHyPlug` with a page of the connected
+  HyPlug), so nothing unsaved in HyPlug's own tab is lost. The bridge waits
+  30 seconds for `importCheck` (HyPlug asks its server,
+  `GET /v1/cv-imports/linkedin-check`). No new permission.
+  `test/importprofile.test.mjs`: the steps, refusals (not a profile, a tab
+  changed, no HyPlug tab, signed out, a role without imports, already
+  there), Stop in each step, the lock, a panel opened again mid-run, and the
+  panel's states.
+- `test/panel.test.mjs` (with `test/page.mjs`, a small fake page): the
+  panel set on start, the refusals, the states shown, the popup opening it
+  inside a click (a fake Chrome that refuses `open()` outside one), and
+  Undock on Chrome 141+ and before.
+
 ## From the Chrome Web Store
 
 From 1.10.0 the companion can also be installed from the Chrome Web Store, as
@@ -143,7 +221,9 @@ from another LinkedIn tab saving someone else's PDF meanwhile.
 - `worker.js`: the background worker: who may ask (connected HyPlug pages
   only), the tabs it opens and closes, and the checks on what it returns.
 - `bridge.js`: runs on the connected HyPlug page and passes messages.
-- `popup.html`, `popup.js`: connect or disconnect a HyPlug address; check for an update.
+- `popup.html`, `popup.js`: connect or disconnect a HyPlug address; open beside the page; check for an update.
+- `panel.html`, `panel.css`, `panel.js`, `dock.js`, `sidepanel.js`: the side panel (see Beside the page);
+  `panelimport.js`, `sidepanelimport.js`: its Add to HyPlug (1.15.0).
 - `update.html`, `update.js`, `updater.js`: the self-update (see Update).
 - `test/worker.test.mjs`: the worker with a fake browser,
   `test/updater.test.mjs`: the update with a fake folder, and

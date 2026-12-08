@@ -91,33 +91,71 @@ export function answerCompanion(answer: (ask: CompanionAsk) => Promise<object | 
  * job on (1.117.0): its name, type and bytes (base64), and the chat's name
  * and number (when WhatsApp shows one). key names the message.
  */
-export interface CompanionImportAsk {
+export interface WhatsAppImportAsk {
   step: "import";
   what: "cv" | "job";
+  from?: "whatsapp";
   key: string;
   file: { name: string; type: string; data: string };
   chat: { name: string; number: string };
 }
 
+/**
+ * A LinkedIn profile the recruiter clicked Add to HyPlug on, in the
+ * companion's side panel (companion 1.15.0): LinkedIn's own PDF of it, and
+ * the profile's address.
+ */
+export interface LinkedInImportAsk {
+  step: "import";
+  what: "cv";
+  from: "linkedin";
+  linkedinUrl: string;
+  file: { name: string; type: string; data: string };
+}
+
+/** A file the companion hands this page to import. */
+export type CompanionImportAsk = WhatsAppImportAsk | LinkedInImportAsk;
+
+/** Before LinkedIn's PDF is saved: whether this page can take that profile (signed in, allowed, not in HyPlug yet). */
+export interface ImportCheckAsk { step: "importCheck"; from: "linkedin"; linkedinUrl: string }
+
+const isFile = (f: unknown): f is { name: string; type: string; data: string } => {
+  const m = f as { name?: unknown; type?: unknown; data?: unknown } | null;
+  return typeof m === "object" && m !== null && typeof m.name === "string" && typeof m.type === "string" && typeof m.data === "string";
+};
+
 const isImportAsk = (a: unknown): a is CompanionImportAsk => {
-  const m = a as Partial<CompanionImportAsk> | null;
-  return typeof m === "object" && m !== null && m.step === "import" && (m.what === "cv" || m.what === "job")
-    && typeof m.key === "string" && typeof m.file?.name === "string" && typeof m.file.type === "string" && typeof m.file.data === "string"
-    && typeof m.chat?.name === "string" && typeof m.chat.number === "string";
+  const m = a as { step?: unknown; what?: unknown; from?: unknown; key?: unknown; linkedinUrl?: unknown; file?: unknown;
+    chat?: { name?: unknown; number?: unknown } } | null;
+  if (typeof m !== "object" || m === null || m.step !== "import" || !isFile(m.file)) return false;
+  if (m.from === "linkedin") return m.what === "cv" && typeof m.linkedinUrl === "string";
+  return (m.from === undefined || m.from === "whatsapp") && (m.what === "cv" || m.what === "job")
+    && typeof m.key === "string" && typeof m.chat?.name === "string" && typeof m.chat.number === "string";
+};
+
+const isImportCheck = (a: unknown): a is ImportCheckAsk => {
+  const m = a as Partial<ImportCheckAsk> | null;
+  return typeof m === "object" && m !== null && m.step === "importCheck" && m.from === "linkedin" && typeof m.linkedinUrl === "string";
 };
 
 const isImportReady = (a: unknown): a is { step: "importReady" } =>
   typeof a === "object" && a !== null && (a as { step?: unknown }).step === "importReady";
 
+const failedWith = (fallback: string) => (e: unknown) => ({ error: e instanceof Error ? e.message : fallback });
+
 /**
- * Answers the companion's WhatsApp imports with answer's reply, and its quick
- * "can you take a file?" first (only a signed-in page answers, so a signed-out
- * tab is passed over at once). Returns the way to stop answering.
+ * Answers the companion's imports (a WhatsApp chat's file, a LinkedIn
+ * profile's PDF) with answer's reply, its check before a LinkedIn PDF is
+ * saved with check's, and its quick "can you take a file?" first (only a
+ * signed-in page answers, so a signed-out tab is passed over at once).
+ * Returns the way to stop answering.
  */
-export function answerCompanionImports(answer: (ask: CompanionImportAsk) => Promise<object>): () => void {
+export function answerCompanionImports(answer: (ask: CompanionImportAsk) => Promise<object>,
+  check?: (ask: ImportCheckAsk) => Promise<object>): () => void {
   const stopReady = answerAsks(isImportReady, () => Promise.resolve({ ready: true }), () => null);
-  const stopImport = answerAsks(isImportAsk, answer, (e) => ({ error: e instanceof Error ? e.message : "HyPlug could not take the file." }));
-  return () => { stopReady(); stopImport(); };
+  const stopImport = answerAsks(isImportAsk, answer, failedWith("HyPlug could not take the file."));
+  const stopCheck = check ? answerAsks(isImportCheck, check, failedWith("HyPlug could not check this profile.")) : () => undefined;
+  return () => { stopReady(); stopImport(); stopCheck(); };
 }
 
 /** Answers asks that accepts takes; a failure is answered with failed's reply. */

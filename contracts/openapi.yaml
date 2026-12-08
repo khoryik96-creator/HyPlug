@@ -6955,6 +6955,30 @@ paths:
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/cv-imports/linkedin-check:
+    get:
+      operationId: checkCvImportLinkedin
+      tags: [intake]
+      summary: Whether a LinkedIn profile is in HyPlug already, before its PDF is imported
+      description: >
+        Checked across the whole company, as an import with linkedinUrl is (1.150.0): the companion asks before it saves LinkedIn's PDF, so no PDF is saved for a profile that would be skipped. Who has it (candidateId, candidateName) is given only when you may see them.
+
+      x-permission: intake:create
+      parameters:
+        - name: linkedinUrl
+          in: query
+          required: true
+          description: The LinkedIn profile (linkedin.com/in/…), however its address is written.
+          schema: {type: string, minLength: 1, maxLength: 500}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CvImportLinkedinCheck'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /v1/cv-imports/{cvImportId}:
     parameters:
       - $ref: '#/components/parameters/CvImportIdPath'
@@ -6979,7 +7003,9 @@ paths:
       operationId: addCvImportFile
       tags: [intake]
       summary: Add one file (PDF, .docx or .doc) to an import
-      description: A file that is not a CV file is recorded as failed, so the import shows it.
+      description: >
+        A file that is not a CV file is recorded as failed, so the import shows it. With linkedinUrl (a LinkedIn profile saved as PDF, 1.150.0) the new candidate gets that link, and a candidate who already has the profile, however its address is written and whoever may see them, makes the file a duplicate linked to them (no new candidate).
+
       x-permission: intake:create
       requestBody:
         required: true
@@ -6990,6 +7016,10 @@ paths:
               required: [file]
               properties:
                 file: {type: string, format: binary}
+                linkedinUrl:
+                  type: string
+                  maxLength: 500
+                  description: The LinkedIn profile the file was saved from (linkedin.com/in/…).
       responses:
         '201':
           description: Added
@@ -17251,7 +17281,7 @@ components:
     CvImportItemStatus:
       type: string
       description: >
-        reading = being read; created = a new candidate, filled in from the file; added = the file went to the candidate who already has its email; unread = a new candidate named after the file (its details could not be read: fill them in); failed = not a CV file (see error); duplicate = exactly the same file is already in HyPlug (candidateId is whose): skipped, no new candidate.
+        reading = being read; created = a new candidate, filled in from the file; added = the file went to the candidate who already has its email; unread = a new candidate named after the file (its details could not be read: fill them in); failed = not a CV file (see error); duplicate = exactly the same file is already in HyPlug, or a candidate already has the file's LinkedIn profile (candidateId is whose): skipped, no new candidate.
 
       enum: [reading, created, added, unread, failed, duplicate]
     CvImportItem:
@@ -17267,6 +17297,16 @@ components:
         candidateName: {type: string, nullable: true, description: Null when there is none or you may not see them.}
         error: {type: string, nullable: true}
         updatedAt: {type: string, format: date-time}
+    CvImportLinkedinCheck:
+      type: object
+      required: [inHyplug, candidateId, candidateName]
+      properties:
+        inHyplug: {type: boolean, description: A candidate in the company already has this LinkedIn profile.}
+        candidateId:
+          description: Who has it; null when nobody does or you may not see them.
+          allOf: [{$ref: '#/components/schemas/CandidateId'}]
+          nullable: true
+        candidateName: {type: string, nullable: true, description: Null when nobody has it or you may not see them.}
     CvImportCounts:
       type: object
       required: [reading, created, added, unread, failed, duplicate]

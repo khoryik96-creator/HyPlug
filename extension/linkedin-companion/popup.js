@@ -92,6 +92,13 @@ document.getElementById('wa-report').addEventListener('click', async () => {
 });
 void showWhatsApp();
 
+// Open beside the page (1.14.0): Chrome's side panel, opened inside the click itself (dock.js).
+const dockStatus = document.getElementById('dock-status');
+document.getElementById('dock').addEventListener('click', () => {
+  dockStatus.textContent = '';
+  globalThis.hyplugDock.open(message => { dockStatus.textContent = message; }, () => { globalThis.close(); });
+});
+
 // Its own version beside its name (1.10.3), so it can be checked without opening HyPlug.
 document.getElementById('version').textContent = 'v' + chrome.runtime.getManifest().version;
 

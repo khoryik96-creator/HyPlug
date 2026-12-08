@@ -451,7 +451,7 @@ Carlito for Calibri, Caladea for Cambria, and Quattrocento Sans), so lines
 break where Word breaks them; before, the server had none of them and drew
 every PDF in a wider font, cutting off the name and overflowing the About box.
 A PDF made before 1.86.0 is made again when its CV is next edited or formatted.
-**Candidates' own Word CVs too ✅ (1.148.2)**: their PDF copies are drawn in
+**Candidates' own Word CVs too ✅ (1.150.1)**: their PDF copies are drawn in
 look-alikes of about 120 more Word fonts (Garamond, Segoe UI, Tahoma, Book
 Antiqua, Century Gothic, Gill Sans, Franklin Gothic, Consolas and others) and
 about 130 Google Docs and Canva fonts, the same widths where a free copy
@@ -1159,6 +1159,49 @@ for each of their jobs, with **Score fit** / **Score again**.
   current job read from a LinkedIn profile PDF (Employment check). The old
   company's open jobs that had them as contact are listed as needing a new
   contact.
+- **The companion beside the page** ✅ (1.149.0, companion 1.14.0, as Kano's
+  DOCK): the companion's icon › **Open beside the page** docks it in Chrome's
+  own side panel (Chrome 116+), next to every tab in that window, with nothing
+  on the page covered (Chrome narrows it). The panel says whether this
+  browser's HyPlug is connected, open and signed in (**Open HyPlug in a tab**
+  or **Show HyPlug**), and which LinkedIn profile the window's tab in front
+  shows (the name from its tab title, the profile's address), following the
+  tab chosen. **Undock** closes it (Chrome 141+ directly, older Chrome by the
+  panel closing itself); Chrome's settings choose its side (Settings ›
+  Appearance › Side panel). The companion's worker answers only its own
+  panel page (no tab, exactly `panel.html` of this extension; the page is not
+  web-accessible, so no site can frame it); no floating widget is drawn in
+  pages. It needs Chrome's `sidePanel` permission, which shows no warning: a
+  store install updates by itself, a companion loaded from a folder is updated
+  to 1.14.0 by hand once (its self-update refuses a wider manifest).
+- **Add to HyPlug, from the side panel** ✅ (1.150.0, companion 1.15.0): on a
+  person's LinkedIn profile, the panel's **Add to HyPlug** makes them a
+  candidate with one click: the person the panel shows (if the tab has
+  changed meanwhile, the panel says so and adds no one). The open HyPlug tab
+  (signed in) is asked first whether this person may import CVs
+  (`intake:create`) and whether the profile is in HyPlug already, across the
+  whole company (a colleague's candidate the recruiter may not see counts,
+  without their name); then the companion saves LinkedIn's own PDF of
+  it, as **Get PDF** does (a background tab, never in Downloads), and hands it
+  to that tab with the profile's address. HyPlug imports it as a LinkedIn PDF
+  (kept with the Outlook and WhatsApp imports, so the bell shows it), read
+  like any CV; the candidate keeps the profile's link and their **Source** is
+  LinkedIn. The panel shows each step (asking HyPlug, saving the PDF, HyPlug
+  reading it) with **Stop** until the file is with HyPlug, then **Added:
+  <name>** or **Already in HyPlug: <name>** with **Open** (a new tab beside
+  HyPlug's, so nothing unsaved there is lost), or why not: no HyPlug tab,
+  signed out, not a profile, a role without imports. Closing the panel does
+  not stop it: opened again, the panel shows how it goes and how it ended.
+  Nothing is kept by the companion; the PDF passes through memory only.
+- **One candidate per LinkedIn profile on import** ✅ (1.150.0): a LinkedIn PDF
+  imported with its profile's address (the side panel, or a link pasted in
+  Import and **Get PDF**) is skipped as *already in HyPlug*, linked to the
+  candidate who has that profile, however its address is written (a country's
+  subdomain, case, `/en`, a query) and whoever may see them (a colleague's
+  candidate is not named to someone who may not see them); imports of one
+  profile at once make one candidate. A pasted link's **Import anyway** sends
+  the PDF without the link, so it is not checked again. The new candidate
+  keeps the link at once, not only if the PDF's text has it.
 - **Fresh contact data** ✅: a new or changed email is verified at once; a
   verified address is checked again every month while the contact works
   there (not if nothing changed it sooner, nor for someone who left). The

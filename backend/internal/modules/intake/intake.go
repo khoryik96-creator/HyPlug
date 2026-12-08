@@ -25,7 +25,11 @@ import (
 // transaction.
 type Deps struct {
 	Candidates interface {
-		CreatePlaceholder(ctx context.Context, tx pgx.Tx, fileName, source string, owner *string) (string, error)
+		// CreatePlaceholder adds a candidate named after the file; linkedinURL: the profile it was saved from ("" none).
+		CreatePlaceholder(ctx context.Context, tx pgx.Tx, fileName, source, linkedinURL string, owner *string) (string, error)
+		// WithLinkedin holds the LinkedIn profile until the transaction ends and returns the candidate
+		// who already has it, whoever may see them ("" nobody).
+		WithLinkedin(ctx context.Context, tx pgx.Tx, url string) (string, error)
 		// FillFromCV fills a candidate in from a read CV; emailOwner is the
 		// candidate who already has the CV's email ("" if nobody).
 		FillFromCV(ctx context.Context, tx pgx.Tx, id string, cv api.ParsedProfile) (emailOwner string, err error)

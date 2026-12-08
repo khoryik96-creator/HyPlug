@@ -88,6 +88,18 @@ export function Companion({ latest = COMPANION_LATEST, storeLive = COMPANION_STO
         </details>}
         {!storeLive && !fromStore && <HandSteps />}
         <p className="muted small">Once connected: on a company&apos;s contacts, <em>Check employment on LinkedIn</em>; adding a company with its LinkedIn page, <em>Fill in from LinkedIn</em>; in Import, paste a profile&apos;s link and <em>Get PDF</em>.</p>
+        <p className="muted small" data-testid="companion-beside">
+          Beside the page (from 1.14.0): click the companion&apos;s icon, then <strong>Open beside the page</strong>. It stays
+          docked in Chrome&apos;s side panel next to every tab in that window, saying whether HyPlug is open and signed in, and
+          which LinkedIn profile you have open. <strong>Undock</strong> in the panel closes it; Chrome chooses its side
+          (Settings › Appearance › Side panel). From the Chrome Web Store it arrives by itself; a companion loaded from a
+          folder is updated to 1.14.0 by hand once, as it asks for the side panel.
+        </p>
+        <p className="muted small" data-testid="companion-add">
+          Add to HyPlug (from 1.15.0): on someone&apos;s LinkedIn profile, click <strong>Add to HyPlug</strong> in the side
+          panel. With HyPlug open and signed in, their profile is saved as LinkedIn&apos;s own PDF and imported as a candidate,
+          read like any CV, with Source LinkedIn and their profile&apos;s link; someone already in HyPlug is not added again.
+        </p>
         <p className="muted small">
           Recording a call (from 1.9.0), with a candidate&apos;s notes or call open in HyPlug: <kbd>Ctrl+Shift+8</kbd> on the
           WhatsApp Web tab records it at once; <kbd>Ctrl+Shift+9</kbd>, even with the WhatsApp app in front, opens the share
@@ -117,7 +129,7 @@ function HandSteps() {
       <li>Turn on <strong>Developer mode</strong> (top right in Chrome, left side in Edge), then click <strong>Load unpacked</strong> and choose the unzipped folder.</li>
       <li>Click the puzzle-piece icon beside the address bar and <strong>pin</strong> HiringPlug LinkedIn Companion (its name in the browser&apos;s list, for now; later versions say HyPlug LinkedIn Companion), so its icon stays in view.</li>
       <li>Sign in to LinkedIn in this browser. Then come back to this HyPlug tab, click the companion&apos;s icon and <strong>Connect this HyPlug</strong> (<strong>Connect this HiringPlug</strong> on an older companion); allow it when the browser asks. The status above turns to “Connected”.</li>
-      <li>To <strong>update</strong> it later: <strong>Update the companion</strong> here (it shows when a newer version is ready), or <em>Check for an update</em> under the companion&apos;s icon. The first time, choose the companion&apos;s folder and allow editing it; after that it is one click, and it restarts by itself. (A companion older than {SELF_UPDATING}: download it again, replace the folder&apos;s contents and click ↻ on its card in the extensions page, this last time. The same when an update asks for more access, as 1.8.0 does to save LinkedIn&apos;s PDF and 1.9.0 to hear a call: the browser then shows what it asks for.)</li>
+      <li>To <strong>update</strong> it later: <strong>Update the companion</strong> here (it shows when a newer version is ready), or <em>Check for an update</em> under the companion&apos;s icon. The first time, choose the companion&apos;s folder and allow editing it; after that it is one click, and it restarts by itself. (A companion older than {SELF_UPDATING}: download it again, replace the folder&apos;s contents and click ↻ on its card in the extensions page, this last time. The same when an update asks for more access, as 1.8.0 does to save LinkedIn&apos;s PDF, 1.9.0 to hear a call and 1.14.0 to open beside the page: the browser then shows what it asks for.)</li>
     </ol>
   );
 }
