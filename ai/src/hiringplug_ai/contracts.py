@@ -5152,6 +5152,18 @@ class CvImportItem(BaseModel):
     updatedAt: AwareDatetime
 
 
+class CvImportLinkedinCheck(BaseModel):
+    inHyplug: Annotated[
+        bool, Field(description="A candidate in the company already has this LinkedIn profile.")
+    ]
+    candidateId: Annotated[
+        CandidateId | None, Field(description="Who has it; null when nobody does or you may not see them.")
+    ]
+    candidateName: Annotated[
+        str | None, Field(description="Null when nobody has it or you may not see them.")
+    ]
+
+
 class CvImportCounts(BaseModel):
     reading: int
     created: int

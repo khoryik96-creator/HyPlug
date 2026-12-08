@@ -32,3 +32,22 @@ func Normalize(raw string) (string, bool) {
 	u.Scheme, u.Host, u.RawQuery, u.Fragment = "https", "www.linkedin.com", "", ""
 	return strings.TrimSuffix(u.String(), "/"), true
 }
+
+// Profile is a person's own profile address (linkedin.com/in/<them>) as
+// "https://www.linkedin.com/in/<them>", however it was written (a country's
+// subdomain, http, "/en" or "/details/…" after it, a query), and key, the
+// person's part in lower case: one profile, one key (an imported profile is
+// looked for, and held, by it). ok is false for any other address,
+// including lnkd.in short links (nobody's part shows in them).
+func Profile(raw string) (url, key string, ok bool) {
+	normal, ok := Normalize(raw)
+	rest, found := strings.CutPrefix(normal, "https://www.linkedin.com/in/")
+	if !ok || !found {
+		return "", "", false
+	}
+	part, _, _ := strings.Cut(rest, "/")
+	if part == "" || len(part) > 200 {
+		return "", "", false
+	}
+	return "https://www.linkedin.com/in/" + part, strings.ToLower(part), true
+}

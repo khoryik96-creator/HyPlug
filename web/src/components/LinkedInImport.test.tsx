@@ -93,6 +93,35 @@ describe("importing a profile from its LinkedIn link", () => {
     expect(sent).toEqual(["cvi_jobstreet Siti.pdf", "cvi_linkedin LinkedIn - Ana Lim.pdf"]);
   });
 
+  it("sends the profile's link with its PDF (kept by the candidate, checked by HyPlug); Import anyway sends none", async () => {
+    const links: (string | null)[] = [];
+    const importOnce = async (already: { id: string; fullName: string }[]) => {
+      serve(already);
+      vi.spyOn(api, "POST").mockImplementation(((path: string, init?: { body?: { files?: unknown[] } }) => Promise.resolve(ok(path === "/v1/document-matches"
+        ? { items: (init?.body?.files ?? []).map(() => ({ sameContent: null, sameName: [] })) } : { id: "cvi_linkedin" }))) as never);
+      vi.stubGlobal("fetch", vi.fn().mockImplementation((_url: string, init: RequestInit) => {
+        links.push((init.body as FormData).get("linkedinUrl") as string | null);
+        return Promise.resolve(new Response(JSON.stringify({ id: "cvf_1" }), { status: 201 }));
+      }));
+      renderWithClient(<CvImports />);
+      paste(link);
+      getPdf();
+      if (already.length) fireEvent.click(await screen.findByRole("button", { name: "Import anyway" }));
+      await screen.findByText(/is ready to import below/);
+      fireEvent.click(screen.getByRole("button", { name: "Import 1 file" }));
+      await waitFor(() => { expect(links).toHaveLength(already.length ? 2 : 1); });
+      cleanup();
+      vi.restoreAllMocks();
+    };
+    companionIs("1.15.0");
+    vi.spyOn(companion, "companionCall").mockResolvedValue(saved);
+    await importOnce([]);
+    companionIs("1.15.0");
+    vi.spyOn(companion, "companionCall").mockResolvedValue(saved);
+    await importOnce([{ id: "cand_7", fullName: "Ana Lim" }]);
+    expect(links).toEqual(["https://www.linkedin.com/in/ana-lim-example", null]);
+  });
+
   it("one import failing to open leaves only its own files to import again, none of those sent", async () => {
     serve();
     companionIs("1.8.0");
@@ -180,6 +209,17 @@ describe("importing a profile from its LinkedIn link", () => {
     paste(link);
     expect(screen.getByText(/Load the LinkedIn companion 1.8.0/)).toBeTruthy();
     expect(screen.getByRole<HTMLButtonElement>("button", { name: /Get PDF/ }).disabled).toBe(true);
+  });
+
+  it("points to the side panel's Add to HyPlug once the companion has it, else to updating it", () => {
+    serve();
+    companionIs("1.14.0");
+    renderWithClient(<CvImports />);
+    expect(screen.getByText(/update the companion/)).toBeTruthy();
+    cleanup();
+    companionIs("1.15.0");
+    renderWithClient(<CvImports />);
+    expect(screen.getByText(/click Add to HyPlug in the companion's side panel/)).toBeTruthy();
   });
 });
 

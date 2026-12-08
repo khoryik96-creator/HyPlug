@@ -62,7 +62,17 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, source string) 
 // AddFile adds one file to an import: a candidate named after it, owned by
 // the user, with the file read like any CV. A file that is not a CV file is
 // recorded as failed (the import shows it), and makes no candidate.
-func (s *Service) AddFile(ctx context.Context, p authz.Principal, importID, fileName string, data []byte) (Item, error) {
+// linkedinURL ("" none) is the LinkedIn profile the file was saved from: the
+// candidate gets it, and when a candidate already has that profile the file
+// is a duplicate linked to them (1.150.0).
+func (s *Service) AddFile(ctx context.Context, p authz.Principal, importID, fileName, linkedinURL string, data []byte) (Item, error) {
+	if linkedinURL != "" {
+		url, ok := ProfileURL(linkedinURL)
+		if !ok {
+			return Item{}, apperr.Validation(apperr.FieldErrors{{Field: "linkedinUrl", Message: "is not a LinkedIn profile address, e.g. linkedin.com/in/name"}})
+		}
+		linkedinURL = url
+	}
 	var out Item
 	var undo func()
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
@@ -79,19 +89,29 @@ func (s *Service) AddFile(ctx context.Context, p authz.Principal, importID, file
 		if err != nil {
 			return err
 		}
+		profileOwner := ""
+		if linkedinURL != "" { // held until this ends: the same profile imported at once waits, then finds this one
+			if profileOwner, err = s.deps.Candidates.WithLinkedin(ctx, tx, linkedinURL); err != nil {
+				return err
+			}
+		}
 		switch {
 		case !s.deps.Documents.IsCVFile(fileName, data): // recorded, so the import shows it; no candidate
 			msg := "Not a CV file that can be read: PDF, Word, text (.txt, .rtf, .odt) or a picture (PNG, JPG, TIFF, BMP, WEBP)."
 			params.Status, params.Error = Failed, &msg
-		case same: // exactly a CV already here: skipped, linked to whose it is
-			msg := "Already in HyPlug: the same file as " + sameName + "'s CV (" + sameFile + "). Skipped."
-			if r := []rune(msg); len(r) > 500 {
-				msg = string(r[:500])
+		case profileOwner != "": // a candidate already has this LinkedIn profile: skipped, linked to them
+			names, err := s.deps.Candidates.Names(ctx, tx, []string{profileOwner})
+			if err != nil {
+				return err
 			}
+			msg := clip(SameProfile(names[profileOwner]))
+			params.Status, params.Error, params.CandidateID = Duplicate, &msg, &profileOwner
+		case same: // exactly a CV already here: skipped, linked to whose it is
+			msg := clip("Already in HyPlug: the same file as " + sameName + "'s CV (" + sameFile + "). Skipped.")
 			params.Status, params.Error, params.CandidateID = Duplicate, &msg, &sameOwner
 		default:
 			owner := p.UserID
-			candidateID, err := s.deps.Candidates.CreatePlaceholder(ctx, tx, fileName, imp.Source, &owner)
+			candidateID, err := s.deps.Candidates.CreatePlaceholder(ctx, tx, fileName, imp.Source, linkedinURL, &owner)
 			if err != nil {
 				return err
 			}
@@ -113,13 +133,53 @@ func (s *Service) AddFile(ctx context.Context, p authz.Principal, importID, file
 			}
 		}
 		out = itemFromRow(row, names)
-		return audit.Record(ctx, tx, audit.Entry{
-			Action: "cv_import.file_added", EntityType: "cv_import", EntityID: importID, Changes: map[string]any{"status": params.Status},
-		})
+		changes := map[string]any{"status": params.Status}
+		if linkedinURL != "" {
+			changes["linkedinUrl"] = linkedinURL
+		}
+		if profileOwner != "" && params.Status == Duplicate {
+			changes["duplicateOf"] = profileOwner // the candidate who has the profile (an id only)
+		}
+		return audit.Record(ctx, tx, audit.Entry{Action: "cv_import.file_added", EntityType: "cv_import", EntityID: importID, Changes: changes})
 	})
 	if err != nil && undo != nil {
 		undo()
 	}
+	return out, err
+}
+
+// LinkedinOwner is who already has a LinkedIn profile: found is true when
+// any candidate in the company has it; id and name are given only when the
+// user may see them (nil otherwise).
+type LinkedinOwner struct {
+	Found    bool
+	ID, Name *string
+}
+
+// CheckLinkedin says whether a LinkedIn profile is in HyPlug already,
+// across the whole company as AddFile checks it, before its PDF is saved.
+// It changes nothing (no audit entry).
+func (s *Service) CheckLinkedin(ctx context.Context, p authz.Principal, raw string) (LinkedinOwner, error) {
+	url, ok := ProfileURL(raw)
+	if !ok {
+		return LinkedinOwner{}, apperr.Validation(apperr.FieldErrors{{Field: "linkedinUrl", Message: "is not a LinkedIn profile address, e.g. linkedin.com/in/name"}})
+	}
+	var out LinkedinOwner
+	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		owner, err := s.deps.Candidates.WithLinkedin(ctx, tx, url) // an import of it under way is waited for
+		if err != nil || owner == "" {
+			return err
+		}
+		names, err := s.deps.Candidates.Names(ctx, tx, []string{owner})
+		if err != nil {
+			return err
+		}
+		out = LinkedinOwner{Found: true}
+		if name := names[owner]; name != "" {
+			out.ID, out.Name = &owner, &name
+		}
+		return nil
+	})
 	return out, err
 }
 
