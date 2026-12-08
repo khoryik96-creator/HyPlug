@@ -62,6 +62,30 @@ describe("NotificationBell", () => {
     expect(bell.className).not.toContain("cv-failed");
   });
 
+  it("says each import as who, what happened, then where it came from (1.148.1: not \"5 pages\", \"Added to 5 pages\")", async () => {
+    vi.spyOn(api, "GET").mockImplementation((path) => Promise.resolve(path === "/v1/notifications" ? ok(list()) : ok({ items: [{ id: "imp_1",
+      items: [{ id: "itm_1", status: "added", candidateId: "cand_9", candidateName: "Hong Zhao Rui", fileName: "1 page", error: null },
+        { id: "itm_2", status: "unread", candidateId: "cand_8", candidateName: "CV from Siti Aminah on WhatsApp", fileName: "x", error: null }] }] })));
+    vi.spyOn(api, "POST").mockResolvedValue(noContent());
+    window.localStorage.setItem("hiringplug.outlook.cvImports", JSON.stringify([
+      { userId: "usr_me", messageId: "omg_2", attachmentId: "att2", fileName: "Nadia.PDF", status: "reading", at: "2026-11-22T01:00:00Z", seen: false },
+      { userId: "usr_me", messageId: "whatsapp:+60123456789", attachmentId: "k1", fileName: "1 page", status: "added", candidateId: "cand_9",
+        importId: "imp_1", itemId: "itm_1", at: "2026-11-22T02:00:00Z", seen: false },
+      { userId: "usr_me", messageId: "whatsapp:+60111111111", attachmentId: "k2", fileName: "CV from Siti Aminah on WhatsApp.pdf", status: "unread",
+        candidateId: "cand_8", importId: "imp_1", itemId: "itm_2", at: "2026-11-22T03:00:00Z", seen: false },
+    ]));
+    renderWithClient(<NotificationBell cvImportsFor="usr_me" />);
+    fireEvent.click(await screen.findByLabelText(/^Notifications: /));
+    const imports = screen.getByRole("region", { name: "CV imports" });
+    const [unnamed, whatsapp, outlook] = within(imports).getAllByRole("listitem");
+    await waitFor(() => { expect(within(whatsapp as HTMLElement).getByRole("link").textContent).toBe("Hong Zhao Rui"); });
+    expect(whatsapp?.textContent).toBe("Hong Zhao RuiCV added to the candidate already in HyPlugFrom WhatsApp");
+    expect(within(whatsapp as HTMLElement).getByRole("link").getAttribute("href")).toBe("#/candidates/cand_9");
+    expect(outlook?.textContent, "the file until there is a candidate").toBe("Nadia.PDFReading the CV…From Outlook");
+    expect(unnamed?.textContent, "a file named as the candidate is not said twice")
+      .toBe("CV from Siti Aminah on WhatsAppNew candidate: their name could not be read from the CV, fill it inFrom WhatsApp");
+  });
+
   it("stays orange while a CV imports, though one failed before; waits for the notifications; closes on a CV's link", async () => {
     let answer: (v: unknown) => void = () => undefined;
     vi.spyOn(api, "GET").mockImplementation((path) => (path === "/v1/notifications"
@@ -100,7 +124,7 @@ describe("NotificationBell", () => {
     const bell = await screen.findByLabelText("Notifications: 1 new, 1 CV imported");
     fireEvent.click(bell);
     const menu = screen.getByRole("dialog", { name: "Notifications" });
-    expect(within(menu).getByText("Nadia.PDF")).toBeTruthy();
+    expect(within(menu).getByText("From Outlook · Nadia.PDF")).toBeTruthy();
     expect(within(menu).queryByRole("link", { name: "Choose what you get" })).toBeNull();
     expect((get.mock.calls as unknown as [string][]).some(([path]) => path === "/v1/notifications")).toBe(false);
   });
