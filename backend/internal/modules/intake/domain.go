@@ -1,5 +1,7 @@
 package intake
 
+import "github.com/khoryik96-creator/hiringplug/backend/internal/platform/linkedin"
+
 // Statuses of an imported file.
 const (
 	Reading = "reading" // being read
@@ -24,4 +26,29 @@ func Counts(statuses []string) map[string]int {
 		out[s]++
 	}
 	return out
+}
+
+// ProfileURL is a LinkedIn profile's address as a candidate keeps it
+// ("https://www.linkedin.com/in/<them>"), however it was written; ok is
+// false for any other address (a company's page, a short lnkd.in link).
+func ProfileURL(raw string) (string, bool) {
+	url, _, ok := linkedin.Profile(raw)
+	return url, ok
+}
+
+// SameProfile says why a file was skipped: name (the candidate who has its
+// LinkedIn profile; "" for one the user may not see) is already in HyPlug.
+func SameProfile(name string) string {
+	if name == "" {
+		return "Already in HyPlug: a colleague's candidate has this LinkedIn profile (ask who owns them). Skipped."
+	}
+	return "Already in HyPlug: " + name + " has this LinkedIn profile. Skipped."
+}
+
+// clip keeps a reason within the 500 characters an item keeps.
+func clip(msg string) string {
+	if r := []rune(msg); len(r) > 500 {
+		return string(r[:500])
+	}
+	return msg
 }

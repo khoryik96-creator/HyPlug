@@ -4265,7 +4265,7 @@ export interface paths {
         put?: never;
         /**
          * Add one file (PDF, .docx or .doc) to an import
-         * @description A file that is not a CV file is recorded as failed, so the import shows it.
+         * @description A file that is not a CV file is recorded as failed, so the import shows it. With linkedinUrl (a LinkedIn profile saved as PDF, 1.149.0) the new candidate gets that link, and a candidate who already has the profile, however its address is written and whoever may see them, makes the file a duplicate linked to them (no new candidate).
          */
         post: operations["addCvImportFile"];
         delete?: never;
@@ -11123,7 +11123,7 @@ export interface components {
         /** @example cvf_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         CvImportItemId: string;
         /**
-         * @description reading = being read; created = a new candidate, filled in from the file; added = the file went to the candidate who already has its email; unread = a new candidate named after the file (its details could not be read: fill them in); failed = not a CV file (see error); duplicate = exactly the same file is already in HyPlug (candidateId is whose): skipped, no new candidate.
+         * @description reading = being read; created = a new candidate, filled in from the file; added = the file went to the candidate who already has its email; unread = a new candidate named after the file (its details could not be read: fill them in); failed = not a CV file (see error); duplicate = exactly the same file is already in HyPlug, or a candidate already has the file's LinkedIn profile (candidateId is whose): skipped, no new candidate.
          * @enum {string}
          */
         CvImportItemStatus: "reading" | "created" | "added" | "unread" | "failed" | "duplicate";
@@ -23107,6 +23107,8 @@ export interface operations {
                 "multipart/form-data": {
                     /** Format: binary */
                     file: string;
+                    /** @description The LinkedIn profile the file was saved from (linkedin.com/in/…). */
+                    linkedinUrl?: string;
                 };
             };
         };

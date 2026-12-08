@@ -5,12 +5,16 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	c "github.com/khoryik96-creator/hiringplug/backend/internal/platform/apiconv"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 )
+
+// maxLinkedinURL bounds the linkedinUrl field (as the contract does).
+const maxLinkedinURL = 500
 
 // HTTP adapts the service to the generated API interface.
 type HTTP struct {
@@ -51,7 +55,7 @@ func (h *HTTP) GetCvImport(ctx context.Context, req api.GetCvImportRequestObject
 
 // AddCvImportFile handles POST /v1/cv-imports/{cvImportId}/files (multipart, one file).
 func (h *HTTP) AddCvImportFile(ctx context.Context, req api.AddCvImportFileRequestObject) (api.AddCvImportFileResponseObject, error) {
-	var fileName string
+	var fileName, linkedinURL string
 	var data []byte
 	for {
 		part, err := req.Body.NextPart()
@@ -61,8 +65,16 @@ func (h *HTTP) AddCvImportFile(ctx context.Context, req api.AddCvImportFileReque
 		if err != nil {
 			return nil, apperr.Validation(apperr.FieldErrors{{Field: "body", Message: "is not a valid multipart/form-data form"}})
 		}
+		if part.FormName() == "linkedinUrl" { // the LinkedIn profile the file was saved from (1.149.0)
+			value, err := io.ReadAll(io.LimitReader(part, maxLinkedinURL+1))
+			if err != nil || len(value) > maxLinkedinURL {
+				return nil, apperr.Validation(apperr.FieldErrors{{Field: "linkedinUrl", Message: "must be at most 500 characters"}})
+			}
+			linkedinURL = strings.TrimSpace(string(value))
+			continue
+		}
 		if part.FormName() != "file" {
-			return nil, apperr.Validation(apperr.FieldErrors{{Field: part.FormName(), Message: "unexpected field; send only file"}})
+			return nil, apperr.Validation(apperr.FieldErrors{{Field: part.FormName(), Message: "unexpected field; send only file and linkedinUrl"}})
 		}
 		fileName = part.FileName()
 		if data, err = io.ReadAll(io.LimitReader(part, h.maxUploadBytes+1)); err != nil {
@@ -81,7 +93,7 @@ func (h *HTTP) AddCvImportFile(ctx context.Context, req api.AddCvImportFileReque
 	if r := []rune(fileName); len(r) > 255 {
 		fileName = string(r[:255])
 	}
-	item, err := h.svc.AddFile(ctx, authz.MustFromContext(ctx), req.CvImportId, fileName, data)
+	item, err := h.svc.AddFile(ctx, authz.MustFromContext(ctx), req.CvImportId, fileName, linkedinURL, data)
 	if err != nil {
 		return nil, err
 	}

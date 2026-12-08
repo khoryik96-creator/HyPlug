@@ -92,6 +92,18 @@ WHERE lower(rtrim(linkedin_url, '/')) = lower(rtrim(@linkedin_url::text, '/'))
 ORDER BY id DESC
 LIMIT 100;
 
+-- The candidate who already has this LinkedIn profile (an address as
+-- linkedin.Normalize writes it), across the company, also one the user may
+-- not see (only the id; 00263): an imported profile is not added twice.
+-- name: CandidateWithLinkedin :one
+SELECT id::text FROM app_candidate_with_linkedin(@linkedin_url::text);
+
+-- Holds a LinkedIn profile (the person's part of its address, lower case)
+-- until the transaction ends, so two imports of the same profile at once
+-- cannot both find nobody and both add them.
+-- name: LockCandidateLinkedin :exec
+SELECT pg_advisory_xact_lock(hashtextextended('candidate linkedin ' || app_current_tenant() || ' ' || @profile::text, 0));
+
 -- name: ListCandidates :many
 SELECT c.id, c.first_name, c.last_name, c.email, c.phone, c.alt_email, c.alt_phone, c.current_title, c.current_company,
        c.location, c.work_authorization, c.tags, c.updated_at,

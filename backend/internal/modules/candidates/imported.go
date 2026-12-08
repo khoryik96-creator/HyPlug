@@ -39,21 +39,24 @@ func PlaceholderName(fileName string) string {
 }
 
 // CreatePlaceholder adds a candidate for an imported file, named after it,
-// owned by owner (nil for none), in the caller's transaction.
-func (m *Module) CreatePlaceholder(ctx context.Context, tx pgx.Tx, fileName, source string, owner *string) (string, error) {
+// owned by owner (nil for none), in the caller's transaction. linkedinURL
+// ("" for none) is the LinkedIn profile the file was saved from (1.149.0).
+func (m *Module) CreatePlaceholder(ctx context.Context, tx pgx.Tx, fileName, source, linkedinURL string, owner *string) (string, error) {
 	if m.service.industries != nil {
 		if err := m.service.industries.LockIn(ctx, tx); err != nil {
 			return "", err
 		}
 	}
 	p := Profile{FirstName: PlaceholderName(fileName), Source: &source}
+	changes := map[string]any{"via": "CV import", "source": source}
+	if linkedinURL != "" {
+		p.LinkedinURL, changes["linkedinUrl"] = &linkedinURL, linkedinURL
+	}
 	row, err := m.service.insertNew(ctx, tx, p, owner)
 	if err != nil {
 		return "", err
 	}
-	return row.ID, audit.Record(ctx, tx, audit.Entry{
-		Action: "candidate.created", EntityType: "candidate", EntityID: row.ID, Changes: map[string]any{"via": "CV import", "source": source},
-	})
+	return row.ID, audit.Record(ctx, tx, audit.Entry{Action: "candidate.created", EntityType: "candidate", EntityID: row.ID, Changes: changes})
 }
 
 // FillFromCV fills an imported candidate in from their CV: the name, and
