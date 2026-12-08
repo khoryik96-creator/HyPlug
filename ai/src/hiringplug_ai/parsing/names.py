@@ -133,16 +133,13 @@ def _value(text: str) -> str:
 
 # Joining words of a sentence, never a word of a name written in lowercase
 # ("critical database environments for government").
+# Not "an", "on", "to" or "in": names too ("nguyen van an", "lee on kit").
 _JOINING = {
     "a",
-    "an",
     "and",
     "the",
     "for",
     "of",
-    "to",
-    "in",
-    "on",
     "at",
     "by",
     "with",
@@ -167,8 +164,15 @@ def _alias_free(words: list[str]) -> list[str] | None:
 
 
 def _plausible(value: str, supported: bool) -> bool:
-    words = _alias_free(value.split()) or []  # none: "@" where a name has none
-    if not (2 <= len(words) <= 6 or (len(words) == 1 and supported)) or len(value) > 60:
+    parts = value.split()
+    words = _alias_free(parts)
+    if not words:  # none: "@" where a name has none
+        return False
+    # A Malay alias counts apart: the name before it is checked as any name
+    # is, and the alias is a few words ("... BIN MOHD ZAINAL @ ZAINUDDIN").
+    own = parts[: parts.index("@")] if "@" in parts else parts
+    alias = len(parts) - len(own) - 1 if "@" in parts else 0
+    if not (2 <= len(own) <= 6 or (len(own) == 1 and supported)) or alias > 3 or len(" ".join(own)) > 60:
         return False
     if (
         any(not _WORD.match(w) or w in _JOINING for w in words)

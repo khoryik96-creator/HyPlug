@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from hiringplug_ai.parsing import parse_cv
 from hiringplug_ai.parsing.layout import read_lines
-from hiringplug_ai.parsing.names import _keeps_using
+from hiringplug_ai.parsing.names import _keeps_using, _plausible
 
 from .test_parsing import v
 
@@ -441,6 +441,24 @@ def test_a_file_name_word_the_cv_keeps_using_backs_no_name() -> None:
     without_name = ALIAS_DBA.split("\n", 1)[1]
     assert parse_cv(without_name, file_name="Ahmad_binMohdRazak_Rosli_DatabaseA.pdf").fullName is None
     assert _keeps_using("databasea", read_lines(ALIAS_DBA)), "DatabaseA: the CV keeps using database"
+
+
+def test_a_long_malay_name_keeps_its_alias_apart() -> None:
+    # Six words, then the alias: the name is checked as any name is (at most six
+    # words), the alias apart; before, seven words in all were too many.
+    for name in (
+        "MUHAMMAD AMIRUL HAKIM BIN MOHD ZAINAL @ ZAINUDDIN",
+        "NUR AIN SYAHIRAH BINTI MOHAMAD ZULKIFLI @ ZULKEFLI SAHARI",
+    ):
+        assert v(parse_cv(f"{name}\nPROFESSIONAL SUMMARY\nAn accountant.\n").fullName) == name.title(), name
+    assert not _plausible("AHMAD BIN ALI @ ROSLI BIN ABU BAKAR SIDEK", supported=False), "an alias of a few words"
+
+
+def test_a_lowercase_name_backed_by_the_email_may_hold_an_on_to_or_in() -> None:
+    # "an", "on", "to" and "in" join a sentence's words, but are names too.
+    assert _plausible("nguyen van an", supported=True)
+    assert _plausible("lee on kit", supported=True)
+    assert not _plausible("critical database environments for government", supported=True)
 
 
 def test_an_at_sign_is_still_no_name_on_its_own_or_in_an_address() -> None:
