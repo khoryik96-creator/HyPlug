@@ -6199,6 +6199,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports/performance/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is behind one performance number over some days, newest first (your own only, unless you may see the team's)
+         * @description The placements that stand (by start date), calls with candidates and with clients, client meetings, internal interviews, CVs sent or candidates moved into a stage category themselves, counted by the same rules as /v1/reports/performance over the same days (a period's row: its first and last day; the total: the whole range), for the same people, so the list holds as many as the number says. A candidate, contact, company or job the user may not see is not named; a placement's fee only with placements.fees:read.
+         */
+        get: operations["getPerformanceItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reports/summary/export": {
         parameters: {
             query?: never;
@@ -13748,10 +13768,8 @@ export interface components {
             dayOnly: boolean;
             /** @description Calls: screening, reference (a reference check), call, bd_call (a business development call with a client's contact) or update_call (an update call with one, or with a candidate). Internal interviews: internal_interview. Client meetings: client_meeting. CVs sent: submitted (moved to Submitted), emailed, or both. Null for the others. */
             kind: string | null;
-            by: {
-                id: components["schemas"]["UserId"];
-                name: string;
-            };
+            /** @description Who did it; null for a placement credited to no one (the whole team's performance). */
+            by: components["schemas"]["ActivityPerson"] | null;
             /** @description Who it was about (the candidate; for a call, whoever was called); null when not yours to see, or since deleted. */
             subject: components["schemas"]["ActivityRecord"] | null;
             /** @description The job, when it was on one; null when none, or not yours to see. */
@@ -13766,6 +13784,25 @@ export interface components {
              * @description A placement's start day.
              */
             startDate: string | null;
+            /** @description A placement's fee in a performance list, with placements.fees:read; null otherwise (and in activity lists). */
+            fee: components["schemas"]["MoneyTotal"] | null;
+        };
+        ActivityPerson: {
+            id: components["schemas"]["UserId"];
+            name: string;
+        };
+        PerformanceItems: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** @description Whose; empty for the whole team. */
+            users: components["schemas"]["UserId"][];
+            metric: string;
+            /** @description How many there are (the number in the Performance report). */
+            total: number;
+            /** @description Newest first (placements: latest start date first); the newest 200 when there are more. */
+            items: components["schemas"]["ActivityItem"][];
         };
         ActivityItems: {
             period: components["schemas"]["ActivityPeriod"];
@@ -26724,6 +26761,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Performance"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getPerformanceItems: {
+        parameters: {
+            query: {
+                /** @description First day (1 January this year unless given). */
+                from?: string;
+                /** @description Last day (today unless given). */
+                to?: string;
+                /** @description Whose (repeat for more than one); none: the whole team's. Without reports.team:read, only your own: asking for someone else's is forbidden. */
+                user?: components["schemas"]["UserId"][];
+                /** @description placements (also behind billings), calls (with candidates), clientCalls, clientMeetings, internalInterviews, cvsSent, or category: and a stage category's key (category:interview). */
+                metric: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PerformanceItems"];
                 };
             };
             400: components["responses"]["ValidationFailed"];

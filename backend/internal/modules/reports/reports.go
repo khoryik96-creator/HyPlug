@@ -18,6 +18,9 @@
 //	forecast_domain.go             expected fees, weighting, totals (unit tested)
 //	service.go                     the period report: one read-only transaction
 //	activity.go                    activity against targets; the targets and weights
+//	activity_items*.go             what is behind each activity number (the domain unit tested)
+//	performance*.go                performance over time (the domain unit tested)
+//	performance_items*.go          what is behind each performance number (the domain unit tested)
 //	forecast.go                    the revenue forecast
 //	http.go, targets_http.go       HTTP handlers: contract types <-> service calls
 //	export.go, export_targets.go   the reports as Excel or CSV

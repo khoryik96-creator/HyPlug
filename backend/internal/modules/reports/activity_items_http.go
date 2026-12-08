@@ -25,12 +25,23 @@ func (h *HTTP) GetActivityItems(ctx context.Context, req api.GetActivityItemsReq
 	}
 	out := api.ActivityItems{
 		Period: api.ActivityPeriod(r.Period), Activity: r.Activity, Total: r.Total,
-		From: openapi_types.Date{Time: r.From}, To: openapi_types.Date{Time: r.To}, Items: make([]api.ActivityItem, len(r.Items)),
+		From: openapi_types.Date{Time: r.From}, To: openapi_types.Date{Time: r.To}, Items: itemsToAPI(r.Items),
 	}
-	for i, v := range r.Items {
+	return api.GetActivityItems200JSONResponse(out), nil
+}
+
+// itemsToAPI is a list's items as the contract has them (activity and
+// performance lists alike).
+func itemsToAPI(views []ItemView) []api.ActivityItem {
+	out := make([]api.ActivityItem, len(views))
+	for i, v := range views {
 		it := api.ActivityItem{At: v.At, DayOnly: v.DayOnly, Subject: recordToAPI(v.Subject), Job: recordToAPI(v.Job),
-			Kind: nullable.NewNullNullable[string](), InterviewAt: nullable.NewNullNullable[time.Time](), StartDate: nullable.NewNullNullable[openapi_types.Date]()}
-		it.By.Id, it.By.Name = v.By, v.ByName
+			By: nullable.NewNullNullable[api.ActivityPerson](), Kind: nullable.NewNullNullable[string](),
+			InterviewAt: nullable.NewNullNullable[time.Time](), StartDate: nullable.NewNullNullable[openapi_types.Date](),
+			Fee: nullable.NewNullNullable[api.MoneyTotal]()}
+		if v.By != "" { // a placement credited to no one has no one
+			it.By = nullable.NewNullableWithValue(api.ActivityPerson{Id: v.By, Name: v.ByName})
+		}
 		if v.Kind != "" {
 			it.Kind = nullable.NewNullableWithValue(v.Kind)
 		}
@@ -42,9 +53,12 @@ func (h *HTTP) GetActivityItems(ctx context.Context, req api.GetActivityItemsReq
 				it.StartDate = nullable.NewNullableWithValue(openapi_types.Date{Time: *v.When})
 			}
 		}
-		out.Items[i] = it
+		if v.Fee != nil {
+			it.Fee = nullable.NewNullableWithValue(api.MoneyTotal{Currency: v.Fee.Currency, Amount: v.Fee.Amount})
+		}
+		out[i] = it
 	}
-	return api.GetActivityItems200JSONResponse(out), nil
+	return out
 }
 
 func recordToAPI(r *Record) nullable.Nullable[api.ActivityRecord] {

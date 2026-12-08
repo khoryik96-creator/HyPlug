@@ -2773,7 +2773,11 @@ history before this was rebuilt from the audit log.
   stage category. The lists are counted by the same rules as the numbers, so
   they always match; a name opens the record, and a candidate, contact or job
   the user may not see is not named. The newest 200 are listed
-  (`/v1/reports/activity/items`).
+  (`/v1/reports/activity/items`); and every number of the Performance
+  report (1.146.0; `/v1/reports/performance/items`, over a period's days or
+  the whole range). A placement listed there goes by its start date, latest
+  first, and shows its fee when the user may see fees (`placements.fees:read`);
+  one credited to no one (in the whole team's) shows "No one credited".
 - **Targets** are set in **Settings, Targets & forecast** by owners and admins
   (`reports.settings:manage`): per week and per month, one row for everyone
   and a row per person (a person's own target replaces everyone's); an empty
@@ -2807,7 +2811,13 @@ history before this was rebuilt from the audit log.
   emailed from a candidate on it, whichever came first) and to its first
   placement (the jobs the chosen people own). The summary report shows
   someone without `reports.team:read` only the fees of their own
-  placements.
+  placements. Every number in the table (each period and the total) and the
+  **Placements** and **CVs sent** cards open the list behind it, right under
+  the table or the cards (1.146.0; click again or press Escape to close),
+  counted by the same rules over the same days and people, so the list holds
+  as many as the number says: **billings** open the placements behind them,
+  with their fees for `placements.fees:read`. The averages and conversions
+  are not lists.
 - **Revenue forecast** (owners and admins: `reports.forecast:read` and
   `placements.fees:read`): the fees expected from candidates now at
   Submitted, Interview, Offer and Placed (a placement until it is invoiced),

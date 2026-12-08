@@ -34,10 +34,13 @@ func TestPerformance(t *testing.T) {
 	fee := func(amount, currency string) (*string, *string) { return &amount, &currency }
 	a, b := "usr_a", "usr_b"
 	f := PerfFacts{
-		CVs: []CVSent{
-			{By: "system", CandidateID: "c9", At: at("2026-01-06")},                                            // the app's own work: no one's
-			{By: a, CandidateID: "c1", At: at("2026-01-05")}, {By: a, CandidateID: "c1", At: at("2026-01-05")}, // the same day: once
-			{By: a, CandidateID: "c2", At: at("2026-02-02")}, {By: b, CandidateID: "c3", At: at("2026-02-02")},
+		Activity: Facts{
+			Submitted: []CVSent{
+				{By: "system", CandidateID: "c9", At: at("2026-01-06")}, // the app's own work: no one's
+				{By: a, CandidateID: "c1", At: at("2026-01-05")},
+				{By: a, CandidateID: "c2", At: at("2026-02-02")}, {By: b, CandidateID: "c3", At: at("2026-02-02")},
+			},
+			Emailed: []CVSent{{By: a, CandidateID: "c1", At: at("2026-01-05")}}, // the same day: once
 		},
 		Moves: []CategoryMove{
 			{By: a, ApplicationID: "app1", CandidateID: "c1", Category: "interview", At: at("2026-01-10")},
@@ -79,13 +82,15 @@ func TestPerformance(t *testing.T) {
 func TestPerformanceCountsCalls(t *testing.T) {
 	a, b := "usr_a", "usr_b"
 	late := time.Date(2026, 1, 31, 20, 0, 0, 0, time.UTC) // 1 February in the company's day below
-	f := PerfFacts{Calls: []Item{
-		{Activity: ActCalls, By: a, At: date("2026-01-31"), DayOnly: true}, // a screening call's day: not moved
-		{Activity: ActCalls, By: a, At: late},
-		{Activity: ActClientCalls, By: a, At: date("2026-01-05").Add(9 * time.Hour)},
-		{Activity: ActInternalInterviews, By: b, At: date("2026-02-03").Add(9 * time.Hour)},
-		{Activity: ActClientMeetings, By: a, At: date("2026-02-04").Add(9 * time.Hour)},
-		{Activity: ActCalls, By: a, At: date("2026-03-01").Add(9 * time.Hour)}, // after the range
+	f := PerfFacts{Activity: Facts{
+		ScreeningCalls: []ScreeningCall{{ID: "sc1", CandidateID: "c1", By: a, Day: date("2026-01-31")}}, // a screening call's day: not moved
+		CallNotes: []CallNote{
+			{ID: "n1", Kind: "call", By: a, At: late, SubjectType: "candidate", SubjectID: "c2"},
+			{ID: "n2", Kind: "bd_call", By: a, At: date("2026-01-05").Add(9 * time.Hour), SubjectType: "contact", SubjectID: "k1"},
+			{ID: "n3", Kind: KindInternalInterview, By: b, At: date("2026-02-03").Add(9 * time.Hour), SubjectType: "candidate", SubjectID: "c3"},
+			{ID: "n4", Kind: KindClientMeeting, By: a, At: date("2026-02-04").Add(9 * time.Hour), SubjectType: "contact", SubjectID: "k1"},
+			{ID: "n5", Kind: "call", By: a, At: date("2026-03-01").Add(9 * time.Hour), SubjectType: "candidate", SubjectID: "c2"}, // after the range
+		},
 	}}
 	buckets, _ := Buckets(Month, date("2026-01-01"), date("2026-02-28"))
 	ahead := func(t time.Time) time.Time { // eight hours ahead of UTC

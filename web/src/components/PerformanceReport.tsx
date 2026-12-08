@@ -3,21 +3,24 @@
 // placements by week, month, quarter or year, with the totals
 // (year to date by default), conversions from one category to the next, and
 // the average days from a job opening to its first CV and to its first
-// placement. Owners and admins choose whose numbers.
+// placement. Owners and admins choose whose numbers. Each number (but the
+// averages and conversions) opens the list behind it.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
-import { formatDay, formatMoney } from "../labels";
+import { formatDay } from "../labels";
+import { PerformanceItems } from "./ActivityItems";
 import { ErrorMessage } from "./ErrorMessage";
 import { type People, PeoplePicker, peopleLabel } from "./PeoplePicker";
+import { GRAINS, money, type Open, OpenButton, type Opener, PerformanceTable } from "./PerformanceTable";
 import { targetCategories, useStageCategories } from "./stages/categories";
 
+export { periodLabel } from "./PerformanceTable";
+
 type Grain = Schemas["PerformanceGrain"];
-type Row = Schemas["PerformanceRow"];
 type Range = "ytd" | "last_year" | "last_12" | "custom";
 
-const GRAINS: [Grain, string][] = [["week", "Week"], ["month", "Month"], ["quarter", "Quarter"], ["year", "Year"]];
 const RANGES: [Range, string][] = [["ytd", "This year to date"], ["last_year", "Last year"], ["last_12", "Last 12 months"], ["custom", "Custom"]];
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -41,17 +44,6 @@ export function rangeDates(r: Range, now: Date, timeZone?: string): { from: stri
   return { from: "", to: "" };
 }
 
-/** What a period is called: "Nov 2026", "Q4 2026", "2026", or the week's first day. */
-export function periodLabel(grain: Grain, from: string): string {
-  const d = new Date(`${from}T00:00:00Z`);
-  const y = String(d.getUTCFullYear());
-  if (grain === "year") return y;
-  if (grain === "quarter") return `Q${String(Math.floor(d.getUTCMonth() / 3) + 1)} ${y}`;
-  if (grain === "month") return d.toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
-  return `Week of ${formatDay(from)}`;
-}
-
-const money = (fees: Row["fees"]) => fees.map((f) => formatMoney(f.amount, f.currency)).join(" · ") || "–";
 const jobs = (n: number) => `${String(n)} ${n === 1 ? "job" : "jobs"}`;
 const days = (d: Schemas["PerformanceDays"]) => (d.average === null ? "–" : `${String(d.average)} days`);
 
@@ -60,6 +52,31 @@ export function PerformanceReport({ canChoose, meId }: { canChoose: boolean; meI
   const [range, setRange] = useState<Range>("ytd");
   const [dates, setDates] = useState({ from: "", to: "" });
   const [people, setPeople] = useState<People>("team");
+  const [open, setOpen] = useState<Open | null>(null); // the number whose list is open
+  const listId = useId();
+  const panel = useRef<HTMLElement>(null);
+  const buttons = useRef(new Map<string, HTMLButtonElement>());
+  // Escape closes the list, back to its number: pressed in the report (or nowhere in particular), not in a
+  // menu or dock elsewhere, nor while typing a date or choosing people (they close first).
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const t = e.target;
+      if (t instanceof Node && t !== document && t !== document.body && !panel.current?.contains(t)) return;
+      if (t instanceof Element && t.closest("input, textarea, select, dialog, [role=dialog], .people-picker")) return;
+      setOpen(null);
+      buttons.current.get(open.key)?.focus();
+    };
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("keydown", esc); };
+  }, [open]);
+  // A list opens under the table, which can be a year of weeks long: bring it into view.
+  const openKey = open?.key;
+  useEffect(() => {
+    const el = openKey ? document.getElementById(listId) : null;
+    if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });
+  }, [openKey, listId]);
   const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")) });
   const allCats = useStageCategories().data?.items ?? [];
   const cats = targetCategories(allCats);
@@ -78,30 +95,42 @@ export function PerformanceReport({ canChoose, meId }: { canChoose: boolean; meI
     placeholderData: keepPreviousData,
   });
   const p = perf.data;
+  const opener: Opener = {
+    listId, open, busy: perf.isPlaceholderData,
+    toggle: (o) => { setOpen(open?.key === o.key ? null : o); },
+    register: (key, el) => { if (el) buttons.current.set(key, el); else buttons.current.delete(key); },
+  };
   const label = (key: string) => allCats.find((c) => c.key === key)?.label ?? key;
   const whose = canChoose ? peopleLabel(people, new Map(everyone.map((x) => [x.id, x.name])), meId) : "Me";
   const totalName = range === "ytd" ? "Year to date" : "Total";
+  const card = (metric: string, title: string): Open => ({
+    key: `cards|${p?.from ?? ""}|${p?.to ?? ""}|${metric}|${title}`, name: `${totalName}, ${title}`,
+    from: p?.from ?? "", to: p?.to ?? "", metric, label: `${totalName}: ${title} list`, where: "cards",
+  });
+  const list = (where: Open["where"]) => open?.where === where && p && (
+    <PerformanceItems id={listId} label={open.label} metric={open.metric} from={open.from} to={open.to} users={p.users} />
+  );
   return (
-    <section className="panel" aria-label="Performance">
+    <section className="panel" aria-label="Performance" ref={panel}>
       <div className="row spread">
         <h3>Performance{whose === "Whole team" ? "" : `: ${whose}`}</h3>
-        {canChoose && <PeoplePicker people={people} onChange={setPeople} everyone={everyone} meId={meId} />}
+        {canChoose && <PeoplePicker people={people} onChange={(x) => { setPeople(x); setOpen(null); }} everyone={everyone} meId={meId} />}
       </div>
       <div className="row report-controls">
         <div className="row" role="group" aria-label="By">
           {GRAINS.map(([g, text]) => (
-            <button key={g} type="button" className="choice-pill" aria-pressed={grain === g} onClick={() => { setGrain(g); }}>{text}</button>
+            <button key={g} type="button" className="choice-pill" aria-pressed={grain === g} onClick={() => { setGrain(g); setOpen(null); }}>{text}</button>
           ))}
         </div>
         <div className="row" role="group" aria-label="Range">
           {RANGES.map(([r, text]) => (
             <button key={r} type="button" className="choice-pill" aria-pressed={range === r}
-              onClick={() => { setRange(r); if (r !== "custom") setDates(rangeDates(r, new Date(), me.data?.timeZone)); }}>{text}</button>
+              onClick={() => { setRange(r); setOpen(null); if (r !== "custom") setDates(rangeDates(r, new Date(), me.data?.timeZone)); }}>{text}</button>
           ))}
           {range === "custom" && (
             <>
-              <input type="date" aria-label="Performance from" value={dates.from} onChange={(e) => { setDates({ ...dates, from: e.target.value }); }} />
-              <input type="date" aria-label="Performance to" value={dates.to} onChange={(e) => { setDates({ ...dates, to: e.target.value }); }} />
+              <input type="date" aria-label="Performance from" value={dates.from} onChange={(e) => { setDates({ ...dates, from: e.target.value }); setOpen(null); }} />
+              <input type="date" aria-label="Performance to" value={dates.to} onChange={(e) => { setDates({ ...dates, to: e.target.value }); setOpen(null); }} />
             </>
           )}
         </div>
@@ -111,34 +140,25 @@ export function PerformanceReport({ canChoose, meId }: { canChoose: boolean; meI
         <>
           <p className="muted small">{formatDay(p.from)} to {formatDay(p.to)}</p>
           <div className="kpis five">
-            {!p.feesHidden && <div className="kpi"><span className="kpi-label">Billings ({totalName.toLowerCase()})</span><strong className="kpi-money">{money(p.total.fees)}</strong></div>}
-            <div className="kpi"><span className="kpi-label">Placements</span><strong>{p.total.placements}</strong></div>
-            <div className="kpi"><span className="kpi-label">CVs sent</span><strong>{p.total.cvsSent}</strong></div>
+            {!p.feesHidden && (
+              <OpenButton o={card("placements", "Billings")} opener={opener} className="kpi" still="kpi" empty={p.total.fees.length === 0}>
+                <span className="kpi-label">Billings ({totalName.toLowerCase()})</span><strong className="kpi-money">{money(p.total.fees)}</strong>
+              </OpenButton>
+            )}
+            <OpenButton o={card("placements", "Placements")} opener={opener} className="kpi" still="kpi" empty={p.total.placements === 0}>
+              <span className="kpi-label">Placements</span><strong>{p.total.placements}</strong>
+            </OpenButton>
+            <OpenButton o={card("cvsSent", "CVs sent")} opener={opener} className="kpi" still="kpi" empty={p.total.cvsSent === 0}>
+              <span className="kpi-label">CVs sent</span><strong>{p.total.cvsSent}</strong>
+            </OpenButton>
             <div className="kpi"><span className="kpi-label">Job open to first CV</span><strong>{days(p.daysToFirstCv)}</strong>
               <small className="muted">average, {jobs(p.daysToFirstCv.jobs)}</small></div>
             <div className="kpi"><span className="kpi-label">Job open to placement</span><strong>{days(p.daysToFill)}</strong>
               <small className="muted">average, {jobs(p.daysToFill.jobs)}</small></div>
           </div>
-          <div className="table-scroll"><table className="performance-table">
-            <thead><tr>
-              <th>{GRAINS.find(([g]) => g === p.grain)?.[1]}</th>{!p.feesHidden && <th>Billings</th>}<th>Placements</th>
-              <th>Candidate calls</th><th>Client calls</th><th>Client meetings</th><th>Internal interviews</th><th>CVs sent</th>
-              {cats.map((c) => <th key={c.key}>{c.label}</th>)}
-            </tr></thead>
-            <tbody>
-              {[...p.rows, p.total].map((r, i) => {
-                const total = i === p.rows.length;
-                return (
-                  <tr key={total ? "total" : r.from} className={total ? "total" : undefined}>
-                    <td>{total ? totalName : periodLabel(p.grain, r.from)}</td>
-                    {!p.feesHidden && <td className="nowrap">{money(r.fees)}</td>}<td>{r.placements}</td>
-                    <td>{r.calls}</td><td>{r.clientCalls}</td><td>{r.clientMeetings}</td><td>{r.internalInterviews}</td><td>{r.cvsSent}</td>
-                    {cats.map((c) => <td key={c.key}>{r.categories[c.key] ?? 0}</td>)}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table></div>
+          {list("cards")}
+          <PerformanceTable p={p} cats={cats} totalName={totalName} opener={opener} />
+          {list("table")}
           {p.feesHidden && <p className="muted small">Billings are not shown to your role.</p>}
           <h4>Conversion</h4>
           <p className="muted small">
@@ -158,7 +178,7 @@ export function PerformanceReport({ canChoose, meId }: { canChoose: boolean; meI
             Candidate calls: screening and update calls, reference checks and call notes on a candidate. Client calls: business development and
             update calls and call notes with a contact or about a company or job. CVs sent: candidates moved to Submitted and CVs emailed, once per candidate a day. A stage counts the candidates moved into it, once per
             candidate in a period. Placements and billings go by the start date. The times are over the jobs owned by those shown; a job&apos;s first CV
-            is its first candidate moved to Submitted or CV emailed from it, whichever came first.
+            is its first candidate moved to Submitted or CV emailed from it, whichever came first. Click a number to see what is behind it.
           </p>
         </>
       )}

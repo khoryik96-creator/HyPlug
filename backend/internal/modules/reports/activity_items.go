@@ -149,7 +149,9 @@ func (s *Service) named(ctx context.Context, tx pgx.Tx, p authz.Principal, items
 		if it.JobID != "" && may["job"] {
 			refs = append(refs, Ref{"job", it.JobID})
 		}
-		users[it.By] = true
+		if it.By != "" { // a placement credited to no one
+			users[it.By] = true
+		}
 	}
 	records, err := s.deps.Records.Names(ctx, tx, refs)
 	if err != nil {

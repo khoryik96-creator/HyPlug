@@ -820,7 +820,7 @@ func (q *Queries) MoveInvoicesToContact(ctx context.Context, arg MoveInvoicesToC
 }
 
 const placementFacts = `-- name: PlacementFacts :many
-SELECT p.id, p.recruiter_id, p.status, p.start_date, m.fee_amount, m.fee_currency
+SELECT p.id, p.application_id, p.recruiter_id, p.status, p.start_date, p.created_at, m.fee_amount, m.fee_currency
 FROM placement p LEFT JOIN placement_money m ON m.tenant_id = p.tenant_id AND m.placement_id = p.id
 WHERE p.start_date >= $1 AND p.start_date <= $2
 ORDER BY p.start_date, p.id
@@ -833,12 +833,14 @@ type PlacementFactsParams struct {
 }
 
 type PlacementFactsRow struct {
-	ID          string
-	RecruiterID *string
-	Status      string
-	StartDate   time.Time
-	FeeAmount   pgtype.Numeric
-	FeeCurrency *string
+	ID            string
+	ApplicationID string
+	RecruiterID   *string
+	Status        string
+	StartDate     time.Time
+	CreatedAt     time.Time
+	FeeAmount     pgtype.Numeric
+	FeeCurrency   *string
 }
 
 // Placements starting in a period, with their fee when the user may see it
@@ -854,9 +856,11 @@ func (q *Queries) PlacementFacts(ctx context.Context, arg PlacementFactsParams) 
 		var i PlacementFactsRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.ApplicationID,
 			&i.RecruiterID,
 			&i.Status,
 			&i.StartDate,
+			&i.CreatedAt,
 			&i.FeeAmount,
 			&i.FeeCurrency,
 		); err != nil {

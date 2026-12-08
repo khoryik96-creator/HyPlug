@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../api/client";
 import { ok, renderWithClient } from "../test-utils";
-import { shortWhen } from "./ActivityItems";
+import { PerformanceItems, shortWhen } from "./ActivityItems";
 import { ActivityProgress } from "./ActivityProgress";
 
 afterEach(() => {
@@ -19,7 +19,7 @@ const report: Schemas["ActivityReport"] = {
 const record = (type: Schemas["ActivityRecord"]["type"], id: string, name: string, detail: string | null = null): Schemas["ActivityRecord"] => ({ type, id, name, detail });
 const item = (over: Partial<Schemas["ActivityItem"]>): Schemas["ActivityItem"] => ({
   at: "2026-11-30T03:32:00Z", dayOnly: false, kind: null, by: { id: "usr_a", name: "Aina Zulkifli" },
-  subject: null, job: null, interviewAt: null, startDate: null, ...over,
+  subject: null, job: null, interviewAt: null, startDate: null, fee: null, ...over,
 });
 const lists: { [activity: string]: Schemas["ActivityItems"] } = {
   calls: { period: "week", from: "2026-11-30", to: "2026-12-06", activity: "calls", total: 3, items: [
@@ -117,6 +117,33 @@ describe("the list behind an activity number", () => {
     const list = await screen.findByRole("region", { name: "Internal interviews list" });
     expect((await within(list).findByRole("link", { name: "Daniel Tan" })).getAttribute("href")).toBe("#/candidates/cand_1");
     expect([...list.querySelectorAll("th")].map((th) => th.textContent)).toEqual(["Interviewed", "When", "Who"]);
+  });
+
+  it("lists the placements behind a performance number with their fees, and says when no one is credited", async () => {
+    const get = vi.spyOn(api, "GET").mockImplementation((() => Promise.resolve(ok({
+      from: "2026-11-30", to: "2026-12-04", users: [], metric: "placements", total: 2, items: [
+        item({ subject: record("candidate", "cand_1", "Daniel Tan"), startDate: "2026-12-01", fee: { currency: "MYR", amount: "15000.00" } }),
+        item({ subject: record("candidate", "cand_2", "Priya Ramasamy"), startDate: "2026-12-02", by: null }),
+      ] }))) as never);
+    renderWithClient(<PerformanceItems id="l" label="Total: Placements list" metric="placements" from="2026-11-30" to="2026-12-04" users={[]} />);
+    const list = await screen.findByRole("region", { name: "Total: Placements list" });
+    await within(list).findByRole("link", { name: "Daniel Tan" });
+    expect(get).toHaveBeenCalledWith("/v1/reports/performance/items", { params: { query: { metric: "placements", from: "2026-11-30", to: "2026-12-04", user: undefined } } });
+    expect([...list.querySelectorAll("th")].map((th) => th.textContent)).toEqual(["Candidate", "Job", "Starts", "Fee", "Recorded", "Who"]);
+    expect(within(list).getByText("MYR 15,000.00")).toBeTruthy();
+    expect(within(list).getByText("–"), "no fee recorded").toBeTruthy();
+    expect(within(list).getByText("No one credited")).toBeTruthy();
+  });
+
+  it("leaves the fee column out when no fee is shown, and asks for the chosen people's", async () => {
+    const get = vi.spyOn(api, "GET").mockImplementation((() => Promise.resolve(ok({
+      from: "2026-11-30", to: "2026-12-04", users: ["usr_a"], metric: "placements", total: 1,
+      items: [item({ subject: record("candidate", "cand_1", "Daniel Tan"), startDate: "2026-12-01" })] }))) as never);
+    renderWithClient(<PerformanceItems id="l" label="Placements list" metric="placements" from="2026-11-30" to="2026-12-04" users={["usr_a"]} />);
+    const list = await screen.findByRole("region", { name: "Placements list" });
+    await within(list).findByRole("link", { name: "Daniel Tan" });
+    expect(get).toHaveBeenCalledWith("/v1/reports/performance/items", { params: { query: { metric: "placements", from: "2026-11-30", to: "2026-12-04", user: ["usr_a"] } } });
+    expect([...list.querySelectorAll("th")].map((th) => th.textContent)).toEqual(["Candidate", "Job", "Starts", "Recorded", "Who"]);
   });
 
   it("shows a day as that date wherever the viewer is, and a time in theirs", () => {
