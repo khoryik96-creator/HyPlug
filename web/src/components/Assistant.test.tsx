@@ -46,6 +46,7 @@ describe("AI assistant", () => {
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(answer({ id: "ask_3", status: "queued" })));
     renderWithClient(<Assistant subjectType="candidate" subjectId="cand_1" permissions={[...USE]} />);
     expect((await screen.findByRole("article", { name: "Summary" })).textContent).toContain("An experienced accountant.");
+    expect(screen.getByRole("article", { name: "Summary" }).textContent, "never which AI answered (1.148.0)").not.toMatch(/deepseek/i);
     expect(screen.getByRole("article", { name: "Why did she leave?" }).textContent).toContain("No answer: the AI provider did not answer in time");
     // A share of the one monthly limit (tokens or money), not token counts.
     expect(screen.getByText(/AI allowance used/).textContent).toBe("75% of this month's AI allowance used");
@@ -66,6 +67,15 @@ describe("AI assistant", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Fit for this job" }));
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
     expect(sentBody(post)).toEqual({ subjectType: "application", subjectId: "appl_1", kind: "fit" });
+  });
+
+  it("says a question may be about anything, on a candidate and on a job (1.148.0)", async () => {
+    for (const subjectType of ["candidate", "job"] as const) {
+      reads(on, []);
+      renderWithClient(<Assistant subjectType={subjectType} subjectId="x_1" permissions={[...USE]} />);
+      expect((await screen.findByText(/^Ask for a summary/)).textContent, subjectType).toMatch(/or anything else \(a skill, /);
+      cleanup();
+    }
   });
 
   it("on a job, asks for the gaps to raise with the client, not a candidate's red flags", async () => {

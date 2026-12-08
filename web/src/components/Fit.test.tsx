@@ -72,7 +72,7 @@ describe("fit scores", () => {
     const items = screen.getAllByRole("listitem");
     expect(items[0]?.textContent).toBe("Meets: “Degree in Accounting”CV: “Bachelor of Accounting, UiTM”Accounting degree.");
     expect(items[1]?.textContent).toBe("Not in the CV: “5 years in audit”");
-    expect(screen.getByText(/^Scored /).textContent).toContain("by deepseek-chat");
+    expect(screen.getByText(/^Scored /).textContent, "never which AI scored it").not.toMatch(/deepseek| by /i);
     cleanup();
     renderWithClient(<FitReasons match={match({ status: "failed", score: null, error: "the AI provider did not answer in time" })} />);
     expect(screen.getByText("No fit score: the AI provider did not answer in time")).toBeTruthy();

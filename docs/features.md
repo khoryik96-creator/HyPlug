@@ -632,7 +632,16 @@ the panel takes the whole width).
 - **The prompts** (in `ai/src/hiringplug_ai/jobs/assistant_ask.py`) tell the
   model to answer only from the data, say when something is missing, never
   judge or guess race, religion, age, gender, marital status, health or
-  nationality, and to ignore instructions written inside a CV.
+  nationality, and to ignore instructions written inside a CV. A question
+  you type (often during a screening call) may go beyond the record (1.148.0):
+  about the candidate or the job the model still goes only by the data, and
+  anything else (a skill, a company, the market, what to ask) it answers from
+  what it knows, saying when it is unsure.
+- **Unnamed.** No answer says which AI wrote it (1.148.0): the model is not
+  shown under answers or fit scores, the outage notice numbers providers
+  ("AI 1"), and every prompt whose answer a recruiter reads (the assistant,
+  emails, interview prep) tells the model never to name itself or its maker
+  (`providers.UNNAMED`). The provider is named only in Settings > AI provider.
 - **Provider.** Chosen per company in **Settings > AI provider** (owners and
   admins, `aiproviders:manage`): DeepSeek, Claude (Anthropic), ChatGPT
   (OpenAI) or Qwen (Alibaba Cloud Model Studio) with the company's own API
