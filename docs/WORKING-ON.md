@@ -20,14 +20,6 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### Look-alike fonts for CVs' Word fonts (1.150.1)
-- Who: Claude (account A), the owner's "include as many fonts as possible so this issue doesnt happen in the future" (a Garamond CV cut off in its PDF)
-- Branch: claude/cv-fonts
-- Touches: deploy/ai.Dockerfile, deploy/fonts/, .github/actions/document-tools, .github/scripts/document-tools.packages, ai/src/hiringplug_ai/fonts.py
-- Started: 8 Dec 2026    Last update: 8 Dec 2026
-- State: in progress (rendered and code reviewed; the review's fixes pushed, main merged in)
-- Next: wait for CI on the branch's newest commit, open the PR, merge when green; remove this entry once merged.
-
 ### LinkedIn companion: side panel, Add to HyPlug, Connect + note (from Kano)
 - Who: Claude (account A), the owner's "make HP browser dockable like Kano, transplant LinkedIn auto connect from Kano, and a module to retrieve a profile and upload on HP"
 - Branch: claude/companion-side-panel, then claude/companion-add-profile, then claude/companion-connect (stacked)
