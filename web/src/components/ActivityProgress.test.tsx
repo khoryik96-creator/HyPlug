@@ -15,8 +15,8 @@ const goal = (calls: number | null, cvsSent: number | null): Schemas["ActivityGo
 const activity = (over: Partial<Schemas["ActivityReport"]> = {}): Schemas["ActivityReport"] => ({
   period: "week", from: "2026-11-16", to: "2026-11-22", team: true,
   rows: [
-    { userId: "usr_a", userName: "Aina", done: { calls: 12, cvsSent: 5, interviews: 2, placements: 0, categories: {} }, target: goal(20, 5) },
-    { userId: "usr_w", userName: "Wei", done: { calls: 3, cvsSent: 0, interviews: 0, placements: 1, categories: {} }, target: null },
+    { userId: "usr_a", userName: "Aina", done: { calls: 12, clientCalls: 0, clientMeetings: 0, internalInterviews: 0, cvsSent: 5, interviews: 2, placements: 0, categories: {} }, target: goal(20, 5) },
+    { userId: "usr_w", userName: "Wei", done: { calls: 3, clientCalls: 0, clientMeetings: 0, internalInterviews: 0, cvsSent: 0, interviews: 0, placements: 1, categories: {} }, target: null },
   ],
   ...over,
 });
@@ -34,7 +34,7 @@ describe("activity against targets", () => {
     const panel = await screen.findByRole("region", { name: "Activity against targets" });
     const aina = await within(panel).findByRole("row", { name: /Aina/ });
     expect(within(aina).getByText("12 of 20")).toBeTruthy();
-    expect(within(aina).getByRole("meter", { name: "Aina, Calls: progress" }).getAttribute("aria-valuenow")).toBe("60");
+    expect(within(aina).getByRole("meter", { name: "Aina, Candidate calls: progress" }).getAttribute("aria-valuenow")).toBe("60");
     expect(within(aina).getByRole("meter", { name: "Aina, CVs sent: progress" }).className).toContain("met");
     const wei = within(panel).getByRole("row", { name: /Wei/ });
     expect(within(wei).queryByRole("meter"), "no target: just the count").toBeNull();
@@ -54,7 +54,7 @@ describe("activity against targets", () => {
 
   it("shows a stage category someone has a target for", async () => {
     const withRounds = activity({ rows: [
-      { userId: "usr_a", userName: "Aina", done: { calls: 0, cvsSent: 0, interviews: 0, placements: 0, categories: { interview: 3, applied: 9 } },
+      { userId: "usr_a", userName: "Aina", done: { calls: 0, clientCalls: 0, clientMeetings: 0, internalInterviews: 0, cvsSent: 0, interviews: 0, placements: 0, categories: { interview: 3, applied: 9 } },
         target: { ...goal(null, null), categories: { interview: 4 } } },
     ] });
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/stage-categories"
@@ -75,11 +75,11 @@ describe("activity against targets", () => {
     const panel = await screen.findByRole("region", { name: "Your activity" });
     expect(within(panel).queryByText("Wei")).toBeNull();
     expect(await within(panel).findByText("of 20")).toBeTruthy();
-    expect(within(panel).getAllByText("No target set")).toHaveLength(1); // interviews
+    expect(within(panel).getAllByText("No target set")).toHaveLength(4); // client calls and meetings, internal interviews and interviews
   });
 
   it("says where targets are set when there are none", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok(activity({ team: false, rows: [{ userId: "usr_w", userName: "Wei", done: { calls: 0, cvsSent: 0, interviews: 0, placements: 0, categories: {} }, target: null }] })));
+    vi.spyOn(api, "GET").mockResolvedValue(ok(activity({ team: false, rows: [{ userId: "usr_w", userName: "Wei", done: { calls: 0, clientCalls: 0, clientMeetings: 0, internalInterviews: 0, cvsSent: 0, interviews: 0, placements: 0, categories: {} }, target: null }] })));
     renderWithClient(<ActivityProgress />);
     expect(await screen.findByText(/owners and admins set them in Settings/)).toBeTruthy();
     expect(screen.queryByText(/Calls: screening calls/)).toBeNull(); // what each count is: not spelled out on the dashboard (1.131.0)

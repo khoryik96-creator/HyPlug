@@ -31,19 +31,20 @@ func PeriodOf(period string, day time.Time) (time.Time, time.Time) {
 	return first, first.AddDate(0, 0, 6)
 }
 
-// Counts are what a user did: calls logged, CVs sent to clients, interviews
-// arranged, placements recorded, and candidates moved into a stage of each
-// category (by category key).
+// Counts are what a user did: calls with candidates and with clients,
+// client meetings, internal interviews, CVs sent to clients, interviews arranged, placements
+// recorded, and candidates moved into a stage of each category (by category
+// key).
 type Counts struct {
-	Calls, CVsSent, Interviews, Placements int
-	Categories                             map[string]int
+	Calls, ClientCalls, ClientMeetings, InternalInterviews, CVsSent, Interviews, Placements int
+	Categories                                                                              map[string]int
 }
 
 // Goal is a target for each activity; nil when none is set for it. A
 // category without a target is left out of Categories.
 type Goal struct {
-	Calls, CVsSent, Interviews, Placements *int
-	Categories                             map[string]int
+	Calls, ClientCalls, ClientMeetings, InternalInterviews, CVsSent, Interviews, Placements *int
+	Categories                                                                              map[string]int
 }
 
 // Facts are what users did in a period, as read from other modules.
@@ -78,6 +79,12 @@ func CountActivity(f Facts, day func(time.Time) time.Time) map[string]*Counts {
 		switch it.Activity {
 		case ActCalls:
 			c.Calls++
+		case ActClientCalls:
+			c.ClientCalls++
+		case ActClientMeetings:
+			c.ClientMeetings++
+		case ActInternalInterviews:
+			c.InternalInterviews++
 		case ActCVsSent:
 			c.CVsSent++
 		case ActInterviews:
@@ -179,8 +186,8 @@ func CheckSettings(targets []Target, weights []StageWeight, activeUsers, categor
 			errs.Add(at+"userId", "already has a target for this period")
 		}
 		seen[who+"|"+t.Period] = true
-		names := []string{"calls", "cvsSent", "interviews", "placements"}
-		for j, v := range []*int{t.Goal.Calls, t.Goal.CVsSent, t.Goal.Interviews, t.Goal.Placements} {
+		names := []string{"calls", "clientCalls", "clientMeetings", "internalInterviews", "cvsSent", "interviews", "placements"}
+		for j, v := range []*int{t.Goal.Calls, t.Goal.ClientCalls, t.Goal.ClientMeetings, t.Goal.InternalInterviews, t.Goal.CVsSent, t.Goal.Interviews, t.Goal.Placements} {
 			if v != nil && (*v < 0 || *v > 100000) {
 				errs.Add(at+"goal."+names[j], "between 0 and 100000")
 			}

@@ -6133,7 +6133,7 @@ export interface paths {
         };
         /**
          * What is behind one activity number in a week or month, newest first (your own only, unless you may see the team's)
-         * @description The calls, CVs sent, interviews arranged, placements or moves into a stage category themselves, counted by the same rules as /v1/reports/activity, so the list holds as many as the number says. A candidate, contact, company or job the user may not see is not named.
+         * @description The calls, client meetings, internal interviews, CVs sent, interviews arranged, placements or moves into a stage category themselves, counted by the same rules as /v1/reports/activity, so the list holds as many as the number says. A candidate, contact, company or job the user may not see is not named.
          */
         get: operations["getActivityItems"];
         put?: never;
@@ -12608,10 +12608,10 @@ export interface components {
         /** @enum {string} */
         NoteSubjectType: "candidate" | "job" | "company" | "contact";
         /**
-         * @description transcript: a whole call as recorded (both sides), always sensitive, kept beside the call's own note; only roles that see sensitive notes and salaries read one. bd_call: a business development call with a client's contact; update_call: an update call with a client's contact or with a candidate; each written in the sections set in Settings.
+         * @description transcript: a whole call as recorded (both sides), always sensitive, kept beside the call's own note; only roles that see sensitive notes and salaries read one. bd_call: a business development call with a client's contact; update_call: an update call with a client's contact or with a candidate; internal_interview: an interview of a candidate by the agency itself; client_meeting: a meeting with a client's contact; each written in the sections set in Settings.
          * @enum {string}
          */
-        NoteKind: "general" | "screening" | "interview" | "call" | "reference" | "whatsapp" | "transcript" | "bd_call" | "update_call";
+        NoteKind: "general" | "screening" | "interview" | "call" | "reference" | "whatsapp" | "transcript" | "bd_call" | "update_call" | "internal_interview" | "client_meeting";
         Note: {
             id: components["schemas"]["NoteId"];
             subjectType: components["schemas"]["NoteSubjectType"];
@@ -13611,6 +13611,14 @@ export interface components {
             from: string;
             /** Format: date */
             to: string;
+            /** @description Calls with candidates, as ActivityCounts.calls counts them. */
+            calls: number;
+            /** @description Calls with clients' contacts, as ActivityCounts.clientCalls counts them. */
+            clientCalls: number;
+            /** @description Meetings with clients' contacts. */
+            clientMeetings: number;
+            /** @description Internal interviews with candidates. */
+            internalInterviews: number;
             /** @description CVs sent to clients (moved to submitted or emailed; a candidate once a day per person). */
             cvsSent: number;
             /** @description Candidates moved into each stage category (StageCategory.key), each once per person and category in the period. */
@@ -13664,8 +13672,14 @@ export interface components {
         /** @enum {string} */
         ActivityPeriod: "week" | "month";
         ActivityCounts: {
-            /** @description Calls logged: screening calls, reference checks and notes of a call. */
+            /** @description Calls with candidates: screening calls, update calls, reference checks and notes of a call about a candidate. */
             calls: number;
+            /** @description Calls with clients: business development calls, update calls and notes of a call with a contact (or about a company or job). */
+            clientCalls: number;
+            /** @description Meetings with clients' contacts (written up as a client meeting). */
+            clientMeetings: number;
+            /** @description Internal interviews with candidates (the agency's own). */
+            internalInterviews: number;
             /** @description CVs sent to clients: applications moved to submitted, and CVs attached to an email to anyone but the candidate (the same candidate on the same day counts once). */
             cvsSent: number;
             /** @description Interviews arranged (scheduled by the user). */
@@ -13679,7 +13693,14 @@ export interface components {
         };
         /** @description A target for each activity; null when none is set for it. */
         ActivityGoal: {
+            /** @description Calls with candidates. */
             calls: number | null;
+            /** @description Calls with clients; none when left out. */
+            clientCalls?: number | null;
+            /** @description Client meetings; none when left out. */
+            clientMeetings?: number | null;
+            /** @description Internal interviews; none when left out. */
+            internalInterviews?: number | null;
             cvsSent: number | null;
             interviews: number | null;
             placements: number | null;
@@ -13725,7 +13746,7 @@ export interface components {
             at: string;
             /** @description A screening call is logged by its day; there is no time. */
             dayOnly: boolean;
-            /** @description Calls: screening, reference (a reference check), call, bd_call (a business development call with a client's contact) or update_call (an update call with one, or with a candidate). CVs sent: submitted (moved to Submitted), emailed, or both. Null for the others. */
+            /** @description Calls: screening, reference (a reference check), call, bd_call (a business development call with a client's contact) or update_call (an update call with one, or with a candidate). Internal interviews: internal_interview. Client meetings: client_meeting. CVs sent: submitted (moved to Submitted), emailed, or both. Null for the others. */
             kind: string | null;
             by: {
                 id: components["schemas"]["UserId"];
@@ -14198,10 +14219,10 @@ export interface components {
             newCandidateAvailability?: components["schemas"]["CandidateAvailability"] | null;
         };
         /**
-         * @description candidate_source (a candidate's source), notice_period (keys like 1_month), industry (candidates and companies), work_type and work_arrangement (jobs and ads; fixed), screening_call and reference_check (what to ask on those calls, in order: each label is written before its answer in the call's note, e.g. "RFL: better prospects"; screening starts with RFL and LF, as notice period and salaries have their own fields on the call), company_benefits and pre_offer_process (the template for a client's benefits and its steps before an offer, on the company page; each item may carry a hint), company_category (a company's category, e.g. Signed client or VIP client, each with its colour), contact_role (what a contact does in hiring, e.g. Hiring manager or HR, each with its colour), specialization, it_skill and certification (the choices for a candidate's specialization, skills and certifications; stored as their words, like industries), claim_receipt_type (what a receipt is for, e.g. Grab fare, food, drinks: read from receipts, each with its colour), claim_type (what an expense claim is, e.g. travel or client entertainment), contact_bd_call and contact_update_call (what to cover on a business development call and on an update call with a client's contact, like reference_check), and candidate_update_call (what to cover on an update call with a candidate; never salary).
+         * @description candidate_source (a candidate's source), notice_period (keys like 1_month), industry (candidates and companies), work_type and work_arrangement (jobs and ads; fixed), screening_call and reference_check (what to ask on those calls, in order: each label is written before its answer in the call's note, e.g. "RFL: better prospects"; screening starts with RFL and LF, as notice period and salaries have their own fields on the call), company_benefits and pre_offer_process (the template for a client's benefits and its steps before an offer, on the company page; each item may carry a hint), company_category (a company's category, e.g. Signed client or VIP client, each with its colour), contact_role (what a contact does in hiring, e.g. Hiring manager or HR, each with its colour), specialization, it_skill and certification (the choices for a candidate's specialization, skills and certifications; stored as their words, like industries), claim_receipt_type (what a receipt is for, e.g. Grab fare, food, drinks: read from receipts, each with its colour), claim_type (what an expense claim is, e.g. travel or client entertainment), contact_bd_call and contact_update_call (what to cover on a business development call and on an update call with a client's contact, like reference_check), and candidate_update_call and candidate_internal_interview (what to cover on an update call with a candidate and on the agency's own interview of one; never salary), and contact_client_meeting (what to cover at a meeting with a client's contact).
          * @enum {string}
          */
-        FieldListName: "candidate_source" | "notice_period" | "industry" | "work_type" | "work_arrangement" | "screening_call" | "reference_check" | "company_benefits" | "pre_offer_process" | "company_category" | "contact_role" | "specialization" | "it_skill" | "certification" | "claim_receipt_type" | "claim_type" | "contact_bd_call" | "contact_update_call" | "candidate_update_call";
+        FieldListName: "candidate_source" | "notice_period" | "industry" | "work_type" | "work_arrangement" | "screening_call" | "reference_check" | "company_benefits" | "pre_offer_process" | "company_category" | "contact_role" | "specialization" | "it_skill" | "certification" | "claim_receipt_type" | "claim_type" | "contact_bd_call" | "contact_update_call" | "candidate_update_call" | "candidate_internal_interview" | "contact_client_meeting";
         /**
          * @description open = options can be added; fixed = no new options (rename, reorder, hide and delete only).
          * @enum {string}
@@ -26582,7 +26603,7 @@ export interface operations {
                 period?: components["schemas"]["ActivityPeriod"];
                 /** @description Any day in the week or month (today unless given). */
                 day?: string;
-                /** @description calls, cvsSent, interviews, placements, or category: and a stage category's key (category:interview). */
+                /** @description calls (with candidates), clientCalls, clientMeetings, internalInterviews, cvsSent, interviews, placements, or category: and a stage category's key (category:interview). */
                 activity: string;
                 /** @description Whose: one person's; everyone's you may see when left out. Only your own unless you may see the team's (reports.team:read). */
                 userId?: components["schemas"]["UserId"];

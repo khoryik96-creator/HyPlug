@@ -14,10 +14,11 @@ import { useTabName } from "../components/openRecords";
 export const CANDIDATE_CALLS = {
   reference: { kind: "reference", list: "reference_check", label: "Reference check", kept: "Reference call", path: "reference-check" },
   update: { kind: "update_call", list: "candidate_update_call", label: "Update call", kept: "Update call", path: "update-call" },
-} as const satisfies Record<string, { kind: "reference" | "update_call"; list: CallList; label: string; kept: string; path: string }>;
+  interview: { kind: "internal_interview", list: "candidate_internal_interview", label: "Internal interview", kept: "Internal interview", path: "internal-interview" },
+} as const satisfies Record<string, { kind: "reference" | "update_call" | "internal_interview"; list: CallList; label: string; kept: string; path: string }>;
 export type CandidateCallType = keyof typeof CANDIDATE_CALLS;
 
-/** A call with a candidate, saved as a note on them: a reference check, or an update call. */
+/** A call with a candidate, saved as a note on them: a reference check, an update call, or an internal interview. */
 export function CandidateCall({ candidateId, type, permissions }: { candidateId: string; type: CandidateCallType; permissions: Permission[] }) {
   const candidate = useQuery({
     queryKey: candidateKey(candidateId),
@@ -34,8 +35,9 @@ export function CandidateCall({ candidateId, type, permissions }: { candidateId:
       label={call.label} saveLabel={`Save the ${call.label.toLowerCase()}`}
       keptLine={`${call.kept}: the whole call is kept as a sensitive note.`} permissions={permissions} />
   );
-  // An update call has the CV beside it, as the screening call does (1.125.0); a reference check is about the referee's word.
-  if (type === "update") {
+  // An update call and an internal interview have the CV beside them, as the screening call does (1.125.0); a reference
+  // check is about the referee's word.
+  if (type !== "reference") {
     return (
       <main className="wide">
         <a href={`#/candidates/${candidateId}`}>← {c.fullName}</a>

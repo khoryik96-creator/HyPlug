@@ -46,3 +46,21 @@ it("shows the CV beside an update call, as on the screening call (a reference ch
   await screen.findByRole("heading", { level: 2, name: "Reference check: Nurul Huda" });
   expect(document.querySelector(".screening-cv")).toBeNull();
 });
+
+it("writes an internal interview in its own sections, beside the CV, saved on the candidate", async () => {
+  const candidate = testCandidate({ fullName: "Nurul Huda" });
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/settings/fields" ? testFieldSettings()
+    : path === "/v1/candidates/{candidateId}/documents" ? { items: [] } : candidate))) as never);
+  const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "note_1" }));
+  renderWithClient(<CandidateCall candidateId={candidate.id} type="interview" permissions={["notes:create", "documents:read"]} />);
+  expect((await screen.findByRole("heading", { level: 2 })).textContent).toBe("Internal interview: Nurul Huda");
+  expect(document.querySelector(".screening .screening-side form"), "the CV beside it, as on an update call").not.toBeNull();
+  expect(screen.queryByLabelText(/salary/i), "salary stays on the screening call").toBeNull();
+  fireEvent.change(screen.getByLabelText("Fit for the role and culture"), { target: { value: "Strong fit for a regional role" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save the internal interview" }));
+  await waitFor(() => { expect(post).toHaveBeenCalled(); });
+  expect(sentBody(post)).toEqual({
+    subjectType: "candidate", subjectId: candidate.id, kind: "internal_interview", sensitive: false,
+    body: "Fit for the role and culture: Strong fit for a regional role",
+  });
+});

@@ -21,7 +21,8 @@ func perfRowToAPI(r PerfRow) api.PerformanceRow {
 	if categories == nil {
 		categories = map[string]int{}
 	}
-	return api.PerformanceRow{From: openapi_types.Date{Time: r.From}, To: openapi_types.Date{Time: r.To}, CvsSent: r.CVsSent,
+	return api.PerformanceRow{From: openapi_types.Date{Time: r.From}, To: openapi_types.Date{Time: r.To},
+		Calls: r.Calls, ClientCalls: r.Clients, ClientMeetings: r.Meetings, InternalInterviews: r.Internal, CvsSent: r.CVsSent,
 		Categories: categories, Placements: r.Placements, Fees: fees}
 }
 

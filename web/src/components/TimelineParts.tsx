@@ -12,8 +12,9 @@ import { fullDay, fullWhen, shortWhen } from "./when";
 type Note = Schemas["Note"];
 type Kind = Schemas["NoteKind"];
 
-/** A call on the record: a screening call, a call note, a business development call with a contact, or an update call. */
-export const isCall = (n: Note) => n.kind === "screening" || n.kind === "call" || n.kind === "bd_call" || n.kind === "update_call";
+/** A call on the record: a screening call, a call note, a business development call or meeting with a contact, an update call, or an internal interview. */
+export const isCall = (n: Note) =>
+  n.kind === "screening" || n.kind === "call" || n.kind === "bd_call" || n.kind === "update_call" || n.kind === "internal_interview" || n.kind === "client_meeting";
 
 const PATHS: Record<Kind, ReactNode> = {
   general: <path d="M4 20h4L19 9l-4-4L4 16z" />,
@@ -21,6 +22,8 @@ const PATHS: Record<Kind, ReactNode> = {
   call: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />,
   bd_call: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />,
   update_call: <path d="M4 12a8 8 0 0 1 14-5l2-2v6h-6l2-2a5 5 0 1 0 1 6" />,
+  client_meeting: <><circle cx="8" cy="7" r="2.5" /><circle cx="16" cy="7" r="2.5" /><path d="M3 20v-2a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v2" /></>,
+  internal_interview: <><circle cx="8" cy="8" r="3" /><path d="M2 20a6 6 0 0 1 12 0" /><path d="M15 6h6M15 10h6M17 14h4" /></>,
   transcript: <><path d="M6 3h9l4 4v14H6z" /><path d="M9 11h7M9 15h7" /></>,
   interview: <><circle cx="9" cy="8" r="3" /><path d="M3 20a6 6 0 0 1 12 0" /><circle cx="17" cy="9" r="2.5" /><path d="M16 14a5 5 0 0 1 5 6" /></>,
   reference: <path d="M5 12l4 4 10-10" />,

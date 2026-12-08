@@ -1,7 +1,8 @@
 package reports
 
-// What is behind each activity number: the calls, CVs sent, interviews,
-// placements and moves into a stage category themselves. CountActivity counts
+// What is behind each activity number: the calls with candidates and with
+// clients, client meetings, internal interviews, CVs sent, interviews, placements and moves
+// into a stage category themselves. CountActivity counts
 // these, so a list always holds as many as its number says.
 
 import (
@@ -13,12 +14,37 @@ import (
 // The activities a list can be asked for; a stage category's is
 // categoryPrefix and its key.
 const (
-	ActCalls       = "calls"
-	ActCVsSent     = "cvsSent"
-	ActInterviews  = "interviews"
-	ActPlacements  = "placements"
-	categoryPrefix = "category:"
+	ActCalls              = "calls" // with candidates
+	ActClientCalls        = "clientCalls"
+	ActClientMeetings     = "clientMeetings"
+	ActInternalInterviews = "internalInterviews"
+	ActCVsSent            = "cvsSent"
+	ActInterviews         = "interviews"
+	ActPlacements         = "placements"
+	categoryPrefix        = "category:"
 )
+
+// The note kinds of an internal interview and of a meeting with a client.
+const (
+	KindInternalInterview = "internal_interview"
+	KindClientMeeting     = "client_meeting"
+)
+
+// callActivity is what a call note counts as: an internal interview, a
+// client meeting, a call with a candidate, or else a call with a client (a
+// contact, or about a company or job).
+func callActivity(n CallNote) string {
+	switch {
+	case n.Kind == KindInternalInterview:
+		return ActInternalInterviews
+	case n.Kind == KindClientMeeting:
+		return ActClientMeetings
+	case n.SubjectType == "candidate":
+		return ActCalls
+	default:
+		return ActClientCalls
+	}
+}
 
 // Ref is a record an activity was about: a candidate, contact, company or job.
 type Ref struct{ Type, ID string }
@@ -29,7 +55,7 @@ type Item struct {
 	By            string
 	At            time.Time
 	DayOnly       bool   // At is a day: a screening call is logged by its day
-	Kind          string // calls: screening, reference or call; CVs: submitted, emailed or both
+	Kind          string // calls: the note's kind; CVs: submitted, emailed or both
 	Subject       Ref    // who it was about (interviews and placements: from the application)
 	ApplicationID string // the candidate on a job, when known
 	JobID         string
@@ -51,7 +77,7 @@ func ItemsOf(f Facts, day func(time.Time) time.Time) []Item {
 		if n.Kind == "screening" && f.ScreeningNotes[n.ID] {
 			continue
 		}
-		out = append(out, Item{Activity: ActCalls, By: n.By, At: n.At, Kind: n.Kind, Subject: Ref{n.SubjectType, n.SubjectID}})
+		out = append(out, Item{Activity: callActivity(n), By: n.By, At: n.At, Kind: n.Kind, Subject: Ref{n.SubjectType, n.SubjectID}})
 	}
 	sent := map[string]int{} // by, candidate and day: the item
 	addCV := func(cv CVSent, how string) {
@@ -97,10 +123,10 @@ func ItemsOf(f Facts, day func(time.Time) time.Time) []Item {
 }
 
 // ValidActivity reports whether activity is one a list can be asked for:
-// one of the four, or a category of the company's (categories).
+// one of the activities, or a category of the company's (categories).
 func ValidActivity(activity string, categories []string) bool {
 	switch activity {
-	case ActCalls, ActCVsSent, ActInterviews, ActPlacements:
+	case ActCalls, ActClientCalls, ActClientMeetings, ActInternalInterviews, ActCVsSent, ActInterviews, ActPlacements:
 		return true
 	}
 	key, ok := strings.CutPrefix(activity, categoryPrefix)

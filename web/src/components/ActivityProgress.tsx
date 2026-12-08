@@ -1,7 +1,8 @@
-// Activity against targets: calls logged, CVs sent to clients, interviews
-// arranged and placements, this week or this month. A recruiter sees their
-// own; owners and admins see everyone's (the Reports page) or their own (the
-// dashboard).
+// Activity against targets: calls with candidates and with clients, client
+// meetings, internal interviews, CVs sent to clients, interviews arranged and placements, this
+// week or this month. A recruiter sees their own; owners and admins see
+// everyone's (the Reports page) or their own (the dashboard). Each number
+// opens the list behind it.
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
@@ -19,7 +20,8 @@ type Goal = Schemas["ActivityGoal"];
 type Activity = Exclude<keyof Counts, "categories">;
 
 export const ACTIVITIES: [Activity, string][] = [
-  ["calls", "Calls"], ["cvsSent", "CVs sent"], ["interviews", "Interviews arranged"], ["placements", "Placements"],
+  ["calls", "Candidate calls"], ["clientCalls", "Client calls"], ["clientMeetings", "Client meetings"], ["internalInterviews", "Internal interviews"],
+  ["cvsSent", "CVs sent"], ["interviews", "Interviews arranged"], ["placements", "Placements"],
 ];
 
 export const activityKey = (period: Period) => ["reports", "activity", period];
@@ -66,8 +68,8 @@ export function measuresOf(rows: Schemas["ActivityRow"][], cats: Schemas["StageC
  * where none of them has one).
  */
 export function sumRows(rows: Schemas["ActivityRow"][], userName: string): Schemas["ActivityRow"] {
-  const done: Counts = { calls: 0, cvsSent: 0, interviews: 0, placements: 0, categories: {} };
-  const target: Goal = { calls: null, cvsSent: null, interviews: null, placements: null };
+  const done: Counts = { calls: 0, clientCalls: 0, clientMeetings: 0, internalInterviews: 0, cvsSent: 0, interviews: 0, placements: 0, categories: {} };
+  const target: Goal = { calls: null, clientCalls: null, clientMeetings: null, internalInterviews: null, cvsSent: null, interviews: null, placements: null };
   const add = (a: number | null | undefined, b: number | null | undefined) => (b === null || b === undefined ? a ?? null : (a ?? 0) + b);
   for (const r of rows) {
     for (const [k] of ACTIVITIES) {
@@ -90,6 +92,7 @@ export function ActivityProgress({ onlyUser, people, title = "Activity against t
   const chosen: People | undefined = people ?? (onlyUser ? [onlyUser] : undefined);
   const [period, setPeriod] = useState<Period>("week");
   const [open, setOpen] = useState<string | null>(null); // the number whose list is open
+  const [cell, setCell] = useState<{ userId: string; key: string } | null>(null); // in the table: whose number is open
   const listId = useId();
   const activity = useQuery({
     queryKey: activityKey(period),
@@ -145,13 +148,28 @@ export function ActivityProgress({ onlyUser, people, title = "Activity against t
             {[...rows, ...(total ? [total] : [])].map((r) => (
               <tr key={r.userId} className={r === total ? "total" : undefined}>
                 <td>{r.userName}</td>
-                {measures.map(({ key, label, done, target }) => (
-                  <td key={key}><Meter label={`${r.userName}, ${label}: progress`} done={done(r)} target={target(r)} /></td>
-                ))}
+                {measures.map(({ key, label, done, target }) => {
+                  const meter = <Meter label={`${r.userName}, ${label}: progress`} done={done(r)} target={target(r)} />;
+                  // Several people's total has no one list: only a person's number opens.
+                  if (r === total) return <td key={key}>{meter}</td>;
+                  const shown = cell?.userId === r.userId && cell.key === key;
+                  return (
+                    <td key={key}>
+                      <button type="button" className="activity-cell" aria-expanded={shown} aria-controls={shown ? listId : undefined}
+                        title={shown ? "Hide the list" : `See ${r.userName}'s ${label.toLowerCase()}`}
+                        onClick={() => { setCell(shown ? null : { userId: r.userId, key }); }}>{meter}</button>
+                    </td>
+                  );
+                })}
               </tr>
             ))}
           </tbody>
         </table></div>
+      )}
+      {!me && cell && rows.some((r) => r.userId === cell.userId) && measures.some((m) => m.key === cell.key) && (
+        <ActivityItems id={listId} period={period}
+          label={`${rows.find((r) => r.userId === cell.userId)?.userName ?? ""}: ${measures.find((m) => m.key === cell.key)?.label ?? ""} list`}
+          activity={cell.key} userId={cell.userId} />
       )}
       {a && !me && rows.length === 0 && <p className="muted">Nobody to show.</p>}
       {a?.rows.every((r) => r.target === null) && (

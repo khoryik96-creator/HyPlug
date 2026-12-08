@@ -89,9 +89,11 @@ func Buckets(grain string, first, last time.Time) ([]Bucket, apperr.FieldErrors)
 	return out, errs
 }
 
-// PerfFacts are what happened in a range: CVs sent, moves into categories
-// (with when), and placements starting.
+// PerfFacts are what happened in a range: calls, client meetings and internal interviews
+// (as ItemsOf lists them), CVs sent, moves into categories (with when), and
+// placements starting.
 type PerfFacts struct {
+	Calls      []Item
 	CVs        []CVSent
 	Moves      []CategoryMove
 	Placements []Placement
@@ -100,6 +102,10 @@ type PerfFacts struct {
 // PerfRow is one period's figures (or the whole range's).
 type PerfRow struct {
 	From, To   time.Time
+	Calls      int // with candidates
+	Clients    int // calls with clients
+	Meetings   int // client meetings
+	Internal   int // internal interviews
 	CVsSent    int
 	Categories map[string]int
 	Placements int
@@ -128,6 +134,28 @@ func Performance(f PerfFacts, buckets []Bucket, day func(time.Time) time.Time, c
 			return i
 		}
 		return -1
+	}
+	for _, it := range f.Calls {
+		d := it.At
+		if !it.DayOnly {
+			d = day(it.At)
+		}
+		i := in(d)
+		if i < 0 || !counts(it.By) {
+			continue
+		}
+		for _, r := range []*PerfRow{&rows[i], &total} {
+			switch it.Activity {
+			case ActCalls:
+				r.Calls++
+			case ActClientCalls:
+				r.Clients++
+			case ActClientMeetings:
+				r.Meetings++
+			case ActInternalInterviews:
+				r.Internal++
+			}
+		}
 	}
 	seen := map[string]bool{}
 	for _, cv := range f.CVs {

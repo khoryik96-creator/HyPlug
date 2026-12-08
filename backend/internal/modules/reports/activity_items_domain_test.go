@@ -16,6 +16,10 @@ func TestItemsOfAreWhatIsCounted(t *testing.T) {
 		CallNotes: []CallNote{
 			{ID: note, Kind: "screening", By: "usr_a", At: at, SubjectType: "candidate", SubjectID: "cand_1"}, // the call above
 			{ID: "note_2", Kind: "call", By: "usr_a", At: at, SubjectType: "contact", SubjectID: "cont_1"},
+			{ID: "note_3", Kind: "update_call", By: "usr_a", At: at, SubjectType: "candidate", SubjectID: "cand_1"},
+			{ID: "note_4", Kind: "bd_call", By: "usr_a", At: at, SubjectType: "contact", SubjectID: "cont_1"},
+			{ID: "note_5", Kind: "internal_interview", By: "usr_a", At: at, SubjectType: "candidate", SubjectID: "cand_2"},
+			{ID: "note_6", Kind: "client_meeting", By: "usr_a", At: at, SubjectType: "contact", SubjectID: "cont_1"},
 		},
 		ScreeningNotes: map[string]bool{note: true},
 		Submitted:      []CVSent{{By: "usr_a", CandidateID: "cand_1", At: at, ApplicationID: "appl_1", JobID: "job_1"}},
@@ -31,18 +35,24 @@ func TestItemsOfAreWhatIsCounted(t *testing.T) {
 	for _, it := range items {
 		kinds[it.Activity] = append(kinds[it.Activity], it.Kind)
 	}
-	assert.Equal(t, []string{"screening", "call"}, kinds[ActCalls], "a screening call's note is the call")
+	assert.Equal(t, []string{"screening", "update_call"}, kinds[ActCalls], "a screening call's note is the call; calls with candidates")
+	assert.Equal(t, []string{"call", "bd_call"}, kinds[ActClientCalls], "calls with clients' contacts, apart")
+	assert.Equal(t, []string{"internal_interview"}, kinds[ActInternalInterviews])
+	assert.Equal(t, []string{"client_meeting"}, kinds[ActClientMeetings], "a meeting is not one of the calls")
 	assert.Equal(t, []string{"both", "emailed"}, kinds[ActCVsSent], "moved and emailed the same day: once, both")
 	assert.Len(t, kinds[ActInterviews], 1, "the app's own work is no one's")
 	assert.Len(t, kinds["category:interview"], 1, "a candidate once per category")
-	cv := items[2]
+	cv := items[6]
 	assert.Equal(t, Ref{"candidate", "cand_1"}, cv.Subject)
 	assert.Equal(t, "job_1", cv.JobID, "the job from the move")
 
 	c := CountActivity(f, utcDay)["usr_a"]
-	assert.Equal(t, Counts{Calls: 2, CVsSent: 2, Interviews: 1, Categories: map[string]int{"interview": 1}}, *c, "the numbers are the lists' lengths")
+	assert.Equal(t, Counts{Calls: 2, ClientCalls: 2, ClientMeetings: 1, InternalInterviews: 1, CVsSent: 2, Interviews: 1, Categories: map[string]int{"interview": 1}}, *c, "the numbers are the lists' lengths")
 
 	assert.True(t, ValidActivity("category:interview", []string{"interview"}))
 	assert.False(t, ValidActivity("category:offer", []string{"interview"}))
 	assert.False(t, ValidActivity("emails", nil))
+	assert.True(t, ValidActivity(ActClientCalls, nil))
+	assert.True(t, ValidActivity(ActInternalInterviews, nil))
+	assert.True(t, ValidActivity(ActClientMeetings, nil))
 }

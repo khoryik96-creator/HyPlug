@@ -29,11 +29,12 @@ DELETE FROM note WHERE subject_type = @subject_type AND subject_id = ANY(@subjec
 SELECT app_move_subject_notes(@subject_type::text, @from_id::text, @to_id::text);
 
 -- Calls logged in a period (reports: each user's activity): screening calls,
--- reference checks, notes of a call, and business development and update
--- calls with a client's contact.
+-- reference checks, notes of a call, business development and update calls
+-- with a client's contact, internal interviews with a candidate, and
+-- meetings with a client's contact.
 -- name: CallNotesBetween :many
 SELECT id, kind, author_id, created_at, subject_type, subject_id FROM note
-WHERE kind IN ('screening', 'reference', 'call', 'bd_call', 'update_call') AND created_at >= @from_time AND created_at < @to_time
+WHERE kind IN ('screening', 'reference', 'call', 'bd_call', 'update_call', 'internal_interview', 'client_meeting') AND created_at >= @from_time AND created_at < @to_time
 LIMIT 50000;
 
 -- Teammates tagged with @ in a note (note_mention, 00251).

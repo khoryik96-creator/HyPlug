@@ -33,6 +33,8 @@
 .k-general { --k: #475569; }
 .k-screening, .k-call, .k-transcript { --k: #0d8a8a; }
 .k-bd_call, .k-update_call { --k: #1d64d8; }
+.k-internal_interview { --k: #0f766e; }
+.k-client_meeting { --k: #7c3aed; }
 .k-interview { --k: #6d4fd6; }
 .k-reference { --k: #b45309; }
 .k-whatsapp { --k: #15803d; }

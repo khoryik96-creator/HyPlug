@@ -31,7 +31,7 @@ export const SCREENING_TEMPLATE = [
 ].join("\n");
 
 /** Kinds written on their own page (the calls with their sections) or kept by a call: not offered here. */
-const ON_THEIR_OWN_PAGE = new Set<Schemas["NoteKind"]>(["transcript", "bd_call", "update_call"]);
+const ON_THEIR_OWN_PAGE = new Set<Schemas["NoteKind"]>(["transcript", "bd_call", "update_call", "internal_interview", "client_meeting"]);
 
 /**
  * Add a note: typed, or said aloud (the 🎤) and written by the AI as short

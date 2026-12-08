@@ -54,9 +54,17 @@ const BUILT_IN: Record<ListName, Record<string, string>> = {
   contact_update_call: {
     roles: "Roles update", feedback: "Feedback on candidates", new_needs: "New needs", news: "Company news", next_steps: "Next steps",
   },
+  contact_client_meeting: {
+    attendees: "Who attended", agenda: "Agenda", roles: "Roles discussed", feedback: "Feedback on candidates", terms: "Fees and terms",
+    next_steps: "Next steps",
+  },
   candidate_update_call: {
     interest: "Interest and motivation", interviews: "Interviews and offers elsewhere", availability: "Availability and notice",
     feedback: "Feedback", next_steps: "Next steps",
+  },
+  candidate_internal_interview: {
+    background: "Background and experience", motivation: "Motivation and reasons for moving", skills: "Skills and achievements",
+    fit: "Fit for the role and culture", concerns: "Concerns", next_steps: "Next steps",
   },
 };
 

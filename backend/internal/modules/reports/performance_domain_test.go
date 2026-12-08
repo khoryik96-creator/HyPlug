@@ -76,6 +76,33 @@ func TestPerformance(t *testing.T) {
 	assert.Equal(t, map[string]int{"interview": 1}, onlyB.Categories)
 }
 
+func TestPerformanceCountsCalls(t *testing.T) {
+	a, b := "usr_a", "usr_b"
+	late := time.Date(2026, 1, 31, 20, 0, 0, 0, time.UTC) // 1 February in the company's day below
+	f := PerfFacts{Calls: []Item{
+		{Activity: ActCalls, By: a, At: date("2026-01-31"), DayOnly: true}, // a screening call's day: not moved
+		{Activity: ActCalls, By: a, At: late},
+		{Activity: ActClientCalls, By: a, At: date("2026-01-05").Add(9 * time.Hour)},
+		{Activity: ActInternalInterviews, By: b, At: date("2026-02-03").Add(9 * time.Hour)},
+		{Activity: ActClientMeetings, By: a, At: date("2026-02-04").Add(9 * time.Hour)},
+		{Activity: ActCalls, By: a, At: date("2026-03-01").Add(9 * time.Hour)}, // after the range
+	}}
+	buckets, _ := Buckets(Month, date("2026-01-01"), date("2026-02-28"))
+	ahead := func(t time.Time) time.Time { // eight hours ahead of UTC
+		t = t.Add(8 * time.Hour)
+		return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+	}
+	rows, total := Performance(f, buckets, ahead, func(string) bool { return true })
+	assert.Equal(t, []int{1, 1}, []int{rows[0].Calls, rows[1].Calls}, "a day stays its day; a time goes by the company's day")
+	assert.Equal(t, 1, rows[0].Clients)
+	assert.Equal(t, 1, rows[1].Internal)
+	assert.Equal(t, 1, rows[1].Meetings)
+	assert.Equal(t, PerfRow{From: total.From, To: total.To, Calls: 2, Clients: 1, Meetings: 1, Internal: 1, Categories: map[string]int{}, Fees: []MoneyTotal{}}, total)
+
+	_, onlyB := Performance(f, buckets, ahead, func(id string) bool { return id == b })
+	assert.Equal(t, [3]int{0, 0, 1}, [3]int{onlyB.Calls, onlyB.Clients, onlyB.Internal}, "only the chosen people's")
+}
+
 func TestConversions(t *testing.T) {
 	order := []string{"submitted", "interview", "interview_final", "offer", "placed"}
 	day := func(d int) time.Time { return date("2026-03-01").AddDate(0, 0, d) }

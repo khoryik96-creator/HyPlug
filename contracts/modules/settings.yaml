@@ -754,9 +754,11 @@ components:
         client entertainment), contact_bd_call and contact_update_call
         (what to cover on a business development call and on an update call
         with a client's contact, like reference_check), and
-        candidate_update_call (what to cover on an update call with a
-        candidate; never salary).
-      enum: [candidate_source, notice_period, industry, work_type, work_arrangement, screening_call, reference_check, company_benefits, pre_offer_process, company_category, contact_role, specialization, it_skill, certification, claim_receipt_type, claim_type, contact_bd_call, contact_update_call, candidate_update_call]
+        candidate_update_call and candidate_internal_interview (what to
+        cover on an update call with a candidate and on the agency's own
+        interview of one; never salary), and contact_client_meeting (what
+        to cover at a meeting with a client's contact).
+      enum: [candidate_source, notice_period, industry, work_type, work_arrangement, screening_call, reference_check, company_benefits, pre_offer_process, company_category, contact_role, specialization, it_skill, certification, claim_receipt_type, claim_type, contact_bd_call, contact_update_call, candidate_update_call, candidate_internal_interview, contact_client_meeting]
     FieldListKind:
       type: string
       description: open = options can be added; fixed = no new options (rename, reorder, hide and delete only).

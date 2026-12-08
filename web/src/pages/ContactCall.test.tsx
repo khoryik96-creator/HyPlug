@@ -49,6 +49,21 @@ describe("a contact's calls", () => {
     await waitFor(() => { expect(window.location.hash, "back to the contact, the call on their Activity").toBe(`#/contacts/${contact.id}?tab=activity`); });
   });
 
+  it("writes a client meeting in its own sections, saved on the contact as a meeting", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/settings/fields" ? testFieldSettings() : contact))) as never);
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "note_1" }));
+    renderWithClient(<ContactCall contactId={contact.id} type="meeting" permissions={["notes:create"]} />);
+    expect((await screen.findByRole("heading", { level: 2 })).textContent).toBe("Client meeting: Aisyah Rahman · Maju Foods");
+    fireEvent.change(screen.getByLabelText("Who attended"), { target: { value: "Aisyah and their finance director" } });
+    fireEvent.change(screen.getByLabelText("Roles discussed"), { target: { value: "Two finance managers" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the client meeting" }));
+    await waitFor(() => { expect(post).toHaveBeenCalled(); });
+    expect(sentBody(post)).toEqual({
+      subjectType: "contact", subjectId: contact.id, kind: "client_meeting", sensitive: false,
+      body: "Who attended: Aisyah and their finance director\nRoles discussed: Two finance managers",
+    });
+  });
+
   it("records an update call, sorts it into the update's sections and keeps the whole call", async () => {
     const settings = testFieldSettings() as unknown as { lists: { name: string; options: unknown[] }[] };
     settings.lists.push({ name: "contact_update_call", label: "Update call", kind: "open", options: [

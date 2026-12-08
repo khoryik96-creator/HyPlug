@@ -11,17 +11,20 @@ import (
 )
 
 type ActivityTarget struct {
-	ID         string
-	TenantID   string
-	UserID     *string
-	Period     string
-	Calls      *int32
-	CvsSent    *int32
-	Interviews *int32
-	Placements *int32
-	UpdatedBy  string
-	UpdatedAt  time.Time
-	Categories []byte
+	ID                 string
+	TenantID           string
+	UserID             *string
+	Period             string
+	Calls              *int32
+	CvsSent            *int32
+	Interviews         *int32
+	Placements         *int32
+	UpdatedBy          string
+	UpdatedAt          time.Time
+	Categories         []byte
+	ClientCalls        *int32
+	InternalInterviews *int32
+	ClientMeetings     *int32
 }
 
 type AiPaidControl struct {

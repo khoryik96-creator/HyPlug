@@ -1,5 +1,6 @@
-// Performance over time on the Reports page: billings, CVs sent, each stage
-// category and placements by week, month, quarter or year, with the totals
+// Performance over time on the Reports page: billings, calls with candidates
+// and with clients, client meetings, internal interviews, CVs sent, each stage category and
+// placements by week, month, quarter or year, with the totals
 // (year to date by default), conversions from one category to the next, and
 // the average days from a job opening to its first CV and to its first
 // placement. Owners and admins choose whose numbers.
@@ -120,7 +121,8 @@ export function PerformanceReport({ canChoose, meId }: { canChoose: boolean; meI
           </div>
           <div className="table-scroll"><table className="performance-table">
             <thead><tr>
-              <th>{GRAINS.find(([g]) => g === p.grain)?.[1]}</th>{!p.feesHidden && <th>Billings</th>}<th>Placements</th><th>CVs sent</th>
+              <th>{GRAINS.find(([g]) => g === p.grain)?.[1]}</th>{!p.feesHidden && <th>Billings</th>}<th>Placements</th>
+              <th>Candidate calls</th><th>Client calls</th><th>Client meetings</th><th>Internal interviews</th><th>CVs sent</th>
               {cats.map((c) => <th key={c.key}>{c.label}</th>)}
             </tr></thead>
             <tbody>
@@ -129,7 +131,8 @@ export function PerformanceReport({ canChoose, meId }: { canChoose: boolean; meI
                 return (
                   <tr key={total ? "total" : r.from} className={total ? "total" : undefined}>
                     <td>{total ? totalName : periodLabel(p.grain, r.from)}</td>
-                    {!p.feesHidden && <td className="nowrap">{money(r.fees)}</td>}<td>{r.placements}</td><td>{r.cvsSent}</td>
+                    {!p.feesHidden && <td className="nowrap">{money(r.fees)}</td>}<td>{r.placements}</td>
+                    <td>{r.calls}</td><td>{r.clientCalls}</td><td>{r.clientMeetings}</td><td>{r.internalInterviews}</td><td>{r.cvsSent}</td>
                     {cats.map((c) => <td key={c.key}>{r.categories[c.key] ?? 0}</td>)}
                   </tr>
                 );
@@ -152,7 +155,8 @@ export function PerformanceReport({ canChoose, meId }: { canChoose: boolean; meI
             ))}
           </div>
           <p className="muted small">
-            CVs sent: candidates moved to Submitted and CVs emailed, once per candidate a day. A stage counts the candidates moved into it, once per
+            Candidate calls: screening and update calls, reference checks and call notes on a candidate. Client calls: business development and
+            update calls and call notes with a contact. CVs sent: candidates moved to Submitted and CVs emailed, once per candidate a day. A stage counts the candidates moved into it, once per
             candidate in a period. Placements and billings go by the start date. The times are over the jobs owned by those shown; a job&apos;s first CV
             is its first candidate moved to Submitted or CV emailed from it, whichever came first.
           </p>
