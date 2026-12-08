@@ -165,14 +165,17 @@ def _alias_free(words: list[str]) -> list[str] | None:
 
 def _plausible(value: str, supported: bool) -> bool:
     parts = value.split()
-    words = _alias_free(parts)
-    if not words:  # none: "@" where a name has none
-        return False
+    words = _alias_free(parts) or []  # none: "@" where a name has none
     # A Malay alias counts apart: the name before it is checked as any name
     # is, and the alias is a few words ("... BIN MOHD ZAINAL @ ZAINUDDIN").
     own = parts[: parts.index("@")] if "@" in parts else parts
     alias = len(parts) - len(own) - 1 if "@" in parts else 0
-    if not (2 <= len(own) <= 6 or (len(own) == 1 and supported)) or alias > 3 or len(" ".join(own)) > 60:
+    if (
+        not words
+        or not (2 <= len(own) <= 6 or (len(own) == 1 and supported))
+        or alias > 3
+        or len(" ".join(own)) > 60
+    ):
         return False
     if (
         any(not _WORD.match(w) or w in _JOINING for w in words)

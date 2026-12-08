@@ -451,7 +451,8 @@ def test_a_long_malay_name_keeps_its_alias_apart() -> None:
         "NUR AIN SYAHIRAH BINTI MOHAMAD ZULKIFLI @ ZULKEFLI SAHARI",
     ):
         assert v(parse_cv(f"{name}\nPROFESSIONAL SUMMARY\nAn accountant.\n").fullName) == name.title(), name
-    assert not _plausible("AHMAD BIN ALI @ ROSLI BIN ABU BAKAR SIDEK", supported=False), "an alias of a few words"
+    too_long = "AHMAD BIN ALI @ ROSLI BIN ABU BAKAR SIDEK"
+    assert not _plausible(too_long, supported=False), "an alias is a few words"
 
 
 def test_a_lowercase_name_backed_by_the_email_may_hold_an_on_to_or_in() -> None:
