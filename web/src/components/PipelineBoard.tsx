@@ -16,6 +16,7 @@ import { ErrorMessage } from "./ErrorMessage";
 import { hashParam } from "../hashQuery";
 import { FitBadge, FitReasons, ScoreJobFit, useJobMatches } from "./Fit";
 import { AddCandidate, FoldedLines, longestFirst, PipelineSteps, usePipelineView, useUpcoming } from "./PipelineViews";
+import { useInterviewDates } from "./InterviewDatePrompt";
 import { needsDetails, StagePrompt } from "./StagePrompt";
 import { type Column, columnOf, columnsFor, STANDARD, useJobStages } from "./stages/columns";
 import { JobStagesControl } from "./stages/JobStagesControl";
@@ -98,13 +99,11 @@ export function PipelineBoard({ jobId, canUpdate, permissions = [], onClientLink
     else setSelected(current, on);
   }
   // The chosen cards move together; those that moved are unticked, a stale one reports itself.
-  const moveMany = useMoveApplications((ids) => { setPicked((cur) => cur.filter((id) => !ids.includes(id))); });
+  const dates = useInterviewDates(permissions, columns); // moved to an interview stage: when is it? (optional, 1.147.0)
+  const moveMany = useMoveApplications((ids, moved) => { setPicked((cur) => cur.filter((id) => !ids.includes(id))); dates.ask(moved); });
   // Offer and Placed ask for the offer or the placement report first, one candidate at a time.
   const [asking, setAsking] = useState<MoveRequest[]>([]);
-  const requestMove = (m: MoveRequest) => {
-    if (needsDetails(m, permissions)) setAsking((q) => [...q, m]);
-    else move.mutate(m);
-  };
+  const requestMove = (m: MoveRequest) => { if (needsDetails(m, permissions)) setAsking((q) => [...q, m]); else move.mutate(m, { onSuccess: () => { dates.ask([m]); } }); };
   const moveChosen = (to: Omit<MoveRequest, "app">) => {
     // Those already in the column are left; a job's own steps share a kind (Screening, Shortlisted), so the column decides.
     const target = columns.find((c) => c.stage === to.stage && c.step === to.step);
@@ -228,6 +227,7 @@ export function PipelineBoard({ jobId, canUpdate, permissions = [], onClientLink
         <StagePrompt key={`${askingNow.app.id}-${askingNow.stage}`} app={askingNow.app} stage={askingNow.stage} step={askingNow.step} permissions={permissions}
           onMove={(m) => { move.mutate(m); }} onClose={() => { setAsking((q) => q.slice(1)); }} />
       )}
+      {dates.prompt}
       {emailing && (
         <ClientEmail key={emailing.id} candidateId={emailing.candidateId} applicationId={emailing.id} permissions={permissions}
           onClose={() => { setEmailing(null); setPicked([]); }} />

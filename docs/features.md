@@ -1303,6 +1303,22 @@ running.
   category their stage falls under now. A new category never takes the key of one removed.
   The page opens with either "Manage stage templates" or "Change the stage
   categories" (only the categories can be changed with the second alone).
+- **An interview date on moving to interview** ✅ (1.147.0): moving a
+  candidate to an interview stage, whichever way (the board's "Move to",
+  dragging, several at once, a card's arrow, the candidate's Jobs tab), asks
+  "when is the interview?" right after the move, for one who may schedule
+  interviews (`interviews:schedule`). It is optional: Skip leaves the move as
+  it is (with several, they are asked in turn, and "Skip all" stops asking).
+  A date, time, length and how (video, in person, phone) make an interview on
+  the candidate's job with the recruiter alone on it, titled by the stage
+  ("1st Interview: Siti Aisyah, Auditor at Maybank"). It only blocks the
+  recruiter's time: it is on their HyPlug calendar, and on Outlook when
+  connected as a hold with no attendees, so no one is invited (inviting the
+  candidate stays its own step on the interview); they get the reminder email
+  the day before and the dashboard's reminder, and it counts as an interview
+  arranged. When they are busy then, the prompt lists what clashes, and its
+  one button becomes "Add it anyway"; changing the date or time checks again.
+  Not asked when moving back from Offer or Placed, or within the same round.
 - **The job page** ✅: the pipeline comes first, across the width of the
   screen, with the possible candidates folded under it; the rest is in tabs
   under it, like a candidate's: **Notes & activity**, **Job details** (and its
