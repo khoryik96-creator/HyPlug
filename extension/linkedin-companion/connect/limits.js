@@ -8,7 +8,9 @@
  *   option to change the number"). A number is never clamped or refused for
  *   being high; above the defaults the panel only says LinkedIn may restrict
  *   the account.
- * - The note's length cap stays Kano's: 1 to 3000, 300 by default.
+ * - The note's length cap stays Kano's: 1 to 3000, 300 by default. A whole
+ *   number of 1 or more is used (above 3000, 3000); an emptied field, 0, a
+ *   negative or words are refused, never turned into a 1-character note.
  * - Counted: every run that pressed Connect (the invitation opened, sent by
  *   the companion or by the recruiter), and any run that pressed Send.
  * - Pure: the worker (connect/worker.js) keeps the numbers and the log.
@@ -27,10 +29,10 @@
     return Number.isFinite(n) && Number.isInteger(n) && n >= min ? n : null;
   }
 
-  /** Kano's note cap: 1 to 3000, 300 when unreadable. */
+  /** Kano's note cap: a whole number of 1 or more, at most 3000; null for anything else (empty, 0, negative, words). */
   function noteCap(value) {
-    const n = Math.round(Number(value));
-    return Number.isFinite(n) ? Math.max(1, Math.min(3000, n)) : NOTE_CAP;
+    const n = whole(value, 1);
+    return n === null ? null : Math.min(3000, n);
   }
 
   /** The saved settings, each one unreadable going back to its default. Auto-send is off unless turned on. */
@@ -38,7 +40,7 @@
     const s = raw && typeof raw === 'object' ? raw : {};
     const out = {};
     for (const key of Object.keys(DEFAULTS)) out[key] = whole(s[key], MINIMUM[key]) ?? DEFAULTS[key];
-    out.noteCap = s.noteCap == null ? NOTE_CAP : noteCap(s.noteCap);
+    out.noteCap = noteCap(s.noteCap) ?? NOTE_CAP;
     out.autoSend = s.autoSend === true;
     return out;
   }
@@ -99,7 +101,9 @@
     if (seen) {
       return {code: 'invited', message: seen.step === 'pending'
         ? 'LinkedIn showed Pending for this person: an invitation was already sent.'
-        : `The companion already opened an invitation to this person on ${when(seen.at)}. It never invites anyone twice; Clear history allows it again.`};
+        : seen.step === 'running' ? 'Connect is running for this person now.'
+          : seen.step === 'unknown' ? `Connect may have been pressed for this person on ${when(seen.at)}, but the page did not say how it ended. It never invites anyone twice; check LinkedIn, then Clear history allows it again.`
+            : `The companion already opened an invitation to this person on ${when(seen.at)}. It never invites anyone twice; Clear history allows it again.`};
     }
     return null;
   }

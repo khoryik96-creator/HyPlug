@@ -17,7 +17,7 @@ const FILES = ['dock.js', 'panel.js', 'connect/panel.js', 'connect/panellimits.j
 function setup(answer = () => ({ok: true, step: 'filled', clicked: true, reason: 'Note filled: check it and press Send on LinkedIn.'})) {
   const b = browser();
   const injected = [];
-  b.context.chrome.scripting.executeScript = async inj => { injected.push(inj); return [{result: inj.args ? await answer(inj) : undefined}]; };
+  b.context.chrome.scripting.executeScript = async inj => { injected.push(inj); return [{result: inj.args?.length === 2 ? await answer(inj) : undefined}]; };
   const events = {activated: [], updated: [], removed: [], changed: []};
   const asked = {confirm: [], yes: true};
   const chrome = {
@@ -73,6 +73,22 @@ test('the count follows the note; the note limit stops typing there, and a longe
   await fire('li-note-cap', 'change');
   await settle(50);
   assert.equal(el('li-note-cap').value, '10', 'kept by the worker');
+});
+
+test('an emptied (or 0) note limit is said and never applied: the limit stays as it was', async () => {
+  const {el, fire} = setup();
+  await settle(100);
+  await fire('li-note-text', 'input', 'Hi {name}, hello');
+  for (const typed of ['', '0']) {
+    await fire('li-note-cap', 'input', typed);
+    assert.equal(el('li-note-text').maxLength, 300, JSON.stringify(typed));
+    assert.equal(el('li-note-count').textContent, '16 / 300');
+    await fire('li-note-cap', 'change');
+    await settle(50);
+    assert.equal(el('li-status').className, 'error');
+    assert.match(el('li-status-text').textContent, /note limit: a whole number of 1 or more/);
+    assert.equal(el('li-note-cap').value, '300', 'the saved limit is put back');
+  }
 });
 
 test('saved notes: save, choose, delete only after asking', async () => {

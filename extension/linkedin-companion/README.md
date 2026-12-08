@@ -181,8 +181,9 @@ the recruiter, and only on their click. LinkedIn may still restrict an
 account that sends many invitations, however they are sent; the panel says so.
 
 - The note: a box that counts against its limit as you type (300 by default,
-  any limit from 1 to 3000, kept; typing stops at it, and a longer saved note
-  says only the first part goes in). Saved notes (save, choose, delete after
+  any whole number from 1, at most 3000, kept; an emptied field, 0 or words
+  are refused, never a 1-character note; typing stops at it, and a longer
+  saved note says only the first part goes in). Saved notes (save, choose, delete after
   asking; one per name in any case, sorted; the choice remembered; a draft
   never overwritten): {name} or {first}, {fullname} or {full}, and {last}
   come from the profile's name (its heading, else the tab title).
@@ -197,8 +198,14 @@ account that sends many invitations, however they are sent; the panel says so.
   found in the top card or under the profile's More (also LinkedIn's
   server-driven "More", inside shadow roots, as a bare `div` by its
   `componentkey`, in French, Spanish, German, Italian, Portuguese, Korean,
-  Japanese, Indonesian and Russian wording), never in the suggestion rail or
-  the site's own menus; "Add a note" is pressed before any note box is taken
+  Japanese, Indonesian and Russian wording), never in the suggestion rail,
+  the site's own menus, a feed post, a carousel or a "People you may know"
+  card, and never an "Invite <someone else> to connect"; without this
+  person's name on it, a Connect counts only in the top card or the open
+  More menu. Each control hears ONE click sequence (a Next never skips a
+  step). The run acts only on the profile that was checked: the worker looks
+  at the tab again just before the run, and the page checks its address
+  before every press ('moved' if LinkedIn went to another page); "Add a note" is pressed before any note box is taken
   (LinkedIn keeps a hidden one ready), the box must be really on screen (a
   hit-test), and the note must read back exactly. A chat already open is
   never touched.
@@ -212,22 +219,29 @@ account that sends many invitations, however they are sent; the panel says so.
   invitations a day (20 by default), in the last 7 days (80), seconds
   between two (60, plus a random extra of up to half). **Back to the
   defaults**; a note while one is looser than its default (only a note: the
-  companion uses the number). Counted: each run that pressed Connect.
+  companion uses the number). Counted: each run that pressed Connect. Each
+  run is entered as counted before it reaches the page, in the same step as
+  the limits' check (two clicks at once never both pass), and dropped only
+  when the page's answer shows nothing was pressed; with no answer (the tab
+  reloaded mid-run) it stays counted.
 - Remembered (`chrome.storage.local`, this browser only, written only by the
   worker, one change at a time): the settings, the saved notes, and for each
   invitation opened the profile's address, the time and what happened (never
   the note), so no one is invited twice; Pending on LinkedIn is remembered
   too. **Clear history** forgets the addresses and keeps the counts.
-- **Stop** ends a run at its next step (never after Send was pressed). One
-  run at a time; no list of profiles, no queue, no alarms, nothing while the
+- **Stop** ends a run at its next step (never after Send was pressed), and
+  holds when pressed before the page's part began (nothing pressed). One
+  run at a time, the slot taken before anything is awaited; no list of profiles, no queue, no alarms, nothing while the
   panel is closed. No new permission (scripting, storage and LinkedIn were
   there), so a companion from a folder updates by itself.
 - `connect/worker.js` (the worker's actions, from `panel.html` only),
   `connect/templates.js` (saved notes), `connect/panel.js`,
   `connect/panellimits.js`, `connect/panel.css` (the panel's section).
-- Tests: `test/connectpage.test.mjs` and `test/connectsafety.test.mjs` run
-  the page side in Chromium against mock LinkedIn pages (Kano's matrix and
-  cases, and the stop signs); `test/connectworker.test.mjs`,
+- Tests: `test/connectpage.test.mjs`, `test/connectsafety.test.mjs` and
+  `test/connectguard.test.mjs` run the page side in Chromium against mock
+  LinkedIn pages (Kano's matrix and cases, the stop signs, a tab that moved,
+  someone else's Invite, one click per control); `test/connectworker.test.mjs`,
+  `test/connectrace.test.mjs`,
   `test/connecttemplates.test.mjs` and `test/connectpanel.test.mjs` the
   worker and panel with a fake browser.
 

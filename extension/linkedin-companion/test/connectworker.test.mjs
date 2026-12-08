@@ -19,7 +19,7 @@ function setup(answer = () => filled, opts = {}) {
   const injected = [];
   b.context.chrome.scripting.executeScript = async inj => {
     injected.push(inj);
-    if (inj.files || !inj.args) return [{}];
+    if (inj.files || inj.args?.length !== 2) return [{}];
     return [{result: await answer(inj)}];
   };
   const panel = (action, args = {}) => b.sendFrom({action, args: {windowId: 7, ...args}}, PANEL).then(plain);
@@ -28,7 +28,7 @@ function setup(answer = () => filled, opts = {}) {
     b.tabs.set(id, {id, url, title: 'Ana Lim | LinkedIn', status: 'complete', active: true, windowId, groupId: -1});
   };
   const stored = async key => plain((await b.context.chrome.storage.local.get(key))[key]);
-  const runs = () => injected.filter(i => i.args).length;
+  const runs = () => injected.filter(i => i.args?.length === 2).length;
   return {b, injected, panel, show, stored, runs};
 }
 
@@ -168,7 +168,9 @@ test('Connect injects the connect files, then one call, into the panel window\'s
   await panel('connect', {note: 'Hi {name}, keen to connect.'});
   assert.deepEqual(injected.map(i => i.target.tabId), [21, 21]);
   assert.deepEqual(plain(injected[0].files), ['connect/dom.js', 'connect/find.js', 'connect/note.js', 'connect/send.js', 'connect/page.js']);
-  assert.deepEqual(plain(injected[1].args), ['Hi {name}, keen to connect.', {autoSend: true, cap: 250}]);
+  const [note, opts] = plain(injected[1].args);
+  assert.equal(note, 'Hi {name}, keen to connect.');
+  assert.deepEqual({...opts, run: typeof opts.run}, {autoSend: true, cap: 250, profile: ana, run: 'string', stopped: false}, 'the profile checked goes with it');
 });
 
 test('refused from a tab, a framed copy or another extension, and on anything but a profile', async () => {

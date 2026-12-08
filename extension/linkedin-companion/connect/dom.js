@@ -8,6 +8,9 @@
  *
  * Stop: the worker sets hyplugLiConnect.stopped; every wait checks it, so a
  * run ends at its next step, and never after Send was pressed.
+ * Moved: given the profile the worker checked (its address, lower case),
+ * every wait and every press checks the tab still shows it; LinkedIn's
+ * pages change address without reloading, and a run never acts on another.
  */
 (() => {
   const ns = globalThis.hyplugLiConnect = globalThis.hyplugLiConnect || {};
@@ -15,9 +18,19 @@
   /** Thrown by a wait once the recruiter pressed Stop (page.js turns it into the 'stopped' result). */
   class Stopped extends Error {}
   ns.Stopped = Stopped;
+  /** Thrown once the tab no longer shows the profile the run was asked for. */
+  class Moved extends Error {}
+  ns.Moved = Moved;
+  /** This page's address as the worker keys it: lower case, no query, no trailing slash. */
+  ns.here = () => (location.origin + location.pathname).toLowerCase().replace(/\/+$/, '');
 
-  ns.dom = function dom() {
-    const stopIfAsked = () => { if (ns.stopped) throw new Stopped('stopped'); };
+  ns.dom = function dom(profile) {
+    const want = typeof profile === 'string' && profile ? profile.toLowerCase().replace(/\/+$/, '') : '';
+    const onProfile = () => !want || ns.here() === want;
+    const stopIfAsked = () => {
+      if (ns.stopped) throw new Stopped('stopped');
+      if (!onProfile()) throw new Moved('moved');
+    };
     const sleep = ms => new Promise(resolve => { setTimeout(resolve, ms); }).then(stopIfAsked);
     const norm = s => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
     const styleOf = el => (el.ownerDocument.defaultView || window).getComputedStyle(el);
@@ -90,19 +103,18 @@
     // "People you may know" cards in the right rail carry "Invite <someone else> to connect": never theirs.
     const inSuggestionRail = el => !!el.closest('aside, .scaffold-layout__aside');
     const clickTarget = el => el && (el.closest('button, [role="button"], [role="menuitem"], a, [tabindex]') || el);
-    // A full pointer and mouse sequence (on the control and its inner label): LinkedIn's server-driven
-    // controls often ignore a bare click(). For Connect, More, Add a note and Next; never for Send (send.js).
+    // ONE full pointer and mouse sequence, on the control's inner label when it has one (the events
+    // bubble up to the control, so handlers on either hear it once): LinkedIn's server-driven controls
+    // often ignore a bare click(). Never a second sequence or a click() after it: a Next pressed twice
+    // could skip a step, and a Connect that sends at once could send twice. Checked first: still this
+    // profile, not stopped. For Connect, More, Add a note and Next (Send is send.js's own).
     const fireClick = el => {
+      stopIfAsked();
       try { el.scrollIntoView({block: 'center', inline: 'center'}); } catch { /* old page */ }
-      const targets = [el];
-      const inner = el.querySelector && el.querySelector('.artdeco-button__text, span, p');
-      if (inner) targets.push(inner);
-      for (const t of targets) {
-        for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
-          try { t.dispatchEvent(new MouseEvent(type, {bubbles: true, cancelable: true, view: el.ownerDocument.defaultView || window})); } catch { /* detached */ }
-        }
+      const target = (el.querySelector && el.querySelector('.artdeco-button__text, span, p')) || el;
+      for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+        try { target.dispatchEvent(new MouseEvent(type, {bubbles: true, cancelable: true, view: el.ownerDocument.defaultView || window})); } catch { /* detached */ }
       }
-      try { el.click(); } catch { /* detached */ }
     };
     // The person's name: the top card's heading, else the tab title less "(3) " and " | LinkedIn".
     function profileName() {
@@ -111,6 +123,6 @@
       if (!n) n = String(document.title || '').replace(/^\(\d+\)\s*/, '').replace(/\s*[|–-].*$/, '').trim();
       return n;
     }
-    return {stopIfAsked, sleep, norm, visible, enabled, clickable, ownVisible, clickableButton, hittable, deepAll, waitFor, inSuggestionRail, clickTarget, fireClick, profileName};
+    return {stopIfAsked, onProfile, sleep, norm, visible, enabled, clickable, ownVisible, clickableButton, hittable, deepAll, waitFor, inSuggestionRail, clickTarget, fireClick, profileName};
   };
 })();

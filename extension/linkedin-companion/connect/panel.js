@@ -26,6 +26,7 @@
     verification: 'LinkedIn wants a security check',
     'note-limit': 'No free notes left on LinkedIn',
     'page-error': 'The page stopped the companion',
+    moved: 'The tab went to another page',
   };
   let shown = null; // the newest state from the worker
   let tab = {kind: 'unknown'};
@@ -122,9 +123,14 @@
 
   $('li-note-text').addEventListener('input', () => { count(); if (draft() && !mutating) status('Unsaved changes: Save keeps them.'); });
   $('li-note-name').addEventListener('input', () => { if (draft() && !mutating) status('Unsaved changes: Save keeps them.'); });
-  $('li-note-cap').addEventListener('input', () => { if (String($('li-note-cap').value).trim() !== '') applyCap(Math.max(1, Math.min(3000, Math.round(Number($('li-note-cap').value)) || 300))); });
+  // The worker's rule: a whole number of 1 or more (3000 at most). Anything else (emptied, 0, words) is never applied.
+  const typedCap = () => { const v = String($('li-note-cap').value).trim(); return /^\d+$/.test(v) && Number(v) >= 1 ? Math.min(3000, Number(v)) : null; };
+  $('li-note-cap').addEventListener('input', () => { const n = typedCap(); if (n !== null) applyCap(n); });
   $('li-note-cap').addEventListener('change', async () => {
-    try { show(await ask('connectSettings', {noteCap: $('li-note-cap').value})); } catch (e) { status(e.message, 'error'); }
+    try { show(await ask('connectSettings', {noteCap: $('li-note-cap').value})); } catch (e) {
+      status(e.message, 'error');
+      if (shown) { $('li-note-cap').value = String(shown.settings.noteCap); applyCap(shown.settings.noteCap); }
+    }
   });
   $('li-autosend').addEventListener('change', async () => {
     try { show(await ask('connectSettings', {autoSend: !!$('li-autosend').checked})); } catch (e) { status(e.message, 'error'); }

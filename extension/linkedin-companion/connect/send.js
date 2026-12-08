@@ -5,7 +5,8 @@
  * Send (Kano's sendInvitation): exactly one Send inside the newly opened
  * invitation; the person's name and the note re-checked just before; ONE
  * pointer and mouse sequence on it, never the multi-target click, never
- * retried; 'send-unconfirmed' when LinkedIn leaves the invitation open.
+ * retried; never once Stop was pressed or the tab moved to another page;
+ * 'send-unconfirmed' when LinkedIn leaves the invitation open.
  *
  * Stop signs (new in HyPlug): a dialog LinkedIn opened during the run that
  * says the weekly invitation limit is reached, that it needs the person's
@@ -27,7 +28,7 @@
   const READ = '[role="dialog"], [role="alertdialog"], .artdeco-modal, [data-test-modal], .artdeco-toast-item, [role="alert"]';
   ns.SIGN_STEPS = SIGNS.map(([step]) => step);
 
-  ns.sender = function sender(d, before, inv, fullName) {
+  ns.sender = function sender(d, before, inv, fullName, mark = {}) {
     const btnText = el => d.norm(el.textContent);
     // LinkedIn's words in a dialog it opened during the run (a 'note-limit' one only once a note is wanted).
     function blocked(withNote = true) {
@@ -62,12 +63,13 @@
     /** Presses Send once, after checking the invitation, the person and the note once more. */
     async function sendInvitation(send, field, expected) {
       const s = inv.surface();
-      if (ns.stopped) throw new ns.Stopped('stopped');
+      d.stopIfAsked(); // Stop pressed, or the tab moved to another page: never Send
       if (!s || !s.contains(send) || !d.clickable(send) || !d.hittable(send) || d.profileName() !== fullName
           || (field && (!s.contains(field) || !d.hittable(field) || String(field.value ?? field.textContent ?? '') !== expected))) {
         return {ok: false, step: 'send-check', reason: 'Could not check the invitation and note once more, so Send was not pressed. Review it and press Send on LinkedIn.'};
       }
       const target = send.querySelector('.artdeco-button__text, span, p') || send;
+      mark.sendPressed = true; // from here, whatever happens, the worker counts it
       for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
         if (send.isConnected === false || !d.ownVisible(s)) break;
         target.dispatchEvent(new MouseEvent(type, {bubbles: true, cancelable: true, view: send.ownerDocument.defaultView || window}));

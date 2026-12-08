@@ -1145,10 +1145,13 @@ for each of their jobs, with **Score fit** / **Score again**.
 - **Connect + note, from the side panel** ✅ (1.150.0, companion 1.16.0, Kano's
   LI feature in full): on a person's LinkedIn profile in the tab in front, the
   panel's **Connect + fill note** presses that profile's own Connect (in its
-  top card or its More menu; never a suggestion's Invite in the rail), then
+  top card or its More menu; never a suggestion's or anyone else's Invite,
+  in the rail or the main column), only while the tab still shows that
+  profile (LinkedIn changes pages without reloading; otherwise nothing is
+  pressed), then
   **Add a note**, and fills the note, checking it went in and is on screen.
   The note box counts against its limit as you type (300 by default, any
-  limit from 1 to 3000); saved notes (save, choose, delete after asking;
+  whole number from 1, at most 3000; an emptied field is refused); saved notes (save, choose, delete after asking;
   one per name, sorted, the choice remembered) fill in {name} or {first},
   {fullname} or {full} and {last} from the profile's name. **Auto-send** is
   off: you press Send on LinkedIn. Turned on, the companion presses Send
@@ -1165,7 +1168,10 @@ for each of their jobs, with **Score fit** / **Score again**.
   forgets the addresses, not the counts. LinkedIn's weekly-limit,
   email-required, unable-to-send and security dialogs stop Connect for the
   rest of the day, showing LinkedIn's own words (**Carry on anyway** after
-  asking). **Stop** ends a run at its next step, never after Send. One click,
+  asking). A run is counted from the moment it starts, so a tab reloaded
+  mid-run still counts and two clicks at once never both run. **Stop** ends
+  a run at its next step, never after Send, and holds when pressed before it
+  began. One click,
   one profile: no list, no queue, no timer, nothing while the panel is
   closed. LinkedIn may still restrict an account that sends many
   invitations, however they are sent: the panel says so.

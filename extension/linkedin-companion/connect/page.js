@@ -2,8 +2,11 @@
  * Connect + note, in the LinkedIn page (1.16.0): the run, Kano's
  * kanoLiPageConnectWithNote in HyPlug's files (dom.js, find.js, note.js and
  * send.js come first). The worker calls
- * hyplugLiConnect.connectWithNote(note, {autoSend, cap}) in the recruiter's
- * active profile tab, once per click.
+ * hyplugLiConnect.connectWithNote(note, {autoSend, cap, profile, run,
+ * stopped}) in the recruiter's active profile tab, once per click: profile
+ * is the address the worker checked (the run ends as 'moved', before any
+ * press, once the tab shows another page); run and stopped carry a Stop
+ * the recruiter pressed before the run began.
  *
  * 1. The note's {name}/{first}, {fullname}/{full} and {last} are filled from
  *    the person's name (none found: 'profile-name').
@@ -15,7 +18,9 @@
  *    'note-fill' or 'filled'); with Auto-send on, Send pressed once ('sent',
  *    'send-check', 'send-unconfirmed').
  * The answer: {ok, step, reason, debug?, clicked (Connect was pressed),
- * sendPressed, linkedin (LinkedIn's own words at a stop sign)}.
+ * sendPressed, linkedin (LinkedIn's own words at a stop sign)}. clicked and
+ * sendPressed are kept whatever ends the run, an error included, so the
+ * worker always counts a press.
  */
 (() => {
   const ns = globalThis.hyplugLiConnect = globalThis.hyplugLiConnect || {};
@@ -32,10 +37,11 @@
       .replace(/\{\s*(?:last\s*name|last)\s*\}/gi, last);
   };
 
-  async function run(noteText, opts) {
+  async function run(noteText, opts, mark) {
     const autoSend = !!(opts && opts.autoSend);
     const noteCap = Math.max(1, Math.min(3000, Math.round(Number(opts && opts.cap)) || 300));
-    const d = ns.dom();
+    const d = ns.dom(opts && opts.profile);
+    d.stopIfAsked();
     const rawNote = String(noteText || '');
     const fullName = d.profileName();
     if (PLACEHOLDER.test(rawNote) && !fullName) {
@@ -55,9 +61,9 @@
     // LinkedIn redraws the action bar: a node found a moment ago may be gone. Find it again if so.
     if (connect.isConnected === false) connect = find.findConnect(document) || connect;
     const inv = ns.invitation(d, before);
-    const send = ns.sender(d, before, inv, fullName);
-    d.stopIfAsked();
-    d.fireClick(connect);
+    const send = ns.sender(d, before, inv, fullName, mark);
+    d.fireClick(connect); // checks first: not stopped, still this profile
+    mark.clicked = true;
     const clicked = {clicked: true};
     const signed = sign => ({ok: false, ...clicked, ...sign, reason: 'LinkedIn answered with a message of its own.'});
     try {
@@ -96,17 +102,22 @@
       return {ok: true, ...clicked, step: 'filled', reason: 'Note filled: check it and press Send on LinkedIn.'};
     } catch (e) {
       if (e instanceof ns.Stopped) return {ok: false, ...clicked, step: 'stopped', reason: 'Stopped. Connect was pressed: what LinkedIn shows is left for you.'};
+      if (e instanceof ns.Moved) return {ok: false, ...clicked, step: 'moved', reason: 'The tab went to another page after Connect was pressed, so the companion stopped there. Check that profile on LinkedIn.'};
       throw e;
     }
   }
 
   ns.connectWithNote = async (noteText, opts) => {
-    ns.stopped = false;
+    // A Stop the worker heard before this run began holds; any older one is forgotten.
+    ns.stopped = !!(opts && opts.stopped) || (opts?.run != null && ns.stopFor === opts.run);
+    const mark = {clicked: false, sendPressed: false};
+    const pressed = () => ({...(mark.clicked ? {clicked: true} : {}), ...(mark.sendPressed ? {sendPressed: true} : {})});
     try {
-      return await run(noteText, opts);
+      return await run(noteText, opts, mark);
     } catch (e) {
-      if (e instanceof ns.Stopped) return {ok: false, step: 'stopped', reason: 'Stopped before anything was pressed.'};
-      return {ok: false, step: 'page-error', reason: 'The LinkedIn page did not let the companion finish: ' + String(e?.message || e).slice(0, 200)};
+      if (e instanceof ns.Stopped) return {ok: false, ...pressed(), step: 'stopped', reason: mark.clicked ? 'Stopped. Connect was pressed: what LinkedIn shows is left for you.' : 'Stopped before anything was pressed.'};
+      if (e instanceof ns.Moved) return {ok: false, ...pressed(), step: 'moved', reason: 'The tab went to another page before Connect, so nothing was pressed. Open the profile again and try again.'};
+      return {ok: false, ...pressed(), step: 'page-error', reason: 'The LinkedIn page did not let the companion finish: ' + String(e?.message || e).slice(0, 200)};
     }
   };
 })();

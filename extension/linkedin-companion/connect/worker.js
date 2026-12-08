@@ -14,6 +14,16 @@
  *   read-modify-write at a time: the settings, the saved notes and the log
  *   of invitations ({url, at, step, counted}; addresses and times only,
  *   never a note). Clear history forgets the addresses and keeps the counts.
+ * - Each run is entered in the log as counted BEFORE it reaches the page, in
+ *   the same read-modify-write as the rails' check, and settled from the
+ *   page's answer: dropped only when the answer shows nothing was pressed
+ *   (or LinkedIn's own dialog stopped it); with no answer (the tab reloaded
+ *   mid-run) it stays counted, so the caps, the gap and "never twice" hold.
+ * - The run acts only on the profile that was checked: the worker looks at
+ *   the tab again just before the run, and the page checks its address
+ *   before every press (LinkedIn changes pages without reloading).
+ * - Stop is kept on the run, so a Stop pressed before the page's part began
+ *   still holds (nothing is pressed).
  * - LinkedIn's weekly-limit, email, unable-to-send and security dialogs stop
  *   Connect for the rest of the day, with LinkedIn's words; Carry on anyway
  *   is the recruiter's choice.
@@ -30,7 +40,7 @@
   let queue = Promise.resolve();
   /** One read-modify-write at a time, across every window's panel; a failure does not hold up the next. */
   const serial = f => { const next = queue.then(f, f); queue = next.catch(() => {}); return next; };
-  let running = null; // {tabId}
+  let running = null; // {tabId, stopped, run}
 
   const get = async key => (await chrome.storage.local.get(key))[key];
   async function read() {
@@ -75,7 +85,11 @@
         if (n === null) throw safeError(`Type a whole number ${what}: ${min} or more.`);
         next[key] = n;
       }
-      if (args.noteCap !== undefined) next.noteCap = L.noteCap(args.noteCap);
+      if (args.noteCap !== undefined) {
+        const n = L.noteCap(args.noteCap);
+        if (n === null) throw safeError('Type a note limit: a whole number of 1 or more (up to 3000).');
+        next.noteCap = n;
+      }
       if (args.autoSend !== undefined) next.autoSend = args.autoSend === true;
       await chrome.storage.local.set({[KEY.settings]: next});
       return next;
@@ -92,16 +106,36 @@
     });
   }
 
-  /** What a run leaves: the person remembered and counted once Connect was pressed; LinkedIn's stop for the day. */
-  function record(url, res) {
+  /**
+   * Before the run, in the same read-modify-write as the rails' check (so two clicks at once cannot both
+   * pass them): the person entered as invited and counted, marked with the run. record() settles it.
+   */
+  function claim(url, run) {
     return serial(async () => {
       const s = await read();
       const now = Date.now();
-      const sign = DAY_STOPS.includes(res.step);
-      const counted = !!res.sendPressed || (!!res.clicked && !sign && res.step !== 'note-limit');
-      let log = s.log;
-      if (counted) log = log.concat({url, at: now, step: String(res.step), counted: true, jitter: Math.random() * 0.5});
-      else if (res.step === 'find-connect' && res.pending && !log.some(e => e.url === url)) log = log.concat({url, at: now, step: 'pending', counted: false});
+      const no = L.refusal(s, now, url);
+      if (no) throw safeError(no.message);
+      await chrome.storage.local.set({[KEY.log]: s.log.concat({url, at: now, step: 'running', counted: true, jitter: Math.random() * 0.5, run}).slice(-KEEP)});
+      return s.settings;
+    });
+  }
+
+  /**
+   * What a run leaves: the run's entry settled from the page's answer, or, with none (the tab reloaded or went
+   * away mid-run), kept counted as 'unknown' (Connect or even Send may have been pressed). Dropped only when the
+   * answer shows nothing was pressed, or LinkedIn's own dialog stopped it (then the day stops too).
+   */
+  function record(url, run, res) {
+    return serial(async () => {
+      const s = await read();
+      const now = Date.now();
+      const sign = !!res && DAY_STOPS.includes(res.step);
+      const counted = !res || !!res.sendPressed || (!!res.clicked && !sign && res.step !== 'note-limit');
+      const mine = s.log.find(e => e.run === run);
+      let log = s.log.filter(e => e !== mine);
+      if (counted && mine) log.push({url: mine.url, at: now, step: res ? String(res.step) : 'unknown', counted: true, jitter: mine.jitter});
+      else if (res?.step === 'find-connect' && res.pending && !log.some(e => e.url === url)) log.push({url, at: now, step: 'pending', counted: false});
       log = log.filter(e => e.url || now - e.at < 8 * L.DAY_MS).slice(-KEEP);
       const values = {[KEY.log]: log};
       if (sign) values[KEY.stop] = {day: L.dayKey(now), step: res.step, linkedin: String(res.linkedin || '').slice(0, 400)};
@@ -109,37 +143,75 @@
     });
   }
 
+  let runs = 0;
   async function connect(windowId, args) {
+    // The slot is taken before anything is awaited: two clicks at once (two windows' panels) never both run.
     if (running) throw safeError('Already connecting. Wait for it, or press Stop.');
-    const {tab, url} = await front(windowId);
-    if (!url) throw safeError("Open a person's LinkedIn profile (linkedin.com/in/…) in this window's tab in front, then try again.");
-    const me = {tabId: tab.id};
+    const me = {tabId: null, stopped: false, run: Date.now() + '-' + ++runs};
     running = me;
+    const stopped = {ok: false, step: 'stopped', reason: 'Stopped before anything was pressed.'};
     try {
-      const s = await serial(read);
-      const no = L.refusal(s, Date.now(), url);
-      if (no) throw safeError(no.message);
+      let tab, url;
+      try { ({tab, url} = await front(windowId)); } catch (e) {
+        if (e?.hiringplugSafe) throw e;
+        throw safeError('Could not reach the LinkedIn tab (' + String(e?.message || e).slice(0, 120) + '). Reload it and try again.');
+      }
+      if (!url) throw safeError("Open a person's LinkedIn profile (linkedin.com/in/…) in this window's tab in front, then try again.");
+      me.tabId = tab.id;
+      if (me.stopped) return stopped;
+      const settings = await claim(url, me.run);
       const note = typeof args.note === 'string' ? args.note.slice(0, 20000) : '';
-      await chrome.scripting.executeScript({target: {tabId: tab.id}, files: FILES});
-      const [first] = await chrome.scripting.executeScript({
-        target: {tabId: tab.id}, args: [note, {autoSend: s.settings.autoSend, cap: s.settings.noteCap}],
-        func: (n, o) => globalThis.hyplugLiConnect.connectWithNote(n, o),
-      });
-      const res = first?.result && typeof first.result === 'object' ? first.result : {ok: false, step: 'page-error', reason: 'The LinkedIn page did not answer. Reload it and try again.'};
-      await record(url, res);
+      let res = null, started = false, failure = null;
+      try {
+        if (me.stopped) res = stopped;
+        else {
+          await chrome.scripting.executeScript({target: {tabId: tab.id}, files: FILES});
+          // Still the profile that was checked, still in front: LinkedIn's pages change address without reloading.
+          const now = await chrome.tabs.get(tab.id);
+          if (globalThis.hyplugSidePanel.profileOf(String(now?.url || '')).toLowerCase() !== url || !now.active || now.windowId !== tab.windowId) {
+            res = {ok: false, step: 'moved', reason: 'The tab went to another page before Connect, so nothing was pressed. Open the profile again and try again.'};
+          } else if (me.stopped) res = stopped;
+          else {
+            started = true;
+            const [first] = await chrome.scripting.executeScript({
+              target: {tabId: tab.id}, args: [note, {autoSend: settings.autoSend, cap: settings.noteCap, profile: url, run: me.run, stopped: me.stopped}],
+              func: (n, o) => globalThis.hyplugLiConnect.connectWithNote(n, o),
+            });
+            res = first?.result && typeof first.result === 'object' ? first.result : null;
+          }
+        }
+      } catch (e) {
+        failure = e;
+        // Before the run was called nothing was pressed; after, Connect or Send may have been (counted).
+        res = started ? null : {ok: false, step: 'not-run'};
+      }
+      try { await record(url, me.run, res); } catch (e) {
+        if (!failure) throw safeError('Connect ran, but the companion could not keep a note of it (' + String(e?.message || e).slice(0, 120) + '). Check the profile on LinkedIn before trying again.');
+      }
+      if (failure) {
+        throw safeError('Could not reach the LinkedIn tab (' + String(failure?.message || failure).slice(0, 120) + ').'
+          + (started ? ' Connect may have been pressed, so it is counted: check the profile on LinkedIn.' : ' Reload it and try again.'));
+      }
+      if (!res) throw safeError('The LinkedIn page did not answer. Connect may have been pressed, so it is counted: check the profile on LinkedIn.');
       const text = (v, n) => (typeof v === 'string' ? v.slice(0, n) : undefined);
       return {ok: !!res.ok, step: String(res.step || ''), reason: text(res.reason, 600), debug: text(res.debug, 2000), linkedin: text(res.linkedin, 400)};
-    } catch (e) {
-      if (e?.hiringplugSafe) throw e;
-      throw safeError('Could not reach the LinkedIn tab (' + String(e?.message || e).slice(0, 120) + '). Reload it and try again.');
     } finally {
       if (running === me) running = null;
     }
   }
 
+  /** Stop: kept on the run (so a Stop pressed before the page's part began holds) and told to its tab. */
   async function stop() {
-    if (!running) return {stopping: false};
-    await chrome.scripting.executeScript({target: {tabId: running.tabId}, func: () => { if (globalThis.hyplugLiConnect) globalThis.hyplugLiConnect.stopped = true; }}).catch(() => {});
+    const me = running;
+    if (!me) return {stopping: false};
+    me.stopped = true;
+    if (me.tabId != null) {
+      await chrome.scripting.executeScript({target: {tabId: me.tabId}, args: [me.run], func: run => {
+        const ns = globalThis.hyplugLiConnect = globalThis.hyplugLiConnect || {};
+        ns.stopFor = run;
+        ns.stopped = true;
+      }}).catch(() => {});
+    }
     return {stopping: true};
   }
 

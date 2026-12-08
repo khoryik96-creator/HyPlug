@@ -1,9 +1,13 @@
 /*
  * Connect + note, in the LinkedIn page (1.16.0): finding this profile's own
  * Connect, in the top card or under its "More" menu (Kano's findConnect and
- * More-menu walk). Never a control in the suggestion rail, the global nav or
- * a feed post: on a profile already connected, the rail's "Invite <someone
- * else> to connect" would invite the wrong person.
+ * More-menu walk). Never a control in the suggestion rail, the global nav, a
+ * feed post, a carousel or a "People you may know" card, and never an
+ * "Invite <someone else> to connect": on a profile already connected, such a
+ * card (in the rail, or in the main column when the docked panel narrows the
+ * page) would invite the wrong person. Without this person's name on it, a
+ * Connect counts only in the top card (the section with the heading) or in
+ * an open menu (the profile's More).
  */
 (() => {
   const ns = globalThis.hyplugLiConnect = globalThis.hyplugLiConnect || {};
@@ -18,21 +22,49 @@
   const moreAria = /more actions|plus d['’]?actions|más acciones|mais ações|weitere aktionen|altre azioni|さらに|その他のアクション|더 보기|더보기|meer acties/i;
   // LinkedIn's server-driven UI labels the profile overflow just "More", with opaque GUID componentkeys.
   const moreExact = /^(more|plus|más|mais|mehr|meer|더 보기|더보기|さらに表示|その他)$/i;
+  // Whose invitation a label names ("Invite Ana Lim to connect", "Inviter Ana Lim à se connecter").
+  const INVITES = [/^invite (.+?) to connect/i, /^inviter (.+?) à se connecter/i, /^(.+?) einladen, sich zu vernetzen/i, /^invitar a (.+?) a conectar/i];
+  // Never page chrome, a feed post, a carousel or a suggestion card ("People you may know", "More profiles for you").
+  const ELSEWHERE = 'nav, header, [role="banner"], [role="navigation"], .global-nav, .feed-shared-update-v2, .update-components-actor, .scaffold-layout__aside, '
+    + '.artdeco-carousel, [class*="carousel" i], [class*="pymk" i], [class*="browsemap" i], [data-view-name*="pymk" i], [data-view-name*="browsemap" i], [componentkey*="pymk" i]';
+  // An open menu: where the profile's More puts its Connect.
+  const MENU = '[role="menu"], [role="menuitem"], .artdeco-dropdown__content, .artdeco-dropdown__item';
+  const words = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(Boolean);
 
   ns.finder = function finder(d, fullName) {
+    const wantName = d.norm(fullName);
+    const want = new Set(words(fullName));
+    /** The label invites someone, and it is not this person (every word of the name it gives is in theirs). */
+    const someoneElse = el => {
+      const label = String(el.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim();
+      const m = INVITES.map(re => re.exec(label)).find(Boolean);
+      if (!m) return false;
+      const named = words(m[1]);
+      return !want.size || !named.length || named.some(w => !want.has(w));
+    };
+    const elsewhere = el => d.inSuggestionRail(el) || !!el.closest(ELSEWHERE);
+    /** The top card: the section (or card) holding the profile's heading. */
+    const topCard = () => {
+      const h = document.querySelector('main h1') || document.querySelector('h1');
+      return h ? h.closest('section, .artdeco-card, .pv-top-card, [data-view-name="profile-top-card"]') : null;
+    };
+    const inCardOrMenu = (el, card) => (!!card && card.contains(el)) || !!el.closest(MENU);
+
     function findConnect(root) {
       const scope = root || document;
-      const wantName = d.norm(fullName);
+      const card = topCard();
       const cands = d.deepAll('button, [role="button"], a, [role="menuitem"], [componentkey], [aria-label]', scope);
-      const ariaConnects = cands.filter(el => d.clickable(el) && !d.inSuggestionRail(el)
+      const ariaConnects = cands.filter(el => d.clickable(el) && !elsewhere(el) && !someoneElse(el)
         && (ariaIsConnect(d.norm(el.getAttribute('aria-label'))) || ckIsConnect(String(el.getAttribute('componentkey') || ''))));
-      // The Connect whose label names this person first; then the top card's.
+      // The Connect whose label names this person first; then one in the top card or the open More menu.
       const byName = wantName ? ariaConnects.find(el => d.norm(el.getAttribute('aria-label')).includes(wantName)) : null;
       if (byName) return byName;
-      if (ariaConnects.length) return ariaConnects[0];
-      // A dropdown row whose exact text is Connect (any language; menus wrap the label in a span).
+      const near = ariaConnects.find(el => inCardOrMenu(el, card));
+      if (near) return near;
+      // A dropdown row whose exact text is Connect (any language; menus wrap the label in a span), same places only.
       const hit = d.deepAll('button, [role="button"], [role="menuitem"], a, .artdeco-dropdown__item, span, div', scope)
-        .find(el => CONNECT_TEXT.includes(d.norm(el.textContent)) && d.visible(el) && !d.inSuggestionRail(el));
+        .find(el => CONNECT_TEXT.includes(d.norm(el.textContent)) && d.visible(el) && !elsewhere(el) && inCardOrMenu(el, card)
+          && !someoneElse(d.clickTarget(el)));
       return hit ? d.clickTarget(hit) : null;
     }
 
@@ -40,9 +72,8 @@
     const pendingShown = () => !!Array.from(document.querySelectorAll('button, [role="button"], span'))
       .find(el => d.visible(el) && (d.norm(el.textContent) === 'pending' || d.norm(el.getAttribute('aria-label')).includes('pending')));
 
-    const inChrome = el => !!el.closest('nav, header, [role="banner"], [role="navigation"], .global-nav, .feed-shared-update-v2, .scaffold-layout__aside, .update-components-actor');
     // The profile's "…" overflow: by componentkey, a localized "More actions", an exact "More", or a menu trigger.
-    const isMore = el => d.clickable(el) && !inChrome(el) && !d.inSuggestionRail(el)
+    const isMore = el => d.clickable(el) && !elsewhere(el)
       && (/overflow|more[_-]?actions/i.test(String(el.getAttribute('componentkey') || ''))
         || moreAria.test(String(el.getAttribute('aria-label') || ''))
         || moreExact.test(d.norm(el.getAttribute('aria-label')))
