@@ -178,6 +178,28 @@ test("a document is taken through WhatsApp's own download, caught by the compani
   assert.equal(btn.textContent, '✓ Already in HyPlug · Siti Aminah ↗');
 });
 
+test('the file keeps its own name: never the "5 pages" under it, and the chat\'s when WhatsApp shows none', async () => {
+  // The download's name is not known yet when it is caught (Chrome says so later): the bubble's is used.
+  const sentName = async shown => {
+    let name = null;
+    const w = chat(async m => {
+      if (m.action === 'whatsappImport') name = m.file.name;
+      return m.action === 'whatsappCatchDownload' ? {url: 'blob:https://web.whatsapp.com/doc-1', name: ''} : {status: 'created', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'};
+    });
+    const row = w.document.querySelectorAll('[data-id]')[2];
+    row.innerHTML = `<div><span data-icon="document-PDF-icon"></span><span title="5 pages">5 pages</span>${shown}<span>PDF • 120 kB</span>
+      <div role="button"><span data-icon="audio-download"></span></div></div>`;
+    await settle();
+    await settle();
+    row.querySelector('[data-what="cv"]').click();
+    await settle();
+    await settle();
+    return name;
+  };
+  assert.equal(await sentName('<span dir="auto">Siti_Aminah_CV.pdf</span>'), 'Siti_Aminah_CV.pdf');
+  assert.equal(await sentName(''), 'CV from Siti Aminah on WhatsApp.pdf');
+});
+
 test('a failure says why on the button and in a red alert', async () => {
   const w = chat(async () => ({error: 'Your role cannot import CVs in HyPlug.'}));
   const btn = w.document.querySelectorAll('[data-id]')[1].querySelector('[data-what="cv"]');
