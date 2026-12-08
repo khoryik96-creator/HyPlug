@@ -28,6 +28,14 @@ How to write an entry (newest at the top, one per task):
 - State: in progress
 - Next: build, tests, screenshots, task verify, PR; remove this entry once merged.
 
+### LinkedIn companion: side panel, Add to HyPlug, Connect + note (from Kano)
+- Who: Claude (account A), the owner's "make HP browser dockable like Kano, transplant LinkedIn auto connect from Kano, and a module to retrieve a profile and upload on HP"
+- Branch: claude/companion-side-panel, then claude/companion-add-profile, then claude/companion-connect (stacked)
+- Touches: extension/linkedin-companion (manifest, worker, new panel), extension/store/listing.md, web/public/companion-privacy.html, web/src/companion.ts, LinkedInImport, the intake module (LinkedIn link on a CV import), docs
+- Started: 8 Dec 2026    Last update: 8 Dec 2026
+- State: in progress
+- Next: build each branch with tests and screenshots, task verify, PRs; remove this entry once merged.
+
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
