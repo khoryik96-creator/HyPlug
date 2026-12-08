@@ -20,14 +20,6 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### AI answers that never name the AI, and assistant questions beyond the CV
-- Who: Claude (account A), the owner's "dont display deepseek watermark or indicate deepseek. and during screening call, it shud allow me to ask things outside of the cv as well"
-- Branch: claude/ai-unnamed
-- Touches: ai/src/hiringplug_ai/jobs/assistant_ask.py, assistant_email.py, interview_prep.py, providers/__init__.py; web/src/components/Assistant.tsx, Fit.tsx; help topic Tools
-- Started: 8 Dec 2026    Last update: 8 Dec 2026
-- State: in progress
-- Next: task verify, PR, code review, merge when green; remove this entry once merged.
-
 ### WhatsApp CV imports named by their file; clearer CV imports in the bell (1.148.1)
 - Who: Claude (account A), the owner's "cv import but kinda confuisng the notification" ("5 pages / Added to 5 pages", "those are imported from whatsapp")
 - Branch: claude/whatsapp-import-names (PR 105)
