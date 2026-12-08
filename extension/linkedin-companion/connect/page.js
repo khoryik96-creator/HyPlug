@@ -3,11 +3,17 @@
  * kanoLiPageConnectWithNote in HyPlug's files (dom.js, find.js, note.js and
  * send.js come first). The worker calls
  * hyplugLiConnect.connectWithNote(note, {autoSend, cap, profile, run,
- * stopped}) in the recruiter's active profile tab, once per click: profile
- * is the address the worker checked (the run ends as 'moved', before any
- * press, once the tab shows another page); run and stopped carry a Stop
- * the recruiter pressed before the run began.
+ * stopped, expectName, staleTitle}) in the recruiter's active profile tab,
+ * once per click: profile is the address the worker checked (the run ends
+ * as 'moved', before any press, once the tab shows another page); run and
+ * stopped carry a Stop the recruiter pressed before the run began.
  *
+ * 0. Whose top card it is: LinkedIn changes the address before it redraws
+ *    the page, so the heading must agree with the name the tab's title gave
+ *    (expectName), or the title must have changed since the address did
+ *    (staleTitle), and no contact-info or invitation link in the top card
+ *    may name another profile. Waited for; never agreeing: nothing pressed
+ *    ('profile-mismatch'). Checked again just before Connect is pressed.
  * 1. The note's {name}/{first}, {fullname}/{full} and {last} are filled from
  *    the person's name (none found: 'profile-name').
  * 2. This profile's Connect, in its top card or its More menu ('find-connect';
@@ -37,11 +43,40 @@
       .replace(/\{\s*(?:last\s*name|last)\s*\}/gi, last);
   };
 
+  const MISMATCH = {ok: false, step: 'profile-mismatch', reason: "LinkedIn is still showing another person's top card, so nothing was pressed. Try again in a moment."};
+  const titleName = title => String(title || '').replace(/^\(\d+\)\s*/, '').replace(/\s*\|.*$/, '').replace(/\s+[–-]\s.*$/, '').trim();
+
+  /** Whether the page in front is the person the worker checked (see 0. above); true when nothing can be compared. */
+  function whose(d, opts) {
+    const expectName = String(opts?.expectName || '');
+    const staleTitle = String(opts?.staleTitle || '');
+    const heading = d.profileName();
+    if (expectName && !ns.sameName(heading, expectName)) return false;
+    if (!expectName && staleTitle) {
+      if (document.title === staleTitle) return false;
+      const now = titleName(document.title);
+      if (now && !/^linkedin$/i.test(now) && !ns.sameName(heading, now)) return false;
+    }
+    if (!d.slug || /^acoa/.test(d.slug)) return true; // a member-id address: the page's links name the person's own
+    // Address evidence in the profile's own top card: its contact-info link, and an invitation link naming them.
+    const card = ns.finder(d, heading).topCard();
+    const links = d.deepAll('a[href*="/overlay/contact-info"]').filter(a => d.visible(a) && !d.inSuggestionRail(a))
+      .concat(card ? d.deepAll('a[href*="vanityName="]', card) : []);
+    return links.every(a => {
+      try {
+        const u = new URL(a.getAttribute('href'), location.href);
+        const named = u.searchParams.get('vanityName') || (/^\/in\/([^/]+)/.exec(u.pathname) || [])[1];
+        return !named || decodeURIComponent(named).toLowerCase() === d.slug;
+      } catch { return true; }
+    });
+  }
+
   async function run(noteText, opts, mark) {
     const autoSend = !!(opts && opts.autoSend);
     const noteCap = Math.max(1, Math.min(3000, Math.round(Number(opts && opts.cap)) || 300));
     const d = ns.dom(opts && opts.profile);
     d.stopIfAsked();
+    if (!await d.waitFor(() => whose(d, opts), 20, 150)) return MISMATCH;
     const rawNote = String(noteText || '');
     const fullName = d.profileName();
     if (PLACEHOLDER.test(rawNote) && !fullName) {
@@ -56,14 +91,20 @@
     if (!connect) {
       return {ok: false, step: 'find-connect', pending, debug: find.controlsSeen(), reason: pending
         ? 'LinkedIn shows Pending: an invitation to this person was already sent.'
-        : 'No Connect button found: you may be connected already, the page may still be loading, or LinkedIn changed its page (the details below help fix that).'};
+        : 'No Connect button found: you may be already connected, the page may still be loading, or LinkedIn changed its page (the details below help fix that).'};
     }
     // LinkedIn redraws the action bar: a node found a moment ago may be gone. Find it again if so.
     if (connect.isConnected === false) connect = find.findConnect(document) || connect;
+    // Still the same person: the top card may have been redrawn for another while Connect was looked for.
+    const nowName = d.profileName();
+    if ((nowName !== fullName && !ns.sameName(nowName, fullName)) || !whose(d, opts)) return MISMATCH;
+    // Kano takes the open dialogs just before Connect: a More menu drawn as a dialog is never this run's either.
+    for (const el of d.deepAll(ns.SURFACES + ', [role="alertdialog"], .artdeco-toast-item, [role="alert"]').filter(d.ownVisible)) before.add(el);
     const inv = ns.invitation(d, before);
     const send = ns.sender(d, before, inv, fullName, mark);
     d.fireClick(connect); // checks first: not stopped, still this profile
     mark.clicked = true;
+    d.pressedConnect();
     const clicked = {clicked: true};
     const signed = sign => ({ok: false, ...clicked, ...sign, reason: 'LinkedIn answered with a message of its own.'});
     try {

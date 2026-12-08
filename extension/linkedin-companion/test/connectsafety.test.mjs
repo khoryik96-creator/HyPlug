@@ -29,7 +29,7 @@ test("already connected: the rail's Invite is never clicked, and it says so", as
   assert.equal(out.res.ok, false);
   assert.equal(out.res.step, 'find-connect');
   assert.equal(out.res.clicked, undefined, 'nothing pressed: nothing counted');
-  assert.match(out.res.reason, /connected already/);
+  assert.match(out.res.reason, /already connected/i); // Kano's words
   assert.match(out.res.debug, /^Controls seen: /);
   await page.close();
 });
@@ -177,4 +177,31 @@ test('Stop ends a run at its next step: before Connect nothing is pressed; after
   assert.equal(res.clicked, true);
   assert.equal(await page.evaluate(() => window.__sends), 0);
   await slow.close(); await page.close();
+});
+
+test('a warning inside a working invitation ("close to the weekly limit", "3 personalized invitations left") is no stop sign', async () => {
+  for (const words of ["You're close to the weekly invitation limit.", "You're approaching the weekly invitation limit.", 'You have 3 personalized invitations left this month.']) {
+    const modal = MODAL.replace('<h2>Add a note to your invitation?</h2>', `<h2>Add a note to your invitation?</h2><p>${words}</p>`);
+    const page = await open(browser, profileHtml('direct', {modal}));
+    const out = await run(page, 'Hi {name}', {}, () => ({filled: document.querySelector('#custom-message').value}));
+    assert.equal(out.res.step, 'filled', words + ' ' + JSON.stringify(out.res));
+    assert.equal(out.filled, 'Hi Ravi');
+    await page.close();
+  }
+});
+
+test("a More menu drawn as a dialog, still open after Connect, is never read as LinkedIn's answer", async () => {
+  const page = await open(browser, `<!doctype html><html><body><section id="topcard"><h1>Ravi Kumar</h1><button aria-label="More" id="profmore">More</button></section>
+    <div id="menu" role="dialog" style="display:none;position:fixed;top:60px;left:400px">
+      <div role="button" tabindex="0" aria-label="Invite Ravi Kumar to connect"><span>Connect</span></div>
+      <a href="#help">Can't send invitation? Learn why</a></div>
+    ${MODAL}
+    <script>document.addEventListener('click', function(e){ var t=e.target.closest('button, [role="button"]'); if(!t) return;
+      if (t.id==='profmore'){ document.getElementById('menu').style.display='block'; return; }
+      if ((t.getAttribute('aria-label')||'').indexOf('to connect')>=0){ document.getElementById('modal').style.display='block'; return; }
+      if ((t.textContent||'').trim()==='Add a note'){ document.getElementById('note-wrap').style.display='block'; t.style.display='none'; } });</script></body></html>`);
+  const out = await run(page, 'Hi {name}', {}, () => ({filled: document.querySelector('#custom-message').value}));
+  assert.equal(out.res.step, 'filled', JSON.stringify(out.res));
+  assert.equal(out.filled, 'Hi Ravi');
+  await page.close();
 });

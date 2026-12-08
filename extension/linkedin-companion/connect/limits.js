@@ -13,6 +13,10 @@
  *   negative or words are refused, never turned into a 1-character note.
  * - Counted: every run that pressed Connect (the invitation opened, sent by
  *   the companion or by the recruiter), and any run that pressed Send.
+ * - A run that pressed Connect but ended before the note was in (or was
+ *   stopped, moved or went wrong) may be tried again for the same person
+ *   the same day, as its answer says: that entry is not counted again and
+ *   holds no gap for that person (the retry takes its place).
  * - Pure: the worker (connect/worker.js) keeps the numbers and the log.
  */
 (() => {
@@ -84,14 +88,22 @@
   };
   const when = at => new Date(at).toLocaleDateString(undefined, {day: 'numeric', month: 'short'});
 
+  // Ended where the answer says "try again" (note-field, note-fill: "Press 'Add a note' on LinkedIn, then try again").
+  const RETRY = ['connect-dialog', 'note-field', 'note-fill', 'send-check', 'stopped', 'moved', 'page-error'];
+  /** A log entry the same person may be tried again over: one of RETRY, today. */
+  const retryable = (e, now) => !!e && RETRY.includes(e.step) && dayKey(e.at) === dayKey(now);
+
   /**
    * Why a Connect may not run now (null: it may): LinkedIn stopped the day, a cap reached, the gap not
    * passed, or this person already invited (url: their profile, lower case).
    */
-  function refusal({log, stop, settings: s}, now, url) {
+  function refusal({log: all, stop, settings: s}, now, url) {
     if (stop && stop.day === dayKey(now)) {
       return {code: 'stopped-day', message: 'Stopped for today: LinkedIn said "' + (stop.linkedin || 'stop') + '". Connect again tomorrow.'};
     }
+    // A retry for this person replaces its first run: that run neither counts again nor holds a gap for them.
+    const again = url ? all.find(e => e.url === url && retryable(e, now)) : null;
+    const log = again ? all.filter(e => e !== again) : all;
     const c = counts(log, now);
     if (c.today >= s.daily) return {code: 'daily', message: `Today's limit is reached: ${c.today} of ${s.daily}. Raise it under Limits, or connect again tomorrow.`};
     if (c.week >= s.weekly) return {code: 'weekly', message: `The limit for the last 7 days is reached: ${c.week} of ${s.weekly}. Raise it under Limits, or wait a day or two.`};
@@ -101,6 +113,8 @@
     if (seen) {
       return {code: 'invited', message: seen.step === 'pending'
         ? 'LinkedIn showed Pending for this person: an invitation was already sent.'
+        : seen.step === 'email-required' || seen.step === 'unable'
+          ? `LinkedIn said on ${when(seen.at)} that it ${seen.step === 'unable' ? 'could not send an invitation to this person' : 'wants their email to invite this person'}, so the companion does not try again. Clear history allows it again.`
         : seen.step === 'running' ? 'Connect is running for this person now.'
           : seen.step === 'unknown' ? `Connect may have been pressed for this person on ${when(seen.at)}, but the page did not say how it ended. It never invites anyone twice; check LinkedIn, then Clear history allows it again.`
             : `The companion already opened an invitation to this person on ${when(seen.at)}. It never invites anyone twice; Clear history allows it again.`};
@@ -108,5 +122,5 @@
     return null;
   }
 
-  globalThis.hyplugLiLimits = {DEFAULTS, NOTE_CAP, DAY_MS, whole, noteCap, settings, aboveDefaults, dayKey, counts, waitMs, refusal, seconds};
+  globalThis.hyplugLiLimits = {DEFAULTS, NOTE_CAP, DAY_MS, RETRY, whole, noteCap, settings, aboveDefaults, dayKey, counts, waitMs, retryable, refusal, seconds};
 })();

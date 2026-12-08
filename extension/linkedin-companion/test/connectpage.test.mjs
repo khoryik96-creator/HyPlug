@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import {after, before, test} from 'node:test';
 
-import {launch, open, profileHtml, run} from './livepage.mjs';
+import {MODAL, launch, open, profileHtml, run} from './livepage.mjs';
 
 let browser;
 before(async () => { browser = await launch(); });
@@ -162,5 +162,59 @@ test('a Send that hears only pointer events is sent, once', async () => {
   const out = await run(page, 'Hi Ravi, connecting re SAP roles.', {autoSend: true}, () => ({sends: window.__pointerSends}));
   assert.equal(out.res.step, 'sent', JSON.stringify(out.res));
   assert.equal(out.sends, 1);
+  await page.close();
+});
+
+// Layouts Kano handles that a stricter search missed (the Kano-parity audit).
+const anyScript = `<script>document.addEventListener('click', function(e){ var t=e.target.closest('[componentkey], button, [role="button"], a, [tabindex]'); if(!t) return;
+  var al=(t.getAttribute('aria-label')||'').toLowerCase(); var tx=(t.textContent||'').trim().toLowerCase();
+  if (t.id==='profmore'){ document.getElementById('menu').style.display='block'; return; }
+  if (al.indexOf('to connect')>=0 || tx==='connect'){ window.__connectClicks=(window.__connectClicks||0)+1; document.getElementById('modal').style.display='block'; var m=document.getElementById('menu'); if(m) m.style.display='none'; return; }
+  if (tx==='add a note'){ document.getElementById('note-wrap').style.display='block'; t.style.display='none'; } });</script>`;
+
+test('a top card that is no section, its Connect labelled with the first name only', async () => {
+  const page = await open(browser, `<!doctype html><html><body><main><div class="ph5"><div><h1>Jane Smith</h1></div>
+    <div class="actions"><button aria-label="Invite Jane to connect">Connect</button></div></div></main>${MODAL}${anyScript}</body></html>`);
+  const out = await run(page, 'Hi {name}', {}, filled);
+  assert.equal(out.res.step, 'filled', JSON.stringify(out.res));
+  assert.equal(out.filled, 'Hi Jane');
+  await page.close();
+});
+
+test('a top card that is no section: Connect beside its Message and More', async () => {
+  const page = await open(browser, `<!doctype html><html><body><main><div class="ph5"><div><h1>Jane Smith</h1></div>
+    <div class="actions"><a aria-label="Message Jane">Message</a><button><span>Connect</span></button><button aria-label="More">More</button></div></div></main>${MODAL}${anyScript}</body></html>`);
+  const out = await run(page, 'Hi {name}', {}, filled);
+  assert.equal(out.res.step, 'filled', JSON.stringify(out.res));
+  await page.close();
+});
+
+test("the server-driven More's plain popover (no menu role): the one Connect it shows", async () => {
+  const page = await open(browser, `<!doctype html><html><body><main><section><h1>Jane Smith</h1><button aria-label="More" id="profmore">More</button></section></main>
+    <div id="menu" style="display:none;position:fixed;top:100px;left:100px"><div tabindex="0"><span>Save to PDF</span></div><div tabindex="0"><span>Connect</span></div></div>${MODAL}${anyScript}</body></html>`);
+  const out = await run(page, 'Hi {name}', {}, () => ({filled: document.querySelector('#custom-message')?.value ?? null, connects: window.__connectClicks || 0}));
+  assert.equal(out.res.step, 'filled', JSON.stringify(out.res));
+  assert.deepEqual([out.filled, out.connects], ['Hi Jane', 1]);
+  await page.close();
+});
+
+test('a label with a title or credential the heading lacks ("Dr. Jane Smith, PhD") is this person', async () => {
+  for (const label of ['Invite Dr. Jane Smith to connect', 'Invite Jane Smith, PhD to connect', 'Invite Jane Q. Smith to connect', 'Invite Jáne Smith to connect']) {
+    const page = await open(browser, `<!doctype html><html><body><main><section><h1>Jane Smith</h1><button aria-label="${label}">Connect</button></section></main>${MODAL}${anyScript}</body></html>`);
+    const out = await run(page, 'Hi {name}', {}, filled);
+    assert.equal(out.res.step, 'filled', label + ' ' + JSON.stringify(out.res));
+    await page.close();
+  }
+});
+
+test("still never: a namesake's or a suggestion's Connect, nor one of several a More press brought", async () => {
+  const page = await open(browser, `<!doctype html><html><body><main><div><h1>Jane Smith</h1></div>
+    <div><button aria-label="Invite Jane Doe to connect" id="doe">Connect</button></div>
+    <button aria-label="More" id="profmore">More</button>
+    <div id="menu" style="display:none"><div><p>Ann Lee</p><button id="a1"><span>Connect</span></button></div><div><p>Bob Tan</p><button id="a2"><span>Connect</span></button></div></div></main>
+    ${MODAL}${anyScript}</body></html>`);
+  const out = await run(page, 'Hi {name}', {}, () => ({connects: window.__connectClicks || 0}));
+  assert.equal(out.res.step, 'find-connect', JSON.stringify(out.res));
+  assert.equal(out.connects, 0);
   await page.close();
 });

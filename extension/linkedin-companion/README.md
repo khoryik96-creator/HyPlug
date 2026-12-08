@@ -216,7 +216,8 @@ account that sends many invitations, however they are sent; the panel says so.
   are refused, never a 1-character note; typing stops at it, and a longer
   saved note says only the first part goes in). Saved notes (save, choose, delete after
   asking; one per name in any case, sorted; the choice remembered; a draft
-  never overwritten): {name} or {first}, {fullname} or {full}, and {last}
+  never overwritten by another window's save; Save and Delete wait for a
+  save in flight; the panel looks again when focused or shown): {name} or {first}, {fullname} or {full}, and {last}
   come from the profile's name (its heading, else the tab title).
 - **Auto-send** is off: the recruiter presses Send on LinkedIn. Turned on,
   the companion presses Send once, only when the invitation it opened has
@@ -225,26 +226,44 @@ account that sends many invitations, however they are sent; the panel says so.
 - The page side (`connect/dom.js`, `find.js`, `note.js`, `send.js`,
   `page.js`), Kano's `kanoLiPageConnectWithNote` in small files: injected by
   the worker with `executeScript` (the files, then one call) into the
-  panel's window's ACTIVE tab, only on `linkedin.com/in/<them>`. Connect is
+  panel's window's ACTIVE tab, only on a person's profile:
+  `linkedin.com/in/<them>` on any LinkedIn host and any section of it
+  (`/details/…`, `/overlay/…`), all kept as `www.linkedin.com/in/<them>`; a
+  member-id address (`/in/ACoA…`) is given 3 seconds to become the person's
+  own. Recruiter and Sales Navigator pages are said to be unsupported. Connect is
   found in the top card or under the profile's More (also LinkedIn's
   server-driven "More", inside shadow roots, as a bare `div` by its
   `componentkey`, in French, Spanish, German, Italian, Portuguese, Korean,
   Japanese, Indonesian and Russian wording), never in the suggestion rail,
   the site's own menus, a feed post, a carousel or a "People you may know"
-  card, and never an "Invite <someone else> to connect"; without this
-  person's name on it, a Connect counts only in the top card or the open
-  More menu. Each control hears ONE click sequence (a Next never skips a
+  card, and never an "Invite <someone else> to connect" (its first and last
+  name both this person's, titles such as Dr. and PhD aside). A Connect
+  counts when its label names this person (in full or by first name), in the
+  top card (the heading's section, or its nearest block with Message, Follow
+  or More), in an open menu, or as the one Connect a press of this profile's
+  More brought on screen (LinkedIn's server-driven menu is a plain popover).
+  Each control hears ONE click sequence (a Next never skips a
   step). The run acts only on the profile that was checked: the worker looks
   at the tab again just before the run, and the page checks its address
-  before every press ('moved' if LinkedIn went to another page); "Add a note" is pressed before any note box is taken
+  before every press ('moved' if LinkedIn went to another page; after
+  Connect, LinkedIn's `/preload/custom-invite/?vanityName=<them>` is still
+  this profile). LinkedIn changes the address before it redraws the page, so
+  before Connect the heading must agree with the name the tab's title gave
+  (or the title must have changed since the address did), and no
+  contact-info or invitation link in the top card may name another profile;
+  otherwise nothing is pressed ('profile-mismatch'). "Add a note" is pressed before any note box is taken
   (LinkedIn keeps a hidden one ready), the box must be really on screen (a
   hit-test), and the note must read back exactly. A chat already open is
   never touched.
 - LinkedIn's own stop signs: a dialog saying the weekly invitation limit is
   reached, that it wants the person's email, that it cannot send, or a
-  security check ends the run showing LinkedIn's words, and Connect stops for
-  the rest of the day (**Carry on anyway** after asking). Nothing in those
-  dialogs is clicked. "No free personalised notes left" ends only that run.
+  security check ends the run showing LinkedIn's words. The weekly limit and
+  the security check stop Connect for the rest of the day (**Carry on
+  anyway** after asking); the email and cannot-send ones are about that one
+  person, who is remembered and not tried again, and the next profile goes
+  ahead. Nothing in those dialogs is clicked. A warning inside a working
+  invitation ("You're close to the weekly invitation limit") is no stop
+  sign. "No free personalised notes left" ends only that run.
 - Limits the recruiter sets (`connect/limits.js`), any whole number, NO
   maximum (the owner: "let me have the option to change the number"):
   invitations a day (20 by default), in the last 7 days (80), seconds
@@ -254,7 +273,11 @@ account that sends many invitations, however they are sent; the panel says so.
   run is entered as counted before it reaches the page, in the same step as
   the limits' check (two clicks at once never both pass), and dropped only
   when the page's answer shows nothing was pressed; with no answer (the tab
-  reloaded mid-run) it stays counted.
+  reloaded mid-run) it stays counted. A run whose answer says to try again
+  (Connect pressed, but no note box, the note did not go in, the invitation
+  did not open, Stop, the page moved or went wrong) may be tried again for
+  that person the same day, with no gap: the retry takes its place, so it is
+  counted once.
 - Remembered (`chrome.storage.local`, this browser only, written only by the
   worker, one change at a time): the settings, the saved notes, and for each
   invitation opened the profile's address, the time and what happened (never
@@ -271,10 +294,11 @@ account that sends many invitations, however they are sent; the panel says so.
 - Tests: `test/connectpage.test.mjs`, `test/connectsafety.test.mjs` and
   `test/connectguard.test.mjs` run the page side in Chromium against mock
   LinkedIn pages (Kano's matrix and cases, the stop signs, a tab that moved,
-  someone else's Invite, one click per control); `test/connectworker.test.mjs`,
-  `test/connectrace.test.mjs`,
-  `test/connecttemplates.test.mjs` and `test/connectpanel.test.mjs` the
-  worker and panel with a fake browser.
+  someone else's Invite, one click per control, another person's top card
+  still showing); `test/connectworker.test.mjs`, `test/connectrace.test.mjs`,
+  `test/connecttemplates.test.mjs`, `test/connectpanel.test.mjs` and
+  `test/connectsync.test.mjs` (Kano's live sync of saved notes across open
+  panels) the worker and panel with a fake browser.
 
 ## Files
 

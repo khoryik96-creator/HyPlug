@@ -1198,9 +1198,13 @@ for each of their jobs, with **Score fit** / **Score again**.
   LI feature in full): on a person's LinkedIn profile in the tab in front, the
   panel's **Connect + fill note** presses that profile's own Connect (in its
   top card or its More menu; never a suggestion's or anyone else's Invite,
-  in the rail or the main column), only while the tab still shows that
-  profile (LinkedIn changes pages without reloading; otherwise nothing is
-  pressed), then
+  in the rail or the main column; also on LinkedIn's server-driven More
+  popover and a top card that is no section, as Kano finds them), only
+  while the tab still shows that profile and its top card is that person's
+  (LinkedIn changes the address before it redraws the page; otherwise
+  nothing is pressed). Any section of a profile (/details/…) on any
+  LinkedIn host counts as the profile; Recruiter and Sales Navigator pages
+  are said to be unsupported. Then
   **Add a note**, and fills the note, checking it went in and is on screen.
   The note box counts against its limit as you type (300 by default, any
   whole number from 1, at most 3000; an emptied field is refused); saved notes (save, choose, delete after asking;
@@ -1217,10 +1221,14 @@ for each of their jobs, with **Score fit** / **Score again**.
   week's counts show beside them. Every invitation the companion opened is
   remembered (the profile's address and the time, in this browser), so no
   one is invited twice (and Pending on LinkedIn is said); **Clear history**
-  forgets the addresses, not the counts. LinkedIn's weekly-limit,
-  email-required, unable-to-send and security dialogs stop Connect for the
-  rest of the day, showing LinkedIn's own words (**Carry on anyway** after
-  asking). A run is counted from the moment it starts, so a tab reloaded
+  forgets the addresses, not the counts. A run that pressed Connect but
+  stopped short, where the answer says to try again, may be tried again for
+  that person the same day, counted once. LinkedIn's weekly-limit and
+  security dialogs stop Connect for the rest of the day, showing LinkedIn's
+  own words (**Carry on anyway** after asking); its email-required and
+  unable-to-send dialogs are about that one person, who is not tried again,
+  and the next profile goes ahead. A "close to the weekly limit" warning
+  inside an invitation is no stop. A run is counted from the moment it starts, so a tab reloaded
   mid-run still counts and two clicks at once never both run. **Stop** ends
   a run at its next step, never after Send, and holds when pressed before it
   began. One click,

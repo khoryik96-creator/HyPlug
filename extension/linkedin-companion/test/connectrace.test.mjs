@@ -3,7 +3,9 @@
 // Stop pressed before the run began holds; a run whose page never answered
 // (the tab reloaded mid-run) or whose note could not be kept is still
 // counted, so the caps, the gap and "never twice" hold; an emptied note
-// limit is refused, never a 1-character note.
+// limit is refused, never a 1-character note; a "try again" answer may be
+// retried the same day, counted once; any section of a profile on any
+// LinkedIn host is that profile; whose name the tab's title gives.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
@@ -136,4 +138,66 @@ test('an emptied, 0, negative or worded note limit is refused and changes nothin
   assert.equal((await panel('connectSettings', {noteCap: '1'})).result.settings.noteCap, 1, 'a 1 typed on purpose is kept');
   await b.context.chrome.storage.local.set({hyplugLiConnectSettings: {noteCap: ''}});
   assert.equal((await panel('connectState')).result.settings.noteCap, 300, 'an unreadable saved limit is the default');
+});
+
+test('"try again" is allowed: a run that pressed Connect but stopped short may be retried the same day, counted once', async () => {
+  for (const step of ['note-field', 'note-fill', 'connect-dialog', 'send-check', 'stopped', 'moved', 'page-error']) {
+    let answer = {ok: false, step, clicked: true, reason: "Press 'Add a note' on LinkedIn, then try again."};
+    const {panel, show, runs, log} = setup({answer: () => answer});
+    show(ana);
+    assert.equal((await panel('connect', {note: 'Hi'})).result.step, step);
+    const s = (await panel('connectState')).result;
+    assert.equal(s.refusal, null, step + ': the retry is not refused (no "never twice", no gap for this person)');
+    assert.deepEqual(s.counts, {today: 1, week: 1});
+    answer = filled;
+    assert.equal((await panel('connect', {note: 'Hi'})).result.step, 'filled', step);
+    assert.equal(runs(), 2);
+    assert.deepEqual((await log()).map(e => [e.url, e.step, e.counted]), [[ana, 'filled', true]], 'the retry took its place: counted once');
+    // Another person still waits for the gap.
+    show(ben, 7, 21);
+    assert.equal((await panel('connectState')).result.refusal.code, 'gap');
+    await panel('connectSettings', {gap: 0});
+    show(ana, 7, 22);
+    assert.match((await panel('connect')).error, /never invites anyone twice/, 'filled: never again');
+  }
+});
+
+test('never retried: a run that filled the note, sent or left the invitation open; or a "try again" from another day', async () => {
+  for (const step of ['filled', 'sent', 'connect-no-note', 'send-unconfirmed']) {
+    const {panel, show, runs} = setup({answer: () => ({ok: true, step, clicked: true})});
+    await panel('connectSettings', {gap: 0});
+    show(ana);
+    await panel('connect', {note: 'Hi'});
+    assert.match((await panel('connect')).error, /never invites anyone twice/, step);
+    assert.equal(runs(), 1);
+  }
+  const {b, panel, show} = setup();
+  await b.context.chrome.storage.local.set({hyplugLiInvites: [{url: ana, at: Date.now() - 2 * 86400000, step: 'note-field', counted: true}]});
+  show(ana);
+  assert.match((await panel('connect')).error, /never invites anyone twice/);
+});
+
+test("any section of a profile, on any LinkedIn host, is that profile; a member-id address waits for the person's own", async () => {
+  for (const url of [ana + '/details/experience/', ana + '/overlay/contact-info/', 'https://uk.linkedin.com/in/Ana-Lim-Example', 'https://linkedin.com/in/ana-lim-example?trk=x']) {
+    const {panel, show, injected} = setup();
+    show(url);
+    assert.equal((await panel('connect', {note: 'Hi'})).result.step, 'filled', url);
+    assert.equal(plain(injected.at(-1).args)[1].profile, ana, url);
+  }
+  const {b, panel, show, injected, log} = setup();
+  show('https://www.linkedin.com/in/ACoAABcdEfG');
+  setTimeout(() => { b.tabs.get(20).url = ana + '/'; }, 300); // LinkedIn puts the person's own address in
+  assert.equal((await panel('connect', {note: 'Hi'})).result.step, 'filled');
+  assert.equal(plain(injected.at(-1).args)[1].profile, ana);
+  assert.deepEqual((await log()).map(e => e.url), [ana], 'remembered by their own address');
+});
+
+test("whose name the title gives goes with the run; a title still the last person's is passed as stale", async () => {
+  const {b, panel, show, injected} = setup();
+  show(ben);
+  b.tabs.get(20).title = 'Ana Lim | LinkedIn';
+  b.navigate(20, ana); // LinkedIn changed the address; the title is still the last person's
+  await panel('connect', {note: 'Hi'});
+  const opts = plain(injected.at(-1).args)[1];
+  assert.deepEqual([opts.expectName, opts.staleTitle], [undefined, 'Ana Lim | LinkedIn']);
 });

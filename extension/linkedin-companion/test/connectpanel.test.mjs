@@ -188,3 +188,16 @@ test("LinkedIn's weekly limit: stopped for today in its words, Carry on anyway a
   assert.match(el('li-remembered').textContent, /^0 profiles remembered/);
   assert.equal(el('li-clear').disabled, true);
 });
+
+test("Connect on a profile's own section; Recruiter and Sales Navigator are said to be unsupported", async () => {
+  const {el, show} = setup();
+  await show(ana + '/details/experience/');
+  assert.equal(el('li-connect-btn').disabled, false);
+  assert.equal(el('li-where').textContent, 'For this profile, in the tab in front.');
+  await show('https://www.linkedin.com/talent/profile/AEMAAA1');
+  assert.equal(el('li-connect-btn').disabled, true);
+  assert.match(el('li-where').textContent, /Recruiter and Sales Navigator are not supported/);
+  await show('https://www.linkedin.com/feed/');
+  assert.equal(el('li-connect-btn').disabled, true);
+  assert.match(el('li-where').textContent, /Open a person's LinkedIn profile/);
+});

@@ -11,20 +11,26 @@
  * Stop signs (new in HyPlug): a dialog LinkedIn opened during the run that
  * says the weekly invitation limit is reached, that it needs the person's
  * email, that it cannot send, or that it wants a security check. The run
- * ends there with LinkedIn's own words (the worker stops for the day); it
- * never clicks anything in that dialog. LinkedIn's "no free personalised
- * notes left" ends only this run. Dialogs open before the run (a chat) are
- * never read.
+ * ends there with LinkedIn's own words; it never clicks anything in that
+ * dialog. The weekly limit and the security check stop the day (the
+ * worker); the email and cannot-send ones are about this person only.
+ * LinkedIn's "no free personalised notes left" ends only this run. A
+ * warning that still lets the invitation go ("You're close to the weekly
+ * invitation limit") is no stop sign. Dialogs open before the run (a chat)
+ * or before Connect was pressed (a More menu) are never read.
  */
 (() => {
   const ns = globalThis.hyplugLiConnect = globalThis.hyplugLiConnect || {};
   const SIGNS = [
-    ['weekly-limit', /weekly (invitation )?limit|limit for (connection )?invitations|invitation limit|too many invitations|limite hebdomadaire|limite d['’]invitations|límite semanal|wöchentliche/i],
+    // Reached, never "close to" (that warning sits inside a working invitation: see WARNING).
+    ['weekly-limit', /\b(reached|hit|used up|out of|exceeded)\b.{0,40}\blimit|\blimit (reached|hit|exceeded)|too many invitations|atteint.{0,40}limite|limite.{0,40}atteinte|alcanzado.{0,40}límite|limit.{0,30}erreicht/i],
     ['email-required', /enter (their|the member['’]s|his|her|this person['’]s) email|email (address )?to connect|to verify (this member|that you) know|know this (person|member).{0,40}email|adresse e-mail pour/i],
     ['unable', /unable to send|can['’]?t send (this |your )?invitation|couldn['’]t send|could not send|invitation (was )?not sent|impossible d['’]envoyer/i],
     ['verification', /security (check|verification)|verify (it['’]s|that it['’]s) you|prove you['’]re (not a robot|human)|captcha|vérification de sécurité/i],
     ['note-limit', /personali[sz]ed (invitations|notes)|free personali[sz]ed|out of free|premium to (add|send|personali[sz]e)/i],
   ];
+  // A heads-up, not a stop: the weekly limit is near ("close to", "approaching", "almost").
+  const WARNING = /\b(close to|approaching|almost|nearing|near)\b|presque|bientôt|cerca de|fast erreicht/i;
   const READ = '[role="dialog"], [role="alertdialog"], .artdeco-modal, [data-test-modal], .artdeco-toast-item, [role="alert"]';
   ns.SIGN_STEPS = SIGNS.map(([step]) => step);
 
@@ -37,6 +43,7 @@
         const email = d.deepAll('input[type="email"], input[name*="email" i]', box).some(d.ownVisible);
         for (const [step, re] of SIGNS) {
           if (step === 'note-limit' && !withNote) continue;
+          if (step === 'weekly-limit' && WARNING.test(text)) continue;
           if (re.test(text) || (step === 'email-required' && email)) return {step, linkedin: text.slice(0, 400)};
         }
       }

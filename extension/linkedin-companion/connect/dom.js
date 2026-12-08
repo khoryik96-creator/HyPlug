@@ -11,6 +11,10 @@
  * Moved: given the profile the worker checked (its address, lower case),
  * every wait and every press checks the tab still shows it; LinkedIn's
  * pages change address without reloading, and a run never acts on another.
+ * The address is the worker's key: www.linkedin.com/in/<them>, whatever
+ * LinkedIn host or section of the profile (/details/…, /overlay/…) it shows.
+ * Once Connect was pressed, LinkedIn's own invitation address for this
+ * person (/preload/custom-invite/?vanityName=<them>) is this profile too.
  */
 (() => {
   const ns = globalThis.hyplugLiConnect = globalThis.hyplugLiConnect || {};
@@ -21,12 +25,28 @@
   /** Thrown once the tab no longer shows the profile the run was asked for. */
   class Moved extends Error {}
   ns.Moved = Moved;
-  /** This page's address as the worker keys it: lower case, no query, no trailing slash. */
-  ns.here = () => (location.origin + location.pathname).toLowerCase().replace(/\/+$/, '');
+  /** An address as the worker keys it (connect/worker.js profileKey): a profile is www.linkedin.com/in/<them>. */
+  ns.key = value => {
+    try {
+      const u = new URL(value);
+      const m = /(^|\.)linkedin\.com$/i.test(u.hostname) ? /^\/in\/([A-Za-z0-9_%~-]+)(\/|$)/.exec(u.pathname) : null;
+      if (m) return 'https://www.linkedin.com/in/' + m[1].toLowerCase();
+      return (u.origin + u.pathname).toLowerCase().replace(/\/+$/, '');
+    } catch { return ''; }
+  };
+  /** This page's address as the worker keys it. */
+  ns.here = () => ns.key(location.href);
 
   ns.dom = function dom(profile) {
-    const want = typeof profile === 'string' && profile ? profile.toLowerCase().replace(/\/+$/, '') : '';
-    const onProfile = () => !want || ns.here() === want;
+    const want = typeof profile === 'string' && profile ? ns.key(profile) : '';
+    const slug = (() => { const raw = (/\/in\/([^/]+)$/.exec(want) || [])[1] || ''; try { return decodeURIComponent(raw); } catch { return raw; } })();
+    let connectPressed = false;
+    // LinkedIn may open the invitation at its own address for this person once Connect is pressed.
+    const inviting = () => {
+      if (!connectPressed || !slug || !/^\/preload\/custom-invite\/?$/i.test(location.pathname)) return false;
+      try { return String(new URLSearchParams(location.search).get('vanityName') || '').toLowerCase() === slug; } catch { return false; }
+    };
+    const onProfile = () => !want || ns.here() === want || inviting();
     const stopIfAsked = () => {
       if (ns.stopped) throw new Stopped('stopped');
       if (!onProfile()) throw new Moved('moved');
@@ -123,6 +143,7 @@
       if (!n) n = String(document.title || '').replace(/^\(\d+\)\s*/, '').replace(/\s*[|–-].*$/, '').trim();
       return n;
     }
-    return {stopIfAsked, onProfile, sleep, norm, visible, enabled, clickable, ownVisible, clickableButton, hittable, deepAll, waitFor, inSuggestionRail, clickTarget, fireClick, profileName};
+    const pressedConnect = () => { connectPressed = true; };
+    return {slug, stopIfAsked, onProfile, pressedConnect, sleep, norm, visible, enabled, clickable, ownVisible, clickableButton, hittable, deepAll, waitFor, inSuggestionRail, clickTarget, fireClick, profileName};
   };
 })();

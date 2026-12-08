@@ -5,9 +5,12 @@
  * feed post, a carousel or a "People you may know" card, and never an
  * "Invite <someone else> to connect": on a profile already connected, such a
  * card (in the rail, or in the main column when the docked panel narrows the
- * page) would invite the wrong person. Without this person's name on it, a
- * Connect counts only in the top card (the section with the heading) or in
- * an open menu (the profile's More).
+ * page) would invite the wrong person. A Connect counts when its label
+ * names this person (in full or by first name; titles such as Dr. and PhD
+ * aside), when it is in the top card (the section with the heading, or the
+ * heading's nearest block with the profile's Message, Follow or More), in
+ * an open menu, or when it is the one Connect that pressing this profile's
+ * More brought on screen (LinkedIn's server-driven menu is a plain popover).
  */
 (() => {
   const ns = globalThis.hyplugLiConnect = globalThis.hyplugLiConnect || {};
@@ -31,43 +34,89 @@
   const CHROME = 'nav, header, [role="banner"], [role="navigation"], .global-nav';
   // An open menu: where the profile's More puts its Connect.
   const MENU = '[role="menu"], [role="menuitem"], .artdeco-dropdown__content, .artdeco-dropdown__item';
-  const words = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(Boolean);
+  // The profile's own action bar, for a top card that is not a section: Message, Follow, More, Pending.
+  const ACTION = /^(message|follow|following|pending)\b/;
+  // Titles and credentials a label or a heading may carry around the same name.
+  const TITLES = new Set(['dr', 'mr', 'mrs', 'ms', 'miss', 'mx', 'prof', 'sir', 'dato', 'datuk', 'phd', 'mba', 'cpa', 'pe', 'jr', 'sr', 'ii', 'iii', 'iv']);
+  /** A name's words: lower case, accents off, titles, credentials and initials ("Q.") left out. */
+  const nameWords = s => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}\p{N}.]+/u)
+    .filter(t => t && !TITLES.has(t.replace(/\./g, '')) && !(t.includes('.') && t.replace(/\./g, '').length <= 3))
+    .map(t => t.replace(/\./g, '')).filter(Boolean);
+  /** Two names of the same person: every word of the shorter is in the longer (case, accents and titles aside). */
+  ns.sameName = (a, b) => {
+    const wa = nameWords(a), wb = nameWords(b);
+    if (!wa.length || !wb.length) return false;
+    const [short, long] = wa.length <= wb.length ? [wa, new Set(wb)] : [wb, new Set(wa)];
+    return short.every(w => long.has(w));
+  };
+  const CANDS = 'button, [role="button"], a, [role="menuitem"], [componentkey], [aria-label]';
+  const TEXTS = 'button, [role="button"], [role="menuitem"], a, .artdeco-dropdown__item, span, div';
 
   ns.finder = function finder(d, fullName) {
     const wantName = d.norm(fullName);
-    const want = new Set(words(fullName));
-    /** The label invites someone, and it is not this person (every word of the name it gives is in theirs). */
-    const someoneElse = el => {
+    const want = new Set(nameWords(fullName));
+    /** The name an "Invite X to connect" label gives, or null. */
+    const invitee = el => {
       const label = String(el.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim();
       const m = INVITES.map(re => re.exec(label)).find(Boolean);
-      if (!m) return false;
-      const named = words(m[1]);
-      return !want.size || !named.length || named.some(w => !want.has(w));
+      return m ? m[1] : null;
     };
+    /** The label names someone, and not this person (its first and last word are not both in their name). */
+    const someoneElse = el => {
+      const name = invitee(el);
+      if (name === null || !want.size) return false; // no name read: the place decides (top card or menu)
+      const named = nameWords(name);
+      return !named.length || !want.has(named[0]) || !want.has(named[named.length - 1]);
+    };
+    const namesThem = el => want.size > 0 && invitee(el) !== null && !someoneElse(el);
     const elsewhere = el => d.inSuggestionRail(el) || !!el.closest(ELSEWHERE);
-    /** The top card: the section (or card) holding the profile's heading. */
+    const heading = () => document.querySelector('main h1') || document.querySelector('h1');
+    const isAction = el => {
+      const al = d.norm(el.getAttribute('aria-label')), tx = d.norm(el.textContent);
+      return ACTION.test(al) || ACTION.test(tx) || moreAria.test(al) || moreExact.test(al) || (tx.length < 12 && moreExact.test(tx));
+    };
+    /** The top card: the section (or card) holding the heading, else its nearest block with the profile's actions. */
     const topCard = () => {
-      const h = document.querySelector('main h1') || document.querySelector('h1');
-      return h ? h.closest('section, .artdeco-card, .pv-top-card, [data-view-name="profile-top-card"]') : null;
+      const h = heading();
+      if (!h) return null;
+      const card = h.closest('section, .artdeco-card, .pv-top-card, [data-view-name="profile-top-card"]');
+      if (card) return card;
+      for (let n = h.parentElement; n && n !== document.body && !n.matches('main'); n = n.parentElement) {
+        if (Array.from(n.querySelectorAll('button, [role="button"], a')).some(el => d.visible(el) && !elsewhere(el) && isAction(el))) return n;
+      }
+      return null;
     };
     const inCardOrMenu = (el, card) => (!!card && card.contains(el)) || !!el.closest(MENU);
-
-    function findConnect(root) {
-      const scope = root || document;
-      const card = topCard();
-      const cands = d.deepAll('button, [role="button"], a, [role="menuitem"], [componentkey], [aria-label]', scope);
-      const ariaConnects = cands.filter(el => d.clickable(el) && !elsewhere(el) && !someoneElse(el)
+    /** Every Connect-looking control: by label or componentkey, and by its exact text (the control it sits in). */
+    function candidates(scope) {
+      const aria = d.deepAll(CANDS, scope).filter(el => d.clickable(el) && !elsewhere(el) && !someoneElse(el)
         && (ariaIsConnect(d.norm(el.getAttribute('aria-label'))) || ckIsConnect(String(el.getAttribute('componentkey') || ''))));
+      const text = d.deepAll(TEXTS, scope).filter(el => CONNECT_TEXT.includes(d.norm(el.textContent)) && d.visible(el) && !elsewhere(el)
+        && !someoneElse(d.clickTarget(el)));
+      return {aria, text};
+    }
+    /** One control each: the outermost of those nested in another. */
+    const outermost = list => [...new Set(list)].filter(el => !list.some(o => o !== el && o.contains && o.contains(el)));
+    /** What a More press may have shown: every Connect-looking control on screen now. */
+    const onScreen = () => { const c = candidates(document); return new Set(outermost(c.aria.concat(c.text.map(d.clickTarget)))); };
+
+    /** isNew (after a More press): the Connect that press brought on screen counts too, when it is the only one. */
+    function findConnect(root, isNew) {
+      const card = topCard();
+      const {aria, text} = candidates(root || document);
       // The Connect whose label names this person first; then one in the top card or the open More menu.
-      const byName = wantName ? ariaConnects.find(el => d.norm(el.getAttribute('aria-label')).includes(wantName)) : null;
+      const byName = wantName ? aria.find(el => d.norm(el.getAttribute('aria-label')).includes(wantName)) : null;
       if (byName) return byName;
-      const near = ariaConnects.find(el => inCardOrMenu(el, card));
+      const named = aria.find(namesThem);
+      if (named) return named;
+      const near = aria.find(el => inCardOrMenu(el, card));
       if (near) return near;
       // A dropdown row whose exact text is Connect (any language; menus wrap the label in a span), same places only.
-      const hit = d.deepAll('button, [role="button"], [role="menuitem"], a, .artdeco-dropdown__item, span, div', scope)
-        .find(el => CONNECT_TEXT.includes(d.norm(el.textContent)) && d.visible(el) && !elsewhere(el) && inCardOrMenu(el, card)
-          && !someoneElse(d.clickTarget(el)));
-      return hit ? d.clickTarget(hit) : null;
+      const hit = text.find(el => inCardOrMenu(el, card));
+      if (hit) return d.clickTarget(hit);
+      if (!isNew) return null;
+      const fresh = outermost(aria.concat(text.map(d.clickTarget))).filter(isNew);
+      return fresh.length === 1 ? fresh[0] : null;
     }
 
     /** "Pending": an invitation already went to this person (seen before anything is clicked). */
@@ -94,8 +143,9 @@
         .filter(el => !moreButtons.some(o => o !== el && o.contains && o.contains(el)))
         .sort((a, b) => (a.getBoundingClientRect().top || 0) - (b.getBoundingClientRect().top || 0));
       for (const mb of uniqMore.slice(0, 5)) {
+        const shown = onScreen();
         d.fireClick(mb);
-        connect = await d.waitFor(() => findConnect(document), 10, 150);
+        connect = await d.waitFor(() => findConnect(document, el => !shown.has(el)), 10, 150);
         if (connect) return connect;
         try { document.body.click(); } catch { /* no body */ }
         await d.sleep(140);
@@ -129,6 +179,6 @@
       return debug;
     }
 
-    return {findConnect, pendingShown, locate, controlsSeen};
+    return {findConnect, pendingShown, locate, controlsSeen, topCard};
   };
 })();

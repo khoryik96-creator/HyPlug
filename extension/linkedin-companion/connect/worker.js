@@ -24,16 +24,27 @@
  *   before every press (LinkedIn changes pages without reloading).
  * - Stop is kept on the run, so a Stop pressed before the page's part began
  *   still holds (nothing is pressed).
- * - LinkedIn's weekly-limit, email, unable-to-send and security dialogs stop
- *   Connect for the rest of the day, with LinkedIn's words; Carry on anyway
- *   is the recruiter's choice.
+ * - LinkedIn's weekly-limit and security dialogs stop Connect for the rest
+ *   of the day, with LinkedIn's words; Carry on anyway is the recruiter's
+ *   choice. Its email and unable-to-send dialogs are about that one person:
+ *   the run ends, the person is remembered (not tried again), and the next
+ *   profile may be invited.
+ * - A run that pressed Connect but ended before the note was in (or was
+ *   stopped, or the page went wrong) may be tried again the same day for
+ *   the same person, as the answer says; the retry takes the first run's
+ *   place in the log, so it is counted once.
+ * - The profile: www.linkedin.com/in/<them> on any LinkedIn host and any
+ *   section of the profile (/details/…, /overlay/…); a member-id address
+ *   (/in/ACoA…) is given a moment to become the person's own. Recruiter and
+ *   Sales Navigator pages are not profiles here (the log keys on /in/).
  */
 (() => {
   const L = globalThis.hyplugLiLimits;
   const T = globalThis.hyplugLiTemplates;
   const KEY = {settings: 'hyplugLiConnectSettings', log: 'hyplugLiInvites', stop: 'hyplugLiStopped', templates: 'hyplugLiNoteTemplates', selected: 'hyplugLiSelectedTemplate'};
   const FILES = ['connect/dom.js', 'connect/find.js', 'connect/note.js', 'connect/send.js', 'connect/page.js'];
-  const DAY_STOPS = ['weekly-limit', 'email-required', 'unable', 'verification'];
+  const DAY_STOPS = ['weekly-limit', 'verification'];
+  const PERSON_STOPS = ['email-required', 'unable'];
   const KEEP = 5000; // log entries at most (the oldest go first)
   const actions = ['connectState', 'connectSettings', 'connectTemplates', 'connect', 'connectStop', 'connectClearHistory', 'connectCarryOn'];
 
@@ -53,16 +64,51 @@
     };
   }
 
+  /**
+   * A profile's key in the log: https://www.linkedin.com/in/<them> in lower case, from any LinkedIn host and any
+   * section of the profile (/in/<them>/details/…, /overlay/…); '' for any other page.
+   */
+  function profileKey(value) {
+    try {
+      const u = new URL(String(value || ''));
+      if (u.protocol !== 'https:' || !/(^|\.)linkedin\.com$/i.test(u.hostname)) return '';
+      const m = /^\/in\/([A-Za-z0-9_%~-]+)(\/|$)/.exec(u.pathname);
+      return m ? 'https://www.linkedin.com/in/' + m[1].toLowerCase() : '';
+    } catch { return ''; }
+  }
+  /** Recruiter and Sales Navigator: LinkedIn pages about a person that Connect does not act on. */
+  const elsewhere = value => { try { const u = new URL(String(value || '')); return /(^|\.)linkedin\.com$/i.test(u.hostname) && /^\/(talent|sales)\//i.test(u.pathname); } catch { return false; } };
+  const memberId = url => /\/in\/acoa/.test(url);
+
   /** The person's profile in the window's tab in front (lower case, the log's key), or none. */
   async function front(windowId) {
     if (windowId === undefined) throw safeError('The companion could not tell which window this is. Undock, then open it beside the page again.');
     const [tab] = await chrome.tabs.query({active: true, windowId}).catch(() => []);
-    const url = globalThis.hyplugSidePanel.profileOf(typeof tab?.url === 'string' ? tab.url : '');
-    return {tab, url: url.toLowerCase()};
+    const raw = typeof tab?.url === 'string' ? tab.url : '';
+    return {tab, url: profileKey(raw), where: elsewhere(raw) ? 'recruiter' : ''};
+  }
+
+  /** A member-id address (/in/ACoA…) LinkedIn is about to change to the person's own: waited for, up to 3 s. */
+  async function settled(tab, url) {
+    for (let i = 0; i < 12 && memberId(url); i++) {
+      await new Promise(resolve => { setTimeout(resolve, 250); });
+      const now = await chrome.tabs.get(tab.id).catch(() => null);
+      const key = profileKey(now?.url);
+      if (!key || !now.active) break; // gone elsewhere: the check before the run says so
+      if (!memberId(key)) return {tab: now, url: key};
+    }
+    return {tab, url};
+  }
+
+  /** Whose name the tab's title gives (expectName), or the title still the last profile's (staleTitle). */
+  async function expected(windowId, tab, url) {
+    const seen = await globalThis.hyplugSidePanel.activeTab(windowId).catch(() => null);
+    if (seen?.kind !== 'profile' || profileKey(seen.url) !== url) return {};
+    return seen.name ? {expectName: seen.name} : {staleTitle: String(tab.title ?? '')};
   }
 
   async function state(windowId) {
-    const [s, {url}] = await Promise.all([read(), front(windowId).catch(() => ({url: ''}))]);
+    const [s, {url, where}] = await Promise.all([read(), front(windowId).catch(() => ({url: ''}))]);
     const now = Date.now();
     const seen = url ? s.log.find(e => e.url === url) : null;
     return {
@@ -70,6 +116,7 @@
       stop: s.stop && s.stop.day === L.dayKey(now) ? {step: s.stop.step, linkedin: s.stop.linkedin} : null,
       refusal: L.refusal(s, now, url), running: !!running, remembered: s.log.filter(e => e.url).length,
       templates: s.templates, selected: s.selected, profile: url ? {invited: seen ? {at: seen.at, step: seen.step} : null} : null,
+      ...(where ? {where} : {}),
     };
   }
 
@@ -116,7 +163,9 @@
       const now = Date.now();
       const no = L.refusal(s, now, url);
       if (no) throw safeError(no.message);
-      await chrome.storage.local.set({[KEY.log]: s.log.concat({url, at: now, step: 'running', counted: true, jitter: Math.random() * 0.5, run}).slice(-KEEP)});
+      // A retry the first run's answer asked for takes that run's place: one person, one invitation counted.
+      const log = s.log.filter(e => !(e.url === url && L.retryable(e, now)));
+      await chrome.storage.local.set({[KEY.log]: log.concat({url, at: now, step: 'running', counted: true, jitter: Math.random() * 0.5, run}).slice(-KEEP)});
       return s.settings;
     });
   }
@@ -131,10 +180,12 @@
       const s = await read();
       const now = Date.now();
       const sign = !!res && DAY_STOPS.includes(res.step);
-      const counted = !res || !!res.sendPressed || (!!res.clicked && !sign && res.step !== 'note-limit');
+      const person = !!res && PERSON_STOPS.includes(res.step);
+      const counted = !res || !!res.sendPressed || (!!res.clicked && !sign && !person && res.step !== 'note-limit');
       const mine = s.log.find(e => e.run === run);
       let log = s.log.filter(e => e !== mine);
       if (counted && mine) log.push({url: mine.url, at: now, step: res ? String(res.step) : 'unknown', counted: true, jitter: mine.jitter});
+      else if (person && !log.some(e => e.url === url)) log.push({url, at: now, step: res.step, counted: false});
       else if (res?.step === 'find-connect' && res.pending && !log.some(e => e.url === url)) log.push({url, at: now, step: 'pending', counted: false});
       log = log.filter(e => e.url || now - e.at < 8 * L.DAY_MS).slice(-KEEP);
       const values = {[KEY.log]: log};
@@ -151,14 +202,17 @@
     running = me;
     const stopped = {ok: false, step: 'stopped', reason: 'Stopped before anything was pressed.'};
     try {
-      let tab, url;
-      try { ({tab, url} = await front(windowId)); } catch (e) {
+      let tab, url, where;
+      try { ({tab, url, where} = await front(windowId)); } catch (e) {
         if (e?.hiringplugSafe) throw e;
         throw safeError('Could not reach the LinkedIn tab (' + String(e?.message || e).slice(0, 120) + '). Reload it and try again.');
       }
+      if (where) throw safeError("Recruiter and Sales Navigator pages are not supported: open the person's own LinkedIn profile (linkedin.com/in/…), then try again.");
       if (!url) throw safeError("Open a person's LinkedIn profile (linkedin.com/in/…) in this window's tab in front, then try again.");
       me.tabId = tab.id;
+      ({tab, url} = await settled(tab, url));
       if (me.stopped) return stopped;
+      const who = await expected(windowId, tab, url);
       const settings = await claim(url, me.run);
       const note = typeof args.note === 'string' ? args.note.slice(0, 20000) : '';
       let res = null, started = false, failure = null;
@@ -168,13 +222,13 @@
           await chrome.scripting.executeScript({target: {tabId: tab.id}, files: FILES});
           // Still the profile that was checked, still in front: LinkedIn's pages change address without reloading.
           const now = await chrome.tabs.get(tab.id);
-          if (globalThis.hyplugSidePanel.profileOf(String(now?.url || '')).toLowerCase() !== url || !now.active || now.windowId !== tab.windowId) {
+          if (profileKey(now?.url) !== url || !now.active || now.windowId !== tab.windowId) {
             res = {ok: false, step: 'moved', reason: 'The tab went to another page before Connect, so nothing was pressed. Open the profile again and try again.'};
           } else if (me.stopped) res = stopped;
           else {
             started = true;
             const [first] = await chrome.scripting.executeScript({
-              target: {tabId: tab.id}, args: [note, {autoSend: settings.autoSend, cap: settings.noteCap, profile: url, run: me.run, stopped: me.stopped}],
+              target: {tabId: tab.id}, args: [note, {autoSend: settings.autoSend, cap: settings.noteCap, profile: url, run: me.run, stopped: me.stopped, ...who}],
               func: (n, o) => globalThis.hyplugLiConnect.connectWithNote(n, o),
             });
             res = first?.result && typeof first.result === 'object' ? first.result : null;
@@ -234,5 +288,5 @@
     throw safeError('The companion does not know this action. Update it.');
   }
 
-  globalThis.hyplugConnect = {actions, handle, KEY, FILES};
+  globalThis.hyplugConnect = {actions, handle, KEY, FILES, profileKey};
 })();

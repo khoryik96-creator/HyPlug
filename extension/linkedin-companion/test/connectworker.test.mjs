@@ -3,7 +3,8 @@
 // rails the recruiter sets (any whole number, no maximum; the defaults; the
 // note while looser than them; back to the defaults); the caps and the gap
 // counted; a profile never invited twice (Pending too); LinkedIn's stop
-// signs stopping the day; Stop; Clear history.
+// signs stopping the day (or, for one person's, only that person); any
+// section of a profile on any LinkedIn host; Stop; Clear history.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
@@ -132,9 +133,8 @@ test('a profile is never invited twice; Pending on LinkedIn is remembered and sa
   assert.deepEqual(Object.keys((await stored('hyplugLiInvites')).at(-1)).sort(), ['at', 'counted', 'jitter', 'step', 'url']);
 });
 
-test("LinkedIn's weekly limit, email, unable-to-send and security dialogs stop the day with its words; Carry on anyway is the recruiter's", async () => {
-  for (const [step, words] of [['weekly-limit', "You've reached the weekly invitation limit"], ['email-required', 'Enter their email to connect'],
-    ['unable', 'Unable to send invitation'], ['verification', "Let's do a quick security check"]]) {
+test("LinkedIn's weekly limit and security dialogs stop the day with its words; Carry on anyway is the recruiter's", async () => {
+  for (const [step, words] of [['weekly-limit', "You've reached the weekly invitation limit"], ['verification', "Let's do a quick security check"]]) {
     let answer = {ok: false, step, clicked: true, linkedin: words, reason: 'LinkedIn answered with a message of its own.'};
     const {panel, show, runs} = setup(() => answer);
     await panel('connectSettings', {gap: 0});
@@ -158,6 +158,28 @@ test("LinkedIn's weekly limit, email, unable-to-send and security dialogs stop t
   assert.equal((await after.panel('connectState')).result.counts.today, 1, 'Send was pressed: counted');
 });
 
+test("LinkedIn's email and unable-to-send dialogs are about that person: remembered, not counted, and the next profile goes ahead", async () => {
+  for (const [step, words, said] of [['email-required', 'Enter their email to connect', /wants their email/], ['unable', 'Unable to send invitation', /could not send an invitation/]]) {
+    let answer = {ok: false, step, clicked: true, linkedin: words, reason: 'LinkedIn answered with a message of its own.'};
+    const {panel, show, runs} = setup(() => answer);
+    await panel('connectSettings', {gap: 0});
+    show(ana);
+    assert.deepEqual(((await panel('connect')).result).step, step);
+    let s = (await panel('connectState')).result;
+    assert.equal(s.stop, null, 'the day goes on');
+    assert.deepEqual([s.counts.today, s.remembered, s.profile.invited.step], [0, 1, step]);
+    assert.match(s.refusal.message, said, 'never tried again for this person');
+    assert.match((await panel('connect')).error, said);
+    answer = filled;
+    show('https://www.linkedin.com/in/ben-ong');
+    assert.equal((await panel('connect')).result.step, 'filled', 'another profile is invited');
+    assert.equal(runs(), 2);
+    s = (await panel('connectClearHistory')).result;
+    show(ana);
+    assert.equal((await panel('connectState')).result.refusal, null, 'Clear history allows it again');
+  }
+});
+
 test('Connect injects the connect files, then one call, into the panel window\'s tab in front, with the saved Auto-send and note limit', async () => {
   const {panel, show, injected} = setup();
   show(ana, 9, 30); // another window's profile is never used
@@ -170,7 +192,8 @@ test('Connect injects the connect files, then one call, into the panel window\'s
   assert.deepEqual(plain(injected[0].files), ['connect/dom.js', 'connect/find.js', 'connect/note.js', 'connect/send.js', 'connect/page.js']);
   const [note, opts] = plain(injected[1].args);
   assert.equal(note, 'Hi {name}, keen to connect.');
-  assert.deepEqual({...opts, run: typeof opts.run}, {autoSend: true, cap: 250, profile: ana, run: 'string', stopped: false}, 'the profile checked goes with it');
+  assert.deepEqual({...opts, run: typeof opts.run}, {autoSend: true, cap: 250, profile: ana, run: 'string', stopped: false, expectName: 'Ana Lim'},
+    'the profile checked goes with it, and whose name its title gave');
 });
 
 test('refused from a tab, a framed copy or another extension, and on anything but a profile', async () => {
@@ -187,9 +210,14 @@ test('refused from a tab, a framed copy or another extension, and on anything bu
   assert.equal(runs(), 0);
   const panel = (args) => b.sendFrom({action: 'connect', args}, PANEL).then(plain);
   assert.match((await panel({})).error, /could not tell which window/);
-  for (const url of ['https://www.linkedin.com/in/ana-lim-example/details/experience/', 'https://www.linkedin.com/company/maju/', 'https://evil.test/in/ana', 'chrome://extensions/']) {
+  for (const url of ['https://www.linkedin.com/company/maju/', 'https://evil.test/in/ana', 'https://linkedin.com.evil.test/in/ana', 'http://www.linkedin.com/in/ana', 'chrome://extensions/']) {
     show(url);
     assert.match((await panel({windowId: 7})).error, /Open a person's LinkedIn profile/, url);
+  }
+  for (const url of ['https://www.linkedin.com/talent/profile/AEMAAA1', 'https://www.linkedin.com/sales/lead/ACwAAA1,NAME_SEARCH']) {
+    show(url);
+    assert.match((await panel({windowId: 7})).error, /Recruiter and Sales Navigator pages are not supported/, url);
+    assert.equal((await b.sendFrom({action: 'connectState', args: {windowId: 7}}, PANEL)).result.where, 'recruiter');
   }
   assert.equal(runs(), 0);
   assert.equal((await b.sendFrom({action: 'connectState', args: {windowId: 7}}, PANEL)).result.settings.daily, 20, 'nothing was saved for them');

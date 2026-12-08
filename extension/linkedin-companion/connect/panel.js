@@ -4,7 +4,10 @@
 // profile in this window's tab in front, Stop, and what happened in plain
 // words. The limits, counts and LinkedIn's stop for the day are
 // panellimits.js. Everything is kept by the worker (connect/worker.js);
-// this page only shows it and asks.
+// this page only shows it and asks, and asks again when another window
+// changed it, when it is focused or shown again. As Kano's: a note being
+// written is never overwritten, and a note chosen while a Save is in flight
+// keeps its own line.
 (() => {
   const $ = id => document.getElementById(id);
   const WORDS = {
@@ -27,6 +30,7 @@
     'note-limit': 'No free notes left on LinkedIn',
     'page-error': 'The page stopped the companion',
     moved: 'The tab went to another page',
+    'profile-mismatch': 'Another person still showing',
   };
   let shown = null; // the newest state from the worker
   let tab = {kind: 'unknown'};
@@ -35,6 +39,7 @@
   let mutating = false; // a saved-note change in flight
   let loaded = false; // saved notes shown once (the remembered choice is used only then)
   let chosen = '';
+  let revision = 0; // bumped when a saved note is chosen: a Save in flight then leaves the editor alone (Kano's)
   let baseline = {name: '', text: ''};
   let cap = 300;
 
@@ -85,14 +90,16 @@
   function showButton() {
     const s = shown;
     const button = $('li-connect-btn');
-    const profile = tab.kind === 'profile';
+    // A profile, or a LinkedIn page the worker reads as one (a profile's /details/ or /overlay/ section, another LinkedIn host).
+    const profile = tab.kind === 'profile' || (tab.kind !== 'unknown' && !!s?.profile);
     button.disabled = busy || !profile || !s || !!s.refusal;
     button.textContent = busy ? 'Working…' : 'Connect + fill note';
     $('li-stop').hidden = !busy;
     const no = s?.refusal;
-    $('li-where').textContent = !profile ? "Open a person's LinkedIn profile in this tab to connect."
-      : no?.code === 'stopped-day' ? "Stopped for today: LinkedIn's words are below."
-        : no ? no.message : 'For ' + (tab.name || 'this profile') + ', in the tab in front.';
+    $('li-where').textContent = tab.kind !== 'unknown' && s?.where === 'recruiter' ? "Recruiter and Sales Navigator are not supported: open the person's own LinkedIn profile (linkedin.com/in/…)."
+      : !profile ? "Open a person's LinkedIn profile in this tab to connect."
+        : no?.code === 'stopped-day' ? "Stopped for today: LinkedIn's words are below."
+          : no ? no.message : 'For ' + (tab.kind === 'profile' && tab.name ? tab.name : 'this profile') + ', in the tab in front.';
     $('li-where').className = profile && no && no.code !== 'gap' ? 'warn small' : 'muted small';
   }
 
@@ -136,6 +143,7 @@
     try { show(await ask('connectSettings', {autoSend: !!$('li-autosend').checked})); } catch (e) { status(e.message, 'error'); }
   });
   $('li-template-select').addEventListener('change', async () => {
+    revision++;
     chosen = String($('li-template-select').value || '');
     const t = shown?.templates.find(x => x.name === chosen);
     if (t) { load(t); status('Loaded "' + t.name + '".'); }
@@ -146,13 +154,15 @@
     const name = String($('li-note-name').value || '').trim();
     if (!name) { status('Enter a name to save this note.', 'error'); return; }
     const captured = editor();
+    const mine = revision;
     setBusy(true);
     status('Saving "' + name + '"…');
     try {
       const result = await mutate({type: 'save', name, text: captured.text});
-      if (JSON.stringify(captured) === JSON.stringify(editor())) { chosen = result.selected; baseline = editor(); }
+      if (mine === revision && JSON.stringify(captured) === JSON.stringify(editor())) { chosen = result.selected; baseline = editor(); }
       await refresh();
-      status(draft() ? `Saved "${name}", but newer changes are not saved yet.` : `Saved "${name}".`, draft() ? '' : 'ok');
+      // A note chosen meanwhile keeps its own "Loaded" line.
+      if (mine === revision) status(draft() ? `Saved "${name}", but newer changes are not saved yet.` : `Saved "${name}".`, draft() ? '' : 'ok');
     } catch (e) { status('Could not save the note: ' + e.message, 'error'); } finally { setBusy(false); }
   });
   $('li-template-delete').addEventListener('click', async () => {
@@ -198,6 +208,8 @@
     if (area === 'local' && Object.keys(changes).some(k => k.startsWith('hyplugLi'))) void refresh();
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
+  globalThis.addEventListener?.('focus', () => { void refresh(); });
+  globalThis.addEventListener?.('pageshow', () => { void refresh(); });
 
   globalThis.hyplugPanelConnect = {ask, refresh, update, show, status, state: () => shown, WORDS};
   // panel.js may have shown the tab before this file loaded: ask for it once (panel.js tells every change after).
