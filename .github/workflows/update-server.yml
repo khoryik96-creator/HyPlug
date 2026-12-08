@@ -34,7 +34,7 @@ jobs:
         run: |
           echo "::error title=Run it on main::Under Run workflow, choose Branch: main. Only main goes to the server; nothing was changed."
           exit 1
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 31 # the versions before, for one that changes only docs/WORKING-ON.md (ci-passed.sh)
       - name: Has CI passed on this version?
