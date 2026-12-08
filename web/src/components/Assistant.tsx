@@ -167,7 +167,7 @@ function Conversation({ subject }: { subject: Subject }) {
       </form>
       <ErrorMessage error={ask.error ?? answers.error} />
       {answers.data?.length === 0 && <p className="muted small">{subject.type === "job"
-        ? "Ask for a summary, the gaps to ask the client about, or anything about the job."
+        ? "Ask for a summary, the gaps to ask the client about, anything about the job, or anything else (a skill, the market, what to ask)."
         : "Ask for a summary, the gaps and red flags, anything about them, or anything else (a skill, a company, what to ask)."}</p>}
       <div className="answers">{answers.data?.map((a, i) => <AnswerItem key={a.id} a={a} about={subject.type} startOpen={i === 0} />)}</div>
     </div>

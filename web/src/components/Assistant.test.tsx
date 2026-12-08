@@ -69,6 +69,15 @@ describe("AI assistant", () => {
     expect(sentBody(post)).toEqual({ subjectType: "application", subjectId: "appl_1", kind: "fit" });
   });
 
+  it("says a question may be about anything, on a candidate and on a job (1.148.0)", async () => {
+    for (const subjectType of ["candidate", "job"] as const) {
+      reads(on, []);
+      renderWithClient(<Assistant subjectType={subjectType} subjectId="x_1" permissions={[...USE]} />);
+      expect((await screen.findByText(/^Ask for a summary/)).textContent, subjectType).toMatch(/or anything else \(a skill, /);
+      cleanup();
+    }
+  });
+
   it("on a job, asks for the gaps to raise with the client, not a candidate's red flags", async () => {
     reads(on, [answer({ subjectType: "job", subjectId: "job_1", kind: "red_flags", answer: "No pay range: ask the client." })]);
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(answer({ status: "queued" })));
