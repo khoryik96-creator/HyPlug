@@ -196,11 +196,12 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
     if (!whole) { setProblem(NOTHING_HEARD); if (saving) onEndedNow?.(false); return; }
     onCall?.({ text: whole, seconds, keep: canKeep });
     const at = latest.current.indexOf(whole);
-    // A call's words from before a reload still in the box (the call recorded on after it) are sorted first, never saved as notes.
-    const earlier = callWaits.current && latest.current.includes(callWaits.current.words);
+    const left = at < 0 ? "" : (latest.current.slice(0, at) + latest.current.slice(at + whole.length)).trim();
+    // A call's words from before a reload still in the box (the call recorded on after it) are sorted first, never
+    // saved as notes: anything else left in the box then, even words of it edited since (1.146.1).
+    const earlier = callWaits.current !== null && left !== "";
     if (saving && canKeep && at >= 0 && !earlier) {
       // Saved as it is: the whole call is kept; its words leave the box unsorted.
-      const left = (latest.current.slice(0, at) + latest.current.slice(at + whole.length)).trim();
       latest.current = left;
       onValue(left);
       callWaits.current = null;

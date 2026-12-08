@@ -2121,13 +2121,19 @@ the profile meanwhile), nothing is saved, and the notes typed are kept. The
 audit log records that a call was saved, never the salary. A candidate
 changed during the call (a CV uploaded then fills in where they work now) no
 longer stops the save (1.145.0): the call is saved again over the newer
-version, all that was typed kept. Only when the same field asked on the call
-was changed there too is the save refused; *Reload their version* then takes
+version, all that was typed kept. Fields that go together are taken
+together (1.146.1): a salary with its currency, period and wording, a notice
+period's number with its unit, a work authorization's status, basis and
+note, so a figure said on the call is never saved in a currency or unit
+someone else changed. Only when the same field (or one that goes with it)
+asked on the call was changed there too is the save refused; *Reload their version* then takes
 theirs and keeps everything typed on the call, to be looked at and saved.
 What is typed on a call page is kept through a reload of the page in that
 browser tab (the browser's reload, or *Reload* for a new version of HyPlug),
 until it is saved, the tab is closed, or you sign out (1.145.0); brought back
-over a newer version of the candidate, it is saved as above.
+over a newer version of the candidate, it is saved as above. A recorded call's
+words brought back in the call notes are sorted into the boxes before the call
+is saved, even when edited since and the call recorded on (1.146.1).
 
 Salary notes are separate from calculation input and remain when figures are applied or an older API client updates pay. New screening calls keep an immutable, salary-protected snapshot of the reviewed figures, original descriptions and notes, shown under **Salary history** on the candidate profile. Backdated calls keep their supplied figures without replacing a later profile salary. Older calls whose original amounts were never stored cannot be reconstructed.
 
@@ -2799,7 +2805,8 @@ history before this was rebuilt from the audit log.
   year to date, last year, the last 12 months or chosen dates (the agency's
   calendar, in its time zone, whatever the computer's), for chosen people or
   the team (others' numbers need `reports.team:read`; the database reads only
-  the chosen people's moves, emails and calls): **billings** (fees of placements
+  the chosen people's moves, emails and calls; a range holding more than
+  200,000 calls, years of a large team's, asks for a shorter one, 1.146.1): **billings** (fees of placements
   that stand, by start date, per currency; with `placements.fees:read`),
   **placements**, **candidate calls**, **client calls**, **client meetings**,
   **internal interviews** (1.145.0, counted as in the activity), **CVs sent**

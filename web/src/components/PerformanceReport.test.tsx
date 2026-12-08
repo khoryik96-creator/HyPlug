@@ -31,9 +31,9 @@ const categories = { version: "0", items: [
   { key: "placed", label: "Placed", kind: "placed" },
 ] };
 /** Answers the report with answer, or with later for every report asked for after the first. */
-function serve(answer: Schemas["Performance"], later?: Promise<unknown>) {
+function serve(answer: Schemas["Performance"], later?: Promise<unknown>, cats = categories) {
   let reports = 0;
-  return vi.spyOn(api, "GET").mockImplementation(((path: string) => path === "/v1/reports/performance" && later && reports++ > 0 ? later : Promise.resolve(ok(path === "/v1/stage-categories" ? categories
+  return vi.spyOn(api, "GET").mockImplementation(((path: string) => path === "/v1/reports/performance" && later && reports++ > 0 ? later : Promise.resolve(ok(path === "/v1/stage-categories" ? cats
     : path === "/v1/reports/performance" ? answer
       : path === "/v1/reports/performance/items" ? { from: "2026-01-01", to: "2026-01-31", users: [], metric: "cvsSent", total: 0, items: [] }
       : { period: "week", from: "2026-11-23", to: "2026-11-29", team: true, rows: [{ userId: "usr_a", userName: "Aina", done: { calls: 0, cvsSent: 0, interviews: 0, placements: 0, categories: {} }, target: null }] }))) as never);
@@ -86,6 +86,17 @@ describe("performance over time", () => {
     expect(headers.slice(3, 8)).toEqual(["Candidate calls", "Client calls", "Client meetings", "Internal interviews", "CVs sent"]);
     const ytd = within(panel).getByRole("row", { name: /Year to date/ });
     for (const n of ["31", "17", "8", "5"]) expect(within(ytd).getByText(n)).toBeTruthy();
+  });
+
+  it("keeps a stage category named as one of its own columns apart (review of 1.146.0)", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    serve(perf({ total: row("2026-01-01", "2026-02-20", { clientMeetings: 8, categories: { meet: 3 } }) }), undefined,
+      { version: "0", items: [...categories.items, { key: "meet", label: "Client meetings", kind: "interview" }] });
+    renderWithClient(<PerformanceReport canChoose={false} />);
+    const ytd = await screen.findByRole("row", { name: /Year to date/ });
+    expect(within(ytd).getByText("8")).toBeTruthy();
+    expect(within(ytd).getByText("3")).toBeTruthy();
+    expect(error.mock.calls.filter((c) => String(c[0]).includes("same key")), "every column its own key").toEqual([]);
   });
 
   it("leaves billings out for a role that may not see fees", async () => {

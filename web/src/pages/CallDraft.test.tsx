@@ -19,13 +19,14 @@ const KEEPER: Permission[] = ["notes:create", "dictations:create", "notes.sensit
 const SPOKEN = "How are the two finance roles going? Our budget is RM9,000 a month.";
 
 // A recorded call, without a browser's sharing: Start hears one minute, and ends unless told to keep recording.
-const recording = vi.hoisted(() => ({ state: "idle", ends: true }));
+const recording = vi.hoisted(() => ({ state: "idle", ends: true, finish: null as ((seconds: number) => void) | null }));
 vi.mock("../components/dictation/useCallRecording", async (original) => ({
   ...await original<typeof import("../components/dictation/useCallRecording")>(),
   canRecordCall: () => true,
   useCallRecording: (onText: (t: string) => void, onDone: (s: number) => void) => ({
     state: recording.state, error: null, seconds: 75, waiting: 0, lost: 0, end: () => undefined, clearError: () => undefined,
     start: () => {
+      recording.finish = onDone; // a call kept recording ends when the test says
       if (!recording.ends) recording.state = "recording";
       onText(SPOKEN);
       if (recording.ends) onDone(90);
@@ -55,6 +56,7 @@ afterEach(() => {
   window.location.hash = "";
   recording.state = "idle";
   recording.ends = true;
+  recording.finish = null;
 });
 
 // The six calls written up on the shared call form: a section of each, its save button, and where it goes back to.
@@ -152,6 +154,23 @@ describe("a call page's draft", () => {
     fireEvent.click(screen.getByRole("button", { name: "Record call" })); // the call goes on: recorded on
     expect(await screen.findByText(/Full call · 2 min/)).toBeTruthy();
     expect(screen.getByLabelText<HTMLTextAreaElement>("Call notes").value, "both parts, to sort").toBe(`${SPOKEN} ${SPOKEN}`);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save the update call" }).disabled).toBe(true);
+  });
+
+  it("sorts a call's words brought back after a reload before saving, even edited since, when Save ends the call recorded on", async () => {
+    sessionStorage.setItem(`hiringplug.callDraft:tnt_1:usr_aina:candidate.update_call:${candidate.id}`, JSON.stringify({ v: 1,
+      spoken: "expects RM9,000", waits: { seconds: 60, words: "expects RM9,000" } }));
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "note_1" }));
+    renderWithClient(<CandidateCall candidateId={candidate.id} type="update" permissions={KEEPER} />);
+    fireEvent.change(await screen.findByLabelText("Call notes"), { target: { value: "She expects RM9k a month" } });
+    recording.ends = false;
+    fireEvent.click(screen.getByRole("button", { name: "Record call" })); // the call goes on
+    await waitFor(() => { expect(screen.getByLabelText<HTMLTextAreaElement>("Call notes").value).toContain(SPOKEN); });
+    fireEvent.click(screen.getByRole("button", { name: "Save the update call" })); // ends the call, then saves
+    recording.state = "idle";
+    act(() => { recording.finish?.(90); });
+    expect(await screen.findByRole("button", { name: "Sort into the boxes" })).toBeTruthy();
+    expect(post, "the earlier words are never saved unsorted, as plain notes").not.toHaveBeenCalled();
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save the update call" }).disabled).toBe(true);
   });
 

@@ -199,7 +199,7 @@ const screeningCallsBetween = `-- name: ScreeningCallsBetween :many
 SELECT id, candidate_id, called_by, called_on, note_id FROM screening_call
 WHERE called_on >= $1 AND called_on <= $2 AND removed_at IS NULL
   AND (coalesce(cardinality($3::text[]), 0) = 0 OR called_by = ANY($3::text[]))
-LIMIT 50000
+LIMIT 200000
 `
 
 type ScreeningCallsBetweenParams struct {

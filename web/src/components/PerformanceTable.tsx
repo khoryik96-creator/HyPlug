@@ -91,7 +91,7 @@ export function PerformanceTable({ p, cats, totalName, opener }: {
     <div className="table-scroll"><table className="performance-table">
       <thead><tr>
         <th>{GRAINS.find(([g]) => g === p.grain)?.[1]}</th>
-        {columns.map((c) => <th key={c.title}>{c.title}</th>)}
+        {columns.map((c) => <th key={`${c.metric}|${c.title}`}>{c.title}</th>)}
       </tr></thead>
       <tbody>
         {[...p.rows, p.total].map((r, i) => {
@@ -108,7 +108,7 @@ export function PerformanceTable({ p, cats, totalName, opener }: {
                 };
                 const text = c.text ? c.text(r) : String(c.value(r));
                 return (
-                  <td key={c.title} className={c.nowrap ? "nowrap" : undefined}>
+                  <td key={`${c.metric}|${c.title}`} className={c.nowrap ? "nowrap" : undefined}>
                     <OpenButton o={o} opener={opener} className="activity-cell" empty={c.value(r) === 0} label={`${o.name}: ${text}`}>{text}</OpenButton>
                   </td>
                 );
