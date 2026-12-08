@@ -155,6 +155,39 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /v1/reports/performance/items:
+    get:
+      operationId: getPerformanceItems
+      tags: [reports]
+      summary: What is behind one performance number over some days, newest first (your own only, unless you may see the team's)
+      description: >
+        The placements that stand (by start date), calls with candidates and with clients, client meetings,
+        internal interviews, CVs sent or candidates moved into a stage category themselves, counted by the same
+        rules as /v1/reports/performance over the same days (a period's row: its first and last day; the total:
+        the whole range), for the same people, so the list holds as many as the number says. A candidate,
+        contact, company or job the user may not see is not named; a placement's fee only with placements.fees:read.
+      x-permission: reports:read
+      parameters:
+        - { name: from, in: query, required: false, description: First day (1 January this year unless given)., schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, description: Last day (today unless given)., schema: { type: string, format: date } }
+        - name: user
+          in: query
+          required: false
+          description: "Whose (repeat for more than one); none: the whole team's. Without reports.team:read, only your own: asking for someone else's is forbidden."
+          style: form
+          explode: true
+          schema: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/UserId' } }
+        - { name: metric, in: query, required: true, description: "placements (also behind billings), calls (with candidates), clientCalls, clientMeetings, internalInterviews, cvsSent, or category: and a stage category's key (category:interview).", schema: { type: string, pattern: '^(placements|calls|clientCalls|clientMeetings|internalInterviews|cvsSent|category:[a-z0-9_]{1,40})$' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PerformanceItems' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /v1/reports/summary/export:
     get:
       operationId: exportReport
@@ -426,7 +459,7 @@ components:
         detail: { type: string, nullable: true, description: "A candidate's current title, a contact's or a job's company." }
     ActivityItem:
       type: object
-      required: [at, dayOnly, kind, by, subject, job, interviewAt, startDate]
+      required: [at, dayOnly, kind, by, subject, job, interviewAt, startDate, fee]
       properties:
         at: { type: string, format: date-time, description: "When it was done; for a screening call (dayOnly), its day as midnight UTC (a date, whatever the viewer's time zone)." }
         dayOnly: { type: boolean, description: A screening call is logged by its day; there is no time. }
@@ -435,11 +468,9 @@ components:
           nullable: true
           description: "Calls: screening, reference (a reference check), call, bd_call (a business development call with a client's contact) or update_call (an update call with one, or with a candidate). Internal interviews: internal_interview. Client meetings: client_meeting. CVs sent: submitted (moved to Submitted), emailed, or both. Null for the others."
         by:
-          type: object
-          required: [id, name]
-          properties:
-            id: { $ref: '#/components/schemas/UserId' }
-            name: { type: string }
+          description: "Who did it; null for a placement credited to no one (the whole team's performance)."
+          nullable: true
+          allOf: [{ $ref: '#/components/schemas/ActivityPerson' }]
         subject:
           description: Who it was about (the candidate; for a call, whoever was called); null when not yours to see, or since deleted.
           nullable: true
@@ -450,6 +481,30 @@ components:
           allOf: [{ $ref: '#/components/schemas/ActivityRecord' }]
         interviewAt: { type: string, format: date-time, nullable: true, description: An interview's start. }
         startDate: { type: string, format: date, nullable: true, description: A placement's start day. }
+        fee:
+          description: "A placement's fee in a performance list, with placements.fees:read; null otherwise (and in activity lists)."
+          nullable: true
+          allOf: [{ $ref: '#/components/schemas/MoneyTotal' }]
+    ActivityPerson:
+      type: object
+      required: [id, name]
+      properties:
+        id: { $ref: '#/components/schemas/UserId' }
+        name: { type: string }
+    PerformanceItems:
+      type: object
+      required: [from, to, users, metric, total, items]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        users: { type: array, description: Whose; empty for the whole team., items: { $ref: '#/components/schemas/UserId' } }
+        metric: { type: string }
+        total: { type: integer, description: How many there are (the number in the Performance report). }
+        items:
+          type: array
+          maxItems: 200
+          description: "Newest first (placements: latest start date first); the newest 200 when there are more."
+          items: { $ref: '#/components/schemas/ActivityItem' }
     ActivityItems:
       type: object
       required: [period, from, to, activity, total, items]

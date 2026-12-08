@@ -205,7 +205,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
         needs: ["reports:read"],
         points: [
           "More › Reports, for the last 90 days, this year, last year or your own dates.",
-          "Pipeline conversion, applications and placements by source, placements and fees per recruiter, and time to fill.",
+          "Pipeline conversion, applications and placements by source, placements and fees per recruiter, and time to fill; in Performance, click any number to see what is behind it, right under the table (click again or press Escape to close).",
         ],
       },
     ],

@@ -185,10 +185,12 @@ func Sources(apps []App) []SourceRow {
 // Placement is a placement as reports count it; FeeAmount is nil when no fee
 // is recorded or the user may not see fees.
 type Placement struct {
+	ApplicationID          string
 	RecruiterID            *string
 	Status                 string
 	FeeAmount, FeeCurrency *string
 	StartDate              time.Time
+	RecordedAt             time.Time // when it was recorded
 }
 
 // MoneyTotal is an amount in one currency.

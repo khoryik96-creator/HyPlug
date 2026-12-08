@@ -154,7 +154,8 @@ func (a reportPlacements) Facts(ctx context.Context, tx pgx.Tx, fromDay, toDay t
 	err = tooMuch(err)
 	out := make([]reports.Placement, len(facts))
 	for i, f := range facts {
-		out[i] = reports.Placement{RecruiterID: f.RecruiterID, Status: f.Status, FeeAmount: f.FeeAmount, FeeCurrency: f.FeeCurrency, StartDate: f.StartDate}
+		out[i] = reports.Placement{ApplicationID: f.ApplicationID, RecruiterID: f.RecruiterID, Status: f.Status, FeeAmount: f.FeeAmount,
+			FeeCurrency: f.FeeCurrency, StartDate: f.StartDate, RecordedAt: f.RecordedAt}
 	}
 	return out, err
 }

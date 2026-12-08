@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
@@ -39,46 +40,28 @@ type PerformanceReport struct {
 // year so far by default) split by grain, for users (the whole team when
 // none; only yourself without reports.team:read).
 func (s *Service) Performance(ctx context.Context, p authz.Principal, grain string, from, to *time.Time, users []string) (PerformanceReport, error) {
-	last := s.today()
-	if to != nil {
-		last = *to
-	}
-	first := time.Date(last.Year(), 1, 1, 0, 0, 0, 0, time.UTC)
-	if from != nil {
-		first = *from
-	}
+	first, last, rangeErrs := s.perfRange(from, to)
 	if grain == "" {
 		grain = Month
 	}
 	buckets, errs := Buckets(grain, first, last)
-	if errs == nil && last.Sub(first) > MaxPerformanceDays*24*time.Hour {
-		errs.Add("from", "a report covers at most five years")
+	if errs == nil {
+		errs = rangeErrs
 	}
 	if err := errs.Err(); err != nil {
 		return PerformanceReport{}, err
 	}
-	out := PerformanceReport{Grain: grain, From: first, To: last, Team: p.Can(api.PermissionReportsTeamRead),
-		FeesHidden: !p.Can(api.PermissionPlacementsFeesRead), Users: users}
-	if !out.Team {
-		out.Users = []string{p.UserID}
-	}
-	chosen := map[string]bool{}
-	for _, u := range out.Users {
-		chosen[u] = true
-	}
-	counts := func(id string) bool { return len(chosen) == 0 || chosen[id] }
+	out := PerformanceReport{Grain: grain, From: first, To: last, FeesHidden: !p.Can(api.PermissionPlacementsFeesRead)}
+	var counts func(string) bool
+	out.Users, out.Team, counts = perfPeople(p, users)
 	start := time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, s.loc)
 	end := time.Date(last.Year(), last.Month(), last.Day()+1, 0, 0, 0, 0, s.loc)
-	day := func(t time.Time) time.Time {
-		t = t.In(s.loc)
-		return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
-	}
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		f, err := s.perfFacts(ctx, tx, first, last, start, end, out.Users, out.FeesHidden)
+		f, err := s.perfFacts(ctx, tx, first, last, out.Users, out.FeesHidden)
 		if err != nil {
 			return err
 		}
-		out.Rows, out.Total = Performance(f, buckets, day, counts)
+		out.Rows, out.Total = Performance(f, buckets, s.dayOf, counts)
 		if out.Conversions, err = s.conversions(ctx, tx, f.Moves, counts); err != nil {
 			return err
 		}
@@ -87,25 +70,60 @@ func (s *Service) Performance(ctx context.Context, p authz.Principal, grain stri
 	return out, tooMuch(err)
 }
 
+// perfRange is the days a performance report or list covers: from..to, this
+// year so far by default, at most five years.
+func (s *Service) perfRange(from, to *time.Time) (first, last time.Time, errs apperr.FieldErrors) {
+	last = s.today()
+	if to != nil {
+		last = *to
+	}
+	first = time.Date(last.Year(), 1, 1, 0, 0, 0, 0, time.UTC)
+	if from != nil {
+		first = *from
+	}
+	switch {
+	case first.After(last):
+		errs.Add("from", "is after the end of the period")
+	case last.Sub(first) > MaxPerformanceDays*24*time.Hour:
+		errs.Add("from", "a report covers at most five years")
+	}
+	return first, last, errs
+}
+
+// perfPeople is whose numbers they are: users (the whole team when none), or
+// only the user's own without reports.team:read; and whether an actor is one
+// of them ("~", no one credited, only for the whole team).
+func perfPeople(p authz.Principal, users []string) (who []string, team bool, counts func(string) bool) {
+	team = p.Can(api.PermissionReportsTeamRead)
+	who = users
+	if !team {
+		who = []string{p.UserID}
+	}
+	chosen := map[string]bool{}
+	for _, u := range who {
+		chosen[u] = true
+	}
+	return who, team, func(id string) bool { return len(chosen) == 0 || chosen[id] }
+}
+
 // perfFacts reads the chosen people's calls, CVs sent and moves (everyone's
-// when none are chosen): the database reads only theirs.
-func (s *Service) perfFacts(ctx context.Context, tx pgx.Tx, first, last, start, end time.Time, users []string, feesHidden bool) (PerfFacts, error) {
+// when none are chosen): the database reads only theirs; and the placements
+// starting first..last, their fees left out when hidden.
+func (s *Service) perfFacts(ctx context.Context, tx pgx.Tx, first, last time.Time, users []string, feesHidden bool) (PerfFacts, error) {
+	start := time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, s.loc)
+	end := time.Date(last.Year(), last.Month(), last.Day()+1, 0, 0, 0, 0, s.loc)
 	var f PerfFacts
+	var err error
 	src := s.deps.Activity
-	submitted, err := src.Submitted(ctx, tx, start, end, users)
-	if err != nil {
+	if f.Activity, err = s.readCalls(ctx, tx, first, last, users); err != nil {
 		return f, err
 	}
-	emailed, err := src.CVsEmailed(ctx, tx, start, end, users)
-	if err != nil {
+	if f.Activity.Submitted, err = src.Submitted(ctx, tx, start, end, users); err != nil {
 		return f, err
 	}
-	f.CVs = append(submitted, emailed...)
-	calls, err := s.readCalls(ctx, tx, first, last, users)
-	if err != nil {
+	if f.Activity.Emailed, err = src.CVsEmailed(ctx, tx, start, end, users); err != nil {
 		return f, err
 	}
-	f.Calls = ItemsOf(calls, s.dayOf)
 	if f.Moves, err = src.CategoryMoves(ctx, tx, start, end, users); err != nil {
 		return f, err
 	}

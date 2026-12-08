@@ -89,12 +89,13 @@ func Buckets(grain string, first, last time.Time) ([]Bucket, apperr.FieldErrors)
 	return out, errs
 }
 
-// PerfFacts are what happened in a range: calls, client meetings and internal interviews
-// (as ItemsOf lists them), CVs sent, moves into categories (with when), and
-// placements starting.
+// PerfFacts are what happened in a range: calls, client meetings, internal
+// interviews and CVs sent (Activity: its screening calls, call notes,
+// screening notes, submitted and emailed; the rest left empty), moves into
+// categories (apart: a stage counts once per period, and conversions use
+// them), and placements starting.
 type PerfFacts struct {
-	Calls      []Item
-	CVs        []CVSent
+	Activity   Facts
 	Moves      []CategoryMove
 	Placements []Placement
 }
@@ -113,106 +114,23 @@ type PerfRow struct {
 }
 
 // Performance counts each period's figures and the whole range's, for the
-// people who counts (by user id; "" is no one credited). A CV counts once per
+// people chosen (by user id; "~" is no one credited). A CV counts once per
 // person, candidate and day; a candidate once per person and category in a
 // period (and in the range), on however many jobs. Placements that stand
 // count, with their fees. The app's own work (a worker, an automation) is no
-// one's: its CVs and moves are left out, as in the activity.
+// one's: its CVs and moves are left out, as in the activity. Each number is
+// the length of PerfItems' list over the period's days (or the range's).
 func Performance(f PerfFacts, buckets []Bucket, day func(time.Time) time.Time, chosen func(string) bool) ([]PerfRow, PerfRow) {
-	counts := func(id string) bool { return isPerson(id) && chosen(id) }
 	rows := make([]PerfRow, len(buckets))
+	if len(buckets) == 0 {
+		return rows, PerfRow{Categories: map[string]int{}, Fees: []MoneyTotal{}}
+	}
+	parts := splitFacts(f, buckets, day)
 	for i, b := range buckets {
-		rows[i] = PerfRow{From: b.From, To: b.To, Categories: map[string]int{}}
+		rows[i] = tally(PerfItems(parts[i], b.From, b.To, day, chosen), b.From, b.To)
 	}
-	total := PerfRow{Categories: map[string]int{}}
-	if len(buckets) > 0 {
-		total.From, total.To = buckets[0].From, buckets[len(buckets)-1].To
-	}
-	in := func(d time.Time) int {
-		i := sort.Search(len(buckets), func(i int) bool { return !buckets[i].To.Before(d) })
-		if i < len(buckets) && !d.Before(buckets[i].From) {
-			return i
-		}
-		return -1
-	}
-	for _, it := range f.Calls {
-		d := it.At
-		if !it.DayOnly {
-			d = day(it.At)
-		}
-		i := in(d)
-		if i < 0 || !counts(it.By) {
-			continue
-		}
-		for _, r := range []*PerfRow{&rows[i], &total} {
-			switch it.Activity {
-			case ActCalls:
-				r.Calls++
-			case ActClientCalls:
-				r.Clients++
-			case ActClientMeetings:
-				r.Meetings++
-			case ActInternalInterviews:
-				r.Internal++
-			}
-		}
-	}
-	seen := map[string]bool{}
-	for _, cv := range f.CVs {
-		d := day(cv.At)
-		key := cv.By + "|" + cv.CandidateID + "|" + d.Format(time.DateOnly)
-		if i := in(d); i >= 0 && counts(cv.By) && !seen[key] {
-			seen[key] = true
-			rows[i].CVsSent++
-			total.CVsSent++
-		}
-	}
-	for _, m := range f.Moves {
-		i := in(day(m.At))
-		if i < 0 || !counts(m.By) {
-			continue
-		}
-		key := m.By + "|" + m.CandidateID + "|" + m.Category
-		if bucketKey := key + "|" + rows[i].From.Format(time.DateOnly); !seen[bucketKey] {
-			seen[bucketKey] = true
-			rows[i].Categories[m.Category]++
-		}
-		if !seen[key] {
-			seen[key] = true
-			total.Categories[m.Category]++
-		}
-	}
-	fees := make([]map[string]*big.Rat, len(rows))
-	all := map[string]*big.Rat{}
-	for _, p := range f.Placements {
-		i := in(p.StartDate)
-		if i < 0 || p.Status != "active" || !chosen(idOf(p.RecruiterID)) {
-			continue
-		}
-		rows[i].Placements++
-		total.Placements++
-		if p.FeeAmount == nil || p.FeeCurrency == nil {
-			continue
-		}
-		amount, ok := new(big.Rat).SetString(*p.FeeAmount)
-		if !ok {
-			continue
-		}
-		if fees[i] == nil {
-			fees[i] = map[string]*big.Rat{}
-		}
-		for _, sums := range []map[string]*big.Rat{fees[i], all} {
-			if sums[*p.FeeCurrency] == nil {
-				sums[*p.FeeCurrency] = new(big.Rat)
-			}
-			sums[*p.FeeCurrency].Add(sums[*p.FeeCurrency], amount)
-		}
-	}
-	for i := range rows {
-		rows[i].Fees = moneyTotals(fees[i])
-	}
-	total.Fees = moneyTotals(all)
-	return rows, total
+	first, last := buckets[0].From, buckets[len(buckets)-1].To
+	return rows, tally(PerfItems(f, first, last, day, chosen), first, last)
 }
 
 func moneyTotals(sums map[string]*big.Rat) []MoneyTotal {

@@ -1,11 +1,12 @@
-// What is behind one activity number: the calls, CVs sent, interviews,
-// placements or moves into a stage category themselves, newest first, opened
-// under the number on the dashboard (option B). Names open the record.
+// What is behind one activity or performance number: the calls, CVs sent,
+// interviews, placements or moves into a stage category themselves, newest
+// first, opened under the number on the dashboard (option B) or in the
+// Performance report. Names open the record.
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
-import { formatDay } from "../labels";
+import { formatDay, formatMoney } from "../labels";
 import { ErrorMessage } from "./ErrorMessage";
 
 type Item = Schemas["ActivityItem"];
@@ -51,14 +52,18 @@ function Kind({ kind }: { kind: string | null }) {
 }
 
 function Who({ by }: { by: Item["by"] }) {
+  if (!by) return <span className="muted">No one credited</span>;
   const initials = by.name.split(/\s+/).map((w) => w[0] ?? "").join("").slice(0, 2).toUpperCase();
   return <span className="who"><span className="av" aria-hidden="true">{initials}</span>{by.name}</span>;
 }
 
 interface Column { title: string; cell: (it: Item) => ReactNode }
 
-/** The columns for each activity: calls name whoever was called; the rest are about a candidate on a job. */
-function columnsOf(activity: string): Column[] {
+/**
+ * The columns for each activity: calls name whoever was called; the rest are
+ * about a candidate on a job. fees: placements show their fee.
+ */
+function columnsOf(activity: string, fees = false): Column[] {
   const who: Column = { title: "Who", cell: (it) => <Who by={it.by} /> };
   const candidate: Column = { title: "Candidate", cell: (it) => <Named record={it.subject} /> };
   const job: Column = { title: "Job", cell: (it) => it.job ? <Named record={it.job} /> : <span className="muted">—</span> };
@@ -75,30 +80,24 @@ function columnsOf(activity: string): Column[] {
       return [candidate, job, at("Sent"), { title: "How", cell: (it) => <Kind kind={it.kind} /> }, who];
     case "interviews":
       return [candidate, job, { title: "Interview", cell: (it) => it.interviewAt ? shortWhen(it.interviewAt) : "—" }, at("Arranged"), who];
-    case "placements":
-      return [candidate, job, { title: "Starts", cell: (it) => it.startDate ? formatDay(it.startDate) : "—" }, at("Recorded"), who];
+    case "placements": {
+      const fee: Column = { title: "Fee", cell: (it) => it.fee ? formatMoney(it.fee.amount, it.fee.currency) : "–" };
+      return [candidate, job, { title: "Starts", cell: (it) => it.startDate ? formatDay(it.startDate) : "—" }, ...(fees ? [fee] : []), at("Recorded"), who];
+    }
     default:
       return [candidate, job, at("Moved"), who];
   }
 }
 
-/**
- * The list behind one activity number in a week or month: userId's, or
- * everyone's the user may see when left out.
- */
-export function ActivityItems({ id, period, activity, label, userId }: {
-  id: string; period: Schemas["ActivityPeriod"]; activity: string; label: string; userId?: string;
+/** A list behind a number, as fetched: its items (the newest) and how many there are. */
+export function ItemsList({ id, label, activity, data, error, pending }: {
+  id: string; label: string; activity: string; data?: { total: number; items: Item[] }; error: unknown; pending: boolean;
 }) {
-  const items = useQuery({
-    queryKey: ["reports", "activity", period, "items", activity, userId ?? "everyone"],
-    queryFn: async () => unwrap(await api.GET("/v1/reports/activity/items", { params: { query: { period, activity, ...(userId ? { userId } : {}) } } })),
-  });
-  const columns = columnsOf(activity);
-  const data = items.data;
+  const columns = columnsOf(activity, data?.items.some((it) => it.fee !== null));
   return (
     <div className="activity-items" id={id} role="region" aria-label={label}>
-      <ErrorMessage error={items.error} />
-      {items.isPending && <p className="muted small">Loading…</p>}
+      <ErrorMessage error={error} />
+      {pending && <p className="muted small">Loading…</p>}
       {data && data.items.length === 0 && <p className="muted">Nothing yet in this period.</p>}
       {data && data.items.length > 0 && (
         <div className="table-scroll"><table>
@@ -113,4 +112,35 @@ export function ActivityItems({ id, period, activity, label, userId }: {
       {data && data.total > data.items.length && <p className="muted small">The newest {data.items.length} of {data.total}.</p>}
     </div>
   );
+}
+
+/**
+ * The list behind one activity number in a week or month: userId's, or
+ * everyone's the user may see when left out.
+ */
+export function ActivityItems({ id, period, activity, label, userId }: {
+  id: string; period: Schemas["ActivityPeriod"]; activity: string; label: string; userId?: string;
+}) {
+  const items = useQuery({
+    queryKey: ["reports", "activity", period, "items", activity, userId ?? "everyone"],
+    queryFn: async () => unwrap(await api.GET("/v1/reports/activity/items", { params: { query: { period, activity, ...(userId ? { userId } : {}) } } })),
+  });
+  return <ItemsList id={id} label={label} activity={activity} data={items.data} error={items.error} pending={items.isPending} />;
+}
+
+/**
+ * The list behind one performance number over from..to (a period's, or the
+ * whole range's): users' (the whole team's when none), counted as the report
+ * counts it.
+ */
+export function PerformanceItems({ id, label, metric, from, to, users }: {
+  id: string; label: string; metric: string; from: string; to: string; users: string[];
+}) {
+  const items = useQuery({
+    queryKey: ["reports", "performance", "items", metric, from, to, users],
+    queryFn: async () => unwrap(await api.GET("/v1/reports/performance/items", {
+      params: { query: { metric, from, to, user: users.length ? users : undefined } },
+    })),
+  });
+  return <ItemsList id={id} label={label} activity={metric} data={items.data} error={items.error} pending={items.isPending} />;
 }

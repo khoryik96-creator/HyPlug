@@ -114,8 +114,8 @@ func TestTheListBehindEachActivityNumber(t *testing.T) {
 	byKind, withClient := map[string]api.ActivityItem{}, map[string]api.ActivityItem{}
 	for _, it := range calls.Items {
 		byKind[it.Kind.MustGet()] = it
-		assert.Equal(t, recruiter.ID, it.By.Id)
-		assert.NotEmpty(t, it.By.Name)
+		assert.Equal(t, recruiter.ID, it.By.MustGet().Id)
+		assert.NotEmpty(t, it.By.MustGet().Name)
 	}
 	for _, it := range clientCalls.Items {
 		withClient[it.Kind.MustGet()] = it

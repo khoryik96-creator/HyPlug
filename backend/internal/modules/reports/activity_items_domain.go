@@ -59,7 +59,8 @@ type Item struct {
 	Subject       Ref    // who it was about (interviews and placements: from the application)
 	ApplicationID string // the candidate on a job, when known
 	JobID         string
-	When          *time.Time // an interview's start; a placement's start day
+	When          *time.Time  // an interview's start; a placement's start day
+	Fee           *MoneyTotal // a placement's in a performance list (nil when none, or hidden)
 }
 
 // ItemsOf lists what each user did. A screening call is one item (its note
@@ -130,5 +131,16 @@ func ValidActivity(activity string, categories []string) bool {
 		return true
 	}
 	key, ok := strings.CutPrefix(activity, categoryPrefix)
+	return ok && slices.Contains(categories, key)
+}
+
+// ValidPerfMetric reports whether metric is one a performance list can be
+// asked for: one of its numbers, or a category of the company's (categories).
+func ValidPerfMetric(metric string, categories []string) bool {
+	switch metric {
+	case ActCalls, ActClientCalls, ActClientMeetings, ActInternalInterviews, ActCVsSent, ActPlacements:
+		return true
+	}
+	key, ok := strings.CutPrefix(metric, categoryPrefix)
 	return ok && slices.Contains(categories, key)
 }

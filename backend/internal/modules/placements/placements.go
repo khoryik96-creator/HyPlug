@@ -168,10 +168,12 @@ func (m *Module) Brief(ctx context.Context, tx pgx.Tx, id string) (Brief, bool, 
 // Fact is a placement as reports count it. FeeAmount is nil when none is
 // recorded or the user may not see fees (the database leaves them out).
 type Fact struct {
+	ApplicationID          string
 	RecruiterID            *string
 	Status                 string
 	FeeAmount, FeeCurrency *string
 	StartDate              time.Time
+	RecordedAt             time.Time
 }
 
 // ErrTooManyPlacements is returned when a period holds more placements than
@@ -198,7 +200,8 @@ func (m *Module) Facts(ctx context.Context, tx pgx.Tx, fromDay, toDay time.Time)
 		if err != nil {
 			return nil, err
 		}
-		out[i] = Fact{RecruiterID: r.RecruiterID, Status: r.Status, FeeAmount: fee, FeeCurrency: r.FeeCurrency, StartDate: r.StartDate}
+		out[i] = Fact{ApplicationID: r.ApplicationID, RecruiterID: r.RecruiterID, Status: r.Status, FeeAmount: fee, FeeCurrency: r.FeeCurrency,
+			StartDate: r.StartDate, RecordedAt: r.CreatedAt}
 	}
 	return out, nil
 }
