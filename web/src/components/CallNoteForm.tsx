@@ -8,12 +8,16 @@ import { useEffect, useRef, useState } from "react";
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { activityKey, notesKey } from "../api/keys";
 import { addTo, CallTranscript, END_FIRST, endThen, type SortedCall } from "./dictation/CallTranscript";
-import { type KeptCall, KeptCallBox } from "./dictation/RecordCall";
+import { type CallWaits, type KeptCall, KeptCallBox } from "./dictation/RecordCall";
 import { CallItems, type CallAnswers, type CallList, callNote, useCallItems } from "./CallItems";
+import { callPartsOf, noCallParts, readCallDraft, RESTORED, shownAnswers } from "./callDraft";
 import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
 import { KeepCaretTextarea } from "./KeepCaretTextarea";
 import { useHoldPage } from "./keptPages";
+import { TYPED } from "./typedHold";
+import { useCallDraft } from "./useCallDraft";
+import { useFieldSettings } from "./useFieldSettings";
 
 type Subject = "candidate" | "contact";
 
@@ -28,16 +32,35 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
 }) {
   const queryClient = useQueryClient();
   const items = useCallItems(list);
-  const [answers, setAnswers] = useState<CallAnswers>({});
-  const [other, setOther] = useState("");
-  const [spoken, setSpoken] = useState(""); // the call as spoken, until sorted into the boxes
-  const [call, setCall] = useState<KeptCall | null>(null); // a recorded call, once ended
-  useHoldPage(call ? "A recorded call is not saved yet" : null); // going elsewhere keeps the page, the call in it
+  const { loaded } = useFieldSettings(); // the company's sections, not the built-in ones shown until they load
   // A whole call is a sensitive note with the salary (or fee) talk in it.
   const canKeep = permissions.includes("notes:create") && permissions.includes("notes.sensitive:read")
     && permissions.includes("candidates.compensation:read");
+  // What was typed before the page was reloaded, until it is saved (1.145.0). A candidate's and a contact's update call differ.
+  const page = `${subjectType}.${kind}`;
+  const dictate = permissions.includes("dictations:create");
+  const [start] = useState(() => {
+    const d = readCallDraft(page, subjectId);
+    const parts = d && callPartsOf(d, { keep: canKeep, dictate, sensitive: permissions.includes("notes.sensitive:read") });
+    return parts && !noCallParts(parts) ? parts : null;
+  });
+  const [restored, setRestored] = useState(start !== null);
+  const [answers, setAnswers] = useState<CallAnswers>(start?.answers ?? {});
+  const [other, setOther] = useState(start?.other ?? "");
+  const [spoken, setSpoken] = useState(start?.spoken ?? ""); // the call as spoken, until sorted into the boxes
+  const [call, setCall] = useState<KeptCall | null>(start?.call ?? null); // a recorded call, once ended
+  const waits = useRef<CallWaits | null>(start?.waits ?? null); // its words in the call notes, to sort before saving
+  useHoldPage(call ? "A recorded call is not saved yet" : null); // going elsewhere keeps the page, the call in it
   const [busy, setBusy] = useState<string | null>(null); // why there is nothing to save yet (a call recorded or sorted)
-  const [sensitive, setSensitive] = useState(false);
+  const [sensitive, setSensitive] = useState(start?.sensitive ?? false);
+  const parts = { answers: shownAnswers(answers, loaded ? items.map((i) => i.key) : null), other, spoken, sensitive, call, waits: null };
+  const empty = noCallParts(parts); // a call's words waiting to be sorted are in the call notes (spoken)
+  const forget = useCallDraft(page, subjectId, () => {
+    const now = { ...parts, waits: waits.current }; // as the call notes told it, just before
+    return noCallParts(now) ? null : now;
+  });
+  // Brought back and not saved: the page is kept going elsewhere, as typing is (typedHold.ts).
+  useHoldPage(restored && !empty ? TYPED : null);
   // Save pressed while the call is recorded: End is shown, lit red; once ended, the form saves by itself (1.126.0).
   const [ending, setEnding] = useState(false);
   const form = useRef<HTMLFormElement>(null);
@@ -61,6 +84,8 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
       body: { subjectType, subjectId, kind, body, sensitive, ...(call?.keep ? { transcript: call.text } : {}) },
     })),
     onSuccess: async () => {
+      forget(); // saved: not brought back
+      setRestored(false);
       setCall(null); // nothing left unsaved: the page is not held
       await queryClient.invalidateQueries({ queryKey: notesKey(subjectType, subjectId) });
       await queryClient.invalidateQueries({ queryKey: activityKey(subjectType, subjectId) });
@@ -74,10 +99,11 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
       if (busy === END_FIRST) setEnding(true); // the call ends first, then saves
       else if (!busy && body) save.mutate();
     }}>
-      {permissions.includes("dictations:create") && (
+      {restored && !empty && <p className="muted small full" role="status">{RESTORED}</p>}
+      {dictate && (
         <CallTranscript value={spoken} onValue={setSpoken} dictate onSorted={sorted}
           sections={items.map((i) => ({ key: i.key, label: i.label }))}
-          call={call} onCall={setCall} canKeep={canKeep} onBusy={setBusy}
+          call={call} onCall={setCall} canKeep={canKeep} onBusy={setBusy} waits={start?.waits} onWaits={(w) => { waits.current = w; }}
           endNow={ending} onEndedNow={(ready) => { setEnding(false); saveNext.current = ready; }} />
       )}
       <CallItems list={list} answers={answers} onChange={setAnswers} />

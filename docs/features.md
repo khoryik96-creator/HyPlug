@@ -2086,7 +2086,9 @@ sections, numbers hidden from it, as on a reference check; a recorded call
 may be kept whole as a sensitive note (roles that see sensitive notes and
 salaries). Each is a note of its own kind (`bd_call`, `update_call`) on the
 contact, pinned as their latest call and counted with the calls in the
-activity report.
+activity report. What is typed on a call page is kept through a reload of the
+page in that browser tab, until it is saved, the tab is closed, or you sign out
+(1.145.0).
 
 ✅ **Work status for new candidates** (1.72.0, Settings › General › *New
 candidates*; owners and admins, `settings:manage`): the work status every
@@ -2122,6 +2124,10 @@ longer stops the save (1.145.0): the call is saved again over the newer
 version, all that was typed kept. Only when the same field asked on the call
 was changed there too is the save refused; *Reload their version* then takes
 theirs and keeps everything typed on the call, to be looked at and saved.
+What is typed on a call page is kept through a reload of the page in that
+browser tab (the browser's reload, or *Reload* for a new version of HyPlug),
+until it is saved, the tab is closed, or you sign out (1.145.0); brought back
+over a newer version of the candidate, it is saved as above.
 
 Salary notes are separate from calculation input and remain when figures are applied or an older API client updates pay. New screening calls keep an immutable, salary-protected snapshot of the reviewed figures, original descriptions and notes, shown under **Salary history** on the candidate profile. Backdated calls keep their supplied figures without replacing a later profile salary. Older calls whose original amounts were never stored cannot be reconstructed.
 
@@ -2466,7 +2472,10 @@ changeable), a box each; saved as a *Reference check* note on the candidate's
 timeline, each answer after its question. One referee per note. Saved, it goes back to
 the candidate's page on its Activity, the call pinned on top (1.103.1); a
 reference check, a candidate's update call and a contact's calls all do, as the
-screening call does.
+screening call does. What is typed on a call page is kept through a reload of
+the page in that browser tab, until it is saved, the tab is closed, or you
+sign out (1.145.0); a recorded call's words not yet sorted are sorted first,
+as before the reload.
 
 ✅ **A candidate's update call** (1.102.0; candidate page: *Update call*,
 the phone icon beside *Reference check*): for keeping in touch with a
@@ -2480,7 +2489,9 @@ reference check; a recorded call may be kept whole as a sensitive note.
 Saved as an *Update call* note (`update_call`, as a contact's) on the
 candidate's timeline, among the calls, pinned as their latest call and
 counted with the calls in the activity report. The contact's list is now
-named *Contact update call* in Settings, to tell the two apart.
+named *Contact update call* in Settings, to tell the two apart. What is typed
+is kept through a reload of the page in that browser tab, until it is saved,
+the tab is closed, or you sign out (1.145.0).
 
 ✅ **An internal interview and a client meeting** (1.145.0): the candidate's
 page has *Internal interview* (beside *Update call*) for the agency's own
@@ -2494,7 +2505,8 @@ agenda, roles discussed, feedback on candidates, fees and terms, next steps;
 saved as its own note kind (`internal_interview`, `client_meeting`) on the
 timeline among the calls, and counted apart in the activity report and the
 Performance report, each with its own weekly and monthly target in Settings ›
-Targets & forecast.
+Targets & forecast. What is typed on either is kept through a reload of the
+page in that browser tab, as on every call page.
 
 ## Audit log and who was shown a salary 🟡 (1.45.0)
 

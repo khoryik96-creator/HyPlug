@@ -230,3 +230,14 @@ it("shows a rate with cents as the profile and CV do: 12.50, not 12.5 (final rev
   expect(screen.getByRole<HTMLInputElement>("textbox",{name:"Current salary amount"}).value).toBe("12.50");
   expect(screen.getByRole<HTMLInputElement>("textbox",{name:"Expected salary from"}).value).toBe("15.50");
 });
+
+it("brought back after a reload with the figures still being checked: a figure changed by hand is not put over (1.145.0)", async () => {
+  const post = vi.spyOn(api,"POST").mockResolvedValue(calc({ base:"5000", monthly:"5000", currentCurrency:"MYR", reviewRequired:true,
+    expectedMin:"6000", expectedMax:"6000", expectedCurrency:"MYR" }));
+  // Read with points to check; Expected min then corrected by hand, the current still to check: then the page reloaded.
+  renderWithClient(<Harness initial={{ ...formFromCompensation(null), currentDescription:"currently 5k", expectedDescription:"expects 20% more",
+    currentAmount:"5000", expectedMin:"6500", expectedMax:"6500", calculationPending:true, currentNeedsReview:true, expectedNeedsReview:false }} />);
+  await worked(post);
+  expect(body(), "the hand-typed expected figure stays").toContain('"min":"6500"');
+  expect(body()).toContain('"amount":"5000"');
+});

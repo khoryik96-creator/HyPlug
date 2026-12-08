@@ -21,7 +21,7 @@ import { api, type Schemas, unwrap } from "../../api/client";
 import { CheckIcon, SparkIcon } from "../ActionIcons";
 import { PART_LIMITS, partsOf } from "./callParts";
 import { DictationTextarea } from "./Dictate";
-import { clock, type KeptCall, minutesOf, RecordCallButton, RecordingBar, useElapsed } from "./RecordCall";
+import { type CallWaits, clock, type KeptCall, minutesOf, RecordCallButton, RecordingBar, useElapsed } from "./RecordCall";
 import { canRecordCall, useCallRecording } from "./useCallRecording";
 import { useHoldPage } from "../keptPages";
 
@@ -73,7 +73,7 @@ async function sortedCall(text: string, sections: CallSection[], kind: Kind, gon
     : "The AI is not answering: the notes stay here, and are saved with the other notes.");
 }
 
-export function CallTranscript({ value, onValue, sections, dictate, onSorted, call, onCall, canKeep = false, onBusy, endNow = false, onEndedNow }: {
+export function CallTranscript({ value, onValue, sections, dictate, onSorted, call, onCall, canKeep = false, onBusy, endNow = false, onEndedNow, waits = null, onWaits }: {
   value: string; onValue: (v: string) => void; sections: CallSection[]; dictate: boolean;
   onSorted: (s: SortedCall) => void;
   /** The recorded call, once ended (kept whole, beside the boxes); null before. */
@@ -94,18 +94,22 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
    */
   endNow?: boolean;
   onEndedNow?: (ready: boolean) => void;
+  /** A recorded call's words waiting in the box for Sort, as a draft kept through a reload had them (1.145.0). */
+  waits?: CallWaits | null;
+  /** Told of the call's words to sort before saving (or null), for that draft: they are never saved as plain notes. */
+  onWaits?: (w: CallWaits | null) => void;
 }) {
   const [sorting, setSorting] = useState(false);
   const [part, setPart] = useState<string | null>(null); // a long text sorted in parts: which one ("part 2 of 3")
   const [problem, setProblem] = useState<string | null>(null);
   const [callSorted, setCallSorted] = useState<number | null>(null); // the sorted call's minutes, to say so
   const [callFailed, setCallFailed] = useState(false); // the recorded call could not be sorted: offer again
-  const [callToSort, setCallToSort] = useState<number | null>(null); // a recorded call ended, its words in the box (its seconds)
+  const [callToSort, setCallToSort] = useState<number | null>(waits?.seconds ?? null); // a recorded call ended, its words in the box (its seconds)
   const gone = useRef(false);
   const sortingNow = useRef(false); // one sort at a time
   const callWords = useRef(""); // the whole recorded call, as it comes in
   const callLeft = useRef(""); // a call's words that could not be sorted (never left in the box: salary talk)
-  const callWaits = useRef<{ seconds: number; words: string } | null>(null); // a recorded call put in the box, not sorted yet
+  const callWaits = useRef<CallWaits | null>(waits); // a recorded call put in the box, not sorted yet
   const id = useId();
   const latest = useRef(value); // the box as it is now (more may be spoken while a sort runs)
   const endingNow = useRef(endNow);
@@ -192,7 +196,9 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
     if (!whole) { setProblem(NOTHING_HEARD); if (saving) onEndedNow?.(false); return; }
     onCall?.({ text: whole, seconds, keep: canKeep });
     const at = latest.current.indexOf(whole);
-    if (saving && canKeep && at >= 0) {
+    // A call's words from before a reload still in the box (the call recorded on after it) are sorted first, never saved as notes.
+    const earlier = callWaits.current && latest.current.includes(callWaits.current.words);
+    if (saving && canKeep && at >= 0 && !earlier) {
       // Saved as it is: the whole call is kept; its words leave the box unsorted.
       const left = (latest.current.slice(0, at) + latest.current.slice(at + whole.length)).trim();
       latest.current = left;
@@ -217,6 +223,12 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
       : "Sort the call into the boxes first (emptying the call notes leaves the call out: it is not kept).") : null;
   useHoldPage(sorting ? "The call is being sorted" : null); // going elsewhere keeps the page, the sort going on
   useEffect(() => { onBusy?.(busy); }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps -- told on change only
+  const told = useRef<CallWaits | null>(waits);
+  useEffect(() => { // before the form's own effect keeps its draft (a child's effects run first)
+    const words = recording ? callWords.current.trim() : "";
+    const now = words ? { seconds: rec.seconds, words } : callWaiting ? callWaits.current : null;
+    if (now?.words !== told.current?.words || now?.seconds !== told.current?.seconds) { told.current = now; onWaits?.(now); }
+  });
 
   return (
     <div className="call-transcript full">
