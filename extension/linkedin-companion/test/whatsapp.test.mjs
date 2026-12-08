@@ -198,6 +198,8 @@ test('the file keeps its own name: never the "5 pages" under it, and the chat\'s
   };
   assert.equal(await sentName('<span dir="auto">Siti_Aminah_CV.pdf</span>'), 'Siti_Aminah_CV.pdf');
   assert.equal(await sentName(''), 'CV from Siti Aminah on WhatsApp.pdf');
+  assert.equal(await sentName('<span dir="auto">Ahmad.Ali</span><span>Apply at jobstreet.com</span>'), 'CV from Siti Aminah on WhatsApp.pdf',
+    'a sender or a caption with a dot is no file\'s name');
 });
 
 test('a failure says why on the button and in a red alert', async () => {

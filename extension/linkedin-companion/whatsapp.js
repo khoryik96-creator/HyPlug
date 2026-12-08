@@ -104,9 +104,10 @@
 
   // ---- The file: a picture is read from the page; a document through WhatsApp's own download, caught by the companion.
   const day = () => new Date().toISOString().slice(0, 10);
-  // A file's name ends in its type ("Siti_CV.pdf"): never the "5 pages" or "PDF • 120 kB" under it,
-  // which named candidates "5 pages" (1.148.1). Its title, else its text; with none, the chat's.
-  const FILE_NAME = /\.[a-z0-9]{2,5}$/i;
+  // A file's name ends in a CV's type ("Siti_CV.pdf"): never the "5 pages" or "PDF • 120 kB" under it,
+  // which named candidates "5 pages" (1.148.1), nor a sender "Ahmad.Ali" or a caption's "jobstreet.com".
+  // Its title, else its text; with none, the chat's.
+  const FILE_NAME = /\.(pdf|docx?|odt|rtf|txt|jpe?g|png|webp|heic|heif|tiff?|bmp)$/i;
   const named = n => { const t = String(n || '').trim(); return t.length <= 200 && FILE_NAME.test(t) ? t : ''; };
   function fileNameIn(row) {
     for (const el of row.querySelectorAll('[title], span[dir="auto"], span')) {
@@ -115,7 +116,9 @@
     }
     return '';
   }
-  const KINDS = {'application/pdf': 'pdf', 'application/msword': 'doc', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx'};
+  const KINDS = {'application/pdf': 'pdf', 'application/msword': 'doc', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+    'application/vnd.oasis.opendocument.text': 'odt', 'application/rtf': 'rtf', 'text/plain': 'txt',
+    'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/tiff': 'tiff', 'image/bmp': 'bmp'};
   const fromChat = (row, blob) => `CV from ${chatOf(row).name || 'a WhatsApp chat'} on WhatsApp.${KINDS[blob.type] || 'pdf'}`;
   const pictures = row => FIND.picture.flatMap(s => [...row.querySelectorAll(s)]);
   /** An album's photos WhatsApp does not draw (its last tile's "+N"), 0 for none (1.13.3). */

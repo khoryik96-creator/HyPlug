@@ -68,6 +68,8 @@ describe("a CV from a WhatsApp chat", () => {
     expect(named("5 pages")).toBe("CV from Siti Aminah on WhatsApp.pdf");
     expect(named("1 page", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")).toBe("CV from Siti Aminah on WhatsApp.docx");
     expect(named("Siti_Aminah_CV.pdf"), "a file's own name is kept").toBe("Siti_Aminah_CV.pdf");
+    expect(named("Ahmad.Ali"), "a name with a dot is no file's").toBe("CV from Siti Aminah on WhatsApp.pdf");
+    expect(named("", "image/jpeg"), "a picture keeps its type").toBe("CV from Siti Aminah on WhatsApp.jpg");
     expect(nameOf({ ...ask(), file: { ...ask().file, name: "" }, chat: { name: "", number: "" } })).toBe("CV from a WhatsApp chat on WhatsApp.pdf");
     expect(fileFrom({ ...ask(), file: { ...ask().file, name: "5 pages" } })?.name).toBe("CV from Siti Aminah on WhatsApp.pdf");
   });
