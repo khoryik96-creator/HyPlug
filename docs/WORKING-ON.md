@@ -20,13 +20,13 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
-### An optional interview date when moving a candidate to an interview stage
-- Who: Claude (account A), the owner's "an optional date when I move a candidate to interview, for a reminder and a calendar block"
-- Branch: claude/interview-date-on-move
-- Touches: web/src/components/StagePrompt.tsx, PipelineBoard.tsx, CandidateApplications.tsx, a new InterviewDatePrompt.tsx (web only: the interviews API as it is)
+### AI answers that never name the AI, and assistant questions beyond the CV
+- Who: Claude (account A), the owner's "dont display deepseek watermark or indicate deepseek. and during screening call, it shud allow me to ask things outside of the cv as well"
+- Branch: claude/ai-unnamed
+- Touches: ai/src/hiringplug_ai/jobs/assistant_ask.py, assistant_email.py, interview_prep.py, providers/__init__.py; web/src/components/Assistant.tsx, Fit.tsx; help topic Tools
 - Started: 8 Dec 2026    Last update: 8 Dec 2026
 - State: in progress
-- Next: build, tests, screenshots, task verify, PR; remove this entry once merged.
+- Next: task verify, PR, code review, merge when green; remove this entry once merged.
 
 ### LinkedIn companion: side panel, Add to HyPlug, Connect + note (from Kano)
 - Who: Claude (account A), the owner's "make HP browser dockable like Kano, transplant LinkedIn auto connect from Kano, and a module to retrieve a profile and upload on HP"
