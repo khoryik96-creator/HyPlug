@@ -1142,7 +1142,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   current job read from a LinkedIn profile PDF (Employment check). The old
   company's open jobs that had them as contact are listed as needing a new
   contact.
-- **Connect + note, from the side panel** ✅ (1.150.0, companion 1.16.0, Kano's
+- **Connect + note, from the side panel** ✅ (1.151.0, companion 1.16.0, Kano's
   LI feature in full): on a person's LinkedIn profile in the tab in front, the
   panel's **Connect + fill note** presses that profile's own Connect (in its
   top card or its More menu; never a suggestion's or anyone else's Invite,
