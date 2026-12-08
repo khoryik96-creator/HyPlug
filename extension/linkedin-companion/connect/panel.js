@@ -88,9 +88,11 @@
     button.disabled = busy || !profile || !s || !!s.refusal;
     button.textContent = busy ? 'Working…' : 'Connect + fill note';
     $('li-stop').hidden = !busy;
+    const no = s?.refusal;
     $('li-where').textContent = !profile ? "Open a person's LinkedIn profile in this tab to connect."
-      : s?.refusal ? s.refusal.message : 'For ' + (tab.name || 'this profile') + ', in the tab in front.';
-    $('li-where').className = profile && s?.refusal ? 'warn small' : 'muted small';
+      : no?.code === 'stopped-day' ? "Stopped for today: LinkedIn's words are below."
+        : no ? no.message : 'For ' + (tab.name || 'this profile') + ', in the tab in front.';
+    $('li-where').className = profile && no && no.code !== 'gap' ? 'warn small' : 'muted small';
   }
 
   function show(s) {
@@ -170,7 +172,7 @@
     status(shown?.settings.autoSend ? 'Working in the LinkedIn tab (Auto-send on)…' : 'Working in the LinkedIn tab…');
     try {
       const r = await ask('connect', {note: String($('li-note-text').value || '').trim()});
-      status((r.linkedin ? 'LinkedIn said: "' + r.linkedin + '". ' : '') + (r.reason || ''), r.ok ? 'ok' : 'error', WORDS[r.step] || r.step);
+      status(r.linkedin ? 'LinkedIn said: "' + r.linkedin + '"' : r.reason || '', r.ok ? 'ok' : 'error', WORDS[r.step] || r.step);
       $('li-debug').textContent = r.debug || '';
       $('li-details').hidden = !r.debug;
     } catch (e) {
@@ -192,5 +194,12 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
 
   globalThis.hyplugPanelConnect = {ask, refresh, update, show, status, state: () => shown, WORDS};
-  void refresh();
+  // panel.js may have shown the tab before this file loaded: ask for it once (panel.js tells every change after).
+  let told = false;
+  const tell = update;
+  globalThis.hyplugPanelConnect.update = t => { told = true; tell(t); };
+  void (async () => {
+    await globalThis.hyplugDock?.ready;
+    try { const s = await ask('panelState'); if (!told) update(s.tab); } catch { void refresh(); }
+  })();
 })();
