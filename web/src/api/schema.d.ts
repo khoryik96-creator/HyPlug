@@ -4233,6 +4233,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cv-imports/linkedin-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether a LinkedIn profile is in HyPlug already, before its PDF is imported
+         * @description Checked across the whole company, as an import with linkedinUrl is (1.149.0): the companion asks before it saves LinkedIn's PDF, so no PDF is saved for a profile that would be skipped. Who has it (candidateId, candidateName) is given only when you may see them.
+         */
+        get: operations["checkCvImportLinkedin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cv-imports/{cvImportId}": {
         parameters: {
             query?: never;
@@ -11137,6 +11157,14 @@ export interface components {
             error: string | null;
             /** Format: date-time */
             updatedAt: string;
+        };
+        CvImportLinkedinCheck: {
+            /** @description A candidate in the company already has this LinkedIn profile. */
+            inHyplug: boolean;
+            /** @description Who has it; null when nobody does or you may not see them. */
+            candidateId: components["schemas"]["CandidateId"] | null;
+            /** @description Null when nobody has it or you may not see them. */
+            candidateName: string | null;
         };
         CvImportCounts: {
             reading: number;
@@ -23061,6 +23089,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CvImport"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    checkCvImportLinkedin: {
+        parameters: {
+            query: {
+                /** @description The LinkedIn profile (linkedin.com/in/…), however its address is written. */
+                linkedinUrl: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvImportLinkedinCheck"];
                 };
             };
             400: components["responses"]["ValidationFailed"];

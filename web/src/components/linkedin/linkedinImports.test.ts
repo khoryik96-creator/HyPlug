@@ -18,11 +18,14 @@ const fast = { total: 30, every: 10 };
 const sources = [{ key: "jobstreet", label: "JobStreet" }, { key: "linkedin", label: "LinkedIn", hidden: true }, { key: "direct", label: "Direct" }];
 
 /** HyPlug as the API answers: who is signed in, who has the profile, the sources, and the import read in turns. */
-function serve(permissions: string[], { has = [] as { id: string; fullName: string }[], statuses = [{ status: "reading" }] as Record<string, string>[] } = {}) {
+type Has = { inHyplug: boolean; candidateId: string | null; candidateName: string | null };
+const nobody: Has = { inHyplug: false, candidateId: null, candidateName: null };
+
+function serve(permissions: string[], { has = nobody, statuses = [{ status: "reading" }] as Record<string, string>[] } = {}) {
   let turn = 0;
   const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => {
     if (path === "/v1/me") return Promise.resolve(ok({ user: { id: "usr_aina" }, permissions }));
-    if (path === "/v1/candidates") return Promise.resolve(ok({ items: has, nextCursor: null }));
+    if (path === "/v1/cv-imports/linkedin-check") return Promise.resolve(ok(has));
     if (path === "/v1/settings/fields") return Promise.resolve(ok({ lists: [{ name: "candidate_source", options: sources }], mandatory: [] }));
     const s = statuses[Math.min(turn++, statuses.length - 1)] ?? { status: "reading" };
     return Promise.resolve(ok({ id: "cvi_1", items: [{ id: "cvf_1", fileName: "LinkedIn - Ana Lim.pdf", status: s.status,
@@ -45,10 +48,20 @@ describe("Add to HyPlug on a LinkedIn profile", () => {
   });
 
   it("says who is already in HyPlug with the profile, without importing it again", async () => {
-    const { post } = serve(["intake:create", "candidates:read"], { has: [{ id: "cand_7", fullName: "Ana Lim" }] });
+    const { get, post } = serve(["intake:create", "candidates:read"], { has: { inHyplug: true, candidateId: "cand_7", candidateName: "Ana Lim" } });
     const already = { status: "duplicate", candidateId: "cand_7", candidateName: "Ana Lim", url: `${window.location.origin}/#/candidates/cand_7` };
     expect(await checkLinkedIn({ step: "importCheck", from: "linkedin", linkedinUrl: profile })).toEqual(already);
+    expect(get).toHaveBeenCalledWith("/v1/cv-imports/linkedin-check", { params: { query: { linkedinUrl: profile } } });
     expect(await answerLinkedInImport(new QueryClient(), ask(), fast)).toEqual(already);
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("checks across the whole company before LinkedIn's PDF is saved: a colleague's candidate the user may not see, without who", async () => {
+    const { post } = serve(["intake:create"], { has: { inHyplug: true, candidateId: null, candidateName: null } });
+    const colleagues = { status: "duplicate", url: `${window.location.origin}/#/candidates`,
+      why: "Already in HyPlug: a colleague's candidate has this LinkedIn profile (ask who owns them)." };
+    expect(await checkLinkedIn({ step: "importCheck", from: "linkedin", linkedinUrl: profile })).toEqual(colleagues);
+    expect(await answerLinkedInImport(new QueryClient(), ask(), fast)).toEqual(colleagues);
     expect(post).not.toHaveBeenCalled();
   });
 

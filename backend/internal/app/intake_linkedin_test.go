@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"mime/multipart"
 	"net/http"
+	"net/url"
 	"sync"
 	"testing"
 
@@ -163,4 +164,48 @@ func TestALinkedInProfileIsADuplicateAcrossTheCompanyButNotAcrossCompanies(t *te
 	made := itemOf(t, a.addProfile(elsewhere, a.linkedinImport(elsewhere), "LinkedIn - Mei Ling.pdf", "linkedin.com/in/mei-ling-example", pdfWith("mei 3")))
 	assert.Equal(t, api.CvImportItemStatusReading, made.Status, "tenant isolation: a new candidate there")
 	assert.NotEqual(t, theirs.Id, made.CandidateId.MustGet())
+}
+
+// checkProfile asks whether a LinkedIn profile is in HyPlug already (before its PDF is saved).
+func (a *testApp) checkProfile(token, linkedinURL string) (*response, api.CvImportLinkedinCheck) {
+	a.t.Helper()
+	res := a.request(http.MethodGet, "/v1/cv-imports/linkedin-check?linkedinUrl="+url.QueryEscape(linkedinURL), token, nil)
+	var out api.CvImportLinkedinCheck
+	if res.Status == http.StatusOK {
+		res.JSON(&out)
+	}
+	return res, out
+}
+
+func TestTheCheckBeforeALinkedInPDFIsSavedCoversTheWholeCompany(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter, api.RoleSourcer, api.RoleViewer)
+	owner, recruiter, sourcer := tenant.Users[api.RoleOwner].Token, tenant.Users[api.RoleRecruiter].Token, tenant.Users[api.RoleSourcer].Token
+	theirs := a.createCandidate(sourcer, map[string]any{"firstName": "Farah", "lastName": "Example", "linkedinUrl": "linkedin.com/in/farah-example"})
+	a.setRole(owner, "recruiter", map[string]any{"version": 0, "permissions": authz.PermissionsForRole(api.RoleRecruiter),
+		"candidateScope": "own", "jobCandidates": false}, http.StatusOK)
+
+	// A colleague's candidate the recruiter may not see: in HyPlug, without who.
+	res, got := a.checkProfile(recruiter, "https://my.linkedin.com/in/Farah-Example/?trk=x")
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	assert.True(t, got.InHyplug)
+	assert.True(t, got.CandidateId.IsNull(), "not one they may open")
+	assert.True(t, got.CandidateName.IsNull())
+	assert.NotContains(t, string(res.Body), "Farah")
+	// Whoever may see them is told who.
+	_, got = a.checkProfile(sourcer, "linkedin.com/in/farah-example")
+	assert.Equal(t, []any{true, theirs.Id, "Farah Example"}, []any{got.InHyplug, got.CandidateId.MustGet(), got.CandidateName.MustGet()})
+	// A profile nobody has, and the same profile in another company: not in HyPlug.
+	_, got = a.checkProfile(recruiter, "linkedin.com/in/nobody-has-this-example")
+	assert.False(t, got.InHyplug)
+	other := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	_, got = a.checkProfile(other.Users[api.RoleRecruiter].Token, "linkedin.com/in/farah-example")
+	assert.False(t, got.InHyplug, "tenant isolation")
+
+	// Not a person's profile: refused. Without intake:create: refused.
+	res, _ = a.checkProfile(recruiter, "https://www.linkedin.com/company/maju-logistik")
+	assert.Equal(t, []string{"linkedinUrl"}, fieldNames(t, res.Error()))
+	res, _ = a.checkProfile(tenant.Users[api.RoleViewer].Token, "linkedin.com/in/farah-example")
+	assert.Equal(t, http.StatusForbidden, res.Status)
 }

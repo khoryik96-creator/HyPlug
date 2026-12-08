@@ -148,6 +148,41 @@ func (s *Service) AddFile(ctx context.Context, p authz.Principal, importID, file
 	return out, err
 }
 
+// LinkedinOwner is who already has a LinkedIn profile: found is true when
+// any candidate in the company has it; id and name are given only when the
+// user may see them (nil otherwise).
+type LinkedinOwner struct {
+	Found    bool
+	ID, Name *string
+}
+
+// CheckLinkedin says whether a LinkedIn profile is in HyPlug already,
+// across the whole company as AddFile checks it, before its PDF is saved.
+// It changes nothing (no audit entry).
+func (s *Service) CheckLinkedin(ctx context.Context, p authz.Principal, raw string) (LinkedinOwner, error) {
+	url, ok := ProfileURL(raw)
+	if !ok {
+		return LinkedinOwner{}, apperr.Validation(apperr.FieldErrors{{Field: "linkedinUrl", Message: "is not a LinkedIn profile address, e.g. linkedin.com/in/name"}})
+	}
+	var out LinkedinOwner
+	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		owner, err := s.deps.Candidates.WithLinkedin(ctx, tx, url) // an import of it under way is waited for
+		if err != nil || owner == "" {
+			return err
+		}
+		names, err := s.deps.Candidates.Names(ctx, tx, []string{owner})
+		if err != nil {
+			return err
+		}
+		out = LinkedinOwner{Found: true}
+		if name := names[owner]; name != "" {
+			out.ID, out.Name = &owner, &name
+		}
+		return nil
+	})
+	return out, err
+}
+
 // documentSource is the document's source for a candidate source: a
 // LinkedIn import's files are LinkedIn PDFs.
 func documentSource(candidateSource string) string {

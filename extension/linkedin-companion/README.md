@@ -65,23 +65,35 @@ drawn in pages (no content scripts on every site).
   contents, ↻), as HyPlug's companion page says.
 - Add to HyPlug (1.15.0): `panelimport.js` (the panel's side) and
   `sidepanelimport.js` (the worker's, loaded by `worker.js`). On a person's
-  profile in the window's tab in front, one click: the HyPlug tab used last
-  that answers `importReady` is asked `importCheck` (`from: 'linkedin'`,
-  `linkedinUrl`; may this person import CVs, is the profile in HyPlug
-  already: then nothing is saved), then LinkedIn's PDF is saved by
+  profile in the window's tab in front, one click: `importProfile` names the
+  profile the panel shows (`url`); a tab changed since is refused (*The tab
+  changed: check the profile, then try again.*), so the person added is the
+  one the recruiter chose. It answers at once (`{started, id}`), and the
+  run goes on in the worker: the HyPlug tab used last that answers
+  `importReady` is asked `importCheck` (`from: 'linkedin'`, `linkedinUrl`;
+  may this person import CVs, is the profile in HyPlug already, across the
+  whole company: then nothing is saved), then LinkedIn's PDF is saved by
   `profilePdf` unchanged (its own background tab in that HyPlug tab's group,
   under the one-read lock, with an operation id the worker makes), and handed
   to that tab as `{step: 'import', what: 'cv', from: 'linkedin', linkedinUrl,
   file}`. HyPlug imports it (Source LinkedIn, the link kept, the server
   skipping a profile it has) and answers once read; only its words reach the
   panel, and a link only into that HyPlug. The panel asks `importStatus`
-  every two seconds while it runs (the step, and it keeps the worker awake),
-  `importStop` stops it until the file is with HyPlug, and **Open** shows the
-  candidate in HyPlug's tab (`openHyPlug` with a page of the connected
-  HyPlug). The bridge waits 30 seconds for `importCheck` (HyPlug asks its
-  server). No new permission. `test/importprofile.test.mjs`: the steps,
-  refusals (not a profile, no HyPlug tab, signed out, a role without
-  imports, already there), Stop, the lock, and the panel's states.
+  every second until the run ends, then reads its outcome (`last`, by id);
+  no one message waits on HyPlug's read (Chrome ends an event after about 5
+  minutes), and the worker keeps itself awake while it runs, the panel open
+  or not. A panel opened again while one runs follows it the same way.
+  `importStop` stops it at once while HyPlug is asked or the PDF is saved,
+  and answers `stopping: false` once the file is with HyPlug (the panel then
+  shows the step again, not *Stopping…*). **Open** shows the candidate in a
+  new tab beside HyPlug's tab (`openHyPlug` with a page of the connected
+  HyPlug), so nothing unsaved in HyPlug's own tab is lost. The bridge waits
+  30 seconds for `importCheck` (HyPlug asks its server,
+  `GET /v1/cv-imports/linkedin-check`). No new permission.
+  `test/importprofile.test.mjs`: the steps, refusals (not a profile, a tab
+  changed, no HyPlug tab, signed out, a role without imports, already
+  there), Stop in each step, the lock, a panel opened again mid-run, and the
+  panel's states.
 - `test/panel.test.mjs` (with `test/page.mjs`, a small fake page): the
   panel set on start, the refusals, the states shown, the popup opening it
   inside a click (a fake Chrome that refuses `open()` outside one), and

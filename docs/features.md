@@ -1159,19 +1159,23 @@ for each of their jobs, with **Score fit** / **Score again**.
   to 1.14.0 by hand once (its self-update refuses a wider manifest).
 - **Add to HyPlug, from the side panel** ✅ (1.149.0, companion 1.15.0): on a
   person's LinkedIn profile, the panel's **Add to HyPlug** makes them a
-  candidate with one click. The open HyPlug tab (signed in) is asked first
-  whether this person may import CVs (`intake:create`) and whether the
-  profile is in HyPlug already; then the companion saves LinkedIn's own PDF of
+  candidate with one click: the person the panel shows (if the tab has
+  changed meanwhile, the panel says so and adds no one). The open HyPlug tab
+  (signed in) is asked first whether this person may import CVs
+  (`intake:create`) and whether the profile is in HyPlug already, across the
+  whole company (a colleague's candidate the recruiter may not see counts,
+  without their name); then the companion saves LinkedIn's own PDF of
   it, as **Get PDF** does (a background tab, never in Downloads), and hands it
   to that tab with the profile's address. HyPlug imports it as a LinkedIn PDF
   (kept with the Outlook and WhatsApp imports, so the bell shows it), read
   like any CV; the candidate keeps the profile's link and their **Source** is
   LinkedIn. The panel shows each step (asking HyPlug, saving the PDF, HyPlug
   reading it) with **Stop** until the file is with HyPlug, then **Added:
-  <name>** or **Already in HyPlug: <name>** with **Open** (HyPlug's tab goes
-  to them), or why not: no HyPlug tab, signed out, not a profile, a role
-  without imports. Nothing is kept by the companion; the PDF passes through
-  memory only.
+  <name>** or **Already in HyPlug: <name>** with **Open** (a new tab beside
+  HyPlug's, so nothing unsaved there is lost), or why not: no HyPlug tab,
+  signed out, not a profile, a role without imports. Closing the panel does
+  not stop it: opened again, the panel shows how it goes and how it ended.
+  Nothing is kept by the companion; the PDF passes through memory only.
 - **One candidate per LinkedIn profile on import** ✅ (1.149.0): a LinkedIn PDF
   imported with its profile's address (the side panel, or a link pasted in
   Import and **Get PDF**) is skipped as *already in HyPlug*, linked to the

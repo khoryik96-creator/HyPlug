@@ -53,6 +53,15 @@ func (h *HTTP) GetCvImport(ctx context.Context, req api.GetCvImportRequestObject
 	return api.GetCvImport200JSONResponse(importToAPI(imp)), nil
 }
 
+// CheckCvImportLinkedin handles GET /v1/cv-imports/linkedin-check.
+func (h *HTTP) CheckCvImportLinkedin(ctx context.Context, req api.CheckCvImportLinkedinRequestObject) (api.CheckCvImportLinkedinResponseObject, error) {
+	owner, err := h.svc.CheckLinkedin(ctx, authz.MustFromContext(ctx), req.Params.LinkedinUrl)
+	if err != nil {
+		return nil, err
+	}
+	return api.CheckCvImportLinkedin200JSONResponse{InHyplug: owner.Found, CandidateId: c.OrNull(owner.ID), CandidateName: c.OrNull(owner.Name)}, nil
+}
+
 // AddCvImportFile handles POST /v1/cv-imports/{cvImportId}/files (multipart, one file).
 func (h *HTTP) AddCvImportFile(ctx context.Context, req api.AddCvImportFileRequestObject) (api.AddCvImportFileResponseObject, error) {
 	var fileName, linkedinURL string
@@ -67,7 +76,10 @@ func (h *HTTP) AddCvImportFile(ctx context.Context, req api.AddCvImportFileReque
 		}
 		if part.FormName() == "linkedinUrl" { // the LinkedIn profile the file was saved from (1.149.0)
 			value, err := io.ReadAll(io.LimitReader(part, maxLinkedinURL+1))
-			if err != nil || len(value) > maxLinkedinURL {
+			if err != nil { // a cut-off body, as for the file
+				return nil, apperr.Validation(apperr.FieldErrors{{Field: "linkedinUrl", Message: "could not be read"}})
+			}
+			if len(value) > maxLinkedinURL {
 				return nil, apperr.Validation(apperr.FieldErrors{{Field: "linkedinUrl", Message: "must be at most 500 characters"}})
 			}
 			linkedinURL = strings.TrimSpace(string(value))
