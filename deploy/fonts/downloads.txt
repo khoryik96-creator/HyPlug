@@ -1,0 +1,748 @@
+# Fonts that fetch_fonts.py downloads for the AI worker's image and CI
+# (README.md): look-alikes of fonts candidates write their Word CVs in, and
+# fonts CV templates name, that no Debian or Ubuntu package has.
+#
+# [folder] Family      the folder the next lines' fonts go in, and the family
+#                      name fonts cut from a variable font get
+# get URL SHA-256      a font or licence file, kept as it is
+# cut URL SHA-256 AXES:STYLE ...
+#                      a variable font, cut into one static font per AXES:STYLE
+#                      (wght=700:Bold): axes not named stay at the font's default
+# zip URL SHA-256 FILE ...
+#                      files taken out of a zip
+# copy FILE [AS]       a file kept beside this list (a licence a download lacks)
+#
+# Google Fonts files come from github.com/google/fonts at one commit, so the
+# same list always gives the same fonts. To add a family: its METADATA.pb at
+# that commit names its files; a SHA-256 is `curl -sL URL | sha256sum`.
+
+# Segoe UI's look-alike (also for Nirmala UI and Leelawadee UI, which have
+# Segoe UI's Latin letters), from Microsoft's release 1.01. The zip has no
+# licence: licences/Selawik-OFL.txt is the repository's LICENSE.txt at that
+# release (SIL Open Font License 1.1).
+[selawik] Selawik
+zip https://github.com/microsoft/Selawik/releases/download/1.01/Selawik_Release.zip 3f62c51e05e3b5a1e6241cf92a371f0be2ea1183aa87b30718bbd40832a8d423 selawk.ttf selawkb.ttf selawkl.ttf selawksl.ttf selawksb.ttf
+copy licences/Selawik-OFL.txt OFL.txt
+
+# Google Fonts at commit 1179807583d55291a13604e30b6affd988d08bb4 (8 Dec 2026).
+# Variable fonts are cut at Light to Bold (Libre Franklin to ExtraBold, for
+# Franklin Gothic Heavy), italics at Italic and Bold Italic.
+[gelasio] Gelasio
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/gelasio/OFL.txt b393cb01867c919b44381512120dc3e4c954c7b47e2035c405f3a324799a4d29
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/gelasio/Gelasio%5Bwght%5D.ttf 4daecea457258c9ebeb8bc99ed3fd24353618bfad3ea4b93fa0b5d0468fc04e4 wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/gelasio/Gelasio-Italic%5Bwght%5D.ttf 52559e845a4d33514e5f93bb9ae7dbeae1894a53f2c565a15f18af40cd337c09 wght=400:Italic wght=700:BoldItalic
+
+[archivoblack] Archivo Black
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/archivoblack/OFL.txt 3173acd82f8c6159b5b1037b539fcbd4edff68e65c2ea8b9412b5a5ca97b08ff
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/archivoblack/ArchivoBlack-Regular.ttf dd9a89a019b4849f66ab75455fe7bdf931311042cbb0f0f97acc061539703180
+
+[varelaround] Varela Round
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/varelaround/OFL.txt 45446732635812510428bf1bad902a8b133f3c7348ad8593ecca90895595b278
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/varelaround/VarelaRound-Regular.ttf e1e47eb66dbc2ddc106661338e712d9176c9e83c669a82fde155324823d03aa2
+
+[firasans] Fira Sans
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/firasans/OFL.txt 8f24842e9174beda18a556c2ae7d54f5dc444340c19a3a9ef77e23bca366adbd
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/firasans/FiraSans-Light.ttf e2172f4a23e9be22f977c34de3897d890401bbc5e9c47df968dfa2c01fb32235
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/firasans/FiraSans-Regular.ttf c29556a2719bf613ef3d5e070e40d903a8965d9c081beca1375dc1e6e0f93c23
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/firasans/FiraSans-Italic.ttf a4204f9a8029c1c55daa5385ac95936f74abea3e232770f1fb2862a19d1dfa13
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/firasans/FiraSans-Medium.ttf cbc1842cbed8c1d1146ba7c9db97d8f28c9bedfd25f41c5b0e1259ca48622328
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/firasans/FiraSans-SemiBold.ttf db0321f83eb3e9f527b8af384a1b3fefdc1039cf2b06fd39b3f61492bda9561c
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/firasans/FiraSans-Bold.ttf a4d8e149ecdd4874a0726eb0af894488b3b31c423d6b0017c8f415ed1b795b45
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/firasans/FiraSans-BoldItalic.ttf 1b96c16db9819bcaa9d588068bb397bb6e977c4874965d3d50d789a1943757eb
+
+[librefranklin] Libre Franklin
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/librefranklin/OFL.txt 2710268527181a27b8e938617551bae29e714e6525247be6679bf897a9942a60
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/librefranklin/LibreFranklin%5Bwght%5D.ttf 2329f394b10ed1c71107df20fddc11e2bb1b68c1ecbb385f975b36fd64a971f8 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold wght=800:ExtraBold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/librefranklin/LibreFranklin-Italic%5Bwght%5D.ttf b8d2f40203bd4d90fe3e805953d9b79d62a6486db756d984b0d8ef4435b367ba wght=400:Italic wght=700:BoldItalic
+
+[sourcesans3] Source Sans 3
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/sourcesans3/OFL.txt 09746787287a289323b0ec3cff4d1a4a801331b82b7207c1e186f5d26619a392
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/sourcesans3/SourceSans3%5Bwght%5D.ttf 042fe2cc0b933e328410d7acbd0aa6a1873dca5aef81875f4bc214b08825c7b9 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/sourcesans3/SourceSans3-Italic%5Bwght%5D.ttf 39e3ab05ccd7cb94907c31005bb5bec1d5432f0b096a2b782976e217a540eb6c wght=400:Italic wght=700:BoldItalic
+
+[ptsans] PT Sans
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ptsans/OFL.txt 2758cf7a872827f39661cf8cc24188113c030447aefb5ca7145993650076ca8c
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ptsans/PT_Sans-Web-Regular.ttf 9cc831490532009bae2b3ce0d39c62adfc889060beb421593bfd9d2396d0f10a
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ptsans/PT_Sans-Web-Italic.ttf 5a90fe2d0cd798700935240580bdcc12c0ffc9102c0c7163b3418e13bc21debd
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ptsans/PT_Sans-Web-Bold.ttf 3128bd5ecf01816e59a23d54c57a7a6b14615b07db53ff277c77376010265b05
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ptsans/PT_Sans-Web-BoldItalic.ttf 81ac221cdd02bccfa679c74adb122478e9d092e65a722e31ca11469961483785
+
+[inconsolata] Inconsolata
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/inconsolata/OFL.txt 29bd0cfd0fb2a45f9b057c834a057724bae1f63b525a8ac83d3e7525706d9f80
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/inconsolata/Inconsolata%5Bwdth%2Cwght%5D.ttf 23ded25b447074d00659392bf9b1123d89df55cb07b0ad9bfef3366d199b5fcb wght=400:Regular wght=700:Bold
+
+# Consolas's width (0.55 em): Inconsolata at 112.5%, a family of its own.
+[inconsolata] Inconsolata SemiExpanded
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/inconsolata/Inconsolata%5Bwdth%2Cwght%5D.ttf 23ded25b447074d00659392bf9b1123d89df55cb07b0ad9bfef3366d199b5fcb wdth=112.5,wght=400:Regular wdth=112.5,wght=700:Bold
+
+[ptserif] PT Serif
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ptserif/OFL.txt ddf311c28ddf5a5ad9747649837346b67bed9d356789c3072bb27dbce49e514d
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ptserif/PT_Serif-Web-Regular.ttf a4951fade06ff8f09b7673aa81ffb65a8cd409e24d3289a6dc670bc4dda2557a
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ptserif/PT_Serif-Web-Italic.ttf f57e95ff9dc85691a3b2e193f2028db36f6663939a46c0fc4f286d618b80b7ce
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ptserif/PT_Serif-Web-Bold.ttf 038ba7336bd7ea14f12ad155bed51a4345cac5153275d521dec3ba04021c526e
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ptserif/PT_Serif-Web-BoldItalic.ttf f003788ba08981eb0988b3557a6f224a53dab49c20e283e8b74d5af3c466f8be
+
+[librebodoni] Libre Bodoni
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/librebodoni/OFL.txt 7ce3bf8e8087bf7495a3e1ed2044e83439db990c778d61b128fd09b7876d0420
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/librebodoni/LibreBodoni%5Bwght%5D.ttf 0d543665bd869819ffd7d46608804e245497ba835960832d44be89e561b0c717 wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/librebodoni/LibreBodoni-Italic%5Bwght%5D.ttf 6a9b0c88764dcf6c094653e3c28da045fcebca48734254afdcbfec46b9ab4fcd wght=400:Italic wght=700:BoldItalic
+
+[playfairdisplay] Playfair Display
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/playfairdisplay/OFL.txt 566be814f8e96e93dfa16101331557eb6b5467e9e03f627c0910fe93ca12300e
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/playfairdisplay/PlayfairDisplay%5Bwght%5D.ttf c40f2293766a503bc70cce9e512ef844a4ccb7cbcde792fe2ea31d191917d8d6 wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/playfairdisplay/PlayfairDisplay-Italic%5Bwght%5D.ttf a5e26dc5e2e77fb2803a0bf02fd4f81ee136ec8dea863ccdb0c59a263b21378b wght=400:Italic wght=700:BoldItalic
+
+[baskervville] Baskervville
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/baskervville/OFL.txt 93e68d5aa74b1d3194a26c3ad4003b14058aa488c4861416bad8125a96dcf1d9
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/baskervville/Baskervville%5Bwght%5D.ttf a08bcf988383b344aacfd34365a8cd408a4a9665caaf19dc0d716a93833a0fa7 wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/baskervville/Baskervville-Italic%5Bwght%5D.ttf 279ff53ed5c733efabb206345af87face1c137b8ab2667298d6cf228ebffbf01 wght=400:Italic wght=700:BoldItalic
+
+[nunitosans] Nunito Sans
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/nunitosans/OFL.txt efbb0c9e864cef973982d9a17567e6be5c3d1759695574586f3f18c7ecca064b
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/nunitosans/NunitoSans%5BYTLC%2Copsz%2Cwdth%2Cwght%5D.ttf f934d7142fb4784bf828da485b7dcbd90c0c80d514e9d49a5da0ed3a1ae2491d wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/nunitosans/NunitoSans-Italic%5BYTLC%2Copsz%2Cwdth%2Cwght%5D.ttf d9d5db18f3c11221a4fbb553cbc709391c1179964c7eaa4466ef43c78aa4492f wght=400:Italic wght=700:BoldItalic
+
+[jost] Jost
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/jost/OFL.txt 1af3438a4d5f0ed2bdbc5751a5a67ebf6d537334161184b7fbb68503ef0ea0c5
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/jost/Jost%5Bwght%5D.ttf 6343b70971000b04c5d401c96ae08ce371086135e999d5e1e1413039c0213076 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/jost/Jost-Italic%5Bwght%5D.ttf 15a6f7e3e11f9e8e338a583a6fe03e8f6b1d9ce877efa3fe579282b6c1cb15fe wght=400:Italic wght=700:BoldItalic
+
+[comicrelief] Comic Relief
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/comicrelief/OFL.txt 009b3056cef5c9bcaff872bfb0e27fa4a0f8cc6f6984cc490caf5618748d766b
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/comicrelief/ComicRelief-Regular.ttf 9ef4958ab06385d91f635f83a15569786b243f9d010cfb3f9a5cdda593c7bc22
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/comicrelief/ComicRelief-Bold.ttf 33aee007212b696afd57d50c901135cd723cd188f7ad98f3a1c572ea64e8f0d5
+
+# Comic Neue, a Google Docs font (narrower than Comic Sans: not its look-alike).
+[comicneue] Comic Neue
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/comicneue/OFL.txt 7c38a22e5878e60fe423360553e63dd7be23d29f1f60336034935dbfc96e8320
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/comicneue/ComicNeue-Light.ttf efb91c06dccc264f07f800c0691d40c94e8cfce6183daade0709268bec178f76
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/comicneue/ComicNeue-Regular.ttf a0ee5a37c8b27c4db0700137d928598b1e23b0089e1546a8961909176b779360
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/comicneue/ComicNeue-Italic.ttf e06bfd1552f5c9464c5665733ffd69239b0593885dbb9e059688a5900f78cf98
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/comicneue/ComicNeue-Bold.ttf 3e7e5fccfd7e0788f317b43312151c1bd5cf058c9697a8d83eac3939050bd61e
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/comicneue/ComicNeue-BoldItalic.ttf 5c312c2a2fa64eee82f3b87fcfab8f3b12a5e59b043124401d322eb323cfbf16
+
+[anton] Anton
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/anton/OFL.txt ee67e6ee22790b7929f1a3769ca2801d565c64b5a9096942c1adf5596de9c9e4
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/anton/Anton-Regular.ttf a4ba3a92350ebb031da0cb47630ac49eb265082ca1bc0450442f4a83ab947cab
+
+[crimsontext] Crimson Text
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/crimsontext/OFL.txt 50fd67cddc097377a5c871e8452b778bc5aedfa3480a705cb27c5e3a078218df
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/crimsontext/CrimsonText-Regular.ttf 48e6c5d5ad1d01599d374ecb817e15890d1feb3b8a3a88e527d44c90389e1f06
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/crimsontext/CrimsonText-Italic.ttf 4ed1699ac7c64e8b3d33f6bb8323c3d7206b0d7bacb9ee2d65c697e6014d29de
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/crimsontext/CrimsonText-SemiBold.ttf 802e84000740fec2a9fbe0ae09b6b6811bd86a78a0173b15d44450a1530e9410
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/crimsontext/CrimsonText-Bold.ttf a3a0765fc5e8d0b49b540a23aefe0184887dd79f06a0bdf4db7035cea6befa93
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/crimsontext/CrimsonText-BoldItalic.ttf 467013e913e46304760461c46661c994b2aa1769e3fbd31371026300315181b4
+
+[sortsmillgoudy] Sorts Mill Goudy
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/sortsmillgoudy/OFL.txt ed50ebe2fa922554980909192526fe94966556626d6d440a462c8e7eaed74cdc
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/sortsmillgoudy/SortsMillGoudy-Regular.ttf 3a1fdc0d151b29c562ad3f3b7d7cabf007783ba4dc69444d3a98666bb614352d
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/sortsmillgoudy/SortsMillGoudy-Italic.ttf 7a7720703749c74b657f5340eda5374d0b87a9653855d5cd2f23cc1083d9b0f9
+
+[barlow] Barlow
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/barlow/OFL.txt 186d750eb496a4c17a76385f82be6aea2ac1cf2de074a811d63786cf374ea73f
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/barlow/Barlow-Light.ttf 20b1375c0c6606701867bf34c7cc97f44087850567a36587d25abb9510b183cc
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/barlow/Barlow-Regular.ttf 95aa02c7c43096e0dd44d787ba6216864a67157e402adab59b35572e0c1577ea
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/barlow/Barlow-Italic.ttf 70cf45c354af39e55082fd506e748cc6a0a1812949875f99ded3f76bf691e4ca
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/barlow/Barlow-Medium.ttf f8906f762cb73dca441da034bc363b2d8e2e68bc10d5c05e58717646c20cc4b4
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/barlow/Barlow-SemiBold.ttf 86577cb32f8abe3673db53ca0f4221e6856751a4f6730c867e00f720f8bb1fc5
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/barlow/Barlow-Bold.ttf 84e6a4d61e7c3e21f3c50ea6a4f7e5303a3467864c038be6ea3759bab8d547f9
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/barlow/Barlow-BoldItalic.ttf 079dcee4a53544177f3b16354b27b40b521e22861a40084ab4d052f0289ed9e8
+
+[figtree] Figtree
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/figtree/OFL.txt 140d37233e7f3ce7313798befa9600893bcceaf41a55fa0fa5ad52f7f657a268
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/figtree/Figtree%5Bwght%5D.ttf 26ad3db9b31ff7dde67a91ff515d022d2f495cd506590699cf264f0bfe6fb714 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/figtree/Figtree-Italic%5Bwght%5D.ttf 94dec1f18b9275d69e8b4a91b6514bdc18199048347e1c36e1285b11b0b87653 wght=400:Italic wght=700:BoldItalic
+
+[montserrat] Montserrat
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/montserrat/OFL.txt 8b7141c03fa4f8d44e6345d5d4931709290f0f67875e452e95ac1fd3a027802e
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/montserrat/Montserrat%5Bwght%5D.ttf 0f7b311b2f3279e4eef9b2f968bcdbab6e28f4daeb1f049f4f278a902bcd82f7 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/montserrat/Montserrat-Italic%5Bwght%5D.ttf 51607f316bc020e59f03cbf51543eecffbea501c0b31d73e5b82927c5cca442c wght=400:Italic wght=700:BoldItalic
+
+[sourceserif4] Source Serif 4
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/sourceserif4/OFL.txt 5f94c3fd3a23131a417ab5a0c8452de57e70c3cfb9f604d88241f7065ebf9fd9
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/sourceserif4/SourceSerif4%5Bopsz%2Cwght%5D.ttf 97b2d4da6e3cb494b5a1e66ae176914d852ccabef49e0c02c0df25f3e39aca0b wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/sourceserif4/SourceSerif4-Italic%5Bopsz%2Cwght%5D.ttf 15fbc7e4679489a501998c3669272637a6646388ef7e4bd77eebb5bf967a1f42 wght=400:Italic wght=700:BoldItalic
+
+[dancingscript] Dancing Script
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/dancingscript/OFL.txt 6f090277c00af96651ce6dbcc38ff1591047a3bffef486e80b6a32e8276a8201
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/dancingscript/DancingScript%5Bwght%5D.ttf 21808625578fe8d8cd10cb684be546dca077b27cd03a53a2f1ec11dc743c924c wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+
+[questrial] Questrial
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/questrial/OFL.txt c9bcf9bea97a216657d25325f418f0fe7fd0bc847b3dbb3f1b5a05b207370608
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/questrial/Questrial-Regular.ttf 0ee7f2debabb13773fd38468b31820e11fca202a8f98c4d80b6ffcb796899b6f
+
+[plusjakartasans] Plus Jakarta Sans
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/plusjakartasans/OFL.txt 995c7199cab65954f545996326755daee7b63cc6b42b06c13da1f9502ab08a99
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/plusjakartasans/PlusJakartaSans%5Bwght%5D.ttf 89b3fb38aa0d275d7a731d0d817a4f1622b316b4d7fbdedcf02ee9099ff68bc8 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/plusjakartasans/PlusJakartaSans-Italic%5Bwght%5D.ttf 9529eb888668b6a3c6dd75b6341a2fc5263fb6c9e788822e6117c29dd9e8b115 wght=400:Italic wght=700:BoldItalic
+
+[roboto] Roboto
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/roboto/OFL.txt 061402327a96aadb0bfb694a960ed289ecd38d383e396243831ab81feb109c41
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/roboto/Roboto%5Bwdth%2Cwght%5D.ttf d7598e12c5dbef095ff8272cfc55da0250bd07fbdecbac8a530b9b277872a134 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/roboto/Roboto-Italic%5Bwdth%2Cwght%5D.ttf 9725a847af6b460ffca162ae66d20dad48b01876137947180b42d7dcd7887182 wght=400:Italic wght=700:BoldItalic
+
+[raleway] Raleway
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/raleway/OFL.txt 7e946cf1171784d1015279e7dc35f827957a6b5d1f1f659ae0c98e5f5e37ed9b
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/raleway/Raleway%5Bwght%5D.ttf 8bbcc3eb8275c388f4bcd998832f8a4b943eadbaf6a595205312774b5951aefb wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/raleway/Raleway-Italic%5Bwght%5D.ttf 96629caf2202183fab46c70237055a7d67e6a5400b85413d45a77ed6f2a0770c wght=400:Italic wght=700:BoldItalic
+
+[poppins] Poppins
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/poppins/OFL.txt 6be04893d770899a015649c7aa3b582f871b272f8747a92b78b17c3e5c8b2573
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/poppins/Poppins-Light.ttf 650ba57fa99d12ec40c31ccfb680be656be4497fbe14164617d67e32ffe9cd46
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/poppins/Poppins-Regular.ttf 7e65201e9b79159e2300267cc885e16c8dcef2424cdfa09a29bfb0980a94a7ba
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/poppins/Poppins-Italic.ttf 4fa76ae75b40f926420514044722cb97f32186cafd3b38263cc34dad7174d46d
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/poppins/Poppins-Medium.ttf 90373e7d838d32468438fc3e152dca0bdb12edcab99ea639f158790b1ba1fd05
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/poppins/Poppins-SemiBold.ttf d3bf1bdaf0550e83da9ac0b1d1d9fe6db086835a83aa28578e609a394b9a0286
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/poppins/Poppins-Bold.ttf 983676516167748b74de6f4771fb384c664fd913acb8b471122ecacf5da5ea6c
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/poppins/Poppins-BoldItalic.ttf 3572ac8116a0ac7317d342262b29937bcbaf94d8f03f90df6fe666fa7e2fb43a
+
+# Merriweather takes 45 seconds a cut: only the weights Google Docs CVs use.
+[merriweather] Merriweather
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/merriweather/OFL.txt 715bd349bfa6116f99e351e1548321dcfa25b91df65502d22ca8d624557697d2
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/merriweather/Merriweather%5Bopsz%2Cwdth%2Cwght%5D.ttf d0ed0e359e396af7ad05e73dffd11a3a4c326ea0d0283c56bd9361cb2cc86a96 wght=300:Light wght=400:Regular wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/merriweather/Merriweather-Italic%5Bopsz%2Cwdth%2Cwght%5D.ttf f68a8f4989258679e4fbaf50aa42400132b5373c2d9d2514ba82ef6e85947a0b wght=400:Italic wght=700:BoldItalic
+
+[lora] Lora
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/lora/OFL.txt 1d9a970809ac804b582a6ce7f0ebc4e7fefcbfd7ff6299cad35ee656a21be716
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/lora/Lora%5Bwght%5D.ttf 822a6621ccbe8d97d20ac88c1c41f5615c9c2c202eaa75f272cd452aac6475a7 wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/lora/Lora-Italic%5Bwght%5D.ttf 22d8d8854b53807aa664ca34f2031a9ed57a1d0dea296b8b96cdd3aad937a2b3 wght=400:Italic wght=700:BoldItalic
+
+[nunito] Nunito
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/nunito/OFL.txt 580df76c95a1ec5ab878ceb25bb3d85c6a076804e9c970c8c6972aea775fdf65
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/nunito/Nunito%5Bwght%5D.ttf bb55a5ca5c2042335b3991af27c4d0705d0ef41cac6164ac737fd8f2a1e85207 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/nunito/Nunito-Italic%5Bwght%5D.ttf b520cc871868b0acfca1beda875df7f4a44ebce914f8a89f83977fc9c09529c8 wght=400:Italic wght=700:BoldItalic
+
+[inter] Inter
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/inter/OFL.txt 5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf 29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/inter/Inter-Italic%5Bopsz%2Cwght%5D.ttf acd98e64795781b2058f07b18475e0ecee2a0fe2b42a49e2f9e37d0d6bf66ce6 wght=400:Italic wght=700:BoldItalic
+
+[oswald] Oswald
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/oswald/OFL.txt 0fd731a904b729a4e02eaf5e8ebd06783edd9abe400e8882760160230675b652
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/oswald/Oswald%5Bwght%5D.ttf 5b38c246e255a12f5712d640d56bcced0472466fc68983d2d0410ec0457c2817 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+
+[notosans] Noto Sans
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/notosans/OFL.txt cee9892f9f0cc8fe882c9e9537ee6a89621d86ee7ceaf70b02e2b2b1c25c061a
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/notosans/NotoSans%5Bwdth%2Cwght%5D.ttf bfb7bb691513f12e734dc346c03a03f784912432d7e3fa8e56efcf906fe86b3d wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/notosans/NotoSans-Italic%5Bwdth%2Cwght%5D.ttf 58e6e0ebd1931b29a365aa2d3e2ee9a9e831a3af7cf3ad1462d4e72154f0b291 wght=400:Italic wght=700:BoldItalic
+
+[notoserif] Noto Serif
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/notoserif/OFL.txt cee9892f9f0cc8fe882c9e9537ee6a89621d86ee7ceaf70b02e2b2b1c25c061a
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/notoserif/NotoSerif%5Bwdth%2Cwght%5D.ttf 4d8e6761424656867019081a1a01336f3cb086982682698714054fc33f782713 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/notoserif/NotoSerif-Italic%5Bwdth%2Cwght%5D.ttf e87acbc6c0efd0d9a20d6a8cbbda2b266c14be3a3a6f5af8ec9d7b2460570ad1 wght=400:Italic wght=700:BoldItalic
+
+[worksans] Work Sans
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/worksans/OFL.txt 749aca05078664ce682dce1b1b10096ac397cb088c1a6df4e1bb56f0092a9272
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/worksans/WorkSans%5Bwght%5D.ttf f50f61f2ba738e239442d40bf1069adb195c224b6a5a73a581fc2f3ed62a9f63 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/worksans/WorkSans-Italic%5Bwght%5D.ttf 0a9f935ea490d3477fc97e40248f356c29bce11a1973939056c4316b122341ec wght=400:Italic wght=700:BoldItalic
+
+[rubik] Rubik
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/rubik/OFL.txt 472cbe7c25441df63e9c7864b43eb3c0f4b3df950c66a76224e6cfe1eae843fb
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/rubik/Rubik%5Bwght%5D.ttf 1b3a7437ba2af80e465e773ed60c5036d1ba6ace492d89046dbcf18fb31e4e88 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/rubik/Rubik-Italic%5Bwght%5D.ttf 08c6c4018a5ada8b517407b46897e46cf6ebb106853fbd3e89addb51d3b59c62 wght=400:Italic wght=700:BoldItalic
+
+[karla] Karla
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/karla/OFL.txt edf2c840acb9570fe02f40721126aa0da4e4011a0030cc6dce30780569f609b6
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/karla/Karla%5Bwght%5D.ttf ed3ca4cd9bdd899c543927c30bf5ff50706b24b3f2b7328e64b25f7d2a9d23dc wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/karla/Karla-Italic%5Bwght%5D.ttf 98c02551288197a43d9c7e62c105f4b6f283a57f0f06d623313ea32d5c701977 wght=400:Italic wght=700:BoldItalic
+
+[mulish] Mulish
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/mulish/OFL.txt 097e9ac414d9251c8580c073a13f8899798c66db746de60662148789ca693f19
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/mulish/Mulish%5Bwght%5D.ttf 00f1105796291a2fdda117a0fc7f25d8e68f8010cdbb34a411f60b3bd57717ac wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/mulish/Mulish-Italic%5Bwght%5D.ttf 4f4d5f97b530500232d9d487101b8283840168dcfe7b8b9a285af65f0fa8aaab wght=400:Italic wght=700:BoldItalic
+
+[ibmplexsans] IBM Plex Sans
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ibmplexsans/OFL.txt 7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ibmplexsans/IBMPlexSans%5Bwdth%2Cwght%5D.ttf 3b031aa4216174205bd8471f88a49b91f093169e9e87bd5262242bc5967fe2e3 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ibmplexsans/IBMPlexSans-Italic%5Bwdth%2Cwght%5D.ttf 0b94c5e981993764db32bf9c610ecc60cbd34ad77ec2f10ba03c64ab75124d8e wght=400:Italic wght=700:BoldItalic
+
+[ibmplexserif] IBM Plex Serif
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ibmplexserif/OFL.txt 7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ibmplexserif/IBMPlexSerif-Light.ttf 698bad1d5e52004cb1d504249bd704cf0aed03740d7ef22d7a533db2bc020f69
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ibmplexserif/IBMPlexSerif-Regular.ttf e882efa9c41949a528ac2369079ec5ef050c1c996bbd0bacce3c3326d44cf80d
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ibmplexserif/IBMPlexSerif-Italic.ttf 4b75b38be4673527231f49c48818d090c913d5042dd5c747b525bf6185d29ecb
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ibmplexserif/IBMPlexSerif-Medium.ttf 32925e73e5b4a441df9d23e847f2b8c4046c1fc3db094e90bad8883157811509
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ibmplexserif/IBMPlexSerif-SemiBold.ttf 27ce4d105591b48f666b228e1e399838a704594efea22b730000951bea700a60
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ibmplexserif/IBMPlexSerif-Bold.ttf 534c02c295999dd86e770457ece1d43db0de9256dd98bf741426f63ae904209e
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ibmplexserif/IBMPlexSerif-BoldItalic.ttf 2a32b76ac19c1942bf5942dbbd2a1566e5f1ae9833e421ebcf36d3522715e153
+
+[ubuntu] Ubuntu
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ufl/ubuntu/UFL.txt 2f0015108d68627bd788d313f529c21ff4da2c2c42a5e1f3883acc83480f9002
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ufl/ubuntu/Ubuntu-Light.ttf a5d3ef89f219e90e1f22616adf2bd4a86c8ddd37aff58cd223482c44e3a92eef
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ufl/ubuntu/Ubuntu-Regular.ttf 3128df86a31805618436d0ae5651ba4285d0c9de0a39057d025f64ee33bceb64
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ufl/ubuntu/Ubuntu-Italic.ttf 4ab857e72f781a8967a6e4a9ac8858fbd6b3a9f9782db349d4b62b78ed02860b
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ufl/ubuntu/Ubuntu-Medium.ttf 3cd952b8b52581e48a8fa95b31c8829c2baa41b635042a69587d57f98092961e
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ufl/ubuntu/Ubuntu-Bold.ttf 679b5c1e09cab3156bb8ef529735f9382bf31ca7ac737382ab959297f8d82ad4
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ufl/ubuntu/Ubuntu-BoldItalic.ttf 875d776e7f33c50b1d1b594791da0eba9865648f232f08bcba00bba9dfa01d96
+
+[librebaskerville] Libre Baskerville
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/librebaskerville/OFL.txt 3624eddd4c8f8a908130a417ae7cd089c9da69899c4e0ca1a5217d0a6fae16fd
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/librebaskerville/LibreBaskerville%5Bwght%5D.ttf 05a95421961341c5b2556285e8415df9db27dab4f4abe22b446b3c6a8b916c5d wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/librebaskerville/LibreBaskerville-Italic%5Bwght%5D.ttf 223959683dc73ec4437bd61fabaa4b3f22209e22855ffd3aee36ba61a5116e97 wght=400:Italic wght=700:BoldItalic
+
+[cormorantgaramond] Cormorant Garamond
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/cormorantgaramond/OFL.txt 60700d351cac4650c51f3f9db318d2a420f8b45052dba2715eb5fec41f0f6956
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/cormorantgaramond/CormorantGaramond%5Bwght%5D.ttf b20b7d9626dd956b2c5e558692ad328b1f19e3275e2782db4fa07670d83f35e0 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/cormorantgaramond/CormorantGaramond-Italic%5Bwght%5D.ttf 0f48ea6abb2084537854f7174c470991a463b13036309e3b50a81511611c530d wght=400:Italic wght=700:BoldItalic
+
+# EB Garamond as Google Docs has it, also Garamond's look-alike. Not Debian's
+# fonts-ebgaramond: its bold is incomplete, so fontconfig passes it over and
+# LibreOffice thickens the regular, too narrow for Word's Garamond Bold.
+[ebgaramond] EB Garamond
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ebgaramond/OFL.txt 0985066662eb755ed3683ae5482a81a9195b49ce3f7e165cc2388b3dbece7dd7
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ebgaramond/EBGaramond%5Bwght%5D.ttf ef9512f92f6d579e5dc75af59a5a4b1b8b47d2eda89e00b954d44520e5369027 wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ebgaramond/EBGaramond-Italic%5Bwght%5D.ttf bba2c4499c93c9612b90b9825d32b07da52fce2fe57562a1eb6b833553f93c4e wght=400:Italic wght=700:BoldItalic
+
+[quicksand] Quicksand
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/quicksand/OFL.txt 14d28541780d90f6577bb7abcc6f005bf6969614294e75c82abb8758a696ad46
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/quicksand/Quicksand%5Bwght%5D.ttf 39c9b64223561f56aaff6062a6f04063c4fc86809ad6768722c06614d977e1cc wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+
+[josefinsans] Josefin Sans
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/josefinsans/OFL.txt aee5a4081e8a52f80428b30f178b719d115f18dad3e1fa15a986163e1078a85b
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/josefinsans/JosefinSans%5Bwght%5D.ttf 9255abdb5f393bc51e101abbd07a716a977fd3e15472b1b84b260f426a342bfd wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/josefinsans/JosefinSans-Italic%5Bwght%5D.ttf c22b42ca690be7ea07d04415ac70b48603dff88e854738cba4bd87027b905ef1 wght=400:Italic wght=700:BoldItalic
+
+[archivo] Archivo
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/archivo/OFL.txt 108b4e57c9c796d3d38d0428ca7ee39de47ad93187302718d9b2d8864b9b716b
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/archivo/Archivo%5Bwdth%2Cwght%5D.ttf 0e094a7d3c7c4c25cf1310c4b30014f1dae9332220b1c2c88f4fa996f0b05053 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/archivo/Archivo-Italic%5Bwdth%2Cwght%5D.ttf 305d13b4eb80e62f7d517f78d7c045250d977552a420f2dbed906f314e761305 wght=400:Italic wght=700:BoldItalic
+
+[dmsans] DM Sans
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/dmsans/OFL.txt 9af36190332437f5ecd09974de43c1f7c77a310a996cdd8ceb25628b458840e1
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/dmsans/DMSans%5Bopsz%2Cwght%5D.ttf 8cd08d97e89c24d0aa92edd2f0f4c8ee6195eee9b7c9f154865a58b02f0c1c0d wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/dmsans/DMSans-Italic%5Bopsz%2Cwght%5D.ttf 22259c0cc8237221b80f44c76ba8d36e6bce3cda72779f5b2773643d499720ae wght=400:Italic wght=700:BoldItalic
+
+[manrope] Manrope
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/manrope/OFL.txt 58172e0c0fac2cda8a37b348164bb55e44b0e69051e557e92b1d3f6910141f7b
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/manrope/Manrope%5Bwght%5D.ttf 3ae11c49db0455a3cc33e37d380f20fdb8c7f8b41dc07625c177e3d87a9d6ae6 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+
+[spacegrotesk] Space Grotesk
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/spacegrotesk/OFL.txt 564ce565c371c5e5bbf286006565a7c9aa55a9f56e7ca58d56e05d649dd61a72
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf acad6de1fc93436f5c0f1f4137751ef04f1aea3063e7036535970ffcfbd79f72 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+
+[spectral] Spectral
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/spectral/OFL.txt 501d6ceca8e552630fe3aa9442b9a818565680a1a2f79f3fb8c13d6f309a9e98
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/spectral/Spectral-Light.ttf a2a530303d326473b69ab7863b879e9203ec747e51d5fa7c7b19e0e975e00740
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/spectral/Spectral-Regular.ttf c89021dc20720c8d0dcf40b0b2f6e00c13665fa8041717f581396f51b8c78f5d
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/spectral/Spectral-Italic.ttf 7ec97244259db4008c4b1224c7914e5371c797c0044af9d85c2d761ba0e5f787
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/spectral/Spectral-Medium.ttf f385bc588599c879112272711d4acecc126674009d747a27284f59e93a240e83
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/spectral/Spectral-SemiBold.ttf 5f86915a744832ecf6e4a17ab04bea091b9fa992ef5164ff65ae34c1da2fe94b
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/spectral/Spectral-Bold.ttf 70ddb1ec6ae3b0b8d0c79231f670de786978f19baeba2130757526e407aebf9b
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/spectral/Spectral-BoldItalic.ttf 709fa4f2da9be216fd52125db2d6caa4f90150f48de1a453c9ecf91117ab49b6
+
+[alegreya] Alegreya
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/alegreya/OFL.txt f6f60d5d4cf4f4b1fc4e41353c897a2f5a16e6396c0cd8fa8bdfd2f4586a9a68
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/alegreya/Alegreya%5Bwght%5D.ttf ba5564634b93a8f8ba57b48cd4f1ae7417d2b4656fbac779028679b00de3cf12 wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/alegreya/Alegreya-Italic%5Bwght%5D.ttf fa915eec76227935dc5fb678953c94b71287c360928013cfdb441dfe52f5a391 wght=400:Italic wght=700:BoldItalic
+
+[alegreyasans] Alegreya Sans
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/alegreyasans/OFL.txt 0677891e6a143f297350d260ad766ad33bfc18ed5fa4f213acf648d6b597ec1a
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/alegreyasans/AlegreyaSans-Light.ttf 4c60a844c618502e95117426127746378bf5ac3776e04b7ab65ed3d5dc3ae081
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/alegreyasans/AlegreyaSans-Regular.ttf 8fab634196007afca839f1e5a6fb300976daff55d8528b590ef032f01b14ea10
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/alegreyasans/AlegreyaSans-Italic.ttf f49f6f2bdd84df850b25b0f8185d8a051e1d1eb2dd08e2f91b8c7b86d9a9e1a6
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/alegreyasans/AlegreyaSans-Medium.ttf 4b89fe7804fd1485ec2757795a53ffdb66e1206dd56f844c2d72b3c944815b43
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/alegreyasans/AlegreyaSans-Bold.ttf a3055a1893759bdbd7504bb22abc583769e7974c49353176eac0b03792c9fb8e
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/alegreyasans/AlegreyaSans-BoldItalic.ttf 6a5550f0e4c3021e7e2e83ac4814e8c649a0fe20385489ce7609f00802097b4d
+
+[cabin] Cabin
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/cabin/OFL.txt 965bf33673aec648a3b399185639e502b58e52693d004fc03f6bbdf21b1a0094
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/cabin/Cabin%5Bwdth%2Cwght%5D.ttf a16576e6cec01cf994c46838ed1c17ffdb62cf6da8430edfbcb011f57dd62457 wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/cabin/Cabin-Italic%5Bwdth%2Cwght%5D.ttf f033cc4391bdcbb674169c997e3cafbf3417b1fd790a1d9bd31eafa0ca8afea4 wght=400:Italic wght=700:BoldItalic
+
+[robotocondensed] Roboto Condensed
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/robotocondensed/OFL.txt 0e4cc6ece88573545be2ed25835363662a6182ba4a4c1b5c8feda52add30e8a6
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/robotocondensed/RobotoCondensed%5Bwght%5D.ttf dace262afcee68a5276f200d8026c57221735c0118ab5fda8c2c0d3dc409a8d0 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/robotocondensed/RobotoCondensed-Italic%5Bwght%5D.ttf 78f643b1923008b00dfc9b371a2ecd4d80a017722925f1a3fac9940be56d1b7d wght=400:Italic wght=700:BoldItalic
+
+[robotomono] Roboto Mono
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/robotomono/OFL.txt 50ab8dd54680d3473f649c9db86fece88434d097c7834475c1c72d2f8c429215
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/robotomono/RobotoMono%5Bwght%5D.ttf 66a80e79d17e4c7cabd162e2916578a4cc08fd19eef6e2a643305eae9c567b2b wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/robotomono/RobotoMono-Italic%5Bwght%5D.ttf 49ac343bb7b070071e53f0a8a501d68d140ed98ebd0a43b6b8fb96cf22f09ff7 wght=400:Italic wght=700:BoldItalic
+
+[sourcecodepro] Source Code Pro
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/sourcecodepro/OFL.txt cb30d3086a8b3ce0b9e3690bf48d6620402b61160bc658076f95180ccd9e9dae
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/sourcecodepro/SourceCodePro%5Bwght%5D.ttf b400fc584e10aff25d0e775ce181b4fc1c5ea1b5dc37b81aeb2084375b945790 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/sourcecodepro/SourceCodePro-Italic%5Bwght%5D.ttf 6db77d25aa7b30eff449305b5c998e475694c74d398421127ea5a60f536413cd wght=400:Italic wght=700:BoldItalic
+
+[lexend] Lexend
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/lexend/OFL.txt 5da8505887d0fa7fe963445fd58852707fda34adfeb65af25c99d152bab285bd
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/lexend/Lexend%5Bwght%5D.ttf 3add53e641fbc81da64da4bb254285e2831b52b029527bc0714e2b9610832ee6 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+
+[outfit] Outfit
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/outfit/OFL.txt c676351bf8576b9aba743cd5eaa8c0e7ee0d51f805d720447b4df4ddb6a2e416
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/outfit/Outfit%5Bwght%5D.ttf fc7287273e66929776e2ba54f144fe699080bec29f61bf649d70d871468aeade wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+
+[publicsans] Public Sans
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/publicsans/OFL.txt 157a9e77f7580246e97c769490e2e977ae94399f9d30f4556015c41fe8c28bac
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/publicsans/PublicSans%5Bwght%5D.ttf d75a7dc1a27eb9e336d5b33f55489d2ecb5621bf694d5c43b2415bce2ca830a8 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/publicsans/PublicSans-Italic%5Bwght%5D.ttf 6ce292b05aa8c66bc644bedff834b4d0ddee9af75c55f98dcb28faa32a81056f wght=400:Italic wght=700:BoldItalic
+
+[titilliumweb] Titillium Web
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/titilliumweb/OFL.txt c0562e066174197902a4a10606673d189f067970ef89c6013943b9cf182aadbc
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/titilliumweb/TitilliumWeb-Light.ttf c9bbaf3fdb9cfcfa4a1b4e860f2c5ee32158e80b6b0f1160b40dda2c98037d10
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/titilliumweb/TitilliumWeb-Regular.ttf 7b6b4452c65cc8b8522e92e7d4d4c2e6d7675341ceafd041bb6bd30297517ea5
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/titilliumweb/TitilliumWeb-Italic.ttf 4f08e681c1b38f825125a1a5a9c8a38d0eb94eea51b04cdb2a17cbec47f90833
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/titilliumweb/TitilliumWeb-SemiBold.ttf 7c92f15302d7ac1836015cb9cf4068796406667b304a061b75df8e11f1648c81
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/titilliumweb/TitilliumWeb-Bold.ttf e2e8e1812041e2c5868f1d03ac24994312052c5381cca2e80748f08cb7e13093
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/titilliumweb/TitilliumWeb-BoldItalic.ttf 744068ee0f1623c61567b0981d51c49edba012d74c5ba73076847c0143284a25
+
+[heebo] Heebo
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/heebo/OFL.txt 866747cbccae229433e946b90fcfc457b81c33ac89e593855770851354f9e6c3
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/heebo/Heebo%5Bwght%5D.ttf 18f930b583fa8fe6b40b2f8263b7ac6afbac07adc91a12467874e7467d3ace30 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+
+[bodonimoda] Bodoni Moda
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/bodonimoda/OFL.txt 931dfe2e0cd3c9443295f5c1d754b8a8403bf060df50c1d5900267ade83d0046
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/bodonimoda/BodoniModa%5Bopsz%2Cwght%5D.ttf 550f5e34ee0a828d7941b1fe9bc58b34e5260d3f33a61532e6d0a0114e79a5cf wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/bodonimoda/BodoniModa-Italic%5Bopsz%2Cwght%5D.ttf dfff1619f8f6871c6372f8855b67211f9a73b4e93d45aca868cd8f46a48622de wght=400:Italic wght=700:BoldItalic
+
+[arvo] Arvo
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/arvo/OFL.txt 359671bf16c00cae69cb66d041296b2adc7a4becd73a463cb8c5e101d97c7986
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/arvo/Arvo-Regular.ttf f41bd41471ec2db7140351bdde614da5341524503598ff7fe79f3c89c13b605e
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/arvo/Arvo-Italic.ttf a2eb63a0771b8d13d8e54bf650a02aef813eeaa2e10f6298358e6b15d26c6686
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/arvo/Arvo-Bold.ttf 6239b2edee762db0ab99343137c9ba15ae81fc843da2e76a0a395781748cc21f
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/arvo/Arvo-BoldItalic.ttf fc29e57f5558873e41ca9ff9a9c77521565f12c6972756d0fbcc592e1f0f4edb
+
+[zillaslab] Zilla Slab
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/zillaslab/OFL.txt 240b385d3ec8c8d5c1d4af2bbba6ac72bac0309a80c1a8ff112c168643cc6811
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/zillaslab/ZillaSlab-Light.ttf 4057bfe68f1fb5f880bd68d0b2b5c17035283d21911e6f56ecc14772506e7594
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/zillaslab/ZillaSlab-Regular.ttf 41a4626844da9216b031308d4423045c765fe4231d99862d85d7d74509d37703
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/zillaslab/ZillaSlab-Italic.ttf ff0cd7a2f0db59d017d51b4ed9003f58bf21ae218ab2a965aa3bc1dd894c152b
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/zillaslab/ZillaSlab-Medium.ttf 04328e442f8c079a8c57e2cc3d06d1a2792bd34c377160c11de26cf149e3960b
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/zillaslab/ZillaSlab-SemiBold.ttf c337e1d25bffc555988958ba3b9cf02264a5af60ecd0e8d7a2432566f014f453
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/zillaslab/ZillaSlab-Bold.ttf 4ec3a04a4eef37074b42ef542e4d874e13646668cfe65256e0bf100441cf8719
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/zillaslab/ZillaSlab-BoldItalic.ttf 5891a78d63aab318fac4a89d40d4d663d18f6b55b4b0644caf463df6190113f1
+
+[bitter] Bitter
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/bitter/OFL.txt 152a1e283e23b42c4940da4c72f2f5bebaa17969cb77c76d7af05903846006f1
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/bitter/Bitter%5Bwght%5D.ttf ef2b9a711fb02f1e5823b34da1b7450e0fc76793b7d733a8b41006e24916d4a7 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/bitter/Bitter-Italic%5Bwght%5D.ttf 5e6e0af503171c9d7b4be7a22c16f474d7a638cf83a80051d825bcc58d664bc3 wght=400:Italic wght=700:BoldItalic
+
+[leaguespartan] League Spartan
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/leaguespartan/OFL.txt 41c9980cacc325ccd1afa6553bcae038cc6c74fa519aff60bacb99e3854292ce
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/leaguespartan/LeagueSpartan%5Bwght%5D.ttf 2dbb6290b39ab7c48a40b18f74ca59ef48a69a015c3ea0542703f0c6ce51d617 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+
+[crimsonpro] Crimson Pro
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/crimsonpro/OFL.txt 1820869bd5baa1c2d88fa87c89eea532cf9442d841008acab720654b7f82823d
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/crimsonpro/CrimsonPro%5Bwght%5D.ttf 16aa9fb7300a93637da51fac03a071b2ff08b6bbf65f99c794c25f040b58af6a wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/crimsonpro/CrimsonPro-Italic%5Bwght%5D.ttf a74dc11dcf2fbb1452064e42395a40a907ca630b49cff86012223785e52b2559 wght=400:Italic wght=700:BoldItalic
+
+[dmserifdisplay] DM Serif Display
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/dmserifdisplay/OFL.txt a3e5cdd67d4571dd0a24fcc968de0efde7ae97ef752daf0906e4767619dd7231
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/dmserifdisplay/DMSerifDisplay-Regular.ttf 8cc3643535edf039aa5d95440a8542735e9197e4f4b8d9303e980fefbf5ab616
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/dmserifdisplay/DMSerifDisplay-Italic.ttf df74c0ac387baeaeb0fe4f2324e1668e6a3ed8c09cd9796fe162c71753e19e45
+
+[bebasneue] Bebas Neue
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/bebasneue/OFL.txt 72082f6cb4d04be2ecf7cc7d9e1e7d73787f0af8a5a278a47cade70c16b78341
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/bebasneue/BebasNeue-Regular.ttf 08e4623805102d819f58601e46e345648846075e363b2ceb23313c2d1c83ec73
+
+[abrilfatface] Abril Fatface
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/abrilfatface/OFL.txt aba8997e16b1e3888c6e855ba883c70d96bd4375bff8cb9c7ce0f097200f74b8
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/abrilfatface/AbrilFatface-Regular.ttf 5971d4a3758a922a9fedc7f6fb825a96341a2e718c45a4b2c9a6b417c8c4dbe9
+
+[greatvibes] Great Vibes
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/greatvibes/OFL.txt 61093a21f5e63dedf54222b3c09997e54c0fe43e3851d21386e02ddcbc246d49
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/greatvibes/GreatVibes-Regular.ttf 8d509802186f1b51572531ecf313e8098f9a5bfdfaca93f0c9b34467f9982d15
+
+[didactgothic] Didact Gothic
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/didactgothic/OFL.txt 36e2f1debc9778bac79fac1a0cb5a5ef51c102f00b58ef7d8a05324144b68166
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/didactgothic/DidactGothic-Regular.ttf b98f9e091b6337a86f4e0f69c94c31905e1e287782853f472e176b4e28d3f81f
+
+# More families CV templates (Canva, Word, Google Docs) name, each drawn as
+# itself. League Gothic has only a width axis: cut at its default.
+[hind] Hind
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/hind/OFL.txt f62ef357d3a1c3d27edd35a6e1ba350e8a8d13499797964eeadefbf0b3b15d1f
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/hind/Hind-Light.ttf c31b8b6073b14f89187586fb1fa38710d8adae3429ef41e1a398dacbfe839e51
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/hind/Hind-Regular.ttf 01de158022f53077b52303e46de3b0ab5fb245222a7ffe25a2a57fdd9e969162
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/hind/Hind-Medium.ttf 70f9c1158390d0c93a8bc24b35b4be4b2439653372bbce7381a32c686fb91a98
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/hind/Hind-SemiBold.ttf 1742a1b0aba97b49da1d3ee3af568fa997c59a3cfe73829f7bec293f416d25dd
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/hind/Hind-Bold.ttf 330c54396bc27628c32e69b88654e41065722182c6f33b936a2a46d72c9d6774
+
+[assistant] Assistant
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/assistant/OFL.txt 7eaf6282cfab122b99ffd62a122fc27b6c3c8f2c65b56ff9b3a25badbc64887d
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/assistant/Assistant%5Bwght%5D.ttf 1c3b393884f8fb133a1b17f41d26178adae1050a4f86d7a429d1b5658c314fa3 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+
+[librecaslontext] Libre Caslon Text
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/librecaslontext/OFL.txt a294245c822c5aa9fd9a9f3189418e99415428be5fecadf797793d5d8f6a3ad3
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/librecaslontext/LibreCaslonText%5Bwght%5D.ttf c11809dbfd5445886293d89b32bfc2584075c80e77750cf1c284113e36b8b3f4 wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/librecaslontext/LibreCaslonText-Italic%5Bwght%5D.ttf 60ca1a3aade61c8c381800ca85b9b2f0fb341d89ebe065e12cd6ec2ee2e53e54 wght=400:Italic wght=700:BoldItalic
+
+[cormorant] Cormorant
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/cormorant/OFL.txt 60700d351cac4650c51f3f9db318d2a420f8b45052dba2715eb5fec41f0f6956
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/cormorant/Cormorant%5Bwght%5D.ttf 8f12cb21f05b61649192eaff13eeeb1b5619bc524feeae672fb916974259a076 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/cormorant/Cormorant-Italic%5Bwght%5D.ttf 2c4e1c43fa126b51a84160815b9264af442c6c531d13bfd3c1723703cd489dd2 wght=400:Italic wght=700:BoldItalic
+
+[domine] Domine
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/domine/OFL.txt 4931b601cf50f9e6ee749ae76778a067fb2e0df4296f08d095ef38afc526a5e4
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/domine/Domine%5Bwght%5D.ttf c63552cb60c658e90c1da3e83f9e7cf203562c39cdbf5a78ba9df62d8e7a1ed7 wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+
+[overpass] Overpass
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/overpass/OFL.txt 86e5ff25c701ec446d20b1a85b02ee6d36de8503a7288a4c948f5459809af1f0
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/overpass/Overpass%5Bwght%5D.ttf 970717df17a7f9911dee45f60695d05bfa9d745fa0a11fc5c348371fa21f0073 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/overpass/Overpass-Italic%5Bwght%5D.ttf 3b45ac4193930bbeb491b5c76227afd5991607712f0d16d6bc5d74db6bbd8172 wght=400:Italic wght=700:BoldItalic
+
+[asap] Asap
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/asap/OFL.txt a6f4d778db0d2a87c2c6e560f71eb018b4253505b2f23c108724dea5d4d74ed0
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/asap/Asap%5Bwdth%2Cwght%5D.ttf 7bf29bcab72f7d00de600e964a3fc206620050d8448ddd976822378d0fe18028 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/asap/Asap-Italic%5Bwdth%2Cwght%5D.ttf a21e12f9babf2d02526003b27dff884b6d1cd0fed883ffe7740725626a11dd59 wght=400:Italic wght=700:BoldItalic
+
+[mavenpro] Maven Pro
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/mavenpro/OFL.txt 1811f4f60ca9cb83c22df558dfb77d99fcba50a9fe964f8ae8e76ac25dc51861
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/mavenpro/MavenPro%5Bwght%5D.ttf bc994ed80baaec6ea61d7cb631f49466a1deb29d4363138021a96931f9faae9a wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+
+[marcellus] Marcellus
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/marcellus/OFL.txt 715ba72697e14daa9b29a333545f69bde7c497b9f77d0a2a4c4a5a752d961801
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/marcellus/Marcellus-Regular.ttf 1cf0cd10b17d35e852729962cc1ffaffed94514895972458345e2df34abb2f81
+
+[cinzel] Cinzel
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/cinzel/OFL.txt f2b3029aba64c378bf0963b62945eee15e564fe4330b934c8f2eb058282b5e83
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/cinzel/Cinzel%5Bwght%5D.ttf f4d83d34d1f6c741193e4acf4b3dff9531e5a67b6aa65228d00a7db72a4e0f34 wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+
+[tenorsans] Tenor Sans
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/tenorsans/OFL.txt 7b826efb1b74a50b1c1aef0a1ba4530925b993ceadc3016d1d787c68a61649dd
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/tenorsans/TenorSans-Regular.ttf 350c882fa9f19927ed108371691d393d5dc1c209edde8472cab8aa8013241366
+
+[belleza] Belleza
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/belleza/OFL.txt 355326d5707ff94ffe27711c7ae26217b63e93de6d5b3413292174fda5f5f9d8
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/belleza/Belleza-Regular.ttf a88eb0fdf4e78687a40d3478e1c90d4d3079e8c0d7d3a2452488a3ba805bff1d
+
+[prata] Prata
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/prata/OFL.txt 1e055d25bde41906cc2e1a08bc156e7776d5084e1640d75dbd0065a937b488e3
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/prata/Prata-Regular.ttf 3b2b880737be3bda5f03554297b758516876157c88f9e3b3bae8fa1fc96a2c2c
+
+[yesevaone] Yeseva One
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/yesevaone/OFL.txt ab592d1abca19428b89d851706fa7815ec25139c6affb45d366577ca63fb91b7
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/yesevaone/YesevaOne-Regular.ttf 88362b33820f0011e163e67b1d570fecd442aa8c05eaac89d5162f9c40d9dac3
+
+[sora] Sora
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/sora/OFL.txt ba0b9729c9428ba79a0459ab8ec575791b51509dbec213e383d0316d37fec299
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/sora/Sora%5Bwght%5D.ttf 84ff7096ae3ec6c8be47d906d1a0ba4de7f2ce78c615275c77301964a316e16c wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+
+[urbanist] Urbanist
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/urbanist/OFL.txt ee1221b1c2d08920e5f9ca764eb228dafa5c8090df9cf665373c2287b9cb8f49
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/urbanist/Urbanist%5Bwght%5D.ttf 748362d51eb276840e9f0023cd2d98299bf709a95fb3a5ae4ffcb624c638ebb9 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/urbanist/Urbanist-Italic%5Bwght%5D.ttf 05ac7a65decda23806d1678d44b8ef23dd656d6793555499dd79ee24c3e777ed wght=400:Italic wght=700:BoldItalic
+
+[redhatdisplay] Red Hat Display
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/redhatdisplay/OFL.txt 435fbfb7e66988b2a06686a4cb966faec733f35d8fe100a1601573c27f3e0bb8
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/redhatdisplay/RedHatDisplay%5Bwght%5D.ttf 46c9d4c4a2415e7e72020b318f5cda2bcbc9018d78b1a67e480a76d8d6e4b379 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/redhatdisplay/RedHatDisplay-Italic%5Bwght%5D.ttf 6f1e62869decc48f589b022b88b486b1f3f55792618e79f986a6b656c9378a59 wght=400:Italic wght=700:BoldItalic
+
+[redhattext] Red Hat Text
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/redhattext/OFL.txt 435fbfb7e66988b2a06686a4cb966faec733f35d8fe100a1601573c27f3e0bb8
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/redhattext/RedHatText%5Bwght%5D.ttf 52343c51f688537b72967b78a7883ac29d96d698e0f0707bb11bac1987e0855d wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/redhattext/RedHatText-Italic%5Bwght%5D.ttf e7c263cf563dbd9fea7567839e22f3e34ed21234bd0a9b057402f921d1b1fa7e wght=400:Italic wght=700:BoldItalic
+
+[epilogue] Epilogue
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/epilogue/OFL.txt 95ebd6a2e4035b8398c83928fb85297b48441f27f405398c29b59aae899fc747
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/epilogue/Epilogue%5Bwght%5D.ttf 012f651b45f47c10c7714cb7e3f2f7d9ccb7f235a2cc72c6b273ddc735705c67 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/epilogue/Epilogue-Italic%5Bwght%5D.ttf 7e5263bfe5b8ea9d46201fc3e3d59c354628de2220c3f3fe831fad946a1f7db2 wght=400:Italic wght=700:BoldItalic
+
+[fjallaone] Fjalla One
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/fjallaone/OFL.txt 047c204476dacfeddbf93d33ab3d43ba82fb7e66e398fdacfce8e815e9a5c270
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/fjallaone/FjallaOne-Regular.ttf ce3b299625abe3c76f8acd235b57b3e07ac6ee2d550e106a4b4e4d60095ae2ba
+
+[abel] Abel
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/abel/OFL.txt 4f4bc3806a1e55789c6ef75ca5fc628297b05292f74966474dc0d40324abc609
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/abel/Abel-Regular.ttf 8809dcad25318225052f88333e208c5aad4adcb7b2c934c135735ec19aa410b4
+
+[spacemono] Space Mono
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/spacemono/OFL.txt 8e4ee42b2553e1e01504e61cb0d46d148cd8c9e5eacaa3622a7df2d4f2955b9f
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/spacemono/SpaceMono-Regular.ttf 95837e182baeeada83368f7748db28357f0a1b75c6b84ff7065b5edf933c8e18
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/spacemono/SpaceMono-Italic.ttf eca264c8690a91fe837d19a6badf2d88961610c4c8aafcb196526192a9f258c5
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/spacemono/SpaceMono-Bold.ttf 405e73d41afb7e5906efce206a326af5c956f38e255f35421c260e861e599c59
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/spacemono/SpaceMono-BoldItalic.ttf cdcc95eddee312879a9728494e595f591cb159f3f276d79bc58673dec7e57138
+
+[hankengrotesk] Hanken Grotesk
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/hankengrotesk/OFL.txt e02ccb89a86839b22feff7872ff5cc355cc0f58318d29eee20e2cf83a612f16d
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/hankengrotesk/HankenGrotesk%5Bwght%5D.ttf 813b3f8fa0965405669a89b38e51bbefd95eef6b8e20d1cb2d8c10cce062662f wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/hankengrotesk/HankenGrotesk-Italic%5Bwght%5D.ttf ae5731726ff75301a3cb63f2e98d1babc77d55ab09fb8e229ca75f5bd46fbe32 wght=400:Italic wght=700:BoldItalic
+
+[instrumentsans] Instrument Sans
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/instrumentsans/OFL.txt 9e27a72ed30eb49a08678f6a5d6ed98ec7ba5368f541637ee0683ec9134ef966
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/instrumentsans/InstrumentSans%5Bwdth%2Cwght%5D.ttf b24f1812584816958afcf22e22d08e44318c5e51651e25d2438efdde389b33b1 wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/instrumentsans/InstrumentSans-Italic%5Bwdth%2Cwght%5D.ttf a74203cc5066a3b2f8de1a7b0887ef897773c2319dc86c911f8e85350cde0d07 wght=400:Italic wght=700:BoldItalic
+
+[albertsans] Albert Sans
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/albertsans/OFL.txt 5c856c086e8743b84932aae46ced424729a703932b601e9eb8aaeac15a617ec6
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/albertsans/AlbertSans%5Bwght%5D.ttf 8fe5d4cf5822d7096d4d17ad781c90f97c745ac13a22be619db74966fba45fda wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/albertsans/AlbertSans-Italic%5Bwght%5D.ttf 16eb3291f7389045e90a00abb66a3d2bca1d03387b7ebbbc2b0cd9a094f86226 wght=400:Italic wght=700:BoldItalic
+
+[gildadisplay] Gilda Display
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/gildadisplay/OFL.txt e8d94225bdcfecfb5a6e14bc0e2bb26fe48670f28ac46a7d676d9a90d8bfbe24
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/gildadisplay/GildaDisplay-Regular.ttf 8ca5475692552cd4f149bcd00099c098453c39b8541f4abe2192f84ad17a7aa0
+
+[italiana] Italiana
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/italiana/OFL.txt 486c4d5b9baf0d0ba5546ef3c43fcfe22c062299ab6948045a43efffe4b0f74b
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/italiana/Italiana-Regular.ttf 0ad271d9cd42a57cd5c5fa483ae2406a8138b95acb2a43eb73a8d37b7291fee9
+
+[poiretone] Poiret One
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/poiretone/OFL.txt 708e33bed791c40638926a7577bcef8ff8748f84045f3825277540cbb8d483ba
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/poiretone/PoiretOne-Regular.ttf 457f2d03263f58e5a6dbcc1b607b10dff6581e7cf9c4ebdf330ec3e6772a3558
+
+[comfortaa] Comfortaa
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/comfortaa/OFL.txt bc85bae0b512b799bbfb2b916e4d0a34cfd963d09778cd783e248b479e67760a
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/comfortaa/Comfortaa%5Bwght%5D.ttf 0fc3f45dc48b614db9c39181502544b37217ecbf8bee2fb35886992bc96c5bd3 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+
+[exo2] Exo 2
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/exo2/OFL.txt 7f95a8eeecc6904ffc81cd10cc8ebc7fcee72a67922924bf45f02dff03b88127
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/exo2/Exo2%5Bwght%5D.ttf 205a448676a2586f9c57c25f3d5c58ca8db7e6cf5edf7506783a010c6fe2bfb5 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/exo2/Exo2-Italic%5Bwght%5D.ttf bad568cea9ed23d6ae4aea41ad3f7747752952aabdd85d7f01474af392a21b32 wght=400:Italic wght=700:BoldItalic
+
+[mukta] Mukta
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/mukta/OFL.txt 2ee5e8e47cd7d08f60bb9555f72b25912c9e81b13f5bc9a0551ddf943da6ca98
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/mukta/Mukta-Light.ttf 161f2f22d33a1c75d9fb37d74ea99e8dbbe119cd5c102c83146fb032a552e8f2
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/mukta/Mukta-Regular.ttf 2958e4af564507df2a856164df6f9978dacb03f999a4f34a0c269dc8a4de9688
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/mukta/Mukta-Medium.ttf 4db18bd8f19582607e8a6af0c4bf158b4b3378b426e42ad39d444d216c70074c
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/mukta/Mukta-SemiBold.ttf f437fb098f8f29acb8628617cb2682f0780ef22fa8b0443de1f66090c36e510a
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/mukta/Mukta-Bold.ttf 7d22891cd57507b04af95a67ffaf59b7073b3595a27d1cfbbcefb418de820a12
+
+[sarabun] Sarabun
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/sarabun/OFL.txt b26cae1321380296ba8311b632a397d5eac11b47197f9d0aa0b9310f1531ad60
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/sarabun/Sarabun-Light.ttf 9efd75e5ebb6d7755cca3faa5906c77a4bbd39c9aac0ed23bf7f4ba33b02f688
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/sarabun/Sarabun-Regular.ttf 226d4f368fbc0457990ddef2692679badfd2c1a4e89e5ac4d43c10ba7743b2f1
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/sarabun/Sarabun-Italic.ttf 595a968e97a8b8179a6bde2d74d4f91b11475dcfb6cf270037d76d8ed71160ea
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/sarabun/Sarabun-Medium.ttf cc7c3016daab3321674fdf6e2ef59850dc0c07503de1cbdb8b90fe8080ada2b4
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/sarabun/Sarabun-SemiBold.ttf c0bb057d86e4a12097d701ac0953597e315788d47a446f5b63a6604ab21dceba
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/sarabun/Sarabun-Bold.ttf d38308ca27d067b9a1b79006337c1f9a66c29aa016d96a9d88d3801da7fa83b9
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/sarabun/Sarabun-BoldItalic.ttf 5ef1b930f9a3afed5ec83374b5617cad3a89d91a8fc5e372dc028c2aa2950f8d
+
+[kanit] Kanit
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/kanit/OFL.txt eb998cc5a685b240cdb46a0b5747e70334c8c57bbd7b1f6b044d75719358df67
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/kanit/Kanit-Light.ttf 7c04b0be6011782fcc4c032f4033ef6f6ba1fef99b135ba1ee68b800c53017ec
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/kanit/Kanit-Regular.ttf 27170c049660b2f962d3ed28441fd20f4c743503ca031fec9c2b4542d6c52736
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/kanit/Kanit-Italic.ttf 7cbe69393a7bf948dd49e575369344a907f06b0182e7a618c033c67208abb27d
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/kanit/Kanit-Medium.ttf 50a237034244026a7c63fe55e24e0b4298babe363cde043e032075b764c545a2
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/kanit/Kanit-SemiBold.ttf 67e64baf1a7e6e076435518ff0e6bf25c4d74b98143cd1a2688db906c0abce11
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/kanit/Kanit-Bold.ttf 5dec5b080dab13de9d2295437c0ff3ec05c9e75587dfc31358c005eb4efa5e70
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/kanit/Kanit-BoldItalic.ttf 194d26ba90b782465bd4653cc5a1cdf7a9bed7b9e271df4f6fb41b5dba359d78
+
+[prompt] Prompt
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/prompt/OFL.txt 1d08c63944e639bbfe8a1b81e3c6a63836806c126b3573b9cda0db83fd27ffe9
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/prompt/Prompt-Light.ttf 79412cf5ef7f60d7f1dff4e178707b0bc662dd76608697a7a36b4769454f8b82
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/prompt/Prompt-Regular.ttf dbd497803cec3caffbc6b7f599ca6fed8beea0ed7e0ad1e098130c5ebbc4fd42
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/prompt/Prompt-Italic.ttf c1188176de49e376990dff829c1bc0d686b17df96dd465f9e9368ccb2f2883cd
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/prompt/Prompt-Medium.ttf 6a42451be692eba473c639f4bcdc6c6d9160a3d632319a64287e3ed1fae15d6b
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/prompt/Prompt-SemiBold.ttf 3285c9e6a4ebc480a6476a1a26b44d6eb0f9874025fa96e42afd52172b7f02b9
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/prompt/Prompt-Bold.ttf 02813ca4f93c1df27e271f10fef3db6e34e66751ae1f4a3ed82ae06cb20150ea
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/prompt/Prompt-BoldItalic.ttf d1c26068cd1291d238c04a064e169ce867315aab256bf7bd12cbe0969bb36b3a
+
+[onest] Onest
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/onest/OFL.txt 071195d8806e226faeee60259c28ca67b458227af5195a73f5cfcab06e3003bc
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/onest/Onest%5Bwght%5D.ttf 966c5c29b4755da84b6854d5c21dd4eaa2420225d0e9874de602de176d4a9f31 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+
+[geist] Geist
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/geist/OFL.txt 1781d2806a07d91c4edf4740b88449fab7d0eadad53f7c351b94cd4d4eb8c00f
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/geist/Geist%5Bwght%5D.ttf 73894e0448cae90a92b6c2f8732b7bb9acb7b94c418bff559dad4a18e1de9659 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/geist/Geist-Italic%5Bwght%5D.ttf a464348abe41a6392f18d04c0ac2ad3c26619357ff5fdd76aff3059116f45e62 wght=400:Italic wght=700:BoldItalic
+
+[rosario] Rosario
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/rosario/OFL.txt 944998f475ee63b332a19137840d9e334c94ec6300f8091a5049a647798ca33a
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/rosario/Rosario%5Bwght%5D.ttf ebeaaae45c8840f5054dc4bfca2101bed3d744b40368597cd6877980f21bfe48 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/rosario/Rosario-Italic%5Bwght%5D.ttf 42a418a5472e60671432d8981f8deffd4090706a941a33a87e077c703e9304c5 wght=400:Italic wght=700:BoldItalic
+
+[unna] Unna
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/unna/OFL.txt 99d67fff016522688b8f913377f8ae9f6da6ffeae42cf67c0e5e87cfb0928d33
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/unna/Unna-Regular.ttf 94269efa448520c135ae1f994e0a711b214f5df4ce6b37f2d3ef10a7ccdb1700
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/unna/Unna-Italic.ttf fd94aa77c2ab4572688ac8ad48c51629c8d651c32b23013b9c33cd72fc9c77b1
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/unna/Unna-Bold.ttf d20dcc29cd2b5db18f6c782918f26ee9a6a8240a3850d7aa56fd9977024fc5b1
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/unna/Unna-BoldItalic.ttf 3cf90fb9a8d12eb1cb909842633bf1468819deaf993d39988229d38200a7793e
+
+[neuton] Neuton
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/neuton/OFL.txt 636d62f04d7bda9fcf9354f258f6244e7e18288cae036b95122e204f1acbec80
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/neuton/Neuton-Light.ttf 055582e4bafdb13759e9f9bfc0b88d64c57c395c414b2c1e452866ccd1f5ef9d
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/neuton/Neuton-Regular.ttf 28ae41fd0ff18925c1a829358b7bd334e27994da23d6abdd72eaff646cacadb6
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/neuton/Neuton-Italic.ttf b5c66a502ed69b489300887b7019923e79925f90f1bed92cebbc398ec54b5199
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/neuton/Neuton-Bold.ttf 6e9594b4efae7508d434acd863e0c5fd22502ee76798e72a2e79a94a4255fa74
+
+[oldstandardtt] Old Standard TT
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/oldstandardtt/OFL.txt 4faa2d9e2ce0a4b5b37e62ee6fafe474a539b31578f7214ed97cc3503aeb8ebd
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/oldstandardtt/OldStandard-Regular.ttf 42717a1280b523a506ca2b0285cca380e77fe214b1f6e3d75a8b925005f19eac
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/oldstandardtt/OldStandard-Italic.ttf 4b9522f4711317fc06e2413a58b4662c249cb707df193d682b9d640e365ef564
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/oldstandardtt/OldStandard-Bold.ttf 7d831e9d799ad23ee98e889381a9db2a283b2dac7f228dd5c06071decb9c54db
+
+[vollkorn] Vollkorn
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/vollkorn/OFL.txt 53f9c99fa3d47f7d632a42ee7bab4a834a60a744f6026d676c3a223cef2b2ef3
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/vollkorn/Vollkorn%5Bwght%5D.ttf 4ebef434f76f80286204840354a84db79a0dc3c87deeeb791e015b70b2ade49d wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/vollkorn/Vollkorn-Italic%5Bwght%5D.ttf cd947ae49b5d46e812d8d09434fbe8ec452286cd5557ef6a762a3562e2c8d300 wght=400:Italic wght=700:BoldItalic
+
+[gentiumbookplus] Gentium Book Plus
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/gentiumbookplus/OFL.txt c309a440be606e283ccacc746662d714b9c5b5a7a0a10dd2514b90206b55ddfe
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/gentiumbookplus/GentiumBookPlus-Regular.ttf fe7b64eeacc430fcf46836a6f0dfe00d2c5a15483ed36692a2a185cb23ec2a5c
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/gentiumbookplus/GentiumBookPlus-Italic.ttf 7a0ab4bd78701fa46d325e362654c41a47e2a0a5cb4a3eebc94dce89c2ee7df1
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/gentiumbookplus/GentiumBookPlus-Bold.ttf b39c3fb12e2e15e2336f2ec6d051c778618ec25f7360bc4765bfe755b408c011
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/gentiumbookplus/GentiumBookPlus-BoldItalic.ttf e557dd7a7f818fa482c3e63c7576c6d455f6f2e3bf9d84e0a11d1617e2bc1383
+
+[atkinsonhyperlegible] Atkinson Hyperlegible
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/atkinsonhyperlegible/OFL.txt f32d22b3908fcad2c86a74000614ec22e6a7f66ea7e867e616026a27aebdc143
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/atkinsonhyperlegible/AtkinsonHyperlegible-Regular.ttf 7fb917c89019896d0b52ee84b7cbb3304c18cb90b19a62f5e32712bd23e97669
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/atkinsonhyperlegible/AtkinsonHyperlegible-Italic.ttf 021beda4d3c6edfc78872e436d74009f9a1bcb294331908fe5747c61d3dcc514
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/atkinsonhyperlegible/AtkinsonHyperlegible-Bold.ttf 5a3b0c8cc8ca545155150b4512a1fa248298df121c50d6557e651e61fbdab92f
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/atkinsonhyperlegible/AtkinsonHyperlegible-BoldItalic.ttf 7a46f1b0ef2f64b61065c1a6b5a11fcb9b019b44062d88ba121a083cc39e86bf
+
+[pacifico] Pacifico
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/pacifico/OFL.txt a47e5daeda73568969395c656823102678f2eefb0d7d7ecb47aac4cc17e42204
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/pacifico/Pacifico-Regular.ttf 5b6c0d5334a7bf77dea52b975c5a0c408878c0f7115ed5b6fb151f634b7bf701
+
+[allura] Allura
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/allura/OFL.txt c8cb4c94a558b6cb82ac5dc981a73a0b8aee35a5c52c8a7832fc0280c289ad49
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/allura/Allura-Regular.ttf 9c142b2e515832c0dfc4ff8b8ea18f40314943bf937b72e2b23c4661bac14cc6
+
+[alexbrush] Alex Brush
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/alexbrush/OFL.txt 0ee34ce7c99b0deb7f7332bca0a4950d3796c23c00de77ada8aa29a4b55ff2c2
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/alexbrush/AlexBrush-Regular.ttf df702038d8e27797230c77959c139eeea38cac0caf53e19ea5b513d3b0d3362d
+
+[parisienne] Parisienne
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/parisienne/OFL.txt 1dd84b611f4bed7f9ff9089e76a96337b187e6f283a4ab33bcb987f844f2c4db
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/parisienne/Parisienne-Regular.ttf bc9ee17f022e20bc700797e5f557d14bfa43af0c98d9e6c9c5c1ca4ec7aacd57
+
+[sacramento] Sacramento
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/sacramento/OFL.txt 2e2cb5a98da665f2ab82a9fd01fb18c2337f845761b0c163f690ed65f3b94677
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/sacramento/Sacramento-Regular.ttf 9341fda10adbfeb7efc94302b34507a3e227d7e7f5c432df3f5ac8753ff73d24
+
+[caveat] Caveat
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/caveat/OFL.txt 1f9d81d094273d82f3898a1ee8b598a717d050ecbf5ff7bede105b704880157b
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/caveat/Caveat%5Bwght%5D.ttf 0bdb6b660482d31531b3945849fba5916b3ef8695da7024a9e6b9ee3c4157988 wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+
+[jetbrainsmono] JetBrains Mono
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/jetbrainsmono/OFL.txt b2fe5e8987594e9ffd1d2ca52a2f5d73eb8335243893c5d6254b5ad69269591d
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf 48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/jetbrainsmono/JetBrainsMono-Italic%5Bwght%5D.ttf 85ae2a5cd3f56baf1ce1c21a851322c58e3d8fbe8e8ad4a4d090a820dd7fe558 wght=400:Italic wght=700:BoldItalic
+
+[ibmplexmono] IBM Plex Mono
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ibmplexmono/OFL.txt 7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ibmplexmono/IBMPlexMono-Light.ttf 780bcf65509d72a35ec114b57bcbe220dc6b77d8ea2e9b25e294be3c570c5025
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ibmplexmono/IBMPlexMono-Regular.ttf 6a3412f058c7d8dfd9170c41e85ade48e5156ecb89356110ca57a0a27734af46
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ibmplexmono/IBMPlexMono-Italic.ttf 3362fc791b0652193328b862c1c5f23a789bc7288b1617fa63302f88689a2a34
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ibmplexmono/IBMPlexMono-Medium.ttf a9b4c49bb299e05b5f6c481e7fb5e78943d2793249a0c8874ab574a2d1ea6755
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ibmplexmono/IBMPlexMono-SemiBold.ttf d3c38e55c78f5b0f28009fddba4834ec503278936a5986032424c9bd2d23aa46
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ibmplexmono/IBMPlexMono-Bold.ttf ac27abd6450a64dd94467580a02fe6235156d5b92f2926ebbc8e7489df64e0be
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/ibmplexmono/IBMPlexMono-BoldItalic.ttf af4e05a761e98c1adf064c48a6352c9bec1a6ad70982cd2a544149323391f98e
+
+[robotoflex] Roboto Flex
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/robotoflex/OFL.txt 9cbaed04b20c853f99840efe5dc96956f6f6120ed83a0ade35f9281a2b63e5d0
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/robotoflex/RobotoFlex%5BGRAD%2Copsz%2Cslnt%2Cwdth%2Cwght%5D.ttf 9b523f7d82593df0107173849ebb8c817471a1df4b4fb2c3cbf40cfd810c8281 wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+
+[alata] Alata
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/alata/OFL.txt ca7f9d453fe14052245af446203a47aeeb177f64ba5b60932b155a8d8a431fb5
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/alata/Alata-Regular.ttf 7b71432a5e2e2409a3583553bc5ce703209a8bce9b2f136ca257ac4c2d3addc4
+
+[librecaslondisplay] Libre Caslon Display
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/librecaslondisplay/OFL.txt 9cc8cef15f5e8bcbe99a13ee8d268f6f6f6a5811cd1ed05056ef4608c9b16fd1
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/librecaslondisplay/LibreCaslonDisplay-Regular.ttf 2340c497181e9446fcbb235e1c3780558dc62879ffe0ef47906d3f7f35cf5f35
+
+[leaguegothic] League Gothic
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/leaguegothic/OFL.txt 44778c339892f79188c60b7471485dd5af92c59351c7f9629a00fc625c6cae5d
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/leaguegothic/LeagueGothic%5Bwdth%5D.ttf 3b0e998c9a0034222394ffecdd383e6948259ad037b95555b139a217629ce1d0 wdth=100:Regular
+
+[gfsdidot] GFS Didot
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/gfsdidot/OFL.txt 9e19c0d2e7e7adcbe9dfd0749e34dda41e7e356e0f2cc082d61d2fc9b6e0cef7
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/gfsdidot/GFSDidot-Regular.ttf 4fc784ab824e8866eeef8ad55976b93e7e170fb1b8237fd4f8781b5b4dd297f9
+
+[notosansdisplay] Noto Sans Display
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/notosansdisplay/OFL.txt 5e0da210fb04058a8c0087985d2d456b931c2579811a49655721d3cf0c36b6d6
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/notosansdisplay/NotoSansDisplay%5Bwdth%2Cwght%5D.ttf deaa68141fa5ad21bd17d7c11fa79183ceda19b32e40ff5c33874d42f3636dde wght=300:Light wght=400:Regular wght=500:Medium wght=600:SemiBold wght=700:Bold
+cut https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/notosansdisplay/NotoSansDisplay-Italic%5Bwdth%2Cwght%5D.ttf 81374b375e9476e2fa5b31a9ee4bcab524a307270dd5bf033346c7ba932f226b wght=400:Italic wght=700:BoldItalic
+
+[homemadeapple] Homemade Apple
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/apache/homemadeapple/LICENSE.txt cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+get https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/apache/homemadeapple/HomemadeApple-Regular.ttf dd1baaca3cde1b1f8415aed3b0aea6808655c9d9ca5a99c7282d9accc16c1a58

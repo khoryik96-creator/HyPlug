@@ -1,6 +1,6 @@
 # The Python AI worker, with Tesseract for OCR, LibreOffice for old Word files
-# and PDFs (with the CV templates' fonts), Node for CV Studio's Word renderer,
-# and whisper.cpp for dictation.
+# and PDFs (with look-alikes of the fonts CVs are written in), Node for CV
+# Studio's Word renderer, and whisper.cpp for dictation.
 
 # whisper.cpp, built on the same base by deploy/whisper-cpp.sh (a pinned
 # release, for any x86-64 processor, with OpenBLAS): only what it built is
@@ -12,10 +12,33 @@ RUN apt-get update \
 COPY deploy/whisper-cpp.sh /tmp/whisper-cpp.sh
 RUN bash /tmp/whisper-cpp.sh /opt/whisper.cpp
 
+# Fonts no Debian package has (deploy/fonts/README.md), on the same base:
+# Google Fonts and Selawik at pinned versions, each checked (SHA-256) by
+# fetch_fonts.py, variable fonts cut into static ones (about ten minutes, with
+# half the processors, at most 4, while the server goes on serving; FONTS_JOBS
+# instead, when given, as CI does); and three of Wine's fonts (Tahoma,
+# Wingdings), not the rest. Only the fonts are kept: fontTools and Wine's
+# other fonts stay here.
+FROM python:3.13-slim AS fonts
+ARG FONTS_JOBS
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends fonts-wine \
+ && mkdir -p /out/wine \
+ && cp /usr/share/wine/fonts/tahoma.ttf /usr/share/wine/fonts/tahomabd.ttf /usr/share/wine/fonts/wingding.ttf \
+    /usr/share/doc/fonts-wine/copyright /out/wine/ \
+ && rm -rf /var/lib/apt/lists/* \
+ && python -m pip install --no-cache-dir --root-user-action=ignore fonttools==4.69.1
+COPY deploy/fonts/downloads.txt deploy/fonts/fetch_fonts.py /tmp/fonts/
+COPY deploy/fonts/licences/ /tmp/fonts/licences/
+RUN python /tmp/fonts/fetch_fonts.py /out
+
 FROM python:3.13-slim
-# The fonts: look-alikes of those the CV templates use (Arial, Times New Roman,
-# Calibri, Cambria, Quattrocento Sans), the same width letter for letter, so a
-# CV's PDF breaks its lines where Word does (hiringplug_ai/fonts.py).
+# The fonts: look-alikes of those candidates' Word CVs and the CV templates
+# use, the same width letter for letter where a free copy exists (Liberation
+# for Arial, Carlito for Calibri), else the closest, so a CV's PDF breaks its
+# lines where Word does and its text boxes keep their text. Packages here,
+# downloads from the fonts stage, and fontconfig rules that map Word's names
+# to them (deploy/fonts/README.md; hiringplug_ai/fonts.py checks them).
 # Debian's security fixes released since the base image was made come in
 # first (upgrade, without questions). The base image's own pip goes: nothing
 # here uses it (the worker runs from /app/.venv, which uv makes), and it
@@ -24,9 +47,15 @@ RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
  && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng antiword libreoffice-writer-nogui nodejs npm \
     libopenblas0-pthread libgomp1 fontconfig fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea \
+    fonts-liberation-sans-narrow fonts-urw-base35 fonts-dejavu-core fonts-open-sans fonts-lato \
+    fonts-roboto-slab fonts-adf-gillius fonts-font-awesome fonts-noto-color-emoji fonts-wqy-microhei \
+    fonts-hosny-amiri fonts-tlwg-loma-ttf fonts-lohit-taml fonts-lohit-deva fonts-lohit-mlym fonts-lohit-telu \
+    fonts-lohit-knda fonts-lohit-beng-bengali fonts-lohit-gujr fonts-lohit-guru fonts-lohit-orya \
  && rm -rf /var/lib/apt/lists/* \
  && python -m pip uninstall --yes --root-user-action=ignore pip
 COPY deploy/fonts/quattrocento-sans/ /usr/local/share/fonts/hyplug/quattrocento-sans/
+COPY --from=fonts /out/ /usr/local/share/fonts/hyplug/
+COPY deploy/fonts/60-hyplug-look-alikes.conf deploy/fonts/61-hyplug-symbols.conf /etc/fonts/conf.d/
 RUN fc-cache -f
 COPY --from=whisper-cpp /opt/whisper.cpp /opt/whisper.cpp
 ENV HP_AI_DICTATION_CPP=/opt/whisper.cpp

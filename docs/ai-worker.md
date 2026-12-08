@@ -273,10 +273,15 @@ monthly allowance. The parser records `rules@1+ai` when AI added evidence.
 - The formatted CV is generated **from the structured, recruiter-checked
   profile**, not by editing the original file, and saved as a `formatted`
   document. PDF versions come from LibreOffice running headless, drawn in
-  look-alikes of the template's fonts with the same letter widths (Liberation
-  for Arial and Times New Roman, Carlito for Calibri, Caladea for Cambria, and
-  Quattrocento Sans from deploy/fonts), so lines break where Word breaks them.
-  `python -m hiringplug_ai.fonts` checks them (CI runs it in the image).
+  look-alikes of the template's fonts with the same or near letter widths
+  (Liberation for Arial and Times New Roman, Carlito for Calibri, Caladea for
+  Cambria, EB Garamond for Garamond, Selawik for Segoe UI, and about 120 more:
+  deploy/fonts/README.md), so lines break where Word breaks them and text in a
+  fixed-size box is not cut off. A font with no look-alike gets Liberation
+  Sans or Serif, not the much wider DejaVu. `python -m hiringplug_ai.fonts` checks
+  them, that bold text is in each look-alike's own bold (not its regular
+  thickened, which is narrower), and that Word's bullets and icons are drawn
+  (CI runs it in the image).
   The same conversion makes the PDF a Word file attached to an Outlook email
   or draft is previewed as (`email.attachment_render_pdf`, 1.89.0).
 - **Blind CVs** leave identity fields out of the data before rendering (name,
