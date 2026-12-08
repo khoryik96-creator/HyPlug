@@ -20,6 +20,14 @@ How to write an entry (newest at the top, one per task):
 
 ## In progress
 
+### Code review of 1.145.0 and 1.146.0, fixes (1.146.1)
+- Who: Claude (account A), the owner's "code review and fix all findings"
+- Branch: claude/review-1146
+- Touches: web/src/components/dictation/CallTranscript.tsx, screeningRebase.ts, PerformanceTable.tsx; the report call reads (notes, candidates)
+- Started: 8 Dec 2026    Last update: 8 Dec 2026
+- State: in progress (fixed and pushed; checks running)
+- Next: task verify, open the PR, merge when CI passes and the owner agrees; then remove this entry.
+
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
 - Branch: claude/brave-thompson-k08hlg
