@@ -168,7 +168,7 @@ function Conversation({ subject }: { subject: Subject }) {
       <ErrorMessage error={ask.error ?? answers.error} />
       {answers.data?.length === 0 && <p className="muted small">{subject.type === "job"
         ? "Ask for a summary, the gaps to ask the client about, or anything about the job."
-        : "Ask for a summary, the gaps and red flags, or anything about them."}</p>}
+        : "Ask for a summary, the gaps and red flags, anything about them, or anything else (a skill, a company, what to ask)."}</p>}
       <div className="answers">{answers.data?.map((a, i) => <AnswerItem key={a.id} a={a} about={subject.type} startOpen={i === 0} />)}</div>
     </div>
   );
@@ -194,7 +194,6 @@ function AnswerItem({ a, about, startOpen }: { a: Answer; about: SubjectType; st
       {a.status === "failed" && <p className="warning">No answer: {a.error}</p>}
       {a.status === "done" && <AdText text={a.answer ?? ""} />}
       <footer className="answer-foot muted small">
-        {a.model && <span>{a.model}</span>}
         {long && a.status === "done" && (
           <button type="button" className="link" onClick={() => { setOpen(!open); }}>{open ? "Show less" : "Show all"}</button>
         )}

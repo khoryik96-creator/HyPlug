@@ -46,6 +46,7 @@ describe("AI assistant", () => {
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(answer({ id: "ask_3", status: "queued" })));
     renderWithClient(<Assistant subjectType="candidate" subjectId="cand_1" permissions={[...USE]} />);
     expect((await screen.findByRole("article", { name: "Summary" })).textContent).toContain("An experienced accountant.");
+    expect(screen.getByRole("article", { name: "Summary" }).textContent, "never which AI answered (1.148.0)").not.toMatch(/deepseek/i);
     expect(screen.getByRole("article", { name: "Why did she leave?" }).textContent).toContain("No answer: the AI provider did not answer in time");
     // A share of the one monthly limit (tokens or money), not token counts.
     expect(screen.getByText(/AI allowance used/).textContent).toBe("75% of this month's AI allowance used");
