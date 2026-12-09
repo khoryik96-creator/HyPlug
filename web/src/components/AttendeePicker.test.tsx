@@ -140,6 +140,8 @@ describe("the saved meeting", () => {
     const reader = await screen.findByRole("article", { name: "Note" });
     expect(reader.textContent).toContain("With Ben Lee, Chong Wei Ming");
     expect(within(reader).queryByRole("button", { name: "Change colleagues who joined" }), "only its writer, an owner or admin").toBeNull();
+    // In the list, "+2" names them to a screen reader too (a title is not read reliably, nor shown on a phone).
+    expect(screen.getByRole("button", { name: /^Client meeting· Aina, with Ben Lee, Chong Wei Ming/ })).toBeTruthy();
   });
 
   it("lets its writer change who joined", async () => {

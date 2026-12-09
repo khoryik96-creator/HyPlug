@@ -53,7 +53,11 @@ export function NoteRow({ note, chosen, linked, onChoose }: { note: Note; chosen
           <span className="activity-row-top">
             <span><span className={`activity-kind k-${note.kind}`}>{NOTE_KIND[note.kind]}{note.sensitive && " 🔒"}</span>
               <span className="activity-who"> · {note.authorName.split(" ")[0]}
-                {note.attendees.length > 0 && <span title={withNames(note.attendees)}> +{note.attendees.length}</span>}</span></span>
+                {note.attendees.length > 0 && <>
+                  <span aria-hidden="true" title={withNames(note.attendees)}> +{note.attendees.length}</span>
+                  {/* Named for screen readers (a title is not read reliably, nor shown on touch screens). */}
+                  <span className="visually-hidden">, with {note.attendees.map((a) => a.name).join(", ")}</span>
+                </>}</span></span>
             <span>{note.editedAt && <span className="activity-edited muted" title={editedLine(note) ?? undefined}>edited · </span>}<When at={note.createdAt} /></span>
           </span>
           <span className="activity-preview">{note.body.replace(/\s*\n+\s*/g, " · ")}</span>
