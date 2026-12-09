@@ -50,7 +50,8 @@ export function NoteRow({ note, chosen, linked, onChoose }: { note: Note; chosen
         <span className="activity-row-text">
           <span className="activity-row-top">
             <span><span className={`activity-kind k-${note.kind}`}>{NOTE_KIND[note.kind]}{note.sensitive && " 🔒"}</span>
-              <span className="activity-who"> · {note.authorName.split(" ")[0]}</span></span>
+              <span className="activity-who"> · {note.authorName.split(" ")[0]}
+                {note.attendees.length > 0 && <span title={withNames(note.attendees)}> +{note.attendees.length}</span>}</span></span>
             <When at={note.createdAt} />
           </span>
           <span className="activity-preview">{note.body.replace(/\s*\n+\s*/g, " · ")}</span>

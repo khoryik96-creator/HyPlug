@@ -123,7 +123,7 @@ export function AttendeePicker({ subjectType, subjectId, value, onChange, sensit
         <small className="error" role="alert">{cannotRead.map((t) => t.name).join(", ")} cannot read sensitive notes: remove them, or untick Sensitive.</small>
       )}
       {value.length > 0 && cannotRead.length === 0 && (
-        <small className="muted">It counts on their dashboards too, as it does on yours.</small>
+        <small className="muted">It counts on each one’s dashboard too, as it does for whoever wrote it.</small>
       )}
     </div>
   );
