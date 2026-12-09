@@ -181,12 +181,16 @@ func (s *Service) edit(ctx context.Context, tx pgx.Tx, p authz.Principal, n Note
 	return out, what, err
 }
 
-// withNames is a note with who was tagged in it and who joined it.
+// withNames is a note with who was tagged in it and who joined it, and the
+// file a reference check was recorded from: the note as GET /v1/notes has it.
 func (s *Service) withNames(ctx context.Context, tx pgx.Tx, n Note) (Note, error) {
 	one := []Note{n}
 	if err := s.mentionsOf(ctx, tx, one); err != nil {
 		return Note{}, err
 	}
-	err := s.attendeesOf(ctx, tx, one)
+	if err := s.attendeesOf(ctx, tx, one); err != nil {
+		return Note{}, err
+	}
+	err := s.filesOf(ctx, tx, one)
 	return one[0], err
 }

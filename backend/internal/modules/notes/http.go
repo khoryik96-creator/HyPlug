@@ -113,7 +113,7 @@ func (h *HTTP) UpdateNote(ctx context.Context, req api.UpdateNoteRequestObject) 
 	if err != nil {
 		return nil, err
 	}
-	return api.UpdateNote200JSONResponse(toAPI(n)), nil
+	return api.UpdateNote200JSONResponse(withFile(toAPI(n), n)), nil
 }
 
 // SetNoteAttendees handles PUT /v1/notes/{noteId}/attendees.
@@ -122,7 +122,7 @@ func (h *HTTP) SetNoteAttendees(ctx context.Context, req api.SetNoteAttendeesReq
 	if err != nil {
 		return nil, err
 	}
-	return api.SetNoteAttendees200JSONResponse(toAPI(n)), nil
+	return api.SetNoteAttendees200JSONResponse(withFile(toAPI(n), n)), nil
 }
 
 // ListMentionable handles GET /v1/notes/mentionable.

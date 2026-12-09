@@ -114,6 +114,13 @@ func TestAReferenceCheckFromAFileIsOneSensitiveCallWithItsFileOnCVAndFiles(t *te
 	require.NotNil(t, notes.Items[0].File)
 	assert.Equal(t, note.File.DocumentId, notes.Items[0].File.DocumentId)
 
+	// Its words edited (1.156.0): the note as it is now still shows its file.
+	edited := a.mustEdit(token, note, map[string]any{"body": "Referee: Tan Mei Ling, Former finance manager, Contoh Berhad\n\nStrong on month-end close; would rehire."})
+	require.NotNil(t, edited.File, "PATCH answers with the note as GET has it")
+	assert.Equal(t, note.File.DocumentId, edited.File.DocumentId)
+	assert.True(t, edited.File.Available)
+	note = edited
+
 	// On CV and files as a reference file; not among the candidate's CVs.
 	assert.Empty(t, a.candidateDocs(token, c.Id, ""), "CV pickers never see it")
 	docs := a.candidateDocs(token, c.Id, "?references=true")
