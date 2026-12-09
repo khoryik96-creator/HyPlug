@@ -35,8 +35,8 @@ describe("about how much in ringgit", () => {
   });
 
   it("says the rate and its day", () => {
-    expect(rateTitle(rates.get("INR")!)).toBe("BNM rate 9 Dec 2026: 1 INR = RM 0.0503");
-    expect(rateTitle(rates.get("JPY")!)).toBe("BNM rate 9 Dec 2026: 100 JPY = RM 2.95");
+    expect(rateTitle(rates.get("INR") as ExchangeRate)).toBe("BNM rate 9 Dec 2026: 1 INR = RM 0.0503");
+    expect(rateTitle(rates.get("JPY") as ExchangeRate)).toBe("BNM rate 9 Dec 2026: 100 JPY = RM 2.95");
   });
 
   it("asks for rates only for a currency other than ringgit", () => {
