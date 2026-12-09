@@ -24,8 +24,8 @@ How to write an entry (newest at the top, one per task):
 - Branch: claude/edit-activities (1.156.0), claude/reference-file (1.157.0)
 - Touches: notes module (edit in place, a reference note's file), documents (a reference file kind, not read as a CV), the call pages and timeline, the CV and files tab, docs
 - Started: 9 Dec 2026    Last update: 9 Dec 2026
-- State: claude/edit-activities (1.156.0, migration 00268): built, reviewed, review fixes in, main (#114) merged in, verified; ready for a PR. claude/reference-file: in progress
-- Next: open the PR for claude/edit-activities and merge it; build, review, fix and merge claude/reference-file.
+- State: in progress
+- Next: build, review, fix, merge each.
 ### Leads: one Leads module with CV Studio's Lead Finder and Job Leads
 - Who: Claude (account A), the owner's "transplant lead finder and job leads from CV Studio (Main) ... a unified module ... a search bar to find a candidate within the ATS and select which CV to parse to find leads"
 - Branch: claude/leads-unified (then one branch per step)
