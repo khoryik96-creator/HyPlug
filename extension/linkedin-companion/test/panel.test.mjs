@@ -351,7 +351,7 @@ test('the panel says only what is needed: no standing descriptions or placeholde
   assert.match(html, /<details id="li-limits"/, 'Limits stays collapsible');
 });
 
-test('every companion file is one its self-update takes (text of a known kind), the panel\'s tabs file included', () => {
+test('every companion file is one its self-update takes (text of a known kind), the panel\'s Add and Connect files included', () => {
   const dir = new URL('../', import.meta.url);
   const files = {};
   const walk = rel => {
@@ -362,7 +362,8 @@ test('every companion file is one its self-update takes (text of a known kind), 
     }
   };
   walk('');
-  assert.ok('paneltabs.js' in files && 'connect/panel.css' in files);
+  assert.ok('panelimport.js' in files && 'connect/panel.css' in files);
+  assert.ok(!('paneltabs.js' in files), 'no Add | Connect tabs since 1.16.1');
   const context = vm.createContext({});
   context.globalThis = context;
   vm.runInContext(readFileSync(new URL('../updater.js', import.meta.url), 'utf8'), context);

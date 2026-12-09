@@ -1,4 +1,4 @@
-/* The side panel's Connect tab (1.16.0), in panel.css's tokens, from 320 to 700 pixels wide. */
+/* The side panel's Connect card (1.16.0; always shown since 1.16.1), in panel.css's tokens, from 300 to 700 pixels wide. */
 .pane.li p { margin: 0; }
 .li-row { display: flex; gap: 6px; align-items: center; min-width: 0; }
 .li-row > select, .li-row > input { flex: 1; min-width: 0; }

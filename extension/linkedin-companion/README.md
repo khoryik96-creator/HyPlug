@@ -212,14 +212,14 @@ the recruiter, and only on their click. LinkedIn may still restrict an
 account that sends many invitations, however they are sent; the panel says so
 while a limit is looser than its default.
 
-- The panel's layout: the profile in front, then two tabs, **Add** and
-  **Connect** (`paneltabs.js`): real tab buttons (`role="tab"`,
-  `aria-selected`; the arrow keys, Home and End move between them), the
-  one chosen kept in `chrome.storage.local` (`hyplugPanelTab`; Connect until
-  one is chosen; storage that fails only means it is not kept), and a dot on
-  each for busy, done or went wrong while the other is shown (the tab in
-  front never has one; a done or went-wrong dot clears once its tab is
-  opened, and comes back only for a new result). The header
+- The panel's layout (1.16.1): the profile in front, its card holding a
+  compact **Add to HyPlug** (soft purple, a + icon, 32 pixels) under the
+  LinkedIn address and in line with the name, with its Stop, progress,
+  result and errors under it; not on a profile, the card says so and has no
+  button (a run already going still shows how it goes there). Below it the
+  Connect card, always shown: no tabs (1.16.0's Add | Connect tabs and
+  `paneltabs.js` are gone). The panel has no minimum width, so a scroll bar
+  or a zoom never cuts it off on the right. The header
   shows the logo, HyPlug and its version over a state line: a green dot and
   *Connected* while HyPlug is connected and signed in (the address only in
   its tooltip and for screen readers), or the dot and a short word
@@ -340,8 +340,8 @@ while a limit is looser than its default.
 - `bridge.js`: runs on the connected HyPlug page and passes messages.
 - `popup.html`, `popup.js`: connect or disconnect a HyPlug address; open beside the page; check for an update.
 - `panel.html`, `panel.css`, `panel.js`, `dock.js`, `sidepanel.js`: the side panel (see Beside the page);
-  `panelimport.js`, `sidepanelimport.js`: its Add to HyPlug (1.15.0);
-  `paneltabs.js`: its Add | Connect tabs (1.16.0).
+  `panelimport.js`, `sidepanelimport.js`: its Add to HyPlug (1.15.0; in the
+  profile card since 1.16.1).
 - `update.html`, `update.js`, `updater.js`: the self-update (see Update).
 - `test/worker.test.mjs`: the worker with a fake browser,
   `test/updater.test.mjs`: the update with a fake folder, and

@@ -1194,6 +1194,8 @@ for each of their jobs, with **Score fit** / **Score again**.
   signed out, not a profile, a role without imports. Closing the panel does
   not stop it: opened again, the panel shows how it goes and how it ended.
   Nothing is kept by the companion; the PDF passes through memory only.
+  Since 1.151.1 (companion 1.16.1) the button sits in the profile card,
+  directly under the LinkedIn address.
 - **One candidate per LinkedIn profile on import** ✅ (1.150.0): a LinkedIn PDF
   imported with its profile's address (the side panel, or a link pasted in
   Import and **Get PDF**) is skipped as *already in HyPlug*, linked to the
@@ -1247,10 +1249,10 @@ for each of their jobs, with **Score fit** / **Score again**.
   panel is closed (a run already started finishes, and the panel shows it
   with its Stop when opened again, in any window). LinkedIn may still restrict an account that sends many
   invitations, however they are sent: the panel says so while a limit is
-  looser than its default. The panel is laid out as two tabs, **Add** and
-  **Connect** (the one chosen last opens again; Connect until one is
-  chosen; each tab's dot says busy, done or went wrong while the other is
-  shown, and clears once that tab is opened). Its header shows HyPlug and its version over a dot and a short word:
+  looser than its default. The panel shows the profile in front, with a
+  compact **Add to HyPlug** under its LinkedIn address (and how the add goes
+  under it, in the same card; no button off a profile), then the Connect
+  card, always shown (1.151.1: no Add | Connect tabs). Its header shows HyPlug and its version over a dot and a short word:
   *Connected* in green while HyPlug is connected and signed in (the address
   only in its tooltip), *Signed out*, *HyPlug not open* or *Not connected*
   with what to do below it otherwise. Each result is said once.
