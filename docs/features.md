@@ -1161,7 +1161,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   company's open jobs that had them as contact are listed as needing a new
   contact.
 - **The companion beside the page** ✅ (1.149.0, companion 1.14.0, as Kano's
-  DOCK): the companion's icon › **Open beside the page** docks it in Chrome's
+  DOCK): the companion's icon › **Dock** (until companion 1.16.1, *Open beside the page*) docks it in Chrome's
   own side panel (Chrome 116+), next to every tab in that window, with nothing
   on the page covered (Chrome narrows it). The panel says whether this
   browser's HyPlug is connected, open and signed in (**Open HyPlug in a tab**
@@ -1185,7 +1185,8 @@ for each of their jobs, with **Score fit** / **Score again**.
   without their name); then the companion saves LinkedIn's own PDF of
   it, as **Get PDF** does (a background tab, never in Downloads), and hands it
   to that tab with the profile's address. HyPlug imports it as a LinkedIn PDF
-  (kept with the Outlook and WhatsApp imports, so the bell shows it), read
+  (kept with the Outlook and WhatsApp imports, so the bell shows it, *From
+  LinkedIn*), read
   like any CV; the candidate keeps the profile's link and their **Source** is
   LinkedIn. The panel shows each step (asking HyPlug, saving the PDF, HyPlug
   reading it) with **Stop** until the file is with HyPlug, then **Added:
@@ -1194,6 +1195,8 @@ for each of their jobs, with **Score fit** / **Score again**.
   signed out, not a profile, a role without imports. Closing the panel does
   not stop it: opened again, the panel shows how it goes and how it ended.
   Nothing is kept by the companion; the PDF passes through memory only.
+  Since 1.151.1 (companion 1.16.1) the button sits in the profile card,
+  directly under the LinkedIn address.
 - **One candidate per LinkedIn profile on import** ✅ (1.150.0): a LinkedIn PDF
   imported with its profile's address (the side panel, or a link pasted in
   Import and **Get PDF**) is skipped as *already in HyPlug*, linked to the
@@ -1247,10 +1250,10 @@ for each of their jobs, with **Score fit** / **Score again**.
   panel is closed (a run already started finishes, and the panel shows it
   with its Stop when opened again, in any window). LinkedIn may still restrict an account that sends many
   invitations, however they are sent: the panel says so while a limit is
-  looser than its default. The panel is laid out as two tabs, **Add** and
-  **Connect** (the one chosen last opens again; Connect until one is
-  chosen; each tab's dot says busy, done or went wrong while the other is
-  shown, and clears once that tab is opened). Its header shows HyPlug and its version over a dot and a short word:
+  looser than its default. The panel shows the profile in front, with a
+  compact **Add to HyPlug** under its LinkedIn address (and how the add goes
+  under it, in the same card; no button off a profile), then the Connect
+  card, always shown (1.151.1: no Add | Connect tabs). Its header shows HyPlug and its version over a dot and a short word:
   *Connected* in green while HyPlug is connected and signed in (the address
   only in its tooltip), *Signed out*, *HyPlug not open* or *Not connected*
   with what to do below it otherwise. Each result is said once.
@@ -1531,7 +1534,10 @@ running.
   its published ads down in the same change. The careers page (3.2) shows
   published ads.
 - **Careers page** ✅: every company has a public page (`/#/careers/<address>`,
-  linked from each job's ads panel) listing its published ads that have not
+  linked from each job's ads panel and, since 1.152.0, from a **Careers page**
+  button beside All open / Mine / Needs attention on Jobs; a job's Job ads
+  header also links that job's own ad there, the newest one shown, beside a
+  globe link to the whole page) listing its published ads that have not
   passed their closing date, each with its text and an apply form: name,
   email, phone, CV (PDF, Word, text or a photo) and a consent tick box ("I agree that
   <company> keeps my details to handle my application"). Applying adds the
@@ -3581,7 +3587,12 @@ made, then the message is plain again and the attachment keeps only its tick
 (1.100.1), and the notifications bell (an icon of
 their own until 1.90.0) counts what was imported and what failed until it is
 opened, lit orange while one imports, else red when one failed, else green
-(the browser tab's title shows the counts too); open, it lists them first,
+(the browser tab shows it too: its title counts them as one number, "(3)
+Candidates · HyPlug", and its icon is a turning orange ring while one imports,
+else a red "!" when one failed, else a green check, HyPlug's own again once
+the bell is opened; the ring stands still for reduced motion, and in a
+background tab, where the browser runs it about once a second (after some
+minutes hidden, about once a minute), it moves a quarter turn a step); open, it lists them first,
 with the candidate each became.
 Save reply drafts in Outlook or open a message there to see linked attachments. **My Outlook conversations** on candidate and contact Email
 tabs links private threads after the recruiter confirms an exact email match.

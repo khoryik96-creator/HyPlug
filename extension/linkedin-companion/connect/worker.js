@@ -90,7 +90,7 @@
 
   /** The person's profile in the window's tab in front (lower case, the log's key), or none. */
   async function front(windowId) {
-    if (windowId === undefined) throw safeError('The companion could not tell which window this is. Undock, then open it beside the page again.');
+    if (windowId === undefined) throw safeError('The companion could not tell which window this is. Undock, then Dock again.');
     const [tab] = await chrome.tabs.query({active: true, windowId}).catch(() => []);
     const raw = typeof tab?.url === 'string' ? tab.url : '';
     const url = profileKey(raw);

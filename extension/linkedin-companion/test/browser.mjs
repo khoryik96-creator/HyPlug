@@ -14,16 +14,17 @@ export const op = 'clc_01jbz6w0m0k8q9x2r3s4t5v6w7';
 export const plain = value => (value === undefined ? value : JSON.parse(JSON.stringify(value)));
 
 export function browser({page = () => ({joined: '2019-04', left: '2025-08', current: false}), origins = [app], grouping = true, fast = false, fetch = undefined, downloads = true,
-  hyplug = () => undefined, screen = {streamId: 'screen-stream', audio: true}, fromStore = false, allowed = [], registered = [], sidePanel = true} = {}) {
+  hyplug = () => undefined, screen = {streamId: 'screen-stream', audio: true}, fromStore = false, allowed = [], registered = [], sidePanel = true, stored = {}} = {}) {
   const listeners = {message: [], activated: [], removed: [], updated: [], download: [], command: [], installed: []};
   const tabs = new Map([[1, {id: 1, url: app + '/#/companies/comp_1', status: 'complete', active: true, windowId: 7, groupId: -1}]]);
   const groups = new Map();
   let nextGroup = 100;
-  const store = {local: {hiringplugOrigins: origins}, session: {}};
+  const store = {local: {hiringplugOrigins: origins, ...stored}, session: {}};
   let nextId = 10;
   const area = name => ({
     get: async key => ({[key]: store[name][key]}),
     set: async values => { Object.assign(store[name], values); },
+    remove: async keys => { for (const key of [keys].flat()) delete store[name][key]; },
   });
   const chrome = {
     runtime: {id: 'companion', getManifest: () => ({version: '1.0.0', ...(fromStore ? {update_url: 'https://clients2.google.com/service/update2/crx'} : {})}), getURL: path => 'chrome-extension://companion/' + path, onMessage: {addListener: f => listeners.message.push(f)}, onInstalled: {addListener: f => listeners.installed.push(f)}},
@@ -146,6 +147,6 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
   };
   // The companion installed or updated (Chrome's onInstalled): what its listeners did, once done.
   const installed = reason => Promise.all(listeners.installed.map(f => f({reason})));
-  return {send, sendFrom, panel, tabs, groups, look, context, done, download, navigate, press, calls, icon, listeners, installed, registered};
+  return {send, sendFrom, panel, tabs, groups, look, context, done, download, navigate, press, calls, icon, listeners, installed, registered, store};
 }
 
