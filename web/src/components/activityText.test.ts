@@ -40,3 +40,19 @@ group("a word renamed in Settings", () => {
       .toBe("renamed the IT skill Golang to Go (in Settings, for every candidate who had it)");
   });
 });
+
+group("owners in the timeline", () => {
+  it("says the owner changed, never a user id", () => {
+    for (const action of ["contact.owner_changed", "company.owner_changed", "candidate.owner_changed", "job.owner_changed"]) {
+      expect(describe(entry(action, { ownerId: { from: null, to: "usr_01jbz6w0m0k8q9x2r3s4t5v6w7" } }))).toBe("changed the owner");
+    }
+  });
+
+  it("says a merge took the owner from the duplicate, on contacts and companies too", () => {
+    expect(describe(entry("contact.merged", { duplicateId: "cont_01dup", duplicateName: "Aisyah Rahman", filled: ["ownerId", "phone"] })))
+      .toBe("merged in a duplicate record (Aisyah Rahman), taking owner, phone from it");
+    expect(describe(entry("company.merged", { duplicateId: "comp_01dup", duplicateName: "Maju Foods Bhd", filled: ["ownerId"] })))
+      .toBe("merged in a duplicate record (Maju Foods Bhd), taking owner from it");
+    expect(describe(entry("company.merged_into", { keptId: "comp_01keep" }))).toBe("merged this record into another one");
+  });
+});
