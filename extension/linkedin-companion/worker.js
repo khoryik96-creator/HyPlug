@@ -33,6 +33,12 @@
  *   which it answers only from its own panel.html; there, Add to HyPlug
  *   saves the profile in front as LinkedIn's PDF and hands it to the open
  *   HyPlug tab, which imports it as a candidate (1.15.0).
+ * - LinkedIn jobs (1.17.0): Find on LinkedIn in HyPlug's Job leads reads a
+ *   LinkedIn job search page by page (jobsearch.js: a new search in a
+ *   background tab it keeps open, or one already open; bounded to the pages
+ *   asked for, 8 scrolls a page, 10 minutes; stopped if the search changes),
+ *   and Save this job ad in the side panel saves the ad in front as a lead
+ *   (sidepaneljob.js). HyPlug saves only the jobs the recruiter picks.
  */
 const ORIGINS_KEY = 'hiringplugOrigins';
 const TABS_KEY = 'hiringplugTabs';
@@ -384,6 +390,8 @@ async function handle(message, sender) {
     if (current && current.operation === args.operation_id) current.cancelled = true;
     return true;
   }
+  // LinkedIn jobs for Job leads (jobsearch.js, 1.17.0): a job search's pages, and an ad open in a tab.
+  if (globalThis.hyplugJobs?.actions.includes(action)) return globalThis.hyplugJobs.handle(action, args, sender);
   if (!['companyId', 'employment', 'companyAbout', 'companySearch', 'peoplePage', 'profile', 'profilePdf'].includes(action)) throw safeError('The companion does not know this action. Update it.');
   if (!operationRe.test(args.operation_id || '')) throw safeError('Start the check from HyPlug.');
   if (current) throw safeError('The companion is busy with another check. Wait for it, or stop it.');
@@ -424,6 +432,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 // whose scripts are registered again with this version's files after an update (whatsappsetup.js); the side panel,
 // and its Add to HyPlug (sidepanelimport.js, 1.15.0).
 importScripts('profilepdf.js', 'callshortcuts.js', 'whatsappimport.js', 'whatsappsetup.js', 'sidepanel.js', 'sidepanelimport.js');
+// LinkedIn jobs for Job leads: a job search read page by page, and Save this job ad in the side panel (1.17.0).
+importScripts('jobsearch.js', 'sidepaneljob.js');
 chrome.runtime.onInstalled.addListener(({reason}) => (reason === 'update' ? globalThis.hiringplugWhatsApp.refresh().catch(() => false) : undefined));
 
 globalThis.hiringplugCompanion = {handle, owned, viewed, callShortcut}; // for tests

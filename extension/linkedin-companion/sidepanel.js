@@ -72,7 +72,17 @@
     } catch { return ''; }
   }
 
-  /** What the window's active tab is, for the panel: a profile (its address and name), LinkedIn, or another page. */
+  /**
+   * A job ad's tab title, "Finance Manager | Maju Foods | LinkedIn": the job and company, only on the ad's
+   * own page (beside a search the title is the search's, so the panel names the ad by its number instead).
+   */
+  function jobTitleOf(url, title) {
+    try { if (!/^\/jobs\/view\//.test(new URL(url).pathname)) return ''; } catch { return ''; }
+    const parts = String(title || '').replace(/^\(\d+\+?\)\s*/, '').split(/\s+\|\s+/).filter(p => p && !/^linkedin$/i.test(p));
+    return parts.slice(0, 2).join(' · ').replace(/\s+/g, ' ').trim().slice(0, 200);
+  }
+
+  /** What the window's active tab is, for the panel: a profile (its address and name), a job ad, LinkedIn, or another page. */
   async function activeTab(windowId) {
     if (windowId === undefined) return {kind: 'unknown'}; // never { active: true } alone: that is every window's tab
     const [tab] = await chrome.tabs.query({active: true, windowId}).catch(() => []);
@@ -83,6 +93,8 @@
       const stale = seen?.profile === profile && seen.stale !== null && String(tab.title ?? '') === seen.stale;
       return {kind: 'profile', url: profile, name: stale ? '' : nameOf(tab.title)};
     }
+    const job = globalThis.hyplugJobs?.jobURL(url) || ''; // jobsearch.js (1.17.0): an ad, on its page or beside a search
+    if (job) return {kind: 'job', url: job, title: jobTitleOf(url, tab.title)};
     try { if (new URL(url).hostname === 'www.linkedin.com') return {kind: 'linkedin'}; } catch { /* not a web page */ }
     return {kind: 'other'};
   }
@@ -138,8 +150,9 @@
     }
     if (action === 'openHyPlug') return openHyPlug(windowId, args.url);
     if (globalThis.hyplugProfileImport?.actions.includes(action)) return globalThis.hyplugProfileImport.handle(action, windowId, args);
+    if (globalThis.hyplugJobAd?.actions.includes(action)) return globalThis.hyplugJobAd.handle(action, windowId, args); // sidepaneljob.js (1.17.0)
     throw safeError('The companion does not know this action. Update it.');
   }
 
-  globalThis.hyplugSidePanel = {from, handle, configure, nameOf, profileOf, activeTab};
+  globalThis.hyplugSidePanel = {from, handle, configure, nameOf, profileOf, activeTab, jobTitleOf};
 })();

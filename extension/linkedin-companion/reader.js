@@ -9,7 +9,7 @@
   function relativePosted(value) {
     const words = compact(value).toLowerCase();
     let days = null, hours = 0;
-    const match = words.match(/\b(\d{1,3})\s+(minute|hour|day|week|month|year)s?\s+ago\b/);
+    const match = words.match(/\b(\d{1,3})\+?\s+(minute|hour|day|week|month|year)s?\s+ago\b/); // "30+ days ago": at least 30
     if (match) {
       const count = Number(match[1]);
       // Minutes and hours count back from now, so "5 hours ago" just after

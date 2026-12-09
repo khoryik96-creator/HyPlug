@@ -117,5 +117,5 @@
     return importProfile(windowId, typeof args.url === 'string' ? args.url : '');
   }
 
-  globalThis.hyplugProfileImport = {handle, actions: ['importProfile', 'importStatus', 'importStop']};
+  globalThis.hyplugProfileImport = {handle, actions: ['importProfile', 'importStatus', 'importStop'], takingPage}; // takingPage: Save this job ad's too
 })();

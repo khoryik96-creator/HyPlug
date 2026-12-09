@@ -87,6 +87,8 @@ func TestSavingPickedLinkedInJobs(t *testing.T) {
 	token := tenant.Users[api.RoleSourcer].Token
 	byHand := a.saveLead(token, map[string]any{"companyName": "Maju  Foods Bhd", "title": "Finance manager",
 		"url": "https://www.linkedin.com/jobs/view/finance-manager-at-maju-4200000001?trk=x"})
+	require.Equal(t, http.StatusOK, a.request(http.MethodPost, "/v1/job-leads/capture", token, map[string]any{"url": byHand.Url.MustGet(),
+		"companyName": "Maju Foods Bhd", "title": "Finance Manager", "adText": "The full ad, read from its own page."}).Status)
 	careers := a.saveLead(token, map[string]any{"companyName": "Sinar Kapital", "title": "Payroll Executive", "url": "https://sinar.example/jobs/9"})
 
 	reads := []map[string]any{
@@ -118,6 +120,7 @@ func TestSavingPickedLinkedInJobs(t *testing.T) {
 	filled := a.jobLead(token, byHand.Id)
 	assert.Equal(t, api.LeadOrigin("manual"), filled.Origin, "how it came in stays")
 	assert.Equal(t, "Kuala Lumpur, Malaysia", filled.Location.MustGet(), "the details it lacked")
+	assert.Equal(t, "The full ad, read from its own page.", filled.Ad.MustGet().Text, "a search's summary never replaces an ad's text")
 
 	var changes map[string]any
 	require.NoError(t, testutil.Current.Admin.QueryRow(t.Context(), `SELECT changes FROM audit_log

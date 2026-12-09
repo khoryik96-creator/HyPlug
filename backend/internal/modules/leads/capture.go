@@ -70,7 +70,8 @@ func checkCapture(in *CapturedAd) (link, key *string, errs apperr.FieldErrors) {
 
 // storeCapture saves one checked ad: a new lead (from LinkedIn for a LinkedIn
 // job, else as saved by hand), or the lead saved already at its address with
-// the details it lacked; then its text, and the audit entry (ids only).
+// the details it lacked; then its text, and the audit entry (ids only). batch:
+// one of the jobs picked from a companion job search.
 func storeCapture(ctx context.Context, tx pgx.Tx, q *store.Queries, in CapturedAd, link, key *string, batch bool) (store.JobLead, bool, error) {
 	origin := OriginManual
 	if LinkedInJob(*key) != "" {
@@ -91,7 +92,8 @@ func storeCapture(ctx context.Context, tx pgx.Tx, q *store.Queries, in CapturedA
 	} else if err != nil {
 		return store.JobLead{}, false, err
 	}
-	if err := saveAdText(ctx, q, row.ID, in.AdText, false, true); err != nil {
+	// A job search's summary never replaces an ad's text saved before (often the full ad); one ad's capture does.
+	if err := saveAdText(ctx, q, row.ID, in.AdText, false, !batch); err != nil {
 		return store.JobLead{}, false, err
 	}
 	changes := map[string]any{"created": created, "origin": row.Origin, "adText": in.AdText != nil}

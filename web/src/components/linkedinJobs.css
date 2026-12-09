@@ -1,0 +1,43 @@
+/* Leads › Job leads › Find on LinkedIn (1.160.0): the search form, its progress, and the pick-and-save list. */
+.lead-add-buttons { margin-left: auto; gap: 0.5rem; flex-wrap: wrap; }
+.lead-filters .lead-add-buttons .lead-save-button { margin-left: 0; }
+.li-search { display: grid; gap: 0.75rem; margin-bottom: 0.75rem; }
+.li-search-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.li-search-head h3 { margin: 0; }
+.li-companion-note { margin: 0; padding: 0.55rem 0.8rem; border-radius: 8px; background: #fff7e6; color: #8a5300; font-size: 0.9rem; }
+.li-search-form { display: grid; gap: 0.6rem; }
+.li-mode { display: flex; flex-wrap: wrap; gap: 0.35rem 1.25rem; font-size: 0.92rem; }
+.li-mode label { display: inline-flex; align-items: center; gap: 0.35rem; }
+.li-fields { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: end; }
+.li-fields .field { flex: 1 1 12rem; min-width: 0; }
+.li-fields .li-pages { flex: 0 0 6rem; }
+.li-fields .li-open { flex: 2 1 18rem; }
+.li-company { position: relative; }
+.li-company .picker-results { position: absolute; top: 100%; left: 0; right: 0; z-index: 5; padding: 0.4rem 0.6rem;
+  background: var(--surface, #fff); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); }
+.li-go { gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+.li-progress { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.li-progress:not(.done)::before { content: ""; display: inline-block; width: 0.8rem; height: 0.8rem; margin-right: 0.5rem; border-radius: 50%;
+  border: 2px solid var(--accent-soft); border-top-color: var(--accent); animation: li-spin 1s linear infinite; vertical-align: -0.1rem; }
+@keyframes li-spin { to { transform: rotate(360deg); } }
+.li-picks { display: grid; gap: 0.5rem; }
+.li-picks-bar { flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.li-picks-bar input { flex: 1 1 10rem; min-width: 0; max-width: 16rem; }
+.li-picks-bar .primary { margin-left: auto; }
+.li-picks > p { margin: 0; }
+.li-saved { color: #15803d; }
+.li-jobs tr.li-known td { color: var(--muted); }
+.li-jobs tr.li-known td strong { font-weight: 550; }
+.li-jobs .chip { cursor: default; }
+.li-jobs .li-new { background: #ecfdf3; color: #15803d; border: 0; }
+.li-jobs button.li-in-leads { cursor: pointer; background: #fff7e6; color: #8a5300; border: 1px solid #f5d9a8; }
+.li-jobs button.li-in-leads:hover { border-color: #e8a317; }
+.lead-read-ad { display: grid; gap: 0.35rem; justify-items: start; }
+.lead-read-ad p { margin: 0; }
+@media (width <= 640px) {
+  .lead-add-buttons { margin-left: 0; }
+  .li-fields .field, .li-fields .li-open { flex-basis: 100%; }
+  .li-picks-bar input { max-width: none; }
+  .li-picks-bar .primary { margin-left: 0; flex: 1 1 100%; }
+  .li-jobs tr { grid-template-areas: "star company company" "star job job" "star where posted" "star status status"; }
+}

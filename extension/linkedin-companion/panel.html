@@ -39,6 +39,17 @@
         <p id="add-error" class="warn" role="alert"></p>
         <p id="add-hint" class="muted small"></p>
       </div>
+      <div id="job" class="person" hidden>
+        <span class="avatar job-mark" aria-hidden="true"><svg viewBox="0 0 16 16"><rect x="2.5" y="5" width="11" height="8" rx="1.5"/><path d="M6 5V3.5h4V5M2.5 8.5h11"/></svg></span>
+        <span class="who"><strong id="job-title"></strong><span id="job-url" class="muted"></span></span>
+      </div>
+      <div id="job-save" class="add" hidden>
+        <p class="add-actions"><button id="save-job" type="button" class="add-btn">Save this job ad</button></p>
+        <p id="job-progress" class="muted progress" role="status"></p>
+        <p id="job-result" class="result" hidden><span id="job-text"></span><button id="job-open" type="button" class="quiet">Open in HyPlug</button></p>
+        <p id="job-error" class="warn" role="alert"></p>
+        <p id="job-hint" class="muted small"></p>
+      </div>
     </section>
 
     <section id="pane-connect" class="pane li" aria-labelledby="li-title">
@@ -86,5 +97,6 @@
   <script src="dock.js"></script>
   <script src="panel.js"></script>
   <script src="panelimport.js"></script>
+  <script src="paneljob.js"></script>
 </body>
 </html>
