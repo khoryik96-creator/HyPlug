@@ -154,3 +154,31 @@ func TestMergingCandidatesKeepsRunsTheMergerCannotSee(t *testing.T) {
 	assert.Equal(t, run.Id, list.Items[0].Id)
 	assert.Equal(t, []string{"Aisha Tan"}, foundForNames(a.jobLead(owner, leads["seniorDE"])))
 }
+
+// A candidate in the Bin: their runs are not listed or opened, as the leads
+// found for them are not, until they are put back.
+func TestLeadFinderLeavesOutRunsOfABinnedCandidate(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	aisha := a.createCandidate(owner, map[string]any{"firstName": "Aisha", "lastName": "Tan"})
+	ben := a.createCandidate(owner, map[string]any{"firstName": "Ben", "lastName": "Lim"})
+	kept := a.startRun(owner, map[string]any{"candidateId": ben.Id, "documentId": a.readCV(owner, ben.Id, finderDataCV),
+		"countries": []string{"Malaysia"}, "portals": []string{"jobstreet"}})
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	binned := a.startRun(owner, map[string]any{"candidateId": aisha.Id, "documentId": a.readCV(owner, aisha.Id, finderDataCV),
+		"countries": []string{"Malaysia"}, "portals": []string{"jobstreet"}})
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+
+	res := a.bin(owner, map[string]any{"kind": "candidate", "id": aisha.Id})
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	var list api.LeadRunList
+	a.request(http.MethodGet, "/v1/lead-finder/runs", owner, nil).JSON(&list)
+	require.Len(t, list.Items, 1, "the newest run's candidate is in the Bin")
+	assert.Equal(t, kept.Id, list.Items[0].Id)
+	assert.Equal(t, "Ben Lim", list.Items[0].CandidateName)
+	a.request(http.MethodGet, "/v1/lead-finder/runs?candidateId="+aisha.Id, owner, nil).JSON(&list)
+	assert.Empty(t, list.Items)
+	assert.Equal(t, http.StatusNotFound, a.request(http.MethodGet, "/v1/lead-finder/runs/"+binned.Id, owner, nil).Status)
+}

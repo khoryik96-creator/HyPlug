@@ -174,7 +174,9 @@ func (s *Service) CreateRun(ctx context.Context, p authz.Principal, in api.LeadR
 }
 
 // runViews names the runs' candidates (a run whose candidate the caller may
-// not see is not among the rows: row-level security).
+// not see is not among the rows: row-level security). A run whose candidate
+// is in the Bin is left out too, as foundFor leaves them out: no run for a
+// nameless candidate with a link to nowhere.
 func (s *Service) runViews(ctx context.Context, tx pgx.Tx, runs []store.LeadRun) ([]RunView, error) {
 	ids := make([]string, 0, len(runs))
 	for _, r := range runs {
@@ -190,7 +192,11 @@ func (s *Service) runViews(ctx context.Context, tx pgx.Tx, runs []store.LeadRun)
 		if err := json.Unmarshal(r.Input, &in); err != nil {
 			return nil, err
 		}
-		out = append(out, RunView{Run: r, Input: in, CandidateName: names[r.CandidateID]})
+		name, ok := names[r.CandidateID]
+		if !ok {
+			continue
+		}
+		out = append(out, RunView{Run: r, Input: in, CandidateName: name})
 	}
 	return out, nil
 }
@@ -232,6 +238,9 @@ func (s *Service) runIn(ctx context.Context, tx pgx.Tx, id string) (RunView, err
 	views, err := s.runViews(ctx, tx, []store.LeadRun{run})
 	if err != nil {
 		return RunView{}, err
+	}
+	if len(views) == 0 { // its candidate is in the Bin
+		return RunView{}, apperr.NotFound("Lead finder run")
 	}
 	out := views[0]
 	rows, err := q.RunMatches(ctx, id)
