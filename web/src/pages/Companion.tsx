@@ -113,6 +113,11 @@ export function Companion({ latest = COMPANION_LATEST, storeLive = COMPANION_STO
           invites anyone twice and stops for the day when LinkedIn says to. LinkedIn may still restrict an account that sends many
           invitations.
         </p>
+        <p className="muted small" data-testid="companion-jobs">
+          LinkedIn jobs (from 1.17.0): in Leads › Job leads, <strong>Find on LinkedIn</strong> reads a LinkedIn job search in a
+          tab of this browser, page by page, and you save only the jobs you pick. On a LinkedIn job ad, <strong>Save this job
+          ad</strong> in the side panel saves it to Leads in one click.
+        </p>
       </section>
     </main>
   );

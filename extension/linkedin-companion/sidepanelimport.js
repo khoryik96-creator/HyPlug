@@ -89,6 +89,7 @@
     if (tab.kind === 'unknown') throw safeError('The companion could not tell which window this is. Undock, then Dock again.');
     if (tab.kind !== 'profile' || !profileRe.test(tab.url)) throw safeError("Open a person's LinkedIn profile in this tab first.");
     if (tab.url !== shown) throw safeError('The tab changed: check the profile, then try again.');
+    await globalThis.hyplugJobs?.expire(); // a job search HyPlug left (jobsearch.js) is over
     if (current) throw safeError('The companion is busy with another check. Wait for it, or stop it.');
     const op = {operation: newOperation(), cancelled: false, rolePolls: 0, source: null};
     const id = op.operation;
@@ -117,5 +118,5 @@
     return importProfile(windowId, typeof args.url === 'string' ? args.url : '');
   }
 
-  globalThis.hyplugProfileImport = {handle, actions: ['importProfile', 'importStatus', 'importStop']};
+  globalThis.hyplugProfileImport = {handle, actions: ['importProfile', 'importStatus', 'importStop'], takingPage}; // takingPage: Save this job ad's too
 })();

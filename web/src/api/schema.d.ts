@@ -5114,6 +5114,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/job-leads/capture-batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save the LinkedIn jobs a recruiter picked from a companion job search (up to 100, one transaction)
+         * @description Each picked job is saved as POST /v1/job-leads/capture saves one, except that a job whose company and title are those of a lead already (any letter case and spacing) is not added again: it is counted as already in Leads. Nothing is saved that was not picked.
+         */
+        post: operations["captureJobLeads"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/job-leads/known": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Which of these jobs are in Leads already (the same ad, or the same company and title)
+         * @description Reads only; for marking a companion job search's results "Already in Leads" before any is picked.
+         */
+        post: operations["knownJobLeads"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/job-leads/{jobLeadId}": {
         parameters: {
             query?: never;
@@ -12375,6 +12415,44 @@ export interface components {
             postedAt?: string;
             /** @description The ad's text as read (kept up to 16,000 characters). */
             adText?: string;
+        };
+        JobLeadCaptureBatch: {
+            items: components["schemas"]["JobLeadCapture"][];
+        };
+        /**
+         * @description url = the same ad (its address); company_title = another ad with the same company and title.
+         * @enum {string}
+         */
+        JobLeadKnownMatch: "url" | "company_title";
+        JobLeadCaptured: {
+            jobLeadId: components["schemas"]["JobLeadId"];
+            /** @description A new lead. */
+            created: boolean;
+            /** @description Why it was in Leads already; null when created. */
+            already: components["schemas"]["JobLeadKnownMatch"] | null;
+        };
+        JobLeadCaptureOutcome: {
+            items: components["schemas"]["JobLeadCaptured"][];
+            /** @description How many new leads. */
+            created: number;
+            /** @description How many were in Leads already. */
+            already: number;
+        };
+        JobLeadKnownItem: {
+            url: string;
+            companyName: string;
+            title: string;
+        };
+        JobLeadKnownQuery: {
+            items: components["schemas"]["JobLeadKnownItem"][];
+        };
+        JobLeadKnown: {
+            /** @description The lead it is, or null when it is not in Leads. */
+            jobLeadId: components["schemas"]["JobLeadId"] | null;
+            by: components["schemas"]["JobLeadKnownMatch"] | null;
+        };
+        JobLeadKnownList: {
+            items: components["schemas"]["JobLeadKnown"][];
         };
         JobLeadUpdate: {
             version: number;
@@ -25439,6 +25517,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobLead"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    captureJobLeads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobLeadCaptureBatch"];
+            };
+        };
+        responses: {
+            /** @description What became of each job, in the order sent */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobLeadCaptureOutcome"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    knownJobLeads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobLeadKnownQuery"];
+            };
+        };
+        responses: {
+            /** @description One answer per job, in the order sent */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobLeadKnownList"];
                 };
             };
             400: components["responses"]["ValidationFailed"];

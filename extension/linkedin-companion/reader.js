@@ -9,7 +9,7 @@
   function relativePosted(value) {
     const words = compact(value).toLowerCase();
     let days = null, hours = 0;
-    const match = words.match(/\b(\d{1,3})\s+(minute|hour|day|week|month|year)s?\s+ago\b/);
+    const match = words.match(/\b(\d{1,3})\+?\s+(minute|hour|day|week|month|year)s?\s+ago\b/); // "30+ days ago": at least 30
     if (match) {
       const count = Number(match[1]);
       // Minutes and hours count back from now, so "5 hours ago" just after
@@ -573,7 +573,12 @@
     if (/^\/jobs\/search(?:-results)?\/?$/.test(location.pathname)) {
       const row = readJobSearch().jobs.find(value => value.url === expected);
       if (!row) throw Error('This ad is no longer in the visible results.');
-      try { return readJob(expected); } catch { return row; }
+      // HyPlug: the card alone (the ad beside it not drawn yet, or a layout not known) is marked, so its
+      // summary is never taken for the ad's text; a sign-in, check or restriction stops the read.
+      try { return readJob(expected); } catch (error) {
+        if (/sign in|verification|restriction/i.test(String(error?.message || ''))) throw error;
+        return {...row, from_card: true};
+      }
     }
     return readJob(expected);
   }

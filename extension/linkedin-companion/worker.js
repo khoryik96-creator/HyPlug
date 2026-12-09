@@ -8,7 +8,7 @@
  * candidate: More > Save to PDF, as the recruiter would), for the
  * HyPlug address the recruiter connected (and no other site). Adapted
  * from CV Studio's LinkedIn companion (its employment check); reader.js is
- * CV Studio's reader, unchanged.
+ * CV Studio's reader (HyPlug's few changes in it are marked).
  *
  * - One read at a time. Each opens LinkedIn in a new background tab that the
  *   companion owns, and closes it afterwards, unless the recruiter looked at
@@ -33,6 +33,12 @@
  *   which it answers only from its own panel.html; there, Add to HyPlug
  *   saves the profile in front as LinkedIn's PDF and hands it to the open
  *   HyPlug tab, which imports it as a candidate (1.15.0).
+ * - LinkedIn jobs (1.17.0): Find on LinkedIn in HyPlug's Job leads reads a
+ *   LinkedIn job search page by page (jobsearch.js: a new search in a
+ *   background tab it keeps open, or one already open; bounded to the pages
+ *   asked for, 8 scrolls a page, 10 minutes; stopped if the search changes),
+ *   and Save this job ad in the side panel saves the ad in front as a lead
+ *   (sidepaneljob.js). HyPlug saves only the jobs the recruiter picks.
  */
 const ORIGINS_KEY = 'hiringplugOrigins';
 const TABS_KEY = 'hiringplugTabs';
@@ -371,7 +377,9 @@ async function handle(message, sender) {
     throw safeError('Connect this HyPlug first: click the companion icon in its tab.');
   }
   const {action, args = {}} = message || {};
-  if (action === 'status') return {version: chrome.runtime.getManifest().version, busy: !!current};
+  // A LinkedIn job search HyPlug left (reloaded or closed mid-run, jobsearch.js) never keeps the companion busy.
+  const expire = async () => { await globalThis.hyplugJobs?.expire(); };
+  if (action === 'status') { await expire(); return {version: chrome.runtime.getManifest().version, busy: !!current}; }
   if (action === 'openUpdater') { // HyPlug's "Update the companion": the update page, beside its tab
     if (chrome.runtime.getManifest().update_url) throw safeError('Chrome keeps this companion up to date from the Chrome Web Store.');
     await chrome.tabs.create({url: chrome.runtime.getURL('update.html'), windowId: sender.tab.windowId, index: sender.tab.index + 1});
@@ -384,8 +392,11 @@ async function handle(message, sender) {
     if (current && current.operation === args.operation_id) current.cancelled = true;
     return true;
   }
+  // LinkedIn jobs for Job leads (jobsearch.js, 1.17.0): a job search's pages, and an ad open in a tab.
+  if (globalThis.hyplugJobs?.actions.includes(action)) return globalThis.hyplugJobs.handle(action, args, sender);
   if (!['companyId', 'employment', 'companyAbout', 'companySearch', 'peoplePage', 'profile', 'profilePdf'].includes(action)) throw safeError('The companion does not know this action. Update it.');
   if (!operationRe.test(args.operation_id || '')) throw safeError('Start the check from HyPlug.');
+  await expire();
   if (current) throw safeError('The companion is busy with another check. Wait for it, or stop it.');
   const op = {operation: args.operation_id, cancelled: false, rolePolls: 0, source: {id: sender.tab.id, windowId: sender.tab.windowId}};
   current = op;
@@ -424,6 +435,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 // whose scripts are registered again with this version's files after an update (whatsappsetup.js); the side panel,
 // and its Add to HyPlug (sidepanelimport.js, 1.15.0).
 importScripts('profilepdf.js', 'callshortcuts.js', 'whatsappimport.js', 'whatsappsetup.js', 'sidepanel.js', 'sidepanelimport.js');
+// LinkedIn jobs for Job leads: a job search read page by page, and Save this job ad in the side panel (1.17.0).
+importScripts('jobsearch.js', 'sidepaneljob.js');
 chrome.runtime.onInstalled.addListener(({reason}) => (reason === 'update' ? globalThis.hiringplugWhatsApp.refresh().catch(() => false) : undefined));
 
 globalThis.hiringplugCompanion = {handle, owned, viewed, callShortcut}; // for tests
