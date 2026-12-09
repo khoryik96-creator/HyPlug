@@ -33,6 +33,8 @@
     } catch { /* a Chrome without the side panel: the popup still works */ }
   }
   configure();
+  // 1.16.0's Add | Connect tabs kept the tab chosen (hyplugPanelTab); nothing reads it since 1.16.1, so an update drops it.
+  chrome.runtime.onInstalled?.addListener?.(({reason}) => (reason === 'update' ? Promise.resolve().then(() => chrome.storage.local.remove('hyplugPanelTab')).catch(() => {}) : undefined));
 
   // Per tab: the profile its address last went to, and the title it still had then (stale until it changes).
   const titles = new Map();

@@ -180,7 +180,7 @@ test("LinkedIn's weekly limit: stopped for today in its words, Carry on anyway a
   assert.equal(el('li-stopday').hidden, false);
   assert.equal(el('li-stop-words').textContent, "You've reached the weekly invitation limit");
   assert.equal(el('li-status-title').textContent + el('li-status-text').textContent, '', "LinkedIn's words once, in the stop's box, not again above it");
-  assert.equal(el('li-status').className, 'error', 'the Connect tab still says it went wrong');
+  assert.equal(el('li-status').className, '', 'the line above the box is cleared, not left an empty error');
   assert.equal(el('li-where').textContent, '', 'the stop is said once, in its box');
   asked.yes = false;
   await fire('li-carry-on', 'click');

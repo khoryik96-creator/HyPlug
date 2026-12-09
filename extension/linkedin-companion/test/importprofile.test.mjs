@@ -338,3 +338,57 @@ test("the panel's Add to HyPlug shows the profile though panel.js had its first 
   assert.equal(p.el('add').hidden, false);
   assert.equal(p.el('add-profile').disabled, false);
 });
+
+test('Add to HyPlug sits in the profile card, under the LinkedIn address and in line with it; no Add | Connect tabs (1.16.1)', () => {
+  const html = readFileSync(new URL('../panel.html', import.meta.url), 'utf8');
+  const card = /<section class="who-row"[\s\S]*?<\/section>/.exec(html)[0];
+  const at = id => card.indexOf(`id="${id}"`);
+  for (const id of ['profile-name', 'profile-url', 'tab-state', 'add', 'add-profile', 'add-stop', 'add-progress', 'add-result', 'add-open', 'add-error', 'add-hint']) {
+    assert.ok(at(id) > 0, `${id} is in the profile card`);
+  }
+  assert.ok(at('profile-url') < at('add') && at('add') < at('add-profile'), 'the button comes after the address');
+  assert.ok(at('add-profile') < at('add-progress') && at('add-progress') < at('add-result') && at('add-result') < at('add-error'), 'how it goes, under the button');
+  assert.match(card, /<button id="add-profile" type="button" class="add-btn">Add to HyPlug<\/button>/);
+  for (const gone of ['role="tab"', 'role="tablist"', 'role="tabpanel"', 'id="tabs"', 'id="pane-add"', 'paneltabs.js', 'class="badge"', 'pane-empty']) assert.ok(!html.includes(gone), gone);
+  assert.match(html, /<section id="pane-connect" class="pane li" aria-labelledby="li-title">/, 'Connect is always shown, below the card');
+  const css = readFileSync(new URL('../panel.css', import.meta.url), 'utf8');
+  // In line with the name: the avatar (36) and its gap (10).
+  assert.match(css, /\.avatar \{ width: 36px;/);
+  assert.match(css, /\.person \{ display: flex; align-items: center; gap: 10px;/);
+  assert.match(css, /\.add \{[^}]*padding-left: 46px;/);
+  // Compact and soft, with a plus: Connect stays the one solid button.
+  assert.match(css, /\.add-actions button \{ min-height: 32px; height: 32px;/);
+  assert.match(css, /\.add-btn \{[^}]*background: var\(--brand-soft\); color: var\(--brand-ink\);/);
+  assert.match(css, /\.add-btn::before \{[^}]*mask: var\(--i-plus\)/);
+  assert.match(css, /\.who \.muted \{[^}]*text-overflow: ellipsis; white-space: nowrap; \}/, 'a long address ends in an ellipsis');
+  assert.ok(!/\.seg\b|\.badge\b/.test(css), 'no tab styles left');
+  assert.ok(!/body \{[^}]*min-width/.test(css), 'no minimum width: a panel narrower than it (a scroll bar, a zoom) was cut off on the right');
+});
+
+test('not on a profile, the card says so and has no Add button; a run already going still shows how it goes there', async () => {
+  let holding = true;
+  const b = companion({hyplug: hyplugSays(), hold: () => holding});
+  const p = panel(b);
+  await settle(30);
+  assert.deepEqual([p.el('profile').hidden, p.el('add').hidden, p.el('add-profile').hidden], [false, false, false]);
+  const clicked = p.el('add-profile').click();
+  await settle(30);
+  Object.assign(b.tabs.get(20), {url: 'https://www.linkedin.com/feed/', title: 'Feed | LinkedIn'}); // the recruiter moved on
+  await p.context.hyplugPanel.refresh();
+  assert.equal(p.el('profile').hidden, true);
+  assert.match(p.el('tab-state').textContent, /not a person's profile/);
+  assert.equal(p.el('add').hidden, false, 'the run still going is shown');
+  assert.equal(p.el('add-profile').hidden, true, 'with no Add button');
+  const html = readFileSync(new URL('../panel.html', import.meta.url), 'utf8');
+  assert.ok(html.indexOf('id="profile"') < html.indexOf('id="add"'), '#add comes after #profile, so #profile[hidden] ~ .add reaches it');
+  assert.match(readFileSync(new URL('../panel.css', import.meta.url), 'utf8'), /#profile\[hidden\] ~ \.add \{ padding-left: 0;/, 'with no name beside it, it loses the indent');
+  assert.notEqual(p.el('add-progress').textContent, '');
+  holding = false;
+  await clicked;
+  await until(p, () => p.el('add').hidden);
+  assert.equal(p.el('add-progress').textContent, '');
+  const feed = panel(companion({url: 'https://www.linkedin.com/feed/', hyplug: hyplugSays()}));
+  await settle(30);
+  assert.deepEqual([feed.el('profile').hidden, feed.el('add').hidden], [true, true], 'never an Add button off a profile');
+  assert.match(feed.el('tab-state').textContent, /not a person's profile/);
+});

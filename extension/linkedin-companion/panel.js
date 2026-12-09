@@ -52,7 +52,7 @@ function showTab(tab) {
   const profile = tab.kind === 'profile';
   if (tab.kind === 'unknown') {
     $('profile').hidden = true;
-    $('tab-state').textContent = 'The companion could not tell which window this is. Undock, then open it beside the page again.';
+    $('tab-state').textContent = 'The companion could not tell which window this is. Undock, then Dock again.';
     return;
   }
   $('profile').hidden = !profile;

@@ -6,7 +6,9 @@
 // it ends (HyPlug asked, the PDF saved, HyPlug reading it), which also keeps
 // the worker awake, and shows "Added: <name>" or "Already in HyPlug: <name>"
 // with Open, or why not. Stop ends it until the file is with HyPlug. A panel
-// opened again while one runs follows it the same way.
+// opened again while one runs follows it the same way. Since 1.16.1 the
+// button, its progress and its result sit in the profile card, under the
+// LinkedIn address (no Add tab); not on a profile, there is no button.
 (() => {
   const $ = id => document.getElementById(id);
   const POLL_MS = 1000;
