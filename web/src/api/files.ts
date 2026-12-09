@@ -162,3 +162,24 @@ export async function downloadExport(path: string, body?: unknown): Promise<void
   a.click();
   setTimeout(() => { URL.revokeObjectURL(url); }, 10_000);
 }
+
+/** What is said with a reference file (1.158.0): all optional. */
+export interface ReferenceFields { refereeName: string; refereeRole: string; note: string }
+
+/**
+ * Records a reference check from the file the referee sent: the file kept on
+ * the candidate's CV and files as a reference, and its (sensitive) note, in
+ * one action; if either fails, neither is kept.
+ */
+export async function recordReferenceFile(candidateId: string, file: File, fields: ReferenceFields): Promise<Schemas["Note"]> {
+  const body = new FormData();
+  body.append("candidateId", candidateId);
+  const add = (name: string, value: string) => { if (value.trim()) body.append(name, value.trim()); };
+  add("refereeName", fields.refereeName);
+  add("refereeRole", fields.refereeRole);
+  add("note", fields.note);
+  body.append("file", file, file.name);
+  const res = await fetch("/v1/notes/reference-file", { method: "POST", body, headers: { Authorization: `Bearer ${getToken() ?? ""}` } });
+  if (!res.ok) await throwFor(res);
+  return await res.json() as Schemas["Note"];
+}

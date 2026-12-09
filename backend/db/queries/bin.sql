@@ -22,3 +22,8 @@ DELETE FROM bin_entry WHERE id = @id;
 INSERT INTO bin_entry (tenant_id,kind,record_id,label,binned_by,binned_name,purge_after)
 VALUES (app_current_tenant(),'document',@record_id,@label,@binned_by,@binned_name,@purge_after)
 RETURNING *;
+
+-- A document deleted for good while in the Bin (a reference file deleted with
+-- its reference check) leaves it: there is nothing to restore.
+-- name: ForgetDocumentBinEntries :execrows
+DELETE FROM bin_entry WHERE kind = 'document' AND record_id = @record_id;

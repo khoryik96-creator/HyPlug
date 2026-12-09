@@ -25,4 +25,14 @@ describe("Settings › Bin", () => {
     fireEvent.click(screen.getByRole("button", { name: "Restore" }));
     await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/bin/{entryId}/restore", { params: { path: { entryId: "bin_1" } } }); });
   });
+
+  it("does not call a referee's file kept with a reference check a CV", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [{
+      id: "bin_2", kind: "document", recordId: "doc_1", label: "Reference file", contacts: 0, jobs: 0,
+      binnedByName: "Aina", binnedAt: "2026-12-09T06:00:00Z", purgeAfter: "2027-01-08T06:00:00Z",
+    }] }));
+    renderWithClient(<Bin />);
+    const row = (await screen.findByText("Reference file")).closest("tr") as HTMLElement;
+    expect(row.textContent).not.toContain("CV");
+  });
 });

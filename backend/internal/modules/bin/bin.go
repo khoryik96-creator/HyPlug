@@ -140,3 +140,10 @@ func (m *Module) JobHandlers() jobqueue.Handlers {
 func (m *Module) RecordDocument(ctx context.Context, tx pgx.Tx, tenantID, id, name, actorID string) error {
 	return m.service.recordDocument(ctx, tx, tenantID, id, name, actorID)
 }
+
+// ForgetDocument takes a document deleted for good while in the Bin out of
+// it, in the caller's transaction (the document's deletion is audited where
+// it is deleted). Its purge, when due, finds nothing to do.
+func (m *Module) ForgetDocument(ctx context.Context, tx pgx.Tx, documentID string) error {
+	return m.service.forgetDocument(ctx, tx, documentID)
+}

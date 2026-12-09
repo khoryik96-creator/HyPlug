@@ -26,6 +26,7 @@ type Service struct {
 	touch    map[string]Touch
 	deleted  []Deleted
 	remind   Remind
+	files    ReferenceFiles // where a reference check's file is kept (1.158.0)
 }
 
 // Create writes a note on an existing record, and with it the whole call it
@@ -157,6 +158,9 @@ func (s *Service) List(ctx context.Context, p authz.Principal, subjectType, subj
 		if err := s.attendeesOf(ctx, tx, out); err != nil {
 			return err
 		}
+		if err := s.filesOf(ctx, tx, out); err != nil {
+			return err
+		}
 		hidden, err = q.HiddenSensitiveNotes(ctx, store.HiddenSensitiveNotesParams{SubjectType: subjectType, SubjectID: subjectID})
 		return err
 	})
@@ -164,8 +168,10 @@ func (s *Service) List(ctx context.Context, p authz.Principal, subjectType, subj
 }
 
 // Delete removes a note: the author's own, or any with notes:manage.
+// A reference check recorded from a file takes its file with it.
 func (s *Service) Delete(ctx context.Context, p authz.Principal, id string) error {
-	return database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+	after := func() {}
+	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		row, err := q.GetNote(ctx, id)
 		if database.IsNoRows(err) {
@@ -177,6 +183,9 @@ func (s *Service) Delete(ctx context.Context, p authz.Principal, id string) erro
 		n := fromRow(row)
 		if !MayDelete(n, p.UserID, p.Can(api.PermissionNotesManage)) {
 			return apperr.New(api.ErrorCodeFORBIDDEN, "You can only delete your own notes.")
+		}
+		if after, err = s.removeFileOf(ctx, tx, id); err != nil {
+			return err
 		}
 		if _, err := q.DeleteNote(ctx, id); err != nil {
 			return err
@@ -191,6 +200,10 @@ func (s *Service) Delete(ctx context.Context, p authz.Principal, id string) erro
 			Changes: map[string]any{"noteId": id, "kind": n.Kind},
 		})
 	})
+	if err == nil {
+		after() // its file's stored copies, once nothing refers to them
+	}
+	return err
 }
 
 // Activity returns what changed on a record, newest first, with who did it.

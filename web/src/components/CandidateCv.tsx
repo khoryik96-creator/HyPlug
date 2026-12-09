@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, unwrap } from "../api/client";
 import { CvPane, latestCv, useDocument } from "./CvPane";
 import { ErrorMessage } from "./ErrorMessage";
+import { withReferencesKey } from "./referenceFiles";
 
 const WORD = new Set(["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/msword"]);
 
@@ -13,14 +14,17 @@ const WORD = new Set(["application/vnd.openxmlformats-officedocument.wordprocess
  * highlight: a boolean search whose words to mark (opened from the search's results).
  * empty: what to show when the candidate has no CV (nothing by default).
  */
-export function CandidateCv({ candidateId, highlight = "", selectedId, actions, toolbar, unified = false, empty = null }: {
+export function CandidateCv({ candidateId, highlight = "", selectedId, actions, toolbar, unified = false, empty = null, withReferences = false }: {
   candidateId: string; highlight?: string; selectedId?: string; actions?: ReactNode;
   toolbar?: { target: HTMLElement | null; details: ReactNode }; unified?: boolean; empty?: ReactNode;
+  /** Reference files too (CV and files: one may be the file shown). */
+  withReferences?: boolean;
 }) {
   const queryClient = useQueryClient();
   const docs = useQuery({
-    queryKey: ["documents", candidateId],
-    queryFn: async () => unwrap(await api.GET("/v1/candidates/{candidateId}/documents", { params: { path: { candidateId } } })).items,
+    queryKey: withReferences ? withReferencesKey(candidateId) : ["documents", candidateId],
+    queryFn: async () => unwrap(await api.GET("/v1/candidates/{candidateId}/documents",
+      { params: { path: { candidateId }, query: withReferences ? { references: true } : {} } })).items,
     // Follow a Word file's preview still being made.
     refetchInterval: (q) => (q.state.data?.some((d) => d.pdfStatus === "queued") ? 3000 : false),
   });

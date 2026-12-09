@@ -17,7 +17,10 @@ narrow screens.
 CV & files has one document library and one viewer: selecting a file changes its
 preview and action toolbar together. Upload, compare, formatting, formatting
 history, extracted-detail review, text/original view, reread and
-permission-gated formatted-file deletion remain available. A PDF has no
+permission-gated formatted-file deletion remain available. Referees' files
+kept with reference checks are listed under **References** (1.158.0), only
+for roles that read sensitive notes, and are never read, compared or
+formatted as CVs. A PDF has no
 Download button beside it (the viewer has its own); other files download from
 the ⋯ menu. Compare side by
 side shows two CVs next to each other in the tab itself (each with its own
@@ -2776,6 +2779,43 @@ screening call does. What is typed on a call page is kept through a reload of
 the page in that browser tab, until it is saved, the tab is closed, or you
 sign out (1.145.0); a recorded call's words not yet sorted are sorted first,
 as before the reload.
+
+✅ **A reference check from a file** (1.158.0): the reference check page
+starts with a choice, **Write it up** (as above) or **Upload a file instead**:
+the reference form, letter or email the referee sent (a PDF, Word file, text
+file, or a photo or scan; the same types and size limit as a CV upload), with
+the referee's name and role and a short note, all optional. Saving does both
+as one action: the file is kept on the candidate's **CV & files** under
+**References**, and a *Reference check* note is written by you, now, showing
+the file (**Open in CV and files**, **Download**). It counts once as a call on
+the dashboard, the Performance report and the lists behind them, as a typed
+reference check does. If anything fails, nothing is kept (no note, no file).
+The note and its file are always sensitive: only roles that read sensitive
+notes (owner, admin, recruiter by default) see the choice, the note or the
+file; for anyone else the database itself hides the file, on CV & files too.
+A reference file is never a CV: its text is read only to show it, never for
+the candidate's details; it takes no CV's slot (four of their own, three
+formatted), and is never offered where a CV is chosen or read (the CV shown
+first, CV beside, call pages, CV Studio and formatting, Lead finder, emails
+and client shortlists, matching, search by meaning, and the boolean search of
+CVs' words). Deleting the reference check deletes its file too (asked first,
+saying so); deleting the file on CV & files (⋯ › **Delete this reference
+file**) or moving it to the Bin keeps the reference check, which then says
+"File removed from CV and files". Deleting the reference check while its file
+is in the Bin takes the file out of the Bin too: it never comes back without
+its check. The Bin names it only "Reference file" (not its file's name, often
+the referee's), since roles that manage the Bin may not read sensitive notes.
+The record's Activity and the audit log hold ids only, never the note's words
+or the file's name. Merging two candidates moves the duplicate's reference
+files too. A copy of the candidate's data (privacy) includes a reference
+file's text for whoever may see it; for anyone else it lists how many it
+leaves out, as for sensitive notes. A note too long with the referee's name
+and role (10,000 characters in all) is refused before the file is kept, and
+the file is checked and read before anything is saved, not inside it.
+Known limit: the call it counts is a sensitive note, so a custom role that
+sees team reports but not sensitive notes sees one call fewer for it on team
+dashboards (as for any sensitive call note); the default roles are not
+affected (team reports are owner and admin, who read sensitive notes).
 
 ✅ **A candidate's update call** (1.102.0; candidate page: *Update call*,
 the phone icon beside *Reference check*): for keeping in touch with a

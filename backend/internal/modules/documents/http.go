@@ -64,8 +64,8 @@ func (h *HTTP) UploadCandidateDocument(ctx context.Context, req api.UploadCandid
 			fields.Add(part.FormName(), "unexpected field; send source, file and optional replaceDocumentIds")
 		}
 	}
-	if !api.DocumentSource(source).Valid() {
-		fields.Add("source", "must be one of jobstreet, linkedin, original, formatted, other")
+	if !api.DocumentSource(source).Valid() || !IsCV(source) {
+		fields.Add("source", "must be one of jobstreet, linkedin, original, formatted, other (a reference file is recorded with its reference check)")
 	}
 	if len(data) == 0 {
 		fields.Add("file", "is required and must not be empty")
@@ -82,7 +82,7 @@ func (h *HTTP) UploadCandidateDocument(ctx context.Context, req api.UploadCandid
 
 // ListCandidateDocuments handles GET /v1/candidates/{candidateId}/documents.
 func (h *HTTP) ListCandidateDocuments(ctx context.Context, req api.ListCandidateDocumentsRequestObject) (api.ListCandidateDocumentsResponseObject, error) {
-	docs, err := h.svc.List(ctx, authz.MustFromContext(ctx), req.CandidateId)
+	docs, err := h.svc.List(ctx, authz.MustFromContext(ctx), req.CandidateId, req.Params.References != nil && *req.Params.References)
 	if err != nil {
 		return nil, err
 	}

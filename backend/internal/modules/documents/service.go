@@ -35,7 +35,7 @@ type Service struct {
 	whenBinned     []CVBinnedHook
 	enrichIndustry func(context.Context, pgx.Tx, *api.ParsedProfile) error
 	industryLabels func(context.Context, pgx.Tx) ([]string, error)
-	recordBinned   func(context.Context, pgx.Tx, string, string, string, string) error
+	bin            Binner
 	ai             AIAllowance         // nil: the AI never fills in CV readings
 	salaryCVs      SalaryCVs           // formatted CVs made with the salary (CheckSalaryCVsWith)
 	salaryViews    salaryview.Recorder // who was shown a salary (RecordSalaryViewsWith)
@@ -68,7 +68,7 @@ type CVBinnedHook func(ctx context.Context, tx pgx.Tx, tenantID, candidateID, do
 
 // cvBinned runs the hooks for a document moved to or from the Bin.
 func (s *Service) cvBinned(ctx context.Context, tx pgx.Tx, tenantID, candidateID, documentID, source string, binned bool) error {
-	if source == "formatted" {
+	if source == "formatted" || source == SourceReference { // not CVs read by others
 		return nil
 	}
 	for _, hook := range s.whenBinned {
@@ -87,9 +87,13 @@ func (s *Service) Upload(ctx context.Context, p authz.Principal, candidateID, so
 	if !ok {
 		return Document{}, apperr.New(api.ErrorCodeUNSUPPORTEDMEDIATYPE, "Upload "+filekind.Accepted+".")
 	}
+	read, err := readFirst(contentType, data) // before the transaction: it parses the whole file
+	if err != nil {
+		return Document{}, err
+	}
 	var doc Document
 	var storedKey string
-	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		// The candidate has this exact file already: never twice.
 		if same, err := s.sameContent(ctx, tx, &candidateID, data); err != nil {
 			return err
@@ -97,7 +101,7 @@ func (s *Service) Upload(ctx context.Context, p authz.Principal, candidateID, so
 			return duplicateError(*same)
 		}
 		var err error
-		doc, storedKey, err = s.add(ctx, tx, p.TenantID, p.UserID, candidateID, source, fileName, contentType, data, replace)
+		doc, storedKey, err = s.addRead(ctx, tx, p.TenantID, p.UserID, candidateID, source, fileName, contentType, read, data, replace)
 		return err
 	})
 	if err != nil && storedKey != "" {
@@ -111,14 +115,30 @@ func (s *Service) Upload(ctx context.Context, p authz.Principal, candidateID, so
 // extraction, in the caller's transaction. storedKey is set once the file is
 // written, so the caller can remove it if the transaction rolls back.
 func (s *Service) add(ctx context.Context, tx pgx.Tx, tenantID, actorID, candidateID, source, fileName, contentType string, data []byte, replace []string) (doc Document, storedKey string, err error) {
-	var read *api.DocumentTextExtractedJob
-	if filekind.ReadHere(contentType) { // read before anything is stored: no text, no file
+	read, err := readFirst(contentType, data)
+	if err != nil {
+		return Document{}, "", err
+	}
+	return s.addRead(ctx, tx, tenantID, actorID, candidateID, source, fileName, contentType, read, data, replace)
+}
+
+// readFirst reads a text, RTF or ODT file here (nil for other kinds, read by
+// the AI worker), before anything is stored: no text, no file. Call it before
+// the transaction where it can be: it parses the whole file.
+func readFirst(contentType string, data []byte) (*api.DocumentTextExtractedJob, error) {
+	var read *api.DocumentTextExtractedJob // nil: read later
+	if filekind.ReadHere(contentType) {
 		r := readHere("", contentType, data)
 		if r.Status != api.ExtractionStatusExtracted {
-			return Document{}, "", apperr.New(api.ErrorCodeUNSUPPORTEDMEDIATYPE, "No readable text was found in this "+filekind.Short(contentType)+" file.")
+			return nil, apperr.New(api.ErrorCodeUNSUPPORTEDMEDIATYPE, "No readable text was found in this "+filekind.Short(contentType)+" file.")
 		}
 		read = &r
 	}
+	return read, nil
+}
+
+// addRead is add for a file read already (readFirst), in the caller's transaction.
+func (s *Service) addRead(ctx context.Context, tx pgx.Tx, tenantID, actorID, candidateID, source, fileName, contentType string, read *api.DocumentTextExtractedJob, data []byte, replace []string) (doc Document, storedKey string, err error) {
 	exists, err := s.candidates.Exists(ctx, tx, candidateID)
 	if err != nil {
 		return Document{}, "", err
@@ -126,8 +146,15 @@ func (s *Service) add(ctx context.Context, tx pgx.Tx, tenantID, actorID, candida
 	if !exists {
 		return Document{}, "", apperr.NotFound("candidate")
 	}
-	if err := checkCVSlots(ctx, tx, candidateID, source == "formatted", replace); err != nil {
-		return Document{}, "", err
+	if !IsCV(source) && len(replace) > 0 {
+		var errs apperr.FieldErrors
+		errs.Add("replaceDocumentIds", "a reference file replaces no CV")
+		return Document{}, "", errs.Err()
+	}
+	if IsCV(source) { // a reference file is not a CV: it takes no CV's slot
+		if err := checkCVSlots(ctx, tx, candidateID, source == "formatted", replace); err != nil {
+			return Document{}, "", err
+		}
 	}
 	if err := s.binReplaced(ctx, tx, tenantID, actorID, replace); err != nil {
 		return Document{}, "", err
@@ -175,9 +202,12 @@ func (s *Service) add(ctx context.Context, tx pgx.Tx, tenantID, actorID, candida
 		queued := string(api.PdfStatusQueued)
 		row.PdfStatus = &queued
 	}
+	uploaded := map[string]any{"candidateId": candidateID, "source": source, "fileName": row.FileName}
+	if !IsCV(source) {
+		delete(uploaded, "fileName") // ids only: a referee's file name may say who they are
+	}
 	if err := audit.Record(ctx, tx, audit.Entry{
-		Action: "document.uploaded", EntityType: "document", EntityID: id,
-		Changes: map[string]any{"candidateId": candidateID, "source": source, "fileName": row.FileName},
+		Action: "document.uploaded", EntityType: "document", EntityID: id, Changes: uploaded,
 	}); err != nil {
 		return Document{}, key, err
 	}
@@ -185,7 +215,9 @@ func (s *Service) add(ctx context.Context, tx pgx.Tx, tenantID, actorID, candida
 }
 
 // List returns a candidate's documents, newest first, without their text.
-func (s *Service) List(ctx context.Context, p authz.Principal, candidateID string) ([]Document, error) {
+// With references, reference files too (row-level security shows them only
+// to those who may read sensitive notes).
+func (s *Service) List(ctx context.Context, p authz.Principal, candidateID string, references bool) ([]Document, error) {
 	var docs []Document
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		exists, err := s.candidates.Exists(ctx, tx, candidateID)
@@ -195,7 +227,7 @@ func (s *Service) List(ctx context.Context, p authz.Principal, candidateID strin
 		if !exists {
 			return apperr.NotFound("candidate")
 		}
-		rows, err := store.New(tx).ListDocumentsForCandidate(ctx, candidateID)
+		rows, err := store.New(tx).ListDocumentsForCandidate(ctx, store.ListDocumentsForCandidateParams{CandidateID: candidateID, WithReferences: references})
 		if err != nil {
 			return err
 		}
@@ -251,6 +283,9 @@ func (s *Service) Parse(ctx context.Context, p authz.Principal, id string) (Docu
 		row, err := q.GetDocument(ctx, id)
 		if err != nil {
 			return err
+		}
+		if !IsCV(row.Source) { // a referee's file has no details to read
+			return notACV()
 		}
 		retryText := row.Status == string(api.DocumentStatusFailed) && !filekind.ReadHere(row.ContentType)
 		if !hasText(row.ExtractedText) && !retryText {

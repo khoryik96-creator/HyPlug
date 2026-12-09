@@ -107,3 +107,11 @@ func (m *Module) WhenCVBinned(hooks ...CVBinnedHook) { m.service.whenBinned = ho
 // UseAI lets the AI fill in what the rules leave empty when reading CVs,
 // while ai allows it, and records what it used there.
 func (m *Module) UseAI(ai AIAllowance) { m.service.ai = ai }
+
+// HiddenReferenceFiles is how many reference files of a candidate's the
+// transaction's user may not see (they may not read sensitive notes), so a
+// copy of the candidate's data can say what it leaves out.
+func (m *Module) HiddenReferenceFiles(ctx context.Context, tx pgx.Tx, candidateID string) (int, error) {
+	n, err := store.New(tx).HiddenReferenceFiles(ctx, candidateID)
+	return int(n), err
+}

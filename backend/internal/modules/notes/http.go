@@ -20,7 +20,7 @@ func (h *HTTP) ListNotes(ctx context.Context, req api.ListNotesRequestObject) (a
 	}
 	out := api.ListNotes200JSONResponse{Items: make([]api.Note, len(notes)), HiddenSensitive: hidden}
 	for i, n := range notes {
-		out.Items[i] = toAPI(n)
+		out.Items[i] = withFile(toAPI(n), n)
 	}
 	return out, nil
 }

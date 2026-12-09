@@ -137,6 +137,7 @@ func NewModules(d Deps) *Modules {
 	}, noteUsers{m.Identity})
 	m.Notes.TouchWith(map[string]notes.Touch{"company": m.Companies.Touch, "contact": m.Contacts.Touch}) // stale records (00206)
 	m.Notes.WhenDeleted(m.Candidates.ForgetCallOf)                                                       // a deleted screening note's call stops counting (1.127.0)
+	m.Notes.KeepReferenceFilesWith(m.Documents)                                                          // a reference check from a file (1.158.0)
 	// Before careers and emails, which record and check consent with it.
 	m.Privacy = privacy.New(d.Pool, privacy.Deps{
 		Candidates: privacyCandidates{m.Candidates}, Users: m.Identity, Tenants: m.Identity, Data: privacyData{m},
@@ -234,7 +235,7 @@ func NewModules(d Deps) *Modules {
 		Mailer: automationMailer{m.Emails}, TimeZone: d.Config.TimeZone,
 	})
 	m.Bin = bin.New(d.Pool, binDeps(m, d.Files.Delete))
-	m.Documents.BinWith(m.Bin.RecordDocument)
+	m.Documents.BinWith(m.Bin)
 	m.Folders = folders.New(d.Pool, folderUsers{m.Identity}, folderRecords{m.Candidates, m.Contacts, m.Companies})
 	// The lists show a folder's records.
 	m.Candidates.UseFolders(m.Folders.ItemsOf(folders.Candidates))

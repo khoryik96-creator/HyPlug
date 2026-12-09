@@ -16,7 +16,7 @@ SELECT * FROM document WHERE id = @id;
 SELECT id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key,
        status, NULL::text AS extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at,
        parse_status, NULL::jsonb AS parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at
-FROM document WHERE candidate_id = @candidate_id
+FROM document WHERE candidate_id = @candidate_id AND (@with_references::boolean OR source <> 'reference')
 ORDER BY id DESC;
 
 -- name: SaveExtraction :one
@@ -66,14 +66,14 @@ RETURNING id;
 -- The text of the candidate's newest CV that was read (not one the app made).
 -- name: LatestCvText :one
 SELECT extracted_text::text FROM document
-WHERE candidate_id = @candidate_id AND source <> 'formatted' AND extracted_text IS NOT NULL AND extracted_text <> ''
+WHERE candidate_id = @candidate_id AND source NOT IN ('formatted', 'reference') AND extracted_text IS NOT NULL AND extracted_text <> ''
 ORDER BY id DESC
 LIMIT 1;
 
 -- The candidate's newest CV (not one the app made, not in the bin), by when it was added.
 -- name: NewestCVID :one
 SELECT id FROM document
-WHERE candidate_id = @candidate_id AND source <> 'formatted' AND binned_at IS NULL
+WHERE candidate_id = @candidate_id AND source NOT IN ('formatted', 'reference') AND binned_at IS NULL
 ORDER BY id DESC
 LIMIT 1;
 
@@ -82,7 +82,7 @@ LIMIT 1;
 -- then any other of their files.
 -- name: NewestCVOfTypes :one
 SELECT id FROM document
-WHERE candidate_id = @candidate_id AND source <> 'formatted' AND binned_at IS NULL AND content_type = ANY(@content_types::text[])
+WHERE candidate_id = @candidate_id AND source NOT IN ('formatted', 'reference') AND binned_at IS NULL AND content_type = ANY(@content_types::text[])
 ORDER BY CASE source WHEN 'original' THEN 0 WHEN 'linkedin' THEN 1 WHEN 'jobstreet' THEN 1 ELSE 2 END, id DESC
 LIMIT 1;
 
@@ -207,14 +207,14 @@ RETURNING storage_key, pdf_key;
 -- name: DocumentsWithContent :many
 SELECT id, candidate_id, file_name, sha256, created_at FROM document
 WHERE sha256 = ANY(@sums::text[]) AND (sqlc.narg(candidate_id)::text IS NULL OR candidate_id = sqlc.narg(candidate_id)::text)
-  AND source <> 'formatted'
+  AND source NOT IN ('formatted', 'reference')
 ORDER BY created_at;
 
 -- CVs with one of these file names, ignoring case, of one candidate or any.
 -- name: DocumentsNamed :many
 SELECT id, candidate_id, file_name, sha256, created_at FROM document
 WHERE lower(file_name) = ANY(@names::text[]) AND (sqlc.narg(candidate_id)::text IS NULL OR candidate_id = sqlc.narg(candidate_id)::text)
-  AND source <> 'formatted'
+  AND source NOT IN ('formatted', 'reference')
 ORDER BY created_at DESC
 LIMIT 500;
 
@@ -233,8 +233,10 @@ SELECT candidate_id, source, coalesce(extracted_text, '')::text AS text FROM doc
 -- name: LockCandidateCVs :exec
 SELECT pg_advisory_xact_lock(hashtextextended(app_current_tenant() || ':candidate-cvs:' || @candidate_id::text, 0));
 
+-- A candidate's active CVs of one category (formatted or not); reference
+-- files are not CVs and take no slot.
 -- name: CVsInCategory :many
-SELECT id FROM document WHERE candidate_id = @candidate_id AND binned_at IS NULL
+SELECT id FROM document WHERE candidate_id = @candidate_id AND binned_at IS NULL AND source <> 'reference'
   AND (source = 'formatted') = @formatted::boolean;
 
 -- name: BinDocument :execrows
@@ -313,3 +315,26 @@ FROM document_reading_stuck(make_interval(secs => @older_seconds::float8), @max_
 -- name: CVForLeads :one
 SELECT candidate_id, source, status, (binned_at IS NOT NULL)::boolean AS binned, coalesce(extracted_text, '')::text AS text
 FROM document WHERE id = @id;
+
+-- Reference files (1.158.0): a referee's letter or form kept with a
+-- reference check. Row-level security shows them only to those who may read
+-- sensitive notes.
+-- Which of these reference files are on CV and files (not deleted, not in the Bin).
+-- name: VisibleReferenceFiles :many
+SELECT id FROM document WHERE id = ANY(@ids::text[]) AND source = 'reference';
+
+-- A reference file deleted (from CV and files, or with its reference check);
+-- one in the Bin is left to it. Its files are removed after the transaction.
+-- name: DeleteReferenceFile :one
+DELETE FROM document WHERE id = @id AND source = 'reference'
+RETURNING candidate_id, storage_key, pdf_key;
+
+-- A candidate merge moves the duplicate's reference files too, even those the
+-- person merging may not see (00270).
+-- name: MoveReferenceFiles :exec
+SELECT app_move_candidate_reference_files(@from_id::text, @to_id::text);
+
+-- How many reference files a copy of a candidate's data leaves out, for a
+-- user who may not read sensitive notes (a number only, 00271).
+-- name: HiddenReferenceFiles :one
+SELECT app_hidden_reference_files(@candidate_id::text)::integer AS hidden;

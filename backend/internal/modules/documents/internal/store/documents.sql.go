@@ -114,7 +114,7 @@ func (q *Queries) CVTextOf(ctx context.Context, id string) (CVTextOfRow, error) 
 }
 
 const cVsInCategory = `-- name: CVsInCategory :many
-SELECT id FROM document WHERE candidate_id = $1 AND binned_at IS NULL
+SELECT id FROM document WHERE candidate_id = $1 AND binned_at IS NULL AND source <> 'reference'
   AND (source = 'formatted') = $2::boolean
 `
 
@@ -123,6 +123,8 @@ type CVsInCategoryParams struct {
 	Formatted   bool
 }
 
+// A candidate's active CVs of one category (formatted or not); reference
+// files are not CVs and take no slot.
 func (q *Queries) CVsInCategory(ctx context.Context, arg CVsInCategoryParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, cVsInCategory, arg.CandidateID, arg.Formatted)
 	if err != nil {
@@ -198,6 +200,26 @@ func (q *Queries) DeleteFormattedDocument(ctx context.Context, id string) (Delet
 	return i, err
 }
 
+const deleteReferenceFile = `-- name: DeleteReferenceFile :one
+DELETE FROM document WHERE id = $1 AND source = 'reference'
+RETURNING candidate_id, storage_key, pdf_key
+`
+
+type DeleteReferenceFileRow struct {
+	CandidateID string
+	StorageKey  string
+	PdfKey      *string
+}
+
+// A reference file deleted (from CV and files, or with its reference check);
+// one in the Bin is left to it. Its files are removed after the transaction.
+func (q *Queries) DeleteReferenceFile(ctx context.Context, id string) (DeleteReferenceFileRow, error) {
+	row := q.db.QueryRow(ctx, deleteReferenceFile, id)
+	var i DeleteReferenceFileRow
+	err := row.Scan(&i.CandidateID, &i.StorageKey, &i.PdfKey)
+	return i, err
+}
+
 const documentOwner = `-- name: DocumentOwner :one
 SELECT candidate_id, source FROM document WHERE id = $1
 `
@@ -219,7 +241,7 @@ func (q *Queries) DocumentOwner(ctx context.Context, id string) (DocumentOwnerRo
 const documentsNamed = `-- name: DocumentsNamed :many
 SELECT id, candidate_id, file_name, sha256, created_at FROM document
 WHERE lower(file_name) = ANY($1::text[]) AND ($2::text IS NULL OR candidate_id = $2::text)
-  AND source <> 'formatted'
+  AND source NOT IN ('formatted', 'reference')
 ORDER BY created_at DESC
 LIMIT 500
 `
@@ -267,7 +289,7 @@ func (q *Queries) DocumentsNamed(ctx context.Context, arg DocumentsNamedParams) 
 const documentsWithContent = `-- name: DocumentsWithContent :many
 SELECT id, candidate_id, file_name, sha256, created_at FROM document
 WHERE sha256 = ANY($1::text[]) AND ($2::text IS NULL OR candidate_id = $2::text)
-  AND source <> 'formatted'
+  AND source NOT IN ('formatted', 'reference')
 ORDER BY created_at
 `
 
@@ -461,6 +483,19 @@ func (q *Queries) GetDocument(ctx context.Context, id string) (Document, error) 
 	return i, err
 }
 
+const hiddenReferenceFiles = `-- name: HiddenReferenceFiles :one
+SELECT app_hidden_reference_files($1::text)::integer AS hidden
+`
+
+// How many reference files a copy of a candidate's data leaves out, for a
+// user who may not read sensitive notes (a number only, 00271).
+func (q *Queries) HiddenReferenceFiles(ctx context.Context, candidateID string) (int32, error) {
+	row := q.db.QueryRow(ctx, hiddenReferenceFiles, candidateID)
+	var hidden int32
+	err := row.Scan(&hidden)
+	return hidden, err
+}
+
 const highlightDocumentText = `-- name: HighlightDocumentText :one
 SELECT ts_headline('english', coalesce(extracted_text, ''), to_tsquery('english', $1::text),
          'HighlightAll=true, StartSel=' || chr(1) || ', StopSel=' || chr(2))::text AS marked
@@ -546,7 +581,7 @@ func (q *Queries) InsertDocument(ctx context.Context, arg InsertDocumentParams) 
 
 const latestCvText = `-- name: LatestCvText :one
 SELECT extracted_text::text FROM document
-WHERE candidate_id = $1 AND source <> 'formatted' AND extracted_text IS NOT NULL AND extracted_text <> ''
+WHERE candidate_id = $1 AND source NOT IN ('formatted', 'reference') AND extracted_text IS NOT NULL AND extracted_text <> ''
 ORDER BY id DESC
 LIMIT 1
 `
@@ -605,9 +640,14 @@ const listDocumentsForCandidate = `-- name: ListDocumentsForCandidate :many
 SELECT id, tenant_id, candidate_id, source, file_name, content_type, size_bytes, sha256, storage_key,
        status, NULL::text AS extracted_text, page_count, extractor, error_message, extraction_warnings, created_by, created_at, updated_at,
        parse_status, NULL::jsonb AS parsed_profile, parser, pdf_status, pdf_key, pdf_error, parse_error, binned_at
-FROM document WHERE candidate_id = $1
+FROM document WHERE candidate_id = $1 AND ($2::boolean OR source <> 'reference')
 ORDER BY id DESC
 `
+
+type ListDocumentsForCandidateParams struct {
+	CandidateID    string
+	WithReferences bool
+}
 
 type ListDocumentsForCandidateRow struct {
 	ID                 string
@@ -638,8 +678,8 @@ type ListDocumentsForCandidateRow struct {
 	BinnedAt           *time.Time
 }
 
-func (q *Queries) ListDocumentsForCandidate(ctx context.Context, candidateID string) ([]ListDocumentsForCandidateRow, error) {
-	rows, err := q.db.Query(ctx, listDocumentsForCandidate, candidateID)
+func (q *Queries) ListDocumentsForCandidate(ctx context.Context, arg ListDocumentsForCandidateParams) ([]ListDocumentsForCandidateRow, error) {
+	rows, err := q.db.Query(ctx, listDocumentsForCandidate, arg.CandidateID, arg.WithReferences)
 	if err != nil {
 		return nil, err
 	}
@@ -737,6 +777,22 @@ func (q *Queries) MoveDocumentsToCandidate(ctx context.Context, arg MoveDocument
 	return result.RowsAffected(), nil
 }
 
+const moveReferenceFiles = `-- name: MoveReferenceFiles :exec
+SELECT app_move_candidate_reference_files($1::text, $2::text)
+`
+
+type MoveReferenceFilesParams struct {
+	FromID string
+	ToID   string
+}
+
+// A candidate merge moves the duplicate's reference files too, even those the
+// person merging may not see (00270).
+func (q *Queries) MoveReferenceFiles(ctx context.Context, arg MoveReferenceFilesParams) error {
+	_, err := q.db.Exec(ctx, moveReferenceFiles, arg.FromID, arg.ToID)
+	return err
+}
+
 const newDocumentID = `-- name: NewDocumentID :one
 
 SELECT new_id('doc')::text AS id
@@ -752,7 +808,7 @@ func (q *Queries) NewDocumentID(ctx context.Context) (string, error) {
 
 const newestCVID = `-- name: NewestCVID :one
 SELECT id FROM document
-WHERE candidate_id = $1 AND source <> 'formatted' AND binned_at IS NULL
+WHERE candidate_id = $1 AND source NOT IN ('formatted', 'reference') AND binned_at IS NULL
 ORDER BY id DESC
 LIMIT 1
 `
@@ -805,7 +861,7 @@ func (q *Queries) NewestCVKeys(ctx context.Context, candidateIds []string) ([]Ne
 
 const newestCVOfTypes = `-- name: NewestCVOfTypes :one
 SELECT id FROM document
-WHERE candidate_id = $1 AND source <> 'formatted' AND binned_at IS NULL AND content_type = ANY($2::text[])
+WHERE candidate_id = $1 AND source NOT IN ('formatted', 'reference') AND binned_at IS NULL AND content_type = ANY($2::text[])
 ORDER BY CASE source WHEN 'original' THEN 0 WHEN 'linkedin' THEN 1 WHEN 'jobstreet' THEN 1 ELSE 2 END, id DESC
 LIMIT 1
 `
@@ -1377,6 +1433,34 @@ func (q *Queries) SearchCVs(ctx context.Context, arg SearchCVsParams) ([]SearchC
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const visibleReferenceFiles = `-- name: VisibleReferenceFiles :many
+SELECT id FROM document WHERE id = ANY($1::text[]) AND source = 'reference'
+`
+
+// Reference files (1.158.0): a referee's letter or form kept with a
+// reference check. Row-level security shows them only to those who may read
+// sensitive notes.
+// Which of these reference files are on CV and files (not deleted, not in the Bin).
+func (q *Queries) VisibleReferenceFiles(ctx context.Context, ids []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, visibleReferenceFiles, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

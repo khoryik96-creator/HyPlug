@@ -76,6 +76,50 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /v1/notes/reference-file:
+    post:
+      operationId: createReferenceFromFile
+      tags: [notes]
+      summary: Record a reference check from a file the referee sent
+      description: >
+        One action: the file (a reference form, letter or email saved as a
+        PDF, Word file or picture; as a CV upload, up to the same size) is kept
+        on the candidate's CV and files as a reference file (source reference:
+        never read as a CV), and a reference check note (kind reference,
+        always sensitive) is written by you, now, showing the file; it counts
+        once as a call, as a typed reference check does. If either fails,
+        neither is kept. Needs documents:create and notes.sensitive:read too.
+        The record's Activity holds ids only (never the note's words or the
+        file's name).
+      x-permission: notes:create
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [candidateId, file]
+              properties:
+                candidateId: { $ref: '#/components/schemas/CandidateId' }
+                file:
+                  type: string
+                  format: binary
+                refereeName: { type: string, maxLength: 200, description: Who gave the reference (optional). }
+                refereeRole: { type: string, maxLength: 200, description: "Their role, e.g. former manager at Acme (optional)." }
+                note: { type: string, maxLength: 10000, description: "A short note of your own (optional). It is kept below a line naming the referee: together at most 10,000 characters (else 400 on note)." }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Note' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+
   /v1/notes/mentionable:
     get:
       operationId: listMentionable
@@ -149,6 +193,10 @@ paths:
       operationId: deleteNote
       tags: [notes]
       summary: Delete a note (your own, or any with notes:manage)
+      description: >
+        A reference check recorded from a file takes its file with it, off the
+        candidate's CV and files, or out of the Bin if it was moved there (it
+        cannot be restored).
       x-permission: notes:create
       responses:
         '204': { description: Deleted }
@@ -260,6 +308,21 @@ components:
         editedBy:
           allOf: [{ $ref: '#/components/schemas/NoteMention' }]
           description: Who last edited it (absent when never).
+        file:
+          description: The file a reference check was recorded from (POST /v1/notes/reference-file); left out for other notes.
+          allOf: [{ $ref: '#/components/schemas/NoteFile' }]
+    NoteFile:
+      type: object
+      required: [documentId, fileName, available]
+      properties:
+        documentId: { $ref: '#/components/schemas/DocumentId' }
+        fileName: { type: string }
+        available:
+          type: boolean
+          description: >
+            The file is on the candidate's CV and files (GET
+            /v1/documents/{documentId}/file opens it); false once it was
+            deleted or moved to the Bin there (shown as "file removed").
     NoteAttendees:
       type: array
       maxItems: 10

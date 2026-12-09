@@ -65,7 +65,7 @@ func (s *Service) applyExtraction(ctx context.Context, tx pgx.Tx, tenantID strin
 	}
 	if result.Status != api.ExtractionStatusExtracted { // read again and it failed: the text read before is kept, and read
 		before, err := store.New(tx).GetDocument(ctx, result.DocumentId)
-		if err == nil && before.Status == string(api.DocumentStatusExtracted) && hasText(before.ExtractedText) {
+		if err == nil && before.Status == string(api.DocumentStatusExtracted) && hasText(before.ExtractedText) && IsCV(before.Source) {
 			logx.From(ctx).Warn("a document's text could not be read again; the text read before is kept", "document_id", result.DocumentId)
 			return s.queueParse(ctx, tx, tenantID, before)
 		}
@@ -84,7 +84,11 @@ func (s *Service) applyExtraction(ctx context.Context, tx pgx.Tx, tenantID strin
 	}
 	// Every CV is parsed as soon as its text is saved: candidates' CVs for
 	// review, formatted ones (our own output) for comparing with the original.
-	if row.Status == string(api.DocumentStatusExtracted) && hasText(row.ExtractedText) {
+	switch {
+	case !IsCV(row.Source):
+		// A referee's file: its text is kept to show it, never read as a CV
+		// (no details, no matching, no search by meaning).
+	case row.Status == string(api.DocumentStatusExtracted) && hasText(row.ExtractedText):
 		if err := s.queueParse(ctx, tx, tenantID, row); err != nil {
 			return err
 		}
@@ -95,7 +99,7 @@ func (s *Service) applyExtraction(ctx context.Context, tx pgx.Tx, tenantID strin
 				}
 			}
 		}
-	} else {
+	default:
 		// No text: nothing to parse. A reading asked for again ends here too
 		// (back to the details read before, or failed), not "being read" forever.
 		if row.ParseStatus != nil && *row.ParseStatus == string(api.DocumentParseStatusQueued) {

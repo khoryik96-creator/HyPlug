@@ -2,6 +2,7 @@
 // pipeline, interviews, offers, placements and invoices. Summarised from
 // docs/features.md; keep them short and in the words the screens use.
 import type { HelpTopic } from "./help";
+import { REFERENCE_FILE_HELP } from "./topicsReferenceFile";
 
 export const RECRUITING_TOPICS: HelpTopic[] = [
   {
@@ -128,7 +129,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
     id: "candidate-page",
     title: "A candidate's page and CVs",
     summary: "Status, work rights, CVs, reading details from a CV, formatted and blind CVs.",
-    words: "profile cv files format formatted blind cv studio compare read details review status work authorization salary notes edit note edit call edited activity",
+    words: "profile cv files format formatted blind cv studio compare read details review status work authorization salary notes edit note edit call edited activity reference check referee letter upload",
     needs: ["candidates:read"],
     links: [{ label: "Candidates", href: "#/candidates" }, { label: "CV templates", href: "#/cv-templates" }],
     sections: [
@@ -157,6 +158,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
           "Compare side by side shows two CVs and what they disagree on: the check before sending a formatted CV.",
         ],
       },
+      REFERENCE_FILE_HELP,
       {
         heading: "Formatted and blind CVs",
         needs: ["cvformats:create"],

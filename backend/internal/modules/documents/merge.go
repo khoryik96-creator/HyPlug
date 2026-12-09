@@ -43,7 +43,10 @@ func (m *Module) MoveCandidate(ctx context.Context, tx pgx.Tx, fromID, toID stri
 	// The Bin keeps references to CV IDs. Move those CVs with the active ones
 	// so they do not disappear when the duplicate candidate is deleted.
 	return withBinnedDocuments(ctx, tx, func() error {
-		_, err := q.MoveDocumentsToCandidate(ctx, store.MoveDocumentsToCandidateParams{FromID: fromID, ToID: toID})
-		return err
+		if _, err := q.MoveDocumentsToCandidate(ctx, store.MoveDocumentsToCandidateParams{FromID: fromID, ToID: toID}); err != nil {
+			return err
+		}
+		// Reference files the person merging may not see go too (00270).
+		return q.MoveReferenceFiles(ctx, store.MoveReferenceFilesParams{FromID: fromID, ToID: toID})
 	})
 }

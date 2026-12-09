@@ -160,6 +160,7 @@ class ErrorCode(StrEnum):
     DOCUMENT_DUPLICATE = "DOCUMENT_DUPLICATE"
     DOCUMENT_HAS_NO_TEXT = "DOCUMENT_HAS_NO_TEXT"
     DOCUMENT_LIMIT = "DOCUMENT_LIMIT"
+    DOCUMENT_NOT_A_CV = "DOCUMENT_NOT_A_CV"
     DOCUMENT_NOT_DELETABLE = "DOCUMENT_NOT_DELETABLE"
     EMAIL_DO_NOT_CONTACT = "EMAIL_DO_NOT_CONTACT"
     EMAIL_UNDELIVERABLE = "EMAIL_UNDELIVERABLE"
@@ -1217,7 +1218,12 @@ class BinEntry(BaseModel):
     id: BinEntryId
     kind: BinKind
     recordId: str
-    label: str
+    label: Annotated[
+        str,
+        Field(
+            description="The record's name; a CV's file name. A referee's file kept with a reference check is \"Reference file\", never its file's name (often the referee's): the Bin is seen by roles that may not read sensitive notes.\n"
+        ),
+    ]
     contacts: Annotated[int, Field(description="Contacts that went with it (a company).")]
     jobs: Annotated[int, Field(description="Jobs that went with it (a company).")]
     binnedByName: str
@@ -3447,6 +3453,7 @@ class DocumentSource(StrEnum):
     original = "original"
     formatted = "formatted"
     other = "other"
+    reference = "reference"
 
 
 class DocumentStatus(StrEnum):
@@ -7133,6 +7140,17 @@ class NoteKind(StrEnum):
     update_call = "update_call"
     internal_interview = "internal_interview"
     client_meeting = "client_meeting"
+
+
+class NoteFile(BaseModel):
+    documentId: DocumentId
+    fileName: str
+    available: Annotated[
+        bool,
+        Field(
+            description='The file is on the candidate\'s CV and files (GET /v1/documents/{documentId}/file opens it); false once it was deleted or moved to the Bin there (shown as "file removed").\n'
+        ),
+    ]
 
 
 class NoteAttendees(RootModel[list[UserId]]):
@@ -11335,6 +11353,12 @@ class Note(BaseModel):
     editedBy: Annotated[NoteMention | None, Field(description="Who last edited it (absent when never).")] = (
         None
     )
+    file: Annotated[
+        NoteFile | None,
+        Field(
+            description="The file a reference check was recorded from (POST /v1/notes/reference-file); left out for other notes."
+        ),
+    ] = None
 
 
 class NoteList(BaseModel):

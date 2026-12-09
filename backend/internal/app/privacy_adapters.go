@@ -68,6 +68,13 @@ func (a privacyData) About(ctx context.Context, tx pgx.Tx, p authz.Principal, id
 			if withheld > 0 {
 				held.NotIncluded = append(held.NotIncluded, fmt.Sprintf("The text of %d formatted CV(s) made with the salary: you may not see it.", withheld))
 			}
+			if err != nil {
+				return s, err
+			}
+			hidden, err := a.m.Documents.HiddenReferenceFiles(ctx, tx, id) // kept with sensitive reference checks
+			if hidden > 0 {
+				held.NotIncluded = append(held.NotIncluded, fmt.Sprintf("%d reference file(s) from referees: you may not see them.", hidden))
+			}
 			return s, err
 		}},
 		{api.PermissionPipelineRead, "Jobs they were put forward for", func() (privacy.Section, error) { return a.applications(ctx, tx, id) }},

@@ -7,6 +7,7 @@ import { candidateApplicationsKey } from "../api/keys";
 import { EditIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 import { fieldErrors } from "./forms";
+import { isReferenceFile, withReferencesKey } from "./referenceFiles";
 import { SaveError } from "./SaveError";
 
 export const cvTemplatesKey = ["cv-templates"] as const;
@@ -24,9 +25,12 @@ const READABLE = new Set(["application/pdf", "application/vnd.openxmlformats-off
  * out unless asked.
  */
 export function FormatCv({ candidateId, permissions, onDone }: { candidateId: string; permissions: Permission[]; onDone: () => void }) {
+  const queryClient = useQueryClient();
   const docs = useQuery({
     queryKey: ["documents", candidateId],
     queryFn: async () => unwrap(await api.GET("/v1/candidates/{candidateId}/documents", { params: { path: { candidateId } } })).items,
+    // CV and files has the list already (with reference files, never offered here): open on it, not on a blank choice.
+    placeholderData: () => queryClient.getQueryData<Document[]>(withReferencesKey(candidateId))?.filter((d) => !isReferenceFile(d)),
   });
   const cvs = (docs.data ?? []).filter((d) => d.source !== "formatted" && READABLE.has(d.contentType));
   const formatted = (docs.data ?? []).filter((d) => d.source === "formatted");
