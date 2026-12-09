@@ -19,6 +19,14 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+### Leads step 4: LinkedIn jobs through the companion (crawl a job search, save one ad)
+- Who: Claude (account A), the owner's "job leads are meant to crawl leads from linkedin" and "One ad per click"
+- Branch: claude/companion-save-ad
+- Touches: leads module (new capture-batch and known endpoints, capture_batch.go, leads_capture.sql; no migration), web Job leads (Find on LinkedIn, pick-and-save list), the companion 1.17.0 (jobsearch.js, side panel Save this job ad), docs
+- Started: 9 Dec 2026    Last update: 9 Dec 2026
+- State: in progress
+- Next: finish the web flow, the side panel save, tests, docs, screenshots; then task verify and push. Merges after claude/leads-search-ai (1.159.0): renumber VERSION/roadmap if needed.
+
 ### Leads: one Leads module with CV Studio's Lead Finder and Job Leads
 - Who: Claude (account A), the owner's "transplant lead finder and job leads from CV Studio (Main) ... a unified module ... a search bar to find a candidate within the ATS and select which CV to parse to find leads"
 - Branch: claude/leads-search-ai (steps 3 and 5), claude/companion-save-ad (step 4)
