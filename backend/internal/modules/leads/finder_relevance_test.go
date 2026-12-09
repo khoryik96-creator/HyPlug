@@ -26,6 +26,10 @@ func TestSearchRelevanceSaysWhatCounted(t *testing.T) {
 	assert.True(t, keep)
 	assert.Equal(t, 42+10+4+5, relevance)
 	assert.Contains(t, why, "First seen 20 days ago", "no posted date: when first seen, and it says so")
+
+	ad.Posted, ad.PostedKnown = now.Add(-30*time.Hour), true
+	_, why, _ = leads.Weigh(ad, ask, now)
+	assert.Contains(t, why, "Posted yesterday", "one day is not \"1 days ago\"")
 }
 
 func TestAnAdThatDoesNotCountIsLeftOut(t *testing.T) {

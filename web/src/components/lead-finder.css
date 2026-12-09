@@ -1,5 +1,6 @@
 /* Leads › Lead finder: the search form, the run's numbers and its results. */
-.lead-finder { display: grid; gap: 1rem; }
+.lead-finder { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.lead-finder select { max-width: 100%; min-width: 0; }
 .finder-form { display: grid; gap: 0.75rem; }
 .finder-intro { margin: 0; }
 .finder-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem 0.9rem; }
@@ -15,7 +16,7 @@ button.chip.on::before { content: "✓"; font-size: 0.75rem; }
 .finder-filters { border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.8rem 0.8rem; display: grid; gap: 0.6rem; margin: 0; }
 .finder-filters legend { font-weight: 600; font-size: 0.9rem; padding: 0 0.3rem; }
 .finder-go { gap: 0.75rem; align-items: center; }
-.finder-runs label { display: flex; gap: 0.5rem; align-items: center; }
+.finder-runs label { display: flex; gap: 0.5rem; align-items: center; min-width: 0; max-width: 100%; }
 .finder-run { display: grid; gap: 0.75rem; }
 .finder-run-head h3 { margin: 0 0 0.25rem; }
 .finder-run-head p { margin: 0.15rem 0; }
@@ -40,14 +41,18 @@ tr.finder-ignored td { opacity: 0.55; }
   .finder-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* Phones: one column; each result as a card. */
+/* Phones: one column; each result as a card (.lead-table.finder-table: over
+   Job leads' own card layout, leads-page.css). */
 @media (width <= 640px) {
   .finder-grid, .finder-grid.four { grid-template-columns: minmax(0, 1fr); }
   .finder-more-places { max-width: none; }
-  .finder-table tr { grid-template-columns: 2rem minmax(0, 1fr) auto;
+  .finder-kpis strong { font-size: 1.15rem; }
+  .lead-table.finder-table tr { grid-template-columns: 2rem minmax(0, 1fr) auto;
     grid-template-areas: "pick company score" "pick job job" "pick where posted" "pick actions actions"; }
-  .finder-table td.finder-pick { grid-area: pick; }
-  .finder-table td.finder-score { grid-area: score; width: auto; text-align: right; }
-  .finder-table td.finder-score .finder-why { display: none; }
-  .finder-table td.finder-row-actions { grid-area: actions; padding-top: 0.35rem; white-space: normal; }
+  .lead-table.finder-table td.finder-pick { grid-area: pick; width: auto; }
+  .lead-table.finder-table td.finder-score { grid-area: score; width: auto; text-align: right; }
+  .lead-table.finder-table td.finder-score .finder-why { display: none; }
+  .lead-table.finder-table td.finder-row-actions { grid-area: actions; padding-top: 0.35rem; white-space: normal;
+    display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+  .lead-table.finder-table td.finder-row-actions > * + * { margin-left: 0; }
 }

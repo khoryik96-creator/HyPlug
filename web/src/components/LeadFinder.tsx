@@ -15,7 +15,7 @@ import { LeadFinderResults, leadRunsKey } from "./LeadFinderResults";
 import { countriesOf, DEFAULT_PORTALS, FINDER_COUNTRIES, FINDER_PORTAL, type Portal } from "./leadFinderLabels";
 import { localDay } from "./LeadRow";
 import { SearchPicker } from "./SearchPicker";
-import "./leadFinder.css";
+import "./lead-finder.css";
 
 type Picked = { id: string; name: string };
 type Run = Schemas["LeadRun"];

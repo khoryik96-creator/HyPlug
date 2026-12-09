@@ -11,9 +11,9 @@ import (
 func TestADirectAdIsOneJobNotAListing(t *testing.T) {
 	t.Parallel()
 	for address, direct := range map[string]bool{
-		"https://www.linkedin.com/jobs/view/4012345678/":                               true,
+		"https://www.linkedin.com/jobs/view/4012345678/":                                true,
 		"https://www.linkedin.com/jobs/collections/recommended/?currentJobId=401234567": true,
-		"https://www.linkedin.com/jobs/search/?keywords=hr":                            false,
+		"https://www.linkedin.com/jobs/search/?keywords=hr":                             false,
 		"https://my.jobstreet.com/job/81234567":                                         true,
 		"https://my.jobstreet.com/jobs?jobId=87401944&type=standard":                    true,
 		"https://my.jobstreet.com/sap-consultant-jobs/in-Kuala-Lumpur":                  false,

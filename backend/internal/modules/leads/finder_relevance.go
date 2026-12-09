@@ -81,6 +81,9 @@ func Weigh(ad FinderAd, ask FinderAsk, now time.Time) (relevance int, why []stri
 	case days <= 0:
 		relevance += 10
 		why = append(why, seen+" today")
+	case days == 1:
+		relevance += 10
+		why = append(why, seen+" yesterday")
 	case days <= 7:
 		relevance += 10
 		why = append(why, fmt.Sprintf("%s %d days ago", seen, days))
