@@ -1204,7 +1204,10 @@ tr.bounces td:first-child { box-shadow: inset 3px 0 0 #dc2626; }
 .source-select-label { font-weight: 600; }
 
 /* Jobs list: each job's pipeline, how long it is open, its owner, and why it needs attention. */
-.job-views { margin: 0.25rem 0 0.75rem; }
+.job-views { margin: 0.25rem 0 0.75rem; align-items: center; flex-wrap: wrap; }
+.job-views .segmented { margin-top: 0; }
+.careers-link { display: inline-flex; align-items: center; gap: 0.35rem; text-decoration: none; }
+.careers-link svg { width: 15px; height: 15px; }
 .job-progress td { vertical-align: middle; }
 .job-progress .job-title { font-weight: 700; color: var(--ink); }
 .job-progress .quiet-link { color: inherit; }

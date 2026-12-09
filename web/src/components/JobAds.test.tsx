@@ -223,6 +223,18 @@ describe("job ads", () => {
     expect(screen.queryByRole("article")).toBeNull();
   });
 
+  it("links the careers page to this job's ad on it, not the whole page; the whole page while none is shown", async () => {
+    const live = { ...draft, id: "ad_01jbz6w0m0k8q9x2r3s4t5v6w8", status: "published" as const, publishedAt: "2026-11-02T00:00:00Z" };
+    const closed = { ...live, id: "ad_01jbz6w0m0k8q9x2r3s4t5v6w9", closesOn: "2020-01-01" };
+    reads([closed, draft, live]);
+    renderWithClient(<JobAds job={job} canEdit={false} />);
+    expect((await screen.findByRole("link", { name: "This job's ad on the careers page" })).getAttribute("href"))
+      .toBe(`${window.location.origin}/careers/demo-company/${live.id}`);
+    expect(screen.getByRole("link", { name: "Careers page" }).getAttribute("href"), "and beside it, the whole careers page")
+      .toBe(`${window.location.origin}/careers/demo-company`);
+    expect(screen.getAllByRole("link").filter((l) => l.getAttribute("href")?.includes(closed.id)), "past its closing date: not linked").toEqual([]);
+  });
+
   it("gives published ads a link per job board", async () => {
     reads([{ ...draft, status: "published", publishedAt: "2026-11-01T00:00:00Z", description: "Text." }]);
     const copy = vi.fn().mockResolvedValue(undefined);
