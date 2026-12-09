@@ -9,15 +9,19 @@ import { formatDay, formatWhen, keysOf, LEAD_ORIGIN, LEAD_STATUS } from "../labe
 import { ErrorMessage } from "./ErrorMessage";
 import { useUnderBars } from "./LeadFindHR";
 import { adLink, FollowUp, jobLeadsKey, leadSite, LeadStar, localDay } from "./LeadRow";
+import { LeadReadAd } from "./LeadReadAd";
 import { SaveError } from "./SaveError";
 
 type Lead = Schemas["JobLead"];
 export const jobLeadKey = (id: string) => ["job-leads", "one", id] as const;
 
 /** Render it with key={lead.id}. `lead` is the newest copy known; the panel reads the lead (with its ad) again. */
-export function LeadDetail({ lead: known, canManage, onClose, onSaved, onFindHR }: {
+export function LeadDetail({ lead: known, canManage, onClose, onSaved, onFindHR, onFindJobs }: {
   lead: Lead; canManage: boolean; onClose: () => void; onSaved: (lead: Lead) => void; onFindHR: (() => void) | undefined;
+  /** Find on LinkedIn, for this lead's company's jobs (1.159.0). */
+  onFindJobs?: (() => void) | undefined;
 }) {
+  const queryClient = useQueryClient();
   const detail = useQuery({
     queryKey: jobLeadKey(known.id),
     queryFn: async () => unwrap(await api.GET("/v1/job-leads/{jobLeadId}", { params: { path: { jobLeadId: known.id } } })),
@@ -48,6 +52,7 @@ export function LeadDetail({ lead: known, canManage, onClose, onSaved, onFindHR 
         <LeadStar lead={l} />
         {link && <a className="doc-btn" href={link} target="_blank" rel="noreferrer noopener">Open the ad ↗</a>}
         {onFindHR && <button type="button" className="doc-btn" onClick={onFindHR}>Find HR</button>}
+        {onFindJobs && <button type="button" className="doc-btn" onClick={onFindJobs}>Jobs at this company on LinkedIn</button>}
       </div>
       <dl className="lead-detail-facts small">
         <dt>Came in</dt><dd>{LEAD_ORIGIN[l.origin]}</dd>
@@ -62,6 +67,7 @@ export function LeadDetail({ lead: known, canManage, onClose, onSaved, onFindHR 
       )}
       <ErrorMessage error={detail.error} />
       <LeadAd ad={detail.data?.ad} loading={detail.isPending} hasLink={link !== null} />
+      {canManage && detail.data && !detail.data.ad && <LeadReadAd lead={l} onRead={async () => { await queryClient.invalidateQueries({ queryKey: jobLeadKey(l.id) }); }} />}
     </aside>
   );
 }

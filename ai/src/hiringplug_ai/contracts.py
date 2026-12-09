@@ -6292,6 +6292,59 @@ class JobLeadCapture(BaseModel):
     ] = None
 
 
+class JobLeadCaptureBatch(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    items: Annotated[list[JobLeadCapture], Field(max_length=100, min_length=1)]
+
+
+class JobLeadKnownMatch(StrEnum):
+    url = "url"
+    company_title = "company_title"
+
+
+class JobLeadCaptured(BaseModel):
+    jobLeadId: JobLeadId
+    created: Annotated[bool, Field(description="A new lead.")]
+    already: Annotated[
+        JobLeadKnownMatch | None, Field(description="Why it was in Leads already; null when created.")
+    ]
+
+
+class JobLeadCaptureOutcome(BaseModel):
+    items: list[JobLeadCaptured]
+    created: Annotated[int, Field(description="How many new leads.")]
+    already: Annotated[int, Field(description="How many were in Leads already.")]
+
+
+class JobLeadKnownItem(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    url: Annotated[str, Field(max_length=1000)]
+    companyName: Annotated[str, Field(max_length=200)]
+    title: Annotated[str, Field(max_length=200)]
+
+
+class JobLeadKnownQuery(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    items: Annotated[list[JobLeadKnownItem], Field(max_length=500)]
+
+
+class JobLeadKnown(BaseModel):
+    jobLeadId: Annotated[
+        JobLeadId | None, Field(description="The lead it is, or null when it is not in Leads.")
+    ]
+    by: Annotated[JobLeadKnownMatch | None, Field(...)]
+
+
+class JobLeadKnownList(BaseModel):
+    items: list[JobLeadKnown]
+
+
 class JobLeadUpdate(BaseModel):
     model_config = ConfigDict(
         extra="forbid",

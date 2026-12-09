@@ -61,6 +61,15 @@ describe("LinkedIn companion page", () => {
     expect(connect).toContain("LinkedIn may still restrict an account");
   });
 
+  it("says how to bring LinkedIn jobs into Job leads, picked or one ad per click", () => {
+    render(<Companion storeLive={false} />);
+    const jobs = screen.getByTestId("companion-jobs").textContent;
+    expect(jobs).toContain("LinkedIn jobs (from 1.17.0)");
+    expect(jobs).toContain("Find on LinkedIn");
+    expect(jobs).toContain("save only the jobs you pick");
+    expect(jobs).toContain("Save this job ad");
+  });
+
   it("says how to Dock it beside the page, and that a companion from a folder takes 1.14.0 by hand once", () => {
     render(<Companion storeLive={false} />);
     const beside = screen.getByTestId("companion-beside").textContent;

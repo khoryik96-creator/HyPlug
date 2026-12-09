@@ -106,7 +106,7 @@ func TestSearchScorerLeavesOutAdsWithNoneOfTheWordsTyped(t *testing.T) {
 	assert.Contains(t, got[0].Why, "Has some of Finance Manager")
 }
 
-// Review of 1.159.0: one job of one company on several sites was offered
+// Review of 1.160.0: one job of one company on several sites was offered
 // once per site (and "Save selected" made a lead of each). The most direct
 // copy is kept: the careers page, then LinkedIn.
 func TestKeepWebHitsOffersEachCompanysJobOnce(t *testing.T) {

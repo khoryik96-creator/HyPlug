@@ -136,7 +136,7 @@ func TestSerpAPIFallsBackToGoogleAndKeepsASitesQuery(t *testing.T) {
 	assert.Equal(t, "site:linkedin.com/jobs Accountant", f.requests[2].URL.Query().Get("q"))
 }
 
-// Review of 1.159.0: SerpAPI's fall back to Google's results is a second
+// Review of 1.160.0: SerpAPI's fall back to Google's results is a second
 // paid search, made uncounted. It is asked for first now, and not made
 // when the cap says no; a refused key is not tried again on Google's results.
 func TestSerpAPIsSecondSearchIsCountedFirst(t *testing.T) {

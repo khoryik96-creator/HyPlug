@@ -2,7 +2,7 @@
 .leads-page > h2 { margin-bottom: 0.75rem; }
 .leads-page > h2:focus { outline: none; }
 .lead-filters { flex-wrap: wrap; gap: 0.5rem; margin: 0 0 0.75rem; }
-.lead-filters input { min-width: 12rem; flex: 1 1 14rem; max-width: 22rem; }
+.lead-filters input { min-width: 10rem; flex: 1 1 11rem; max-width: 22rem; }
 .lead-filters .lead-save-button { margin-left: auto; }
 .lead-found-filter { display: flex; align-items: center; gap: 0.4rem; position: relative; }
 .lead-filters .lead-found-filter input { min-width: 9rem; max-width: 13rem; }

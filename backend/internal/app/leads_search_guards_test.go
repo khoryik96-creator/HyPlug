@@ -22,7 +22,7 @@ func (a *testApp) startSearch(token, query string) api.LeadSearch {
 	return out
 }
 
-// Review of 1.159.0: with the key refused, or the provider's searches used
+// Review of 1.160.0: with the key refused, or the provider's searches used
 // up, every query of a search was still counted and sent (a Lead finder run
 // spent 12 of the month's searches for nothing). The first such failure ends it.
 func TestARefusedKeyOrUsedUpSearchesEndTheSearching(t *testing.T) {
@@ -43,7 +43,7 @@ func TestARefusedKeyOrUsedUpSearchesEndTheSearching(t *testing.T) {
 	}
 }
 
-// Review of 1.159.0: a search showed the provider in use when it ended, not
+// Review of 1.160.0: a search showed the provider in use when it ended, not
 // the one it searched with; and a search or a run marked failed while it
 // searched still had its results written onto it.
 func TestASearchKeepsItsProviderAndNothingIsKeptOnOneEndedMeanwhile(t *testing.T) {
@@ -94,7 +94,7 @@ func TestASearchKeepsItsProviderAndNothingIsKeptOnOneEndedMeanwhile(t *testing.T
 	assert.Zero(t, countRows(t, `SELECT count(*) FROM lead_web_result WHERE run_id = $1`, run.Id))
 }
 
-// Review of 1.159.0: a result was "already a lead" only if it was one at
+// Review of 1.160.0: a result was "already a lead" only if it was one at
 // the search, and saving it made a second lead of a job saved meanwhile
 // (another site's copy, or by hand). Both look at the leads as they are now.
 func TestAResultSavedMeanwhileIsAlreadyALead(t *testing.T) {
@@ -132,7 +132,7 @@ func TestAResultSavedMeanwhileIsAlreadyALead(t *testing.T) {
 	assert.ElementsMatch(t, []string{"Kenari Pharma Sdn Bhd", "Mutiara Logistik Bhd"}, leadCompanies(leads), "no second Kenari lead")
 }
 
-// Review of 1.159.0: a Lead finder run and a Job leads search started at
+// Review of 1.160.0: a Lead finder run and a Job leads search started at
 // the same moment both started (each index covers its own table): one at a
 // time now, however they are started.
 func TestARunAndASearchStartedAtOnceDoNotBothStart(t *testing.T) {
@@ -172,7 +172,7 @@ func TestARunAndASearchStartedAtOnceDoNotBothStart(t *testing.T) {
 	}
 }
 
-// Review of 1.159.0: a Lead finder run was held after a restore with every
+// Review of 1.160.0: a Lead finder run was held after a restore with every
 // outbound job, though with internet search off it reaches nothing outside;
 // held, it blocked its user's next run. It is not held now, and while a
 // restore holds jobs it searches only the company's own leads.

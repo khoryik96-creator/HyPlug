@@ -63,7 +63,7 @@ func TestReadCVFactsReadsSkillsOnOneLineAndNeverGivesNull(t *testing.T) {
 	assert.Empty(t, none.Skills)
 }
 
-// Review of 1.159.0: a name heading the CV beside its title ("Siti Aminah |
+// Review of 1.160.0: a name heading the CV beside its title ("Siti Aminah |
 // Senior Accountant") and employers after a title ("Finance Manager,
 // Maybank", "… at Grab Malaysia") went to the AI. Only the titles go now.
 func TestReadCVFactsLeavesTheNameAndEmployersOut(t *testing.T) {

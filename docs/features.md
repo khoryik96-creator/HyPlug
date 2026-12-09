@@ -1387,7 +1387,28 @@ without an address of its own, takes nothing over). A source's daily check
 keeps an ad's text as it was first saved. HyPlug's server never reads
 LinkedIn or JobStreet.
 
-**Search the internet for job ads** ✅ (1.159.0): in Settings › Integrations
+**LinkedIn jobs** ✅ (1.159.0, the LinkedIn companion 1.17.0; the owner: "job
+leads are meant to crawl leads from linkedin", "One ad per click", "Save only
+the ones I pick"): **Find on LinkedIn** in Job leads takes job keywords, a
+location, maybe a company and how many pages (3, up to 15), and the
+companion reads that LinkedIn job search in a background tab of your own
+browser (kept open), page by page, with "Page 2 of 5, 48 jobs so far" and
+**Stop**; or **Use a search already open**. A lead's panel offers **Jobs at
+this company on LinkedIn**. The jobs read are a list to pick from, each
+marked **Already in Leads** (the same ad, or the same company and job title;
+it opens that lead) or **New**, with filters and Select all or none; **Save
+selected** saves only those picked, as leads from LinkedIn (a posted day
+only where LinkedIn gives one), and says "Saved 12, 3 already in Leads".
+**Read ad** on such a lead keeps the full description of the ad open in a
+LinkedIn tab.
+In the companion's side panel, on a LinkedIn job ad, **Save this job ad**
+saves it in one click, with its full description, and says **Saved to
+Leads** or **Already in Leads** with the job's name and **Open in HyPlug**. **Came from:
+LinkedIn companion** and the search words find them all; with none yet, the
+page says how to bring some in. An older companion is asked to update to
+1.17.0. Details: [leads.md](leads.md).
+
+**Search the internet for job ads** ✅ (1.160.0): in Settings › Integrations
 an owner or admin chooses how HyPlug searches the internet for job ads: Off,
 Free (no key, no cost: only the leads HyPlug has), or Tavily, Brave Search,
 SerpAPI or Serper with the company's own key (each has a free tier; the key
@@ -1403,7 +1424,7 @@ them. When nothing is listed, Job leads says "No leads saved yet", or "None
 match "…"" with **Search the internet for "…"**; words typed also find the
 place. With search Off or Free it explains how to turn it on.
 
-**AI-suggested titles in Lead finder** ✅ (1.159.0): **Suggest titles with
+**AI-suggested titles in Lead finder** ✅ (1.160.0): **Suggest titles with
 AI** asks the company's AI for the job titles employers would put on ads for
 the candidate, from the CV's job titles, skills and years only (never their
 name, contacts, employers or pay); the titles ticked are searched too. It is

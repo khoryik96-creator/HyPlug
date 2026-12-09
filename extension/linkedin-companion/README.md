@@ -2,7 +2,8 @@
 
 A browser extension (Chrome, Edge and other Chromium browsers, version 116+)
 that lets HyPlug check on LinkedIn whether contacts still work at their
-company, and fill a new company in from its LinkedIn page. It reads LinkedIn **in the recruiter's own browser, with their own
+company, fill a new company in from its LinkedIn page, and bring LinkedIn
+jobs into Job leads (1.17.0). It reads LinkedIn **in the recruiter's own browser, with their own
 LinkedIn sign-in**: HyPlug's server never reads LinkedIn.
 
 ## Install and connect
@@ -322,10 +323,61 @@ while a limit is looser than its default.
   `test/connectsync.test.mjs` (Kano's live sync of saved notes across open
   panels) the worker and panel with a fake browser.
 
+## LinkedIn jobs (from 1.17.0)
+
+The owner's "job leads are meant to crawl leads from linkedin": CV Studio's
+Job leads search, for HyPlug's **Leads › Job leads**, and one ad per click
+from the side panel ("One ad per click", "Save only the ones I pick").
+
+- **Find on LinkedIn** (`jobsearch.js`, loaded by `worker.js`; the HyPlug
+  page drives it, as CV Studio's job-search-walk.js): HyPlug sends job
+  keywords, a location, maybe one company (LinkedIn's number for it, `f_C`)
+  and how many pages (3 by default, 15 at most). The companion opens that
+  LinkedIn job search in a background tab of the recruiter's own browser,
+  in the HyPlug tab group, and is bound to it: each read checks the tab is
+  still that search (same keywords, location, company and filters, CV
+  Studio's `jobSearchKey`), not a sign-in or check page, and within its caps
+  (the pages asked for, 8 scrolls a page, 10 minutes); the binding survives
+  the worker restarting (`chrome.storage.session`). It reads only the
+  results list (company, title, place, posted day or "2 days ago", the short
+  summary), scrolls it and clicks Next; HyPlug shows the jobs as a list to
+  pick from and saves only those picked. The tab stays open afterwards (it
+  is the recruiter's). **Use a search already open** lists the LinkedIn job
+  searches open in tabs (`jobSearchTabs`) and reads the one chosen. Stop
+  ends it at the next step. One run at a time, shared with every other read
+  (`current`). A run HyPlug left without ending it (its page reloaded or
+  closed mid-run) is ended before any other read starts: its HyPlug tab
+  closed, no read for 90 seconds, or past its 10 minutes (`expire`). The
+  location LinkedIn shows must be the one typed or start with it and a
+  comma ("Kuala Lumpur, Federal Territory of Kuala Lumpur, Malaysia").
+- **Read ad** on a lead from LinkedIn (`jobAdRead`): reads the description of
+  that ad where the recruiter has it open in a tab; it opens nothing. Beside
+  a search, the results card alone (the ad's pane not drawn yet) is waited
+  for and never taken as the ad's text.
+- **Save this job ad** (`sidepaneljob.js`, `paneljob.js`): on a LinkedIn job
+  ad (`/jobs/view/<number>`, or a search with that job picked) in the
+  window's tab in front, the panel shows the role and company and one
+  button. The click reads that ad (still the one shown, checked again just
+  before sending) and hands it to the signed-in HyPlug tab, which saves it
+  with the recruiter's own sign-in (`POST /v1/job-leads/capture`). The panel
+  says **Saved to Leads** or **Already in Leads** with the job and company
+  HyPlug saved, and **Open in HyPlug** (the lead's panel). Moving from one
+  ad to the next, the panel shows the new ad's number until its tab title
+  changes, never the last ad's title. Only a posted day LinkedIn gives is
+  sent ("3 days ago" is not). The button is off while saving, so one click is one
+  save; an older HyPlug, a signed-out one or a role that cannot save leads
+  is said plainly.
+- No new permissions: the same LinkedIn host access, tabs, tab groups and
+  side panel as 1.16.
+
 ## Files
 
-- `reader.js`: CV Studio's LinkedIn reader (v24.6.585), unchanged
-  (`readHRJoined`, `readHRCompany`): what is read and how dates are judged.
+- `reader.js`: CV Studio's LinkedIn reader (v24.6.585) (`readHRJoined`,
+  `readHRCompany`): what is read and how dates are judged. HyPlug's few
+  changes are marked in it: "30+ days ago", a profile's name from its tab
+  title, and `readJobPick` marking a read of the results card alone
+  (`from_card`, the ad beside it not drawn yet) so its summary is never saved
+  as the ad's text.
 - `pdf.js`: on a profile, its own More menu opened and Save to PDF clicked,
   once; never on another profile, nor at a sign-in or check page.
 - `callshortcuts.js`: the two shortcuts that record a call into HyPlug
@@ -344,11 +396,16 @@ while a limit is looser than its default.
 - `panel.html`, `panel.css`, `panel.js`, `dock.js`, `sidepanel.js`: the side panel (see Beside the page);
   `panelimport.js`, `sidepanelimport.js`: its Add to HyPlug (1.15.0; in the
   profile card since 1.16.1).
+- `jobsearch.js`: Find on LinkedIn and Read ad (1.17.0); `sidepaneljob.js`,
+  `paneljob.js`: the panel's Save this job ad (1.17.0).
 - `update.html`, `update.js`, `updater.js`: the self-update (see Update).
 - `test/worker.test.mjs`: the worker with a fake browser,
   `test/updater.test.mjs`: the update with a fake folder, and
   `test/reader.test.mjs`: the readers on pages laid out as LinkedIn draws
-  them (all with `node --test`, part of `task test:web`).
+  them, `test/jobreader.test.mjs`: the job-search and job-ad readers,
+  `test/jobsearch.test.mjs`: Find on LinkedIn bound to its tab, and
+  `test/paneljob.test.mjs`: Save this job ad (all with `node --test`, part of
+  `task test:web`).
 
 ## WhatsApp Web (from 1.11.0)
 

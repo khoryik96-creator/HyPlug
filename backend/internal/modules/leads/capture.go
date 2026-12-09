@@ -27,7 +27,32 @@ type CapturedAd struct {
 // gets the text and details it lacked (created false); a new one is added,
 // from LinkedIn for a LinkedIn job, else as saved by hand.
 func (s *Service) Capture(ctx context.Context, p authz.Principal, in CapturedAd) (LeadView, bool, error) {
-	var errs apperr.FieldErrors
+	link, key, errs := checkCapture(&in)
+	if err := errs.Err(); err != nil {
+		return LeadView{}, false, err
+	}
+	var out LeadView
+	created := false
+	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		row, isNew, err := storeCapture(ctx, tx, q, in, link, key, false)
+		if err != nil {
+			return err
+		}
+		created = isNew
+		if isNew {
+			out = LeadView{Lead: row}
+			return nil
+		}
+		out, err = view(ctx, q, row.ID)
+		return err
+	})
+	return out, created, err
+}
+
+// checkCapture tidies an ad the companion read and checks it: its address as
+// kept (a LinkedIn job as its plain address) and the key naming the ad.
+func checkCapture(in *CapturedAd) (link, key *string, errs apperr.FieldErrors) {
 	in.CompanyName, in.Title = strings.Join(strings.Fields(in.CompanyName), " "), strings.Join(strings.Fields(in.Title), " ")
 	in.Location = trimmed(in.Location)
 	if in.CompanyName == "" {
@@ -36,46 +61,44 @@ func (s *Service) Capture(ctx context.Context, p authz.Principal, in CapturedAd)
 	if in.Title == "" {
 		errs.Add("title", "is required")
 	}
-	link, key := adAddressKey(trimmed(&in.URL), &errs)
+	link, key = adAddressKey(trimmed(&in.URL), &errs)
 	if link == nil {
 		errs.Add("url", "is required")
 	}
-	if err := errs.Err(); err != nil {
-		return LeadView{}, false, err
-	}
+	return link, key, errs
+}
+
+// storeCapture saves one checked ad: a new lead (from LinkedIn for a LinkedIn
+// job, else as saved by hand), or the lead saved already at its address with
+// the details it lacked; then its text, and the audit entry (ids only). batch:
+// one of the jobs picked from a companion job search.
+func storeCapture(ctx context.Context, tx pgx.Tx, q *store.Queries, in CapturedAd, link, key *string, batch bool) (store.JobLead, bool, error) {
 	origin := OriginManual
 	if LinkedInJob(*key) != "" {
 		origin = OriginLinkedIn
 	}
-	var out LeadView
-	created := false
-	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		q := store.New(tx)
-		row, err := q.InsertLead(ctx, store.InsertLeadParams{
-			CompanyName: in.CompanyName, Title: in.Title, Location: in.Location, Url: link, UrlKey: key, Origin: origin, PostedAt: in.PostedAt,
-		})
-		switch {
-		case database.IsNoRows(err):
-			saved, err := q.LeadByURLKey(ctx, key)
-			if err != nil {
-				return err
-			}
-			if row, err = q.FillLead(ctx, store.FillLeadParams{ID: saved.ID, Location: in.Location, PostedAt: in.PostedAt}); err != nil {
-				return err
-			}
-			if out, err = view(ctx, q, row.ID); err != nil {
-				return err
-			}
-		case err != nil:
-			return err
-		default:
-			created, out = true, LeadView{Lead: row}
-		}
-		if err := saveAdText(ctx, q, row.ID, in.AdText, false, true); err != nil {
-			return err
-		}
-		return audit.Record(ctx, tx, audit.Entry{Action: "job_lead.captured", EntityType: "job_lead", EntityID: row.ID,
-			Changes: map[string]any{"created": created, "origin": row.Origin, "adText": in.AdText != nil}})
+	row, err := q.InsertLead(ctx, store.InsertLeadParams{
+		CompanyName: in.CompanyName, Title: in.Title, Location: in.Location, Url: link, UrlKey: key, Origin: origin, PostedAt: in.PostedAt,
 	})
-	return out, created, err
+	created := err == nil
+	if database.IsNoRows(err) {
+		saved, err := q.LeadByURLKey(ctx, key)
+		if err != nil {
+			return store.JobLead{}, false, err
+		}
+		if row, err = q.FillLead(ctx, store.FillLeadParams{ID: saved.ID, Location: in.Location, PostedAt: in.PostedAt}); err != nil {
+			return store.JobLead{}, false, err
+		}
+	} else if err != nil {
+		return store.JobLead{}, false, err
+	}
+	// A job search's summary never replaces an ad's text saved before (often the full ad); one ad's capture does.
+	if err := saveAdText(ctx, q, row.ID, in.AdText, false, !batch); err != nil {
+		return store.JobLead{}, false, err
+	}
+	changes := map[string]any{"created": created, "origin": row.Origin, "adText": in.AdText != nil}
+	if batch {
+		changes["batch"] = true
+	}
+	return row, created, audit.Record(ctx, tx, audit.Entry{Action: "job_lead.captured", EntityType: "job_lead", EntityID: row.ID, Changes: changes})
 }

@@ -2,7 +2,8 @@
 // and the LinkedIn profile in this window's active tab, kept up to date as
 // the recruiter changes tabs (and as HyPlug is signed into or out of, in any
 // window). It asks the companion's worker (sidepanel.js), which answers only
-// this page; Undock closes the panel (dock.js); Add to HyPlug is panelimport.js.
+// this page; Undock closes the panel (dock.js); Add to HyPlug is panelimport.js,
+// and Save this job ad, on a LinkedIn job ad, paneljob.js (1.17.0).
 const $ = id => document.getElementById(id);
 const dock = globalThis.hyplugDock;
 const RECHECK_MS = 30000; // HyPlug signed into or out of where no tab event tells
@@ -62,7 +63,7 @@ function showTab(tab) {
     $('profile-name').textContent = name;
     $('profile-url').textContent = tab.url.replace(/^https:\/\/www\./, '');
   }
-  $('tab-state').textContent = profile ? '' : tab.kind === 'linkedin'
+  $('tab-state').textContent = profile || tab.kind === 'job' ? '' : tab.kind === 'linkedin'
     ? "A LinkedIn page, not a person's profile. Open someone's profile to see them here."
     : "Not LinkedIn. Open a person's LinkedIn profile to see them here.";
 }
@@ -78,6 +79,7 @@ async function refresh() {
     showTab(state.tab);
     shown = state;
     globalThis.hyplugPanelImport?.update(state.tab, state.hyplug);
+    globalThis.hyplugPanelJob?.update(state.tab, state.hyplug); // Save this job ad (paneljob.js, 1.17.0)
   } catch (e) {
     if (mine === asked) $('hyplug-status').textContent = e.message;
   }

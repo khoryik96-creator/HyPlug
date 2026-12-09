@@ -8,7 +8,8 @@
  * 'answer', id, answer}; no answer in 5 seconds is none (an older page),
  * or in 2 minutes when it is to start recording (a microphone prompt first),
  * or in 4 when it is a file to import (answered once read), or in 30 seconds
- * when it is whether a LinkedIn profile can be imported (1.15.0).
+ * when it is whether a LinkedIn profile can be imported (1.15.0), or a
+ * LinkedIn job ad to save as a lead (1.17.0).
  */
 (() => {
   if (globalThis.hiringplugBridge) return;
@@ -51,7 +52,7 @@
     };
     // Recording may first ask for the microphone in HyPlug: the recruiter is given time to allow it.
     const timer = setTimeout(() => { done(null); }, m.ask.step === 'record' ? RECORD_WAIT_MS : m.ask.step === 'import' ? IMPORT_WAIT_MS
-      : m.ask.step === 'importCheck' ? CHECK_WAIT_MS : 5000);
+      : m.ask.step === 'importCheck' || m.ask.step === 'jobAdSave' ? CHECK_WAIT_MS : 5000);
     window.addEventListener('message', listen);
     send({type: 'ask', id, ask: m.ask});
     return true; // answered later

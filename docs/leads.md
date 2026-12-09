@@ -62,6 +62,11 @@ A unique index on `(tenant_id, url_key)` holds it. So:
 - `POST /v1/job-leads/capture` (the LinkedIn companion's save, step 4) fills
   in a lead saved already (its text, and a location or posted date it lacked:
   200) or adds a new one (201, origin `linkedin` for a LinkedIn job);
+  `POST /v1/job-leads/capture-batch` (Find on LinkedIn's Save selected, up
+  to 100 in one transaction) does the same for each job picked, except that
+  it never replaces an ad's text and skips a job whose company and title are
+  a lead already; `POST /v1/job-leads/known` (up to 500) says which jobs are
+  leads already, by key or by company and title;
 - a source's new opening whose own ad was saved by hand takes that lead over
   (it becomes the source's opening, closed when no longer listed; how it came
   in stays `manual`). The lead's version goes up and the audit log records
@@ -250,7 +255,7 @@ company that is not a client is a disclosure under Malaysia's and
 Singapore's PDPA: it needs the candidate's recorded agreement to be marketed,
 the formatted or blind CV attached rather than the original, and a
 `lead.cv_sent` audit entry; left for later rather than done without those
-safeguards); the companion (step 4). Also not built yet, from CV Studio's finder: sorting the
+safeguards). Also not built yet, from CV Studio's finder: sorting the
 results (they come best first), the "fresh" toggle (the "posted in the last
 14 days" number is shown instead) and CSV export; "Use AI to review search
 results when no ads are found" was left out of the AI step (5): a second paid
@@ -371,13 +376,73 @@ panel, and the **★ My favourites** filter.
 |---|---|
 | 1 | The page with tabs, the shared list, origin, one lead per ad, statuses and follow-up, favourites, ad text, the side panel, paging, the capture endpoint. |
 | 2 | Lead finder, no cost: search a candidate in HyPlug, pick which of their CVs to read, find matching ads among the company's own leads; results stay on the run and go into Job leads only when picked (Save per row / Save selected). |
-| 3 ✅ 1.159.0 | Internet search, chosen per company: Off, Free (HyPlug's own leads only), Tavily, Brave Search, SerpAPI or Serper with the company's key and a monthly cap; Job leads' Search the internet and Lead finder's internet results. |
-| 4 | The companion saves the LinkedIn ad the recruiter is viewing, one ad per click (no search-page reads, no walking through pages), through `POST /v1/job-leads/capture`. |
-| 5 ✅ 1.159.0 | AI-suggested related titles for Lead finder. |
+| 3 ✅ 1.160.0 | Internet search, chosen per company: Off, Free (HyPlug's own leads only), Tavily, Brave Search, SerpAPI or Serper with the company's key and a monthly cap; Job leads' Search the internet and Lead finder's internet results. |
+| 4 ✅ (1.159.0) | LinkedIn jobs through the companion (1.17.0): **Find on LinkedIn** reads a LinkedIn job search page by page in the recruiter's own browser and saves only the jobs picked (`POST /v1/job-leads/capture-batch`, with `POST /v1/job-leads/known` marking those already in Leads); the side panel's **Save this job ad** saves the ad being viewed, one per click (`POST /v1/job-leads/capture`). See LinkedIn jobs below. |
+| 5 ✅ 1.160.0 | AI-suggested related titles for Lead finder. |
 
 Not brought over: CV Studio's existing job leads (no import, the owner's
 call), its folders and trash, its bulk "Update my clients" and bulk HR scans
 (LinkedIn forbids automated access), and its SMTP email check.
 
-HyPlug's server never reads LinkedIn or JobStreet: LinkedIn ads come only from
-what a recruiter's companion reads in their own browser, one page per click.
+HyPlug's server never reads LinkedIn or JobStreet: LinkedIn jobs come only from
+what a recruiter's companion reads in their own browser, with their own
+LinkedIn sign-in, when they ask.
+
+## LinkedIn jobs (step 4, 1.159.0)
+
+The owner: "job leads are meant to crawl leads from linkedin", as CV
+Studio's Job leads does, and "One ad per click", "Save only the ones I
+pick". The plan's earlier "no search-page reads" is set aside at the
+owner's word; what stays is that nothing runs on HyPlug's server, nothing
+runs unasked, and nothing is saved unpicked.
+
+- **Find on LinkedIn** (Job leads, for roles that manage leads; also **Jobs
+  at this company on LinkedIn** in a lead's panel when it is linked to a
+  company, offered only while no search is open, so it never replaces one
+  and its jobs not saved; the search needs that company's LinkedIn page): job keywords, a location, maybe one company, and pages (3,
+  at most 15); or **Use a search already open**. The companion (1.17.0 or
+  later; an older one is asked to update) opens the search in a background
+  tab, kept open, and HyPlug walks it: read, scroll to the end of the page
+  (8 scrolls at most), Next, showing "Page 2 of 5, 48 jobs so far" with
+  **Stop** (which also stops the lookup of a company's LinkedIn number, so
+  no search opens after it). A page that moved somewhere else, a sign-in or
+  check page, or a page that never loads ends it with the reason, keeping
+  the jobs read. The location typed must be the one LinkedIn shows, or the
+  start of it ("Kuala Lumpur" for "Kuala Lumpur, Federal Territory of Kuala
+  Lumpur, Malaysia"). A run HyPlug leaves (its page reloaded or closed
+  mid-run) ends in the companion after 90 seconds without a read, when its
+  HyPlug tab closes, or at 10 minutes, so the companion is never left busy.
+  Each job is looked up in Leads once a page is read; a lookup that failed
+  is asked again at the end of the run.
+- The jobs read are a list to pick from, each marked **Already in Leads**
+  (the same ad, by its key, or a lead with the same company and job title,
+  case and spaces aside; it opens that lead) or **New**, with filters by
+  company and title and **Select all** / **Select none** (of the new ones
+  shown). **Save selected** saves them in one transaction (100 at most a
+  call; the page sends more in turns) as leads from LinkedIn (origin
+  `linkedin`), without text (a results card's summary is not the ad), and
+  says "Saved 12, 3 already in Leads". The posted day is kept only when
+  LinkedIn gives one: its "2 weeks ago" is shown in the list as "about" a
+  day, never saved as the day. A batch never replaces an ad's text saved
+  before, and skips a job whose company and title are a lead already (or a
+  job picked earlier in the same save): company and title are compared with
+  case and every kind of space aside, looked up once for the whole save. Each
+  lead saved gets its own `job_lead.captured` audit entry (ids and flags
+  only, `batch: true`).
+- The full ad text: a lead from LinkedIn without it has **Read ad**: open
+  the ad on LinkedIn, then Read ad keeps its description (the companion reads
+  the tab that is open; it opens nothing). Ads are not read in the
+  background during a search. An ad beside a search whose pane has not drawn
+  yet is only its results card: the companion waits for it and, if it never
+  draws, keeps no text ("the ad has not loaded"), so a card summary never
+  replaces an ad's text.
+- **Save this job ad** in the companion's side panel, on a LinkedIn job ad:
+  one click saves that ad (`POST /v1/job-leads/capture`, with its full
+  description) and says **Saved to Leads** or **Already in Leads**, naming
+  the job and company HyPlug saved, with **Open in HyPlug**
+  (`#/leads?lead=<id>` opens the lead's panel). While LinkedIn moves from
+  one ad to the next, the panel names the new ad by its number until its
+  title catches up, never by the last ad's title.
+- Finding them: **Came from: LinkedIn companion** with the search words
+  (company or job, any case, part of a word) lists them; with none yet, the
+  page says to use Find on LinkedIn or Save this job ad.

@@ -158,6 +158,27 @@ export function answerCompanionImports(answer: (ask: CompanionImportAsk) => Prom
   return () => { stopReady(); stopImport(); stopCheck(); };
 }
 
+/**
+ * A LinkedIn job ad the recruiter clicked Save this job ad on, in the
+ * companion's side panel (companion 1.17.0): what it read of the ad, as
+ * POST /v1/job-leads/capture takes it (its LinkedIn company page beside it).
+ */
+export interface JobAdAsk {
+  step: "jobAdSave";
+  ad: { url: string; companyName: string; title: string; location?: string; postedAt?: string; adText?: string; companyUrl?: string };
+}
+
+const isJobAd = (a: unknown): a is JobAdAsk => {
+  const m = a as { step?: unknown; ad?: Record<string, unknown> | null } | null;
+  return typeof m === "object" && m !== null && m.step === "jobAdSave" && typeof m.ad === "object" && m.ad !== null
+    && typeof m.ad.url === "string" && typeof m.ad.companyName === "string" && typeof m.ad.title === "string";
+};
+
+/** Answers the side panel's Save this job ad with answer's reply. Returns the way to stop answering. */
+export function answerJobAds(answer: (ask: JobAdAsk) => Promise<object>): () => void {
+  return answerAsks(isJobAd, answer, failedWith("HyPlug could not save the ad."));
+}
+
 /** Answers asks that accepts takes; a failure is answered with failed's reply. */
 function answerAsks<A>(accepts: (a: unknown) => a is A, answer: (ask: A) => Promise<object | null>, failed: (e: unknown) => object | null): () => void {
   const listen = (e: MessageEvent) => {
