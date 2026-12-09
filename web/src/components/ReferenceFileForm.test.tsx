@@ -80,6 +80,18 @@ describe("reference check from a file", () => {
     expect(await screen.findByText(/Upload a PDF, a Word file or a picture/)).toBeTruthy();
     expect(window.location.hash).toBe("#/candidates/cand_1/reference-check");
   });
+
+  it("says beside the note that it is too long with the referee's line, and by how much", async () => {
+    const message = "is too long with the referee's name and role (10,040 characters with them; shorten it by 40)";
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ error: {
+      code: "VALIDATION_FAILED", message: "Some fields are invalid.", requestId: "r1", details: { fields: [{ field: "note", message }] } } }), { status: 400 }));
+    renderWithClient(<ReferenceFileForm candidateId="cand_1" />);
+    fireEvent.change(screen.getByLabelText("Drop the referee's file here"), { target: { files: [new File(["x"], "letter.pdf")] } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the reference check" }));
+    const box = await screen.findByLabelText("Note (optional)");
+    await waitFor(() => { expect(box.getAttribute("aria-invalid")).toBe("true"); });
+    expect(document.getElementById(box.getAttribute("aria-describedby") ?? "")?.textContent).toBe(message);
+  });
 });
 
 describe("the file with its note", () => {
