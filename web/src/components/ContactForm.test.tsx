@@ -12,6 +12,7 @@ afterEach(() => {
 });
 
 const contact: Contact = {
+  ownerId: null, ownerName: null,
   id: "cont_01jbz6w0m0k8q9x2r3s4t5v6w7", version: 1, companyId: "comp_01jbz6w0m0k8q9x2r3s4t5v6w7", companyName: "Maybank",
   firstName: "Aisyah", lastName: "Rahman", fullName: "Aisyah Rahman", title: "HR Manager", email: "hr@maybank.com",
   emailCheck: { status: "risky", reasons: ["a shared mailbox (hr@), not a person"], checkedAt: "2026-11-01T00:00:00Z" },

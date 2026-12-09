@@ -102,8 +102,8 @@ export function countsSalary(includeSalary: boolean, sort: CandidateSort | null,
   return includeSalary || bySalary || salaryMax.replace(/[^0-9.]/g, "") !== "";
 }
 
-/** The request for a page of the search (q and "mine" come from the page's own boxes). */
-export function toBody(s: SearchState, q: string, mine: boolean, page?: PageAt, sort: CandidateSort = "newest", folderId?: string): Schemas["CandidateSearch"] {
+/** The request for a page of the search (q and the owners come from the page's own boxes). */
+export function toBody(s: SearchState, q: string, owners: string[], page?: PageAt, sort: CandidateSort = "newest", folderId?: string): Schemas["CandidateSearch"] {
   const body: Schemas["CandidateSearch"] = { limit: 25, skillsMatch: s.skillsMatch };
   const list = <T extends string>(v: T[]) => (v.length > 0 ? v : undefined);
   if (q.trim()) body.q = q.trim();
@@ -123,7 +123,7 @@ export function toBody(s: SearchState, q: string, mine: boolean, page?: PageAt, 
   const salary = s.salaryMax.replace(/[^0-9.]/g, "");
   if (salary) body.expectedSalaryMax = { amount: salary, currency: "MYR" };
   if (s.updatedWithinDays !== null) body.updatedWithinDays = s.updatedWithinDays;
-  if (mine) body.owner = "me";
+  if (owners.length > 0) body.owners = owners;
   if (folderId) body.folderId = folderId;
   if (page?.cursor) body.cursor = page.cursor;
   if (page?.offset) body.offset = page.offset;

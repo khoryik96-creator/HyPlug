@@ -119,7 +119,8 @@ WHERE (sqlc.narg(cursor)::text IS NULL OR c.id < sqlc.narg(cursor)::text)
           END)
   AND (sqlc.narg(tag)::text IS NULL OR app_lower_array(c.tags) @> ARRAY[lower(sqlc.narg(tag)::text)])
   AND (sqlc.narg(skill)::text IS NULL OR app_lower_array(c.skills) @> ARRAY[lower(sqlc.narg(skill)::text)])
-  AND (sqlc.narg(owner)::text IS NULL OR c.owner_id = sqlc.narg(owner)::text)
+  AND (sqlc.narg(owners)::text[] IS NULL OR c.owner_id = ANY (sqlc.narg(owners)::text[])
+       OR (sqlc.arg(no_owner)::boolean AND c.owner_id IS NULL))
   AND (sqlc.narg(in_ids)::text[] IS NULL OR c.id = ANY (sqlc.narg(in_ids)::text[])) -- a folder's
 ORDER BY CASE WHEN sqlc.arg(similar_names)::boolean THEN word_similarity(app_normalize_text(coalesce(sqlc.narg(query)::text, '')), c.name_text) END DESC, c.id DESC
 LIMIT @row_limit;
@@ -179,7 +180,8 @@ WHERE (sqlc.narg(cursor)::text IS NULL OR c.id < sqlc.narg(cursor)::text)
        WHERE cc.candidate_id = c.id AND cc.expected_currency = sqlc.narg(salary_currency)::text
          AND cc.expected_min * CASE cc.expected_period WHEN 'year' THEN 1.0 / 12 WHEN 'day' THEN 22 WHEN 'hour' THEN 176 ELSE 1 END
              <= (sqlc.narg(salary_max)::text)::numeric))
-  AND (sqlc.narg(owner)::text IS NULL OR c.owner_id = sqlc.narg(owner)::text)
+  AND (sqlc.narg(owners)::text[] IS NULL OR c.owner_id = ANY (sqlc.narg(owners)::text[])
+       OR (sqlc.arg(no_owner)::boolean AND c.owner_id IS NULL))
   AND (sqlc.narg(in_ids)::text[] IS NULL OR c.id = ANY (sqlc.narg(in_ids)::text[])) -- a folder's
   AND (sqlc.narg(updated_within_days)::int IS NULL OR c.updated_at >= now() - make_interval(days => sqlc.narg(updated_within_days)::int))
 ORDER BY c.id DESC
@@ -377,7 +379,8 @@ WHERE (sqlc.narg(query)::text IS NULL
           END)
   AND (sqlc.narg(tag)::text IS NULL OR app_lower_array(c.tags) @> ARRAY[lower(sqlc.narg(tag)::text)])
   AND (sqlc.narg(skill)::text IS NULL OR app_lower_array(c.skills) @> ARRAY[lower(sqlc.narg(skill)::text)])
-  AND (sqlc.narg(owner)::text IS NULL OR c.owner_id = sqlc.narg(owner)::text)
+  AND (sqlc.narg(owners)::text[] IS NULL OR c.owner_id = ANY (sqlc.narg(owners)::text[])
+       OR (sqlc.arg(no_owner)::boolean AND c.owner_id IS NULL))
   AND (sqlc.narg(in_ids)::text[] IS NULL OR c.id = ANY (sqlc.narg(in_ids)::text[])) -- a folder's
 AND (NOT EXISTS (SELECT 1 FROM anchor) OR (
   CASE WHEN @sort::text = 'name_desc' THEN ordered.key < (SELECT key FROM anchor)
@@ -450,7 +453,8 @@ WHERE (sqlc.narg(query)::text IS NULL
        WHERE cc.candidate_id = c.id AND cc.expected_currency = sqlc.narg(salary_currency)::text
          AND cc.expected_min * CASE cc.expected_period WHEN 'year' THEN 1.0 / 12 WHEN 'day' THEN 22 WHEN 'hour' THEN 176 ELSE 1 END
              <= (sqlc.narg(salary_max)::text)::numeric))
-  AND (sqlc.narg(owner)::text IS NULL OR c.owner_id = sqlc.narg(owner)::text)
+  AND (sqlc.narg(owners)::text[] IS NULL OR c.owner_id = ANY (sqlc.narg(owners)::text[])
+       OR (sqlc.arg(no_owner)::boolean AND c.owner_id IS NULL))
   AND (sqlc.narg(in_ids)::text[] IS NULL OR c.id = ANY (sqlc.narg(in_ids)::text[])) -- a folder's
   AND (sqlc.narg(updated_within_days)::int IS NULL OR c.updated_at >= now() - make_interval(days => sqlc.narg(updated_within_days)::int))
 AND (NOT EXISTS (SELECT 1 FROM anchor) OR (

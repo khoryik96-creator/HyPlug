@@ -15,6 +15,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/boolsearch"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/ownerfilter"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/salaryview"
 )
 
@@ -37,9 +38,9 @@ type SearchFilter struct {
 	AllSkills                                       bool
 	Location                                        *string
 	NoticeMaxDays, UpdatedWithinDays                *int
-	SalaryMax, SalaryCurrency                       *string // per month
-	Owner                                           *string // a user id
-	Folder                                          *string // only the candidates in this folder
+	SalaryMax, SalaryCurrency                       *string            // per month
+	Owners                                          ownerfilter.Filter // only the candidates these people own
+	Folder                                          *string            // only the candidates in this folder
 	Order                                           Order
 	NoSnippets                                      bool // an export: no CV snippets (they are not shown)
 	// IncludeSalary: return salaries (for roles that may see them; a search
@@ -139,7 +140,7 @@ func (s *Service) searchTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f 
 		Residence: orEmpty(f.Residence), Sources: orEmpty(f.Sources), Industries: orEmpty(f.Industries),
 		Skills: orEmpty(f.Skills), AllSkills: f.AllSkills, Tags: orEmpty(f.Tags), Location: f.Location,
 		Specializations: orEmpty(f.Specializations), Certifications: orEmpty(f.Certifications),
-		NoticeMaxDays: notice, SalaryMax: f.SalaryMax, SalaryCurrency: f.SalaryCurrency, Owner: f.Owner, InIds: inIDs,
+		NoticeMaxDays: notice, SalaryMax: f.SalaryMax, SalaryCurrency: f.SalaryCurrency, Owners: f.Owners.Owners(), NoOwner: f.Owners.None, InIds: inIDs,
 		UpdatedWithinDays: updated,
 	}
 	var why map[string]api.MeaningWhy
@@ -235,7 +236,7 @@ func searchRows(ctx context.Context, q *store.Queries, in store.SearchCandidates
 		BooleanPlan: in.BooleanPlan, Prefilter: in.Prefilter, Availability: in.Availability, WaKinds: in.WaKinds, Nationality: in.Nationality,
 		Residence: in.Residence, Sources: in.Sources, Industries: in.Industries, Skills: in.Skills, AllSkills: in.AllSkills,
 		Tags: in.Tags, Specializations: in.Specializations, Certifications: in.Certifications, Location: in.Location, NoticeMaxDays: in.NoticeMaxDays, SalaryMax: in.SalaryMax, SalaryCurrency: in.SalaryCurrency,
-		Owner: in.Owner, InIds: in.InIds, UpdatedWithinDays: in.UpdatedWithinDays, RowLimit: in.RowLimit,
+		Owners: in.Owners, NoOwner: in.NoOwner, InIds: in.InIds, UpdatedWithinDays: in.UpdatedWithinDays, RowLimit: in.RowLimit,
 	})
 	rows := make([]store.SearchCandidatesRow, len(sorted))
 	for i, r := range sorted {

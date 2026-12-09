@@ -1452,6 +1452,16 @@ class CalendarSourceJob(BaseModel):
     sourceId: str
 
 
+class OwnerChoice(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description='Whose records a list shows: a user id, "me" (yours) or "none" (those nobody owns).',
+            pattern="^(me|none|usr_[0-9a-hjkmnp-tv-z]{26})$",
+        ),
+    ]
+
+
 class OwnerInput(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -2336,6 +2346,16 @@ class CompanyDuplicateGroups(BaseModel):
 
 
 class CompanySummary(BaseModel):
+    ownerId: Annotated[
+        UserId | None,
+        Field(
+            description="The user the company belongs to; null for nobody. Anyone may see it; who may edit the company may change it."
+        ),
+    ]
+    ownerName: Annotated[
+        str | None,
+        Field(description="The owner's name; null without an owner, or for someone no longer known."),
+    ]
     id: CompanyId
     name: str
     type: CompanyType
@@ -9518,7 +9538,21 @@ class CandidateSearch(BaseModel):
             description="Expected salary (its lowest figure) at most this, per month (a year counts as 12 months, a day as 22 days, an hour as 176 hours), in this currency. Only for roles that may see salaries."
         ),
     ] = None
-    owner: Annotated[str | None, Field(description='A user id, or "me".', max_length=40, min_length=1)] = None
+    owner: Annotated[
+        str | None,
+        Field(
+            description='A user id, or "me" (kept for older callers: owners takes several).',
+            max_length=40,
+            min_length=1,
+        ),
+    ] = None
+    owners: Annotated[
+        list[OwnerChoice] | None,
+        Field(
+            description='Only the candidates these people own: user ids, "me" (yours) or "none" (nobody\'s). With owner, either one.',
+            max_length=50,
+        ),
+    ] = None
     updatedWithinDays: Annotated[int | None, Field(ge=1, le=3650)] = None
     limit: Annotated[int, Field(ge=1, le=100)] = 25
     cursor: CandidateId | None = None
@@ -9739,6 +9773,16 @@ class CompanyBenefitsInput(BaseModel):
 
 
 class Company(BaseModel):
+    ownerId: Annotated[
+        UserId | None,
+        Field(
+            description="The user the company belongs to; null for nobody. Anyone may see it; who may edit the company may change it."
+        ),
+    ]
+    ownerName: Annotated[
+        str | None,
+        Field(description="The owner's name; null without an owner, or for someone no longer known."),
+    ]
     id: CompanyId
     version: Annotated[int, Field(description="Send it back when you update.")]
     name: str
@@ -9953,6 +9997,16 @@ class HrScanMatch(BaseModel):
 
 
 class ContactSummary(BaseModel):
+    ownerId: Annotated[
+        UserId | None,
+        Field(
+            description="The user the contact belongs to; null for nobody. Anyone may see it; who may edit the contact may change it."
+        ),
+    ]
+    ownerName: Annotated[
+        str | None,
+        Field(description="The owner's name; null without an owner, or for someone no longer known."),
+    ]
     id: ContactId
     fullName: str
     title: Annotated[str | None, Field(...)]
@@ -12026,6 +12080,16 @@ class HrScanOrNone(BaseModel):
 
 
 class Contact(BaseModel):
+    ownerId: Annotated[
+        UserId | None,
+        Field(
+            description="The user the contact belongs to; null for nobody. Anyone may see it; who may edit the contact may change it."
+        ),
+    ]
+    ownerName: Annotated[
+        str | None,
+        Field(description="The owner's name; null without an owner, or for someone no longer known."),
+    ]
     id: ContactId
     version: int
     companyId: CompanyId

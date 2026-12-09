@@ -14,13 +14,11 @@ import { MultiSelect } from "./MultiSelect";
 import { SearchWriter } from "./SearchWriter";
 import { countryGroups, type Fav, useFavourites } from "../favourites";
 
-export function AdvancedSearch({ value, canSeeSalary, onSearch, onClose, mine }: {
+export function AdvancedSearch({ value, canSeeSalary, onSearch, onClose }: {
   value: SearchState;
   canSeeSalary: boolean;
   onSearch: (s: SearchState) => void;
   onClose: () => void;
-  /** "Mine only": the person's own candidates (changed at once). */
-  mine?: { on: boolean; set: (on: boolean) => void };
 }) {
   const [draft, setDraft] = useState(value);
   // The search's own boolean (the AI's, say), to check and change before searching; once shown it stays.
@@ -29,11 +27,6 @@ export function AdvancedSearch({ value, canSeeSalary, onSearch, onClose, mine }:
     <form className="panel power-search-search" aria-label="Advanced search" onSubmit={(e) => { e.preventDefault(); onSearch(draft); }}>
       <div className="power-search-head">
         <h3>Advanced search</h3>
-        {mine && (
-          <label className={`toggle-chip${mine.on ? " on" : ""}`}>
-            <input type="checkbox" checked={mine.on} onChange={(e) => { mine.set(e.target.checked); }} /> Mine only
-          </label>
-        )}
         <button type="button" className="link" onClick={onClose}>Close</button>
       </div>
       <SearchWriter draft={draft} onWritten={(s) => { setDraft(s); if (s.boolean.trim()) setShowBoolean(true); }} />

@@ -146,9 +146,9 @@ updated; the choice is saved for them
 undoes it.
 
 **The list tops** (Candidates, Companies, Contacts): no page title, one
-search bar holding its filters (Candidates: a funnel for **Filters**, with
-**Mine only** inside them, and **✦ AI**; Companies: type and category;
-Contacts: role and status), the folder tabs with the view tools at their
+search bar holding its filters (Candidates: a funnel for **Filters** and
+**✦ AI**; Companies: type and category; Contacts: role and status; all three:
+**Owner**), the folder tabs with the view tools at their
 end (Candidates: columns, table or full resume), a count line, and once
 rows are chosen a dark bar: Email each separately, Add to folder, Select
 all, Clear.
@@ -156,6 +156,26 @@ Rows are chosen as in a file list: click (or Ctrl/⌘+click) one, Shift+click
 for every row from the last one clicked, Ctrl/⌘+A for all shown, Esc for
 none, ↑/↓ to move between rows (Shift+↑/↓ chooses while moving), Space to
 choose the row you are on.
+**Owner** (1.157.0) on each of the three lists shows only the records owned by
+the people ticked: Anyone (the default), Me, one or more teammates, No owner
+and Former teammates (deactivated users, who keep what they owned:
+`GET /v1/users?former=true`), in any mix, up to 50 at once. The pill says whose
+("Owner: Me, Aina", "3 people", "2 people + no owner"); your own id in a shared
+link is Me. It is kept in the address
+(`#/contacts?owner=me,usr_…`), so a reload or a shared link keeps it, and it
+works with the search, every other filter, the folders and paging; the count,
+and the export (an Owner column on contacts and companies) follow it. The API takes `owner` repeated (`?owner=me&owner=none`)
+on the three lists and their exports, and `owners` in a candidate search; the
+older single `owner=me` keeps working. Contacts and companies have an owner
+since 1.157.0: whoever added them (from the page, an import, the LinkedIn
+companion, Outlook or Find HR; API keys add them with no owner), those added
+before set to who added them (also when that person has since left), shown in an Owner column on both lists and on
+the record's page, where anyone who may edit it changes it or sets Nobody
+(`PUT /v1/contacts/{id}/owner`, `PUT /v1/companies/{id}/owner`; an active
+teammate only, recorded in its history as `contact.owner_changed` or
+`company.owner_changed` with the ids from and to). Merging keeps the owner of
+the record kept, or takes the other's if it had none. The owner changes no
+one's access: everyone who sees contacts and companies sees them all.
 CVs dropped anywhere on the Candidates page are imported; clicking "Drop
 CVs anywhere to upload" picks files instead (keyboards, touch screens).
 While an import is open, more CVs dropped anywhere on the page join it (the same file
@@ -2189,7 +2209,7 @@ folders, as tabs above the list: **All**, the person's folders, those shared
 with them (with a people icon) and **+ New folder**; a long row of tabs
 scrolls sideways. The open folder's name, who sees it and its Share, Rename
 and Delete sit on one quiet line under the tabs. Opening a folder shows only what is in it, and the search,
-Advanced search, "Mine only" and the other filters still work inside it. The
+Advanced search, Owner and the other filters still work inside it. The
 folder last opened on each list opens again next time (on that device).
 
 - **Put records in a folder**: choose rows (click them), then **Add to
@@ -3434,8 +3454,9 @@ for the password (and two-step code), and Microsoft sign-ins need no
 two-step code. ✅ **Outlook connected at sign-in** (1.61.0): owners can also have a Microsoft sign-in connect the person's Outlook mail (Settings › Email connection) and calendar, in the same Microsoft approval (one instead of three); a mailbox or calendar someone connected to another account is left as it is, one of the same account gets fresh tokens, and nothing about it ever stops the sign-in ([setup](mailbox-connections.md#outlook-connected-at-sign-in)). ✅ **Roles and access** (owners): each company chooses what each role may
 do and which candidates it sees (all, its team's or its own, plus those on
 the jobs it owns); teams of people on the Team page; an owner on every
-candidate and job, changeable on their pages; a "Mine" filter on the candidate
-list. A candidate someone may not see is hidden from them everywhere, by the
+candidate, job, contact and company, changeable on their pages; an Owner
+filter (one or more people, or no owner) on the candidate, contact and company
+lists. A candidate someone may not see is hidden from them everywhere, by the
 database. ✅ **Named roles** (1.62.0): owners add roles of their own ("Junior recruiter"), each built on Admin, Recruiter, Sourcer, Hiring manager or Viewer (its rank: who may manage whom), with their own permissions and candidates; given to people on the Team page (the role picker lists them under Named roles), removed only once nobody has them. Later: signing in with Google. Details: [access-control.md](access-control.md).
 
 ## Agency and in-house, own team and SaaS

@@ -251,6 +251,12 @@ func (s *Service) Merge(ctx context.Context, p authz.Principal, keepID, dupID st
 		} else if err != nil {
 			return err
 		}
+		if keepRow.OwnerID == nil && dupRow.OwnerID != nil { // theirs, when the company kept has none
+			if err := q.FillCompanyOwner(ctx, store.FillCompanyOwnerParams{ID: keepID, OwnerID: dupRow.OwnerID}); err != nil {
+				return err
+			}
+			filled = append(filled, "ownerId")
+		}
 		row, err := q.UpdateCompany(ctx, store.UpdateCompanyParams{
 			ID: keepID, ExpectedVersion: keepRow.Version,
 			Name: after.Name, Type: after.Type, Category: after.Category, Website: after.Website, LinkedinUrl: after.LinkedinURL, Industry: after.Industry, Size: after.Size,
@@ -273,7 +279,7 @@ func (s *Service) Merge(ctx context.Context, p authz.Principal, keepID, dupID st
 			}
 		}
 		out = fromRow(row)
-		return s.readIndustries(ctx, tx, &out)
+		return s.complete(ctx, tx, &out)
 	})
 	return out, err
 }

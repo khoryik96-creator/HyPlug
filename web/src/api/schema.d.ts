@@ -1402,6 +1402,28 @@ export interface paths {
         patch: operations["updateCompany"];
         trace?: never;
     };
+    "/v1/companies/{companyId}/owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Give the company to another user of the company (or to nobody)
+         * @description The owner is who the company belongs to (the lists filter by it); it never changes who may see the company.
+         */
+        put: operations["setCompanyOwner"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/companies/duplicates": {
         parameters: {
             query?: never;
@@ -1713,6 +1735,28 @@ export interface paths {
          * @description Only the fields you send change. Send `null` to clear a field. `version` must be the version you loaded. A changed email is checked again.
          */
         patch: operations["updateContact"];
+        trace?: never;
+    };
+    "/v1/contacts/{contactId}/owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contactId: components["parameters"]["ContactIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Give the contact to another user of the company (or to nobody)
+         * @description The owner is who the contact belongs to (the lists filter by it); it never changes who may see the contact.
+         */
+        put: operations["setContactOwner"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/contacts/duplicates": {
@@ -7945,6 +7989,8 @@ export interface components {
             /** @description Why, from the CV ("Nationality: Malaysia", "The CV mentions an RP-T"). */
             reason: string;
         };
+        /** @description Whose records a list shows: a user id, "me" (yours) or "none" (those nobody owns). */
+        OwnerChoice: string;
         OwnerInput: {
             /** @description A user of the company, or null for nobody. */
             ownerId: components["schemas"]["UserId"] | null;
@@ -8243,8 +8289,10 @@ export interface components {
             noticeMaxDays?: number;
             /** @description Expected salary (its lowest figure) at most this, per month (a year counts as 12 months, a day as 22 days, an hour as 176 hours), in this currency. Only for roles that may see salaries. */
             expectedSalaryMax?: components["schemas"]["SalaryCap"];
-            /** @description A user id, or "me". */
+            /** @description A user id, or "me" (kept for older callers: owners takes several). */
             owner?: string;
+            /** @description Only the candidates these people own: user ids, "me" (yours) or "none" (nobody's). With owner, either one. */
+            owners?: components["schemas"]["OwnerChoice"][];
             updatedWithinDays?: number;
             /** @default 25 */
             limit: number;
@@ -8856,6 +8904,10 @@ export interface components {
          */
         CompanySize: "micro" | "small" | "medium" | "large" | "enterprise";
         Company: {
+            /** @description The user the company belongs to; null for nobody. Anyone may see it; who may edit the company may change it. */
+            ownerId: components["schemas"]["UserId"] | null;
+            /** @description The owner's name; null without an owner, or for someone no longer known. */
+            ownerName: string | null;
             id: components["schemas"]["CompanyId"];
             /** @description Send it back when you update. */
             version: number;
@@ -8972,6 +9024,10 @@ export interface components {
             items: components["schemas"]["CompanyDuplicateGroup"][];
         };
         CompanySummary: {
+            /** @description The user the company belongs to; null for nobody. Anyone may see it; who may edit the company may change it. */
+            ownerId: components["schemas"]["UserId"] | null;
+            /** @description The owner's name; null without an owner, or for someone no longer known. */
+            ownerName: string | null;
             id: components["schemas"]["CompanyId"];
             name: string;
             type: components["schemas"]["CompanyType"];
@@ -9245,6 +9301,10 @@ export interface components {
             checkedAt: string;
         };
         Contact: {
+            /** @description The user the contact belongs to; null for nobody. Anyone may see it; who may edit the contact may change it. */
+            ownerId: components["schemas"]["UserId"] | null;
+            /** @description The owner's name; null without an owner, or for someone no longer known. */
+            ownerName: string | null;
             id: components["schemas"]["ContactId"];
             version: number;
             companyId: components["schemas"]["CompanyId"];
@@ -9334,6 +9394,10 @@ export interface components {
             items: components["schemas"]["ContactDuplicateGroup"][];
         };
         ContactSummary: {
+            /** @description The user the contact belongs to; null for nobody. Anyone may see it; who may edit the contact may change it. */
+            ownerId: components["schemas"]["UserId"] | null;
+            /** @description The owner's name; null without an owner, or for someone no longer known. */
+            ownerName: string | null;
             id: components["schemas"]["ContactId"];
             fullName: string;
             title: string | null;
@@ -16626,8 +16690,8 @@ export interface operations {
                 tag?: string;
                 /** @description Only candidates with this skill (ignoring case). */
                 skill?: string;
-                /** @description Only candidates owned by this user ("me" for your own). */
-                owner?: string;
+                /** @description Only the candidates these people own; repeat it for more than one. Each is a user id, "me" (yours) or "none" (nobody's). None given: everyone's. */
+                owner?: components["schemas"]["OwnerChoice"][];
                 /** @description Only the records in this folder (yours, or shared with you). */
                 folder?: string;
                 /** @description Only the candidates with this LinkedIn profile, however its address is written (my.linkedin.com/in/Siti/ is linkedin.com/in/siti). A value that is not a LinkedIn profile address is refused. */
@@ -17739,6 +17803,8 @@ export interface operations {
                 stale?: boolean;
                 /** @description Only the records in this folder (yours, or shared with you). */
                 folder?: string;
+                /** @description Only the companies these people own; repeat it for more than one. Each is a user id, "me" (yours) or "none" (nobody's). None given: everyone's. */
+                owner?: components["schemas"]["OwnerChoice"][];
             };
             header?: never;
             path?: never;
@@ -17787,6 +17853,8 @@ export interface operations {
                 stale?: boolean;
                 /** @description Only the records in this folder (yours, or shared with you). */
                 folder?: string;
+                /** @description Only the companies these people own; repeat it for more than one. Each is a user id, "me" (yours) or "none" (nobody's). None given: everyone's. */
+                owner?: components["schemas"]["OwnerChoice"][];
                 limit?: number;
                 /** @description The `nextCursor` of the previous page. */
                 cursor?: components["schemas"]["CompanyId"];
@@ -17893,6 +17961,36 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    setCompanyOwner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["parameters"]["CompanyIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnerInput"];
+            };
+        };
+        responses: {
+            /** @description Changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Company"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listCompanyDuplicates: {
@@ -18356,6 +18454,8 @@ export interface operations {
                 status?: components["schemas"]["ContactStatus"];
                 /** @description Only the records in this folder (yours, or shared with you). */
                 folder?: string;
+                /** @description Only the contacts these people own; repeat it for more than one. Each is a user id, "me" (yours) or "none" (nobody's). None given: everyone's. */
+                owner?: components["schemas"]["OwnerChoice"][];
             };
             header?: never;
             path?: never;
@@ -18409,6 +18509,8 @@ export interface operations {
                 status?: components["schemas"]["ContactStatus"];
                 /** @description Only the records in this folder (yours, or shared with you). */
                 folder?: string;
+                /** @description Only the contacts these people own; repeat it for more than one. Each is a user id, "me" (yours) or "none" (nobody's). None given: everyone's. */
+                owner?: components["schemas"]["OwnerChoice"][];
                 limit?: number;
                 /** @description The `nextCursor` of the previous page. */
                 cursor?: components["schemas"]["ContactId"];
@@ -18515,6 +18617,36 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    setContactOwner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contactId: components["parameters"]["ContactIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnerInput"];
+            };
+        };
+        responses: {
+            /** @description Changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contact"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listContactDuplicates: {
@@ -22067,7 +22199,10 @@ export interface operations {
     };
     listUsers: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description With true, the company's former users instead (deactivated, so none can be picked): to find the records they still own. */
+                former?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;

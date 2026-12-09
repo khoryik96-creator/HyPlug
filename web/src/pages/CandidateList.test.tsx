@@ -79,7 +79,7 @@ describe("candidate list", () => {
     expect(screen.queryByText("1 chosen")).toBeNull();
   });
 
-  it("keeps Filters and AI inside the search bar, Mine only under Filters, and the view tools together", async () => {
+  it("keeps the owner, Filters and AI inside the search bar, and the view tools together", async () => {
     vi.spyOn(api, "GET").mockImplementation(answer([summary]));
     renderWithClient(<CandidateList canAiSearch canEmail />);
     await screen.findByText("Siti Aisyah");
@@ -88,12 +88,7 @@ describe("candidate list", () => {
     const filters = screen.getByRole("button", { name: "Filters" });
     expect(filters.closest(".bool-box")).toBe(bar);
     expect(filters.textContent, "just the funnel").toBe("");
-    fireEvent.click(filters);
-    fireEvent.click(screen.getByLabelText("Mine only"));
-    expect(screen.getByRole("button", { name: "Filters, 1 on" }).textContent).toBe("1");
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    fireEvent.click(screen.getByRole("button", { name: "Remove Mine only" }));
-    expect(screen.getByRole("button", { name: "Filters" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Owner: Anyone" }).closest(".bool-box")).toBe(bar);
     expect(screen.queryByRole("heading", { name: "Candidates" })?.className, "no title on show").toContain("visually-hidden");
     const tools = screen.getByRole("button", { name: "Columns" }).closest(".list-tools");
     expect(screen.getByRole("group", { name: "Clicking a candidate opens" }).closest(".list-tools")).toBe(tools);

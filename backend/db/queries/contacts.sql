@@ -5,11 +5,11 @@
 INSERT INTO contact (
   tenant_id, company_id, first_name, last_name, title, email,
   email_check_status, email_check_reasons, email_checked_at,
-  phone, mobile, linkedin_url, status, role, notes, created_by
+  phone, mobile, linkedin_url, status, role, notes, created_by, owner_id
 ) VALUES (
   app_current_tenant(), @company_id, @first_name, @last_name, sqlc.narg(title), sqlc.narg(email),
   sqlc.narg(email_check_status), @email_check_reasons, sqlc.narg(email_checked_at),
-  sqlc.narg(phone), sqlc.narg(mobile), sqlc.narg(linkedin_url), @status, sqlc.narg(role), sqlc.narg(notes), app_current_user()
+  sqlc.narg(phone), sqlc.narg(mobile), sqlc.narg(linkedin_url), @status, sqlc.narg(role), sqlc.narg(notes), app_current_user(), sqlc.narg(owner_id)
 )
 RETURNING *;
 
@@ -45,6 +45,18 @@ UPDATE contact SET
 WHERE id = @id AND version = @expected_version
 RETURNING *;
 
+-- Gives the contact to another user (or to nobody). Not an edit of its
+-- details, but a change: the version moves, so a form loaded before saves
+-- over nothing.
+-- name: SetContactOwner :one
+UPDATE contact SET owner_id = sqlc.narg(owner_id), version = version + 1, updated_at = now()
+WHERE id = @id
+RETURNING *;
+
+-- A merge: the contact kept takes the duplicate's owner when it has none.
+-- name: FillContactOwner :exec
+UPDATE contact SET owner_id = @owner_id WHERE id = @id AND owner_id IS NULL;
+
 -- A re-check only replaces the result; it is not an edit (no version change).
 -- name: SetEmailCheck :one
 UPDATE contact SET
@@ -56,10 +68,11 @@ RETURNING *;
 
 -- Newest first, keyset pagination on id (IDs sort by creation time).
 -- With @similar, names like the query (typos) instead, the closest first.
--- With @role_not_set, only contacts without a role.
+-- With @role_not_set, only contacts without a role. With @owners (even
+-- empty), only those these users own, and with @no_owner also those nobody owns.
 -- name: ListContacts :many
 SELECT contact.id, contact.company_id, contact.first_name, contact.last_name, contact.title, contact.email,
-  contact.email_check_status, contact.phone, contact.mobile, contact.status, contact.role, contact.updated_at, contact.touched_at,
+  contact.email_check_status, contact.phone, contact.mobile, contact.status, contact.role, contact.updated_at, contact.touched_at, contact.owner_id,
   m.status AS mailbox_status, m.checked_at AS mailbox_checked_at, l.current_job AS linkedin_current, l.joined AS linkedin_joined, l.left_on AS linkedin_left,
   l.checked_at AS linkedin_checked_at, coalesce(l.matched_by_name, false)::boolean AS linkedin_matched_by_name
 FROM contact LEFT JOIN contact_mailbox_check m ON m.contact_id = contact.id AND m.email = contact.email
@@ -72,6 +85,8 @@ WHERE (sqlc.narg(cursor)::text IS NULL OR contact.id < sqlc.narg(cursor)::text)
   AND (sqlc.narg(status)::text IS NULL OR contact.status = sqlc.narg(status)::text)
   AND (sqlc.narg(role)::text IS NULL OR contact.role = sqlc.narg(role)::text)
   AND (NOT sqlc.arg(role_not_set)::boolean OR contact.role IS NULL)
+  AND (sqlc.narg(owners)::text[] IS NULL OR contact.owner_id = ANY (sqlc.narg(owners)::text[])
+       OR (sqlc.arg(no_owner)::boolean AND contact.owner_id IS NULL))
   AND (sqlc.narg(untouched_since)::timestamptz IS NULL OR contact.touched_at < sqlc.narg(untouched_since)::timestamptz) -- stale
   AND (sqlc.narg(in_ids)::text[] IS NULL OR contact.id = ANY (sqlc.narg(in_ids)::text[])) -- a folder's
   AND (sqlc.narg(query)::text IS NULL

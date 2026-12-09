@@ -625,6 +625,7 @@ type Company struct {
 	NameCore            *string
 	SiteKey             *string
 	TouchedAt           time.Time
+	OwnerID             *string
 }
 
 type CompanyBenefit struct {
@@ -714,6 +715,7 @@ type Contact struct {
 	BinnedAt          *time.Time
 	NameWords         []string
 	TouchedAt         time.Time
+	OwnerID           *string
 }
 
 type ContactEmploymentCheck struct {
