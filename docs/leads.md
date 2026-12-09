@@ -75,7 +75,7 @@ A unique index on `(tenant_id, url_key)` holds it. So:
   address's key (unless another lead has that key), so the new address is
   that lead and the old one is free.
 
-The `leads_unified` migration (00264 on this branch; renumbered above main's
+The `leads_unified` migration (00265 on this branch; renumbered above main's
 highest when it merges) gave the leads saved before it their key: the
 earliest lead of each ad only (copies keep none, so nothing is lost and the
 index holds). It does this with the SQL function `job_lead_url_key()`, the
@@ -88,7 +88,7 @@ migration's number from its file name, so renumbering it needs no change).
 new, **to contact**, contacted, **following up**, became a client, ignored,
 and a **follow-up date** (shown under the status, in red once due). CV
 Studio's "to contact" and "follow up" were added (a new CHECK in migration
-00264) because they are steps of the work; its "won" is "became a client" and
+00265) because they are steps of the work; its "won" is "became a client" and
 its "closed" is "ignored", which HyPlug had already and which the audit log
 and reports know.
 
@@ -126,7 +126,7 @@ CV Studio's Lead Finder searched the internet for one CV. Step 2 brings over
 its rules but looks only through the company's **own open leads** (no cost);
 internet search is step 3.
 
-**A run** (`lead_run`, migration 00265; `POST /v1/lead-finder/runs`, 202)
+**A run** (`lead_run`, migration 00266; `POST /v1/lead-finder/runs`, 202)
 holds what was asked (`LeadRunInput`: candidate, CV, target role, notes,
 industry, places, sites, how many results, filters), its status (queued,
 running, done, failed), the role and titles looked for, a warning, and how

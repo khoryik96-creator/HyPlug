@@ -336,3 +336,9 @@ sql:
       go:
         <<: *go
         out: internal/modules/dictations/internal/store
+  - <<: *module
+    queries: db/queries/rates.sql
+    gen:
+      go:
+        <<: *go
+        out: internal/modules/rates/internal/store

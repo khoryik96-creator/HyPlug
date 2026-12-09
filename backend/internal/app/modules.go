@@ -10,7 +10,6 @@ package app
 
 import (
 	"fmt"
-	"maps"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/mail"
 
@@ -49,6 +48,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/pipeline"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/placements"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/privacy"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/rates"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/reports"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/scheduling"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/settings"
@@ -97,6 +97,7 @@ type Modules struct {
 	Shortlists    *shortlists.Module
 	AuditLog      *auditlog.Module
 	Dictations    *dictations.Module
+	Rates         *rates.Module
 	// scaffold:fields
 }
 
@@ -266,6 +267,7 @@ func NewModules(d Deps) *Modules {
 	m.AuditLog = newAuditLog(d, m)
 	recordSalaryViews(m)                                                                            // every module that shows a salary counts it there
 	m.Dictations = dictations.New(d.Pool, d.Files, cvReadingAI{aiLedger{m.AIUsage}, m.AIProviders}) // sorting call notes, in the AI allowance
+	m.Rates = rates.New(d.Pool, d.Config.FXRatesURL, d.Config.AllowPrivateNetworks)                 // the day's exchange rates to the ringgit
 	// scaffold:constructors
 	// A merged duplicate's CVs, jobs, notes, emails, consent, requests and salary views follow it.
 	m.Candidates.MoveRecordsWith(m.Industries, m.Documents, m.Pipeline, m.Notes, m.Emails, m.Privacy, m.Scheduling, m.Cvformats, m.Intake, m.Folders, m.Claims, m.Shortlists, m.AuditLog, m.Automations, m.Leads)
@@ -332,6 +334,7 @@ type (
 	shortlistsHTTP    = shortlists.HTTP
 	auditlogHTTP      = auditlog.HTTP
 	dictationsHTTP    = dictations.HTTP
+	ratesHTTP         = rates.HTTP
 	// scaffold:aliases
 )
 
@@ -377,6 +380,7 @@ type Server struct {
 	*shortlistsHTTP
 	*auditlogHTTP
 	*dictationsHTTP
+	*ratesHTTP
 	// scaffold:embeds
 }
 
@@ -423,33 +427,9 @@ func (m *Modules) Server() *Server {
 		shortlistsHTTP:    m.Shortlists.HTTP,
 		auditlogHTTP:      m.AuditLog.HTTP,
 		dictationsHTTP:    m.Dictations.HTTP,
+		ratesHTTP:         m.Rates.HTTP,
 		// scaffold:server-fields
 	}
-}
-
-// OutsideJobHandlers are the core jobs that wait minutes on another service
-// and so run with no queue transaction open (see jobqueue.OutsideHandlers).
-func (m *Modules) OutsideJobHandlers() jobqueue.OutsideHandlers {
-	all := jobqueue.OutsideHandlers{}
-	for _, handlers := range []jobqueue.OutsideHandlers{m.Calendars.OutsideJobHandlers(), m.Integrations.OutsideJobHandlers(), m.Emails.OutsideJobHandlers(), m.Claims.OutsideJobHandlers(), m.Contacts.OutsideJobHandlers()} {
-		maps.Copy(all, handlers)
-	}
-	return all
-}
-
-// DeadJobHandlers merges the modules' handlers for jobs given up, or
-// cancelled after a restore: what they were for shows they did not run.
-func (m *Modules) DeadJobHandlers() jobqueue.Handlers {
-	all := jobqueue.Handlers{}
-	for _, handlers := range []jobqueue.Handlers{
-		m.Emails.DeadJobHandlers(), m.Claims.DeadJobHandlers(), m.Documents.DeadJobHandlers(), m.Dictations.DeadJobHandlers(),
-		m.Integrations.DeadJobHandlers(), m.Calendars.DeadJobHandlers(), m.Placements.DeadJobHandlers(),
-		m.Automations.DeadJobHandlers(), m.Notifications.DeadJobHandlers(), m.Contacts.DeadJobHandlers(),
-		m.Leads.DeadJobHandlers(), m.Matching.DeadJobHandlers(), m.Cvformats.DeadJobHandlers(),
-	} {
-		maps.Copy(all, handlers)
-	}
-	return all
 }
 
 // JobHandlers merges every module's handlers for the core queue.

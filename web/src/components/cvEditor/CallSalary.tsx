@@ -10,6 +10,8 @@ import { candidateKey, screeningCallsKey } from "../../api/keys";
 import { callsShowSalary, candidateShowsSalary } from "../../api/salaryShown";
 import { formatNotice } from "../../labels";
 import { rangeText, salaryText } from "../candidateLook";
+import { InRinggit } from "../InRinggit";
+import { useExchangeRates, wantsRates } from "../ringgit";
 
 export function SalaryNow({ candidateId }: { candidateId: string }) {
   const candidate = useQuery({
@@ -18,10 +20,11 @@ export function SalaryNow({ candidateId }: { candidateId: string }) {
     refetchOnWindowFocus: (q) => !candidateShowsSalary(q.state.data),
   });
   const c = candidate.data;
-  if (!c) return null;
-  const comp = c.compensation;
+  const comp = c?.compensation;
   const cur = comp?.currentSalary;
   const exp = comp?.expectedSalary;
+  const rates = useExchangeRates(wantsRates(cur?.currency, exp?.currency));
+  if (!c) return null;
   const breakdown = cur?.breakdown ?? cur?.description;
   const restricted: unknown = c.restrictedFields; // read defensively: another answer's shape hides nothing it should show
   const mayNotSee = Array.isArray(restricted) && restricted.includes("compensation");
@@ -30,9 +33,9 @@ export function SalaryNow({ candidateId }: { candidateId: string }) {
       <header><strong>Salary &amp; notice</strong><span className="muted small">now</span></header>
       <dl className="call-qa">
         <div><dt>Notice period</dt><dd>{formatNotice(c.noticePeriod)}</dd></div>
-        {cur && <div><dt>Current salary</dt><dd>{salaryText(cur).join(" ")}</dd></div>}
+        {cur && <div><dt>Current salary</dt><dd>{salaryText(cur).join(" ")} <InRinggit className="muted small" min={cur.amount} currency={cur.currency} rates={rates} /></dd></div>}
         {breakdown && <div><dt>Salary breakdown</dt><dd className="pre">{breakdown}</dd></div>}
-        {exp && <div><dt>Expected salary</dt><dd>{rangeText(exp).join(" ")}</dd></div>}
+        {exp && <div><dt>Expected salary</dt><dd>{rangeText(exp).join(" ")} <InRinggit className="muted small" min={exp.min} max={exp.max} currency={exp.currency} rates={rates} /></dd></div>}
         {exp?.description && <div><dt>Expected salary notes</dt><dd className="pre">{exp.description}</dd></div>}
         {comp?.salaryNotes && <div><dt>Salary notes</dt><dd className="pre">{comp.salaryNotes}</dd></div>}
         {!comp && !mayNotSee && <div className="plain"><dd className="muted small">No salary recorded yet.</dd></div>}

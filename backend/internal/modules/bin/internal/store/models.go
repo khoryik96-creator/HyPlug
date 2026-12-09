@@ -1081,6 +1081,14 @@ type EmailTemplate struct {
 	BodyHtml  *string
 }
 
+type ExchangeRate struct {
+	Currency  string
+	Unit      int32
+	Rate      pgtype.Numeric
+	RateDate  pgtype.Date
+	FetchedAt time.Time
+}
+
 type FieldListSaved struct {
 	TenantID  string
 	List      string

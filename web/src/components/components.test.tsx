@@ -1,7 +1,8 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, type Candidate, unwrap } from "../api/client";
+import { api, ApiError, type Candidate, unwrap } from "../api/client";
+import { ok, renderWithClient } from "../test-utils";
 import { ErrorMessage } from "./ErrorMessage";
 import { SalaryPanel } from "./SalaryPanel";
 
@@ -14,13 +15,35 @@ const base: Candidate = {
 };
 
 describe("SalaryPanel", () => {
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+  it("shows about how much in ringgit beside a salary in another currency, nothing beside ringgit", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ source: "Bank Negara Malaysia",
+      items: [{ currency: "SGD", unit: 1, rate: "3.3", date: "2026-12-09", fetchedAt: "2026-12-09T04:20:00Z" }] }));
+    renderWithClient(
+      <SalaryPanel
+        candidate={{
+          ...base,
+          compensation: {
+            version: 1, updatedAt: "2026-11-01T00:00:00Z",
+            currentSalary: { amount: "4800.00", currency: "SGD", period: "month" },
+            expectedSalary: { min: "10000.00", max: "11000.00", currency: "MYR", period: "month" },
+          },
+        }}
+      />,
+    );
+    const rm = await screen.findByText("≈ RM 15,840");
+    expect(rm.getAttribute("title")).toBe("BNM rate 9 Dec 2026: 1 SGD = RM 3.3");
+    expect(screen.getAllByText(/≈ RM/)).toHaveLength(1);
+  });
+
   it("tells restricted roles that salary is hidden, without showing any figure", () => {
-    render(<SalaryPanel candidate={{ ...base, restrictedFields: ["compensation"] }} />);
+    renderWithClient(<SalaryPanel candidate={{ ...base, restrictedFields: ["compensation"] }} />);
     expect(screen.getByText(/restricted for your role/)).toBeTruthy();
   });
 
   it("shows current and expected salary with currency and period", () => {
-    render(
+    renderWithClient(
       <SalaryPanel
         candidate={{
           ...base,
@@ -37,7 +60,7 @@ describe("SalaryPanel", () => {
   });
 
   it("shows the breakdown written one way, what was typed on hover (1.129.0)", () => {
-    render(
+    renderWithClient(
       <SalaryPanel
         candidate={{
           ...base,

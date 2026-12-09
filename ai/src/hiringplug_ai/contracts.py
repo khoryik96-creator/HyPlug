@@ -6,7 +6,7 @@ from enum import IntEnum, StrEnum
 from typing import Annotated, Any
 from pydantic import AnyUrl, AwareDatetime, BaseModel, ConfigDict, EmailStr, Field, RootModel
 from typing_extensions import TypeAliasType
-from datetime import date
+from datetime import date as date_aliased
 
 
 class Role(StrEnum):
@@ -289,6 +289,7 @@ class JobKind(StrEnum):
     email_outlook_scheduled = "email.outlook_scheduled"
     email_outlook_sync = "email.outlook_sync"
     email_send = "email.send"
+    exchange_rates_fetch = "exchange_rates.fetch"
     interview_remind = "interview.remind"
     interview_prep_write = "interview_prep.write"
     interview_prep_written = "interview_prep.written"
@@ -1037,8 +1038,8 @@ class AuditLogExport(BaseModel):
     action: AuditActionFilter | None = None
     entityType: Annotated[str | None, Field(max_length=40, pattern="^[a-z][a-z0-9_]*$")] = None
     entityId: Annotated[str | None, Field(max_length=60, min_length=1)] = None
-    from_: Annotated[date | None, Field(alias="from")] = None
-    to: date | None = None
+    from_: Annotated[date_aliased | None, Field(alias="from")] = None
+    to: date_aliased | None = None
 
 
 class SalaryViewKind(StrEnum):
@@ -1143,7 +1144,7 @@ class AutomationRunList(BaseModel):
 class Task(BaseModel):
     id: TaskId
     title: str
-    dueOn: date
+    dueOn: date_aliased
     doneAt: Annotated[AwareDatetime | None, Field(...)]
     applicationId: Annotated[str | None, Field(...)]
     candidateId: Annotated[str | None, Field(...)]
@@ -1881,7 +1882,7 @@ class ClaimUpdate(BaseModel):
         extra="forbid",
     )
     version: Annotated[int, Field(ge=1)]
-    receiptDate: date | None = None
+    receiptDate: date_aliased | None = None
     amount: DecimalAmount | None = None
     currency: CurrencyCode | None = None
     merchant: Annotated[str | None, Field(max_length=200)] = None
@@ -2011,7 +2012,7 @@ class ClaimReceiptReadJob(BaseModel):
     )
     claimId: ClaimId
     status: ClaimReadStatus
-    receiptDate: Annotated[date | None, Field(...)]
+    receiptDate: Annotated[date_aliased | None, Field(...)]
     amount: Annotated[DecimalAmount | None, Field(...)]
     currency: Annotated[CurrencyCode | None, Field(...)]
     merchant: Annotated[str | None, Field(max_length=200)]
@@ -2205,7 +2206,7 @@ class CompanyTerms(BaseModel):
     salaryCurrency: Annotated[
         str, Field(description="The currency of the tiers' salary limits.", pattern="^[A-Z]{3}$")
     ]
-    signedOn: Annotated[date | None, Field(description="When the terms were signed.")]
+    signedOn: Annotated[date_aliased | None, Field(description="When the terms were signed.")]
     notes: Annotated[str | None, Field(...)]
     version: Annotated[int, Field(description="0 before the first save.")]
     updatedAt: Annotated[AwareDatetime | None, Field(...)]
@@ -2218,7 +2219,7 @@ class CompanyTermsInput(BaseModel):
     version: Annotated[int, Field(ge=0)]
     tiers: Annotated[list[CompanyTermsTier], Field(max_length=20)]
     salaryCurrency: Annotated[str, Field(pattern="^[A-Z]{3}$")]
-    signedOn: Annotated[date | None, Field(...)]
+    signedOn: Annotated[date_aliased | None, Field(...)]
     notes: Annotated[str | None, Field(max_length=2000)]
 
 
@@ -5393,7 +5394,7 @@ class InterviewQuestionInput(BaseModel):
     question: Annotated[str, Field(max_length=2000, min_length=1)]
     round: InterviewRound | None = None
     kind: InterviewQuestionKind
-    askedOn: date | None = None
+    askedOn: date_aliased | None = None
     source: Annotated[str | None, Field(max_length=200)] = None
     notes: Annotated[str | None, Field(max_length=2000)] = None
 
@@ -5406,7 +5407,7 @@ class InterviewQuestionPatch(BaseModel):
     question: Annotated[str | None, Field(max_length=2000, min_length=1)] = None
     round: InterviewRound | None = None
     kind: InterviewQuestionKind | None = None
-    askedOn: date | None = None
+    askedOn: date_aliased | None = None
     source: Annotated[str | None, Field(max_length=200)] = None
     notes: Annotated[str | None, Field(max_length=2000)] = None
     archived: bool | None = None
@@ -6026,7 +6027,7 @@ class JobOrder(BaseModel):
     openings: Annotated[int, Field(description="How many people to hire.")]
     description: Annotated[str | None, Field(...)]
     intakeDate: Annotated[
-        date, Field(description="When the job was officially received (today unless chosen).")
+        date_aliased, Field(description="When the job was officially received (today unless chosen).")
     ]
     salary: Annotated[
         JobSalary | None,
@@ -6060,7 +6061,7 @@ class JobOrderCreate(BaseModel):
     openings: Annotated[int | None, Field(description="Defaults to 1.", ge=1, le=999)] = None
     description: Annotated[str | None, Field(max_length=20000)] = None
     intakeDate: Annotated[
-        date | None, Field(description="When the job was officially received; today if left out.")
+        date_aliased | None, Field(description="When the job was officially received; today if left out.")
     ] = None
 
 
@@ -6079,7 +6080,7 @@ class JobOrderUpdate(BaseModel):
     workArrangement: WorkArrangement | None = None
     openings: Annotated[int | None, Field(ge=1, le=999)] = None
     description: Annotated[str | None, Field(max_length=20000)] = None
-    intakeDate: date | None = None
+    intakeDate: date_aliased | None = None
 
 
 class JobOrderSummary(BaseModel):
@@ -6258,7 +6259,7 @@ class JobLeadUpdate(BaseModel):
     )
     version: Annotated[int, Field(ge=1)]
     status: LeadStatus | None = None
-    followUpOn: date | None = None
+    followUpOn: date_aliased | None = None
     notes: Annotated[str | None, Field(max_length=2000)] = None
     companyId: CompanyId | None = None
 
@@ -7162,7 +7163,7 @@ class NoteCreate(BaseModel):
         ),
     ] = None
     reminders: Annotated[
-        list[date] | None,
+        list[date_aliased] | None,
         Field(
             description="Days to be reminded of the note (/date in it): each becomes a task of yours due that day, in your bell on the day, linking to the record. Not before yesterday, nor more than 5 years and a day ahead (time zones). Deleting the note deletes them.\n",
             max_length=5,
@@ -7301,8 +7302,8 @@ class OfferInput(BaseModel):
         extra="forbid",
     )
     salary: SalaryAmount | None = None
-    startDate: date | None = None
-    expiresOn: date | None = None
+    startDate: date_aliased | None = None
+    expiresOn: date_aliased | None = None
     terms: Annotated[str | None, Field(max_length=5000)] = None
 
 
@@ -7312,8 +7313,8 @@ class OfferUpdate(BaseModel):
     )
     version: Annotated[int, Field(ge=1)]
     salary: SalaryAmount | None = None
-    startDate: date | None = None
-    expiresOn: date | None = None
+    startDate: date_aliased | None = None
+    expiresOn: date_aliased | None = None
     terms: Annotated[str | None, Field(max_length=5000)] = None
 
 
@@ -7756,7 +7757,7 @@ class PlacementInvoicing(BaseModel):
     contactEmail: Annotated[str | None, Field(...)]
     paymentTermsDays: int
     dueOn: Annotated[
-        date,
+        date_aliased,
         Field(
             description="When payment is due: the invoice date (the start date until invoiced) plus the terms, unless set."
         ),
@@ -7782,7 +7783,7 @@ class PlacementInvoicingInput(BaseModel):
     )
     contactId: Annotated[ContactId | None, Field(...)]
     paymentTermsDays: Annotated[int, Field(ge=0, le=365)]
-    dueOn: Annotated[date | None, Field(description="null: the start date plus the terms.")]
+    dueOn: Annotated[date_aliased | None, Field(description="null: the start date plus the terms.")]
     autoSend: bool
 
 
@@ -7841,8 +7842,8 @@ class PlacementExport(BaseModel):
             max_length=10000,
         ),
     ] = None
-    startFrom: Annotated[date | None, Field(description="Started on or after this day.")] = None
-    startTo: Annotated[date | None, Field(description="Started on or before this day.")] = None
+    startFrom: Annotated[date_aliased | None, Field(description="Started on or after this day.")] = None
+    startTo: Annotated[date_aliased | None, Field(description="Started on or before this day.")] = None
 
 
 class PlacementStatus(StrEnum):
@@ -7896,14 +7897,14 @@ class PlacementInput(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    startDate: date
+    startDate: date_aliased
     jobTitle: Annotated[str | None, Field(description="Defaults to the job's title.", max_length=300)] = None
     companyName: Annotated[
         str | None, Field(description="Defaults to the client's name.", max_length=300)
     ] = None
     jobType: PlacementJobType | None = None
     poNumber: Annotated[str | None, Field(max_length=100)] = None
-    endDate: date | None = None
+    endDate: date_aliased | None = None
     guaranteeDays: Annotated[int | None, Field(description="Defaults to 90.", ge=0, le=365)] = None
     recruiterId: Annotated[UserId | None, Field(description="Defaults to you.")] = None
     money: PlacementMoneyInput | None = None
@@ -7914,16 +7915,16 @@ class PlacementUpdate(BaseModel):
         extra="forbid",
     )
     version: Annotated[int, Field(ge=1)]
-    startDate: date | None = None
+    startDate: date_aliased | None = None
     jobTitle: Annotated[str | None, Field(max_length=300)] = None
     companyName: Annotated[str | None, Field(max_length=300)] = None
     jobType: PlacementJobType | None = None
     poNumber: Annotated[str | None, Field(max_length=100)] = None
-    endDate: date | None = None
+    endDate: date_aliased | None = None
     guaranteeDays: Annotated[int | None, Field(ge=0, le=365)] = None
     recruiterId: UserId | None = None
     status: PlacementStatus | None = None
-    leftOn: date | None = None
+    leftOn: date_aliased | None = None
     statusNote: Annotated[str | None, Field(max_length=1000)] = None
     replacement: Annotated[
         ReplacementStatus | None,
@@ -7931,8 +7932,8 @@ class PlacementUpdate(BaseModel):
     ] = None
     invoiceStatus: InvoiceStatus | None = None
     invoiceNumber: Annotated[str | None, Field(max_length=100)] = None
-    invoicedOn: date | None = None
-    paidOn: date | None = None
+    invoicedOn: date_aliased | None = None
+    paidOn: date_aliased | None = None
     money: Annotated[
         PlacementMoneyInput | None, Field(description="The whole of the salary and fee (null clears them).")
     ] = None
@@ -7963,7 +7964,7 @@ class Consent(BaseModel):
     version: Annotated[int, Field(ge=1)]
     status: ConsentStatus
     method: ConsentMethod
-    day: Annotated[date, Field(description="The day it was given or withdrawn.")]
+    day: Annotated[date_aliased, Field(description="The day it was given or withdrawn.")]
     note: Annotated[str | None, Field(...)]
     updatedAt: AwareDatetime
 
@@ -7975,7 +7976,7 @@ class ConsentInput(BaseModel):
     expectedVersion: Annotated[int, Field(ge=0)]
     status: ConsentStatus
     method: ConsentMethod
-    day: date
+    day: date_aliased
     note: Annotated[str | None, Field(max_length=1000)] = None
 
 
@@ -7999,12 +8000,12 @@ class PrivacyRequest(BaseModel):
     candidateId: CandidateId
     candidateName: str
     kind: PrivacyRequestKind
-    receivedOn: date
+    receivedOn: date_aliased
     details: Annotated[str | None, Field(...)]
     status: PrivacyRequestStatus
     outcome: Annotated[str | None, Field(description="What was done, or why it was declined.")]
     dueOn: Annotated[
-        date | None,
+        date_aliased | None,
         Field(
             description="Access and correction requests must be answered within 21 days of receiving them (PDPA ss. 31 and 35)."
         ),
@@ -8021,7 +8022,7 @@ class PrivacyRequestInput(BaseModel):
         extra="forbid",
     )
     kind: PrivacyRequestKind
-    receivedOn: date
+    receivedOn: date_aliased
     details: Annotated[str | None, Field(max_length=2000)] = None
 
 
@@ -8051,7 +8052,7 @@ class ConsentCounts(BaseModel):
 class WithdrawnCandidate(BaseModel):
     candidateId: CandidateId
     candidateName: str
-    day: date
+    day: date_aliased
 
 
 class PrivacyOverview(BaseModel):
@@ -8088,6 +8089,37 @@ class CandidateDataExport(BaseModel):
         list[str],
         Field(description="What is held but was left out because you may not see it (e.g. salary)."),
     ]
+
+
+class ExchangeRate(BaseModel):
+    currency: Annotated[str, Field(description="ISO 4217 code, such as INR.", pattern="^[A-Z]{3}$")]
+    unit: Annotated[
+        int,
+        Field(
+            description="How many units of the currency the rate is for: 1, or 100 for such as JPY and IDR.",
+            ge=1,
+        ),
+    ]
+    rate: Annotated[
+        str,
+        Field(
+            description='Ringgit for unit units of the currency (the middle rate), as a decimal: "5.0300".'
+        ),
+    ]
+    date: Annotated[date_aliased, Field(description="The day Bank Negara Malaysia quoted the rate.")]
+    fetchedAt: AwareDatetime
+
+
+class ExchangeRateList(BaseModel):
+    source: Annotated[str, Field(description='Where the rates come from: "Bank Negara Malaysia".')]
+    items: list[ExchangeRate]
+
+
+class ExchangeRatesFetchJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    runAt: Annotated[AwareDatetime, Field(description="When this fetch was due.")]
 
 
 class FunnelStage(BaseModel):
@@ -8137,8 +8169,8 @@ class PerformanceGrain(StrEnum):
 
 
 class PerformanceRow(BaseModel):
-    from_: Annotated[date, Field(alias="from")]
-    to: date
+    from_: Annotated[date_aliased, Field(alias="from")]
+    to: date_aliased
     calls: Annotated[int, Field(description="Calls with candidates, as ActivityCounts.calls counts them.")]
     clientCalls: Annotated[
         int, Field(description="Calls with clients' contacts, as ActivityCounts.clientCalls counts them.")
@@ -8198,8 +8230,8 @@ class PerformanceDays(BaseModel):
 
 class Performance(BaseModel):
     grain: PerformanceGrain
-    from_: Annotated[date, Field(alias="from")]
-    to: date
+    from_: Annotated[date_aliased, Field(alias="from")]
+    to: date_aliased
     users: Annotated[list[UserId], Field(description="Whose numbers; empty for the whole team.")]
     team: Annotated[bool, Field(description="You may see others' numbers (reports.team:read).")]
     rows: Annotated[
@@ -8315,8 +8347,8 @@ class ActivityRow(BaseModel):
 
 class ActivityReport(BaseModel):
     period: ActivityPeriod
-    from_: Annotated[date, Field(alias="from")]
-    to: Annotated[date, Field(description="The last day of the week or month.")]
+    from_: Annotated[date_aliased, Field(alias="from")]
+    to: Annotated[date_aliased, Field(description="The last day of the week or month.")]
     team: Annotated[
         bool,
         Field(
@@ -9100,7 +9132,7 @@ class AuditLogPage(BaseModel):
 
 class SalaryView(BaseModel):
     id: SalaryViewId
-    day: Annotated[date, Field(description="The day, in the agency's time zone.")]
+    day: Annotated[date_aliased, Field(description="The day, in the agency's time zone.")]
     userId: Annotated[str, Field(description="Who was shown it (a user id or an API key id).")]
     userName: Annotated[str, Field(description='Their name; an API key\'s name, or "API key".')]
     kind: SalaryViewKind
@@ -9132,8 +9164,8 @@ class SalaryViewExport(BaseModel):
     user: Annotated[str | None, Field(max_length=40, min_length=1)] = None
     candidateId: CandidateId | None = None
     kind: SalaryViewKind | None = None
-    from_: Annotated[date | None, Field(alias="from")] = None
-    to: date | None = None
+    from_: Annotated[date_aliased | None, Field(alias="from")] = None
+    to: date_aliased | None = None
 
 
 class Automation(BaseModel):
@@ -9519,7 +9551,7 @@ class ScreeningCallInput(BaseModel):
         ),
     ] = None
     calledOn: Annotated[
-        date | None, Field(description="When the call was (today when left out; not in the future).")
+        date_aliased | None, Field(description="When the call was (today when left out; not in the future).")
     ] = None
     calledBy: Annotated[UserId | None, Field(description="Who made the call (you when left out).")] = None
 
@@ -9527,7 +9559,7 @@ class ScreeningCallInput(BaseModel):
 class ScreeningCallSummary(BaseModel):
     salarySnapshot: ScreeningSalarySnapshot | None = None
     id: Annotated[str, Field(examples=["scl_01jbz6w0m0k8q9x2r3s4t5v6w7"])]
-    calledOn: date
+    calledOn: date_aliased
     calledBy: UserId
     calledByName: Annotated[str | None, Field(...)]
     noteId: Annotated[NoteId | None, Field(...)]
@@ -9562,7 +9594,7 @@ class PublicJobAd(BaseModel):
     workArrangement: Annotated[WorkArrangement | None, Field(...)]
     salaryText: Annotated[str | None, Field(...)]
     description: Annotated[str, Field(description="The blind text when the ad is published blind.")]
-    closesOn: Annotated[date | None, Field(...)]
+    closesOn: Annotated[date_aliased | None, Field(...)]
     publishedAt: AwareDatetime
 
 
@@ -9576,7 +9608,7 @@ class Claim(BaseModel):
     fileName: str
     contentType: str
     sizeBytes: int
-    receiptDate: Annotated[date | None, Field(...)]
+    receiptDate: Annotated[date_aliased | None, Field(...)]
     amount: Annotated[DecimalAmount | None, Field(...)]
     currency: CurrencyCode
     merchant: Annotated[str | None, Field(...)]
@@ -10683,7 +10715,7 @@ class InterviewQuestion(BaseModel):
     question: str
     round: Annotated[InterviewRound | None, Field(...)]
     kind: InterviewQuestionKind
-    askedOn: Annotated[date | None, Field(...)]
+    askedOn: Annotated[date_aliased | None, Field(...)]
     source: Annotated[
         str | None, Field(description="Who told it, e.g. a candidate after their second round.")
     ]
@@ -10787,7 +10819,7 @@ class JdDetails(BaseModel):
     salaryText: Annotated[
         str | None, Field(description='As the description gives it, e.g. "RM 8,000 - 10,000 per month".')
     ]
-    closesOn: Annotated[date | None, Field(...)]
+    closesOn: Annotated[date_aliased | None, Field(...)]
     companyName: Annotated[
         str | None, Field(description="The hiring company the description names, to choose it on the job.")
     ] = None
@@ -10860,7 +10892,7 @@ class JobAd(BaseModel):
     description: Annotated[
         str | None, Field(description='The ad\'s text. Lines starting with "- " are shown as bullet points.')
     ]
-    closesOn: Annotated[date | None, Field(...)]
+    closesOn: Annotated[date_aliased | None, Field(...)]
     status: JobAdStatus
     publishedAt: Annotated[AwareDatetime | None, Field(...)]
     blindTitle: Annotated[str, Field(description="The blind ad's title: the client is not named.")]
@@ -10906,7 +10938,7 @@ class JobAdCreate(BaseModel):
     workArrangement: WorkArrangement | None = None
     salaryText: Annotated[str | None, Field(max_length=100)] = None
     description: Annotated[str | None, Field(max_length=20000)] = None
-    closesOn: date | None = None
+    closesOn: date_aliased | None = None
     clientDescription: Annotated[str | None, Field(max_length=200)] = None
     publishBlind: bool | None = None
 
@@ -10923,7 +10955,7 @@ class JobAdUpdate(BaseModel):
     workArrangement: WorkArrangement | None = None
     salaryText: Annotated[str | None, Field(max_length=100)] = None
     description: Annotated[str | None, Field(max_length=20000)] = None
-    closesOn: date | None = None
+    closesOn: date_aliased | None = None
     status: JobAdStatus | None = None
     clientDescription: Annotated[str | None, Field(max_length=200)] = None
     publishBlind: bool | None = None
@@ -10960,7 +10992,7 @@ class JobLead(BaseModel):
     lastSeenAt: AwareDatetime
     closedAt: Annotated[AwareDatetime | None, Field(description="When the opening stopped being listed.")]
     status: LeadStatus
-    followUpOn: Annotated[date | None, Field(description="When to follow the company up.")]
+    followUpOn: Annotated[date_aliased | None, Field(description="When to follow the company up.")]
     notes: Annotated[str | None, Field(...)]
     favorite: Annotated[bool, Field(description="In the caller's favourites.")]
     foundFor: Annotated[
@@ -11213,8 +11245,8 @@ class Offer(BaseModel):
             description="Left out (and listed in restrictedFields) without offers.salary:read. null means none set, or that it was not asked for (GET /v1/offers without includeSalary; a change that did not set it).\n"
         ),
     ] = None
-    startDate: Annotated[date | None, Field(...)]
-    expiresOn: Annotated[date | None, Field(description="The day the offer lapses if not answered.")]
+    startDate: Annotated[date_aliased | None, Field(...)]
+    expiresOn: Annotated[date_aliased | None, Field(description="The day the offer lapses if not answered.")]
     terms: Annotated[str | None, Field(description="Anything else offered: benefits, probation, notice, ...")]
     requestedBy: Annotated[UserId | None, Field(description="Who asked for approval.")]
     requestedByName: Annotated[str | None, Field(...)]
@@ -11243,7 +11275,7 @@ class RetainerStage(BaseModel):
     amount: DecimalAmount
     dueKind: RetainerDueKind
     dueOn: Annotated[
-        date | None,
+        date_aliased | None,
         Field(
             description="The day it is due: given, or worked out (null while the signing or start day is not known)."
         ),
@@ -11251,8 +11283,8 @@ class RetainerStage(BaseModel):
     dueDays: Annotated[int | None, Field(...)]
     invoiceStatus: InvoiceStatus
     invoiceNumber: Annotated[str | None, Field(...)]
-    invoicedOn: Annotated[date | None, Field(...)]
-    paidOn: Annotated[date | None, Field(...)]
+    invoicedOn: Annotated[date_aliased | None, Field(...)]
+    paidOn: Annotated[date_aliased | None, Field(...)]
 
 
 class RetainerStageInput(BaseModel):
@@ -11262,20 +11294,20 @@ class RetainerStageInput(BaseModel):
     label: Annotated[str, Field(max_length=100)]
     amount: DecimalAmount
     dueKind: RetainerDueKind
-    dueOn: Annotated[date | None, Field(description="on_date only.")] = None
+    dueOn: Annotated[date_aliased | None, Field(description="on_date only.")] = None
     dueDays: Annotated[int | None, Field(description="after_signing and after_start only.", ge=0, le=730)] = (
         None
     )
     invoiceStatus: InvoiceStatus | None = None
     invoiceNumber: Annotated[str | None, Field(max_length=50)] = None
-    invoicedOn: date | None = None
-    paidOn: date | None = None
+    invoicedOn: date_aliased | None = None
+    paidOn: date_aliased | None = None
 
 
 class JobRetainer(BaseModel):
     version: Annotated[int, Field(description="0 when the job has no retainer.")]
     currency: Annotated[CurrencyCode | None, Field(...)]
-    signedOn: Annotated[date | None, Field(...)]
+    signedOn: Annotated[date_aliased | None, Field(...)]
     stages: list[RetainerStage]
     total: DecimalAmount
     placementId: Annotated[
@@ -11290,7 +11322,7 @@ class JobRetainerInput(BaseModel):
     )
     version: Annotated[int, Field(ge=0)]
     currency: CurrencyCode | None = None
-    signedOn: date | None = None
+    signedOn: date_aliased | None = None
     stages: Annotated[list[RetainerStageInput], Field(max_length=12)]
 
 
@@ -11388,27 +11420,27 @@ class Placement(BaseModel):
     jobType: PlacementJobType
     poNumber: Annotated[str | None, Field(description="The client's purchase order number.")]
     endDate: Annotated[
-        date | None, Field(description="When the placement ends (a contract's end), if known.")
+        date_aliased | None, Field(description="When the placement ends (a contract's end), if known.")
     ]
     invoicing: PlacementInvoicing
     recruiterId: Annotated[UserId | None, Field(description="The recruiter credited with the placement.")]
     recruiterName: Annotated[str | None, Field(...)]
-    startDate: date
+    startDate: date_aliased
     guaranteeDays: Annotated[
         int,
         Field(
             description="How long after the start the candidate is guaranteed: if they leave within it, the placement fell through."
         ),
     ]
-    guaranteeEndsOn: date
+    guaranteeEndsOn: date_aliased
     status: PlacementStatus
-    leftOn: Annotated[date | None, Field(description="When the candidate left (fell_through only).")]
+    leftOn: Annotated[date_aliased | None, Field(description="When the candidate left (fell_through only).")]
     statusNote: Annotated[str | None, Field(...)]
     replacement: ReplacementStatus
     invoiceStatus: InvoiceStatus
     invoiceNumber: Annotated[str | None, Field(...)]
-    invoicedOn: Annotated[date | None, Field(...)]
-    paidOn: Annotated[date | None, Field(...)]
+    invoicedOn: Annotated[date_aliased | None, Field(...)]
+    paidOn: Annotated[date_aliased | None, Field(...)]
     money: Annotated[
         PlacementMoney | None,
         Field(
@@ -11434,7 +11466,7 @@ class PlacementList(BaseModel):
         int, Field(description="How many placements match: more than the items when the list stopped at 500.")
     ]
     today: Annotated[
-        date,
+        date_aliased,
         Field(
             description="Today in the agency's time zone: what counts as started, in guarantee or overdue (not the browser's clock)."
         ),
@@ -11498,7 +11530,7 @@ class ActivityItem(BaseModel):
         Field(description="The job, when it was on one; null when none, or not yours to see."),
     ]
     interviewAt: Annotated[AwareDatetime | None, Field(description="An interview's start.")]
-    startDate: Annotated[date | None, Field(description="A placement's start day.")]
+    startDate: Annotated[date_aliased | None, Field(description="A placement's start day.")]
     fee: Annotated[
         MoneyTotal | None,
         Field(
@@ -11508,8 +11540,8 @@ class ActivityItem(BaseModel):
 
 
 class PerformanceItems(BaseModel):
-    from_: Annotated[date, Field(alias="from")]
-    to: date
+    from_: Annotated[date_aliased, Field(alias="from")]
+    to: date_aliased
     users: Annotated[list[UserId], Field(description="Whose; empty for the whole team.")]
     metric: str
     total: Annotated[int, Field(description="How many there are (the number in the Performance report).")]
@@ -11524,8 +11556,8 @@ class PerformanceItems(BaseModel):
 
 class ActivityItems(BaseModel):
     period: ActivityPeriod
-    from_: Annotated[date, Field(alias="from")]
-    to: date
+    from_: Annotated[date_aliased, Field(alias="from")]
+    to: date_aliased
     activity: str
     total: Annotated[int, Field(description="How many there are (the number on the dashboard).")]
     items: Annotated[
@@ -12139,8 +12171,8 @@ class MatchSuggestionList(BaseModel):
 
 
 class Report(BaseModel):
-    from_: Annotated[date, Field(alias="from")]
-    to: date
+    from_: Annotated[date_aliased, Field(alias="from")]
+    to: date_aliased
     funnel: Annotated[
         list[FunnelStage],
         Field(

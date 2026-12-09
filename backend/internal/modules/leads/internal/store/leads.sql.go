@@ -338,7 +338,7 @@ const goingRun = `-- name: GoingRun :one
 SELECT id FROM lead_run WHERE created_by = app_current_user() AND status IN ('queued', 'running') LIMIT 1
 `
 
-// Lead finder (see 00265_lead_finder.sql).
+// Lead finder (see 00266_lead_finder.sql).
 // The run the caller has going (queued or running), if any.
 func (q *Queries) GoingRun(ctx context.Context) (string, error) {
 	row := q.db.QueryRow(ctx, goingRun)

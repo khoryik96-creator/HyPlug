@@ -132,7 +132,7 @@ UPDATE job_lead SET company_id = @to_id WHERE company_id = @from_id;
 -- name: MoveCompanyLeadSources :exec
 UPDATE lead_source SET company_id = @to_id WHERE company_id = @from_id;
 
--- Lead finder (see 00265_lead_finder.sql).
+-- Lead finder (see 00266_lead_finder.sql).
 
 -- The run the caller has going (queued or running), if any.
 -- name: GoingRun :one
