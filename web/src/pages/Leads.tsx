@@ -21,6 +21,12 @@ export function Leads({ permissions }: { permissions: Permission[] }) {
     const hash = tab === "sources" ? "#/leads/sources" : "#/leads";
     if (tabOf(window.location.hash) !== tab) window.history.replaceState(null, "", hash);
   }, [tab]);
+  // The address leads too: the top bar's Leads (#/leads) opens Job leads.
+  useEffect(() => {
+    const follow = () => { setTab(tabOf(window.location.hash)); };
+    window.addEventListener("hashchange", follow);
+    return () => { window.removeEventListener("hashchange", follow); };
+  }, []);
   return (
     <main className="list-page leads-page">
       <h2 id={TITLE_ID} tabIndex={-1}>Leads</h2>

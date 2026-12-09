@@ -71,7 +71,7 @@ func (s *Service) Capture(ctx context.Context, p authz.Principal, in CapturedAd)
 		default:
 			created, out = true, LeadView{Lead: row}
 		}
-		if err := saveAdText(ctx, q, row.ID, in.AdText, false); err != nil {
+		if err := saveAdText(ctx, q, row.ID, in.AdText, false, true); err != nil {
 			return err
 		}
 		return audit.Record(ctx, tx, audit.Entry{Action: "job_lead.captured", EntityType: "job_lead", EntityID: row.ID,

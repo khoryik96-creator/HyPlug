@@ -70,12 +70,17 @@ func TestPortalIsTheAdsSite(t *testing.T) {
 	}
 }
 
-func TestAdTextKeepsLinesAndSaysWhenCut(t *testing.T) {
+func TestAdTextKeepsParagraphsAndSaysWhenCut(t *testing.T) {
 	t.Parallel()
 	text, cut, ok := leads.AdText("<p>About  us</p><script>x()</script><ul><li>Payroll</li><li>Claims &amp; leave</li></ul>", true)
 	assert.True(t, ok)
 	assert.False(t, cut)
-	assert.Equal(t, "About us\nPayroll\nClaims & leave", text)
+	assert.Equal(t, "About us\n\nPayroll\nClaims & leave", text)
+
+	text, _, _ = leads.AdText("<h3>About Maju Foods</h3><p>We make noodles.</p><h3>The role</h3><p>Partner the plant.<br/>Run payroll.</p>", true)
+	assert.Equal(t, "About Maju Foods\n\nWe make noodles.\n\nThe role\n\nPartner the plant.\nRun payroll.", text, "headings stand apart from their text")
+	text, _, _ = leads.AdText("\n About the role\n\n \n\nPartner  the plant.\nPayroll\n\n", false)
+	assert.Equal(t, "About the role\n\nPartner the plant.\nPayroll", text, "one blank line between paragraphs")
 
 	text, cut, ok = leads.AdText(strings.Repeat("é", leads.MaxAdText+5), false)
 	assert.True(t, ok)

@@ -17,18 +17,21 @@ import (
 )
 
 // careersSite is a company website for tests: /careers lists openings with
-// JobPosting markup, /private is closed to robots, /plain has no markup.
+// JobPosting markup (Account Executive shown only on that page, HR Executive
+// with its own ad at /careers/hr-executive and the ad's text), /private is
+// closed to robots, /plain has no markup.
 func careersSite(t *testing.T, openings *atomic.Int32) *httptest.Server {
-	posting := func(id, title string) string {
+	posting := func(id, title, more string) string {
 		return fmt.Sprintf(`{"@type":"JobPosting","title":%q,"identifier":{"value":%q},"hiringOrganization":{"name":"Contoh Berhad"},
-			"jobLocation":{"address":{"addressLocality":"Kuala Lumpur","addressCountry":"MY"}}}`, title, id)
+			"jobLocation":{"address":{"addressLocality":"Kuala Lumpur","addressCountry":"MY"}}%s}`, title, id, more)
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/robots.txt":
 			_, _ = w.Write([]byte("User-agent: *\nDisallow: /private\n"))
 		case "/careers":
-			list := []string{posting("AE-1", "Account Executive"), posting("HR-2", "HR Executive")}[:openings.Load()]
+			list := []string{posting("AE-1", "Account Executive", ""),
+				posting("HR-2", "HR Executive", `,"url":"/careers/hr-executive","description":"<p>Partner the plant</p><p>Run payroll</p>"`)}[:openings.Load()]
 			_, _ = fmt.Fprintf(w, `<html><script type="application/ld+json">{"@graph":[%s]}</script></html>`, strings.Join(list, ","))
 		default:
 			_, _ = w.Write([]byte("<html>Join us!</html>"))
@@ -90,6 +93,16 @@ func TestJobLeadsFromACareersPage(t *testing.T) {
 	assert.Equal(t, "Contoh Berhad", leads[0].CompanyName)
 	location, _ := leads[0].Location.Get()
 	assert.Equal(t, "Kuala Lumpur, MY", location)
+	for _, l := range leads {
+		got := a.jobLead(token, l.Id)
+		if l.Title == "HR Executive" {
+			assert.Equal(t, site.URL+"/careers/hr-executive", got.Url.MustGet(), "the opening's own ad")
+			assert.Equal(t, "Partner the plant\n\nRun payroll", got.Ad.MustGet().Text, "the ad's text from the page's markup")
+		} else {
+			assert.Equal(t, site.URL+"/careers", got.Url.MustGet(), "shown only on the page")
+			assert.True(t, got.Ad.IsNull(), "no text given")
+		}
+	}
 	src = a.sourceByID(token, src.Id)
 	assert.Equal(t, "Contoh Berhad", src.Name, "the markup names the company")
 	assert.Equal(t, 2, src.OpenLeads)

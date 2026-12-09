@@ -1338,7 +1338,8 @@ licensed job-data providers.
 **One list for every lead** ✅: Job leads shows each lead's company, job (its
 **↗** opens the ad), where, the site it is on (LinkedIn, JobStreet, Indeed, a
 careers page, ...) and how it came in (from a source, saved by hand, the
-LinkedIn companion, Lead finder), when it was posted, its status and Find HR.
+LinkedIn companion, Lead finder), when it was posted (or "seen <day>" when the
+ad gives no date), its status and Find HR.
 Filters beside the title: words, status (new, to contact, contacted, following
 up, became a client, ignored), where it came from, still listed or closed, and
 **★ My favourites** (each user stars their own leads). 100 leads show at a
@@ -1352,7 +1353,10 @@ takes the ad's text too. One ad is one lead: the same ad saved again (a
 LinkedIn job however its address is written, or any address with tracking
 parts such as `utm_source`) is refused with **Open its lead**, and a source
 that later lists an ad saved by hand takes that lead over instead of adding a
-second. HyPlug's server never reads LinkedIn or JobStreet.
+second (recorded in the audit log; an opening shown only on a careers page,
+without an address of its own, takes nothing over). A source's daily check
+keeps an ad's text as it was first saved. HyPlug's server never reads
+LinkedIn or JobStreet.
 
 **Find HR for a lead** ✅ (1.41.0): each lead has a **Find HR** button
 (for those who may read companies and contacts) that opens a panel beside the

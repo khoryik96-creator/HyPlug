@@ -11,9 +11,10 @@
 .with-hr .lead-table table { min-width: 600px; }
 td.lead-c-posted { white-space: nowrap; }
 td.lead-star { width: 2rem; padding-right: 0; }
-button.lead-title { display: inline; padding: 0; font-weight: 600; text-align: left; color: var(--ink); }
+.lead-title-line { display: flex; align-items: baseline; gap: 0.35rem; }
+button.lead-title { min-width: 0; padding: 0; font-weight: 600; text-align: left; color: var(--ink); }
 button.lead-title:hover, button.lead-title[aria-pressed="true"] { color: var(--accent); text-decoration: underline; }
-.lead-ad-link { margin-left: 0.35rem; text-decoration: none; font-size: 0.85rem; }
+.lead-ad-link { flex: none; text-decoration: none; font-size: 0.85rem; }
 .lead-notes { margin-top: 0.15rem; }
 .lead-follow-up { margin-top: 0.2rem; white-space: nowrap; }
 .lead-follow-up.due { color: #b91c1c; font-weight: 600; }

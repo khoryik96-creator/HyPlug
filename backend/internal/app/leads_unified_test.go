@@ -1,7 +1,9 @@
 package app_test
 
 import (
+	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -91,8 +93,14 @@ func TestOneAdIsOneLead(t *testing.T) {
 	assert.Equal(t, "Petaling Jaya, Selangor", got.Location.MustGet())
 	assert.Equal(t, api.LeadOrigin("manual"), got.Origin, "how it came in stays")
 	ad := got.Ad.MustGet()
-	assert.Equal(t, "About the role\nPartner the plant managers.\nPayroll", ad.Text)
+	assert.Equal(t, "About the role\n\nPartner the plant managers.\nPayroll", ad.Text)
 	assert.False(t, ad.Truncated)
+	assert.Equal(t, saved.Version+1, got.Version, "details added")
+	res = a.request(http.MethodPost, "/v1/job-leads/capture", token, capture)
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	again := a.jobLead(token, saved.Id)
+	assert.Equal(t, got.Version, again.Version, "nothing new: a panel open on the lead can still save")
+	assert.Equal(t, ad, again.Ad.MustGet(), "the same text, saved when it was")
 
 	capture["url"], capture["title"] = "https://sg.linkedin.com/jobs/view/payroll-lead-4099999999", "Payroll Lead"
 	capture["adText"] = strings.Repeat("Run payroll for 4,000 staff. ", 600)
@@ -126,7 +134,9 @@ func TestOneAdIsOneLead(t *testing.T) {
 }
 
 // A lead saved by hand that a source then lists becomes that source's
-// opening; two openings at one address are both kept.
+// opening, recorded in the audit log. An opening shown only on its careers
+// page (no address of its own) takes over nothing: a lead saved by hand at
+// the page's address stays as it was.
 func TestASourceTakesOverAnAdSavedByHand(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
@@ -135,25 +145,84 @@ func TestASourceTakesOverAnAdSavedByHand(t *testing.T) {
 	var openings atomic.Int32
 	openings.Store(2)
 	site := careersSite(t, &openings)
-	byHand := a.saveLead(token, map[string]any{"companyName": "Contoh Berhad", "title": "Account Executive", "url": site.URL + "/careers?utm_campaign=x"})
+	atPage := a.saveLead(token, map[string]any{"companyName": "Contoh Berhad", "title": "Finance Manager", "url": site.URL + "/careers"})
+	byHand := a.saveLead(token, map[string]any{"companyName": "Contoh Berhad", "title": "HR Executive", "url": site.URL + "/careers/hr-executive?utm_campaign=x"})
 
 	src := a.leadSource(token, map[string]any{"kind": "careers_page", "identifier": site.URL + "/careers"})
 	runCoreJobsUntilIdle(t, a, tenant.ID)
-	list := a.jobLeads(token, "")
-	require.Len(t, list, 2, "the ad saved by hand, and the page's other opening")
+	require.Len(t, a.jobLeads(token, ""), 3, "the two saved by hand, and the opening shown only on the page")
 	adopted := a.jobLead(token, byHand.Id)
 	assert.Equal(t, src.Id, adopted.SourceId.MustGet())
 	assert.Equal(t, api.LeadOrigin("manual"), adopted.Origin)
 	assert.Equal(t, api.LeadPortal("company_site"), adopted.Portal.MustGet())
-	assert.Len(t, a.jobLeads(token, "?origin=feed"), 1)
+	assert.Equal(t, byHand.Version+1, adopted.Version, "a change to the lead")
+	assert.Equal(t, "Partner the plant\n\nRun payroll", adopted.Ad.MustGet().Text)
+	var changes map[string]any
+	require.NoError(t, testutil.Current.Admin.QueryRow(t.Context(), `SELECT changes FROM audit_log
+		WHERE tenant_id = $1 AND action = 'job_lead.adopted' AND entity_id = $2`, tenant.ID, byHand.Id).Scan(&changes))
+	assert.Equal(t, map[string]any{"sourceId": src.Id}, changes)
+	feed := a.jobLeads(token, "?origin=feed")
+	require.Len(t, feed, 1)
+	assert.Equal(t, "Account Executive", feed[0].Title)
+	untouched := a.jobLead(token, atPage.Id)
+	assert.True(t, untouched.SourceId.IsNull(), "not taken over by an opening without its own address")
+	res := a.request(http.MethodPost, "/v1/job-leads", token, map[string]any{"companyName": "Contoh", "title": "Anything", "url": site.URL + "/careers"})
+	require.Equal(t, http.StatusConflict, res.Status, "%s", res.Body)
+	assert.Equal(t, atPage.Id, (*res.Error().Error.Details)["existingLeadId"], "the page's address is the lead saved there")
 
 	openings.Store(1)
 	require.Equal(t, http.StatusAccepted, a.request(http.MethodPost, "/v1/lead-sources/"+src.Id+"/checks", token, nil).Status)
 	runCoreJobsUntilIdle(t, a, tenant.ID)
-	assert.True(t, a.jobLead(token, byHand.Id).ClosedAt.IsNull(), "still listed: the source's opening")
-	closed := a.jobLeads(token, "?open=false")
-	require.Len(t, closed, 1)
-	assert.Equal(t, "HR Executive", closed[0].Title)
+	assert.False(t, a.jobLead(token, byHand.Id).ClosedAt.IsNull(), "the source's opening, closed when no longer listed")
+	untouched = a.jobLead(token, atPage.Id)
+	assert.Equal(t, "Finance Manager", untouched.Title, "what the user typed stays")
+	assert.Equal(t, atPage.Version, untouched.Version)
+	assert.True(t, untouched.ClosedAt.IsNull())
+}
+
+// A source's opening follows its ad when the ad's address changes (the new
+// address is that lead, the old one free), and a daily check keeps the ad's
+// text as saved (here the companion's), with the time it was saved.
+func TestASourcesOpeningFollowsItsAdsAddress(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	var path atomic.Value
+	path.Store("/jobs/fin-1")
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/robots.txt" {
+			return
+		}
+		_, _ = fmt.Fprintf(w, `<html><script type="application/ld+json">{"@type":"JobPosting","title":"Finance Manager","identifier":"FIN-1",
+			"hiringOrganization":"Maju Foods Bhd","url":%q,"description":"<p>Close the books.</p>"}</script></html>`, path.Load())
+	}))
+	t.Cleanup(site.Close)
+	src := a.leadSource(token, map[string]any{"kind": "careers_page", "identifier": site.URL + "/careers"})
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	list := a.jobLeads(token, "")
+	require.Len(t, list, 1)
+	lead := a.jobLead(token, list[0].Id)
+	assert.Equal(t, "Close the books.", lead.Ad.MustGet().Text)
+
+	res := a.request(http.MethodPost, "/v1/job-leads/capture", token, map[string]any{"url": site.URL + "/jobs/fin-1", "companyName": "Maju Foods Bhd",
+		"title": "Finance Manager", "adText": "Close the books.\n\nWhat you will do: month-end, audits, tax."})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	captured := a.jobLead(token, lead.Id).Ad.MustGet()
+	assert.Contains(t, captured.Text, "month-end", "the companion's fuller text")
+
+	path.Store("/jobs/finance-manager-fin-1")
+	require.Equal(t, http.StatusAccepted, a.request(http.MethodPost, "/v1/lead-sources/"+src.Id+"/checks", token, nil).Status)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	moved := a.jobLead(token, lead.Id)
+	assert.Equal(t, site.URL+"/jobs/finance-manager-fin-1", moved.Url.MustGet())
+	assert.Equal(t, captured, moved.Ad.MustGet(), "the text as saved, and when")
+
+	res = a.request(http.MethodPost, "/v1/job-leads", token, map[string]any{"companyName": "Maju", "title": "FM", "url": site.URL + "/jobs/finance-manager-fin-1"})
+	require.Equal(t, http.StatusConflict, res.Status, "the new address is the lead: %s", res.Body)
+	assert.Equal(t, lead.Id, (*res.Error().Error.Details)["existingLeadId"])
+	assert.Equal(t, http.StatusCreated, a.request(http.MethodPost, "/v1/job-leads", token,
+		map[string]any{"companyName": "Maju", "title": "FM (old ad)", "url": site.URL + "/jobs/fin-1"}).Status, "the old address names no lead now")
 }
 
 // Favourites are each user's own; the list comes a page at a time; the

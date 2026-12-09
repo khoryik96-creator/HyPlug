@@ -3,7 +3,11 @@ package app_test
 import (
 	"context"
 	"database/sql"
+	"io/fs"
 	"net/url"
+	"path"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -16,7 +20,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
 
-// Migration 00264 on leads saved before it: the earliest lead of each ad gets
+// The leads_unified migration on leads saved before it: the earliest lead of each ad gets
 // the ad's key, so later copies of it are found; copies saved before keep
 // none (nothing is lost, and the unique index holds). A source's leads are
 // from a feed, the others saved by hand.
@@ -37,7 +41,8 @@ func TestLeadsSavedBeforeGetTheirAdsKey(t *testing.T) {
 	defer func() { _ = sqlDB.Close() }()
 	migrations, err := goose.NewProvider(goose.DialectPostgres, sqlDB, db.Migrations())
 	require.NoError(t, err)
-	_, err = migrations.UpTo(ctx, 263)
+	version := migrationVersion(t, "leads_unified")
+	_, err = migrations.UpTo(ctx, version-1)
 	require.NoError(t, err)
 
 	tenants := make([]string, 2)
@@ -57,7 +62,7 @@ func TestLeadsSavedBeforeGetTheirAdsKey(t *testing.T) {
 	none := lead(tenants[0], "Accountant", "", "", 2)
 	elsewhere := lead(tenants[1], "HRBP", "https://www.linkedin.com/jobs/view/4012345678", "", 9)
 
-	_, err = migrations.UpTo(ctx, 264)
+	_, err = migrations.UpTo(ctx, version)
 	require.NoError(t, err)
 	type row struct {
 		key    sql.NullString
@@ -80,4 +85,17 @@ func TestLeadsSavedBeforeGetTheirAdsKey(t *testing.T) {
 	assert.Equal(t, row{sql.NullString{String: "jobs.lever.co/maju/abc", Valid: true}, "feed"}, got[feed])
 	assert.Equal(t, row{sql.NullString{}, "manual"}, got[none])
 	assert.Equal(t, row{linkedin, "manual"}, got[elsewhere], "another company's lead is its own")
+}
+
+// migrationVersion is the number of the migration named *_<name>.sql (set
+// when it merges: other migrations may land first).
+func migrationVersion(t *testing.T, name string) int64 {
+	t.Helper()
+	files, err := fs.Glob(db.Migrations(), "*_"+name+".sql")
+	require.NoError(t, err)
+	require.Len(t, files, 1, "one migration named %s", name)
+	prefix, _, _ := strings.Cut(path.Base(files[0]), "_")
+	version, err := strconv.ParseInt(prefix, 10, 64)
+	require.NoError(t, err)
+	return version
 }

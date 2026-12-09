@@ -15,10 +15,22 @@ export const leadButtonId = (leadId: string) => `lead-${leadId}`;
 /** A web address that may be a link (never javascript: and the like). */
 export const adLink = (url: string | null) => (url && /^https?:\/\//i.test(url) ? url : null);
 
+const ymd = (d: Date) => `${String(d.getFullYear())}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
 /** Today, YYYY-MM-DD, where the viewer is. */
 export function today(): string {
-  const d = new Date();
-  return `${String(d.getFullYear())}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return ymd(new Date());
+}
+
+/** The day a moment (an ISO date-time) falls on where the viewer is, YYYY-MM-DD (not the UTC day). */
+export function localDay(at: string): string {
+  return ymd(new Date(at));
+}
+
+/** When the ad was posted; without a posted date, when HyPlug first saw it (and says so). */
+export function PostedDay({ lead: l }: { lead: Lead }) {
+  if (l.postedAt) return <>{formatDay(localDay(l.postedAt))}</>;
+  return <span className="muted" title="The ad gives no posted date: this is when HyPlug first saw it">seen {formatDay(localDay(l.firstSeenAt))}</span>;
 }
 
 /** The site a lead's ad is on ("JobStreet"; another site by its name, "careers.maju.com.my"), "" without an address. */
@@ -88,13 +100,15 @@ export function LeadRow({ lead: l, canManage, open, onSaved, onOpen, onFindHR }:
       <td className="lead-star"><LeadStar lead={l} /></td>
       <td className="lead-c-company">{l.companyId ? <a href={`#/companies/${l.companyId}`}>{l.companyName}</a> : <><strong>{l.companyName}</strong><div className="muted small">not in HyPlug yet</div></>}</td>
       <td className="lead-c-job">
-        <button type="button" id={leadButtonId(l.id)} className="link lead-title" aria-pressed={open === "detail"} onClick={onOpen}>{l.title}</button>
-        {link && <a className="lead-ad-link" href={link} target="_blank" rel="noreferrer noopener" aria-label={`Open the ad: ${l.title}`} title="Open the ad">↗</a>}
+        <div className="lead-title-line">
+          <button type="button" id={leadButtonId(l.id)} className="link lead-title" aria-pressed={open === "detail"} onClick={onOpen}>{l.title}</button>
+          {link && <a className="lead-ad-link" href={link} target="_blank" rel="noreferrer noopener" aria-label={`Open the ad: ${l.title}`} title="Open the ad">↗</a>}
+        </div>
         {l.notes && <div className="muted small lead-notes">{l.notes}</div>}
       </td>
       <td className="lead-c-where">{l.location}</td>
       <td className="lead-c-from small">{leadSite(l)}<div className="muted">{LEAD_ORIGIN[l.origin]}</div></td>
-      <td className="lead-c-posted muted">{formatDay((l.postedAt ?? l.firstSeenAt).slice(0, 10))}{l.closedAt && <> · closed</>}</td>
+      <td className="lead-c-posted"><PostedDay lead={l} />{l.closedAt && <span className="muted"> · closed</span>}</td>
       <td className="lead-c-status">
         {canManage ? <LeadStatusSelect lead={l} onSaved={onSaved} /> : LEAD_STATUS[l.status]}
         <FollowUp lead={l} />

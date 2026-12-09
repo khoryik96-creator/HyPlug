@@ -24,9 +24,10 @@ func (q *Queries) AddLeadFavorite(ctx context.Context, leadID string) (int64, er
 	return result.RowsAffected(), nil
 }
 
-const adoptLead = `-- name: AdoptLead :exec
+const adoptLead = `-- name: AdoptLead :execrows
 UPDATE job_lead SET source_id = $1, source_kind = $2, external_id = $3,
-  last_seen_at = now(), closed_at = NULL, posted_at = coalesce(posted_at, $4)
+  last_seen_at = now(), closed_at = NULL, posted_at = coalesce(posted_at, $4),
+  version = version + 1, updated_at = now()
 WHERE id = $5 AND source_id IS NULL
 `
 
@@ -40,15 +41,18 @@ type AdoptLeadParams struct {
 
 // A lead saved by hand that a source now lists becomes that source's opening
 // (it is closed when the source stops listing it); how it came in stays.
-func (q *Queries) AdoptLead(ctx context.Context, arg AdoptLeadParams) error {
-	_, err := q.db.Exec(ctx, adoptLead,
+func (q *Queries) AdoptLead(ctx context.Context, arg AdoptLeadParams) (int64, error) {
+	result, err := q.db.Exec(ctx, adoptLead,
 		arg.SourceID,
 		arg.SourceKind,
 		arg.ExternalID,
 		arg.PostedAt,
 		arg.ID,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const closeLead = `-- name: CloseLead :exec
@@ -74,7 +78,10 @@ func (q *Queries) DeleteSource(ctx context.Context, id string) (int64, error) {
 
 const fillLead = `-- name: FillLead :one
 UPDATE job_lead SET location = coalesce(location, $1), posted_at = coalesce(posted_at, $2),
-  version = version + 1, updated_at = now()
+  version = version + CASE WHEN (location IS NULL AND $1::text IS NOT NULL)
+    OR (posted_at IS NULL AND $2::timestamptz IS NOT NULL) THEN 1 ELSE 0 END,
+  updated_at = CASE WHEN (location IS NULL AND $1::text IS NOT NULL)
+    OR (posted_at IS NULL AND $2::timestamptz IS NOT NULL) THEN now() ELSE updated_at END
 WHERE id = $3
 RETURNING id, tenant_id, version, source_id, source_kind, external_id, company_name, company_id, title, location, url, posted_at, first_seen_at, last_seen_at, closed_at, status, notes, created_by, updated_at, origin, url_key, follow_up_on
 `
@@ -85,7 +92,8 @@ type FillLeadParams struct {
 	ID       string
 }
 
-// What a capture adds to a lead already saved: details it lacked.
+// What a capture adds to a lead already saved: details it lacked. Nothing
+// added, the lead is as it was (same version: a panel open on it can still save).
 func (q *Queries) FillLead(ctx context.Context, arg FillLeadParams) (JobLead, error) {
 	row := q.db.QueryRow(ctx, fillLead, arg.Location, arg.PostedAt, arg.ID)
 	var i JobLead
@@ -547,16 +555,25 @@ const saveLeadEvidence = `-- name: SaveLeadEvidence :exec
 INSERT INTO job_lead_evidence (tenant_id, lead_id, description, truncated)
 VALUES (app_current_tenant(), $1, $2, $3)
 ON CONFLICT (lead_id) DO UPDATE SET description = EXCLUDED.description, truncated = EXCLUDED.truncated, observed_at = now()
+WHERE $4::boolean AND job_lead_evidence.description IS DISTINCT FROM EXCLUDED.description
 `
 
 type SaveLeadEvidenceParams struct {
 	LeadID      string
 	Description string
 	Truncated   bool
+	Replace     bool
 }
 
+// An ad's text; text saved already is replaced only when asked (replace) and
+// different, so its saved time is when that text was saved.
 func (q *Queries) SaveLeadEvidence(ctx context.Context, arg SaveLeadEvidenceParams) error {
-	_, err := q.db.Exec(ctx, saveLeadEvidence, arg.LeadID, arg.Description, arg.Truncated)
+	_, err := q.db.Exec(ctx, saveLeadEvidence,
+		arg.LeadID,
+		arg.Description,
+		arg.Truncated,
+		arg.Replace,
+	)
 	return err
 }
 
@@ -615,6 +632,24 @@ func (q *Queries) SeenLead(ctx context.Context, arg SeenLeadParams) error {
 		arg.CompanyName,
 		arg.ID,
 	)
+	return err
+}
+
+const setLeadURLKey = `-- name: SetLeadURLKey :exec
+UPDATE job_lead l SET url_key = $1
+WHERE l.id = $2 AND l.url_key IS DISTINCT FROM $1
+  AND NOT EXISTS (SELECT 1 FROM job_lead o WHERE o.url_key = $1 AND o.id <> l.id)
+`
+
+type SetLeadURLKeyParams struct {
+	UrlKey *string
+	ID     string
+}
+
+// A source's opening keeps the key of the ad's address as it is now (none
+// when it has no address of its own), unless another lead has that key.
+func (q *Queries) SetLeadURLKey(ctx context.Context, arg SetLeadURLKeyParams) error {
+	_, err := q.db.Exec(ctx, setLeadURLKey, arg.UrlKey, arg.ID)
 	return err
 }
 

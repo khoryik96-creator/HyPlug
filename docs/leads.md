@@ -25,6 +25,12 @@ comes in which step. What the owner sees is in [features.md](features.md)
 - **Sources** (`#/leads/sources`): the job board feeds and careers pages
   checked every day.
 
+The **Posted** column shows the day the ad was posted; an ad that gives no
+posted date shows "seen <day>", the day HyPlug first saw it. Days are the
+viewer's own (a lead first seen at 17:00 UTC is the next day in Malaysia).
+The tab follows the address, so the top bar's **Leads** opens Job leads from
+the Sources tab.
+
 On a phone each lead is a card (company, job, where and when, site, status,
 Find HR).
 
@@ -49,16 +55,30 @@ A unique index on `(tenant_id, url_key)` holds it. So:
 - `POST /v1/job-leads/capture` (the LinkedIn companion's save, step 4) fills
   in a lead saved already (its text, and a location or posted date it lacked:
   200) or adds a new one (201, origin `linkedin` for a LinkedIn job);
-- a source's new opening whose ad was saved by hand takes that lead over (it
-  becomes the source's opening, closed when no longer listed; how it came in
-  stays `manual`). Two openings at one address (a careers page without links
-  per job), or an ad that is another source's lead, are added without the key.
+- a source's new opening whose own ad was saved by hand takes that lead over
+  (it becomes the source's opening, closed when no longer listed; how it came
+  in stays `manual`). The lead's version goes up and the audit log records
+  `job_lead.adopted` with the source, and the check's `lead_source.checked`
+  entry counts them (`adopted`). An ad that is another source's lead, or two
+  openings at one address, are added without the key;
+- only an opening with an address of its own has a key (`Posting.OwnURL`:
+  every Greenhouse, Lever, Ashby and SmartRecruiters posting, and a careers
+  page's JobPosting with its own `url`). An opening shown only on its careers
+  page links to the page but names no ad, so it never takes over a lead
+  saved by hand at the page's address, and saving the page's address by hand
+  is not refused because of it;
+- when a source's ad moves to another address (Lever changing a posting's
+  `hostedUrl`, say), its lead follows: the next check gives it the new
+  address's key (unless another lead has that key), so the new address is
+  that lead and the old one is free.
 
-Migration 00264 gave the leads saved before it their key: the earliest lead
-of each ad only (copies keep none, so nothing is lost and the index holds).
-It does this with the SQL function `job_lead_url_key()`, the same rule as Go;
-`TestURLKeyAgreesWithTheDatabase` checks they agree, and
-`TestLeadsSavedBeforeGetTheirAdsKey` checks the backfill.
+The `leads_unified` migration (00264 on this branch; renumbered above main's
+highest when it merges) gave the leads saved before it their key: the
+earliest lead of each ad only (copies keep none, so nothing is lost and the
+index holds). It does this with the SQL function `job_lead_url_key()`, the
+same rule as Go; `TestURLKeyAgreesWithTheDatabase` checks they agree, and
+`TestLeadsSavedBeforeGetTheirAdsKey` checks the backfill (it finds the
+migration's number from its file name, so renumbering it needs no change).
 
 ## Statuses and follow-up
 
@@ -83,9 +103,19 @@ lead is read (`leads.Portal`), not stored, so it never goes stale.
 `job_lead_evidence` keeps an ad's text: from a source that gives it (Lever's
 and Ashby's plain text, a careers page's JobPosting description; Greenhouse's
 list leaves it out), pasted when saving by hand, or sent by the companion. It
-is tidied to plain lines and cut at 16,000 characters, with `truncated` set
-when the ad was longer (CV Studio kept 20,000). It is only on
-`GET /v1/job-leads/{id}`, never in the list.
+is tidied to plain text (one blank line between paragraphs, so headings stand
+apart) and cut at 16,000 characters, with `truncated` set when the ad was
+longer (CV Studio kept 20,000). It is only on `GET /v1/job-leads/{id}`, never
+in the list.
+
+A source's daily check saves an ad's text only when the lead has none yet: it
+never rewrites the text saved before (the companion's is often fuller), so
+**Saved** in the panel is when that text was saved, not the last check. A
+capture or a save by hand replaces the text, and only when it differs.
+
+A capture that adds nothing to a lead saved already (the same location and
+posted date, or none) leaves the lead's version as it was, so a panel open on
+that lead can still save.
 
 ## Favourites
 

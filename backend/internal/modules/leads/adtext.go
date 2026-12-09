@@ -1,6 +1,6 @@
 package leads
 
-// An ad's text as it is kept and shown: plain text, one paragraph a line.
+// An ad's text as it is kept and shown: plain text, paragraphs apart.
 
 import (
 	"context"
@@ -16,22 +16,25 @@ import (
 // is cut there and marked as cut.
 const MaxAdText = 16_000
 
-// AdText is an ad's text to keep: lines with their spaces tidied, blank ones
-// dropped, cut at MaxAdText characters (truncated says so). Markup (an ad's
-// HTML from a feed or a careers page) becomes text first: script and style
-// left out, paragraphs and list items on lines of their own. ok is false when
-// no text is left.
+// AdText is an ad's text to keep: lines with their spaces tidied, one blank
+// line between paragraphs (more are dropped, so headings stand apart from
+// their text), cut at MaxAdText characters (truncated says so). Markup (an
+// ad's HTML from a feed or a careers page) becomes text first: script and
+// style left out, paragraphs and headings apart, list items on lines of their
+// own. ok is false when no text is left.
 func AdText(raw string, markup bool) (text string, truncated, ok bool) {
 	if markup {
 		raw = markupText(html.UnescapeString(raw))
 	}
 	lines := []string{}
 	for line := range strings.SplitSeq(raw, "\n") {
-		if line = strings.Join(strings.Fields(line), " "); line != "" {
-			lines = append(lines, line)
+		line = strings.Join(strings.Fields(line), " ")
+		if line == "" && (len(lines) == 0 || lines[len(lines)-1] == "") {
+			continue
 		}
+		lines = append(lines, line)
 	}
-	runes := []rune(strings.Join(lines, "\n"))
+	runes := []rune(strings.TrimSpace(strings.Join(lines, "\n")))
 	if len(runes) == 0 {
 		return "", false, false
 	}
@@ -55,8 +58,12 @@ func markupText(raw string) string {
 			switch string(tag) {
 			case "script", "style":
 				skip = token == htmltoken.StartTagToken
-			case "p", "li", "div", "br", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "ul", "ol":
+			case "p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "table":
 				if !skip {
+					b.WriteString("\n\n") // a paragraph apart
+				}
+			case "li", "br", "tr":
+				if !skip && token != htmltoken.EndTagToken {
 					b.WriteByte('\n')
 				}
 			}
@@ -71,8 +78,8 @@ func markupText(raw string) string {
 }
 
 // saveAdText keeps a lead's ad text; none (a source that does not give it)
-// keeps what was saved before.
-func saveAdText(ctx context.Context, q *store.Queries, leadID string, raw *string, markup bool) error {
+// keeps what was saved before, and so does replace false (a source's check).
+func saveAdText(ctx context.Context, q *store.Queries, leadID string, raw *string, markup, replace bool) error {
 	if raw == nil {
 		return nil
 	}
@@ -80,5 +87,5 @@ func saveAdText(ctx context.Context, q *store.Queries, leadID string, raw *strin
 	if !ok {
 		return nil
 	}
-	return q.SaveLeadEvidence(ctx, store.SaveLeadEvidenceParams{LeadID: leadID, Description: text, Truncated: truncated})
+	return q.SaveLeadEvidence(ctx, store.SaveLeadEvidenceParams{LeadID: leadID, Description: text, Truncated: truncated, Replace: replace})
 }

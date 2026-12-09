@@ -8,7 +8,7 @@ import { api, type Schemas, unwrap } from "../api/client";
 import { formatDay, formatWhen, keysOf, LEAD_ORIGIN, LEAD_STATUS } from "../labels";
 import { ErrorMessage } from "./ErrorMessage";
 import { useUnderBars } from "./LeadFindHR";
-import { adLink, FollowUp, jobLeadsKey, leadSite, LeadStar } from "./LeadRow";
+import { adLink, FollowUp, jobLeadsKey, leadSite, LeadStar, localDay } from "./LeadRow";
 import { SaveError } from "./SaveError";
 
 type Lead = Schemas["JobLead"];
@@ -52,9 +52,9 @@ export function LeadDetail({ lead: known, canManage, onClose, onSaved, onFindHR 
       <dl className="lead-detail-facts small">
         <dt>Came in</dt><dd>{LEAD_ORIGIN[l.origin]}</dd>
         {l.portal && <><dt>Site</dt><dd>{leadSite(l)}</dd></>}
-        <dt>Posted</dt><dd>{l.postedAt ? formatDay(l.postedAt.slice(0, 10)) : <span className="muted">Not given</span>}</dd>
-        <dt>First seen</dt><dd>{formatDay(l.firstSeenAt.slice(0, 10))}</dd>
-        {l.closedAt && <><dt>Closed</dt><dd>{formatDay(l.closedAt.slice(0, 10))} (no longer listed)</dd></>}
+        <dt>Posted</dt><dd>{l.postedAt ? formatDay(localDay(l.postedAt)) : <span className="muted">Not given</span>}</dd>
+        <dt>First seen</dt><dd>{formatDay(localDay(l.firstSeenAt))}</dd>
+        {l.closedAt && <><dt>Closed</dt><dd>{formatDay(localDay(l.closedAt))} (no longer listed)</dd></>}
       </dl>
       {canManage ? <LeadFollowUpForm key={l.version} lead={l} onSaved={onSaved} /> : (
         <div><strong>{LEAD_STATUS[l.status]}</strong><FollowUp lead={l} />{l.notes && <p className="lead-detail-notes">{l.notes}</p>}</div>

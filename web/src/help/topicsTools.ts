@@ -286,17 +286,18 @@ export const TOOL_TOPICS: HelpTopic[] = [
   {
     id: "leads",
     title: "Leads (job ads)",
-    summary: "Companies that are hiring, from job board feeds and careers pages.",
-    words: "leads lead job ads hiring business development bd prospects jobstreet",
+    summary: "Companies that are hiring: one list of job ads from feeds, careers pages, LinkedIn and ads saved by hand.",
+    words: "leads lead job ads hiring business development bd prospects jobstreet linkedin follow up favourites sources",
     needs: ["leads:read"],
     links: [{ label: "Leads", href: "#/leads" }],
     sections: [
       {
         heading: "Leads",
         points: [
-          "More › Leads collects job ads from job board feeds and companies' careers pages: companies that are hiring now.",
-          "Sources adds a job board feed or a careers page (checked every day); \"+ Save a lead\" keeps an ad you found elsewhere.",
-          "Mark each lead new, contacted, became a client or ignored, and link it to a company.",
+          "Leads › Job leads is one list of companies that are hiring now: ads from job board feeds and careers pages, ads saved by hand and ads the LinkedIn companion read. One ad is one lead, however it came in.",
+          "The Sources tab adds a job board feed or a careers page (checked every day); \"+ Save a lead\" keeps an ad you found elsewhere.",
+          "Click a lead's job to open it beside the list: where it came from, the ad's text as saved, and its status, follow-up date and notes.",
+          "Mark each lead new, to contact, contacted, following up, became a client or ignored, and set a follow-up date (in red once due). Star a lead to add it to your own favourites; \"My favourites\" shows only those.",
         ],
       },
     ],

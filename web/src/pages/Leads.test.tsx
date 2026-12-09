@@ -46,6 +46,17 @@ describe("leads", () => {
       .toEqual(["Check Contoh Berhad now", "Turn off Contoh Berhad", "Remove Contoh Berhad"]);
   });
 
+  it("follows the address: the top bar's Leads (#/leads) opens Job leads from the Sources tab", async () => {
+    reads();
+    window.history.replaceState(null, "", "#/leads/sources");
+    renderWithClient(<Leads permissions={[...manage]} />);
+    expect(await screen.findByText("Last check: the site answered HTTP 503")).toBeTruthy();
+    window.history.replaceState(null, "", "#/leads");
+    fireEvent(window, new HashChangeEvent("hashchange"));
+    await waitFor(() => { expect(screen.getByRole("tab", { name: "Job leads" }).getAttribute("aria-selected")).toBe("true"); });
+    expect(await screen.findByRole("button", { name: "Account Executive" })).toBeTruthy();
+  });
+
   it("never makes a link of an address that is not a web address", async () => {
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok({ items: path === "/v1/lead-sources" ? [source] : [{ ...lead, url: "javascript:alert(1)" }] }))) as never);
     renderWithClient(<Leads permissions={[...manage]} />);

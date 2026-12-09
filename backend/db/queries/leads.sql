@@ -46,9 +46,10 @@ SELECT * FROM job_lead WHERE url_key = @url_key;
 
 -- A lead saved by hand that a source now lists becomes that source's opening
 -- (it is closed when the source stops listing it); how it came in stays.
--- name: AdoptLead :exec
+-- name: AdoptLead :execrows
 UPDATE job_lead SET source_id = @source_id, source_kind = @source_kind, external_id = @external_id,
-  last_seen_at = now(), closed_at = NULL, posted_at = coalesce(posted_at, sqlc.narg(posted_at))
+  last_seen_at = now(), closed_at = NULL, posted_at = coalesce(posted_at, sqlc.narg(posted_at)),
+  version = version + 1, updated_at = now()
 WHERE id = @id AND source_id IS NULL;
 
 -- An opening seen again: still listed (reopened if it had closed), with its latest details.
@@ -56,6 +57,13 @@ WHERE id = @id AND source_id IS NULL;
 UPDATE job_lead SET last_seen_at = now(), closed_at = NULL, title = @title, location = sqlc.narg(location), url = sqlc.narg(url),
   company_name = @company_name
 WHERE id = @id;
+
+-- A source's opening keeps the key of the ad's address as it is now (none
+-- when it has no address of its own), unless another lead has that key.
+-- name: SetLeadURLKey :exec
+UPDATE job_lead l SET url_key = sqlc.narg(url_key)
+WHERE l.id = @id AND l.url_key IS DISTINCT FROM sqlc.narg(url_key)
+  AND NOT EXISTS (SELECT 1 FROM job_lead o WHERE o.url_key = sqlc.narg(url_key) AND o.id <> l.id);
 
 -- name: CloseLead :exec
 UPDATE job_lead SET closed_at = now() WHERE id = @id AND closed_at IS NULL;
@@ -92,15 +100,22 @@ DELETE FROM job_lead_favorite WHERE lead_id = @lead_id AND user_id = app_current
 -- name: GetLeadEvidence :one
 SELECT * FROM job_lead_evidence WHERE lead_id = @lead_id;
 
+-- An ad's text; text saved already is replaced only when asked (replace) and
+-- different, so its saved time is when that text was saved.
 -- name: SaveLeadEvidence :exec
 INSERT INTO job_lead_evidence (tenant_id, lead_id, description, truncated)
 VALUES (app_current_tenant(), @lead_id, @description, @truncated)
-ON CONFLICT (lead_id) DO UPDATE SET description = EXCLUDED.description, truncated = EXCLUDED.truncated, observed_at = now();
+ON CONFLICT (lead_id) DO UPDATE SET description = EXCLUDED.description, truncated = EXCLUDED.truncated, observed_at = now()
+WHERE @replace::boolean AND job_lead_evidence.description IS DISTINCT FROM EXCLUDED.description;
 
--- What a capture adds to a lead already saved: details it lacked.
+-- What a capture adds to a lead already saved: details it lacked. Nothing
+-- added, the lead is as it was (same version: a panel open on it can still save).
 -- name: FillLead :one
 UPDATE job_lead SET location = coalesce(location, sqlc.narg(location)), posted_at = coalesce(posted_at, sqlc.narg(posted_at)),
-  version = version + 1, updated_at = now()
+  version = version + CASE WHEN (location IS NULL AND sqlc.narg(location)::text IS NOT NULL)
+    OR (posted_at IS NULL AND sqlc.narg(posted_at)::timestamptz IS NOT NULL) THEN 1 ELSE 0 END,
+  updated_at = CASE WHEN (location IS NULL AND sqlc.narg(location)::text IS NOT NULL)
+    OR (posted_at IS NULL AND sqlc.narg(posted_at)::timestamptz IS NOT NULL) THEN now() ELSE updated_at END
 WHERE id = @id
 RETURNING *;
 

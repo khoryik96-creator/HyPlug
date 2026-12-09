@@ -74,6 +74,25 @@ describe("job leads", () => {
     });
   });
 
+  it("shows when an ad was posted, or says the day HyPlug first saw it, on the viewer's own day", async () => {
+    const zone = process.env.TZ;
+    process.env.TZ = "Asia/Kuala_Lumpur";
+    try {
+      const unposted = { ...older, postedAt: null, firstSeenAt: "2026-11-24T17:30:00Z", followUpOn: null, status: "new" as const };
+      reads({ "": { items: [{ ...lead, postedAt: "2026-12-01T18:00:00Z" }, unposted], nextCursor: null } }, { ...unposted, ad: null });
+      renderWithClient(<JobLeads permissions={["leads:read"]} titleId="t" />);
+      const row = (await screen.findByRole("button", { name: "Payroll Executive" })).closest("tr") as HTMLElement;
+      expect(within(row).getByText("seen 25 Nov 2026"), "no posted date: when it was first seen, said so, on Malaysia's day").toBeTruthy();
+      expect(within(screen.getByRole("button", { name: "HR Business Partner" }).closest("tr") as HTMLElement).getByText("2 Dec 2026")).toBeTruthy();
+      fireEvent.click(within(row).getByRole("button", { name: "Payroll Executive" }));
+      const panel = screen.getByRole("complementary", { name: "Lead: Payroll Executive at Maju Foods Bhd" });
+      expect(within(panel).getByText("Not given")).toBeTruthy();
+      expect(within(panel).getByText("25 Nov 2026"), "first seen, the same day as the list").toBeTruthy();
+    } finally {
+      process.env.TZ = zone;
+    }
+  });
+
   it("does not save an ad twice: it offers the lead saved already", async () => {
     reads({ "": { items: [], nextCursor: null } });
     vi.spyOn(api, "POST").mockResolvedValue(failure("JOB_LEAD_EXISTS", "This ad is saved already.", { existingLeadId: "lead_2" }, 409));
