@@ -64,7 +64,8 @@ describe("the companion for the Chrome Web Store", () => {
 
   it("carries the side panel's Add to HyPlug (1.15.0) and Connect + note (1.16.0)", () => {
     const names = [...files.keys()];
-    for (const kept of ["panelimport.js", "paneltabs.js", "sidepanelimport.js"]) expect(names).toContain(kept);
+    for (const kept of ["panelimport.js", "sidepanelimport.js"]) expect(names).toContain(kept);
+    expect(names).not.toContain("paneltabs.js"); // 1.16.1: no Add | Connect tabs, Add is in the profile card
     const connect = ["panel.css", "panel.js", "panellimits.js", "limits.js", "templates.js", "worker.js", "dom.js", "find.js", "note.js", "send.js", "page.js"];
     for (const kept of connect) expect(names).toContain(`connect/${kept}`);
   });

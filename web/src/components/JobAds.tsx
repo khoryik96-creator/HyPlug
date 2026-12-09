@@ -12,9 +12,10 @@ import { ErrorMessage } from "./ErrorMessage";
 import { COUNTRIES } from "./forms";
 import { acceptable } from "./DropZone";
 import { JdDrop, type JdDetails, JD_TYPES } from "./JdDrop";
-import { IconLink, LinkIcon, ShareIcon } from "./ActionIcons";
+import { GlobeIcon, IconLink, LinkIcon, ShareIcon } from "./ActionIcons";
 import { useJdFiles } from "./JobDescriptionView";
 import { NewAdMenu } from "./NewAdMenu";
+import { onCareersPage } from "./JobFilePicker";
 import { useFileDrop } from "./outlook/useFileDrop";
 import { SaveError } from "./SaveError";
 import { hashParam } from "../hashQuery";
@@ -49,6 +50,8 @@ export function JobAds({ job, canEdit }: { job: JobOrder; canEdit: boolean }) {
   const list = ads.data ?? [];
   const linked = linkedAd !== "" && list.some((a) => a.id === linkedAd);
   const live = list.filter((a) => a.status === "published").length;
+  // The job's own ad on the careers page (the newest shown there), else the whole page (1.152.0: it was always the whole page).
+  const shownAd = list.find(onCareersPage);
   // The JDs kept with the job (dropped on it, on an ad, on the Add job form or made from an email), read: an ad starts from them.
   const jds = useJdFiles(job.id);
   const kept = (jds.data ?? []).filter((f) => f.status === "read" && f.details);
@@ -76,7 +79,9 @@ export function JobAds({ job, canEdit }: { job: JobOrder; canEdit: boolean }) {
         </h3>
         <div className="row">
           {me.data && <>
-            <IconLink label="Careers page" icon={<ShareIcon />} external href={careersUrl(window.location.origin, me.data.tenant.careersSlug)} />
+            {shownAd && <IconLink label="This job's ad on the careers page" icon={<ShareIcon />} external
+              href={careersUrl(window.location.origin, me.data.tenant.careersSlug, shownAd.id)} />}
+            <IconLink label="Careers page" icon={<GlobeIcon />} external href={careersUrl(window.location.origin, me.data.tenant.careersSlug)} />
             <IconLink label="Job feed" icon={<LinkIcon />} external href={`${window.location.origin}/v1/public/careers/${me.data.tenant.careersSlug}/jobs.xml`} />
             {/* The address LinkedIn is given for job wrapping (1.134.0). */}
             <IconLink label="LinkedIn job feed (job wrapping)" icon={<span className="linkedin-mark" aria-hidden="true">in</span>} external

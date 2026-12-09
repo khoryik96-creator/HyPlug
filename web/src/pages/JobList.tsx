@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { IconButton, PlusIcon } from "../components/ActionIcons";
+import { GlobeIcon, IconButton, PlusIcon } from "../components/ActionIcons";
+import { careersUrl } from "../careersRoute";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { jobsKey } from "../api/keys";
@@ -73,6 +74,7 @@ export function JobList({ canCreate, canExport = false }: { canCreate: boolean; 
       return unwrap(await api.GET("/v1/jobs", { params: { query } }));
     },
   });
+  const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")) });
   const jobs = list.data?.items ?? [];
   const progress = useJobProgress(jobs.map((j) => j.id));
   const needing = jobs.filter((j) => attention(j, progress.data?.get(j.id)) !== null);
@@ -109,10 +111,15 @@ export function JobList({ canCreate, canExport = false }: { canCreate: boolean; 
         // Closed (cancelled or saved), its JD goes with it: the next Add job starts blank.
         <JobForm job={null} jdFile={handed} onDone={() => { setAdding(false); setHanded(null); }} onSaved={(j) => { window.location.hash = `#/jobs/${j.id}`; }} />
       )}
-      <div className="segmented job-views" role="group" aria-label="Which jobs">
-        {views.map(([v, label]) => (
-          <button key={v} type="button" className={view === v ? "on" : undefined} aria-pressed={view === v} onClick={() => { setView(v); }}>{label}</button>
-        ))}
+      <div className="row job-views">
+        <div className="segmented" role="group" aria-label="Which jobs">
+          {views.map(([v, label]) => (
+            <button key={v} type="button" className={view === v ? "on" : undefined} aria-pressed={view === v} onClick={() => { setView(v); }}>{label}</button>
+          ))}
+        </div>
+        {/* The company's whole careers page, every ad on it (1.152.0); a job's own ad is on the job's Job ads. */}
+        {me.data && <a className="button small-button careers-link" href={careersUrl(window.location.origin, me.data.tenant.careersSlug)} target="_blank" rel="noreferrer">
+          <GlobeIcon /> Careers page</a>}
       </div>
       <ErrorMessage error={list.error} />
       {list.data && progress.data && <JobNumbers jobs={shown} progress={progress.data} />}

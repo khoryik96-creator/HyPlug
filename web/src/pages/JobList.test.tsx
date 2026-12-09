@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api/client";
 import { handJd } from "../components/jdHandover";
 import { attention, attentionOf, goodNews } from "../components/JobProgressTable";
-import { ok, renderWithClient, testFieldSettings } from "../test-utils";
+import { ok, RECRUITER, renderWithClient, testFieldSettings, testMe } from "../test-utils";
 import { JobList } from "./JobList";
 
 afterEach(() => {
@@ -37,7 +37,7 @@ describe("the jobs list", () => {
   });
 
   it("shows each job's candidates per stage as a heat map, the numbers on top, and the ones needing attention on their own", async () => {
-    const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/jobs"
+    const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/me" ? ok(testMe(RECRUITER)) : ok(path === "/v1/jobs"
       ? { items: [job("jo_1", "Risk Analyst", 34), job("jo_2", "Senior Accountant", 5, "Mei Kee")], nextCursor: null }
       : { items: [
         { jobId: "jo_1", stageCounts: counts({ applied: 1, screening: 2, submitted: 3 }), lastMovedAt: ago(9.5), waiting: 3, waitingCounts: counts({ submitted: 3 }) },
@@ -77,8 +77,18 @@ describe("the jobs list", () => {
   });
 });
 
+it("has a button beside the job views for the company's whole careers page", async () => {
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/me" ? ok(testMe(RECRUITER))
+    : path === "/v1/settings/fields" ? ok(testFieldSettings()) : ok({ items: [], nextCursor: null }))) as never);
+  renderWithClient(<JobList canCreate={false} />);
+  const link = await screen.findByRole("link", { name: "Careers page" });
+  expect(link.getAttribute("href")).toBe(`${window.location.origin}/careers/demo-company`);
+  expect(link.getAttribute("target")).toBe("_blank");
+  expect(link.parentElement?.querySelector('[aria-label="Which jobs"]'), "beside All open / Mine / Needs attention").toBeTruthy();
+});
+
 it("opens Add job with a JD handed over while Jobs is already open (Create job from Outlook or WhatsApp)", async () => {
-  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/settings/fields" ? ok(testFieldSettings()) : ok({ items: [], nextCursor: null }))) as never);
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/me" ? ok(testMe(RECRUITER)) : path === "/v1/settings/fields" ? ok(testFieldSettings()) : ok({ items: [], nextCursor: null }))) as never);
   const sent = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
     id: "jdf_1", jobId: null, fileName: "JD.docx", status: "read", error: null, details: { title: "Finance Manager" }, createdAt: "2026-12-03T00:00:00Z",
   }), { status: 201 }));
@@ -91,7 +101,7 @@ it("opens Add job with a JD handed over while Jobs is already open (Create job f
 });
 
 it("opens Add job from a JD dropped anywhere on Jobs (from the computer or the WhatsApp app), and names a file that is not one", async () => {
-  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/settings/fields" ? ok(testFieldSettings()) : ok({ items: [], nextCursor: null }))) as never);
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/me" ? ok(testMe(RECRUITER)) : path === "/v1/settings/fields" ? ok(testFieldSettings()) : ok({ items: [], nextCursor: null }))) as never);
   vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
     id: "jdf_2", jobId: null, fileName: "JD.pdf", status: "read", error: null, details: { title: "Tax Manager" }, createdAt: "2026-12-03T00:00:00Z",
   }), { status: 201 }));
@@ -126,7 +136,7 @@ const readJds = () => vi.spyOn(globalThis, "fetch").mockImplementation((_url, in
   }), { status: 201 }));
 });
 const fieldsAndNoJobs = () => vi.spyOn(api, "GET").mockImplementation(((path: string) =>
-  Promise.resolve(path === "/v1/settings/fields" ? ok(testFieldSettings()) : ok({ items: [], nextCursor: null }))) as never);
+  Promise.resolve(path === "/v1/me" ? ok(testMe(RECRUITER)) : path === "/v1/settings/fields" ? ok(testFieldSettings()) : ok({ items: [], nextCursor: null }))) as never);
 const dropping = (file: File) => ({ dataTransfer: { types: ["Files"], files: [file], dropEffect: "" } });
 
 it("opens Add job blank after a dropped JD's form was cancelled (the cancelled JD is not sent or read again)", async () => {

@@ -32,25 +32,16 @@
         <span class="who"><strong id="profile-name"></strong><span id="profile-url" class="muted"></span></span>
       </div>
       <p id="tab-state" class="muted"></p>
-    </section>
-
-    <div id="tabs" class="seg" role="tablist" aria-label="Task">
-      <button id="tab-add" type="button" role="tab" aria-controls="pane-add" aria-selected="false" tabindex="-1">Add <i id="badge-add" class="badge" aria-hidden="true"></i><span id="badge-add-text" class="sr"></span></button>
-      <button id="tab-connect" type="button" role="tab" aria-controls="pane-connect" aria-selected="true">Connect <i id="badge-connect" class="badge" aria-hidden="true"></i><span id="badge-connect-text" class="sr"></span></button>
-    </div>
-
-    <section id="pane-add" class="pane" role="tabpanel" aria-labelledby="tab-add" hidden>
       <div id="add" class="add" hidden>
-        <p class="actions"><button id="add-profile" type="button">Add to HyPlug</button><button id="add-stop" type="button" class="quiet" hidden>Stop</button></p>
+        <p class="add-actions"><button id="add-profile" type="button" class="add-btn">Add to HyPlug</button><button id="add-stop" type="button" class="quiet" hidden>Stop</button></p>
         <p id="add-progress" class="muted progress" role="status"></p>
         <p id="add-result" class="result" hidden><span id="add-text"></span><button id="add-open" type="button" class="quiet">Open</button></p>
         <p id="add-error" class="warn" role="alert"></p>
         <p id="add-hint" class="muted small"></p>
       </div>
-      <p class="pane-empty">Open a person's profile to add them.</p>
     </section>
 
-    <section id="pane-connect" class="pane li" role="tabpanel" aria-labelledby="tab-connect">
+    <section id="pane-connect" class="pane li" aria-labelledby="li-title">
       <h2 id="li-title" class="sr">Connect + note</h2>
       <p id="li-where" class="muted small"></p>
       <div class="li-row">
@@ -95,6 +86,5 @@
   <script src="dock.js"></script>
   <script src="panel.js"></script>
   <script src="panelimport.js"></script>
-  <script src="paneltabs.js"></script>
 </body>
 </html>
