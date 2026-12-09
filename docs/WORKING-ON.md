@@ -19,20 +19,13 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
-### Activities: colleagues who joined (merged 1.155.0), editing activities, a reference check from a file
-- Who: Claude (account A), the owner's "allow me to edit the activities too ... after editing it shouldn't increase the kpi count" and "for reference check ... allow me to upload a file instead and record as a call, the file should be accessible under CV and files"
-- Branch: claude/edit-activities (1.156.0), claude/reference-file (1.157.0)
-- Touches: notes module (edit in place, a reference note's file), documents (a reference file kind, not read as a CV), the call pages and timeline, the CV and files tab, docs
-- Started: 9 Dec 2026    Last update: 9 Dec 2026
-- State: in progress
-- Next: build, review, fix, merge each.
 ### Leads: one Leads module with CV Studio's Lead Finder and Job Leads
 - Who: Claude (account A), the owner's "transplant lead finder and job leads from CV Studio (Main) ... a unified module ... a search bar to find a candidate within the ATS and select which CV to parse to find leads"
 - Branch: claude/leads-unified (then one branch per step)
 - Touches: leads module (contract, Go, queries, new migrations), web Leads page and a Find leads entry on the candidate page, the companion (save a LinkedIn job ad, one per click), aiusage (lead_finder feature), settings (search provider keys), docs
 - Started: 9 Dec 2026    Last update: 9 Dec 2026
-- State: in progress (plan approved: results saved only when picked; LinkedIn one ad per click; no CV Studio import; search provider chosen per company: free, Tavily or others)
-- Next: step 1 unified page and shared list, step 2 Lead Finder (free), step 3 search providers, step 4 companion ad capture, step 5 AI titles.
+- State: steps 1 and 2 merged (1.154.0, PR #113; final review fixes in 1.158.1); steps 3 to 5 not started
+- Next: step 3 search providers per company (free, Tavily and others), step 4 the companion saves a LinkedIn job ad (one per click), step 5 AI titles. Plan: docs/leads.md.
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
