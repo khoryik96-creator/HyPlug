@@ -156,7 +156,6 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
           "CV & files shows each CV as it looks. \"CV beside\" keeps the CV on the right while you read the details.",
           "Read details reads a CV; Review details shows what the CV says next to the profile, and \"Use ticked details\" saves it.",
           "Compare side by side shows two CVs and what they disagree on: the check before sending a formatted CV.",
-          "References lists the files referees sent, kept with their reference checks: only roles that see sensitive notes see them, and they are never read or used as a CV. Deleting one (⋯) keeps its reference check, which then says the file was removed.",
         ],
       },
       REFERENCE_FILE_HELP,
