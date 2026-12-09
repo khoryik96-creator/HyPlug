@@ -182,3 +182,38 @@ func TestLeadFinderLeavesOutRunsOfABinnedCandidate(t *testing.T) {
 	assert.Empty(t, list.Items)
 	assert.Equal(t, http.StatusNotFound, a.request(http.MethodGet, "/v1/lead-finder/runs/"+binned.Id, owner, nil).Status)
 }
+
+// Ignoring is for the candidate, not the run: each of their runs shows a lead
+// ignored in one, and taking it back in any run takes it back in all of them.
+func TestIgnoringAResultIsForTheCandidateInEachRun(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleSourcer)
+	sourcer := tenant.Users[api.RoleSourcer].Token
+	leads := a.finderLeads(sourcer)
+	aisha := a.createCandidate(sourcer, map[string]any{"firstName": "Aisha", "lastName": "Tan"})
+	ask := map[string]any{"candidateId": aisha.Id, "documentId": a.readCV(sourcer, aisha.Id, finderDataCV),
+		"countries": []string{"Malaysia"}, "portals": []string{"jobstreet"}}
+	first := a.startRun(sourcer, ask)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	second := a.startRun(sourcer, ask)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	lead := leads["seniorDE"]
+	require.Contains(t, resultIDs(a.leadRun(sourcer, first.Id)), lead)
+	require.Contains(t, resultIDs(a.leadRun(sourcer, second.Id)), lead)
+	ignored := func(run api.LeadRun) bool {
+		t.Helper()
+		return (*run.Results)[slicesIndex(resultIDs(run), lead)].Ignored
+	}
+
+	a.runResults(sourcer, first.Id, "ignores", map[string]any{"leadIds": []string{lead}, "ignored": true})
+	assert.True(t, ignored(a.leadRun(sourcer, second.Id)), "ignored in her first run: shown so in the second")
+	a.runResults(sourcer, second.Id, "ignores", map[string]any{"leadIds": []string{lead}, "ignored": true})
+
+	got := a.runResults(sourcer, second.Id, "ignores", map[string]any{"leadIds": []string{lead}, "ignored": false})
+	assert.False(t, ignored(got))
+	assert.False(t, ignored(a.leadRun(sourcer, first.Id)), "taken back in every run of hers")
+	third := a.startRun(sourcer, ask)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	assert.Contains(t, resultIDs(a.leadRun(sourcer, third.Id)), lead, "no longer left out of her runs")
+}

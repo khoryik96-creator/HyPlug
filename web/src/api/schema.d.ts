@@ -5227,7 +5227,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ignore results for the run's candidate (later runs for them leave those leads out), or take that back */
+        /** Ignore results for the run's candidate (later runs for them leave those leads out), or take that back in all their runs */
         post: operations["ignoreLeadRunResults"];
         delete?: never;
         options?: never;

@@ -896,7 +896,9 @@ func (q *Queries) RemoveLeadFavorite(ctx context.Context, leadID string) (int64,
 }
 
 const runMatches = `-- name: RunMatches :many
-SELECT l.id, l.tenant_id, l.version, l.source_id, l.source_kind, l.external_id, l.company_name, l.company_id, l.title, l.location, l.url, l.posted_at, l.first_seen_at, l.last_seen_at, l.closed_at, l.status, l.notes, l.created_by, l.updated_at, l.origin, l.url_key, l.follow_up_on, (f.lead_id IS NOT NULL)::boolean AS favorite, m.relevance, m.why, m.saved_at, m.ignored_at
+SELECT l.id, l.tenant_id, l.version, l.source_id, l.source_kind, l.external_id, l.company_name, l.company_id, l.title, l.location, l.url, l.posted_at, l.first_seen_at, l.last_seen_at, l.closed_at, l.status, l.notes, l.created_by, l.updated_at, l.origin, l.url_key, l.follow_up_on, (f.lead_id IS NOT NULL)::boolean AS favorite, m.relevance, m.why, m.saved_at,
+  EXISTS (SELECT 1 FROM job_lead_match o WHERE o.candidate_id = m.candidate_id AND o.lead_id = m.lead_id
+    AND o.ignored_at IS NOT NULL)::boolean AS ignored
 FROM job_lead_match m
 JOIN job_lead l ON l.id = m.lead_id
 LEFT JOIN job_lead_favorite f ON f.tenant_id = l.tenant_id AND f.lead_id = l.id AND f.user_id = app_current_user()
@@ -910,10 +912,12 @@ type RunMatchesRow struct {
 	Relevance int32
 	Why       []string
 	SavedAt   *time.Time
-	IgnoredAt *time.Time
+	Ignored   bool
 }
 
 // A run's results, best first, with the caller's favourite mark on each lead.
+// Ignoring is for the candidate, not the run: a lead ignored for them in any
+// of their runs shows as ignored in each (later runs leave it out).
 func (q *Queries) RunMatches(ctx context.Context, runID string) ([]RunMatchesRow, error) {
 	rows, err := q.db.Query(ctx, runMatches, runID)
 	if err != nil {
@@ -950,7 +954,7 @@ func (q *Queries) RunMatches(ctx context.Context, runID string) ([]RunMatchesRow
 			&i.Relevance,
 			&i.Why,
 			&i.SavedAt,
-			&i.IgnoredAt,
+			&i.Ignored,
 		); err != nil {
 			return nil, err
 		}
@@ -1161,18 +1165,26 @@ func (q *Queries) UnignoreForCandidate(ctx context.Context, arg UnignoreForCandi
 }
 
 const unignoreMatches = `-- name: UnignoreMatches :many
-UPDATE job_lead_match SET ignored_at = NULL
-WHERE run_id = $1 AND lead_id = ANY ($2::text[]) AND ignored_at IS NOT NULL
-RETURNING lead_id
+WITH unignored AS (
+  UPDATE job_lead_match o SET ignored_at = NULL
+  WHERE o.candidate_id = $1 AND o.ignored_at IS NOT NULL
+    AND o.lead_id IN (SELECT r.lead_id FROM job_lead_match r WHERE r.run_id = $2 AND r.lead_id = ANY ($3::text[]))
+  RETURNING o.lead_id
+)
+SELECT DISTINCT lead_id FROM unignored ORDER BY lead_id
 `
 
 type UnignoreMatchesParams struct {
-	RunID   string
-	LeadIds []string
+	CandidateID string
+	RunID       string
+	LeadIds     []string
 }
 
+// Takes an ignore back for the run's candidate in all their runs (ignoring
+// is for the candidate), for leads among the run's results; returns those
+// no longer ignored (each once).
 func (q *Queries) UnignoreMatches(ctx context.Context, arg UnignoreMatchesParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, unignoreMatches, arg.RunID, arg.LeadIds)
+	rows, err := q.db.Query(ctx, unignoreMatches, arg.CandidateID, arg.RunID, arg.LeadIds)
 	if err != nil {
 		return nil, err
 	}

@@ -184,8 +184,12 @@ INSERT INTO job_lead_match (tenant_id, run_id, lead_id, candidate_id, rank, rele
 VALUES (app_current_tenant(), @run_id, @lead_id, @candidate_id, @rank, @relevance, @why);
 
 -- A run's results, best first, with the caller's favourite mark on each lead.
+-- Ignoring is for the candidate, not the run: a lead ignored for them in any
+-- of their runs shows as ignored in each (later runs leave it out).
 -- name: RunMatches :many
-SELECT sqlc.embed(l), (f.lead_id IS NOT NULL)::boolean AS favorite, m.relevance, m.why, m.saved_at, m.ignored_at
+SELECT sqlc.embed(l), (f.lead_id IS NOT NULL)::boolean AS favorite, m.relevance, m.why, m.saved_at,
+  EXISTS (SELECT 1 FROM job_lead_match o WHERE o.candidate_id = m.candidate_id AND o.lead_id = m.lead_id
+    AND o.ignored_at IS NOT NULL)::boolean AS ignored
 FROM job_lead_match m
 JOIN job_lead l ON l.id = m.lead_id
 LEFT JOIN job_lead_favorite f ON f.tenant_id = l.tenant_id AND f.lead_id = l.id AND f.user_id = app_current_user()
@@ -218,10 +222,17 @@ UPDATE job_lead_match SET ignored_at = now()
 WHERE run_id = @run_id AND lead_id = ANY (@lead_ids::text[]) AND ignored_at IS NULL
 RETURNING lead_id;
 
+-- Takes an ignore back for the run's candidate in all their runs (ignoring
+-- is for the candidate), for leads among the run's results; returns those
+-- no longer ignored (each once).
 -- name: UnignoreMatches :many
-UPDATE job_lead_match SET ignored_at = NULL
-WHERE run_id = @run_id AND lead_id = ANY (@lead_ids::text[]) AND ignored_at IS NOT NULL
-RETURNING lead_id;
+WITH unignored AS (
+  UPDATE job_lead_match o SET ignored_at = NULL
+  WHERE o.candidate_id = @candidate_id AND o.ignored_at IS NOT NULL
+    AND o.lead_id IN (SELECT r.lead_id FROM job_lead_match r WHERE r.run_id = @run_id AND r.lead_id = ANY (@lead_ids::text[]))
+  RETURNING o.lead_id
+)
+SELECT DISTINCT lead_id FROM unignored ORDER BY lead_id;
 
 -- The candidates leads were saved for (only those the caller may see:
 -- row-level security), each once, the first saved first.
