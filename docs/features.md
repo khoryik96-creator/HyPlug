@@ -2315,7 +2315,9 @@ The server checks each one again, as that person (`GET
 tag yourself too, 1.129.0: the note then reminds you in your own bell, "You
 tagged yourself in a note on ..."). Saved notes show their tags highlighted. Whoever is tagged gets
 a bell item for seven days, "Ben Tan mentioned you in a note on Contoh
-Berhad", with the note's first words (a sensitive note says only that it is
+Berhad", naming whoever tagged them (an owner or admin who tags someone in
+an edit of a teammate's note is named, not the note's writer, 1.158.1), with
+the note's first words (a sensitive note says only that it is
 one), which opens the record's *Notes & activity* with that note unfolded,
 in view and marked; the morning email names it under *Notes that mention
 you* but leaves the note's words in HyPlug. It can be turned off in

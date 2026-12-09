@@ -53,9 +53,10 @@ WHERE n.kind IN ('screening', 'reference', 'call', 'bd_call', 'update_call', 'in
 LIMIT 200000;
 
 -- Teammates tagged with @ in a note (note_mention, 00251).
+-- Who tagged them: the writer, or whoever tagged them in an edit (00273).
 -- name: InsertMentions :exec
-INSERT INTO note_mention (tenant_id, note_id, user_id)
-SELECT app_current_tenant(), @note_id::text, unnest(@user_ids::text[]);
+INSERT INTO note_mention (tenant_id, note_id, user_id, tagged_by, tagged_by_name)
+SELECT app_current_tenant(), @note_id::text, unnest(@user_ids::text[]), sqlc.narg(tagged_by)::text, sqlc.narg(tagged_by_name)::text;
 
 -- Who was tagged in these notes (a note the reader may not see hides its tags).
 -- name: NoteMentions :many
@@ -63,9 +64,11 @@ SELECT note_id, user_id FROM note_mention WHERE note_id = ANY(@note_ids::text[])
 
 -- The notes that tag a user since then, newest first, as they may see them:
 -- the start of each, to say what it is about. Since when they were tagged:
--- someone tagged in an edit of an older note is told then (1.156.0).
+-- someone tagged in an edit of an older note is told then (1.156.0), by whoever
+-- tagged them (the note's writer for tags from before 00273).
 -- name: MentionsOf :many
-SELECT n.id, n.subject_type, n.subject_id, n.kind, left(n.body, 400)::text AS excerpt, n.sensitive, n.author_name, n.author_id, m.created_at
+SELECT n.id, n.subject_type, n.subject_id, n.kind, left(n.body, 400)::text AS excerpt, n.sensitive,
+  coalesce(m.tagged_by_name, n.author_name)::text AS tagged_by_name, coalesce(m.tagged_by, n.author_id)::text AS tagged_by, m.created_at
 FROM note_mention m JOIN note n ON n.id = m.note_id
 WHERE m.user_id = @user_id AND m.created_at >= @since
 ORDER BY m.created_at DESC, n.id DESC LIMIT 100;

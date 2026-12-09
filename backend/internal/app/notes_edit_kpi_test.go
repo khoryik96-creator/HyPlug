@@ -143,3 +143,28 @@ func TestTaggingSomeoneInAnEditTellsThemOnce(t *testing.T) {
 	assert.Equal(t, []any{sourcer.ID}, activity.Items[0].Changes["untagged"], "by id")
 	assert.NotContains(t, activity.Items[0].Changes, "body")
 }
+
+// An owner who tags people in an edit of a note someone else wrote is named
+// in their bell as who tagged them; the writer, tagged by the owner, is not
+// told they tagged themselves.
+func TestATagAddedInAnEditNamesWhoTagged(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter, api.RoleAdmin)
+	owner, recruiter, admin := tenant.Users[api.RoleOwner], tenant.Users[api.RoleRecruiter], tenant.Users[api.RoleAdmin]
+	siti := a.createCandidate(recruiter.Token, map[string]any{"firstName": "Siti", "lastName": "Aminah"})
+	n := a.mustNote(recruiter.Token, map[string]any{"subjectType": "candidate", "subjectId": siti.Id,
+		"body": "@Test admin please call her", "mentions": []string{admin.ID}})
+
+	a.mustEdit(owner.Token, n, map[string]any{"body": "@Test admin please call her, @Test recruiter and @Test owner FYI",
+		"mentions": []string{admin.ID, recruiter.ID, owner.ID}})
+	writer := mentionsIn(a, recruiter.Token)
+	require.Len(t, writer, 1)
+	assert.Equal(t, "Test owner mentioned you in a note on Siti Aminah", writer[0].Title, "the owner tagged the writer")
+	mine := mentionsIn(a, owner.Token)
+	require.Len(t, mine, 1)
+	assert.Equal(t, "You tagged yourself in a note on Siti Aminah", mine[0].Title)
+	before := mentionsIn(a, admin.Token)
+	require.Len(t, before, 1)
+	assert.Equal(t, "Test recruiter mentioned you in a note on Siti Aminah", before[0].Title, "tagged by the writer, before the edit")
+}
