@@ -1,4 +1,4 @@
-// Read ad, on a lead from LinkedIn with no text saved (1.160.0): the
+// Read ad, on a lead from LinkedIn with no text saved (1.159.0): the
 // companion reads the ad where the recruiter has it open in a LinkedIn tab
 // (it opens nothing) and HyPlug keeps its description as the ad's text
 // (POST /v1/job-leads/capture, which fills in the lead saved already).

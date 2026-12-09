@@ -1,4 +1,4 @@
--- The LinkedIn companion's job search (1.160.0): which of the jobs it read
+-- The LinkedIn companion's job search (1.159.0): which of the jobs it read
 -- are in Leads already, by the ad's address or by company and title.
 
 -- The leads for these ads (their url_key).

@@ -1,4 +1,4 @@
-// Find on LinkedIn, in Leads › Job leads (HyPlug 1.160.0, companion 1.17.0):
+// Find on LinkedIn, in Leads › Job leads (HyPlug 1.159.0, companion 1.17.0):
 // CV Studio's Job leads search. The companion opens a LinkedIn job search in
 // the recruiter's own browser (or uses one they have open) and this page
 // walks it as CV Studio's job-search-walk.js does: read the results, scroll

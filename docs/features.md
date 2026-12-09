@@ -1387,7 +1387,7 @@ without an address of its own, takes nothing over). A source's daily check
 keeps an ad's text as it was first saved. HyPlug's server never reads
 LinkedIn or JobStreet.
 
-**LinkedIn jobs** ✅ (1.160.0, the LinkedIn companion 1.17.0; the owner: "job
+**LinkedIn jobs** ✅ (1.159.0, the LinkedIn companion 1.17.0; the owner: "job
 leads are meant to crawl leads from linkedin", "One ad per click", "Save only
 the ones I pick"): **Find on LinkedIn** in Job leads takes job keywords, a
 location, maybe a company and how many pages (3, up to 15), and the

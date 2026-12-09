@@ -1,4 +1,4 @@
-// Leads › Job leads › Find on LinkedIn (HyPlug 1.160.0): the owner's "job
+// Leads › Job leads › Find on LinkedIn (HyPlug 1.159.0): the owner's "job
 // leads are meant to crawl leads from linkedin", as CV Studio's Job leads
 // does it. Job keywords and a location (and maybe one company, by its
 // LinkedIn page), and how many pages; the LinkedIn companion opens that

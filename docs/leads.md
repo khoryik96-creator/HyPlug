@@ -254,7 +254,7 @@ panel, and the **★ My favourites** filter.
 | 1 | The page with tabs, the shared list, origin, one lead per ad, statuses and follow-up, favourites, ad text, the side panel, paging, the capture endpoint. |
 | 2 (this) | Lead finder, no cost: search a candidate in HyPlug, pick which of their CVs to read, find matching ads among the company's own leads; results stay on the run and go into Job leads only when picked (Save per row / Save selected). |
 | 3 | Internet search, chosen per company: none (HyPlug's own leads only), Tavily, or others. |
-| 4 ✅ (1.160.0) | LinkedIn jobs through the companion (1.17.0): **Find on LinkedIn** reads a LinkedIn job search page by page in the recruiter's own browser and saves only the jobs picked (`POST /v1/job-leads/capture-batch`, with `POST /v1/job-leads/known` marking those already in Leads); the side panel's **Save this job ad** saves the ad being viewed, one per click (`POST /v1/job-leads/capture`). See LinkedIn jobs below. |
+| 4 ✅ (1.159.0) | LinkedIn jobs through the companion (1.17.0): **Find on LinkedIn** reads a LinkedIn job search page by page in the recruiter's own browser and saves only the jobs picked (`POST /v1/job-leads/capture-batch`, with `POST /v1/job-leads/known` marking those already in Leads); the side panel's **Save this job ad** saves the ad being viewed, one per click (`POST /v1/job-leads/capture`). See LinkedIn jobs below. |
 | 5 | AI-suggested related titles for Lead finder. |
 
 Not brought over: CV Studio's existing job leads (no import, the owner's
@@ -265,7 +265,7 @@ HyPlug's server never reads LinkedIn or JobStreet: LinkedIn jobs come only from
 what a recruiter's companion reads in their own browser, with their own
 LinkedIn sign-in, when they ask.
 
-## LinkedIn jobs (step 4, 1.160.0)
+## LinkedIn jobs (step 4, 1.159.0)
 
 The owner: "job leads are meant to crawl leads from linkedin", as CV
 Studio's Job leads does, and "One ad per click", "Save only the ones I

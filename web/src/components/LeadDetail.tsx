@@ -18,7 +18,7 @@ export const jobLeadKey = (id: string) => ["job-leads", "one", id] as const;
 /** Render it with key={lead.id}. `lead` is the newest copy known; the panel reads the lead (with its ad) again. */
 export function LeadDetail({ lead: known, canManage, onClose, onSaved, onFindHR, onFindJobs }: {
   lead: Lead; canManage: boolean; onClose: () => void; onSaved: (lead: Lead) => void; onFindHR: (() => void) | undefined;
-  /** Find on LinkedIn, for this lead's company's jobs (1.160.0). */
+  /** Find on LinkedIn, for this lead's company's jobs (1.159.0). */
   onFindJobs?: (() => void) | undefined;
 }) {
   const queryClient = useQueryClient();

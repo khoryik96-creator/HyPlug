@@ -1,4 +1,4 @@
-/* Leads › Job leads › Find on LinkedIn (1.160.0): the search form, its progress, and the pick-and-save list. */
+/* Leads › Job leads › Find on LinkedIn (1.159.0): the search form, its progress, and the pick-and-save list. */
 .lead-add-buttons { margin-left: auto; gap: 0.5rem; flex-wrap: wrap; }
 .lead-filters .lead-add-buttons .lead-save-button { margin-left: 0; }
 .li-search { display: grid; gap: 0.75rem; margin-bottom: 0.75rem; }

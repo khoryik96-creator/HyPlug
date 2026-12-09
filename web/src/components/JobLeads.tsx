@@ -2,7 +2,7 @@
 // source, saved by hand, the LinkedIn companion, Lead finder), a page at a
 // time, with filters, and a side panel for one lead (its details, or Find HR).
 // Find on LinkedIn reads a LinkedIn job search through the companion and
-// saves the jobs picked (1.160.0); #/leads?lead=<id> opens that lead's panel.
+// saves the jobs picked (1.159.0); #/leads?lead=<id> opens that lead's panel.
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 

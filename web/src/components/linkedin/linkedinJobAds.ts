@@ -1,5 +1,5 @@
 // Save this job ad, in the LinkedIn companion's side panel (companion
-// 1.17.0, HyPlug 1.160.0): the recruiter clicks it on a LinkedIn job ad, the
+// 1.17.0, HyPlug 1.159.0): the recruiter clicks it on a LinkedIn job ad, the
 // companion reads that ad and hands it here, and this page saves it to Job
 // leads with the recruiter's own sign-in (POST /v1/job-leads/capture: from
 // LinkedIn, its description as the ad's text). One ad is one lead, so an ad
