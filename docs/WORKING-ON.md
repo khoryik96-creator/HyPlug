@@ -19,21 +19,13 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
-### Edit saved activities (calls, meetings, notes) without moving KPI counts
-- Who: Claude (account A), the owner's "for all these activities, update calls, normal calls, etc allow me to edit the activities too" and "after editing it shouldn't increase the kpi count"
-- Branch: claude/edit-activities (from claude/meeting-attendees, PR #114)
-- Touches: notes module (updateNote, new migration 00268), the note reader on Notes and activity, the call forms (edit mode), docs
+### Activities: colleagues who joined (merged 1.155.0), editing activities, a reference check from a file
+- Who: Claude (account A), the owner's "allow me to edit the activities too ... after editing it shouldn't increase the kpi count" and "for reference check ... allow me to upload a file instead and record as a call, the file should be accessible under CV and files"
+- Branch: claude/edit-activities (1.156.0), claude/reference-file (1.157.0)
+- Touches: notes module (edit in place, a reference note's file), documents (a reference file kind, not read as a CV), the call pages and timeline, the CV and files tab, docs
 - Started: 9 Dec 2026    Last update: 9 Dec 2026
-- State: built and verified on the branch; waiting for review and for PR #114 to merge first
-- Next: review, open a PR after #114 merges (rebase, renumber the migration above main's highest if needed), merge.
-### Meeting attendees: several colleagues on a client meeting or internal interview, each credited
-- Who: Claude (account A), the owner's "for client meeting and internal interview, can i have a drop down to choose other recruiter/user who joined, so the kpi will reflect on their dashboard instead of dual keying in" ("choose and select multiple users ... 3 or even up to 5")
-- Branch: claude/meeting-attendees
-- Touches: notes module (a note's attendees: contract, queries, new migration), reports activity counts (attendees credited), the client meeting and internal interview pages, the dashboard/performance counts, docs
-- Started: 9 Dec 2026    Last update: 9 Dec 2026
-- State: in progress
-- Next: build, review, fix, merge.
-
+- State: claude/edit-activities (1.156.0, migration 00268): built, reviewed, review fixes in, main (#114) merged in, verified; ready for a PR. claude/reference-file: in progress
+- Next: open the PR for claude/edit-activities and merge it; build, review, fix and merge claude/reference-file.
 ### Leads: one Leads module with CV Studio's Lead Finder and Job Leads
 - Who: Claude (account A), the owner's "transplant lead finder and job leads from CV Studio (Main) ... a unified module ... a search bar to find a candidate within the ATS and select which CV to parse to find leads"
 - Branch: claude/leads-unified (then one branch per step)
