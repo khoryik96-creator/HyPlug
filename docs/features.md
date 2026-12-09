@@ -1185,7 +1185,8 @@ for each of their jobs, with **Score fit** / **Score again**.
   without their name); then the companion saves LinkedIn's own PDF of
   it, as **Get PDF** does (a background tab, never in Downloads), and hands it
   to that tab with the profile's address. HyPlug imports it as a LinkedIn PDF
-  (kept with the Outlook and WhatsApp imports, so the bell shows it), read
+  (kept with the Outlook and WhatsApp imports, so the bell shows it, *From
+  LinkedIn*), read
   like any CV; the candidate keeps the profile's link and their **Source** is
   LinkedIn. The panel shows each step (asking HyPlug, saving the PDF, HyPlug
   reading it) with **Stop** until the file is with HyPlug, then **Added:
