@@ -164,6 +164,26 @@ sql:
       go:
         <<: *go
         out: internal/modules/leads/internal/store
+        # Dates (a lead's follow-up) as time.Time (midnight UTC), like timestamps.
+        overrides:
+          - db_type: timestamptz
+            go_type: time.Time
+          - db_type: timestamptz
+            nullable: true
+            go_type: { type: time.Time, pointer: true }
+          - db_type: date
+            go_type: time.Time
+          - db_type: date
+            nullable: true
+            go_type: { type: time.Time, pointer: true }
+          - { column: meaning_role.field, go_type: string }
+          - { column: meaning_role.work, go_type: string }
+          - { column: meaning_passage.vec, go_type: string }
+          - { column: meaning_query_need.vec, go_type: string }
+          - { column: meaning_candidate.profile, go_type: { type: string, pointer: true } }
+          - { column: meaning_query.role, go_type: { type: string, pointer: true } }
+          - { column: meaning_query.whole, go_type: { type: string, pointer: true } }
+          - { column: meaning_query.context, go_type: { type: string, pointer: true } }
   - <<: *module
     queries: db/queries/cvformats.sql
     gen:

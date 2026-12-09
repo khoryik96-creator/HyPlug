@@ -5036,8 +5036,31 @@ export interface paths {
         /** Hiring leads, newest first */
         get: operations["listJobLeads"];
         put?: never;
-        /** Save a job ad you found as a lead */
+        /**
+         * Save a job ad you found as a lead
+         * @description An ad whose address is a lead already is refused (JOB_LEAD_EXISTS, naming that lead).
+         */
         post: operations["createJobLead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/job-leads/capture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save the job ad the LinkedIn companion read (one ad, read on a recruiter's click)
+         * @description The ad's address names it: an ad saved already gets the text and details it lacked (200), a new one is added (201), from LinkedIn (a linkedin.com job) or as saved by hand.
+         */
+        post: operations["captureJobLead"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5053,15 +5076,116 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One lead as it is now (whatever the list's filter shows) */
+        /** One lead as it is now (whatever the list's filter shows), with the ad's text when it was saved */
         get: operations["getJobLead"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** Change a lead's status, notes or company */
+        /** Change a lead's status, follow-up date, notes or company */
         patch: operations["updateJobLead"];
+        trace?: never;
+    };
+    "/v1/job-leads/{jobLeadId}/favorite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobLeadId: components["parameters"]["JobLeadIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Add the lead to my favourites (each user has their own) */
+        put: operations["favoriteJobLead"];
+        post?: never;
+        /** Take the lead out of my favourites */
+        delete: operations["unfavoriteJobLead"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lead-finder/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lead finder runs, newest first (only those for candidates you may see) */
+        get: operations["listLeadRuns"];
+        put?: never;
+        /**
+         * Find job ads that suit a candidate, from one of their CVs (runs in the background)
+         * @description Needs permission to see candidates and their CVs too. The CV must be one the candidate sent (not a formatted one), read, and not in the bin (LEAD_CV_NOT_READABLE). One run at a time per user (LEAD_RUN_BUSY). The results stay with the run until they are saved (POST .../saves).
+         */
+        post: operations["createLeadRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lead-finder/runs/{leadRunId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                leadRunId: components["parameters"]["LeadRunIdPath"];
+            };
+            cookie?: never;
+        };
+        /** One Lead finder run, with its results when it is done */
+        get: operations["getLeadRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lead-finder/runs/{leadRunId}/saves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                leadRunId: components["parameters"]["LeadRunIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save results for the run's candidate (each lead is then marked "found for" them in Job leads)
+         * @description A result is one of the company's leads already, so saving never makes a second copy of an ad: the lead gets the candidate in its foundFor (seen only by those who may see the candidate). Saving one saved already changes nothing.
+         */
+        post: operations["saveLeadRunResults"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lead-finder/runs/{leadRunId}/ignores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                leadRunId: components["parameters"]["LeadRunIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ignore results for the run's candidate (later runs for them leave those leads out), or take that back */
+        post: operations["ignoreLeadRunResults"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/jobs/{jobId}/market-map": {
@@ -6852,9 +6976,9 @@ export interface components {
         /** @enum {string} */
         Permission: "aiproviders:manage" | "aiusage:manage" | "aiusage:read" | "assistant:use" | "auditlog.salary_views:read" | "auditlog:read" | "automations.tasks:read" | "automations.tasks:update" | "automations:approve" | "automations:manage" | "automations:read" | "bin:manage" | "calendars:use" | "candidates.compensation:read" | "candidates.compensation:update" | "candidates.status:update" | "candidates:create" | "candidates:export" | "candidates:merge" | "candidates:read" | "candidates:update" | "claims.storage:manage" | "claims:approve" | "claims:create" | "companies.category:update" | "companies.documents:delete" | "companies:create" | "companies:export" | "companies:merge" | "companies:read" | "companies:update" | "contacts.apollo:use" | "contacts.role:update" | "contacts:create" | "contacts:export" | "contacts:merge" | "contacts:read" | "contacts:update" | "cvformats.templates:manage" | "cvformats:create" | "dictations:create" | "documents:create" | "documents:delete" | "documents:read" | "emails.apps:manage" | "emails.templates:create" | "emails.templates:manage" | "emails:read" | "emails:send" | "folders:use" | "identity.roles:manage" | "identity.team:manage" | "intake:create" | "integrations:manage" | "interview_prep:manage" | "interview_prep:read" | "interviews:feedback" | "interviews:read" | "interviews:schedule" | "jobs.documents:delete" | "jobs.salary:read" | "jobs.salary:update" | "jobs:create" | "jobs:export" | "jobs:read" | "jobs:update" | "leads:manage" | "leads:read" | "market:read" | "matching:create" | "matching:read" | "notes.activity:read" | "notes.sensitive:read" | "notes:create" | "notes:manage" | "notes:read" | "notifications:read" | "offers.salary:read" | "offers.salary:update" | "offers:approve" | "offers:manage" | "offers:read" | "pipeline.categories:manage" | "pipeline.templates:manage" | "pipeline:read" | "pipeline:update" | "placements.fees:read" | "placements.fees:update" | "placements:export" | "placements:manage" | "placements:read" | "privacy:manage" | "privacy:read" | "privacy:record" | "reports.forecast:read" | "reports.settings:manage" | "reports.team:read" | "reports:read" | "scheduling.team:read" | "scheduling:use" | "settings.backups:manage" | "settings:manage" | "settings:read" | "shortlists:share";
         /** @enum {string} */
-        ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CANDIDATE_DUPLICATE_EMAIL" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANY_DUPLICATE_NAME" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "CV_NOT_RENAMABLE" | "DICTATION_SORT_AI_OFF" | "DICTATION_TOO_LONG" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FILE_INFECTED" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OFFICE_NOT_EDITABLE" | "OFFICE_OFF" | "OFFICE_SAVING" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DOWNLOADS_BUSY" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_RENEWABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_NOT_EDITABLE" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SAVING" | "STUDIO_CV_SOURCE" | "TALENT_ALL_RANKED" | "TALENT_NOT_READY" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
+        ErrorCode: "AI_KEYS_NOT_SET_UP" | "AI_PAID_PAUSED" | "AI_PROVIDER_NO_KEY" | "APOLLO_BROKER_UNAVAILABLE" | "APPLICATIONS_OVERLAP" | "APPLICATION_EXISTS" | "APPLICATION_NOT_REMOVABLE" | "ASSISTANT_LIMIT_REACHED" | "ASSISTANT_OFF" | "AUTOMATION_NOT_ALLOWED" | "BIN_BLOCKED" | "BIN_RESTORE_CONFLICT" | "BOOKING_CLOSED" | "BOOKING_SLOT_TAKEN" | "BOOKING_TOO_MANY_TRIES" | "CALENDAR_EVENT_READ_ONLY" | "CALENDAR_NOT_CONNECTED" | "CANDIDATE_DUPLICATE_EMAIL" | "CAREERS_TOO_MANY_APPLICATIONS" | "CATEGORY_IN_USE" | "CLAIM_DUPLICATE" | "CLAIM_STORAGE_NOT_CONNECTED" | "CLAIM_WRONG_STATUS" | "COMPANY_DUPLICATE_NAME" | "CONFLICT_STALE_VERSION" | "CONTACT_DUPLICATE_EMAIL" | "CONTACT_LINKEDIN_CHECK_CLOSED" | "CV_NOT_BLIND" | "CV_NOT_RENAMABLE" | "DICTATION_SORT_AI_OFF" | "DICTATION_TOO_LONG" | "DOCUMENT_DUPLICATE" | "DOCUMENT_HAS_NO_TEXT" | "DOCUMENT_LIMIT" | "DOCUMENT_NOT_DELETABLE" | "EMAIL_DO_NOT_CONTACT" | "EMAIL_UNDELIVERABLE" | "EXPORT_TOO_LARGE" | "FILE_INFECTED" | "FOLDER_OWNER_ONLY" | "FORBIDDEN" | "INTERNAL" | "INTERVIEW_CLASH" | "INTERVIEW_NOT_ALLOWED" | "INTERVIEW_PREP_AI_OFF" | "INTERVIEW_PREP_NOT_WRITTEN" | "INTERVIEW_PREP_TOO_LITTLE" | "JOB_AD_BLIND_AI_OFF" | "JOB_AD_BLIND_TOO_SHORT" | "JOB_AD_NOT_PUBLISHABLE" | "JOB_LEAD_EXISTS" | "LEAD_CV_NOT_READABLE" | "LEAD_RUN_BUSY" | "LINK_NOT_VALID" | "MATCHING_LIMIT_REACHED" | "MATCHING_OFF" | "MATCH_CONSENT_WITHDRAWN" | "MATCH_NEEDS_TEXT" | "MEANING_READING" | "MEANING_UNAVAILABLE" | "METHOD_NOT_ALLOWED" | "MICROSOFT_APP_OWNERS_ONLY" | "MICROSOFT_CONNECT_FAILED" | "MICROSOFT_REQUIRED" | "MICROSOFT_SIGN_IN_FAILED" | "MICROSOFT_SIGN_IN_UNAVAILABLE" | "NOT_FOUND" | "OFFER_NOT_ALLOWED" | "OFFICE_NOT_EDITABLE" | "OFFICE_OFF" | "OFFICE_SAVING" | "OUTLOOK_ATTACHMENT_TOO_LARGE" | "OUTLOOK_DOWNLOADS_BUSY" | "OUTLOOK_DRAFT_CHANGED" | "OUTLOOK_NOT_CONNECTED" | "OUTLOOK_RULES_ACCESS" | "OUTLOOK_SEND_IN_PROGRESS" | "OUTLOOK_UNAVAILABLE" | "PASSWORD_NOT_SET" | "PAYLOAD_TOO_LARGE" | "PLACEMENT_NOT_ALLOWED" | "ROLE_NOT_EDITABLE" | "ROUTE_NOT_FOUND" | "SCHEDULING_NOT_SET_UP" | "SERVICE_UNAVAILABLE" | "SESSION_NOT_RENEWABLE" | "SETTINGS_RENAME_NOT_CONFIRMED" | "SHORTLIST_ALREADY_ANSWERED" | "SHORTLIST_CLOSED" | "SHORTLIST_CV_NOT_SHAREABLE" | "SHORTLIST_DO_NOT_CONTACT" | "SHORTLIST_TOO_MANY_TRIES" | "SIGN_IN_CHOOSE_COMPANY" | "SIGN_IN_FAILED" | "STAGE_MOVE_NOT_ALLOWED" | "STUDIO_CV_NOT_EDITABLE" | "STUDIO_CV_OFF" | "STUDIO_CV_RUNNING" | "STUDIO_CV_SAVING" | "STUDIO_CV_SOURCE" | "TALENT_ALL_RANKED" | "TALENT_NOT_READY" | "TEAM_CHANGE_NOT_ALLOWED" | "TOO_MANY_ATTEMPTS" | "TWO_STEP_NOT_ENABLED" | "TWO_STEP_REQUIRED" | "TWO_STEP_SETUP_REQUIRED" | "UNAUTHENTICATED" | "UNSUPPORTED_MEDIA_TYPE" | "VALIDATION_FAILED";
         /** @enum {string} */
-        JobKind: "ai.attempt_spent" | "aiprovider.check" | "aiprovider.checked" | "aiprovider.reported" | "assistant.answered" | "assistant.ask" | "assistant.email" | "assistant.emailed" | "automation.event" | "automation.run" | "background_job.ended" | "bin.purge" | "bin.remove_files" | "calendar.push" | "calendar.refresh" | "calendar.source_changed" | "claim.read_receipt" | "claim.receipt_read" | "claim.remove_upload" | "claim.upload" | "company.autofill" | "company.industried" | "company.industry" | "company.industry_ask" | "contact.apollo_lookup" | "contact.check_mailbox" | "contact.linkedin_read" | "contact.read_linkedin" | "cv.format_studio" | "cv.render_studio" | "cv.studio_formatted" | "cv.studio_rendered" | "dictation.sort" | "dictation.sorted" | "dictation.transcribe" | "dictation.transcribed" | "document.cv_parsed" | "document.extract_text" | "document.parse_cv" | "document.pdf_rendered" | "document.render_pdf" | "document.text_extracted" | "email.attachment_pdf_rendered" | "email.attachment_pdfs_expire" | "email.attachment_render_pdf" | "email.bounce_scan" | "email.interview_reminder" | "email.outlook_scheduled" | "email.outlook_sync" | "email.send" | "exchange_rates.fetch" | "interview.remind" | "interview_prep.write" | "interview_prep.written" | "jd.blind" | "jd.blinded" | "jd.pdf_rendered" | "jd.render_pdf" | "job.jd_read" | "job.read_jd" | "lead_source.check" | "match.score" | "match.scored" | "meaning.candidates_read" | "meaning.query_read" | "meaning.read_candidates" | "meaning.read_query" | "meaning.sweep" | "notifications.digest" | "placement.invoice" | "scheduling.refresh_calendar" | "talent.rank" | "talent.ranked" | "talent.search_written" | "talent.write_search" | "webhook.deliver";
+        JobKind: "ai.attempt_spent" | "aiprovider.check" | "aiprovider.checked" | "aiprovider.reported" | "assistant.answered" | "assistant.ask" | "assistant.email" | "assistant.emailed" | "automation.event" | "automation.run" | "background_job.ended" | "bin.purge" | "bin.remove_files" | "calendar.push" | "calendar.refresh" | "calendar.source_changed" | "claim.read_receipt" | "claim.receipt_read" | "claim.remove_upload" | "claim.upload" | "company.autofill" | "company.industried" | "company.industry" | "company.industry_ask" | "contact.apollo_lookup" | "contact.check_mailbox" | "contact.linkedin_read" | "contact.read_linkedin" | "cv.format_studio" | "cv.render_studio" | "cv.studio_formatted" | "cv.studio_rendered" | "dictation.sort" | "dictation.sorted" | "dictation.transcribe" | "dictation.transcribed" | "document.cv_parsed" | "document.extract_text" | "document.parse_cv" | "document.pdf_rendered" | "document.render_pdf" | "document.text_extracted" | "email.attachment_pdf_rendered" | "email.attachment_pdfs_expire" | "email.attachment_render_pdf" | "email.bounce_scan" | "email.interview_reminder" | "email.outlook_scheduled" | "email.outlook_sync" | "email.send" | "exchange_rates.fetch" | "interview.remind" | "interview_prep.write" | "interview_prep.written" | "jd.blind" | "jd.blinded" | "jd.pdf_rendered" | "jd.render_pdf" | "job.jd_read" | "job.read_jd" | "lead_run.search" | "lead_source.check" | "match.score" | "match.scored" | "meaning.candidates_read" | "meaning.query_read" | "meaning.read_candidates" | "meaning.read_query" | "meaning.sweep" | "notifications.digest" | "placement.invoice" | "scheduling.refresh_calendar" | "talent.rank" | "talent.ranked" | "talent.search_written" | "talent.write_search" | "webhook.deliver";
         Error: {
             error: {
                 code: components["schemas"]["ErrorCode"];
@@ -12010,10 +12134,20 @@ export interface components {
          */
         LeadSourceKind: "greenhouse" | "lever" | "ashby" | "smartrecruiters" | "careers_page";
         /**
-         * @description new = not looked at; contacted = the company was approached; client = it became a client; ignored = not worth pursuing.
+         * @description new = not looked at; to_contact = to approach; contacted = the company was approached; follow_up = being followed up (see followUpOn); client = it became a client; ignored = not worth pursuing.
          * @enum {string}
          */
-        LeadStatus: "new" | "contacted" | "client" | "ignored";
+        LeadStatus: "new" | "to_contact" | "contacted" | "follow_up" | "client" | "ignored";
+        /**
+         * @description How the lead came in: feed = a source (a job board feed or careers page); manual = saved by hand; linkedin = read from LinkedIn by the companion; finder = picked from a Lead finder run.
+         * @enum {string}
+         */
+        LeadOrigin: "feed" | "manual" | "linkedin" | "finder";
+        /**
+         * @description Where the ad is, from its address (or its source): a job site, an applicant tracking system's job board, company_site = a careers page, other = another site.
+         * @enum {string}
+         */
+        LeadPortal: "linkedin" | "jobstreet" | "jobsdb" | "indeed" | "glassdoor" | "hiredly" | "foundit" | "mycareersfuture" | "kalibrr" | "greenhouse" | "lever" | "ashby" | "smartrecruiters" | "workday" | "company_site" | "other";
         LeadSource: {
             id: components["schemas"]["LeadSourceId"];
             version: number;
@@ -12057,6 +12191,9 @@ export interface components {
             /** @description null for an ad saved by hand. */
             sourceId: components["schemas"]["LeadSourceId"] | null;
             sourceKind: components["schemas"]["LeadSourceKind"] | null;
+            origin: components["schemas"]["LeadOrigin"];
+            /** @description null when the lead has no address. */
+            portal: components["schemas"]["LeadPortal"] | null;
             companyName: string;
             companyId: components["schemas"]["CompanyId"] | null;
             title: string;
@@ -12074,24 +12211,169 @@ export interface components {
              */
             closedAt: string | null;
             status: components["schemas"]["LeadStatus"];
+            /**
+             * Format: date
+             * @description When to follow the company up.
+             */
+            followUpOn: string | null;
             notes: string | null;
+            /** @description In the caller's favourites. */
+            favorite: boolean;
+            /** @description The candidates a Lead finder result on this lead was saved for (only those the caller may see). */
+            foundFor: components["schemas"]["LeadFoundFor"][];
+            /** @description The ad's text as saved (from its source or the companion, or pasted); only on GET /v1/job-leads/{jobLeadId}, null when none was saved. */
+            ad?: components["schemas"]["JobLeadAd"] | null;
+        };
+        JobLeadAd: {
+            text: string;
+            /** @description The ad was longer; only its first 16,000 characters are kept. */
+            truncated: boolean;
+            /** Format: date-time */
+            savedAt: string;
         };
         JobLeadList: {
             items: components["schemas"]["JobLead"][];
+            /** @description Pass as cursor for the next page; null on the last. */
+            nextCursor: components["schemas"]["JobLeadId"] | null;
         };
         JobLeadInput: {
             companyName: string;
             title: string;
             location?: string;
             url?: string;
+            /** Format: date-time */
+            postedAt?: string;
             notes?: string;
+            /** @description The ad's text, pasted (kept up to 16,000 characters). */
+            adText?: string;
             companyId?: components["schemas"]["CompanyId"];
+        };
+        JobLeadCapture: {
+            /** @description The ad's address (a LinkedIn job: linkedin.com/jobs/view/<id>, or a jobs page showing it). */
+            url: string;
+            companyName: string;
+            title: string;
+            location?: string;
+            /** Format: date-time */
+            postedAt?: string;
+            /** @description The ad's text as read (kept up to 16,000 characters). */
+            adText?: string;
         };
         JobLeadUpdate: {
             version: number;
             status?: components["schemas"]["LeadStatus"];
+            /** Format: date */
+            followUpOn?: string | null;
             notes?: string | null;
             companyId?: components["schemas"]["CompanyId"] | null;
+        };
+        LeadFoundFor: {
+            candidateId: components["schemas"]["CandidateId"];
+            name: string;
+        };
+        /** @example lrun_01jbz6w0m0k8q9x2r3s4t5v6w7 */
+        LeadRunId: string;
+        /**
+         * @description A job site Lead finder looks on (CV Studio's list). The company's own leads are matched by the site their ad is on; company_careers = careers pages and applicant tracking systems' job boards, other = any other site.
+         * @enum {string}
+         */
+        LeadFinderPortal: "jobstreet" | "linkedin" | "foundit" | "indeed" | "glassdoor" | "hiredly" | "jobsdb" | "mycareersfuture" | "kalibrr" | "company_careers" | "other";
+        /**
+         * @description How many results to keep (quick 20, standard 40, thorough 60).
+         * @enum {string}
+         */
+        LeadFinderDepth: "quick" | "standard" | "thorough";
+        LeadFinderFilters: {
+            /** @description Words the ad should have, comma separated (ranked higher when found). */
+            mustHave?: string;
+            /** @description Words that rule an ad out, comma separated. */
+            exclude?: string;
+            /**
+             * @description entry = fresh graduate or entry level; junior = junior or executive; senior = senior or specialist; lead = lead or manager; head = head, director or VP.
+             * @enum {string}
+             */
+            seniority?: "entry" | "junior" | "senior" | "lead" | "head";
+            /**
+             * @description Only ads posted (or first seen) within so many days.
+             * @enum {integer}
+             */
+            postedWithinDays?: 7 | 14 | 30;
+            /** @enum {string} */
+            workSetup?: "onsite" | "hybrid" | "remote";
+            /** @enum {string} */
+            employmentType?: "permanent" | "contract" | "internship" | "part_time";
+            /** @description Companies or industries to prefer, comma separated. */
+            includeCompanies?: string;
+            /** @description Companies or industries to leave out, comma separated. */
+            excludeCompanies?: string;
+        };
+        LeadRunInput: {
+            candidateId: components["schemas"]["CandidateId"];
+            documentId: components["schemas"]["DocumentId"];
+            /** @description The job to look for; empty = worked out from the CV. */
+            targetRole?: string;
+            /** @description Notes about the candidate (what they want, what they do); used to work out the role. Amounts of money are left out. */
+            context?: string;
+            industry?: string;
+            /** @description Countries or regions (Malaysia, Singapore, ... or APAC for the whole region), or any other country typed in. */
+            countries: string[];
+            portals: components["schemas"]["LeadFinderPortal"][];
+            depth?: components["schemas"]["LeadFinderDepth"];
+            filters?: components["schemas"]["LeadFinderFilters"];
+        };
+        /**
+         * @description queued = waiting for the search (it runs in one go); done = results ready; failed = see error.
+         * @enum {string}
+         */
+        LeadRunStatus: "queued" | "done" | "failed";
+        LeadRun: {
+            id: components["schemas"]["LeadRunId"];
+            candidateId: components["schemas"]["CandidateId"];
+            candidateName: string;
+            documentId: components["schemas"]["DocumentId"];
+            input: components["schemas"]["LeadRunInput"];
+            status: components["schemas"]["LeadRunStatus"];
+            /** @description The role looked for (the target role, or one worked out from the CV). */
+            role: string | null;
+            /** @description The job titles looked for, from the role and the CV. */
+            titles: string[];
+            /** @description Why the role looked for is not the target role typed in (it did not suit the CV). */
+            warning: string | null;
+            error: string | null;
+            /** @description The company's open leads looked at. */
+            looked: number;
+            /** @description Results kept. */
+            found: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** @description Only on GET /v1/lead-finder/runs/{leadRunId} (and after a save or ignore), best first. */
+            results?: components["schemas"]["LeadRunResult"][];
+        };
+        LeadRunResult: {
+            lead: components["schemas"]["JobLead"];
+            /** @description Search relevance: how well the ad's title, place, date and words match what was looked for. It is not a reading of the CV against the ad. */
+            relevance: number;
+            /** @description What counted, in words ("Title matches HR Business Partner", "In Malaysia", "Posted 3 days ago"). */
+            why: string[];
+            /** @description Saved for the candidate. */
+            saved: boolean;
+            ignored: boolean;
+        };
+        LeadRunList: {
+            items: components["schemas"]["LeadRun"][];
+        };
+        LeadRunPick: {
+            leadIds: components["schemas"]["JobLeadId"][];
+        };
+        LeadRunIgnore: {
+            leadIds: components["schemas"]["JobLeadId"][];
+            /** @description false takes an ignore back. */
+            ignored: boolean;
+        };
+        LeadRunSearchJob: {
+            runId: components["schemas"]["LeadRunId"];
         };
         LeadSourceCheckJob: {
             sourceId: components["schemas"]["LeadSourceId"];
@@ -14843,6 +15125,15 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /** @description The CV cannot be read for Lead finder (LEAD_CV_NOT_READABLE). */
+        LeadCvNotReadable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
         /** @description Switched off (MATCHING_OFF), still being ranked or failed (TALENT_NOT_READY), or everyone found is ranked (TALENT_ALL_RANKED). */
         TalentRoundUnavailable: {
             headers: {
@@ -14942,6 +15233,7 @@ export interface components {
         InterviewIdPath: components["schemas"]["InterviewId"];
         JobOrderIdPath: components["schemas"]["JobOrderId"];
         JobAdIdPath: components["schemas"]["JobAdId"];
+        LeadRunIdPath: components["schemas"]["LeadRunId"];
         LeadSourceIdPath: components["schemas"]["LeadSourceId"];
         JobLeadIdPath: components["schemas"]["JobLeadId"];
         OfferIdPath: components["schemas"]["OfferId"];
@@ -24821,6 +25113,14 @@ export interface operations {
                 open?: boolean;
                 /** @description Words in the company or title. */
                 q?: string;
+                origin?: components["schemas"]["LeadOrigin"];
+                /** @description Only the caller's favourites (true). */
+                favorites?: boolean;
+                /** @description Only the leads saved for this candidate (Found for); none when the caller may not see the candidate. */
+                candidateId?: components["schemas"]["CandidateId"];
+                /** @description The page after this one: the list's nextCursor. */
+                cursor?: components["schemas"]["JobLeadId"];
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -24855,6 +25155,43 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobLead"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    captureJobLead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobLeadCapture"];
+            };
+        };
+        responses: {
+            /** @description Saved already; filled in */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobLead"];
+                };
+            };
             /** @description Created */
             201: {
                 headers: {
@@ -24923,6 +25260,193 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    favoriteJobLead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobLeadId: components["parameters"]["JobLeadIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    unfavoriteJobLead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobLeadId: components["parameters"]["JobLeadIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listLeadRuns: {
+        parameters: {
+            query?: {
+                candidateId?: components["schemas"]["CandidateId"];
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadRunList"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createLeadRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeadRunInput"];
+            };
+        };
+        responses: {
+            /** @description Started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadRun"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["LeadCvNotReadable"];
+        };
+    };
+    getLeadRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                leadRunId: components["parameters"]["LeadRunIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadRun"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveLeadRunResults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                leadRunId: components["parameters"]["LeadRunIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeadRunPick"];
+            };
+        };
+        responses: {
+            /** @description The run as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadRun"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    ignoreLeadRunResults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                leadRunId: components["parameters"]["LeadRunIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeadRunIgnore"];
+            };
+        };
+        responses: {
+            /** @description The run as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadRun"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getMarketMap: {

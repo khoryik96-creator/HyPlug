@@ -78,7 +78,10 @@ type Posting struct {
 	Company    string // empty when the source does not name it
 	Location   *string
 	URL        *string
+	OwnURL     bool // URL is this opening's own ad, not the careers page that lists it
 	PostedAt   *time.Time
+	Ad         *string // the ad's text, when the source gives it
+	AdMarkup   bool    // Ad is HTML
 }
 
 // Existing is a lead already known for a source.

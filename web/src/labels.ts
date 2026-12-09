@@ -294,7 +294,17 @@ export const LEAD_SOURCE_KIND: Record<Schemas["LeadSourceKind"], string> = {
   greenhouse: "Greenhouse job board", lever: "Lever job board", ashby: "Ashby job board",
   smartrecruiters: "SmartRecruiters job board", careers_page: "Careers page",
 };
-export const LEAD_STATUS: Record<Schemas["LeadStatus"], string> = { new: "New", contacted: "Contacted", client: "Became a client", ignored: "Ignored" };
+export const LEAD_STATUS: Record<Schemas["LeadStatus"], string> = {
+  new: "New", to_contact: "To contact", contacted: "Contacted", follow_up: "Following up", client: "Became a client", ignored: "Ignored",
+};
+export const LEAD_ORIGIN: Record<Schemas["LeadOrigin"], string> = {
+  feed: "From a source", manual: "Saved by hand", linkedin: "LinkedIn companion", finder: "Lead finder",
+};
+export const LEAD_PORTAL: Record<Schemas["LeadPortal"], string> = {
+  linkedin: "LinkedIn", jobstreet: "JobStreet", jobsdb: "JobsDB", indeed: "Indeed", glassdoor: "Glassdoor", hiredly: "Hiredly",
+  foundit: "Foundit", mycareersfuture: "MyCareersFuture", kalibrr: "Kalibrr", greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby",
+  smartrecruiters: "SmartRecruiters", workday: "Workday", company_site: "Careers page", other: "Other site",
+};
 
 export const ROLE: Record<Schemas["Role"], string> = {
   owner: "Owner", admin: "Admin", recruiter: "Recruiter", sourcer: "Sourcer", hiring_manager: "Hiring manager", viewer: "Viewer",

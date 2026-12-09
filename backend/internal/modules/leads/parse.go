@@ -76,7 +76,7 @@ func ParseGreenhouse(body []byte) ([]Posting, error) {
 		if posted == nil {
 			posted = when(j.UpdatedAt)
 		}
-		out = append(out, Posting{ExternalID: strconv.FormatInt(j.ID, 10), Title: strings.TrimSpace(j.Title), Location: str(j.Location.Name), URL: str(j.AbsoluteURL), PostedAt: posted})
+		out = append(out, Posting{ExternalID: strconv.FormatInt(j.ID, 10), Title: strings.TrimSpace(j.Title), Location: str(j.Location.Name), URL: str(j.AbsoluteURL), OwnURL: true, PostedAt: posted})
 	}
 	return out, nil
 }
@@ -84,11 +84,12 @@ func ParseGreenhouse(body []byte) ([]Posting, error) {
 // ParseLever reads api.lever.co/v0/postings/<site>?mode=json.
 func ParseLever(body []byte) ([]Posting, error) {
 	var feed []struct {
-		ID         string `json:"id"`
-		Text       string `json:"text"`
-		HostedURL  string `json:"hostedUrl"`
-		CreatedAt  int64  `json:"createdAt"` // milliseconds
-		Categories struct {
+		ID          string `json:"id"`
+		Text        string `json:"text"`
+		HostedURL   string `json:"hostedUrl"`
+		Description string `json:"descriptionPlain"`
+		CreatedAt   int64  `json:"createdAt"` // milliseconds
+		Categories  struct {
 			Location string `json:"location"`
 		} `json:"categories"`
 	}
@@ -97,7 +98,7 @@ func ParseLever(body []byte) ([]Posting, error) {
 	}
 	out := make([]Posting, 0, len(feed))
 	for _, j := range feed {
-		p := Posting{ExternalID: j.ID, Title: strings.TrimSpace(j.Text), Location: str(j.Categories.Location), URL: str(j.HostedURL)}
+		p := Posting{ExternalID: j.ID, Title: strings.TrimSpace(j.Text), Location: str(j.Categories.Location), URL: str(j.HostedURL), OwnURL: true, Ad: str(j.Description)}
 		if j.CreatedAt > 0 {
 			t := time.UnixMilli(j.CreatedAt).UTC()
 			p.PostedAt = &t
@@ -116,6 +117,7 @@ func ParseAshby(body []byte) ([]Posting, error) {
 			Location    string `json:"location"`
 			JobURL      string `json:"jobUrl"`
 			PublishedAt string `json:"publishedAt"`
+			Description string `json:"descriptionPlain"`
 		} `json:"jobs"`
 	}
 	if err := json.Unmarshal(body, &feed); err != nil {
@@ -123,7 +125,7 @@ func ParseAshby(body []byte) ([]Posting, error) {
 	}
 	out := make([]Posting, 0, len(feed.Jobs))
 	for _, j := range feed.Jobs {
-		out = append(out, Posting{ExternalID: j.ID, Title: strings.TrimSpace(j.Title), Location: str(j.Location), URL: str(j.JobURL), PostedAt: when(j.PublishedAt)})
+		out = append(out, Posting{ExternalID: j.ID, Title: strings.TrimSpace(j.Title), Location: str(j.Location), URL: str(j.JobURL), OwnURL: true, PostedAt: when(j.PublishedAt), Ad: str(j.Description)})
 	}
 	return out, nil
 }
@@ -149,7 +151,7 @@ func ParseSmartRecruiters(body []byte, company string) ([]Posting, error) {
 		loc := strings.Trim(strings.TrimSpace(j.Location.City)+", "+strings.ToUpper(strings.TrimSpace(j.Location.Country)), ", ")
 		out = append(out, Posting{
 			ExternalID: j.ID, Title: strings.TrimSpace(j.Name), Location: str(loc),
-			URL: str("https://jobs.smartrecruiters.com/" + company + "/" + j.ID), PostedAt: when(j.ReleasedDate),
+			URL: str("https://jobs.smartrecruiters.com/" + company + "/" + j.ID), OwnURL: true, PostedAt: when(j.ReleasedDate),
 		})
 	}
 	return out, nil
@@ -234,10 +236,13 @@ func jobPosting(o map[string]any, pageURL string) (Posting, bool) {
 		return p, false
 	}
 	p.URL = WebLink(str(text(o["url"])), pageURL)
+	// A url that is the careers page itself names no one opening either.
+	p.OwnURL = p.URL != nil && URLKey(*p.URL) != URLKey(pageURL)
 	if p.URL == nil {
-		p.URL = str(pageURL)
+		p.URL = str(pageURL) // a link to click, but not the opening's own address (no url_key)
 	}
 	p.Location = str(location(o["jobLocation"]))
+	p.Ad, p.AdMarkup = str(text(o["description"])), true
 	switch {
 	case text(o["identifier"]) != "":
 		p.ExternalID = text(o["identifier"])

@@ -8,8 +8,14 @@ x-module:
     (Greenhouse, Lever, Ashby, SmartRecruiters) or a careers page with job
     markup (schema.org JobPosting, as for Google for Jobs; robots.txt is
     respected). Sources are checked every day: each opening becomes a lead,
-    and one no longer listed is marked closed. Ads can also be saved by hand.
-    No scraping of sites whose terms forbid it (LinkedIn, JobStreet).
+    and one no longer listed is marked closed. Ads can also be saved by hand,
+    or sent in by the LinkedIn companion from the ad a recruiter is viewing.
+    All of them are one list (Job leads): one ad is one lead, by its address.
+    Lead finder looks for job ads that suit a candidate: it reads one of their
+    CVs (never a formatted one), works out the job titles to look for, and
+    finds the company's own leads with those titles; the results stay with the
+    run until a recruiter saves them for the candidate.
+    HyPlug's server never reads LinkedIn or JobStreet.
   permissions:
     leads:read:
       description: View hiring leads and their sources.
@@ -17,13 +23,27 @@ x-module:
     leads:manage:
       description: Add and change sources and leads.
       roles: [owner, admin, recruiter, sourcer]
-  errorCodes: {}
+  errorCodes:
+    JOB_LEAD_EXISTS:
+      status: 409
+      description: The ad is saved already (the same address). `details.existingLeadId` points to its lead.
+    LEAD_CV_NOT_READABLE:
+      status: 422
+      description: The CV chosen for Lead finder cannot be read for it (a formatted CV, one not read yet, one in the bin, or one with no text).
+    LEAD_RUN_BUSY:
+      status: 409
+      description: You have a Lead finder run going already; wait for it to finish. `details.runId` names it.
   jobs:
     lead_source.check:
       queue: core
       payload: LeadSourceCheckJob
       priority: low
       description: Fetch a source's openings and update its leads (Go worker); queues the next check a day later.
+    lead_run.search:
+      queue: core
+      payload: LeadRunSearchJob
+      priority: high
+      description: Run a Lead finder search (Go worker) - read the CV, work out the titles, find the company's own leads that suit it.
 
 paths:
   /v1/lead-sources:
@@ -124,6 +144,11 @@ paths:
         - { name: sourceId, in: query, required: false, schema: { $ref: '#/components/schemas/LeadSourceId' } }
         - { name: open, in: query, required: false, description: Only openings still listed (true) or closed (false)., schema: { type: boolean } }
         - { name: q, in: query, required: false, description: Words in the company or title., schema: { type: string, maxLength: 100 } }
+        - { name: origin, in: query, required: false, schema: { $ref: '#/components/schemas/LeadOrigin' } }
+        - { name: favorites, in: query, required: false, description: Only the caller's favourites (true)., schema: { type: boolean } }
+        - { name: candidateId, in: query, required: false, description: "Only the leads saved for this candidate (Found for); none when the caller may not see the candidate.", schema: { $ref: '#/components/schemas/CandidateId' } }
+        - { name: cursor, in: query, required: false, description: "The page after this one: the list's nextCursor.", schema: { $ref: '#/components/schemas/JobLeadId' } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
       responses:
         '200':
           description: OK
@@ -137,6 +162,7 @@ paths:
       operationId: createJobLead
       tags: [leads]
       summary: Save a job ad you found as a lead
+      description: An ad whose address is a lead already is refused (JOB_LEAD_EXISTS, naming that lead).
       x-permission: leads:manage
       requestBody:
         required: true
@@ -152,6 +178,36 @@ paths:
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/job-leads/capture:
+    post:
+      operationId: captureJobLead
+      tags: [leads]
+      summary: Save the job ad the LinkedIn companion read (one ad, read on a recruiter's click)
+      description: >
+        The ad's address names it: an ad saved already gets the text and details it lacked (200), a new one
+        is added (201), from LinkedIn (a linkedin.com job) or as saved by hand.
+      x-permission: leads:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JobLeadCapture' }
+      responses:
+        '200':
+          description: Saved already; filled in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobLead' }
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobLead' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /v1/job-leads/{jobLeadId}:
     parameters:
@@ -159,7 +215,7 @@ paths:
     get:
       operationId: getJobLead
       tags: [leads]
-      summary: One lead as it is now (whatever the list's filter shows)
+      summary: One lead as it is now (whatever the list's filter shows), with the ad's text when it was saved
       x-permission: leads:read
       responses:
         '200':
@@ -173,7 +229,7 @@ paths:
     patch:
       operationId: updateJobLead
       tags: [leads]
-      summary: Change a lead's status, notes or company
+      summary: Change a lead's status, follow-up date, notes or company
       x-permission: leads:manage
       requestBody:
         required: true
@@ -192,8 +248,159 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /v1/job-leads/{jobLeadId}/favorite:
+    parameters:
+      - $ref: '#/components/parameters/JobLeadIdPath'
+    put:
+      operationId: favoriteJobLead
+      tags: [leads]
+      summary: Add the lead to my favourites (each user has their own)
+      x-permission: leads:read
+      responses:
+        '204': { description: Saved }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: unfavoriteJobLead
+      tags: [leads]
+      summary: Take the lead out of my favourites
+      x-permission: leads:read
+      responses:
+        '204': { description: Removed }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/lead-finder/runs:
+    get:
+      operationId: listLeadRuns
+      tags: [leads]
+      summary: Lead finder runs, newest first (only those for candidates you may see)
+      x-permission: leads:manage
+      parameters:
+        - { name: candidateId, in: query, required: false, schema: { $ref: '#/components/schemas/CandidateId' } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadRunList' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      operationId: createLeadRun
+      tags: [leads]
+      summary: Find job ads that suit a candidate, from one of their CVs (runs in the background)
+      description: >
+        Needs permission to see candidates and their CVs too. The CV must be one the candidate sent (not a
+        formatted one), read, and not in the bin (LEAD_CV_NOT_READABLE). One run at a time per user
+        (LEAD_RUN_BUSY). The results stay with the run until they are saved (POST .../saves).
+      x-permission: leads:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LeadRunInput' }
+      responses:
+        '202':
+          description: Started
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadRun' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/LeadCvNotReadable' }
+
+  /v1/lead-finder/runs/{leadRunId}:
+    parameters:
+      - $ref: '#/components/parameters/LeadRunIdPath'
+    get:
+      operationId: getLeadRun
+      tags: [leads]
+      summary: One Lead finder run, with its results when it is done
+      x-permission: leads:manage
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadRun' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/lead-finder/runs/{leadRunId}/saves:
+    parameters:
+      - $ref: '#/components/parameters/LeadRunIdPath'
+    post:
+      operationId: saveLeadRunResults
+      tags: [leads]
+      summary: Save results for the run's candidate (each lead is then marked "found for" them in Job leads)
+      description: >
+        A result is one of the company's leads already, so saving never makes a second copy of an ad: the lead
+        gets the candidate in its foundFor (seen only by those who may see the candidate). Saving one saved
+        already changes nothing.
+      x-permission: leads:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LeadRunPick' }
+      responses:
+        '200':
+          description: The run as it is now
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadRun' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/lead-finder/runs/{leadRunId}/ignores:
+    parameters:
+      - $ref: '#/components/parameters/LeadRunIdPath'
+    post:
+      operationId: ignoreLeadRunResults
+      tags: [leads]
+      summary: Ignore results for the run's candidate (later runs for them leave those leads out), or take that back
+      x-permission: leads:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LeadRunIgnore' }
+      responses:
+        '200':
+          description: The run as it is now
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadRun' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
 components:
+  responses:
+    LeadCvNotReadable:
+      description: The CV cannot be read for Lead finder (LEAD_CV_NOT_READABLE).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
   parameters:
+    LeadRunIdPath:
+      name: leadRunId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/LeadRunId' }
     LeadSourceIdPath:
       name: leadSourceId
       in: path
@@ -224,8 +431,22 @@ components:
       enum: [greenhouse, lever, ashby, smartrecruiters, careers_page]
     LeadStatus:
       type: string
-      description: new = not looked at; contacted = the company was approached; client = it became a client; ignored = not worth pursuing.
-      enum: [new, contacted, client, ignored]
+      description: >
+        new = not looked at; to_contact = to approach; contacted = the company was approached; follow_up = being
+        followed up (see followUpOn); client = it became a client; ignored = not worth pursuing.
+      enum: [new, to_contact, contacted, follow_up, client, ignored]
+    LeadOrigin:
+      type: string
+      description: >
+        How the lead came in: feed = a source (a job board feed or careers page); manual = saved by hand;
+        linkedin = read from LinkedIn by the companion; finder = picked from a Lead finder run.
+      enum: [feed, manual, linkedin, finder]
+    LeadPortal:
+      type: string
+      description: >
+        Where the ad is, from its address (or its source): a job site, an applicant tracking system's job board,
+        company_site = a careers page, other = another site.
+      enum: [linkedin, jobstreet, jobsdb, indeed, glassdoor, hiredly, foundit, mycareersfuture, kalibrr, greenhouse, lever, ashby, smartrecruiters, workday, company_site, other]
     LeadSource:
       type: object
       required: [id, version, kind, identifier, name, companyId, active, openLeads, lastCheckedAt, lastError, nextCheckAt, createdAt]
@@ -273,7 +494,7 @@ components:
         active: { type: boolean }
     JobLead:
       type: object
-      required: [id, version, sourceId, sourceKind, companyName, companyId, title, location, url, postedAt, firstSeenAt, lastSeenAt, closedAt, status, notes]
+      required: [id, version, sourceId, sourceKind, origin, portal, companyName, companyId, title, location, url, postedAt, firstSeenAt, lastSeenAt, closedAt, status, followUpOn, notes, favorite, foundFor]
       properties:
         id: { $ref: '#/components/schemas/JobLeadId' }
         version: { type: integer }
@@ -283,6 +504,11 @@ components:
           nullable: true
         sourceKind:
           allOf: [{ $ref: '#/components/schemas/LeadSourceKind' }]
+          nullable: true
+        origin: { $ref: '#/components/schemas/LeadOrigin' }
+        portal:
+          description: null when the lead has no address.
+          allOf: [{ $ref: '#/components/schemas/LeadPortal' }]
           nullable: true
         companyName: { type: string }
         companyId:
@@ -296,14 +522,35 @@ components:
         lastSeenAt: { type: string, format: date-time }
         closedAt: { type: string, format: date-time, nullable: true, description: When the opening stopped being listed. }
         status: { $ref: '#/components/schemas/LeadStatus' }
+        followUpOn: { type: string, format: date, nullable: true, description: When to follow the company up. }
         notes: { type: string, nullable: true }
+        favorite: { type: boolean, description: In the caller's favourites. }
+        foundFor:
+          type: array
+          description: The candidates a Lead finder result on this lead was saved for (only those the caller may see).
+          items: { $ref: '#/components/schemas/LeadFoundFor' }
+        ad:
+          description: The ad's text as saved (from its source or the companion, or pasted); only on GET /v1/job-leads/{jobLeadId}, null when none was saved.
+          allOf: [{ $ref: '#/components/schemas/JobLeadAd' }]
+          nullable: true
+    JobLeadAd:
+      type: object
+      required: [text, truncated, savedAt]
+      properties:
+        text: { type: string }
+        truncated: { type: boolean, description: "The ad was longer; only its first 16,000 characters are kept." }
+        savedAt: { type: string, format: date-time }
     JobLeadList:
       type: object
-      required: [items]
+      required: [items, nextCursor]
       properties:
         items:
           type: array
           items: { $ref: '#/components/schemas/JobLead' }
+        nextCursor:
+          description: Pass as cursor for the next page; null on the last.
+          allOf: [{ $ref: '#/components/schemas/JobLeadId' }]
+          nullable: true
     JobLeadInput:
       type: object
       additionalProperties: false
@@ -313,8 +560,21 @@ components:
         title: { type: string, minLength: 1, maxLength: 200 }
         location: { type: string, maxLength: 200 }
         url: { type: string, maxLength: 1000 }
+        postedAt: { type: string, format: date-time }
         notes: { type: string, maxLength: 2000 }
+        adText: { type: string, maxLength: 40000, description: "The ad's text, pasted (kept up to 16,000 characters)." }
         companyId: { $ref: '#/components/schemas/CompanyId' }
+    JobLeadCapture:
+      type: object
+      additionalProperties: false
+      required: [url, companyName, title]
+      properties:
+        url: { type: string, minLength: 1, maxLength: 1000, description: "The ad's address (a LinkedIn job: linkedin.com/jobs/view/<id>, or a jobs page showing it)." }
+        companyName: { type: string, minLength: 1, maxLength: 200 }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        location: { type: string, maxLength: 200 }
+        postedAt: { type: string, format: date-time }
+        adText: { type: string, maxLength: 40000, description: "The ad's text as read (kept up to 16,000 characters)." }
     JobLeadUpdate:
       type: object
       additionalProperties: false
@@ -322,12 +582,154 @@ components:
       properties:
         version: { type: integer, minimum: 1 }
         status: { $ref: '#/components/schemas/LeadStatus' }
+        followUpOn: { type: string, format: date, nullable: true }
         notes: { type: string, maxLength: 2000, nullable: true }
         companyId:
           allOf: [{ $ref: '#/components/schemas/CompanyId' }]
           nullable: true
 
+    LeadFoundFor:
+      type: object
+      required: [candidateId, name]
+      properties:
+        candidateId: { $ref: '#/components/schemas/CandidateId' }
+        name: { type: string }
+    LeadRunId:
+      type: string
+      pattern: '^lrun_[0-9a-hjkmnp-tv-z]{26}$'
+      example: lrun_01jbz6w0m0k8q9x2r3s4t5v6w7
+    LeadFinderPortal:
+      type: string
+      description: >
+        A job site Lead finder looks on (CV Studio's list). The company's own leads are matched by the site their
+        ad is on; company_careers = careers pages and applicant tracking systems' job boards, other = any other site.
+      enum: [jobstreet, linkedin, foundit, indeed, glassdoor, hiredly, jobsdb, mycareersfuture, kalibrr, company_careers, other]
+    LeadFinderDepth:
+      type: string
+      description: How many results to keep (quick 20, standard 40, thorough 60).
+      enum: [quick, standard, thorough]
+    LeadFinderFilters:
+      type: object
+      additionalProperties: false
+      properties:
+        mustHave: { type: string, maxLength: 300, description: "Words the ad should have, comma separated (ranked higher when found)." }
+        exclude: { type: string, maxLength: 300, description: "Words that rule an ad out, comma separated." }
+        seniority:
+          type: string
+          description: entry = fresh graduate or entry level; junior = junior or executive; senior = senior or specialist; lead = lead or manager; head = head, director or VP.
+          enum: [entry, junior, senior, lead, head]
+        postedWithinDays: { type: integer, enum: [7, 14, 30], description: Only ads posted (or first seen) within so many days. }
+        workSetup: { type: string, enum: [onsite, hybrid, remote] }
+        employmentType: { type: string, enum: [permanent, contract, internship, part_time] }
+        includeCompanies: { type: string, maxLength: 300, description: "Companies or industries to prefer, comma separated." }
+        excludeCompanies: { type: string, maxLength: 300, description: "Companies or industries to leave out, comma separated." }
+    LeadRunInput:
+      type: object
+      additionalProperties: false
+      required: [candidateId, documentId, countries, portals]
+      properties:
+        candidateId: { $ref: '#/components/schemas/CandidateId' }
+        documentId: { $ref: '#/components/schemas/DocumentId' }
+        targetRole: { type: string, maxLength: 200, description: The job to look for; empty = worked out from the CV. }
+        context: { type: string, maxLength: 2000, description: "Notes about the candidate (what they want, what they do); used to work out the role. Amounts of money are left out." }
+        industry: { type: string, maxLength: 200 }
+        countries:
+          type: array
+          minItems: 1
+          maxItems: 12
+          description: Countries or regions (Malaysia, Singapore, ... or APAC for the whole region), or any other country typed in.
+          items: { type: string, minLength: 1, maxLength: 60 }
+        portals:
+          type: array
+          minItems: 1
+          maxItems: 11
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/LeadFinderPortal' }
+        depth: { $ref: '#/components/schemas/LeadFinderDepth' }
+        filters: { $ref: '#/components/schemas/LeadFinderFilters' }
+    LeadRunStatus:
+      type: string
+      description: queued = waiting for the search (it runs in one go); done = results ready; failed = see error.
+      enum: [queued, done, failed]
+    LeadRun:
+      type: object
+      required: [id, candidateId, candidateName, documentId, input, status, role, titles, warning, error, looked, found, createdAt, finishedAt]
+      properties:
+        id: { $ref: '#/components/schemas/LeadRunId' }
+        candidateId: { $ref: '#/components/schemas/CandidateId' }
+        candidateName: { type: string }
+        documentId: { $ref: '#/components/schemas/DocumentId' }
+        input: { $ref: '#/components/schemas/LeadRunInput' }
+        status: { $ref: '#/components/schemas/LeadRunStatus' }
+        role: { type: string, nullable: true, description: "The role looked for (the target role, or one worked out from the CV)." }
+        titles:
+          type: array
+          description: The job titles looked for, from the role and the CV.
+          items: { type: string }
+        warning: { type: string, nullable: true, description: "Why the role looked for is not the target role typed in (it did not suit the CV)." }
+        error: { type: string, nullable: true }
+        looked: { type: integer, description: The company's open leads looked at. }
+        found: { type: integer, description: Results kept. }
+        createdAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time, nullable: true }
+        results:
+          type: array
+          description: Only on GET /v1/lead-finder/runs/{leadRunId} (and after a save or ignore), best first.
+          items: { $ref: '#/components/schemas/LeadRunResult' }
+    LeadRunResult:
+      type: object
+      required: [lead, relevance, why, saved, ignored]
+      properties:
+        lead: { $ref: '#/components/schemas/JobLead' }
+        relevance:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: >
+            Search relevance: how well the ad's title, place, date and words match what was looked for. It is not a
+            reading of the CV against the ad.
+        why:
+          type: array
+          description: What counted, in words ("Title matches HR Business Partner", "In Malaysia", "Posted 3 days ago").
+          items: { type: string }
+        saved: { type: boolean, description: Saved for the candidate. }
+        ignored: { type: boolean }
+    LeadRunList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/LeadRun' }
+    LeadRunPick:
+      type: object
+      additionalProperties: false
+      required: [leadIds]
+      properties:
+        leadIds:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { $ref: '#/components/schemas/JobLeadId' }
+    LeadRunIgnore:
+      type: object
+      additionalProperties: false
+      required: [leadIds, ignored]
+      properties:
+        leadIds:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { $ref: '#/components/schemas/JobLeadId' }
+        ignored: { type: boolean, description: false takes an ignore back. }
+
     # --- Job payloads (messages on the job queue, not HTTP bodies) ---
+    LeadRunSearchJob:
+      type: object
+      additionalProperties: false
+      required: [runId]
+      properties:
+        runId: { $ref: '#/components/schemas/LeadRunId' }
     LeadSourceCheckJob:
       type: object
       additionalProperties: false

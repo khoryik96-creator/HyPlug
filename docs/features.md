@@ -66,7 +66,7 @@ Status: ✅ built in milestone 1 · 🧩 designed, scheduled (see [roadmap](road
 | # | Feature | Module(s) | Status |
 |---|---|---|---|
 | 1 | Contacts with built-in email verifier | `companies`, `contacts` | ✅ |
-| 1.5 | Job ads puller | `leads` | ✅ job board feeds, careers pages, saved ads |
+| 1.5 | Job ads puller | `leads` | ✅ job board feeds, careers pages, saved ads, one list with follow-ups |
 | 2 | Companies | `companies` | ✅ records, auto-fill from the website |
 | 3 | Candidate profile fields | `candidates` | ✅ |
 | 3 | JobStreet / LinkedIn / original / formatted CVs | `documents`, `cvformats` | ✅ upload, text, formatted CVs in your Word template, PDF |
@@ -1312,8 +1312,11 @@ for each of their jobs, with **Score fit** / **Score again**.
 
 Finds companies that are hiring, as business development leads (the
 **Leads** page, under More in the top bar; owners, admins, recruiters and
-sourcers). Like the other lists, its filters and buttons sit beside the
-title: **Sources** opens the sources, **+ Save a lead** an ad found elsewhere.
+sourcers). The page has tabs: **Job leads**, the one list of every lead
+whatever brought it in, **Lead finder**, the open leads that suit one
+candidate's CV, and **Sources**, the feeds and careers pages checked every
+day. How it is built:
+[leads.md](leads.md).
 
 **Legal note:** automatically scraping LinkedIn or JobStreet breaks their terms
 of use, and LinkedIn takes scrapers to court. The puller only uses sources that
@@ -1332,10 +1335,34 @@ Sources are checked when added and then every day (or with the "Check now" icon)
 opening becomes a lead with its company, title, location, link and posting
 date; one listed again is updated, and one no longer listed is marked closed
 (and reopened if it comes back). Each source shows its open openings, when it
-was last checked and why a check failed. Leads are filtered by status (new,
-contacted, became a client, ignored), still listed or closed, and words, and
-can be linked to a company record. Fetches never reach the server's own or
-private networks. Next: licensed job-data providers.
+was last checked and why a check failed. A lead can be linked to a company
+record. Fetches never reach the server's own or private networks. Next:
+licensed job-data providers.
+
+**One list for every lead** ✅: Job leads shows each lead's company, job (its
+**↗** opens the ad), where, the site it is on (LinkedIn, JobStreet, Indeed, a
+careers page, ...) and how it came in (from a source, saved by hand, the
+LinkedIn companion, Lead finder), when it was posted (or "seen <day>" when the
+ad gives no date), its status and Find HR.
+Filters beside the title: words, status (new, to contact, contacted, following
+up, became a client, ignored), where it came from, still listed or closed,
+**★ My favourites** (each user stars their own leads), and **Found for** a
+candidate searched by name (the leads Lead finder saved for them; for those
+who may see that candidate). 100 leads show at a
+time; **Show more** brings the next. Clicking a job opens its panel beside the
+list: where and when it came in, a status, a **follow-up date** and notes
+saved together (a due follow-up shows in red in the list), the star, Open the
+ad, Find HR, and the ad's text when it was kept (from Lever and Ashby boards,
+careers pages, pasted when saving by hand, or read by the companion; up to
+16,000 characters, with a note when the ad was longer). **+ Save a lead**
+takes the ad's text too. One ad is one lead: the same ad saved again (a
+LinkedIn job however its address is written, or any address with tracking
+parts such as `utm_source`) is refused with **Open its lead**, and a source
+that later lists an ad saved by hand takes that lead over instead of adding a
+second (recorded in the audit log; an opening shown only on a careers page,
+without an address of its own, takes nothing over). A source's daily check
+keeps an ad's text as it was first saved. HyPlug's server never reads
+LinkedIn or JobStreet.
 
 **Find HR for a lead** ✅ (1.41.0): each lead has a **Find HR** button
 (for those who may read companies and contacts) that opens a panel beside the
@@ -1351,6 +1378,43 @@ Adding needs permission to add companies, linking to manage leads. Then the
 company's own **Find HR** runs in the panel (a linked company without a
 LinkedIn page asks for it first). Closing the panel stops a scan still
 running.
+
+**Lead finder** ✅ (for those who manage leads and may read candidates and
+their CVs): find open leads that suit a candidate. Search the candidate by
+name (or press **Find leads**, the briefcase icon, on their page), pick one of
+the CVs they sent (a formatted CV is not offered, one not read yet cannot be
+picked), and optionally a target role, the places (Malaysia, Singapore,
+Indonesia, the Philippines, Brunei, Thailand, Vietnam, **APAC** for the whole
+region, or any other typed in), the sites (JobStreet, LinkedIn Jobs,
+Monster/Foundit, Indeed, Glassdoor, Hiredly, JobsDB, MyCareersFuture,
+Kalibrr, company careers pages, other sites), and under **More options**
+notes about the candidate, an industry, how many results (20, 40 or 60) and
+filters: must-have words, words that rule an ad out, seniority, how recently
+posted, on-site / hybrid / remote, permanent / contract / internship /
+part-time, companies or industries to prefer or leave out. **Find leads**
+works out the role and the job titles to look for from the CV (CV Studio's
+rules; pay in the CV is left out first) and warns when the target role typed
+in does not suit the CV's kind of work. It looks only through your company's
+own open leads (free: no paid searches), so the sources you add decide what
+it can find. A lead counts in a place by its location, its ad's address and
+place names in its title (never a short code such as "ID" in the ad's text);
+**APAC** means Asia-Pacific (Hong Kong, India, Australia, ... too), not
+anywhere; a remote job counts when its ad says it is open to the place or
+region. Words and companies to leave out are whole words in the ad's title,
+company, place and opening lines ("intern" does not rule out "International"),
+companies by the company's own name. Leads saved by hand without a link are
+under the **Other sites** site, which is off unless ticked. Each result shows its **Search relevance** (0 to 100: how well
+the ad's title, place, date and words match the search; not a reading of the
+CV against the ad) and why. Results stay with the search until you pick
+them: **Save** (or tick several and **Save selected**) puts the lead in Job
+leads as **Found for** the candidate (a lead saved for two candidates shows
+both; only those who may see a candidate see their name). **Ignore** keeps a
+result out of that candidate's later searches (**Undo ignore** brings it
+back); ignoring a result saved for them unsaves it, so the lead is no longer
+found for them. **Link company** and **Find HR** open the Find HR panel beside the
+results. One search at a time per user; earlier searches stay listed. Next:
+searching the internet (chosen per company), the LinkedIn companion saving
+the ad you are viewing, and AI-suggested titles.
 
 ## 4, 5. Jobs, pipeline, interviews, matching
 

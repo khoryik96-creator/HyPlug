@@ -48,14 +48,27 @@ func TestFeeds(t *testing.T) {
 	assert.Equal(t, "Kuala Lumpur", *gh[0].Location)
 	assert.Equal(t, 2026, gh[0].PostedAt.Year())
 
-	lv, err := ParseLever([]byte(`[{"id":"a1b2","text":"Auditor","categories":{"location":"Penang"},"hostedUrl":"https://jobs.lever.co/acme/a1b2","createdAt":1790000000000}]`))
+	assert.True(t, gh[0].OwnURL)
+	assert.Nil(t, gh[0].Ad, "Greenhouse's list gives no ad text")
+
+	lv, err := ParseLever([]byte(`[{"id":"a1b2","text":"Auditor","categories":{"location":"Penang"},"hostedUrl":"https://jobs.lever.co/acme/a1b2","createdAt":1790000000000,
+		"descriptionPlain":"Audit the plants.\n\nACCA preferred.","description":"<div>Audit the plants.</div>"}]`))
 	require.NoError(t, err)
 	assert.Equal(t, "Penang", *lv[0].Location)
 	assert.Equal(t, time.UnixMilli(1790000000000).UTC(), *lv[0].PostedAt)
+	require.NotNil(t, lv[0].Ad)
+	assert.Equal(t, "Audit the plants.\n\nACCA preferred.", *lv[0].Ad)
+	assert.False(t, lv[0].AdMarkup, "the plain text, not the HTML")
+	assert.True(t, lv[0].OwnURL)
 
-	ab, err := ParseAshby([]byte(`{"jobs":[{"id":"c3","title":"Analyst","location":"Remote","jobUrl":"https://jobs.ashbyhq.com/acme/c3","publishedAt":"2026-10-02T00:00:00.000Z"}]}`))
+	ab, err := ParseAshby([]byte(`{"jobs":[{"id":"c3","title":"Analyst","location":"Remote","jobUrl":"https://jobs.ashbyhq.com/acme/c3","publishedAt":"2026-10-02T00:00:00.000Z",
+		"descriptionPlain":"Model the costs.","descriptionHtml":"<p>Model the costs.</p>"}]}`))
 	require.NoError(t, err)
 	assert.Equal(t, "https://jobs.ashbyhq.com/acme/c3", *ab[0].URL)
+	require.NotNil(t, ab[0].Ad)
+	assert.Equal(t, "Model the costs.", *ab[0].Ad)
+	assert.False(t, ab[0].AdMarkup)
+	assert.True(t, ab[0].OwnURL)
 
 	sr, err := ParseSmartRecruiters([]byte(`{"content":[{"id":"744","name":"Engineer","releasedDate":"2026-10-03T00:00:00.000Z","location":{"city":"Kuala Lumpur","country":"my"}}]}`), "Acme")
 	require.NoError(t, err)
@@ -74,17 +87,26 @@ func TestCareersPageMarkup(t *testing.T) {
  {"@type":"JobPosting","title":"Account Executive","identifier":{"@type":"PropertyValue","value":"AE-7"},"datePosted":"2026-10-05",
   "hiringOrganization":{"@type":"Organization","name":"Contoh Berhad"},
   "jobLocation":{"@type":"Place","address":{"@type":"PostalAddress","addressLocality":"Kuala Lumpur","addressCountry":"MY"}}},
- {"@type":"JobPosting","title":"HR Executive &amp; Admin","url":"https://contoh.com.my/careers/hr"}
+ {"@type":"JobPosting","title":"HR Executive &amp; Admin","url":"https://contoh.com.my/careers/hr","description":"&lt;p&gt;Partner the plant&lt;/p&gt;"},
+ {"@type":"JobPosting","title":"Driver","url":"https://www.contoh.com.my/careers/?utm_source=x"}
 ]}</script>
 <script type="application/ld+json">{ broken</script></head></html>`
 	got := ParseJobPostings([]byte(page), "https://contoh.com.my/careers")
-	require.Len(t, got, 2)
+	require.Len(t, got, 3)
 	assert.Equal(t, "AE-7", got[0].ExternalID)
 	assert.Equal(t, "Contoh Berhad", got[0].Company)
 	assert.Equal(t, "Kuala Lumpur, MY", *got[0].Location)
 	assert.Equal(t, "https://contoh.com.my/careers", *got[0].URL, "the page, when a posting has no address of its own")
+	assert.False(t, got[0].OwnURL, "the page is not this opening's own ad")
+	assert.Nil(t, got[0].Ad)
 	assert.Equal(t, "HR Executive & Admin", got[1].Title)
 	assert.Equal(t, "https://contoh.com.my/careers/hr", got[1].ExternalID)
+	assert.True(t, got[1].OwnURL)
+	require.NotNil(t, got[1].Ad)
+	assert.Equal(t, "<p>Partner the plant</p>", *got[1].Ad)
+	assert.True(t, got[1].AdMarkup)
+	assert.False(t, got[2].OwnURL, "a url that is the careers page itself names no one opening")
+	assert.Equal(t, "https://www.contoh.com.my/careers/?utm_source=x", *got[2].URL, "still a link to click")
 }
 
 // Links read from other people's pages become links people click: only web

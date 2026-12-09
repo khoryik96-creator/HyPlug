@@ -3,6 +3,7 @@
 // notifications, exports, reports, AI, automations, claims and leads.
 // Summarised from docs/features.md; keep them short and in the screens' words.
 import type { HelpTopic } from "./help";
+import { LEADS_TOPIC } from "./topicsLeads";
 
 export const TOOL_TOPICS: HelpTopic[] = [
   {
@@ -283,22 +284,5 @@ export const TOOL_TOPICS: HelpTopic[] = [
       },
     ],
   },
-  {
-    id: "leads",
-    title: "Leads (job ads)",
-    summary: "Companies that are hiring, from job board feeds and careers pages.",
-    words: "leads lead job ads hiring business development bd prospects jobstreet",
-    needs: ["leads:read"],
-    links: [{ label: "Leads", href: "#/leads" }],
-    sections: [
-      {
-        heading: "Leads",
-        points: [
-          "More › Leads collects job ads from job board feeds and companies' careers pages: companies that are hiring now.",
-          "Sources adds a job board feed or a careers page (checked every day); \"+ Save a lead\" keeps an ad you found elsewhere.",
-          "Mark each lead new, contacted, became a client or ignored, and link it to a company.",
-        ],
-      },
-    ],
-  },
+  LEADS_TOPIC,
 ];

@@ -49,3 +49,17 @@ func (m *Module) NewestCV(ctx context.Context, tx pgx.Tx, candidateID string) (s
 	}
 	return id, err
 }
+
+// LeadsCV is a CV as Lead finder reads it.
+type LeadsCV struct {
+	CandidateID, Source, Status, Text string
+	Binned                            bool
+}
+
+// CVForLeads returns a document's candidate, kind (source), reading status,
+// whether it is in the bin, and its text, in the caller's transaction (no
+// rows when the caller may not see its candidate).
+func (m *Module) CVForLeads(ctx context.Context, tx pgx.Tx, documentID string) (LeadsCV, error) {
+	row, err := store.New(tx).CVForLeads(ctx, documentID)
+	return LeadsCV{CandidateID: row.CandidateID, Source: row.Source, Status: row.Status, Text: row.Text, Binned: row.Binned}, err
+}

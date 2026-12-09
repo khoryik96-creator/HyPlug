@@ -307,3 +307,9 @@ SELECT id FROM document WHERE id = @id FOR UPDATE;
 -- name: ReadingStuck :many
 SELECT tenant_id::text AS tenant_id, document_id::text AS document_id
 FROM document_reading_stuck(make_interval(secs => @older_seconds::float8), @max_count::integer, @skip::text[]);
+
+-- A CV's text for Lead finder: whose it is, its kind, whether it was read,
+-- and whether it is in the bin.
+-- name: CVForLeads :one
+SELECT candidate_id, source, status, (binned_at IS NOT NULL)::boolean AS binned, coalesce(extracted_text, '')::text AS text
+FROM document WHERE id = @id;

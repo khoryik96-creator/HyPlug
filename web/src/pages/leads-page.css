@@ -1,0 +1,65 @@
+/* Leads: the Job leads list (filters, table, show more) and a lead's side panel. */
+.leads-page > h2 { margin-bottom: 0.75rem; }
+.leads-page > h2:focus { outline: none; }
+.lead-filters { flex-wrap: wrap; gap: 0.5rem; margin: 0 0 0.75rem; }
+.lead-filters input { min-width: 12rem; flex: 1 1 14rem; max-width: 22rem; }
+.lead-filters .lead-save-button { margin-left: auto; }
+.lead-found-filter { display: flex; align-items: center; gap: 0.4rem; position: relative; }
+.lead-filters .lead-found-filter input { min-width: 9rem; max-width: 13rem; }
+.lead-found-filter .picker-results { position: absolute; top: 100%; left: 0; z-index: 5; min-width: 16rem; padding: 0.4rem 0.6rem;
+  background: var(--surface, #fff); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); }
+.lead-fav-filter.on { color: #b7791f; border-color: #e8a317; background: rgba(232, 163, 23, 0.12); }
+.lead-table { overflow-x: auto; position: relative; }
+.lead-table table { min-width: 720px; }
+.with-hr .lead-c-from { display: none; }
+.with-hr .lead-table table { min-width: 600px; }
+td.lead-c-posted { white-space: nowrap; }
+td.lead-star { width: 2rem; padding-right: 0; }
+.lead-title-line { display: flex; align-items: baseline; gap: 0.35rem; }
+button.lead-title { min-width: 0; padding: 0; font-weight: 600; text-align: left; color: var(--ink); }
+button.lead-title:hover, button.lead-title[aria-pressed="true"] { color: var(--accent); text-decoration: underline; }
+.lead-ad-link { flex: none; text-decoration: none; font-size: 0.85rem; }
+.lead-notes { margin-top: 0.15rem; }
+.lead-found-for { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; margin-top: 0.25rem; }
+.lead-found-for a.chip { text-decoration: none; }
+.lead-follow-up { margin-top: 0.2rem; white-space: nowrap; }
+.lead-follow-up.due { color: #b91c1c; font-weight: 600; }
+.lead-more { justify-content: center; margin-top: 0.75rem; }
+
+.lead-detail-actions { flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.lead-detail-actions .fav-star { font-size: 1.2rem; }
+.lead-detail-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 0.9rem; margin: 0; }
+.lead-detail-facts dt { color: var(--muted); }
+.lead-detail-facts dd { margin: 0; }
+.lead-detail-form { display: grid; gap: 0.5rem; padding: 0.75rem 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.lead-detail-form .row { flex-wrap: wrap; gap: 0.6rem; align-items: end; }
+.lead-detail-form .field { flex: 1 1 9rem; }
+.lead-detail-notes { white-space: pre-wrap; }
+.lead-ad { display: grid; gap: 0.4rem; }
+.lead-ad-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.9rem; line-height: 1.5; padding: 0.7rem 0.85rem; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); }
+.lead-ad button.link { justify-self: start; }
+
+/* Phones: each lead as a card (star, company, job, where and when, site, status). */
+@media (width <= 640px) {
+  .lead-filters input { max-width: none; flex-basis: 100%; }
+  .lead-filters select { flex: 1 1 9rem; }
+  .lead-found-filter { flex: 1 1 100%; }
+  .lead-filters .lead-found-filter input { flex: 1 1 auto; max-width: none; flex-basis: auto; }
+  .lead-filters .lead-save-button { margin-left: 0; }
+  .lead-table table, .with-hr .lead-table table { min-width: 0; }
+  .lead-table thead { display: none; }
+  .lead-table tr { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; column-gap: 0.5rem;
+    grid-template-areas: "star company company" "star job job" "star where posted" "star from from" "star status hr";
+    padding: 0.7rem 0.25rem; border-bottom: 1px solid var(--line); }
+  .lead-table tr.lead-open { background: var(--accent-soft); }
+  .lead-table td { display: block; padding: 0.1rem 0; border: 0; background: none !important; box-shadow: none !important; }
+  .lead-table td.lead-star { grid-area: star; }
+  .lead-table td.lead-c-company { grid-area: company; }
+  .lead-table td.lead-c-job { grid-area: job; }
+  .lead-table td.lead-c-where { grid-area: where; font-size: 0.85rem; }
+  .lead-table td.lead-c-posted { grid-area: posted; font-size: 0.85rem; text-align: right; }
+  .lead-table td.lead-c-from { grid-area: from; display: flex; gap: 0.4rem; flex-wrap: wrap; }
+  .lead-table td.lead-c-from:empty { display: none; }
+  .lead-table td.lead-c-status { grid-area: status; padding-top: 0.35rem; }
+  .lead-table td.lead-find-hr { grid-area: hr; align-self: start; padding-top: 0.35rem; }
+}

@@ -176,6 +176,9 @@ class ErrorCode(StrEnum):
     JOB_AD_BLIND_AI_OFF = "JOB_AD_BLIND_AI_OFF"
     JOB_AD_BLIND_TOO_SHORT = "JOB_AD_BLIND_TOO_SHORT"
     JOB_AD_NOT_PUBLISHABLE = "JOB_AD_NOT_PUBLISHABLE"
+    JOB_LEAD_EXISTS = "JOB_LEAD_EXISTS"
+    LEAD_CV_NOT_READABLE = "LEAD_CV_NOT_READABLE"
+    LEAD_RUN_BUSY = "LEAD_RUN_BUSY"
     LINK_NOT_VALID = "LINK_NOT_VALID"
     MATCHING_LIMIT_REACHED = "MATCHING_LIMIT_REACHED"
     MATCHING_OFF = "MATCHING_OFF"
@@ -296,6 +299,7 @@ class JobKind(StrEnum):
     jd_render_pdf = "jd.render_pdf"
     job_jd_read = "job.jd_read"
     job_read_jd = "job.read_jd"
+    lead_run_search = "lead_run.search"
     lead_source_check = "lead_source.check"
     match_score = "match.score"
     match_scored = "match.scored"
@@ -6122,9 +6126,37 @@ class LeadSourceKind(StrEnum):
 
 class LeadStatus(StrEnum):
     new = "new"
+    to_contact = "to_contact"
     contacted = "contacted"
+    follow_up = "follow_up"
     client = "client"
     ignored = "ignored"
+
+
+class LeadOrigin(StrEnum):
+    feed = "feed"
+    manual = "manual"
+    linkedin = "linkedin"
+    finder = "finder"
+
+
+class LeadPortal(StrEnum):
+    linkedin = "linkedin"
+    jobstreet = "jobstreet"
+    jobsdb = "jobsdb"
+    indeed = "indeed"
+    glassdoor = "glassdoor"
+    hiredly = "hiredly"
+    foundit = "foundit"
+    mycareersfuture = "mycareersfuture"
+    kalibrr = "kalibrr"
+    greenhouse = "greenhouse"
+    lever = "lever"
+    ashby = "ashby"
+    smartrecruiters = "smartrecruiters"
+    workday = "workday"
+    company_site = "company_site"
+    other = "other"
 
 
 class LeadSource(BaseModel):
@@ -6174,26 +6206,12 @@ class LeadSourceUpdate(BaseModel):
     active: bool | None = None
 
 
-class JobLead(BaseModel):
-    id: JobLeadId
-    version: int
-    sourceId: Annotated[LeadSourceId | None, Field(description="null for an ad saved by hand.")]
-    sourceKind: Annotated[LeadSourceKind | None, Field(...)]
-    companyName: str
-    companyId: Annotated[CompanyId | None, Field(...)]
-    title: str
-    location: Annotated[str | None, Field(...)]
-    url: Annotated[str | None, Field(...)]
-    postedAt: Annotated[AwareDatetime | None, Field(...)]
-    firstSeenAt: AwareDatetime
-    lastSeenAt: AwareDatetime
-    closedAt: Annotated[AwareDatetime | None, Field(description="When the opening stopped being listed.")]
-    status: LeadStatus
-    notes: Annotated[str | None, Field(...)]
-
-
-class JobLeadList(BaseModel):
-    items: list[JobLead]
+class JobLeadAd(BaseModel):
+    text: str
+    truncated: Annotated[
+        bool, Field(description="The ad was longer; only its first 16,000 characters are kept.")
+    ]
+    savedAt: AwareDatetime
 
 
 class JobLeadInput(BaseModel):
@@ -6204,8 +6222,35 @@ class JobLeadInput(BaseModel):
     title: Annotated[str, Field(max_length=200, min_length=1)]
     location: Annotated[str | None, Field(max_length=200)] = None
     url: Annotated[str | None, Field(max_length=1000)] = None
+    postedAt: AwareDatetime | None = None
     notes: Annotated[str | None, Field(max_length=2000)] = None
+    adText: Annotated[
+        str | None,
+        Field(description="The ad's text, pasted (kept up to 16,000 characters).", max_length=40000),
+    ] = None
     companyId: CompanyId | None = None
+
+
+class JobLeadCapture(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    url: Annotated[
+        str,
+        Field(
+            description="The ad's address (a LinkedIn job: linkedin.com/jobs/view/<id>, or a jobs page showing it).",
+            max_length=1000,
+            min_length=1,
+        ),
+    ]
+    companyName: Annotated[str, Field(max_length=200, min_length=1)]
+    title: Annotated[str, Field(max_length=200, min_length=1)]
+    location: Annotated[str | None, Field(max_length=200)] = None
+    postedAt: AwareDatetime | None = None
+    adText: Annotated[
+        str | None,
+        Field(description="The ad's text as read (kept up to 16,000 characters).", max_length=40000),
+    ] = None
 
 
 class JobLeadUpdate(BaseModel):
@@ -6214,8 +6259,163 @@ class JobLeadUpdate(BaseModel):
     )
     version: Annotated[int, Field(ge=1)]
     status: LeadStatus | None = None
+    followUpOn: date_aliased | None = None
     notes: Annotated[str | None, Field(max_length=2000)] = None
     companyId: CompanyId | None = None
+
+
+class LeadFoundFor(BaseModel):
+    candidateId: CandidateId
+    name: str
+
+
+class LeadRunId(RootModel[str]):
+    root: Annotated[
+        str, Field(examples=["lrun_01jbz6w0m0k8q9x2r3s4t5v6w7"], pattern="^lrun_[0-9a-hjkmnp-tv-z]{26}$")
+    ]
+
+
+class LeadFinderPortal(StrEnum):
+    jobstreet = "jobstreet"
+    linkedin = "linkedin"
+    foundit = "foundit"
+    indeed = "indeed"
+    glassdoor = "glassdoor"
+    hiredly = "hiredly"
+    jobsdb = "jobsdb"
+    mycareersfuture = "mycareersfuture"
+    kalibrr = "kalibrr"
+    company_careers = "company_careers"
+    other = "other"
+
+
+class LeadFinderDepth(StrEnum):
+    quick = "quick"
+    standard = "standard"
+    thorough = "thorough"
+
+
+class Seniority(StrEnum):
+    entry = "entry"
+    junior = "junior"
+    senior = "senior"
+    lead = "lead"
+    head = "head"
+
+
+class PostedWithinDays(IntEnum):
+    integer_7 = 7
+    integer_14 = 14
+    integer_30 = 30
+
+
+class WorkSetup(StrEnum):
+    onsite = "onsite"
+    hybrid = "hybrid"
+    remote = "remote"
+
+
+class EmploymentType(StrEnum):
+    permanent = "permanent"
+    contract = "contract"
+    internship = "internship"
+    part_time = "part_time"
+
+
+class LeadFinderFilters(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    mustHave: Annotated[
+        str | None,
+        Field(
+            description="Words the ad should have, comma separated (ranked higher when found).",
+            max_length=300,
+        ),
+    ] = None
+    exclude: Annotated[
+        str | None, Field(description="Words that rule an ad out, comma separated.", max_length=300)
+    ] = None
+    seniority: Annotated[
+        Seniority | None,
+        Field(
+            description="entry = fresh graduate or entry level; junior = junior or executive; senior = senior or specialist; lead = lead or manager; head = head, director or VP."
+        ),
+    ] = None
+    postedWithinDays: Annotated[
+        PostedWithinDays | None, Field(description="Only ads posted (or first seen) within so many days.")
+    ] = None
+    workSetup: WorkSetup | None = None
+    employmentType: EmploymentType | None = None
+    includeCompanies: Annotated[
+        str | None, Field(description="Companies or industries to prefer, comma separated.", max_length=300)
+    ] = None
+    excludeCompanies: Annotated[
+        str | None,
+        Field(description="Companies or industries to leave out, comma separated.", max_length=300),
+    ] = None
+
+
+class Country(RootModel[str]):
+    root: Annotated[str, Field(max_length=60, min_length=1)]
+
+
+class LeadRunInput(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    candidateId: CandidateId
+    documentId: DocumentId
+    targetRole: Annotated[
+        str | None, Field(description="The job to look for; empty = worked out from the CV.", max_length=200)
+    ] = None
+    context: Annotated[
+        str | None,
+        Field(
+            description="Notes about the candidate (what they want, what they do); used to work out the role. Amounts of money are left out.",
+            max_length=2000,
+        ),
+    ] = None
+    industry: Annotated[str | None, Field(max_length=200)] = None
+    countries: Annotated[
+        list[Country],
+        Field(
+            description="Countries or regions (Malaysia, Singapore, ... or APAC for the whole region), or any other country typed in.",
+            max_length=12,
+            min_length=1,
+        ),
+    ]
+    portals: Annotated[list[LeadFinderPortal], Field(max_length=11, min_length=1)]
+    depth: LeadFinderDepth | None = None
+    filters: LeadFinderFilters | None = None
+
+
+class LeadRunStatus(StrEnum):
+    queued = "queued"
+    done = "done"
+    failed = "failed"
+
+
+class LeadRunPick(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    leadIds: Annotated[list[JobLeadId], Field(max_length=100, min_length=1)]
+
+
+class LeadRunIgnore(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    leadIds: Annotated[list[JobLeadId], Field(max_length=100, min_length=1)]
+    ignored: Annotated[bool, Field(description="false takes an ignore back.")]
+
+
+class LeadRunSearchJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    runId: LeadRunId
 
 
 class LeadSourceCheckJob(BaseModel):
@@ -10774,6 +10974,67 @@ class JobAdUpdate(BaseModel):
     ] = None
 
 
+class JobLead(BaseModel):
+    id: JobLeadId
+    version: int
+    sourceId: Annotated[LeadSourceId | None, Field(description="null for an ad saved by hand.")]
+    sourceKind: Annotated[LeadSourceKind | None, Field(...)]
+    origin: LeadOrigin
+    portal: Annotated[LeadPortal | None, Field(description="null when the lead has no address.")]
+    companyName: str
+    companyId: Annotated[CompanyId | None, Field(...)]
+    title: str
+    location: Annotated[str | None, Field(...)]
+    url: Annotated[str | None, Field(...)]
+    postedAt: Annotated[AwareDatetime | None, Field(...)]
+    firstSeenAt: AwareDatetime
+    lastSeenAt: AwareDatetime
+    closedAt: Annotated[AwareDatetime | None, Field(description="When the opening stopped being listed.")]
+    status: LeadStatus
+    followUpOn: Annotated[date_aliased | None, Field(description="When to follow the company up.")]
+    notes: Annotated[str | None, Field(...)]
+    favorite: Annotated[bool, Field(description="In the caller's favourites.")]
+    foundFor: Annotated[
+        list[LeadFoundFor],
+        Field(
+            description="The candidates a Lead finder result on this lead was saved for (only those the caller may see)."
+        ),
+    ]
+    ad: Annotated[
+        JobLeadAd | None,
+        Field(
+            description="The ad's text as saved (from its source or the companion, or pasted); only on GET /v1/job-leads/{jobLeadId}, null when none was saved."
+        ),
+    ] = None
+
+
+class JobLeadList(BaseModel):
+    items: list[JobLead]
+    nextCursor: Annotated[
+        JobLeadId | None, Field(description="Pass as cursor for the next page; null on the last.")
+    ]
+
+
+class LeadRunResult(BaseModel):
+    lead: JobLead
+    relevance: Annotated[
+        int,
+        Field(
+            description="Search relevance: how well the ad's title, place, date and words match what was looked for. It is not a reading of the CV against the ad.\n",
+            ge=0,
+            le=100,
+        ),
+    ]
+    why: Annotated[
+        list[str],
+        Field(
+            description='What counted, in words ("Title matches HR Business Partner", "In Malaysia", "Posted 3 days ago").'
+        ),
+    ]
+    saved: Annotated[bool, Field(description="Saved for the candidate.")]
+    ignored: bool
+
+
 class MarketPay(BaseModel):
     currency: str
     period: PayPeriod
@@ -11830,6 +12091,40 @@ class JdFile(BaseModel):
         ),
     ]
     createdAt: AwareDatetime
+
+
+class LeadRun(BaseModel):
+    id: LeadRunId
+    candidateId: CandidateId
+    candidateName: str
+    documentId: DocumentId
+    input: LeadRunInput
+    status: LeadRunStatus
+    role: Annotated[
+        str | None, Field(description="The role looked for (the target role, or one worked out from the CV).")
+    ]
+    titles: Annotated[list[str], Field(description="The job titles looked for, from the role and the CV.")]
+    warning: Annotated[
+        str | None,
+        Field(
+            description="Why the role looked for is not the target role typed in (it did not suit the CV)."
+        ),
+    ]
+    error: Annotated[str | None, Field(...)]
+    looked: Annotated[int, Field(description="The company's open leads looked at.")]
+    found: Annotated[int, Field(description="Results kept.")]
+    createdAt: AwareDatetime
+    finishedAt: Annotated[AwareDatetime | None, Field(...)]
+    results: Annotated[
+        list[LeadRunResult] | None,
+        Field(
+            description="Only on GET /v1/lead-finder/runs/{leadRunId} (and after a save or ignore), best first."
+        ),
+    ] = None
+
+
+class LeadRunList(BaseModel):
+    items: list[LeadRun]
 
 
 class MarketPool(BaseModel):
