@@ -217,7 +217,7 @@
     } finally {
       busy = false;
       await refresh();
-      if (stopped && !$('li-stopday').hidden) status('', 'error'); // its box says it (the tab's dot still says it went wrong)
+      if (stopped && !$('li-stopday').hidden) status(''); // its box says it: the line above is cleared
     }
   });
   $('li-stop').addEventListener('click', async () => {
