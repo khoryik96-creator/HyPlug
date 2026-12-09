@@ -1,9 +1,10 @@
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../api/client";
 import { failure, ok, renderWithClient, sentBody } from "../test-utils";
 import { JobLeads } from "./JobLeads";
+import { PostedDay } from "./LeadRow";
 
 afterEach(() => {
   cleanup();
@@ -113,6 +114,29 @@ describe("job leads", () => {
       const panel = screen.getByRole("complementary", { name: "Lead: Payroll Executive at Maju Foods Bhd" });
       expect(within(panel).getByText("Not given")).toBeTruthy();
       expect(within(panel).getByText("25 Nov 2026"), "first seen, the same day as the list").toBeTruthy();
+    } finally {
+      process.env.TZ = zone;
+    }
+  });
+
+  it("saves the posted day typed as the user's own day, west of UTC too", async () => {
+    const zone = process.env.TZ;
+    process.env.TZ = "America/New_York";
+    try {
+      reads({ "": { items: [], nextCursor: null } });
+      const post = vi.spyOn(api, "POST").mockResolvedValue(ok(lead));
+      renderWithClient(<JobLeads permissions={[...manage]} titleId="t" />);
+      fireEvent.click(await screen.findByRole("button", { name: "+ Save a lead" }));
+      const form = screen.getByRole("form", { name: "Save an ad" });
+      fireEvent.change(within(form).getByLabelText("Company"), { target: { value: "Maju Foods Bhd" } });
+      fireEvent.change(within(form).getByLabelText("Job"), { target: { value: "HRBP" } });
+      fireEvent.change(within(form).getByLabelText("Posted on"), { target: { value: "2026-12-09" } });
+      fireEvent.click(within(form).getByRole("button", { name: "Save lead" }));
+      await waitFor(() => { expect(post).toHaveBeenCalled(); });
+      const { postedAt } = sentBody(post) as { postedAt: string };
+      expect(postedAt, "midnight in New York").toBe("2026-12-09T05:00:00.000Z");
+      render(<PostedDay lead={{ ...lead, postedAt }} />);
+      expect(screen.getByText("9 Dec 2026"), "read back as the day typed").toBeTruthy();
     } finally {
       process.env.TZ = zone;
     }
