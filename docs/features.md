@@ -2748,16 +2748,19 @@ page in that browser tab, as on every call page.
 "for client meeting and internal interview, can i have a drop down to choose
 other recruiter/user who joined, so the kpi will reflect on their dashboard
 instead of dual keying in", "cause sometimes it could be 3 or even up to 5"):
-both pages have **Who joined**, a searchable list of the company's active
+both pages have **Colleagues who joined** (your team, not the client's people,
+who go under *Who attended*), a searchable list of the company's active
 users who may read the note (those who see the candidate; with *Sensitive*
 ticked, only those who may read sensitive notes). Each picked one is a chip;
 usually one to five, at most ten (the server checks it too). You are not
 offered: as its writer you are credited already. Who was picked is kept
 through a reload of the page with the rest of it. Saved, the note says
 "With Ben Lee, Chong Wei Ming" under its date, and its writer (or an owner or
-admin) can **Change who joined** there; the record's Activity says how many
-were added or taken off (the audit log keeps their ids, never the note's
-words). Everyone who joined is **credited exactly as the writer is**: the
+admin) can **Change colleagues who joined** there; the record's Activity says
+how many were added or taken off, or that only the order changed (the audit
+log keeps their ids, never the note's words). Someone listed who has since
+left, or lost access to the record, stays listed and credited when the others
+are changed; only those added are checked. Everyone who joined is **credited exactly as the writer is**: the
 meeting counts on their dashboard against their targets, in the Performance
 report and in the lists behind the numbers (each with "with" the others).
 Added up, it counts **once**: the whole team, several people together, and

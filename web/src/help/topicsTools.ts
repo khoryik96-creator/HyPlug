@@ -30,7 +30,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
           "Verify email checks whether an address would receive mail; a contact who left the company is flagged.",
           "A contact's page has Emails: write to them with your templates and see what was sent.",
           "The briefcase, phone and meeting icons on a contact's page open a Business development call, an Update call and a Client meeting: speak or record it (Record call): its words go into Call notes, the other boxes stay yours to type in, and Sort into the boxes puts them in its sections when you ask. Each is saved on the contact; the calls count as Client calls in the activity report and a meeting as a Client meeting. The sections are in Settings › Dropdowns & categories.",
-          "A Client meeting (and a candidate's Internal interview) has Who joined: pick the colleagues who were there, up to ten. It counts on each one's dashboard and in reports as it does on yours, so no one keys it in again; a team's total counts it once. The saved note says who joined; whoever wrote it, or an owner or admin, can change it there.",
+          "A Client meeting (and a candidate's Internal interview) has Colleagues who joined: pick the colleagues from your team who were there (not the client's people, who go under Who attended), up to ten. It counts on each one's dashboard and in reports as it does on yours, so no one keys it in again; a team's total counts it once. The saved note says which colleagues joined; whoever wrote it, or an owner or admin, can change it there.",
         ],
       },
     ],

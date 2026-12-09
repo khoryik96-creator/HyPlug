@@ -38,6 +38,8 @@ describe("activity sentences", () => {
     expect(sentence(change)).toBe("changed current title from Accountant to Senior Accountant");
     expect(sentence({ ...change, action: "note.attendees_changed", changes: { kind: "client_meeting", added: ["usr_b"], removed: ["usr_c", "usr_d"] } }))
       .toBe("changed who joined a client meeting (added 1, took off 2)");
+    expect(sentence({ ...change, action: "note.attendees_changed", changes: { kind: "internal_interview", attendees: { from: ["usr_b", "usr_c"], to: ["usr_c", "usr_b"] } } }))
+      .toBe("changed the order of who joined an internal interview");
     expect(sentence({ ...change, action: "candidate.compensation_updated", changes: { compensation: { changed: true, redacted: true } } }))
       .toBe("changed the salary details");
     expect(sentence({ ...change, action: "contact.updated", changes: { email: { changed: true, redacted: true } } })).toBe("changed email");

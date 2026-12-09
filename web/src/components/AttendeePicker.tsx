@@ -33,7 +33,7 @@ export function myUserId(): string | null {
 
 const initials = (name: string) => name.split(/\s+/).map((w) => w[0] ?? "").join("").slice(0, 2).toUpperCase();
 
-export function AttendeePicker({ subjectType, subjectId, value, onChange, sensitive = false, label = "Who joined", writerId, known = [] }: {
+export function AttendeePicker({ subjectType, subjectId, value, onChange, sensitive = false, label = "Colleagues who joined", writerId, known = [] }: {
   subjectType: Schemas["NoteSubjectType"]; subjectId: string;
   value: string[]; onChange: (ids: string[]) => void;
   /** The note is sensitive: only who may read sensitive notes can be picked. */
@@ -105,7 +105,7 @@ export function AttendeePicker({ subjectType, subjectId, value, onChange, sensit
           onChange={(e) => { setQuery(e.target.value); setOpen(true); setAt(0); }}
           onFocus={() => { setOpen(true); }} onBlur={() => { setOpen(false); }} onKeyDown={onKeyDown} />
         {shown && (
-          <ul id={listId} className="address-suggestions attendee-suggestions" role="listbox" aria-label="Colleagues who joined">
+          <ul id={listId} className="address-suggestions attendee-suggestions" role="listbox" aria-label="Colleagues to add">
             {items.map((t, i) => (
               <li key={t.id} id={`${listId}-${String(i)}`} role="option" aria-selected={i === current}
                 // Before the box loses focus, so the pick is not lost.

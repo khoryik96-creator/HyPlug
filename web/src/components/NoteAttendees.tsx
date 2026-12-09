@@ -28,9 +28,9 @@ export function NoteAttendees({ note }: { note: Schemas["Note"] }) {
   if (editing === null) {
     return (
       <p className="activity-reader-with">
-        {note.attendees.length > 0 ? withNames(note.attendees) : <span className="muted">No one else joined</span>}
+        {note.attendees.length > 0 ? withNames(note.attendees) : <span className="muted">No colleagues joined</span>}
         <button type="button" className="link" onClick={() => { save.reset(); setEditing(note.attendees.map((a) => a.id)); }}>
-          {note.attendees.length > 0 ? "Change who joined" : "Add who joined"}
+          {note.attendees.length > 0 ? "Change colleagues who joined" : "Add colleagues who joined"}
         </button>
       </p>
     );
@@ -40,7 +40,7 @@ export function NoteAttendees({ note }: { note: Schemas["Note"] }) {
       <AttendeePicker subjectType={note.subjectType} subjectId={note.subjectId} value={editing} onChange={setEditing}
         sensitive={note.sensitive} writerId={note.authorId} known={note.attendees} />
       <div className="row">
-        <button type="button" disabled={save.isPending} onClick={() => { save.mutate(editing); }}>Save who joined</button>
+        <button type="button" aria-label="Save colleagues who joined" disabled={save.isPending} onClick={() => { save.mutate(editing); }}>Save</button>
         <button type="button" className="secondary" disabled={save.isPending} onClick={() => { setEditing(null); }}>Cancel</button>
       </div>
       <ErrorMessage error={save.error} />

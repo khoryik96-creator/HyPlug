@@ -30,8 +30,8 @@ function mockGets(team = TEAM) {
   ))) as never);
 }
 
-const picker = () => screen.getByRole("combobox", { name: "Who joined" });
-const options = () => within(screen.getByRole("listbox", { name: "Colleagues who joined" })).getAllByRole("option").map((o) => o.textContent);
+const picker = () => screen.getByRole("combobox", { name: "Colleagues who joined" });
+const options = () => within(screen.getByRole("listbox", { name: "Colleagues to add" })).getAllByRole("option").map((o) => o.textContent);
 async function pick(name: string) {
   fireEvent.focus(picker());
   fireEvent.change(picker(), { target: { value: name.split(" ")[0] } });
@@ -51,7 +51,7 @@ describe("who joined a client meeting", () => {
     mockGets();
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "note_1" }));
     renderWithClient(<ContactCall contactId={contact.id} type="meeting" permissions={["notes:create"]} />);
-    fireEvent.focus(await screen.findByRole("combobox", { name: "Who joined" }));
+    fireEvent.focus(await screen.findByRole("combobox", { name: "Colleagues who joined" }));
     await waitFor(() => { expect(options()).toEqual(["BLBen Lee", "CWChong Wei Ming", "DTDaniel Tan", "FAFarah Aziz"]); });
     await pick("Ben Lee");
     await pick("Farah Aziz");
@@ -74,7 +74,7 @@ describe("who joined a client meeting", () => {
     const many = Array.from({ length: 11 }, (_, i) => person(i + 10, `Colleague ${String(i + 1).padStart(2, "0")}`));
     mockGets([TEAM[0] as never, ...many]);
     renderWithClient(<ContactCall contactId={contact.id} type="meeting" permissions={["notes:create"]} />);
-    fireEvent.focus(await screen.findByRole("combobox", { name: "Who joined" }));
+    fireEvent.focus(await screen.findByRole("combobox", { name: "Colleagues who joined" }));
     for (let i = 0; i < 10; i += 1) fireEvent.mouseDown((await screen.findAllByRole("option"))[0] as HTMLElement);
     expect(picker()).toHaveProperty("disabled", true);
     expect(picker().getAttribute("placeholder")).toBe("At most 10");
@@ -87,7 +87,7 @@ describe("who joined a client meeting", () => {
     mockGets();
     renderWithClient(<ContactCall contactId={contact.id} type="bd" permissions={["notes:create"]} />);
     await screen.findByLabelText("Other notes");
-    expect(screen.queryByRole("combobox", { name: "Who joined" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Colleagues who joined" })).toBeNull();
   });
 });
 
@@ -95,7 +95,7 @@ describe("who joined an internal interview", () => {
   it("is kept through a reload of the page, until saved", async () => {
     mockGets();
     renderWithClient(<CandidateCall candidateId={candidate.id} type="interview" permissions={["notes:create"]} />);
-    await screen.findByRole("combobox", { name: "Who joined" });
+    await screen.findByRole("combobox", { name: "Colleagues who joined" });
     await pick("Ben Lee");
     await pick("Daniel Tan");
     cleanup(); // the page goes, as on a reload
@@ -114,7 +114,7 @@ describe("who joined an internal interview", () => {
   it("offers only who may read it when it is sensitive", async () => {
     mockGets();
     renderWithClient(<CandidateCall candidateId={candidate.id} type="interview" permissions={["notes:create", "notes.sensitive:read"]} />);
-    await screen.findByRole("combobox", { name: "Who joined" });
+    await screen.findByRole("combobox", { name: "Colleagues who joined" });
     await pick("Daniel Tan");
     fireEvent.click(screen.getByLabelText(/Sensitive note/));
     expect(screen.getByRole("alert").textContent).toBe("Daniel Tan cannot read sensitive notes: remove them, or untick Sensitive.");
@@ -139,7 +139,7 @@ describe("the saved meeting", () => {
     renderWithClient(<Timeline subjectType="contact" subjectId={contact.id} permissions={["notes:read"]} />);
     const reader = await screen.findByRole("article", { name: "Note" });
     expect(reader.textContent).toContain("With Ben Lee, Chong Wei Ming");
-    expect(within(reader).queryByRole("button", { name: "Change who joined" }), "only its writer, an owner or admin").toBeNull();
+    expect(within(reader).queryByRole("button", { name: "Change colleagues who joined" }), "only its writer, an owner or admin").toBeNull();
   });
 
   it("lets its writer change who joined", async () => {
@@ -147,10 +147,10 @@ describe("the saved meeting", () => {
     const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({ ...meeting, attendees: [] }));
     renderWithClient(<Timeline subjectType="contact" subjectId={contact.id} permissions={["notes:read", "notes:create"]} />);
     const reader = await screen.findByRole("article", { name: "Note" });
-    fireEvent.click(within(reader).getByRole("button", { name: "Change who joined" }));
+    fireEvent.click(within(reader).getByRole("button", { name: "Change colleagues who joined" }));
     fireEvent.click(within(reader).getByRole("button", { name: "Remove Ben Lee" }));
     await pick("Farah Aziz");
-    fireEvent.click(within(reader).getByRole("button", { name: "Save who joined" }));
+    fireEvent.click(within(reader).getByRole("button", { name: "Save colleagues who joined" }));
     await waitFor(() => { expect(put).toHaveBeenCalled(); });
     expect(put.mock.calls[0]?.[0]).toBe("/v1/notes/{noteId}/attendees");
     expect(sentBody(put)).toEqual({ attendees: [TEAM[2]?.id, TEAM[4]?.id] });
@@ -161,7 +161,7 @@ describe("the saved meeting", () => {
     renderWithClient(<Timeline subjectType="contact" subjectId={contact.id} permissions={["notes:read", "notes:create"]} />);
     const reader = await screen.findByRole("article", { name: "Note" });
     expect(reader.textContent).toContain("With Ben Lee, Chong Wei Ming");
-    expect(within(reader).queryByRole("button", { name: "Change who joined" })).toBeNull();
+    expect(within(reader).queryByRole("button", { name: "Change colleagues who joined" })).toBeNull();
   });
 });
 

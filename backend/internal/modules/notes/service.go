@@ -99,7 +99,7 @@ func (s *Service) createIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in
 	if n.Mentions, err = s.tag(ctx, tx, p, d, row.ID); err != nil {
 		return Note{}, err
 	}
-	if n.Attendees, err = s.join(ctx, tx, d, row.ID, p.UserID); err != nil {
+	if n.Attendees, err = s.join(ctx, tx, d, row.ID, p.UserID, nil); err != nil {
 		return Note{}, err
 	}
 	days := make([]string, len(d.Reminders))

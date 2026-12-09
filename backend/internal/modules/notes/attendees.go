@@ -9,6 +9,7 @@ package notes
 
 import (
 	"context"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -21,8 +22,11 @@ import (
 )
 
 // join checks who joined a note like d (written by authorID; its kind and
-// how many already checked) and keeps them with it (noteID, in tx).
-func (s *Service) join(ctx context.Context, tx pgx.Tx, d Draft, noteID, authorID string) ([]Mention, error) {
+// how many already checked) and keeps them with it (noteID, in tx). Anyone
+// in kept was listed on it before and stays without being checked again: a
+// colleague who has since left, or lost access, keeps the credit for a
+// meeting they did join, and the note can still be changed.
+func (s *Service) join(ctx context.Context, tx pgx.Tx, d Draft, noteID, authorID string, kept map[string]bool) ([]Mention, error) {
 	ids := Attendees(d.Attendees, authorID)
 	if len(ids) == 0 {
 		return []Mention{}, nil
@@ -34,6 +38,10 @@ func (s *Service) join(ctx context.Context, tx pgx.Tx, d Draft, noteID, authorID
 	var errs apperr.FieldErrors
 	out := make([]Mention, 0, len(ids))
 	for _, id := range ids {
+		if kept[id] {
+			out = append(out, Mention{UserID: id, Name: names[id]})
+			continue
+		}
 		why, _, err := s.whyNot(ctx, tx, id, names[id], d)
 		if err != nil {
 			return nil, err
@@ -79,24 +87,34 @@ func (s *Service) SetAttendees(ctx context.Context, p authz.Principal, noteID st
 			return err
 		}
 		was := make([]string, len(before))
+		kept := make(map[string]bool, len(before))
 		for i, r := range before {
-			was[i] = r.UserID
+			was[i], kept[r.UserID] = r.UserID, true
 		}
-		if err := q.DeleteAttendees(ctx, noteID); err != nil {
-			return err
-		}
-		d := Draft{SubjectType: n.SubjectType, SubjectID: n.SubjectID, Kind: n.Kind, Sensitive: n.Sensitive, Attendees: ids}
-		if n.Attendees, err = s.join(ctx, tx, d, noteID, n.AuthorID); err != nil {
-			return err
+		after := Attendees(ids, n.AuthorID)
+		if !slices.Equal(was, after) {
+			if err := q.DeleteAttendees(ctx, noteID); err != nil {
+				return err
+			}
+			d := Draft{SubjectType: n.SubjectType, SubjectID: n.SubjectID, Kind: n.Kind, Sensitive: n.Sensitive, Attendees: ids}
+			if _, err := s.join(ctx, tx, d, noteID, n.AuthorID, kept); err != nil {
+				return err
+			}
 		}
 		one := []Note{n}
+		if err := s.attendeesOf(ctx, tx, one); err != nil {
+			return err
+		}
 		if err := s.mentionsOf(ctx, tx, one); err != nil {
 			return err
 		}
 		out = one[0]
-		changes := AttendeesChange(was, Attendees(ids, n.AuthorID))
-		if changes == nil {
-			return nil
+		if slices.Equal(was, after) {
+			return nil // nothing changed, nothing written
+		}
+		changes := AttendeesChange(was, after)
+		if changes == nil { // only the order changed
+			changes = map[string]any{"attendees": map[string]any{"from": was, "to": after}}
 		}
 		changes["noteId"], changes["kind"] = noteID, n.Kind
 		return audit.Record(ctx, tx, audit.Entry{Action: "note.attendees_changed", EntityType: n.SubjectType, EntityID: n.SubjectID, Changes: changes})

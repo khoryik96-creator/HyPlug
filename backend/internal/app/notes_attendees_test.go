@@ -186,3 +186,62 @@ func TestOnlyTeammatesWhoSeeTheCandidateCanJoinAnInterview(t *testing.T) {
 	other := testutil.Current.NewTenant(t, api.RoleOwner)
 	assert.Zero(t, count(authz.NewPrincipal(other.ID, other.Users[api.RoleOwner].ID, "", "", api.RoleOwner)), "another company sees none of it")
 }
+
+// Someone listed on a meeting who has since left (or lost access) keeps the
+// credit for it, and the note can still be changed: only those added are
+// checked. Changing only the order is in the record's Activity; sending the
+// same list again changes nothing and records nothing.
+func TestWhoJoinedCanBeChangedAfterSomeoneListedHasLeft(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleAdmin, api.RoleRecruiter, api.RoleSourcer)
+	owner, admin, recruiter, sourcer := tenant.Users[api.RoleOwner], tenant.Users[api.RoleAdmin], tenant.Users[api.RoleRecruiter], tenant.Users[api.RoleSourcer]
+	company := a.createCompany(admin.Token, map[string]any{"name": "Seri Mutiara Sdn Bhd"})
+	hr := a.createContact(admin.Token, map[string]any{"companyId": company.Id, "firstName": "Farid", "lastName": "Hassan"})
+	res := a.noteWith(admin.Token, map[string]any{"subjectType": "contact", "subjectId": hr.Id, "kind": "client_meeting",
+		"body": "Quarterly review", "attendees": []string{sourcer.ID}})
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	var meeting api.Note
+	res.JSON(&meeting)
+
+	require.Equal(t, http.StatusOK, a.request(http.MethodPatch, "/v1/team/"+sourcer.ID, owner.Token, map[string]any{"active": false}).Status)
+	res = a.setAttendees(admin.Token, meeting.Id, []string{sourcer.ID, recruiter.ID})
+	require.Equal(t, http.StatusOK, res.Status, "the sourcer was listed before: not checked again: %s", res.Body)
+	var changed api.Note
+	res.JSON(&changed)
+	assert.Equal(t, []api.NoteMention{{Id: sourcer.ID, Name: "Test sourcer"}, {Id: recruiter.ID, Name: "Test recruiter"}}, changed.Attendees)
+	today := "?day=" + time.Now().In(a.deps.Config.TimeZone).Format(time.DateOnly)
+	team := a.activity(owner.Token, today)
+	assert.Equal(t, 1, rowOf(t, team, sourcer.ID).Done.ClientMeetings, "still credited")
+	assert.Equal(t, 1, rowOf(t, team, recruiter.ID).Done.ClientMeetings)
+	res = a.setAttendees(admin.Token, meeting.Id, []string{owner.ID})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	res = a.setAttendees(admin.Token, meeting.Id, []string{owner.ID, sourcer.ID})
+	require.Equal(t, http.StatusBadRequest, res.Status, "taken off, then added again: checked as anyone added is: %s", res.Body)
+	assert.Contains(t, string(res.Body), "is not an active teammate")
+
+	changes := func() []map[string]any {
+		var activity api.ActivityList
+		a.request(http.MethodGet, "/v1/activity?entityType=contact&entityId="+hr.Id, owner.Token, nil).JSON(&activity)
+		out := []map[string]any{}
+		for _, e := range activity.Items {
+			if e.Action == "note.attendees_changed" {
+				out = append(out, e.Changes)
+			}
+		}
+		return out
+	}
+	require.Equal(t, http.StatusOK, a.setAttendees(admin.Token, meeting.Id, []string{owner.ID, recruiter.ID}).Status)
+	n := len(changes())
+	res = a.setAttendees(admin.Token, meeting.Id, []string{recruiter.ID, owner.ID})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	res.JSON(&changed)
+	assert.Equal(t, []string{recruiter.ID, owner.ID}, attendeeIDs(changed), "the new order is kept")
+	require.Len(t, changes(), n+1, "a change of order is in the Activity")
+	assert.Contains(t, fmt.Sprint(changes()), "to:["+recruiter.ID+" "+owner.ID+"]")
+	res = a.setAttendees(admin.Token, meeting.Id, []string{recruiter.ID, owner.ID})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	res.JSON(&changed)
+	assert.Equal(t, []string{recruiter.ID, owner.ID}, attendeeIDs(changed))
+	assert.Len(t, changes(), n+1, "the same list again: nothing recorded")
+}
