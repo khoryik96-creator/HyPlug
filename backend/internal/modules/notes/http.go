@@ -2,8 +2,10 @@ package notes
 
 import (
 	"context"
+	"math"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 )
 
@@ -85,11 +87,33 @@ func toAPI(n Note) api.Note {
 	for i, m := range n.Attendees {
 		attendees[i] = api.NoteMention{Id: m.UserID, Name: m.Name}
 	}
-	return api.Note{
+	out := api.Note{
 		Id: n.ID, SubjectType: api.NoteSubjectType(n.SubjectType), SubjectId: n.SubjectID, Kind: api.NoteKind(n.Kind),
 		Body: n.Body, Sensitive: n.Sensitive, AuthorId: n.AuthorID, AuthorName: n.AuthorName, CreatedAt: n.CreatedAt, Mentions: mentions,
-		Attendees: attendees,
+		Attendees: attendees, Version: int(n.Version), EditedAt: n.EditedAt,
 	}
+	if n.EditedBy != nil {
+		out.EditedBy = &api.NoteMention{Id: n.EditedBy.UserID, Name: n.EditedBy.Name}
+	}
+	return out
+}
+
+// UpdateNote handles PATCH /v1/notes/{noteId}.
+func (h *HTTP) UpdateNote(ctx context.Context, req api.UpdateNoteRequestObject) (api.UpdateNoteResponseObject, error) {
+	b := req.Body
+	if b.Version < 0 || b.Version > math.MaxInt32 { // no note has such a version
+		return nil, apperr.StaleVersion("note")
+	}
+	e := Edit{Version: int32(b.Version), Body: b.Body, Mentions: b.Mentions}
+	if b.Attendees != nil {
+		ids := *b.Attendees
+		e.Attendees = &ids
+	}
+	n, err := h.svc.Update(ctx, authz.MustFromContext(ctx), req.NoteId, e)
+	if err != nil {
+		return nil, err
+	}
+	return api.UpdateNote200JSONResponse(toAPI(n)), nil
 }
 
 // SetNoteAttendees handles PUT /v1/notes/{noteId}/attendees.

@@ -127,7 +127,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
     id: "candidate-page",
     title: "A candidate's page and CVs",
     summary: "Status, work rights, CVs, reading details from a CV, formatted and blind CVs.",
-    words: "profile cv files format formatted blind cv studio compare read details review status work authorization salary notes reference check referee letter upload",
+    words: "profile cv files format formatted blind cv studio compare read details review status work authorization salary notes edit note edit call edited activity reference check referee letter upload",
     needs: ["candidates:read"],
     links: [{ label: "Candidates", href: "#/candidates" }, { label: "CV templates", href: "#/cv-templates" }],
     sections: [
@@ -137,6 +137,15 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
           "The banner is coloured by the candidate's status: looking out, passive, not looking or placed. Click a status to change it.",
           "The stripe on the right shows their work rights (Local, PR, Spousal / RP-T, Needs pass, Not known); click to change.",
           "Click an email or phone number to copy it. A second email or number goes in Alternate email and Alternate phone. Notes and activity are right under the banner.",
+        ],
+      },
+      {
+        heading: "Notes and calls",
+        needs: ["notes:read"],
+        points: [
+          "Edit (the pencil on a note in Notes and activity) changes a saved note or call in place: a call opens in the sections it was written in, with the colleagues who joined a meeting or interview; a note is edited where it is. Your own, or anyone's for an owner or admin.",
+          "Its date and kind stay as logged, so the dashboard and reports count it as before: editing never adds a call. A whole recorded call and WhatsApp messages brought in cannot be edited.",
+          "The note then says who edited it and when (\"Edited 9 Dec by Aisyah\"); the record's Activity says what was edited, never the words. If someone else saved it while you were editing, you are asked to reload first.",
         ],
       },
       {

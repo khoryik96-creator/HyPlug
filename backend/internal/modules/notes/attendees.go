@@ -9,11 +9,9 @@ package notes
 
 import (
 	"context"
-	"slices"
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/notes/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
@@ -59,63 +57,24 @@ func (s *Service) join(ctx context.Context, tx pgx.Tx, d Draft, noteID, authorID
 }
 
 // SetAttendees replaces who joined a client meeting or internal interview:
-// its writer may, or anyone with notes:manage. The record's Activity says
-// who was added and who taken off.
+// its writer may, or anyone with notes:manage. It is an edit of the note
+// (edit.go): its version goes up and it says who changed it. The record's
+// Activity says who was added and who taken off.
 func (s *Service) SetAttendees(ctx context.Context, p authz.Principal, noteID string, ids []string) (Note, error) {
 	var out Note
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		q := store.New(tx)
-		row, err := q.GetNote(ctx, noteID)
-		if database.IsNoRows(err) {
-			return apperr.NotFound("note")
-		}
+		n, err := s.editable(ctx, tx, p, noteID)
 		if err != nil {
 			return err
-		}
-		n := fromRow(row)
-		if !MayDelete(n, p.UserID, p.Can(api.PermissionNotesManage)) {
-			return apperr.New(api.ErrorCodeFORBIDDEN, "Only whoever wrote it (or an owner or admin) can change who joined.")
 		}
 		if !MayHaveAttendees(n.Kind) {
 			return apperr.Validation(apperr.FieldErrors{{Field: "attendees", Message: "only a client meeting or an internal interview has people who joined it"}})
 		}
-		if err := CheckAttendees(n.Kind, ids).Err(); err != nil {
-			return err
+		var what edited
+		if out, what, err = s.edit(ctx, tx, p, n, Edit{Version: n.Version, Attendees: &ids}); err != nil || what.attendees == nil {
+			return err // nothing changed, nothing written
 		}
-		before, err := q.NoteAttendees(ctx, []string{noteID})
-		if err != nil {
-			return err
-		}
-		was := make([]string, len(before))
-		kept := make(map[string]bool, len(before))
-		for i, r := range before {
-			was[i], kept[r.UserID] = r.UserID, true
-		}
-		after := Attendees(ids, n.AuthorID)
-		if !slices.Equal(was, after) {
-			if err := q.DeleteAttendees(ctx, noteID); err != nil {
-				return err
-			}
-			d := Draft{SubjectType: n.SubjectType, SubjectID: n.SubjectID, Kind: n.Kind, Sensitive: n.Sensitive, Attendees: ids}
-			if _, err := s.join(ctx, tx, d, noteID, n.AuthorID, kept); err != nil {
-				return err
-			}
-		}
-		one := []Note{n}
-		if err := s.attendeesOf(ctx, tx, one); err != nil {
-			return err
-		}
-		if err := s.mentionsOf(ctx, tx, one); err != nil {
-			return err
-		}
-		out = one[0]
-		if slices.Equal(was, after) {
-			return nil // nothing changed, nothing written
-		}
-		changes := AttendeesChange(was, after)
-		if changes == nil { // only the order changed
-			changes = map[string]any{"attendees": map[string]any{"from": was, "to": after}}
-		}
+		changes := what.attendees
 		changes["noteId"], changes["kind"] = noteID, n.Kind
 		return audit.Record(ctx, tx, audit.Entry{Action: "note.attendees_changed", EntityType: n.SubjectType, EntityID: n.SubjectID, Changes: changes})
 	})

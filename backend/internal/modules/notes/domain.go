@@ -24,8 +24,11 @@ type Note struct {
 	AuthorID    string
 	AuthorName  string
 	CreatedAt   time.Time
-	Mentions    []Mention // the teammates tagged with @ in it
-	Attendees   []Mention // who else joined a client meeting or internal interview
+	Mentions    []Mention  // the teammates tagged with @ in it
+	Attendees   []Mention  // who else joined a client meeting or internal interview
+	Version     int32      // goes up with each edit (1.156.0)
+	EditedAt    *time.Time // when it was last edited; nil when never
+	EditedBy    *Mention   // who last edited it; nil when never
 }
 
 // Draft is a note being written.

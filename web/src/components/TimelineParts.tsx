@@ -9,6 +9,7 @@ import { withNames } from "./AttendeePicker";
 import { CallQA, callHeld } from "./callLines";
 import { NoteText } from "./MentionPicker";
 import { NoteFile } from "./NoteFile";
+import { editedLine } from "./noteEditing";
 import { fullDay, fullWhen, shortWhen } from "./when";
 
 type Note = Schemas["Note"];
@@ -53,7 +54,7 @@ export function NoteRow({ note, chosen, linked, onChoose }: { note: Note; chosen
             <span><span className={`activity-kind k-${note.kind}`}>{NOTE_KIND[note.kind]}{note.sensitive && " 🔒"}</span>
               <span className="activity-who"> · {note.authorName.split(" ")[0]}
                 {note.attendees.length > 0 && <span title={withNames(note.attendees)}> +{note.attendees.length}</span>}</span></span>
-            <When at={note.createdAt} />
+            <span>{note.editedAt && <span className="activity-edited muted" title={editedLine(note) ?? undefined}>edited · </span>}<When at={note.createdAt} /></span>
           </span>
           <span className="activity-preview">{note.body.replace(/\s*\n+\s*/g, " · ")}</span>
         </span>
@@ -74,9 +75,11 @@ export function ChangeRow({ who, text, at }: { who: string; text: string; at: st
 }
 
 /** The chosen note in full: kind, who and the whole date, then all of it. */
-export function NoteReader({ note, actions, joined }: { note?: Note; actions?: ReactNode;
+export function NoteReader({ note, actions, joined, editor }: { note?: Note; actions?: ReactNode;
   /** Who joined a meeting or interview, changeable (its writer, an owner or admin); else just said. */
-  joined?: ReactNode }) {
+  joined?: ReactNode;
+  /** The note being edited (1.156.0): the form in place of its words. */
+  editor?: ReactNode }) {
   if (!note) return <article className="activity-reader" aria-label="Note"><p className="muted">Choose a note to read it here.</p></article>;
   // A call's questions and answers laid out; one that tags someone as written, so the tags show.
   const qa = isCall(note) && note.mentions.length === 0;
@@ -97,11 +100,14 @@ export function NoteReader({ note, actions, joined }: { note?: Note; actions?: R
           <span className="activity-when-part">Call on {fullDay(held.on)}</span>{" · "}
           <span className="activity-when-part">logged by {note.authorName}, <span className="activity-when-part">{fullWhen(note.createdAt)}</span></span>
         </> : fullWhen(note.createdAt)}
+        {note.editedAt && <>{" · "}<span className="activity-when-part activity-edited" title={fullWhen(note.editedAt)}>{editedLine(note)}</span></>}
       </p>
-      {joined ?? (note.attendees.length > 0 && <p className="activity-reader-with">{withNames(note.attendees)}</p>)}
-      {qa ? <CallQA body={note.body} />
-        : <p className="pre activity-reader-body"><NoteText body={note.body} mentions={note.mentions} /></p>}
-      <NoteFile note={note} />
+      {editor ?? <>
+        {joined ?? (note.attendees.length > 0 && <p className="activity-reader-with">{withNames(note.attendees)}</p>)}
+        {qa ? <CallQA body={note.body} />
+          : <p className="pre activity-reader-body"><NoteText body={note.body} mentions={note.mentions} /></p>}
+        <NoteFile note={note} />
+      </>}
     </article>
   );
 }
