@@ -36,18 +36,27 @@ func notACV() error {
 		"This is a reference file (a referee's letter or form kept with a reference check), not a CV.")
 }
 
-// AddReference stores a reference file for a candidate and queues reading
-// its text (to show it; it is never read for details), in the caller's
-// transaction. The caller checks the person may (row-level security refuses
-// it to anyone who may not read sensitive notes). It returns the document's
-// id and its file name as kept; undo removes the stored file: call it if the
-// transaction rolls back.
-func (m *Module) AddReference(ctx context.Context, tx pgx.Tx, tenantID, actorID, candidateID, fileName string, data []byte) (documentID, keptName string, undo func(), err error) {
+// PrepareReference checks a reference file is a kind taken, and reads it if
+// it is read here (text, RTF, ODT; read is nil for others): call it before
+// the transaction, so none is held while the file is sniffed or parsed, and
+// pass what it returns to AddReference.
+func (m *Module) PrepareReference(fileName string, data []byte) (contentType string, read *api.DocumentTextExtractedJob, err error) {
 	contentType, ok := DetectContentType(fileName, data)
 	if !ok {
-		return "", "", func() {}, apperr.New(api.ErrorCodeUNSUPPORTEDMEDIATYPE, "Upload "+filekind.Accepted+".")
+		return "", nil, apperr.New(api.ErrorCodeUNSUPPORTEDMEDIATYPE, "Upload "+filekind.Accepted+".")
 	}
-	doc, key, err := m.service.add(ctx, tx, tenantID, actorID, candidateID, SourceReference, fileName, contentType, data, nil)
+	read, err = readFirst(contentType, data)
+	return contentType, read, err
+}
+
+// AddReference stores a reference file prepared by PrepareReference for a
+// candidate and queues reading its text if it was not read (to show it; it
+// is never read for details), in the caller's transaction. The caller checks
+// the person may (row-level security refuses it to anyone who may not read
+// sensitive notes). It returns the document's id and its file name as kept;
+// undo removes the stored file: call it if the transaction rolls back.
+func (m *Module) AddReference(ctx context.Context, tx pgx.Tx, tenantID, actorID, candidateID, fileName, contentType string, read *api.DocumentTextExtractedJob, data []byte) (documentID, keptName string, undo func(), err error) {
+	doc, key, err := m.service.addRead(ctx, tx, tenantID, actorID, candidateID, SourceReference, fileName, contentType, read, data, nil)
 	undo = func() {
 		if key != "" {
 			_ = m.service.files.Delete(key)
@@ -72,15 +81,28 @@ func (m *Module) VisibleReferences(ctx context.Context, tx pgx.Tx, ids []string)
 }
 
 // RemoveReference deletes a reference file with its reference check, in the
-// caller's transaction (one already deleted, or in the Bin, is left as it
-// is). after removes its stored files: call it once the transaction is
-// committed.
+// caller's transaction: on CV and files or in the Bin (it is taken out of
+// the Bin, so it can never come back without its check; one already deleted
+// is nothing to do). after removes its stored files: call it once the
+// transaction is committed.
 func (m *Module) RemoveReference(ctx context.Context, tx pgx.Tx, documentID string) (after func(), err error) {
-	keys, err := m.service.deleteReference(ctx, tx, documentID)
-	if database.IsNoRows(err) {
-		return func() {}, nil
+	var keys []string
+	err = withBinnedDocuments(ctx, tx, func() error {
+		var err error
+		if keys, err = m.service.deleteReference(ctx, tx, documentID); database.IsNoRows(err) {
+			return nil // seeing the Bin ends here, as it does on success
+		}
+		return err
+	})
+	if err != nil || keys == nil {
+		return func() {}, err
 	}
-	return func() { m.service.removeFiles(ctx, documentID, keys) }, err
+	if m.service.bin != nil {
+		if err := m.service.bin.ForgetDocument(ctx, tx, documentID); err != nil {
+			return func() {}, err
+		}
+	}
+	return func() { m.service.removeFiles(ctx, documentID, keys) }, nil
 }
 
 // deleteReference deletes a reference file's row and records it (ids only:

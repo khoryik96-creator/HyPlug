@@ -16,8 +16,11 @@ import { notificationsKey } from "./Notifications";
 /** The kind of note, as the question says it ("this update call note"). */
 const what = (n: Schemas["Note"]) => `this ${NOTE_KIND[n.kind].toLowerCase()}${/note$/i.test(NOTE_KIND[n.kind]) ? "" : " note"}`;
 
-/** A reference check from a file: its file goes too (1.157.0). */
-const withFile = (n: Schemas["Note"]) => (n.file?.available ? ` Its file, ${n.file.fileName}, is deleted from CV and files too.` : "");
+/** A reference check from a file: its file goes too, from CV and files or the Bin (1.157.0). */
+const withFile = ({ file }: Schemas["Note"]) => {
+  if (!file) return "";
+  return file.available ? ` Its file, ${file.fileName}, is deleted from CV and files too.` : ` Its file, ${file.fileName}, is deleted from the Bin too if it is there.`;
+};
 
 export function DeleteNote({ note, onDeleted }: { note: Schemas["Note"]; onDeleted: () => void }) {
   const client = useQueryClient();
@@ -34,7 +37,7 @@ export function DeleteNote({ note, onDeleted }: { note: Schemas["Note"]; onDelet
         client.invalidateQueries({ queryKey: ["tasks"] }),
         client.invalidateQueries({ queryKey: notificationsKey }),
         // A reference check from a file takes its file off CV and files (1.157.0).
-        ...(note.file ? [client.invalidateQueries({ queryKey: ["documents", note.subjectId] })] : []),
+        ...(note.file ? [client.invalidateQueries({ queryKey: ["documents", note.subjectId] }), client.invalidateQueries({ queryKey: ["bin"] })] : []),
       ]);
     },
   });

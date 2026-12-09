@@ -35,3 +35,8 @@ func (s *Service) recordDocument(ctx context.Context, tx pgx.Tx, tenantID, id, n
 	}
 	return audit.Record(ctx, tx, audit.Entry{Action: "document.binned", EntityType: "document", EntityID: id})
 }
+
+func (s *Service) forgetDocument(ctx context.Context, tx pgx.Tx, id string) error {
+	_, err := store.New(tx).ForgetDocumentBinEntries(ctx, id)
+	return err
+}

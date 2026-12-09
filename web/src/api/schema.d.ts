@@ -5518,7 +5518,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a note (your own, or any with notes:manage)
-         * @description A reference check recorded from a file takes its file with it (off the candidate's CV and files; a file already in the Bin stays there until it is emptied).
+         * @description A reference check recorded from a file takes its file with it, off the candidate's CV and files, or out of the Bin if it was moved there (it cannot be restored).
          */
         delete: operations["deleteNote"];
         options?: never;
@@ -7813,6 +7813,7 @@ export interface components {
             id: components["schemas"]["BinEntryId"];
             kind: components["schemas"]["BinKind"];
             recordId: string;
+            /** @description The record's name; a CV's file name. A referee's file kept with a reference check is "Reference file", never its file's name (often the referee's): the Bin is seen by roles that may not read sensitive notes. */
             label: string;
             /** @description Contacts that went with it (a company). */
             contacts: number;
@@ -26055,7 +26056,7 @@ export interface operations {
                     refereeName?: string;
                     /** @description Their role, e.g. former manager at Acme (optional). */
                     refereeRole?: string;
-                    /** @description A short note of your own (optional). */
+                    /** @description A short note of your own (optional). It is kept below a line naming the referee: together at most 10,000 characters (else 400 on note). */
                     note?: string;
                 };
             };

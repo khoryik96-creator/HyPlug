@@ -333,3 +333,8 @@ RETURNING candidate_id, storage_key, pdf_key;
 -- person merging may not see (00269).
 -- name: MoveReferenceFiles :exec
 SELECT app_move_candidate_reference_files(@from_id::text, @to_id::text);
+
+-- How many reference files a copy of a candidate's data leaves out, for a
+-- user who may not read sensitive notes (a number only, 00270).
+-- name: HiddenReferenceFiles :one
+SELECT app_hidden_reference_files(@candidate_id::text)::integer AS hidden;

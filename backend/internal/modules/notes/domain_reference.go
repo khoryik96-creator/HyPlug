@@ -65,7 +65,15 @@ func ReferenceFileBody(in ReferenceFromFile) (string, apperr.FieldErrors) {
 	if len(lines) == 0 {
 		return "Reference check from the file the referee sent.", errs
 	}
-	return strings.Join(lines, "\n\n"), errs
+	body := strings.Join(lines, "\n\n")
+	// The note is kept with the referee's line above it: together they fit a
+	// reference check note, refused here (on the note, before any file is
+	// stored) rather than as the note's body once the file is kept.
+	if n := utf8.RuneCountInString(body); n > MaxBody(KindReference) && len(errs) == 0 {
+		errs.Add("note", fmt.Sprintf("is too long with the referee's name and role (at most %d characters in all; shorten it by %d)",
+			MaxBody(KindReference), n-MaxBody(KindReference)))
+	}
+	return body, errs
 }
 
 // squeeze trims s and turns each run of spaces and line breaks into one space.

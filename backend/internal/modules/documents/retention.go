@@ -34,10 +34,17 @@ func cvLimitError(need int, formatted bool) *apperr.Error {
 		WithDetail("required", need).WithDetail("limit", cvLimit(formatted))
 }
 
-// BinWith records replaced documents in the agency's Bin in the same transaction.
-func (m *Module) BinWith(record func(ctx context.Context, tx pgx.Tx, tenantID, documentID, fileName, actorID string) error) {
-	m.service.recordBinned = record
+// Binner is the agency's Bin, as documents use it, in the caller's transaction.
+type Binner interface {
+	// RecordDocument keeps a replaced document in the Bin.
+	RecordDocument(ctx context.Context, tx pgx.Tx, tenantID, documentID, label, actorID string) error
+	// ForgetDocument takes a document deleted for good while in the Bin out
+	// of it (it cannot be restored).
+	ForgetDocument(ctx context.Context, tx pgx.Tx, documentID string) error
 }
+
+// BinWith records replaced documents in the agency's Bin in the same transaction.
+func (m *Module) BinWith(b Binner) { m.service.bin = b }
 
 // CheckFormattedCapacity validates a selection before scheduling CV Studio.
 // The same check runs again when its replacement is ready to be saved.
@@ -84,7 +91,7 @@ func (s *Service) binReplaced(ctx context.Context, tx pgx.Tx, tenantID, actorID 
 			if n != 1 {
 				return apperr.NotFound("active document")
 			}
-			if err := s.recordBinned(ctx, tx, tenantID, row.ID, row.FileName, actorID); err != nil {
+			if err := s.bin.RecordDocument(ctx, tx, tenantID, row.ID, binLabel(row.Source, row.FileName), actorID); err != nil {
 				return err
 			}
 			if err := s.cvBinned(ctx, tx, tenantID, row.CandidateID, row.ID, row.Source, true); err != nil {
@@ -108,7 +115,18 @@ func (m *Module) DocumentLabel(ctx context.Context, tx pgx.Tx, id string) (strin
 	if err == nil && (!active || row.BinnedAt != nil) {
 		return "", apperr.NotFound("active document")
 	}
-	return row.FileName, err
+	return binLabel(row.Source, row.FileName), err
+}
+
+// binLabel is how a document is named in the Bin. A reference file is not
+// named by its file (a referee's name, often): the Bin is seen by roles that
+// may not read sensitive notes, and its entry outlives the file's own
+// row-level security.
+func binLabel(source, fileName string) string {
+	if source == SourceReference {
+		return "Reference file"
+	}
+	return fileName
 }
 
 // BinActiveDocument frees a slot using the same lock as upload and restore.

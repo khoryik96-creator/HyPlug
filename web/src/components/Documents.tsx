@@ -11,7 +11,7 @@ import { CvCompare } from "./CvCompare";
 import { useEditCv } from "./cvEditor/useEditCv";
 import { hashParam } from "../hashQuery";
 import { CvReview } from "./CvReview";
-import { deleteLabel, deleteQuestion, mayDelete, useDeleteDocument } from "./deleteDocument";
+import { deleteLabel, deleteQuestion, mayDelete, useBinDocument, useDeleteDocument } from "./deleteDocument";
 import { CV_TYPES, DropZone } from "./DropZone";
 import { findMatches, matchText } from "./duplicateCvs";
 import { ErrorMessage } from "./ErrorMessage";
@@ -106,13 +106,7 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
 
   const remove = useDeleteDocument(candidateId);
   const [canDelete, canBin] = [permissions.includes("documents:delete"), permissions.includes("bin:manage")];
-  const bin = useMutation({
-    mutationFn: async (id: string) => unwrap(await api.POST("/v1/bin", { body: { kind: "document", id } })),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["documents", candidateId] });
-      await queryClient.invalidateQueries({ queryKey: ["bin"] });
-    },
-  });
+  const bin = useBinDocument(candidateId);
 
   const [replacement, setReplacement] = useState<File | null>(null);
   const [replace, setReplace] = useState<string[]>([]);
@@ -232,7 +226,7 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
             {canBin && <button type="button" role="menuitem" disabled={bin.isPending}
               onClick={(e) => {
                 e.currentTarget.closest("details")?.removeAttribute("open");
-                if (window.confirm(`Move "${d.fileName}" to the Bin for 30 days?`)) bin.mutate(d.id);
+                if (window.confirm(`Move "${d.fileName}" to the Bin for 30 days?`)) bin.mutate(d);
               }}>
               Move to Bin
             </button>}

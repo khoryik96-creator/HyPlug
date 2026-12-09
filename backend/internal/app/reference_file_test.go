@@ -11,10 +11,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/documents"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
 
@@ -250,6 +253,60 @@ func TestDeletingAReferenceCheckOrItsFile(t *testing.T) {
 	notes = a.candidateNotes(token, c.Id)
 	require.Len(t, notes.Items, 1)
 	assert.False(t, notes.Items[0].File.Available)
+
+	// The Bin does not name it by its file (often the referee's name): those
+	// who manage the Bin may not read sensitive notes.
+	entry := a.binEntryOf(owner, third.File.DocumentId)
+	require.NotNil(t, entry)
+	assert.Equal(t, "Reference file", entry.Label)
+
+	// Deleting the reference check then takes its file out of the Bin too:
+	// it can never be restored without its check.
+	require.Equal(t, http.StatusNoContent, a.request(http.MethodDelete, "/v1/notes/"+third.Id, token, nil).Status)
+	assert.Zero(t, storedFiles(t, tenant.ID), "its stored file goes")
+	assert.Nil(t, a.binEntryOf(owner, third.File.DocumentId), "out of the Bin")
+	assert.Equal(t, http.StatusNotFound, a.request(http.MethodPost, "/v1/bin/"+entry.Id+"/restore", owner, nil).Status)
+	assert.Empty(t, a.candidateDocs(owner, c.Id, "?references=true"))
+}
+
+// A copy of a candidate's data made by someone who may not see reference
+// files says it leaves them out, as it does sensitive notes; for one who may,
+// they are in it.
+func TestACopyOfACandidatesDataSaysWhichReferenceFilesItLeavesOut(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleAdmin)
+	owner, admin := tenant.Users[api.RoleOwner].Token, tenant.Users[api.RoleAdmin].Token
+	c := a.createCandidate(owner, map[string]any{"firstName": "Hafiz", "lastName": "Rahim"})
+	a.referenceNote(owner, c.Id, "Reference - Lim.txt", []byte("Hafiz led the audit well."), nil)
+
+	copyBy := func(token string) api.CandidateDataExport {
+		res := a.request(http.MethodGet, "/v1/candidates/"+c.Id+"/data-export", token, nil)
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		var e api.CandidateDataExport
+		res.JSON(&e)
+		return e
+	}
+	assert.Empty(t, copyBy(admin).NotIncluded)
+	a.setRole(owner, "admin", map[string]any{"version": 0, "candidateScope": "all", "jobCandidates": true,
+		"permissions": without(authz.PermissionsForRole(api.RoleAdmin), api.PermissionNotesSensitiveRead)}, http.StatusOK)
+	assert.Contains(t, copyBy(admin).NotIncluded, "1 reference file(s) from referees: you may not see them.")
+	assert.Contains(t, copyBy(admin).NotIncluded, "1 sensitive note(s): you may not see them.")
+}
+
+// binEntryOf is the Bin's entry for a record (nil when it is not there).
+func (a *testApp) binEntryOf(token, recordID string) *api.BinEntry {
+	a.t.Helper()
+	res := a.request(http.MethodGet, "/v1/bin", token, nil)
+	require.Equal(a.t, http.StatusOK, res.Status, "%s", res.Body)
+	var list api.BinList
+	res.JSON(&list)
+	for _, e := range list.Items {
+		if e.RecordId == recordID {
+			return &e
+		}
+	}
+	return nil
 }
 
 func TestAReferenceCheckFromAFileIsAllOrNothing(t *testing.T) {
@@ -267,6 +324,19 @@ func TestAReferenceCheckFromAFileIsAllOrNothing(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, res.Status, "a file is needed")
 	res = a.recordReference(token, c.Id, "letter.pdf", minimalPDF, map[string]string{"refereeName": string(bytes.Repeat([]byte("a"), 201))})
 	assert.Equal(t, http.StatusBadRequest, res.Status, "%s", res.Body)
+	// A note as long as the contract allows, with a referee: refused on the
+	// note before the file is stored (not on a body the form does not have).
+	res = a.recordReference(token, c.Id, "letter.pdf", minimalPDF, map[string]string{
+		"refereeName": string(bytes.Repeat([]byte("a"), 200)), "note": string(bytes.Repeat([]byte("n"), 9900))})
+	require.Equal(t, http.StatusBadRequest, res.Status, "%s", res.Body)
+	assert.Contains(t, string(res.Body), `"field":"note"`)
+
+	// Failing once the file is stored (here its link to the note cannot be
+	// written): the stored file is removed with the rest.
+	a.modules.Notes.KeepReferenceFilesWith(unlinkableReferenceFiles{a.modules.Documents})
+	res = a.recordReference(token, c.Id, "letter.pdf", minimalPDF, nil)
+	assert.Equal(t, http.StatusInternalServerError, res.Status, "%s", res.Body)
+	a.modules.Notes.KeepReferenceFilesWith(a.modules.Documents)
 
 	assert.Empty(t, a.candidateNotes(token, c.Id).Items, "nothing recorded")
 	assert.Empty(t, a.candidateDocs(token, c.Id, "?references=true"), "no file kept")
@@ -274,4 +344,14 @@ func TestAReferenceCheckFromAFileIsAllOrNothing(t *testing.T) {
 	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(), `SELECT count(*) FROM document WHERE tenant_id = $1`, tenant.ID).Scan(&stored))
 	assert.Zero(t, stored)
 	assert.Zero(t, storedFiles(t, tenant.ID), "no file left on disk")
+}
+
+// unlinkableReferenceFiles stores reference files as the documents module
+// does, then gives the note an id that cannot be linked to it: a failure
+// after the file is stored.
+type unlinkableReferenceFiles struct{ *documents.Module }
+
+func (f unlinkableReferenceFiles) AddReference(ctx context.Context, tx pgx.Tx, tenantID, actorID, candidateID, fileName, contentType string, read *api.DocumentTextExtractedJob, data []byte) (string, string, func(), error) {
+	_, name, undo, err := f.Module.AddReference(ctx, tx, tenantID, actorID, candidateID, fileName, contentType, read, data)
+	return "not a document id", name, undo, err
 }

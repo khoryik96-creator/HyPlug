@@ -483,6 +483,19 @@ func (q *Queries) GetDocument(ctx context.Context, id string) (Document, error) 
 	return i, err
 }
 
+const hiddenReferenceFiles = `-- name: HiddenReferenceFiles :one
+SELECT app_hidden_reference_files($1::text)::integer AS hidden
+`
+
+// How many reference files a copy of a candidate's data leaves out, for a
+// user who may not read sensitive notes (a number only, 00270).
+func (q *Queries) HiddenReferenceFiles(ctx context.Context, candidateID string) (int32, error) {
+	row := q.db.QueryRow(ctx, hiddenReferenceFiles, candidateID)
+	var hidden int32
+	err := row.Scan(&hidden)
+	return hidden, err
+}
+
 const highlightDocumentText = `-- name: HighlightDocumentText :one
 SELECT ts_headline('english', coalesce(extracted_text, ''), to_tsquery('english', $1::text),
          'HighlightAll=true, StartSel=' || chr(1) || ', StopSel=' || chr(2))::text AS marked

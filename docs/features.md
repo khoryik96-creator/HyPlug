@@ -2781,9 +2781,21 @@ and client shortlists, matching, search by meaning, and the boolean search of
 CVs' words). Deleting the reference check deletes its file too (asked first,
 saying so); deleting the file on CV & files (⋯ › **Delete this reference
 file**) or moving it to the Bin keeps the reference check, which then says
-"File removed from CV and files". The record's Activity and the audit log hold
-ids only, never the note's words or the file's name. Merging two candidates
-moves the duplicate's reference files too.
+"File removed from CV and files". Deleting the reference check while its file
+is in the Bin takes the file out of the Bin too: it never comes back without
+its check. The Bin names it only "Reference file" (not its file's name, often
+the referee's), since roles that manage the Bin may not read sensitive notes.
+The record's Activity and the audit log hold ids only, never the note's words
+or the file's name. Merging two candidates moves the duplicate's reference
+files too. A copy of the candidate's data (privacy) includes a reference
+file's text for whoever may see it; for anyone else it lists how many it
+leaves out, as for sensitive notes. A note too long with the referee's name
+and role (10,000 characters in all) is refused before the file is kept, and
+the file is checked and read before anything is saved, not inside it.
+Known limit: the call it counts is a sensitive note, so a custom role that
+sees team reports but not sensitive notes sees one call fewer for it on team
+dashboards (as for any sensitive call note); the default roles are not
+affected (team reports are owner and admin, who read sensitive notes).
 
 ✅ **A candidate's update call** (1.102.0; candidate page: *Update call*,
 the phone icon beside *Reference check*): for keeping in touch with a

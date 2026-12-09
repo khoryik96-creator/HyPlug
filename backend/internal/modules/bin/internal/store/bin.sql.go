@@ -22,6 +22,20 @@ func (q *Queries) DeleteBinEntry(ctx context.Context, id string) (int64, error) 
 	return result.RowsAffected(), nil
 }
 
+const forgetDocumentBinEntries = `-- name: ForgetDocumentBinEntries :execrows
+DELETE FROM bin_entry WHERE kind = 'document' AND record_id = $1
+`
+
+// A document deleted for good while in the Bin (a reference file deleted with
+// its reference check) leaves it: there is nothing to restore.
+func (q *Queries) ForgetDocumentBinEntries(ctx context.Context, recordID string) (int64, error) {
+	result, err := q.db.Exec(ctx, forgetDocumentBinEntries, recordID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getBinEntry = `-- name: GetBinEntry :one
 SELECT id, tenant_id, kind, record_id, label, went_with, binned_by, binned_name, binned_at, purge_after FROM bin_entry WHERE id = $1 FOR UPDATE
 `

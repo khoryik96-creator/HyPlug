@@ -1218,7 +1218,12 @@ class BinEntry(BaseModel):
     id: BinEntryId
     kind: BinKind
     recordId: str
-    label: str
+    label: Annotated[
+        str,
+        Field(
+            description="The record's name; a CV's file name. A referee's file kept with a reference check is \"Reference file\", never its file's name (often the referee's): the Bin is seen by roles that may not read sensitive notes.\n"
+        ),
+    ]
     contacts: Annotated[int, Field(description="Contacts that went with it (a company).")]
     jobs: Annotated[int, Field(description="Jobs that went with it (a company).")]
     binnedByName: str

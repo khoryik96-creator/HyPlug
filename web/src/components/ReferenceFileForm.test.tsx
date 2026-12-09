@@ -28,7 +28,7 @@ function page(permissions: Permission[]) {
 
 const note = (file: Schemas["Note"]["file"]): Schemas["Note"] => ({
   id: "note_1", subjectType: "candidate", subjectId: "cand_1", kind: "reference", body: "Referee: Tan Mei Ling", sensitive: true,
-  authorId: "usr_1", authorName: "Aina Recruiter", createdAt: "2026-12-09T03:00:00Z", mentions: [], attendees: [], ...(file ? { file } : {}),
+  authorId: "usr_1", authorName: "Aina Recruiter", createdAt: "2026-12-09T03:00:00Z", mentions: [], attendees: [], version: 1, ...(file ? { file } : {}),
 });
 
 describe("reference check from a file", () => {

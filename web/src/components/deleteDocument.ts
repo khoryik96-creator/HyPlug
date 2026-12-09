@@ -4,7 +4,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Document, unwrap } from "../api/client";
-import { notesKey } from "../api/keys";
+import { activityKey, notesKey } from "../api/keys";
 import { isReferenceFile } from "./referenceFiles";
 
 export const mayDelete = (d: Document) => d.source === "formatted" || isReferenceFile(d);
@@ -21,7 +21,29 @@ export function useDeleteDocument(candidateId: string) {
     mutationFn: async (d: Document) => { unwrap(await api.DELETE("/v1/documents/{documentId}", { params: { path: { documentId: d.id } } })); },
     onSuccess: async (_, d) => {
       await queryClient.invalidateQueries({ queryKey: ["documents", candidateId] });
-      if (isReferenceFile(d)) await queryClient.invalidateQueries({ queryKey: notesKey("candidate", candidateId) }); // its note: "file removed"
+      if (isReferenceFile(d)) await refreshItsNote(queryClient, candidateId);
+    },
+  });
+}
+
+// A reference file deleted or moved to the Bin: its note says "file removed"
+// at once (not open and download links that lead nowhere).
+async function refreshItsNote(queryClient: ReturnType<typeof useQueryClient>, candidateId: string) {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: notesKey("candidate", candidateId) }),
+    queryClient.invalidateQueries({ queryKey: activityKey("candidate", candidateId) }),
+  ]);
+}
+
+/** Moving a file on CV and files to the Bin (for 30 days). */
+export function useBinDocument(candidateId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (d: Document) => unwrap(await api.POST("/v1/bin", { body: { kind: "document", id: d.id } })),
+    onSuccess: async (_, d) => {
+      await queryClient.invalidateQueries({ queryKey: ["documents", candidateId] });
+      await queryClient.invalidateQueries({ queryKey: ["bin"] });
+      if (isReferenceFile(d)) await refreshItsNote(queryClient, candidateId);
     },
   });
 }

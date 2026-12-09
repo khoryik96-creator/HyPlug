@@ -151,7 +151,13 @@ components:
         id: { $ref: '#/components/schemas/BinEntryId' }
         kind: { $ref: '#/components/schemas/BinKind' }
         recordId: { type: string }
-        label: { type: string }
+        label:
+          type: string
+          description: >
+            The record's name; a CV's file name. A referee's file kept with a
+            reference check is "Reference file", never its file's name (often
+            the referee's): the Bin is seen by roles that may not read
+            sensitive notes.
         contacts: { type: integer, description: Contacts that went with it (a company). }
         jobs: { type: integer, description: Jobs that went with it (a company). }
         binnedByName: { type: string }

@@ -6,6 +6,8 @@ import { api, unwrap } from "../api/client";
 import { ErrorMessage } from "../components/ErrorMessage";
 
 const KIND = { candidate: "Candidate", contact: "Contact", company: "Company", document: "CV" } as const;
+// A referee's file kept with a reference check (1.157.0): named so by the server, and not a CV.
+const kindOf = (e: { kind: keyof typeof KIND; label: string }) => (e.kind === "document" && e.label === "Reference file" ? "" : KIND[e.kind]);
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 export function Bin() {
@@ -30,7 +32,7 @@ export function Bin() {
               <tr key={e.id}>
                 <td className="nowrap">{day.format(new Date(e.binnedAt))}</td>
                 <td>
-                  <strong>{e.label}</strong> <span className="muted">{KIND[e.kind]}</span>
+                  <strong>{e.label}</strong> <span className="muted">{kindOf(e)}</span>
                   {(e.contacts > 0 || e.jobs > 0) && <div className="muted small">with {[e.contacts > 0 && `${String(e.contacts)} contact${e.contacts === 1 ? "" : "s"}`, e.jobs > 0 && `${String(e.jobs)} job${e.jobs === 1 ? "" : "s"}`].filter(Boolean).join(" and ")}</div>}
                 </td>
                 <td>{e.binnedByName}</td>

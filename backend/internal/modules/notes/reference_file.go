@@ -29,9 +29,12 @@ import (
 type ReferenceFiles interface {
 	// MaxUploadBytes is the largest file taken (as for a CV).
 	MaxUploadBytes() int64
-	// AddReference keeps the file on the candidate's CV and files; undo
-	// removes the stored file if the transaction rolls back.
-	AddReference(ctx context.Context, tx pgx.Tx, tenantID, actorID, candidateID, fileName string, data []byte) (documentID, keptName string, undo func(), err error)
+	// PrepareReference checks the file's kind and reads it if it is read
+	// there (read is nil otherwise), before the transaction.
+	PrepareReference(fileName string, data []byte) (contentType string, read *api.DocumentTextExtractedJob, err error)
+	// AddReference keeps the file, as prepared, on the candidate's CV and
+	// files; undo removes the stored file if the transaction rolls back.
+	AddReference(ctx context.Context, tx pgx.Tx, tenantID, actorID, candidateID, fileName, contentType string, read *api.DocumentTextExtractedJob, data []byte) (documentID, keptName string, undo func(), err error)
 	// VisibleReferences says which files are still on CV and files.
 	VisibleReferences(ctx context.Context, tx pgx.Tx, ids []string) (map[string]bool, error)
 	// RemoveReference deletes the file; after removes its stored files once
@@ -63,11 +66,17 @@ func (s *Service) CreateReferenceFromFile(ctx context.Context, p authz.Principal
 	if err := errs.Err(); err != nil {
 		return Note{}, err
 	}
+	// The file is checked and read before the transaction: none is held
+	// while it is sniffed or parsed.
+	contentType, read, err := s.files.PrepareReference(fileName, data)
+	if err != nil {
+		return Note{}, err
+	}
 	var out Note
 	undo := func() {}
-	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		undo() // a transaction tried again: the file stored by the try before goes
-		documentID, name, removeFile, err := s.files.AddReference(ctx, tx, p.TenantID, p.UserID, candidateID, fileName, data)
+		documentID, name, removeFile, err := s.files.AddReference(ctx, tx, p.TenantID, p.UserID, candidateID, fileName, contentType, read, data)
 		undo = removeFile
 		if err != nil {
 			return err
