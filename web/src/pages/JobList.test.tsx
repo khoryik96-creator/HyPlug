@@ -79,7 +79,7 @@ describe("the jobs list", () => {
 
 it("has a button beside the job views for the company's whole careers page", async () => {
   vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/me" ? ok(testMe(RECRUITER))
-    : path === "/v1/me" ? ok(testMe(RECRUITER)) : path === "/v1/settings/fields" ? ok(testFieldSettings()) : ok({ items: [], nextCursor: null }))) as never);
+    : path === "/v1/settings/fields" ? ok(testFieldSettings()) : ok({ items: [], nextCursor: null }))) as never);
   renderWithClient(<JobList canCreate={false} />);
   const link = await screen.findByRole("link", { name: "Careers page" });
   expect(link.getAttribute("href")).toBe(`${window.location.origin}/careers/demo-company`);

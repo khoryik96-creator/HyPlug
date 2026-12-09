@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setTitleCounts } from "./pageTitle";
-import { DONE_ICON, FAILED_ICON, FRAME_MS, FRAMES, importingIcon, setTabIcon, tabIconState, tabIconTurning } from "./tabIcon";
+import { DONE_ICON, FAILED_ICON, FRAME_MS, FRAMES, HIDDEN_STEP, importingIcon, setTabIcon, tabIconState, tabIconTurning } from "./tabIcon";
 
 const none = { importing: 0, done: 0, failed: 0 };
 const icon = () => document.querySelector<HTMLLinkElement>('link[rel~="icon"]');
@@ -54,6 +54,8 @@ describe("the browser tab's icon", () => {
     expect(icon()?.getAttribute("href")).toBe(importingIcon(0)); // round again
     setTabIcon({ importing: 2, done: 0, failed: 0 }); // still importing: keeps turning, not restarted
     expect(tabIconTurning()).toBe(true);
+    vi.advanceTimersByTime(FRAME_MS);
+    expect(icon()?.getAttribute("href"), "the frame counts on from where it was").toBe(importingIcon(1));
     setTabIcon({ importing: 0, done: 2, failed: 0 });
     expect(tabIconTurning()).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
@@ -68,6 +70,33 @@ describe("the browser tab's icon", () => {
     expect(icon()?.getAttribute("href")).toBe(importingIcon(0));
     expect(tabIconTurning()).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("stops the ring where it is when reduced motion is turned on while importing", () => {
+    vi.useFakeTimers();
+    let reduce = false;
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: reduce && q === "(prefers-reduced-motion: reduce)", media: q }));
+    setTabIcon({ importing: 1, done: 0, failed: 0 });
+    vi.advanceTimersByTime(FRAME_MS * 2);
+    expect(icon()?.getAttribute("href")).toBe(importingIcon(2));
+    reduce = true;
+    vi.advanceTimersByTime(FRAME_MS * 5);
+    expect(icon()?.getAttribute("href")).toBe(importingIcon(2));
+    expect(tabIconTurning()).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("turns a quarter turn a step in a background tab, where the browser runs the timer about once a second", () => {
+    vi.useFakeTimers();
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    setTabIcon({ importing: 1, done: 0, failed: 0 });
+    vi.advanceTimersByTime(FRAME_MS);
+    expect(icon()?.getAttribute("href")).toBe(importingIcon(HIDDEN_STEP));
+    expect(HIDDEN_STEP * 360 / FRAMES).toBe(90);
+    hidden.mockReturnValue(false); // shown again: one frame a step
+    vi.advanceTimersByTime(FRAME_MS);
+    expect(icon()?.getAttribute("href")).toBe(importingIcon(HIDDEN_STEP + 1));
+    hidden.mockRestore();
   });
 
   it("follows the bell's counts given to the title, title and icon together", () => {

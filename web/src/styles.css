@@ -1207,6 +1207,7 @@ tr.bounces td:first-child { box-shadow: inset 3px 0 0 #dc2626; }
 .job-views { margin: 0.25rem 0 0.75rem; align-items: center; flex-wrap: wrap; }
 .job-views .segmented { margin-top: 0; }
 .careers-link { display: inline-flex; align-items: center; gap: 0.35rem; text-decoration: none; }
+a.button.careers-link { min-height: 36px; } /* as tall as the job views beside it (a.button is 40px) */
 .careers-link svg { width: 15px; height: 15px; }
 .job-progress td { vertical-align: middle; }
 .job-progress .job-title { font-weight: 700; color: var(--ink); }

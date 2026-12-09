@@ -1531,7 +1531,10 @@ running.
   its published ads down in the same change. The careers page (3.2) shows
   published ads.
 - **Careers page** ✅: every company has a public page (`/#/careers/<address>`,
-  linked from each job's ads panel) listing its published ads that have not
+  linked from each job's ads panel and, since 1.152.0, from a **Careers page**
+  button beside All open / Mine / Needs attention on Jobs; a job's Job ads
+  header also links that job's own ad there, the newest one shown, beside a
+  globe link to the whole page) listing its published ads that have not
   passed their closing date, each with its text and an apply form: name,
   email, phone, CV (PDF, Word, text or a photo) and a consent tick box ("I agree that
   <company> keeps my details to handle my application"). Applying adds the
@@ -3555,7 +3558,9 @@ opened, lit orange while one imports, else red when one failed, else green
 (the browser tab shows it too: its title counts them as one number, "(3)
 Candidates · HyPlug", and its icon is a turning orange ring while one imports,
 else a red "!" when one failed, else a green check, HyPlug's own again once
-the bell is opened; the ring stands still for reduced motion); open, it lists them first,
+the bell is opened; the ring stands still for reduced motion, and in a
+background tab, where the browser runs it about once a second (after some
+minutes hidden, about once a minute), it moves a quarter turn a step); open, it lists them first,
 with the candidate each became.
 Save reply drafts in Outlook or open a message there to see linked attachments. **My Outlook conversations** on candidate and contact Email
 tabs links private threads after the recruiter confirms an exact email match.

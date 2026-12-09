@@ -13,6 +13,9 @@ export type TabIconState = "normal" | "importing" | "done" | "failed";
 /** Frames in one turn of the ring, and how fast they change (10 a second: one turn in 1.2 s). */
 export const FRAMES = 12;
 export const FRAME_MS = 100;
+/** Frames a step moves in a background tab, a quarter turn: the browser runs the timer about once a second
+ * there (after some minutes hidden, about once a minute), and 30° a second hardly reads as turning. */
+export const HIDDEN_STEP = 3;
 
 /** Which icon the counts call for: importing, else failed, else done, else HyPlug's own. */
 export function tabIconState(c: TitleCounts): TabIconState {
@@ -89,7 +92,9 @@ export function setTabIcon(c: TitleCounts) {
   show(importingIcon(frame));
   if (reducedMotion()) return;
   timer = setInterval(() => {
-    frame = (frame + 1) % FRAMES;
+    // Reduced motion turned on while importing: the ring stands still from here.
+    if (reducedMotion()) { stopTurning(); return; }
+    frame = (frame + (document.hidden ? HIDDEN_STEP : 1)) % FRAMES;
     show(importingIcon(frame));
   }, FRAME_MS);
 }

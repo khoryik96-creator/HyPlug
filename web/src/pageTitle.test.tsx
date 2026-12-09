@@ -39,6 +39,13 @@ describe("the browser tab's title", () => {
     expect(titleWithCounts("(2✓) Jobs · HyPlug", { importing: 2, done: 0, failed: 0 })).toBe("(2) Jobs · HyPlug");
   });
 
+  it("keeps a record's name that starts with a number in brackets whole", () => {
+    render(<><SectionTitle name="Jobs" /><Page name="(2) Account Executives" /></>);
+    expect(document.title).toBe("(2) Account Executives · HyPlug");
+    setTitleCounts({ importing: 1, done: 0, failed: 0 });
+    expect(document.title).toBe("(1) (2) Account Executives · HyPlug");
+  });
+
   it("is never set by a page kept open behind the one shown", () => {
     render(<><SectionTitle name="Jobs" /><Page hidden name="Siti Aminah" /></>);
     expect(document.title).toBe("Jobs · HyPlug");
