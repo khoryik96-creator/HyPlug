@@ -59,3 +59,13 @@ it("offers no Delete to those who may not delete others' notes", async () => {
   await within(reader).findByText(/Call back on Monday/);
   expect(within(reader).queryByRole("button", { name: "Delete note" })).toBeNull();
 });
+
+it("says a reference check from a file takes its file off CV and files (1.157.0)", async () => {
+  serve([{ ...call, kind: "reference", sensitive: true, file: { documentId: "doc_1", fileName: "Reference.pdf", available: true } }]);
+  const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
+  renderWithClient(<Timeline subjectType="candidate" subjectId={subjectId} permissions={["notes:read", "notes:create", "notes:manage", "notes.sensitive:read"]} />);
+  const reader = await screen.findByRole("article", { name: "Note" });
+  expect(within(reader).getByText("Reference.pdf")).toBeTruthy(); // the file shows with its note
+  fireEvent.click(await within(reader).findByRole("button", { name: "Delete note" }));
+  expect(ask).toHaveBeenLastCalledWith("Delete this reference check note by Aina Rahman? Its file, Reference.pdf, is deleted from CV and files too. It cannot be undone.");
+});

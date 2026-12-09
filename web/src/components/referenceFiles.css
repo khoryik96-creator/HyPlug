@@ -1,0 +1,12 @@
+/* A reference check from a file (1.157.0): the choice on its page, the file
+   chosen, and the file shown with its note. */
+.reference-way { margin: 0 0 0.75rem; }
+.reference-file-chosen { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.75rem; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); }
+.reference-file-chosen > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.reference-file-chosen svg { flex: none; width: 1.2rem; height: 1.2rem; }
+.note-file { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; margin: 0.25rem 0 0.75rem; padding: 0.5rem 0.7rem; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); }
+.note-file svg { flex: none; width: 1.1rem; height: 1.1rem; }
+.note-file .note-file-name { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.note-file.removed { color: var(--muted, #6b7280); border-style: dashed; }
+.note-file .note-file-actions { display: inline-flex; gap: 0.4rem; margin-left: auto; }
+.cv-library .doc-reference { color: var(--muted, #6b7280); }

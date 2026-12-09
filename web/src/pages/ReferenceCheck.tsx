@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { type ReactNode, useState } from "react";
 
 import { api, type Permission, unwrap } from "../api/client";
 import { candidateKey } from "../api/keys";
@@ -9,6 +10,8 @@ import { CallNoteForm } from "../components/CallNoteForm";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { LastScreeningCall } from "../components/LastScreeningCall";
 import { useTabName } from "../components/openRecords";
+import { ReferenceFileForm } from "../components/ReferenceFileForm";
+import { mayRecordReferenceFile } from "../components/referenceFiles";
 
 /** The calls with a candidate written up in sections from Settings › Dropdowns (the screening call has its own form). */
 export const CANDIDATE_CALLS = {
@@ -57,8 +60,30 @@ export function CandidateCall({ candidateId, type, permissions }: { candidateId:
     <main className="roomy">
       <a href={`#/candidates/${candidateId}`}>← {c.fullName}</a>
       <h2>{call.label}: {c.fullName}</h2>
-      {form}
+      <ReferenceWay candidateId={candidateId} permissions={permissions} form={form} />
     </main>
+  );
+}
+
+/**
+ * A reference check written up, or recorded from the file the referee sent instead (1.157.0). The write-up stays
+ * open underneath (hidden), so going to the file and back keeps what was typed or recorded.
+ */
+function ReferenceWay({ candidateId, permissions, form }: { candidateId: string; permissions: Permission[]; form: ReactNode }) {
+  const [way, setWay] = useState<"write" | "file">("write");
+  if (!mayRecordReferenceFile(permissions)) return form; // the file is a sensitive note: only for roles that read them
+  const choice = (to: typeof way, label: string) => (
+    <button type="button" aria-pressed={way === to} className={way === to ? "on" : undefined} onClick={() => { setWay(to); }}>{label}</button>
+  );
+  return (
+    <>
+      <div className="segmented reference-way" role="group" aria-label="How to record the reference check">
+        {choice("write", "Write it up")}
+        {choice("file", "Upload a file instead")}
+      </div>
+      {way === "file" && <ReferenceFileForm candidateId={candidateId} />}
+      <div hidden={way === "file"}>{form}</div>
+    </>
   );
 }
 

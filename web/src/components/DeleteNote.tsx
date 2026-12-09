@@ -16,6 +16,9 @@ import { notificationsKey } from "./Notifications";
 /** The kind of note, as the question says it ("this update call note"). */
 const what = (n: Schemas["Note"]) => `this ${NOTE_KIND[n.kind].toLowerCase()}${/note$/i.test(NOTE_KIND[n.kind]) ? "" : " note"}`;
 
+/** A reference check from a file: its file goes too (1.157.0). */
+const withFile = (n: Schemas["Note"]) => (n.file?.available ? ` Its file, ${n.file.fileName}, is deleted from CV and files too.` : "");
+
 export function DeleteNote({ note, onDeleted }: { note: Schemas["Note"]; onDeleted: () => void }) {
   const client = useQueryClient();
   const remove = useMutation({
@@ -30,13 +33,15 @@ export function DeleteNote({ note, onDeleted }: { note: Schemas["Note"]; onDelet
         // Its /date reminders go with it: out of your tasks, and today's out of the bell.
         client.invalidateQueries({ queryKey: ["tasks"] }),
         client.invalidateQueries({ queryKey: notificationsKey }),
+        // A reference check from a file takes its file off CV and files (1.157.0).
+        ...(note.file ? [client.invalidateQueries({ queryKey: ["documents", note.subjectId] })] : []),
       ]);
     },
   });
   return (
     <>
       <IconButton label="Delete note" tip="Delete this note" icon={<TrashIcon />} danger disabled={remove.isPending}
-        onClick={() => { if (window.confirm(`Delete ${what(note)} by ${note.authorName}? It cannot be undone.`)) remove.mutate(); }} />
+        onClick={() => { if (window.confirm(`Delete ${what(note)} by ${note.authorName}?${withFile(note)} It cannot be undone.`)) remove.mutate(); }} />
       <ErrorMessage error={remove.error} />
     </>
   );

@@ -11,19 +11,21 @@ import { CvCompare } from "./CvCompare";
 import { useEditCv } from "./cvEditor/useEditCv";
 import { hashParam } from "../hashQuery";
 import { CvReview } from "./CvReview";
+import { deleteLabel, deleteQuestion, mayDelete, useDeleteDocument } from "./deleteDocument";
 import { CV_TYPES, DropZone } from "./DropZone";
 import { findMatches, matchText } from "./duplicateCvs";
 import { ErrorMessage } from "./ErrorMessage";
 import { fileKind } from "./fileKind";
 import { CvReplacement, replacementCount } from "./CvReplacement";
 import { FormatCv } from "./FormatCv";
+import { isReferenceFile, withReferencesKey } from "./referenceFiles";
 import { DetailsButton, isReading, pollEvery, ReadProgress } from "./ReadDetails";
 import { StudioProgress, useStudioRun } from "./StudioProgress";
 
 const SOURCES = ["original", "jobstreet", "linkedin", "formatted", "other"] as const;
 type Source = (typeof SOURCES)[number];
-const SOURCE_LABEL: Record<Source, string> = {
-  original: "Their CV", jobstreet: "JobStreet", linkedin: "LinkedIn", formatted: "Formatted CV", other: "Other",
+const SOURCE_LABEL: Record<Document["source"], string> = {
+  original: "Their CV", jobstreet: "JobStreet", linkedin: "LinkedIn", formatted: "Formatted CV", other: "Other", reference: "Reference",
 };
 const STATUS_NOTE: Partial<Record<Document["status"], string>> = {
   queued: "Reading the text…", needs_ocr: "Scanned: no text could be read", failed: "The text could not be read",
@@ -39,7 +41,7 @@ const kindOf = (d: Document) => fileKind(d.contentType);
  * own CVs first, then the ones HyPlug made.
  */
 export function Documents({ candidate, canUpload, canEdit, permissions = [] }: { candidate: Candidate; canUpload: boolean; canEdit: boolean; permissions?: Permission[] }) {
-  const [picked, setPicked] = useState<string>();
+  const [picked, setPicked] = useState<string | undefined>(() => hashParam("doc") || undefined); // a note's file opened here
   const [formatting, setFormatting] = useState(false);
   const [uploading, setUploading] = useState(false);
   const candidateId = candidate.id;
@@ -60,10 +62,11 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
   // Editing a formatted CV on its page, through the CV Studio run that made it.
   const edit = useEditCv({ candidateId, runs: studio.runs, canEdit: canFormat, onSaved: setPicked, onFormatAgain: () => { setFormatting(true); } });
 
+  // Their CVs and the referees' files kept with reference checks (1.157.0), apart from the CV lists elsewhere.
   const docs = useQuery({
-    queryKey: ["documents", candidateId],
+    queryKey: withReferencesKey(candidateId),
     queryFn: async () =>
-      unwrap(await api.GET("/v1/candidates/{candidateId}/documents", { params: { path: { candidateId } } })).items,
+      unwrap(await api.GET("/v1/candidates/{candidateId}/documents", { params: { path: { candidateId }, query: { references: true } } })).items,
     // Keep checking while a CV is being read by the AI worker, for so long only.
     refetchInterval: (query) => pollEvery(query.state.data),
   });
@@ -83,7 +86,7 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
       unwrap(await api.POST("/v1/documents/{documentId}/parse", { params: { path: { documentId } } })),
     onSuccess: (d) => {
       // The list shows it being read at once (an earlier "read" must not open the old review).
-      queryClient.setQueryData<Document[]>(["documents", candidateId], (list) => list?.map((x) => (x.id === d.id
+      queryClient.setQueryData<Document[]>(withReferencesKey(candidateId), (list) => list?.map((x) => (x.id === d.id
         ? { ...x, status: d.status, parseStatus: d.parseStatus, updatedAt: d.updatedAt, readingJob: d.readingJob ?? "waiting" } : x)));
       setAsked(new Set([...asked, d.id]));
       setWatched(new Set([...watched, d.id]));
@@ -101,12 +104,8 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["documents", candidateId] }),
   });
 
-  const remove = useMutation({
-    mutationFn: async (d: Document) => { unwrap(await api.DELETE("/v1/documents/{documentId}", { params: { path: { documentId: d.id } } })); },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["documents", candidateId] }),
-  });
-  const canDelete = permissions.includes("documents:delete");
-  const canBin = permissions.includes("bin:manage");
+  const remove = useDeleteDocument(candidateId);
+  const [canDelete, canBin] = [permissions.includes("documents:delete"), permissions.includes("bin:manage")];
   const bin = useMutation({
     mutationFn: async (id: string) => unwrap(await api.POST("/v1/bin", { body: { kind: "document", id } })),
     onSuccess: async () => {
@@ -117,7 +116,7 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
 
   const [replacement, setReplacement] = useState<File | null>(null);
   const [replace, setReplace] = useState<string[]>([]);
-  const inCategory = (docs.data ?? []).filter((d) => (d.source === "formatted") === (source === "formatted"));
+  const inCategory = (docs.data ?? []).filter((d) => !isReferenceFile(d) && (d.source === "formatted") === (source === "formatted"));
   const required = replacementCount(inCategory, source === "formatted");
   const chosen = replace.filter((id) => inCategory.some((d) => d.id === id));
   function acceptUpload(file: File) {
@@ -196,8 +195,9 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
     else setAsked(new Set([...asked].filter((x) => x !== ready.id)));
   }
   const groups = [
-    { title: "From the candidate", items: all.filter((d) => d.source !== "formatted") },
+    { title: "From the candidate", items: all.filter((d) => d.source !== "formatted" && !isReferenceFile(d)) },
     { title: "Formatted", items: all.filter((d) => d.source === "formatted") },
+    { title: "References", items: all.filter(isReferenceFile) }, // referees' files, kept with reference checks: never a CV
   ].filter((g) => g.items.length > 0);
 
   const actions = (d: Document) => {
@@ -207,7 +207,8 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
     const word = kindOf(d) === "DOC" || kindOf(d) === "DOCX";
     // A formatted CV (our own output) is read only for comparing: no review, read again from the menu.
     const rereadFormatted = canReread && d.source === "formatted";
-    const menu = canBin || fromMenu || rereadFormatted || d.pdfStatus === "failed" || (canDelete && d.source === "formatted");
+    const deletable = canDelete && mayDelete(d);
+    const menu = canBin || fromMenu || rereadFormatted || d.pdfStatus === "failed" || deletable;
     return menu && (
       <div className="doc-buttons">
         <details className="doc-more">
@@ -235,27 +236,28 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
               }}>
               Move to Bin
             </button>}
-            {canDelete && d.source === "formatted" && (
+            {deletable && (
               <button type="button" role="menuitem" className="danger" disabled={remove.isPending}
                 onClick={(e) => {
                   e.currentTarget.closest("details")?.removeAttribute("open");
-                  if (window.confirm(`Delete the formatted CV "${d.fileName}"? Its Word and PDF files go too; this cannot be undone.`)) remove.mutate(d);
+                  if (window.confirm(deleteQuestion(d))) remove.mutate(d);
                 }}>
-                Delete this formatted CV
+                {deleteLabel(d)}
               </button>
             )}
           </div>
         </details>
       </div>);
   };
-  const oneCv = selected && !(comparing && all.length >= 2);
+  const cvs = all.filter((d) => !isReferenceFile(d)); // compared side by side: CVs only
+  const oneCv = selected && !(comparing && cvs.length >= 2);
 
   return (
     <section className="panel docs-panel" aria-label="Documents">
       <div className="docs-head">
         <h3>CVs and documents</h3>
         <div className="docs-actions">
-          {all.length >= 2 && <IconButton label={comparing ? "Back to one CV" : "Compare side by side"}
+          {cvs.length >= 2 && <IconButton label={comparing ? "Back to one CV" : "Compare side by side"}
             icon={<SideBySideIcon />} pressed={comparing} onClick={() => { setComparing(!comparing); }} />}
           {oneCv && <div className="docs-file-actions" ref={setFileToolbar} />}
           {canFormat && !formatting && (studio.running
@@ -310,7 +312,7 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
       {edit.panels(selected?.id)}
       <ErrorMessage error={upload.error ?? parse.error ?? docs.error ?? remove.error ?? bin.error ?? remakePdf.error} />
       {docs.data && all.length === 0 && <p className="muted">No CV yet.{canUpload ? " Upload one to read their details from it." : ""}</p>}
-      {selected && comparing && all.length >= 2 && <CvCompare docs={all} firstId={selected.id} />}
+      {selected && comparing && cvs.length >= 2 && <CvCompare docs={cvs} firstId={isReferenceFile(selected) ? (cvs[0]?.id ?? "") : selected.id} />}
       {oneCv && selected.extractionWarnings.map((w) => <p key={w} className="warning small">{w}</p>)}
       {oneCv && <ReadProgress doc={selected} finished={finished(selected)}
         action={selected.parseStatus === "parsed" && canEdit && selected.source !== "formatted" && reviewing !== selected.id
@@ -323,11 +325,11 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
           <h4>{group.title}</h4>{group.items.map(d => <button key={d.id} type="button" aria-pressed={selected.id === d.id}
             onClick={() => { setPicked(d.id); }}><strong>{d.fileName}</strong><span>{SOURCE_LABEL[d.source]} · {added(d.createdAt)} · {STATUS_NOTE[d.status] ?? "Text read"}{d.parseStatus === "failed" ? " · Details could not be read" : d.parseStatus === "queued" ? " · Reading details…" : d.parseStatus === "parsed" ? " · Details read" : ""}{d.pdfStatus === "queued" ? " · Making PDF…" : ""}</span></button>)}
         </div>)}</nav>}
-        <CandidateCv candidateId={candidateId} selectedId={selected.id} unified actions={actions(selected)} highlight={hashParam("hl")}
+        <CandidateCv candidateId={candidateId} selectedId={selected.id} unified withReferences actions={actions(selected)} highlight={hashParam("hl")}
           toolbar={{ target: fileToolbar, details: <>
             {canFormat && selected.source === "formatted" && edit.button(selected)}
             <DetailsButton doc={selected} ready={finished(selected)} reviewing={reviewing === selected.id}
-              canReview={canEdit} canRead={canUpload && (selected.status === "extracted" || selected.status === "failed")} busy={parse.isPending}
+              canReview={canEdit && !isReferenceFile(selected)} canRead={canUpload && !isReferenceFile(selected) && (selected.status === "extracted" || selected.status === "failed")} busy={parse.isPending}
               onRead={() => { parse.mutate(selected.id); }} onReview={() => { review(selected.id); }} /></> }} />
       </div>}
     </section>

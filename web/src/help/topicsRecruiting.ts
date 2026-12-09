@@ -127,7 +127,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
     id: "candidate-page",
     title: "A candidate's page and CVs",
     summary: "Status, work rights, CVs, reading details from a CV, formatted and blind CVs.",
-    words: "profile cv files format formatted blind cv studio compare read details review status work authorization salary notes",
+    words: "profile cv files format formatted blind cv studio compare read details review status work authorization salary notes reference check referee letter upload",
     needs: ["candidates:read"],
     links: [{ label: "Candidates", href: "#/candidates" }, { label: "CV templates", href: "#/cv-templates" }],
     sections: [
@@ -145,6 +145,16 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
           "CV & files shows each CV as it looks. \"CV beside\" keeps the CV on the right while you read the details.",
           "Read details reads a CV; Review details shows what the CV says next to the profile, and \"Use ticked details\" saves it.",
           "Compare side by side shows two CVs and what they disagree on: the check before sending a formatted CV.",
+          "References lists the files referees sent, kept with their reference checks: only roles that see sensitive notes see them, and they are never read or used as a CV. Deleting one (⋯) keeps its reference check, which then says the file was removed.",
+        ],
+      },
+      {
+        heading: "A reference check from a file",
+        needs: ["notes.sensitive:read", "documents:create"],
+        points: [
+          "On the Reference check page, choose Upload a file instead: drop the form, letter or email the referee sent (PDF, Word, text, or a photo), add their name, role and a note if you like, and save.",
+          "It is saved as one: a sensitive Reference check note by you, counted as a call like a typed one, and the file under References on CV & files.",
+          "Deleting the reference check deletes its file too; you are asked first.",
         ],
       },
       {

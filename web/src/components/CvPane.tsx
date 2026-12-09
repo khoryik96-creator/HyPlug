@@ -9,9 +9,10 @@ import { downloadDocument, downloadDocumentPdf, fetchDocumentFile, fetchDocument
 import { DownloadIcon, FileIcon, IconButton, PdfDownloadIcon, TextIcon } from "./ActionIcons";
 import { browserShows, notShown } from "../fileShown";
 import { ErrorMessage } from "./ErrorMessage";
+import { isReferenceFile } from "./referenceFiles";
 
 export const SOURCE: Record<Document["source"], string> = {
-  original: "Original", jobstreet: "JobStreet", linkedin: "LinkedIn", formatted: "Formatted", other: "Other",
+  original: "Original", jobstreet: "JobStreet", linkedin: "LinkedIn", formatted: "Formatted", other: "Other", reference: "Reference",
 };
 export const label = (d: Document) => `${SOURCE[d.source]}: ${d.fileName}`;
 
@@ -23,10 +24,14 @@ export function useDocument(id: string | undefined) {
   });
 }
 
-/** The CV a recruiter most likely wants: the newest one the candidate sent (not one the app formatted). */
+/**
+ * The CV a recruiter most likely wants: the newest one the candidate sent (not one the app formatted, nor a
+ * referee's file: only when there is nothing else, on CV and files).
+ */
 export function latestCv(docs: Document[]): Document | undefined {
-  const theirs = docs.filter((d) => d.source !== "formatted");
-  return [...(theirs.length > 0 ? theirs : docs)].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const cvs = docs.filter((d) => !isReferenceFile(d));
+  const theirs = cvs.filter((d) => d.source !== "formatted");
+  return [...(theirs.length > 0 ? theirs : cvs.length > 0 ? cvs : docs)].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
 }
 
 /** A candidate's CVs and the one shown: the newest they sent, until another is picked. */

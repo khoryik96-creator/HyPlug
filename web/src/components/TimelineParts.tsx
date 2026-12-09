@@ -8,6 +8,7 @@ import { NOTE_KIND } from "../labels";
 import { withNames } from "./AttendeePicker";
 import { CallQA, callHeld } from "./callLines";
 import { NoteText } from "./MentionPicker";
+import { NoteFile } from "./NoteFile";
 import { fullDay, fullWhen, shortWhen } from "./when";
 
 type Note = Schemas["Note"];
@@ -100,6 +101,7 @@ export function NoteReader({ note, actions, joined }: { note?: Note; actions?: R
       {joined ?? (note.attendees.length > 0 && <p className="activity-reader-with">{withNames(note.attendees)}</p>)}
       {qa ? <CallQA body={note.body} />
         : <p className="pre activity-reader-body"><NoteText body={note.body} mentions={note.mentions} /></p>}
+      <NoteFile note={note} />
     </article>
   );
 }

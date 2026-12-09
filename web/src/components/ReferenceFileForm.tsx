@@ -1,0 +1,79 @@
+// A reference check recorded from the file the referee sent (1.157.0): the
+// file (a reference form, letter or email saved as a PDF, Word file or
+// picture), who gave it and a short note, all but the file optional. Saved as
+// one: the file on the candidate's CV and files (as a reference, never read as
+// their CV) and a sensitive reference check note showing it, counted as a call
+// like a typed one. If saving fails, nothing is kept.
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { recordReferenceFile } from "../api/files";
+import { activityKey, notesKey } from "../api/keys";
+import { CloseIcon, FileIcon, IconButton } from "./ActionIcons";
+import { CV_TYPES, DropZone } from "./DropZone";
+import { ErrorMessage } from "./ErrorMessage";
+import { Field } from "./Field";
+import "./referenceFiles.css";
+
+const size = (bytes: number) => (bytes < 1024 * 1024 ? `${String(Math.max(1, Math.round(bytes / 1024)))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
+
+export function ReferenceFileForm({ candidateId }: { candidateId: string }) {
+  const queryClient = useQueryClient();
+  const [file, setFile] = useState<File | null>(null);
+  const [refereeName, setRefereeName] = useState("");
+  const [refereeRole, setRefereeRole] = useState("");
+  const [note, setNote] = useState("");
+  const save = useMutation({
+    mutationFn: async () => {
+      if (!file) throw new Error("Choose the referee's file first.");
+      return recordReferenceFile(candidateId, file, { refereeName, refereeRole, note });
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: notesKey("candidate", candidateId) }),
+        queryClient.invalidateQueries({ queryKey: activityKey("candidate", candidateId) }),
+        queryClient.invalidateQueries({ queryKey: ["documents", candidateId] }), // CV and files has it now
+        queryClient.invalidateQueries({ queryKey: ["reports"] }), // a call on the dashboard
+      ]);
+      window.location.hash = `#/candidates/${candidateId}?tab=activity`;
+    },
+  });
+  return (
+    <form className="panel form-grid" aria-label="Reference check from a file" onSubmit={(e) => {
+      e.preventDefault();
+      if (file && !save.isPending) save.mutate();
+    }}>
+      <p className="muted small full">
+        The reference form, letter or email the referee sent. It is kept on the candidate&apos;s CV and files as a reference
+        (never read as their CV), and saved as a sensitive reference check.
+      </p>
+      <div className="full">
+        {file
+          ? <div className="reference-file-chosen">
+            <FileIcon />
+            <span><strong>{file.name}</strong> <span className="muted small">{size(file.size)}</span></span>
+            <IconButton label="Choose another file" icon={<CloseIcon />} disabled={save.isPending} onClick={() => { setFile(null); save.reset(); }} />
+          </div>
+          : <DropZone accept={CV_TYPES} label="Drop the referee's file here" hint="PDF, Word, text, or a photo or scan of the form"
+            onFiles={(files) => { if (files[0]) { setFile(files[0]); save.reset(); } }} />}
+      </div>
+      <Field label="Referee's name (optional)">
+        <input value={refereeName} maxLength={200} autoComplete="off" onChange={(e) => { setRefereeName(e.target.value); }} />
+      </Field>
+      <Field label="Their role (optional)">
+        <input value={refereeRole} maxLength={200} autoComplete="off" placeholder="e.g. Former manager at Contoh Berhad"
+          onChange={(e) => { setRefereeRole(e.target.value); }} />
+      </Field>
+      <div className="full">
+        <Field label="Note (optional)">
+          <textarea rows={3} value={note} maxLength={10000} onChange={(e) => { setNote(e.target.value); }} />
+        </Field>
+      </div>
+      <div className="row full">
+        <button type="submit" disabled={!file || save.isPending}>{save.isPending ? "Saving…" : "Save the reference check"}</button>
+        {!file && <span className="muted small">Choose the file first.</span>}
+      </div>
+      <ErrorMessage error={save.error} />
+    </form>
+  );
+}
