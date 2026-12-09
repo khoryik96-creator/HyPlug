@@ -19,14 +19,13 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
-### Meeting attendees: several colleagues on a client meeting or internal interview, each credited
-- Who: Claude (account A), the owner's "for client meeting and internal interview, can i have a drop down to choose other recruiter/user who joined, so the kpi will reflect on their dashboard instead of dual keying in" ("choose and select multiple users ... 3 or even up to 5")
-- Branch: claude/meeting-attendees
-- Touches: notes module (a note's attendees: contract, queries, new migration), reports activity counts (attendees credited), the client meeting and internal interview pages, the dashboard/performance counts, docs
+### Activities: colleagues who joined (merged 1.155.0), editing activities, a reference check from a file
+- Who: Claude (account A), the owner's "allow me to edit the activities too ... after editing it shouldn't increase the kpi count" and "for reference check ... allow me to upload a file instead and record as a call, the file should be accessible under CV and files"
+- Branch: claude/edit-activities (1.156.0), claude/reference-file (1.157.0)
+- Touches: notes module (edit in place, a reference note's file), documents (a reference file kind, not read as a CV), the call pages and timeline, the CV and files tab, docs
 - Started: 9 Dec 2026    Last update: 9 Dec 2026
 - State: in progress
-- Next: build, review, fix, merge.
-
+- Next: build, review, fix, merge each.
 ### Leads: one Leads module with CV Studio's Lead Finder and Job Leads
 - Who: Claude (account A), the owner's "transplant lead finder and job leads from CV Studio (Main) ... a unified module ... a search bar to find a candidate within the ATS and select which CV to parse to find leads"
 - Branch: claude/leads-unified (then one branch per step)
