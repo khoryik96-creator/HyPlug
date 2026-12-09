@@ -165,7 +165,7 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
               : <ChangeRow key={i.key} who={i.who} text={i.text} at={i.at} />)}
             {shown.length === 0 && <li className="activity-empty muted">Nothing matches{q ? ` “${search.trim()}”` : ""}.</li>}
           </ul>
-          {shownNotes.length > 0 && <div ref={reader} className="activity-reader-wrap"><NoteReader note={chosen}
+          {shownNotes.length > 0 && <div ref={reader} className="activity-reader-wrap"><NoteReader note={chosen} filesOpen={permissions.includes("documents:read")}
             joined={chosen && mayChangeJoined(chosen) ? <NoteAttendees key={chosen.id} note={chosen} /> : undefined}
             editor={chosen && editing === chosen.id ? <NoteEdit key={chosen.id} note={chosen} onDone={doneEditing} /> : undefined}
             actions={chosen && (canDelete || mayEdit(chosen, meId, permissions)) ? <>

@@ -2791,7 +2791,8 @@ file, or a photo or scan; the same types and size limit as a CV upload), with
 the referee's name and role and a short note, all optional. Saving does both
 as one action: the file is kept on the candidate's **CV & files** under
 **References**, and a *Reference check* note is written by you, now, showing
-the file (**Open in CV and files**, **Download**). It counts once as a call on
+the file (**Open in CV and files**, **Download**, for those who may read
+documents; anyone else sees its name alone, 1.158.1). It counts once as a call on
 the dashboard, the Performance report and the lists behind them, as a typed
 reference check does. If anything fails, nothing is kept (no note, no file).
 The note and its file are always sensitive: only roles that read sensitive

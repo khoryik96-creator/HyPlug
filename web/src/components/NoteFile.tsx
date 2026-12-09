@@ -9,7 +9,8 @@ import { FileIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 import "./reference-files.css";
 
-export function NoteFile({ note }: { note: Schemas["Note"] }) {
+/** `canOpen`: the viewer may read documents (else the file's name alone: CV and files is not theirs to open). */
+export function NoteFile({ note, canOpen = false }: { note: Schemas["Note"]; canOpen?: boolean }) {
   const file = note.file;
   const download = useMutation({
     mutationFn: () => downloadDocument({ id: file?.documentId ?? "", contentType: "application/octet-stream", fileName: file?.fileName ?? "file" }),
@@ -26,10 +27,10 @@ export function NoteFile({ note }: { note: Schemas["Note"] }) {
     <div className="note-file" aria-label="The referee's file">
       <FileIcon />
       <span className="note-file-name">{file.fileName}</span>
-      <span className="note-file-actions">
+      {canOpen && <span className="note-file-actions">
         <a className="doc-btn" href={`#/candidates/${note.subjectId}?tab=cv&doc=${file.documentId}`}>Open in CV and files</a>
         <button type="button" className="doc-btn" disabled={download.isPending} onClick={() => { download.mutate(); }}>Download</button>
-      </span>
+      </span>}
       <ErrorMessage error={download.error} />
     </div>
   );

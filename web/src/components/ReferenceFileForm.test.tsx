@@ -1,7 +1,7 @@
 // A reference check recorded from the file the referee sent (1.158.0): the
 // choice on the reference check page, the form, its errors, and the file shown
 // with the saved note.
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Permission, type Schemas } from "../api/client";
@@ -10,6 +10,7 @@ import { ok, renderWithClient, testCandidate, testFieldSettings } from "../test-
 import { latestCv } from "./CvPane";
 import { NoteFile } from "./NoteFile";
 import { ReferenceFileForm } from "./ReferenceFileForm";
+import { Timeline } from "./Timeline";
 
 const RECRUITER: Permission[] = ["notes:create", "notes.sensitive:read", "documents:create", "documents:read"];
 
@@ -96,10 +97,22 @@ describe("reference check from a file", () => {
 
 describe("the file with its note", () => {
   it("opens on CV and files, or downloads", () => {
-    renderWithClient(<NoteFile note={note({ documentId: "doc_1", fileName: "Reference.pdf", available: true })} />);
+    renderWithClient(<NoteFile note={note({ documentId: "doc_1", fileName: "Reference.pdf", available: true })} canOpen />);
     expect(screen.getByText("Reference.pdf")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open in CV and files" }).getAttribute("href")).toBe("#/candidates/cand_1?tab=cv&doc=doc_1");
     expect(screen.getByRole("button", { name: "Download" })).toBeTruthy();
+  });
+
+  it("names the file alone to a role that may read sensitive notes but not documents", async () => {
+    const file = { documentId: "doc_1", fileName: "Reference.pdf", available: true };
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+      path === "/v1/notes" ? { items: [note(file)], hiddenSensitive: 0 } : { items: [] },
+    ))) as never);
+    renderWithClient(<Timeline subjectType="candidate" subjectId="cand_1" permissions={["notes:read", "notes.sensitive:read"]} />);
+    const reader = await screen.findByRole("article", { name: "Note" });
+    expect(await within(reader).findByText("Reference.pdf")).toBeTruthy();
+    expect(within(reader).queryByRole("link", { name: "Open in CV and files" }), "no CV and files tab for them").toBeNull();
+    expect(within(reader).queryByRole("button", { name: "Download" }), "the download would be refused").toBeNull();
   });
 
   it("says the file was removed once it was deleted from CV and files", () => {
