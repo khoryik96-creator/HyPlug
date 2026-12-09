@@ -80,6 +80,21 @@ func (q *Queries) DeleteAttendees(ctx context.Context, noteID string) error {
 	return err
 }
 
+const deleteMentions = `-- name: DeleteMentions :exec
+DELETE FROM note_mention WHERE note_id = $1 AND user_id = ANY($2::text[])
+`
+
+type DeleteMentionsParams struct {
+	NoteID  string
+	UserIds []string
+}
+
+// Taken out of a note's tags in an edit (1.156.0).
+func (q *Queries) DeleteMentions(ctx context.Context, arg DeleteMentionsParams) error {
+	_, err := q.db.Exec(ctx, deleteMentions, arg.NoteID, arg.UserIds)
+	return err
+}
+
 const deleteNote = `-- name: DeleteNote :execrows
 DELETE FROM note WHERE id = $1
 `
@@ -107,8 +122,51 @@ func (q *Queries) DeleteSubjectNotes(ctx context.Context, arg DeleteSubjectNotes
 	return err
 }
 
+const editNote = `-- name: EditNote :one
+UPDATE note SET body = $1, version = version + 1, edited_at = now(), edited_by = app_current_user(), edited_by_name = $2
+WHERE id = $3 AND version = $4
+RETURNING id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name
+`
+
+type EditNoteParams struct {
+	Body         string
+	EditedByName *string
+	ID           string
+	Version      int32
+}
+
+// An edit in place (1.156.0): what was written, by whom and when; never its
+// kind, created_at, writer or record (the dashboard's counts stay). Only from
+// the version read: none updated means someone else saved first.
+func (q *Queries) EditNote(ctx context.Context, arg EditNoteParams) (Note, error) {
+	row := q.db.QueryRow(ctx, editNote,
+		arg.Body,
+		arg.EditedByName,
+		arg.ID,
+		arg.Version,
+	)
+	var i Note
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.SubjectType,
+		&i.SubjectID,
+		&i.Kind,
+		&i.Body,
+		&i.Sensitive,
+		&i.AuthorID,
+		&i.AuthorName,
+		&i.CreatedAt,
+		&i.Version,
+		&i.EditedAt,
+		&i.EditedBy,
+		&i.EditedByName,
+	)
+	return i, err
+}
+
 const getNote = `-- name: GetNote :one
-SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at FROM note WHERE id = $1
+SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name FROM note WHERE id = $1
 `
 
 func (q *Queries) GetNote(ctx context.Context, id string) (Note, error) {
@@ -125,6 +183,10 @@ func (q *Queries) GetNote(ctx context.Context, id string) (Note, error) {
 		&i.AuthorID,
 		&i.AuthorName,
 		&i.CreatedAt,
+		&i.Version,
+		&i.EditedAt,
+		&i.EditedBy,
+		&i.EditedByName,
 	)
 	return i, err
 }
@@ -182,7 +244,7 @@ const insertNote = `-- name: InsertNote :one
 
 INSERT INTO note (tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name)
 VALUES (app_current_tenant(), $1, $2, $3, $4, $5, app_current_user(), $6)
-RETURNING id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at
+RETURNING id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name
 `
 
 type InsertNoteParams struct {
@@ -218,12 +280,16 @@ func (q *Queries) InsertNote(ctx context.Context, arg InsertNoteParams) (Note, e
 		&i.AuthorID,
 		&i.AuthorName,
 		&i.CreatedAt,
+		&i.Version,
+		&i.EditedAt,
+		&i.EditedBy,
+		&i.EditedByName,
 	)
 	return i, err
 }
 
 const listNotes = `-- name: ListNotes :many
-SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at FROM note WHERE subject_type = $1 AND subject_id = $2 ORDER BY id DESC LIMIT 500
+SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at, version, edited_at, edited_by, edited_by_name FROM note WHERE subject_type = $1 AND subject_id = $2 ORDER BY id DESC LIMIT 500
 `
 
 type ListNotesParams struct {
@@ -251,6 +317,10 @@ func (q *Queries) ListNotes(ctx context.Context, arg ListNotesParams) ([]Note, e
 			&i.AuthorID,
 			&i.AuthorName,
 			&i.CreatedAt,
+			&i.Version,
+			&i.EditedAt,
+			&i.EditedBy,
+			&i.EditedByName,
 		); err != nil {
 			return nil, err
 		}
@@ -263,10 +333,10 @@ func (q *Queries) ListNotes(ctx context.Context, arg ListNotesParams) ([]Note, e
 }
 
 const mentionsOf = `-- name: MentionsOf :many
-SELECT n.id, n.subject_type, n.subject_id, n.kind, left(n.body, 400)::text AS excerpt, n.sensitive, n.author_name, n.author_id, n.created_at
+SELECT n.id, n.subject_type, n.subject_id, n.kind, left(n.body, 400)::text AS excerpt, n.sensitive, n.author_name, n.author_id, m.created_at
 FROM note_mention m JOIN note n ON n.id = m.note_id
-WHERE m.user_id = $1 AND n.created_at >= $2
-ORDER BY n.created_at DESC, n.id DESC LIMIT 100
+WHERE m.user_id = $1 AND m.created_at >= $2
+ORDER BY m.created_at DESC, n.id DESC LIMIT 100
 `
 
 type MentionsOfParams struct {
@@ -287,7 +357,8 @@ type MentionsOfRow struct {
 }
 
 // The notes that tag a user since then, newest first, as they may see them:
-// the start of each, to say what it is about.
+// the start of each, to say what it is about. Since when they were tagged:
+// someone tagged in an edit of an older note is told then (1.156.0).
 func (q *Queries) MentionsOf(ctx context.Context, arg MentionsOfParams) ([]MentionsOfRow, error) {
 	rows, err := q.db.Query(ctx, mentionsOf, arg.UserID, arg.Since)
 	if err != nil {

@@ -2,16 +2,22 @@
 // by whom, what was said (the call's note, as questions and answers) and the
 // salary given on that call. Shown at the top of Notes and activity.
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 
-import { api, type Permission, unwrap } from "../api/client";
+import { api, type Note, type Permission, unwrap } from "../api/client";
 import { notesKey, screeningCallsKey } from "../api/keys";
+import { myUserId } from "./AttendeePicker";
 import { CallQA } from "./callLines";
+import { editedLine, mayEdit } from "./noteEditing";
 import { ScreeningSalarySnapshot } from "./ScreeningSalarySnapshot";
 import { formatDay } from "../labels";
 import { ErrorMessage } from "./ErrorMessage";
 import { callsShowSalary } from "../api/salaryShown";
 
-export function ScreeningCalls({ candidateId, permissions }: { candidateId: string; permissions: Permission[] }) {
+export function ScreeningCalls({ candidateId, permissions, onEdit }: { candidateId: string; permissions: Permission[];
+  /** Opens a call's note to edit (1.156.0), in the reader of Notes and activity below. */
+  onEdit?: (note: Note) => void }) {
+  const [me] = useState(myUserId);
   const calls = useQuery({
     queryKey: screeningCallsKey(candidateId),
     queryFn: async () => unwrap(await api.GET("/v1/candidates/{candidateId}/screening-calls", { params: { path: { candidateId } } })).items,
@@ -42,6 +48,12 @@ export function ScreeningCalls({ candidateId, permissions }: { candidateId: stri
                   {c.salaryRecorded && <span className="badge placed">Salary updated</span>}
                   {note?.sensitive && <span className="muted small"> · 🔒 sensitive</span>}
                 </summary>
+                {note && (note.editedAt || (onEdit && mayEdit(note, me, permissions))) && (
+                  <p className="muted small call-edited">
+                    {editedLine(note)}
+                    {onEdit && mayEdit(note, me, permissions) && <button type="button" className="link" onClick={() => { onEdit(note); }}>Edit the call&apos;s notes</button>}
+                  </p>
+                )}
                 {note ? <CallQA body={note.body} />
                   : <p className="muted small">{c.noteId ? "The note is hidden for your role." : "No notes were written on this call."}</p>}
                 {permissions.includes("candidates.compensation:read") && c.salarySnapshot && <ScreeningSalarySnapshot value={c.salarySnapshot} />}

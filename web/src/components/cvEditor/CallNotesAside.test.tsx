@@ -8,7 +8,7 @@ import { CallNotesAside, CallNotesToggle, useCallNotesShown } from "./CallNotesA
 afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.clear(); });
 
 const note = (id: string, kind: Note["kind"], body: string, at: string): Note => ({
-  id, subjectType: "candidate", subjectId: "cand_1", kind, body, sensitive: false, authorId: "usr_1", authorName: "Aina Rahman", createdAt: at, mentions: [], attendees: [],
+  id, subjectType: "candidate", subjectId: "cand_1", kind, body, sensitive: false, authorId: "usr_1", authorName: "Aina Rahman", createdAt: at, mentions: [], attendees: [], version: 1,
 });
 
 it("shows the candidate's call notes beside the CV, newest first, one kind at a time if asked (1.129.0)", async () => {

@@ -894,6 +894,9 @@ td .category-chip { margin-left: 0.5rem; vertical-align: middle; }
 .call-qa > div.plain { grid-template-columns: 1fr; }
 .call-qa dt { font-weight: 700; color: #0e7490; }
 .call-qa dd { margin: 0; white-space: pre-wrap; }
+.call-qa dt, .call-qa dd { min-width: 0; overflow-wrap: anywhere; }
+/* A phone: the question above its answer, so a long one never pushes the answer out of the note (1.156.0). */
+@media (max-width: 600px) { .call-qa > div { grid-template-columns: 1fr; gap: 0.1rem; } }
 .pinned-call .link { justify-self: start; }
 .timeline-tools { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; margin: 0.5rem 0; }
 .timeline-tools .chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
