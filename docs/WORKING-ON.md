@@ -19,6 +19,13 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+### Meeting attendees: several colleagues on a client meeting or internal interview, each credited
+- Who: Claude (account A), the owner's "for client meeting and internal interview, can i have a drop down to choose other recruiter/user who joined, so the kpi will reflect on their dashboard instead of dual keying in" ("choose and select multiple users ... 3 or even up to 5")
+- Branch: claude/meeting-attendees
+- Touches: notes module (a note's attendees: contract, queries, new migration), reports activity counts (attendees credited), the client meeting and internal interview pages, the dashboard/performance counts, docs
+- Started: 9 Dec 2026    Last update: 9 Dec 2026
+- State: in progress
+- Next: build, review, fix, merge.
 
 ### Leads: one Leads module with CV Studio's Lead Finder and Job Leads
 - Who: Claude (account A), the owner's "transplant lead finder and job leads from CV Studio (Main) ... a unified module ... a search bar to find a candidate within the ATS and select which CV to parse to find leads"
