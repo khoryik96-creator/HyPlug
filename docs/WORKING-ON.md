@@ -24,8 +24,8 @@ How to write an entry (newest at the top, one per task):
 - Branch: claude/companion-save-ad
 - Touches: leads module (new capture-batch and known endpoints, capture_batch.go, leads_capture.sql; no migration), web Job leads (Find on LinkedIn, pick-and-save list), the companion 1.17.0 (jobsearch.js, side panel Save this job ad), docs
 - Started: 9 Dec 2026    Last update: 9 Dec 2026
-- State: built and tested; screenshots and task verify next
-- Next: screenshots (rule 12), task verify, push; then the owner reviews. Merges after claude/leads-search-ai (1.159.0): renumber VERSION/roadmap if needed.
+- State: built, tested, screenshots checked, task verify passes; pushed, not merged
+- Next: the owner reviews; merge after claude/leads-search-ai (1.159.0), renumbering VERSION/roadmap if needed; then remove this entry.
 
 ### Leads: one Leads module with CV Studio's Lead Finder and Job Leads
 - Who: Claude (account A), the owner's "transplant lead finder and job leads from CV Studio (Main) ... a unified module ... a search bar to find a candidate within the ATS and select which CV to parse to find leads"
