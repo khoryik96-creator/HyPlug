@@ -148,6 +148,13 @@ export function callPartsOf(d: CallDraftData, may: CallMay): CallParts {
   return { answers, other: text(d.other), spoken: may.dictate ? text(d.spoken) : "", sensitive: d.sensitive === true && may.sensitive, call, waits };
 }
 
+/** Who else joined a client meeting or internal interview, as kept in a draft (1.155.0): user ids, at most ten. */
+export function attendeesOf(d: CallDraftData): string[] {
+  const a = d.attendees;
+  if (!Array.isArray(a)) return [];
+  return [...new Set(a.filter((v): v is string => typeof v === "string" && /^usr_[0-9a-z]{26}$/.test(v)))].slice(0, 10);
+}
+
 /** The answers to the sections shown now (keys: null while the company's sections load): one
  *  to a section hidden since is neither shown nor saved, so it is not kept either. */
 export function shownAnswers(answers: CallAnswers, keys: string[] | null): CallAnswers {

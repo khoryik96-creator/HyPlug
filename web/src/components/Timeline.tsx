@@ -4,11 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { activityKey, notesKey, screeningCallsKey } from "../api/keys";
 import { actorOf, describe } from "./activityText";
+import { JOINABLE, myUserId } from "./AttendeePicker";
 import { DeleteNote } from "./DeleteNote";
 import { ErrorMessage } from "./ErrorMessage";
 import { ScreeningCalls } from "./ScreeningCalls";
 import { callsShowSalary } from "../api/salaryShown";
 import { hashParam } from "../hashQuery";
+import { NoteAttendees } from "./NoteAttendees";
 import { NoteForm } from "./NoteForm";
 import { ChangeRow, isCall, NoteReader, NoteRow } from "./TimelineParts";
 import "./activity.css";
@@ -45,6 +47,9 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
   const canSensitive = permissions.includes("notes.sensitive:read");
   const canSpeak = permissions.includes("dictations:create");
   const canDelete = permissions.includes("notes:manage"); // owners and admins: any note, a call's too (1.127.0)
+  // Who joined a meeting or interview: its writer changes it, or an owner or admin (1.155.0).
+  const [meId] = useState(myUserId);
+  const mayChangeJoined = (n: Note) => canWrite && JOINABLE.has(n.kind) && (canDelete || n.authorId === meId);
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
   // A note a link opens (the bell's "mentioned you"): shown unfolded, brought into view and marked.
@@ -142,6 +147,7 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
             {shown.length === 0 && <li className="activity-empty muted">Nothing matches{q ? ` “${search.trim()}”` : ""}.</li>}
           </ul>
           {shownNotes.length > 0 && <div ref={reader} className="activity-reader-wrap"><NoteReader note={chosen}
+            joined={chosen && mayChangeJoined(chosen) ? <NoteAttendees key={chosen.id} note={chosen} /> : undefined}
             actions={chosen && canDelete ? <DeleteNote key={chosen.id} note={chosen} onDeleted={() => { setChosenId(""); }} /> : undefined} /></div>}
         </div>
       )}

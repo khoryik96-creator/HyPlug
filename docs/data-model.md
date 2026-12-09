@@ -73,6 +73,7 @@ tenant ─┬─ app_user (role)
 | `recruiter_task` | a task for a user from an automation, or a note's reminder (/date, 1.131.0: the note and its record): title, due day, application, done when |
 | `automation_settings` | the company's default for new automations (send or ask first), and that the ready-made ones were added |
 | `note_mention` | a teammate tagged with @ in a note (1.114.0): the note (deleted with it), the user, when; row-level security: the tenant's, and only rows whose note the reader can see (so a sensitive note's tags are hidden like the note) |
+| `note_attendee` | who else joined a client meeting or internal interview (1.155.0): the note (deleted with it), the user, the order picked, when; each is credited with it in reports as its writer is; row-level security: the tenant's, and only rows whose note the reader can see |
 | `note` | subject (candidate/job/company/contact + id, checked by the service through its module), kind (general/screening/interview/call/reference/whatsapp/transcript: a recorded call kept whole, always sensitive and only for roles that also see salaries, up to 100,000 characters and the line saying who made the call; others up to 10,000), body, sensitive (row-level security: only with `notes.sensitive:read`), author id + name |
 | `folder` | a folder of candidates, contacts or companies (kind): name (1-100 characters), owner (who made it), `version` |
 | `folder_share` | a folder and someone of the agency it is shared with (they see it and add or remove records; only the owner renames, deletes or shares it) |

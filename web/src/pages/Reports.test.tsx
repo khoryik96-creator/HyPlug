@@ -24,7 +24,7 @@ const report = (over: Partial<Schemas["Report"]> = {}): Schemas["Report"] => ({
   ...over,
 });
 
-const noActivity: Schemas["ActivityReport"] = { period: "week", from: "2026-11-16", to: "2026-11-22", team: false, rows: [] };
+const noActivity: Schemas["ActivityReport"] = { period: "week", from: "2026-11-16", to: "2026-11-22", team: false, rows: [], shared: [] };
 
 /** The report for the summary, the company's settings for source names, no activity. */
 const empty: Schemas["PerformanceRow"] = { from: "2026-01-01", to: "2026-11-03", calls: 0, clientCalls: 0, clientMeetings: 0, internalInterviews: 0, cvsSent: 0, categories: {}, placements: 0, fees: [] };

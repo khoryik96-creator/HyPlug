@@ -19,7 +19,7 @@ afterEach(() => {
 const subjectId = "cand_01jbz6w0m0k8q9x2r3s4t5v6w7";
 const note: Note = {
   id: "note_01jbz6w0m0k8q9x2r3s4t5v6w7", subjectType: "candidate", subjectId, kind: "screening", body: "Strong IFRS.",
-  sensitive: false, authorId: "usr_01jbz6w0m0k8q9x2r3s4t5v6w7", authorName: "Aina", createdAt: "2026-11-02T09:00:00Z", mentions: [],
+  sensitive: false, authorId: "usr_01jbz6w0m0k8q9x2r3s4t5v6w7", authorName: "Aina", createdAt: "2026-11-02T09:00:00Z", mentions: [], attendees: [],
 };
 const change: ActivityEntry = {
   id: "aud_1", action: "candidate.updated", actorName: "Aina", at: "2026-11-02T10:00:00Z",
@@ -36,6 +36,10 @@ function mockReads(hiddenSensitive = 0, notes: Note[] = [note], calls: unknown[]
 describe("activity sentences", () => {
   it("say what changed, and never salary amounts", () => {
     expect(sentence(change)).toBe("changed current title from Accountant to Senior Accountant");
+    expect(sentence({ ...change, action: "note.attendees_changed", changes: { kind: "client_meeting", added: ["usr_b"], removed: ["usr_c", "usr_d"] } }))
+      .toBe("changed who joined a client meeting (added 1, took off 2)");
+    expect(sentence({ ...change, action: "note.attendees_changed", changes: { kind: "internal_interview", attendees: { from: ["usr_b", "usr_c"], to: ["usr_c", "usr_b"] } } }))
+      .toBe("changed the order of who joined an internal interview");
     expect(sentence({ ...change, action: "candidate.compensation_updated", changes: { compensation: { changed: true, redacted: true } } }))
       .toBe("changed the salary details");
     expect(sentence({ ...change, action: "contact.updated", changes: { email: { changed: true, redacted: true } } })).toBe("changed email");

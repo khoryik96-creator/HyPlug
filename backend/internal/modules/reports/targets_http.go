@@ -45,7 +45,10 @@ func countsToAPI(n Counts) api.ActivityCounts {
 // ActivityToAPI is an activity report as the contract has it.
 func ActivityToAPI(r ActivityReport) api.ActivityReport {
 	out := api.ActivityReport{Period: api.ActivityPeriod(r.Period), From: openapi_types.Date{Time: r.From}, To: openapi_types.Date{Time: r.To},
-		Team: r.Team, Rows: make([]api.ActivityRow, len(r.Rows))}
+		Team: r.Team, Rows: make([]api.ActivityRow, len(r.Rows)), Shared: make([]api.SharedActivity, len(r.Shared))}
+	for i, sh := range r.Shared {
+		out.Shared[i] = api.SharedActivity{Activity: api.SharedActivityActivity(sh.Activity), UserIds: sh.UserIDs}
+	}
 	for i, row := range r.Rows {
 		a := api.ActivityRow{UserId: row.UserID, UserName: row.Name, Done: countsToAPI(row.Done)}
 		if row.Target != nil {

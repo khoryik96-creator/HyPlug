@@ -8869,6 +8869,35 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /v1/notes/{noteId}/attendees:
+    parameters:
+      - name: noteId
+        in: path
+        required: true
+        schema: {$ref: '#/components/schemas/NoteId'}
+    put:
+      operationId: setNoteAttendees
+      tags: [notes]
+      summary: Change who joined a client meeting or internal interview (its writer, or anyone with notes:manage)
+      description: >
+        Each person listed is credited with it on their dashboard and in reports, as its writer is; the list replaces the one before (empty: no one else joined). The record's Activity says who was added and who taken off (their ids, never the note's words).
+
+      x-permission: notes:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NoteAttendeesUpdate'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Note'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /v1/activity:
     get:
       operationId: listActivity
@@ -19617,7 +19646,7 @@ components:
       enum: [general, screening, interview, call, reference, whatsapp, transcript, bd_call, update_call, internal_interview, client_meeting]
     Note:
       type: object
-      required: [id, subjectType, subjectId, kind, body, sensitive, authorId, authorName, createdAt, mentions]
+      required: [id, subjectType, subjectId, kind, body, sensitive, authorId, authorName, createdAt, mentions, attendees]
       properties:
         id: {$ref: '#/components/schemas/NoteId'}
         subjectType: {$ref: '#/components/schemas/NoteSubjectType'}
@@ -19632,6 +19661,26 @@ components:
           type: array
           description: The teammates tagged with @ in the note (each was told in their bell).
           items: {$ref: '#/components/schemas/NoteMention'}
+        attendees:
+          type: array
+          description: >
+            Who else joined a client meeting or internal interview (by name): each is credited with it as its writer is. Empty for other notes.
+
+          items: {$ref: '#/components/schemas/NoteMention'}
+    NoteAttendees:
+      type: array
+      maxItems: 10
+      uniqueItems: true
+      description: >
+        Who else joined a client meeting or internal interview (only those kinds of note): each is credited with it on their dashboard and in reports, as its writer is (a meeting counts once in a team's total). Each must be an active teammate who may read the note (one who cannot see the candidate cannot be listed). The writer is credited already: listed, they are left out. At most 10.
+
+      items: {$ref: '#/components/schemas/UserId'}
+    NoteAttendeesUpdate:
+      type: object
+      additionalProperties: false
+      required: [attendees]
+      properties:
+        attendees: {$ref: '#/components/schemas/NoteAttendees'}
     NoteMention:
       type: object
       required: [id, name]
@@ -19696,6 +19745,7 @@ components:
             Days to be reminded of the note (/date in it): each becomes a task of yours due that day, in your bell on the day, linking to the record. Not before yesterday, nor more than 5 years and a day ahead (time zones). Deleting the note deletes them.
 
           items: {type: string, format: date}
+        attendees: {$ref: '#/components/schemas/NoteAttendees'}
     ActivityEntityType:
       type: string
       enum: [candidate, job, company, contact, application]
@@ -20972,7 +21022,7 @@ components:
           allOf: [{$ref: '#/components/schemas/ActivityGoal'}]
     ActivityReport:
       type: object
-      required: [period, from, to, team, rows]
+      required: [period, from, to, team, rows, shared]
       properties:
         period: {$ref: '#/components/schemas/ActivityPeriod'}
         from: {type: string, format: date}
@@ -20982,6 +21032,21 @@ components:
           type: array
           description: By name.
           items: {$ref: '#/components/schemas/ActivityRow'}
+        shared:
+          type: array
+          description: >
+            The client meetings and internal interviews credited to more than one person listed (several joined, 1.155.0): each is in every one's numbers, and counts once when their numbers are added up (the whole team, or some people together). Empty without reports.team:read.
+
+          items: {$ref: '#/components/schemas/SharedActivity'}
+    SharedActivity:
+      type: object
+      required: [activity, userIds]
+      properties:
+        activity: {type: string, enum: [clientMeetings, internalInterviews], description: What it counts as.}
+        userIds:
+          type: array
+          description: Everyone credited with it (two or more).
+          items: {$ref: '#/components/schemas/UserId'}
     ActivityRecord:
       type: object
       required: [type, id, name, detail]
@@ -20992,7 +21057,7 @@ components:
         detail: {type: string, nullable: true, description: "A candidate's current title, a contact's or a job's company."}
     ActivityItem:
       type: object
-      required: [at, dayOnly, kind, by, subject, job, interviewAt, startDate, fee]
+      required: [at, dayOnly, kind, by, with, subject, job, interviewAt, startDate, fee]
       properties:
         at: {type: string, format: date-time, description: "When it was done; for a screening call (dayOnly), its day as midnight UTC (a date, whatever the viewer's time zone)."}
         dayOnly: {type: boolean, description: A screening call is logged by its day; there is no time.}
@@ -21004,6 +21069,12 @@ components:
           description: "Who did it; null for a placement credited to no one (the whole team's performance)."
           nullable: true
           allOf: [{$ref: '#/components/schemas/ActivityPerson'}]
+        with:
+          type: array
+          description: >
+            The others credited with it (1.155.0): a client meeting or internal interview several people joined counts for each of them, and once in a team's total. Empty for the rest.
+
+          items: {$ref: '#/components/schemas/ActivityPerson'}
         subject:
           description: Who it was about (the candidate; for a call, whoever was called); null when not yours to see, or since deleted.
           nullable: true

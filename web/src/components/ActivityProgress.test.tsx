@@ -13,7 +13,7 @@ afterEach(() => {
 
 const goal = (calls: number | null, cvsSent: number | null): Schemas["ActivityGoal"] => ({ calls, cvsSent, interviews: null, placements: 2 });
 const activity = (over: Partial<Schemas["ActivityReport"]> = {}): Schemas["ActivityReport"] => ({
-  period: "week", from: "2026-11-16", to: "2026-11-22", team: true,
+  period: "week", from: "2026-11-16", to: "2026-11-22", team: true, shared: [],
   rows: [
     { userId: "usr_a", userName: "Aina", done: { calls: 12, clientCalls: 0, clientMeetings: 0, internalInterviews: 0, cvsSent: 5, interviews: 2, placements: 0, categories: {} }, target: goal(20, 5) },
     { userId: "usr_w", userName: "Wei", done: { calls: 3, clientCalls: 0, clientMeetings: 0, internalInterviews: 0, cvsSent: 0, interviews: 0, placements: 1, categories: {} }, target: null },

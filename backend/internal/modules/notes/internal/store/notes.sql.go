@@ -11,9 +11,12 @@ import (
 )
 
 const callNotesBetween = `-- name: CallNotesBetween :many
-SELECT id, kind, author_id, created_at, subject_type, subject_id FROM note
-WHERE kind IN ('screening', 'reference', 'call', 'bd_call', 'update_call', 'internal_interview', 'client_meeting') AND created_at >= $1 AND created_at < $2
-  AND (coalesce(cardinality($3::text[]), 0) = 0 OR author_id = ANY($3::text[]))
+SELECT n.id, n.kind, n.author_id, n.created_at, n.subject_type, n.subject_id,
+  coalesce((SELECT array_agg(a.user_id ORDER BY a.position, a.user_id) FROM note_attendee a WHERE a.note_id = n.id), '{}')::text[] AS attendee_ids
+FROM note n
+WHERE n.kind IN ('screening', 'reference', 'call', 'bd_call', 'update_call', 'internal_interview', 'client_meeting') AND n.created_at >= $1 AND n.created_at < $2
+  AND (coalesce(cardinality($3::text[]), 0) = 0 OR n.author_id = ANY($3::text[])
+       OR EXISTS (SELECT 1 FROM note_attendee a WHERE a.note_id = n.id AND a.user_id = ANY($3::text[])))
 LIMIT 200000
 `
 
@@ -30,12 +33,15 @@ type CallNotesBetweenRow struct {
 	CreatedAt   time.Time
 	SubjectType string
 	SubjectID   string
+	AttendeeIds []string
 }
 
 // Calls logged in a period (reports: each user's activity): screening calls,
 // reference checks, notes of a call, business development and update calls
 // with a client's contact, internal interviews with a candidate, and
-// meetings with a client's contact; by these authors (everyone's when none).
+// meetings with a client's contact; by these people (everyone's when none):
+// written by one of them, or one of them joined it (note_attendee, 1.155.0),
+// with everyone who joined, so each is credited.
 // The Go side treats a full read (LIMIT) as too much to count at once.
 func (q *Queries) CallNotesBetween(ctx context.Context, arg CallNotesBetweenParams) ([]CallNotesBetweenRow, error) {
 	rows, err := q.db.Query(ctx, callNotesBetween, arg.FromTime, arg.ToTime, arg.AuthorIds)
@@ -53,6 +59,7 @@ func (q *Queries) CallNotesBetween(ctx context.Context, arg CallNotesBetweenPara
 			&i.CreatedAt,
 			&i.SubjectType,
 			&i.SubjectID,
+			&i.AttendeeIds,
 		); err != nil {
 			return nil, err
 		}
@@ -62,6 +69,15 @@ func (q *Queries) CallNotesBetween(ctx context.Context, arg CallNotesBetweenPara
 		return nil, err
 	}
 	return items, nil
+}
+
+const deleteAttendees = `-- name: DeleteAttendees :exec
+DELETE FROM note_attendee WHERE note_id = $1
+`
+
+func (q *Queries) DeleteAttendees(ctx context.Context, noteID string) error {
+	_, err := q.db.Exec(ctx, deleteAttendees, noteID)
+	return err
 }
 
 const deleteNote = `-- name: DeleteNote :execrows
@@ -127,6 +143,23 @@ func (q *Queries) HiddenSensitiveNotes(ctx context.Context, arg HiddenSensitiveN
 	var hidden int32
 	err := row.Scan(&hidden)
 	return hidden, err
+}
+
+const insertAttendees = `-- name: InsertAttendees :exec
+INSERT INTO note_attendee (tenant_id, note_id, user_id, position)
+SELECT app_current_tenant(), $1::text, u.id, u.n FROM unnest($2::text[]) WITH ORDINALITY AS u(id, n)
+`
+
+type InsertAttendeesParams struct {
+	NoteID  string
+	UserIds []string
+}
+
+// Who else joined a client meeting or internal interview (note_attendee,
+// 1.155.0): each is credited with it as its writer is.
+func (q *Queries) InsertAttendees(ctx context.Context, arg InsertAttendeesParams) error {
+	_, err := q.db.Exec(ctx, insertAttendees, arg.NoteID, arg.UserIds)
+	return err
 }
 
 const insertMentions = `-- name: InsertMentions :exec
@@ -300,6 +333,37 @@ type MoveSubjectNotesParams struct {
 func (q *Queries) MoveSubjectNotes(ctx context.Context, arg MoveSubjectNotesParams) error {
 	_, err := q.db.Exec(ctx, moveSubjectNotes, arg.SubjectType, arg.FromID, arg.ToID)
 	return err
+}
+
+const noteAttendees = `-- name: NoteAttendees :many
+SELECT note_id, user_id FROM note_attendee WHERE note_id = ANY($1::text[]) ORDER BY note_id, position, user_id
+`
+
+type NoteAttendeesRow struct {
+	NoteID string
+	UserID string
+}
+
+// Who joined these notes, in the order they were listed (a note the reader
+// may not see hides who joined it).
+func (q *Queries) NoteAttendees(ctx context.Context, noteIds []string) ([]NoteAttendeesRow, error) {
+	rows, err := q.db.Query(ctx, noteAttendees, noteIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []NoteAttendeesRow
+	for rows.Next() {
+		var i NoteAttendeesRow
+		if err := rows.Scan(&i.NoteID, &i.UserID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const noteMentions = `-- name: NoteMentions :many

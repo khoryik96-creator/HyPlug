@@ -31,6 +31,7 @@ type ActivityReport struct {
 	From, To time.Time
 	Team     bool // everyone is listed; else only the user
 	Rows     []ActivityRow
+	Shared   []Shared // meetings and interviews several listed joined: once in a total (with Team)
 }
 
 func (s *Service) today() time.Time {
@@ -81,8 +82,12 @@ func (s *Service) activityIn(ctx context.Context, tx pgx.Tx, p authz.Principal, 
 	if err != nil {
 		return out, err
 	}
-	counts := CountActivity(f, s.dayOf)
-	return s.rowsOf(ctx, tx, p, out, counts)
+	items := ItemsOf(f, s.dayOf)
+	out.Shared = []Shared{}
+	if out.Team {
+		out.Shared = SharedOf(items)
+	}
+	return s.rowsOf(ctx, tx, p, out, countItems(items))
 }
 
 // dayOf is the company's day of an instant.

@@ -7114,6 +7114,23 @@ class NoteKind(StrEnum):
     client_meeting = "client_meeting"
 
 
+class NoteAttendees(RootModel[list[UserId]]):
+    root: Annotated[
+        list[UserId],
+        Field(
+            description="Who else joined a client meeting or internal interview (only those kinds of note): each is credited with it on their dashboard and in reports, as its writer is (a meeting counts once in a team's total). Each must be an active teammate who may read the note (one who cannot see the candidate cannot be listed). The writer is credited already: listed, they are left out. At most 10.\n",
+            max_length=10,
+        ),
+    ]
+
+
+class NoteAttendeesUpdate(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    attendees: NoteAttendees
+
+
 class NoteMention(BaseModel):
     id: UserId
     name: str
@@ -7168,6 +7185,7 @@ class NoteCreate(BaseModel):
             max_length=5,
         ),
     ] = None
+    attendees: NoteAttendees | None = None
 
 
 class ActivityEntityType(StrEnum):
@@ -8344,17 +8362,14 @@ class ActivityRow(BaseModel):
     ]
 
 
-class ActivityReport(BaseModel):
-    period: ActivityPeriod
-    from_: Annotated[date_aliased, Field(alias="from")]
-    to: Annotated[date_aliased, Field(description="The last day of the week or month.")]
-    team: Annotated[
-        bool,
-        Field(
-            description="Every active user who recruits (whose role may move candidates) is listed, and anyone else who did something (reports.team:read); else only you."
-        ),
-    ]
-    rows: Annotated[list[ActivityRow], Field(description="By name.")]
+class Activity(StrEnum):
+    clientMeetings = "clientMeetings"
+    internalInterviews = "internalInterviews"
+
+
+class SharedActivity(BaseModel):
+    activity: Annotated[Activity, Field(description="What it counts as.")]
+    userIds: Annotated[list[UserId], Field(description="Everyone credited with it (two or more).")]
 
 
 class Type(StrEnum):
@@ -11219,6 +11234,12 @@ class Note(BaseModel):
         list[NoteMention],
         Field(description="The teammates tagged with @ in the note (each was told in their bell)."),
     ]
+    attendees: Annotated[
+        list[NoteMention],
+        Field(
+            description="Who else joined a client meeting or internal interview (by name): each is credited with it as its writer is. Empty for other notes.\n"
+        ),
+    ]
 
 
 class NoteList(BaseModel):
@@ -11498,6 +11519,25 @@ class TimeToFill(BaseModel):
     jobs: Annotated[list[JobFill], Field(description="Jobs with a placement in the period, slowest first.")]
 
 
+class ActivityReport(BaseModel):
+    period: ActivityPeriod
+    from_: Annotated[date_aliased, Field(alias="from")]
+    to: Annotated[date_aliased, Field(description="The last day of the week or month.")]
+    team: Annotated[
+        bool,
+        Field(
+            description="Every active user who recruits (whose role may move candidates) is listed, and anyone else who did something (reports.team:read); else only you."
+        ),
+    ]
+    rows: Annotated[list[ActivityRow], Field(description="By name.")]
+    shared: Annotated[
+        list[SharedActivity],
+        Field(
+            description="The client meetings and internal interviews credited to more than one person listed (several joined, 1.155.0): each is in every one's numbers, and counts once when their numbers are added up (the whole team, or some people together). Empty without reports.team:read.\n"
+        ),
+    ]
+
+
 class ActivityItem(BaseModel):
     at: Annotated[
         AwareDatetime,
@@ -11516,6 +11556,13 @@ class ActivityItem(BaseModel):
         ActivityPerson | None,
         Field(
             description="Who did it; null for a placement credited to no one (the whole team's performance)."
+        ),
+    ]
+    with_: Annotated[
+        list[ActivityPerson],
+        Field(
+            alias="with",
+            description="The others credited with it (1.155.0): a client meeting or internal interview several people joined counts for each of them, and once in a team's total. Empty for the rest.\n",
         ),
     ]
     subject: Annotated[

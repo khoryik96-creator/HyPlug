@@ -36,6 +36,7 @@ type Record struct {
 type ItemView struct {
 	Item
 	ByName       string
+	WithNames    []string // the names of the others credited (With)
 	Subject, Job *Record
 }
 
@@ -49,7 +50,7 @@ type ItemsReport struct {
 
 // ActivityItems lists what is behind one activity number in the week or month
 // that day is in (today when nil): userID's (everyone's the user may see when
-// nil), counted by the same rules as Activity. Only the user's own unless
+// nil: a meeting several joined once), counted by the same rules as Activity. Only the user's own unless
 // they may see the team's.
 func (s *Service) ActivityItems(ctx context.Context, p authz.Principal, period string, day *time.Time, activity string, userID *string) (ItemsReport, error) {
 	team := p.Can(api.PermissionReportsTeamRead)
@@ -93,6 +94,9 @@ func (s *Service) ActivityItems(ctx context.Context, p authz.Principal, period s
 			if it.Activity == activity && (who == "" || it.By == who) {
 				items = append(items, it)
 			}
+		}
+		if who == "" { // everyone's: a meeting several joined is one, as in the team's total
+			items = OncePerNote(items)
 		}
 		s.newestFirst(items)
 		out.Total = len(items)
@@ -152,6 +156,9 @@ func (s *Service) named(ctx context.Context, tx pgx.Tx, p authz.Principal, items
 		if it.By != "" { // a placement credited to no one
 			users[it.By] = true
 		}
+		for _, id := range it.With {
+			users[id] = true
+		}
 	}
 	records, err := s.deps.Records.Names(ctx, tx, refs)
 	if err != nil {
@@ -167,7 +174,10 @@ func (s *Service) named(ctx context.Context, tx pgx.Tx, p authz.Principal, items
 	}
 	out := make([]ItemView, len(items))
 	for i, it := range items {
-		v := ItemView{Item: it, ByName: names[it.By]}
+		v := ItemView{Item: it, ByName: names[it.By], WithNames: make([]string, len(it.With))}
+		for j, id := range it.With {
+			v.WithNames[j] = names[id]
+		}
 		if it.By == p.UserID && v.ByName == "" {
 			v.ByName = p.Name
 		}

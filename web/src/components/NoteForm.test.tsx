@@ -129,7 +129,7 @@ describe("a note with tags", () => {
   const note: Note = {
     id: "note_tagged", subjectType: "candidate", subjectId, kind: "general", sensitive: false, authorId: "usr_ben", authorName: "Ben Tan",
     body: `@Aida Rahman please call her back. ${"Strong on hub operations and wants a regional role. ".repeat(6)}`,
-    createdAt: "2026-11-02T09:00:00Z", mentions: [{ id: "usr_aida", name: "Aida Rahman" }],
+    createdAt: "2026-11-02T09:00:00Z", mentions: [{ id: "usr_aida", name: "Aida Rahman" }], attendees: [],
   };
 
   const serve = (notes: Note[]) => vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/notes"

@@ -5500,6 +5500,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/notes/{noteId}/attendees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                noteId: components["schemas"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change who joined a client meeting or internal interview (its writer, or anyone with notes:manage)
+         * @description Each person listed is credited with it on their dashboard and in reports, as its writer is; the list replaces the one before (empty: no one else joined). The record's Activity says who was added and who taken off (their ids, never the note's words).
+         */
+        put: operations["setNoteAttendees"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/activity": {
         parameters: {
             query?: never;
@@ -12976,6 +12998,13 @@ export interface components {
             createdAt: string;
             /** @description The teammates tagged with @ in the note (each was told in their bell). */
             mentions: components["schemas"]["NoteMention"][];
+            /** @description Who else joined a client meeting or internal interview (by name): each is credited with it as its writer is. Empty for other notes. */
+            attendees: components["schemas"]["NoteMention"][];
+        };
+        /** @description Who else joined a client meeting or internal interview (only those kinds of note): each is credited with it on their dashboard and in reports, as its writer is (a meeting counts once in a team's total). Each must be an active teammate who may read the note (one who cannot see the candidate cannot be listed). The writer is credited already: listed, they are left out. At most 10. */
+        NoteAttendees: components["schemas"]["UserId"][];
+        NoteAttendeesUpdate: {
+            attendees: components["schemas"]["NoteAttendees"];
         };
         NoteMention: {
             id: components["schemas"]["UserId"];
@@ -13010,6 +13039,7 @@ export interface components {
             mentions?: components["schemas"]["UserId"][];
             /** @description Days to be reminded of the note (/date in it): each becomes a task of yours due that day, in your bell on the day, linking to the record. Not before yesterday, nor more than 5 years and a day ahead (time zones). Deleting the note deletes them. */
             reminders?: string[];
+            attendees?: components["schemas"]["NoteAttendees"];
         };
         /** @enum {string} */
         ActivityEntityType: "candidate" | "job" | "company" | "contact" | "application";
@@ -14106,6 +14136,17 @@ export interface components {
             team: boolean;
             /** @description By name. */
             rows: components["schemas"]["ActivityRow"][];
+            /** @description The client meetings and internal interviews credited to more than one person listed (several joined, 1.155.0): each is in every one's numbers, and counts once when their numbers are added up (the whole team, or some people together). Empty without reports.team:read. */
+            shared: components["schemas"]["SharedActivity"][];
+        };
+        SharedActivity: {
+            /**
+             * @description What it counts as.
+             * @enum {string}
+             */
+            activity: "clientMeetings" | "internalInterviews";
+            /** @description Everyone credited with it (two or more). */
+            userIds: components["schemas"]["UserId"][];
         };
         ActivityRecord: {
             /** @enum {string} */
@@ -14127,6 +14168,8 @@ export interface components {
             kind: string | null;
             /** @description Who did it; null for a placement credited to no one (the whole team's performance). */
             by: components["schemas"]["ActivityPerson"] | null;
+            /** @description The others credited with it (1.155.0): a client meeting or internal interview several people joined counts for each of them, and once in a team's total. Empty for the rest. */
+            with: components["schemas"]["ActivityPerson"][];
             /** @description Who it was about (the candidate; for a call, whoever was called); null when not yours to see, or since deleted. */
             subject: components["schemas"]["ActivityRecord"] | null;
             /** @description The job, when it was on one; null when none, or not yours to see. */
@@ -25978,6 +26021,36 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setNoteAttendees: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                noteId: components["schemas"]["NoteId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteAttendeesUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Note"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

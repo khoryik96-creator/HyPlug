@@ -21,7 +21,7 @@ const saved: Schemas["ReportSettings"] = {
   ],
 };
 const team: Schemas["ActivityReport"] = {
-  period: "week", from: "2026-11-16", to: "2026-11-22", team: true,
+  period: "week", from: "2026-11-16", to: "2026-11-22", team: true, shared: [],
   rows: [{ userId: "usr_a", userName: "Aina", done: { calls: 0, clientCalls: 0, clientMeetings: 0, internalInterviews: 0, cvsSent: 0, interviews: 0, placements: 0, categories: {} }, target: null }],
 };
 const categories: Schemas["StageCategories"] = {

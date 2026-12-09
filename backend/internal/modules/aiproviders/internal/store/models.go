@@ -1746,6 +1746,14 @@ type Note struct {
 	CreatedAt   time.Time
 }
 
+type NoteAttendee struct {
+	TenantID  string
+	NoteID    string
+	UserID    string
+	Position  int32
+	CreatedAt time.Time
+}
+
 type NoteMention struct {
 	TenantID  string
 	NoteID    string

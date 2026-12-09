@@ -179,6 +179,7 @@ type ScreeningCall struct {
 // CallNote is a call logged as a note: kind screening, reference or call.
 type CallNote struct {
 	ID, Kind, By           string
+	With                   []string // who else joined a client meeting or internal interview (1.155.0): credited too
 	At                     time.Time
 	SubjectType, SubjectID string // who it was with: a candidate, contact, company or job
 }

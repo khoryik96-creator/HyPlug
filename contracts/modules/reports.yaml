@@ -439,7 +439,7 @@ components:
           allOf: [{ $ref: '#/components/schemas/ActivityGoal' }]
     ActivityReport:
       type: object
-      required: [period, from, to, team, rows]
+      required: [period, from, to, team, rows, shared]
       properties:
         period: { $ref: '#/components/schemas/ActivityPeriod' }
         from: { type: string, format: date }
@@ -449,6 +449,23 @@ components:
           type: array
           description: By name.
           items: { $ref: '#/components/schemas/ActivityRow' }
+        shared:
+          type: array
+          description: >
+            The client meetings and internal interviews credited to more than
+            one person listed (several joined, 1.155.0): each is in every one's
+            numbers, and counts once when their numbers are added up (the whole
+            team, or some people together). Empty without reports.team:read.
+          items: { $ref: '#/components/schemas/SharedActivity' }
+    SharedActivity:
+      type: object
+      required: [activity, userIds]
+      properties:
+        activity: { type: string, enum: [clientMeetings, internalInterviews], description: What it counts as. }
+        userIds:
+          type: array
+          description: Everyone credited with it (two or more).
+          items: { $ref: '#/components/schemas/UserId' }
     ActivityRecord:
       type: object
       required: [type, id, name, detail]
@@ -459,7 +476,7 @@ components:
         detail: { type: string, nullable: true, description: "A candidate's current title, a contact's or a job's company." }
     ActivityItem:
       type: object
-      required: [at, dayOnly, kind, by, subject, job, interviewAt, startDate, fee]
+      required: [at, dayOnly, kind, by, with, subject, job, interviewAt, startDate, fee]
       properties:
         at: { type: string, format: date-time, description: "When it was done; for a screening call (dayOnly), its day as midnight UTC (a date, whatever the viewer's time zone)." }
         dayOnly: { type: boolean, description: A screening call is logged by its day; there is no time. }
@@ -471,6 +488,13 @@ components:
           description: "Who did it; null for a placement credited to no one (the whole team's performance)."
           nullable: true
           allOf: [{ $ref: '#/components/schemas/ActivityPerson' }]
+        with:
+          type: array
+          description: >
+            The others credited with it (1.155.0): a client meeting or internal
+            interview several people joined counts for each of them, and once in
+            a team's total. Empty for the rest.
+          items: { $ref: '#/components/schemas/ActivityPerson' }
         subject:
           description: Who it was about (the candidate; for a call, whoever was called); null when not yours to see, or since deleted.
           nullable: true
