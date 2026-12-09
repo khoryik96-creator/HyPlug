@@ -12,6 +12,8 @@ import { cardGradient } from "./companyCategory";
 import { CopyText } from "./CopyButton";
 import { WhatsAppButton } from "./WhatsApp";
 import { ErrorMessage } from "./ErrorMessage";
+import { InRinggit } from "./InRinggit";
+import { useExchangeRates, wantsRates } from "./ringgit";
 
 const SHOWN_SKILLS = 6;
 
@@ -35,6 +37,10 @@ export function CandidateBanner({ candidate: c, canEdit, canEditStatus = canEdit
   const restricted = c.restrictedFields.includes("compensation");
   const current = comp?.currentSalary ? salaryText(comp.currentSalary) : null;
   const expected = comp?.expectedSalary ? rangeText(comp.expectedSalary) : null;
+  // About how much in ringgit, under a salary in another currency.
+  const rates = useExchangeRates(!restricted && wantsRates(comp?.currentSalary?.currency, comp?.expectedSalary?.currency));
+  const cur = comp?.currentSalary;
+  const exp = comp?.expectedSalary;
 
   return (
     <section className="banner candidate-banner" aria-label="Candidate" style={{ background: status ? cardGradient(status.edge, status.bg) : cardGradient(NO_STATUS_EDGE) }}>
@@ -74,9 +80,11 @@ export function CandidateBanner({ candidate: c, canEdit, canEditStatus = canEdit
         <div className="banner-strip">
           <Fact label="Job title" value={jobLine(c) || null} onAdd={canEdit ? onAdd : undefined} />
           <Fact label="Current salary" restricted={restricted} onAdd={canEditSalary ? onSalary : undefined} onChange={canEditSalary ? onSalary : undefined}
-            value={current && <>{current[0]} <small>{current[1]}</small></>} />
+            value={current && <>{current[0]} <small>{current[1]}</small></>}
+            inRinggit={cur && <InRinggit min={cur.amount} currency={cur.currency} rates={rates} />} />
           <Fact label="Expected salary" restricted={restricted} onAdd={canEditSalary ? onSalary : undefined} onChange={canEditSalary ? onSalary : undefined}
             value={expected && <>{expected[0]} <small>{expected[1]}</small></>}
+            inRinggit={exp && <InRinggit min={exp.min} max={exp.max} currency={exp.currency} rates={rates} />}
             note={!restricted && raiseText(comp) ? raiseText(comp) : null} />
           <Fact label="Notice period" value={c.noticePeriod ? formatNotice(c.noticePeriod) : null} onAdd={canEdit ? onAdd : undefined} />
         </div>
@@ -91,8 +99,10 @@ export function CandidateBanner({ candidate: c, canEdit, canEditStatus = canEdit
 }
 
 /** One of the card's boxes; an empty one asks to be filled in (dashed, "+ Add"); one with onChange can be changed from the card. */
-function Fact({ label, value, note, restricted = false, onAdd, onChange }: {
+function Fact({ label, value, note, inRinggit, restricted = false, onAdd, onChange }: {
   label: string; value: ReactNode; note?: string | null; restricted?: boolean; onAdd?: () => void; onChange?: () => void;
+  /** A salary in another currency, about how much in ringgit. */
+  inRinggit?: ReactNode;
 }) {
   const empty = !restricted && (value === null || value === undefined || value === "");
   return (
@@ -103,6 +113,7 @@ function Fact({ label, value, note, restricted = false, onAdd, onChange }: {
       {restricted ? <span className="figure small">Restricted</span>
         : empty ? (onAdd ? <button type="button" className="link add" onClick={onAdd}>+ Add</button> : <span className="figure small">—</span>)
           : <span className="figure">{value}</span>}
+      {!empty && !restricted && inRinggit}
       {note && <span className="note">{note}</span>}
     </div>
   );

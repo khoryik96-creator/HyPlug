@@ -119,7 +119,7 @@ Profile fields (all in the contract, `contracts/modules/candidates.yaml`):
 | Editing in Details | Specialization, industries, IT skills and certifications are changed right in a candidate's Details (no Edit profile): a small dropdown beside each (type to find any item), × on a chip to remove, saved at once with a short "Saved". Quick changes one after another build on each other; a change by someone else meanwhile comes back as a conflict. |
 | Favourites in dropdowns | Each person stars their own favourite specializations, industries, IT skills, certifications and countries (☆ in a dropdown, or **Settings › My dropdowns**). Favourites come first in that person's dropdowns only; the rest stay below and typing finds any item, so nothing is hidden or removed. Countries keep the order chosen (until some are chosen, the agency's usual countries come first; every country can be picked). Favourites carry a version: a star saved from older favourites (another tab, or from before a word was renamed in Settings) is refused instead of undoing that change. |
 | Current title and company, location, source | Source: the company's list (Settings), picked as **icons side by side**: JobStreet, LinkedIn, referral, careers page, direct, other, and the company's own (shown by initials) |
-| **Current salary**, **expected salary** | Amount, currency (`MYR`, `SGD`, ...) and period (hour/day/month/year) per figure; expected can be a range. **Sensitive:** see [access control](access-control.md). |
+| **Current salary**, **expected salary** | Amount, currency (`MYR`, `SGD`, ...) and period (hour/day/month/year) per figure; expected can be a range. One in another currency also shows about how much it is in ringgit ("≈ RM 15,928", Bank Negara Malaysia's rate of the day on hover). **Sensitive:** see [access control](access-control.md). |
 
 **The candidate's page** opens with a banner coloured by their status (the
 colour shading to white, like the company and contact cards): their
@@ -2287,7 +2287,17 @@ saved earlier are not replaced when a call opens). Currency and period are read
 from the wording ("INR 30k", "12 lakhs every year"); a currency the menu does
 not list is typed under **Other…**. Wording put in for the recruiter, as when
 the call notes are sorted, is worked out the same way. Removing all the salary
-wording clears the salary. **Save the call** saves both
+wording clears the salary. A figure in another currency shows about how much it
+is in ringgit beside it, small and grey, for the same period ("≈ RM 15,928";
+for a range, "≈ RM 12,000 – 14,500"), worked out again as the figure, currency
+or period changes; on a narrow receipt it sits right under the figure. Hovering
+gives the rate and its day ("BNM rate 9 Dec 2026: 1 INR = RM 0.0503"). The
+rates are Bank Negara Malaysia's, fetched once a day by the worker (see
+*Exchange rates* below); the browser converts, so no salary is sent anywhere
+for it. Nothing is shown for ringgit, or for a currency Bank Negara does not
+quote. The candidate's banner, the **Salary** tab and **Salary & notice**
+beside the CV editor show the same line under or beside a salary in another
+currency. **Save the call** saves both
 the reviewed amounts and original wording in the protected compensation record. The
 candidate card shows the fixed figure, excluding performance pay, employer EPF and
 conditional allowances. Bonuses without guaranteed terms stay visibly excluded
@@ -2321,6 +2331,25 @@ access to Settings; money is counted exactly, never with floating point.
 bonus, the bonus basis and rounding for the company. Defaults spread guaranteed
 extra months over 12 months using basic pay, then add fixed allowances. Changing
 settings affects future calculations; saved salaries remain as reviewed.
+
+**Exchange rates** (the `rates` module): Bank Negara Malaysia's daily rates to
+the ringgit, from its open API (`HP_FX_RATES_URL`, no key), fetched by the Go
+worker once a day (the `exchange_rates.fetch` job, one for the whole server,
+queued again a day after each fetch and by the worker's hourly upkeep when none
+is waiting, as when no rates are stored yet). They are the same for every
+company (one table, which companies only read) and are kept with their unit
+(per 1, or per 100 for such as JPY and IDR), the day Bank Negara quoted them and
+when they were fetched. A failed fetch keeps the rates already stored and is
+tried again; nothing about salaries is in it. The fetch runs in the first
+company's queue, so only that company's **Settings › System** shows it, as
+"Fetching exchange rates to the ringgit (for the whole server)": while Bank
+Negara cannot be reached its admins see failed fetches (one more after each
+round of retries, as the upkeep queues another), which need nothing from them.
+The RM line says which day's rate it used to screen readers, and shows "(rate
+of 2 Dec)" when that rate is more than a week old (Bank Negara stopped quoting
+the currency, or the fetch has been failing). `GET /v1/exchange-rates` gives
+them to roles that see salaries; the RM line beside a salary is only an
+approximation shown in the browser, rounded to the ringgit, and is never saved.
 
 The notes are asked item by item, as the company sets them in **Settings >
 Screening call** (starting with RFL and LF, reason for leaving and what

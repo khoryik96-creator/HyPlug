@@ -9687,6 +9687,23 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /v1/exchange-rates:
+    get:
+      operationId: listExchangeRates
+      tags: [rates]
+      summary: Exchange rates to the ringgit (Bank Negara Malaysia), for showing salaries in RM
+      description: >
+        The latest stored rate of each currency Bank Negara Malaysia quotes. A currency it does not quote is not listed (nothing is guessed). For those who may see salaries, since that is what the rates are for.
+
+      x-permission: candidates.compensation:read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExchangeRateList'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /v1/reports/activity:
     get:
       operationId: getActivity
@@ -11091,6 +11108,7 @@ components:
         - email.outlook_scheduled
         - email.outlook_sync
         - email.send
+        - exchange_rates.fetch
         - interview.remind
         - interview_prep.write
         - interview_prep.written
@@ -20355,6 +20373,29 @@ components:
           type: array
           description: What is held but was left out because you may not see it (e.g. salary).
           items: {type: string}
+    ExchangeRate:
+      type: object
+      required: [currency, unit, rate, date, fetchedAt]
+      properties:
+        currency: {type: string, pattern: '^[A-Z]{3}$', description: 'ISO 4217 code, such as INR.'}
+        unit: {type: integer, minimum: 1, description: 'How many units of the currency the rate is for: 1, or 100 for such as JPY and IDR.'}
+        rate: {type: string, description: 'Ringgit for unit units of the currency (the middle rate), as a decimal: "5.0300".'}
+        date: {type: string, format: date, description: The day Bank Negara Malaysia quoted the rate.}
+        fetchedAt: {type: string, format: date-time}
+    ExchangeRateList:
+      type: object
+      required: [items, source]
+      properties:
+        source: {type: string, description: 'Where the rates come from: "Bank Negara Malaysia".'}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/ExchangeRate'}
+    ExchangeRatesFetchJob:
+      type: object
+      additionalProperties: false
+      required: [runAt]
+      properties:
+        runAt: {type: string, format: date-time, description: When this fetch was due.}
     Report:
       type: object
       required: [from, to, funnel, sources, recruiters, timeToFill, feesHidden]
@@ -22400,6 +22441,13 @@ x-jobs:
     payload: EmailSendJob
     priority: high
     description: Send one queued email through the mail server (Go worker).
+  exchange_rates.fetch:
+    module: rates
+    queue: core
+    payload: ExchangeRatesFetchJob
+    priority: low
+    description: |
+      Fetch today's exchange rates to the ringgit from Bank Negara Malaysia (Go worker); queues the next fetch a day later. A failed fetch keeps the rates already stored. One for the whole server, run in one company's queue.
   interview.remind:
     module: interviews
     queue: core
@@ -22619,6 +22667,8 @@ x-modules:
     description: 'A placement records a candidate starting a job: the start date, the guarantee period (if they leave within it, the placement fell through), the recruiter credited, the agreed salary and the fee, and whether it has been invoiced and paid. Recording one moves the application to placed.'
   - name: privacy
     description: 'Data protection (Malaysia''s PDPA). Each candidate''s consent (given on the careers form, or recorded by a recruiter; withdrawn means do not contact, and emails to them are refused), the requests candidates make about their data with how long each has been open, and a copy of everything held about a candidate for access requests. Nothing is ever deleted or anonymised by the app: people decide each request and record what they did.'
+  - name: rates
+    description: 'Daily exchange rates to the ringgit (MYR) from Bank Negara Malaysia''s open API, fetched by the Go worker once a day. They are the same for every company (one shared table, read-only to companies). The browser converts a salary with them ("≈ RM 15,840" beside an INR figure): no salary is sent to the server for converting.'
   - name: reports
     description: 'How the business is doing over a period: how far candidates get (pipeline conversion), which sources bring candidates who get hired, placements and fees per recruiter, and how long jobs take to fill; each recruiter''s activity (calls with candidates and with clients, client meetings, internal interviews, CVs sent, interviews arranged, placements) against the targets set for them; and the fees expected from the open pipeline, weighted by stage. Reports read other modules'' records; they keep only the targets and the forecast''s stage weights.'
   - name: scheduling
