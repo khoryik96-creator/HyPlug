@@ -7,6 +7,7 @@ import (
 	c "github.com/khoryik96-creator/hiringplug/backend/internal/platform/apiconv"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/classification"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/ownerfilter"
 )
 
 const defaultPageSize = 25
@@ -26,6 +27,7 @@ func (h *HTTP) ListCompanies(ctx context.Context, req api.ListCompaniesRequestOb
 	page, err := h.svc.List(ctx, authz.MustFromContext(ctx), ListFilter{
 		Query: req.Params.Q, Boolean: req.Params.Boolean, Type: c.Convert[string](req.Params.Type), Category: req.Params.Category,
 		LinkedinCompany: req.Params.LinkedinCompany, Folder: req.Params.Folder, Stale: req.Params.Stale != nil && *req.Params.Stale,
+		Owners: ownerfilter.Of(req.Params.Owner, authz.MustFromContext(ctx).UserID),
 	}, req.Params.Cursor, limit)
 	if err != nil {
 		return nil, err
@@ -35,6 +37,7 @@ func (h *HTTP) ListCompanies(ctx context.Context, req api.ListCompaniesRequestOb
 		out.Items[i] = api.CompanySummary{
 			Id: s.ID, Name: s.Name, Type: api.CompanyType(s.Type), Category: c.OrNull(s.Category), Industry: c.OrNull(s.Industry),
 			City: c.OrNull(s.City), Country: c.OrNull(s.Country), Website: c.OrNull(s.Website), LinkedinUrl: c.OrNull(s.LinkedinURL), UpdatedAt: s.UpdatedAt, TouchedAt: s.TouchedAt,
+			OwnerId: c.OrNull(s.OwnerID), OwnerName: c.OrNull(s.OwnerName),
 		}
 	}
 	return out, nil
@@ -106,6 +109,7 @@ func toAPI(co Company) api.Company {
 		Phone: c.OrNull(d.Phone), Address: c.OrNull(d.Address), City: c.OrNull(d.City), Country: c.OrNull(d.Country),
 		RegistrationNumber: c.OrNull(d.RegistrationNumber), About: c.OrNull(d.About),
 		CreatedAt: co.CreatedAt, UpdatedAt: co.UpdatedAt, IndustryPending: &co.IndustryPending,
+		OwnerId: c.OrNull(co.OwnerID), OwnerName: c.OrNull(co.OwnerName),
 	}
 }
 

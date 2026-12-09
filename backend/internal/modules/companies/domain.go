@@ -42,6 +42,8 @@ type Company struct {
 	// IndustryPending: the AI is picking its industry (asked within the last
 	// 10 minutes and not answered yet).
 	IndustryPending bool
+	OwnerID         *string // the user it belongs to; nil for nobody
+	OwnerName       *string // nil without an owner, or for a user who is gone
 }
 
 // IndustryPickWait is how long a company counts as waiting for the AI's
@@ -67,6 +69,7 @@ type Summary struct {
 	LinkedinURL        *string
 	UpdatedAt          time.Time
 	TouchedAt          time.Time // when someone last did something with the company or one of its people
+	OwnerID, OwnerName *string   // the user it belongs to (nil for nobody) and their name
 }
 
 // Patch is a partial update of Details.

@@ -8,6 +8,7 @@ import (
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/ownerfilter"
 )
 
 // SearchCandidates handles POST /v1/candidates/search.
@@ -72,7 +73,7 @@ func strs[T ~string](in *[]T) []string {
 	return out
 }
 
-// FilterOf is an advanced search as the API takes it ("me" as owner is the user).
+// FilterOf is an advanced search as the API takes it ("me" as an owner is the user).
 func FilterOf(b api.CandidateSearch, p authz.Principal) SearchFilter {
 	f := SearchFilter{
 		Query: blankNil(b.Q), Boolean: blankNil(b.Boolean), Meaning: blankNil(b.Meaning), Location: blankNil(b.Location),
@@ -80,12 +81,14 @@ func FilterOf(b api.CandidateSearch, p authz.Principal) SearchFilter {
 		Residence: strs(b.Residence), Sources: strs(b.Source), Industries: strs(b.Industry), Skills: strs(b.Skills), Tags: strs(b.Tags),
 		Specializations: strs(b.Specialization), Certifications: strs(b.Certifications),
 		AllSkills: b.SkillsMatch == nil || *b.SkillsMatch == "all", NoticeMaxDays: b.NoticeMaxDays, UpdatedWithinDays: b.UpdatedWithinDays,
-		Owner: blankNil(b.Owner), Folder: b.FolderId, Order: Order{Offset: deref(b.Offset)},
+		Folder: b.FolderId, Order: Order{Offset: deref(b.Offset)},
 		IncludeSalary: b.IncludeSalary != nil && *b.IncludeSalary,
 	}
-	if f.Owner != nil && *f.Owner == "me" {
-		f.Owner = &p.UserID
+	owners := strs(b.Owners)
+	if o := blankNil(b.Owner); o != nil { // the one owner older callers send
+		owners = append(owners, *o)
 	}
+	f.Owners = ownerfilter.Parse(owners, p.UserID)
 	if s := b.ExpectedSalaryMax; s != nil {
 		amount, currency := s.Amount, s.Currency
 		f.SalaryMax, f.SalaryCurrency = &amount, &currency

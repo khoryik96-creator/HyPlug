@@ -74,7 +74,7 @@ func (f SearchFilter) narrows() bool {
 		}
 	}
 	set := func(v *string) bool { return v != nil && *v != "" }
-	return set(f.Query) || set(f.Boolean) || set(f.Location) || set(f.SalaryMax) || set(f.Owner) || f.Folder != nil ||
+	return set(f.Query) || set(f.Boolean) || set(f.Location) || set(f.SalaryMax) || f.Owners.On() || f.Folder != nil ||
 		f.NoticeMaxDays != nil || f.UpdatedWithinDays != nil
 }
 

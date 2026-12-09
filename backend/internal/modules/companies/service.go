@@ -18,6 +18,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/folderfilter"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/ownerfilter"
 )
 
 const nameUniqueIndex = "company_tenant_name_uq"
@@ -75,7 +76,7 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, in Details, fil
 		row, err := q.InsertCompany(ctx, store.InsertCompanyParams{
 			Name: d.Name, Type: d.Type, Category: d.Category, Website: d.Website, LinkedinUrl: d.LinkedinURL, Industry: d.Industry, Size: d.Size,
 			Phone: d.Phone, Address: d.Address, City: d.City, Country: d.Country,
-			RegistrationNumber: d.RegistrationNumber, About: d.About,
+			RegistrationNumber: d.RegistrationNumber, About: d.About, OwnerID: ownerFor(p),
 		})
 		if database.IsUniqueViolation(err, nameUniqueIndex) {
 			return duplicateName("") // added at the same moment by someone else
@@ -110,7 +111,7 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, in Details, fil
 			return err
 		}
 		out = fromRow(row)
-		if err := s.readIndustries(ctx, tx, &out); err != nil {
+		if err := s.complete(ctx, tx, &out); err != nil {
 			return err
 		}
 		return audit.Record(ctx, tx, audit.Entry{
@@ -133,7 +134,7 @@ func (s *Service) Get(ctx context.Context, p authz.Principal, id string) (Compan
 			return err
 		}
 		out = fromRow(row)
-		return s.readIndustries(ctx, tx, &out)
+		return s.complete(ctx, tx, &out)
 	})
 	return out, err
 }
@@ -196,7 +197,7 @@ func (s *Service) Update(ctx context.Context, p authz.Principal, id string, expe
 			return err
 		}
 		out = fromRow(row)
-		return s.readIndustries(ctx, tx, &out)
+		return s.complete(ctx, tx, &out)
 	})
 	return out, err
 }
@@ -259,7 +260,8 @@ func (s *Service) List(ctx context.Context, p authz.Principal, f ListFilter, cur
 // ListFilter is what the company list is narrowed by.
 type ListFilter struct {
 	Query, Boolean, Type, Category, LinkedinCompany, Folder *string
-	Stale                                                   bool // only companies nobody touched for a year (StaleSince)
+	Stale                                                   bool               // only companies nobody touched for a year (StaleSince)
+	Owners                                                  ownerfilter.Filter // only the companies these people own
 }
 
 func (s *Service) listTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f ListFilter, cursor *string, limit int) (Page, error) {
@@ -284,6 +286,7 @@ func (s *Service) listTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f Li
 	}
 	rows, err := store.New(tx).ListCompanies(ctx, store.ListCompaniesParams{
 		Cursor: cursor, Type: f.Type, Category: f.Category, LinkedinCompany: f.LinkedinCompany, Query: f.Query, Tsquery: tsquery, InIds: inIDs, UntouchedSince: untouchedSince, RowLimit: int32(limit + 1), //nolint:gosec // limit is 1..100 per the contract
+		Owners: f.Owners.Owners(), NoOwner: f.Owners.None,
 	})
 	if err != nil {
 		return page, err
@@ -293,9 +296,22 @@ func (s *Service) listTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f Li
 		last := rows[len(rows)-1].ID
 		page.NextCursor = &last
 	}
+	owners := make([]*string, len(rows))
+	for i, r := range rows {
+		owners[i] = r.OwnerID
+	}
+	names, err := s.ownerNames(ctx, tx, owners)
+	if err != nil {
+		return page, err
+	}
 	page.Items = make([]Summary, len(rows))
 	for i, r := range rows {
-		page.Items[i] = Summary{ID: r.ID, Name: r.Name, Type: r.Type, Category: r.Category, Industry: r.Industry, City: r.City, Country: r.Country, Website: r.Website, LinkedinURL: r.LinkedinUrl, UpdatedAt: r.UpdatedAt, TouchedAt: r.TouchedAt}
+		page.Items[i] = Summary{ID: r.ID, Name: r.Name, Type: r.Type, Category: r.Category, Industry: r.Industry, City: r.City, Country: r.Country, Website: r.Website, LinkedinURL: r.LinkedinUrl, UpdatedAt: r.UpdatedAt, TouchedAt: r.TouchedAt, OwnerID: r.OwnerID}
+		if r.OwnerID != nil {
+			if n, ok := names[*r.OwnerID]; ok {
+				page.Items[i].OwnerName = &n
+			}
+		}
 	}
 	return page, nil
 }
@@ -339,7 +355,7 @@ func duplicateName(existingID string) error {
 
 func fromRow(r store.Company) Company {
 	return Company{
-		ID: r.ID, Version: int(r.Version), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		ID: r.ID, Version: int(r.Version), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, OwnerID: r.OwnerID,
 		Details: Details{
 			Name: r.Name, Type: r.Type, Category: r.Category, Website: r.Website, LinkedinURL: r.LinkedinUrl, Industry: r.Industry, Size: r.Size,
 			Phone: r.Phone, Address: r.Address, City: r.City, Country: r.Country,

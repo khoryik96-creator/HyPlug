@@ -122,7 +122,7 @@ func NewModules(d Deps) *Modules {
 	m.Documents = documents.New(d.Pool, d.Files, documentCandidates{m.Candidates}, d.Config.MaxUploadBytes)
 	m.Candidates.SearchCVsWith(m.Documents) // advanced search looks in their CVs
 	m.Companies = companies.New(d.Pool, d.Config.AllowPrivateNetworks, d.Files, d.Config.MaxUploadBytes, m.Identity)
-	m.Contacts = contacts.New(d.Pool, m.Companies, m.Settings, d.MailServers, d.Mailboxes, d.Files, d.Config.MaxUploadBytes)
+	m.Contacts = contacts.New(d.Pool, m.Companies, m.Settings, d.MailServers, d.Mailboxes, d.Files, d.Config.MaxUploadBytes, m.Identity)
 	m.Companies.UseFieldRules(m.Settings) // the agency's mandatory fields on the company form
 	m.Contacts.UseFieldRules(m.Settings)  // and on the contact form
 	m.Contacts.ConfigureApollo(d.Config.Apollo, nil)

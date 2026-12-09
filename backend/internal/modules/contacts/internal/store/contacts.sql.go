@@ -546,6 +546,21 @@ func (q *Queries) ExpireLinkedinCheck(ctx context.Context, id string) error {
 	return err
 }
 
+const fillContactOwner = `-- name: FillContactOwner :exec
+UPDATE contact SET owner_id = $1 WHERE id = $2 AND owner_id IS NULL
+`
+
+type FillContactOwnerParams struct {
+	OwnerID *string
+	ID      string
+}
+
+// A merge: the contact kept takes the duplicate's owner when it has none.
+func (q *Queries) FillContactOwner(ctx context.Context, arg FillContactOwnerParams) error {
+	_, err := q.db.Exec(ctx, fillContactOwner, arg.OwnerID, arg.ID)
+	return err
+}
+
 const fillLinkedinURL = `-- name: FillLinkedinURL :execrows
 UPDATE contact SET linkedin_url = $1, version = version + 1, updated_at = now()
 WHERE id = $2 AND linkedin_url IS NULL
@@ -576,7 +591,7 @@ func (q *Queries) FindContactIDByEmail(ctx context.Context, email *string) (stri
 }
 
 const getContact = `-- name: GetContact :one
-SELECT id, tenant_id, version, company_id, first_name, last_name, title, email, email_check_status, email_check_reasons, email_checked_at, phone, mobile, linkedin_url, status, notes, search_text, created_by, created_at, updated_at, name_text, phone_digits, role, binned_at, name_words, touched_at FROM contact WHERE id = $1
+SELECT id, tenant_id, version, company_id, first_name, last_name, title, email, email_check_status, email_check_reasons, email_checked_at, phone, mobile, linkedin_url, status, notes, search_text, created_by, created_at, updated_at, name_text, phone_digits, role, binned_at, name_words, touched_at, owner_id FROM contact WHERE id = $1
 `
 
 func (q *Queries) GetContact(ctx context.Context, id string) (Contact, error) {
@@ -609,6 +624,7 @@ func (q *Queries) GetContact(ctx context.Context, id string) (Contact, error) {
 		&i.BinnedAt,
 		&i.NameWords,
 		&i.TouchedAt,
+		&i.OwnerID,
 	)
 	return i, err
 }
@@ -727,13 +743,13 @@ const insertContact = `-- name: InsertContact :one
 INSERT INTO contact (
   tenant_id, company_id, first_name, last_name, title, email,
   email_check_status, email_check_reasons, email_checked_at,
-  phone, mobile, linkedin_url, status, role, notes, created_by
+  phone, mobile, linkedin_url, status, role, notes, created_by, owner_id
 ) VALUES (
   app_current_tenant(), $1, $2, $3, $4, $5,
   $6, $7, $8,
-  $9, $10, $11, $12, $13, $14, app_current_user()
+  $9, $10, $11, $12, $13, $14, app_current_user(), $15
 )
-RETURNING id, tenant_id, version, company_id, first_name, last_name, title, email, email_check_status, email_check_reasons, email_checked_at, phone, mobile, linkedin_url, status, notes, search_text, created_by, created_at, updated_at, name_text, phone_digits, role, binned_at, name_words, touched_at
+RETURNING id, tenant_id, version, company_id, first_name, last_name, title, email, email_check_status, email_check_reasons, email_checked_at, phone, mobile, linkedin_url, status, notes, search_text, created_by, created_at, updated_at, name_text, phone_digits, role, binned_at, name_words, touched_at, owner_id
 `
 
 type InsertContactParams struct {
@@ -751,6 +767,7 @@ type InsertContactParams struct {
 	Status            string
 	Role              *string
 	Notes             *string
+	OwnerID           *string
 }
 
 // Queries owned by the contacts module. Run inside a tenant-scoped
@@ -771,6 +788,7 @@ func (q *Queries) InsertContact(ctx context.Context, arg InsertContactParams) (C
 		arg.Status,
 		arg.Role,
 		arg.Notes,
+		arg.OwnerID,
 	)
 	var i Contact
 	err := row.Scan(
@@ -800,6 +818,7 @@ func (q *Queries) InsertContact(ctx context.Context, arg InsertContactParams) (C
 		&i.BinnedAt,
 		&i.NameWords,
 		&i.TouchedAt,
+		&i.OwnerID,
 	)
 	return i, err
 }
@@ -939,7 +958,7 @@ func (q *Queries) LatestLinkedinCheck(ctx context.Context, contactID string) (Co
 
 const listContacts = `-- name: ListContacts :many
 SELECT contact.id, contact.company_id, contact.first_name, contact.last_name, contact.title, contact.email,
-  contact.email_check_status, contact.phone, contact.mobile, contact.status, contact.role, contact.updated_at, contact.touched_at,
+  contact.email_check_status, contact.phone, contact.mobile, contact.status, contact.role, contact.updated_at, contact.touched_at, contact.owner_id,
   m.status AS mailbox_status, m.checked_at AS mailbox_checked_at, l.current_job AS linkedin_current, l.joined AS linkedin_joined, l.left_on AS linkedin_left,
   l.checked_at AS linkedin_checked_at, coalesce(l.matched_by_name, false)::boolean AS linkedin_matched_by_name
 FROM contact LEFT JOIN contact_mailbox_check m ON m.contact_id = contact.id AND m.email = contact.email
@@ -952,20 +971,22 @@ WHERE ($1::text IS NULL OR contact.id < $1::text)
   AND ($3::text IS NULL OR contact.status = $3::text)
   AND ($4::text IS NULL OR contact.role = $4::text)
   AND (NOT $5::boolean OR contact.role IS NULL)
-  AND ($6::timestamptz IS NULL OR contact.touched_at < $6::timestamptz) -- stale
-  AND ($7::text[] IS NULL OR contact.id = ANY ($7::text[])) -- a folder's
-  AND ($8::text IS NULL
-       OR CASE WHEN $9::boolean
-            THEN app_normalize_text($8::text) <% contact.name_text
-            ELSE contact.search_text LIKE ALL (app_search_patterns($8::text))
-              OR contact.phone_digits LIKE '%' || app_phone_key($8::text) || '%'
+  AND ($6::text[] IS NULL OR contact.owner_id = ANY ($6::text[])
+       OR ($7::boolean AND contact.owner_id IS NULL))
+  AND ($8::timestamptz IS NULL OR contact.touched_at < $8::timestamptz) -- stale
+  AND ($9::text[] IS NULL OR contact.id = ANY ($9::text[])) -- a folder's
+  AND ($10::text IS NULL
+       OR CASE WHEN $11::boolean
+            THEN app_normalize_text($10::text) <% contact.name_text
+            ELSE contact.search_text LIKE ALL (app_search_patterns($10::text))
+              OR contact.phone_digits LIKE '%' || app_phone_key($10::text) || '%'
           END)
   -- A boolean search (boolsearch's query for to_tsquery).
   -- The expression of contact_search_doc_idx (00115), so the index answers.
-  AND ($10::text IS NULL
-       OR app_search_doc(contact.first_name || ' ' || contact.last_name, contact.title, contact.email) @@ to_tsquery('english', $10::text))
-ORDER BY CASE WHEN $9::boolean THEN word_similarity(app_normalize_text(coalesce($8::text, '')), contact.name_text) END DESC, contact.id DESC
-LIMIT $11
+  AND ($12::text IS NULL
+       OR app_search_doc(contact.first_name || ' ' || contact.last_name, contact.title, contact.email) @@ to_tsquery('english', $12::text))
+ORDER BY CASE WHEN $11::boolean THEN word_similarity(app_normalize_text(coalesce($10::text, '')), contact.name_text) END DESC, contact.id DESC
+LIMIT $13
 `
 
 type ListContactsParams struct {
@@ -974,6 +995,8 @@ type ListContactsParams struct {
 	Status         *string
 	Role           *string
 	RoleNotSet     bool
+	Owners         []string
+	NoOwner        bool
 	UntouchedSince *time.Time
 	InIds          []string
 	Query          *string
@@ -996,6 +1019,7 @@ type ListContactsRow struct {
 	Role                  *string
 	UpdatedAt             time.Time
 	TouchedAt             time.Time
+	OwnerID               *string
 	MailboxStatus         *string
 	MailboxCheckedAt      *time.Time
 	LinkedinCurrent       *bool
@@ -1007,7 +1031,8 @@ type ListContactsRow struct {
 
 // Newest first, keyset pagination on id (IDs sort by creation time).
 // With @similar, names like the query (typos) instead, the closest first.
-// With @role_not_set, only contacts without a role.
+// With @role_not_set, only contacts without a role. With @owners (even
+// empty), only those these users own, and with @no_owner also those nobody owns.
 func (q *Queries) ListContacts(ctx context.Context, arg ListContactsParams) ([]ListContactsRow, error) {
 	rows, err := q.db.Query(ctx, listContacts,
 		arg.Cursor,
@@ -1015,6 +1040,8 @@ func (q *Queries) ListContacts(ctx context.Context, arg ListContactsParams) ([]L
 		arg.Status,
 		arg.Role,
 		arg.RoleNotSet,
+		arg.Owners,
+		arg.NoOwner,
 		arg.UntouchedSince,
 		arg.InIds,
 		arg.Query,
@@ -1043,6 +1070,7 @@ func (q *Queries) ListContacts(ctx context.Context, arg ListContactsParams) ([]L
 			&i.Role,
 			&i.UpdatedAt,
 			&i.TouchedAt,
+			&i.OwnerID,
 			&i.MailboxStatus,
 			&i.MailboxCheckedAt,
 			&i.LinkedinCurrent,
@@ -1538,13 +1566,62 @@ func (q *Queries) SaveMailboxCheck(ctx context.Context, arg SaveMailboxCheckPara
 	return i, err
 }
 
+const setContactOwner = `-- name: SetContactOwner :one
+UPDATE contact SET owner_id = $1, version = version + 1, updated_at = now()
+WHERE id = $2
+RETURNING id, tenant_id, version, company_id, first_name, last_name, title, email, email_check_status, email_check_reasons, email_checked_at, phone, mobile, linkedin_url, status, notes, search_text, created_by, created_at, updated_at, name_text, phone_digits, role, binned_at, name_words, touched_at, owner_id
+`
+
+type SetContactOwnerParams struct {
+	OwnerID *string
+	ID      string
+}
+
+// Gives the contact to another user (or to nobody). Not an edit of its
+// details, but a change: the version moves, so a form loaded before saves
+// over nothing.
+func (q *Queries) SetContactOwner(ctx context.Context, arg SetContactOwnerParams) (Contact, error) {
+	row := q.db.QueryRow(ctx, setContactOwner, arg.OwnerID, arg.ID)
+	var i Contact
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Version,
+		&i.CompanyID,
+		&i.FirstName,
+		&i.LastName,
+		&i.Title,
+		&i.Email,
+		&i.EmailCheckStatus,
+		&i.EmailCheckReasons,
+		&i.EmailCheckedAt,
+		&i.Phone,
+		&i.Mobile,
+		&i.LinkedinUrl,
+		&i.Status,
+		&i.Notes,
+		&i.SearchText,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.NameText,
+		&i.PhoneDigits,
+		&i.Role,
+		&i.BinnedAt,
+		&i.NameWords,
+		&i.TouchedAt,
+		&i.OwnerID,
+	)
+	return i, err
+}
+
 const setEmailCheck = `-- name: SetEmailCheck :one
 UPDATE contact SET
   email_check_status = $1,
   email_check_reasons = $2,
   email_checked_at = $3
 WHERE id = $4 AND email = $5
-RETURNING id, tenant_id, version, company_id, first_name, last_name, title, email, email_check_status, email_check_reasons, email_checked_at, phone, mobile, linkedin_url, status, notes, search_text, created_by, created_at, updated_at, name_text, phone_digits, role, binned_at, name_words, touched_at
+RETURNING id, tenant_id, version, company_id, first_name, last_name, title, email, email_check_status, email_check_reasons, email_checked_at, phone, mobile, linkedin_url, status, notes, search_text, created_by, created_at, updated_at, name_text, phone_digits, role, binned_at, name_words, touched_at, owner_id
 `
 
 type SetEmailCheckParams struct {
@@ -1592,6 +1669,7 @@ func (q *Queries) SetEmailCheck(ctx context.Context, arg SetEmailCheckParams) (C
 		&i.BinnedAt,
 		&i.NameWords,
 		&i.TouchedAt,
+		&i.OwnerID,
 	)
 	return i, err
 }
@@ -1852,7 +1930,7 @@ UPDATE contact SET
   updated_at = now(),
   touched_at = now()
 WHERE id = $15 AND version = $16
-RETURNING id, tenant_id, version, company_id, first_name, last_name, title, email, email_check_status, email_check_reasons, email_checked_at, phone, mobile, linkedin_url, status, notes, search_text, created_by, created_at, updated_at, name_text, phone_digits, role, binned_at, name_words, touched_at
+RETURNING id, tenant_id, version, company_id, first_name, last_name, title, email, email_check_status, email_check_reasons, email_checked_at, phone, mobile, linkedin_url, status, notes, search_text, created_by, created_at, updated_at, name_text, phone_digits, role, binned_at, name_words, touched_at, owner_id
 `
 
 type UpdateContactParams struct {
@@ -1922,6 +2000,7 @@ func (q *Queries) UpdateContact(ctx context.Context, arg UpdateContactParams) (C
 		&i.BinnedAt,
 		&i.NameWords,
 		&i.TouchedAt,
+		&i.OwnerID,
 	)
 	return i, err
 }

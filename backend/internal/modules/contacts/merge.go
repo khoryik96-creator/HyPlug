@@ -271,6 +271,12 @@ func (s *Service) Merge(ctx context.Context, p authz.Principal, keepID, dupID st
 		} else if err != nil {
 			return err
 		}
+		if keepRow.OwnerID == nil && dupRow.OwnerID != nil { // theirs, when the contact kept has none
+			if err := q.FillContactOwner(ctx, store.FillContactOwnerParams{ID: keepID, OwnerID: dupRow.OwnerID}); err != nil {
+				return err
+			}
+			filled = append(filled, "ownerId")
+		}
 		params := store.UpdateContactParams{
 			ID: keepID, ExpectedVersion: keepRow.Version,
 			CompanyID: after.CompanyID, FirstName: after.FirstName, LastName: after.LastName, Title: after.Title,

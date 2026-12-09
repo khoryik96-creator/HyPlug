@@ -368,6 +368,21 @@ func (q *Queries) DeleteMergedCompany(ctx context.Context, id string) (int64, er
 	return result.RowsAffected(), nil
 }
 
+const fillCompanyOwner = `-- name: FillCompanyOwner :exec
+UPDATE company SET owner_id = $1 WHERE id = $2 AND owner_id IS NULL
+`
+
+type FillCompanyOwnerParams struct {
+	OwnerID *string
+	ID      string
+}
+
+// A merge: the company kept takes the duplicate's owner when it has none.
+func (q *Queries) FillCompanyOwner(ctx context.Context, arg FillCompanyOwnerParams) error {
+	_, err := q.db.Exec(ctx, fillCompanyOwner, arg.OwnerID, arg.ID)
+	return err
+}
+
 const findCompanyIDByName = `-- name: FindCompanyIDByName :one
 SELECT id FROM company WHERE name_key = app_normalize_text($1::text)
 `
@@ -380,7 +395,7 @@ func (q *Queries) FindCompanyIDByName(ctx context.Context, name string) (string,
 }
 
 const getCompany = `-- name: GetCompany :one
-SELECT id, tenant_id, version, name, type, website, industry, size, phone, address, city, country, registration_number, about, search_text, name_key, created_by, created_at, updated_at, autofill_status, autofill_error, autofill_checked_at, phone_digits, category, linkedin_url, autofill_fill_empty, autofill_name_guessed, industry_hint, industry_pick_since, industry_terms, binned_at, name_core, site_key, touched_at FROM company WHERE id = $1
+SELECT id, tenant_id, version, name, type, website, industry, size, phone, address, city, country, registration_number, about, search_text, name_key, created_by, created_at, updated_at, autofill_status, autofill_error, autofill_checked_at, phone_digits, category, linkedin_url, autofill_fill_empty, autofill_name_guessed, industry_hint, industry_pick_since, industry_terms, binned_at, name_core, site_key, touched_at, owner_id FROM company WHERE id = $1
 `
 
 func (q *Queries) GetCompany(ctx context.Context, id string) (Company, error) {
@@ -421,6 +436,7 @@ func (q *Queries) GetCompany(ctx context.Context, id string) (Company, error) {
 		&i.NameCore,
 		&i.SiteKey,
 		&i.TouchedAt,
+		&i.OwnerID,
 	)
 	return i, err
 }
@@ -547,13 +563,13 @@ const insertCompany = `-- name: InsertCompany :one
 
 INSERT INTO company (
   tenant_id, name, type, category, website, linkedin_url, industry, size, phone, address, city, country,
-  registration_number, about, created_by
+  registration_number, about, created_by, owner_id
 ) VALUES (
   app_current_tenant(), $1, $2, $3, $4, $5, $6, $7,
   $8, $9, $10, $11,
-  $12, $13, app_current_user()
+  $12, $13, app_current_user(), $14
 )
-RETURNING id, tenant_id, version, name, type, website, industry, size, phone, address, city, country, registration_number, about, search_text, name_key, created_by, created_at, updated_at, autofill_status, autofill_error, autofill_checked_at, phone_digits, category, linkedin_url, autofill_fill_empty, autofill_name_guessed, industry_hint, industry_pick_since, industry_terms, binned_at, name_core, site_key, touched_at
+RETURNING id, tenant_id, version, name, type, website, industry, size, phone, address, city, country, registration_number, about, search_text, name_key, created_by, created_at, updated_at, autofill_status, autofill_error, autofill_checked_at, phone_digits, category, linkedin_url, autofill_fill_empty, autofill_name_guessed, industry_hint, industry_pick_since, industry_terms, binned_at, name_core, site_key, touched_at, owner_id
 `
 
 type InsertCompanyParams struct {
@@ -570,6 +586,7 @@ type InsertCompanyParams struct {
 	Country            *string
 	RegistrationNumber *string
 	About              *string
+	OwnerID            *string
 }
 
 // Queries owned by the companies module. Run inside a tenant-scoped
@@ -589,6 +606,7 @@ func (q *Queries) InsertCompany(ctx context.Context, arg InsertCompanyParams) (C
 		arg.Country,
 		arg.RegistrationNumber,
 		arg.About,
+		arg.OwnerID,
 	)
 	var i Company
 	err := row.Scan(
@@ -626,6 +644,7 @@ func (q *Queries) InsertCompany(ctx context.Context, arg InsertCompanyParams) (C
 		&i.NameCore,
 		&i.SiteKey,
 		&i.TouchedAt,
+		&i.OwnerID,
 	)
 	return i, err
 }
@@ -801,29 +820,33 @@ func (q *Queries) LegacyIndustries(ctx context.Context) ([]LegacyIndustriesRow, 
 }
 
 const listCompanies = `-- name: ListCompanies :many
-SELECT id, name, type, category, industry, city, country, website, linkedin_url, updated_at, touched_at
+SELECT id, name, type, category, industry, city, country, website, linkedin_url, updated_at, touched_at, owner_id
 FROM company
 WHERE ($1::text IS NULL OR id < $1::text)
-  AND ($2::text IS NULL OR type = $2::text)
-  AND ($3::text IS NULL OR category = $3::text)
-  AND ($4::text[] IS NULL OR id = ANY ($4::text[])) -- a folder's
-  AND ($5::timestamptz IS NULL OR touched_at < $5::timestamptz) -- stale
+  AND ($2::text[] IS NULL OR owner_id = ANY ($2::text[])
+       OR ($3::boolean AND owner_id IS NULL))
+  AND ($4::text IS NULL OR type = $4::text)
+  AND ($5::text IS NULL OR category = $5::text)
+  AND ($6::text[] IS NULL OR id = ANY ($6::text[])) -- a folder's
+  AND ($7::timestamptz IS NULL OR touched_at < $7::timestamptz) -- stale
   -- The page's name is letters, digits, _ and - only (the contract), so it is safe in the pattern.
-  AND ($6::text IS NULL
-       OR linkedin_url ~* ('^https://www\.linkedin\.com/company/' || $6::text || '(/|$)'))
-  AND ($7::text IS NULL
-       OR search_text LIKE ALL (app_search_patterns($7::text))
-       OR phone_digits LIKE '%' || app_phone_key($7::text) || '%')
+  AND ($8::text IS NULL
+       OR linkedin_url ~* ('^https://www\.linkedin\.com/company/' || $8::text || '(/|$)'))
+  AND ($9::text IS NULL
+       OR search_text LIKE ALL (app_search_patterns($9::text))
+       OR phone_digits LIKE '%' || app_phone_key($9::text) || '%')
   -- A boolean search (boolsearch's query for to_tsquery).
   -- The expression of company_search_doc_idx (00116), so the index answers.
-  AND ($8::text IS NULL
-       OR app_search_doc(name, website, industry, industry_terms, industry_hint, city, about) @@ to_tsquery('english', $8::text))
+  AND ($10::text IS NULL
+       OR app_search_doc(name, website, industry, industry_terms, industry_hint, city, about) @@ to_tsquery('english', $10::text))
 ORDER BY id DESC
-LIMIT $9
+LIMIT $11
 `
 
 type ListCompaniesParams struct {
 	Cursor          *string
+	Owners          []string
+	NoOwner         bool
 	Type            *string
 	Category        *string
 	InIds           []string
@@ -846,12 +869,17 @@ type ListCompaniesRow struct {
 	LinkedinUrl *string
 	UpdatedAt   time.Time
 	TouchedAt   time.Time
+	OwnerID     *string
 }
 
-// Newest first, keyset pagination on id (IDs sort by creation time).
+// Newest first, keyset pagination on id (IDs sort by creation time). With
+// @owners (even empty), only those these users own, and with @no_owner also
+// those nobody owns.
 func (q *Queries) ListCompanies(ctx context.Context, arg ListCompaniesParams) ([]ListCompaniesRow, error) {
 	rows, err := q.db.Query(ctx, listCompanies,
 		arg.Cursor,
+		arg.Owners,
+		arg.NoOwner,
 		arg.Type,
 		arg.Category,
 		arg.InIds,
@@ -880,6 +908,7 @@ func (q *Queries) ListCompanies(ctx context.Context, arg ListCompaniesParams) ([
 			&i.LinkedinUrl,
 			&i.UpdatedAt,
 			&i.TouchedAt,
+			&i.OwnerID,
 		); err != nil {
 			return nil, err
 		}
@@ -1106,6 +1135,61 @@ func (q *Queries) SetAutofill(ctx context.Context, arg SetAutofillParams) error 
 	return err
 }
 
+const setCompanyOwner = `-- name: SetCompanyOwner :one
+UPDATE company SET owner_id = $1, version = version + 1, updated_at = now()
+WHERE id = $2
+RETURNING id, tenant_id, version, name, type, website, industry, size, phone, address, city, country, registration_number, about, search_text, name_key, created_by, created_at, updated_at, autofill_status, autofill_error, autofill_checked_at, phone_digits, category, linkedin_url, autofill_fill_empty, autofill_name_guessed, industry_hint, industry_pick_since, industry_terms, binned_at, name_core, site_key, touched_at, owner_id
+`
+
+type SetCompanyOwnerParams struct {
+	OwnerID *string
+	ID      string
+}
+
+// Gives the company to another user (or to nobody); the version moves.
+func (q *Queries) SetCompanyOwner(ctx context.Context, arg SetCompanyOwnerParams) (Company, error) {
+	row := q.db.QueryRow(ctx, setCompanyOwner, arg.OwnerID, arg.ID)
+	var i Company
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Version,
+		&i.Name,
+		&i.Type,
+		&i.Website,
+		&i.Industry,
+		&i.Size,
+		&i.Phone,
+		&i.Address,
+		&i.City,
+		&i.Country,
+		&i.RegistrationNumber,
+		&i.About,
+		&i.SearchText,
+		&i.NameKey,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.AutofillStatus,
+		&i.AutofillError,
+		&i.AutofillCheckedAt,
+		&i.PhoneDigits,
+		&i.Category,
+		&i.LinkedinUrl,
+		&i.AutofillFillEmpty,
+		&i.AutofillNameGuessed,
+		&i.IndustryHint,
+		&i.IndustryPickSince,
+		&i.IndustryTerms,
+		&i.BinnedAt,
+		&i.NameCore,
+		&i.SiteKey,
+		&i.TouchedAt,
+		&i.OwnerID,
+	)
+	return i, err
+}
+
 const setFillEmpty = `-- name: SetFillEmpty :exec
 UPDATE company SET autofill_fill_empty = $1, autofill_name_guessed = $2 WHERE id = $3
 `
@@ -1278,7 +1362,7 @@ func (q *Queries) SimilarCompanies(ctx context.Context, id string) ([]SimilarCom
 }
 
 const touchCompany = `-- name: TouchCompany :one
-UPDATE company SET version = version + 1, updated_at = now(), touched_at = now() WHERE id = $1 AND version = $2 RETURNING id, tenant_id, version, name, type, website, industry, size, phone, address, city, country, registration_number, about, search_text, name_key, created_by, created_at, updated_at, autofill_status, autofill_error, autofill_checked_at, phone_digits, category, linkedin_url, autofill_fill_empty, autofill_name_guessed, industry_hint, industry_pick_since, industry_terms, binned_at, name_core, site_key, touched_at
+UPDATE company SET version = version + 1, updated_at = now(), touched_at = now() WHERE id = $1 AND version = $2 RETURNING id, tenant_id, version, name, type, website, industry, size, phone, address, city, country, registration_number, about, search_text, name_key, created_by, created_at, updated_at, autofill_status, autofill_error, autofill_checked_at, phone_digits, category, linkedin_url, autofill_fill_empty, autofill_name_guessed, industry_hint, industry_pick_since, industry_terms, binned_at, name_core, site_key, touched_at, owner_id
 `
 
 type TouchCompanyParams struct {
@@ -1324,6 +1408,7 @@ func (q *Queries) TouchCompany(ctx context.Context, arg TouchCompanyParams) (Com
 		&i.NameCore,
 		&i.SiteKey,
 		&i.TouchedAt,
+		&i.OwnerID,
 	)
 	return i, err
 }
@@ -1347,7 +1432,7 @@ UPDATE company SET
   updated_at = now(),
   touched_at = now()
 WHERE id = $14 AND version = $15
-RETURNING id, tenant_id, version, name, type, website, industry, size, phone, address, city, country, registration_number, about, search_text, name_key, created_by, created_at, updated_at, autofill_status, autofill_error, autofill_checked_at, phone_digits, category, linkedin_url, autofill_fill_empty, autofill_name_guessed, industry_hint, industry_pick_since, industry_terms, binned_at, name_core, site_key, touched_at
+RETURNING id, tenant_id, version, name, type, website, industry, size, phone, address, city, country, registration_number, about, search_text, name_key, created_by, created_at, updated_at, autofill_status, autofill_error, autofill_checked_at, phone_digits, category, linkedin_url, autofill_fill_empty, autofill_name_guessed, industry_hint, industry_pick_since, industry_terms, binned_at, name_core, site_key, touched_at, owner_id
 `
 
 type UpdateCompanyParams struct {
@@ -1423,6 +1508,7 @@ func (q *Queries) UpdateCompany(ctx context.Context, arg UpdateCompanyParams) (C
 		&i.NameCore,
 		&i.SiteKey,
 		&i.TouchedAt,
+		&i.OwnerID,
 	)
 	return i, err
 }

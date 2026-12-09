@@ -14,6 +14,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/ownerfilter"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/sheet"
 )
 
@@ -48,7 +49,7 @@ func (s *Service) Export(ctx context.Context, p authz.Principal, f ListFilter, f
 	}
 	t := sheet.Table{Name: "Companies", Columns: []sheet.Column{
 		{Heading: "Name"}, {Heading: "Type"}, {Heading: "Category"}, {Heading: "Industry"}, {Heading: "City"},
-		{Heading: "Website"}, {Heading: "LinkedIn"}, {Heading: "Updated"},
+		{Heading: "Website"}, {Heading: "LinkedIn"}, {Heading: "Owner"}, {Heading: "Updated"},
 	}}
 	for _, c := range found {
 		kind := typeLabel[c.Type]
@@ -56,7 +57,7 @@ func (s *Service) Export(ctx context.Context, p authz.Principal, f ListFilter, f
 			kind = c.Type
 		}
 		t.Rows = append(t.Rows, []string{c.Name, kind, sheet.Label(labels["company_category"], c.Category), sheet.Str(c.Industry), sheet.Str(c.City),
-			sheet.Str(c.Website), sheet.Str(c.LinkedinURL), sheet.DayIn(c.UpdatedAt, s.zone)})
+			sheet.Str(c.Website), sheet.Str(c.LinkedinURL), sheet.Str(c.OwnerName), sheet.DayIn(c.UpdatedAt, s.zone)})
 	}
 	return sheet.Write(format, sheet.Dated("Companies", time.Now(), s.zone), t)
 }
@@ -71,6 +72,7 @@ func (h *HTTP) ExportCompanies(ctx context.Context, req api.ExportCompaniesReque
 	}
 	file, err := h.svc.Export(ctx, authz.MustFromContext(ctx), ListFilter{
 		Query: q.Q, Boolean: q.Boolean, Type: kind, Category: q.Category, LinkedinCompany: q.LinkedinCompany, Folder: q.Folder, Stale: q.Stale != nil && *q.Stale,
+		Owners: ownerfilter.Of(q.Owner, authz.MustFromContext(ctx).UserID),
 	}, string(q.Format))
 	if err != nil {
 		return nil, err
