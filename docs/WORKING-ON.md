@@ -24,8 +24,8 @@ How to write an entry (newest at the top, one per task):
 - Branch: claude/edit-activities (from claude/meeting-attendees, PR #114)
 - Touches: notes module (updateNote, new migration 00268), the note reader on Notes and activity, the call forms (edit mode), docs
 - Started: 9 Dec 2026    Last update: 9 Dec 2026
-- State: in progress
-- Next: build, review, fix, merge after #114.
+- State: built and verified on the branch; waiting for review and for PR #114 to merge first
+- Next: review, open a PR after #114 merges (rebase, renumber the migration above main's highest if needed), merge.
 ### Meeting attendees: several colleagues on a client meeting or internal interview, each credited
 - Who: Claude (account A), the owner's "for client meeting and internal interview, can i have a drop down to choose other recruiter/user who joined, so the kpi will reflect on their dashboard instead of dual keying in" ("choose and select multiple users ... 3 or even up to 5")
 - Branch: claude/meeting-attendees
