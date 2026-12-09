@@ -5,10 +5,13 @@
 //   - the record open (its page: a candidate's, contact's or company's name,
 //     a job's title), shown instead of the section while that page is shown
 //     (a page kept open behind another never sets it),
-//   - the bell's CV import counts in front, "(1… 2✓ 1✗)" (CvImportsInBell).
+//   - the bell's CV import counts in front, one number as CV Studio's tab
+//     has, "(3)": importing, and imported or failed not yet looked at
+//     (CvImportsInBell); the tab's icon shows which (tabIcon.ts).
 import { useEffect } from "react";
 
 import { usePageHidden } from "./components/keptPages";
+import { setTabIcon } from "./tabIcon";
 
 export type TitleCounts = { importing: number; done: number; failed: number };
 
@@ -16,11 +19,11 @@ let section = "";
 let record = "";
 let counts: TitleCounts = { importing: 0, done: 0, failed: 0 };
 
-/** A title with the counts in front: "(1… 2✓ 1✗) HyPlug" (none when all are 0); any counts it had are replaced. */
+/** A title with the counts in front as one number: "(4) HyPlug" (none when all are 0); a count it had ("(4) " or the older "(1… 2✓ 1✗) ") is replaced. */
 export function titleWithCounts(title: string, c: TitleCounts): string {
-  const bare = title.replace(/^\([^)]*[…✓✗][^)]*\) /, "");
-  const parts = [c.importing && `${String(c.importing)}…`, c.done && `${String(c.done)}✓`, c.failed && `${String(c.failed)}✗`].filter(Boolean);
-  return parts.length ? `(${parts.join(" ")}) ${bare}` : bare;
+  const bare = title.replace(/^\((\d+|[^)]*[…✓✗][^)]*)\) /, "");
+  const n = c.importing + c.done + c.failed;
+  return n > 0 ? `(${String(n)}) ${bare}` : bare;
 }
 
 /** The title as the parts stand: [counts] [record, else section ·] HyPlug. */
@@ -46,10 +49,11 @@ export function SectionTitle({ name }: { name: string }) {
   return null;
 }
 
-/** The bell's CV import counts. */
+/** The bell's CV import counts: in the title, and as the tab's icon. */
 export function setTitleCounts(c: TitleCounts) {
   counts = c;
   apply();
+  setTabIcon(c);
 }
 
 /** Names the record a page shows (none while it loads), while that page is the one shown. */

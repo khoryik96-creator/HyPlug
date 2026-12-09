@@ -3552,7 +3552,10 @@ made, then the message is plain again and the attachment keeps only its tick
 (1.100.1), and the notifications bell (an icon of
 their own until 1.90.0) counts what was imported and what failed until it is
 opened, lit orange while one imports, else red when one failed, else green
-(the browser tab's title shows the counts too); open, it lists them first,
+(the browser tab shows it too: its title counts them as one number, "(3)
+Candidates · HyPlug", and its icon is a turning orange ring while one imports,
+else a red "!" when one failed, else a green check, HyPlug's own again once
+the bell is opened; the ring stands still for reduced motion); open, it lists them first,
 with the candidate each became.
 Save reply drafts in Outlook or open a message there to see linked attachments. **My Outlook conversations** on candidate and contact Email
 tabs links private threads after the recruiter confirms an exact email match.

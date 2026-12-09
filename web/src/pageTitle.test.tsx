@@ -2,7 +2,7 @@ import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { PageContext } from "./components/keptPages";
-import { SectionTitle, setTitleCounts, usePageTitle } from "./pageTitle";
+import { SectionTitle, setTitleCounts, titleWithCounts, usePageTitle } from "./pageTitle";
 
 afterEach(() => { cleanup(); setTitleCounts({ importing: 0, done: 0, failed: 0 }); });
 
@@ -26,6 +26,19 @@ describe("the browser tab's title", () => {
     expect(document.title).toBe("HyPlug");
   });
 
+  it("counts the imports as one number, as CV Studio's tab does, and none at 0", () => {
+    expect(titleWithCounts("Candidates · HyPlug", { importing: 1, done: 2, failed: 1 })).toBe("(4) Candidates · HyPlug");
+    expect(titleWithCounts("Candidates · HyPlug", { importing: 0, done: 0, failed: 1 })).toBe("(1) Candidates · HyPlug");
+    expect(titleWithCounts("HyPlug", { importing: 0, done: 0, failed: 0 })).toBe("HyPlug");
+  });
+
+  it("replaces a count the title had, never doubling it (the older \"(1… 2✓ 1✗)\" too)", () => {
+    expect(titleWithCounts("(4) HyPlug", { importing: 0, done: 1, failed: 0 })).toBe("(1) HyPlug");
+    expect(titleWithCounts("(4) HyPlug", { importing: 0, done: 0, failed: 0 })).toBe("HyPlug");
+    expect(titleWithCounts("(1… 2✓ 1✗) HyPlug", { importing: 0, done: 0, failed: 0 })).toBe("HyPlug");
+    expect(titleWithCounts("(2✓) Jobs · HyPlug", { importing: 2, done: 0, failed: 0 })).toBe("(2) Jobs · HyPlug");
+  });
+
   it("is never set by a page kept open behind the one shown", () => {
     render(<><SectionTitle name="Jobs" /><Page hidden name="Siti Aminah" /></>);
     expect(document.title).toBe("Jobs · HyPlug");
@@ -34,9 +47,9 @@ describe("the browser tab's title", () => {
   it("keeps the bell's import counts in front of whatever is open", () => {
     const view = render(<><SectionTitle name="Candidates" /><Page name="Siti Aminah" /></>);
     setTitleCounts({ importing: 1, done: 2, failed: 0 });
-    expect(document.title).toBe("(1… 2✓) Siti Aminah · HyPlug");
+    expect(document.title).toBe("(3) Siti Aminah · HyPlug");
     view.rerender(<><SectionTitle name="Contacts" /></>);
-    expect(document.title).toBe("(1… 2✓) Contacts · HyPlug");
+    expect(document.title).toBe("(3) Contacts · HyPlug");
   });
 });
 
