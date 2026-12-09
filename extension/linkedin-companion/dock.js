@@ -29,11 +29,11 @@
    * failed(message) is told why it did not open; opened() once it did.
    */
   function open(failed, opened = () => {}) {
-    if (typeof chrome.sidePanel?.open !== 'function') { failed('Opening beside the page needs Chrome 116 or newer.'); return; }
+    if (typeof chrome.sidePanel?.open !== 'function') { failed('Docking needs Chrome 116 or newer.'); return; }
     if (windowId == null) { failed('The companion could not tell which window this is. Try again in a moment.'); return; }
     let opening;
-    try { opening = chrome.sidePanel.open({windowId}); } catch (e) { failed('Could not open beside the page: ' + reason(e)); return; }
-    Promise.resolve(opening).then(opened, e => failed('Could not open beside the page: ' + reason(e)));
+    try { opening = chrome.sidePanel.open({windowId}); } catch (e) { failed('Could not dock: ' + reason(e)); return; }
+    Promise.resolve(opening).then(opened, e => failed('Could not dock: ' + reason(e)));
   }
 
   /** Closes the panel this runs in (Chrome 141+ directly, older Chrome by closing itself). */

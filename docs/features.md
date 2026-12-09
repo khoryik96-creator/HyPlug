@@ -1161,7 +1161,7 @@ for each of their jobs, with **Score fit** / **Score again**.
   company's open jobs that had them as contact are listed as needing a new
   contact.
 - **The companion beside the page** ✅ (1.149.0, companion 1.14.0, as Kano's
-  DOCK): the companion's icon › **Open beside the page** docks it in Chrome's
+  DOCK): the companion's icon › **Dock** (until companion 1.16.1, *Open beside the page*) docks it in Chrome's
   own side panel (Chrome 116+), next to every tab in that window, with nothing
   on the page covered (Chrome narrows it). The panel says whether this
   browser's HyPlug is connected, open and signed in (**Open HyPlug in a tab**

@@ -29,7 +29,7 @@ package itself is built with the web app: `linkedin-companion-store.zip`
   >   (saved notes with the person's name filled in, a character limit); you press Send, unless you turn on
   >   Auto-send. One profile per click, within the daily, weekly and gap limits you set, never the same person twice.
   >
-  > Open beside the page (from its icon) keeps the companion docked in Chrome's side panel next to your tabs: it
+  > Dock (from its icon) keeps the companion docked in Chrome's side panel next to your tabs: it
   > shows whether your HyPlug is open and signed in, and the LinkedIn profile you have open; Add to HyPlug there
   > saves that profile as LinkedIn's own PDF and imports it into your HyPlug as a candidate, in one click.
   > Undock closes it.
@@ -56,8 +56,7 @@ package itself is built with the web app: `linkedin-companion-store.zip`
   - *downloads*: stops the download of the PDF LinkedIn makes and takes it off the Downloads list (it goes to HyPlug).
   - *tabCapture*: when the recruiter presses the tab shortcut, hands HyPlug that tab's call sound.
   - *desktopCapture*: when the recruiter presses the app shortcut, opens Chrome's share window for the screen's sound.
-  - *sidePanel*: shows the companion docked beside the page, in Chrome's side panel, when the recruiter clicks Open
-    beside the page (the connection to HyPlug and the LinkedIn profile in the tab in front, which Add to HyPlug saves
+  - *sidePanel*: shows the companion docked beside the page, in Chrome's side panel, when the recruiter clicks Dock (from its icon) (the connection to HyPlug and the LinkedIn profile in the tab in front, which Add to HyPlug saves
     as LinkedIn's PDF and hands to the recruiter's HyPlug, and on which Connect + note presses Connect when the
     recruiter clicks); Undock closes it.
   - *Host permissions* (linkedin.com, licdn.com): the LinkedIn pages and the PDF's file server.

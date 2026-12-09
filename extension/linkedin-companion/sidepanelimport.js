@@ -86,7 +86,7 @@
   /** Starts adding the profile in front in windowId, which must still be shown: the panel's url. {started, id} */
   async function importProfile(windowId, shown) {
     const tab = await globalThis.hyplugSidePanel.activeTab(windowId);
-    if (tab.kind === 'unknown') throw safeError('The companion could not tell which window this is. Undock, then open it beside the page again.');
+    if (tab.kind === 'unknown') throw safeError('The companion could not tell which window this is. Undock, then Dock again.');
     if (tab.kind !== 'profile' || !profileRe.test(tab.url)) throw safeError("Open a person's LinkedIn profile in this tab first.");
     if (tab.url !== shown) throw safeError('The tab changed: check the profile, then try again.');
     if (current) throw safeError('The companion is busy with another check. Wait for it, or stop it.');

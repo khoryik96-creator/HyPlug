@@ -92,7 +92,7 @@ document.getElementById('wa-report').addEventListener('click', async () => {
 });
 void showWhatsApp();
 
-// Open beside the page (1.14.0): Chrome's side panel, opened inside the click itself (dock.js).
+// Dock (1.14.0; "Open beside the page" until 1.16.1): Chrome's side panel, opened inside the click itself (dock.js).
 const dockStatus = document.getElementById('dock-status');
 document.getElementById('dock').addEventListener('click', () => {
   dockStatus.textContent = '';

@@ -151,6 +151,12 @@ function popup(panelApi, windowId = 7) {
   return page(chrome, ['dock.js', 'popup.js'], globals);
 }
 
+test('the popup\'s button is named Dock (1.16.1: "Open beside the page" before)', () => {
+  const html = readFileSync(new URL('../popup.html', import.meta.url), 'utf8');
+  assert.match(html, /<button id="dock" type="button" class="quiet">Dock<\/button>/);
+  assert.doesNotMatch(html, /beside the page/);
+});
+
 test('the popup opens the panel inside the click (no wait before it), then closes itself', async () => {
   const s = sidePanel();
   const p = popup(s.api);
@@ -166,7 +172,7 @@ test("the popup says why the panel did not open: an old Chrome, an unknown windo
   const old = popup(undefined);
   await old.context.hyplugDock.ready;
   await old.el('dock').click();
-  assert.equal(old.el('dock-status').textContent, 'Opening beside the page needs Chrome 116 or newer.');
+  assert.equal(old.el('dock-status').textContent, 'Docking needs Chrome 116 or newer.');
   const s = sidePanel();
   const lost = popup(s.api, null);
   await lost.context.hyplugDock.ready;
@@ -177,7 +183,7 @@ test("the popup says why the panel did not open: an old Chrome, an unknown windo
   await r.context.hyplugDock.ready;
   await refused.click(r.el('dock'));
   await settle();
-  assert.equal(r.el('dock-status').textContent, 'Could not open beside the page: No active side panel for windowId: 7');
+  assert.equal(r.el('dock-status').textContent, 'Could not dock: No active side panel for windowId: 7');
   assert.equal(r.closed.count, 0);
 });
 

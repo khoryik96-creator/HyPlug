@@ -24,7 +24,7 @@ LinkedIn sign-in**: HyPlug's server never reads LinkedIn.
 ## Beside the page (from 1.14.0)
 
 Like Kano's DOCK, the companion opens in Chrome's own side panel: the popup's
-**Open beside the page** (or Chrome's side panel menu). Chrome narrows the
+**Dock** (or Chrome's side panel menu). Chrome narrows the
 page to make room, so nothing is covered, and the panel stays beside every tab
 in that window; Chrome's settings choose its side (Settings › Appearance ›
 Side panel), an extension cannot. Only the side panel: no floating widget is
@@ -338,7 +338,7 @@ while a limit is looser than its default.
 - `worker.js`: the background worker: who may ask (connected HyPlug pages
   only), the tabs it opens and closes, and the checks on what it returns.
 - `bridge.js`: runs on the connected HyPlug page and passes messages.
-- `popup.html`, `popup.js`: connect or disconnect a HyPlug address; open beside the page; check for an update.
+- `popup.html`, `popup.js`: connect or disconnect a HyPlug address; Dock; check for an update.
 - `panel.html`, `panel.css`, `panel.js`, `dock.js`, `sidepanel.js`: the side panel (see Beside the page);
   `panelimport.js`, `sidepanelimport.js`: its Add to HyPlug (1.15.0; in the
   profile card since 1.16.1).
