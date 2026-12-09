@@ -156,7 +156,7 @@ Rows are chosen as in a file list: click (or Ctrl/⌘+click) one, Shift+click
 for every row from the last one clicked, Ctrl/⌘+A for all shown, Esc for
 none, ↑/↓ to move between rows (Shift+↑/↓ chooses while moving), Space to
 choose the row you are on.
-**Owner** (1.158.0) on each of the three lists shows only the records owned by
+**Owner** (1.157.0) on each of the three lists shows only the records owned by
 the people ticked: Anyone (the default), Me, one or more teammates, No owner
 and Former teammates (deactivated users, who keep what they owned:
 `GET /v1/users?former=true`), in any mix, up to 50 at once. The pill says whose
@@ -167,7 +167,7 @@ works with the search, every other filter, the folders and paging; the count,
 and the export (an Owner column on contacts and companies) follow it. The API takes `owner` repeated (`?owner=me&owner=none`)
 on the three lists and their exports, and `owners` in a candidate search; the
 older single `owner=me` keeps working. Contacts and companies have an owner
-since 1.158.0: whoever added them (from the page, an import, the LinkedIn
+since 1.157.0: whoever added them (from the page, an import, the LinkedIn
 companion, Outlook or Find HR; API keys add them with no owner), those added
 before set to who added them (also when that person has since left), shown in an Owner column on both lists and on
 the record's page, where anyone who may edit it changes it or sets Nobody

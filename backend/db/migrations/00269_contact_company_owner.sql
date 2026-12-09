@@ -1,5 +1,5 @@
 -- +goose Up
--- Contacts and companies get an owner (1.158.0), like candidates: the user
+-- Contacts and companies get an owner (1.157.0), like candidates: the user
 -- they belong to, which every list can be filtered by. Those added before
 -- belong to whoever added them, while that person is still a user of the
 -- company; otherwise to nobody. An owner never limits who sees a contact or
