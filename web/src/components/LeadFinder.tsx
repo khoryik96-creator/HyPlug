@@ -1,6 +1,7 @@
 // Leads › Lead finder: pick a candidate and one of their CVs, say where to
-// look and which sites, and Lead finder finds the company's own open leads
-// that suit them (a job on the core queue). Each search is kept as a run with
+// look and which sites (and, with AI, more titles to look for), and Lead
+// finder finds the company's own open leads that suit them, and job ads on
+// the internet when internet search is on (a job on the core queue). Each search is kept as a run with
 // its results; a result goes into Job leads, as found for the candidate, only
 // when picked (LeadFinderResults).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,6 +13,7 @@ import { formatDay } from "../labels";
 import { ErrorMessage } from "./ErrorMessage";
 import { LeadFinderOptions, NO_OPTIONS, type Options } from "./LeadFinderOptions";
 import { LeadFinderResults, leadRunsKey } from "./LeadFinderResults";
+import { LeadFinderTitles } from "./LeadFinderTitles";
 import { countriesOf, DEFAULT_PORTALS, FINDER_COUNTRIES, FINDER_PORTAL, type Portal } from "./leadFinderLabels";
 import { localDay } from "./LeadRow";
 import { SearchPicker } from "./SearchPicker";
@@ -50,6 +52,7 @@ export function LeadFinder({ permissions, candidateId }: { permissions: Permissi
   const [portals, setPortals] = useState<Portal[]>(DEFAULT_PORTALS);
   const [options, setOptions] = useState<Options>(NO_OPTIONS);
   const [runId, setRunId] = useState<string | null>(null);
+  const [aiTitles, setAiTitles] = useState<string[]>([]);
 
   const cvs = useQuery({
     queryKey: ["candidate-documents", candidate?.id, "lead-finder"],
@@ -69,7 +72,7 @@ export function LeadFinder({ permissions, candidateId }: { permissions: Permissi
 
   const find = useMutation({
     mutationFn: async () => unwrap(await api.POST("/v1/lead-finder/runs", { body: {
-      candidateId: candidate?.id ?? "", documentId: docId, targetRole: targetRole.trim() || undefined, countries, portals,
+      candidateId: candidate?.id ?? "", documentId: docId, targetRole: targetRole.trim() || undefined, countries, portals, titles: aiTitles.length ? aiTitles : undefined,
       context: options.context.trim() || undefined, industry: options.industry.trim() || undefined, depth: options.depth, filters: options.filters,
     } })),
     onSuccess: async (run: Run) => { setRunId(run.id); await queryClient.invalidateQueries({ queryKey: leadRunsKey }); },
@@ -77,12 +80,13 @@ export function LeadFinder({ permissions, candidateId }: { permissions: Permissi
   });
   const ready = candidate !== null && docId !== "" && countries.length > 0 && portals.length > 0;
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
-  const pick = (p: Picked | null) => { setPicked(p); setCleared(p === null); setDocumentId(""); setRunId(null); };
+  const pick = (p: Picked | null) => { setPicked(p); setCleared(p === null); setDocumentId(""); setRunId(null); setAiTitles([]); };
 
   return (
     <div className="lead-finder">
       <form className="panel finder-form" onSubmit={(e) => { e.preventDefault(); if (ready) find.mutate(); }} aria-label="Find leads for a candidate">
-        <p className="muted small finder-intro">Finds open job leads already in HyPlug that suit a candidate's CV. Only what you pick goes into Job leads.</p>
+        <p className="muted small finder-intro">Finds open job leads in HyPlug that suit a candidate's CV, and job ads on the internet when internet search is on
+          (Settings › Integrations). Only what you pick goes into Job leads.</p>
         <div className="finder-grid">
           <div className="field"><label htmlFor="finder-candidate">Candidate</label>
             <SearchPicker id="finder-candidate" value={candidate} onChange={pick} search={searchCandidates} queryKey={candidatesKey}
@@ -103,6 +107,8 @@ export function LeadFinder({ permissions, candidateId }: { permissions: Permissi
         <label className="field">Target role <span className="muted small">(optional: left empty, it comes from the CV)</span>
           <input value={targetRole} maxLength={200} placeholder="e.g. Data Engineer" onChange={(e) => { setTargetRole(e.target.value); }} />
         </label>
+        <LeadFinderTitles key={`${candidate?.id ?? ""}-${docId}`} candidateId={candidate?.id ?? ""} documentId={docId} targetRole={targetRole}
+          countries={countries} value={aiTitles} onChange={setAiTitles} />
         <fieldset className="finder-chips">
           <legend>Where</legend>
           {FINDER_COUNTRIES.map((c) => (

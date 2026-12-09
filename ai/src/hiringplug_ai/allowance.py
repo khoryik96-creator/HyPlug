@@ -38,6 +38,7 @@ FEATURE_OF_KIND: dict[str, str] = {
     JobKind.jd_blind.value: "jd_blind",
     JobKind.job_read_jd.value: "jd_reading",
     JobKind.company_industry.value: "industry_pick",
+    JobKind.lead_titles_suggest.value: "lead_finder",
     JobKind.dictation_sort.value: "call_notes",
     JobKind.talent_write_search.value: "talent_search",
     JobKind.interview_prep_write.value: "interview_prep",

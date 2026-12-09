@@ -6,7 +6,7 @@ export const LEADS_TOPIC: HelpTopic = {
   id: "leads",
   title: "Leads (job ads)",
   summary: "Companies that are hiring: one list of job ads from feeds, careers pages, LinkedIn and ads saved by hand.",
-  words: "leads lead job ads hiring business development bd prospects jobstreet linkedin follow up favourites sources lead finder find leads candidate cv",
+  words: "leads lead job ads hiring business development bd prospects jobstreet linkedin follow up favourites sources lead finder find leads candidate cv internet search tavily brave serpapi serper ai titles",
   needs: ["leads:read"],
   links: [{ label: "Leads", href: "#/leads" }],
   sections: [
@@ -17,6 +17,14 @@ export const LEADS_TOPIC: HelpTopic = {
         "The Sources tab adds a job board feed or a careers page (checked every day); \"+ Save a lead\" keeps an ad you found elsewhere.",
         "Click a lead's job to open it beside the list: where it came from, the ad's text as saved, and its status, follow-up date and notes.",
         "Mark each lead new, to contact, contacted, following up, became a client or ignored, and set a follow-up date (in red once due). Star a lead to add it to your own favourites; \"My favourites\" shows only those.",
+        "The search box finds saved leads by company, job or place. Search the internet beside it looks for job ads not saved yet (a job title or company, and a place): only direct ads are shown, an ad saved before says Already a lead, and only the ads you save become leads.",
+      ],
+    },
+    {
+      heading: "Internet search",
+      points: [
+        "An owner or admin chooses it in Settings › Integrations: Off, Free (no key, no cost: only the leads HyPlug has), or Tavily, Brave Search, SerpAPI or Serper with your company's own key (each has a free tier).",
+        "A monthly cap limits the searches made (\"12 of 200 searches used this month\"); Test makes one search to check the key. The key is stored sealed and only its last four characters are ever shown.",
       ],
     },
     {
@@ -24,7 +32,8 @@ export const LEADS_TOPIC: HelpTopic = {
       needs: ["leads:manage", "candidates:read", "documents:read"],
       points: [
         "Leads › Lead finder (or Find leads on a candidate's page): pick the candidate and one of the CVs they sent, where to look and which sites, and press Find leads. More options adds notes, an industry, how many results and filters.",
-        "It looks through your company's own open leads, at no cost, for jobs that suit the CV, and warns when the target role you typed does not suit the CV.",
+        "It looks through your company's own open leads, at no cost, for jobs that suit the CV, and with internet search on, job ads on the internet too (shown after your own leads; saving one makes it a lead found for the candidate). It warns when the target role you typed does not suit the CV.",
+        "Suggest titles with AI asks your AI for the job titles employers would use for this candidate, from the CV's job titles, skills and years only (never their name, contacts, employers or pay). The titles ticked are searched too.",
         "Search relevance scores how well each ad's title, place, date and words match the search; it is not a reading of the CV against the ad.",
         "Results stay with the search until you Save them (or Save selected): then they show in Job leads as found for the candidate. Ignore keeps a result out of that candidate's later searches.",
       ],

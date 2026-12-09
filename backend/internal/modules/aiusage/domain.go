@@ -31,12 +31,14 @@ const (
 	FeatureInterviewPrep  = "interview_prep"
 	FeatureProviderCheck  = "provider_check"
 	FeatureCallNotes      = "call_notes"
+	FeatureLeadFinder     = "lead_finder"
 )
 
 // Features lists every feature.
 var Features = []string{
 	FeatureAssistant, FeatureAssistantEmail, FeatureFitScore, FeatureTalentSearch, FeatureCVReading, FeatureCVStudio,
 	FeatureJDBlind, FeatureJDReading, FeatureIndustryPick, FeatureInterviewPrep, FeatureProviderCheck, FeatureCallNotes,
+	FeatureLeadFinder,
 }
 
 // featureLabels are the features as people call them (as Settings › AI
@@ -46,6 +48,7 @@ var featureLabels = map[string]string{
 	FeatureTalentSearch: "AI candidate search", FeatureCVReading: "CV reading", FeatureCVStudio: "Formatted CVs",
 	FeatureJDBlind: "Blind job ads", FeatureJDReading: "Job description reading", FeatureIndustryPick: "Industry picks",
 	FeatureInterviewPrep: "Interview prep", FeatureProviderCheck: "AI provider checks",
+	FeatureLeadFinder: "Lead finder titles",
 }
 
 // FeatureLabel is a feature as people call it ("" for none).
