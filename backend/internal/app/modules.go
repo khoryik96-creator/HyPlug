@@ -137,6 +137,7 @@ func NewModules(d Deps) *Modules {
 	}, noteUsers{m.Identity})
 	m.Notes.TouchWith(map[string]notes.Touch{"company": m.Companies.Touch, "contact": m.Contacts.Touch}) // stale records (00206)
 	m.Notes.WhenDeleted(m.Candidates.ForgetCallOf)                                                       // a deleted screening note's call stops counting (1.127.0)
+	m.Notes.KeepReferenceFilesWith(m.Documents)                                                          // a reference check from a file (1.157.0)
 	// Before careers and emails, which record and check consent with it.
 	m.Privacy = privacy.New(d.Pool, privacy.Deps{
 		Candidates: privacyCandidates{m.Candidates}, Users: m.Identity, Tenants: m.Identity, Data: privacyData{m},

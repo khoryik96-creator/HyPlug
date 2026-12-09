@@ -68,7 +68,7 @@ type CVBinnedHook func(ctx context.Context, tx pgx.Tx, tenantID, candidateID, do
 
 // cvBinned runs the hooks for a document moved to or from the Bin.
 func (s *Service) cvBinned(ctx context.Context, tx pgx.Tx, tenantID, candidateID, documentID, source string, binned bool) error {
-	if source == "formatted" {
+	if source == "formatted" || source == SourceReference { // not CVs read by others
 		return nil
 	}
 	for _, hook := range s.whenBinned {
@@ -126,8 +126,15 @@ func (s *Service) add(ctx context.Context, tx pgx.Tx, tenantID, actorID, candida
 	if !exists {
 		return Document{}, "", apperr.NotFound("candidate")
 	}
-	if err := checkCVSlots(ctx, tx, candidateID, source == "formatted", replace); err != nil {
-		return Document{}, "", err
+	if !IsCV(source) && len(replace) > 0 {
+		var errs apperr.FieldErrors
+		errs.Add("replaceDocumentIds", "a reference file replaces no CV")
+		return Document{}, "", errs.Err()
+	}
+	if IsCV(source) { // a reference file is not a CV: it takes no CV's slot
+		if err := checkCVSlots(ctx, tx, candidateID, source == "formatted", replace); err != nil {
+			return Document{}, "", err
+		}
 	}
 	if err := s.binReplaced(ctx, tx, tenantID, actorID, replace); err != nil {
 		return Document{}, "", err
@@ -175,9 +182,12 @@ func (s *Service) add(ctx context.Context, tx pgx.Tx, tenantID, actorID, candida
 		queued := string(api.PdfStatusQueued)
 		row.PdfStatus = &queued
 	}
+	uploaded := map[string]any{"candidateId": candidateID, "source": source, "fileName": row.FileName}
+	if !IsCV(source) {
+		delete(uploaded, "fileName") // ids only: a referee's file name may say who they are
+	}
 	if err := audit.Record(ctx, tx, audit.Entry{
-		Action: "document.uploaded", EntityType: "document", EntityID: id,
-		Changes: map[string]any{"candidateId": candidateID, "source": source, "fileName": row.FileName},
+		Action: "document.uploaded", EntityType: "document", EntityID: id, Changes: uploaded,
 	}); err != nil {
 		return Document{}, key, err
 	}
@@ -185,7 +195,9 @@ func (s *Service) add(ctx context.Context, tx pgx.Tx, tenantID, actorID, candida
 }
 
 // List returns a candidate's documents, newest first, without their text.
-func (s *Service) List(ctx context.Context, p authz.Principal, candidateID string) ([]Document, error) {
+// With references, reference files too (row-level security shows them only
+// to those who may read sensitive notes).
+func (s *Service) List(ctx context.Context, p authz.Principal, candidateID string, references bool) ([]Document, error) {
 	var docs []Document
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		exists, err := s.candidates.Exists(ctx, tx, candidateID)
@@ -195,7 +207,7 @@ func (s *Service) List(ctx context.Context, p authz.Principal, candidateID strin
 		if !exists {
 			return apperr.NotFound("candidate")
 		}
-		rows, err := store.New(tx).ListDocumentsForCandidate(ctx, candidateID)
+		rows, err := store.New(tx).ListDocumentsForCandidate(ctx, store.ListDocumentsForCandidateParams{CandidateID: candidateID, WithReferences: references})
 		if err != nil {
 			return err
 		}
@@ -251,6 +263,9 @@ func (s *Service) Parse(ctx context.Context, p authz.Principal, id string) (Docu
 		row, err := q.GetDocument(ctx, id)
 		if err != nil {
 			return err
+		}
+		if !IsCV(row.Source) { // a referee's file has no details to read
+			return notACV()
 		}
 		retryText := row.Status == string(api.DocumentStatusFailed) && !filekind.ReadHere(row.ContentType)
 		if !hasText(row.ExtractedText) && !retryText {

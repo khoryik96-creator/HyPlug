@@ -222,6 +222,24 @@ func (q *Queries) InsertNote(ctx context.Context, arg InsertNoteParams) (Note, e
 	return i, err
 }
 
+const insertNoteFile = `-- name: InsertNoteFile :exec
+INSERT INTO note_file (tenant_id, note_id, document_id, file_name)
+VALUES (app_current_tenant(), $1, $2, $3)
+`
+
+type InsertNoteFileParams struct {
+	NoteID     string
+	DocumentID string
+	FileName   string
+}
+
+// The file a reference check was recorded from (note_file, 1.157.0): a
+// document on the candidate's CV and files, linked by id.
+func (q *Queries) InsertNoteFile(ctx context.Context, arg InsertNoteFileParams) error {
+	_, err := q.db.Exec(ctx, insertNoteFile, arg.NoteID, arg.DocumentID, arg.FileName)
+	return err
+}
+
 const listNotes = `-- name: ListNotes :many
 SELECT id, tenant_id, subject_type, subject_id, kind, body, sensitive, author_id, author_name, created_at FROM note WHERE subject_type = $1 AND subject_id = $2 ORDER BY id DESC LIMIT 500
 `
@@ -356,6 +374,37 @@ func (q *Queries) NoteAttendees(ctx context.Context, noteIds []string) ([]NoteAt
 	for rows.Next() {
 		var i NoteAttendeesRow
 		if err := rows.Scan(&i.NoteID, &i.UserID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const noteFiles = `-- name: NoteFiles :many
+SELECT note_id, document_id, file_name FROM note_file WHERE note_id = ANY($1::text[])
+`
+
+type NoteFilesRow struct {
+	NoteID     string
+	DocumentID string
+	FileName   string
+}
+
+// The files of these notes (a note the reader may not see hides its file).
+func (q *Queries) NoteFiles(ctx context.Context, noteIds []string) ([]NoteFilesRow, error) {
+	rows, err := q.db.Query(ctx, noteFiles, noteIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []NoteFilesRow
+	for rows.Next() {
+		var i NoteFilesRow
+		if err := rows.Scan(&i.NoteID, &i.DocumentID, &i.FileName); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

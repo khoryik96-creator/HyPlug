@@ -151,7 +151,11 @@ func (m *Module) RestoreDocument(ctx context.Context, tx pgx.Tx, id string) erro
 	if len(binned) != 0 {
 		return apperr.New(api.ErrorCodeBINRESTORECONFLICT, "Restore the candidate before restoring their CV.")
 	}
-	if err := checkCVSlots(ctx, tx, row.CandidateID, row.Source == "formatted", nil); err != nil {
+	var full error
+	if IsCV(row.Source) { // a reference file takes no CV's slot
+		full = checkCVSlots(ctx, tx, row.CandidateID, row.Source == "formatted", nil)
+	}
+	if err := full; err != nil {
 		if e, ok := apperr.As(err); ok && e.Code == api.ErrorCodeDOCUMENTLIMIT {
 			return apperr.New(api.ErrorCodeBINRESTORECONFLICT, "This candidate's CV category is full. Free a slot before restoring this CV.")
 		}

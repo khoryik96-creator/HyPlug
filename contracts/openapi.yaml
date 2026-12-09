@@ -171,10 +171,14 @@ x-error-codes:
     module: documents
     status: 409
     description: Choose which active CVs in this category to replace.
+  DOCUMENT_NOT_A_CV:
+    module: documents
+    status: 409
+    description: 'A reference file (a referee''s letter or form, kept with a reference check) is not a CV: it is never read for details, formatted, matched, searched or sent as a CV.'
   DOCUMENT_NOT_DELETABLE:
     module: documents
     status: 409
-    description: Only formatted CVs can be deleted; the candidate's own CVs (and other files) are kept.
+    description: Only formatted CVs and reference files can be deleted; the candidate's own CVs (and other files) are kept.
   EMAIL_DO_NOT_CONTACT:
     module: emails
     status: 409
@@ -3861,7 +3865,16 @@ paths:
       operationId: listCandidateDocuments
       tags: [documents]
       summary: List a candidate's documents, newest first
+      description: >
+        Their CVs (sent and formatted). Reference files (source reference) are left out unless `references` is true (the CV and files tab), and only those who may read sensitive notes ever see them.
+
       x-permission: documents:read
+      parameters:
+        - name: references
+          in: query
+          required: false
+          schema: {type: boolean, default: false}
+          description: Also list reference files kept with reference checks (only for those who may read sensitive notes).
       responses:
         '200':
           description: OK
@@ -3890,7 +3903,9 @@ paths:
                 file:
                   type: string
                   format: binary
-                source: {$ref: '#/components/schemas/DocumentSource'}
+                source:
+                  allOf: [{$ref: '#/components/schemas/DocumentSource'}]
+                  description: Not reference (a reference file is recorded with its reference check, POST /v1/notes/reference-file).
                 replaceDocumentIds:
                   type: array
                   items: {$ref: '#/components/schemas/DocumentId'}
@@ -4030,8 +4045,10 @@ paths:
     delete:
       operationId: deleteDocument
       tags: [documents]
-      summary: Delete a formatted CV (its file and PDF copy too)
-      description: Only CVs HyPlug made (source formatted); the candidate's own files are kept. Recorded in the audit log.
+      summary: Delete a formatted CV or a reference file (its file and PDF copy too)
+      description: >
+        Only CVs HyPlug made (source formatted) and reference files (source reference: its reference check stays, showing the file as removed); the candidate's own files are kept. Recorded in the audit log.
+
       x-permission: documents:delete
       responses:
         '204': {description: Deleted}
@@ -4039,7 +4056,7 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409':
-          description: Not a formatted CV (DOCUMENT_NOT_DELETABLE).
+          description: Not a formatted CV or reference file (DOCUMENT_NOT_DELETABLE).
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
@@ -8826,6 +8843,42 @@ paths:
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/notes/reference-file:
+    post:
+      operationId: createReferenceFromFile
+      tags: [notes]
+      summary: Record a reference check from a file the referee sent
+      description: >
+        One action: the file (a reference form, letter or email saved as a PDF, Word file or picture; as a CV upload, up to the same size) is kept on the candidate's CV and files as a reference file (source reference: never read as a CV), and a reference check note (kind reference, always sensitive) is written by you, now, showing the file; it counts once as a call, as a typed reference check does. If either fails, neither is kept. Needs documents:create and notes.sensitive:read too. The record's Activity holds ids only (never the note's words or the file's name).
+
+      x-permission: notes:create
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [candidateId, file]
+              properties:
+                candidateId: {$ref: '#/components/schemas/CandidateId'}
+                file:
+                  type: string
+                  format: binary
+                refereeName: {type: string, maxLength: 200, description: Who gave the reference (optional).}
+                refereeRole: {type: string, maxLength: 200, description: "Their role, e.g. former manager at Acme (optional)."}
+                note: {type: string, maxLength: 10000, description: A short note of your own (optional).}
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Note'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/PayloadTooLarge'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
   /v1/notes/mentionable:
     get:
       operationId: listMentionable
@@ -8863,6 +8916,9 @@ paths:
       operationId: deleteNote
       tags: [notes]
       summary: Delete a note (your own, or any with notes:manage)
+      description: >
+        A reference check recorded from a file takes its file with it (off the candidate's CV and files; a file already in the Bin stays there until it is emptied).
+
       x-permission: notes:create
       responses:
         '204': {description: Deleted}
@@ -11195,6 +11251,7 @@ components:
         - DOCUMENT_DUPLICATE
         - DOCUMENT_HAS_NO_TEXT
         - DOCUMENT_LIMIT
+        - DOCUMENT_NOT_A_CV
         - DOCUMENT_NOT_DELETABLE
         - EMAIL_DO_NOT_CONTACT
         - EMAIL_UNDELIVERABLE
@@ -15352,9 +15409,9 @@ components:
     DocumentSource:
       type: string
       description: >
-        Where the file came from. original = the candidate's own CV; formatted = a CV formatted by your team for clients.
+        Where the file came from. original = the candidate's own CV; formatted = a CV formatted by your team for clients; reference = a referee's letter, form or email kept with a reference check (a sensitive note): never read as a CV, and only seen by those who may read sensitive notes.
 
-      enum: [jobstreet, linkedin, original, formatted, other]
+      enum: [jobstreet, linkedin, original, formatted, other, reference]
     DocumentStatus:
       type: string
       description: >
@@ -19667,6 +19724,20 @@ components:
             Who else joined a client meeting or internal interview (by name): each is credited with it as its writer is. Empty for other notes.
 
           items: {$ref: '#/components/schemas/NoteMention'}
+        file:
+          description: The file a reference check was recorded from (POST /v1/notes/reference-file); left out for other notes.
+          allOf: [{$ref: '#/components/schemas/NoteFile'}]
+    NoteFile:
+      type: object
+      required: [documentId, fileName, available]
+      properties:
+        documentId: {$ref: '#/components/schemas/DocumentId'}
+        fileName: {type: string}
+        available:
+          type: boolean
+          description: >
+            The file is on the candidate's CV and files (GET /v1/documents/{documentId}/file opens it); false once it was deleted or moved to the Bin there (shown as "file removed").
+
     NoteAttendees:
       type: array
       maxItems: 10
@@ -22288,7 +22359,7 @@ x-permissions:
     roles: [owner, admin, recruiter, sourcer]
   documents:delete:
     module: documents
-    description: Delete formatted CVs (made by HyPlug); candidates' own CVs are always kept.
+    description: Delete formatted CVs (made by HyPlug) and reference files; candidates' own CVs are always kept.
     sensitive: false
     roles: [owner, admin, recruiter, sourcer]
   documents:read:
@@ -23092,7 +23163,7 @@ x-modules:
   - name: dictations
     description: 'Dictation: a person speaks instead of typing (a screening or reference call''s notes, an email) and gets the text back to edit. The recording is read by a speech model on the company''s own server (Whisper, in the Python AI worker), never sent to an AI provider, and deleted as soon as it is read. The text is kept only briefly (an hour), for the person who spoke to fetch; it goes wherever they put it.'
   - name: documents
-    description: 'Files attached to candidates: JobStreet/LinkedIn CVs, the original CV and formatted CVs. Uploading a CV queues text extraction in the Python AI worker.'
+    description: 'Files attached to candidates: JobStreet/LinkedIn CVs, the original CV and formatted CVs, and reference files (a referee''s letter, form or email kept with a reference check, 1.157.0). Uploading a CV queues text extraction in the Python AI worker.'
   - name: emails
     description: 'Email from the app: formatted templates with fields ([First name], [Expected salary], ...) filled from the candidate, job, interview and sender; cc and bcc; image banners; attachments (the candidate''s CVs or files from the computer); messages sent through the company''s mail server in the background; a record of each one on the candidate''s timeline. Replies go to the person who sent it. Salary fields fill only for senders who may see salaries, and by default an email with salary in it is hidden from roles that may not (Settings can show it to all).'
   - name: folders

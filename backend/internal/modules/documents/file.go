@@ -111,6 +111,9 @@ func (m *Module) CVFile(ctx context.Context, tx pgx.Tx, id string, asPDF bool) (
 	if err != nil {
 		return Document{}, nil, err
 	}
+	if !IsCV(row.Source) { // never attached, sent or formatted as a CV
+		return Document{}, nil, notACV()
+	}
 	key := row.StorageKey
 	doc := fromRow(row)
 	if doc.Salary, err = m.service.salaryCV(ctx, tx, row); err != nil { // the caller counts it where it goes
@@ -146,6 +149,9 @@ func (m *Module) SourceCV(ctx context.Context, tx pgx.Tx, id string) (Document, 
 	}
 	if err != nil {
 		return Document{}, "", err
+	}
+	if !IsCV(row.Source) { // never formatted as a CV
+		return Document{}, "", notACV()
 	}
 	return fromRow(row), m.service.files.SignedURL(row.StorageKey, downloadLinkTTL), nil
 }

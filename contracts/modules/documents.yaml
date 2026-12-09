@@ -4,7 +4,9 @@ x-module:
   name: documents
   description: >
     Files attached to candidates: JobStreet/LinkedIn CVs, the original CV and
-    formatted CVs. Uploading a CV queues text extraction in the Python AI worker.
+    formatted CVs, and reference files (a referee's letter, form or email kept
+    with a reference check, 1.157.0). Uploading a CV queues text extraction in
+    the Python AI worker.
   permissions:
     documents:read:
       description: View and download candidate documents, including extracted text.
@@ -13,7 +15,7 @@ x-module:
       description: Upload candidate documents.
       roles: [owner, admin, recruiter, sourcer]
     documents:delete:
-      description: "Delete formatted CVs (made by HyPlug); candidates' own CVs are always kept."
+      description: "Delete formatted CVs (made by HyPlug) and reference files; candidates' own CVs are always kept."
       roles: [owner, admin, recruiter, sourcer]
   errorCodes:
     DOCUMENT_LIMIT:
@@ -24,7 +26,10 @@ x-module:
       description: "The candidate already has this exact file (the same bytes): it is not uploaded again. `details.existingDocumentId` is the one they have."
     DOCUMENT_NOT_DELETABLE:
       status: 409
-      description: "Only formatted CVs can be deleted; the candidate's own CVs (and other files) are kept."
+      description: "Only formatted CVs and reference files can be deleted; the candidate's own CVs (and other files) are kept."
+    DOCUMENT_NOT_A_CV:
+      status: 409
+      description: "A reference file (a referee's letter or form, kept with a reference check) is not a CV: it is never read for details, formatted, matched, searched or sent as a CV."
     DOCUMENT_HAS_NO_TEXT:
       status: 409
       description: The document has no extracted text yet (still being read, scanned without OCR, or unreadable), so there is nothing to parse.
@@ -64,7 +69,17 @@ paths:
       operationId: listCandidateDocuments
       tags: [documents]
       summary: List a candidate's documents, newest first
+      description: >
+        Their CVs (sent and formatted). Reference files (source reference)
+        are left out unless `references` is true (the CV and files tab), and
+        only those who may read sensitive notes ever see them.
       x-permission: documents:read
+      parameters:
+        - name: references
+          in: query
+          required: false
+          schema: { type: boolean, default: false }
+          description: Also list reference files kept with reference checks (only for those who may read sensitive notes).
       responses:
         '200':
           description: OK
@@ -93,7 +108,9 @@ paths:
                 file:
                   type: string
                   format: binary
-                source: { $ref: '#/components/schemas/DocumentSource' }
+                source:
+                  allOf: [{ $ref: '#/components/schemas/DocumentSource' }]
+                  description: Not reference (a reference file is recorded with its reference check, POST /v1/notes/reference-file).
                 replaceDocumentIds:
                   type: array
                   items: { $ref: '#/components/schemas/DocumentId' }
@@ -252,8 +269,11 @@ paths:
     delete:
       operationId: deleteDocument
       tags: [documents]
-      summary: Delete a formatted CV (its file and PDF copy too)
-      description: Only CVs HyPlug made (source formatted); the candidate's own files are kept. Recorded in the audit log.
+      summary: Delete a formatted CV or a reference file (its file and PDF copy too)
+      description: >
+        Only CVs HyPlug made (source formatted) and reference files (source
+        reference: its reference check stays, showing the file as removed);
+        the candidate's own files are kept. Recorded in the audit log.
       x-permission: documents:delete
       responses:
         '204': { description: Deleted }
@@ -261,7 +281,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Not a formatted CV (DOCUMENT_NOT_DELETABLE).
+          description: Not a formatted CV or reference file (DOCUMENT_NOT_DELETABLE).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -384,8 +404,11 @@ components:
       type: string
       description: >
         Where the file came from. original = the candidate's own CV;
-        formatted = a CV formatted by your team for clients.
-      enum: [jobstreet, linkedin, original, formatted, other]
+        formatted = a CV formatted by your team for clients; reference = a
+        referee's letter, form or email kept with a reference check (a
+        sensitive note): never read as a CV, and only seen by those who may
+        read sensitive notes.
+      enum: [jobstreet, linkedin, original, formatted, other, reference]
     DocumentStatus:
       type: string
       description: >

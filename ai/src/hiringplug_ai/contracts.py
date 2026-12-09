@@ -160,6 +160,7 @@ class ErrorCode(StrEnum):
     DOCUMENT_DUPLICATE = "DOCUMENT_DUPLICATE"
     DOCUMENT_HAS_NO_TEXT = "DOCUMENT_HAS_NO_TEXT"
     DOCUMENT_LIMIT = "DOCUMENT_LIMIT"
+    DOCUMENT_NOT_A_CV = "DOCUMENT_NOT_A_CV"
     DOCUMENT_NOT_DELETABLE = "DOCUMENT_NOT_DELETABLE"
     EMAIL_DO_NOT_CONTACT = "EMAIL_DO_NOT_CONTACT"
     EMAIL_UNDELIVERABLE = "EMAIL_UNDELIVERABLE"
@@ -3426,6 +3427,7 @@ class DocumentSource(StrEnum):
     original = "original"
     formatted = "formatted"
     other = "other"
+    reference = "reference"
 
 
 class DocumentStatus(StrEnum):
@@ -7112,6 +7114,17 @@ class NoteKind(StrEnum):
     update_call = "update_call"
     internal_interview = "internal_interview"
     client_meeting = "client_meeting"
+
+
+class NoteFile(BaseModel):
+    documentId: DocumentId
+    fileName: str
+    available: Annotated[
+        bool,
+        Field(
+            description='The file is on the candidate\'s CV and files (GET /v1/documents/{documentId}/file opens it); false once it was deleted or moved to the Bin there (shown as "file removed").\n'
+        ),
+    ]
 
 
 class NoteAttendees(RootModel[list[UserId]]):
@@ -11240,6 +11253,12 @@ class Note(BaseModel):
             description="Who else joined a client meeting or internal interview (by name): each is credited with it as its writer is. Empty for other notes.\n"
         ),
     ]
+    file: Annotated[
+        NoteFile | None,
+        Field(
+            description="The file a reference check was recorded from (POST /v1/notes/reference-file); left out for other notes."
+        ),
+    ] = None
 
 
 class NoteList(BaseModel):
