@@ -11,7 +11,9 @@ import (
 
 const leadsByCompanyTitles = `-- name: LeadsByCompanyTitles :many
 SELECT DISTINCT ON (key) id, key::text AS key
-FROM (SELECT l.id, lower(regexp_replace(btrim(l.company_name), '\s+', ' ', 'g')) || chr(31) || lower(regexp_replace(btrim(l.title), '\s+', ' ', 'g')) AS key
+FROM (SELECT l.id,
+        lower(btrim(regexp_replace(l.company_name, '[[:space:]\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+', ' ', 'g'))) || chr(31) ||
+        lower(btrim(regexp_replace(l.title, '[[:space:]\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+', ' ', 'g'))) AS key
       FROM job_lead l) k
 WHERE key = ANY($1::text[])
 ORDER BY key, id
@@ -24,7 +26,9 @@ type LeadsByCompanyTitlesRow struct {
 
 // The leads with these companies and titles: each key is the company and
 // title in lower case, runs of spaces as one, joined by a unit separator
-// (leads.companyTitleKey).
+// (leads.companyTitleKey). A space is every kind Go's strings.Fields splits
+// on (tabs, line breaks, non-breaking and ideographic spaces too), so a
+// title saved with one still matches.
 func (q *Queries) LeadsByCompanyTitles(ctx context.Context, keys []string) ([]LeadsByCompanyTitlesRow, error) {
 	rows, err := q.db.Query(ctx, leadsByCompanyTitles, keys)
 	if err != nil {

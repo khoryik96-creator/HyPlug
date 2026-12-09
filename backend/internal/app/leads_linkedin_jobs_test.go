@@ -72,7 +72,7 @@ func TestPickedLinkedInJobsAreFoundInJobLeads(t *testing.T) {
 	assert.Len(t, a.jobLeads(token, "?q=logistik"), 1)
 
 	lead := a.jobLead(token, out.Items[0].JobLeadId)
-	assert.Equal(t, "Lead the month-end close.", lead.Ad.MustGet().Text, "the summary read is kept as the ad's text")
+	assert.Equal(t, "Lead the month-end close.", lead.Ad.MustGet().Text, "a text sent with a pick is kept (HyPlug's page sends none: a card's summary is not the ad)")
 	assert.Equal(t, "https://www.linkedin.com/jobs/view/4100000001/", lead.Url.MustGet())
 }
 
@@ -144,4 +144,31 @@ func TestSavingPickedLinkedInJobs(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, a.request(http.MethodPost, "/v1/job-leads/capture-batch", viewer, map[string]any{"items": reads[:1]}).Status)
 	other := testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token
 	assert.True(t, a.knownLeads(other, reads[0])[0].JobLeadId.IsNull(), "another company's leads are its own")
+}
+
+// A lead's company and title match whatever kind of space they were saved
+// with (a tab, a non-breaking or an ideographic space), as Go compares them;
+// and two picked ads of one job in the same save make one lead.
+func TestPickedLinkedInJobsMatchTitlesWithAnySpace(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleSourcer)
+	token := tenant.Users[api.RoleSourcer].Token
+	saved := a.saveLead(token, map[string]any{"companyName": "Maju Foods Bhd", "title": "Finance Manager", "url": "https://maju.example/jobs/1"})
+	_, err := testutil.Current.Admin.Exec(t.Context(), `UPDATE job_lead SET company_name = E'\tMaju Foods Bhd', title = E'Finance　Manager '
+		WHERE tenant_id = $1 AND id = $2`, tenant.ID, saved.Id) // as a source or an older save might have kept it
+	require.NoError(t, err)
+
+	read := liJob("4300000001", "Maju Foods Bhd", "Finance Manager")
+	known := a.knownLeads(token, read)
+	assert.Equal(t, saved.Id, known[0].JobLeadId.MustGet())
+	assert.Equal(t, api.JobLeadKnownMatch("company_title"), known[0].By.MustGet())
+	out := a.captureMany(token, read, liJob("4300000002", "Sinar Kapital", "Tax Lead"), liJob("4300000003", "sinar  kapital", "TAX LEAD"))
+	assert.Equal(t, saved.Id, out.Items[0].JobLeadId, "not saved again")
+	assert.Equal(t, api.JobLeadKnownMatch("company_title"), out.Items[0].Already.MustGet())
+	assert.True(t, out.Items[1].Created)
+	assert.Equal(t, out.Items[1].JobLeadId, out.Items[2].JobLeadId, "two ads of one job picked together: one lead")
+	assert.Equal(t, api.JobLeadKnownMatch("company_title"), out.Items[2].Already.MustGet())
+	assert.Equal(t, 1, out.Created)
+	assert.Len(t, a.jobLeads(token, ""), 2)
 }

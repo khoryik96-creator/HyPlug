@@ -66,6 +66,10 @@ func (s *Service) CaptureMany(ctx context.Context, p authz.Principal, ads []Capt
 	out := make([]Captured, len(ads))
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
+		named, err := leadsByCompanyTitle(ctx, q, ads) // looked up once for the whole save
+		if err != nil {
+			return err
+		}
 		seen := map[string]int{} // an ad picked twice in one save is saved once
 		for i, ad := range ads {
 			if first, ok := seen[*keys[i]]; ok {
@@ -73,29 +77,45 @@ func (s *Service) CaptureMany(ctx context.Context, p authz.Principal, ads []Capt
 				continue
 			}
 			seen[*keys[i]] = i
+			title := companyTitleKey(ad.CompanyName, ad.Title)
 			if _, err := q.LeadByURLKey(ctx, keys[i]); err == nil {
 				out[i].Already = KnownByURL
 			} else if !database.IsNoRows(err) {
 				return err
-			} else {
-				same, err := q.LeadsByCompanyTitles(ctx, []string{companyTitleKey(ad.CompanyName, ad.Title)})
-				if err != nil {
-					return err
-				}
-				if len(same) > 0 { // another ad of the same job: not added again
-					out[i] = Captured{LeadID: same[0].ID, Already: KnownByCompanyTitle}
-					continue
-				}
+			} else if id := named[title]; id != "" { // another ad of the same job (saved, or picked earlier in this save): not added again
+				out[i] = Captured{LeadID: id, Already: KnownByCompanyTitle}
+				continue
 			}
 			row, created, err := storeCapture(ctx, tx, q, ad, links[i], keys[i], true)
 			if err != nil {
 				return err
 			}
 			out[i].LeadID, out[i].Created = row.ID, created
+			if _, ok := named[title]; !ok && created {
+				named[title] = row.ID
+			}
 		}
 		return nil
 	})
 	return out, err
+}
+
+// leadsByCompanyTitle is the leads saved already for these ads' companies
+// and titles, by companyTitleKey.
+func leadsByCompanyTitle(ctx context.Context, q *store.Queries, ads []CapturedAd) (map[string]string, error) {
+	titles := make([]string, len(ads))
+	for i, ad := range ads {
+		titles[i] = companyTitleKey(ad.CompanyName, ad.Title)
+	}
+	rows, err := q.LeadsByCompanyTitles(ctx, titles)
+	if err != nil {
+		return nil, err
+	}
+	named := make(map[string]string, len(rows))
+	for _, r := range rows {
+		named[r.Key] = r.ID
+	}
+	return named, nil
 }
 
 // Known says which of these jobs are in Leads already: the same ad (its
