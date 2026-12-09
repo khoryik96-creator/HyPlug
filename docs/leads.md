@@ -151,7 +151,8 @@ how many leads were looked at and kept. Checks when it starts:
   `documents.CVForLeads`, passed in as the `leads.CVs` interface;
 - one run or Job leads internet search going at a time per user
   (`LEAD_RUN_BUSY`, 409, `details.runId` or `details.searchId`; held by
-  unique partial indexes too).
+  unique partial indexes too, and by a lock per user, `LockGoing`, taken
+  before the check, so a run and a search started at once never both start).
 
 The notes have amounts of money taken out (`redact.WithoutMoney`) before they
 are stored; the audit entry (`lead_run.created`) names the candidate, CV,
@@ -284,11 +285,24 @@ searches used this month", and **Test** makes one search (counted).
   zone): each query is counted before it is made, by one conditional upsert
   in a transaction of its own (`UseSearch`), so two searches at once never go
   over it. At the cap a new search is refused (`LEAD_SEARCH_LIMIT_REACHED`,
-  429) and a search already going stops with a warning.
+  429) and a search already going stops with a warning. SerpAPI's fall back
+  to Google's results is a second paid search: it is counted (`Again`)
+  before it is made, and not made at the cap.
 - **Calls**: 16 seconds each, at most 2.5 minutes a search; a failed query
   is a warning ("A search failed: Tavily did not answer in time."), said
   twice at most; a search whose every query failed ends **failed** with the
-  reason. `LEAD_SEARCH_PROVIDER_FAILED` (502) is the Test's.
+  reason. A failure every query would meet (the key refused, 401/403; the
+  account's searches used up, 402/429: `ProviderError.Fatal`) ends the
+  searching at once, so no more searches are counted or sent.
+  `LEAD_SEARCH_PROVIDER_FAILED` (502) is the Test's.
+- **The provider** a search or run shows is the one it searched with, even
+  if the setting changed meanwhile. A run or search marked failed while it
+  searched (its job given up) keeps nothing: what it found is rolled back.
+- **After a restore**: `lead_search.run` is held with the other outbound
+  jobs. A Lead finder run (`lead_run.search`) is not (it also searches the
+  company's own leads, and would block its user's next run); while the
+  restore's held jobs wait for an owner it searches only the company's own
+  leads and says why.
 - `HP_LEADS_SEARCH_URL` points every search at a stand-in that answers as
   the providers do (`<url>/<provider>/...`), for trying it without a paid
   key; refused in production. Tests use a local fake server: no test or
@@ -297,7 +311,9 @@ searches used this month", and **Test** makes one search (counted).
 **What is kept** (`KeepWebHits`, `search_results.go`, CV Studio's
 `_lead_provider_results_to_leads`): direct job ads only (`IsDirectAd`: a
 job site's ad page or a careers page, never a listing, search page, article
-or blog), on the sites asked for, each ad once (by `url_key`); the job and
+or blog), on the sites asked for, each ad once (by `url_key`, and one job of
+one company on several sites once: its careers page, else LinkedIn, else
+another site's copy, by company and title in any case and spacing); the job and
 the company are read from the result's title and words ("Data Engineer at
 Maybank", "Axiata is hiring a ...", "Senior Data Engineer - Maybank -
 LinkedIn", "Grab | Data Engineer", a careers page's address; no AI is paid
@@ -312,8 +328,10 @@ results need some of the words typed in their title or company (all of them
 score more), the place asked for, and score more when posted in the last 14
 days; at most 40, best first, kept 30 days (`lead_search`,
 `lead_web_result`). A result that is a lead already (the same ad, or the same
-company and job) shows **Already a lead**. `POST .../saves` (`resultIds`)
-makes only the picked ones leads (`origin` web). Off or Free: the panel says
+company and job; looked up each time the results are read, so a copy saved
+meanwhile counts) shows **Already a lead**. `POST .../saves` (`resultIds`)
+makes only the picked ones leads (`origin` web); a picked result whose ad or
+company's job is a lead by then is that lead, never a second one. Off or Free: the panel says
 an owner or admin chooses a provider in Settings › Integrations.
 
 ## AI-suggested titles (step 5)
@@ -330,7 +348,11 @@ the company has no AI or this month's allowance is used up.
 
 **Only facts go to the AI** (`ReadCVFacts`, `titles_ai.go`): the role read
 from the CV (or typed), job-title lines (never a line with a date, a
-company's or a school's name, an address, a link or a phone number), the
+company's or a school's name, an address, a link or a phone number; a title
+is cut where its employer starts, "Finance Manager, Maybank", "… at Grab",
+and only the part that is a title is kept, never "Siti Aminah" of "Siti
+Aminah | Senior Accountant"; no title with a word of the candidate's name or
+of the name heading the CV), the
 skills section, the most years of work said, the seniority, and the places
 asked for, with amounts of money taken out first. Never the candidate's
 name, contacts, employers or pay, nor the CV's text. The answer is kept

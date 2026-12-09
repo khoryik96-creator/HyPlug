@@ -1243,6 +1243,18 @@ func (q *Queries) ListSources(ctx context.Context) ([]LeadSource, error) {
 	return items, nil
 }
 
+const lockGoing = `-- name: LockGoing :exec
+SELECT pg_advisory_xact_lock(hashtext('lead_going:' || app_current_tenant() || ':' || app_current_user()))
+`
+
+// One person's internet search or Lead finder run at a time: taken before
+// looking for one going, until the transaction ends (two requests at once
+// would each see none going, the run's and the search's indexes being apart).
+func (q *Queries) LockGoing(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockGoing)
+	return err
+}
+
 const moveCandidateLeadFinder = `-- name: MoveCandidateLeadFinder :exec
 SELECT app_move_candidate_lead_finder($1::text, $2::text)
 `
@@ -1956,9 +1968,15 @@ func (q *Queries) UseSearch(ctx context.Context, arg UseSearchParams) (int32, er
 }
 
 const webResults = `-- name: WebResults :many
-SELECT id, tenant_id, run_id, search_id, rank, url, url_key, title, company_name, location, snippet, posted_at, relevance, why, lead_id, already_lead, saved_at, saved_by FROM lead_web_result
-WHERE (run_id = $1 OR search_id = $2)
-ORDER BY rank
+SELECT r.id, r.tenant_id, r.run_id, r.search_id, r.rank, r.url, r.url_key, r.title, r.company_name, r.location, r.snippet, r.posted_at, r.relevance, r.why, r.lead_id, r.already_lead, r.saved_at, r.saved_by, lk.id AS like_lead_id
+FROM lead_web_result r
+LEFT JOIN job_lead lk ON r.saved_at IS NULL AND lk.id = (SELECT l.id FROM job_lead l
+  WHERE l.url_key = r.url_key OR (r.company_name <> 'Company not named'
+    AND app_normalize_text(l.company_name) = app_normalize_text(r.company_name) AND app_normalize_text(l.title) = app_normalize_text(r.title))
+  ORDER BY (l.url_key IS NOT DISTINCT FROM r.url_key) DESC, l.id
+  LIMIT 1)
+WHERE (r.run_id = $1 OR r.search_id = $2)
+ORDER BY r.rank
 `
 
 type WebResultsParams struct {
@@ -1966,34 +1984,42 @@ type WebResultsParams struct {
 	SearchID *string
 }
 
-func (q *Queries) WebResults(ctx context.Context, arg WebResultsParams) ([]LeadWebResult, error) {
+type WebResultsRow struct {
+	LeadWebResult LeadWebResult
+	LikeLeadID    *string
+}
+
+// A result not saved yet is a lead already when its ad, or the same company's
+// same job, is one now (saved from another result, or by hand, since the search).
+func (q *Queries) WebResults(ctx context.Context, arg WebResultsParams) ([]WebResultsRow, error) {
 	rows, err := q.db.Query(ctx, webResults, arg.RunID, arg.SearchID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []LeadWebResult
+	var items []WebResultsRow
 	for rows.Next() {
-		var i LeadWebResult
+		var i WebResultsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.TenantID,
-			&i.RunID,
-			&i.SearchID,
-			&i.Rank,
-			&i.Url,
-			&i.UrlKey,
-			&i.Title,
-			&i.CompanyName,
-			&i.Location,
-			&i.Snippet,
-			&i.PostedAt,
-			&i.Relevance,
-			&i.Why,
-			&i.LeadID,
-			&i.AlreadyLead,
-			&i.SavedAt,
-			&i.SavedBy,
+			&i.LeadWebResult.ID,
+			&i.LeadWebResult.TenantID,
+			&i.LeadWebResult.RunID,
+			&i.LeadWebResult.SearchID,
+			&i.LeadWebResult.Rank,
+			&i.LeadWebResult.Url,
+			&i.LeadWebResult.UrlKey,
+			&i.LeadWebResult.Title,
+			&i.LeadWebResult.CompanyName,
+			&i.LeadWebResult.Location,
+			&i.LeadWebResult.Snippet,
+			&i.LeadWebResult.PostedAt,
+			&i.LeadWebResult.Relevance,
+			&i.LeadWebResult.Why,
+			&i.LeadWebResult.LeadID,
+			&i.LeadWebResult.AlreadyLead,
+			&i.LeadWebResult.SavedAt,
+			&i.LeadWebResult.SavedBy,
+			&i.LikeLeadID,
 		); err != nil {
 			return nil, err
 		}

@@ -33,12 +33,14 @@ type WebFound struct {
 type Scorer func(ad FinderAd) (relevance int, why []string, keep bool)
 
 // KeepWebHits turns a search's hits into results: direct job ads only, on
-// the sites asked for (none: any), each ad once, that the scorer keeps,
-// best first. regions are where the searches asked for (an ad naming no
-// place is taken to be where its search asked: the search was for it).
+// the sites asked for (none: any), each ad once (its address, or one job of
+// one company on several sites: the most direct copy is kept), that the
+// scorer keeps, best first. regions are where the searches asked for (an ad
+// naming no place is taken to be where its search asked: the search was for it).
 func KeepWebHits(hits []WebHit, portals, titles, regions []string, score Scorer, now time.Time) []WebFound {
 	var out []WebFound
 	seen := map[string]bool{}
+	jobs := map[string]int{} // a company's job: its index in out
 	for _, h := range hits {
 		address := strings.TrimSpace(h.URL)
 		if !IsDirectAd(address) || IsNonJobContent(address) {
@@ -81,10 +83,49 @@ func KeepWebHits(hits []WebHit, portals, titles, regions []string, score Scorer,
 		if known {
 			f.Posted = &posted
 		}
+		job := sameJobKey(f.Company, f.Title)
+		if i, ok := jobs[job]; ok && job != "" {
+			if directness(f.Portal) < directness(out[i].Portal) {
+				out[i] = f // the careers page, or LinkedIn, over another site's copy
+			}
+			continue
+		}
+		if job != "" {
+			jobs[job] = len(out)
+		}
 		out = append(out, f)
 	}
 	slices.SortStableFunc(out, func(a, b WebFound) int { return b.Relevance - a.Relevance })
 	return out
+}
+
+var (
+	notWord    = regexp.MustCompile(`[^\p{L}\p{N}]+`)
+	titleWhere = regexp.MustCompile(`(?i)\s+in\s+[^,|]+$`)
+)
+
+// sameJobKey says which results are one job: the company and the job title
+// in any case, spacing or punctuation, without the place a title ends with
+// ("Finance Manager in Port Klang"); "" when no company is named.
+func sameJobKey(company, title string) string {
+	norm := func(s string) string { return strings.TrimSpace(notWord.ReplaceAllString(strings.ToLower(s), " ")) }
+	c := norm(company)
+	if c == "" || company == NoCompany {
+		return ""
+	}
+	return c + "\x00" + norm(titleWhere.ReplaceAllString(title, ""))
+}
+
+// directness ranks the copies of one ad: the company's own careers page,
+// then LinkedIn, then the other job sites.
+func directness(portal string) int {
+	switch portal {
+	case PortalCompanyCareers:
+		return 0
+	case PortalLinkedIn:
+		return 1
+	}
+	return 2
 }
 
 // SearchScorer weighs a result of a Job leads search (a job title or a
@@ -138,9 +179,10 @@ var (
 	portalWord     = regexp.MustCompile(`(?i)^(linkedin|jobstreet|indeed|glassdoor|hiredly|foundit|monster|jobsdb|mycareersfuture|kalibrr|serpapi|tavily|jobs?|careers?)$`)
 	roleWord       = regexp.MustCompile(`(?i)(engineer|developer|architect|analyst|manager|executive|specialist|consultant|associate|lead|head|director|partner|recruiter|accountant|controller|officer|advisor|designer|marketer|sales|operations|finance|hr|human resources|data|sap|fico|marketing|legal|compliance|risk|procurement|supply chain)`)
 	roleNoise      = regexp.MustCompile(`(?i)\b(job|jobs|vacancy|vacancies|career|careers|hiring|apply now)\b`)
-	roleInPlace    = regexp.MustCompile(`(?i)\s+\b(?:in|based in|located in)\s+(?:Malaysia|Singapore|Indonesia|Philippines|Brunei|Thailand|Vietnam|APAC|SEA|Kuala Lumpur|Selangor|Penang|Johor|Cyberjaya|Petaling Jaya)\b.*$`)
+	roleInPlace    = regexp.MustCompile(`(?i)\s+\b(?:in|based in|located in)\s+(?:Malaysia|Singapore|Indonesia|Philippines|Brunei|Thailand|Vietnam|APAC|SEA|Kuala Lumpur|KL|Selangor|Penang|Pulau Pinang|Johor|Johor Bahru|Cyberjaya|Putrajaya|Petaling Jaya|Shah Alam|Subang Jaya|Klang|Port Klang|Puchong|Bangsar|Mont Kiara|Bayan Lepas|Ipoh|Perak|Melaka|Malacca|Seremban|Negeri Sembilan|Kedah|Kelantan|Terengganu|Pahang|Kuantan|Sabah|Kota Kinabalu|Sarawak|Kuching|Miri|Labuan|Jakarta|Manila|Bangkok|Ho Chi Minh City|Hanoi)\b.*$`)
 	companyLabel   = regexp.MustCompile(`(?i)(?:company|employer|hiring\s+company)\s*[:：]\s*([^.;|,]{2,80})`)
 	joinAs         = regexp.MustCompile(`(?i)join\s+([^.;|,]{2,70})\s+as\s+(?:a|an)?\s*`)
+	careersAt      = regexp.MustCompile(`(?i)^(?:careers?|jobs?|work)\s+(?:at|@|with)\s+`)
 	companyHiringT = regexp.MustCompile(`(?i)\b(?:is\s+)?hiring\b.*$`)
 	trailingIs     = regexp.MustCompile(`(?i)\bis\s*$`)
 	companyJobs    = regexp.MustCompile(`(?i)\b(job|jobs|career|careers|vacancy|vacancies|recruitment)\b.*$`)
@@ -160,7 +202,7 @@ var notCompany = map[string]bool{"jobs": true, "job": true, "careers": true, "ca
 	"remote": true, "hiring": true, "linkedin": true, "jobstreet": true, "indeed": true, "search": true, "source": true}
 
 func cleanCompany(s string) string {
-	s = strings.Trim(squeeze(s), trimSet)
+	s = strings.Trim(careersAt.ReplaceAllString(squeeze(s), ""), trimSet) // "Careers at Maju"
 	for _, re := range []*regexp.Regexp{companyHiringT, trailingIs, companyJobs, companyPortal} {
 		s = strings.Trim(re.ReplaceAllString(s, ""), trimSet)
 	}

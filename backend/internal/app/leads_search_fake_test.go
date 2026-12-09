@@ -22,7 +22,9 @@ const searchKey = "tvly-test-key-0123456789-WXYZ"
 type fakeSearchAPI struct {
 	mu      sync.Mutex
 	queries []string
-	fail    int // answer every search with this HTTP status
+	fail    int                 // answer every search with this HTTP status
+	ads     []map[string]string // nil: fakeAds
+	during  func()              // run while each search is being answered
 	URL     string
 }
 
@@ -52,8 +54,14 @@ func (f *fakeSearchAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewDecoder(r.Body).Decode(&body)
 	f.mu.Lock()
 	f.queries = append(f.queries, body.Query)
-	fail := f.fail
+	fail, ads, during := f.fail, f.ads, f.during
 	f.mu.Unlock()
+	if ads == nil {
+		ads = fakeAds
+	}
+	if during != nil {
+		during()
+	}
 	switch {
 	case r.URL.Path != "/tavily/search":
 		w.WriteHeader(http.StatusNotFound)
@@ -63,7 +71,7 @@ func (f *fakeSearchAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(fail)
 	default:
 		w.Header().Set("Content-Type", "application/json")
-		data, _ := json.Marshal(map[string]any{"results": fakeAds})
+		data, _ := json.Marshal(map[string]any{"results": ads})
 		_, _ = w.Write(data)
 	}
 }
@@ -72,6 +80,14 @@ func (f *fakeSearchAPI) failWith(status int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.fail = status
+}
+
+// answer sets what the stand-in finds (nil: fakeAds) and what it does
+// while it answers (nil: nothing).
+func (f *fakeSearchAPI) answer(ads []map[string]string, during func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.ads, f.during = ads, during
 }
 
 func (f *fakeSearchAPI) searches() []string {

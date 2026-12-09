@@ -334,10 +334,18 @@ INSERT INTO lead_web_result (tenant_id, run_id, search_id, rank, url, url_key, t
 VALUES (app_current_tenant(), sqlc.narg(run_id), sqlc.narg(search_id), @rank, @url, @url_key, @title, @company_name,
   sqlc.narg(location), sqlc.narg(snippet), sqlc.narg(posted_at), @relevance, @why, sqlc.narg(lead_id), @already_lead);
 
+-- A result not saved yet is a lead already when its ad, or the same company's
+-- same job, is one now (saved from another result, or by hand, since the search).
 -- name: WebResults :many
-SELECT * FROM lead_web_result
-WHERE (run_id = sqlc.narg(run_id) OR search_id = sqlc.narg(search_id))
-ORDER BY rank;
+SELECT sqlc.embed(r), lk.id AS like_lead_id
+FROM lead_web_result r
+LEFT JOIN job_lead lk ON r.saved_at IS NULL AND lk.id = (SELECT l.id FROM job_lead l
+  WHERE l.url_key = r.url_key OR (r.company_name <> 'Company not named'
+    AND app_normalize_text(l.company_name) = app_normalize_text(r.company_name) AND app_normalize_text(l.title) = app_normalize_text(r.title))
+  ORDER BY (l.url_key IS NOT DISTINCT FROM r.url_key) DESC, l.id
+  LIMIT 1)
+WHERE (r.run_id = sqlc.narg(run_id) OR r.search_id = sqlc.narg(search_id))
+ORDER BY r.rank;
 
 -- name: WebResultsByID :many
 SELECT * FROM lead_web_result
@@ -390,3 +398,9 @@ SELECT * FROM lead_title_suggestion WHERE id = @id;
 UPDATE lead_title_suggestion SET status = @status, titles = @titles, keywords = @keywords, error = sqlc.narg(error),
   model = sqlc.narg(model), finished_at = now()
 WHERE id = @id AND status = 'asking';
+
+-- One person's internet search or Lead finder run at a time: taken before
+-- looking for one going, until the transaction ends (two requests at once
+-- would each see none going, the run's and the search's indexes being apart).
+-- name: LockGoing :exec
+SELECT pg_advisory_xact_lock(hashtext('lead_going:' || app_current_tenant() || ':' || app_current_user()));

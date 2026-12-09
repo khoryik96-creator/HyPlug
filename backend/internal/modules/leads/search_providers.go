@@ -71,7 +71,18 @@ func (c SearchClient) endpoint(provider string) string {
 }
 
 // ProviderError is why a search failed, in words that never hold the key.
-type ProviderError struct{ Message string }
+// Fatal: every search would fail the same way (the key refused, the
+// account's searches used up): the searches still to make are not made.
+type ProviderError struct {
+	Message string
+	Fatal   bool
+}
+
+// IsFatal reports whether err is a provider's failure that every search would meet.
+func IsFatal(err error) bool {
+	var pe *ProviderError
+	return errors.As(err, &pe) && pe.Fatal
+}
 
 func (e *ProviderError) Error() string { return e.Message }
 
@@ -85,8 +96,13 @@ func ProviderName(p string) string {
 	return p
 }
 
+// Again is asked before a provider makes a second paid search for one
+// query (SerpAPI's Google results after Google Jobs gave none): false, and
+// it is not made. nil: always made.
+type Again func() bool
+
 // Search asks provider for one query, at most n results.
-func (c SearchClient) Search(ctx context.Context, provider, key, query string, n int) ([]WebHit, error) {
+func (c SearchClient) Search(ctx context.Context, provider, key, query string, n int, again Again) ([]WebHit, error) {
 	ctx, cancel := context.WithTimeout(ctx, searchCallTimeout)
 	defer cancel()
 	switch provider {
@@ -95,7 +111,7 @@ func (c SearchClient) Search(ctx context.Context, provider, key, query string, n
 	case SearchBrave:
 		return c.brave(ctx, key, query, n)
 	case SearchSerpAPI:
-		return c.serpapi(ctx, key, query, n)
+		return c.serpapi(ctx, key, query, n, again)
 	case SearchSerper:
 		return c.serper(ctx, key, query, n)
 	}
@@ -117,9 +133,9 @@ func (c SearchClient) call(ctx context.Context, provider string, req *http.Reque
 	defer func() { _ = resp.Body.Close() }()
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
-		return &ProviderError{Message: name + " refused the API key (check it in Settings › Integrations)"}
+		return &ProviderError{Message: name + " refused the API key (check it in Settings › Integrations)", Fatal: true}
 	case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusPaymentRequired:
-		return &ProviderError{Message: name + " says the account's searches are used up for now"}
+		return &ProviderError{Message: name + " says the account's searches are used up for now", Fatal: true}
 	case resp.StatusCode >= 300:
 		return &ProviderError{Message: fmt.Sprintf("%s answered with an error (HTTP %d)", name, resp.StatusCode)}
 	}
@@ -213,12 +229,19 @@ func (c SearchClient) serper(ctx context.Context, key, query string, n int) ([]W
 var siteOperator = regexp.MustCompile(`(?i)\bsite:`)
 
 // serpapi searches Google Jobs first (a query naming no site), with Google's
-// own results when it gives none or fails; a query for one site goes to
-// Google's results, which keep the site (Google Jobs drops it).
-func (c SearchClient) serpapi(ctx context.Context, key, query string, n int) ([]WebHit, error) {
+// own results when it gives none or fails (SerpAPI bills a second search:
+// again is asked first); a query for one site goes to Google's results,
+// which keep the site (Google Jobs drops it).
+func (c SearchClient) serpapi(ctx context.Context, key, query string, n int, again Again) ([]WebHit, error) {
 	if !siteOperator.MatchString(query) {
-		if hits, err := c.googleJobs(ctx, key, query); err == nil && len(hits) > 0 {
+		hits, err := c.googleJobs(ctx, key, query)
+		switch {
+		case IsFatal(err):
+			return nil, err // Google's results would fail the same way
+		case err == nil && len(hits) > 0:
 			return hits, nil
+		case again != nil && !again():
+			return hits, err
 		}
 	}
 	params := url.Values{"engine": {"google"}, "q": {query}, "api_key": {key}, "num": {fmt.Sprint(min(max(n, 1), 10))}}

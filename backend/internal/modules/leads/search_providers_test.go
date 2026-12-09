@@ -70,7 +70,7 @@ func fakeClient(t *testing.T) (leads.SearchClient, *fakeProviders) {
 
 func TestTavilyIsAskedWithTheKeyInItsHeader(t *testing.T) {
 	c, f := fakeClient(t)
-	hits, err := c.Search(context.Background(), leads.SearchTavily, fakeKey, `"Finance Manager" Malaysia`, 7)
+	hits, err := c.Search(context.Background(), leads.SearchTavily, fakeKey, `"Finance Manager" Malaysia`, 7, nil)
 	require.NoError(t, err)
 	require.Len(t, hits, 1)
 	assert.Equal(t, "Finance Manager - Maju Logistik", hits[0].Title)
@@ -85,7 +85,7 @@ func TestTavilyIsAskedWithTheKeyInItsHeader(t *testing.T) {
 
 func TestBraveIsAskedWithItsTokenAndItsMarkupTakenOut(t *testing.T) {
 	c, f := fakeClient(t)
-	hits, err := c.Search(context.Background(), leads.SearchBrave, fakeKey, "Finance Manager", 30)
+	hits, err := c.Search(context.Background(), leads.SearchBrave, fakeKey, "Finance Manager", 30, nil)
 	require.NoError(t, err)
 	require.Len(t, hits, 1)
 	assert.Equal(t, "Finance Manager at Maybank", hits[0].Title)
@@ -96,7 +96,7 @@ func TestBraveIsAskedWithItsTokenAndItsMarkupTakenOut(t *testing.T) {
 
 func TestSerperIsAskedWithItsKeyHeader(t *testing.T) {
 	c, f := fakeClient(t)
-	hits, err := c.Search(context.Background(), leads.SearchSerper, fakeKey, "Finance Manager", 5)
+	hits, err := c.Search(context.Background(), leads.SearchSerper, fakeKey, "Finance Manager", 5, nil)
 	require.NoError(t, err)
 	require.Len(t, hits, 1)
 	assert.Equal(t, "https://my.jobstreet.com/job/81234567", hits[0].URL)
@@ -107,7 +107,7 @@ func TestSerperIsAskedWithItsKeyHeader(t *testing.T) {
 
 func TestSerpAPIAsksGoogleJobsFirstAndTakesTheEmployersPage(t *testing.T) {
 	c, f := fakeClient(t)
-	hits, err := c.Search(context.Background(), leads.SearchSerpAPI, fakeKey, `"Finance Manager" Malaysia -intern`, 5)
+	hits, err := c.Search(context.Background(), leads.SearchSerpAPI, fakeKey, `"Finance Manager" Malaysia -intern`, 5, nil)
 	require.NoError(t, err)
 	require.Len(t, hits, 1)
 	assert.Equal(t, "https://careers.axiata.com/job/finance-manager-77", hits[0].URL, "never Google's own page")
@@ -122,18 +122,45 @@ func TestSerpAPIAsksGoogleJobsFirstAndTakesTheEmployersPage(t *testing.T) {
 
 func TestSerpAPIFallsBackToGoogleAndKeepsASitesQuery(t *testing.T) {
 	c, f := fakeClient(t)
-	hits, err := c.Search(context.Background(), leads.SearchSerpAPI, fakeKey, "Nothing Accountant", 5)
+	hits, err := c.Search(context.Background(), leads.SearchSerpAPI, fakeKey, "Nothing Accountant", 5, nil)
 	require.NoError(t, err)
 	require.Len(t, hits, 1)
 	assert.Equal(t, "https://www.linkedin.com/jobs/view/999/", hits[0].URL)
 	require.Len(t, f.requests, 2)
 	assert.Equal(t, "google", f.requests[1].URL.Query().Get("engine"))
 
-	_, err = c.Search(context.Background(), leads.SearchSerpAPI, fakeKey, "site:linkedin.com/jobs Accountant", 5)
+	_, err = c.Search(context.Background(), leads.SearchSerpAPI, fakeKey, "site:linkedin.com/jobs Accountant", 5, nil)
 	require.NoError(t, err)
 	require.Len(t, f.requests, 3, "a site's query goes straight to Google's results")
 	assert.Equal(t, "google", f.requests[2].URL.Query().Get("engine"))
 	assert.Equal(t, "site:linkedin.com/jobs Accountant", f.requests[2].URL.Query().Get("q"))
+}
+
+// Review of 1.159.0: SerpAPI's fall back to Google's results is a second
+// paid search, made uncounted. It is asked for first now, and not made
+// when the cap says no; a refused key is not tried again on Google's results.
+func TestSerpAPIsSecondSearchIsCountedFirst(t *testing.T) {
+	c, f := fakeClient(t)
+	asked := 0
+	hits, err := c.Search(context.Background(), leads.SearchSerpAPI, fakeKey, "Nothing Accountant", 5, func() bool { asked++; return true })
+	require.NoError(t, err)
+	assert.Len(t, hits, 1)
+	assert.Equal(t, 1, asked, "the second search counted")
+	require.Len(t, f.requests, 2)
+
+	hits, err = c.Search(context.Background(), leads.SearchSerpAPI, fakeKey, "Nothing Accountant", 5, func() bool { asked++; return false })
+	require.NoError(t, err)
+	assert.Empty(t, hits)
+	assert.Equal(t, 2, asked)
+	assert.Len(t, f.requests, 3, "not made: the cap is reached")
+
+	c, f = fakeClient(t)
+	f.status = http.StatusUnauthorized
+	_, err = c.Search(context.Background(), leads.SearchSerpAPI, fakeKey, "Finance Manager", 5, func() bool { asked++; return true })
+	require.Error(t, err)
+	assert.True(t, leads.IsFatal(err))
+	assert.Len(t, f.requests, 1, "the key refused: Google's results are not asked")
+	assert.Equal(t, 2, asked)
 }
 
 func TestAProvidersFailureIsSaidWithoutTheKey(t *testing.T) {
@@ -148,11 +175,12 @@ func TestAProvidersFailureIsSaidWithoutTheKey(t *testing.T) {
 		for _, provider := range leads.SearchAPIs {
 			c, f := fakeClient(t)
 			f.status = status
-			_, err := c.Search(context.Background(), provider, fakeKey, "Accountant site:example.com", 5)
+			_, err := c.Search(context.Background(), provider, fakeKey, "Accountant site:example.com", 5, nil)
 			require.Error(t, err, provider)
 			var pe *leads.ProviderError
 			require.ErrorAs(t, err, &pe)
 			assert.Contains(t, pe.Message, said, provider)
+			assert.Equal(t, status != http.StatusInternalServerError, pe.Fatal, "%s %d: every search would fail so", provider, status)
 			assert.Contains(t, pe.Message, leads.ProviderName(provider))
 			assert.NotContains(t, err.Error(), fakeKey)
 			assert.NotContains(t, err.Error(), "http")
@@ -165,7 +193,7 @@ func TestAnUnreachableOrSlowProviderIsSaidWithoutItsAddress(t *testing.T) {
 	address := srv.URL
 	srv.Close()
 	c := leads.SearchClient{HTTP: &http.Client{}, BaseURL: address}
-	_, err := c.Search(context.Background(), leads.SearchSerpAPI, fakeKey, "site:x.com Accountant", 5)
+	_, err := c.Search(context.Background(), leads.SearchSerpAPI, fakeKey, "site:x.com Accountant", 5, nil)
 	require.Error(t, err)
 	assert.Equal(t, "SerpAPI could not be reached", err.Error())
 
@@ -180,7 +208,7 @@ func TestAnUnreachableOrSlowProviderIsSaidWithoutItsAddress(t *testing.T) {
 	t.Cleanup(func() { close(done) }) // runs first: the handler ends before the server closes
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
-	_, err = leads.SearchClient{HTTP: slow.Client(), BaseURL: slow.URL}.Search(ctx, leads.SearchTavily, fakeKey, "Accountant", 5)
+	_, err = leads.SearchClient{HTTP: slow.Client(), BaseURL: slow.URL}.Search(ctx, leads.SearchTavily, fakeKey, "Accountant", 5, nil)
 	require.Error(t, err)
 	assert.Equal(t, "Tavily did not answer in time", err.Error())
 }

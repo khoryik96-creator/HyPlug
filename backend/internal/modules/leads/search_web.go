@@ -42,39 +42,52 @@ type webOutcome struct {
 	warnings []string
 }
 
-// webSearch makes the queries in order, each counted against the cap first;
-// after the first `cover` queries (one per site asked for) it stops once
-// `enough` hits are in. A failed query is a warning.
+// webSearch makes the queries in order, each counted against the cap first
+// (and a provider's second search for one query too); after the first
+// `cover` queries (one per site asked for) it stops once `enough` hits are
+// in. A failed query is a warning; one every query would meet (the key
+// refused, the account's searches used up) ends the searching.
 func (s *Service) webSearch(ctx context.Context, p authz.Principal, acc searchAccess, queries []string, n, cover, enough int) webOutcome {
 	var out webOutcome
 	deadline := time.Now().Add(webSearchBudget)
-	failed := 0
+	failed, capped := 0, false
+	count := func() bool {
+		counted, err := s.useSearch(ctx, p, acc.cap)
+		if err != nil {
+			out.warnings = append(out.warnings, "A search could not be counted, so it was not made.")
+			logx.From(ctx).Error("leads: counting a search", "error", err)
+			capped = true
+			return false
+		}
+		if !counted {
+			out.warnings = append(out.warnings, "This month's internet searches are used up; only some searches were made.")
+			capped = true
+			return false
+		}
+		out.calls++
+		return true
+	}
 	for i, query := range queries {
 		if time.Now().After(deadline) {
 			out.warnings = append(out.warnings, "The internet search took too long; the results found by then are shown.")
 			break
 		}
-		counted, err := s.useSearch(ctx, p, acc.cap)
-		if err != nil {
-			out.warnings = append(out.warnings, "A search could not be counted, so it was not made.")
-			logx.From(ctx).Error("leads: counting a search", "error", err)
+		if !count() {
 			break
 		}
-		if !counted {
-			out.warnings = append(out.warnings, "This month's internet searches are used up; only some searches were made.")
-			break
-		}
-		out.calls++
-		hits, err := s.search.Client.Search(ctx, acc.provider, acc.key, query, n)
+		hits, err := s.search.Client.Search(ctx, acc.provider, acc.key, query, n, count)
 		if err != nil {
 			failed++
 			if failed <= 2 { // the same reason each time: said twice at most
 				out.warnings = append(out.warnings, "A search failed: "+err.Error()+".")
 			}
+			if IsFatal(err) {
+				break // every other search would fail the same way, each counted
+			}
 			continue
 		}
 		out.hits = append(out.hits, hits...)
-		if i+1 >= cover && len(out.hits) >= enough {
+		if capped || (i+1 >= cover && len(out.hits) >= enough) {
 			break
 		}
 	}
@@ -112,14 +125,12 @@ func keepWebResults(ctx context.Context, q *store.Queries, runID, searchID *stri
 		if kept >= limit {
 			break
 		}
-		key := f.URLKey
 		var leadID *string
-		id, err := q.LeadLike(ctx, store.LeadLikeParams{UrlKey: &key, Company: f.Company, Title: f.Title})
+		id, found, err := likeLead(ctx, q, f.URLKey, f.Company, f.Title)
 		switch {
-		case database.IsNoRows(err):
 		case err != nil:
 			return kept, err
-		default:
+		case found:
 			if skip[id] {
 				continue
 			}
@@ -135,11 +146,28 @@ func keepWebResults(ctx context.Context, q *store.Queries, runID, searchID *stri
 	return kept, nil
 }
 
+// likeLead is the lead a result is already: the same ad (its key), or the
+// same company's same job (never by the job alone when no company is named).
+func likeLead(ctx context.Context, q *store.Queries, key, company, title string) (string, bool, error) {
+	if company == NoCompany {
+		company = "" // matches no lead's company
+	}
+	id, err := q.LeadLike(ctx, store.LeadLikeParams{UrlKey: &key, Company: company, Title: title})
+	if database.IsNoRows(err) {
+		return "", false, nil
+	}
+	return id, err == nil, err
+}
+
 // leadOfWebResult is the lead a picked result is: the one it was already,
-// or a new one (origin web), or the lead its ad became meanwhile.
+// the lead its ad or its company's job became meanwhile (another site's
+// copy saved, or one saved by hand), or a new one (origin web).
 func leadOfWebResult(ctx context.Context, q *store.Queries, r store.LeadWebResult) (id string, created bool, err error) {
 	if r.LeadID != nil {
 		return *r.LeadID, false, nil
+	}
+	if id, found, err := likeLead(ctx, q, r.UrlKey, r.CompanyName, r.Title); err != nil || found {
+		return id, false, err
 	}
 	key := r.UrlKey
 	id, err = q.InsertWebLead(ctx, store.InsertWebLeadParams{CompanyName: r.CompanyName, Title: r.Title, Location: r.Location,
@@ -151,7 +179,17 @@ func leadOfWebResult(ctx context.Context, q *store.Queries, r store.LeadWebResul
 	return id, err == nil, err
 }
 
-// webResults are a run's or a search's internet results.
+// webResults are a run's or a search's internet results; one not saved is
+// a lead already when its ad or its company's job is one now (not only
+// when it was at the search).
 func webResults(ctx context.Context, tx pgx.Tx, runID, searchID *string) ([]store.LeadWebResult, error) {
-	return store.New(tx).WebResults(ctx, store.WebResultsParams{RunID: runID, SearchID: searchID})
+	rows, err := store.New(tx).WebResults(ctx, store.WebResultsParams{RunID: runID, SearchID: searchID})
+	out := make([]store.LeadWebResult, len(rows))
+	for i, row := range rows {
+		out[i] = row.LeadWebResult
+		if out[i].SavedAt == nil {
+			out[i].LeadID, out[i].AlreadyLead = row.LikeLeadID, row.LikeLeadID != nil
+		}
+	}
+	return out, err
 }

@@ -47,14 +47,70 @@ var (
 	digitsOnly    = regexp.MustCompile(`^[\d\s.\-]+$`)
 	// orgish lines name an employer or a school, which the AI is never told.
 	orgish = regexp.MustCompile(`(?i)\b(sdn|bhd|berhad|ltd|limited|pte|inc|corp|corporation|llc|plc|group|holdings|company|university|universiti|college|school|institute)\b|&|\d`)
+	// roleTitle is roleWord as whole words: "Christopher" is no "HR".
+	roleTitle = regexp.MustCompile(`(?i)\b(engineer|developer|architect|analyst|manager|executive|specialist|consultant|associate|lead|head|director|partner|recruiter|accountant|controller|officer|advisor|designer|marketer|sales|operations|finance|hr|human resources|data|sap|fico|marketing|legal|compliance|risk|procurement|supply chain)s?\b`)
+	// employerCut ends a title where its employer starts: "Finance Manager, Maybank", "Accountant at Grab", "Analyst @ Axiata".
+	employerCut = regexp.MustCompile(`(?i)\s*,|\s+(?:at|@)\s+|\s+@`)
+	nameFiller  = map[string]bool{"bin": true, "binti": true, "bt": true, "a/l": true, "a/p": true, "al": true, "van": true, "de": true, "the": true}
 )
+
+// cvTitleOf is the job title a CV's line holds, without the employer or
+// the person's name beside it ("Siti Aminah | Senior Accountant",
+// "Finance Manager, Maybank"); "" when it holds none.
+func cvTitleOf(line string) string {
+	for _, part := range titleParts.Split(line, -1) {
+		part = employerCut.Split(part, 2)[0]
+		if r := cleanRole(part); len(r) >= 4 && roleTitle.MatchString(r) {
+			return r
+		}
+	}
+	return ""
+}
+
+// nameWords are the words of the candidate's name, and of the CV's first
+// line where it holds no job title (the name heading a CV): a title with
+// one of them is never told to the AI.
+func nameWords(text string, names []string) map[string]bool {
+	out := map[string]bool{}
+	add := func(s string) {
+		for _, w := range strings.Fields(strings.ToLower(s)) {
+			if w = strings.Trim(w, ".,;:()|-"); len([]rune(w)) >= 3 && !nameFiller[w] && !roleTitle.MatchString(w) {
+				out[w] = true
+			}
+		}
+	}
+	for _, n := range names {
+		add(n)
+	}
+	for _, line := range strings.Split(text, "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			for _, part := range titleParts.Split(line, -1) {
+				if !roleTitle.MatchString(part) && !contactish.MatchString(part) {
+					add(part)
+				}
+			}
+			break
+		}
+	}
+	return out
+}
+
+func hasNameWord(title string, words map[string]bool) bool {
+	for _, w := range strings.Fields(strings.ToLower(title)) {
+		if words[strings.Trim(w, ".,;:()|-")] {
+			return true
+		}
+	}
+	return false
+}
 
 // ReadCVFacts reads a CV's titles (its role and the lines that look like job
 // titles), skills (its skills section), years of work and seniority. Lines
 // with an address, a link, a phone number, a date or an employer's or
-// school's name are never taken; the text's amounts of money are taken out
-// first.
-func ReadCVFacts(text, target string) CVFacts {
+// school's name are never taken, a title is cut where its employer starts,
+// and no title holds a word of the candidate's names (or of the name heading
+// the CV); the text's amounts of money are taken out first.
+func ReadCVFacts(text, target string, names ...string) CVFacts {
 	text = redact.WithoutMoney(redact.WithoutSalary(text))
 	role, _ := ResolveRole(RoleSources{Target: target, CV: text})
 	out := CVFacts{Titles: []string{}, Skills: []string{}} // never null: the job's schema wants lists
@@ -64,7 +120,10 @@ func ReadCVFacts(text, target string) CVFacts {
 			*list = append(*list, s)
 		}
 	}
-	add(&out.Titles, role, 20, 120)
+	never := nameWords(text, names)
+	if strings.TrimSpace(target) != "" || !hasNameWord(role, never) { // the role asked for is the recruiter's own words
+		add(&out.Titles, role, 20, 120)
+	}
 	lines := strings.Split(text, "\n")
 	inSkills := 0
 	for _, line := range lines {
@@ -87,8 +146,8 @@ func ReadCVFacts(text, target string) CVFacts {
 			}
 			continue
 		}
-		if len(l) <= 70 && len(strings.Fields(l)) <= 7 && roleWord.MatchString(l) && !strings.HasSuffix(l, ".") && !contactish.MatchString(l) && !orgish.MatchString(l) {
-			if r := cleanRole(titleParts.Split(l, 2)[0]); len(r) >= 4 {
+		if len(l) <= 70 && len(strings.Fields(l)) <= 7 && !strings.HasSuffix(l, ".") && !contactish.MatchString(l) && !orgish.MatchString(l) {
+			if r := cvTitleOf(l); r != "" && !hasNameWord(r, never) {
 				add(&out.Titles, r, 8, 120)
 			}
 		}
@@ -139,7 +198,7 @@ func (s *Service) SuggestTitles(ctx context.Context, p authz.Principal, in api.L
 	}
 	var out api.LeadTitleSuggestion
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		names, err := s.candidates.Names(ctx, tx, []string{in.CandidateId})
+		names, err := s.candidates.Names(ctx, tx, []string{in.CandidateId}) // never told to the AI: ReadCVFacts leaves them out
 		if err != nil {
 			return err
 		}
@@ -174,7 +233,7 @@ func (s *Service) SuggestTitles(ctx context.Context, p authz.Principal, in api.L
 		if err != nil {
 			return err
 		}
-		facts := ReadCVFacts(cv.Text, deref(in.TargetRole))
+		facts := ReadCVFacts(cv.Text, deref(in.TargetRole), names[in.CandidateId])
 		places := []string{}
 		if in.Countries != nil {
 			for _, c := range *in.Countries {

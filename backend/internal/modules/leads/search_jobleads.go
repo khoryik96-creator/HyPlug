@@ -7,6 +7,7 @@ package leads
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -46,6 +47,9 @@ func searchBusy(field, id string) error {
 
 // goingFor refuses a new search or run while the caller has one going.
 func goingFor(ctx context.Context, q *store.Queries) error {
+	if err := q.LockGoing(ctx); err != nil { // a run and a search started at once: one waits, then sees the other
+		return err
+	}
 	if id, err := q.GoingSearch(ctx); err == nil {
 		return searchBusy("searchId", id)
 	} else if !database.IsNoRows(err) {
@@ -201,7 +205,7 @@ func (s *Service) runLeadSearch(ctx context.Context, job jobqueue.Job) error {
 	})
 	if err != nil {
 		if ae, isApp := apperr.As(err); isApp {
-			return s.endSearch(ctx, p, payload.SearchId, nil, webOutcome{}, ae.Message)
+			return s.endSearch(ctx, p, payload.SearchId, "", nil, webOutcome{}, ae.Message)
 		}
 		return err
 	}
@@ -209,7 +213,7 @@ func (s *Service) runLeadSearch(ctx context.Context, job jobqueue.Job) error {
 		return nil
 	}
 	if !ok {
-		return s.endSearch(ctx, p, row.ID, nil, webOutcome{}, "Internet search was turned off before this search ran.")
+		return s.endSearch(ctx, p, row.ID, "", nil, webOutcome{}, "Internet search was turned off before this search ran.")
 	}
 	regions := []string{}
 	if row.Region != nil {
@@ -223,12 +227,17 @@ func (s *Service) runLeadSearch(ctx context.Context, job jobqueue.Job) error {
 	if len(found) == 0 && got.calls > 0 && len(got.hits) == 0 && len(got.warnings) > 0 {
 		failure = strings.TrimPrefix(got.warnings[0], "A search failed: ")
 	}
-	return s.endSearch(ctx, p, row.ID, found, got, failure)
+	return s.endSearch(ctx, p, row.ID, acc.provider, found, got, failure)
 }
 
+// errSearchEnded: the search ended meanwhile (it failed, or is gone): what
+// was found is not kept on it.
+var errSearchEnded = errors.New("the search ended meanwhile")
+
 // endSearch keeps a search's results and ends it: done, or failed (why).
-func (s *Service) endSearch(ctx context.Context, p authz.Principal, id string, found []WebFound, got webOutcome, failure string) error {
-	return database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+// provider is the one it searched with (not the one in use by now).
+func (s *Service) endSearch(ctx context.Context, p authz.Principal, id, provider string, found []WebFound, got webOutcome, failure string) error {
+	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		kept, err := keepWebResults(ctx, q, nil, &id, found, nil, searchResultLimit)
 		if err != nil {
@@ -238,24 +247,29 @@ func (s *Service) endSearch(ctx context.Context, p authz.Principal, id string, f
 		if failure != "" {
 			status, why = "failed", &failure
 		}
-		var provider *string
-		if got.calls > 0 {
-			if row, err := setting(ctx, q); err == nil && isSearchAPI(row.Provider) {
-				provider = &row.Provider
-			}
+		var searchedWith *string
+		if got.calls > 0 && isSearchAPI(provider) {
+			searchedWith = &provider
 		}
 		warnings := got.warnings
 		if warnings == nil {
 			warnings = []string{}
 		}
-		n, err := q.FinishSearch(ctx, store.FinishSearchParams{ID: id, Status: status, Provider: provider, Warnings: warnings, Error: why,
+		n, err := q.FinishSearch(ctx, store.FinishSearchParams{ID: id, Status: status, Provider: searchedWith, Warnings: warnings, Error: why,
 			SearchCalls: int32(got.calls), Found: int32(kept)}) //nolint:gosec // small numbers
-		if err != nil || n == 0 {
+		if err != nil {
 			return err
+		}
+		if n == 0 {
+			return errSearchEnded // its results just kept are rolled back
 		}
 		return audit.Record(ctx, tx, audit.Entry{Action: "lead_search.finished", EntityType: "lead_search", EntityID: id,
 			Changes: map[string]any{"status": status, "searches": got.calls, "found": kept}})
 	})
+	if errors.Is(err, errSearchEnded) {
+		return nil
+	}
+	return err
 }
 
 // searchJobDied marks a search that ended without finishing as failed.

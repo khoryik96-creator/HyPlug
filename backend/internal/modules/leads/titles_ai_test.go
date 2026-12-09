@@ -62,3 +62,23 @@ func TestReadCVFactsReadsSkillsOnOneLineAndNeverGivesNull(t *testing.T) {
 	assert.NotNil(t, none.Titles)
 	assert.Empty(t, none.Skills)
 }
+
+// Review of 1.159.0: a name heading the CV beside its title ("Siti Aminah |
+// Senior Accountant") and employers after a title ("Finance Manager,
+// Maybank", "… at Grab Malaysia") went to the AI. Only the titles go now.
+func TestReadCVFactsLeavesTheNameAndEmployersOut(t *testing.T) {
+	cv := "Siti Aminah | Senior Accountant\nsiti@example.com +60 12 345 6789\n\nEXPERIENCE\nFinance Manager, Maybank\n" +
+		"Senior Accountant at Grab Malaysia\nAudit Associate - Kenanga Investment\n2018 - 2022\nChristopher Lee\n\nSkills\nSAP, Excel\n"
+	f := leads.ReadCVFacts(cv, "", "Siti Aminah binti Yusof")
+	assert.Contains(t, f.Titles, "Senior Accountant")
+	assert.Contains(t, f.Titles, "Finance Manager")
+	assert.Contains(t, f.Titles, "Audit Associate")
+	all := strings.Join(f.Titles, " | ")
+	for _, never := range []string{"Siti", "Aminah", "Yusof", "Maybank", "Grab", "Kenanga", "Christopher", "@", ","} {
+		assert.NotContains(t, all, never)
+	}
+	// The candidate's name is left out wherever it is in the CV.
+	f = leads.ReadCVFacts("CURRICULUM VITAE\nExperience\nHR Executive\nAhmad Hr Lead\n", "", "Ahmad Faizal")
+	assert.NotContains(t, strings.Join(f.Titles, " | "), "Ahmad")
+	assert.Contains(t, f.Titles, "HR Executive")
+}

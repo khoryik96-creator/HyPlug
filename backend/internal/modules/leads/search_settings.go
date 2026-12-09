@@ -294,7 +294,8 @@ func (s *Service) TestSearch(ctx context.Context, p authz.Principal) (int, error
 	} else if !counted {
 		return 0, limitReached(acc.cap)
 	}
-	hits, searchErr := s.search.Client.Search(ctx, acc.provider, acc.key, TestQuery, 3) // no transaction open
+	again := func() bool { counted, err := s.useSearch(ctx, p, acc.cap); return err == nil && counted }
+	hits, searchErr := s.search.Client.Search(ctx, acc.provider, acc.key, TestQuery, 3, again) // no transaction open
 	changes := map[string]any{"provider": acc.provider, "ok": searchErr == nil}
 	if err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		return audit.Record(ctx, tx, audit.Entry{Action: "lead_search.tested", EntityType: "lead_search_setting", EntityID: p.TenantID, Changes: changes})

@@ -134,6 +134,9 @@ func (s *Service) CreateRun(ctx context.Context, p authz.Principal, in api.LeadR
 	var out RunView
 	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
+		if err := q.LockGoing(ctx); err != nil { // one run or search at a time, even started at once
+			return err
+		}
 		if going, err := q.GoingRun(ctx); err == nil {
 			return runBusy(going)
 		} else if !database.IsNoRows(err) {

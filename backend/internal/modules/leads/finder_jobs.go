@@ -56,6 +56,9 @@ func runTitles(role string, picked []string, src RoleSources) []string {
 	return out[:min(len(out), 40)]
 }
 
+// restoreHoldsSearch is why a run searched only the company's own leads.
+const restoreHoldsSearch = "The internet was not searched: the server was restored, and its held jobs wait for an owner in Settings › System."
+
 // errRunNotToGoOn: the run is finished, failed or gone; nothing to do.
 var errRunNotToGoOn = errors.New("the run is not to go on")
 
@@ -102,6 +105,17 @@ func (s *Service) planRun(ctx context.Context, tx pgx.Tx, tenantID, runID string
 	if ae, ok := apperr.As(err); ok {
 		plan.note, err = ae.Message, nil
 	}
+	if plan.web && err == nil {
+		// Not held after a restore (its own leads are local), so it searches
+		// nothing outside until the held jobs are settled.
+		held, herr := jobqueue.HoldingAfterRestore(ctx, tx)
+		if herr != nil {
+			return nil, herr
+		}
+		if held {
+			plan.web, plan.note = false, restoreHoldsSearch
+		}
+	}
 	if err := q.ClearRunResults(ctx, run.ID); err != nil {
 		return nil, err
 	}
@@ -132,7 +146,11 @@ func (s *Service) runFinder(ctx context.Context, job jobqueue.Job) error {
 	} else if plan.note != "" {
 		got.warnings = []string{plan.note}
 	}
-	return database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error { return s.finishFinder(ctx, tx, plan, got) })
+	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error { return s.finishFinder(ctx, tx, plan, got) })
+	if errors.Is(err, errRunNotToGoOn) {
+		return nil // it failed meanwhile: what was found is not kept on it
+	}
+	return err
 }
 
 // finishFinder weighs the company's own open leads, keeps the internet's
@@ -196,8 +214,11 @@ func (s *Service) finishFinder(ctx context.Context, tx pgx.Tx, plan *finderPlan,
 	}
 	n, err := q.FinishRun(ctx, store.FinishRunParams{ID: run.ID, Role: orNil(plan.role), Titles: ask.Titles, Warning: orNil(plan.warning),
 		Looked: int32(looked), Found: int32(len(hits) + web), Provider: provider, SearchCalls: int32(got.calls), Warnings: warnings}) //nolint:gosec // small numbers
-	if err != nil || n == 0 {
-		return err // n == 0: it failed meanwhile
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return errRunNotToGoOn // it failed meanwhile: the results just kept are rolled back
 	}
 	return audit.Record(ctx, tx, audit.Entry{Action: "lead_run.finished", EntityType: "lead_run", EntityID: run.ID,
 		Changes: map[string]any{"looked": looked, "found": len(hits) + web, "searches": got.calls}})
