@@ -24,9 +24,6 @@ import (
 // Source names where the rates come from.
 const Source = "Bank Negara Malaysia"
 
-// FetchEvery is how often the rates are fetched.
-const FetchEvery = 24 * time.Hour
-
 // Rate is a currency's rate to the ringgit on a day.
 type Rate struct {
 	Currency string

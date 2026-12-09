@@ -105,6 +105,26 @@ func TestExchangeRatesFromBankNegara(t *testing.T) {
 		assert.Equal(t, http.StatusUnauthorized, a.request(http.MethodGet, "/v1/exchange-rates", "", nil).Status)
 	})
 
+	t.Run("the worker's upkeep queues the first fetch, in the first company's queue", func(t *testing.T) {
+		// On a new server the upkeep is the only thing that queues a fetch,
+		// and the only way back once a fetch has been given up.
+		app.UpkeepOnce(ctx, a.deps, a.modules)
+		var n int
+		var tenantID, firstTenant string
+		var runAfter time.Time
+		require.NoError(t, admin.QueryRow(ctx, `SELECT count(*), coalesce(min(tenant_id), ''), coalesce(min(run_after), 'epoch'),
+			exchange_rate_fetch_tenant() FROM job WHERE kind = 'exchange_rates.fetch' AND status = 'pending'`).Scan(&n, &tenantID, &runAfter, &firstTenant))
+		require.Equal(t, 1, n, "one fetch queued")
+		assert.NotEmpty(t, firstTenant)
+		assert.Equal(t, firstTenant, tenantID)
+		assert.WithinDuration(t, time.Now(), runAfter, time.Minute, "due now: none stored")
+		app.UpkeepOnce(ctx, a.deps, a.modules)
+		n, _ = waiting()
+		assert.Equal(t, 1, n, "the next round queues none while one waits")
+		_, err := admin.Exec(ctx, `DELETE FROM job WHERE kind = 'exchange_rates.fetch'`)
+		require.NoError(t, err)
+	})
+
 	t.Run("none stored: fetched at once, then a day later", func(t *testing.T) {
 		queued, err := a.modules.Rates.ScheduleIn(ctx, tenant.ID)
 		require.NoError(t, err)

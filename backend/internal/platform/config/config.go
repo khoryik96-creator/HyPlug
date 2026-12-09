@@ -124,10 +124,10 @@ type SMTP struct {
 	TLS      string // HP_SMTP_TLS: starttls (default), tls (port 465) or none (local mail catchers only)
 }
 
-// devSecret is only accepted outside production.
 // DefaultFXRatesURL is Bank Negara Malaysia's exchange rates (HP_FX_RATES_URL).
 const DefaultFXRatesURL = "https://api.bnm.gov.my/public/exchange-rate"
 
+// devSecret is only accepted outside production.
 const devSecret = "dev-only-secret-change-me-0123456789abcdef" //nolint:gosec // placeholder; production refuses it
 
 // Load reads the configuration using getenv (pass os.Getenv). It reports every

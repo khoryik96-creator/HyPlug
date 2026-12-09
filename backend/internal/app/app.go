@@ -227,33 +227,38 @@ func RunWorker(ctx context.Context, getenv func(string) string, out io.Writer) e
 // rates' fetch when none is waiting (none stored yet, or one given up).
 func upkeep(ctx context.Context, d Deps, m *Modules) {
 	for {
-		if n, err := jobqueue.Prune(ctx, d.Pool, jobqueue.KeepFinished); err != nil {
-			if ctx.Err() == nil {
-				d.Logger.Warn("old jobs not pruned", "error", err)
-			}
-		} else if n > 0 {
-			d.Logger.Info("old jobs pruned", "count", n)
-		}
-		if n, err := m.Documents.ReconcileReading(ctx, 500); err != nil {
-			if ctx.Err() == nil {
-				d.Logger.Warn("documents left being read not checked", "error", err)
-			}
-		} else if n > 0 {
-			d.Logger.Info("documents left being read set right", "count", n)
-		}
-		// The day's exchange rates to the ringgit: one fetch waiting for the whole server.
-		if queued, err := m.Rates.Schedule(ctx); err != nil {
-			if ctx.Err() == nil {
-				d.Logger.Warn("exchange rates fetch not queued", "error", err)
-			}
-		} else if queued {
-			d.Logger.Info("exchange rates fetch queued")
-		}
+		upkeepOnce(ctx, d, m)
 		select {
 		case <-ctx.Done():
 			return
 		case <-time.After(time.Hour):
 		}
+	}
+}
+
+// upkeepOnce is one round of the upkeep.
+func upkeepOnce(ctx context.Context, d Deps, m *Modules) {
+	if n, err := jobqueue.Prune(ctx, d.Pool, jobqueue.KeepFinished); err != nil {
+		if ctx.Err() == nil {
+			d.Logger.Warn("old jobs not pruned", "error", err)
+		}
+	} else if n > 0 {
+		d.Logger.Info("old jobs pruned", "count", n)
+	}
+	if n, err := m.Documents.ReconcileReading(ctx, 500); err != nil {
+		if ctx.Err() == nil {
+			d.Logger.Warn("documents left being read not checked", "error", err)
+		}
+	} else if n > 0 {
+		d.Logger.Info("documents left being read set right", "count", n)
+	}
+	// The day's exchange rates to the ringgit: one fetch waiting for the whole server.
+	if queued, err := m.Rates.Schedule(ctx); err != nil {
+		if ctx.Err() == nil {
+			d.Logger.Warn("exchange rates fetch not queued", "error", err)
+		}
+	} else if queued {
+		d.Logger.Info("exchange rates fetch queued")
 	}
 }
 

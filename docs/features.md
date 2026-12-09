@@ -2334,7 +2334,14 @@ is waiting, as when no rates are stored yet). They are the same for every
 company (one table, which companies only read) and are kept with their unit
 (per 1, or per 100 for such as JPY and IDR), the day Bank Negara quoted them and
 when they were fetched. A failed fetch keeps the rates already stored and is
-tried again; nothing about salaries is in it. `GET /v1/exchange-rates` gives
+tried again; nothing about salaries is in it. The fetch runs in the first
+company's queue, so only that company's **Settings › System** shows it, as
+"Fetching exchange rates to the ringgit (for the whole server)": while Bank
+Negara cannot be reached its admins see failed fetches (one more after each
+round of retries, as the upkeep queues another), which need nothing from them.
+The RM line says which day's rate it used to screen readers, and shows "(rate
+of 2 Dec)" when that rate is more than a week old (Bank Negara stopped quoting
+the currency, or the fetch has been failing). `GET /v1/exchange-rates` gives
 them to roles that see salaries; the RM line beside a salary is only an
 approximation shown in the browser, rounded to the ringgit, and is never saved.
 

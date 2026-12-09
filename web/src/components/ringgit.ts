@@ -47,9 +47,21 @@ export function ringgitText(min: string | null | undefined, max: string | null |
   return to !== null && to !== from ? `≈ RM ${ringgit(from)} – ${ringgit(to)}` : `≈ RM ${ringgit(from)}`;
 }
 
-/** "BNM rate 9 Dec 2026: 1 INR = RM 0.0503" (per 100 where Bank Negara quotes so: "100 JPY = RM 2.95"). */
+/** "BNM rate 9 Dec 2026: 100 INR = RM 5.03" (per 1 where Bank Negara quotes so: "1 SGD = RM 3.3"). */
 export function rateTitle(rate: ExchangeRate): string {
   return `BNM rate ${formatDay(rate.date)}: ${String(rate.unit)} ${rate.currency} = RM ${rate.rate}`;
+}
+
+/** How old a rate may be, in days, before its day is shown beside the figure. */
+const OLD_AFTER_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The rate's day ("2 Dec", with the year when not this year) when it is more than a week old; null while it is recent. */
+export function oldRateDay(rate: ExchangeRate, now: Date = new Date()): string | null {
+  const day = new Date(`${rate.date}T00:00:00Z`);
+  if (Number.isNaN(day.getTime()) || now.getTime() - day.getTime() <= OLD_AFTER_DAYS * DAY_MS) return null;
+  const sameYear = day.getUTCFullYear() === now.getUTCFullYear();
+  return day.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }), timeZone: "UTC" });
 }
 
 /** Bank Negara's rates, fetched only while a figure needs them (in a currency other than ringgit). */

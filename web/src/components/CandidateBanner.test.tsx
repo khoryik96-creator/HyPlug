@@ -174,12 +174,12 @@ describe("the card's boxes", () => {
 describe("a salary in another currency", () => {
   it("shows about how much in ringgit under it, with Bank Negara's rate on hover; nothing under ringgit", async () => {
     const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/exchange-rates"
-      ? ok({ source: "Bank Negara Malaysia", items: [{ currency: "INR", unit: 1, rate: "0.0503", date: "2026-12-09", fetchedAt: "2026-12-09T04:20:00Z" }] })
+      ? ok({ source: "Bank Negara Malaysia", items: [{ currency: "INR", unit: 100, rate: "5.03", date: "2026-12-09", fetchedAt: "2026-12-09T04:20:00Z" }] })
       : ok(testFieldSettings()))) as never);
     const compensation = { ...salary, currentSalary: { amount: "316667.00", currency: "INR", period: "month" as const } };
     renderWithClient(<CandidateBanner candidate={testCandidate({ compensation })} canEdit={false} />);
     const rm = await screen.findByText("≈ RM 15,928");
-    expect(rm.getAttribute("title")).toBe("BNM rate 9 Dec 2026: 1 INR = RM 0.0503");
+    expect(rm.getAttribute("title")).toBe("BNM rate 9 Dec 2026: 100 INR = RM 5.03");
     expect(get).toHaveBeenCalledWith("/v1/exchange-rates");
     expect(screen.getAllByText(/≈ RM/)).toHaveLength(1); // the expected salary is in ringgit
   });
