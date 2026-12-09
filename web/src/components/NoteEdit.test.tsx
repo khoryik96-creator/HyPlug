@@ -112,6 +112,20 @@ describe("editing a call", () => {
     expect(sentBody(patch)).toEqual({ version: 1, body: "RFL: wants regional scope\n\nPlease call her back", mentions: [] });
   });
 
+  it("keeps the tag of a teammate renamed since they were tagged when the words are fixed", async () => {
+    // Tagged as "@Farah binti Aziz"; her name is "Farah Aziz" now, so the text does not name her as she is.
+    const note = noteOf({ body: "@Farah binti Aziz plese call her", mentions: [{ id: FARAH, name: "Farah Aziz" }, { id: BEN, name: "Ben Lee" }] });
+    serve([note]);
+    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok(note));
+    renderWithClient(<Timeline subjectType="candidate" subjectId={candidateId} permissions={WRITE} />);
+    const reader = await openEditor();
+    const box = await within(reader).findByRole("textbox", { name: "Note" });
+    fireEvent.change(box, { target: { value: "@Farah binti Aziz please call her" } });
+    fireEvent.click(within(reader).getByRole("button", { name: "Save" }));
+    await waitFor(() => { expect(patch).toHaveBeenCalled(); });
+    expect(sentBody(patch), "the words only: both stay tagged").toEqual({ version: 1, body: "@Farah binti Aziz please call her" });
+  });
+
   it("edits a screening note typed from the questions as its text, not lost under empty sections", async () => {
     const body = "Current role and reason for leaving: Team lead, wants regional scope\nNotice period and availability: 1 month";
     serve([noteOf({ kind: "screening", body })]);

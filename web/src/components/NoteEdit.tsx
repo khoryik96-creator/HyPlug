@@ -109,7 +109,13 @@ function TextEdit({ note, onDone }: { note: Note; onDone: () => void }) {
   const tags = useMentionPicker({ subjectType: note.subjectType, subjectId: note.subjectId, value: text, onValue: setText, sensitive: note.sensitive });
   const { save, problem } = useEditNote(note, onDone);
   // Who is tagged now: those named in it, whoever was tagged before still among them (one who has left too).
-  const ids = [...new Set([...note.mentions.filter((m) => tagsIn(text, [m.name]).length > 0).map((m) => m.id), ...tags.tagged.map((t) => t.id)])];
+  // A tag is taken out only when its "@Name" was in the text opened and is no longer: one whose name is
+  // not there (renamed since, or tagged through the API) stays tagged however the words change.
+  const opened = note.body.slice(held.length);
+  const ids = [...new Set([
+    ...note.mentions.filter((m) => tagsIn(text, [m.name]).length > 0 || tagsIn(opened, [m.name]).length === 0).map((m) => m.id),
+    ...tags.tagged.map((t) => t.id),
+  ])];
   const was = note.mentions.map((m) => m.id);
   const sameTags = ids.length === was.length && ids.every((id) => was.includes(id));
   const blocked = tags.cannotReadIt.length > 0;
@@ -118,7 +124,7 @@ function TextEdit({ note, onDone }: { note: Note; onDone: () => void }) {
       e.preventDefault();
       if (!text.trim() || blocked) return;
       const change: Change = {};
-      if (text.trim() !== note.body.slice(held.length).trim()) change.body = text;
+      if (text.trim() !== opened.trim()) change.body = text;
       if (!sameTags) change.mentions = ids;
       if (change.body === undefined && change.mentions === undefined) onDone();
       else save.mutate(change);
