@@ -138,8 +138,9 @@
       if (!context.location) return false; // still drawing its location box
       const norm = v => v.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
       if (norm(context.location) !== norm(bound.location)) {
+        const wanted = bound.location;
         await unbind();
-        throw safeError(`LinkedIn is showing jobs in ${clip(context.location, 80)}, not ${bound.location}. Set the location on LinkedIn, then use the search already open.`);
+        throw safeError(`LinkedIn is showing jobs in ${clip(context.location, 80)}, not ${wanted}. Set the location on LinkedIn, then use the search already open.`);
       }
     }
     Object.assign(bound, {key: actual, initial: false, location: ''});
