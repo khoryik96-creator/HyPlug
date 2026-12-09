@@ -73,8 +73,7 @@ describe("NotificationBell", () => {
         importId: "imp_1", itemId: "itm_1", at: "2026-11-22T02:00:00Z", seen: false },
       { userId: "usr_me", messageId: "whatsapp:+60111111111", attachmentId: "k2", fileName: "CV from Siti Aminah on WhatsApp.pdf", status: "unread",
         candidateId: "cand_8", importId: "imp_1", itemId: "itm_2", at: "2026-11-22T03:00:00Z", seen: false },
-      { userId: "usr_me", messageId: "linkedin:https://www.linkedin.com/in/sean-tan-example", attachmentId: "Profile.pdf",
-        fileName: "Profile.pdf", status: "reading", at: "2026-11-22T04:00:00Z", seen: false },
+      { userId: "usr_me", messageId: "linkedin:https://www.linkedin.com/in/sean-tan-example", attachmentId: "Profile.pdf", fileName: "Profile.pdf", status: "reading", at: "2026-11-22T04:00:00Z", seen: false },
     ]));
     renderWithClient(<NotificationBell cvImportsFor="usr_me" />);
     fireEvent.click(await screen.findByLabelText(/^Notifications: /));
@@ -85,8 +84,7 @@ describe("NotificationBell", () => {
     expect(whatsapp?.textContent).toBe("Hong Zhao RuiCV added to the candidate already in HyPlugFrom WhatsApp");
     expect(within(whatsapp as HTMLElement).getByRole("link").getAttribute("href")).toBe("#/candidates/cand_9");
     expect(outlook?.textContent, "the file until there is a candidate").toBe("Nadia.PDFReading the CV…From Outlook");
-    expect(unnamed?.textContent, "a file named as the candidate is not said twice")
-      .toBe("CV from Siti Aminah on WhatsAppNew candidate: their name could not be read from the CV, fill it inFrom WhatsApp");
+    expect(unnamed?.textContent, "a file named as the candidate is not said twice").toBe("CV from Siti Aminah on WhatsAppNew candidate: their name could not be read from the CV, fill it inFrom WhatsApp");
   });
 
   it("stays orange while a CV imports, though one failed before; waits for the notifications; closes on a CV's link", async () => {
