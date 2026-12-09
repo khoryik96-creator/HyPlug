@@ -48,6 +48,7 @@ const CELLS = {
     </>
   ) },
   phone: { label: "Phone", cell: (c: ContactSummary) => c.mobile ?? c.phone },
+  owner: { label: "Owner", cell: (c: ContactSummary) => (c.ownerId ? c.ownerName ?? "Someone who left" : <span className="muted">Nobody</span>) },
 };
 type Cell = keyof typeof CELLS;
 

@@ -106,7 +106,8 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
       {
         heading: "Advanced search (Filters)",
         points: [
-          "The funnel opens Filters: status, work authorization, nationality, where they live, source, industry, IT skills, certifications, tags, notice period, expected salary and when they were last updated. \"Mine only\" is there too.",
+          "The funnel opens Filters: status, work authorization, nationality, where they live, source, industry, IT skills, certifications, tags, notice period, expected salary and when they were last updated.",
+          "Owner, in the search bar, shows only the candidates of the people you tick: Me, one or more teammates, or No owner. It is kept in the address and works with every filter.",
           "Each result says whether the words were found in the CV or the profile, and opening a candidate marks the words in their CV.",
           "\"Full resume\" reads the results without leaving the list: the CV on the right, Prev and Next (or the arrow keys).",
         ],

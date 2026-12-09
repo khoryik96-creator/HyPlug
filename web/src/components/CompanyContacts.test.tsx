@@ -12,6 +12,7 @@ afterEach(() => {
 
 const company = { id: "comp_1", name: "Maju Sdn Bhd" } as Company;
 const contact = (fullName: string, email: string | null, mailboxStatus: ContactSummary["mailboxStatus"]): ContactSummary => ({
+  ownerId: null, ownerName: null,
   id: `cont_${fullName}`, fullName, title: null, companyId: "comp_1", companyName: "Maju Sdn Bhd", email, emailCheckStatus: email ? "valid" : null,
   mailboxStatus, mailboxCheckedAt: null, linkedinEmployment: null, phone: null, mobile: null, status: "active", role: null, updatedAt: "2026-11-01T00:00:00Z", touchedAt: "2026-11-01T00:00:00Z",
 });

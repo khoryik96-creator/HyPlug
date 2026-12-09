@@ -10,7 +10,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
     id: "companies-contacts",
     title: "Companies and contacts",
     summary: "Your clients and the people there: add them, fill them in from the website, verify emails.",
-    words: "client clients company companies contact contacts hiring manager hr email verifier verify website autofill terms of business find hr business development bd call update call client meeting meeting record who joined attendees colleagues joined",
+    words: "client clients company companies contact contacts hiring manager hr email verifier verify website autofill terms of business find hr business development bd call update call client meeting meeting record who joined attendees colleagues joined owner owners whose mine filter",
     needs: ["companies:read", "contacts:read"],
     links: [{ label: "Companies", href: "#/companies" }, { label: "Contacts", href: "#/contacts" }],
     sections: [
@@ -20,6 +20,8 @@ export const TOOL_TOPICS: HelpTopic[] = [
         points: [
           "Companies › Add company. Typing its name suggests it; \"Fill in from website\" reads its website for the details.",
           "A company's page has its contacts, jobs, terms of business (fee rates by salary), benefits and documents.",
+          "Each company has an owner: whoever added it, shown under Companies on its page and changeable there by anyone who may edit it (or Nobody).",
+          "Owner in the Companies search bar shows only the companies of the people you tick: Me, teammates or No owner. It works with every other filter and the export.",
         ],
       },
       {
@@ -28,6 +30,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
         points: [
           "Contacts › Add contact, or add one from the company's page. Their LinkedIn link fills in their name and title.",
           "Verify email checks whether an address would receive mail; a contact who left the company is flagged.",
+          "Each contact has an owner too, whoever added them, changeable on their page; Owner in the Contacts search bar filters by one or more owners.",
           "A contact's page has Emails: write to them with your templates and see what was sent.",
           "The briefcase, phone and meeting icons on a contact's page open a Business development call, an Update call and a Client meeting: speak or record it (Record call): its words go into Call notes, the other boxes stay yours to type in, and Sort into the boxes puts them in its sections when you ask. Each is saved on the contact; the calls count as Client calls in the activity report and a meeting as a Client meeting. The sections are in Settings › Dropdowns & categories.",
           "A Client meeting (and a candidate's Internal interview) has Colleagues who joined: pick the colleagues from your team who were there (not the client's people, who go under Who attended), up to ten. It counts on each one's dashboard and in reports as it does on yours, so no one keys it in again; a team's total counts it once. The saved note says which colleagues joined; whoever wrote it, or an owner or admin, can change it there.",

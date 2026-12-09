@@ -37,7 +37,7 @@ describe("advanced search: IT skills, specialization and certifications", () => 
     expect(within(certs).getAllByRole("checkbox").map((c) => c.getAttribute("aria-label") ?? c.closest("label")?.textContent.trim()),
       "the list, then certifications candidates have (cisco is CISCO already)").toEqual(["ACCA", "CISCO", "AWS Certified Solutions Architect"]);
 
-    expect(toBody(state, "", false)).toMatchObject({ skills: ["Python"], specialization: ["Cybersecurity"], certifications: ["CISCO"] });
+    expect(toBody(state, "", [])).toMatchObject({ skills: ["Python"], specialization: ["Cybersecurity"], certifications: ["CISCO"] });
     expect(activeChips(state, (k) => k).map((c) => c.label)).toEqual(["IT skills: Python", "Specialization: Cybersecurity", "Certifications: CISCO"]);
   });
 });

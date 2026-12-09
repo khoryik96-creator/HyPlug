@@ -14,6 +14,7 @@ afterEach(() => {
 });
 
 const company: Company = {
+  ownerId: null, ownerName: null,
   id: "comp_01jbz6w0m0k8q9x2r3s4t5v6w7", version: 2, name: "Maybank", type: "client", category: null, linkedinUrl: null,
   website: "https://maybank.com", industry: "Financial Services", size: "enterprise", phone: null, address: null,
   city: "Kuala Lumpur", country: "MY", registrationNumber: null, about: null,

@@ -94,11 +94,11 @@ describe("owners of candidates and jobs", () => {
     const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/settings/fields" ? ok(testFieldSettings())
       : ok({ items: [], nextCursor: null, tags: [], skills: [], industries: [], specializations: [], certifications: [] }))) as never);
     renderWithClient(<CandidateList />);
-    fireEvent.click(await screen.findByRole("button", { name: "Filters" })); // Mine only is under Filters
-    fireEvent.click(await screen.findByLabelText("Mine only"));
+    fireEvent.click(await screen.findByRole("button", { name: "Owner: Anyone" })); // in the search bar
+    fireEvent.click(await screen.findByLabelText("Me"));
     await waitFor(() => {
-      const calls = get.mock.calls as unknown as [string, { params?: { query?: { owner?: string } } }][];
-      expect(calls.some(([path, init]) => path === "/v1/candidates" && init.params?.query?.owner === "me")).toBe(true);
+      const calls = get.mock.calls as unknown as [string, { params?: { query?: { owner?: string[] } } }][];
+      expect(calls.some(([path, init]) => path === "/v1/candidates" && init.params?.query?.owner?.join() === "me")).toBe(true);
     });
   });
 });

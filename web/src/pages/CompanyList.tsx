@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { StaleFilter, StaleTag } from "../components/StaleTag";
+import { OwnerFilter, useOwners } from "../components/OwnerFilter";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { companiesKey } from "../api/keys";
@@ -42,6 +43,7 @@ const CELLS = {
   linkedin: { label: "LinkedIn", cell: (c: Company) => c.linkedinUrl && (
     <a href={c.linkedinUrl} target="_blank" rel="noreferrer" aria-label={`${c.name} on LinkedIn`}>{c.linkedinUrl.replace(/^https:\/\/www\.linkedin\.com\/(company\/)?/, "")}</a>
   ) },
+  owner: { label: "Owner", cell: (c: Company) => (c.ownerId ? c.ownerName ?? "Someone who left" : <span className="muted">Nobody</span>) },
 };
 
 export function CompanyList({ canCreate, canExport = false, canFolders = false, meId = "" }: { canCreate: boolean; canExport?: boolean; canFolders?: boolean; meId?: string }) {
@@ -49,6 +51,7 @@ export function CompanyList({ canCreate, canExport = false, canFolders = false, 
   const [type, setType] = useState<TypeFilter>("");
   const [category, setCategory] = useState("");
   const [stale, setStale] = useState(() => hashParam("stale") === "1"); // from the morning email's link
+  const [owners, setOwners] = useOwners(); // whose: kept in the address
   const fs = useFieldSettings();
   const [adding, setAdding] = useState(false);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set()); // to put in a folder
@@ -63,17 +66,18 @@ export function CompanyList({ canCreate, canExport = false, canFolders = false, 
   };
   const typed = useDebounced(q, 350); // one search once typing pauses
   const list = useInfiniteQuery({
-    queryKey: [...companiesKey, typed, type, category, stale, folder],
+    queryKey: [...companiesKey, typed, type, category, stale, folder, owners],
     enabled: folders.ready,
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam }) => {
-      const query: { q?: string; boolean?: string; type?: Schemas["CompanyType"]; category?: string; stale?: boolean; folder?: string; limit: number; cursor?: string } = { limit: 100 };
+      const query: { q?: string; boolean?: string; type?: Schemas["CompanyType"]; category?: string; stale?: boolean; folder?: string; owner?: string[]; limit: number; cursor?: string } = { limit: 100 };
       if (pageParam) query.cursor = pageParam;
       if (folder) query.folder = folder;
       if (typed.trim()) query[looksBoolean(typed) ? "boolean" : "q"] = typed.trim(); // AND, OR, NOT…: a boolean search
       if (type) query.type = type;
       if (category) query.category = category;
       if (stale) query.stale = true;
+      if (owners.length > 0) query.owner = owners;
       return unwrap(await api.GET("/v1/companies", { params: { query } }));
     },
     getNextPageParam: (last) => last.nextCursor,
@@ -101,6 +105,7 @@ export function CompanyList({ canCreate, canExport = false, canFolders = false, 
             <option value="">All categories</option>
             {fs.options("company_category").filter((o) => o.key !== UNKNOWN_CATEGORY).map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
           </select>
+          <OwnerFilter value={owners} onChange={setOwners} meId={meId} />
           <StaleFilter on={stale} onChange={setStale} />
         </BooleanSearchBox>
         <a className="dupes-link" href="#/companies/duplicates">Possible duplicates</a>
@@ -111,6 +116,7 @@ export function CompanyList({ canCreate, canExport = false, canFolders = false, 
           if (type) query.set("type", type);
           if (category) query.set("category", category);
           if (stale) query.set("stale", "true");
+          for (const o of owners) query.append("owner", o);
           return downloadExport(`/v1/companies/export?${query.toString()}`);
         }} />}
         {canCreate && !adding && <IconButton label="Add company" icon={<PlusIcon />} className="icon-primary" onClick={() => { setAdding(true); }} />}
@@ -164,7 +170,7 @@ export function CompanyList({ canCreate, canExport = false, canFolders = false, 
           ))}
           {items?.length === 0 && (
             <tr><td colSpan={columns.order.length + (folders.hasFolders ? 2 : 1)} className="muted">
-              {q || type || category || stale ? "No companies match." : folder ? "Nothing in this folder yet: choose companies under All companies, then Add to folder (or drag them onto it)." : "No companies yet."}
+              {q || type || category || stale || owners.length > 0 ? "No companies match." : folder ? "Nothing in this folder yet: choose companies under All companies, then Add to folder (or drag them onto it)." : "No companies yet."}
             </td></tr>
           )}
         </tbody>
