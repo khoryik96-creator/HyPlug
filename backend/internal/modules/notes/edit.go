@@ -59,6 +59,24 @@ func (s *Service) Update(ctx context.Context, p authz.Principal, id string, e Ed
 // (the database hides a sensitive note, or one out of their scope), one
 // they did not write needs notes:manage, and some kinds are never edited.
 func (s *Service) editable(ctx context.Context, tx pgx.Tx, p authz.Principal, id string) (Note, error) {
+	n, err := s.changeable(ctx, tx, p, id)
+	if err != nil {
+		return Note{}, err
+	}
+	return n, keptAsIs(n)
+}
+
+// keptAsIs refuses the kinds that are never edited.
+func keptAsIs(n Note) error {
+	if !Editable(n.Kind) {
+		return apperr.New(api.ErrorCodeNOTENOTEDITABLE, "A whole call as recorded, and WhatsApp messages brought in, stay as they were kept: they cannot be edited.")
+	}
+	return nil
+}
+
+// changeable reads a note p may change: not found when they may not read
+// it, refused when they did not write it and may not manage notes.
+func (s *Service) changeable(ctx context.Context, tx pgx.Tx, p authz.Principal, id string) (Note, error) {
 	row, err := store.New(tx).GetNote(ctx, id)
 	if database.IsNoRows(err) {
 		return Note{}, apperr.NotFound("note")
@@ -69,9 +87,6 @@ func (s *Service) editable(ctx context.Context, tx pgx.Tx, p authz.Principal, id
 	n := fromRow(row)
 	if !MayEdit(n, p.UserID, p.Can(api.PermissionNotesManage)) {
 		return Note{}, apperr.New(api.ErrorCodeFORBIDDEN, "Only whoever wrote it (or an owner or admin) can change it.")
-	}
-	if !Editable(n.Kind) {
-		return Note{}, apperr.New(api.ErrorCodeNOTENOTEDITABLE, "A whole call as recorded, and WhatsApp messages brought in, stay as they were kept: they cannot be edited.")
 	}
 	return n, nil
 }
@@ -135,6 +150,12 @@ func (s *Service) edit(ctx context.Context, tx pgx.Tx, p authz.Principal, n Note
 	if err != nil {
 		return Note{}, what, err
 	}
+	// Its reminders (/date) take the first line as edited: never the words the writer took out.
+	if title := ReminderTitle(body, n.Sensitive); what.body && s.retitle != nil && title != ReminderTitle(n.Body, n.Sensitive) {
+		if err := s.retitle(ctx, tx, n.ID, title); err != nil {
+			return Note{}, what, err
+		}
+	}
 	d := Draft{SubjectType: n.SubjectType, SubjectID: n.SubjectID, Kind: n.Kind, Sensitive: n.Sensitive}
 	if len(what.tagged) > 0 { // only those newly tagged are checked, and told (their tag is new)
 		d.Mentions = what.tagged
@@ -160,12 +181,16 @@ func (s *Service) edit(ctx context.Context, tx pgx.Tx, p authz.Principal, n Note
 	return out, what, err
 }
 
-// withNames is a note with who was tagged in it and who joined it.
+// withNames is a note with who was tagged in it and who joined it, and the
+// file a reference check was recorded from: the note as GET /v1/notes has it.
 func (s *Service) withNames(ctx context.Context, tx pgx.Tx, n Note) (Note, error) {
 	one := []Note{n}
 	if err := s.mentionsOf(ctx, tx, one); err != nil {
 		return Note{}, err
 	}
-	err := s.attendeesOf(ctx, tx, one)
+	if err := s.attendeesOf(ctx, tx, one); err != nil {
+		return Note{}, err
+	}
+	err := s.filesOf(ctx, tx, one)
 	return one[0], err
 }

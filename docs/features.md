@@ -2287,7 +2287,9 @@ tagged. The record's Activity says "edited an update call (what was written,
 who joined)"; the audit entry (`note.updated`) keeps the note's id, kind,
 which parts changed and who was tagged, added or taken off by id, never the
 words. Editing never reads or writes a call page's draft of a new call. No
-/date reminders are added by an edit. `PATCH /v1/notes/{id}` (`version`,
+/date reminders are added by an edit, and their days stay as set; the note's
+reminders not done yet take its first line as edited (1.158.1: words taken
+out are not left on the task; audited as `task.updated`, without the words). `PATCH /v1/notes/{id}` (`version`,
 `body`, `mentions`, `attendees`); `edited_at`, `edited_by` and `version` on
 `note`.
 
@@ -2315,7 +2317,9 @@ The server checks each one again, as that person (`GET
 tag yourself too, 1.129.0: the note then reminds you in your own bell, "You
 tagged yourself in a note on ..."). Saved notes show their tags highlighted. Whoever is tagged gets
 a bell item for seven days, "Ben Tan mentioned you in a note on Contoh
-Berhad", with the note's first words (a sensitive note says only that it is
+Berhad", naming whoever tagged them (an owner or admin who tags someone in
+an edit of a teammate's note is named, not the note's writer, 1.158.1), with
+the note's first words (a sensitive note says only that it is
 one), which opens the record's *Notes & activity* with that note unfolded,
 in view and marked; the morning email names it under *Notes that mention
 you* but leaves the note's words in HyPlug. It can be turned off in
@@ -2787,7 +2791,8 @@ file, or a photo or scan; the same types and size limit as a CV upload), with
 the referee's name and role and a short note, all optional. Saving does both
 as one action: the file is kept on the candidate's **CV & files** under
 **References**, and a *Reference check* note is written by you, now, showing
-the file (**Open in CV and files**, **Download**). It counts once as a call on
+the file (**Open in CV and files**, **Download**, for those who may read
+documents; anyone else sees its name alone, 1.158.1). It counts once as a call on
 the dashboard, the Performance report and the lists behind them, as a typed
 reference check does. If anything fails, nothing is kept (no note, no file).
 The note and its file are always sensitive: only roles that read sensitive

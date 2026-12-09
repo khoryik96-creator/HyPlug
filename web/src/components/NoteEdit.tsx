@@ -7,7 +7,7 @@
 // do not move. Never the new-call draft of the call pages: that is kept for
 // a call not saved yet, and editing neither reads nor writes it.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 
 import { api, ApiError, type Schemas, unwrap } from "../api/client";
 import { activityKey, notesKey, screeningCallsKey } from "../api/keys";
@@ -56,6 +56,13 @@ function useEditNote(note: Note, onDone: () => void) {
   return { save, problem };
 }
 
+/** Keyboard and screen-reader users land in the editor when it opens (the Edit button they pressed is gone). */
+function useFocusFirst(form: RefObject<HTMLFormElement | null>) {
+  useEffect(() => {
+    form.current?.querySelector<HTMLElement>("textarea:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled])")?.focus();
+  }, [form]);
+}
+
 function Buttons({ busy, onCancel }: { busy: boolean; onCancel: () => void }) {
   return (
     <div className="row full note-edit-actions">
@@ -78,8 +85,10 @@ function CallEdit({ note, list, onDone }: { note: Note; list: CallList; onDone: 
   const { save, problem } = useEditNote(note, onDone);
   const body = callNote(items, answers, other);
   const sameJoined = attendees.length === was.length && attendees.every((id, i) => id === was[i]);
+  const form = useRef<HTMLFormElement>(null);
+  useFocusFirst(form);
   return (
-    <form className="form-grid note-edit" aria-label={`Edit the ${NOTE_KIND[note.kind].toLowerCase()}`} onSubmit={(e) => {
+    <form ref={form} className="form-grid note-edit" aria-label={`Edit the ${NOTE_KIND[note.kind].toLowerCase()}`} onSubmit={(e) => {
       e.preventDefault();
       const change: Change = {};
       if (body !== callNote(items, start.answers, start.other)) change.body = body;
@@ -109,16 +118,24 @@ function TextEdit({ note, onDone }: { note: Note; onDone: () => void }) {
   const tags = useMentionPicker({ subjectType: note.subjectType, subjectId: note.subjectId, value: text, onValue: setText, sensitive: note.sensitive });
   const { save, problem } = useEditNote(note, onDone);
   // Who is tagged now: those named in it, whoever was tagged before still among them (one who has left too).
-  const ids = [...new Set([...note.mentions.filter((m) => tagsIn(text, [m.name]).length > 0).map((m) => m.id), ...tags.tagged.map((t) => t.id)])];
+  // A tag is taken out only when its "@Name" was in the text opened and is no longer: one whose name is
+  // not there (renamed since, or tagged through the API) stays tagged however the words change.
+  const opened = note.body.slice(held.length);
+  const ids = [...new Set([
+    ...note.mentions.filter((m) => tagsIn(text, [m.name]).length > 0 || tagsIn(opened, [m.name]).length === 0).map((m) => m.id),
+    ...tags.tagged.map((t) => t.id),
+  ])];
   const was = note.mentions.map((m) => m.id);
   const sameTags = ids.length === was.length && ids.every((id) => was.includes(id));
   const blocked = tags.cannotReadIt.length > 0;
+  const form = useRef<HTMLFormElement>(null);
+  useFocusFirst(form);
   return (
-    <form className="form-grid note-edit" aria-label="Edit the note" onSubmit={(e) => {
+    <form ref={form} className="form-grid note-edit" aria-label="Edit the note" onSubmit={(e) => {
       e.preventDefault();
       if (!text.trim() || blocked) return;
       const change: Change = {};
-      if (text.trim() !== note.body.slice(held.length).trim()) change.body = text;
+      if (text.trim() !== opened.trim()) change.body = text;
       if (!sameTags) change.mentions = ids;
       if (change.body === undefined && change.mentions === undefined) onDone();
       else save.mutate(change);

@@ -5227,7 +5227,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ignore results for the run's candidate (later runs for them leave those leads out), or take that back */
+        /** Ignore results for the run's candidate (later runs for them leave those leads out), or take that back in all their runs */
         post: operations["ignoreLeadRunResults"];
         delete?: never;
         options?: never;
@@ -5586,7 +5586,7 @@ export interface paths {
         get?: never;
         /**
          * Change who joined a client meeting or internal interview (its writer, or anyone with notes:manage)
-         * @description Each person listed is credited with it on their dashboard and in reports, as its writer is; the list replaces the one before (empty: no one else joined). The record's Activity says who was added and who taken off (their ids, never the note's words).
+         * @description Each person listed is credited with it on their dashboard and in reports, as its writer is; the list replaces the one before (empty: no one else joined). The record's Activity says who was added and who taken off (their ids, never the note's words). It is an edit of the note: its version goes up, and when someone else saves the note at the same moment it is refused with 409 CONFLICT_STALE_VERSION (read the note again and retry).
          */
         put: operations["setNoteAttendees"];
         post?: never;
@@ -26322,6 +26322,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     listActivity: {

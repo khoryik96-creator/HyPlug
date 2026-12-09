@@ -646,6 +646,39 @@ func (q *Queries) PutSettings(ctx context.Context, defaultSendMode string) (Auto
 	return i, err
 }
 
+const retitleNoteReminders = `-- name: RetitleNoteReminders :many
+UPDATE recruiter_task SET title = $1
+WHERE note_id = $2::text AND done_at IS NULL AND title <> $1
+RETURNING id
+`
+
+type RetitleNoteRemindersParams struct {
+	Title  string
+	NoteID string
+}
+
+// A note's words edited (1.158.1): its reminders not done yet take the new
+// title (a done one stays as it was ticked off). Returns those retitled.
+func (q *Queries) RetitleNoteReminders(ctx context.Context, arg RetitleNoteRemindersParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, retitleNoteReminders, arg.Title, arg.NoteID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const scheduleRun = `-- name: ScheduleRun :one
 INSERT INTO automation_run (tenant_id, automation_id, subject_type, subject_id, application_id, due_at)
 VALUES (app_current_tenant(), $1, $2, $3, $4, $5)

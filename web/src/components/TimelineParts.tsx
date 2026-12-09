@@ -53,7 +53,11 @@ export function NoteRow({ note, chosen, linked, onChoose }: { note: Note; chosen
           <span className="activity-row-top">
             <span><span className={`activity-kind k-${note.kind}`}>{NOTE_KIND[note.kind]}{note.sensitive && " 🔒"}</span>
               <span className="activity-who"> · {note.authorName.split(" ")[0]}
-                {note.attendees.length > 0 && <span title={withNames(note.attendees)}> +{note.attendees.length}</span>}</span></span>
+                {note.attendees.length > 0 && <>
+                  <span aria-hidden="true" title={withNames(note.attendees)}> +{note.attendees.length}</span>
+                  {/* Named for screen readers (a title is not read reliably, nor shown on touch screens). */}
+                  <span className="visually-hidden">, with {note.attendees.map((a) => a.name).join(", ")}</span>
+                </>}</span></span>
             <span>{note.editedAt && <span className="activity-edited muted" title={editedLine(note) ?? undefined}>edited · </span>}<When at={note.createdAt} /></span>
           </span>
           <span className="activity-preview">{note.body.replace(/\s*\n+\s*/g, " · ")}</span>
@@ -75,11 +79,13 @@ export function ChangeRow({ who, text, at }: { who: string; text: string; at: st
 }
 
 /** The chosen note in full: kind, who and the whole date, then all of it. */
-export function NoteReader({ note, actions, joined, editor }: { note?: Note; actions?: ReactNode;
+export function NoteReader({ note, actions, joined, editor, filesOpen = false }: { note?: Note; actions?: ReactNode;
   /** Who joined a meeting or interview, changeable (its writer, an owner or admin); else just said. */
   joined?: ReactNode;
   /** The note being edited (1.156.0): the form in place of its words. */
-  editor?: ReactNode }) {
+  editor?: ReactNode;
+  /** The viewer may read documents: a reference check's file opens on CV and files, or downloads. */
+  filesOpen?: boolean }) {
   if (!note) return <article className="activity-reader" aria-label="Note"><p className="muted">Choose a note to read it here.</p></article>;
   // A call's questions and answers laid out; one that tags someone as written, so the tags show.
   const qa = isCall(note) && note.mentions.length === 0;
@@ -106,7 +112,7 @@ export function NoteReader({ note, actions, joined, editor }: { note?: Note; act
         {joined ?? (note.attendees.length > 0 && <p className="activity-reader-with">{withNames(note.attendees)}</p>)}
         {qa ? <CallQA body={note.body} />
           : <p className="pre activity-reader-body"><NoteText body={note.body} mentions={note.mentions} /></p>}
-        <NoteFile note={note} />
+        <NoteFile note={note} canOpen={filesOpen} />
       </>}
     </article>
   );

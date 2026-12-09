@@ -26,6 +26,7 @@ type Service struct {
 	touch    map[string]Touch
 	deleted  []Deleted
 	remind   Remind
+	retitle  Retitle
 	files    ReferenceFiles // where a reference check's file is kept (1.158.0)
 }
 

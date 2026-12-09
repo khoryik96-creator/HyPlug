@@ -63,12 +63,15 @@ func (s *Service) join(ctx context.Context, tx pgx.Tx, d Draft, noteID, authorID
 func (s *Service) SetAttendees(ctx context.Context, p authz.Principal, noteID string, ids []string) (Note, error) {
 	var out Note
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		n, err := s.editable(ctx, tx, p, noteID)
+		n, err := s.changeable(ctx, tx, p, noteID)
 		if err != nil {
 			return err
 		}
-		if !MayHaveAttendees(n.Kind) {
+		if !MayHaveAttendees(n.Kind) { // a transcript or WhatsApp messages too: 400, as before edits (1.156.0)
 			return apperr.Validation(apperr.FieldErrors{{Field: "attendees", Message: "only a client meeting or an internal interview has people who joined it"}})
+		}
+		if err := keptAsIs(n); err != nil {
+			return err
 		}
 		var what edited
 		if out, what, err = s.edit(ctx, tx, p, n, Edit{Version: n.Version, Attendees: &ids}); err != nil || what.attendees == nil {

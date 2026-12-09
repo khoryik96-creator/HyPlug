@@ -174,7 +174,9 @@ func (s *Service) CreateRun(ctx context.Context, p authz.Principal, in api.LeadR
 }
 
 // runViews names the runs' candidates (a run whose candidate the caller may
-// not see is not among the rows: row-level security).
+// not see is not among the rows: row-level security). A run whose candidate
+// is in the Bin is left out too, as foundFor leaves them out: no run for a
+// nameless candidate with a link to nowhere.
 func (s *Service) runViews(ctx context.Context, tx pgx.Tx, runs []store.LeadRun) ([]RunView, error) {
 	ids := make([]string, 0, len(runs))
 	for _, r := range runs {
@@ -190,7 +192,11 @@ func (s *Service) runViews(ctx context.Context, tx pgx.Tx, runs []store.LeadRun)
 		if err := json.Unmarshal(r.Input, &in); err != nil {
 			return nil, err
 		}
-		out = append(out, RunView{Run: r, Input: in, CandidateName: names[r.CandidateID]})
+		name, ok := names[r.CandidateID]
+		if !ok {
+			continue
+		}
+		out = append(out, RunView{Run: r, Input: in, CandidateName: name})
 	}
 	return out, nil
 }
@@ -233,6 +239,9 @@ func (s *Service) runIn(ctx context.Context, tx pgx.Tx, id string) (RunView, err
 	if err != nil {
 		return RunView{}, err
 	}
+	if len(views) == 0 { // its candidate is in the Bin
+		return RunView{}, apperr.NotFound("Lead finder run")
+	}
 	out := views[0]
 	rows, err := q.RunMatches(ctx, id)
 	if err != nil {
@@ -243,7 +252,7 @@ func (s *Service) runIn(ctx context.Context, tx pgx.Tx, id string) (RunView, err
 	for i, r := range rows {
 		leadIDs[i] = r.JobLead.ID
 		out.Results[i] = ResultView{Lead: LeadView{Lead: r.JobLead, Favorite: r.Favorite}, Relevance: int(r.Relevance), Why: r.Why,
-			Saved: r.SavedAt != nil, Ignored: r.IgnoredAt != nil}
+			Saved: r.SavedAt != nil, Ignored: r.Ignored}
 	}
 	found, err := s.foundFor(ctx, tx, leadIDs)
 	if err != nil {
@@ -307,17 +316,17 @@ func (s *Service) SaveResults(ctx context.Context, p authz.Principal, runID stri
 }
 
 // IgnoreResults ignores results for the run's candidate (later runs for them
-// leave those leads out), or takes that back. Ignoring a result saved for
+// leave those leads out, and each of their runs shows them ignored), or takes
+// that back in all their runs. Ignoring a result saved for
 // them unsaves it: the lead is no longer found for them.
 func (s *Service) IgnoreResults(ctx context.Context, p authz.Principal, runID string, leadIDs []string, ignored bool) (RunView, error) {
 	return s.changeResults(ctx, p, runID, func(tx pgx.Tx, q *store.Queries, run store.LeadRun) error {
-		params := store.IgnoreMatchesParams{RunID: runID, LeadIds: leadIDs}
 		var changed []string
 		var err error
 		if ignored {
-			changed, err = q.IgnoreMatches(ctx, params)
-		} else {
-			changed, err = q.UnignoreMatches(ctx, store.UnignoreMatchesParams(params))
+			changed, err = q.IgnoreMatches(ctx, store.IgnoreMatchesParams{RunID: runID, LeadIds: leadIDs})
+		} else { // in all the candidate's runs: an ignore left in one would keep the lead out of later runs
+			changed, err = q.UnignoreMatches(ctx, store.UnignoreMatchesParams{CandidateID: run.CandidateID, RunID: runID, LeadIds: leadIDs})
 		}
 		if err != nil || len(changed) == 0 {
 			return err

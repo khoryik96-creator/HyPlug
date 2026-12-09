@@ -72,7 +72,17 @@ func (s *Service) tag(ctx context.Context, tx pgx.Tx, p authz.Principal, d Draft
 	if err := errs.Err(); err != nil {
 		return nil, err
 	}
-	return out, store.New(tx).InsertMentions(ctx, store.InsertMentionsParams{NoteID: noteID, UserIds: ids})
+	// Who tagged them: the writer, or an owner or admin editing someone
+	// else's note (their bell names who did).
+	var by, byName *string
+	if p.UserID != "" {
+		name := p.Name
+		if name == "" {
+			name = p.Email
+		}
+		by, byName = &p.UserID, &name
+	}
+	return out, store.New(tx).InsertMentions(ctx, store.InsertMentionsParams{NoteID: noteID, UserIds: ids, TaggedBy: by, TaggedByName: byName})
 }
 
 // whyNot says why a teammate may not be tagged in a note like d ("" when
@@ -132,6 +142,7 @@ func (s *Service) mentionsOf(ctx context.Context, tx pgx.Tx, notes []Note) error
 }
 
 // Mentioned is a note that tags a user: the start of it, for the bell.
+// AuthorName is who tagged them (the writer, or whoever tagged them in an edit).
 type Mentioned struct {
 	NoteID, SubjectType, SubjectID, Kind, Excerpt, AuthorName string
 	Yourself                                                  bool // the user tagged themselves (a reminder)
@@ -146,7 +157,7 @@ func (m *Module) MentionsOf(ctx context.Context, tx pgx.Tx, userID string, since
 	out := make([]Mentioned, len(rows))
 	for i, r := range rows {
 		out[i] = Mentioned{NoteID: r.ID, SubjectType: r.SubjectType, SubjectID: r.SubjectID, Kind: r.Kind, Excerpt: r.Excerpt,
-			AuthorName: r.AuthorName, Yourself: r.AuthorID == userID, Sensitive: r.Sensitive, At: r.CreatedAt}
+			AuthorName: r.TaggedByName, Yourself: r.TaggedBy == userID, Sensitive: r.Sensitive, At: r.CreatedAt}
 	}
 	return out, err
 }

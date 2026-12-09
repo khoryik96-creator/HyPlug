@@ -13,6 +13,7 @@ import { CloseIcon, FileIcon, IconButton } from "./ActionIcons";
 import { CV_TYPES, DropZone } from "./DropZone";
 import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
+import { fieldErrors } from "./forms";
 import "./reference-files.css";
 
 const size = (bytes: number) => (bytes < 1024 * 1024 ? `${String(Math.max(1, Math.round(bytes / 1024)))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
@@ -38,6 +39,8 @@ export function ReferenceFileForm({ candidateId }: { candidateId: string }) {
       window.location.hash = `#/candidates/${candidateId}?tab=activity`;
     },
   });
+  // The server's word on each field, beside it (a note too long with the referee's line says by how much).
+  const errs = fieldErrors(save.error);
   return (
     <form className="panel form-grid" aria-label="Reference check from a file" onSubmit={(e) => {
       e.preventDefault();
@@ -58,16 +61,16 @@ export function ReferenceFileForm({ candidateId }: { candidateId: string }) {
             onFiles={(files) => { if (files[0]) { setFile(files[0]); save.reset(); } }} />}
       </div>
       <div className="full reference-who">
-        <Field label="Referee's name (optional)">
+        <Field label="Referee's name (optional)" error={errs.refereeName}>
           <input value={refereeName} maxLength={200} autoComplete="off" onChange={(e) => { setRefereeName(e.target.value); }} />
         </Field>
-        <Field label="Their role (optional)">
+        <Field label="Their role (optional)" error={errs.refereeRole}>
           <input value={refereeRole} maxLength={200} autoComplete="off" placeholder="e.g. Former manager at Contoh Berhad"
             onChange={(e) => { setRefereeRole(e.target.value); }} />
         </Field>
       </div>
       <div className="full">
-        <Field label="Note (optional)">
+        <Field label="Note (optional)" error={errs.note}>
           <textarea rows={3} value={note} maxLength={10000} onChange={(e) => { setNote(e.target.value); }} />
         </Field>
       </div>
@@ -75,7 +78,7 @@ export function ReferenceFileForm({ candidateId }: { candidateId: string }) {
         <button type="submit" disabled={!file || save.isPending}>{save.isPending ? "Saving…" : "Save the reference check"}</button>
         {!file && <span className="muted small">Choose the file first.</span>}
       </div>
-      <ErrorMessage error={save.error} />
+      <ErrorMessage error={save.error} fields={Object.keys(errs).some((f) => !["refereeName", "refereeRole", "note"].includes(f))} />
     </form>
   );
 }

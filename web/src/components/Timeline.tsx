@@ -62,6 +62,14 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
   const [editing, setEditing] = useState<string | null>(null);
   const reader = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  // Save or Cancel closed the editor: focus goes back to the note's Edit button, not to the page.
+  const backToEdit = useRef(false);
+  useEffect(() => {
+    if (editing !== null || !backToEdit.current) return;
+    backToEdit.current = false;
+    reader.current?.querySelector<HTMLButtonElement>("button[aria-label='Edit']")?.focus();
+  }, [editing]);
+  const doneEditing = () => { backToEdit.current = true; setEditing(null); };
   const notes = useQuery({
     queryKey: notesKey(subjectType, subjectId),
     queryFn: async () => unwrap(await api.GET("/v1/notes", { params: { query: { subjectType, subjectId } } })),
@@ -157,9 +165,9 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
               : <ChangeRow key={i.key} who={i.who} text={i.text} at={i.at} />)}
             {shown.length === 0 && <li className="activity-empty muted">Nothing matches{q ? ` “${search.trim()}”` : ""}.</li>}
           </ul>
-          {shownNotes.length > 0 && <div ref={reader} className="activity-reader-wrap"><NoteReader note={chosen}
+          {shownNotes.length > 0 && <div ref={reader} className="activity-reader-wrap"><NoteReader note={chosen} filesOpen={permissions.includes("documents:read")}
             joined={chosen && mayChangeJoined(chosen) ? <NoteAttendees key={chosen.id} note={chosen} /> : undefined}
-            editor={chosen && editing === chosen.id ? <NoteEdit key={chosen.id} note={chosen} onDone={() => { setEditing(null); }} /> : undefined}
+            editor={chosen && editing === chosen.id ? <NoteEdit key={chosen.id} note={chosen} onDone={doneEditing} /> : undefined}
             actions={chosen && (canDelete || mayEdit(chosen, meId, permissions)) ? <>
               {mayEdit(chosen, meId, permissions) && editing !== chosen.id
                 && <IconButton label="Edit" tip="Edit what was written" icon={<EditIcon />} onClick={() => { setEditing(chosen.id); }} />}

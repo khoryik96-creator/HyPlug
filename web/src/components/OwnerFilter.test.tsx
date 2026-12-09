@@ -158,3 +158,23 @@ it("takes up to 50 owners at once, what the lists accept", async () => {
   fireEvent.click(within(list).getAllByLabelText("Someone who left")[0] as HTMLElement);
   expect(within(list).getByLabelText("Aina Rahman")).toHaveProperty("disabled", false);
 });
+
+it("keeps its list on the screen wherever the pill sits: after Role and Status on a large phone", async () => {
+  const width = window.innerWidth;
+  window.innerWidth = 412;
+  // The pill starts 245px from the left; its list is 224px wide (14rem): rightwards it would end at 469px.
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    return { left: this.classList.contains("owner-filter") ? 245 : 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) };
+  });
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains("people-picker-list") ? 224 : 0;
+  });
+  try {
+    serve([]);
+    renderWithClient(<ContactList canCreate={false} canExport={false} meId={ME} />);
+    const list = await choose();
+    expect(list.style.left, "moved left to end 16px from the edge: 412 - 16 - 224 - 245").toBe("-73px");
+  } finally {
+    window.innerWidth = width;
+  }
+});

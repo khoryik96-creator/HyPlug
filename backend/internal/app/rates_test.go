@@ -57,9 +57,12 @@ const bnmDay2 = `{"data": [
 ], "meta": {"quote": "rm", "session": "1200"}}`
 
 // The rates and their fetch are the server's, not a company's: this test
-// alone touches them, its steps in order.
+// alone touches them, its steps in order. It does not run in parallel: the
+// upkeep round it runs sets right every company's documents left being read
+// (which TestTheUpkeepEndsReadingsWithNoJobLeft counts), and queues the fetch
+// in the first company's queue, which another test's worker could take.
+// Top-level tests that are not parallel finish before the parallel ones start.
 func TestExchangeRatesFromBankNegara(t *testing.T) {
-	t.Parallel()
 	ctx := context.Background()
 	bnm := &fakeBNM{status: http.StatusOK, body: bnmDay1}
 	srv := httptest.NewServer(bnm)

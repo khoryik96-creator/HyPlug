@@ -9,6 +9,7 @@ package app_test
 import (
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -150,7 +151,16 @@ func TestWhoMayEditANoteAndWhichNotes(t *testing.T) {
 		res = a.editNote(admin.Token, kept.Id, map[string]any{"version": kept.Version, "body": "changed"})
 		require.Equal(t, http.StatusConflict, res.Status, "%s: %s", kept.Kind, res.Body)
 		assert.Equal(t, api.ErrorCodeNOTENOTEDITABLE, res.Error().Error.Code)
+		// Who joined: none of these has people who joined it (400, as before edits).
+		res = a.setAttendees(admin.Token, kept.Id, []string{recruiter.ID})
+		require.Equal(t, http.StatusBadRequest, res.Status, "%s: %s", kept.Kind, res.Body)
+		assert.Equal(t, []string{"attendees"}, fieldNames(t, res.Error()))
 	}
+	// Changing who joined is an edit (its version goes up): one saved at the
+	// same moment by someone else is refused, and the contract says so.
+	route, _, err := a.router.FindRoute(httptest.NewRequest(http.MethodPut, "/v1/notes/"+n.Id+"/attendees", nil))
+	require.NoError(t, err)
+	assert.NotNil(t, route.Operation.Responses.Status(http.StatusConflict), "PUT /v1/notes/{noteId}/attendees lists its 409")
 	a.mustEdit(admin.Token, call, map[string]any{"body": "Called about the SAP role"}) // the call's own note may be
 
 	// The record's Activity says it was edited and which part, never its words.

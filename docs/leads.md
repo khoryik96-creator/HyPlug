@@ -95,7 +95,9 @@ and reports know.
 ## Where a lead came from
 
 `origin`: `feed` (a source), `manual` (saved by hand), `linkedin` (read by the
-companion), `finder` (picked from a Lead finder run, step 2). `portal` (the
+companion), `finder` (picked from a Lead finder run, step 2; saving a result
+never copies a lead, so none has it today and Job leads' "Came from" filter
+does not offer it: those leads are under "Found for"). `portal` (the
 site: LinkedIn, JobStreet, JobsDB, Indeed, Glassdoor, Hiredly, Foundit,
 MyCareersFuture, Kalibrr, Greenhouse, Lever, Ashby, SmartRecruiters, Workday,
 a careers page, other) is worked out from the source or the address when the
@@ -197,8 +199,9 @@ candidate never sees their name). Saving does not copy the lead: two
 candidates' runs saving the same lead make one lead found for both, and
 saving twice changes nothing. Each newly saved result is audited
 (`job_lead.found_for`). `POST .../ignores` (`ignored: true|false`) ignores a
-result for that candidate: their later runs skip it; the lead's own status is
-untouched (`lead_run.results_ignored`). A lead is saved for a candidate or
+result for that candidate: their later runs skip it, and each of their runs
+shows it ignored; taking it back (`ignored: false`) takes it back in all their
+runs. The lead's own status is untouched (`lead_run.results_ignored`). A lead is saved for a candidate or
 ignored for them, never both: ignoring a saved result unsaves it in all their
 runs (`job_lead.found_for_removed`), and saving one takes back an ignore.
 
@@ -210,7 +213,9 @@ security means a caller who may not see the candidate gets none.
 **Who sees runs**: `lead_run` and `job_lead_match` have tenant row-level
 security that also needs `leads:read` and `candidates:read`, and a
 restrictive policy `app_sees_candidate(candidate_id)`, so a recruiter who
-sees only their own candidates sees only runs for them. Runs follow a merged
+sees only their own candidates sees only runs for them. A run whose candidate
+is in the Bin is not listed or opened (as Found for leaves them out) until the
+candidate is put back. Runs follow a merged
 candidate (`MoveCandidate`): all of them, through the SQL function
 `app_move_candidate_lead_finder` (security definer, only with
 `candidates:merge`), since a role may merge without seeing Lead finder and

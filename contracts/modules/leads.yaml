@@ -369,7 +369,7 @@ paths:
     post:
       operationId: ignoreLeadRunResults
       tags: [leads]
-      summary: Ignore results for the run's candidate (later runs for them leave those leads out), or take that back
+      summary: Ignore results for the run's candidate (later runs for them leave those leads out), or take that back in all their runs
       x-permission: leads:manage
       requestBody:
         required: true

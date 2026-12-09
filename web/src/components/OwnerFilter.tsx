@@ -3,7 +3,7 @@
 // dashboard's people picker; the choice is kept in the page's address, so
 // going back to the list (or sharing its link) keeps it.
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { api, unwrap } from "../api/client";
 import { usersKey } from "../api/keys";
@@ -57,6 +57,17 @@ function asMe(value: Owners, meId?: string): Owners {
 export function OwnerFilter({ value: given, onChange, meId }: { value: Owners; onChange: (o: Owners) => void; meId?: string }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const [shift, setShift] = useState(0);
+  // The list opens rightwards from the pill, moved left as far as it must to stay on the screen
+  // (a 16px gutter): wherever the pill sits in its bar (after Role and Status on a phone's Contacts).
+  useLayoutEffect(() => {
+    if (!open || !root.current || !list.current) return;
+    const gutter = 16;
+    const pill = root.current.getBoundingClientRect().left;
+    const over = pill + list.current.offsetWidth - (window.innerWidth - gutter);
+    setShift(over > 0 ? -Math.min(over, Math.max(0, pill - gutter)) : 0);
+  }, [open]);
   const value = asMe(given, meId);
   // The teammates, and those who have left (who still own what they added), once
   // there is someone to name or to choose (not on every list's first load).
@@ -92,7 +103,7 @@ export function OwnerFilter({ value: given, onChange, meId }: { value: Owners; o
         <span className="owner-filter-what">Owner:</span> {ownersLabel(value, names)} <span aria-hidden>▾</span>
       </button>
       {open && (
-        <div className="people-picker-list" role="group" aria-label="Whose to show">
+        <div ref={list} className="people-picker-list" role="group" aria-label="Whose to show" style={shift ? { left: shift } : undefined}>
           <label className="people-picker-team">
             <input type="checkbox" checked={value.length === 0} onChange={() => { onChange([]); }} />Anyone
           </label>

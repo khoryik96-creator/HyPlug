@@ -23,6 +23,9 @@ type Filters = {
 type Panel = { lead: Lead; mode: PanelMode };
 
 const PAGE = 100;
+// Where leads come from, to filter by. Saving a Lead finder result never
+// copies a lead (those are found under "Found for"), so none comes from "finder".
+const ORIGINS = keysOf(LEAD_ORIGIN).filter((o) => o !== "finder");
 
 export function JobLeads({ permissions, titleId }: { permissions: Permission[]; titleId: string }) {
   const queryClient = useQueryClient();
@@ -76,7 +79,7 @@ export function JobLeads({ permissions, titleId }: { permissions: Permission[]; 
         </select>
         <select aria-label="Came from" value={filters.origin} onChange={(e) => { set("origin", e.target.value as Filters["origin"]); }}>
           <option value="">From anywhere</option>
-          {keysOf(LEAD_ORIGIN).map((o) => <option key={o} value={o}>{LEAD_ORIGIN[o]}</option>)}
+          {ORIGINS.map((o) => <option key={o} value={o}>{LEAD_ORIGIN[o]}</option>)}
         </select>
         <select aria-label="Openings" value={filters.open} onChange={(e) => { set("open", e.target.value as Filters["open"]); }}>
           <option value="true">Still listed</option><option value="false">Closed</option><option value="">Listed or closed</option>

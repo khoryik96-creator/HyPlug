@@ -1769,10 +1769,12 @@ type NoteFile struct {
 }
 
 type NoteMention struct {
-	TenantID  string
-	NoteID    string
-	UserID    string
-	CreatedAt time.Time
+	TenantID     string
+	NoteID       string
+	UserID       string
+	CreatedAt    time.Time
+	TaggedBy     *string
+	TaggedByName *string
 }
 
 type NotificationState struct {

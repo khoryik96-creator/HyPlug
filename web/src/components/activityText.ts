@@ -8,7 +8,7 @@ export function fieldName(field: string): string {
   const named: Record<string, string> = {
     workAuthorization: "work authorization", noticePeriod: "notice period", linkedinUrl: "LinkedIn",
     registrationNumber: "registration no.", companyId: "company", contactId: "hiring contact", workType: "work type",
-    workArrangement: "where", reasonNote: "note", altEmail: "alternate email", altPhone: "alternate phone",
+    workArrangement: "where", reasonNote: "note", altEmail: "alternate email", altPhone: "alternate phone", ownerId: "owner",
   };
   return named[field] ?? field.replace(/([A-Z])/g, " $1").toLowerCase();
 }
@@ -69,12 +69,16 @@ export function describe(entry: Pick<ActivityEntry, "action" | "changes">): stri
     }
     case "candidate.screening_call_removed":
       return "removed a screening call (its note was deleted): it no longer counts as a call";
-    case "candidate.merged": {
+    case "candidate.merged":
+    case "contact.merged":
+    case "company.merged": {
       const filled = Array.isArray(entry.changes.filled) ? (entry.changes.filled as unknown[]).map((f) => fieldName(String(f))) : [];
       const who = typeof entry.changes.duplicateName === "string" && entry.changes.duplicateName ? ` (${entry.changes.duplicateName})` : "";
       return `merged in a duplicate record${who}${filled.length > 0 ? `, taking ${filled.join(", ")} from it` : ""}`;
     }
     case "candidate.merged_into":
+    case "contact.merged_into":
+    case "company.merged_into":
       return "merged this record into another one";
     case "candidate.word_renamed": {
       const what = { it_skill: "the IT skill", certification: "the certification", specialization: "the specialization" }[String(entry.changes.list)] ?? "a word";
@@ -124,6 +128,8 @@ export function describe(entry: Pick<ActivityEntry, "action" | "changes">): stri
   // Entries are written by many modules over time: any shape must read, never break the page.
   const changes = Object.entries(entry.changes)
     .map(([field, change]) => {
+      // The owner is kept by user id (*.owner_changed, and merges): an id means nothing to a reader.
+      if (field === "ownerId") return "changed the owner";
       if (change === null || typeof change !== "object" || Array.isArray(change)) return `${fieldName(field)}: ${show(change)}`;
       const c = change as { from?: unknown; to?: unknown; redacted?: boolean };
       if (c.redacted) return `changed ${fieldName(field)}`;

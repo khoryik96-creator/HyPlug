@@ -18,7 +18,9 @@ export function LeadSaveAd({ onDone, onOpen }: { onDone: () => void; onOpen: (le
       body: {
         companyName: form.companyName, title: form.title,
         ...(form.location.trim() ? { location: form.location } : {}), ...(form.url.trim() ? { url: form.url.trim() } : {}),
-        ...(form.postedOn ? { postedAt: `${form.postedOn}T00:00:00Z` } : {}),
+        // The start of the chosen day where the user is: lists show the
+        // posted day as the viewer's own, so it reads back as typed.
+        ...(form.postedOn ? { postedAt: new Date(`${form.postedOn}T00:00:00`).toISOString() } : {}),
         ...(form.notes.trim() ? { notes: form.notes } : {}), ...(form.adText.trim() ? { adText: form.adText } : {}),
       },
     })),

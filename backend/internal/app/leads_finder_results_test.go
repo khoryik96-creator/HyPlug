@@ -154,3 +154,82 @@ func TestMergingCandidatesKeepsRunsTheMergerCannotSee(t *testing.T) {
 	assert.Equal(t, run.Id, list.Items[0].Id)
 	assert.Equal(t, []string{"Aisha Tan"}, foundForNames(a.jobLead(owner, leads["seniorDE"])))
 }
+
+// A candidate in the Bin: their runs are not listed or opened, as the leads
+// found for them are not, until they are put back.
+func TestLeadFinderLeavesOutRunsOfABinnedCandidate(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	aisha := a.createCandidate(owner, map[string]any{"firstName": "Aisha", "lastName": "Tan"})
+	ben := a.createCandidate(owner, map[string]any{"firstName": "Ben", "lastName": "Lim"})
+	kept := a.startRun(owner, map[string]any{"candidateId": ben.Id, "documentId": a.readCV(owner, ben.Id, finderDataCV),
+		"countries": []string{"Malaysia"}, "portals": []string{"jobstreet"}})
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	binned := a.startRun(owner, map[string]any{"candidateId": aisha.Id, "documentId": a.readCV(owner, aisha.Id, finderDataCV),
+		"countries": []string{"Malaysia"}, "portals": []string{"jobstreet"}})
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+
+	res := a.bin(owner, map[string]any{"kind": "candidate", "id": aisha.Id})
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	var list api.LeadRunList
+	a.request(http.MethodGet, "/v1/lead-finder/runs", owner, nil).JSON(&list)
+	require.Len(t, list.Items, 1, "the newest run's candidate is in the Bin")
+	assert.Equal(t, kept.Id, list.Items[0].Id)
+	assert.Equal(t, "Ben Lim", list.Items[0].CandidateName)
+	a.request(http.MethodGet, "/v1/lead-finder/runs?candidateId="+aisha.Id, owner, nil).JSON(&list)
+	assert.Empty(t, list.Items)
+	assert.Equal(t, http.StatusNotFound, a.request(http.MethodGet, "/v1/lead-finder/runs/"+binned.Id, owner, nil).Status)
+}
+
+// Ignoring is for the candidate, not the run: each of their runs shows a lead
+// ignored in one, and taking it back in any run takes it back in all of them.
+func TestIgnoringAResultIsForTheCandidateInEachRun(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleSourcer)
+	sourcer := tenant.Users[api.RoleSourcer].Token
+	leads := a.finderLeads(sourcer)
+	aisha := a.createCandidate(sourcer, map[string]any{"firstName": "Aisha", "lastName": "Tan"})
+	ask := map[string]any{"candidateId": aisha.Id, "documentId": a.readCV(sourcer, aisha.Id, finderDataCV),
+		"countries": []string{"Malaysia"}, "portals": []string{"jobstreet"}}
+	first := a.startRun(sourcer, ask)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	second := a.startRun(sourcer, ask)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	lead := leads["seniorDE"]
+	require.Contains(t, resultIDs(a.leadRun(sourcer, first.Id)), lead)
+	require.Contains(t, resultIDs(a.leadRun(sourcer, second.Id)), lead)
+	ignored := func(run api.LeadRun) bool {
+		t.Helper()
+		return (*run.Results)[slicesIndex(resultIDs(run), lead)].Ignored
+	}
+
+	a.runResults(sourcer, first.Id, "ignores", map[string]any{"leadIds": []string{lead}, "ignored": true})
+	assert.True(t, ignored(a.leadRun(sourcer, second.Id)), "ignored in her first run: shown so in the second")
+	a.runResults(sourcer, second.Id, "ignores", map[string]any{"leadIds": []string{lead}, "ignored": true})
+
+	got := a.runResults(sourcer, second.Id, "ignores", map[string]any{"leadIds": []string{lead}, "ignored": false})
+	assert.False(t, ignored(got))
+	assert.False(t, ignored(a.leadRun(sourcer, first.Id)), "taken back in every run of hers")
+	third := a.startRun(sourcer, ask)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	assert.Contains(t, resultIDs(a.leadRun(sourcer, third.Id)), lead, "no longer left out of her runs")
+}
+
+// Deleting a candidate or a lead (cascading to their results), and taking a
+// save or an ignore back in all a candidate's runs, find the results through
+// an index, not by reading every result the company has.
+func TestLeadFinderResultsAreIndexedByCandidateAndLead(t *testing.T) {
+	t.Parallel()
+	for _, columns := range [][]string{{"tenant_id", "candidate_id"}, {"lead_id"}} {
+		var n int
+		require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(), `
+			SELECT count(*) FROM pg_index i
+			WHERE i.indrelid = 'job_lead_match'::regclass AND i.indpred IS NULL
+			  AND (SELECT array_agg(a.attname::text ORDER BY k.n) FROM unnest((i.indkey::int2[])[0:cardinality($1::text[]) - 1]) WITH ORDINALITY k(attnum, n)
+			       JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum) = $1::text[]`, columns).Scan(&n))
+		assert.Positive(t, n, "an index (not partial) that starts with %v", columns)
+	}
+}

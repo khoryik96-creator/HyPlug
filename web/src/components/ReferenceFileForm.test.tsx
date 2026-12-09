@@ -1,7 +1,7 @@
 // A reference check recorded from the file the referee sent (1.158.0): the
 // choice on the reference check page, the form, its errors, and the file shown
 // with the saved note.
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Permission, type Schemas } from "../api/client";
@@ -10,6 +10,7 @@ import { ok, renderWithClient, testCandidate, testFieldSettings } from "../test-
 import { latestCv } from "./CvPane";
 import { NoteFile } from "./NoteFile";
 import { ReferenceFileForm } from "./ReferenceFileForm";
+import { Timeline } from "./Timeline";
 
 const RECRUITER: Permission[] = ["notes:create", "notes.sensitive:read", "documents:create", "documents:read"];
 
@@ -80,14 +81,38 @@ describe("reference check from a file", () => {
     expect(await screen.findByText(/Upload a PDF, a Word file or a picture/)).toBeTruthy();
     expect(window.location.hash).toBe("#/candidates/cand_1/reference-check");
   });
+
+  it("says beside the note that it is too long with the referee's line, and by how much", async () => {
+    const message = "is too long with the referee's name and role (10,040 characters with them; shorten it by 40)";
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ error: {
+      code: "VALIDATION_FAILED", message: "Some fields are invalid.", requestId: "r1", details: { fields: [{ field: "note", message }] } } }), { status: 400 }));
+    renderWithClient(<ReferenceFileForm candidateId="cand_1" />);
+    fireEvent.change(screen.getByLabelText("Drop the referee's file here"), { target: { files: [new File(["x"], "letter.pdf")] } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the reference check" }));
+    const box = await screen.findByLabelText("Note (optional)");
+    await waitFor(() => { expect(box.getAttribute("aria-invalid")).toBe("true"); });
+    expect(document.getElementById(box.getAttribute("aria-describedby") ?? "")?.textContent).toBe(message);
+  });
 });
 
 describe("the file with its note", () => {
   it("opens on CV and files, or downloads", () => {
-    renderWithClient(<NoteFile note={note({ documentId: "doc_1", fileName: "Reference.pdf", available: true })} />);
+    renderWithClient(<NoteFile note={note({ documentId: "doc_1", fileName: "Reference.pdf", available: true })} canOpen />);
     expect(screen.getByText("Reference.pdf")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open in CV and files" }).getAttribute("href")).toBe("#/candidates/cand_1?tab=cv&doc=doc_1");
     expect(screen.getByRole("button", { name: "Download" })).toBeTruthy();
+  });
+
+  it("names the file alone to a role that may read sensitive notes but not documents", async () => {
+    const file = { documentId: "doc_1", fileName: "Reference.pdf", available: true };
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+      path === "/v1/notes" ? { items: [note(file)], hiddenSensitive: 0 } : { items: [] },
+    ))) as never);
+    renderWithClient(<Timeline subjectType="candidate" subjectId="cand_1" permissions={["notes:read", "notes.sensitive:read"]} />);
+    const reader = await screen.findByRole("article", { name: "Note" });
+    expect(await within(reader).findByText("Reference.pdf")).toBeTruthy();
+    expect(within(reader).queryByRole("link", { name: "Open in CV and files" }), "no CV and files tab for them").toBeNull();
+    expect(within(reader).queryByRole("button", { name: "Download" }), "the download would be refused").toBeNull();
   });
 
   it("says the file was removed once it was deleted from CV and files", () => {
