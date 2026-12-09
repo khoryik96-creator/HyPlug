@@ -33,6 +33,10 @@ var Outbound = []api.JobKind{
 	api.JobKindCalendarPush, api.JobKindCalendarSourceChanged, api.JobKindWebhookDeliver,
 	api.JobKindClaimUpload, api.JobKindClaimRemoveUpload,
 	api.JobKindContactApolloLookup, api.JobKindContactCheckMailbox,
+	// Paid internet searches for job ads (each counts in the month's cap).
+	// A Lead finder run (lead_run.search) is not held: it also searches the
+	// company's own leads, and skips the internet while a restore holds jobs.
+	api.JobKindLeadSearchRun,
 	// Reads outside with the restored sign-ins (two servers refreshing one
 	// mailbox's sign-in can end it for both) and act on what they find
 	// (mail filed, leads added, automations started).
@@ -49,7 +53,7 @@ var (
 	PaidAI = []api.JobKind{
 		api.JobKindAiproviderCheck, api.JobKindAssistantAsk, api.JobKindAssistantEmail, api.JobKindCompanyIndustry,
 		api.JobKindCvFormatStudio, api.JobKindInterviewPrepWrite, api.JobKindJdBlind, api.JobKindMatchScore,
-		api.JobKindTalentRank, api.JobKindDictationSort, api.JobKindTalentWriteSearch,
+		api.JobKindTalentRank, api.JobKindDictationSort, api.JobKindTalentWriteSearch, api.JobKindLeadTitlesSuggest,
 	}
 	PaidAIIfUsed = []api.JobKind{api.JobKindDocumentParseCv, api.JobKindJobReadJd}
 )

@@ -24,6 +24,8 @@ type Service struct {
 	companies    Companies
 	cvs          CVs
 	candidates   Candidates
+	ai           AI // nil: AI titles are off
+	search       SearchConfig
 	allowPrivate bool
 }
 

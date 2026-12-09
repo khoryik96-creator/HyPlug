@@ -1,8 +1,9 @@
 // Leads › Job leads: the one list of leads, whatever brought each in (a
-// source, saved by hand, the LinkedIn companion, Lead finder), a page at a
-// time, with filters, and a side panel for one lead (its details, or Find HR).
-// Find on LinkedIn reads a LinkedIn job search through the companion and
-// saves the jobs picked (1.159.0); #/leads?lead=<id> opens that lead's panel.
+// source, saved by hand, the LinkedIn companion, Lead finder, the internet),
+// a page at a time, with filters, and a side panel for one lead (its details,
+// or Find HR). Search the internet (JobLeadsInternet) looks for ads not saved yet;
+// Find on LinkedIn reads a LinkedIn job search through the companion and saves
+// the jobs picked. #/leads?lead=<id> opens that lead's panel.
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
@@ -11,6 +12,7 @@ import { candidatesKey } from "../api/keys";
 import { keysOf, LEAD_ORIGIN, LEAD_STATUS } from "../labels";
 import { hashParam } from "../hashQuery";
 import { ErrorMessage } from "./ErrorMessage";
+import { JobLeadsInternet } from "./JobLeadsInternet";
 import { jobLeadKey, LeadDetail } from "./LeadDetail";
 import { searchCandidates } from "./LeadFinder";
 import { LeadFindHR } from "./LeadFindHR";
@@ -28,8 +30,9 @@ type Filters = {
 type Panel = { lead: Lead; mode: PanelMode };
 
 const PAGE = 100;
-// Where leads come from, to filter by. Saving a Lead finder result never
-// copies a lead (those are found under "Found for"), so none comes from "finder".
+// Where leads come from, to filter by. Saving a Lead finder result from the
+// company's own leads never copies a lead (those are found under "Found
+// for"), so none comes from "finder"; an ad saved from the internet is "web".
 const ORIGINS = keysOf(LEAD_ORIGIN).filter((o) => o !== "finder");
 
 export function JobLeads({ permissions, titleId }: { permissions: Permission[]; titleId: string }) {
@@ -38,6 +41,7 @@ export function JobLeads({ permissions, titleId }: { permissions: Permission[]; 
   const canFindHR = permissions.includes("companies:read") && permissions.includes("contacts:read");
   const canSeeCandidates = permissions.includes("candidates:read");
   const [filters, setFilters] = useState<Filters>({ status: "", origin: "", open: "true", q: "", favorites: false, foundFor: null });
+  const [internet, setInternet] = useState<string | null>(null); // Search the internet, open with these words
   const list = useInfiniteQuery({
     queryKey: [...jobLeadsKey, filters],
     initialPageParam: undefined as string | undefined,
@@ -86,12 +90,16 @@ export function JobLeads({ permissions, titleId }: { permissions: Permission[]; 
     setFinding({ company: c ? { id: c.id, name: c.name, linkedinUrl: c.linkedinUrl ? companyPage(c.linkedinUrl) || null : null } : null });
     window.scrollTo({ top: 0 });
   };
+  const typed = filters.q.trim();
+  const filtered = filters.status !== "" || filters.origin !== "" || filters.open !== "true" || filters.favorites || filters.foundFor !== null;
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => { setFilters({ ...filters, [k]: v }); };
   const fromLinkedIn = filters.origin === "linkedin";
   return (
     <>
       <div className="row lead-filters">
-        <input aria-label="Search leads" placeholder="Search company or job" value={filters.q} onChange={(e) => { set("q", e.target.value); }} />
+        <input aria-label="Search leads" placeholder="Search company, job or place" value={filters.q} onChange={(e) => { set("q", e.target.value); }} />
+        <button type="button" className="doc-btn lead-internet-button" aria-expanded={internet !== null}
+          onClick={() => { setInternet(internet === null ? filters.q.trim() : null); }}>🔎 Search the internet</button>
         <select aria-label="Status" value={filters.status} onChange={(e) => { set("status", e.target.value as Filters["status"]); }}>
           <option value="">Any status</option>
           {keysOf(LEAD_STATUS).map((s) => <option key={s} value={s}>{LEAD_STATUS[s]}</option>)}
@@ -119,6 +127,8 @@ export function JobLeads({ permissions, titleId }: { permissions: Permission[]; 
           </span>
         )}
       </div>
+      {internet !== null && <JobLeadsInternet key={internet} initial={internet} canManage={canManage} canSetUp={permissions.includes("integrations:manage")}
+        onClose={() => { setInternet(null); }} />}
       {canManage && finding && <LinkedInJobSearch key={finding.company?.id ?? "any"} canSeeCompanies={permissions.includes("companies:read")}
         company={finding.company} onClose={() => { setFinding(null); }} onOpenLead={(id) => { void openSaved(id); }} />}
       {canManage && adding && <LeadSaveAd onDone={() => { setAdding(false); }} onOpen={(id) => { void openSaved(id); }} />}
@@ -133,8 +143,12 @@ export function JobLeads({ permissions, titleId }: { permissions: Permission[]; 
           )}
           {leads?.length === 0 && !(fromLinkedIn && !filters.foundFor && !filters.favorites) && (
             <p className="muted">
-              No leads here{filters.foundFor ? ` found for ${filters.foundFor.name}` : filters.favorites ? " among your favourites" : " yet"}.
-              {canManage && !filters.favorites && !filters.foundFor && " Save an ad you found, or add a source that brings them in."}
+              {typed ? <>None match “{typed}”{filtered ? " with these filters" : ""}.</>
+                : <>No leads {filtered ? "here" : "saved"}{filters.foundFor ? ` found for ${filters.foundFor.name}` : filters.favorites ? " among your favourites" : " yet"}.</>}
+              {canManage && !typed && !filters.favorites && !filters.foundFor && " Save an ad you found, or add a source that brings them in."}
+              {typed && (
+                <button type="button" className="link lead-empty-search" onClick={() => { setInternet(typed); }}>Search the internet for “{typed}”</button>
+              )}
             </p>
           )}
           {leads && leads.length > 0 && (

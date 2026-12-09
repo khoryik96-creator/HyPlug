@@ -298,7 +298,7 @@ export const LEAD_STATUS: Record<Schemas["LeadStatus"], string> = {
   new: "New", to_contact: "To contact", contacted: "Contacted", follow_up: "Following up", client: "Became a client", ignored: "Ignored",
 };
 export const LEAD_ORIGIN: Record<Schemas["LeadOrigin"], string> = {
-  feed: "From a source", manual: "Saved by hand", linkedin: "LinkedIn companion", finder: "Lead finder",
+  feed: "From a source", manual: "Saved by hand", linkedin: "LinkedIn companion", finder: "Lead finder", web: "Internet search",
 };
 export const LEAD_PORTAL: Record<Schemas["LeadPortal"], string> = {
   linkedin: "LinkedIn", jobstreet: "JobStreet", jobsdb: "JobsDB", indeed: "Indeed", glassdoor: "Glassdoor", hiredly: "Hiredly",

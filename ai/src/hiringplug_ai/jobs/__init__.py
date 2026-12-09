@@ -43,6 +43,7 @@ from ..contracts import (
     JdRenderPdfJob,
     JobKind,
     JobReadJdJob,
+    LeadTitlesSuggestJob,
     MatchScoreJob,
     MeaningReadCandidatesJob,
     MeaningReadQueryJob,
@@ -67,6 +68,7 @@ from . import (
     extract_text,
     format_studio,
     interview_prep,
+    lead_titles,
     match_score,
     meaning_read,
     parse_cv,
@@ -318,6 +320,7 @@ HANDLERS: dict[JobKind, Handler] = {
     JobKind.dictation_transcribe: Handler(DictationTranscribeJob, dictation_transcribe.run),
     JobKind.dictation_sort: Handler(DictationSortJob, dictation_sort.run),
     JobKind.talent_write_search: Handler(TalentWriteSearchJob, talent_write_search.run),
+    JobKind.lead_titles_suggest: Handler(LeadTitlesSuggestJob, lead_titles.run),
 }
 
 # The jobs the worker's own meaning slot takes (searches first: a recruiter

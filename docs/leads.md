@@ -12,8 +12,12 @@ comes in which step. What the owner sees is in [features.md](features.md)
 `#/leads`, with tabs:
 
 - **Job leads** (`#/leads`): the one list. Every lead is here, whatever
-  brought it in. Filters: words, status, where it came from, still listed or
-  closed, and **★ My favourites**. A page holds 100 leads; **Show more** reads
+  brought it in. Filters: words (in the company, the job or the place, any
+  case, part of a word; `%` and `_` are plain letters), status, where it came
+  from, still listed or closed, and **★ My favourites**. **Search the
+  internet** beside the words looks for ads not saved yet (see Internet
+  search). With nothing listed it says "No leads saved yet", or `None match
+  "<words>"` with **Search the internet for "<words>"**. A page holds 100 leads; **Show more** reads
   the next (cursor paging on `GET /v1/job-leads`, so nothing drops off the end
   as the 500-row cap did). Clicking a lead's job opens its **side panel**:
   where it came from and the site, posted and first seen dates, status,
@@ -100,9 +104,13 @@ and reports know.
 ## Where a lead came from
 
 `origin`: `feed` (a source), `manual` (saved by hand), `linkedin` (read by the
-companion), `finder` (picked from a Lead finder run, step 2; saving a result
-never copies a lead, so none has it today and Job leads' "Came from" filter
-does not offer it: those leads are under "Found for"). `portal` (the
+companion), `web` (an internet result picked in Job leads or Lead finder,
+step 3: "Internet search"), `finder` (picked from a Lead finder run, step 2;
+saving one of the company's own leads never copies a lead, so none has it
+today and Job leads' "Came from" filter does not offer it: those leads are
+under "Found for"). A LinkedIn ad saved by hand before the companion read it
+keeps `manual` (how it came in stays), so it is under "Saved by hand", not
+"LinkedIn companion". `portal` (the
 site: LinkedIn, JobStreet, JobsDB, Indeed, Glassdoor, Hiredly, Foundit,
 MyCareersFuture, Kalibrr, Greenhouse, Lever, Ashby, SmartRecruiters, Workday,
 a careers page, other) is worked out from the source or the address when the
@@ -130,15 +138,15 @@ that lead can still save.
 ## Lead finder (step 2)
 
 CV Studio's Lead Finder searched the internet for one CV. Step 2 brings over
-its rules but looks only through the company's **own open leads** (no cost);
-internet search is step 3.
+its rules and looks through the company's **own open leads** (no cost); step
+3 adds the internet, when the company has chosen a search provider (below).
 
 **A run** (`lead_run`, migration 00266; `POST /v1/lead-finder/runs`, 202)
-holds what was asked (`LeadRunInput`: candidate, CV, target role, notes,
-industry, places, sites, how many results, filters), its status (queued,
-done, failed: the search runs in one transaction, so there is no "running"
-to show until internet search, outside it, comes in step 3), the role and titles looked for, a warning, and how
-many leads were looked at and kept. Checks when it starts:
+holds what was asked (`LeadRunInput`: candidate, CV, target role, extra
+titles (the AI's, step 5), notes, industry, places, sites, how many results,
+filters), its status (queued → running → done or failed), the role and titles
+looked for, warnings, the provider and how many internet searches it made, and
+how many leads were looked at and kept. Checks when it starts:
 
 - the caller needs `candidates:read` and `documents:read` as well as
   `leads:manage` (`FORBIDDEN`), and must see the candidate (`NOT_FOUND`);
@@ -146,24 +154,29 @@ many leads were looked at and kept. Checks when it starts:
   they sent (not formatted), read, with text, and not in the bin
   (`LEAD_CV_NOT_READABLE`, 422). The documents module answers through
   `documents.CVForLeads`, passed in as the `leads.CVs` interface;
-- one run going at a time per user (`LEAD_RUN_BUSY`, 409, `details.runId`;
-  held by a unique partial index too).
+- one run or Job leads internet search going at a time per user
+  (`LEAD_RUN_BUSY`, 409, `details.runId` or `details.searchId`; held by
+  unique partial indexes too, and by a lock per user, `LockGoing`, taken
+  before the check, so a run and a search started at once never both start).
 
 The notes have amounts of money taken out (`redact.WithoutMoney`) before they
 are stored; the audit entry (`lead_run.created`) names the candidate, CV,
 role, places and sites, never the notes or CV text.
 
-**The search** is the core-queue job `lead_run.search` (Go). It reads the CV
-again (it may have been binned meanwhile), takes pay out
-(`redact.WithoutSalary`), and:
+**The search** is the core-queue job `lead_run.search` (Go), run with no
+transaction open (`OutsideJobHandlers`): a short transaction marks the run
+running and reads what it needs, the internet is searched with none open,
+and another keeps the results. It reads the CV again (it may have been
+binned meanwhile), takes pay out (`redact.WithoutSalary`), and:
 
 1. **the role** (`ResolveRole`, `finder_titles.go`): the target role typed in,
    unless its role family (14 of CV Studio's: data, software, HR, finance,
    sales, ...) does not suit the CV's; then the CV's own role, with the
    warning shown on the run. No target role: from the CV, the notes and the
    industry;
-2. **the titles** (`TitleAngles`): the role, its seniority variants and the
-   family's titles, up to 40;
+2. **the titles** (`TitleAngles`): the role, the titles ticked from the AI's
+   suggestions (step 5), its seniority variants and the family's titles, up
+   to 40;
 3. **the leads**: the open leads not ignored (and not ignored for this
    candidate before), on the chosen sites (`FinderPortal`,
    `finder_urls.go`), in the chosen places (`Placed`: from the lead's location and
@@ -193,10 +206,19 @@ again (it may have been binned meanwhile), takes pay out
    (`BalancePortals`), go into `job_lead_match` (run, lead, candidate, rank,
    relevance, why).
 
-`WebQueries` and `QueryBudget` (`finder_query.go`) build CV Studio's internet
-search queries; nothing uses them until step 3.
+6. with internet search on, **the internet** (`runFinder`, `finder_jobs.go`):
+   `WebQueries` and `QueryBudget` (`finder_query.go`, CV Studio's queries:
+   one per site first, at most 5 / 8 / 12 for quick / standard / thorough,
+   5 / 7 / 8 results each), stopping early once the run's 20 / 40 / 60 ads
+   are in; the ads kept are weighed by the same `Weigh` and kept on the run as
+   `lead_web_result` rows (leads they are already, by address or by company
+   and title, are left out: the run lists those as its own results).
 
-**Results stay on the run.** `POST .../saves` marks picked results saved
+**Results stay on the run.** `POST .../web-saves` (`resultIds`) makes each
+picked internet result a lead (`origin` web; the lead it is already, if the
+same ad was saved meanwhile) and saves it for the candidate (a
+`job_lead_match` row after the run's own, rank 1000 and up), audited as
+`job_lead.created` and `job_lead.found_for`. `POST .../saves` marks picked results saved
 (`saved_at`, `saved_by`): that is what puts a lead in Job leads as **Found
 for** the candidate (`JobLead.foundFor`, from `job_lead_match` rows saved,
 with row-level security on the candidate, so a viewer who cannot see a
@@ -233,13 +255,114 @@ company that is not a client is a disclosure under Malaysia's and
 Singapore's PDPA: it needs the candidate's recorded agreement to be marketed,
 the formatted or blind CV attached rather than the original, and a
 `lead.cv_sent` audit entry; left for later rather than done without those
-safeguards); internet search (step 3);
-AI titles (step 5). Also not built yet, from CV Studio's finder: sorting the
+safeguards). Also not built yet, from CV Studio's finder: sorting the
 results (they come best first), the "fresh" toggle (the "posted in the last
 14 days" number is shown instead) and CSV export; "Use AI to review search
-results when no ads are found" moves to the AI step (5). Leads saved by hand
+results when no ads are found" was left out of the AI step (5): a second paid
+AI call that only re-reads ads the rules already rejected. Leads saved by hand
 without a link have no site, so they fall under **Other sites**, which is off
 by default: tick it to have Lead finder look at them.
+
+## Internet search (step 3)
+
+**The setting** (Settings › Integrations, `GET` / `PUT
+/v1/lead-search/settings`; reading needs `leads:read`, changing
+`integrations:manage`): **Off**, **Free** (no key, no cost, no scraping:
+HyPlug's own leads only, the same as Off for searching the internet),
+**Tavily**, **Brave Search**, **SerpAPI** (Google Jobs first, which names the
+employer and links its own page; Google's results when it finds none) or
+**Serper**, each with the company's own API key, and a **monthly cap** on
+searches (200 by default). The page says each one's free tier, shows "X of Y
+searches used this month", and **Test** makes one search (counted).
+
+- **Keys** (`lead_search_key`, migration 00274) are sealed with
+  `HP_AI_KEYS_SECRET` (AES-256-GCM, `platform/sealbox`, shared with the AI
+  provider keys; the associated data names the company and the provider, so a
+  sealed key cannot be moved to another). Only the last four characters are
+  ever shown (`…WXYZ`); a server without the secret refuses keys
+  (`LEAD_SEARCH_KEYS_NOT_SET_UP`). Row-level security keeps the rows to
+  `integrations:manage`; the search jobs read them as the system. Keys are
+  never logged, audited (only `keyChanged`) or sent back, and a provider's
+  failure is said in words that never hold the key or the address (SerpAPI
+  takes the key in its address). **Remove key** turns search off if it was
+  the one in use.
+- **The cap** (`lead_search_usage`, one row a month in the company's time
+  zone): each query is counted before it is made, by one conditional upsert
+  in a transaction of its own (`UseSearch`), so two searches at once never go
+  over it. At the cap a new search is refused (`LEAD_SEARCH_LIMIT_REACHED`,
+  429) and a search already going stops with a warning. SerpAPI's fall back
+  to Google's results is a second paid search: it is counted (`Again`)
+  before it is made, and not made at the cap.
+- **Calls**: 16 seconds each, at most 2.5 minutes a search; a failed query
+  is a warning ("A search failed: Tavily did not answer in time."), said
+  twice at most; a search whose every query failed ends **failed** with the
+  reason. A failure every query would meet (the key refused, 401/403; the
+  account's searches used up, 402/429: `ProviderError.Fatal`) ends the
+  searching at once, so no more searches are counted or sent.
+  `LEAD_SEARCH_PROVIDER_FAILED` (502) is the Test's.
+- **The provider** a search or run shows is the one it searched with, even
+  if the setting changed meanwhile. A run or search marked failed while it
+  searched (its job given up) keeps nothing: what it found is rolled back.
+- **After a restore**: `lead_search.run` is held with the other outbound
+  jobs. A Lead finder run (`lead_run.search`) is not (it also searches the
+  company's own leads, and would block its user's next run); while the
+  restore's held jobs wait for an owner it searches only the company's own
+  leads and says why.
+- `HP_LEADS_SEARCH_URL` points every search at a stand-in that answers as
+  the providers do (`<url>/<provider>/...`), for trying it without a paid
+  key; refused in production. Tests use a local fake server: no test or
+  screenshot calls a real provider.
+
+**What is kept** (`KeepWebHits`, `search_results.go`, CV Studio's
+`_lead_provider_results_to_leads`): direct job ads only (`IsDirectAd`: a
+job site's ad page or a careers page, never a listing, search page, article
+or blog), on the sites asked for, each ad once (by `url_key`, and one job of
+one company on several sites once: its careers page, else LinkedIn, else
+another site's copy, by company and title in any case and spacing); the job and
+the company are read from the result's title and words ("Data Engineer at
+Maybank", "Axiata is hiring a ...", "Senior Data Engineer - Maybank -
+LinkedIn", "Grab | Data Engineer", a careers page's address; no AI is paid
+to read them), and the posted day from the provider's date or words ("3
+days ago", "Dec 3, 2026"). HyPlug never opens the pages found.
+
+**Job leads › Search the internet** (`POST /v1/lead-searches`, 202,
+`leads:manage`; `GET /v1/lead-searches/{id}`; the core-queue job
+`lead_search.run`, outside a transaction): a job title or a company, and a
+place. Up to 4 queries (LinkedIn, JobStreet, careers pages, other sites);
+results need some of the words typed in their title or company (all of them
+score more), the place asked for, and score more when posted in the last 14
+days; at most 40, best first, kept 30 days (`lead_search`,
+`lead_web_result`). A result that is a lead already (the same ad, or the same
+company and job; looked up each time the results are read, so a copy saved
+meanwhile counts) shows **Already a lead**. `POST .../saves` (`resultIds`)
+makes only the picked ones leads (`origin` web); a picked result whose ad or
+company's job is a lead by then is that lead, never a second one. Off or Free: the panel says
+an owner or admin chooses a provider in Settings › Integrations.
+
+## AI-suggested titles (step 5)
+
+**Suggest titles with AI** in Lead finder (`POST
+/v1/lead-finder/title-suggestions`, 202; `GET .../{id}`): the AI suggests the
+titles employers put on ads for the candidate; those ticked are sent with the
+run (`titles`) and searched with the role. It is the ai-queue job
+`lead_titles.suggest` (Python, `jobs/lead_titles.py`), answered by
+`lead_titles.suggested` on the core queue, counted under the AI feature
+`lead_finder` (Settings › AI usage: "Lead finder titles"), held after a
+restore like the other paid AI jobs. Refused with `LEAD_AI_OFF` (422) when
+the company has no AI or this month's allowance is used up.
+
+**Only facts go to the AI** (`ReadCVFacts`, `titles_ai.go`): the role read
+from the CV (or typed), job-title lines (never a line with a date, a
+company's or a school's name, an address, a link or a phone number; a title
+is cut where its employer starts, "Finance Manager, Maybank", "… at Grab",
+and only the part that is a title is kept, never "Siti Aminah" of "Siti
+Aminah | Senior Accountant"; no title with a word of the candidate's name or
+of the name heading the CV), the
+skills section, the most years of work said, the seniority, and the places
+asked for, with amounts of money taken out first. Never the candidate's
+name, contacts, employers or pay, nor the CV's text. The answer is kept
+tidy: at most 12 titles and 12 keywords, each once, none that looks like
+contact details.
 
 ## Favourites
 
@@ -252,10 +375,10 @@ panel, and the **★ My favourites** filter.
 | Step | What |
 |---|---|
 | 1 | The page with tabs, the shared list, origin, one lead per ad, statuses and follow-up, favourites, ad text, the side panel, paging, the capture endpoint. |
-| 2 (this) | Lead finder, no cost: search a candidate in HyPlug, pick which of their CVs to read, find matching ads among the company's own leads; results stay on the run and go into Job leads only when picked (Save per row / Save selected). |
-| 3 | Internet search, chosen per company: none (HyPlug's own leads only), Tavily, or others. |
+| 2 | Lead finder, no cost: search a candidate in HyPlug, pick which of their CVs to read, find matching ads among the company's own leads; results stay on the run and go into Job leads only when picked (Save per row / Save selected). |
+| 3 ✅ 1.160.0 | Internet search, chosen per company: Off, Free (HyPlug's own leads only), Tavily, Brave Search, SerpAPI or Serper with the company's key and a monthly cap; Job leads' Search the internet and Lead finder's internet results. |
 | 4 ✅ (1.159.0) | LinkedIn jobs through the companion (1.17.0): **Find on LinkedIn** reads a LinkedIn job search page by page in the recruiter's own browser and saves only the jobs picked (`POST /v1/job-leads/capture-batch`, with `POST /v1/job-leads/known` marking those already in Leads); the side panel's **Save this job ad** saves the ad being viewed, one per click (`POST /v1/job-leads/capture`). See LinkedIn jobs below. |
-| 5 | AI-suggested related titles for Lead finder. |
+| 5 ✅ 1.160.0 | AI-suggested related titles for Lead finder. |
 
 Not brought over: CV Studio's existing job leads (no import, the owner's
 call), its folders and trash, its bulk "Update my clients" and bulk HR scans

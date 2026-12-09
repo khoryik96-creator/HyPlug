@@ -67,9 +67,17 @@ func runToAPI(v RunView) api.LeadRun {
 		Id: r.ID, CandidateId: r.CandidateID, CandidateName: v.CandidateName, DocumentId: r.DocumentID, Input: v.Input,
 		Status: api.LeadRunStatus(r.Status), Role: c.OrNull(r.Role), Titles: r.Titles, Warning: c.OrNull(r.Warning), Error: c.OrNull(r.Error),
 		Looked: int(r.Looked), Found: int(r.Found), CreatedAt: r.CreatedAt, FinishedAt: c.OrNull(r.FinishedAt),
+		Warnings: r.Warnings, Provider: providerOrNull(r.Provider), SearchCalls: int(r.SearchCalls),
 	}
 	if out.Titles == nil {
 		out.Titles = []string{}
+	}
+	if out.Warnings == nil {
+		out.Warnings = []string{}
+	}
+	if v.WebResults != nil {
+		web := webResultsToAPI(v.WebResults)
+		out.WebResults = &web
 	}
 	if v.Results != nil {
 		results := make([]api.LeadRunResult, len(v.Results))

@@ -10,9 +10,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const searchOff = { provider: "off", internet: false, monthlyCap: 200, usedThisMonth: 0, keysSupported: true, keys: [] };
 const reads = () =>
   vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/webhooks"
     ? { items: [], events: ["candidate.created", "application.moved"] }
+    : path === "/v1/lead-search/settings" ? searchOff
     : { items: [{ id: "akey_1", name: "Payroll sync", role: "recruiter", prefix: "hpk_3f9a", createdAt: "2026-11-01T00:00:00Z", createdByName: "Aina", lastUsedAt: null }] }))) as never);
 
 describe("integrations", () => {
@@ -63,7 +65,7 @@ describe("integrations", () => {
     const hook = { id: "wh_1", version: 1, url: "https://example.com/hooks", events: ["application.moved"], active: true, description: null,
       createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z" };
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/webhooks"
-      ? { items: [hook], events: ["application.moved"] } : { items: [] }))) as never);
+      ? { items: [hook], events: ["application.moved"] } : path === "/v1/lead-search/settings" ? searchOff : { items: [] }))) as never);
     renderWithClient(<Integrations />);
     const row = await screen.findByRole("article", { name: "https://example.com/hooks" });
     const tools = within(row).getByRole("toolbar", { name: "https://example.com/hooks: actions" });

@@ -1603,6 +1603,47 @@ type LeadRun struct {
 	CreatedBy   string
 	CreatedAt   time.Time
 	FinishedAt  *time.Time
+	Provider    *string
+	Warnings    []string
+}
+
+type LeadSearch struct {
+	ID          string
+	TenantID    string
+	Query       string
+	Region      *string
+	Provider    *string
+	Status      string
+	Warnings    []string
+	Error       *string
+	SearchCalls int32
+	Found       int32
+	CreatedBy   string
+	CreatedAt   time.Time
+	FinishedAt  *time.Time
+}
+
+type LeadSearchKey struct {
+	TenantID  string
+	Provider  string
+	SealedKey string
+	KeyHint   string
+	UpdatedBy string
+	UpdatedAt time.Time
+}
+
+type LeadSearchSetting struct {
+	TenantID   string
+	Provider   string
+	MonthlyCap int32
+	UpdatedBy  string
+	UpdatedAt  time.Time
+}
+
+type LeadSearchUsage struct {
+	TenantID string
+	Month    time.Time
+	Used     int32
 }
 
 type LeadSource struct {
@@ -1621,6 +1662,42 @@ type LeadSource struct {
 	CreatedBy     string
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+}
+
+type LeadTitleSuggestion struct {
+	ID          string
+	TenantID    string
+	CandidateID string
+	DocumentID  string
+	Status      string
+	Titles      []string
+	Keywords    []string
+	Error       *string
+	Model       *string
+	CreatedBy   string
+	CreatedAt   time.Time
+	FinishedAt  *time.Time
+}
+
+type LeadWebResult struct {
+	ID          string
+	TenantID    string
+	RunID       *string
+	SearchID    *string
+	Rank        int32
+	Url         string
+	UrlKey      string
+	Title       string
+	CompanyName string
+	Location    *string
+	Snippet     *string
+	PostedAt    *time.Time
+	Relevance   int32
+	Why         []string
+	LeadID      *string
+	AlreadyLead bool
+	SavedAt     *time.Time
+	SavedBy     *string
 }
 
 type MeaningCandidate struct {

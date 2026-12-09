@@ -243,6 +243,10 @@ x-error-codes:
     module: leads
     status: 409
     description: The ad is saved already (the same address). `details.existingLeadId` points to its lead.
+  LEAD_AI_OFF:
+    module: leads
+    status: 422
+    description: Suggesting titles needs the AI, and the company has none (or this month's AI allowance is used up).
   LEAD_CV_NOT_READABLE:
     module: leads
     status: 422
@@ -250,7 +254,27 @@ x-error-codes:
   LEAD_RUN_BUSY:
     module: leads
     status: 409
-    description: You have a Lead finder run going already; wait for it to finish. `details.runId` names it.
+    description: You have a Lead finder run or an internet search going already; wait for it to finish. `details.runId` or `details.searchId` names it.
+  LEAD_SEARCH_KEYS_NOT_SET_UP:
+    module: leads
+    status: 422
+    description: This server cannot store search keys (HP_AI_KEYS_SECRET is not set).
+  LEAD_SEARCH_LIMIT_REACHED:
+    module: leads
+    status: 429
+    description: The company's monthly cap of internet searches is used up.
+  LEAD_SEARCH_NOT_SET_UP:
+    module: leads
+    status: 422
+    description: Internet search is off for the company (Off or Free); an owner or admin chooses a provider in Settings › Integrations.
+  LEAD_SEARCH_NO_KEY:
+    module: leads
+    status: 422
+    description: The provider chosen needs its API key saved first.
+  LEAD_SEARCH_PROVIDER_FAILED:
+    module: leads
+    status: 502
+    description: The search provider refused the search or did not answer (the message says why, never the key).
   LINK_NOT_VALID:
     module: identity
     status: 410
@@ -8327,7 +8351,7 @@ paths:
         - {name: status, in: query, required: false, schema: {$ref: '#/components/schemas/LeadStatus'}}
         - {name: sourceId, in: query, required: false, schema: {$ref: '#/components/schemas/LeadSourceId'}}
         - {name: open, in: query, required: false, description: Only openings still listed (true) or closed (false)., schema: {type: boolean}}
-        - {name: q, in: query, required: false, description: Words in the company or title., schema: {type: string, maxLength: 100}}
+        - {name: q, in: query, required: false, description: "Words in the company, the job title or the place (any case, part of a word).", schema: {type: string, maxLength: 100}}
         - {name: origin, in: query, required: false, schema: {$ref: '#/components/schemas/LeadOrigin'}}
         - {name: favorites, in: query, required: false, description: Only the caller's favourites (true)., schema: {type: boolean}}
         - {name: candidateId, in: query, required: false, description: "Only the leads saved for this candidate (Found for); none when the caller may not see the candidate.", schema: {$ref: '#/components/schemas/CandidateId'}}
@@ -8601,6 +8625,209 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/LeadRun'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /v1/lead-finder/runs/{leadRunId}/web-saves:
+    parameters:
+      - $ref: '#/components/parameters/LeadRunIdPath'
+    post:
+      operationId: saveLeadRunWebResults
+      tags: [leads]
+      summary: Save internet results of a run for its candidate (each becomes a lead in Job leads, found for them)
+      description: >
+        Only the results picked become leads (origin web); a result whose ad is a lead already (the same address) is saved for the candidate on that lead, never copied. Saving one saved already changes nothing.
+
+      x-permission: leads:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LeadWebPick'}
+      responses:
+        '200':
+          description: The run as it is now
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LeadRun'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /v1/lead-finder/title-suggestions:
+    post:
+      operationId: suggestLeadTitles
+      tags: [leads]
+      summary: Ask the AI for job titles and keywords related to a CV (answers in the background)
+      description: >
+        From the CV's job titles, skills, years of work and the places asked for only (never its text, pay or contact details). Needs the company's AI and allowance left (LEAD_AI_OFF); counted in the AI usage as lead_finder. The same CV checks as a run (LEAD_CV_NOT_READABLE).
+
+      x-permission: leads:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LeadTitleSuggestionInput'}
+      responses:
+        '202':
+          description: Asked
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LeadTitleSuggestion'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/LeadSearchRefused'}
+  /v1/lead-finder/title-suggestions/{leadTitleSuggestionId}:
+    parameters:
+      - {name: leadTitleSuggestionId, in: path, required: true, schema: {$ref: '#/components/schemas/LeadTitleSuggestionId'}}
+    get:
+      operationId: getLeadTitleSuggestion
+      tags: [leads]
+      summary: The AI's suggested titles, once it has answered
+      x-permission: leads:manage
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LeadTitleSuggestion'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /v1/lead-search/settings:
+    get:
+      operationId: getLeadSearchSettings
+      tags: [leads]
+      summary: How the company searches the internet for job ads, and this month's searches
+      description: Saved keys (their last four characters only) are listed only for those who may manage integrations.
+      x-permission: leads:read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LeadSearchSettings'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      operationId: saveLeadSearchSettings
+      tags: [leads]
+      summary: Choose the internet search provider, save its API key (sealed) and the monthly cap
+      x-permission: integrations:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LeadSearchSettingsInput'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LeadSearchSettings'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/LeadSearchRefused'}
+  /v1/lead-search/settings/keys/{leadSearchProvider}:
+    parameters:
+      - {name: leadSearchProvider, in: path, required: true, schema: {$ref: '#/components/schemas/LeadSearchProvider'}}
+    delete:
+      operationId: removeLeadSearchKey
+      tags: [leads]
+      summary: Remove a provider's saved key (internet search turns off if that provider was in use)
+      x-permission: integrations:manage
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LeadSearchSettings'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/lead-search/settings/test:
+    post:
+      operationId: testLeadSearch
+      tags: [leads]
+      summary: Run one search with the saved provider and key, and say whether it worked (no result is kept)
+      description: It is a real search, so it counts toward the monthly cap.
+      x-permission: integrations:manage
+      responses:
+        '200':
+          description: It worked
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LeadSearchTest'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/LeadSearchRefused'}
+        '429': {$ref: '#/components/responses/LeadSearchLimitReached'}
+        '502': {$ref: '#/components/responses/LeadSearchProviderFailed'}
+  /v1/lead-searches:
+    post:
+      operationId: createLeadSearch
+      tags: [leads]
+      summary: Search the internet for job ads (a job title or company, and a place), in the background
+      description: >
+        Through the company's provider (LEAD_SEARCH_NOT_SET_UP when it is Off or Free), within the monthly cap (LEAD_SEARCH_LIMIT_REACHED). Only direct job ads are kept; none is saved until picked (POST .../saves). One search or run at a time per user (LEAD_RUN_BUSY).
+
+      x-permission: leads:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LeadSearchInput'}
+      responses:
+        '202':
+          description: Started
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LeadSearch'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/LeadSearchRefused'}
+        '429': {$ref: '#/components/responses/LeadSearchLimitReached'}
+  /v1/lead-searches/{leadSearchId}:
+    parameters:
+      - $ref: '#/components/parameters/LeadSearchIdPath'
+    get:
+      operationId: getLeadSearch
+      tags: [leads]
+      summary: One internet search, with its results once it is done
+      x-permission: leads:read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LeadSearch'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /v1/lead-searches/{leadSearchId}/saves:
+    parameters:
+      - $ref: '#/components/parameters/LeadSearchIdPath'
+    post:
+      operationId: saveLeadSearchResults
+      tags: [leads]
+      summary: Save picked internet results as leads (origin web); an ad that is a lead already is not copied
+      x-permission: leads:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LeadWebPick'}
+      responses:
+        '200':
+          description: The search as it is now
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LeadSearch'}
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -11227,6 +11454,23 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
+    LeadSearchRefused:
+      description: >
+        Internet search or the AI cannot be used now (LEAD_SEARCH_NOT_SET_UP, LEAD_SEARCH_NO_KEY, LEAD_SEARCH_KEYS_NOT_SET_UP, LEAD_AI_OFF, LEAD_CV_NOT_READABLE).
+
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    LeadSearchLimitReached:
+      description: The monthly cap of internet searches is used up (LEAD_SEARCH_LIMIT_REACHED).
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    LeadSearchProviderFailed:
+      description: The search provider refused or did not answer (LEAD_SEARCH_PROVIDER_FAILED).
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
     TalentRoundUnavailable:
       description: Switched off (MATCHING_OFF), still being ranked or failed (TALENT_NOT_READY), or everyone found is ranked (TALENT_ALL_RANKED).
       content:
@@ -11429,8 +11673,14 @@ components:
         - JOB_AD_BLIND_TOO_SHORT
         - JOB_AD_NOT_PUBLISHABLE
         - JOB_LEAD_EXISTS
+        - LEAD_AI_OFF
         - LEAD_CV_NOT_READABLE
         - LEAD_RUN_BUSY
+        - LEAD_SEARCH_KEYS_NOT_SET_UP
+        - LEAD_SEARCH_LIMIT_REACHED
+        - LEAD_SEARCH_NOT_SET_UP
+        - LEAD_SEARCH_NO_KEY
+        - LEAD_SEARCH_PROVIDER_FAILED
         - LINK_NOT_VALID
         - MATCHING_LIMIT_REACHED
         - MATCHING_OFF
@@ -11553,7 +11803,10 @@ components:
         - job.jd_read
         - job.read_jd
         - lead_run.search
+        - lead_search.run
         - lead_source.check
+        - lead_titles.suggest
+        - lead_titles.suggested
         - match.score
         - match.scored
         - meaning.candidates_read
@@ -11736,9 +11989,9 @@ components:
     AiFeature:
       type: string
       description: >
-        What the AI was used for: assistant (AI assistant answers), assistant_email (AI email writing), fit_score (CV vs job fit scores), talent_search (AI candidate search), cv_reading (reading CVs with the AI), cv_studio (formatted CVs), jd_blind (blind job ads), jd_reading (reading job descriptions with the AI), industry_pick (company industry picks), interview_prep (interview prep material), call_notes (dictated call notes sorted into their sections), provider_check (AI provider checks in Settings).
+        What the AI was used for: assistant (AI assistant answers), assistant_email (AI email writing), fit_score (CV vs job fit scores), talent_search (AI candidate search), cv_reading (reading CVs with the AI), cv_studio (formatted CVs), jd_blind (blind job ads), jd_reading (reading job descriptions with the AI), industry_pick (company industry picks), interview_prep (interview prep material), call_notes (dictated call notes sorted into their sections), lead_finder (job titles suggested for Lead finder), provider_check (AI provider checks in Settings).
 
-      enum: [assistant, assistant_email, fit_score, talent_search, cv_reading, cv_studio, jd_blind, jd_reading, industry_pick, interview_prep, provider_check, call_notes]
+      enum: [assistant, assistant_email, fit_score, talent_search, cv_reading, cv_studio, jd_blind, jd_reading, industry_pick, interview_prep, provider_check, call_notes, lead_finder]
     AiUsageLimitKind:
       type: string
       description: tokens = a number of tokens a month; money = an amount a month, at the company's prices.
@@ -18885,9 +19138,9 @@ components:
     LeadOrigin:
       type: string
       description: >
-        How the lead came in: feed = a source (a job board feed or careers page); manual = saved by hand; linkedin = read from LinkedIn by the companion; finder = picked from a Lead finder run.
+        How the lead came in: feed = a source (a job board feed or careers page); manual = saved by hand; linkedin = read from LinkedIn by the companion; finder = picked from a Lead finder run; web = picked from an internet search's results (Job leads or Lead finder).
 
-      enum: [feed, manual, linkedin, finder]
+      enum: [feed, manual, linkedin, finder, web]
     LeadPortal:
       type: string
       description: >
@@ -19161,13 +19414,18 @@ components:
           items: {$ref: '#/components/schemas/LeadFinderPortal'}
         depth: {$ref: '#/components/schemas/LeadFinderDepth'}
         filters: {$ref: '#/components/schemas/LeadFinderFilters'}
+        titles:
+          type: array
+          maxItems: 12
+          description: More job titles to look for, e.g. those the AI suggested and the recruiter ticked.
+          items: {type: string, minLength: 1, maxLength: 100}
     LeadRunStatus:
       type: string
-      description: queued = waiting for the search (it runs in one go); done = results ready; failed = see error.
-      enum: [queued, done, failed]
+      description: queued = waiting for the search; running = searching (the internet, then the company's own leads); done = results ready; failed = see error.
+      enum: [queued, running, done, failed]
     LeadRun:
       type: object
-      required: [id, candidateId, candidateName, documentId, input, status, role, titles, warning, error, looked, found, createdAt, finishedAt]
+      required: [id, candidateId, candidateName, documentId, input, status, role, titles, warning, warnings, error, looked, found, provider, searchCalls, createdAt, finishedAt]
       properties:
         id: {$ref: '#/components/schemas/LeadRunId'}
         candidateId: {$ref: '#/components/schemas/CandidateId'}
@@ -19182,10 +19440,23 @@ components:
           items: {type: string}
         warning: {type: string, nullable: true, description: "Why the role looked for is not the target role typed in (it did not suit the CV)."}
         error: {type: string, nullable: true}
+        warnings:
+          type: array
+          description: What went wrong with the internet search without stopping the run (a search the provider refused, the monthly cap reached).
+          items: {type: string}
         looked: {type: integer, description: The company's open leads looked at.}
-        found: {type: integer, description: Results kept.}
+        found: {type: integer, description: Results kept (the company's own leads and internet results).}
+        provider:
+          description: The internet search provider the run used; null when it searched the company's own leads only.
+          allOf: [{$ref: '#/components/schemas/LeadSearchProvider'}]
+          nullable: true
+        searchCalls: {type: integer, description: Internet searches made (each counts toward the monthly cap).}
         createdAt: {type: string, format: date-time}
         finishedAt: {type: string, format: date-time, nullable: true}
+        webResults:
+          type: array
+          description: Only with results - job ads found on the internet that are not among the company's own results, best first.
+          items: {$ref: '#/components/schemas/LeadWebResult'}
         results:
           type: array
           description: Only on GET /v1/lead-finder/runs/{leadRunId} (and after a save or ignore), best first.
@@ -19236,6 +19507,176 @@ components:
           maxItems: 100
           items: {$ref: '#/components/schemas/JobLeadId'}
         ignored: {type: boolean, description: false takes an ignore back.}
+    LeadSearchProvider:
+      type: string
+      description: >
+        How the company searches the internet for job ads. off = not at all; free = no key and no cost: only what HyPlug has (saved leads and the Sources' job board feeds and careers pages); tavily, brave (Brave Search), serpapi (Google results through SerpAPI, its Google Jobs first) and serper (Google results through Serper) = that search API, with the company's own key.
+
+      enum: [off, free, tavily, brave, serpapi, serper]
+    LeadSearchKey:
+      type: object
+      required: [provider, hint, savedAt]
+      properties:
+        provider: {$ref: '#/components/schemas/LeadSearchProvider'}
+        hint: {type: string, description: "The key's last four characters (…a1b2); the key itself is never shown."}
+        savedAt: {type: string, format: date-time}
+    LeadSearchSettings:
+      type: object
+      required: [provider, internet, monthlyCap, usedThisMonth, keys, keysSupported]
+      properties:
+        provider: {$ref: '#/components/schemas/LeadSearchProvider'}
+        internet: {type: boolean, description: Internet search is on (a search API with its key is chosen).}
+        monthlyCap: {type: integer, description: Internet searches the company may make in a month (each query of a run is one).}
+        usedThisMonth: {type: integer}
+        keysSupported: {type: boolean, description: The server can store keys (HP_AI_KEYS_SECRET is set).}
+        keys:
+          type: array
+          description: The keys saved, one per provider (only for those who may manage integrations; empty for others).
+          items: {$ref: '#/components/schemas/LeadSearchKey'}
+    LeadSearchSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [provider, monthlyCap]
+      properties:
+        provider: {$ref: '#/components/schemas/LeadSearchProvider'}
+        monthlyCap: {type: integer, minimum: 1, maximum: 100000}
+        apiKey: {type: string, minLength: 8, maxLength: 500, description: "The provider's API key (left out: the one saved stays). Stored sealed; never shown again."}
+    LeadSearchTest:
+      type: object
+      required: [ok, message, results]
+      properties:
+        ok: {type: boolean}
+        message: {type: string}
+        results: {type: integer, description: Results the test search gave (not kept).}
+    LeadSearchId:
+      type: string
+      pattern: '^lsch_[0-9a-hjkmnp-tv-z]{26}$'
+      example: lsch_01jbz6w0m0k8q9x2r3s4t5v6w7
+    LeadWebResultId:
+      type: string
+      pattern: '^lwr_[0-9a-hjkmnp-tv-z]{26}$'
+      example: lwr_01jbz6w0m0k8q9x2r3s4t5v6w7
+    LeadSearchInput:
+      type: object
+      additionalProperties: false
+      required: [query]
+      properties:
+        query: {type: string, minLength: 2, maxLength: 200, description: "A job title or a company (e.g. Data Engineer)."}
+        region: {type: string, maxLength: 60, description: "A country, region or city (e.g. Malaysia); empty = anywhere."}
+    LeadSearchStatus:
+      type: string
+      description: queued = waiting; running = searching; done = results ready; failed = see error.
+      enum: [queued, running, done, failed]
+    LeadSearch:
+      type: object
+      required: [id, query, region, provider, status, warnings, error, searchCalls, found, createdAt, finishedAt]
+      properties:
+        id: {$ref: '#/components/schemas/LeadSearchId'}
+        query: {type: string}
+        region: {type: string, nullable: true}
+        provider:
+          allOf: [{$ref: '#/components/schemas/LeadSearchProvider'}]
+          nullable: true
+        status: {$ref: '#/components/schemas/LeadSearchStatus'}
+        warnings: {type: array, items: {type: string}}
+        error: {type: string, nullable: true}
+        searchCalls: {type: integer}
+        found: {type: integer}
+        createdAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time, nullable: true}
+        results:
+          type: array
+          description: Only on GET /v1/lead-searches/{leadSearchId} (and after a save), best first.
+          items: {$ref: '#/components/schemas/LeadWebResult'}
+    LeadWebResult:
+      type: object
+      required: [id, title, companyName, location, url, portal, snippet, postedAt, relevance, why, leadId, alreadyLead, saved]
+      properties:
+        id: {$ref: '#/components/schemas/LeadWebResultId'}
+        title: {type: string}
+        companyName: {type: string, description: "As the search result names it (empty when it does not)."}
+        location: {type: string, nullable: true}
+        url: {type: string}
+        portal: {$ref: '#/components/schemas/LeadPortal'}
+        snippet: {type: string, nullable: true, description: "A few words of the ad, as the provider gave them."}
+        postedAt: {type: string, format: date-time, nullable: true}
+        relevance: {type: integer, minimum: 0, maximum: 100, description: "Search relevance (title, place, date and words)."}
+        why: {type: array, items: {type: string}}
+        leadId:
+          description: The lead it is (once saved, or when the ad was a lead already).
+          allOf: [{$ref: '#/components/schemas/JobLeadId'}]
+          nullable: true
+        alreadyLead: {type: boolean, description: The ad was a lead in Job leads already when it was found.}
+        saved: {type: boolean, description: "Saved from this search (for a run, saved for its candidate)."}
+    LeadWebPick:
+      type: object
+      additionalProperties: false
+      required: [resultIds]
+      properties:
+        resultIds:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: {$ref: '#/components/schemas/LeadWebResultId'}
+    LeadTitleSuggestionId:
+      type: string
+      pattern: '^lts_[0-9a-hjkmnp-tv-z]{26}$'
+      example: lts_01jbz6w0m0k8q9x2r3s4t5v6w7
+    LeadTitleSuggestionInput:
+      type: object
+      additionalProperties: false
+      required: [candidateId, documentId]
+      properties:
+        candidateId: {$ref: '#/components/schemas/CandidateId'}
+        documentId: {$ref: '#/components/schemas/DocumentId'}
+        targetRole: {type: string, maxLength: 200}
+        countries:
+          type: array
+          maxItems: 12
+          items: {type: string, minLength: 1, maxLength: 60}
+    LeadTitleSuggestion:
+      type: object
+      required: [id, status, titles, keywords, error, createdAt]
+      properties:
+        id: {$ref: '#/components/schemas/LeadTitleSuggestionId'}
+        status: {type: string, enum: [asking, done, failed]}
+        titles: {type: array, items: {type: string}, description: Related job titles to look for too.}
+        keywords: {type: array, items: {type: string}, description: Words an ad for the candidate would have.}
+        error: {type: string, nullable: true}
+        createdAt: {type: string, format: date-time}
+    LeadSearchRunJob:
+      type: object
+      additionalProperties: false
+      required: [searchId]
+      properties:
+        searchId: {$ref: '#/components/schemas/LeadSearchId'}
+    LeadTitlesSuggestJob:
+      type: object
+      additionalProperties: false
+      required: [suggestionId, titles, skills, places]
+      properties:
+        suggestionId: {$ref: '#/components/schemas/LeadTitleSuggestionId'}
+        targetRole: {type: string, nullable: true}
+        titles: {type: array, maxItems: 20, items: {type: string, maxLength: 120}, description: The job titles read from the CV.}
+        skills: {type: array, maxItems: 30, items: {type: string, maxLength: 60}, description: Skills listed on the CV.}
+        years: {type: integer, nullable: true, minimum: 0, maximum: 60, description: Years of work the CV says.}
+        seniority: {type: string, nullable: true}
+        places: {type: array, maxItems: 12, items: {type: string, maxLength: 60}, description: Where the ads are looked for.}
+        ai:
+          allOf: [{$ref: '#/components/schemas/AiAccess'}]
+          description: The provider the company chose; left out = the server's own (HP_AI_*).
+    LeadTitlesSuggestedJob:
+      type: object
+      additionalProperties: false
+      required: [suggestionId, titles, keywords, error, model, inputTokens, outputTokens]
+      properties:
+        suggestionId: {$ref: '#/components/schemas/LeadTitleSuggestionId'}
+        titles: {type: array, maxItems: 12, items: {type: string, maxLength: 100}}
+        keywords: {type: array, maxItems: 12, items: {type: string, maxLength: 60}}
+        error: {type: string, nullable: true}
+        model: {type: string, nullable: true}
+        inputTokens: {type: integer, minimum: 0}
+        outputTokens: {type: integer, minimum: 0}
     LeadRunSearchJob:
       type: object
       additionalProperties: false
@@ -22376,6 +22817,11 @@ components:
       in: path
       required: true
       schema: {$ref: '#/components/schemas/JobAdId'}
+    LeadSearchIdPath:
+      name: leadSearchId
+      in: path
+      required: true
+      schema: {$ref: '#/components/schemas/LeadSearchId'}
     LeadRunIdPath:
       name: leadRunId
       in: path
@@ -23326,13 +23772,32 @@ x-jobs:
     queue: core
     payload: LeadRunSearchJob
     priority: high
-    description: Run a Lead finder search (Go worker) - read the CV, work out the titles, find the company's own leads that suit it.
+    description: |
+      Run a Lead finder search (Go worker, no transaction open while it searches the internet) - read the CV, work out the titles, search the internet through the company's provider, find the company's own leads that suit it.
+  lead_search.run:
+    module: leads
+    queue: core
+    payload: LeadSearchRunJob
+    priority: high
+    description: Search the internet for job ads from Job leads (Go worker, no transaction open while it searches).
   lead_source.check:
     module: leads
     queue: core
     payload: LeadSourceCheckJob
     priority: low
     description: Fetch a source's openings and update its leads (Go worker); queues the next check a day later.
+  lead_titles.suggest:
+    module: leads
+    queue: ai
+    payload: LeadTitlesSuggestJob
+    priority: high
+    description: Ask the AI for job titles and keywords related to a CV's titles and skills (Python AI worker).
+  lead_titles.suggested:
+    module: leads
+    queue: core
+    payload: LeadTitlesSuggestedJob
+    priority: high
+    description: Keep the AI's suggested titles for Lead finder and count the tokens used (Go worker).
   match.score:
     module: matching
     queue: ai
@@ -23473,7 +23938,7 @@ x-modules:
   - name: jobs
     description: Job orders (agency) or requisitions (in-house), with an optional salary budget.
   - name: leads
-    description: 'Hiring signals as leads. A source is a company''s public job board feed (Greenhouse, Lever, Ashby, SmartRecruiters) or a careers page with job markup (schema.org JobPosting, as for Google for Jobs; robots.txt is respected). Sources are checked every day: each opening becomes a lead, and one no longer listed is marked closed. Ads can also be saved by hand, or sent in by the LinkedIn companion from the ad a recruiter is viewing. All of them are one list (Job leads): one ad is one lead, by its address. Lead finder looks for job ads that suit a candidate: it reads one of their CVs (never a formatted one), works out the job titles to look for, and finds the company''s own leads with those titles; the results stay with the run until a recruiter saves them for the candidate. HyPlug''s server never reads LinkedIn or JobStreet.'
+    description: 'Hiring signals as leads. A source is a company''s public job board feed (Greenhouse, Lever, Ashby, SmartRecruiters) or a careers page with job markup (schema.org JobPosting, as for Google for Jobs; robots.txt is respected). Sources are checked every day: each opening becomes a lead, and one no longer listed is marked closed. Ads can also be saved by hand, or sent in by the LinkedIn companion from the ad a recruiter is viewing. All of them are one list (Job leads): one ad is one lead, by its address. Lead finder looks for job ads that suit a candidate: it reads one of their CVs (never a formatted one), works out the job titles to look for, and finds the company''s own leads with those titles, and job ads on the internet through the search provider the company chose (Tavily, Brave Search, SerpAPI or Serper, with its own key and a monthly cap); the results stay with the run until a recruiter saves them for the candidate. Job leads can search the internet the same way. The AI can suggest related job titles from a CV (counted in the AI usage as lead_finder). HyPlug''s server never reads LinkedIn or JobStreet pages: an internet search gives an ad''s address, title and a few words from the provider.'
   - name: market
     description: 'A market map for a job: who in the company''s own database does this kind of work (how many, how available, where they work and live, their work authorization, notice and, for roles that may see salaries, their pay), and the AI assistant''s market insights for it (an assistant answer of kind market_map). Exported to Word or PDF. The module keeps no data of its own: it reads other modules'' records.'
   - name: matching

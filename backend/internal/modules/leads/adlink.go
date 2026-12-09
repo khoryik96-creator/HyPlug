@@ -15,6 +15,7 @@ const (
 	OriginManual   = "manual"   // saved by hand
 	OriginLinkedIn = "linkedin" // read from LinkedIn by the companion
 	OriginFinder   = "finder"   // picked from a Lead finder run
+	OriginWeb      = "web"      // picked from an internet search's results
 )
 
 var (

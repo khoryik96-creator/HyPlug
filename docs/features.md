@@ -1408,6 +1408,29 @@ LinkedIn companion** and the search words find them all; with none yet, the
 page says how to bring some in. An older companion is asked to update to
 1.17.0. Details: [leads.md](leads.md).
 
+**Search the internet for job ads** ✅ (1.160.0): in Settings › Integrations
+an owner or admin chooses how HyPlug searches the internet for job ads: Off,
+Free (no key, no cost: only the leads HyPlug has), or Tavily, Brave Search,
+SerpAPI or Serper with the company's own key (each has a free tier; the key
+is stored sealed and only its last four characters are shown), with a
+monthly cap on searches ("12 of 200 searches used this month") and a Test
+button. Job leads then has **Search the internet** beside the search box (a
+job title or company, and a place): only direct ads are shown (no listings
+or articles), each once, best first with why; an ad already saved says
+**Already a lead**, and only the ads you save become leads ("Came from:
+Internet search"). Lead finder shows the internet's ads that suit the
+candidate after the company's own leads; saving one makes it a lead found for
+them. When nothing is listed, Job leads says "No leads saved yet", or "None
+match "…"" with **Search the internet for "…"**; words typed also find the
+place. With search Off or Free it explains how to turn it on.
+
+**AI-suggested titles in Lead finder** ✅ (1.160.0): **Suggest titles with
+AI** asks the company's AI for the job titles employers would put on ads for
+the candidate, from the CV's job titles, skills and years only (never their
+name, contacts, employers or pay); the titles ticked are searched too. It is
+counted in Settings › AI usage as "Lead finder titles", and refused when the
+AI is off or the month's allowance is used up.
+
 **Find HR for a lead** ✅ (1.41.0): each lead has a **Find HR** button
 (for those who may read companies and contacts) that opens a panel beside the
 list, so you can work down the leads without leaving the page. A lead not yet

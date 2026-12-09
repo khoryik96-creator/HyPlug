@@ -33,6 +33,7 @@ const input: Schemas["LeadRunInput"] = { candidateId: aina.id, documentId: "doc_
 const run = (over: Partial<Schemas["LeadRun"]> = {}): Schemas["LeadRun"] => ({
   id: "lrun_1", candidateId: aina.id, candidateName: "Aina Rahman", documentId: "doc_read", input, status: "done", role: "Data Engineer",
   titles: ["Data Engineer", "Senior Data Engineer", "ETL Developer"], warning: null, error: null, looked: 12, found: 2,
+  warnings: [], provider: null, searchCalls: 0,
   createdAt: "2026-11-03T02:00:00Z", finishedAt: "2026-11-03T02:00:05Z",
   results: [
     { lead: lead("lead_1"), relevance: 82, why: ["Title matches Senior Data Engineer", "In Malaysia", "Posted 3 days ago"], saved: false, ignored: false },

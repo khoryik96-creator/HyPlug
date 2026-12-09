@@ -58,3 +58,7 @@ tr.finder-ignored td { opacity: 0.55; }
     display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
   .lead-table.finder-table td.finder-row-actions > * + * { margin-left: 0; }
 }
+.finder-web-heading { margin: 0.6rem 0 0; }
+.finder-ai-titles { display: grid; gap: 0.5rem; }
+.finder-ai-row { gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+.finder-ai-keywords { flex-basis: 100%; }

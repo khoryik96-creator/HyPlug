@@ -3,11 +3,6 @@ package aiproviders
 // The rules, as plain functions on plain values: no database, no HTTP.
 
 import (
-	"crypto/aes"
-	"crypto/cipher"
-	"crypto/sha256"
-	"encoding/base64"
-	"fmt"
 	"io"
 	"regexp"
 	"slices"
@@ -15,6 +10,7 @@ import (
 	"unicode"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/sealbox"
 )
 
 // Providers are the providers a company can enter a key for, in the order
@@ -59,33 +55,15 @@ func Hint(key string) string {
 	return "…" + key[len(key)-4:]
 }
 
-// sealVersion starts every sealed key, so the format can change later.
-const sealVersion = "v1."
-
-// Seal encrypts an API key for the AI worker: AES-256-GCM, the key derived
-// from the secret with SHA-256, a random 12-byte nonce, the provider as
+// Seal encrypts an API key for the AI worker (platform/sealbox: AES-256-GCM,
+// the key derived from the secret with SHA-256), with the provider as
 // associated data (a key sealed for one provider cannot be passed off as
-// another's). The result is "v1." + base64url(nonce || ciphertext || tag).
-// The AI worker's hiringplug_ai.keys.open_key reverses it.
+// another's). The AI worker's hiringplug_ai.keys.open_key reverses it.
 func Seal(random io.Reader, secret []byte, provider, key string) (string, error) {
-	sum := sha256.Sum256(secret)
-	block, err := aes.NewCipher(sum[:])
-	if err != nil {
-		return "", err
-	}
-	gcm, err := cipher.NewGCM(block)
-	if err != nil {
-		return "", err
-	}
-	nonce := make([]byte, gcm.NonceSize())
-	if _, err := io.ReadFull(random, nonce); err != nil {
-		return "", fmt.Errorf("seal: %w", err)
-	}
-	out := gcm.Seal(nonce, nonce, []byte(key), associated(provider))
-	return sealVersion + base64.RawURLEncoding.EncodeToString(out), nil
+	return sealbox.Seal(random, secret, associated(provider), key)
 }
 
-func associated(provider string) []byte { return []byte("hiringplug-ai-key:" + provider) }
+func associated(provider string) string { return "hiringplug-ai-key:" + provider }
 
 // Entry is a provider's saved settings (the key only sealed).
 type Entry struct {
