@@ -37,12 +37,12 @@ func Weigh(ad FinderAd, ask FinderAsk, now time.Time) (relevance int, why []stri
 	if !MatchesTitles(ad.Title, ask.Titles) {
 		return 0, nil, false
 	}
-	place := Placed(strings.Join([]string{ad.Location, ad.Title, ad.URL, head(ad.Text, 600)}, " \n "), ask.Regions)
+	place := Placed(ad, ask.Regions)
 	if place == "" {
 		return 0, nil, false
 	}
 	whole := strings.Join([]string{ad.Title, ad.Company, ad.Location, ad.Text}, "\n")
-	if ask.Filters.ruledOut(whole) != "" {
+	if ask.Filters.ruledOut(ad) != "" {
 		return 0, nil, false
 	}
 	days := int(now.Sub(ad.Posted).Hours() / 24)

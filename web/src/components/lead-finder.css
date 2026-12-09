@@ -31,6 +31,7 @@ td.finder-pick { width: 2rem; }
 td.finder-score { width: 11rem; }
 .finder-relevance { display: inline-block; min-width: 2.4rem; text-align: center; font-weight: 700; padding: 0.1rem 0.4rem; border-radius: 6px; background: var(--accent-soft); color: #1e3a8a; }
 .finder-why { margin: 0.25rem 0 0; padding-left: 1rem; }
+.lead-table.finder-table td.finder-why-phone { display: none; }
 td.finder-row-actions { white-space: nowrap; }
 td.finder-row-actions > * + * { margin-left: 0.4rem; }
 .finder-saved { color: #166534; font-weight: 600; }
@@ -48,10 +49,11 @@ tr.finder-ignored td { opacity: 0.55; }
   .finder-more-places { max-width: none; }
   .finder-kpis strong { font-size: 1.15rem; }
   .lead-table.finder-table tr { grid-template-columns: 2rem minmax(0, 1fr) auto;
-    grid-template-areas: "pick company score" "pick job job" "pick where posted" "pick actions actions"; }
+    grid-template-areas: "pick company score" "pick job job" "pick where posted" "pick why why" "pick actions actions"; }
   .lead-table.finder-table td.finder-pick { grid-area: pick; width: auto; }
   .lead-table.finder-table td.finder-score { grid-area: score; width: auto; text-align: right; }
   .lead-table.finder-table td.finder-score .finder-why { display: none; }
+  .lead-table.finder-table td.finder-why-phone { display: block; grid-area: why; padding-top: 0.2rem; }
   .lead-table.finder-table td.finder-row-actions { grid-area: actions; padding-top: 0.35rem; white-space: normal;
     display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
   .lead-table.finder-table td.finder-row-actions > * + * { margin-left: 0; }

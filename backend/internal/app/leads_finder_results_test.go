@@ -1,0 +1,156 @@
+package app_test
+
+import (
+	"context"
+	"net/http"
+	"slices"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/app"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
+)
+
+func leadIDs(list []api.JobLead) []string {
+	out := make([]string, len(list))
+	for i, l := range list {
+		out[i] = l.Id
+	}
+	return out
+}
+
+// Job leads › Found for: the leads saved for one candidate, for those who may
+// see that candidate (nothing for others).
+func TestJobLeadsFoundForACandidate(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter, api.RoleSourcer)
+	owner, recruiter, sourcer := tenant.Users[api.RoleOwner].Token, tenant.Users[api.RoleRecruiter].Token, tenant.Users[api.RoleSourcer].Token
+	a.setRole(owner, "recruiter", map[string]any{"version": 0, "permissions": authz.PermissionsForRole(api.RoleRecruiter), "candidateScope": "own", "jobCandidates": false}, http.StatusOK)
+	leads := a.finderLeads(sourcer)
+	aisha := a.createCandidate(sourcer, map[string]any{"firstName": "Aisha", "lastName": "Tan"})
+	run := a.startRun(sourcer, map[string]any{"candidateId": aisha.Id, "documentId": a.readCV(sourcer, aisha.Id, finderDataCV),
+		"countries": []string{"Malaysia"}, "portals": []string{"jobstreet", "company_careers"}})
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	require.ElementsMatch(t, []string{leads["seniorDE"], leads["analytic"]}, resultIDs(a.leadRun(sourcer, run.Id)))
+	assert.Empty(t, a.jobLeads(owner, "?candidateId="+aisha.Id), "results not saved are not found for her")
+
+	a.runResults(sourcer, run.Id, "saves", map[string]any{"leadIds": []string{leads["seniorDE"]}})
+	assert.Equal(t, []string{leads["seniorDE"]}, leadIDs(a.jobLeads(owner, "?candidateId="+aisha.Id)), "only the lead saved for her")
+	assert.Len(t, a.jobLeads(owner, ""), 5, "without the filter: every lead")
+	assert.Empty(t, a.jobLeads(recruiter, "?candidateId="+aisha.Id), "a recruiter who may not see her learns nothing")
+}
+
+// Ignoring a result saved for the candidate unsaves it: the lead is no longer
+// found for them (and stays out of their later runs).
+func TestIgnoringASavedResultUnsavesIt(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleSourcer)
+	sourcer := tenant.Users[api.RoleSourcer].Token
+	leads := a.finderLeads(sourcer)
+	aisha := a.createCandidate(sourcer, map[string]any{"firstName": "Aisha", "lastName": "Tan"})
+	ask := map[string]any{"candidateId": aisha.Id, "documentId": a.readCV(sourcer, aisha.Id, finderDataCV),
+		"countries": []string{"Malaysia"}, "portals": []string{"jobstreet"}}
+	run := a.startRun(sourcer, ask)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	a.runResults(sourcer, run.Id, "saves", map[string]any{"leadIds": []string{leads["seniorDE"]}})
+	require.Equal(t, []string{"Aisha Tan"}, foundForNames(a.jobLead(sourcer, leads["seniorDE"])))
+
+	got := a.runResults(sourcer, run.Id, "ignores", map[string]any{"leadIds": []string{leads["seniorDE"]}, "ignored": true})
+	result := (*got.Results)[slicesIndex(resultIDs(got), leads["seniorDE"])]
+	assert.True(t, result.Ignored)
+	assert.False(t, result.Saved, "saved or ignored, not both")
+	assert.Empty(t, foundForNames(a.jobLead(sourcer, leads["seniorDE"])), "no longer found for her")
+	assert.Empty(t, a.jobLeads(sourcer, "?candidateId="+aisha.Id))
+	var actions []string
+	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
+		`SELECT coalesce(array_agg(action ORDER BY id), '{}') FROM audit_log WHERE tenant_id = $1 AND entity_id = $2`, tenant.ID, leads["seniorDE"]).Scan(&actions))
+	assert.Contains(t, actions, "job_lead.found_for_removed")
+
+	// Saving it again (from this run or a later one) takes the ignore back.
+	got = a.runResults(sourcer, run.Id, "saves", map[string]any{"leadIds": []string{leads["seniorDE"]}})
+	result = (*got.Results)[slicesIndex(resultIDs(got), leads["seniorDE"])]
+	assert.True(t, result.Saved)
+	assert.False(t, result.Ignored)
+	again := a.startRun(sourcer, ask)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	assert.Contains(t, resultIDs(a.leadRun(sourcer, again.Id)), leads["seniorDE"], "saved for her: not left out of her runs")
+}
+
+// A search whose job fails for good ends its run as failed, so its user can
+// start another; a CV in the bin is refused at the start (the bin hides it).
+func TestALeadFinderSearchThatDiesFreesItsUser(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleSourcer)
+	sourcer := tenant.Users[api.RoleSourcer].Token
+	aisha := a.createCandidate(sourcer, map[string]any{"firstName": "Aisha", "lastName": "Tan"})
+	cv := a.readCV(sourcer, aisha.Id, finderDataCV)
+	ask := map[string]any{"candidateId": aisha.Id, "documentId": cv, "countries": []string{"Malaysia"}, "portals": []string{"jobstreet"}}
+	run := a.startRun(sourcer, ask)
+	busy := a.request(http.MethodPost, "/v1/lead-finder/runs", sourcer, ask)
+	require.Equal(t, http.StatusConflict, busy.Status, "%s", busy.Body)
+
+	// Its last try fails (what it asked cannot be read), so the job dies.
+	ctx := context.Background()
+	var input []byte
+	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT input FROM lead_run WHERE id = $1`, run.Id).Scan(&input))
+	_, err := testutil.Current.Admin.Exec(ctx, `UPDATE lead_run SET input = '[]'::jsonb WHERE id = $1`, run.Id)
+	require.NoError(t, err)
+	_, err = testutil.Current.Admin.Exec(ctx, `UPDATE job SET attempts = max_attempts - 1 WHERE tenant_id = $1 AND kind = 'lead_run.search'`, tenant.ID)
+	require.NoError(t, err)
+	w, err := app.NewWorker(a.deps, a.modules)
+	require.NoError(t, err)
+	w.Tenant = tenant.ID
+	ran, err := w.RunOnce(ctx)
+	require.NoError(t, err)
+	require.True(t, ran)
+	var status string
+	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT status FROM job WHERE tenant_id = $1 AND kind = 'lead_run.search'`, tenant.ID).Scan(&status))
+	require.Equal(t, "dead", status)
+	_, err = testutil.Current.Admin.Exec(ctx, `UPDATE lead_run SET input = $2 WHERE id = $1`, run.Id, input)
+	require.NoError(t, err)
+
+	run = a.leadRun(sourcer, run.Id)
+	assert.Equal(t, api.LeadRunStatus("failed"), run.Status)
+	assert.Equal(t, "The search stopped before it finished. Try again.", run.Error.MustGet())
+	a.startRun(sourcer, ask)
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+
+	_, err = testutil.Current.Admin.Exec(ctx, `UPDATE document SET binned_at = now() WHERE id = $1`, cv) // as the retention rules bin it
+	require.NoError(t, err)
+	res := a.request(http.MethodPost, "/v1/lead-finder/runs", sourcer, ask)
+	assert.Equal(t, http.StatusNotFound, res.Status, "a CV in the bin is hidden, so refused as gone: %s", res.Body)
+}
+
+// Merging candidates moves the duplicate's runs and saved results even when
+// the person merging may not see Lead finder (candidates:merge without
+// leads:read): otherwise they were deleted with the duplicate.
+func TestMergingCandidatesKeepsRunsTheMergerCannotSee(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
+	owner, recruiter := tenant.Users[api.RoleOwner].Token, tenant.Users[api.RoleRecruiter].Token
+	perms := slices.DeleteFunc(authz.PermissionsForRole(api.RoleRecruiter), func(p api.Permission) bool { return p == "leads:read" || p == "leads:manage" })
+	a.setRole(owner, "recruiter", map[string]any{"version": 0, "permissions": perms, "candidateScope": "all", "jobCandidates": false}, http.StatusOK)
+	leads := a.finderLeads(owner)
+	keep := a.createCandidate(owner, map[string]any{"firstName": "Aisha", "lastName": "Tan"})
+	dup := a.createCandidate(owner, map[string]any{"firstName": "Aisha", "lastName": "Tan Mei"})
+	run := a.startRun(owner, map[string]any{"candidateId": dup.Id, "documentId": a.readCV(owner, dup.Id, finderDataCV),
+		"countries": []string{"Malaysia"}, "portals": []string{"jobstreet"}})
+	runCoreJobsUntilIdle(t, a, tenant.ID)
+	a.runResults(owner, run.Id, "saves", map[string]any{"leadIds": []string{leads["seniorDE"]}})
+
+	res := a.request(http.MethodPost, "/v1/candidates/"+keep.Id+"/merge", recruiter, map[string]any{"duplicateId": dup.Id, "version": keep.Version})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	var list api.LeadRunList
+	a.request(http.MethodGet, "/v1/lead-finder/runs?candidateId="+keep.Id, owner, nil).JSON(&list)
+	require.Len(t, list.Items, 1, "the run was moved, not deleted with the duplicate")
+	assert.Equal(t, run.Id, list.Items[0].Id)
+	assert.Equal(t, []string{"Aisha Tan"}, foundForNames(a.jobLead(owner, leads["seniorDE"])))
+}

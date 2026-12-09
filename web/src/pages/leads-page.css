@@ -4,6 +4,10 @@
 .lead-filters { flex-wrap: wrap; gap: 0.5rem; margin: 0 0 0.75rem; }
 .lead-filters input { min-width: 12rem; flex: 1 1 14rem; max-width: 22rem; }
 .lead-filters .lead-save-button { margin-left: auto; }
+.lead-found-filter { display: flex; align-items: center; gap: 0.4rem; position: relative; }
+.lead-filters .lead-found-filter input { min-width: 9rem; max-width: 13rem; }
+.lead-found-filter .picker-results { position: absolute; top: 100%; left: 0; z-index: 5; min-width: 16rem; padding: 0.4rem 0.6rem;
+  background: var(--surface, #fff); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); }
 .lead-fav-filter.on { color: #b7791f; border-color: #e8a317; background: rgba(232, 163, 23, 0.12); }
 .lead-table { overflow-x: auto; position: relative; }
 .lead-table table { min-width: 720px; }
@@ -39,6 +43,8 @@ button.lead-title:hover, button.lead-title[aria-pressed="true"] { color: var(--a
 @media (width <= 640px) {
   .lead-filters input { max-width: none; flex-basis: 100%; }
   .lead-filters select { flex: 1 1 9rem; }
+  .lead-found-filter { flex: 1 1 100%; }
+  .lead-filters .lead-found-filter input { flex: 1 1 auto; max-width: none; flex-basis: auto; }
   .lead-filters .lead-save-button { margin-left: 0; }
   .lead-table table, .with-hr .lead-table table { min-width: 0; }
   .lead-table thead { display: none; }

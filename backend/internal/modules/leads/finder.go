@@ -293,6 +293,9 @@ func (s *Service) SaveResults(ctx context.Context, p authz.Principal, runID stri
 		if err != nil {
 			return err
 		}
+		if err := q.UnignoreForCandidate(ctx, store.UnignoreForCandidateParams{CandidateID: run.CandidateID, LeadIds: saved}); err != nil {
+			return err
+		}
 		for _, id := range saved {
 			if err := audit.Record(ctx, tx, audit.Entry{Action: "job_lead.found_for", EntityType: "job_lead", EntityID: id,
 				Changes: map[string]any{"candidateId": run.CandidateID, "runId": runID}}); err != nil {
@@ -304,7 +307,8 @@ func (s *Service) SaveResults(ctx context.Context, p authz.Principal, runID stri
 }
 
 // IgnoreResults ignores results for the run's candidate (later runs for them
-// leave those leads out), or takes that back.
+// leave those leads out), or takes that back. Ignoring a result saved for
+// them unsaves it: the lead is no longer found for them.
 func (s *Service) IgnoreResults(ctx context.Context, p authz.Principal, runID string, leadIDs []string, ignored bool) (RunView, error) {
 	return s.changeResults(ctx, p, runID, func(tx pgx.Tx, q *store.Queries, run store.LeadRun) error {
 		params := store.IgnoreMatchesParams{RunID: runID, LeadIds: leadIDs}
@@ -317,6 +321,18 @@ func (s *Service) IgnoreResults(ctx context.Context, p authz.Principal, runID st
 		}
 		if err != nil || len(changed) == 0 {
 			return err
+		}
+		if ignored {
+			unsaved, err := q.UnsaveForCandidate(ctx, store.UnsaveForCandidateParams{CandidateID: run.CandidateID, LeadIds: changed})
+			if err != nil {
+				return err
+			}
+			for _, id := range unsaved {
+				if err := audit.Record(ctx, tx, audit.Entry{Action: "job_lead.found_for_removed", EntityType: "job_lead", EntityID: id,
+					Changes: map[string]any{"candidateId": run.CandidateID, "runId": runID}}); err != nil {
+					return err
+				}
+			}
 		}
 		return audit.Record(ctx, tx, audit.Entry{Action: "lead_run.results_ignored", EntityType: "lead_run", EntityID: runID,
 			Changes: map[string]any{"candidateId": run.CandidateID, "leadIds": changed, "ignored": ignored}})

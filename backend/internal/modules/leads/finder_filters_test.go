@@ -8,19 +8,60 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/leads"
 )
 
+func at(location string) leads.FinderAd { return leads.FinderAd{Location: location} }
+
 func TestAJobCountsWhereItIsOrWhenRemoteOpenToTheRegion(t *testing.T) {
 	t.Parallel()
 	my := []string{"Malaysia"}
-	assert.Equal(t, "Malaysia", leads.Placed("Kuala Lumpur, Federal Territory", my))
-	assert.Equal(t, "Malaysia", leads.Placed("KL Sentral", my), "KL as a word")
-	assert.Empty(t, leads.Placed("mycareersfuture.gov.sg, Singapore", my), `"my" inside a word is not Malaysia`)
-	assert.Empty(t, leads.Placed("Remote", my), "remote alone is not enough")
-	assert.Equal(t, "remote", leads.Placed("Remote (APAC)", my))
-	assert.Equal(t, "APAC", leads.Placed("Sydney", []string{"APAC"}), "APAC: anywhere counts")
-	assert.Equal(t, "Poland", leads.Placed("Warsaw", []string{"Poland"}))
-	assert.Equal(t, "Japan", leads.Placed("Tokyo, Japan", []string{"Japan"}), "a country typed in, by its name")
-	assert.Empty(t, leads.Placed("Osaka", []string{"Japan"}))
+	assert.Equal(t, "Malaysia", leads.Placed(at("Kuala Lumpur, Federal Territory"), my))
+	assert.Equal(t, "Malaysia", leads.Placed(at("KL Sentral"), my), "KL as a word")
+	assert.Empty(t, leads.Placed(at("mycareersfuture.gov.sg, Singapore"), my), `"my" inside a word is not Malaysia`)
+	assert.Empty(t, leads.Placed(at("Remote"), my), "remote alone is not enough")
+	assert.Equal(t, "remote", leads.Placed(at("Remote (APAC)"), my))
+	assert.Equal(t, "remote", leads.Placed(leads.FinderAd{Location: "Remote", Text: "Open to people based in Malaysia."}, my),
+		"the ad's text says a remote job is open to the country")
+	assert.Equal(t, "APAC", leads.Placed(at("Sydney"), []string{"APAC"}))
+	assert.Equal(t, "Poland", leads.Placed(at("Warsaw"), []string{"Poland"}))
+	assert.Equal(t, "Japan", leads.Placed(at("Tokyo, Japan"), []string{"Japan"}), "a country typed in, by its name")
+	assert.Empty(t, leads.Placed(at("Osaka"), []string{"Japan"}))
+	assert.Equal(t, "Malaysia", leads.Placed(leads.FinderAd{Title: "HR Business Partner, Penang"}, my), "a place named in the title")
+	assert.Equal(t, "Malaysia", leads.Placed(leads.FinderAd{URL: "https://careers.example.com.my/jobs/1"}, my), "the ad's host")
 	assert.True(t, leads.HasAPAC([]string{"Malaysia", "asia pacific"}))
+}
+
+func TestAPACIsTheRegionNotAnywhere(t *testing.T) {
+	t.Parallel()
+	apac := []string{"Malaysia", "APAC"}
+	assert.Equal(t, "Malaysia", leads.Placed(at("Kuala Lumpur"), apac))
+	for _, place := range []string{"Jakarta", "Singapore", "Hong Kong", "Bengaluru, India", "Sydney NSW", "Seoul", "Asia Pacific"} {
+		assert.Equal(t, "APAC", leads.Placed(at(place), apac), place)
+	}
+	for _, place := range []string{"New York, NY", "London, United Kingdom", "Indianapolis, IN", "Berlin"} {
+		assert.Empty(t, leads.Placed(at(place), apac), place)
+	}
+	assert.Empty(t, leads.Placed(leads.FinderAd{Title: "HR Business Partner", Location: "New York", Text: "We are global."}, apac))
+	assert.Equal(t, "remote", leads.Placed(leads.FinderAd{Location: "Remote", Text: "Remote across APAC."}, []string{"APAC"}))
+}
+
+func TestShortCountryCodesInAnAdsTextOrAddressDoNotPlaceIt(t *testing.T) {
+	t.Parallel()
+	id := []string{"Indonesia"}
+	assert.Empty(t, leads.Placed(leads.FinderAd{Location: "Berlin", Text: "Job ID: 12345"}, id), `"Job ID" is not Indonesia`)
+	assert.Empty(t, leads.Placed(leads.FinderAd{Location: "Berlin", URL: "https://boards.example.com/jobs?id=123"}, id), `"?id=" is not Indonesia`)
+	assert.Empty(t, leads.Placed(leads.FinderAd{Title: "Engineer at Maju", Location: "London", Text: "Work at our office"}, []string{"Austria"}),
+		`"at" is not Austria`)
+	assert.Empty(t, leads.Placed(leads.FinderAd{Location: "London", Text: "Report to our Singapore HQ."}, []string{"Singapore"}),
+		"a place in the ad's text is not where the job is")
+	assert.Equal(t, "Indonesia", leads.Placed(leads.FinderAd{URL: "https://id.jobs.example.com/view/9"}, id), "the host's own country code")
+}
+
+func TestEveryMalaysianStateAndMainCityIsMalaysia(t *testing.T) {
+	t.Parallel()
+	for _, place := range []string{"Ipoh, Perak", "Kulim, Kedah", "Melaka", "Seremban, Negeri Sembilan", "Kuching, Sarawak",
+		"Kota Kinabalu, Sabah", "Kuantan, Pahang", "Kuala Terengganu", "Kota Bharu, Kelantan", "Kangar, Perlis", "Labuan",
+		"Johor Bahru", "Subang Jaya", "Klang"} {
+		assert.Equal(t, "Malaysia", leads.Placed(at(place), []string{"Malaysia"}), place)
+	}
 }
 
 func TestOnlyJobsInTheKindOfWorkLookedForCount(t *testing.T) {

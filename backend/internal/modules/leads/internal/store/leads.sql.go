@@ -78,7 +78,7 @@ func (q *Queries) DeleteSource(ctx context.Context, id string) (int64, error) {
 
 const failRun = `-- name: FailRun :exec
 UPDATE lead_run SET status = 'failed', error = $1, finished_at = now()
-WHERE id = $2 AND status IN ('queued', 'running')
+WHERE id = $2 AND status = 'queued'
 `
 
 type FailRunParams struct {
@@ -335,11 +335,11 @@ func (q *Queries) GetSource(ctx context.Context, id string) (LeadSource, error) 
 
 const goingRun = `-- name: GoingRun :one
 
-SELECT id FROM lead_run WHERE created_by = app_current_user() AND status IN ('queued', 'running') LIMIT 1
+SELECT id FROM lead_run WHERE created_by = app_current_user() AND status = 'queued' LIMIT 1
 `
 
 // Lead finder (see 00266_lead_finder.sql).
-// The run the caller has going (queued or running), if any.
+// The run the caller has going (queued), if any.
 func (q *Queries) GoingRun(ctx context.Context) (string, error) {
 	row := q.db.QueryRow(ctx, goingRun)
 	var id string
@@ -640,20 +640,25 @@ WHERE ($1::text IS NULL OR l.status = $1)
   AND ($4::boolean IS NULL OR (l.closed_at IS NULL) = $4)
   AND ($5::text IS NULL OR l.company_name ILIKE '%' || $5 || '%' OR l.title ILIKE '%' || $5 || '%')
   AND (NOT $6::boolean OR f.lead_id IS NOT NULL)
-  AND ($7::text IS NULL OR l.id < $7)
+  -- Found for a candidate: the match's row-level security hides candidates
+  -- the caller may not see, so then nothing is listed.
+  AND ($7::text IS NULL OR EXISTS (SELECT 1 FROM job_lead_match m
+    WHERE m.lead_id = l.id AND m.candidate_id = $7 AND m.saved_at IS NOT NULL))
+  AND ($8::text IS NULL OR l.id < $8)
 ORDER BY l.id DESC
-LIMIT $8
+LIMIT $9
 `
 
 type ListLeadsParams struct {
-	Status    *string
-	SourceID  *string
-	Origin    *string
-	Open      *bool
-	Q         *string
-	Favorites bool
-	Cursor    *string
-	RowLimit  int32
+	Status      *string
+	SourceID    *string
+	Origin      *string
+	Open        *bool
+	Q           *string
+	Favorites   bool
+	CandidateID *string
+	Cursor      *string
+	RowLimit    int32
 }
 
 type ListLeadsRow struct {
@@ -670,6 +675,7 @@ func (q *Queries) ListLeads(ctx context.Context, arg ListLeadsParams) ([]ListLea
 		arg.Open,
 		arg.Q,
 		arg.Favorites,
+		arg.CandidateID,
 		arg.Cursor,
 		arg.RowLimit,
 	)
@@ -807,32 +813,19 @@ func (q *Queries) ListSources(ctx context.Context) ([]LeadSource, error) {
 	return items, nil
 }
 
-const moveCandidateMatches = `-- name: MoveCandidateMatches :exec
-UPDATE job_lead_match SET candidate_id = $1 WHERE candidate_id = $2
+const moveCandidateLeadFinder = `-- name: MoveCandidateLeadFinder :exec
+SELECT app_move_candidate_lead_finder($1::text, $2::text)
 `
 
-type MoveCandidateMatchesParams struct {
-	ToID   string
+type MoveCandidateLeadFinderParams struct {
 	FromID string
-}
-
-func (q *Queries) MoveCandidateMatches(ctx context.Context, arg MoveCandidateMatchesParams) error {
-	_, err := q.db.Exec(ctx, moveCandidateMatches, arg.ToID, arg.FromID)
-	return err
-}
-
-const moveCandidateRuns = `-- name: MoveCandidateRuns :exec
-UPDATE lead_run SET candidate_id = $1 WHERE candidate_id = $2
-`
-
-type MoveCandidateRunsParams struct {
 	ToID   string
-	FromID string
 }
 
-// Merging duplicate candidates: Lead finder runs and their results go to the one kept.
-func (q *Queries) MoveCandidateRuns(ctx context.Context, arg MoveCandidateRunsParams) error {
-	_, err := q.db.Exec(ctx, moveCandidateRuns, arg.ToID, arg.FromID)
+// Merging duplicate candidates: Lead finder runs and their results go to the
+// one kept, those the person merging may not see too (00266).
+func (q *Queries) MoveCandidateLeadFinder(ctx context.Context, arg MoveCandidateLeadFinderParams) error {
+	_, err := q.db.Exec(ctx, moveCandidateLeadFinder, arg.FromID, arg.ToID)
 	return err
 }
 
@@ -1150,16 +1143,21 @@ func (q *Queries) SourceLeads(ctx context.Context, sourceID *string) ([]JobLead,
 	return items, nil
 }
 
-const startRun = `-- name: StartRun :execrows
-UPDATE lead_run SET status = 'running' WHERE id = $1 AND status = 'queued'
+const unignoreForCandidate = `-- name: UnignoreForCandidate :exec
+UPDATE job_lead_match SET ignored_at = NULL
+WHERE candidate_id = $1 AND lead_id = ANY ($2::text[]) AND ignored_at IS NOT NULL
 `
 
-func (q *Queries) StartRun(ctx context.Context, id string) (int64, error) {
-	result, err := q.db.Exec(ctx, startRun, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+type UnignoreForCandidateParams struct {
+	CandidateID string
+	LeadIds     []string
+}
+
+// A lead is saved for a candidate, or ignored for them, not both: saving or
+// ignoring it in one run takes the other back in all their runs.
+func (q *Queries) UnignoreForCandidate(ctx context.Context, arg UnignoreForCandidateParams) error {
+	_, err := q.db.Exec(ctx, unignoreForCandidate, arg.CandidateID, arg.LeadIds)
+	return err
 }
 
 const unignoreMatches = `-- name: UnignoreMatches :many
@@ -1175,6 +1173,41 @@ type UnignoreMatchesParams struct {
 
 func (q *Queries) UnignoreMatches(ctx context.Context, arg UnignoreMatchesParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, unignoreMatches, arg.RunID, arg.LeadIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var lead_id string
+		if err := rows.Scan(&lead_id); err != nil {
+			return nil, err
+		}
+		items = append(items, lead_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const unsaveForCandidate = `-- name: UnsaveForCandidate :many
+WITH unsaved AS (
+  UPDATE job_lead_match SET saved_at = NULL, saved_by = NULL
+  WHERE candidate_id = $1 AND lead_id = ANY ($2::text[]) AND saved_at IS NOT NULL
+  RETURNING lead_id
+)
+SELECT DISTINCT lead_id FROM unsaved ORDER BY lead_id
+`
+
+type UnsaveForCandidateParams struct {
+	CandidateID string
+	LeadIds     []string
+}
+
+// Returns the leads no longer saved for the candidate (each once).
+func (q *Queries) UnsaveForCandidate(ctx context.Context, arg UnsaveForCandidateParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, unsaveForCandidate, arg.CandidateID, arg.LeadIds)
 	if err != nil {
 		return nil, err
 	}

@@ -1345,8 +1345,10 @@ careers page, ...) and how it came in (from a source, saved by hand, the
 LinkedIn companion, Lead finder), when it was posted (or "seen <day>" when the
 ad gives no date), its status and Find HR.
 Filters beside the title: words, status (new, to contact, contacted, following
-up, became a client, ignored), where it came from, still listed or closed, and
-**★ My favourites** (each user stars their own leads). 100 leads show at a
+up, became a client, ignored), where it came from, still listed or closed,
+**★ My favourites** (each user stars their own leads), and **Found for** a
+candidate searched by name (the leads Lead finder saved for them; for those
+who may see that candidate). 100 leads show at a
 time; **Show more** brings the next. Clicking a job opens its panel beside the
 list: where and when it came in, a status, a **follow-up date** and notes
 saved together (a due follow-up shows in red in the list), the star, Open the
@@ -1394,14 +1396,22 @@ works out the role and the job titles to look for from the CV (CV Studio's
 rules; pay in the CV is left out first) and warns when the target role typed
 in does not suit the CV's kind of work. It looks only through your company's
 own open leads (free: no paid searches), so the sources you add decide what
-it can find. Each result shows its **Search relevance** (0 to 100: how well
+it can find. A lead counts in a place by its location, its ad's address and
+place names in its title (never a short code such as "ID" in the ad's text);
+**APAC** means Asia-Pacific (Hong Kong, India, Australia, ... too), not
+anywhere; a remote job counts when its ad says it is open to the place or
+region. Words and companies to leave out are whole words in the ad's title,
+company, place and opening lines ("intern" does not rule out "International"),
+companies by the company's own name. Leads saved by hand without a link are
+under the **Other sites** site, which is off unless ticked. Each result shows its **Search relevance** (0 to 100: how well
 the ad's title, place, date and words match the search; not a reading of the
 CV against the ad) and why. Results stay with the search until you pick
 them: **Save** (or tick several and **Save selected**) puts the lead in Job
 leads as **Found for** the candidate (a lead saved for two candidates shows
 both; only those who may see a candidate see their name). **Ignore** keeps a
 result out of that candidate's later searches (**Undo ignore** brings it
-back). **Link company** and **Find HR** open the Find HR panel beside the
+back); ignoring a result saved for them unsaves it, so the lead is no longer
+found for them. **Link company** and **Find HR** open the Find HR panel beside the
 results. One search at a time per user; earlier searches stay listed. Next:
 searching the internet (chosen per company), the LinkedIn companion saving
 the ad you are viewing, and AI-suggested titles.

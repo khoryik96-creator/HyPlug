@@ -81,7 +81,7 @@ func (h *HTTP) ListJobLeads(ctx context.Context, req api.ListJobLeadsRequestObje
 	}
 	rows, next, err := h.svc.Leads(ctx, authz.MustFromContext(ctx), LeadFilter{
 		Status: c.Convert[string](q.Status), SourceID: q.SourceId, Origin: c.Convert[string](q.Origin), Open: q.Open, Q: trimmed(q.Q),
-		Favorites: q.Favorites != nil && *q.Favorites, Cursor: q.Cursor, Limit: limit,
+		Favorites: q.Favorites != nil && *q.Favorites, CandidateID: q.CandidateId, Cursor: q.Cursor, Limit: limit,
 	})
 	if err != nil {
 		return nil, err

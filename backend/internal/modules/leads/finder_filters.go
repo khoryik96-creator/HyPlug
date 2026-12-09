@@ -8,6 +8,7 @@ package leads
 // _lead_balance_source_leads), as pure functions.
 
 import (
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -15,7 +16,11 @@ import (
 
 // countryAliases are the words that place a job in a country (CV Studio's).
 var countryAliases = map[string][]string{
-	"malaysia":    {"malaysia", "my", "kuala lumpur", "kl", "selangor", "penang", "johor", "cyberjaya", "putrajaya", "petaling jaya", "shah alam"},
+	"malaysia": {"malaysia", "my", "kuala lumpur", "kl", "selangor", "penang", "pulau pinang", "johor", "cyberjaya", "putrajaya",
+		"petaling jaya", "shah alam", "labuan", "kedah", "kelantan", "melaka", "malacca", "negeri sembilan", "pahang", "perak",
+		"perlis", "sabah", "sarawak", "terengganu", "johor bahru", "iskandar puteri", "alor setar", "sungai petani", "kota bharu",
+		"seremban", "nilai", "kuantan", "george town", "georgetown", "butterworth", "bayan lepas", "ipoh", "kangar", "kota kinabalu",
+		"sandakan", "tawau", "kuching", "miri", "sibu", "bintulu", "subang jaya", "klang", "kajang", "bangi", "kulim"},
 	"singapore":   {"singapore", "sg"},
 	"indonesia":   {"indonesia", "id", "jakarta", "surabaya", "bandung"},
 	"philippines": {"philippines", "ph", "manila", "makati", "taguig", "cebu"},
@@ -27,6 +32,16 @@ var countryAliases = map[string][]string{
 	"austria":     {"austria", "at", "vienna", "wien", "graz", "linz", "salzburg"},
 }
 
+// apacPlaces place a job in Asia-Pacific beyond the countries above, as
+// whole words ("india" is not in "Indianapolis"): CV Studio narrowed its web
+// search to the region, but HyPlug weighs its own leads, which come from
+// boards all over the world.
+var apacPlaces = []string{"hong kong", "hk", "japan", "tokyo", "osaka", "india", "bengaluru", "bangalore", "mumbai", "delhi",
+	"hyderabad", "pune", "chennai", "gurugram", "gurgaon", "noida", "china", "shanghai", "beijing", "shenzhen", "guangzhou",
+	"australia", "sydney", "melbourne", "brisbane", "perth", "korea", "seoul", "taiwan", "taipei", "new zealand", "auckland",
+	"wellington", "cambodia", "phnom penh", "myanmar", "yangon", "laos", "vientiane", "macau", "sri lanka", "colombo",
+	"bangladesh", "dhaka", "pakistan", "karachi", "lahore", "nepal", "kathmandu"}
+
 var (
 	remoteWords     = []string{"remote", "work from home", "wfh", "work-from-home", "hybrid"}
 	apacWords       = []string{"apac", "asia pacific", "southeast asia", "south east asia", "sea", "asean", "regional"}
@@ -36,9 +51,13 @@ var (
 )
 
 // HasAPAC reports whether the regions asked for include the whole of
-// Asia-Pacific (then any place counts).
+// Asia-Pacific.
 func HasAPAC(regions []string) bool {
-	return slices.ContainsFunc(regions, func(r string) bool { return slices.Contains(apacRegions, strings.ToLower(strings.TrimSpace(r))) })
+	return slices.ContainsFunc(regions, isAPAC)
+}
+
+func isAPAC(region string) bool {
+	return slices.Contains(apacRegions, strings.ToLower(strings.TrimSpace(region)))
 }
 
 func regionAliases(regions []string) []string {
@@ -57,6 +76,17 @@ func regionAliases(regions []string) []string {
 	return out
 }
 
+// apacAliases are the words that place a job in Asia-Pacific: the region's
+// own names, and its South-East Asian countries and their places (the rest
+// of the region is apacPlaces).
+func apacAliases() []string {
+	out := slices.Clone(apacRegions)
+	for _, c := range apacRemoteNames {
+		out = append(out, countryAliases[c]...)
+	}
+	return out
+}
+
 // hasAlias: short names (MY, SG, KL) only as words, since "my" is in
 // "mycareersfuture"; longer ones anywhere.
 func hasAlias(blob, alias string) bool {
@@ -68,26 +98,51 @@ func hasAlias(blob, alias string) bool {
 
 // Placed says where a job counts for the regions asked for: "" when it does
 // not; else the region named (or "APAC", or "remote" for a remote job open
-// to the region).
-func Placed(text string, regions []string) string {
-	if HasAPAC(regions) {
-		return "APAC"
+// to the region). The place is read from the job's location and its ad's
+// host (jobs.example.com.my), and from its title by full names only: short
+// codes such as ID or AT are everyday words in ad text ("Job ID", "?id=",
+// "at"), and an ad naming "our Singapore HQ" is not a job there. The ad's
+// text counts only for whether a remote job is open to the region.
+func Placed(ad FinderAd, regions []string) string {
+	where := strings.ToLower(ad.Location + " \n " + urlHost(ad.URL))
+	title := strings.ToLower(ad.Title)
+	in := func(aliases []string) bool {
+		return slices.ContainsFunc(aliases, func(a string) bool {
+			return hasAlias(where, a) || len(a) > 3 && strings.Contains(title, a)
+		})
 	}
-	blob := strings.ToLower(text)
+	var countries []string
 	for _, r := range regions {
-		for _, a := range regionAliases([]string{r}) {
-			if hasAlias(blob, a) {
-				return strings.TrimSpace(r)
-			}
+		if isAPAC(r) || strings.TrimSpace(r) == "" {
+			continue
+		}
+		countries = append(countries, r)
+		if in(regionAliases([]string{r})) {
+			return strings.TrimSpace(r)
 		}
 	}
-	if len(regionAliases(regions)) == 0 {
+	apac := HasAPAC(regions)
+	if apac && (in(apacAliases()) || hasAnyWord(where, apacPlaces) || hasAnyWord(title, apacPlaces)) {
+		return "APAC"
+	}
+	if !apac && len(countries) == 0 {
 		return "anywhere"
 	}
-	remote := slices.ContainsFunc(remoteWords, func(w string) bool { return strings.Contains(blob, w) })
-	openToRegion := slices.ContainsFunc(regions, func(r string) bool { return slices.Contains(apacRemoteNames, strings.ToLower(strings.TrimSpace(r))) })
-	if remote && openToRegion && slices.ContainsFunc(apacWords, func(w string) bool { return hasAlias(blob, w) }) {
+	about := strings.Join([]string{where, title, strings.ToLower(head(ad.Text, 600))}, " \n ")
+	remote := slices.ContainsFunc(remoteWords, func(w string) bool { return strings.Contains(about, w) })
+	openToRegion := apac || slices.ContainsFunc(countries, func(r string) bool { return slices.Contains(apacRemoteNames, strings.ToLower(strings.TrimSpace(r))) })
+	countryNamed := slices.ContainsFunc(regionAliases(countries), func(a string) bool { return len(a) > 3 && strings.Contains(about, a) })
+	regionNamed := openToRegion && slices.ContainsFunc(apacWords, func(w string) bool { return hasAlias(about, w) })
+	if remote && (countryNamed || regionNamed) {
 		return "remote"
+	}
+	return ""
+}
+
+// urlHost is the host of an ad's address ("" when it has none).
+func urlHost(raw string) string {
+	if u, err := url.Parse(strings.TrimSpace(raw)); err == nil {
+		return u.Hostname()
 	}
 	return ""
 }
@@ -185,12 +240,21 @@ var (
 )
 
 // ruledOut says why an ad is left out by the filters ("" when it is not): a
-// word or company to exclude in it.
-func (f FinderFilters) ruledOut(text string) string {
-	blob := strings.ToLower(text)
-	for _, w := range append(slices.Clone(f.Exclude), f.ExcludeCompanies...) {
-		if w = strings.ToLower(w); w != "" && strings.Contains(blob, w) {
+// word to exclude, as a whole word, in its title, company, place or the start
+// of its text ("intern" does not rule out "International", and a word deep in
+// the ad does not rule it out: CV Studio's "safe hard filters only"), or a
+// company to exclude in its company's name.
+func (f FinderFilters) ruledOut(ad FinderAd) string {
+	short := strings.ToLower(strings.Join([]string{ad.Title, ad.Company, ad.Location, head(ad.Text, 600)}, "\n"))
+	company := strings.ToLower(ad.Company)
+	for _, w := range f.Exclude {
+		if w = strings.ToLower(strings.TrimSpace(w)); w != "" && hasWord(short, w) {
 			return w
+		}
+	}
+	for _, c := range f.ExcludeCompanies {
+		if c = strings.ToLower(strings.TrimSpace(c)); c != "" && hasWord(company, c) {
+			return c
 		}
 	}
 	return ""

@@ -6392,7 +6392,6 @@ class LeadRunInput(BaseModel):
 
 class LeadRunStatus(StrEnum):
     queued = "queued"
-    running = "running"
     done = "done"
     failed = "failed"
 

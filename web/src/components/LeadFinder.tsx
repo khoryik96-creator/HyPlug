@@ -20,7 +20,8 @@ import "./lead-finder.css";
 type Picked = { id: string; name: string };
 type Run = Schemas["LeadRun"];
 
-const searchCandidates = async (q: string) =>
+/** Candidates by name, for a SearchPicker (Lead finder's candidate, Job leads' Found for). */
+export const searchCandidates = async (q: string) =>
   unwrap(await api.GET("/v1/candidates", { params: { query: { q, limit: 8 } } })).items.map((c) => ({ id: c.id, name: c.fullName, detail: c.currentTitle }));
 
 /** Why a CV cannot be used, or "" when it can. */

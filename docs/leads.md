@@ -129,7 +129,8 @@ internet search is step 3.
 **A run** (`lead_run`, migration 00266; `POST /v1/lead-finder/runs`, 202)
 holds what was asked (`LeadRunInput`: candidate, CV, target role, notes,
 industry, places, sites, how many results, filters), its status (queued,
-running, done, failed), the role and titles looked for, a warning, and how
+done, failed: the search runs in one transaction, so there is no "running"
+to show until internet search, outside it, comes in step 3), the role and titles looked for, a warning, and how
 many leads were looked at and kept. Checks when it starts:
 
 - the caller needs `candidates:read` and `documents:read` as well as
@@ -158,10 +159,23 @@ again (it may have been binned meanwhile), takes pay out
    family's titles, up to 40;
 3. **the leads**: the open leads not ignored (and not ignored for this
    candidate before), on the chosen sites (`FinderPortal`,
-   `finder_urls.go`), in the chosen places (`Placed`; APAC is the region's
-   countries; remote ads count anywhere), whose title matches
+   `finder_urls.go`), in the chosen places (`Placed`: from the lead's location and
+   its ad's host, and place names, never short codes, in its title; the ad's
+   text never places it, since "Job ID" or "?id=" is not Indonesia and "our
+   Singapore HQ" is not a job there. Malaysia includes every state and the
+   main cities. APAC is Asia-Pacific (South-East Asia's countries and places,
+   Hong Kong, Japan, India, China, Australia, Korea, Taiwan, New Zealand, ...,
+   as whole words: "Indianapolis" is not India), not anywhere: HyPlug weighs
+   its own leads from boards all over the world, where CV Studio's web search
+   was already narrowed to the region. A remote ad counts when its opening
+   lines name the country asked for, or APAC / South-East Asia for a region
+   that is in it), whose title matches
    (`MatchesTitles`, broad words such as "manager" or "business" do not
-   count alone), not ruled out by the filters (`finder_filters.go`);
+   count alone), not ruled out by the filters (`finder_filters.go`: words to
+   exclude as whole words in the title, company, location and first 600
+   characters of the text, so "intern" does not drop "International" and a
+   word deep in the ad does not drop it, CV Studio's "safe hard filters only";
+   companies to exclude in the company's name only);
 4. **search relevance** (`Weigh`, `finder_relevance.go`): title 30 to 50, a
    direct ad +10, place +5 to +10, posted recently +4 to +10, must-have words
    up to +15, seniority, work setup, employment type and a preferred company
@@ -184,13 +198,25 @@ candidates' runs saving the same lead make one lead found for both, and
 saving twice changes nothing. Each newly saved result is audited
 (`job_lead.found_for`). `POST .../ignores` (`ignored: true|false`) ignores a
 result for that candidate: their later runs skip it; the lead's own status is
-untouched (`lead_run.results_ignored`).
+untouched (`lead_run.results_ignored`). A lead is saved for a candidate or
+ignored for them, never both: ignoring a saved result unsaves it in all their
+runs (`job_lead.found_for_removed`), and saving one takes back an ignore.
+
+**Found for in Job leads**: `GET /v1/job-leads?candidateId=` lists only the
+leads saved for that candidate (the filter beside the others, a candidate
+searched by name, for those with `candidates:read`); the match's row-level
+security means a caller who may not see the candidate gets none.
 
 **Who sees runs**: `lead_run` and `job_lead_match` have tenant row-level
 security that also needs `leads:read` and `candidates:read`, and a
 restrictive policy `app_sees_candidate(candidate_id)`, so a recruiter who
 sees only their own candidates sees only runs for them. Runs follow a merged
-candidate (`MoveCandidate`). A job that dies marks its run failed.
+candidate (`MoveCandidate`): all of them, through the SQL function
+`app_move_candidate_lead_finder` (security definer, only with
+`candidates:merge`), since a role may merge without seeing Lead finder and
+the rows it could not see would otherwise be deleted with the duplicate. A
+job that dies marks its run failed (`searchDied`), so its user can start
+another. A CV in the bin is hidden, so a run for it is refused as not found.
 
 **Not in step 2**: **Email HR with this CV** (sending a candidate's CV to a
 company that is not a client is a disclosure under Malaysia's and
@@ -198,7 +224,12 @@ Singapore's PDPA: it needs the candidate's recorded agreement to be marketed,
 the formatted or blind CV attached rather than the original, and a
 `lead.cv_sent` audit entry; left for later rather than done without those
 safeguards); internet search (step 3); the companion (step 4);
-AI titles (step 5).
+AI titles (step 5). Also not built yet, from CV Studio's finder: sorting the
+results (they come best first), the "fresh" toggle (the "posted in the last
+14 days" number is shown instead) and CSV export; "Use AI to review search
+results when no ads are found" moves to the AI step (5). Leads saved by hand
+without a link have no site, so they fall under **Other sites**, which is off
+by default: tick it to have Lead finder look at them.
 
 ## Favourites
 

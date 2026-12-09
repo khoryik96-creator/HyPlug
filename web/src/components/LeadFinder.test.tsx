@@ -131,6 +131,23 @@ describe("lead finder", () => {
     expect(sentBody(post, 3)).toEqual({ leadIds: ["lead_3"], ignored: false });
   });
 
+  it("refreshes the earlier searches once the run shown finishes", async () => {
+    const queued = run({ status: "queued", role: null, titles: [], results: [], finishedAt: null });
+    let finished = false;
+    const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => {
+      if (path === "/v1/lead-finder/runs") return Promise.resolve(ok({ items: [finished ? run() : queued] }));
+      if (path === "/v1/lead-finder/runs/{leadRunId}") return Promise.resolve(ok(finished ? run() : queued));
+      return Promise.reject(new Error(`unexpected GET ${path}`));
+    }) as never);
+    const lists = () => get.mock.calls.filter((c: unknown[]) => c[0] === "/v1/lead-finder/runs").length;
+    renderWithClient(<LeadFinder permissions={FINDER} candidateId="" />);
+    expect(await screen.findByText(/Looking through the open leads/)).toBeTruthy();
+    const before = lists();
+    finished = true;
+    expect(await screen.findByText("average search relevance", undefined, { timeout: 4000 })).toBeTruthy();
+    await waitFor(() => { expect(lists()).toBeGreaterThan(before); });
+  });
+
   it("says why the role looked for is not the one typed in, and when a run stopped", async () => {
     const warning = "The target role \"Chef\" does not suit this CV's kind of work, so Lead finder looked for \"Data Engineer\" instead.";
     reads([run({ warning })], run({ warning }));

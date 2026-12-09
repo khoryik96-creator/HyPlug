@@ -16,7 +16,7 @@ export const leadRunsKey = ["lead-runs"] as const;
 const runKey = (id: string) => [...leadRunsKey, "run", id] as const;
 const DAY = 86_400_000;
 
-const going = (r: Run | undefined) => r?.status === "queued" || r?.status === "running";
+const going = (r: Run | undefined) => r?.status === "queued";
 
 /** Results whose ad was posted (or first seen) in the last 14 days. */
 export function freshCount(results: Result[], now = Date.now()): number {
@@ -28,7 +28,13 @@ export function LeadFinderResults({ runId, permissions }: { runId: string; permi
   const canFindHR = permissions.includes("companies:read") && permissions.includes("contacts:read");
   const run = useQuery({
     queryKey: runKey(runId),
-    queryFn: async () => unwrap(await api.GET("/v1/lead-finder/runs/{leadRunId}", { params: { path: { leadRunId: runId } } })),
+    queryFn: async () => {
+      const was = queryClient.getQueryData<Run>(runKey(runId));
+      const now = unwrap(await api.GET("/v1/lead-finder/runs/{leadRunId}", { params: { path: { leadRunId: runId } } }));
+      // Finished: the list of earlier searches shows its role and status too.
+      if (going(was) && !going(now)) void queryClient.invalidateQueries({ queryKey: leadRunsKey, predicate: (q) => q.queryKey[1] !== "run" });
+      return now;
+    },
     refetchInterval: (q) => (going(q.state.data) ? 2000 : false),
   });
   const [picked, setPicked] = useState<string[]>([]);
@@ -135,6 +141,8 @@ function ResultRow({ result: x, picked, busy, hrOpen, onPick, onSave, onIgnore, 
         <div className="muted small">{leadSite(l)}</div></td>
       <td className="lead-c-where">{l.location}</td>
       <td className="lead-c-posted"><PostedDay lead={l} /></td>
+      {/* Phones only (the cards have no room beside the score): why, on one line. */}
+      <td className="finder-why-phone small muted">{x.why.join(" · ")}</td>
       <td className="finder-row-actions">
         {x.saved ? <span className="finder-saved small">✓ Saved</span>
           : !x.ignored && <button type="button" className="doc-btn" disabled={busy} aria-label={`Save ${l.title} at ${l.companyName}`} onClick={onSave}>Save</button>}

@@ -5,15 +5,21 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
+import { candidatesKey } from "../api/keys";
 import { keysOf, LEAD_ORIGIN, LEAD_STATUS } from "../labels";
 import { ErrorMessage } from "./ErrorMessage";
 import { jobLeadKey, LeadDetail } from "./LeadDetail";
+import { searchCandidates } from "./LeadFinder";
 import { LeadFindHR } from "./LeadFindHR";
 import { findHrButtonId, jobLeadsKey, leadButtonId, LeadRow, type PanelMode } from "./LeadRow";
 import { LeadSaveAd } from "./LeadSaveAd";
+import { type Picked, SearchPicker } from "./SearchPicker";
 
 type Lead = Schemas["JobLead"];
-type Filters = { status: Schemas["LeadStatus"] | ""; origin: Schemas["LeadOrigin"] | ""; open: "" | "true" | "false"; q: string; favorites: boolean };
+type Filters = {
+  status: Schemas["LeadStatus"] | ""; origin: Schemas["LeadOrigin"] | ""; open: "" | "true" | "false"; q: string; favorites: boolean;
+  foundFor: Picked | null; // only the leads saved for this candidate (Lead finder)
+};
 type Panel = { lead: Lead; mode: PanelMode };
 
 const PAGE = 100;
@@ -22,14 +28,15 @@ export function JobLeads({ permissions, titleId }: { permissions: Permission[]; 
   const queryClient = useQueryClient();
   const canManage = permissions.includes("leads:manage");
   const canFindHR = permissions.includes("companies:read") && permissions.includes("contacts:read");
-  const [filters, setFilters] = useState<Filters>({ status: "", origin: "", open: "true", q: "", favorites: false });
+  const canSeeCandidates = permissions.includes("candidates:read");
+  const [filters, setFilters] = useState<Filters>({ status: "", origin: "", open: "true", q: "", favorites: false, foundFor: null });
   const list = useInfiniteQuery({
     queryKey: [...jobLeadsKey, filters],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => unwrap(await api.GET("/v1/job-leads", {
       params: { query: {
         status: filters.status || undefined, origin: filters.origin || undefined, open: filters.open === "" ? undefined : filters.open === "true",
-        q: filters.q.trim() || undefined, favorites: filters.favorites || undefined, cursor: pageParam, limit: PAGE,
+        q: filters.q.trim() || undefined, favorites: filters.favorites || undefined, candidateId: filters.foundFor?.id, cursor: pageParam, limit: PAGE,
       } },
     })),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
@@ -76,13 +83,25 @@ export function JobLeads({ permissions, titleId }: { permissions: Permission[]; 
         </select>
         <button type="button" className={filters.favorites ? "doc-btn lead-fav-filter on" : "doc-btn lead-fav-filter"} aria-pressed={filters.favorites}
           onClick={() => { set("favorites", !filters.favorites); }}>★ My favourites</button>
+        {canSeeCandidates && (
+          <div className="lead-found-filter">
+            <label htmlFor="lead-found-for" className="muted small">Found for</label>
+            <SearchPicker id="lead-found-for" value={filters.foundFor} onChange={(p) => { set("foundFor", p); }} search={searchCandidates}
+              queryKey={candidatesKey} placeholder="Any candidate" noMatch="No candidate by that name." />
+          </div>
+        )}
         {canManage && !adding && <button type="button" className="lead-save-button" onClick={() => { setAdding(true); }}>+ Save a lead</button>}
       </div>
       {canManage && adding && <LeadSaveAd onDone={() => { setAdding(false); }} onOpen={(id) => { void openSaved(id); }} />}
       <div className={shown ? "leads-layout with-hr" : "leads-layout"}>
         <section className="panel" aria-label="Hiring leads">
           <ErrorMessage error={list.error} />
-          {leads?.length === 0 && <p className="muted">No leads here{filters.favorites ? " among your favourites" : " yet"}.{canManage && !filters.favorites && " Save an ad you found, or add a source that brings them in."}</p>}
+          {leads?.length === 0 && (
+            <p className="muted">
+              No leads here{filters.foundFor ? ` found for ${filters.foundFor.name}` : filters.favorites ? " among your favourites" : " yet"}.
+              {canManage && !filters.favorites && !filters.foundFor && " Save an ad you found, or add a source that brings them in."}
+            </p>
+          )}
           {leads && leads.length > 0 && (
             <div className="lead-table">
               <table>

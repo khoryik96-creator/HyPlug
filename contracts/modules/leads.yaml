@@ -146,6 +146,7 @@ paths:
         - { name: q, in: query, required: false, description: Words in the company or title., schema: { type: string, maxLength: 100 } }
         - { name: origin, in: query, required: false, schema: { $ref: '#/components/schemas/LeadOrigin' } }
         - { name: favorites, in: query, required: false, description: Only the caller's favourites (true)., schema: { type: boolean } }
+        - { name: candidateId, in: query, required: false, description: "Only the leads saved for this candidate (Found for); none when the caller may not see the candidate.", schema: { $ref: '#/components/schemas/CandidateId' } }
         - { name: cursor, in: query, required: false, description: "The page after this one: the list's nextCursor.", schema: { $ref: '#/components/schemas/JobLeadId' } }
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
       responses:
@@ -648,8 +649,8 @@ components:
         filters: { $ref: '#/components/schemas/LeadFinderFilters' }
     LeadRunStatus:
       type: string
-      description: queued = waiting to start; running; done = results ready; failed = see error.
-      enum: [queued, running, done, failed]
+      description: queued = waiting for the search (it runs in one go); done = results ready; failed = see error.
+      enum: [queued, done, failed]
     LeadRun:
       type: object
       required: [id, candidateId, candidateName, documentId, input, status, role, titles, warning, error, looked, found, createdAt, finishedAt]

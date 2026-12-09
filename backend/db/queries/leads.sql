@@ -82,6 +82,10 @@ WHERE (sqlc.narg(status)::text IS NULL OR l.status = sqlc.narg(status))
   AND (sqlc.narg(open)::boolean IS NULL OR (l.closed_at IS NULL) = sqlc.narg(open))
   AND (sqlc.narg(q)::text IS NULL OR l.company_name ILIKE '%' || sqlc.narg(q) || '%' OR l.title ILIKE '%' || sqlc.narg(q) || '%')
   AND (NOT @favorites::boolean OR f.lead_id IS NOT NULL)
+  -- Found for a candidate: the match's row-level security hides candidates
+  -- the caller may not see, so then nothing is listed.
+  AND (sqlc.narg(candidate_id)::text IS NULL OR EXISTS (SELECT 1 FROM job_lead_match m
+    WHERE m.lead_id = l.id AND m.candidate_id = sqlc.narg(candidate_id) AND m.saved_at IS NOT NULL))
   AND (sqlc.narg(cursor)::text IS NULL OR l.id < sqlc.narg(cursor))
 ORDER BY l.id DESC
 LIMIT @row_limit;
@@ -134,9 +138,9 @@ UPDATE lead_source SET company_id = @to_id WHERE company_id = @from_id;
 
 -- Lead finder (see 00266_lead_finder.sql).
 
--- The run the caller has going (queued or running), if any.
+-- The run the caller has going (queued), if any.
 -- name: GoingRun :one
-SELECT id FROM lead_run WHERE created_by = app_current_user() AND status IN ('queued', 'running') LIMIT 1;
+SELECT id FROM lead_run WHERE created_by = app_current_user() AND status = 'queued' LIMIT 1;
 
 -- name: InsertRun :one
 INSERT INTO lead_run (tenant_id, candidate_id, document_id, input, created_by)
@@ -153,9 +157,6 @@ WHERE (sqlc.narg(candidate_id)::text IS NULL OR candidate_id = sqlc.narg(candida
 ORDER BY id DESC
 LIMIT @row_limit;
 
--- name: StartRun :execrows
-UPDATE lead_run SET status = 'running' WHERE id = @id AND status = 'queued';
-
 -- name: FinishRun :exec
 UPDATE lead_run SET status = 'done', role = sqlc.narg(role), titles = @titles, warning = sqlc.narg(warning),
   looked = @looked, found = @found, finished_at = now()
@@ -163,7 +164,7 @@ WHERE id = @id;
 
 -- name: FailRun :exec
 UPDATE lead_run SET status = 'failed', error = @error, finished_at = now()
-WHERE id = @id AND status IN ('queued', 'running');
+WHERE id = @id AND status = 'queued';
 
 -- The company's open leads Lead finder looks at (newest first), with the
 -- start of each ad's text; leads ignored for the candidate before, and leads
@@ -197,6 +198,21 @@ UPDATE job_lead_match SET saved_at = now(), saved_by = app_current_user(), ignor
 WHERE run_id = @run_id AND lead_id = ANY (@lead_ids::text[]) AND saved_at IS NULL
 RETURNING lead_id;
 
+-- A lead is saved for a candidate, or ignored for them, not both: saving or
+-- ignoring it in one run takes the other back in all their runs.
+-- name: UnignoreForCandidate :exec
+UPDATE job_lead_match SET ignored_at = NULL
+WHERE candidate_id = @candidate_id AND lead_id = ANY (@lead_ids::text[]) AND ignored_at IS NOT NULL;
+
+-- Returns the leads no longer saved for the candidate (each once).
+-- name: UnsaveForCandidate :many
+WITH unsaved AS (
+  UPDATE job_lead_match SET saved_at = NULL, saved_by = NULL
+  WHERE candidate_id = @candidate_id AND lead_id = ANY (@lead_ids::text[]) AND saved_at IS NOT NULL
+  RETURNING lead_id
+)
+SELECT DISTINCT lead_id FROM unsaved ORDER BY lead_id;
+
 -- name: IgnoreMatches :many
 UPDATE job_lead_match SET ignored_at = now()
 WHERE run_id = @run_id AND lead_id = ANY (@lead_ids::text[]) AND ignored_at IS NULL
@@ -215,9 +231,7 @@ WHERE lead_id = ANY (@lead_ids::text[]) AND saved_at IS NOT NULL
 GROUP BY lead_id, candidate_id
 ORDER BY lead_id, min(saved_at);
 
--- Merging duplicate candidates: Lead finder runs and their results go to the one kept.
--- name: MoveCandidateRuns :exec
-UPDATE lead_run SET candidate_id = @to_id WHERE candidate_id = @from_id;
-
--- name: MoveCandidateMatches :exec
-UPDATE job_lead_match SET candidate_id = @to_id WHERE candidate_id = @from_id;
+-- Merging duplicate candidates: Lead finder runs and their results go to the
+-- one kept, those the person merging may not see too (00266).
+-- name: MoveCandidateLeadFinder :exec
+SELECT app_move_candidate_lead_finder(@from_id::text, @to_id::text);

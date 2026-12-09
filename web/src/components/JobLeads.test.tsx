@@ -74,6 +74,27 @@ describe("job leads", () => {
     });
   });
 
+  it("lists the leads found for one candidate, for those who may see candidates", async () => {
+    const aina = { id: "cand_aina", fullName: "Aina Rahman", currentTitle: "Data Engineer" };
+    const get = vi.spyOn(api, "GET").mockImplementation(((path: string, init: { params?: { query?: { candidateId?: string } } }) => {
+      if (path === "/v1/candidates") return Promise.resolve(ok({ items: [aina], nextCursor: null }));
+      const found = init.params?.query?.candidateId === aina.id;
+      return Promise.resolve(ok({ items: found ? [] : [lead], nextCursor: null }));
+    }) as never);
+    renderWithClient(<JobLeads permissions={["leads:read", "candidates:read"]} titleId="t" />);
+    fireEvent.change(await screen.findByLabelText("Found for"), { target: { value: "Aina" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Aina Rahman/ }));
+    await waitFor(() => {
+      expect(get).toHaveBeenLastCalledWith("/v1/job-leads", { params: { query: expect.objectContaining({ candidateId: aina.id }) as unknown } });
+    });
+    expect(await screen.findByText("No leads here found for Aina Rahman.")).toBeTruthy();
+    cleanup();
+    reads({ "": { items: [lead], nextCursor: null } });
+    renderWithClient(<JobLeads permissions={["leads:read"]} titleId="t" />);
+    expect(await screen.findByRole("button", { name: "HR Business Partner" })).toBeTruthy();
+    expect(screen.queryByLabelText("Found for"), "not without candidates:read").toBeNull();
+  });
+
   it("shows when an ad was posted, or says the day HyPlug first saw it, on the viewer's own day", async () => {
     const zone = process.env.TZ;
     process.env.TZ = "Asia/Kuala_Lumpur";

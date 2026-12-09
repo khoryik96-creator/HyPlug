@@ -12322,10 +12322,10 @@ export interface components {
             filters?: components["schemas"]["LeadFinderFilters"];
         };
         /**
-         * @description queued = waiting to start; running; done = results ready; failed = see error.
+         * @description queued = waiting for the search (it runs in one go); done = results ready; failed = see error.
          * @enum {string}
          */
-        LeadRunStatus: "queued" | "running" | "done" | "failed";
+        LeadRunStatus: "queued" | "done" | "failed";
         LeadRun: {
             id: components["schemas"]["LeadRunId"];
             candidateId: components["schemas"]["CandidateId"];
@@ -25116,6 +25116,8 @@ export interface operations {
                 origin?: components["schemas"]["LeadOrigin"];
                 /** @description Only the caller's favourites (true). */
                 favorites?: boolean;
+                /** @description Only the leads saved for this candidate (Found for); none when the caller may not see the candidate. */
+                candidateId?: components["schemas"]["CandidateId"];
                 /** @description The page after this one: the list's nextCursor. */
                 cursor?: components["schemas"]["JobLeadId"];
                 limit?: number;
