@@ -55,6 +55,7 @@ describe("editing a call", () => {
     const reader = await openEditor();
     const form = await within(reader).findByRole("form", { name: "Edit the update call" });
     expect(within(form).getByLabelText<HTMLTextAreaElement>("Interviews and offers elsewhere").value).toBe("Final round at a bank on Friday");
+    expect(form.contains(document.activeElement), "the keyboard lands in the call's first section").toBe(true);
     expect(within(form).getByLabelText<HTMLTextAreaElement>("Next steps").value).toBe("Call back on Monday");
     expect(within(form).getByLabelText<HTMLTextAreaElement>("Other notes").value).toBe("Asked about Penang");
 
@@ -158,15 +159,18 @@ describe("editing a note", () => {
     let reader = await openEditor();
     const box = within(reader).getByRole("textbox", { name: "Note" });
     expect((box as HTMLTextAreaElement).value).toBe("Prefers hybrid work");
+    expect(document.activeElement, "the keyboard lands in the editor, not on the page").toBe(box);
     fireEvent.change(box, { target: { value: "Prefers hybrid work, 3 days in office" } });
     fireEvent.click(within(reader).getByRole("button", { name: "Cancel" }));
     expect(within(reader).getByText("Prefers hybrid work")).toBeTruthy();
     expect(patch).not.toHaveBeenCalled();
+    expect(document.activeElement, "back on the Edit button").toBe(within(reader).getByRole("button", { name: "Edit" }));
 
     reader = await openEditor();
     fireEvent.change(within(reader).getByRole("textbox", { name: "Note" }), { target: { value: "Prefers hybrid work, 3 days in office" } });
     fireEvent.click(within(reader).getByRole("button", { name: "Save" }));
     await waitFor(() => { expect(sentBody(patch)).toEqual({ version: 1, body: "Prefers hybrid work, 3 days in office" }); });
+    await waitFor(() => { expect(document.activeElement).toBe(within(reader).getByRole("button", { name: "Edit" })); });
   });
 
   it("says someone else changed it (409), and Reload brings their version", async () => {
