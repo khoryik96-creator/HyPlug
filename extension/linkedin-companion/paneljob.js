@@ -23,7 +23,7 @@
     $('job-url').textContent = tab.title ? tab.url.replace(/^https:\/\/www\./, '') : 'The job shown in this LinkedIn tab';
     const busy = view.saving === tab.url;
     $('save-job').disabled = !view.signedIn || !!view.saving;
-    $('save-job').hidden = !!here && !here.error;
+    $('save-job').hidden = !!here && !here.error && !here.noText; // saved without its text (not drawn yet): it can be saved again
     $('job-progress').textContent = busy ? 'Reading the ad and saving it to HyPlug…' : '';
     $('job-hint').textContent = !view.signedIn ? 'Open HyPlug in a tab, signed in, to save it.' : view.saving && !busy ? 'Saving another ad…'
       : here?.noText ? "The ad's text had not loaded on LinkedIn: once it shows, save it again to keep its text." : '';

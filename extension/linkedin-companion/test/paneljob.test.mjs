@@ -140,6 +140,11 @@ test('Already in Leads, and an error, are each shown for their own ad; another a
   assert.equal(p.el('job-title').textContent, 'LinkedIn job 4022222222');
   p.context.hyplugPanelJob.update({kind: 'job', url: AD, title: ''}, {signedIn: false});
   assert.equal(p.el('job-text').textContent, 'Already in Leads: Finance Manager · Maju Foods Bhd', 'back on the first ad: its result');
+  p.context.hyplugPanelJob.view.outcomes.set(AD, {status: 'existing', link: '', title: 'Finance Manager', company: 'Maju Foods Bhd', noText: true});
+  p.context.hyplugPanelJob.update({kind: 'job', url: AD, title: ''}, {signedIn: true});
+  assert.equal(p.el('save-job').hidden, false, 'saved before its text drew: it can be saved again to keep the text');
+  assert.match(p.el('job-hint').textContent, /had not loaded/);
+  p.context.hyplugPanelJob.update({kind: 'job', url: AD, title: ''}, {signedIn: false});
   p.context.hyplugPanelJob.view.outcomes.clear();
   p.context.hyplugPanelJob.render();
   assert.equal(p.el('save-job').disabled, true, 'signed out: cannot save');
