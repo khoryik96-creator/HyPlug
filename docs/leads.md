@@ -95,7 +95,9 @@ and reports know.
 ## Where a lead came from
 
 `origin`: `feed` (a source), `manual` (saved by hand), `linkedin` (read by the
-companion), `finder` (picked from a Lead finder run, step 2). `portal` (the
+companion), `finder` (picked from a Lead finder run, step 2; saving a result
+never copies a lead, so none has it today and Job leads' "Came from" filter
+does not offer it: those leads are under "Found for"). `portal` (the
 site: LinkedIn, JobStreet, JobsDB, Indeed, Glassdoor, Hiredly, Foundit,
 MyCareersFuture, Kalibrr, Greenhouse, Lever, Ashby, SmartRecruiters, Workday,
 a careers page, other) is worked out from the source or the address when the
