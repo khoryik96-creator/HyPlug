@@ -20,12 +20,15 @@
 //	jobs.go     lead_source.check: fetching a source and updating its leads
 //	finder_*.go Lead finder's rules (titles, addresses, filters, relevance, searches; unit tested)
 //	finder.go   Lead finder's use cases; finder_jobs.go its lead_run.search job
+//	search_*.go internet search: providers, results, settings, Job leads' searches
+//	titles_ai.go AI-suggested titles for Lead finder
 //	http.go     HTTP handlers: contract types <-> service calls
 //	internal/store generated SQL (db/queries/leads.sql); private to this module
 package leads
 
 import (
 	"context"
+	"net/http"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -62,11 +65,20 @@ type Candidates interface {
 	Names(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error)
 }
 
+// AI is the company's AI provider, if it has one and allowance left this
+// month, and the company's AI use, where each run's tokens are recorded
+// (aiproviders and aiusage): Lead finder's suggested titles.
+type AI interface {
+	Allowed(ctx context.Context, tx pgx.Tx, tenantID, feature string) (*api.AiAccess, bool, error)
+	RecordAI(ctx context.Context, tx pgx.Tx, tenantID, feature, sourceID, runKey string, userID *string, input, output int64) error
+}
+
 // Deps is what the module needs from other modules.
 type Deps struct {
 	Companies  Companies
 	CVs        CVs
 	Candidates Candidates
+	AI         AI
 }
 
 // Module is the leads module.
@@ -78,20 +90,38 @@ type Module struct {
 // New wires the module. allowPrivate lets careers pages be on private
 // networks (local testing only).
 func New(pool *pgxpool.Pool, deps Deps, allowPrivate bool) *Module {
-	svc := &Service{pool: pool, companies: deps.Companies, cvs: deps.CVs, candidates: deps.Candidates, allowPrivate: allowPrivate}
+	svc := &Service{pool: pool, companies: deps.Companies, cvs: deps.CVs, candidates: deps.Candidates, ai: deps.AI, allowPrivate: allowPrivate,
+		search: SearchConfig{Client: SearchClient{HTTP: &http.Client{}}}}
 	return &Module{service: svc, HTTP: &HTTP{svc: svc}}
+}
+
+// SearchWith sets how the internet is searched for job ads: the key secret,
+// the time zone the month is counted in, and (tests and local checks only)
+// another address for the search APIs. An empty client keeps the default.
+func (m *Module) SearchWith(c SearchConfig) {
+	if c.Client.HTTP == nil {
+		c.Client.HTTP = m.service.search.Client.HTTP
+	}
+	m.service.search = c
 }
 
 // JobHandlers returns the module's handlers for the core queue.
 func (m *Module) JobHandlers() jobqueue.Handlers {
-	return jobqueue.Handlers{api.JobKindLeadSourceCheck: m.service.check, api.JobKindLeadRunSearch: m.service.search}
+	return jobqueue.Handlers{api.JobKindLeadSourceCheck: m.service.check, api.JobKindLeadTitlesSuggested: m.service.titlesSuggested}
+}
+
+// OutsideJobHandlers are the module's core jobs that search the internet,
+// with no transaction open while they wait on the search provider.
+func (m *Module) OutsideJobHandlers() jobqueue.OutsideHandlers {
+	return jobqueue.OutsideHandlers{api.JobKindLeadRunSearch: m.service.runFinder, api.JobKindLeadSearchRun: m.service.runLeadSearch}
 }
 
 // DeadJobHandlers keep a source's daily checks going when one ended without
 // running (cancelled after a restore, or stopped for good): each check
 // queues the next, so they would stop for good.
 func (m *Module) DeadJobHandlers() jobqueue.Handlers {
-	return jobqueue.Handlers{api.JobKindLeadSourceCheck: checkDied, api.JobKindLeadRunSearch: searchDied}
+	return jobqueue.Handlers{api.JobKindLeadSourceCheck: checkDied, api.JobKindLeadRunSearch: searchDied,
+		api.JobKindLeadSearchRun: searchJobDied, api.JobKindLeadTitlesSuggest: titlesDied, api.JobKindLeadTitlesSuggested: titlesDied}
 }
 
 // MoveCandidate gives a merged duplicate's Lead finder runs and results to

@@ -87,6 +87,9 @@ func newTestApp(t *testing.T, overrides ...map[string]string) *testApp {
 		// No test ever asks Bank Negara itself for the day's rates: a
 		// worker that takes a fetch finds nothing listening here.
 		"HP_FX_RATES_URL": "http://127.0.0.1:9/public/exchange-rate",
+		// Nor a real search API for job ads: tests that search give their
+		// own stand-in (fakeSearchAPI).
+		"HP_LEADS_SEARCH_URL": "http://127.0.0.1:9",
 	}
 	for _, o := range overrides {
 		maps.Copy(env, o)

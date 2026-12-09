@@ -178,8 +178,14 @@ class ErrorCode(StrEnum):
     JOB_AD_BLIND_TOO_SHORT = "JOB_AD_BLIND_TOO_SHORT"
     JOB_AD_NOT_PUBLISHABLE = "JOB_AD_NOT_PUBLISHABLE"
     JOB_LEAD_EXISTS = "JOB_LEAD_EXISTS"
+    LEAD_AI_OFF = "LEAD_AI_OFF"
     LEAD_CV_NOT_READABLE = "LEAD_CV_NOT_READABLE"
     LEAD_RUN_BUSY = "LEAD_RUN_BUSY"
+    LEAD_SEARCH_KEYS_NOT_SET_UP = "LEAD_SEARCH_KEYS_NOT_SET_UP"
+    LEAD_SEARCH_LIMIT_REACHED = "LEAD_SEARCH_LIMIT_REACHED"
+    LEAD_SEARCH_NOT_SET_UP = "LEAD_SEARCH_NOT_SET_UP"
+    LEAD_SEARCH_NO_KEY = "LEAD_SEARCH_NO_KEY"
+    LEAD_SEARCH_PROVIDER_FAILED = "LEAD_SEARCH_PROVIDER_FAILED"
     LINK_NOT_VALID = "LINK_NOT_VALID"
     MATCHING_LIMIT_REACHED = "MATCHING_LIMIT_REACHED"
     MATCHING_OFF = "MATCHING_OFF"
@@ -302,7 +308,10 @@ class JobKind(StrEnum):
     job_jd_read = "job.jd_read"
     job_read_jd = "job.read_jd"
     lead_run_search = "lead_run.search"
+    lead_search_run = "lead_search.run"
     lead_source_check = "lead_source.check"
+    lead_titles_suggest = "lead_titles.suggest"
+    lead_titles_suggested = "lead_titles.suggested"
     match_score = "match.score"
     match_scored = "match.scored"
     meaning_candidates_read = "meaning.candidates_read"
@@ -555,6 +564,7 @@ class AiFeature(StrEnum):
     interview_prep = "interview_prep"
     provider_check = "provider_check"
     call_notes = "call_notes"
+    lead_finder = "lead_finder"
 
 
 class AiUsageLimitKind(StrEnum):
@@ -6166,6 +6176,7 @@ class LeadOrigin(StrEnum):
     manual = "manual"
     linkedin = "linkedin"
     finder = "finder"
+    web = "web"
 
 
 class LeadPortal(StrEnum):
@@ -6388,6 +6399,10 @@ class Country(RootModel[str]):
     root: Annotated[str, Field(max_length=60, min_length=1)]
 
 
+class Title(RootModel[str]):
+    root: Annotated[str, Field(max_length=100, min_length=1)]
+
+
 class LeadRunInput(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -6416,10 +6431,18 @@ class LeadRunInput(BaseModel):
     portals: Annotated[list[LeadFinderPortal], Field(max_length=11, min_length=1)]
     depth: LeadFinderDepth | None = None
     filters: LeadFinderFilters | None = None
+    titles: Annotated[
+        list[Title] | None,
+        Field(
+            description="More job titles to look for, e.g. those the AI suggested and the recruiter ticked.",
+            max_length=12,
+        ),
+    ] = None
 
 
 class LeadRunStatus(StrEnum):
     queued = "queued"
+    running = "running"
     done = "done"
     failed = "failed"
 
@@ -6437,6 +6460,213 @@ class LeadRunIgnore(BaseModel):
     )
     leadIds: Annotated[list[JobLeadId], Field(max_length=100, min_length=1)]
     ignored: Annotated[bool, Field(description="false takes an ignore back.")]
+
+
+class LeadSearchProvider(StrEnum):
+    off = "off"
+    free = "free"
+    tavily = "tavily"
+    brave = "brave"
+    serpapi = "serpapi"
+    serper = "serper"
+
+
+class LeadSearchKey(BaseModel):
+    provider: LeadSearchProvider
+    hint: Annotated[
+        str, Field(description="The key's last four characters (…a1b2); the key itself is never shown.")
+    ]
+    savedAt: AwareDatetime
+
+
+class LeadSearchSettings(BaseModel):
+    provider: LeadSearchProvider
+    internet: Annotated[
+        bool, Field(description="Internet search is on (a search API with its key is chosen).")
+    ]
+    monthlyCap: Annotated[
+        int,
+        Field(description="Internet searches the company may make in a month (each query of a run is one)."),
+    ]
+    usedThisMonth: int
+    keysSupported: Annotated[bool, Field(description="The server can store keys (HP_AI_KEYS_SECRET is set).")]
+    keys: Annotated[
+        list[LeadSearchKey],
+        Field(
+            description="The keys saved, one per provider (only for those who may manage integrations; empty for others)."
+        ),
+    ]
+
+
+class LeadSearchSettingsInput(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    provider: LeadSearchProvider
+    monthlyCap: Annotated[int, Field(ge=1, le=100000)]
+    apiKey: Annotated[
+        str | None,
+        Field(
+            description="The provider's API key (left out: the one saved stays). Stored sealed; never shown again.",
+            max_length=500,
+            min_length=8,
+        ),
+    ] = None
+
+
+class LeadSearchTest(BaseModel):
+    ok: bool
+    message: str
+    results: Annotated[int, Field(description="Results the test search gave (not kept).")]
+
+
+class LeadSearchId(RootModel[str]):
+    root: Annotated[
+        str, Field(examples=["lsch_01jbz6w0m0k8q9x2r3s4t5v6w7"], pattern="^lsch_[0-9a-hjkmnp-tv-z]{26}$")
+    ]
+
+
+class LeadWebResultId(RootModel[str]):
+    root: Annotated[
+        str, Field(examples=["lwr_01jbz6w0m0k8q9x2r3s4t5v6w7"], pattern="^lwr_[0-9a-hjkmnp-tv-z]{26}$")
+    ]
+
+
+class LeadSearchInput(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    query: Annotated[
+        str, Field(description="A job title or a company (e.g. Data Engineer).", max_length=200, min_length=2)
+    ]
+    region: Annotated[
+        str | None,
+        Field(description="A country, region or city (e.g. Malaysia); empty = anywhere.", max_length=60),
+    ] = None
+
+
+class LeadSearchStatus(StrEnum):
+    queued = "queued"
+    running = "running"
+    done = "done"
+    failed = "failed"
+
+
+class LeadWebResult(BaseModel):
+    id: LeadWebResultId
+    title: str
+    companyName: Annotated[str, Field(description="As the search result names it (empty when it does not).")]
+    location: Annotated[str | None, Field(...)]
+    url: str
+    portal: LeadPortal
+    snippet: Annotated[str | None, Field(description="A few words of the ad, as the provider gave them.")]
+    postedAt: Annotated[AwareDatetime | None, Field(...)]
+    relevance: Annotated[
+        int, Field(description="Search relevance (title, place, date and words).", ge=0, le=100)
+    ]
+    why: list[str]
+    leadId: Annotated[
+        JobLeadId | None, Field(description="The lead it is (once saved, or when the ad was a lead already).")
+    ]
+    alreadyLead: Annotated[
+        bool, Field(description="The ad was a lead in Job leads already when it was found.")
+    ]
+    saved: Annotated[bool, Field(description="Saved from this search (for a run, saved for its candidate).")]
+
+
+class LeadWebPick(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    resultIds: Annotated[list[LeadWebResultId], Field(max_length=100, min_length=1)]
+
+
+class LeadTitleSuggestionId(RootModel[str]):
+    root: Annotated[
+        str, Field(examples=["lts_01jbz6w0m0k8q9x2r3s4t5v6w7"], pattern="^lts_[0-9a-hjkmnp-tv-z]{26}$")
+    ]
+
+
+class LeadTitleSuggestionInput(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    candidateId: CandidateId
+    documentId: DocumentId
+    targetRole: Annotated[str | None, Field(max_length=200)] = None
+    countries: Annotated[list[Country] | None, Field(max_length=12)] = None
+
+
+class Status9(StrEnum):
+    asking = "asking"
+    done = "done"
+    failed = "failed"
+
+
+class LeadTitleSuggestion(BaseModel):
+    id: LeadTitleSuggestionId
+    status: Status9
+    titles: Annotated[list[str], Field(description="Related job titles to look for too.")]
+    keywords: Annotated[list[str], Field(description="Words an ad for the candidate would have.")]
+    error: Annotated[str | None, Field(...)]
+    createdAt: AwareDatetime
+
+
+class LeadSearchRunJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    searchId: LeadSearchId
+
+
+class Title1(RootModel[str]):
+    root: Annotated[str, Field(max_length=120)]
+
+
+class Skill3(RootModel[str]):
+    root: Annotated[str, Field(max_length=60)]
+
+
+class Place(RootModel[str]):
+    root: Annotated[str, Field(max_length=60)]
+
+
+class LeadTitlesSuggestJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    suggestionId: LeadTitleSuggestionId
+    targetRole: str | None = None
+    titles: Annotated[list[Title1], Field(description="The job titles read from the CV.", max_length=20)]
+    skills: Annotated[list[Skill3], Field(description="Skills listed on the CV.", max_length=30)]
+    years: Annotated[int | None, Field(description="Years of work the CV says.", ge=0, le=60)] = None
+    seniority: str | None = None
+    places: Annotated[list[Place], Field(description="Where the ads are looked for.", max_length=12)]
+    ai: Annotated[
+        AiAccess | None,
+        Field(description="The provider the company chose; left out = the server's own (HP_AI_*)."),
+    ] = None
+
+
+class Title2(RootModel[str]):
+    root: Annotated[str, Field(max_length=100)]
+
+
+class Keyword1(RootModel[str]):
+    root: Annotated[str, Field(max_length=60)]
+
+
+class LeadTitlesSuggestedJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    suggestionId: LeadTitleSuggestionId
+    titles: Annotated[list[Title2], Field(max_length=12)]
+    keywords: Annotated[list[Keyword1], Field(max_length=12)]
+    error: Annotated[str | None, Field(...)]
+    model: Annotated[str | None, Field(...)]
+    inputTokens: Annotated[int, Field(ge=0)]
+    outputTokens: Annotated[int, Field(ge=0)]
 
 
 class LeadRunSearchJob(BaseModel):
@@ -6491,6 +6721,10 @@ class SearchWritingId(RootModel[str]):
     ]
 
 
+class Skill4(RootModel[str]):
+    root: Annotated[str, Field(max_length=60, min_length=1)]
+
+
 class IndustryItem2(RootModel[str]):
     root: Annotated[str, Field(max_length=100, min_length=1)]
 
@@ -6500,7 +6734,7 @@ class SearchWritingOptions(BaseModel):
         extra="forbid",
     )
     specialization: Annotated[list[SpecializationItem] | None, Field(max_length=500)] = None
-    skills: Annotated[list[Skill] | None, Field(max_length=500)] = None
+    skills: Annotated[list[Skill4] | None, Field(max_length=500)] = None
     certifications: Annotated[list[Certification] | None, Field(max_length=500)] = None
     industry: Annotated[list[IndustryItem2] | None, Field(max_length=500)] = None
 
@@ -6554,7 +6788,7 @@ class IndustryItem3(RootModel[str]):
     root: Annotated[str, Field(max_length=100)]
 
 
-class Skill4(RootModel[str]):
+class Skill5(RootModel[str]):
     root: Annotated[str, Field(max_length=100)]
 
 
@@ -6575,7 +6809,7 @@ class TalentWrittenFilters(BaseModel):
     nationality: Annotated[list[NationalityItem] | None, Field(max_length=50)] = None
     residence: Annotated[list[ResidenceItem] | None, Field(max_length=50)] = None
     industry: Annotated[list[IndustryItem3] | None, Field(max_length=30)] = None
-    skills: Annotated[list[Skill4] | None, Field(max_length=20)] = None
+    skills: Annotated[list[Skill5] | None, Field(max_length=20)] = None
     skillsMatch: Annotated[str | None, Field(max_length=10)] = None
     specialization: Annotated[list[SpecializationItem2] | None, Field(max_length=30)] = None
     certifications: Annotated[list[Certification4] | None, Field(max_length=20)] = None
@@ -6923,7 +7157,7 @@ class MeaningStatus(BaseModel):
     ]
 
 
-class Status9(StrEnum):
+class Status10(StrEnum):
     ready = "ready"
     reading = "reading"
     unavailable = "unavailable"
@@ -8609,7 +8843,7 @@ class WeeklyHours(BaseModel):
     ]
 
 
-class Status10(StrEnum):
+class Status11(StrEnum):
     pending = "pending"
     ok = "ok"
     failed = "failed"
@@ -8622,7 +8856,7 @@ class CalendarFeed(BaseModel):
             description="The address's host only, e.g. calendar.google.com (the address itself is private)."
         ),
     ]
-    status: Status10
+    status: Status11
     error: Annotated[str | None, Field(...)]
     checkedAt: Annotated[AwareDatetime | None, Field(...)]
     busyCount: Annotated[int, Field(description="Busy times found in the next weeks.")]
@@ -8839,7 +9073,7 @@ class OffsiteStatus(StrEnum):
     off = "off"
 
 
-class Status11(StrEnum):
+class Status12(StrEnum):
     running = "running"
     done = "done"
     failed = "failed"
@@ -8859,7 +9093,7 @@ class BackupStatus(BaseModel):
     name: Annotated[str, Field(description="The backup's folder, e.g. hiringplug-20261107-020000.")]
     startedAt: AwareDatetime
     finishedAt: Annotated[AwareDatetime | None, Field(...)]
-    status: Status11
+    status: Status12
     sizeBytes: Annotated[int | None, Field(...)]
     error: Annotated[str | None, Field(...)]
 
@@ -11151,6 +11385,24 @@ class LeadRunResult(BaseModel):
     ignored: bool
 
 
+class LeadSearch(BaseModel):
+    id: LeadSearchId
+    query: str
+    region: Annotated[str | None, Field(...)]
+    provider: Annotated[LeadSearchProvider | None, Field(...)]
+    status: LeadSearchStatus
+    warnings: list[str]
+    error: Annotated[str | None, Field(...)]
+    searchCalls: int
+    found: int
+    createdAt: AwareDatetime
+    finishedAt: Annotated[AwareDatetime | None, Field(...)]
+    results: Annotated[
+        list[LeadWebResult] | None,
+        Field(description="Only on GET /v1/lead-searches/{leadSearchId} (and after a save), best first."),
+    ] = None
+
+
 class MarketPay(BaseModel):
     currency: str
     period: PayPeriod
@@ -11303,7 +11555,7 @@ class MatchSuggestion(BaseModel):
 
 class MeaningOutcome(BaseModel):
     status: Annotated[
-        Status9,
+        Status10,
         Field(
             description="reading: the words are being read (ask again in a moment); unavailable: no meaning model on this server."
         ),
@@ -12287,10 +12539,31 @@ class LeadRun(BaseModel):
         ),
     ]
     error: Annotated[str | None, Field(...)]
+    warnings: Annotated[
+        list[str],
+        Field(
+            description="What went wrong with the internet search without stopping the run (a search the provider refused, the monthly cap reached)."
+        ),
+    ]
     looked: Annotated[int, Field(description="The company's open leads looked at.")]
-    found: Annotated[int, Field(description="Results kept.")]
+    found: Annotated[int, Field(description="Results kept (the company's own leads and internet results).")]
+    provider: Annotated[
+        LeadSearchProvider | None,
+        Field(
+            description="The internet search provider the run used; null when it searched the company's own leads only."
+        ),
+    ]
+    searchCalls: Annotated[
+        int, Field(description="Internet searches made (each counts toward the monthly cap).")
+    ]
     createdAt: AwareDatetime
     finishedAt: Annotated[AwareDatetime | None, Field(...)]
+    webResults: Annotated[
+        list[LeadWebResult] | None,
+        Field(
+            description="Only with results - job ads found on the internet that are not among the company's own results, best first."
+        ),
+    ] = None
     results: Annotated[
         list[LeadRunResult] | None,
         Field(

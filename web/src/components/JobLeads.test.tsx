@@ -71,7 +71,7 @@ describe("job leads", () => {
     // Saving a Lead finder result never copies a lead: no lead comes from
     // "finder", so it is no choice here ("Found for" finds those leads).
     const origins = within(screen.getByLabelText("Came from")).getAllByRole("option").map((o) => (o as HTMLOptionElement).value);
-    expect(origins).toEqual(["", "feed", "manual", "linkedin"]);
+    expect(origins).toEqual(["", "feed", "manual", "linkedin", "web"]);
     fireEvent.change(screen.getByLabelText("Came from"), { target: { value: "linkedin" } });
     fireEvent.click(screen.getByRole("button", { name: "★ My favourites" }));
     await waitFor(() => {

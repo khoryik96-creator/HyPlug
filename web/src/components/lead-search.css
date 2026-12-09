@@ -1,0 +1,37 @@
+/* Internet search for job leads: the setting (Settings › Integrations) and
+   the search in Job leads. */
+.lead-search-settings { display: grid; gap: 0.75rem; }
+.lead-search-settings h3 { margin: 0; }
+.lead-search-settings > p { margin: 0; }
+.badge.lead-search-on { background: #dcfce7; color: #166534; }
+.lead-search-providers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; border: 0; padding: 0; margin: 0; }
+.lead-search-providers legend { font-weight: 600; font-size: 0.9rem; margin-bottom: 0.35rem; padding: 0; }
+.lead-search-provider { display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.55rem 0.7rem; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.lead-search-provider.on { border-color: var(--accent); background: var(--accent-soft); }
+.lead-search-provider input { margin-top: 0.2rem; }
+.lead-search-help { display: block; margin-top: 0.15rem; }
+.lead-search-key { display: grid; gap: 0.4rem; max-width: 32rem; }
+.lead-search-key p { margin: 0; }
+.lead-search-cap { gap: 1rem; align-items: flex-end; flex-wrap: wrap; }
+.lead-search-cap .field { max-width: 12rem; }
+.lead-search-cap p { margin: 0 0 0.45rem; flex: 1 1 16rem; }
+.lead-search-actions { gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+.lead-search-test-ok { margin: 0; color: #166534; }
+
+/* Job leads › Search the internet. */
+.lead-internet { display: grid; gap: 0.6rem; margin-bottom: 1rem; }
+.lead-internet h3 { margin: 0; }
+.lead-internet-form { gap: 0.5rem; flex-wrap: wrap; align-items: flex-end; }
+.lead-internet-form .field { flex: 1 1 14rem; min-width: 0; }
+.lead-internet-form .lead-internet-region { flex: 0 1 12rem; }
+.lead-internet-off { padding: 0.6rem 0.8rem; border-radius: 10px; background: var(--soft); border: 1px solid var(--line); }
+.lead-internet-off p { margin: 0.2rem 0; }
+.lead-web-section { display: grid; gap: 0.5rem; }
+.lead-web-section h4 { margin: 0.4rem 0 0; }
+.lead-web-already { color: var(--muted); font-weight: 600; }
+.lead-empty-search { display: inline-flex; margin-left: 0.4rem; }
+
+@media (width <= 640px) {
+  .lead-search-providers { grid-template-columns: minmax(0, 1fr); }
+  .lead-internet-form .lead-internet-region { flex: 1 1 100%; }
+}

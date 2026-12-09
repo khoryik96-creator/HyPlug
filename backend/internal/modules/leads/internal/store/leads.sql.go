@@ -55,6 +55,30 @@ func (q *Queries) AdoptLead(ctx context.Context, arg AdoptLeadParams) (int64, er
 	return result.RowsAffected(), nil
 }
 
+const clearRunResults = `-- name: ClearRunResults :exec
+DELETE FROM job_lead_match WHERE run_id = $1 AND saved_at IS NULL AND ignored_at IS NULL
+`
+
+// A retried run starts its results again.
+func (q *Queries) ClearRunResults(ctx context.Context, runID string) error {
+	_, err := q.db.Exec(ctx, clearRunResults, runID)
+	return err
+}
+
+const clearWebResults = `-- name: ClearWebResults :exec
+DELETE FROM lead_web_result WHERE (run_id = $1 OR search_id = $2) AND saved_at IS NULL
+`
+
+type ClearWebResultsParams struct {
+	RunID    *string
+	SearchID *string
+}
+
+func (q *Queries) ClearWebResults(ctx context.Context, arg ClearWebResultsParams) error {
+	_, err := q.db.Exec(ctx, clearWebResults, arg.RunID, arg.SearchID)
+	return err
+}
+
 const closeLead = `-- name: CloseLead :exec
 UPDATE job_lead SET closed_at = now() WHERE id = $1 AND closed_at IS NULL
 `
@@ -62,6 +86,39 @@ UPDATE job_lead SET closed_at = now() WHERE id = $1 AND closed_at IS NULL
 func (q *Queries) CloseLead(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, closeLead, id)
 	return err
+}
+
+const deleteOldSearches = `-- name: DeleteOldSearches :exec
+DELETE FROM lead_search WHERE created_at < now() - interval '30 days'
+`
+
+// Searches are kept a month (the leads saved from them stay).
+func (q *Queries) DeleteOldSearches(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteOldSearches)
+	return err
+}
+
+const deleteOldTitleSuggestions = `-- name: DeleteOldTitleSuggestions :exec
+
+DELETE FROM lead_title_suggestion WHERE created_at < now() - interval '7 days'
+`
+
+// AI-suggested titles for Lead finder (00274).
+func (q *Queries) DeleteOldTitleSuggestions(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteOldTitleSuggestions)
+	return err
+}
+
+const deleteSearchKey = `-- name: DeleteSearchKey :execrows
+DELETE FROM lead_search_key WHERE provider = $1
+`
+
+func (q *Queries) DeleteSearchKey(ctx context.Context, provider string) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteSearchKey, provider)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteSource = `-- name: DeleteSource :execrows
@@ -78,7 +135,7 @@ func (q *Queries) DeleteSource(ctx context.Context, id string) (int64, error) {
 
 const failRun = `-- name: FailRun :exec
 UPDATE lead_run SET status = 'failed', error = $1, finished_at = now()
-WHERE id = $2 AND status = 'queued'
+WHERE id = $2 AND status IN ('queued', 'running')
 `
 
 type FailRunParams struct {
@@ -200,31 +257,104 @@ func (q *Queries) FinderLeads(ctx context.Context, arg FinderLeadsParams) ([]Fin
 	return items, nil
 }
 
-const finishRun = `-- name: FinishRun :exec
+const finishRun = `-- name: FinishRun :execrows
 UPDATE lead_run SET status = 'done', role = $1, titles = $2, warning = $3,
-  looked = $4, found = $5, finished_at = now()
-WHERE id = $6
+  looked = $4, found = $5, provider = $6, search_calls = $7, warnings = $8,
+  finished_at = now()
+WHERE id = $9 AND status IN ('queued', 'running')
 `
 
 type FinishRunParams struct {
-	Role    *string
-	Titles  []string
-	Warning *string
-	Looked  int32
-	Found   int32
-	ID      string
+	Role        *string
+	Titles      []string
+	Warning     *string
+	Looked      int32
+	Found       int32
+	Provider    *string
+	SearchCalls int32
+	Warnings    []string
+	ID          string
 }
 
-func (q *Queries) FinishRun(ctx context.Context, arg FinishRunParams) error {
-	_, err := q.db.Exec(ctx, finishRun,
+// Only a run still going is finished (a run failed meanwhile stays failed).
+func (q *Queries) FinishRun(ctx context.Context, arg FinishRunParams) (int64, error) {
+	result, err := q.db.Exec(ctx, finishRun,
 		arg.Role,
 		arg.Titles,
 		arg.Warning,
 		arg.Looked,
 		arg.Found,
+		arg.Provider,
+		arg.SearchCalls,
+		arg.Warnings,
 		arg.ID,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const finishSearch = `-- name: FinishSearch :execrows
+UPDATE lead_search SET status = $1, provider = $2, warnings = $3, error = $4,
+  search_calls = $5, found = $6, finished_at = now()
+WHERE id = $7 AND status IN ('queued', 'running')
+`
+
+type FinishSearchParams struct {
+	Status      string
+	Provider    *string
+	Warnings    []string
+	Error       *string
+	SearchCalls int32
+	Found       int32
+	ID          string
+}
+
+func (q *Queries) FinishSearch(ctx context.Context, arg FinishSearchParams) (int64, error) {
+	result, err := q.db.Exec(ctx, finishSearch,
+		arg.Status,
+		arg.Provider,
+		arg.Warnings,
+		arg.Error,
+		arg.SearchCalls,
+		arg.Found,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const finishTitleSuggestion = `-- name: FinishTitleSuggestion :execrows
+UPDATE lead_title_suggestion SET status = $1, titles = $2, keywords = $3, error = $4,
+  model = $5, finished_at = now()
+WHERE id = $6 AND status = 'asking'
+`
+
+type FinishTitleSuggestionParams struct {
+	Status   string
+	Titles   []string
+	Keywords []string
+	Error    *string
+	Model    *string
+	ID       string
+}
+
+func (q *Queries) FinishTitleSuggestion(ctx context.Context, arg FinishTitleSuggestionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, finishTitleSuggestion,
+		arg.Status,
+		arg.Titles,
+		arg.Keywords,
+		arg.Error,
+		arg.Model,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getLead = `-- name: GetLead :one
@@ -279,7 +409,7 @@ func (q *Queries) GetLeadEvidence(ctx context.Context, leadID string) (JobLeadEv
 }
 
 const getRun = `-- name: GetRun :one
-SELECT id, tenant_id, candidate_id, document_id, input, role, titles, warning, status, error, looked, found, search_calls, created_by, created_at, finished_at FROM lead_run WHERE id = $1
+SELECT id, tenant_id, candidate_id, document_id, input, role, titles, warning, status, error, looked, found, search_calls, created_by, created_at, finished_at, provider, warnings FROM lead_run WHERE id = $1
 `
 
 func (q *Queries) GetRun(ctx context.Context, id string) (LeadRun, error) {
@@ -302,6 +432,70 @@ func (q *Queries) GetRun(ctx context.Context, id string) (LeadRun, error) {
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.FinishedAt,
+		&i.Provider,
+		&i.Warnings,
+	)
+	return i, err
+}
+
+const getSearch = `-- name: GetSearch :one
+SELECT id, tenant_id, query, region, provider, status, warnings, error, search_calls, found, created_by, created_at, finished_at FROM lead_search WHERE id = $1
+`
+
+func (q *Queries) GetSearch(ctx context.Context, id string) (LeadSearch, error) {
+	row := q.db.QueryRow(ctx, getSearch, id)
+	var i LeadSearch
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Query,
+		&i.Region,
+		&i.Provider,
+		&i.Status,
+		&i.Warnings,
+		&i.Error,
+		&i.SearchCalls,
+		&i.Found,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.FinishedAt,
+	)
+	return i, err
+}
+
+const getSearchKey = `-- name: GetSearchKey :one
+SELECT tenant_id, provider, sealed_key, key_hint, updated_by, updated_at FROM lead_search_key WHERE provider = $1
+`
+
+func (q *Queries) GetSearchKey(ctx context.Context, provider string) (LeadSearchKey, error) {
+	row := q.db.QueryRow(ctx, getSearchKey, provider)
+	var i LeadSearchKey
+	err := row.Scan(
+		&i.TenantID,
+		&i.Provider,
+		&i.SealedKey,
+		&i.KeyHint,
+		&i.UpdatedBy,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getSearchSetting = `-- name: GetSearchSetting :one
+
+SELECT tenant_id, provider, monthly_cap, updated_by, updated_at FROM lead_search_setting
+`
+
+// Internet search (00274).
+func (q *Queries) GetSearchSetting(ctx context.Context) (LeadSearchSetting, error) {
+	row := q.db.QueryRow(ctx, getSearchSetting)
+	var i LeadSearchSetting
+	err := row.Scan(
+		&i.TenantID,
+		&i.Provider,
+		&i.MonthlyCap,
+		&i.UpdatedBy,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -333,15 +527,51 @@ func (q *Queries) GetSource(ctx context.Context, id string) (LeadSource, error) 
 	return i, err
 }
 
+const getTitleSuggestion = `-- name: GetTitleSuggestion :one
+SELECT id, tenant_id, candidate_id, document_id, status, titles, keywords, error, model, created_by, created_at, finished_at FROM lead_title_suggestion WHERE id = $1
+`
+
+func (q *Queries) GetTitleSuggestion(ctx context.Context, id string) (LeadTitleSuggestion, error) {
+	row := q.db.QueryRow(ctx, getTitleSuggestion, id)
+	var i LeadTitleSuggestion
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CandidateID,
+		&i.DocumentID,
+		&i.Status,
+		&i.Titles,
+		&i.Keywords,
+		&i.Error,
+		&i.Model,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.FinishedAt,
+	)
+	return i, err
+}
+
 const goingRun = `-- name: GoingRun :one
 
-SELECT id FROM lead_run WHERE created_by = app_current_user() AND status = 'queued' LIMIT 1
+SELECT id FROM lead_run WHERE created_by = app_current_user() AND status IN ('queued', 'running') LIMIT 1
 `
 
 // Lead finder (see 00266_lead_finder.sql).
-// The run the caller has going (queued), if any.
+// The run the caller has going (queued or running), if any.
 func (q *Queries) GoingRun(ctx context.Context) (string, error) {
 	row := q.db.QueryRow(ctx, goingRun)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
+const goingSearch = `-- name: GoingSearch :one
+SELECT id FROM lead_search WHERE created_by = app_current_user() AND status IN ('queued', 'running') LIMIT 1
+`
+
+// The search the caller has going, if any.
+func (q *Queries) GoingSearch(ctx context.Context) (string, error) {
+	row := q.db.QueryRow(ctx, goingSearch)
 	var id string
 	err := row.Scan(&id)
 	return id, err
@@ -474,7 +704,7 @@ func (q *Queries) InsertMatch(ctx context.Context, arg InsertMatchParams) error 
 const insertRun = `-- name: InsertRun :one
 INSERT INTO lead_run (tenant_id, candidate_id, document_id, input, created_by)
 VALUES (app_current_tenant(), $1, $2, $3, app_current_user())
-RETURNING id, tenant_id, candidate_id, document_id, input, role, titles, warning, status, error, looked, found, search_calls, created_by, created_at, finished_at
+RETURNING id, tenant_id, candidate_id, document_id, input, role, titles, warning, status, error, looked, found, search_calls, created_by, created_at, finished_at, provider, warnings
 `
 
 type InsertRunParams struct {
@@ -500,6 +730,73 @@ func (q *Queries) InsertRun(ctx context.Context, arg InsertRunParams) (LeadRun, 
 		&i.Looked,
 		&i.Found,
 		&i.SearchCalls,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.FinishedAt,
+		&i.Provider,
+		&i.Warnings,
+	)
+	return i, err
+}
+
+const insertSavedMatch = `-- name: InsertSavedMatch :execrows
+INSERT INTO job_lead_match (tenant_id, run_id, lead_id, candidate_id, rank, relevance, why, saved_at, saved_by)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6, now(), app_current_user())
+ON CONFLICT (run_id, lead_id) DO UPDATE SET saved_at = coalesce(job_lead_match.saved_at, now()),
+  saved_by = coalesce(job_lead_match.saved_by, excluded.saved_by), ignored_at = NULL
+WHERE job_lead_match.saved_at IS NULL
+`
+
+type InsertSavedMatchParams struct {
+	RunID       string
+	LeadID      string
+	CandidateID string
+	Rank        int32
+	Relevance   int32
+	Why         []string
+}
+
+// A run's result saved for its candidate (a lead found on the internet).
+func (q *Queries) InsertSavedMatch(ctx context.Context, arg InsertSavedMatchParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertSavedMatch,
+		arg.RunID,
+		arg.LeadID,
+		arg.CandidateID,
+		arg.Rank,
+		arg.Relevance,
+		arg.Why,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const insertSearch = `-- name: InsertSearch :one
+INSERT INTO lead_search (tenant_id, query, region, created_by)
+VALUES (app_current_tenant(), $1, $2, app_current_user())
+RETURNING id, tenant_id, query, region, provider, status, warnings, error, search_calls, found, created_by, created_at, finished_at
+`
+
+type InsertSearchParams struct {
+	Query  string
+	Region *string
+}
+
+func (q *Queries) InsertSearch(ctx context.Context, arg InsertSearchParams) (LeadSearch, error) {
+	row := q.db.QueryRow(ctx, insertSearch, arg.Query, arg.Region)
+	var i LeadSearch
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Query,
+		&i.Region,
+		&i.Provider,
+		&i.Status,
+		&i.Warnings,
+		&i.Error,
+		&i.SearchCalls,
+		&i.Found,
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.FinishedAt,
@@ -550,6 +847,112 @@ func (q *Queries) InsertSource(ctx context.Context, arg InsertSourceParams) (Lea
 	return i, err
 }
 
+const insertTitleSuggestion = `-- name: InsertTitleSuggestion :one
+INSERT INTO lead_title_suggestion (tenant_id, candidate_id, document_id, created_by)
+VALUES (app_current_tenant(), $1, $2, app_current_user())
+RETURNING id, tenant_id, candidate_id, document_id, status, titles, keywords, error, model, created_by, created_at, finished_at
+`
+
+type InsertTitleSuggestionParams struct {
+	CandidateID string
+	DocumentID  string
+}
+
+func (q *Queries) InsertTitleSuggestion(ctx context.Context, arg InsertTitleSuggestionParams) (LeadTitleSuggestion, error) {
+	row := q.db.QueryRow(ctx, insertTitleSuggestion, arg.CandidateID, arg.DocumentID)
+	var i LeadTitleSuggestion
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CandidateID,
+		&i.DocumentID,
+		&i.Status,
+		&i.Titles,
+		&i.Keywords,
+		&i.Error,
+		&i.Model,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.FinishedAt,
+	)
+	return i, err
+}
+
+const insertWebLead = `-- name: InsertWebLead :one
+INSERT INTO job_lead (tenant_id, company_name, title, location, url, url_key, origin, posted_at, created_by)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5, 'web', $6, app_current_user())
+ON CONFLICT (tenant_id, url_key) WHERE url_key IS NOT NULL DO NOTHING
+RETURNING id
+`
+
+type InsertWebLeadParams struct {
+	CompanyName string
+	Title       string
+	Location    *string
+	Url         *string
+	UrlKey      *string
+	PostedAt    *time.Time
+}
+
+// A lead saved from an internet result (origin web); no row: its ad is a lead already.
+func (q *Queries) InsertWebLead(ctx context.Context, arg InsertWebLeadParams) (string, error) {
+	row := q.db.QueryRow(ctx, insertWebLead,
+		arg.CompanyName,
+		arg.Title,
+		arg.Location,
+		arg.Url,
+		arg.UrlKey,
+		arg.PostedAt,
+	)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
+const insertWebResult = `-- name: InsertWebResult :exec
+INSERT INTO lead_web_result (tenant_id, run_id, search_id, rank, url, url_key, title, company_name, location, snippet, posted_at,
+  relevance, why, lead_id, already_lead)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6, $7,
+  $8, $9, $10, $11, $12, $13, $14)
+`
+
+type InsertWebResultParams struct {
+	RunID       *string
+	SearchID    *string
+	Rank        int32
+	Url         string
+	UrlKey      string
+	Title       string
+	CompanyName string
+	Location    *string
+	Snippet     *string
+	PostedAt    *time.Time
+	Relevance   int32
+	Why         []string
+	LeadID      *string
+	AlreadyLead bool
+}
+
+func (q *Queries) InsertWebResult(ctx context.Context, arg InsertWebResultParams) error {
+	_, err := q.db.Exec(ctx, insertWebResult,
+		arg.RunID,
+		arg.SearchID,
+		arg.Rank,
+		arg.Url,
+		arg.UrlKey,
+		arg.Title,
+		arg.CompanyName,
+		arg.Location,
+		arg.Snippet,
+		arg.PostedAt,
+		arg.Relevance,
+		arg.Why,
+		arg.LeadID,
+		arg.AlreadyLead,
+	)
+	return err
+}
+
 const leadByURLKey = `-- name: LeadByURLKey :one
 SELECT id, tenant_id, version, source_id, source_kind, external_id, company_name, company_id, title, location, url, posted_at, first_seen_at, last_seen_at, closed_at, status, notes, created_by, updated_at, origin, url_key, follow_up_on FROM job_lead WHERE url_key = $1
 `
@@ -596,6 +999,29 @@ func (q *Queries) LeadFavorite(ctx context.Context, leadID string) (bool, error)
 	return favorite, err
 }
 
+const leadLike = `-- name: LeadLike :one
+SELECT id FROM job_lead
+WHERE url_key = $1
+   OR (app_normalize_text(company_name) = app_normalize_text($2::text) AND app_normalize_text(title) = app_normalize_text($3::text))
+ORDER BY (url_key IS NOT DISTINCT FROM $1) DESC, id
+LIMIT 1
+`
+
+type LeadLikeParams struct {
+	UrlKey  *string
+	Company string
+	Title   string
+}
+
+// The lead an internet result is already: the same ad (its key), or the
+// same company and job title (any case, accents and spaces).
+func (q *Queries) LeadLike(ctx context.Context, arg LeadLikeParams) (string, error) {
+	row := q.db.QueryRow(ctx, leadLike, arg.UrlKey, arg.Company, arg.Title)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
 const leadsFoundFor = `-- name: LeadsFoundFor :many
 SELECT lead_id, candidate_id FROM job_lead_match
 WHERE lead_id = ANY ($1::text[]) AND saved_at IS NOT NULL
@@ -638,7 +1064,9 @@ WHERE ($1::text IS NULL OR l.status = $1)
   AND ($2::text IS NULL OR l.source_id = $2)
   AND ($3::text IS NULL OR l.origin = $3)
   AND ($4::boolean IS NULL OR (l.closed_at IS NULL) = $4)
-  AND ($5::text IS NULL OR l.company_name ILIKE '%' || $5 || '%' OR l.title ILIKE '%' || $5 || '%')
+  -- Words typed: in the company, the job title or the place, any case, part of a word ("%" and "_" are plain letters).
+  AND ($5::text IS NULL OR concat_ws(' ', l.company_name, l.title, l.location)
+    ILIKE '%' || replace(replace(replace($5, '\', '\\'), '%', '\%'), '_', '\_') || '%')
   AND (NOT $6::boolean OR f.lead_id IS NOT NULL)
   -- Found for a candidate: the match's row-level security hides candidates
   -- the caller may not see, so then nothing is listed.
@@ -722,7 +1150,7 @@ func (q *Queries) ListLeads(ctx context.Context, arg ListLeadsParams) ([]ListLea
 }
 
 const listRuns = `-- name: ListRuns :many
-SELECT id, tenant_id, candidate_id, document_id, input, role, titles, warning, status, error, looked, found, search_calls, created_by, created_at, finished_at FROM lead_run
+SELECT id, tenant_id, candidate_id, document_id, input, role, titles, warning, status, error, looked, found, search_calls, created_by, created_at, finished_at, provider, warnings FROM lead_run
 WHERE ($1::text IS NULL OR candidate_id = $1)
 ORDER BY id DESC
 LIMIT $2
@@ -760,6 +1188,8 @@ func (q *Queries) ListRuns(ctx context.Context, arg ListRunsParams) ([]LeadRun, 
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.FinishedAt,
+			&i.Provider,
+			&i.Warnings,
 		); err != nil {
 			return nil, err
 		}
@@ -1024,6 +1454,65 @@ func (q *Queries) SaveMatches(ctx context.Context, arg SaveMatchesParams) ([]str
 	return items, nil
 }
 
+const saveSearchKey = `-- name: SaveSearchKey :exec
+INSERT INTO lead_search_key (tenant_id, provider, sealed_key, key_hint, updated_by)
+VALUES (app_current_tenant(), $1, $2, $3, app_current_user())
+ON CONFLICT (tenant_id, provider) DO UPDATE SET sealed_key = excluded.sealed_key, key_hint = excluded.key_hint,
+  updated_by = excluded.updated_by, updated_at = now()
+`
+
+type SaveSearchKeyParams struct {
+	Provider  string
+	SealedKey string
+	KeyHint   string
+}
+
+func (q *Queries) SaveSearchKey(ctx context.Context, arg SaveSearchKeyParams) error {
+	_, err := q.db.Exec(ctx, saveSearchKey, arg.Provider, arg.SealedKey, arg.KeyHint)
+	return err
+}
+
+const saveSearchSetting = `-- name: SaveSearchSetting :one
+INSERT INTO lead_search_setting (tenant_id, provider, monthly_cap, updated_by)
+VALUES (app_current_tenant(), $1, $2, app_current_user())
+ON CONFLICT (tenant_id) DO UPDATE SET provider = excluded.provider, monthly_cap = excluded.monthly_cap,
+  updated_by = excluded.updated_by, updated_at = now()
+RETURNING tenant_id, provider, monthly_cap, updated_by, updated_at
+`
+
+type SaveSearchSettingParams struct {
+	Provider   string
+	MonthlyCap int32
+}
+
+func (q *Queries) SaveSearchSetting(ctx context.Context, arg SaveSearchSettingParams) (LeadSearchSetting, error) {
+	row := q.db.QueryRow(ctx, saveSearchSetting, arg.Provider, arg.MonthlyCap)
+	var i LeadSearchSetting
+	err := row.Scan(
+		&i.TenantID,
+		&i.Provider,
+		&i.MonthlyCap,
+		&i.UpdatedBy,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const saveWebResult = `-- name: SaveWebResult :exec
+UPDATE lead_web_result SET lead_id = $1, saved_at = now(), saved_by = app_current_user()
+WHERE id = $2 AND saved_at IS NULL
+`
+
+type SaveWebResultParams struct {
+	LeadID *string
+	ID     string
+}
+
+func (q *Queries) SaveWebResult(ctx context.Context, arg SaveWebResultParams) error {
+	_, err := q.db.Exec(ctx, saveWebResult, arg.LeadID, arg.ID)
+	return err
+}
+
 const scheduleCheck = `-- name: ScheduleCheck :one
 UPDATE lead_source SET next_check_at = $1 WHERE id = $2 RETURNING id, tenant_id, version, kind, identifier, name, company_id, active, open_leads, last_checked_at, last_error, next_check_at, created_by, created_at, updated_at
 `
@@ -1054,6 +1543,47 @@ func (q *Queries) ScheduleCheck(ctx context.Context, arg ScheduleCheckParams) (L
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const searchKeys = `-- name: SearchKeys :many
+SELECT provider, key_hint, updated_at FROM lead_search_key ORDER BY provider
+`
+
+type SearchKeysRow struct {
+	Provider  string
+	KeyHint   string
+	UpdatedAt time.Time
+}
+
+func (q *Queries) SearchKeys(ctx context.Context) ([]SearchKeysRow, error) {
+	rows, err := q.db.Query(ctx, searchKeys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SearchKeysRow
+	for rows.Next() {
+		var i SearchKeysRow
+		if err := rows.Scan(&i.Provider, &i.KeyHint, &i.UpdatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchesUsed = `-- name: SearchesUsed :one
+SELECT coalesce((SELECT used FROM lead_search_usage WHERE month = $1), 0)::integer AS used
+`
+
+func (q *Queries) SearchesUsed(ctx context.Context, month time.Time) (int32, error) {
+	row := q.db.QueryRow(ctx, searchesUsed, month)
+	var used int32
+	err := row.Scan(&used)
+	return used, err
 }
 
 const seenLead = `-- name: SeenLead :exec
@@ -1097,6 +1627,15 @@ type SetLeadURLKeyParams struct {
 // when it has no address of its own), unless another lead has that key.
 func (q *Queries) SetLeadURLKey(ctx context.Context, arg SetLeadURLKeyParams) error {
 	_, err := q.db.Exec(ctx, setLeadURLKey, arg.UrlKey, arg.ID)
+	return err
+}
+
+const setSearchProvider = `-- name: SetSearchProvider :exec
+UPDATE lead_search_setting SET provider = $1, updated_by = app_current_user(), updated_at = now()
+`
+
+func (q *Queries) SetSearchProvider(ctx context.Context, provider string) error {
+	_, err := q.db.Exec(ctx, setSearchProvider, provider)
 	return err
 }
 
@@ -1145,6 +1684,64 @@ func (q *Queries) SourceLeads(ctx context.Context, sourceID *string) ([]JobLead,
 		return nil, err
 	}
 	return items, nil
+}
+
+const startRun = `-- name: StartRun :one
+UPDATE lead_run SET status = 'running' WHERE id = $1 AND status IN ('queued', 'running')
+RETURNING id, tenant_id, candidate_id, document_id, input, role, titles, warning, status, error, looked, found, search_calls, created_by, created_at, finished_at, provider, warnings
+`
+
+// A run starts searching: queued -> running (a retried job finds it running).
+func (q *Queries) StartRun(ctx context.Context, id string) (LeadRun, error) {
+	row := q.db.QueryRow(ctx, startRun, id)
+	var i LeadRun
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CandidateID,
+		&i.DocumentID,
+		&i.Input,
+		&i.Role,
+		&i.Titles,
+		&i.Warning,
+		&i.Status,
+		&i.Error,
+		&i.Looked,
+		&i.Found,
+		&i.SearchCalls,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.FinishedAt,
+		&i.Provider,
+		&i.Warnings,
+	)
+	return i, err
+}
+
+const startSearch = `-- name: StartSearch :one
+UPDATE lead_search SET status = 'running' WHERE id = $1 AND status IN ('queued', 'running')
+RETURNING id, tenant_id, query, region, provider, status, warnings, error, search_calls, found, created_by, created_at, finished_at
+`
+
+func (q *Queries) StartSearch(ctx context.Context, id string) (LeadSearch, error) {
+	row := q.db.QueryRow(ctx, startSearch, id)
+	var i LeadSearch
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Query,
+		&i.Region,
+		&i.Provider,
+		&i.Status,
+		&i.Warnings,
+		&i.Error,
+		&i.SearchCalls,
+		&i.Found,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.FinishedAt,
+	)
+	return i, err
 }
 
 const unignoreForCandidate = `-- name: UnignoreForCandidate :exec
@@ -1336,4 +1933,126 @@ func (q *Queries) UpdateSource(ctx context.Context, arg UpdateSourceParams) (Lea
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const useSearch = `-- name: UseSearch :one
+INSERT INTO lead_search_usage AS u (tenant_id, month, used) VALUES (app_current_tenant(), $1, 1)
+ON CONFLICT (tenant_id, month) DO UPDATE SET used = u.used + 1 WHERE u.used < $2::integer
+RETURNING used
+`
+
+type UseSearchParams struct {
+	Month time.Time
+	Cap   int32
+}
+
+// One internet search counted, only while under the cap (no row: the cap is
+// reached, and the search is not made). Its own short transaction.
+func (q *Queries) UseSearch(ctx context.Context, arg UseSearchParams) (int32, error) {
+	row := q.db.QueryRow(ctx, useSearch, arg.Month, arg.Cap)
+	var used int32
+	err := row.Scan(&used)
+	return used, err
+}
+
+const webResults = `-- name: WebResults :many
+SELECT id, tenant_id, run_id, search_id, rank, url, url_key, title, company_name, location, snippet, posted_at, relevance, why, lead_id, already_lead, saved_at, saved_by FROM lead_web_result
+WHERE (run_id = $1 OR search_id = $2)
+ORDER BY rank
+`
+
+type WebResultsParams struct {
+	RunID    *string
+	SearchID *string
+}
+
+func (q *Queries) WebResults(ctx context.Context, arg WebResultsParams) ([]LeadWebResult, error) {
+	rows, err := q.db.Query(ctx, webResults, arg.RunID, arg.SearchID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LeadWebResult
+	for rows.Next() {
+		var i LeadWebResult
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.RunID,
+			&i.SearchID,
+			&i.Rank,
+			&i.Url,
+			&i.UrlKey,
+			&i.Title,
+			&i.CompanyName,
+			&i.Location,
+			&i.Snippet,
+			&i.PostedAt,
+			&i.Relevance,
+			&i.Why,
+			&i.LeadID,
+			&i.AlreadyLead,
+			&i.SavedAt,
+			&i.SavedBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const webResultsByID = `-- name: WebResultsByID :many
+SELECT id, tenant_id, run_id, search_id, rank, url, url_key, title, company_name, location, snippet, posted_at, relevance, why, lead_id, already_lead, saved_at, saved_by FROM lead_web_result
+WHERE id = ANY ($1::text[]) AND (run_id = $2 OR search_id = $3)
+ORDER BY rank
+FOR UPDATE
+`
+
+type WebResultsByIDParams struct {
+	Ids      []string
+	RunID    *string
+	SearchID *string
+}
+
+func (q *Queries) WebResultsByID(ctx context.Context, arg WebResultsByIDParams) ([]LeadWebResult, error) {
+	rows, err := q.db.Query(ctx, webResultsByID, arg.Ids, arg.RunID, arg.SearchID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LeadWebResult
+	for rows.Next() {
+		var i LeadWebResult
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.RunID,
+			&i.SearchID,
+			&i.Rank,
+			&i.Url,
+			&i.UrlKey,
+			&i.Title,
+			&i.CompanyName,
+			&i.Location,
+			&i.Snippet,
+			&i.PostedAt,
+			&i.Relevance,
+			&i.Why,
+			&i.LeadID,
+			&i.AlreadyLead,
+			&i.SavedAt,
+			&i.SavedBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

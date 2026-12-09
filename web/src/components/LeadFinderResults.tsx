@@ -1,13 +1,17 @@
 // Lead finder › one run: what was looked for, a few numbers, and the leads
-// found, best first. Saving a result puts it in Job leads as found for the
-// candidate; ignoring it keeps it out of their later runs too. From a result:
-// Link company or Find HR (beside the list).
+// found, best first: the company's own leads, then (with internet search on)
+// the ads found on the internet. Saving a result puts it in Job leads as
+// found for the candidate (an internet ad becomes a lead then); ignoring one
+// keeps it out of their later runs too. From a result: Link company or Find
+// HR (beside the list).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { ErrorMessage } from "./ErrorMessage";
 import { LeadFindHR } from "./LeadFindHR";
+import { SEARCH_PROVIDER } from "./leadSearchLabels";
+import { LeadWebResults } from "./LeadWebResults";
 import { adLink, jobLeadsKey, leadSite, PostedDay } from "./LeadRow";
 
 type Run = Schemas["LeadRun"];
@@ -16,7 +20,7 @@ export const leadRunsKey = ["lead-runs"] as const;
 const runKey = (id: string) => [...leadRunsKey, "run", id] as const;
 const DAY = 86_400_000;
 
-const going = (r: Run | undefined) => r?.status === "queued";
+const going = (r: Run | undefined) => r?.status === "queued" || r?.status === "running";
 
 /** Results whose ad was posted (or first seen) in the last 14 days. */
 export function freshCount(results: Result[], now = Date.now()): number {
@@ -50,6 +54,11 @@ export function LeadFinderResults({ runId, permissions }: { runId: string; permi
       unwrap(await api.POST("/v1/lead-finder/runs/{leadRunId}/saves", { params: { path: { leadRunId: runId } }, body: { leadIds } })),
     onSuccess: done,
   });
+  const saveWeb = useMutation({
+    mutationFn: async (resultIds: string[]) =>
+      unwrap(await api.POST("/v1/lead-finder/runs/{leadRunId}/web-saves", { params: { path: { leadRunId: runId } }, body: { resultIds } })),
+    onSuccess: done,
+  });
   const ignore = useMutation({
     mutationFn: async ({ leadIds, ignored }: { leadIds: string[]; ignored: boolean }) =>
       unwrap(await api.POST("/v1/lead-finder/runs/{leadRunId}/ignores", { params: { path: { leadRunId: runId } }, body: { leadIds, ignored } })),
@@ -64,7 +73,8 @@ export function LeadFinderResults({ runId, permissions }: { runId: string; permi
   const chosen = picked.filter((id) => savable.includes(id));
   const avg = results.length ? Math.round(results.reduce((s, x) => s + x.relevance, 0) / results.length) : 0;
   const hrLead = results.find((x) => x.lead.id === hrFor)?.lead;
-  const busy = save.isPending || ignore.isPending;
+  const busy = save.isPending || ignore.isPending || saveWeb.isPending;
+  const web = r.webResults ?? [];
 
   return (
     <section className="finder-run" aria-label={`Leads found for ${r.candidateName}`}>
@@ -72,8 +82,9 @@ export function LeadFinderResults({ runId, permissions }: { runId: string; permi
         <h3>Leads for <a href={`#/candidates/${r.candidateId}`}>{r.candidateName}</a></h3>
         {r.titles.length > 0 && <p className="small"><span className="muted">Looked for </span>{r.titles.slice(0, 8).join(" · ")}{r.titles.length > 8 && ` and ${String(r.titles.length - 8)} more`}</p>}
         {r.warning && <p className="finder-warning small" role="status">{r.warning}</p>}
+        {r.status !== "failed" && r.warnings.map((w) => <p key={w} className="finder-warning small" role="status">{w}</p>)}
       </div>
-      {going(r) && <p className="muted" role="status">Looking through the open leads… this page fills in by itself.</p>}
+      {going(r) && <p className="muted" role="status">Looking through the open leads{r.status === "running" ? " and searching" : ""}… this page fills in by itself.</p>}
       {r.status === "failed" && <p className="error">This search stopped: {r.error ?? "something went wrong"}. Try again.</p>}
       {r.status === "done" && (
         <>
@@ -81,9 +92,11 @@ export function LeadFinderResults({ runId, permissions }: { runId: string; permi
             <div><strong>{results.length}</strong><span>results (of {r.looked} open leads)</span></div>
             <div><strong>{avg}</strong><span>average search relevance</span></div>
             <div><strong>{freshCount(results)}</strong><span>posted in the last 14 days</span></div>
-            <div><strong>Free</strong><span>your own leads, no paid searches</span></div>
+            {r.provider ? <div><strong>{r.searchCalls}</strong><span>internet searches ({SEARCH_PROVIDER[r.provider]}), {web.length} ads found</span></div>
+              : <div><strong>Free</strong><span>your own leads, no paid searches</span></div>}
           </div>
-          {results.length === 0 && <p className="muted">No open lead suits this search. Add more sources (Leads › Sources), or widen the places, sites or filters.</p>}
+          {results.length === 0 && <p className="muted">No open lead in HyPlug suits this search{web.length > 0 ? " (the internet's ads are below)" : ""}.
+            {web.length === 0 && " Add more sources (Leads › Sources), turn on internet search (Settings › Integrations), or widen the places, sites or filters."}</p>}
           {results.length > 0 && (
             <div className="row finder-actions">
               <button type="button" disabled={chosen.length === 0 || busy} onClick={() => { save.mutate(chosen); }}>
@@ -116,6 +129,13 @@ export function LeadFinderResults({ runId, permissions }: { runId: string; permi
               {hrLead && <LeadFindHR key={hrLead.id} lead={hrLead} permissions={permissions} onClose={() => { setHrFor(null); }}
                 onSaved={() => { void queryClient.invalidateQueries({ queryKey: runKey(runId) }); }} />}
             </div>
+          )}
+          {web.length > 0 && (
+            <>
+              <h4 className="finder-web-heading">From the internet <span className="muted small">· saving one makes it a lead, found for {r.candidateName}</span></h4>
+              <LeadWebResults results={web} busy={busy} canSave onSave={(ids) => { saveWeb.mutate(ids); }} label={`Job ads on the internet for ${r.candidateName}`} />
+              <ErrorMessage error={saveWeb.error} />
+            </>
           )}
         </>
       )}

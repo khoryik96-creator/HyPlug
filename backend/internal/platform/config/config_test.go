@@ -131,3 +131,18 @@ func TestAlertEmailsAreAddresses(t *testing.T) {
 	_, err = Load(env(map[string]string{"HP_DATABASE_URL": "postgres://u:p@localhost:5432/hp", "HP_ALERT_EMAIL": "you at agency"}))
 	assert.ErrorContains(t, err, "HP_ALERT_EMAIL must be email addresses")
 }
+
+func TestLeadsSearchStandInIsRefusedInProduction(t *testing.T) {
+	real := "a-real-secret-0123456789-0123456789-xyz"
+	_, err := Load(env(map[string]string{
+		"HP_ENV": "production", "HP_DATABASE_URL": "postgres://hp_api:s3cretpw@db:5432/hp",
+		"HP_AUTH_JWT_SECRET": real, "HP_FILES_URL_SECRET": real, "HP_MAIL_KEYS_SECRET": real,
+		"HP_PUBLIC_URL": "https://app.example.com", "HP_LEADS_SEARCH_URL": "http://127.0.0.1:9999",
+	}))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "HP_LEADS_SEARCH_URL must be empty in production")
+
+	c, err := Load(env(map[string]string{"HP_DATABASE_URL": "postgres://u:p@localhost:5432/hp", "HP_LEADS_SEARCH_URL": "http://127.0.0.1:9999/"}))
+	require.NoError(t, err)
+	assert.Equal(t, "http://127.0.0.1:9999", c.LeadsSearchURL)
+}

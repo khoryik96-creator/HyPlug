@@ -80,7 +80,9 @@ WHERE (sqlc.narg(status)::text IS NULL OR l.status = sqlc.narg(status))
   AND (sqlc.narg(source_id)::text IS NULL OR l.source_id = sqlc.narg(source_id))
   AND (sqlc.narg(origin)::text IS NULL OR l.origin = sqlc.narg(origin))
   AND (sqlc.narg(open)::boolean IS NULL OR (l.closed_at IS NULL) = sqlc.narg(open))
-  AND (sqlc.narg(q)::text IS NULL OR l.company_name ILIKE '%' || sqlc.narg(q) || '%' OR l.title ILIKE '%' || sqlc.narg(q) || '%')
+  -- Words typed: in the company, the job title or the place, any case, part of a word ("%" and "_" are plain letters).
+  AND (sqlc.narg(q)::text IS NULL OR concat_ws(' ', l.company_name, l.title, l.location)
+    ILIKE '%' || replace(replace(replace(sqlc.narg(q), '\', '\\'), '%', '\%'), '_', '\_') || '%')
   AND (NOT @favorites::boolean OR f.lead_id IS NOT NULL)
   -- Found for a candidate: the match's row-level security hides candidates
   -- the caller may not see, so then nothing is listed.
@@ -138,9 +140,9 @@ UPDATE lead_source SET company_id = @to_id WHERE company_id = @from_id;
 
 -- Lead finder (see 00266_lead_finder.sql).
 
--- The run the caller has going (queued), if any.
+-- The run the caller has going (queued or running), if any.
 -- name: GoingRun :one
-SELECT id FROM lead_run WHERE created_by = app_current_user() AND status = 'queued' LIMIT 1;
+SELECT id FROM lead_run WHERE created_by = app_current_user() AND status IN ('queued', 'running') LIMIT 1;
 
 -- name: InsertRun :one
 INSERT INTO lead_run (tenant_id, candidate_id, document_id, input, created_by)
@@ -157,14 +159,25 @@ WHERE (sqlc.narg(candidate_id)::text IS NULL OR candidate_id = sqlc.narg(candida
 ORDER BY id DESC
 LIMIT @row_limit;
 
--- name: FinishRun :exec
+-- A run starts searching: queued -> running (a retried job finds it running).
+-- name: StartRun :one
+UPDATE lead_run SET status = 'running' WHERE id = @id AND status IN ('queued', 'running')
+RETURNING *;
+
+-- Only a run still going is finished (a run failed meanwhile stays failed).
+-- name: FinishRun :execrows
 UPDATE lead_run SET status = 'done', role = sqlc.narg(role), titles = @titles, warning = sqlc.narg(warning),
-  looked = @looked, found = @found, finished_at = now()
-WHERE id = @id;
+  looked = @looked, found = @found, provider = sqlc.narg(provider), search_calls = @search_calls, warnings = @warnings,
+  finished_at = now()
+WHERE id = @id AND status IN ('queued', 'running');
 
 -- name: FailRun :exec
 UPDATE lead_run SET status = 'failed', error = @error, finished_at = now()
-WHERE id = @id AND status = 'queued';
+WHERE id = @id AND status IN ('queued', 'running');
+
+-- A retried run starts its results again.
+-- name: ClearRunResults :exec
+DELETE FROM job_lead_match WHERE run_id = @run_id AND saved_at IS NULL AND ignored_at IS NULL;
 
 -- The company's open leads Lead finder looks at (newest first), with the
 -- start of each ad's text; leads ignored for the candidate before, and leads
@@ -246,3 +259,134 @@ ORDER BY lead_id, min(saved_at);
 -- one kept, those the person merging may not see too (00266).
 -- name: MoveCandidateLeadFinder :exec
 SELECT app_move_candidate_lead_finder(@from_id::text, @to_id::text);
+
+-- Internet search (00274).
+
+-- name: GetSearchSetting :one
+SELECT * FROM lead_search_setting;
+
+-- name: SaveSearchSetting :one
+INSERT INTO lead_search_setting (tenant_id, provider, monthly_cap, updated_by)
+VALUES (app_current_tenant(), @provider, @monthly_cap, app_current_user())
+ON CONFLICT (tenant_id) DO UPDATE SET provider = excluded.provider, monthly_cap = excluded.monthly_cap,
+  updated_by = excluded.updated_by, updated_at = now()
+RETURNING *;
+
+-- name: SetSearchProvider :exec
+UPDATE lead_search_setting SET provider = @provider, updated_by = app_current_user(), updated_at = now();
+
+-- name: SearchKeys :many
+SELECT provider, key_hint, updated_at FROM lead_search_key ORDER BY provider;
+
+-- name: GetSearchKey :one
+SELECT * FROM lead_search_key WHERE provider = @provider;
+
+-- name: SaveSearchKey :exec
+INSERT INTO lead_search_key (tenant_id, provider, sealed_key, key_hint, updated_by)
+VALUES (app_current_tenant(), @provider, @sealed_key, @key_hint, app_current_user())
+ON CONFLICT (tenant_id, provider) DO UPDATE SET sealed_key = excluded.sealed_key, key_hint = excluded.key_hint,
+  updated_by = excluded.updated_by, updated_at = now();
+
+-- name: DeleteSearchKey :execrows
+DELETE FROM lead_search_key WHERE provider = @provider;
+
+-- name: SearchesUsed :one
+SELECT coalesce((SELECT used FROM lead_search_usage WHERE month = @month), 0)::integer AS used;
+
+-- One internet search counted, only while under the cap (no row: the cap is
+-- reached, and the search is not made). Its own short transaction.
+-- name: UseSearch :one
+INSERT INTO lead_search_usage AS u (tenant_id, month, used) VALUES (app_current_tenant(), @month, 1)
+ON CONFLICT (tenant_id, month) DO UPDATE SET used = u.used + 1 WHERE u.used < @cap::integer
+RETURNING used;
+
+-- The search the caller has going, if any.
+-- name: GoingSearch :one
+SELECT id FROM lead_search WHERE created_by = app_current_user() AND status IN ('queued', 'running') LIMIT 1;
+
+-- Searches are kept a month (the leads saved from them stay).
+-- name: DeleteOldSearches :exec
+DELETE FROM lead_search WHERE created_at < now() - interval '30 days';
+
+-- name: InsertSearch :one
+INSERT INTO lead_search (tenant_id, query, region, created_by)
+VALUES (app_current_tenant(), @query, sqlc.narg(region), app_current_user())
+RETURNING *;
+
+-- name: GetSearch :one
+SELECT * FROM lead_search WHERE id = @id;
+
+-- name: StartSearch :one
+UPDATE lead_search SET status = 'running' WHERE id = @id AND status IN ('queued', 'running')
+RETURNING *;
+
+-- name: FinishSearch :execrows
+UPDATE lead_search SET status = @status, provider = sqlc.narg(provider), warnings = @warnings, error = sqlc.narg(error),
+  search_calls = @search_calls, found = @found, finished_at = now()
+WHERE id = @id AND status IN ('queued', 'running');
+
+-- name: ClearWebResults :exec
+DELETE FROM lead_web_result WHERE (run_id = sqlc.narg(run_id) OR search_id = sqlc.narg(search_id)) AND saved_at IS NULL;
+
+-- name: InsertWebResult :exec
+INSERT INTO lead_web_result (tenant_id, run_id, search_id, rank, url, url_key, title, company_name, location, snippet, posted_at,
+  relevance, why, lead_id, already_lead)
+VALUES (app_current_tenant(), sqlc.narg(run_id), sqlc.narg(search_id), @rank, @url, @url_key, @title, @company_name,
+  sqlc.narg(location), sqlc.narg(snippet), sqlc.narg(posted_at), @relevance, @why, sqlc.narg(lead_id), @already_lead);
+
+-- name: WebResults :many
+SELECT * FROM lead_web_result
+WHERE (run_id = sqlc.narg(run_id) OR search_id = sqlc.narg(search_id))
+ORDER BY rank;
+
+-- name: WebResultsByID :many
+SELECT * FROM lead_web_result
+WHERE id = ANY (@ids::text[]) AND (run_id = sqlc.narg(run_id) OR search_id = sqlc.narg(search_id))
+ORDER BY rank
+FOR UPDATE;
+
+-- name: SaveWebResult :exec
+UPDATE lead_web_result SET lead_id = @lead_id, saved_at = now(), saved_by = app_current_user()
+WHERE id = @id AND saved_at IS NULL;
+
+-- The lead an internet result is already: the same ad (its key), or the
+-- same company and job title (any case, accents and spaces).
+-- name: LeadLike :one
+SELECT id FROM job_lead
+WHERE url_key = @url_key
+   OR (app_normalize_text(company_name) = app_normalize_text(@company::text) AND app_normalize_text(title) = app_normalize_text(@title::text))
+ORDER BY (url_key IS NOT DISTINCT FROM @url_key) DESC, id
+LIMIT 1;
+
+-- A lead saved from an internet result (origin web); no row: its ad is a lead already.
+-- name: InsertWebLead :one
+INSERT INTO job_lead (tenant_id, company_name, title, location, url, url_key, origin, posted_at, created_by)
+VALUES (app_current_tenant(), @company_name, @title, sqlc.narg(location), @url, @url_key, 'web', sqlc.narg(posted_at), app_current_user())
+ON CONFLICT (tenant_id, url_key) WHERE url_key IS NOT NULL DO NOTHING
+RETURNING id;
+
+-- A run's result saved for its candidate (a lead found on the internet).
+-- name: InsertSavedMatch :execrows
+INSERT INTO job_lead_match (tenant_id, run_id, lead_id, candidate_id, rank, relevance, why, saved_at, saved_by)
+VALUES (app_current_tenant(), @run_id, @lead_id, @candidate_id, @rank, @relevance, @why, now(), app_current_user())
+ON CONFLICT (run_id, lead_id) DO UPDATE SET saved_at = coalesce(job_lead_match.saved_at, now()),
+  saved_by = coalesce(job_lead_match.saved_by, excluded.saved_by), ignored_at = NULL
+WHERE job_lead_match.saved_at IS NULL;
+
+-- AI-suggested titles for Lead finder (00274).
+
+-- name: DeleteOldTitleSuggestions :exec
+DELETE FROM lead_title_suggestion WHERE created_at < now() - interval '7 days';
+
+-- name: InsertTitleSuggestion :one
+INSERT INTO lead_title_suggestion (tenant_id, candidate_id, document_id, created_by)
+VALUES (app_current_tenant(), @candidate_id, @document_id, app_current_user())
+RETURNING *;
+
+-- name: GetTitleSuggestion :one
+SELECT * FROM lead_title_suggestion WHERE id = @id;
+
+-- name: FinishTitleSuggestion :execrows
+UPDATE lead_title_suggestion SET status = @status, titles = @titles, keywords = @keywords, error = sqlc.narg(error),
+  model = sqlc.narg(model), finished_at = now()
+WHERE id = @id AND status = 'asking';

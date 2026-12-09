@@ -96,6 +96,11 @@ type Config struct {
 	// ringgit: Bank Negara Malaysia's open API (no key), or one that answers
 	// the same way.
 	FXRatesURL string // HP_FX_RATES_URL
+	// LeadsSearchURL sends Job leads' internet searches to one address in
+	// place of the real search APIs (a stand-in that answers the same way),
+	// for trying them without a paid key. Empty: the real APIs. Refused in
+	// production.
+	LeadsSearchURL string // HP_LEADS_SEARCH_URL
 	// AI is the AI assistant: off until a provider is chosen (the Python
 	// worker reads the provider's address, key and model).
 	AI AI
@@ -169,6 +174,10 @@ func Load(getenv func(string) string) (Config, error) {
 		r.fail("HP_ALLOW_PRIVATE_NETWORKS must be false in production")
 	}
 	c.FXRatesURL = r.url("HP_FX_RATES_URL", DefaultFXRatesURL)
+	c.LeadsSearchURL = strings.TrimRight(r.url("HP_LEADS_SEARCH_URL", ""), "/")
+	if c.LeadsSearchURL != "" && c.Env == EnvProduction {
+		r.fail("HP_LEADS_SEARCH_URL must be empty in production (the real search APIs)")
+	}
 	c.AI = AI{
 		Enabled:       r.oneOf("HP_AI_PROVIDER", "off", "off", "openai_compatible") != "off",
 		MonthlyTokens: r.int64("HP_AI_MONTHLY_TOKENS", 2_000_000),

@@ -21,6 +21,7 @@ export const FEATURE: Record<Feature, string> = {
   interview_prep: "Interview prep",
   call_notes: "Call notes sorted",
   provider_check: "AI provider checks",
+  lead_finder: "Lead finder titles",
 };
 
 /** "1234567.5000" -> "1,234,567.5000": only the whole part is grouped, nothing is rounded. */

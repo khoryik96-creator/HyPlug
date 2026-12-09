@@ -29,6 +29,7 @@ type RunView struct {
 	Input         api.LeadRunInput
 	CandidateName string
 	Results       []ResultView // nil: not asked for
+	WebResults    []store.LeadWebResult
 }
 
 // ResultView is one result of a run.
@@ -135,6 +136,11 @@ func (s *Service) CreateRun(ctx context.Context, p authz.Principal, in api.LeadR
 		q := store.New(tx)
 		if going, err := q.GoingRun(ctx); err == nil {
 			return runBusy(going)
+		} else if !database.IsNoRows(err) {
+			return err
+		}
+		if going, err := q.GoingSearch(ctx); err == nil { // one search of the internet at a time
+			return searchBusy("searchId", going)
 		} else if !database.IsNoRows(err) {
 			return err
 		}
@@ -261,7 +267,8 @@ func (s *Service) runIn(ctx context.Context, tx pgx.Tx, id string) (RunView, err
 	for i := range out.Results {
 		out.Results[i].Lead.FoundFor = found[leadIDs[i]]
 	}
-	return out, nil
+	out.WebResults, err = webResults(ctx, tx, &id, nil)
+	return out, err
 }
 
 // foundFor are the candidates each lead was saved for (only those the
