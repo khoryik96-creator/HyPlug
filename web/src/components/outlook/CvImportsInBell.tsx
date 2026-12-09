@@ -17,11 +17,10 @@ export function useCvImportCounts(userId: string | undefined) {
   const importing = views.filter((v) => stateOf(v.status) === "importing").length;
   const done = views.filter((v) => !v.seen && stateOf(v.status) === "done").length;
   const failed = views.filter((v) => !v.seen && stateOf(v.status) === "failed").length;
-  useEffect(() => {
-    setTitleCounts({ importing, done, failed });
-    // Gone (signed out): the title without the counts.
-    return () => { setTitleCounts({ importing: 0, done: 0, failed: 0 }); };
-  }, [importing, done, failed]);
+  useEffect(() => { setTitleCounts({ importing, done, failed }); }, [importing, done, failed]);
+  // Gone (signed out): the title and the icon without the counts. Only then, not
+  // before each new count (1.152.0: a CV done reset the icon and restarted the ring).
+  useEffect(() => () => { setTitleCounts({ importing: 0, done: 0, failed: 0 }); }, []);
   return { views, importing, done, failed };
 }
 

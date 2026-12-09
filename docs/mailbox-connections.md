@@ -268,7 +268,8 @@ it failed. Click it for the candidate it became (new, added to the candidate
 with the same email, or already in HyPlug), or for the reason and **Try
 again**. The message in the list is outlined the same way, and the icon beside
 Settings counts the CVs imported and failed since you last opened it (the
-browser tab's title shows the counts too). Which message each import came from
+browser tab shows them too: a count in its title, and an icon of how they
+are going). Which message each import came from
 is kept in this browser, per person (its ids, the file's name and the outcome,
 the latest 100); the candidate comes from the import, which **Import profiles**
 also lists. An import cut off before its file was sent (the tab closed) shows

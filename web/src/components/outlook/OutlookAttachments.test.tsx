@@ -116,12 +116,12 @@ it("outlines the message a CV came from, and counts imports in the bell", async 
   expect((await screen.findByLabelText("Notifications: 1 CV importing")).className).toContain("cv-importing");
   const bell = await screen.findByLabelText("Notifications: 1 new, 1 CV imported", {}, { timeout: 5000 });
   expect(bell.className).toContain("cv-ready"); // green
-  expect(document.title.startsWith("(1✓) ")).toBe(true);
+  expect(document.title.startsWith("(1) ")).toBe(true);
 });
 
 it("puts the counts in the tab's title, and takes them out", () => {
-  expect(titleWithCounts("HyPlug", { importing: 1, done: 2, failed: 1 })).toBe("(1… 2✓ 1✗) HyPlug");
-  expect(titleWithCounts("(1… 2✓ 1✗) HyPlug", { importing: 0, done: 0, failed: 0 })).toBe("HyPlug");
+  expect(titleWithCounts("HyPlug", { importing: 1, done: 2, failed: 1 })).toBe("(4) HyPlug");
+  expect(titleWithCounts("(4) HyPlug", { importing: 0, done: 0, failed: 0 })).toBe("HyPlug");
 });
 
 it("shows an import cut off on its way (the tab closed) as failed, to try again", async () => {
@@ -171,7 +171,7 @@ it("takes the counts out of the tab's title when the badge goes (signed out)", a
   window.localStorage.setItem("hiringplug.outlook.cvImports", JSON.stringify([{ userId: me.user.id, messageId: "omg_test", attachmentId: "cvFile",
     fileName: "Nadia.PDF", status: "failed", error: "Not a CV.", at: "2026-11-20T05:00:00Z", seen: false }]));
   const view = render(<QueryClientProvider client={new QueryClient()}><NotificationBell notifications={false} cvImportsFor={me.user.id} /></QueryClientProvider>);
-  await waitFor(() => { expect(document.title).toBe("(1✗) HyPlug"); });
+  await waitFor(() => { expect(document.title).toBe("(1) HyPlug"); });
   view.unmount();
   expect(document.title).toBe("HyPlug");
 });

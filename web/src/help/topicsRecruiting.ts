@@ -200,6 +200,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         points: [
           "Write the job ad on the job's page; every ad is also shown blind (without the client's name).",
           "Published ads appear on your careers page, and each has a link to post on job boards; applicants come straight into the job.",
+          "On the job's Job ads, one link opens the job's own ad on your careers page and the globe opens the whole page; Jobs has a Careers page button too.",
         ],
       },
     ],
