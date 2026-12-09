@@ -67,6 +67,10 @@ describe("job leads", () => {
     expect(await screen.findByRole("button", { name: "Payroll Executive" })).toBeTruthy();
     expect(screen.getByText("Follow up due 5 Jan 2026"), "a follow-up due shows").toBeTruthy();
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+    // Saving a Lead finder result never copies a lead: no lead comes from
+    // "finder", so it is no choice here ("Found for" finds those leads).
+    const origins = within(screen.getByLabelText("Came from")).getAllByRole("option").map((o) => (o as HTMLOptionElement).value);
+    expect(origins).toEqual(["", "feed", "manual", "linkedin"]);
     fireEvent.change(screen.getByLabelText("Came from"), { target: { value: "linkedin" } });
     fireEvent.click(screen.getByRole("button", { name: "★ My favourites" }));
     await waitFor(() => {
