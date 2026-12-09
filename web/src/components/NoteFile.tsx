@@ -7,7 +7,7 @@ import type { Schemas } from "../api/client";
 import { downloadDocument } from "../api/files";
 import { FileIcon } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
-import "./referenceFiles.css";
+import "./reference-files.css";
 
 export function NoteFile({ note }: { note: Schemas["Note"] }) {
   const file = note.file;

@@ -13,7 +13,7 @@ import { CloseIcon, FileIcon, IconButton } from "./ActionIcons";
 import { CV_TYPES, DropZone } from "./DropZone";
 import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
-import "./referenceFiles.css";
+import "./reference-files.css";
 
 const size = (bytes: number) => (bytes < 1024 * 1024 ? `${String(Math.max(1, Math.round(bytes / 1024)))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
@@ -57,13 +57,15 @@ export function ReferenceFileForm({ candidateId }: { candidateId: string }) {
           : <DropZone accept={CV_TYPES} label="Drop the referee's file here" hint="PDF, Word, text, or a photo or scan of the form"
             onFiles={(files) => { if (files[0]) { setFile(files[0]); save.reset(); } }} />}
       </div>
-      <Field label="Referee's name (optional)">
-        <input value={refereeName} maxLength={200} autoComplete="off" onChange={(e) => { setRefereeName(e.target.value); }} />
-      </Field>
-      <Field label="Their role (optional)">
-        <input value={refereeRole} maxLength={200} autoComplete="off" placeholder="e.g. Former manager at Contoh Berhad"
-          onChange={(e) => { setRefereeRole(e.target.value); }} />
-      </Field>
+      <div className="full reference-who">
+        <Field label="Referee's name (optional)">
+          <input value={refereeName} maxLength={200} autoComplete="off" onChange={(e) => { setRefereeName(e.target.value); }} />
+        </Field>
+        <Field label="Their role (optional)">
+          <input value={refereeRole} maxLength={200} autoComplete="off" placeholder="e.g. Former manager at Contoh Berhad"
+            onChange={(e) => { setRefereeRole(e.target.value); }} />
+        </Field>
+      </div>
       <div className="full">
         <Field label="Note (optional)">
           <textarea rows={3} value={note} maxLength={10000} onChange={(e) => { setNote(e.target.value); }} />

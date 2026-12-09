@@ -51,7 +51,7 @@ describe("reference check from a file", () => {
   });
 
   it("sends the file with who gave it and a note, in one request, then shows the record's activity", async () => {
-    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify(note(null)), { status: 201 }));
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify(note(undefined)), { status: 201 }));
     renderWithClient(<ReferenceFileForm candidateId="cand_1" />);
     const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save the reference check" });
     expect(save.disabled).toBe(true);
@@ -97,7 +97,7 @@ describe("the file with its note", () => {
   });
 
   it("shows nothing for a note without one", () => {
-    renderWithClient(<NoteFile note={note(null)} />);
+    renderWithClient(<NoteFile note={note(undefined)} />);
     expect(screen.queryByLabelText("The referee's file")).toBeNull();
   });
 });
