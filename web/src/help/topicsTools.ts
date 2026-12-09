@@ -10,7 +10,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
     id: "companies-contacts",
     title: "Companies and contacts",
     summary: "Your clients and the people there: add them, fill them in from the website, verify emails.",
-    words: "client clients company companies contact contacts hiring manager hr email verifier verify website autofill terms of business find hr business development bd call update call client meeting meeting record who joined attendees colleagues joined edit call edit meeting owner owners whose mine filter",
+    words: "client clients company companies contact contacts hiring manager hr email verifier verify website autofill terms of business find hr business development bd call update call client meeting meeting record who joined attendees colleagues joined edit call edit meeting owner owners whose mine filter former left",
     needs: ["companies:read", "contacts:read"],
     links: [{ label: "Companies", href: "#/companies" }, { label: "Contacts", href: "#/contacts" }],
     sections: [
@@ -21,7 +21,7 @@ export const TOOL_TOPICS: HelpTopic[] = [
           "Companies › Add company. Typing its name suggests it; \"Fill in from website\" reads its website for the details.",
           "A company's page has its contacts, jobs, terms of business (fee rates by salary), benefits and documents.",
           "Each company has an owner: whoever added it, shown under Companies on its page and changeable there by anyone who may edit it (or Nobody).",
-          "Owner in the Companies search bar shows only the companies of the people you tick: Me, teammates or No owner. It works with every other filter and the export.",
+          "Owner in the Companies search bar shows only the companies of the people you tick: Me, teammates, No owner or Former teammates (someone who has left keeps what they owned until it is given to someone else). It works with every other filter and the export.",
         ],
       },
       {

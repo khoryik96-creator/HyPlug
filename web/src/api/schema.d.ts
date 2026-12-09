@@ -22199,7 +22199,10 @@ export interface operations {
     };
     listUsers: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description With true, the company's former users instead (deactivated, so none can be picked): to find the records they still own. */
+                former?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;

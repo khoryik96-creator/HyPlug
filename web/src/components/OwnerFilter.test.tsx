@@ -15,7 +15,9 @@ import { ownersLabel } from "./OwnerFilter";
 const ME = "usr_01jbz6w0m0k8q9x2r3s4t5v6m1";
 const AINA = "usr_01jbz6w0m0k8q9x2r3s4t5v6a1";
 const WEI = "usr_01jbz6w0m0k8q9x2r3s4t5v6b1";
+const EX = "usr_01jbz6w0m0k8q9x2r3s4t5v6e1";
 const USERS = [{ id: ME, name: "Siti Me" }, { id: WEI, name: "Wei Ling" }, { id: AINA, name: "Aina Rahman" }];
+const FORMER = [{ id: EX, name: "Ex Recruiter" }];
 
 beforeEach(() => { window.location.hash = "#/contacts"; });
 afterEach(() => {
@@ -30,7 +32,10 @@ function serve(items: unknown[]) {
   const asked: { path: string; query: Query }[] = [];
   const get = vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { query?: Query } }) => {
     if (path === "/v1/settings/fields") return Promise.resolve(ok(testFieldSettings()));
-    if (path === "/v1/users") return Promise.resolve(ok({ items: USERS.map((u) => ({ ...u, role: "recruiter", canInterview: true })) }));
+    if (path === "/v1/users") {
+      const users = init?.params?.query?.former ? FORMER : USERS;
+      return Promise.resolve(ok({ items: users.map((u) => ({ ...u, role: "recruiter", canInterview: true })) }));
+    }
     asked.push({ path, query: init?.params?.query ?? {} });
     return Promise.resolve(ok({ items, nextCursor: null, tags: [], skills: [], industries: [], specializations: [], certifications: [] }));
   }) as never);
@@ -52,7 +57,8 @@ it("says whose records are shown in a few words", () => {
   expect(ownersLabel(["me"], names)).toBe("Me");
   expect(ownersLabel([AINA, "me"], names)).toBe("Me, Aina Rahman");
   expect(ownersLabel(["none"], names)).toBe("No owner");
-  expect(ownersLabel([AINA, WEI, "none"], names)).toBe("3 people");
+  expect(ownersLabel(["me", AINA, WEI], names)).toBe("3 people");
+  expect(ownersLabel([AINA, WEI, "none"], names), "nobody is not a person").toBe("2 people + no owner");
 });
 
 it("filters the contacts by two teammates, in the address and the export, with the other filters", async () => {
@@ -114,4 +120,41 @@ it("filters the candidates by owner, in the plain list and the advanced search",
   fireEvent.click(screen.getByRole("button", { name: "Search" }));
   await waitFor(() => { expect(post).toHaveBeenCalled(); });
   expect(sentBody(post, post.mock.calls.length - 1)).toMatchObject({ owners: [AINA, "none"], location: "Penang" });
+});
+
+it("finds what someone who has left still owns, under Former teammates", async () => {
+  window.location.hash = "#/companies";
+  const { asked } = serve([]);
+  renderWithClient(<CompanyList canCreate={false} meId={ME} />);
+  const list = await choose();
+  const ex = await within(list).findByLabelText("Ex Recruiter");
+  expect(within(list).getByText("Former teammates")).toBeTruthy();
+  fireEvent.click(ex);
+  await waitFor(() => { expect(asked.at(-1)?.query).toEqual({ limit: 100, owner: [EX] }); });
+  expect(screen.getByRole("button", { name: "Owner: Ex Recruiter" }), "named, not \"someone who left\"").toBeTruthy();
+});
+
+it("shows your own id in a shared link as Me, ticked, to untick", async () => {
+  window.location.hash = `#/contacts?owner=${ME}`;
+  const { asked } = serve([]);
+  renderWithClient(<ContactList canCreate={false} canExport={false} meId={ME} />);
+  expect(await screen.findByRole("button", { name: "Owner: Me" })).toBeTruthy();
+  const list = await choose();
+  const me = within(list).getByLabelText("Me");
+  expect(me).toHaveProperty("checked", true);
+  fireEvent.click(me);
+  await waitFor(() => { expect(asked.at(-1)?.query).toEqual({ limit: 100 }); });
+  expect(screen.getByRole("button", { name: "Owner: Anyone" })).toBeTruthy();
+});
+
+it("takes up to 50 owners at once, what the lists accept", async () => {
+  const many = Array.from({ length: 50 }, (_, i) => `usr_01jbz6w0m0k8q9x2r3s4t5v${String(i).padStart(3, "0")}`);
+  window.location.hash = `#/companies?owner=${many.join(",")}`;
+  serve([]);
+  renderWithClient(<CompanyList canCreate={false} meId={ME} />);
+  const list = await choose();
+  expect(within(list).getByLabelText("Aina Rahman")).toHaveProperty("disabled", true);
+  expect(within(list).getByText("Up to 50 at once.")).toBeTruthy();
+  fireEvent.click(within(list).getAllByLabelText("Someone who left")[0] as HTMLElement);
+  expect(within(list).getByLabelText("Aina Rahman")).toHaveProperty("disabled", false);
 });

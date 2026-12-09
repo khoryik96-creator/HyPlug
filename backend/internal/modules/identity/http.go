@@ -59,12 +59,21 @@ func (h *HTTP) GetMe(ctx context.Context, _ api.GetMeRequestObject) (api.GetMeRe
 	return out, nil
 }
 
-// ListUsers handles GET /v1/users: the company's active users.
-func (h *HTTP) ListUsers(ctx context.Context, _ api.ListUsersRequestObject) (api.ListUsersResponseObject, error) {
+// ListUsers handles GET /v1/users: the company's active users, or (former)
+// those who have left, who are never picked (so none can interview).
+func (h *HTTP) ListUsers(ctx context.Context, req api.ListUsersRequestObject) (api.ListUsersResponseObject, error) {
 	var rows []store.ListActiveUsersRow
+	former := req.Params.Former != nil && *req.Params.Former
 	perms := map[string][]api.Permission{} // per role, as the company set it
 	err := database.InTx(ctx, h.m.pool, authz.MustFromContext(ctx), func(tx pgx.Tx) error {
 		q := store.New(tx)
+		if former {
+			left, err := q.ListFormerUsers(ctx)
+			for _, r := range left {
+				rows = append(rows, store.ListActiveUsersRow(r))
+			}
+			return err
+		}
 		var err error
 		if rows, err = q.ListActiveUsers(ctx); err != nil {
 			return err

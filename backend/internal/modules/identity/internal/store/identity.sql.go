@@ -853,6 +853,38 @@ func (q *Queries) ListActiveUsers(ctx context.Context) ([]ListActiveUsersRow, er
 	return items, nil
 }
 
+const listFormerUsers = `-- name: ListFormerUsers :many
+SELECT id, name, role FROM app_user WHERE NOT active AND NOT invited ORDER BY name LIMIT 500
+`
+
+type ListFormerUsersRow struct {
+	ID   string
+	Name string
+	Role string
+}
+
+// Users who have left (deactivated; not those still invited), to filter by
+// the records they still own.
+func (q *Queries) ListFormerUsers(ctx context.Context) ([]ListFormerUsersRow, error) {
+	rows, err := q.db.Query(ctx, listFormerUsers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFormerUsersRow
+	for rows.Next() {
+		var i ListFormerUsersRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Role); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNamedRoles = `-- name: ListNamedRoles :many
 SELECT r.id, r.tenant_id, r.version, r.name, r.base_role, r.permissions, r.known_permissions, r.candidate_scope, r.job_candidates, r.updated_by, r.updated_at, (SELECT count(*) FROM app_user u WHERE u.named_role_id = r.id)::integer AS member_count
 FROM named_role r ORDER BY lower(r.name) LIMIT 200

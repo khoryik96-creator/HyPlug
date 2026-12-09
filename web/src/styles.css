@@ -866,6 +866,8 @@ fieldset.invoicing .check { display: block; }
 .people-picker-list label { display: flex; gap: 0.5rem; align-items: center; padding: 0.4rem 0.6rem; border-radius: 6px; font-size: 0.9rem; cursor: pointer; }
 .people-picker-list label:hover { background: var(--soft); }
 .people-picker-team { border-bottom: 1px solid var(--line); border-radius: 6px 6px 0 0; font-weight: 700; }
+.people-picker-group { padding: 0.5rem 0.6rem 0.2rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.people-picker-note { margin: 0; padding: 0.3rem 0.6rem; font-size: 0.8rem; }
 .menu-list button:hover, .menu-list button:focus-visible { background: var(--soft); }
 .menu-list button:disabled { color: var(--muted); cursor: default; }
 .small-button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }

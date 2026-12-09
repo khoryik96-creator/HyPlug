@@ -280,3 +280,37 @@ func TestCandidateListFiltersBySeveralOwners(t *testing.T) {
 		"search": map[string]any{"owners": []string{recruiter.ID}}}))
 	assert.Len(t, rows, 3, "the export keeps the filter: a heading and theirs")
 }
+
+// Someone who has left still owns what they added: the Owner filter lists them
+// as a former teammate (from /v1/users?former=true) and finds their records.
+func TestFormerTeammatesStillOwnTheirRecordsAndCanBeFilteredBy(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter, api.RoleViewer)
+	recruiter, viewer := tenant.Users[api.RoleRecruiter], tenant.Users[api.RoleViewer].Token
+	testutil.Current.NewTenant(t, api.RoleOwner) // another company, whose users never show
+	a.createCompany(recruiter.Token, map[string]any{"name": "Kedai Runcit Ali"})
+	a.createCompany(tenant.Users[api.RoleOwner].Token, map[string]any{"name": "Syarikat Owner"})
+	ctx := context.Background()
+	_, err := testutil.Current.Admin.Exec(ctx, `UPDATE app_user SET active = false WHERE id = $1`, recruiter.ID)
+	require.NoError(t, err)
+	_, err = testutil.Current.Admin.Exec(ctx, `INSERT INTO app_user (tenant_id, email, name, role, active, invited)
+		VALUES ($1, $2, 'Not yet joined', 'recruiter', false, true)`, tenant.ID, "invitee."+tenant.ID+"@agency.test")
+	require.NoError(t, err)
+
+	users := func(query string) []string {
+		res := a.request(http.MethodGet, "/v1/users"+query, viewer, nil)
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		var list api.UserList
+		res.JSON(&list)
+		out := []string{}
+		for _, u := range list.Items {
+			out = append(out, u.Id)
+		}
+		return out
+	}
+	assert.NotContains(t, users(""), recruiter.ID, "the pickers list only who is here")
+	assert.Equal(t, []string{recruiter.ID}, users("?former=true"), "only who has left: not an invitee, nor another company's")
+	assert.Equal(t, []string{"Kedai Runcit Ali"}, a.companyNames(viewer, ownersQuery([]string{recruiter.ID})),
+		"what someone who left owns is found by their name")
+}

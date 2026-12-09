@@ -120,6 +120,14 @@ paths:
       tags: [identity]
       summary: The company's active users (to pick interviewers, owners, ...)
       x-permission: authenticated
+      parameters:
+        - name: former
+          in: query
+          required: false
+          description: >
+            With true, the company's former users instead (deactivated, so
+            none can be picked): to find the records they still own.
+          schema: { type: boolean, default: false }
       responses:
         '200':
           description: OK
