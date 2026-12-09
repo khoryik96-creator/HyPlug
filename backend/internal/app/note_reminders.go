@@ -19,6 +19,7 @@ func useNoteReminders(m *Modules) {
 			UserID: r.UserID, Title: r.Title, DueOn: r.DueOn, NoteID: r.NoteID, SubjectType: r.SubjectType, SubjectID: r.SubjectID,
 		})
 	})
+	m.Notes.RetitleWith(m.Automations.RetitleNote)
 	m.Notes.WhenDeleted(m.Automations.ForgetNote)
 }
 

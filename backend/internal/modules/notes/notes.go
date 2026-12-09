@@ -60,6 +60,13 @@ type Remind func(ctx context.Context, tx pgx.Tx, r Reminder) error
 // RemindWith tells the module how a note's reminders are kept.
 func (m *Module) RemindWith(f Remind) { m.service.remind = f }
 
+// Retitle gives a note's reminders not done yet a new title (its words were
+// edited), in the edit's transaction.
+type Retitle func(ctx context.Context, tx pgx.Tx, noteID, title string) error
+
+// RetitleWith tells the module how an edited note's reminders are retitled.
+func (m *Module) RetitleWith(f Retitle) { m.service.retitle = f }
+
 // Users is what this module needs from the identity module: names, and for
 // tagging teammates with @, the company's active users and each as the app
 // acts for them (false when they are not an active user).

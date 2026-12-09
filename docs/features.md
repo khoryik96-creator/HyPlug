@@ -2287,7 +2287,9 @@ tagged. The record's Activity says "edited an update call (what was written,
 who joined)"; the audit entry (`note.updated`) keeps the note's id, kind,
 which parts changed and who was tagged, added or taken off by id, never the
 words. Editing never reads or writes a call page's draft of a new call. No
-/date reminders are added by an edit. `PATCH /v1/notes/{id}` (`version`,
+/date reminders are added by an edit, and their days stay as set; the note's
+reminders not done yet take its first line as edited (1.158.1: words taken
+out are not left on the task; audited as `task.updated`, without the words). `PATCH /v1/notes/{id}` (`version`,
 `body`, `mentions`, `attendees`); `edited_at`, `edited_by` and `version` on
 `note`.
 

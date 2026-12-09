@@ -120,6 +120,13 @@ INSERT INTO recruiter_task (tenant_id, user_id, title, due_on, note_id, subject_
 VALUES (app_current_tenant(), @user_id, @title, @due_on, @note_id, @subject_type, @subject_id)
 RETURNING *;
 
+-- A note's words edited (1.158.1): its reminders not done yet take the new
+-- title (a done one stays as it was ticked off). Returns those retitled.
+-- name: RetitleNoteReminders :many
+UPDATE recruiter_task SET title = @title
+WHERE note_id = @note_id::text AND done_at IS NULL AND title <> @title
+RETURNING id;
+
 -- A note deleted: its reminders go with it.
 -- name: DeleteNoteReminders :execrows
 DELETE FROM recruiter_task WHERE note_id = @note_id::text;

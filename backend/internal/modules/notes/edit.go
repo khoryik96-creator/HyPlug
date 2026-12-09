@@ -150,6 +150,12 @@ func (s *Service) edit(ctx context.Context, tx pgx.Tx, p authz.Principal, n Note
 	if err != nil {
 		return Note{}, what, err
 	}
+	// Its reminders (/date) take the first line as edited: never the words the writer took out.
+	if title := ReminderTitle(body, n.Sensitive); what.body && s.retitle != nil && title != ReminderTitle(n.Body, n.Sensitive) {
+		if err := s.retitle(ctx, tx, n.ID, title); err != nil {
+			return Note{}, what, err
+		}
+	}
 	d := Draft{SubjectType: n.SubjectType, SubjectID: n.SubjectID, Kind: n.Kind, Sensitive: n.Sensitive}
 	if len(what.tagged) > 0 { // only those newly tagged are checked, and told (their tag is new)
 		d.Mentions = what.tagged

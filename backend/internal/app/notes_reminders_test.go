@@ -132,3 +132,39 @@ func TestARoleThatSeesNoTasksSetsNoReminders(t *testing.T) {
 	res = a.request(http.MethodPost, "/v1/notes", sourcer, map[string]any{"subjectType": "candidate", "subjectId": c.Id, "body": "Ping"})
 	assert.Equal(t, http.StatusCreated, res.Status, "a note without one, as before")
 }
+
+// Editing a note's words (1.156.0) retitles its reminders not done yet, by
+// whoever edits it: the words taken out are not left on the task. A done
+// reminder stays as it was ticked off; the days stay as set.
+func TestEditingANoteRetitlesItsReminders(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleOwner)
+	recruiter, owner := tenant.Users[api.RoleRecruiter].Token, tenant.Users[api.RoleOwner].Token
+	c := a.createCandidate(recruiter, map[string]any{"firstName": "Siti", "lastName": "Aminah"})
+	today := time.Now().In(a.deps.Config.TimeZone)
+	day := func(d int) string { return today.AddDate(0, 0, d).Format(time.DateOnly) }
+	n := a.mustNote(recruiter, map[string]any{"subjectType": "candidate", "subjectId": c.Id,
+		"body": "Call Siti re the 9k offer 📅 " + today.AddDate(0, 0, 2).Format("2 Jan 2006"), "reminders": []string{day(1), day(2)}})
+	titles := func() map[string]string {
+		var list api.TaskList
+		a.request(http.MethodGet, "/v1/tasks", recruiter, nil).JSON(&list)
+		out := map[string]string{}
+		for _, tk := range list.Items {
+			out[tk.DueOn.Format(time.DateOnly)] = tk.Title
+		}
+		return out
+	}
+	var first api.TaskList
+	a.request(http.MethodGet, "/v1/tasks", recruiter, nil).JSON(&first)
+	require.Len(t, first.Items, 2)
+	done := first.Items[0]
+	require.Equal(t, day(1), done.DueOn.Format(time.DateOnly))
+	res := a.request(http.MethodPatch, "/v1/tasks/"+done.Id, recruiter, map[string]any{"done": true})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+
+	a.mustEdit(owner, n, map[string]any{"body": "Call Siti about the offer 📅 " + today.AddDate(0, 0, 2).Format("2 Jan 2006")})
+	got := titles()
+	assert.Equal(t, "Reminder: Call Siti about the offer", got[day(2)], "the first line as edited, by whoever edits it")
+	assert.Equal(t, "Reminder: Call Siti re the 9k offer", got[day(1)], "a reminder done stays as it was ticked off")
+}

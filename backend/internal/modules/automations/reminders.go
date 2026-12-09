@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/automations/internal/store"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
 )
 
 // Reminder is a note's reminder to keep as a task.
@@ -27,6 +28,22 @@ func (m *Module) Remind(ctx context.Context, tx pgx.Tx, r Reminder) error {
 		UserID: r.UserID, Title: r.Title, DueOn: r.DueOn, NoteID: &r.NoteID, SubjectType: &r.SubjectType, SubjectID: &r.SubjectID,
 	})
 	return err
+}
+
+// RetitleNote gives a note's reminders not done yet the title of its words as
+// edited, in the edit's transaction (its days stay as set).
+func (m *Module) RetitleNote(ctx context.Context, tx pgx.Tx, noteID, title string) error {
+	ids, err := store.New(tx).RetitleNoteReminders(ctx, store.RetitleNoteRemindersParams{NoteID: noteID, Title: title})
+	if err != nil {
+		return err
+	}
+	for _, id := range ids { // the title is the note's words: not copied into the audit log
+		if err := audit.Record(ctx, tx, audit.Entry{Action: "task.updated", EntityType: "task", EntityID: id,
+			Changes: map[string]any{"changed": []string{"title"}, "noteId": noteID}}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ForgetNote deletes a deleted note's reminders, in its transaction.
