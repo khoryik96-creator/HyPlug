@@ -51,10 +51,15 @@ function Kind({ kind }: { kind: string | null }) {
   return <span className={`chip ${tone}`}>{label}</span>;
 }
 
-function Who({ by }: { by: Item["by"] }) {
+/** Who did it; for a meeting or interview several joined, with the others credited too (1.155.0). */
+function Who({ by, with: others = [] }: { by: Item["by"]; with?: Item["with"] }) {
   if (!by) return <span className="muted">No one credited</span>;
   const initials = by.name.split(/\s+/).map((w) => w[0] ?? "").join("").slice(0, 2).toUpperCase();
-  return <span className="who"><span className="av" aria-hidden="true">{initials}</span>{by.name}</span>;
+  return (
+    <span className="who"><span className="av" aria-hidden="true">{initials}</span>
+      {others.length > 0 ? <span>{by.name}<span className="sub">with {others.map((p) => p.name).join(", ")}</span></span> : by.name}
+    </span>
+  );
 }
 
 interface Column { title: string; cell: (it: Item) => ReactNode }
@@ -64,7 +69,7 @@ interface Column { title: string; cell: (it: Item) => ReactNode }
  * about a candidate on a job. fees: placements show their fee.
  */
 function columnsOf(activity: string, fees = false): Column[] {
-  const who: Column = { title: "Who", cell: (it) => <Who by={it.by} /> };
+  const who: Column = { title: "Who", cell: (it) => <Who by={it.by} with={it.with} /> };
   const candidate: Column = { title: "Candidate", cell: (it) => <Named record={it.subject} /> };
   const job: Column = { title: "Job", cell: (it) => it.job ? <Named record={it.job} /> : <span className="muted">—</span> };
   const at = (title: string): Column => ({ title, cell: (it) => shortWhen(it.at, it.dayOnly) });

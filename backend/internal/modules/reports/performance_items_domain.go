@@ -13,7 +13,7 @@ import (
 
 // PerfItems lists what is behind the performance numbers over the days
 // first..last (the company's, inclusive) for the people chosen counts: each
-// item is counted once. Calls and CVs as ItemsOf lists them; a candidate
+// item is counted once (a meeting or interview several of them joined too). Calls and CVs as ItemsOf lists them; a candidate
 // moved into a category once per person and category over these days;
 // placements that stand by start day, with their fee. The app's own work is
 // no one's. Performance counts these, so a list is its number.
@@ -31,6 +31,7 @@ func PerfItems(f PerfFacts, first, last time.Time, day func(time.Time) time.Time
 			out = append(out, it)
 		}
 	}
+	out = OncePerNote(out) // a meeting several of them joined counts once for them together
 	moved := map[string]bool{}
 	for _, m := range f.Moves { // in the order they were made: the first is listed
 		key := m.By + "|" + m.CandidateID + "|" + m.Category

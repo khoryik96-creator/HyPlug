@@ -13,13 +13,13 @@ afterEach(() => {
 
 const counts = { calls: 3, clientCalls: 0, clientMeetings: 0, internalInterviews: 0, cvsSent: 2, interviews: 0, placements: 0, categories: {} };
 const report: Schemas["ActivityReport"] = {
-  period: "week", from: "2026-11-30", to: "2026-12-06", team: false,
+  period: "week", from: "2026-11-30", to: "2026-12-06", team: false, shared: [],
   rows: [{ userId: "usr_a", userName: "Aina", done: counts, target: null }],
 };
 const record = (type: Schemas["ActivityRecord"]["type"], id: string, name: string, detail: string | null = null): Schemas["ActivityRecord"] => ({ type, id, name, detail });
 const item = (over: Partial<Schemas["ActivityItem"]>): Schemas["ActivityItem"] => ({
   at: "2026-11-30T03:32:00Z", dayOnly: false, kind: null, by: { id: "usr_a", name: "Aina Zulkifli" },
-  subject: null, job: null, interviewAt: null, startDate: null, fee: null, ...over,
+  subject: null, job: null, interviewAt: null, startDate: null, fee: null, with: [], ...over,
 });
 const lists: { [activity: string]: Schemas["ActivityItems"] } = {
   calls: { period: "week", from: "2026-11-30", to: "2026-12-06", activity: "calls", total: 3, items: [
@@ -117,6 +117,19 @@ describe("the list behind an activity number", () => {
     const list = await screen.findByRole("region", { name: "Internal interviews list" });
     expect((await within(list).findByRole("link", { name: "Daniel Tan" })).getAttribute("href")).toBe("#/candidates/cand_1");
     expect([...list.querySelectorAll("th")].map((th) => th.textContent)).toEqual(["Interviewed", "When", "Who"]);
+  });
+
+  it("says who else joined a client meeting credited to you (1.155.0)", async () => {
+    const one = { ...report, rows: [{ ...report.rows[0], done: { ...counts, clientMeetings: 1 } } as Schemas["ActivityRow"]] };
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/reports/activity" ? one
+      : path === "/v1/reports/activity/items" ? { ...lists.calls, activity: "clientMeetings", total: 1,
+        items: [item({ kind: "client_meeting", subject: record("contact", "cont_1", "Aisyah Rahman", "Maju Foods"),
+          with: [{ id: "usr_b", name: "Ben Lee" }, { id: "usr_c", name: "Chong Wei Ming" }] })] }
+      : { version: "0", items: [] }))) as never);
+    renderWithClient(<ActivityProgress onlyUser="usr_a" title="Your activity" />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Client meetings/ }));
+    const list = await screen.findByRole("region", { name: "Client meetings list" });
+    expect((await within(list).findByText("with Ben Lee, Chong Wei Ming")).className).toBe("sub");
   });
 
   it("lists the placements behind a performance number with their fees, and says when no one is credited", async () => {

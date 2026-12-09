@@ -7,10 +7,11 @@ import { useEffect, useRef, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { activityKey, notesKey } from "../api/keys";
+import { AttendeePicker, JOINABLE } from "./AttendeePicker";
 import { addTo, CallTranscript, END_FIRST, endThen, type SortedCall } from "./dictation/CallTranscript";
 import { type CallWaits, type KeptCall, KeptCallBox } from "./dictation/RecordCall";
 import { CallItems, type CallAnswers, type CallList, callNote, useCallItems } from "./CallItems";
-import { callPartsOf, noCallParts, readCallDraft, RESTORED, shownAnswers } from "./callDraft";
+import { attendeesOf, callPartsOf, noCallParts, readCallDraft, RESTORED, shownAnswers } from "./callDraft";
 import { ErrorMessage } from "./ErrorMessage";
 import { Field } from "./Field";
 import { KeepCaretTextarea } from "./KeepCaretTextarea";
@@ -39,10 +40,13 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
   // What was typed before the page was reloaded, until it is saved (1.145.0). A candidate's and a contact's update call differ.
   const page = `${subjectType}.${kind}`;
   const dictate = permissions.includes("dictations:create");
+  // A client meeting or internal interview: who else joined, credited with it too (1.155.0).
+  const joinable = JOINABLE.has(kind);
   const [start] = useState(() => {
     const d = readCallDraft(page, subjectId);
     const parts = d && callPartsOf(d, { keep: canKeep, dictate, sensitive: permissions.includes("notes.sensitive:read") });
-    return parts && !noCallParts(parts) ? parts : null;
+    const joined = d && joinable ? attendeesOf(d) : [];
+    return parts && (!noCallParts(parts) || joined.length > 0) ? { ...parts, attendees: joined } : null;
   });
   const [restored, setRestored] = useState(start !== null);
   const [answers, setAnswers] = useState<CallAnswers>(start?.answers ?? {});
@@ -53,11 +57,12 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
   useHoldPage(call ? "A recorded call is not saved yet" : null); // going elsewhere keeps the page, the call in it
   const [busy, setBusy] = useState<string | null>(null); // why there is nothing to save yet (a call recorded or sorted)
   const [sensitive, setSensitive] = useState(start?.sensitive ?? false);
+  const [attendees, setAttendees] = useState<string[]>(start?.attendees ?? []);
   const parts = { answers: shownAnswers(answers, loaded ? items.map((i) => i.key) : null), other, spoken, sensitive, call, waits: null };
-  const empty = noCallParts(parts); // a call's words waiting to be sorted are in the call notes (spoken)
+  const empty = noCallParts(parts) && attendees.length === 0; // a call's words waiting to be sorted are in the call notes (spoken)
   const forget = useCallDraft(page, subjectId, () => {
     const now = { ...parts, waits: waits.current }; // as the call notes told it, just before
-    return noCallParts(now) ? null : now;
+    return noCallParts(now) && attendees.length === 0 ? null : { ...now, ...(attendees.length > 0 ? { attendees } : {}) };
   });
   // Brought back and not saved: the page is kept going elsewhere, as typing is (typedHold.ts).
   useHoldPage(restored && !empty ? TYPED : null);
@@ -81,7 +86,8 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
   };
   const save = useMutation({
     mutationFn: async () => unwrap(await api.POST("/v1/notes", {
-      body: { subjectType, subjectId, kind, body, sensitive, ...(call?.keep ? { transcript: call.text } : {}) },
+      body: { subjectType, subjectId, kind, body, sensitive, ...(call?.keep ? { transcript: call.text } : {}),
+        ...(joinable && attendees.length > 0 ? { attendees } : {}) },
     })),
     onSuccess: async () => {
       forget(); // saved: not brought back
@@ -89,6 +95,7 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
       setCall(null); // nothing left unsaved: the page is not held
       await queryClient.invalidateQueries({ queryKey: notesKey(subjectType, subjectId) });
       await queryClient.invalidateQueries({ queryKey: activityKey(subjectType, subjectId) });
+      if (joinable) await queryClient.invalidateQueries({ queryKey: ["reports"] }); // the dashboards of who joined
       window.location.hash = `#/${subjectType === "candidate" ? "candidates" : "contacts"}/${subjectId}?tab=activity`;
     },
   });
@@ -100,6 +107,7 @@ export function CallNoteForm({ subjectType, subjectId, kind, list, label, saveLa
       else if (!busy && body) save.mutate();
     }}>
       {restored && !empty && <p className="muted small full" role="status">{RESTORED}</p>}
+      {joinable && <AttendeePicker subjectType={subjectType} subjectId={subjectId} value={attendees} onChange={setAttendees} sensitive={sensitive} />}
       {dictate && (
         <CallTranscript value={spoken} onValue={setSpoken} dictate onSorted={sorted}
           sections={items.map((i) => ({ key: i.key, label: i.label }))}

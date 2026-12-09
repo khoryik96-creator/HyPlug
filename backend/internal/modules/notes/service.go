@@ -99,6 +99,9 @@ func (s *Service) createIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in
 	if n.Mentions, err = s.tag(ctx, tx, p, d, row.ID); err != nil {
 		return Note{}, err
 	}
+	if n.Attendees, err = s.join(ctx, tx, d, row.ID, p.UserID); err != nil {
+		return Note{}, err
+	}
 	days := make([]string, len(d.Reminders))
 	for i, day := range d.Reminders {
 		days[i] = day.Format(time.DateOnly)
@@ -118,6 +121,13 @@ func (s *Service) createIn(ctx context.Context, tx pgx.Tx, p authz.Principal, in
 			tagged[i] = m.UserID
 		}
 		changes["mentions"] = tagged
+	}
+	if len(n.Attendees) > 0 { // who joined, by id
+		joined := make([]string, len(n.Attendees))
+		for i, m := range n.Attendees {
+			joined[i] = m.UserID
+		}
+		changes["attendees"] = joined
 	}
 	return n, audit.Record(ctx, tx, audit.Entry{Action: "note.created", EntityType: d.SubjectType, EntityID: d.SubjectID, Changes: changes})
 }
@@ -142,6 +152,9 @@ func (s *Service) List(ctx context.Context, p authz.Principal, subjectType, subj
 			out[i] = fromRow(r)
 		}
 		if err := s.mentionsOf(ctx, tx, out); err != nil {
+			return err
+		}
+		if err := s.attendeesOf(ctx, tx, out); err != nil {
 			return err
 		}
 		hidden, err = q.HiddenSensitiveNotes(ctx, store.HiddenSensitiveNotesParams{SubjectType: subjectType, SubjectID: subjectID})

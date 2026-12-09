@@ -38,7 +38,10 @@ func itemsToAPI(views []ItemView) []api.ActivityItem {
 		it := api.ActivityItem{At: v.At, DayOnly: v.DayOnly, Subject: recordToAPI(v.Subject), Job: recordToAPI(v.Job),
 			By: nullable.NewNullNullable[api.ActivityPerson](), Kind: nullable.NewNullNullable[string](),
 			InterviewAt: nullable.NewNullNullable[time.Time](), StartDate: nullable.NewNullNullable[openapi_types.Date](),
-			Fee: nullable.NewNullNullable[api.MoneyTotal]()}
+			Fee: nullable.NewNullNullable[api.MoneyTotal](), With: make([]api.ActivityPerson, len(v.With))}
+		for j, id := range v.With {
+			it.With[j] = api.ActivityPerson{Id: id, Name: v.WithNames[j]}
+		}
 		if v.By != "" { // a placement credited to no one has no one
 			it.By = nullable.NewNullableWithValue(api.ActivityPerson{Id: v.By, Name: v.ByName})
 		}

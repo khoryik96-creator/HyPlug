@@ -23,6 +23,7 @@ type Note struct {
 	AuthorName  string
 	CreatedAt   time.Time
 	Mentions    []Mention // the teammates tagged with @ in it
+	Attendees   []Mention // who else joined a client meeting or internal interview
 }
 
 // Draft is a note being written.
@@ -34,6 +35,7 @@ type Draft struct {
 	Sensitive   bool
 	Mentions    []string    // the ids of the teammates tagged with @ in it
 	Reminders   []time.Time // days its author is reminded of it (/date: CheckReminders)
+	Attendees   []string    // who else joined a client meeting or internal interview (CheckAttendees)
 }
 
 // KindTranscript is a whole call as recorded (both sides), kept beside the
@@ -80,6 +82,7 @@ func Normalize(d Draft, canSensitive bool) (Draft, apperr.FieldErrors) {
 	if len(d.Mentions) > MaxMentions {
 		errs.Add("mentions", fmt.Sprintf("tags too many teammates (at most %d)", MaxMentions))
 	}
+	errs = append(errs, CheckAttendees(d.Kind, d.Attendees)...)
 	return d, errs
 }
 

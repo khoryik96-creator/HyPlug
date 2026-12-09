@@ -11,7 +11,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const subjectId = "cand_01jbz6w0m0k8q9x2r3s4t5v6w7";
 const call: Note = {
   id: "note_01upd", subjectType: "candidate", subjectId, kind: "update_call", body: "Next steps: Call back on Monday",
-  sensitive: false, authorId: "usr_01aina", authorName: "Aina Rahman", createdAt: "2026-12-02T09:00:00Z", mentions: [],
+  sensitive: false, authorId: "usr_01aina", authorName: "Aina Rahman", createdAt: "2026-12-02T09:00:00Z", mentions: [], attendees: [],
 };
 
 function serve(notes: Note[]) {

@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import type { Schemas } from "../api/client";
 import { NOTE_KIND } from "../labels";
+import { withNames } from "./AttendeePicker";
 import { CallQA, callHeld } from "./callLines";
 import { NoteText } from "./MentionPicker";
 import { fullDay, fullWhen, shortWhen } from "./when";
@@ -71,7 +72,9 @@ export function ChangeRow({ who, text, at }: { who: string; text: string; at: st
 }
 
 /** The chosen note in full: kind, who and the whole date, then all of it. */
-export function NoteReader({ note, actions }: { note?: Note; actions?: ReactNode }) {
+export function NoteReader({ note, actions, joined }: { note?: Note; actions?: ReactNode;
+  /** Who joined a meeting or interview, changeable (its writer, an owner or admin); else just said. */
+  joined?: ReactNode }) {
   if (!note) return <article className="activity-reader" aria-label="Note"><p className="muted">Choose a note to read it here.</p></article>;
   // A call's questions and answers laid out; one that tags someone as written, so the tags show.
   const qa = isCall(note) && note.mentions.length === 0;
@@ -93,6 +96,7 @@ export function NoteReader({ note, actions }: { note?: Note; actions?: ReactNode
           <span className="activity-when-part">logged by {note.authorName}, <span className="activity-when-part">{fullWhen(note.createdAt)}</span></span>
         </> : fullWhen(note.createdAt)}
       </p>
+      {joined ?? (note.attendees.length > 0 && <p className="activity-reader-with">{withNames(note.attendees)}</p>)}
       {qa ? <CallQA body={note.body} />
         : <p className="pre activity-reader-body"><NoteText body={note.body} mentions={note.mentions} /></p>}
     </article>

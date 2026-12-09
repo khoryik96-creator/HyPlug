@@ -69,8 +69,13 @@ type CategoryMove struct {
 // CountActivity adds up each user's activity: the items ItemsOf lists, so
 // each number is its list's length.
 func CountActivity(f Facts, day func(time.Time) time.Time) map[string]*Counts {
+	return countItems(ItemsOf(f, day))
+}
+
+// countItems adds up each user's items.
+func countItems(items []Item) map[string]*Counts {
 	out := map[string]*Counts{}
-	for _, it := range ItemsOf(f, day) {
+	for _, it := range items {
 		c := out[it.By]
 		if c == nil {
 			c = &Counts{}

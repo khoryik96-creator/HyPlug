@@ -61,10 +61,13 @@ type Item struct {
 	JobID         string
 	When          *time.Time  // an interview's start; a placement's start day
 	Fee           *MoneyTotal // a placement's in a performance list (nil when none, or hidden)
+	NoteID        string      // a call's note: one item for each person credited with it
+	With          []string    // the others credited with it (several joined a meeting or interview)
 }
 
 // ItemsOf lists what each user did. A screening call is one item (its note
-// is the call); a CV sent is one per candidate per day for the same user,
+// is the call); a client meeting or internal interview is one for its writer
+// and one for each who joined it (Credited); a CV sent is one per candidate per day for the same user,
 // however it was sent (moved to submitted and emailed: both); a candidate
 // moved into a category is one per category however often. The app's own
 // work (a worker, an accepted offer) is no one's. day gives the company's
@@ -78,7 +81,11 @@ func ItemsOf(f Facts, day func(time.Time) time.Time) []Item {
 		if n.Kind == "screening" && f.ScreeningNotes[n.ID] {
 			continue
 		}
-		out = append(out, Item{Activity: callActivity(n), By: n.By, At: n.At, Kind: n.Kind, Subject: Ref{n.SubjectType, n.SubjectID}})
+		credited := Credited(n)
+		for _, by := range credited { // each who joined, as its writer (1.155.0)
+			out = append(out, Item{Activity: callActivity(n), By: by, At: n.At, Kind: n.Kind, Subject: Ref{n.SubjectType, n.SubjectID},
+				NoteID: n.ID, With: others(credited, by)})
+		}
 	}
 	sent := map[string]int{} // by, candidate and day: the item
 	addCV := func(cv CVSent, how string) {

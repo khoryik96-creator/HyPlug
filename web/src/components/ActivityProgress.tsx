@@ -65,9 +65,10 @@ export function measuresOf(rows: Schemas["ActivityRow"][], cats: Schemas["StageC
 
 /**
  * Several people's activity added up, with their targets added up (null
- * where none of them has one).
+ * where none of them has one). A meeting or interview several of them joined
+ * (shared, 1.155.0) is in each one's numbers, and counts once here.
  */
-export function sumRows(rows: Schemas["ActivityRow"][], userName: string): Schemas["ActivityRow"] {
+export function sumRows(rows: Schemas["ActivityRow"][], userName: string, shared: Schemas["SharedActivity"][] = []): Schemas["ActivityRow"] {
   const done: Counts = { calls: 0, clientCalls: 0, clientMeetings: 0, internalInterviews: 0, cvsSent: 0, interviews: 0, placements: 0, categories: {} };
   const target: Goal = { calls: null, clientCalls: null, clientMeetings: null, internalInterviews: null, cvsSent: null, interviews: null, placements: null };
   const add = (a: number | null | undefined, b: number | null | undefined) => (b === null || b === undefined ? a ?? null : (a ?? 0) + b);
@@ -78,6 +79,10 @@ export function sumRows(rows: Schemas["ActivityRow"][], userName: string): Schem
     }
     for (const [key, n] of Object.entries(r.done.categories)) done.categories[key] = (done.categories[key] ?? 0) + n;
     for (const [key, n] of Object.entries(r.target?.categories ?? {})) target.categories = { ...target.categories, [key]: (target.categories?.[key] ?? 0) + n };
+  }
+  for (const sh of shared) {
+    const among = rows.filter((r) => sh.userIds.includes(r.userId)).length;
+    if (among > 1) done[sh.activity] -= among - 1;
   }
   const any = rows.some((r) => r.target !== null);
   return { userId: "total", userName, done, target: any ? target : null };
@@ -103,8 +108,8 @@ export function ActivityProgress({ onlyUser, people, title = "Activity against t
   const rows = chosen === undefined || chosen === "team" ? all : all.filter((r) => chosen.includes(r.userId));
   const single = rows.length === 1 && (chosen !== undefined || !a?.team);
   // The team's total once there is something to add up (not zeros while loading or on an error).
-  const me = chosen === "team" ? (a ? sumRows(all, "Whole team") : undefined) : single ? rows[0] : undefined;
-  const total = Array.isArray(chosen) && rows.length > 1 ? sumRows(rows, "Together") : undefined;
+  const me = chosen === "team" ? (a ? sumRows(all, "Whole team", a.shared) : undefined) : single ? rows[0] : undefined;
+  const total = Array.isArray(chosen) && rows.length > 1 ? sumRows(rows, "Together", a?.shared) : undefined;
   const measures = measuresOf(rows, useStageCategories().data?.items ?? []);
   return (
     <section className="panel" aria-label={title}>

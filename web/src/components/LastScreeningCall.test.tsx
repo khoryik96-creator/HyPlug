@@ -8,7 +8,7 @@ import { heldOn, LastScreeningCall, lastScreening } from "./LastScreeningCall";
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const note = (id: string, kind: Note["kind"], body: string, at: string): Note => ({
-  id, subjectType: "candidate", subjectId: "cand_1", kind, body, sensitive: false, authorId: "usr_1", authorName: "Aina Rahman", createdAt: at, mentions: [],
+  id, subjectType: "candidate", subjectId: "cand_1", kind, body, sensitive: false, authorId: "usr_1", authorName: "Aina Rahman", createdAt: at, mentions: [], attendees: [],
 });
 
 const serve = (notes: Note[]) => vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(

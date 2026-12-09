@@ -31,12 +31,17 @@ SELECT app_move_subject_notes(@subject_type::text, @from_id::text, @to_id::text)
 -- Calls logged in a period (reports: each user's activity): screening calls,
 -- reference checks, notes of a call, business development and update calls
 -- with a client's contact, internal interviews with a candidate, and
--- meetings with a client's contact; by these authors (everyone's when none).
+-- meetings with a client's contact; by these people (everyone's when none):
+-- written by one of them, or one of them joined it (note_attendee, 1.155.0),
+-- with everyone who joined, so each is credited.
 -- The Go side treats a full read (LIMIT) as too much to count at once.
 -- name: CallNotesBetween :many
-SELECT id, kind, author_id, created_at, subject_type, subject_id FROM note
-WHERE kind IN ('screening', 'reference', 'call', 'bd_call', 'update_call', 'internal_interview', 'client_meeting') AND created_at >= @from_time AND created_at < @to_time
-  AND (coalesce(cardinality(@author_ids::text[]), 0) = 0 OR author_id = ANY(@author_ids::text[]))
+SELECT n.id, n.kind, n.author_id, n.created_at, n.subject_type, n.subject_id,
+  coalesce((SELECT array_agg(a.user_id ORDER BY a.position, a.user_id) FROM note_attendee a WHERE a.note_id = n.id), '{}')::text[] AS attendee_ids
+FROM note n
+WHERE n.kind IN ('screening', 'reference', 'call', 'bd_call', 'update_call', 'internal_interview', 'client_meeting') AND n.created_at >= @from_time AND n.created_at < @to_time
+  AND (coalesce(cardinality(@author_ids::text[]), 0) = 0 OR n.author_id = ANY(@author_ids::text[])
+       OR EXISTS (SELECT 1 FROM note_attendee a WHERE a.note_id = n.id AND a.user_id = ANY(@author_ids::text[])))
 LIMIT 200000;
 
 -- Teammates tagged with @ in a note (note_mention, 00251).
@@ -55,3 +60,17 @@ SELECT n.id, n.subject_type, n.subject_id, n.kind, left(n.body, 400)::text AS ex
 FROM note_mention m JOIN note n ON n.id = m.note_id
 WHERE m.user_id = @user_id AND n.created_at >= @since
 ORDER BY n.created_at DESC, n.id DESC LIMIT 100;
+
+-- Who else joined a client meeting or internal interview (note_attendee,
+-- 1.155.0): each is credited with it as its writer is.
+-- name: InsertAttendees :exec
+INSERT INTO note_attendee (tenant_id, note_id, user_id, position)
+SELECT app_current_tenant(), @note_id::text, u.id, u.n FROM unnest(@user_ids::text[]) WITH ORDINALITY AS u(id, n);
+
+-- name: DeleteAttendees :exec
+DELETE FROM note_attendee WHERE note_id = @note_id;
+
+-- Who joined these notes, in the order they were listed (a note the reader
+-- may not see hides who joined it).
+-- name: NoteAttendees :many
+SELECT note_id, user_id FROM note_attendee WHERE note_id = ANY(@note_ids::text[]) ORDER BY note_id, position, user_id;

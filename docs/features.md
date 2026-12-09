@@ -2744,6 +2744,28 @@ Performance report, each with its own weekly and monthly target in Settings ›
 Targets & forecast. What is typed on either is kept through a reload of the
 page in that browser tab, as on every call page.
 
+✅ **Who joined a client meeting or internal interview** (1.155.0; the owner:
+"for client meeting and internal interview, can i have a drop down to choose
+other recruiter/user who joined, so the kpi will reflect on their dashboard
+instead of dual keying in", "cause sometimes it could be 3 or even up to 5"):
+both pages have **Who joined**, a searchable list of the company's active
+users who may read the note (those who see the candidate; with *Sensitive*
+ticked, only those who may read sensitive notes). Each picked one is a chip;
+usually one to five, at most ten (the server checks it too). You are not
+offered: as its writer you are credited already. Who was picked is kept
+through a reload of the page with the rest of it. Saved, the note says
+"With Ben Lee, Chong Wei Ming" under its date, and its writer (or an owner or
+admin) can **Change who joined** there; the record's Activity says how many
+were added or taken off (the audit log keeps their ids, never the note's
+words). Everyone who joined is **credited exactly as the writer is**: the
+meeting counts on their dashboard against their targets, in the Performance
+report and in the lists behind the numbers (each with "with" the others).
+Added up, it counts **once**: the whole team, several people together, and
+the Performance report's totals count a meeting several joined one time, and
+someone who wrote it and was listed too counts once. Only client meetings and
+internal interviews have people who joined (`attendees` on the note,
+`PUT /v1/notes/{id}/attendees` to change them; kept in `note_attendee`).
+
 ## Audit log and who was shown a salary 🟡 (1.45.0)
 
 Built in 1.45.0: the API and the page, **Settings › Audit log** (owners and
@@ -2988,7 +3010,8 @@ history before this was rebuilt from the audit log.
   candidate; a screening call's own note is not a second call), **client
   calls** (business development and update calls and notes of a call with a
   contact, or about a company or job), **client meetings** and **internal
-  interviews** (1.145.0; before, all calls counted as one), **CVs sent** to clients (candidates moved to Submitted, and CVs
+  interviews** (1.145.0; before, all calls counted as one; since 1.155.0 also
+  for everyone who joined one, and once in a team's total), **CVs sent** to clients (candidates moved to Submitted, and CVs
   attached to an email to anyone but that candidate; the same candidate on the
   same day counts once), **interviews arranged** (scheduled by them) and
   **placements** (recorded and credited to them; not cancelled or backed out),

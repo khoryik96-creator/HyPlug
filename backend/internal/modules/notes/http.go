@@ -36,6 +36,9 @@ func (h *HTTP) CreateNote(ctx context.Context, req api.CreateNoteRequestObject) 
 	if b.Mentions != nil {
 		d.Mentions = *b.Mentions
 	}
+	if b.Attendees != nil {
+		d.Attendees = *b.Attendees
+	}
 	if b.Reminders != nil {
 		for _, day := range *b.Reminders {
 			d.Reminders = append(d.Reminders, day.Time)
@@ -78,10 +81,24 @@ func toAPI(n Note) api.Note {
 	for i, m := range n.Mentions {
 		mentions[i] = api.NoteMention{Id: m.UserID, Name: m.Name}
 	}
+	attendees := make([]api.NoteMention, len(n.Attendees))
+	for i, m := range n.Attendees {
+		attendees[i] = api.NoteMention{Id: m.UserID, Name: m.Name}
+	}
 	return api.Note{
 		Id: n.ID, SubjectType: api.NoteSubjectType(n.SubjectType), SubjectId: n.SubjectID, Kind: api.NoteKind(n.Kind),
 		Body: n.Body, Sensitive: n.Sensitive, AuthorId: n.AuthorID, AuthorName: n.AuthorName, CreatedAt: n.CreatedAt, Mentions: mentions,
+		Attendees: attendees,
 	}
+}
+
+// SetNoteAttendees handles PUT /v1/notes/{noteId}/attendees.
+func (h *HTTP) SetNoteAttendees(ctx context.Context, req api.SetNoteAttendeesRequestObject) (api.SetNoteAttendeesResponseObject, error) {
+	n, err := h.svc.SetAttendees(ctx, authz.MustFromContext(ctx), req.NoteId, req.Body.Attendees)
+	if err != nil {
+		return nil, err
+	}
+	return api.SetNoteAttendees200JSONResponse(toAPI(n)), nil
 }
 
 // ListMentionable handles GET /v1/notes/mentionable.

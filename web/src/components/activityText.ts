@@ -51,6 +51,13 @@ export function describe(entry: Pick<ActivityEntry, "action" | "changes">): stri
       return null;
     case "note.deleted":
       return "deleted a note";
+    case "note.attendees_changed": {
+      // Who joined a meeting or interview (1.155.0): by id only, so how many.
+      const n = (v: unknown) => (Array.isArray(v) ? v.length : 0);
+      const what = entry.changes.kind === "internal_interview" ? "an internal interview" : "a client meeting";
+      const parts = [n(entry.changes.added) > 0 ? `added ${String(n(entry.changes.added))}` : "", n(entry.changes.removed) > 0 ? `took off ${String(n(entry.changes.removed))}` : ""];
+      return `changed who joined ${what} (${parts.filter(Boolean).join(", ")})`;
+    }
     case "candidate.screening_call_removed":
       return "removed a screening call (its note was deleted): it no longer counts as a call";
     case "candidate.merged": {

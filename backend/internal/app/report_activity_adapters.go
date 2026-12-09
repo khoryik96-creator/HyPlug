@@ -50,7 +50,7 @@ func (a reportActivity) CallNotes(ctx context.Context, tx pgx.Tx, from, to time.
 	err = tooMuch(err)
 	out := make([]reports.CallNote, len(logged))
 	for i, n := range logged {
-		out[i] = reports.CallNote{ID: n.ID, Kind: n.Kind, By: n.AuthorID, At: n.At, SubjectType: n.SubjectType, SubjectID: n.SubjectID}
+		out[i] = reports.CallNote{ID: n.ID, Kind: n.Kind, By: n.AuthorID, With: n.Attendees, At: n.At, SubjectType: n.SubjectType, SubjectID: n.SubjectID}
 	}
 	return out, err
 }
