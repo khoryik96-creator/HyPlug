@@ -100,6 +100,7 @@ func TestTaggingSomeoneInAnEditTellsThemOnce(t *testing.T) {
 		require.Equal(t, http.StatusNoContent, a.request(http.MethodPost, "/v1/notifications/seen", token, map[string]any{"upTo": list.AsOf}).Status)
 	}
 	seen(sourcer.Token)
+	seen(owner.Token) // the owner looked at the bell after the note was written: a tag made later is still new to them
 	require.Len(t, mentionsIn(a, sourcer.Token), 1)
 	assert.False(t, mentionsIn(a, sourcer.Token)[0].New)
 

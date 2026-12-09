@@ -8,7 +8,7 @@ import { api, type Note, type Permission, unwrap } from "../api/client";
 import { notesKey, screeningCallsKey } from "../api/keys";
 import { myUserId } from "./AttendeePicker";
 import { CallQA } from "./callLines";
-import { editedLine, mayEdit } from "./noteEdit";
+import { editedLine, mayEdit } from "./noteEditing";
 import { ScreeningSalarySnapshot } from "./ScreeningSalarySnapshot";
 import { formatDay } from "../labels";
 import { ErrorMessage } from "./ErrorMessage";

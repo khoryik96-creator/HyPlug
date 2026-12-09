@@ -8,7 +8,7 @@ import { NOTE_KIND } from "../labels";
 import { withNames } from "./AttendeePicker";
 import { CallQA, callHeld } from "./callLines";
 import { NoteText } from "./MentionPicker";
-import { editedLine } from "./noteEdit";
+import { editedLine } from "./noteEditing";
 import { fullDay, fullWhen, shortWhen } from "./when";
 
 type Note = Schemas["Note"];

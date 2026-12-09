@@ -19,7 +19,7 @@ import { fieldErrors } from "./forms";
 import { KeepCaretTextarea } from "./KeepCaretTextarea";
 import { useMentionPicker } from "./MentionPicker";
 import { tagsIn } from "./mentions";
-import { callListOf, callPartsOf, heldText, SOMEONE_ELSE_CHANGED } from "./noteEdit";
+import { callListOf, callPartsOf, heldText, SOMEONE_ELSE_CHANGED } from "./noteEditing";
 import { notificationsKey } from "./Notifications";
 import { useFieldSettings } from "./useFieldSettings";
 

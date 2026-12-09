@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Note } from "../api/client";
 import { describe as sentence } from "./activityText";
 import { callNote } from "./CallItems";
-import { callListOf, callPartsOf, editedLine, mayEdit } from "./noteEdit";
+import { callListOf, callPartsOf, editedLine, mayEdit } from "./noteEditing";
 
 const items = [{ key: "interest", label: "Interest and motivation" }, { key: "interviews", label: "Interviews and offers elsewhere" },
   { key: "next_steps", label: "Next steps" }];

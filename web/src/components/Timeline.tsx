@@ -13,7 +13,7 @@ import { callsShowSalary } from "../api/salaryShown";
 import { hashParam } from "../hashQuery";
 import { NoteAttendees } from "./NoteAttendees";
 import { NoteEdit } from "./NoteEdit";
-import { mayEdit } from "./noteEdit";
+import { mayEdit } from "./noteEditing";
 import { NoteForm } from "./NoteForm";
 import { ChangeRow, isCall, NoteReader, NoteRow } from "./TimelineParts";
 import "./activity.css";
@@ -131,7 +131,11 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
         <p className="muted">🔒 {String(notes.data.hiddenSensitive)} sensitive note{notes.data.hiddenSensitive === 1 ? " is" : "s are"} hidden for your role.</p>
       )}
       {hasCalls && <ScreeningCalls candidateId={subjectId} permissions={permissions}
-        onEdit={(n) => { setFilter("all"); setSearch(""); setChosenId(n.id); setEditing(n.id); }} />}
+        onEdit={(n) => {
+          setFilter("all"); setSearch(""); setChosenId(n.id); setEditing(n.id);
+          const el = reader.current; // the form opens in the reader below: brought into view
+          if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "start" });
+        }} />}
       {items.length > 0 && (
         <div className="timeline-tools">
           <div className="activity-filters" role="group" aria-label="Show">

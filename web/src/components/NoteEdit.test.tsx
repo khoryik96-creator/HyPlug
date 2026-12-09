@@ -10,7 +10,7 @@ import { api, type Note, type Permission } from "../api/client";
 import { setToken } from "../auth";
 import { failure, ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
 import { readCallDraft, writeCallDraft } from "./callDraft";
-import { SOMEONE_ELSE_CHANGED } from "./noteEdit";
+import { SOMEONE_ELSE_CHANGED } from "./noteEditing";
 import { Timeline } from "./Timeline";
 
 const ME = "usr_01aina0000000000000000000a";
@@ -27,10 +27,10 @@ function noteOf(over: Partial<Note>): Note {
     authorId: ME, authorName: "Aina Zulkifli", createdAt: "2026-12-02T09:00:00Z", mentions: [], attendees: [], version: 1, ...over };
 }
 
-function serve(notes: Note[]) {
+function serve(notes: Note[], calls: unknown[] = []) {
   return vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
     path === "/v1/notes" ? { items: notes, hiddenSensitive: 0 } : path === "/v1/settings/fields" ? testFieldSettings()
-      : path === "/v1/notes/mentionable" ? { items: TEAM } : { items: [] },
+      : path === "/v1/notes/mentionable" ? { items: TEAM } : path === "/v1/candidates/{candidateId}/screening-calls" ? { items: calls } : { items: [] },
   ))) as never);
 }
 
@@ -95,6 +95,19 @@ describe("editing a call", () => {
     expect(within(form).getByText("Call on 8 Dec 2026 by Hafiz Rahman (stays as logged)")).toBeTruthy();
     expect(within(form).getByLabelText<HTMLTextAreaElement>("RFL").value).toBe("wants regional scope");
     expect(within(form).getByLabelText<HTMLTextAreaElement>("Other notes").value).toBe("");
+  });
+
+  it("opens a screening call's notes to edit from the calls on top", async () => {
+    const screening = noteOf({ id: "note_01scr", kind: "screening", body: "RFL: wants regional scope" });
+    const other = noteOf({ body: "Prefers hybrid work", createdAt: "2026-12-03T09:00:00Z" });
+    serve([other, screening], [{ id: "scl_1", calledOn: "2026-12-02", calledBy: ME, calledByName: "Aina Zulkifli", noteId: screening.id,
+      salaryRecorded: false, createdAt: "2026-12-02T09:00:00Z" }]);
+    renderWithClient(<Timeline subjectType="candidate" subjectId={candidateId} permissions={WRITE} />);
+    const calls = await screen.findByRole("region", { name: "Screening calls" });
+    fireEvent.click(await within(calls).findByRole("button", { name: "Edit the call's notes" }));
+    const reader = screen.getByRole("article", { name: "Note" });
+    const form = await within(reader).findByRole("form", { name: "Edit the screening" });
+    expect(within(form).getByLabelText<HTMLTextAreaElement>("RFL").value).toBe("wants regional scope");
   });
 });
 

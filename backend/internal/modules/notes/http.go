@@ -106,7 +106,7 @@ func (h *HTTP) UpdateNote(ctx context.Context, req api.UpdateNoteRequestObject) 
 	}
 	e := Edit{Version: int32(b.Version), Body: b.Body, Mentions: b.Mentions}
 	if b.Attendees != nil {
-		ids := []string(*b.Attendees)
+		ids := *b.Attendees
 		e.Attendees = &ids
 	}
 	n, err := h.svc.Update(ctx, authz.MustFromContext(ctx), req.NoteId, e)
