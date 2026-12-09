@@ -1,0 +1,146 @@
+// Editing a saved note in place (1.156.0), in the reader of Notes and
+// activity: a call in the sections it was written in (and, for a client
+// meeting or internal interview, the colleagues who joined), pre-filled; any
+// other note as its text, tags with @ as when writing it. Save and Cancel.
+// Its kind, date and sensitive mark stay as logged, so the dashboard's counts
+// do not move. Never the new-call draft of the call pages: that is kept for
+// a call not saved yet, and editing neither reads nor writes it.
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { api, ApiError, type Schemas, unwrap } from "../api/client";
+import { activityKey, notesKey, screeningCallsKey } from "../api/keys";
+import { NOTE_KIND } from "../labels";
+import { AttendeePicker, JOINABLE } from "./AttendeePicker";
+import { CallItems, type CallAnswers, type CallList, callNote, useCallItems } from "./CallItems";
+import { ErrorMessage } from "./ErrorMessage";
+import { Field } from "./Field";
+import { fieldErrors } from "./forms";
+import { KeepCaretTextarea } from "./KeepCaretTextarea";
+import { useMentionPicker } from "./MentionPicker";
+import { tagsIn } from "./mentions";
+import { callListOf, callPartsOf, heldText, SOMEONE_ELSE_CHANGED } from "./noteEdit";
+import { notificationsKey } from "./Notifications";
+import { useFieldSettings } from "./useFieldSettings";
+
+type Note = Schemas["Note"];
+type Change = Omit<Schemas["NoteUpdate"], "version">;
+
+/** Saves an edit of the note from the version it was read at; done once saved. */
+function useEditNote(note: Note, onDone: () => void) {
+  const client = useQueryClient();
+  const refresh = () => Promise.all([
+    client.invalidateQueries({ queryKey: notesKey(note.subjectType, note.subjectId) }),
+    client.invalidateQueries({ queryKey: activityKey(note.subjectType, note.subjectId) }),
+    ...(note.subjectType === "candidate" ? [client.invalidateQueries({ queryKey: screeningCallsKey(note.subjectId) })] : []),
+  ]);
+  const save = useMutation({
+    mutationFn: async (change: Change) => unwrap(await api.PATCH("/v1/notes/{noteId}", {
+      params: { path: { noteId: note.id } }, body: { ...change, version: note.version },
+    })),
+    onSuccess: async (_saved, change) => {
+      await refresh();
+      if (change.attendees) await client.invalidateQueries({ queryKey: ["reports"] }); // the credit moves on the dashboards
+      if (change.mentions) await client.invalidateQueries({ queryKey: notificationsKey });
+      onDone();
+    },
+  });
+  const stale = save.error instanceof ApiError && save.error.code === "CONFLICT_STALE_VERSION";
+  const problem = stale ? (
+    <div role="alert" className="error note-edit-stale">
+      <p>{SOMEONE_ELSE_CHANGED}</p>
+      <button type="button" onClick={() => { void refresh().then(onDone); }}>Reload</button>
+    </div>
+  ) : <ErrorMessage error={save.error} fields />;
+  return { save, problem };
+}
+
+function Buttons({ busy, onCancel }: { busy: boolean; onCancel: () => void }) {
+  return (
+    <div className="row full note-edit-actions">
+      <button type="submit" disabled={busy}>Save</button>
+      <button type="button" className="secondary" disabled={busy} onClick={onCancel}>Cancel</button>
+      <span className="muted small">Its date and kind stay as logged: the dashboard&apos;s counts do not change.</span>
+    </div>
+  );
+}
+
+/** A call in its sections, pre-filled, with who joined a meeting or interview. */
+function CallEdit({ note, list, onDone }: { note: Note; list: CallList; onDone: () => void }) {
+  const items = useCallItems(list);
+  const [start] = useState(() => callPartsOf(note.body, items));
+  const [answers, setAnswers] = useState<CallAnswers>(start.answers);
+  const [other, setOther] = useState(start.other);
+  const joinable = JOINABLE.has(note.kind);
+  const was = note.attendees.map((a) => a.id);
+  const [attendees, setAttendees] = useState<string[]>(was);
+  const { save, problem } = useEditNote(note, onDone);
+  const body = callNote(items, answers, other);
+  const sameJoined = attendees.length === was.length && attendees.every((id, i) => id === was[i]);
+  return (
+    <form className="form-grid note-edit" aria-label={`Edit the ${NOTE_KIND[note.kind].toLowerCase()}`} onSubmit={(e) => {
+      e.preventDefault();
+      const change: Change = {};
+      if (body !== callNote(items, start.answers, start.other)) change.body = body;
+      if (joinable && !sameJoined) change.attendees = attendees;
+      if (change.body === undefined && change.attendees === undefined) onDone(); // nothing changed
+      else save.mutate(change);
+    }}>
+      {start.held && <p className="muted small full">{heldText(start.held)} (stays as logged)</p>}
+      {joinable && <AttendeePicker subjectType={note.subjectType} subjectId={note.subjectId} value={attendees} onChange={setAttendees}
+        sensitive={note.sensitive} writerId={note.authorId} known={note.attendees} />}
+      <CallItems list={list} answers={answers} onChange={setAnswers} />
+      <Field label="Other notes" error={fieldErrors(save.error).body}>
+        <KeepCaretTextarea rows={4} value={other} onValue={setOther} />
+      </Field>
+      <Buttons busy={save.isPending} onCancel={onDone} />
+      <div className="full">{problem}</div>
+    </form>
+  );
+}
+
+/** Any other note as its text (general notes, notes of a call, interviews), inline; tags with @ as when writing. */
+function TextEdit({ note, onDone }: { note: Note; onDone: () => void }) {
+  const held = /^Call on \d{1,2} [A-Z][a-z]{2} \d{4} by [^\n]+\n\n/.exec(note.body)?.[0] ?? "";
+  const [text, setText] = useState(note.body.slice(held.length));
+  const tags = useMentionPicker({ subjectType: note.subjectType, subjectId: note.subjectId, value: text, onValue: setText, sensitive: note.sensitive });
+  const { save, problem } = useEditNote(note, onDone);
+  // Who is tagged now: those named in it, whoever was tagged before still among them (one who has left too).
+  const ids = [...new Set([...note.mentions.filter((m) => tagsIn(text, [m.name]).length > 0).map((m) => m.id), ...tags.tagged.map((t) => t.id)])];
+  const was = note.mentions.map((m) => m.id);
+  const sameTags = ids.length === was.length && ids.every((id) => was.includes(id));
+  const blocked = tags.cannotReadIt.length > 0;
+  return (
+    <form className="form-grid note-edit" aria-label="Edit the note" onSubmit={(e) => {
+      e.preventDefault();
+      if (!text.trim() || blocked) return;
+      const change: Change = {};
+      if (text.trim() !== note.body.slice(held.length).trim()) change.body = text;
+      if (!sameTags) change.mentions = ids;
+      if (change.body === undefined && change.mentions === undefined) onDone();
+      else save.mutate(change);
+    }}>
+      {held && <p className="muted small full">{heldText(held)} (stays as logged)</p>}
+      <div className="full mention-box">
+        <Field label="Note" error={fieldErrors(save.error).body}>
+          <textarea required rows={Math.min(14, Math.max(4, text.split("\n").length + 1))} value={text}
+            onChange={(e) => { setText(e.target.value); }} placeholder="Type @ to tag a teammate" {...tags.boxProps} />
+        </Field>
+        {tags.list}
+      </div>
+      {tags.tagged.length > 0 && <p className="muted small full mention-who">Tagged: {tags.tagged.map((t) => t.name).join(", ")}. Anyone newly tagged is told in their bell once it is saved.</p>}
+      {blocked && <p className="warning small full" role="alert">{tags.cannotReadIt.map((t) => t.name).join(", ")} cannot read sensitive notes: take the tag out.</p>}
+      <Buttons busy={save.isPending || blocked} onCancel={onDone} />
+      <div className="full">{problem}</div>
+    </form>
+  );
+}
+
+/** The editor for a saved note: the form it was written with, pre-filled. */
+export function NoteEdit({ note, onDone }: { note: Note; onDone: () => void }) {
+  const list = callListOf(note);
+  const { loaded } = useFieldSettings(); // a call's sections are the company's: read back once they load
+  if (!list) return <TextEdit note={note} onDone={onDone} />;
+  if (!loaded) return <p className="muted">Loading…</p>;
+  return <CallEdit note={note} list={list} onDone={onDone} />;
+}

@@ -31,7 +31,7 @@ const VERB: Record<string, string> = {
 
 /** Actions whose sentence the record timeline already words well (activityText's describe). */
 const TIMELINE = new Set([
-  "candidate.screened", "candidate.compensation_updated", "job.salary_updated", "note.deleted", "candidate.merged",
+  "candidate.screened", "candidate.compensation_updated", "job.salary_updated", "note.deleted", "note.updated", "candidate.merged",
   "candidate.merged_into", "candidate.filled_from_cv", "candidate.word_renamed", "email.shortlist_sent", "client_shortlist.created",
   "client_shortlist.shared", "client_shortlist.opened", "client_shortlist.revoked", "client_shortlist.answered",
   "job.jd_uploaded", "job.jd_deleted", "job.jd_kept", "contact.employment_check_started", "contact.employment_checked",

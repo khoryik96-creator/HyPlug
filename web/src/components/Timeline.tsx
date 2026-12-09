@@ -5,12 +5,15 @@ import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { activityKey, notesKey, screeningCallsKey } from "../api/keys";
 import { actorOf, describe } from "./activityText";
 import { JOINABLE, myUserId } from "./AttendeePicker";
+import { EditIcon, IconButton } from "./ActionIcons";
 import { DeleteNote } from "./DeleteNote";
 import { ErrorMessage } from "./ErrorMessage";
 import { ScreeningCalls } from "./ScreeningCalls";
 import { callsShowSalary } from "../api/salaryShown";
 import { hashParam } from "../hashQuery";
 import { NoteAttendees } from "./NoteAttendees";
+import { NoteEdit } from "./NoteEdit";
+import { mayEdit } from "./noteEdit";
 import { NoteForm } from "./NoteForm";
 import { ChangeRow, isCall, NoteReader, NoteRow } from "./TimelineParts";
 import "./activity.css";
@@ -55,6 +58,8 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
   // A note a link opens (the bell's "mentioned you"): shown unfolded, brought into view and marked.
   const [linked] = useState(() => hashParam("note"));
   const [chosenId, setChosenId] = useState(linked);
+  // The note being edited in the reader (1.156.0): its writer, or an owner or admin.
+  const [editing, setEditing] = useState<string | null>(null);
   const reader = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const notes = useQuery({
@@ -110,6 +115,7 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
     ?? shownNotes[0];
   const choose = (id: string) => {
     setChosenId(id);
+    if (id !== editing) setEditing(null);
     // Stacked (a narrow section): bring the note into view under the list.
     const el = reader.current;
     if (stacked(list.current, el) && el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "start" });
@@ -124,7 +130,8 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
       {notes.data && notes.data.hiddenSensitive > 0 && (
         <p className="muted">🔒 {String(notes.data.hiddenSensitive)} sensitive note{notes.data.hiddenSensitive === 1 ? " is" : "s are"} hidden for your role.</p>
       )}
-      {hasCalls && <ScreeningCalls candidateId={subjectId} permissions={permissions} />}
+      {hasCalls && <ScreeningCalls candidateId={subjectId} permissions={permissions}
+        onEdit={(n) => { setFilter("all"); setSearch(""); setChosenId(n.id); setEditing(n.id); }} />}
       {items.length > 0 && (
         <div className="timeline-tools">
           <div className="activity-filters" role="group" aria-label="Show">
@@ -148,7 +155,12 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
           </ul>
           {shownNotes.length > 0 && <div ref={reader} className="activity-reader-wrap"><NoteReader note={chosen}
             joined={chosen && mayChangeJoined(chosen) ? <NoteAttendees key={chosen.id} note={chosen} /> : undefined}
-            actions={chosen && canDelete ? <DeleteNote key={chosen.id} note={chosen} onDeleted={() => { setChosenId(""); }} /> : undefined} /></div>}
+            editor={chosen && editing === chosen.id ? <NoteEdit key={chosen.id} note={chosen} onDone={() => { setEditing(null); }} /> : undefined}
+            actions={chosen && (canDelete || mayEdit(chosen, meId, permissions)) ? <>
+              {mayEdit(chosen, meId, permissions) && editing !== chosen.id
+                && <IconButton label="Edit" tip="Edit what was written" icon={<EditIcon />} onClick={() => { setEditing(chosen.id); }} />}
+              {canDelete && <DeleteNote key={chosen.id} note={chosen} onDeleted={() => { setChosenId(""); setEditing(null); }} />}
+            </> : undefined} /></div>}
         </div>
       )}
     </section>

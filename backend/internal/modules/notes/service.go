@@ -240,8 +240,13 @@ func (s *Service) requireSubject(ctx context.Context, tx pgx.Tx, subjectType, su
 }
 
 func fromRow(r store.Note) Note {
-	return Note{
+	n := Note{
 		ID: r.ID, SubjectType: r.SubjectType, SubjectID: r.SubjectID, Kind: r.Kind, Body: r.Body,
 		Sensitive: r.Sensitive, AuthorID: r.AuthorID, AuthorName: r.AuthorName, CreatedAt: r.CreatedAt,
+		Version: r.Version, EditedAt: r.EditedAt,
 	}
+	if r.EditedBy != nil && r.EditedByName != nil {
+		n.EditedBy = &Mention{UserID: *r.EditedBy, Name: *r.EditedByName}
+	}
+	return n
 }

@@ -19,7 +19,7 @@ afterEach(() => {
 const subjectId = "cand_01jbz6w0m0k8q9x2r3s4t5v6w7";
 const note: Note = {
   id: "note_01jbz6w0m0k8q9x2r3s4t5v6w7", subjectType: "candidate", subjectId, kind: "screening", body: "Strong IFRS.",
-  sensitive: false, authorId: "usr_01jbz6w0m0k8q9x2r3s4t5v6w7", authorName: "Aina", createdAt: "2026-11-02T09:00:00Z", mentions: [], attendees: [],
+  sensitive: false, authorId: "usr_01jbz6w0m0k8q9x2r3s4t5v6w7", authorName: "Aina", createdAt: "2026-11-02T09:00:00Z", mentions: [], attendees: [], version: 1,
 };
 const change: ActivityEntry = {
   id: "aud_1", action: "candidate.updated", actorName: "Aina", at: "2026-11-02T10:00:00Z",

@@ -16,6 +16,14 @@ SELECT app_hidden_sensitive_notes(@subject_type::text, @subject_id::text)::integ
 -- name: GetNote :one
 SELECT * FROM note WHERE id = @id;
 
+-- An edit in place (1.156.0): what was written, by whom and when; never its
+-- kind, created_at, writer or record (the dashboard's counts stay). Only from
+-- the version read: none updated means someone else saved first.
+-- name: EditNote :one
+UPDATE note SET body = @body, version = version + 1, edited_at = now(), edited_by = app_current_user(), edited_by_name = @edited_by_name
+WHERE id = @id AND version = @version
+RETURNING *;
+
 -- name: DeleteNote :execrows
 DELETE FROM note WHERE id = @id;
 
@@ -54,12 +62,17 @@ SELECT app_current_tenant(), @note_id::text, unnest(@user_ids::text[]);
 SELECT note_id, user_id FROM note_mention WHERE note_id = ANY(@note_ids::text[]) ORDER BY note_id, created_at, user_id;
 
 -- The notes that tag a user since then, newest first, as they may see them:
--- the start of each, to say what it is about.
+-- the start of each, to say what it is about. Since when they were tagged:
+-- someone tagged in an edit of an older note is told then (1.156.0).
 -- name: MentionsOf :many
-SELECT n.id, n.subject_type, n.subject_id, n.kind, left(n.body, 400)::text AS excerpt, n.sensitive, n.author_name, n.author_id, n.created_at
+SELECT n.id, n.subject_type, n.subject_id, n.kind, left(n.body, 400)::text AS excerpt, n.sensitive, n.author_name, n.author_id, m.created_at
 FROM note_mention m JOIN note n ON n.id = m.note_id
-WHERE m.user_id = @user_id AND n.created_at >= @since
-ORDER BY n.created_at DESC, n.id DESC LIMIT 100;
+WHERE m.user_id = @user_id AND m.created_at >= @since
+ORDER BY m.created_at DESC, n.id DESC LIMIT 100;
+
+-- Taken out of a note's tags in an edit (1.156.0).
+-- name: DeleteMentions :exec
+DELETE FROM note_mention WHERE note_id = @note_id AND user_id = ANY(@user_ids::text[]);
 
 -- Who else joined a client meeting or internal interview (note_attendee,
 -- 1.155.0): each is credited with it as its writer is.
