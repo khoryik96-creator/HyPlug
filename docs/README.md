@@ -24,6 +24,7 @@ Read in this order. Each page is short and links to the next.
 - [Profit Planner](https://claude.ai/artifact/SXZUgNHU16BkqiUHX6uU2G) (source: [pricing-calculator.html](pricing-calculator.html)): prices, users, costs and tax in, margin, break-even and a forecast out.
 
 - [Industries and subindustries](industries.md): catalogue settings, employer recognition and legacy data.
+- [Leads](leads.md): one list of job leads, one lead per ad, statuses and follow-ups, and the steps to Lead finder.
 - [Apollo work email](apollo-hr.md) covers Find HR, broker setup and troubleshooting.
 - [JobAdder migration](jobadder-migration.md): external source extractor, 30-area coverage, provider intake and remaining import architecture.
 

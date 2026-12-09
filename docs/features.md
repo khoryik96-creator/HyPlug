@@ -66,7 +66,7 @@ Status: ✅ built in milestone 1 · 🧩 designed, scheduled (see [roadmap](road
 | # | Feature | Module(s) | Status |
 |---|---|---|---|
 | 1 | Contacts with built-in email verifier | `companies`, `contacts` | ✅ |
-| 1.5 | Job ads puller | `leads` | ✅ job board feeds, careers pages, saved ads |
+| 1.5 | Job ads puller | `leads` | ✅ job board feeds, careers pages, saved ads, one list with follow-ups |
 | 2 | Companies | `companies` | ✅ records, auto-fill from the website |
 | 3 | Candidate profile fields | `candidates` | ✅ |
 | 3 | JobStreet / LinkedIn / original / formatted CVs | `documents`, `cvformats` | ✅ upload, text, formatted CVs in your Word template, PDF |
@@ -1309,8 +1309,10 @@ for each of their jobs, with **Score fit** / **Score again**.
 
 Finds companies that are hiring, as business development leads (the
 **Leads** page, under More in the top bar; owners, admins, recruiters and
-sourcers). Like the other lists, its filters and buttons sit beside the
-title: **Sources** opens the sources, **+ Save a lead** an ad found elsewhere.
+sourcers). The page has tabs: **Job leads**, the one list of every lead
+whatever brought it in, and **Sources**, the feeds and careers pages checked
+every day (Lead finder joins them in a later update). How it is built:
+[leads.md](leads.md).
 
 **Legal note:** automatically scraping LinkedIn or JobStreet breaks their terms
 of use, and LinkedIn takes scrapers to court. The puller only uses sources that
@@ -1329,10 +1331,28 @@ Sources are checked when added and then every day (or with the "Check now" icon)
 opening becomes a lead with its company, title, location, link and posting
 date; one listed again is updated, and one no longer listed is marked closed
 (and reopened if it comes back). Each source shows its open openings, when it
-was last checked and why a check failed. Leads are filtered by status (new,
-contacted, became a client, ignored), still listed or closed, and words, and
-can be linked to a company record. Fetches never reach the server's own or
-private networks. Next: licensed job-data providers.
+was last checked and why a check failed. A lead can be linked to a company
+record. Fetches never reach the server's own or private networks. Next:
+licensed job-data providers.
+
+**One list for every lead** ✅: Job leads shows each lead's company, job (its
+**↗** opens the ad), where, the site it is on (LinkedIn, JobStreet, Indeed, a
+careers page, ...) and how it came in (from a source, saved by hand, the
+LinkedIn companion, Lead finder), when it was posted, its status and Find HR.
+Filters beside the title: words, status (new, to contact, contacted, following
+up, became a client, ignored), where it came from, still listed or closed, and
+**★ My favourites** (each user stars their own leads). 100 leads show at a
+time; **Show more** brings the next. Clicking a job opens its panel beside the
+list: where and when it came in, a status, a **follow-up date** and notes
+saved together (a due follow-up shows in red in the list), the star, Open the
+ad, Find HR, and the ad's text when it was kept (from Lever and Ashby boards,
+careers pages, pasted when saving by hand, or read by the companion; up to
+16,000 characters, with a note when the ad was longer). **+ Save a lead**
+takes the ad's text too. One ad is one lead: the same ad saved again (a
+LinkedIn job however its address is written, or any address with tracking
+parts such as `utm_source`) is refused with **Open its lead**, and a source
+that later lists an ad saved by hand takes that lead over instead of adding a
+second. HyPlug's server never reads LinkedIn or JobStreet.
 
 **Find HR for a lead** ✅ (1.41.0): each lead has a **Find HR** button
 (for those who may read companies and contacts) that opens a panel beside the

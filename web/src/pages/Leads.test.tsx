@@ -9,30 +9,38 @@ import { Leads } from "./Leads";
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  window.history.replaceState(null, "", "#/leads");
 });
 
 const lead: Schemas["JobLead"] = {
   id: "lead_1", version: 1, sourceId: "lsrc_1", sourceKind: "careers_page", companyName: "Contoh Berhad", companyId: null,
   title: "Account Executive", location: "Kuala Lumpur, MY", url: "https://contoh.com.my/careers", postedAt: "2026-10-05T00:00:00Z",
   firstSeenAt: "2026-11-01T00:00:00Z", lastSeenAt: "2026-11-03T00:00:00Z", closedAt: null, status: "new", notes: null,
+  origin: "feed", portal: "company_site", followUpOn: null, favorite: false,
 };
 const source: Schemas["LeadSource"] = {
   id: "lsrc_1", version: 1, kind: "careers_page", identifier: "https://contoh.com.my/careers", name: "Contoh Berhad", companyId: null,
   active: true, openLeads: 1, lastCheckedAt: "2026-11-03T00:00:00Z", lastError: "the site answered HTTP 503", nextCheckAt: "2099-01-01T00:00:00Z", createdAt: "2026-11-01T00:00:00Z",
 };
 const reads = () =>
-  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok({ items: path === "/v1/lead-sources" ? [source] : [lead] }))) as never);
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+    path === "/v1/job-leads/{jobLeadId}" ? { ...lead, ad: null } : { items: path === "/v1/lead-sources" ? [source] : [lead], nextCursor: null },
+  ))) as never);
 
 const manage = ["leads:read", "leads:manage"] as const;
 
 describe("leads", () => {
-  it("lists leads and sources, with why a check failed", async () => {
+  it("lists leads and, on their tab, sources with why a check failed", async () => {
     reads();
     renderWithClient(<Leads permissions={[...manage]} />);
-    expect((await screen.findByRole("link", { name: "Account Executive" })).getAttribute("href")).toBe("https://contoh.com.my/careers");
-    expect(screen.queryByRole("region", { name: "Sources" }), "the sources fold away behind their button").toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Sources" }));
+    expect(await screen.findByRole("button", { name: "Account Executive" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open the ad: Account Executive" }).getAttribute("href")).toBe("https://contoh.com.my/careers");
+    expect(screen.getByRole("row", { name: /Contoh Berhad/ }).textContent).toContain("Careers pageFrom a source");
+    expect(screen.getByRole("tab", { name: "Job leads" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByRole("region", { name: "Sources" }), "the sources are on their own tab").toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Sources" }));
     expect(await screen.findByText("Last check: the site answered HTTP 503")).toBeTruthy();
+    expect(window.location.hash, "the tab is kept in the address").toBe("#/leads/sources");
     const tools = screen.getByRole("toolbar", { name: "Contoh Berhad: actions" });
     expect(within(tools).getAllByRole("button").map((b) => b.getAttribute("aria-label")), "icons named after the source, no words")
       .toEqual(["Check Contoh Berhad now", "Turn off Contoh Berhad", "Remove Contoh Berhad"]);
@@ -42,7 +50,7 @@ describe("leads", () => {
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok({ items: path === "/v1/lead-sources" ? [source] : [{ ...lead, url: "javascript:alert(1)" }] }))) as never);
     renderWithClient(<Leads permissions={[...manage]} />);
     expect(await screen.findByText("Account Executive")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Account Executive" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Open the ad/ })).toBeNull();
   });
 
   it("changes a lead's status", async () => {
@@ -58,7 +66,7 @@ describe("leads", () => {
     reads();
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(source));
     renderWithClient(<Leads permissions={[...manage]} />);
-    fireEvent.click(screen.getByRole("button", { name: "Sources" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Sources" }));
     const form = await screen.findByRole("form", { name: "New source" });
     fireEvent.change(within(form).getByLabelText("Board"), { target: { value: "acme" } });
     fireEvent.change(within(form).getByLabelText("Company name"), { target: { value: "Acme" } });
@@ -80,13 +88,14 @@ describe("leads", () => {
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(lead));
     renderWithClient(<Leads permissions={[...manage]} />);
     expect(screen.queryByRole("form", { name: "Save an ad" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "+ Save a lead" }));
+    fireEvent.click(await screen.findByRole("button", { name: "+ Save a lead" }));
     const form = screen.getByRole("form", { name: "Save an ad" });
     fireEvent.change(within(form).getByLabelText("Company"), { target: { value: "Contoh Berhad" } });
     fireEvent.change(within(form).getByLabelText("Job"), { target: { value: "Account Executive" } });
     fireEvent.click(within(form).getByRole("button", { name: "Save lead" }));
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
     await waitFor(() => { expect(screen.queryByRole("form", { name: "Save an ad" })).toBeNull(); });
+    expect(await screen.findByRole("complementary", { name: "Lead: Account Executive at Contoh Berhad" }), "the saved lead opens").toBeTruthy();
     cleanup();
     reads();
     renderWithClient(<Leads permissions={["leads:read"]} />);

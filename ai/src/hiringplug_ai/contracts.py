@@ -176,6 +176,7 @@ class ErrorCode(StrEnum):
     JOB_AD_BLIND_AI_OFF = "JOB_AD_BLIND_AI_OFF"
     JOB_AD_BLIND_TOO_SHORT = "JOB_AD_BLIND_TOO_SHORT"
     JOB_AD_NOT_PUBLISHABLE = "JOB_AD_NOT_PUBLISHABLE"
+    JOB_LEAD_EXISTS = "JOB_LEAD_EXISTS"
     LINK_NOT_VALID = "LINK_NOT_VALID"
     MATCHING_LIMIT_REACHED = "MATCHING_LIMIT_REACHED"
     MATCHING_OFF = "MATCHING_OFF"
@@ -6121,9 +6122,37 @@ class LeadSourceKind(StrEnum):
 
 class LeadStatus(StrEnum):
     new = "new"
+    to_contact = "to_contact"
     contacted = "contacted"
+    follow_up = "follow_up"
     client = "client"
     ignored = "ignored"
+
+
+class LeadOrigin(StrEnum):
+    feed = "feed"
+    manual = "manual"
+    linkedin = "linkedin"
+    finder = "finder"
+
+
+class LeadPortal(StrEnum):
+    linkedin = "linkedin"
+    jobstreet = "jobstreet"
+    jobsdb = "jobsdb"
+    indeed = "indeed"
+    glassdoor = "glassdoor"
+    hiredly = "hiredly"
+    foundit = "foundit"
+    mycareersfuture = "mycareersfuture"
+    kalibrr = "kalibrr"
+    greenhouse = "greenhouse"
+    lever = "lever"
+    ashby = "ashby"
+    smartrecruiters = "smartrecruiters"
+    workday = "workday"
+    company_site = "company_site"
+    other = "other"
 
 
 class LeadSource(BaseModel):
@@ -6173,26 +6202,12 @@ class LeadSourceUpdate(BaseModel):
     active: bool | None = None
 
 
-class JobLead(BaseModel):
-    id: JobLeadId
-    version: int
-    sourceId: Annotated[LeadSourceId | None, Field(description="null for an ad saved by hand.")]
-    sourceKind: Annotated[LeadSourceKind | None, Field(...)]
-    companyName: str
-    companyId: Annotated[CompanyId | None, Field(...)]
-    title: str
-    location: Annotated[str | None, Field(...)]
-    url: Annotated[str | None, Field(...)]
-    postedAt: Annotated[AwareDatetime | None, Field(...)]
-    firstSeenAt: AwareDatetime
-    lastSeenAt: AwareDatetime
-    closedAt: Annotated[AwareDatetime | None, Field(description="When the opening stopped being listed.")]
-    status: LeadStatus
-    notes: Annotated[str | None, Field(...)]
-
-
-class JobLeadList(BaseModel):
-    items: list[JobLead]
+class JobLeadAd(BaseModel):
+    text: str
+    truncated: Annotated[
+        bool, Field(description="The ad was longer; only its first 16,000 characters are kept.")
+    ]
+    savedAt: AwareDatetime
 
 
 class JobLeadInput(BaseModel):
@@ -6203,8 +6218,35 @@ class JobLeadInput(BaseModel):
     title: Annotated[str, Field(max_length=200, min_length=1)]
     location: Annotated[str | None, Field(max_length=200)] = None
     url: Annotated[str | None, Field(max_length=1000)] = None
+    postedAt: AwareDatetime | None = None
     notes: Annotated[str | None, Field(max_length=2000)] = None
+    adText: Annotated[
+        str | None,
+        Field(description="The ad's text, pasted (kept up to 16,000 characters).", max_length=40000),
+    ] = None
     companyId: CompanyId | None = None
+
+
+class JobLeadCapture(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    url: Annotated[
+        str,
+        Field(
+            description="The ad's address (a LinkedIn job: linkedin.com/jobs/view/<id>, or a jobs page showing it).",
+            max_length=1000,
+            min_length=1,
+        ),
+    ]
+    companyName: Annotated[str, Field(max_length=200, min_length=1)]
+    title: Annotated[str, Field(max_length=200, min_length=1)]
+    location: Annotated[str | None, Field(max_length=200)] = None
+    postedAt: AwareDatetime | None = None
+    adText: Annotated[
+        str | None,
+        Field(description="The ad's text as read (kept up to 16,000 characters).", max_length=40000),
+    ] = None
 
 
 class JobLeadUpdate(BaseModel):
@@ -6213,6 +6255,7 @@ class JobLeadUpdate(BaseModel):
     )
     version: Annotated[int, Field(ge=1)]
     status: LeadStatus | None = None
+    followUpOn: date | None = None
     notes: Annotated[str | None, Field(max_length=2000)] = None
     companyId: CompanyId | None = None
 
@@ -10740,6 +10783,41 @@ class JobAdUpdate(BaseModel):
     remakeBlind: Annotated[
         bool | None, Field(description="true: make the blind ad from the ad again, dropping your own edits.")
     ] = None
+
+
+class JobLead(BaseModel):
+    id: JobLeadId
+    version: int
+    sourceId: Annotated[LeadSourceId | None, Field(description="null for an ad saved by hand.")]
+    sourceKind: Annotated[LeadSourceKind | None, Field(...)]
+    origin: LeadOrigin
+    portal: Annotated[LeadPortal | None, Field(description="null when the lead has no address.")]
+    companyName: str
+    companyId: Annotated[CompanyId | None, Field(...)]
+    title: str
+    location: Annotated[str | None, Field(...)]
+    url: Annotated[str | None, Field(...)]
+    postedAt: Annotated[AwareDatetime | None, Field(...)]
+    firstSeenAt: AwareDatetime
+    lastSeenAt: AwareDatetime
+    closedAt: Annotated[AwareDatetime | None, Field(description="When the opening stopped being listed.")]
+    status: LeadStatus
+    followUpOn: Annotated[date | None, Field(description="When to follow the company up.")]
+    notes: Annotated[str | None, Field(...)]
+    favorite: Annotated[bool, Field(description="In the caller's favourites.")]
+    ad: Annotated[
+        JobLeadAd | None,
+        Field(
+            description="The ad's text as saved (from its source or the companion, or pasted); only on GET /v1/job-leads/{jobLeadId}, null when none was saved."
+        ),
+    ] = None
+
+
+class JobLeadList(BaseModel):
+    items: list[JobLead]
+    nextCursor: Annotated[
+        JobLeadId | None, Field(description="Pass as cursor for the next page; null on the last.")
+    ]
 
 
 class MarketPay(BaseModel):

@@ -1,0 +1,114 @@
+// Leads › Job leads: the one list of leads, whatever brought each in (a
+// source, saved by hand, the LinkedIn companion, Lead finder), a page at a
+// time, with filters, and a side panel for one lead (its details, or Find HR).
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { api, type Permission, type Schemas, unwrap } from "../api/client";
+import { keysOf, LEAD_ORIGIN, LEAD_STATUS } from "../labels";
+import { ErrorMessage } from "./ErrorMessage";
+import { jobLeadKey, LeadDetail } from "./LeadDetail";
+import { LeadFindHR } from "./LeadFindHR";
+import { findHrButtonId, jobLeadsKey, leadButtonId, LeadRow, type PanelMode } from "./LeadRow";
+import { LeadSaveAd } from "./LeadSaveAd";
+
+type Lead = Schemas["JobLead"];
+type Filters = { status: Schemas["LeadStatus"] | ""; origin: Schemas["LeadOrigin"] | ""; open: "" | "true" | "false"; q: string; favorites: boolean };
+type Panel = { lead: Lead; mode: PanelMode };
+
+const PAGE = 100;
+
+export function JobLeads({ permissions, titleId }: { permissions: Permission[]; titleId: string }) {
+  const queryClient = useQueryClient();
+  const canManage = permissions.includes("leads:manage");
+  const canFindHR = permissions.includes("companies:read") && permissions.includes("contacts:read");
+  const [filters, setFilters] = useState<Filters>({ status: "", origin: "", open: "true", q: "", favorites: false });
+  const list = useInfiniteQuery({
+    queryKey: [...jobLeadsKey, filters],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam }) => unwrap(await api.GET("/v1/job-leads", {
+      params: { query: {
+        status: filters.status || undefined, origin: filters.origin || undefined, open: filters.open === "" ? undefined : filters.open === "true",
+        q: filters.q.trim() || undefined, favorites: filters.favorites || undefined, cursor: pageParam, limit: PAGE,
+      } },
+    })),
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+  const leads = list.data?.pages.flatMap((p) => p.items);
+  const [adding, setAdding] = useState(false);
+  // One lead's panel beside the list: the newest copy of it read or saved here, so a change from the panel
+  // sends its current version even once a filter hides it (its status changed, say).
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const inList = panel ? leads?.find((l) => l.id === panel.lead.id) : undefined;
+  if (panel && inList && inList !== panel.lead && inList.version >= panel.lead.version) setPanel({ ...panel, lead: inList });
+  const shown = panel && inList && inList.version >= panel.lead.version ? { ...panel, lead: inList } : panel;
+  const savedLead = (saved: Lead) => {
+    setPanel((p) => (p?.lead.id === saved.id && saved.version >= p.lead.version ? { ...p, lead: saved } : p));
+  };
+  const closePanel = () => {
+    setPanel(null);
+    // Back to the button the panel was opened from; to the page's title once a filter hides its row.
+    const from = shown ? document.getElementById(shown.mode === "hr" ? findHrButtonId(shown.lead.id) : leadButtonId(shown.lead.id)) : null;
+    (from ?? document.getElementById(titleId))?.focus();
+  };
+  const toggle = (l: Lead, mode: PanelMode) => { setPanel(shown?.lead.id === l.id && shown.mode === mode ? null : { lead: l, mode }); };
+  const openSaved = async (id: string) => {
+    const lead = await queryClient.query({
+      queryKey: jobLeadKey(id), queryFn: async () => unwrap(await api.GET("/v1/job-leads/{jobLeadId}", { params: { path: { jobLeadId: id } } })),
+    });
+    setPanel({ lead, mode: "detail" });
+  };
+  const set = <K extends keyof Filters>(k: K, v: Filters[K]) => { setFilters({ ...filters, [k]: v }); };
+  return (
+    <>
+      <div className="row lead-filters">
+        <input aria-label="Search leads" placeholder="Search company or job" value={filters.q} onChange={(e) => { set("q", e.target.value); }} />
+        <select aria-label="Status" value={filters.status} onChange={(e) => { set("status", e.target.value as Filters["status"]); }}>
+          <option value="">Any status</option>
+          {keysOf(LEAD_STATUS).map((s) => <option key={s} value={s}>{LEAD_STATUS[s]}</option>)}
+        </select>
+        <select aria-label="Came from" value={filters.origin} onChange={(e) => { set("origin", e.target.value as Filters["origin"]); }}>
+          <option value="">From anywhere</option>
+          {keysOf(LEAD_ORIGIN).map((o) => <option key={o} value={o}>{LEAD_ORIGIN[o]}</option>)}
+        </select>
+        <select aria-label="Openings" value={filters.open} onChange={(e) => { set("open", e.target.value as Filters["open"]); }}>
+          <option value="true">Still listed</option><option value="false">Closed</option><option value="">Listed or closed</option>
+        </select>
+        <button type="button" className={filters.favorites ? "doc-btn lead-fav-filter on" : "doc-btn lead-fav-filter"} aria-pressed={filters.favorites}
+          onClick={() => { set("favorites", !filters.favorites); }}>★ My favourites</button>
+        {canManage && !adding && <button type="button" className="lead-save-button" onClick={() => { setAdding(true); }}>+ Save a lead</button>}
+      </div>
+      {canManage && adding && <LeadSaveAd onDone={() => { setAdding(false); }} onOpen={(id) => { void openSaved(id); }} />}
+      <div className={shown ? "leads-layout with-hr" : "leads-layout"}>
+        <section className="panel" aria-label="Hiring leads">
+          <ErrorMessage error={list.error} />
+          {leads?.length === 0 && <p className="muted">No leads here{filters.favorites ? " among your favourites" : " yet"}.{canManage && !filters.favorites && " Save an ad you found, or add a source that brings them in."}</p>}
+          {leads && leads.length > 0 && (
+            <div className="lead-table">
+              <table>
+                <thead><tr>
+                  <th><span className="visually-hidden">Favourite</span></th><th>Company</th><th>Job</th><th>Where</th><th className="lead-c-from">From</th><th>Posted</th><th>Status</th>
+                  {canFindHR && <th><span className="visually-hidden">Find HR</span></th>}
+                </tr></thead>
+                <tbody>{leads.map((l) => (
+                  <LeadRow key={l.id} lead={l} canManage={canManage} open={shown?.lead.id === l.id ? shown.mode : null} onSaved={savedLead}
+                    onOpen={() => { toggle(l, "detail"); }} onFindHR={canFindHR ? () => { toggle(l, "hr"); } : undefined} />
+                ))}</tbody>
+              </table>
+            </div>
+          )}
+          {list.hasNextPage && (
+            <div className="row lead-more">
+              <button type="button" disabled={list.isFetchingNextPage} onClick={() => { void list.fetchNextPage(); }}>
+                {list.isFetchingNextPage ? "Loading…" : "Show more"}
+              </button>
+            </div>
+          )}
+        </section>
+        {shown?.mode === "hr" && <LeadFindHR key={`hr-${shown.lead.id}`} lead={shown.lead} permissions={permissions} onClose={closePanel} onSaved={savedLead} />}
+        {shown?.mode === "detail" && <LeadDetail key={`detail-${shown.lead.id}`} lead={shown.lead} canManage={canManage} onClose={closePanel} onSaved={savedLead}
+          onFindHR={canFindHR ? () => { setPanel({ lead: shown.lead, mode: "hr" }); } : undefined} />}
+      </div>
+    </>
+  );
+}

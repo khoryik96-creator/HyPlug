@@ -32,11 +32,24 @@ DELETE FROM lead_source WHERE id = @id;
 -- name: SourceLeads :many
 SELECT * FROM job_lead WHERE source_id = @source_id;
 
+-- No row returned: the ad (url_key) is a lead already (see LeadByURLKey).
 -- name: InsertLead :one
-INSERT INTO job_lead (tenant_id, source_id, source_kind, external_id, company_name, company_id, title, location, url, posted_at, notes, created_by)
+INSERT INTO job_lead (tenant_id, source_id, source_kind, external_id, company_name, company_id, title, location, url, url_key, origin, posted_at, notes, created_by)
 VALUES (app_current_tenant(), sqlc.narg(source_id), sqlc.narg(source_kind), sqlc.narg(external_id), @company_name, sqlc.narg(company_id),
-        @title, sqlc.narg(location), sqlc.narg(url), sqlc.narg(posted_at), sqlc.narg(notes), app_current_user())
+        @title, sqlc.narg(location), sqlc.narg(url), sqlc.narg(url_key), @origin, sqlc.narg(posted_at), sqlc.narg(notes), app_current_user())
+ON CONFLICT (tenant_id, url_key) WHERE url_key IS NOT NULL DO NOTHING
 RETURNING *;
+
+-- The lead for an ad (its url_key), if there is one.
+-- name: LeadByURLKey :one
+SELECT * FROM job_lead WHERE url_key = @url_key;
+
+-- A lead saved by hand that a source now lists becomes that source's opening
+-- (it is closed when the source stops listing it); how it came in stays.
+-- name: AdoptLead :exec
+UPDATE job_lead SET source_id = @source_id, source_kind = @source_kind, external_id = @external_id,
+  last_seen_at = now(), closed_at = NULL, posted_at = coalesce(posted_at, sqlc.narg(posted_at))
+WHERE id = @id AND source_id IS NULL;
 
 -- An opening seen again: still listed (reopened if it had closed), with its latest details.
 -- name: SeenLead :exec
@@ -50,17 +63,50 @@ UPDATE job_lead SET closed_at = now() WHERE id = @id AND closed_at IS NULL;
 -- name: GetLead :one
 SELECT * FROM job_lead WHERE id = @id;
 
+-- Newest first, a page at a time (cursor: the last id of the page before).
 -- name: ListLeads :many
-SELECT * FROM job_lead
-WHERE (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status))
-  AND (sqlc.narg(source_id)::text IS NULL OR source_id = sqlc.narg(source_id))
-  AND (sqlc.narg(open)::boolean IS NULL OR (closed_at IS NULL) = sqlc.narg(open))
-  AND (sqlc.narg(q)::text IS NULL OR company_name ILIKE '%' || sqlc.narg(q) || '%' OR title ILIKE '%' || sqlc.narg(q) || '%')
-ORDER BY id DESC
-LIMIT 500;
+SELECT sqlc.embed(l), (f.lead_id IS NOT NULL)::boolean AS favorite
+FROM job_lead l
+LEFT JOIN job_lead_favorite f ON f.tenant_id = l.tenant_id AND f.lead_id = l.id AND f.user_id = app_current_user()
+WHERE (sqlc.narg(status)::text IS NULL OR l.status = sqlc.narg(status))
+  AND (sqlc.narg(source_id)::text IS NULL OR l.source_id = sqlc.narg(source_id))
+  AND (sqlc.narg(origin)::text IS NULL OR l.origin = sqlc.narg(origin))
+  AND (sqlc.narg(open)::boolean IS NULL OR (l.closed_at IS NULL) = sqlc.narg(open))
+  AND (sqlc.narg(q)::text IS NULL OR l.company_name ILIKE '%' || sqlc.narg(q) || '%' OR l.title ILIKE '%' || sqlc.narg(q) || '%')
+  AND (NOT @favorites::boolean OR f.lead_id IS NOT NULL)
+  AND (sqlc.narg(cursor)::text IS NULL OR l.id < sqlc.narg(cursor))
+ORDER BY l.id DESC
+LIMIT @row_limit;
+
+-- name: LeadFavorite :one
+SELECT EXISTS (SELECT 1 FROM job_lead_favorite WHERE lead_id = @lead_id AND user_id = app_current_user())::boolean AS favorite;
+
+-- name: AddLeadFavorite :execrows
+INSERT INTO job_lead_favorite (tenant_id, user_id, lead_id)
+SELECT tenant_id, app_current_user(), id FROM job_lead WHERE id = @lead_id
+ON CONFLICT DO NOTHING;
+
+-- name: RemoveLeadFavorite :execrows
+DELETE FROM job_lead_favorite WHERE lead_id = @lead_id AND user_id = app_current_user();
+
+-- name: GetLeadEvidence :one
+SELECT * FROM job_lead_evidence WHERE lead_id = @lead_id;
+
+-- name: SaveLeadEvidence :exec
+INSERT INTO job_lead_evidence (tenant_id, lead_id, description, truncated)
+VALUES (app_current_tenant(), @lead_id, @description, @truncated)
+ON CONFLICT (lead_id) DO UPDATE SET description = EXCLUDED.description, truncated = EXCLUDED.truncated, observed_at = now();
+
+-- What a capture adds to a lead already saved: details it lacked.
+-- name: FillLead :one
+UPDATE job_lead SET location = coalesce(location, sqlc.narg(location)), posted_at = coalesce(posted_at, sqlc.narg(posted_at)),
+  version = version + 1, updated_at = now()
+WHERE id = @id
+RETURNING *;
 
 -- name: UpdateLead :one
-UPDATE job_lead SET status = @status, notes = sqlc.narg(notes), company_id = sqlc.narg(company_id), version = version + 1, updated_at = now()
+UPDATE job_lead SET status = @status, notes = sqlc.narg(notes), company_id = sqlc.narg(company_id), follow_up_on = sqlc.narg(follow_up_on),
+  version = version + 1, updated_at = now()
 WHERE id = @id AND version = @expected_version
 RETURNING *;
 

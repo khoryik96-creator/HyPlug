@@ -51,7 +51,7 @@ export function LeadFindHR({ lead, permissions, onClose, onSaved }: { lead: Lead
  * The height of the bars kept at the top as the page scrolls (the top bar, the open records), so the panel
  * sticks under them. The open records bar comes and goes (the first record opened, the last closed): watched for.
  */
-function useUnderBars(): number | null {
+export function useUnderBars(): number | null {
   const [height, setHeight] = useState<number | null>(null);
   useEffect(() => {
     let bars: HTMLElement[] = [];

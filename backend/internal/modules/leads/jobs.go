@@ -140,16 +140,19 @@ func (s *Service) apply(ctx context.Context, q *store.Queries, src store.LeadSou
 		return src.Name
 	}
 	for _, p := range sync.New {
-		externalID := p.ExternalID
-		if _, err := q.InsertLead(ctx, store.InsertLeadParams{
-			SourceID: &src.ID, SourceKind: &src.Kind, ExternalID: &externalID, CompanyName: company(p), CompanyID: src.CompanyID,
-			Title: p.Title, Location: p.Location, Url: WebLink(p.URL, ""), PostedAt: p.PostedAt,
-		}); err != nil {
+		id, err := s.addOpening(ctx, q, src, p, company(p))
+		if err != nil {
+			return Sync{}, err
+		}
+		if err := saveAdText(ctx, q, id, p.Ad, p.AdMarkup); err != nil {
 			return Sync{}, err
 		}
 	}
 	for id, p := range sync.Seen {
 		if err := q.SeenLead(ctx, store.SeenLeadParams{ID: id, Title: p.Title, Location: p.Location, Url: WebLink(p.URL, ""), CompanyName: company(p)}); err != nil {
+			return Sync{}, err
+		}
+		if err := saveAdText(ctx, q, id, p.Ad, p.AdMarkup); err != nil {
 			return Sync{}, err
 		}
 	}
@@ -159,6 +162,38 @@ func (s *Service) apply(ctx context.Context, q *store.Queries, src store.LeadSou
 		}
 	}
 	return sync, nil
+}
+
+// addOpening adds a new opening of src as a lead, named by its ad's address
+// (URLKey) like every lead. An ad already saved by hand becomes the source's
+// opening (closed when no longer listed); one that is another source's lead,
+// or the same address for two openings, is added without the key.
+func (s *Service) addOpening(ctx context.Context, q *store.Queries, src store.LeadSource, p Posting, company string) (string, error) {
+	link := WebLink(p.URL, "")
+	externalID := p.ExternalID
+	params := store.InsertLeadParams{
+		SourceID: &src.ID, SourceKind: &src.Kind, ExternalID: &externalID, CompanyName: company, CompanyID: src.CompanyID,
+		Title: p.Title, Location: p.Location, Url: link, PostedAt: p.PostedAt, Origin: OriginFeed,
+	}
+	if link != nil {
+		if key := URLKey(*link); key != "" {
+			params.UrlKey = &key
+		}
+	}
+	row, err := q.InsertLead(ctx, params)
+	if !database.IsNoRows(err) {
+		return row.ID, err
+	}
+	saved, err := q.LeadByURLKey(ctx, params.UrlKey)
+	if err != nil {
+		return "", err
+	}
+	if saved.SourceID == nil {
+		return saved.ID, q.AdoptLead(ctx, store.AdoptLeadParams{ID: saved.ID, SourceID: &src.ID, SourceKind: &src.Kind, ExternalID: &externalID, PostedAt: p.PostedAt})
+	}
+	params.UrlKey = nil
+	row, err = q.InsertLead(ctx, params)
+	return row.ID, err
 }
 
 // fetch reads a source's openings.

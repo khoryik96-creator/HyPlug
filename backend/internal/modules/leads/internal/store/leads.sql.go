@@ -10,6 +10,47 @@ import (
 	"time"
 )
 
+const addLeadFavorite = `-- name: AddLeadFavorite :execrows
+INSERT INTO job_lead_favorite (tenant_id, user_id, lead_id)
+SELECT tenant_id, app_current_user(), id FROM job_lead WHERE id = $1
+ON CONFLICT DO NOTHING
+`
+
+func (q *Queries) AddLeadFavorite(ctx context.Context, leadID string) (int64, error) {
+	result, err := q.db.Exec(ctx, addLeadFavorite, leadID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const adoptLead = `-- name: AdoptLead :exec
+UPDATE job_lead SET source_id = $1, source_kind = $2, external_id = $3,
+  last_seen_at = now(), closed_at = NULL, posted_at = coalesce(posted_at, $4)
+WHERE id = $5 AND source_id IS NULL
+`
+
+type AdoptLeadParams struct {
+	SourceID   *string
+	SourceKind *string
+	ExternalID *string
+	PostedAt   *time.Time
+	ID         string
+}
+
+// A lead saved by hand that a source now lists becomes that source's opening
+// (it is closed when the source stops listing it); how it came in stays.
+func (q *Queries) AdoptLead(ctx context.Context, arg AdoptLeadParams) error {
+	_, err := q.db.Exec(ctx, adoptLead,
+		arg.SourceID,
+		arg.SourceKind,
+		arg.ExternalID,
+		arg.PostedAt,
+		arg.ID,
+	)
+	return err
+}
+
 const closeLead = `-- name: CloseLead :exec
 UPDATE job_lead SET closed_at = now() WHERE id = $1 AND closed_at IS NULL
 `
@@ -31,8 +72,52 @@ func (q *Queries) DeleteSource(ctx context.Context, id string) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const fillLead = `-- name: FillLead :one
+UPDATE job_lead SET location = coalesce(location, $1), posted_at = coalesce(posted_at, $2),
+  version = version + 1, updated_at = now()
+WHERE id = $3
+RETURNING id, tenant_id, version, source_id, source_kind, external_id, company_name, company_id, title, location, url, posted_at, first_seen_at, last_seen_at, closed_at, status, notes, created_by, updated_at, origin, url_key, follow_up_on
+`
+
+type FillLeadParams struct {
+	Location *string
+	PostedAt *time.Time
+	ID       string
+}
+
+// What a capture adds to a lead already saved: details it lacked.
+func (q *Queries) FillLead(ctx context.Context, arg FillLeadParams) (JobLead, error) {
+	row := q.db.QueryRow(ctx, fillLead, arg.Location, arg.PostedAt, arg.ID)
+	var i JobLead
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Version,
+		&i.SourceID,
+		&i.SourceKind,
+		&i.ExternalID,
+		&i.CompanyName,
+		&i.CompanyID,
+		&i.Title,
+		&i.Location,
+		&i.Url,
+		&i.PostedAt,
+		&i.FirstSeenAt,
+		&i.LastSeenAt,
+		&i.ClosedAt,
+		&i.Status,
+		&i.Notes,
+		&i.CreatedBy,
+		&i.UpdatedAt,
+		&i.Origin,
+		&i.UrlKey,
+		&i.FollowUpOn,
+	)
+	return i, err
+}
+
 const getLead = `-- name: GetLead :one
-SELECT id, tenant_id, version, source_id, source_kind, external_id, company_name, company_id, title, location, url, posted_at, first_seen_at, last_seen_at, closed_at, status, notes, created_by, updated_at FROM job_lead WHERE id = $1
+SELECT id, tenant_id, version, source_id, source_kind, external_id, company_name, company_id, title, location, url, posted_at, first_seen_at, last_seen_at, closed_at, status, notes, created_by, updated_at, origin, url_key, follow_up_on FROM job_lead WHERE id = $1
 `
 
 func (q *Queries) GetLead(ctx context.Context, id string) (JobLead, error) {
@@ -58,6 +143,26 @@ func (q *Queries) GetLead(ctx context.Context, id string) (JobLead, error) {
 		&i.Notes,
 		&i.CreatedBy,
 		&i.UpdatedAt,
+		&i.Origin,
+		&i.UrlKey,
+		&i.FollowUpOn,
+	)
+	return i, err
+}
+
+const getLeadEvidence = `-- name: GetLeadEvidence :one
+SELECT tenant_id, lead_id, description, observed_at, truncated FROM job_lead_evidence WHERE lead_id = $1
+`
+
+func (q *Queries) GetLeadEvidence(ctx context.Context, leadID string) (JobLeadEvidence, error) {
+	row := q.db.QueryRow(ctx, getLeadEvidence, leadID)
+	var i JobLeadEvidence
+	err := row.Scan(
+		&i.TenantID,
+		&i.LeadID,
+		&i.Description,
+		&i.ObservedAt,
+		&i.Truncated,
 	)
 	return i, err
 }
@@ -90,10 +195,11 @@ func (q *Queries) GetSource(ctx context.Context, id string) (LeadSource, error) 
 }
 
 const insertLead = `-- name: InsertLead :one
-INSERT INTO job_lead (tenant_id, source_id, source_kind, external_id, company_name, company_id, title, location, url, posted_at, notes, created_by)
+INSERT INTO job_lead (tenant_id, source_id, source_kind, external_id, company_name, company_id, title, location, url, url_key, origin, posted_at, notes, created_by)
 VALUES (app_current_tenant(), $1, $2, $3, $4, $5,
-        $6, $7, $8, $9, $10, app_current_user())
-RETURNING id, tenant_id, version, source_id, source_kind, external_id, company_name, company_id, title, location, url, posted_at, first_seen_at, last_seen_at, closed_at, status, notes, created_by, updated_at
+        $6, $7, $8, $9, $10, $11, $12, app_current_user())
+ON CONFLICT (tenant_id, url_key) WHERE url_key IS NOT NULL DO NOTHING
+RETURNING id, tenant_id, version, source_id, source_kind, external_id, company_name, company_id, title, location, url, posted_at, first_seen_at, last_seen_at, closed_at, status, notes, created_by, updated_at, origin, url_key, follow_up_on
 `
 
 type InsertLeadParams struct {
@@ -105,10 +211,13 @@ type InsertLeadParams struct {
 	Title       string
 	Location    *string
 	Url         *string
+	UrlKey      *string
+	Origin      string
 	PostedAt    *time.Time
 	Notes       *string
 }
 
+// No row returned: the ad (url_key) is a lead already (see LeadByURLKey).
 func (q *Queries) InsertLead(ctx context.Context, arg InsertLeadParams) (JobLead, error) {
 	row := q.db.QueryRow(ctx, insertLead,
 		arg.SourceID,
@@ -119,6 +228,8 @@ func (q *Queries) InsertLead(ctx context.Context, arg InsertLeadParams) (JobLead
 		arg.Title,
 		arg.Location,
 		arg.Url,
+		arg.UrlKey,
+		arg.Origin,
 		arg.PostedAt,
 		arg.Notes,
 	)
@@ -143,6 +254,9 @@ func (q *Queries) InsertLead(ctx context.Context, arg InsertLeadParams) (JobLead
 		&i.Notes,
 		&i.CreatedBy,
 		&i.UpdatedAt,
+		&i.Origin,
+		&i.UrlKey,
+		&i.FollowUpOn,
 	)
 	return i, err
 }
@@ -190,57 +304,126 @@ func (q *Queries) InsertSource(ctx context.Context, arg InsertSourceParams) (Lea
 	return i, err
 }
 
+const leadByURLKey = `-- name: LeadByURLKey :one
+SELECT id, tenant_id, version, source_id, source_kind, external_id, company_name, company_id, title, location, url, posted_at, first_seen_at, last_seen_at, closed_at, status, notes, created_by, updated_at, origin, url_key, follow_up_on FROM job_lead WHERE url_key = $1
+`
+
+// The lead for an ad (its url_key), if there is one.
+func (q *Queries) LeadByURLKey(ctx context.Context, urlKey *string) (JobLead, error) {
+	row := q.db.QueryRow(ctx, leadByURLKey, urlKey)
+	var i JobLead
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Version,
+		&i.SourceID,
+		&i.SourceKind,
+		&i.ExternalID,
+		&i.CompanyName,
+		&i.CompanyID,
+		&i.Title,
+		&i.Location,
+		&i.Url,
+		&i.PostedAt,
+		&i.FirstSeenAt,
+		&i.LastSeenAt,
+		&i.ClosedAt,
+		&i.Status,
+		&i.Notes,
+		&i.CreatedBy,
+		&i.UpdatedAt,
+		&i.Origin,
+		&i.UrlKey,
+		&i.FollowUpOn,
+	)
+	return i, err
+}
+
+const leadFavorite = `-- name: LeadFavorite :one
+SELECT EXISTS (SELECT 1 FROM job_lead_favorite WHERE lead_id = $1 AND user_id = app_current_user())::boolean AS favorite
+`
+
+func (q *Queries) LeadFavorite(ctx context.Context, leadID string) (bool, error) {
+	row := q.db.QueryRow(ctx, leadFavorite, leadID)
+	var favorite bool
+	err := row.Scan(&favorite)
+	return favorite, err
+}
+
 const listLeads = `-- name: ListLeads :many
-SELECT id, tenant_id, version, source_id, source_kind, external_id, company_name, company_id, title, location, url, posted_at, first_seen_at, last_seen_at, closed_at, status, notes, created_by, updated_at FROM job_lead
-WHERE ($1::text IS NULL OR status = $1)
-  AND ($2::text IS NULL OR source_id = $2)
-  AND ($3::boolean IS NULL OR (closed_at IS NULL) = $3)
-  AND ($4::text IS NULL OR company_name ILIKE '%' || $4 || '%' OR title ILIKE '%' || $4 || '%')
-ORDER BY id DESC
-LIMIT 500
+SELECT l.id, l.tenant_id, l.version, l.source_id, l.source_kind, l.external_id, l.company_name, l.company_id, l.title, l.location, l.url, l.posted_at, l.first_seen_at, l.last_seen_at, l.closed_at, l.status, l.notes, l.created_by, l.updated_at, l.origin, l.url_key, l.follow_up_on, (f.lead_id IS NOT NULL)::boolean AS favorite
+FROM job_lead l
+LEFT JOIN job_lead_favorite f ON f.tenant_id = l.tenant_id AND f.lead_id = l.id AND f.user_id = app_current_user()
+WHERE ($1::text IS NULL OR l.status = $1)
+  AND ($2::text IS NULL OR l.source_id = $2)
+  AND ($3::text IS NULL OR l.origin = $3)
+  AND ($4::boolean IS NULL OR (l.closed_at IS NULL) = $4)
+  AND ($5::text IS NULL OR l.company_name ILIKE '%' || $5 || '%' OR l.title ILIKE '%' || $5 || '%')
+  AND (NOT $6::boolean OR f.lead_id IS NOT NULL)
+  AND ($7::text IS NULL OR l.id < $7)
+ORDER BY l.id DESC
+LIMIT $8
 `
 
 type ListLeadsParams struct {
-	Status   *string
-	SourceID *string
-	Open     *bool
-	Q        *string
+	Status    *string
+	SourceID  *string
+	Origin    *string
+	Open      *bool
+	Q         *string
+	Favorites bool
+	Cursor    *string
+	RowLimit  int32
 }
 
-func (q *Queries) ListLeads(ctx context.Context, arg ListLeadsParams) ([]JobLead, error) {
+type ListLeadsRow struct {
+	JobLead  JobLead
+	Favorite bool
+}
+
+// Newest first, a page at a time (cursor: the last id of the page before).
+func (q *Queries) ListLeads(ctx context.Context, arg ListLeadsParams) ([]ListLeadsRow, error) {
 	rows, err := q.db.Query(ctx, listLeads,
 		arg.Status,
 		arg.SourceID,
+		arg.Origin,
 		arg.Open,
 		arg.Q,
+		arg.Favorites,
+		arg.Cursor,
+		arg.RowLimit,
 	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []JobLead
+	var items []ListLeadsRow
 	for rows.Next() {
-		var i JobLead
+		var i ListLeadsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.TenantID,
-			&i.Version,
-			&i.SourceID,
-			&i.SourceKind,
-			&i.ExternalID,
-			&i.CompanyName,
-			&i.CompanyID,
-			&i.Title,
-			&i.Location,
-			&i.Url,
-			&i.PostedAt,
-			&i.FirstSeenAt,
-			&i.LastSeenAt,
-			&i.ClosedAt,
-			&i.Status,
-			&i.Notes,
-			&i.CreatedBy,
-			&i.UpdatedAt,
+			&i.JobLead.ID,
+			&i.JobLead.TenantID,
+			&i.JobLead.Version,
+			&i.JobLead.SourceID,
+			&i.JobLead.SourceKind,
+			&i.JobLead.ExternalID,
+			&i.JobLead.CompanyName,
+			&i.JobLead.CompanyID,
+			&i.JobLead.Title,
+			&i.JobLead.Location,
+			&i.JobLead.Url,
+			&i.JobLead.PostedAt,
+			&i.JobLead.FirstSeenAt,
+			&i.JobLead.LastSeenAt,
+			&i.JobLead.ClosedAt,
+			&i.JobLead.Status,
+			&i.JobLead.Notes,
+			&i.JobLead.CreatedBy,
+			&i.JobLead.UpdatedAt,
+			&i.JobLead.Origin,
+			&i.JobLead.UrlKey,
+			&i.JobLead.FollowUpOn,
+			&i.Favorite,
 		); err != nil {
 			return nil, err
 		}
@@ -348,6 +531,35 @@ func (q *Queries) RecordCheck(ctx context.Context, arg RecordCheckParams) error 
 	return err
 }
 
+const removeLeadFavorite = `-- name: RemoveLeadFavorite :execrows
+DELETE FROM job_lead_favorite WHERE lead_id = $1 AND user_id = app_current_user()
+`
+
+func (q *Queries) RemoveLeadFavorite(ctx context.Context, leadID string) (int64, error) {
+	result, err := q.db.Exec(ctx, removeLeadFavorite, leadID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const saveLeadEvidence = `-- name: SaveLeadEvidence :exec
+INSERT INTO job_lead_evidence (tenant_id, lead_id, description, truncated)
+VALUES (app_current_tenant(), $1, $2, $3)
+ON CONFLICT (lead_id) DO UPDATE SET description = EXCLUDED.description, truncated = EXCLUDED.truncated, observed_at = now()
+`
+
+type SaveLeadEvidenceParams struct {
+	LeadID      string
+	Description string
+	Truncated   bool
+}
+
+func (q *Queries) SaveLeadEvidence(ctx context.Context, arg SaveLeadEvidenceParams) error {
+	_, err := q.db.Exec(ctx, saveLeadEvidence, arg.LeadID, arg.Description, arg.Truncated)
+	return err
+}
+
 const scheduleCheck = `-- name: ScheduleCheck :one
 UPDATE lead_source SET next_check_at = $1 WHERE id = $2 RETURNING id, tenant_id, version, kind, identifier, name, company_id, active, open_leads, last_checked_at, last_error, next_check_at, created_by, created_at, updated_at
 `
@@ -407,7 +619,7 @@ func (q *Queries) SeenLead(ctx context.Context, arg SeenLeadParams) error {
 }
 
 const sourceLeads = `-- name: SourceLeads :many
-SELECT id, tenant_id, version, source_id, source_kind, external_id, company_name, company_id, title, location, url, posted_at, first_seen_at, last_seen_at, closed_at, status, notes, created_by, updated_at FROM job_lead WHERE source_id = $1
+SELECT id, tenant_id, version, source_id, source_kind, external_id, company_name, company_id, title, location, url, posted_at, first_seen_at, last_seen_at, closed_at, status, notes, created_by, updated_at, origin, url_key, follow_up_on FROM job_lead WHERE source_id = $1
 `
 
 func (q *Queries) SourceLeads(ctx context.Context, sourceID *string) ([]JobLead, error) {
@@ -439,6 +651,9 @@ func (q *Queries) SourceLeads(ctx context.Context, sourceID *string) ([]JobLead,
 			&i.Notes,
 			&i.CreatedBy,
 			&i.UpdatedAt,
+			&i.Origin,
+			&i.UrlKey,
+			&i.FollowUpOn,
 		); err != nil {
 			return nil, err
 		}
@@ -451,15 +666,17 @@ func (q *Queries) SourceLeads(ctx context.Context, sourceID *string) ([]JobLead,
 }
 
 const updateLead = `-- name: UpdateLead :one
-UPDATE job_lead SET status = $1, notes = $2, company_id = $3, version = version + 1, updated_at = now()
-WHERE id = $4 AND version = $5
-RETURNING id, tenant_id, version, source_id, source_kind, external_id, company_name, company_id, title, location, url, posted_at, first_seen_at, last_seen_at, closed_at, status, notes, created_by, updated_at
+UPDATE job_lead SET status = $1, notes = $2, company_id = $3, follow_up_on = $4,
+  version = version + 1, updated_at = now()
+WHERE id = $5 AND version = $6
+RETURNING id, tenant_id, version, source_id, source_kind, external_id, company_name, company_id, title, location, url, posted_at, first_seen_at, last_seen_at, closed_at, status, notes, created_by, updated_at, origin, url_key, follow_up_on
 `
 
 type UpdateLeadParams struct {
 	Status          string
 	Notes           *string
 	CompanyID       *string
+	FollowUpOn      *time.Time
 	ID              string
 	ExpectedVersion int32
 }
@@ -469,6 +686,7 @@ func (q *Queries) UpdateLead(ctx context.Context, arg UpdateLeadParams) (JobLead
 		arg.Status,
 		arg.Notes,
 		arg.CompanyID,
+		arg.FollowUpOn,
 		arg.ID,
 		arg.ExpectedVersion,
 	)
@@ -493,6 +711,9 @@ func (q *Queries) UpdateLead(ctx context.Context, arg UpdateLeadParams) (JobLead
 		&i.Notes,
 		&i.CreatedBy,
 		&i.UpdatedAt,
+		&i.Origin,
+		&i.UrlKey,
+		&i.FollowUpOn,
 	)
 	return i, err
 }

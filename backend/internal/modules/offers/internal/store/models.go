@@ -1433,6 +1433,9 @@ type JobLead struct {
 	Notes       *string
 	CreatedBy   string
 	UpdatedAt   time.Time
+	Origin      string
+	UrlKey      *string
+	FollowUpOn  *time.Time
 }
 
 type JobLeadEvidence struct {
@@ -1440,6 +1443,7 @@ type JobLeadEvidence struct {
 	LeadID      string
 	Description string
 	ObservedAt  time.Time
+	Truncated   bool
 }
 
 type JobLeadFavorite struct {

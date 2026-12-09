@@ -43,7 +43,9 @@ tenant ─┬─ app_user (role)
 | `webhook` | address, events, signing secret, on/off, description, `version` |
 | `webhook_delivery` | webhook, event, payload (as sent), status (pending/delivered/failed), attempts, last answer or error, next attempt; written by a trigger on `audit_log`; deleted when it names a candidate deleted for good |
 | `lead_source` | kind (greenhouse/lever/ashby/smartrecruiters/careers_page), board name or page address (once each), company name and record, on/off, open openings, last check and its error, next check, `version` |
-| `job_lead` | source (kept when it is removed) and the opening's id there, company name and record, title, location, address, posted, first and last seen, closed, status (new/contacted/client/ignored), notes, `version` |
+| `job_lead` | source (kept when it is removed) and the opening's id there, how it came in (`origin`: feed/manual/linkedin/finder), company name and record, title, location, address and the key naming the ad (`url_key`, one lead per ad: see [leads.md](leads.md)), posted, first and last seen, closed, status (new/to_contact/contacted/follow_up/client/ignored), follow-up date, notes, `version` |
+| `job_lead_favorite` | a user's own favourite leads (row-level security on user too) |
+| `job_lead_evidence` | a lead's ad text as saved (up to 16,000 characters; `truncated` when the ad was longer) |
 | `team_group` | a team of users (e.g. a desk): name (unique per company, ignoring case), `version` |
 | `role_setting` | a company's own settings for a role (none: the defaults): permissions, candidate scope (all/team/own), also candidates on owned jobs, `version`; never for the owner |
 | `user_preference` | one per user: their own settings, such as the candidate list's columns in order (none: the default) and their dropdown favourites with a version (`favourites_version`, raised by every save and by a word renamed in Settings; a save from an older version is refused); only that user reads or changes it (row-level security on user too) |

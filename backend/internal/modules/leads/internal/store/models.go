@@ -66,7 +66,7 @@ type AiProviderStatus struct {
 
 type AiUsageAlert struct {
 	TenantID  string
-	Month     pgtype.Date
+	Month     time.Time
 	Level     int16
 	ReachedAt time.Time
 }
@@ -460,7 +460,7 @@ type CandidateConsent struct {
 	Version     int32
 	Status      string
 	Method      string
-	Day         pgtype.Date
+	Day         time.Time
 	Note        *string
 	RecordedBy  string
 	UpdatedAt   time.Time
@@ -500,7 +500,7 @@ type Claim struct {
 	OcrStatus      string
 	OcrError       *string
 	OcrExtractor   *string
-	ReceiptDate    pgtype.Date
+	ReceiptDate    *time.Time
 	Amount         pgtype.Numeric
 	Currency       string
 	Merchant       *string
@@ -678,7 +678,7 @@ type CompanySuggestion struct {
 type CompanyTerm struct {
 	TenantID       string
 	CompanyID      string
-	SignedOn       pgtype.Date
+	SignedOn       *time.Time
 	Notes          *string
 	Version        int32
 	UpdatedBy      string
@@ -1280,7 +1280,7 @@ type InterviewQuestion struct {
 	Question   string
 	Round      *string
 	Kind       string
-	AskedOn    pgtype.Date
+	AskedOn    *time.Time
 	Source     *string
 	Notes      *string
 	ArchivedAt *time.Time
@@ -1340,7 +1340,7 @@ type JobAd struct {
 	WorkArrangement      *string
 	SalaryText           *string
 	Description          *string
-	ClosesOn             pgtype.Date
+	ClosesOn             *time.Time
 	Status               string
 	PublishedAt          *time.Time
 	CreatedBy            string
@@ -1433,6 +1433,9 @@ type JobLead struct {
 	Notes       *string
 	CreatedBy   string
 	UpdatedAt   time.Time
+	Origin      string
+	UrlKey      *string
+	FollowUpOn  *time.Time
 }
 
 type JobLeadEvidence struct {
@@ -1440,6 +1443,7 @@ type JobLeadEvidence struct {
 	LeadID      string
 	Description string
 	ObservedAt  time.Time
+	Truncated   bool
 }
 
 type JobLeadFavorite struct {
@@ -1493,7 +1497,7 @@ type JobOrder struct {
 	UpdatedAt       time.Time
 	OwnerID         *string
 	Country         *string
-	IntakeDate      pgtype.Date
+	IntakeDate      time.Time
 	BinnedAt        *time.Time
 }
 
@@ -1514,7 +1518,7 @@ type JobRetainer struct {
 	TenantID   string
 	Version    int32
 	Currency   string
-	SignedOn   pgtype.Date
+	SignedOn   *time.Time
 	UpdatedBy  string
 	UpdatedAt  time.Time
 }
@@ -1527,12 +1531,12 @@ type JobRetainerStage struct {
 	Label         string
 	Amount        pgtype.Numeric
 	DueKind       string
-	DueOn         pgtype.Date
+	DueOn         *time.Time
 	DueDays       *int32
 	InvoiceStatus string
 	InvoiceNumber *string
-	InvoicedOn    pgtype.Date
-	PaidOn        pgtype.Date
+	InvoicedOn    *time.Time
+	PaidOn        *time.Time
 }
 
 type JobSharedFile struct {
@@ -1716,7 +1720,7 @@ type NotificationState struct {
 	MorningEmail bool
 	MutedKinds   []string
 	DigestChain  int32
-	EmailedOn    pgtype.Date
+	EmailedOn    *time.Time
 	UpdatedAt    time.Time
 	DigestDueAt  *time.Time
 }
@@ -1727,8 +1731,8 @@ type Offer struct {
 	Version       int32
 	ApplicationID string
 	Status        string
-	StartDate     pgtype.Date
-	ExpiresOn     pgtype.Date
+	StartDate     *time.Time
+	ExpiresOn     *time.Time
 	Terms         *string
 	RequestedBy   *string
 	DecidedBy     *string
@@ -1793,15 +1797,15 @@ type Placement struct {
 	Version       int32
 	ApplicationID string
 	RecruiterID   *string
-	StartDate     pgtype.Date
+	StartDate     time.Time
 	GuaranteeDays int32
 	Status        string
-	LeftOn        pgtype.Date
+	LeftOn        *time.Time
 	StatusNote    *string
 	InvoiceStatus string
 	InvoiceNumber *string
-	InvoicedOn    pgtype.Date
-	PaidOn        pgtype.Date
+	InvoicedOn    *time.Time
+	PaidOn        *time.Time
 	CreatedBy     string
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
@@ -1810,7 +1814,7 @@ type Placement struct {
 	CompanyName   *string
 	JobType       string
 	PoNumber      *string
-	EndDate       pgtype.Date
+	EndDate       *time.Time
 }
 
 type PlacementInvoice struct {
@@ -1818,7 +1822,7 @@ type PlacementInvoice struct {
 	PlacementID      string
 	ContactID        *string
 	PaymentTermsDays int32
-	DueOn            pgtype.Date
+	DueOn            *time.Time
 	AutoSend         bool
 	SentAt           *time.Time
 	SendError        *string
@@ -1857,7 +1861,7 @@ type PrivacyRequest struct {
 	Version     int32
 	CandidateID string
 	Kind        string
-	ReceivedOn  pgtype.Date
+	ReceivedOn  time.Time
 	Details     *string
 	Status      string
 	Outcome     *string
@@ -1873,7 +1877,7 @@ type RecruiterTask struct {
 	TenantID       string
 	UserID         string
 	Title          string
-	DueOn          pgtype.Date
+	DueOn          time.Time
 	ApplicationID  *string
 	RunID          *string
 	AutomationName *string
@@ -1933,7 +1937,7 @@ type SalaryView struct {
 	Kind         string
 	CandidateID  *string
 	CandidateIds []string
-	Day          pgtype.Date
+	Day          time.Time
 	Count        int32
 	FirstAt      time.Time
 	LastAt       time.Time
@@ -1959,7 +1963,7 @@ type ScreeningCall struct {
 	ID               string
 	TenantID         string
 	CandidateID      string
-	CalledOn         pgtype.Date
+	CalledOn         time.Time
 	CalledBy         string
 	NoteID           *string
 	SalaryRecorded   bool

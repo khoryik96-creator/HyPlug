@@ -79,6 +79,8 @@ type Posting struct {
 	Location   *string
 	URL        *string
 	PostedAt   *time.Time
+	Ad         *string // the ad's text, when the source gives it
+	AdMarkup   bool    // Ad is HTML
 }
 
 // Existing is a lead already known for a source.
