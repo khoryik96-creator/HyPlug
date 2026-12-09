@@ -7,6 +7,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Note, type Permission } from "../api/client";
+import { notesKey } from "../api/keys";
 import { setToken } from "../auth";
 import { failure, ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
 import { readCallDraft, writeCallDraft } from "./callDraft";
@@ -29,7 +30,7 @@ function noteOf(over: Partial<Note>): Note {
 
 function serve(notes: Note[], calls: unknown[] = []) {
   return vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
-    path === "/v1/notes" ? { items: notes, hiddenSensitive: 0 } : path === "/v1/settings/fields" ? testFieldSettings()
+    path === "/v1/notes" ? { items: [...notes], hiddenSensitive: 0 } : path === "/v1/settings/fields" ? testFieldSettings()
       : path === "/v1/notes/mentionable" ? { items: TEAM } : path === "/v1/candidates/{candidateId}/screening-calls" ? { items: calls } : { items: [] },
   ))) as never);
 }
@@ -97,6 +98,29 @@ describe("editing a call", () => {
     expect(within(form).getByLabelText<HTMLTextAreaElement>("Other notes").value).toBe("");
   });
 
+  it("edits a screening note written as text with a tag as its text: taking the tag out untags them", async () => {
+    const note = noteOf({ kind: "screening", body: "RFL: wants regional scope\n\n@Ben Lee please call her back", mentions: [{ id: BEN, name: "Ben Lee" }] });
+    serve([note]);
+    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok(note));
+    renderWithClient(<Timeline subjectType="candidate" subjectId={candidateId} permissions={WRITE} />);
+    const reader = await openEditor();
+    const box = await within(reader).findByRole("textbox", { name: "Note" });
+    expect((box as HTMLTextAreaElement).value).toBe(note.body);
+    fireEvent.change(box, { target: { value: "RFL: wants regional scope\n\nPlease call her back" } });
+    fireEvent.click(within(reader).getByRole("button", { name: "Save" }));
+    await waitFor(() => { expect(patch).toHaveBeenCalled(); });
+    expect(sentBody(patch)).toEqual({ version: 1, body: "RFL: wants regional scope\n\nPlease call her back", mentions: [] });
+  });
+
+  it("edits a screening note typed from the questions as its text, not lost under empty sections", async () => {
+    const body = "Current role and reason for leaving: Team lead, wants regional scope\nNotice period and availability: 1 month";
+    serve([noteOf({ kind: "screening", body })]);
+    renderWithClient(<Timeline subjectType="candidate" subjectId={candidateId} permissions={WRITE} />);
+    const reader = await openEditor();
+    expect((await within(reader).findByRole<HTMLTextAreaElement>("textbox", { name: "Note" })).value).toBe(body);
+    expect(within(reader).queryByLabelText("RFL")).toBeNull();
+  });
+
   it("opens a screening call's notes to edit from the calls on top", async () => {
     const screening = noteOf({ id: "note_01scr", kind: "screening", body: "RFL: wants regional scope" });
     const other = noteOf({ body: "Prefers hybrid work", createdAt: "2026-12-03T09:00:00Z" });
@@ -145,6 +169,24 @@ describe("editing a note", () => {
     fireEvent.click(within(alert).getByRole("button", { name: "Reload" }));
     await waitFor(() => { expect(get.mock.calls.filter((c) => c[0] === "/v1/notes").length).toBeGreaterThan(reads); });
     await waitFor(() => { expect(within(reader).queryByRole("form")).toBeNull(); });
+  });
+
+  it("saves from the version it was opened at, though the notes were read again meanwhile", async () => {
+    const note = noteOf({ body: "Prefers hybrid work" });
+    const notes = [note];
+    serve(notes);
+    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(failure("CONFLICT_STALE_VERSION", "This note was changed by someone else.", undefined, 409));
+    const { client } = renderWithClient(<Timeline subjectType="candidate" subjectId={candidateId} permissions={WRITE} />);
+    const reader = await openEditor();
+    fireEvent.change(within(reader).getByRole("textbox", { name: "Note" }), { target: { value: "Mine" } });
+    // Someone else saves it meanwhile; back to the tab, the notes are read again.
+    notes[0] = { ...note, body: "Theirs", version: 2, editedAt: `${String(new Date().getFullYear())}-12-09T03:00:00Z`, editedBy: { id: BEN, name: "Ben Lee" } };
+    await client.invalidateQueries({ queryKey: notesKey("candidate", candidateId) });
+    await within(reader).findByText("Edited 9 Dec by Ben");
+    fireEvent.click(within(reader).getByRole("button", { name: "Save" }));
+    await waitFor(() => { expect(patch).toHaveBeenCalled(); });
+    expect(sentBody(patch), "not the version read later: theirs is not overwritten").toEqual({ version: 1, body: "Mine" });
+    expect((await within(reader).findByRole("alert")).textContent).toContain(SOMEONE_ELSE_CHANGED);
   });
 
   it("shows who edited a note and when, on it and in the list", async () => {

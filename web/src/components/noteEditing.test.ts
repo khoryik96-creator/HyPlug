@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Note } from "../api/client";
 import { describe as sentence } from "./activityText";
 import { callNote } from "./CallItems";
-import { callListOf, callPartsOf, editedLine, mayEdit } from "./noteEditing";
+import { callListOf, callPartsOf, editedLine, mayEdit, writtenAsText } from "./noteEditing";
 
 const items = [{ key: "interest", label: "Interest and motivation" }, { key: "interviews", label: "Interviews and offers elsewhere" },
   { key: "next_steps", label: "Next steps" }];
@@ -54,6 +54,15 @@ describe("who may edit which note", () => {
     expect(callListOf({ kind: "screening", subjectType: "candidate" })).toBe("screening_call");
     expect(callListOf({ kind: "general", subjectType: "candidate" })).toBeNull();
     expect(callListOf({ kind: "call", subjectType: "candidate" }), "a note of a call is text").toBeNull();
+  });
+
+  it("edits a screening or reference note written as text, or with tags, as its text; other calls in their sections", () => {
+    const sections = "Interest and motivation: Keen\n\nAsked about Penang";
+    const tagged = [{ id: "usr_ben", name: "Ben Lee" }];
+    expect(writtenAsText({ kind: "screening", body: sections, mentions: [] }, items)).toBe(false);
+    expect(writtenAsText({ kind: "screening", body: sections, mentions: tagged }, items), "its tags kept and changed").toBe(true);
+    expect(writtenAsText({ kind: "reference", body: "Current role and reason for leaving: Lead", mentions: [] }, items)).toBe(true);
+    expect(writtenAsText({ kind: "update_call", body: "Only other notes", mentions: [] }, items), "written on its call page only").toBe(false);
   });
 });
 

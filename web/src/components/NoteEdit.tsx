@@ -1,7 +1,8 @@
 // Editing a saved note in place (1.156.0), in the reader of Notes and
 // activity: a call in the sections it was written in (and, for a client
 // meeting or internal interview, the colleagues who joined), pre-filled; any
-// other note as its text, tags with @ as when writing it. Save and Cancel.
+// other note as its text, tags with @ as when writing it (a screening or
+// reference note written as text, or with @ tags, too). Save and Cancel.
 // Its kind, date and sensitive mark stay as logged, so the dashboard's counts
 // do not move. Never the new-call draft of the call pages: that is kept for
 // a call not saved yet, and editing neither reads nor writes it.
@@ -19,7 +20,7 @@ import { fieldErrors } from "./forms";
 import { KeepCaretTextarea } from "./KeepCaretTextarea";
 import { useMentionPicker } from "./MentionPicker";
 import { tagsIn } from "./mentions";
-import { callListOf, callPartsOf, heldText, SOMEONE_ELSE_CHANGED } from "./noteEditing";
+import { callListOf, callPartsOf, heldText, SOMEONE_ELSE_CHANGED, writtenAsText } from "./noteEditing";
 import { notificationsKey } from "./Notifications";
 import { useFieldSettings } from "./useFieldSettings";
 
@@ -138,11 +139,17 @@ function TextEdit({ note, onDone }: { note: Note; onDone: () => void }) {
   );
 }
 
-/** The editor for a saved note: the form it was written with, pre-filled. */
+/**
+ * The editor for a saved note: the form it was written with, pre-filled. It edits the note as it was
+ * when Edit was pressed, its version too: the notes refetched meanwhile (back to the tab, another save)
+ * do not change what Save is based on, so someone else's change is never overwritten (a 409 instead).
+ */
 export function NoteEdit({ note, onDone }: { note: Note; onDone: () => void }) {
-  const list = callListOf(note);
-  const { loaded } = useFieldSettings(); // a call's sections are the company's: read back once they load
-  if (!list) return <TextEdit note={note} onDone={onDone} />;
-  if (!loaded) return <p className="muted">Loading…</p>;
-  return <CallEdit note={note} list={list} onDone={onDone} />;
+  const [opened] = useState(note);
+  const list = callListOf(opened);
+  const settings = useFieldSettings(); // a call's sections are the company's: read back once they load
+  if (!list) return <TextEdit note={opened} onDone={onDone} />;
+  if (!settings.loaded) return <p className="muted">Loading…</p>;
+  if (writtenAsText(opened, settings.options(list))) return <TextEdit note={opened} onDone={onDone} />;
+  return <CallEdit note={opened} list={list} onDone={onDone} />;
 }

@@ -31,6 +31,19 @@ export function callListOf(note: Pick<Note, "kind" | "subjectType">): CallList |
   }
 }
 
+/** Kinds also written as a note's text (Add a note), @ tags and all, besides in their sections on the call pages. */
+const ALSO_AS_TEXT = new Set<Schemas["NoteKind"]>(["screening", "reference"]);
+
+/**
+ * Whether a note of a kind with sections is edited as its text: a screening or reference note
+ * written in Add a note, with @ tags (kept and changed as tags only in the text) or not in the
+ * sections (the screening questions typed as lines), so nothing in it is lost or left behind.
+ */
+export function writtenAsText(note: Pick<Note, "kind" | "body" | "mentions">, items: readonly { key: string; label: string }[]): boolean {
+  if (!ALSO_AS_TEXT.has(note.kind)) return false;
+  return note.mentions.length > 0 || Object.keys(callPartsOf(note.body, items).answers).length === 0;
+}
+
 /** The line a call logged later, or made by someone else, starts with; kept by the server as it was. */
 const HELD = /^Call on \d{1,2} [A-Z][a-z]{2} \d{4} by [^\n]+\n\n/;
 

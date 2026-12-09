@@ -2236,7 +2236,12 @@ Settings (read back from the note: each "Label: answer" line in the list's
 order, the rest under *Other notes*; one hidden or renamed since stays as
 written), a client meeting or internal interview with its **Colleagues who
 joined**; a general note, a note of a call or an interview note as its text,
-with @ to tag as when writing it. A screening call's *Edit the call's
+with @ to tag as when writing it (so is a screening or reference note written
+in *Add a note* with @ tags, or typed from the screening questions rather than
+in the sections, so its tags can change and nothing lands under empty boxes).
+The edit is based on the note as it was when **Edit** was pressed: if someone
+else saves it meanwhile, Save says so instead of overwriting their change,
+even after the list was read again. A screening call's *Edit the call's
 notes* (on top of a candidate's Notes and activity) opens the same. **Save**
 and **Cancel**. What can change is what was written and who joined (and who
 is tagged); **the date, the kind, the writer and the Sensitive mark stay as
