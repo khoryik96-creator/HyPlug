@@ -163,7 +163,7 @@ export async function downloadExport(path: string, body?: unknown): Promise<void
   setTimeout(() => { URL.revokeObjectURL(url); }, 10_000);
 }
 
-/** What is said with a reference file (1.157.0): all optional. */
+/** What is said with a reference file (1.158.0): all optional. */
 export interface ReferenceFields { refereeName: string; refereeRole: string; note: string }
 
 /**

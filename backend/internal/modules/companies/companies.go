@@ -33,9 +33,12 @@ type Module struct {
 	HTTP    *HTTP
 }
 
-// Users names the people who added documents (the identity module).
+// Users is what this module needs from the identity module: the names of
+// the people who added documents and of owners, and whether someone is an
+// active user (to own a company).
 type Users interface {
 	UserNames(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error)
+	ActiveUsers(ctx context.Context, tx pgx.Tx, ids []string) (map[string][]api.Permission, error)
 }
 
 // New wires the module.

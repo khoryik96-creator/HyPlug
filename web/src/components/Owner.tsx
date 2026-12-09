@@ -33,7 +33,7 @@ export function Owner({ what, ownerId, ownerName, canChange, save, chip = false 
           {ownerId && !users.data?.some((u) => u.id === ownerId) && <option value={ownerId}>{ownerName ?? "Someone who left"}</option>}
           {users.data?.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
         </select>
-      ) : <strong>{ownerName ?? "Nobody"}</strong>}
+      ) : <strong>{ownerId ? (ownerName ?? "Someone who left") : "Nobody"}</strong>}
       <ErrorMessage error={change.error ?? users.error} />
     </span>
   );

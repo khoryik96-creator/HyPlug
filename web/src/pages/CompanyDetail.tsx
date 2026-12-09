@@ -1,5 +1,5 @@
 import { SimilarCompanies } from "../components/SimilarRecords";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { EditIcon, IconActions, IconButton, IconSeparator, TrashIcon } from "../components/ActionIcons";
 import { DeleteRecord } from "../components/DeleteRecord";
@@ -7,7 +7,9 @@ import { FindHR } from "../components/FindHR";
 
 import { api, type Permission, unwrap } from "../api/client";
 import { IndustrySummary } from "../components/IndustryPicker";
-import { companyKey } from "../api/keys";
+import { companiesKey, companyKey } from "../api/keys";
+import { keepSaved } from "../api/keepSaved";
+import { Owner } from "../components/Owner";
 import { CompanyAutofill } from "../components/CompanyAutofill";
 import { CompanyBanner } from "../components/CompanyBanner";
 import { CompanyBenefits } from "../components/CompanyBenefits";
@@ -29,6 +31,7 @@ type Tab = "details" | "terms" | "jobs" | "contacts" | "find-hr" | "activity";
  * Render it with key={id} so edit state never carries over.
  */
 export function CompanyDetail({ id, permissions }: { id: string; permissions: Permission[] }) {
+  const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [active, setActive] = useState<Tab>(() => (hashParam("tab") === "activity" ? "activity" : "details")); // the bell's "mentioned you": there to see it
   const company = useQuery({
@@ -82,14 +85,21 @@ export function CompanyDetail({ id, permissions }: { id: string; permissions: Pe
           <p className="muted">Showing the version loaded earlier.</p>
         </ErrorMessage>
       )}
-      {(canEdit || permissions.includes("bin:manage")) && !editing && (
-        <div className="row spread"><span />
+      <div className="row spread">
+        {/* Not while the form is open: the change would make its save stale. */}
+        <span className="row muted"><Owner what="company" ownerId={c.ownerId} ownerName={c.ownerName} canChange={canEdit && !editing}
+          save={async (ownerId) => {
+            const saved = unwrap(await api.PUT("/v1/companies/{companyId}/owner", { params: { path: { companyId: c.id } }, body: { ownerId } }));
+            await keepSaved(queryClient, companyKey(id), saved);
+            await queryClient.invalidateQueries({ queryKey: companiesKey });
+          }} /></span>
+        {(canEdit || permissions.includes("bin:manage")) && !editing && (
           <IconActions label="Company actions">
             {canEdit && <IconButton label="Edit company" icon={<EditIcon />} onClick={() => { setEditing(true); setActive("details"); }} />}
             {permissions.includes("bin:manage") && <>{canEdit && <IconSeparator />}<DeleteRecord kind="company" id={c.id} icon={<TrashIcon />} /></>}
           </IconActions>
-        </div>
-      )}
+        )}
+      </div>
       {/* While the edit form is open the card is read-only: a change there would make the form's save stale. */}
       <CompanyBanner company={c} canEdit={canEdit && !editing} permissions={permissions} />
       <SimilarCompanies company={c} canMerge={permissions.includes("companies:merge")} />

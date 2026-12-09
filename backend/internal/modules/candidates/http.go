@@ -14,6 +14,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/classification"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/ownerfilter"
 )
 
 const defaultPageSize = 25
@@ -28,15 +29,11 @@ func (h *HTTP) ListCandidates(ctx context.Context, req api.ListCandidatesRequest
 		limit = *req.Params.Limit
 	}
 	p := authz.MustFromContext(ctx)
-	owner := req.Params.Owner
-	if owner != nil && *owner == "me" {
-		owner = &p.UserID
-	}
 	order := Order{Offset: deref(req.Params.Offset)}
 	if req.Params.Sort != nil {
 		order.Sort = string(*req.Params.Sort)
 	}
-	page, err := h.svc.List(ctx, p, Filter{Query: req.Params.Q, Tag: req.Params.Tag, Skill: req.Params.Skill, Owner: owner, Folder: req.Params.Folder, LinkedIn: req.Params.Linkedin, Similar: req.Params.Similar != nil && *req.Params.Similar, Order: order,
+	page, err := h.svc.List(ctx, p, Filter{Query: req.Params.Q, Tag: req.Params.Tag, Skill: req.Params.Skill, Owners: ownerfilter.Of(req.Params.Owner, p.UserID), Folder: req.Params.Folder, LinkedIn: req.Params.Linkedin, Similar: req.Params.Similar != nil && *req.Params.Similar, Order: order,
 		IncludeSalary: req.Params.IncludeSalary != nil && *req.Params.IncludeSalary}, req.Params.Cursor, limit)
 	if err != nil {
 		return nil, err

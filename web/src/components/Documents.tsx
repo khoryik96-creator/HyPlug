@@ -62,7 +62,7 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
   // Editing a formatted CV on its page, through the CV Studio run that made it.
   const edit = useEditCv({ candidateId, runs: studio.runs, canEdit: canFormat, onSaved: setPicked, onFormatAgain: () => { setFormatting(true); } });
 
-  // Their CVs and the referees' files kept with reference checks (1.157.0), apart from the CV lists elsewhere.
+  // Their CVs and the referees' files kept with reference checks (1.158.0), apart from the CV lists elsewhere.
   const docs = useQuery({
     queryKey: withReferencesKey(candidateId),
     queryFn: async () =>

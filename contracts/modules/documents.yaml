@@ -5,7 +5,7 @@ x-module:
   description: >
     Files attached to candidates: JobStreet/LinkedIn CVs, the original CV and
     formatted CVs, and reference files (a referee's letter, form or email kept
-    with a reference check, 1.157.0). Uploading a CV queues text extraction in
+    with a reference check, 1.158.0). Uploading a CV queues text extraction in
     the Python AI worker.
   permissions:
     documents:read:

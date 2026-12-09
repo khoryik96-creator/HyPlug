@@ -316,7 +316,7 @@ FROM document_reading_stuck(make_interval(secs => @older_seconds::float8), @max_
 SELECT candidate_id, source, status, (binned_at IS NOT NULL)::boolean AS binned, coalesce(extracted_text, '')::text AS text
 FROM document WHERE id = @id;
 
--- Reference files (1.157.0): a referee's letter or form kept with a
+-- Reference files (1.158.0): a referee's letter or form kept with a
 -- reference check. Row-level security shows them only to those who may read
 -- sensitive notes.
 -- Which of these reference files are on CV and files (not deleted, not in the Bin).
@@ -330,11 +330,11 @@ DELETE FROM document WHERE id = @id AND source = 'reference'
 RETURNING candidate_id, storage_key, pdf_key;
 
 -- A candidate merge moves the duplicate's reference files too, even those the
--- person merging may not see (00269).
+-- person merging may not see (00270).
 -- name: MoveReferenceFiles :exec
 SELECT app_move_candidate_reference_files(@from_id::text, @to_id::text);
 
 -- How many reference files a copy of a candidate's data leaves out, for a
--- user who may not read sensitive notes (a number only, 00270).
+-- user who may not read sensitive notes (a number only, 00271).
 -- name: HiddenReferenceFiles :one
 SELECT app_hidden_reference_files(@candidate_id::text)::integer AS hidden;

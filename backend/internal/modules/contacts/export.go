@@ -16,6 +16,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/ownerfilter"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/sheet"
 )
 
@@ -66,7 +67,7 @@ func (s *Service) Export(ctx context.Context, p authz.Principal, f Filter, forma
 	}
 	t := sheet.Table{Name: "Contacts", Columns: []sheet.Column{
 		{Heading: "Name"}, {Heading: "Title"}, {Heading: "Company"}, {Heading: "Role"}, {Heading: "Email"},
-		{Heading: "Phone"}, {Heading: "Mobile"}, {Heading: "Status"}, {Heading: "Updated"},
+		{Heading: "Phone"}, {Heading: "Mobile"}, {Heading: "Status"}, {Heading: "Owner"}, {Heading: "Updated"},
 	}}
 	for _, r := range found {
 		status := statusLabel[r.Status]
@@ -74,7 +75,7 @@ func (s *Service) Export(ctx context.Context, p authz.Principal, f Filter, forma
 			status = r.Status
 		}
 		t.Rows = append(t.Rows, []string{FullName(r.FirstName, r.LastName), sheet.Str(r.Title), r.CompanyName, roleText(r.Role, labels["contact_role"]),
-			sheet.Str(r.Email), sheet.Str(r.Phone), sheet.Str(r.Mobile), status, sheet.DayIn(r.UpdatedAt, s.zone)})
+			sheet.Str(r.Email), sheet.Str(r.Phone), sheet.Str(r.Mobile), status, sheet.Str(r.OwnerName), sheet.DayIn(r.UpdatedAt, s.zone)})
 	}
 	return sheet.Write(format, sheet.Dated("Contacts", time.Now(), s.zone), t)
 }
@@ -85,6 +86,7 @@ func (h *HTTP) ExportContacts(ctx context.Context, req api.ExportContactsRequest
 	file, err := h.svc.Export(ctx, authz.MustFromContext(ctx), Filter{
 		Query: q.Q, Boolean: q.Boolean, CompanyID: q.CompanyId, Status: c.Convert[string](q.Status), Role: q.Role,
 		RoleNotSet: q.RoleNotSet != nil && *q.RoleNotSet, Folder: q.Folder, Stale: q.Stale != nil && *q.Stale,
+		Owners: ownerfilter.Of(q.Owner, authz.MustFromContext(ctx).UserID),
 	}, string(q.Format))
 	if err != nil {
 		return nil, err

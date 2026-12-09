@@ -24,6 +24,7 @@ import { Timeline } from "../components/Timeline";
 import { useFieldSettings } from "../components/useFieldSettings";
 import { CONTACT_STATUS } from "../labels";
 import { keepSaved } from "../api/keepSaved";
+import { Owner } from "../components/Owner";
 
 type Tab = "details" | "employment" | "email" | "activity";
 
@@ -115,9 +116,15 @@ export function ContactDetail({ id, permissions }: { id: string; permissions: Pe
           <p className="muted">Showing the version loaded earlier.</p>
         </ErrorMessage>
       )}
-      {!editing && (canEdit || canEmail || canCall) && (
-        <div className="row spread">
-          <span />
+      <div className="row spread">
+        {/* Not while the form is open: the change would make its save stale. */}
+        <span className="row muted"><Owner what="contact" ownerId={c.ownerId} ownerName={c.ownerName} canChange={canEdit && !editing}
+          save={async (ownerId) => {
+            const saved = unwrap(await api.PUT("/v1/contacts/{contactId}/owner", { params: { path: { contactId: c.id } }, body: { ownerId } }));
+            await keepSaved(queryClient, contactKey(id), saved);
+            await queryClient.invalidateQueries({ queryKey: contactsKey });
+          }} /></span>
+        {!editing && (canEdit || canEmail || canCall) && (
           <IconActions label="Contact actions">
             {canEdit && c.email && (
               <IconButton label={c.mailboxCheck?.status === "checking" ? "Verifying…" : "Verify email"} icon={<MailCheckIcon />}
@@ -132,8 +139,8 @@ export function ContactDetail({ id, permissions }: { id: string; permissions: Pe
             {canEdit && <IconButton label="Edit contact" icon={<EditIcon />} onClick={() => { setEditing(true); setActive("details"); }} />}
             {permissions.includes("bin:manage") && <><IconSeparator /><DeleteRecord kind="contact" id={c.id} icon={<TrashIcon />} /></>}
           </IconActions>
-        </div>
-      )}
+        )}
+      </div>
       <ErrorMessage error={verify.error} />
       <ContactBanner contact={c} canEdit={canEdit && !editing} canEditRole={permissions.includes("contacts.role:update")}
         canEditList={permissions.includes("settings:manage")} />

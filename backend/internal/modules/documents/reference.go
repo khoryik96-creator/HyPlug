@@ -1,12 +1,12 @@
 package documents
 
-// Reference files (1.157.0): a referee's letter, form or email, recorded as a
+// Reference files (1.158.0): a referee's letter, form or email, recorded as a
 // reference check (the notes module writes its note) and kept on the
 // candidate's CV and files. It is never a CV: it is not read for details, not
 // counted among the CVs a candidate may keep, not offered to CV pickers,
 // formatting, matching, search by meaning or Lead finder, and its words are
 // not searched (cv_search leaves it out). Only those who may read sensitive
-// notes see it: the database refuses it to anyone else (00269), as it does
+// notes see it: the database refuses it to anyone else (00270), as it does
 // the note.
 
 import (

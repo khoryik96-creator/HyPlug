@@ -13,7 +13,7 @@ import (
 
 // Note is one note on a record.
 type Note struct {
-	// File is the file a reference check was recorded from (1.157.0); nil for other notes.
+	// File is the file a reference check was recorded from (1.158.0); nil for other notes.
 	File        *File
 	ID          string
 	SubjectType string

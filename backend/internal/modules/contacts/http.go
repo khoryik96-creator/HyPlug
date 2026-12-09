@@ -6,6 +6,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	c "github.com/khoryik96-creator/hiringplug/backend/internal/platform/apiconv"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/ownerfilter"
 )
 
 const defaultPageSize = 25
@@ -26,6 +27,7 @@ func (h *HTTP) ListContacts(ctx context.Context, req api.ListContactsRequestObje
 	page, err := h.svc.List(ctx, authz.MustFromContext(ctx), Filter{
 		Query: params.Q, Boolean: params.Boolean, CompanyID: params.CompanyId, Status: c.Convert[string](params.Status), Role: params.Role,
 		RoleNotSet: params.RoleNotSet != nil && *params.RoleNotSet, Stale: params.Stale != nil && *params.Stale, Similar: params.Similar != nil && *params.Similar, Folder: params.Folder,
+		Owners: ownerfilter.Of(params.Owner, authz.MustFromContext(ctx).UserID),
 	}, params.Cursor, limit)
 	if err != nil {
 		return nil, err
@@ -40,6 +42,7 @@ func (h *HTTP) ListContacts(ctx context.Context, req api.ListContactsRequestObje
 			LinkedinEmployment: c.OrNull(linkedinEmploymentToAPI(s.Linkedin)),
 			MailboxCheckedAt:   c.OrNull(s.MailboxCheckedAt),
 			Phone:              c.OrNull(s.Phone), Mobile: c.OrNull(s.Mobile), Status: api.ContactStatus(s.Status), Role: c.OrNull(s.Role), UpdatedAt: s.UpdatedAt, TouchedAt: s.TouchedAt,
+			OwnerId: c.OrNull(s.OwnerID), OwnerName: c.OrNull(s.OwnerName),
 		}
 	}
 	return out, nil
@@ -98,6 +101,20 @@ func (h *HTTP) UpdateContact(ctx context.Context, req api.UpdateContactRequestOb
 	return api.UpdateContact200JSONResponse(toAPI(contact)), nil
 }
 
+// SetContactOwner handles PUT /v1/contacts/{contactId}/owner.
+func (h *HTTP) SetContactOwner(ctx context.Context, req api.SetContactOwnerRequestObject) (api.SetContactOwnerResponseObject, error) {
+	var owner *string
+	if req.Body.OwnerId.IsSpecified() && !req.Body.OwnerId.IsNull() {
+		id, _ := req.Body.OwnerId.Get()
+		owner = &id
+	}
+	contact, err := h.svc.SetOwner(ctx, authz.MustFromContext(ctx), req.ContactId, owner)
+	if err != nil {
+		return nil, err
+	}
+	return api.SetContactOwner200JSONResponse(toAPI(contact)), nil
+}
+
 // CheckContactEmail handles POST /v1/contacts/{contactId}/email-check.
 func (h *HTTP) CheckContactEmail(ctx context.Context, req api.CheckContactEmailRequestObject) (api.CheckContactEmailResponseObject, error) {
 	contact, err := h.svc.CheckEmailAgain(ctx, authz.MustFromContext(ctx), req.ContactId)
@@ -114,7 +131,7 @@ func toAPI(ct Contact) api.Contact {
 		FirstName: d.FirstName, LastName: d.LastName, FullName: FullName(d.FirstName, d.LastName),
 		Title: c.OrNull(d.Title), Email: c.OrNull(d.Email), Phone: c.OrNull(d.Phone), Mobile: c.OrNull(d.Mobile),
 		LinkedinUrl: c.OrNull(d.LinkedinURL), Status: api.ContactStatus(d.Status), Role: c.OrNull(d.Role), Notes: c.OrNull(d.Notes),
-		CreatedAt: ct.CreatedAt, UpdatedAt: ct.UpdatedAt,
+		CreatedAt: ct.CreatedAt, UpdatedAt: ct.UpdatedAt, OwnerId: c.OrNull(ct.OwnerID), OwnerName: c.OrNull(ct.OwnerName),
 	}
 	var check *api.EmailCheck
 	if r := ct.EmailCheck; r != nil {

@@ -6,7 +6,7 @@ import { api, unwrap } from "../api/client";
 import { ErrorMessage } from "../components/ErrorMessage";
 
 const KIND = { candidate: "Candidate", contact: "Contact", company: "Company", document: "CV" } as const;
-// A referee's file kept with a reference check (1.157.0): named so by the server, and not a CV.
+// A referee's file kept with a reference check (1.158.0): named so by the server, and not a CV.
 const kindOf = (e: { kind: keyof typeof KIND; label: string }) => (e.kind === "document" && e.label === "Reference file" ? "" : KIND[e.kind]);
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 

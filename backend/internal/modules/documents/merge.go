@@ -46,7 +46,7 @@ func (m *Module) MoveCandidate(ctx context.Context, tx pgx.Tx, fromID, toID stri
 		if _, err := q.MoveDocumentsToCandidate(ctx, store.MoveDocumentsToCandidateParams{FromID: fromID, ToID: toID}); err != nil {
 			return err
 		}
-		// Reference files the person merging may not see go too (00269).
+		// Reference files the person merging may not see go too (00270).
 		return q.MoveReferenceFiles(ctx, store.MoveReferenceFilesParams{FromID: fromID, ToID: toID})
 	})
 }

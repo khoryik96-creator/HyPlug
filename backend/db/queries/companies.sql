@@ -4,11 +4,11 @@
 -- name: InsertCompany :one
 INSERT INTO company (
   tenant_id, name, type, category, website, linkedin_url, industry, size, phone, address, city, country,
-  registration_number, about, created_by
+  registration_number, about, created_by, owner_id
 ) VALUES (
   app_current_tenant(), @name, @type, sqlc.narg(category), sqlc.narg(website), sqlc.narg(linkedin_url), sqlc.narg(industry), sqlc.narg(size),
   sqlc.narg(phone), sqlc.narg(address), sqlc.narg(city), sqlc.narg(country),
-  sqlc.narg(registration_number), sqlc.narg(about), app_current_user()
+  sqlc.narg(registration_number), sqlc.narg(about), app_current_user(), sqlc.narg(owner_id)
 )
 RETURNING *;
 
@@ -43,11 +43,25 @@ UPDATE company SET
 WHERE id = @id AND version = @expected_version
 RETURNING *;
 
--- Newest first, keyset pagination on id (IDs sort by creation time).
+-- Gives the company to another user (or to nobody); the version moves.
+-- name: SetCompanyOwner :one
+UPDATE company SET owner_id = sqlc.narg(owner_id), version = version + 1, updated_at = now()
+WHERE id = @id
+RETURNING *;
+
+-- A merge: the company kept takes the duplicate's owner when it has none.
+-- name: FillCompanyOwner :exec
+UPDATE company SET owner_id = @owner_id WHERE id = @id AND owner_id IS NULL;
+
+-- Newest first, keyset pagination on id (IDs sort by creation time). With
+-- @owners (even empty), only those these users own, and with @no_owner also
+-- those nobody owns.
 -- name: ListCompanies :many
-SELECT id, name, type, category, industry, city, country, website, linkedin_url, updated_at, touched_at
+SELECT id, name, type, category, industry, city, country, website, linkedin_url, updated_at, touched_at, owner_id
 FROM company
 WHERE (sqlc.narg(cursor)::text IS NULL OR id < sqlc.narg(cursor)::text)
+  AND (sqlc.narg(owners)::text[] IS NULL OR owner_id = ANY (sqlc.narg(owners)::text[])
+       OR (sqlc.arg(no_owner)::boolean AND owner_id IS NULL))
   AND (sqlc.narg(type)::text IS NULL OR type = sqlc.narg(type)::text)
   AND (sqlc.narg(category)::text IS NULL OR category = sqlc.narg(category)::text)
   AND (sqlc.narg(in_ids)::text[] IS NULL OR id = ANY (sqlc.narg(in_ids)::text[])) -- a folder's

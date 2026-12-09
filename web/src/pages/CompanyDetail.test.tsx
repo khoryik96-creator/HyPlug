@@ -12,6 +12,7 @@ afterEach(() => {
 });
 
 const company: Company = {
+  ownerId: null, ownerName: null,
   id: "comp_01jbz6w0m0k8q9x2r3s4t5v6w7", version: 1, name: "Grab", type: "prospect", category: "vip_client", linkedinUrl: "https://www.linkedin.com/company/grab",
   website: "https://grab.com", industry: "Technology", size: "large", phone: null, address: "1 Fusionopolis\nSingapore",
   city: "Singapore", country: "SG", registrationNumber: "201221800W", about: null,

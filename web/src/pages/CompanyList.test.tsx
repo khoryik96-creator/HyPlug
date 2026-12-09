@@ -12,6 +12,7 @@ afterEach(() => {
 });
 
 const company = (id: string, name: string, country: string | null = null): CompanySummary => ({
+  ownerId: null, ownerName: null,
   id, name, type: "client", category: null, industry: null, city: null, country, website: null, linkedinUrl: null, updatedAt: "2026-11-01T00:00:00Z", touchedAt: "2026-11-01T00:00:00Z",
 });
 
@@ -41,13 +42,13 @@ it("moves a column, cells and all, by dragging its heading", async () => {
   renderWithClient(<CompanyList canCreate={false} />);
   const row = (await screen.findByRole("link", { name: "Acme Foods" })).closest("tr");
   const names = () => screen.getAllByRole("columnheader").map((h) => h.getAttribute("aria-label"));
-  expect(names()).toEqual(["Name", "Category", "Type", "Industry", "City", "Website", "LinkedIn"]);
+  expect(names()).toEqual(["Name", "Category", "Type", "Industry", "City", "Website", "LinkedIn", "Owner"]);
   fireEvent.pointerDown(screen.getByRole("columnheader", { name: "City" }), { button: 0, clientX: 450 });
   fireEvent.pointerMove(document, { clientX: 110 }); // over the left half of Category
   fireEvent.pointerUp(document, { clientX: 110 });
   fireEvent.click(screen.getByRole("columnheader", { name: "City" })); // the browser's click as the press ends
-  expect(names()).toEqual(["Name", "City", "Category", "Type", "Industry", "Website", "LinkedIn"]);
+  expect(names()).toEqual(["Name", "City", "Category", "Type", "Industry", "Website", "LinkedIn", "Owner"]);
   expect(row?.children[1]?.textContent, "the cells follow").toBe("Penang");
   fireEvent.click(screen.getByRole("button", { name: "Reset column order" }));
-  expect(names()).toEqual(["Name", "Category", "Type", "Industry", "City", "Website", "LinkedIn"]);
+  expect(names()).toEqual(["Name", "Category", "Type", "Industry", "City", "Website", "LinkedIn", "Owner"]);
 });

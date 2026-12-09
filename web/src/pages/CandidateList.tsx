@@ -27,6 +27,7 @@ import { usePicked } from "../components/usePicked";
 import { type ColumnMove, useColumnMove } from "../components/useColumnMove";
 import { type ColumnWidths, useColumnWidths } from "../components/useColumnWidths";
 import { hashParam } from "../hashQuery";
+import { OwnerFilter, useOwners } from "../components/OwnerFilter";
 
 /** Search and add candidates. */
 export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEmail = false, canAddToJob = false, canFolders = false, canImport = false, canExport = false, canFormat = false, meId = "" }: {
@@ -39,7 +40,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
   meId?: string;
 }) {
   const [q, setQ] = useState(() => hashParam("q")); // a search from the dashboard
-  const [mine, setMine] = useState(false);
+  const [owners, setOwners] = useOwners(); // whose: kept in the address
   const [adv, setAdv] = useState<SearchState>(loadSearch);
   const [panel, setPanel] = useState(false);
   const [dropped, setDropped] = useState<{ files: File[]; at: number } | null>(null); // CVs dropped on the page
@@ -86,16 +87,16 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
   // found by salary, is logged, so it is not fetched again just because the window got focus.
   const includeSalary = wantsSalary(canSeeSalary, cols.columns, openAs === "resume");
   const list = useInfiniteQuery({
-    queryKey: [...candidatesKey, plainQ, mine, sortBy, folder, includeSalary],
+    queryKey: [...candidatesKey, plainQ, owners, sortBy, folder, includeSalary],
     enabled: !advanced && folders.ready && cols.ready, // the columns say whether salaries are shown
     refetchOnWindowFocus: !countsSalary(includeSalary, sortBy),
     initialPageParam: undefined as PageAt | undefined,
     queryFn: async ({ pageParam }) => {
-      const query: { q?: string; owner?: string; sort?: CandidateSort; cursor?: string; offset?: number; folder?: string; includeSalary?: boolean } = {};
+      const query: { q?: string; owner?: string[]; sort?: CandidateSort; cursor?: string; offset?: number; folder?: string; includeSalary?: boolean } = {};
       if (includeSalary) query.includeSalary = true;
       if (plainQ.trim()) query.q = plainQ.trim();
       if (folder) query.folder = folder;
-      if (mine) query.owner = "me";
+      if (owners.length > 0) query.owner = owners;
       if (sortBy !== "newest") query.sort = sortBy;
       if (pageParam?.cursor) query.cursor = pageParam.cursor;
       if (pageParam?.offset) query.offset = pageParam.offset;
@@ -105,12 +106,12 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
   });
   const searchBody = (page?: PageAt) => ({
     ...(meaningText
-      ? { ...toBody(effective, "", mine, undefined, "newest", folder), meaning: meaningText, limit: 100 }
-      : toBody(effective, plainQ, mine, page, sortBy, folder)),
+      ? { ...toBody(effective, "", owners, undefined, "newest", folder), meaning: meaningText, limit: 100 }
+      : toBody(effective, plainQ, owners, page, sortBy, folder)),
     ...(includeSalary ? { includeSalary: true } : {}),
   });
   const found = useInfiniteQuery({
-    queryKey: [...candidatesKey, "search", plainQ, mine, effective, order, folder, meaningText, includeSalary],
+    queryKey: [...candidatesKey, "search", plainQ, owners, effective, order, folder, meaningText, includeSalary],
     enabled: advanced && folders.ready && cols.ready,
     refetchOnWindowFocus: !countsSalary(includeSalary, order, effective.salaryMax),
     initialPageParam: undefined as PageAt | undefined,
@@ -133,7 +134,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
   const hl = advanced && effective.boolean.trim() ? `?hl=${encodeURIComponent(effective.boolean.trim())}` : "";
   const industries = useIndustries();
   const chips = activeChips(adv, (k) => cols.look.label("candidate_source", k), (k) => { const item = industries.data?.items.find((i) => i.id === k); return item && industries.data ? categoryLabel(item, industries.data.items) : k.startsWith("industry_") ? "Unavailable category" : k; });
-  const filtersOn = chips.length + (mine ? 1 : 0); // on the Filters button
+  const filtersOn = chips.length; // on the Filters button
   // Searching by meaning: why each candidate was found, in a column of its own beside the name.
   const matchCol = meaningText !== "";
   const width = cols.columns.length + (folders.hasFolders ? 2 : 1) + (matchCol ? 1 : 0);
@@ -172,7 +173,8 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
         <BooleanSearchBox value={q} onChange={setQ} byMeaning={byMeaning} describedBy={rulesTyped ? rulesHint : undefined} label={byMeaning ? "Search candidates by meaning" : "Search candidates"}
           placeholder={byMeaning ? "Who do you need? A role or the work, in your words: talent acquisition, someone who hired engineers…" : "Search by name, email, phone, title or company, or AND, OR, NOT…"}>
           <MeaningSwitch on={byMeaning} onChange={setByMeaning} />
-          <button type="button" className={`search-pill${filtersOn > 0 ? " on" : ""}`} aria-expanded={panel} title="Filters (and Mine only)"
+          <OwnerFilter value={owners} onChange={setOwners} meId={meId} />
+          <button type="button" className={`search-pill${filtersOn > 0 ? " on" : ""}`} aria-expanded={panel} title="Filters"
             aria-label={`Filters${filtersOn > 0 ? `, ${String(filtersOn)} on` : ""}`} onClick={() => { setPanel(!panel); }}>
             <FunnelIcon />{filtersOn > 0 && <span className="badge">{filtersOn}</span>}
           </button>
@@ -183,22 +185,16 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
       {rulesTyped && <MeaningRulesHint id={rulesHint} />}
       {meaningText && <MeaningBanner outcome={meaning} text={meaningText} tooLong={tooLong} onWords={() => { setByMeaning(false); }}
         onAgain={() => { void found.refetch(); }} />}
-      {panel && <AdvancedSearch value={adv} canSeeSalary={canSeeSalary} mine={{ on: mine, set: setMine }} onSearch={(s) => { apply(s); setPanel(false); }} onClose={() => { setPanel(false); }} />}
+      {panel && <AdvancedSearch value={adv} canSeeSalary={canSeeSalary} onSearch={(s) => { apply(s); setPanel(false); }} onClose={() => { setPanel(false); }} />}
       {!panel && filtersOn > 0 && (
         <div className="active-filters" aria-label="Search filters">
-          {mine && (
-            <span className="filter-chip">
-              Mine only
-              <button type="button" aria-label="Remove Mine only" onClick={() => { setMine(false); }}>×</button>
-            </span>
-          )}
           {chips.map((c) => (
             <span key={c.label} className="filter-chip">
               {c.label}
               <button type="button" aria-label={`Remove ${c.label}`} onClick={() => { apply(c.clear(adv)); }}>×</button>
             </span>
           ))}
-          <button type="button" className="link small" onClick={() => { apply(EMPTY); setMine(false); }}>Clear all</button>
+          <button type="button" className="link small" onClick={() => { apply(EMPTY); }}>Clear all</button>
         </div>
       )}
       <ListSearchError error={shownList.error ?? cols.save.error} />
@@ -209,7 +205,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
       </>}>
       <div className="list-meta">
         <span role="status">
-          {shownList.data && meaning?.status !== "reading" && (hits.length === 0 ? (folder && !q.trim() && !advanced && !mine ? "Nothing in this folder yet: choose candidates under All candidates, then Add to folder (or drag them onto it)." : meaningText ? "No one matches by meaning." : "No candidates match.")
+          {shownList.data && meaning?.status !== "reading" && (hits.length === 0 ? (folder && !q.trim() && !advanced && owners.length === 0 ? "Nothing in this folder yet: choose candidates under All candidates, then Add to folder (or drag them onto it)." : meaningText ? "No one matches by meaning." : "No candidates match.")
             : `${String(hits.length)}${shownList.hasNextPage ? "+" : ""} candidate${hits.length === 1 ? "" : "s"}${meaningText ? ", best match first" : ""}`)}
           {offerMeaning && (
             <> · <button type="button" className="link small" onClick={() => { setByMeaning(true); }}>Search “{plainQ.trim()}” by meaning</button>: titles that differ, CVs without the words</>
@@ -235,7 +231,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
       )}
       {emailing && <SeparateEmail people={pick.people} onClose={() => { setEmailing(false); pick.clear(); }} />}
       {openAs === "resume" && (
-        <ResumeReader key={JSON.stringify([q, mine, adv, sortBy, folder, byMeaning])} hits={hits} highlight={advanced ? effective.boolean.trim() : ""}
+        <ResumeReader key={JSON.stringify([q, owners, adv, sortBy, folder, byMeaning])} hits={hits} highlight={advanced ? effective.boolean.trim() : ""}
           showLevel={Boolean(meaning?.understood?.levelName)} seen={seen} onSeen={markSeen}
           chosen={canPick ? pick.ids : undefined} onChoose={canPick ? (c, on) => { pick.pick([personOf(c)], on); } : undefined} chooseToEmail={canEmail}
           canAddToJob={canAddToJob} more={more} onMore={shownList.hasNextPage ? () => { void shownList.fetchNextPage(); } : undefined} />

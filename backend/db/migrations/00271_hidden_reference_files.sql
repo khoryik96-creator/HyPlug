@@ -1,7 +1,7 @@
 -- +goose Up
 -- A copy of a candidate's data (privacy) says how many reference files it
 -- leaves out because the person making it may not read sensitive notes (the
--- database hides those files from them, 00269), as it does for sensitive
+-- database hides those files from them, 00270), as it does for sensitive
 -- notes: the copy never looks complete when it is not. SECURITY DEFINER: it
 -- counts past the policy but returns only a number, for the current tenant.
 -- Committed migrations are never edited (CI enforces this): add a new file.

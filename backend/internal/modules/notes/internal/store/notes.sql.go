@@ -299,7 +299,7 @@ type InsertNoteFileParams struct {
 	FileName   string
 }
 
-// The file a reference check was recorded from (note_file, 1.157.0): a
+// The file a reference check was recorded from (note_file, 1.158.0): a
 // document on the candidate's CV and files, linked by id.
 func (q *Queries) InsertNoteFile(ctx context.Context, arg InsertNoteFileParams) error {
 	_, err := q.db.Exec(ctx, insertNoteFile, arg.NoteID, arg.DocumentID, arg.FileName)

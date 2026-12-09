@@ -27,6 +27,7 @@ const folder = (over: Partial<Folder>): Folder => ({
   version: 1, createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z", ...over,
 });
 const contact = (id: string, fullName: string): ContactSummary => ({
+  ownerId: null, ownerName: null,
   id, fullName, title: "HR Manager", companyId: "comp_01jbz6w0m0k8q9x2r3s4t5v6w7", companyName: "Maju", email: null, emailCheckStatus: null,
   mailboxStatus: null, mailboxCheckedAt: null, linkedinEmployment: null, phone: null, mobile: null, status: "active", role: "hr", updatedAt: "2026-11-01T00:00:00Z", touchedAt: "2026-11-01T00:00:00Z",
 });

@@ -24,7 +24,7 @@ export function AiSearch({ canSeeSalary, canReadJd }: { canSeeSalary: boolean; c
   const history = useQuery({ queryKey: ["talent-searches"], queryFn: async () => unwrap(await api.GET("/v1/talent-searches")).items });
   const start = useMutation({
     mutationFn: async () => {
-      const search = toBody(draft, "", false); // its page size does not matter here
+      const search = toBody(draft, "", []); // its page size does not matter here
       return unwrap(await api.POST("/v1/talent-searches", { body: { jd: jd.trim() || undefined, search, strict, rank } }));
     },
     onSuccess: (s) => { setShownId(s.id); void history.refetch(); },

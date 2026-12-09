@@ -17,6 +17,11 @@ SELECT tenant_id::text AS tenant_id, tenant_name::text AS tenant_name FROM app_c
 -- name: ListActiveUsers :many
 SELECT id, name, role FROM app_user WHERE active ORDER BY name LIMIT 500;
 
+-- Users who have left (deactivated; not those still invited), to filter by
+-- the records they still own.
+-- name: ListFormerUsers :many
+SELECT id, name, role FROM app_user WHERE NOT active AND NOT invited ORDER BY name LIMIT 500;
+
 -- Which of these users are active in the tenant (to check interviewers and owners).
 -- name: ActiveUserRoles :many
 SELECT id, role FROM app_user WHERE active AND id = ANY(@ids::text[]);

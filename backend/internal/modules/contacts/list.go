@@ -46,6 +46,7 @@ func (s *Service) listTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f Fi
 	}
 	rows, err := store.New(tx).ListContacts(ctx, store.ListContactsParams{
 		Cursor: cursor, CompanyID: f.CompanyID, Query: f.Query, Tsquery: tsquery, Status: f.Status, Role: f.Role, RoleNotSet: f.Role == nil && f.RoleNotSet, InIds: inIDs, UntouchedSince: untouchedSince,
+		Owners: f.Owners.Owners(), NoOwner: f.Owners.None,
 		SimilarNames: similar, RowLimit: int32(limit + 1), //nolint:gosec // limit is 1..100 per the contract
 	})
 	if err != nil {
@@ -60,10 +61,15 @@ func (s *Service) listTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f Fi
 		page.NextCursor = &last
 	}
 	ids := make([]string, len(rows))
+	owners := make([]*string, len(rows))
 	for i, r := range rows {
-		ids[i] = r.CompanyID
+		ids[i], owners[i] = r.CompanyID, r.OwnerID
 	}
 	names, err := s.companies.Names(ctx, tx, ids)
+	if err != nil {
+		return page, err
+	}
+	ownerNames, err := s.ownerNames(ctx, tx, owners)
 	if err != nil {
 		return page, err
 	}
@@ -75,6 +81,12 @@ func (s *Service) listTx(ctx context.Context, tx pgx.Tx, p authz.Principal, f Fi
 			Phone: r.Phone, Mobile: r.Mobile, Role: r.Role, UpdatedAt: r.UpdatedAt, TouchedAt: r.TouchedAt,
 		}
 		page.Items[i].MailboxCheckedAt = r.MailboxCheckedAt
+		if r.OwnerID != nil {
+			page.Items[i].OwnerID = r.OwnerID
+			if n, ok := ownerNames[*r.OwnerID]; ok {
+				page.Items[i].OwnerName = &n
+			}
+		}
 		if r.LinkedinCheckedAt != nil {
 			page.Items[i].Linkedin = &LinkedinEmployment{Current: r.LinkedinCurrent, Joined: r.LinkedinJoined, Left: r.LinkedinLeft,
 				MatchedByName: r.LinkedinMatchedByName, CheckedAt: *r.LinkedinCheckedAt}

@@ -66,7 +66,7 @@ export function CandidateCall({ candidateId, type, permissions }: { candidateId:
 }
 
 /**
- * A reference check written up, or recorded from the file the referee sent instead (1.157.0). The write-up stays
+ * A reference check written up, or recorded from the file the referee sent instead (1.158.0). The write-up stays
  * open underneath (hidden), so going to the file and back keeps what was typed or recorded.
  */
 function ReferenceWay({ candidateId, permissions, form }: { candidateId: string; permissions: Permission[]; form: ReactNode }) {

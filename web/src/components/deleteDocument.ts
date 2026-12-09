@@ -1,5 +1,5 @@
 // Deleting a file on CV and files: a formatted CV (its Word and PDF files), or
-// a referee's file kept with a reference check (1.157.0: the check stays,
+// a referee's file kept with a reference check (1.158.0: the check stays,
 // showing the file as removed). The candidate's own CVs go to the Bin instead.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 

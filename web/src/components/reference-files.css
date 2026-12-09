@@ -1,4 +1,4 @@
-/* A reference check from a file (1.157.0): the choice on its page, the file
+/* A reference check from a file (1.158.0): the choice on its page, the file
    chosen, and the file shown with its note. */
 .reference-way { margin: 0 0 0.75rem; }
 .reference-file-chosen { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.75rem; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); }

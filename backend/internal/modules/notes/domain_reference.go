@@ -1,6 +1,6 @@
 package notes
 
-// A reference check recorded from a file the referee sent (1.157.0): the
+// A reference check recorded from a file the referee sent (1.158.0): the
 // rules, as plain functions on plain values.
 
 import (

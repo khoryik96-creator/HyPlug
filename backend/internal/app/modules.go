@@ -122,7 +122,7 @@ func NewModules(d Deps) *Modules {
 	m.Documents = documents.New(d.Pool, d.Files, documentCandidates{m.Candidates}, d.Config.MaxUploadBytes)
 	m.Candidates.SearchCVsWith(m.Documents) // advanced search looks in their CVs
 	m.Companies = companies.New(d.Pool, d.Config.AllowPrivateNetworks, d.Files, d.Config.MaxUploadBytes, m.Identity)
-	m.Contacts = contacts.New(d.Pool, m.Companies, m.Settings, d.MailServers, d.Mailboxes, d.Files, d.Config.MaxUploadBytes)
+	m.Contacts = contacts.New(d.Pool, m.Companies, m.Settings, d.MailServers, d.Mailboxes, d.Files, d.Config.MaxUploadBytes, m.Identity)
 	m.Companies.UseFieldRules(m.Settings) // the agency's mandatory fields on the company form
 	m.Contacts.UseFieldRules(m.Settings)  // and on the contact form
 	m.Contacts.ConfigureApollo(d.Config.Apollo, nil)
@@ -137,7 +137,7 @@ func NewModules(d Deps) *Modules {
 	}, noteUsers{m.Identity})
 	m.Notes.TouchWith(map[string]notes.Touch{"company": m.Companies.Touch, "contact": m.Contacts.Touch}) // stale records (00206)
 	m.Notes.WhenDeleted(m.Candidates.ForgetCallOf)                                                       // a deleted screening note's call stops counting (1.127.0)
-	m.Notes.KeepReferenceFilesWith(m.Documents)                                                          // a reference check from a file (1.157.0)
+	m.Notes.KeepReferenceFilesWith(m.Documents)                                                          // a reference check from a file (1.158.0)
 	// Before careers and emails, which record and check consent with it.
 	m.Privacy = privacy.New(d.Pool, privacy.Deps{
 		Candidates: privacyCandidates{m.Candidates}, Users: m.Identity, Tenants: m.Identity, Data: privacyData{m},

@@ -16,6 +16,7 @@ import { contactPerson, usePicked } from "../components/usePicked";
 import { useFieldSettings } from "../components/useFieldSettings";
 import { hashParam } from "../hashQuery";
 import { StaleFilter } from "../components/StaleTag";
+import { OwnerFilter, useOwners } from "../components/OwnerFilter";
 
 /** "" any role; NOT_SET those without one; otherwise a role's key. */
 const NOT_SET = "-";
@@ -27,6 +28,7 @@ export function ContactList({ canCreate, canExport = false, canEmail = false, ca
   const [role, setRole] = useState("");
   const [status, setStatus] = useState<Schemas["ContactStatus"] | "">("");
   const [stale, setStale] = useState(() => hashParam("stale") === "1"); // from the morning email's link
+  const [owners, setOwners] = useOwners(); // whose: kept in the address
   const [adding, setAdding] = useState(false);
   const pick = usePicked();
   const folders = useFolderView("contact", canFolders, meId, pick.clear);
@@ -35,7 +37,7 @@ export function ContactList({ canCreate, canExport = false, canEmail = false, ca
   const [emailing, setEmailing] = useState(false);
   const typed = useDebounced(q, 350); // one search once typing pauses
   const list = useInfiniteQuery({
-    queryKey: [...contactsKey, typed, role, status, stale, folder],
+    queryKey: [...contactsKey, typed, role, status, stale, folder, owners],
     enabled: folders.ready,
     queryFn: async ({ pageParam }) => unwrap(await api.GET("/v1/contacts", { params: { query: {
       limit: 100,
@@ -44,13 +46,14 @@ export function ContactList({ canCreate, canExport = false, canEmail = false, ca
       ...(status ? { status } : {}),
       ...(stale ? { stale } : {}),
       ...(folder ? { folder } : {}),
+      ...(owners.length > 0 ? { owner: owners } : {}),
       ...(pageParam ? { cursor: pageParam } : {}),
     } } })),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
   });
   const contacts = list.data?.pages.flatMap((page) => page.items);
-  const filtered = !!(q || role || status || stale);
+  const filtered = !!(q || role || status || stale || owners.length > 0);
   const inFolders = useInFolders(folders, contacts?.map((c) => c.id) ?? []);
 
   return (
@@ -68,6 +71,7 @@ export function ContactList({ canCreate, canExport = false, canEmail = false, ca
             <option value="active">Still there</option>
             <option value="left">Has left</option>
           </select>
+          <OwnerFilter value={owners} onChange={setOwners} meId={meId} />
           <StaleFilter on={stale} onChange={setStale} />
         </BooleanSearchBox>
         <a className="dupes-link" href="#/contacts/duplicates">Possible duplicates</a>
@@ -79,6 +83,7 @@ export function ContactList({ canCreate, canExport = false, canEmail = false, ca
           if (status) query.set("status", status);
           if (stale) query.set("stale", "true");
           if (folder) query.set("folder", folder);
+          for (const o of owners) query.append("owner", o);
           return downloadExport(`/v1/contacts/export?${query.toString()}`);
         }} />}
         {canCreate && !adding && <IconButton label="Add contact" icon={<PlusIcon />} className="icon-primary" onClick={() => { setAdding(true); }} />}

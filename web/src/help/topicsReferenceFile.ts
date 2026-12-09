@@ -1,5 +1,5 @@
 // Help on a reference check recorded from the file the referee sent
-// (1.157.0), a section of "A candidate's page and CVs" (topicsRecruiting.ts).
+// (1.158.0), a section of "A candidate's page and CVs" (topicsRecruiting.ts).
 import type { HelpSection } from "./help";
 
 export const REFERENCE_FILE_HELP: HelpSection = {

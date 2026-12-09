@@ -1,5 +1,5 @@
 -- +goose Up
--- A reference check recorded from a file (1.157.0): the referee's letter,
+-- A reference check recorded from a file (1.158.0): the referee's letter,
 -- form or email is kept on the candidate's CV and files as a document of
 -- source 'reference', and its reference check note (always sensitive) links
 -- to it (note_file). A reference file is never a CV: it is not searched as

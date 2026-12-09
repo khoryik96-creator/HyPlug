@@ -21,7 +21,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
 
-// A reference check recorded from a file the referee sent (1.157.0): the file
+// A reference check recorded from a file the referee sent (1.158.0): the file
 // is kept on the candidate's CV and files as a reference file, never a CV,
 // and its note counts once as a call, as a typed reference check does.
 

@@ -59,6 +59,13 @@ type Mailboxes interface {
 	Check(ctx context.Context, email, mode, controlID string) (mailcheck.Result, error)
 }
 
+// Users is what this module needs from the identity module: owners' names,
+// and whether someone is an active user (to own contacts).
+type Users interface {
+	UserNames(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error)
+	ActiveUsers(ctx context.Context, tx pgx.Tx, ids []string) (map[string][]api.Permission, error)
+}
+
 // Module is the contacts module.
 type Module struct {
 	service *Service
@@ -66,8 +73,8 @@ type Module struct {
 }
 
 // New wires the module. files keeps LinkedIn PDFs until they are read.
-func New(pool *pgxpool.Pool, companies Companies, roles Roles, mail MailServers, mailboxes Mailboxes, files *blob.Store, maxUploadBytes int64) *Module {
-	svc := &Service{pool: pool, companies: companies, roles: roles, mail: mail, mailboxes: mailboxes, files: files}
+func New(pool *pgxpool.Pool, companies Companies, roles Roles, mail MailServers, mailboxes Mailboxes, files *blob.Store, maxUploadBytes int64, users Users) *Module {
+	svc := &Service{pool: pool, companies: companies, roles: roles, mail: mail, mailboxes: mailboxes, files: files, users: users}
 	return &Module{service: svc, HTTP: &HTTP{svc: svc, maxUploadBytes: maxUploadBytes}}
 }
 

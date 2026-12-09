@@ -488,7 +488,7 @@ SELECT app_hidden_reference_files($1::text)::integer AS hidden
 `
 
 // How many reference files a copy of a candidate's data leaves out, for a
-// user who may not read sensitive notes (a number only, 00270).
+// user who may not read sensitive notes (a number only, 00271).
 func (q *Queries) HiddenReferenceFiles(ctx context.Context, candidateID string) (int32, error) {
 	row := q.db.QueryRow(ctx, hiddenReferenceFiles, candidateID)
 	var hidden int32
@@ -787,7 +787,7 @@ type MoveReferenceFilesParams struct {
 }
 
 // A candidate merge moves the duplicate's reference files too, even those the
-// person merging may not see (00269).
+// person merging may not see (00270).
 func (q *Queries) MoveReferenceFiles(ctx context.Context, arg MoveReferenceFilesParams) error {
 	_, err := q.db.Exec(ctx, moveReferenceFiles, arg.FromID, arg.ToID)
 	return err
@@ -1444,7 +1444,7 @@ const visibleReferenceFiles = `-- name: VisibleReferenceFiles :many
 SELECT id FROM document WHERE id = ANY($1::text[]) AND source = 'reference'
 `
 
-// Reference files (1.157.0): a referee's letter or form kept with a
+// Reference files (1.158.0): a referee's letter or form kept with a
 // reference check. Row-level security shows them only to those who may read
 // sensitive notes.
 // Which of these reference files are on CV and files (not deleted, not in the Bin).

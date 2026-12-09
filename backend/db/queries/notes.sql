@@ -88,7 +88,7 @@ DELETE FROM note_attendee WHERE note_id = @note_id;
 -- name: NoteAttendees :many
 SELECT note_id, user_id FROM note_attendee WHERE note_id = ANY(@note_ids::text[]) ORDER BY note_id, position, user_id;
 
--- The file a reference check was recorded from (note_file, 1.157.0): a
+-- The file a reference check was recorded from (note_file, 1.158.0): a
 -- document on the candidate's CV and files, linked by id.
 -- name: InsertNoteFile :exec
 INSERT INTO note_file (tenant_id, note_id, document_id, file_name)

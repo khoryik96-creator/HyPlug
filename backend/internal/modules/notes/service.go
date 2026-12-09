@@ -26,7 +26,7 @@ type Service struct {
 	touch    map[string]Touch
 	deleted  []Deleted
 	remind   Remind
-	files    ReferenceFiles // where a reference check's file is kept (1.157.0)
+	files    ReferenceFiles // where a reference check's file is kept (1.158.0)
 }
 
 // Create writes a note on an existing record, and with it the whole call it

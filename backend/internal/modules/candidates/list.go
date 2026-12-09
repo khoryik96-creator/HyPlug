@@ -16,6 +16,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/linkedin"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/ownerfilter"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/salaryview"
 )
 
@@ -97,12 +98,12 @@ func (s *Service) listRows(ctx context.Context, tx pgx.Tx, f Filter, inIDs []str
 	q := store.New(tx)
 	if sort == "newest" {
 		return q.ListCandidates(ctx, store.ListCandidatesParams{
-			Cursor: cursor, Query: f.Query, Phones: s.queryPhones(f.Query), Tag: f.Tag, Skill: f.Skill, Owner: f.Owner, InIds: inIDs, SimilarNames: similar,
+			Cursor: cursor, Query: f.Query, Phones: s.queryPhones(f.Query), Tag: f.Tag, Skill: f.Skill, Owners: f.Owners.Owners(), NoOwner: f.Owners.None, InIds: inIDs, SimilarNames: similar,
 			RowLimit: int32(limit + 1), //nolint:gosec // limit is 1..100 per the contract
 		})
 	}
 	sorted, err := q.ListCandidatesSorted(ctx, store.ListCandidatesSortedParams{
-		Query: f.Query, Phones: s.queryPhones(f.Query), Tag: f.Tag, Skill: f.Skill, Owner: f.Owner, InIds: inIDs, SimilarNames: false,
+		Query: f.Query, Phones: s.queryPhones(f.Query), Tag: f.Tag, Skill: f.Skill, Owners: f.Owners.Owners(), NoOwner: f.Owners.None, InIds: inIDs, SimilarNames: false,
 		Sort: sort, Cursor: cursor, RowOffset: offset, RowLimit: int32(limit + 1), //nolint:gosec // limit is 1..100 per the contract
 	})
 	rows := make([]store.ListCandidatesRow, len(sorted))
@@ -115,9 +116,9 @@ func (s *Service) listRows(ctx context.Context, tx pgx.Tx, f Filter, inIDs []str
 // Filter narrows a list: text, tag and skill (each optional).
 type Filter struct {
 	Query, Tag, Skill *string
-	Owner             *string // a user id
-	Folder            *string // only the candidates in this folder
-	LinkedIn          *string // only the candidates with this LinkedIn profile
+	Owners            ownerfilter.Filter // only the candidates these people own
+	Folder            *string            // only the candidates in this folder
+	LinkedIn          *string            // only the candidates with this LinkedIn profile
 	// Similar: names like Query (typos), the closest first, one page only.
 	Similar bool
 	Order   Order

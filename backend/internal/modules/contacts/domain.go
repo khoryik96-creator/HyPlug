@@ -43,6 +43,8 @@ type Contact struct {
 	Employment  *EmploymentCheck  // the latest LinkedIn check; nil before the first
 	Mailbox     *MailboxCheck     // the latest mailbox check of Details.Email; nil before the first
 	Linkedin    *LinkedinCheck    // the latest answered LinkedIn check; nil before the first
+	OwnerID     *string           // the user it belongs to; nil for nobody
+	OwnerName   *string           // nil without an owner, or for a user who is gone
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }
@@ -55,6 +57,7 @@ type Summary struct {
 	TouchedAt                                                          time.Time           // when someone last did something with the contact
 	Linkedin                                                           *LinkedinEmployment // nil before the first LinkedIn check
 	MailboxCheckedAt                                                   *time.Time
+	OwnerID, OwnerName                                                 *string // the user it belongs to (nil for nobody) and their name
 }
 
 // LinkedinEmployment is what the latest LinkedIn check saw.

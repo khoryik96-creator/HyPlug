@@ -18,6 +18,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/blob"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/folderfilter"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/ownerfilter"
 )
 
 const (
@@ -39,6 +40,7 @@ type Service struct {
 	folderItems folderfilter.Items // a folder's contacts (UseFolders)
 	movers      []RecordMover      // other modules' records that follow a merge
 	rules       FieldRules         // the company's mandatory fields (UseFieldRules)
+	users       Users              // owners: their names, and who may own a contact
 }
 
 // Create adds a contact. The email is checked before the transaction starts
@@ -67,7 +69,7 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, in Details) (Co
 		params := store.InsertContactParams{
 			CompanyID: d.CompanyID, FirstName: d.FirstName, LastName: d.LastName, Title: d.Title, Email: d.Email,
 			EmailCheckReasons: []string{}, Phone: d.Phone, Mobile: d.Mobile, LinkedinUrl: d.LinkedinURL,
-			Status: d.Status, Role: d.Role, Notes: d.Notes,
+			Status: d.Status, Role: d.Role, Notes: d.Notes, OwnerID: ownerFor(p),
 		}
 		if check != nil {
 			params.EmailCheckStatus, params.EmailCheckReasons, params.EmailCheckedAt = &check.Status, check.Reasons, &check.CheckedAt
@@ -234,12 +236,13 @@ type Page struct {
 // Filter narrows a list of contacts; every part given must hold.
 type Filter struct {
 	Query, CompanyID *string
-	Boolean          *string // a boolean search of the name, title and email
-	Status           *string // active or left
-	Role             *string // a key of the contact_role list
-	RoleNotSet       bool    // only contacts without a role (ignored with Role)
-	Folder           *string // only the contacts in this folder
-	Stale            bool    // only contacts nobody touched for a year (StaleSince)
+	Boolean          *string            // a boolean search of the name, title and email
+	Status           *string            // active or left
+	Role             *string            // a key of the contact_role list
+	RoleNotSet       bool               // only contacts without a role (ignored with Role)
+	Folder           *string            // only the contacts in this folder
+	Stale            bool               // only contacts nobody touched for a year (StaleSince)
+	Owners           ownerfilter.Filter // only the contacts these people own
 	// Similar: names like Query (typos), the closest first, one page only.
 	Similar bool
 }
@@ -356,6 +359,9 @@ func (s *Service) withCompanyName(ctx context.Context, tx pgx.Tx, c Contact) (Co
 		return c, err
 	}
 	c.CompanyName = names[c.Details.CompanyID]
+	if err := s.withOwnerName(ctx, tx, &c); err != nil {
+		return c, err
+	}
 	if c.Mailbox, err = mailboxOf(ctx, store.New(tx), c.ID, c.Details.Email); err != nil {
 		return c, err
 	}
@@ -412,7 +418,7 @@ func sameString(a, b *string) bool {
 
 func fromRow(r store.Contact) Contact {
 	c := Contact{
-		ID: r.ID, Version: int(r.Version), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		ID: r.ID, Version: int(r.Version), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, OwnerID: r.OwnerID,
 		Details: Details{
 			CompanyID: r.CompanyID, FirstName: r.FirstName, LastName: r.LastName, Title: r.Title, Email: r.Email,
 			Phone: r.Phone, Mobile: r.Mobile, LinkedinURL: r.LinkedinUrl, Status: r.Status, Role: r.Role, Notes: r.Notes,
