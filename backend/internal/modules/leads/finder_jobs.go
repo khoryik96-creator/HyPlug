@@ -11,6 +11,7 @@ package leads
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"time"
 
@@ -55,13 +56,16 @@ func runTitles(role string, picked []string, src RoleSources) []string {
 	return out[:min(len(out), 40)]
 }
 
-// planRun starts a run (running) and works out what it looks for; nil when
-// the run is not to go on (finished, gone, or failed here).
+// errRunNotToGoOn: the run is finished, failed or gone; nothing to do.
+var errRunNotToGoOn = errors.New("the run is not to go on")
+
+// planRun starts a run (running) and works out what it looks for;
+// errRunNotToGoOn when the run is not to go on (finished, gone, or failed here).
 func (s *Service) planRun(ctx context.Context, tx pgx.Tx, tenantID, runID string) (*finderPlan, error) {
 	q := store.New(tx)
 	run, err := q.StartRun(ctx, runID)
 	if database.IsNoRows(err) {
-		return nil, nil // finished, failed, or its candidate was deleted
+		return nil, errRunNotToGoOn // finished, failed, or its candidate was deleted
 	}
 	if err != nil {
 		return nil, err
@@ -116,7 +120,9 @@ func (s *Service) runFinder(ctx context.Context, job jobqueue.Job) error {
 		var err error
 		plan, err = s.planRun(ctx, tx, job.TenantID, payload.RunId)
 		return err
-	}); err != nil || plan == nil {
+	}); errors.Is(err, errRunNotToGoOn) {
+		return nil
+	} else if err != nil || plan == nil { // nil: failed here (failRun)
 		return err
 	}
 	var got webOutcome

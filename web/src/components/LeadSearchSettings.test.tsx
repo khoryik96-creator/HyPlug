@@ -25,7 +25,7 @@ describe("internet search setting", () => {
     fireEvent.click(within(section).getByRole("radio", { name: /Tavily/ }));
     const save = within(section).getByRole("button", { name: "Save" });
     expect((save as HTMLButtonElement).disabled, "a search API needs its key").toBe(true);
-    const key = within(section).getByLabelText("Tavily API key") as HTMLInputElement;
+    const key = within(section).getByLabelText<HTMLInputElement>("Tavily API key");
     expect(key.type).toBe("password");
     fireEvent.change(key, { target: { value: "tvly-test-key-0123456789-WXYZ" } });
     fireEvent.change(within(section).getByLabelText("Searches a month, at most"), { target: { value: "50" } });

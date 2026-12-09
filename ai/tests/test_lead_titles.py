@@ -40,7 +40,9 @@ def deps(ai: FakeProvider | None) -> Deps:
     return Deps(download=lambda u, n: b"", ocr=None, limits=DEFAULT_LIMITS, max_download_bytes=1, ai=ai)
 
 
-def answered(text: str, payload: LeadTitlesSuggestJob | None = None) -> tuple[LeadTitlesSuggestedJob, FakeProvider]:
+def answered(
+    text: str, payload: LeadTitlesSuggestJob | None = None
+) -> tuple[LeadTitlesSuggestedJob, FakeProvider]:
     ai = FakeProvider(Completion(text=text, model="deepseek-chat", input_tokens=150, output_tokens=40))
     out = lead_titles.run(payload or job(), deps(ai))
     assert len(out) == 1
@@ -53,20 +55,30 @@ def answered(text: str, payload: LeadTitlesSuggestJob | None = None) -> tuple[Le
 
 def test_the_ai_suggests_titles_and_keywords() -> None:
     got, ai = answered(
-        '```json\n{"titles": ["Finance Manager", "Senior Accountant", "finance manager", "Financial Controller"],'
-        ' "keywords": ["MFRS", "SAP"]}\n```'
+        '```json\n{"titles": ["Finance Manager", "Senior Accountant", "finance manager",'
+        ' "Financial Controller"], "keywords": ["MFRS", "SAP"]}\n```'
     )
     assert [t.root for t in got.titles] == ["Finance Manager", "Senior Accountant", "Financial Controller"]
     assert [k.root for k in got.keywords] == ["MFRS", "SAP"]
     assert got.error is None
     assert (got.model, got.inputTokens, got.outputTokens) == ("deepseek-chat", 150, 40)
     _, user = ai.calls[0]
-    for said in ("Finance Manager", "Senior Accountant", "SAP FICO", "Years of work: 9", "senior", "Singapore"):
+    for said in (
+        "Finance Manager",
+        "Senior Accountant",
+        "SAP FICO",
+        "Years of work: 9",
+        "senior",
+        "Singapore",
+    ):
         assert said in user
 
 
 def test_only_the_cv_facts_are_sent() -> None:
-    _, ai = answered('{"titles": ["Accountant"], "keywords": []}', job(targetRole=None, skills=[], years=None, seniority=None))
+    _, ai = answered(
+        '{"titles": ["Accountant"], "keywords": []}',
+        job(targetRole=None, skills=[], years=None, seniority=None),
+    )
     _, user = ai.calls[0]
     assert user.splitlines() == [
         "Job titles on the CV: Senior Accountant; Accounts Executive",
@@ -81,7 +93,9 @@ def test_an_answer_that_is_not_json_is_a_failure() -> None:
 
 
 def test_wrong_shapes_and_long_texts_are_left_out() -> None:
-    got, _ = answered('{"titles": ["Accountant", 7, "' + "x" * 101 + '", "  Tax   Manager "], "keywords": "MFRS"}')
+    got, _ = answered(
+        '{"titles": ["Accountant", 7, "' + "x" * 101 + '", "  Tax   Manager "], "keywords": "MFRS"}'
+    )
     assert [t.root for t in got.titles] == ["Accountant", "Tax Manager"]
     assert got.keywords == []
 
@@ -105,4 +119,5 @@ def test_the_ai_switched_off_in_the_worker_is_said() -> None:
     out = lead_titles.run(job(), deps(None))
     got = out[0].payload
     assert isinstance(got, LeadTitlesSuggestedJob)
-    assert got.error is not None and "switched off" in got.error
+    assert got.error is not None
+    assert "switched off" in got.error

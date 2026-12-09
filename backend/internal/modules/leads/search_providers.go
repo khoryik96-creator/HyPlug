@@ -106,6 +106,7 @@ func (c SearchClient) Search(ctx context.Context, provider, key, query string, n
 func (c SearchClient) call(ctx context.Context, provider string, req *http.Request, out any) error {
 	name := ProviderName(provider)
 	req.Header.Set("Accept", "application/json")
+	// #nosec G704 -- the host is a fixed provider endpoint (or HP_LEADS_SEARCH_URL, refused in production); only the query string varies.
 	resp, err := c.HTTP.Do(req.WithContext(ctx))
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {

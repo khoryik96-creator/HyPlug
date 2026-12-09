@@ -23,9 +23,11 @@ func TestASealedSecretOpensOnlyForItsUseAndSecret(t *testing.T) {
 	assert.Equal(t, "tvly-synthetic-0000", plain)
 
 	for name, open := range map[string]func() (string, error){
-		"another use":    func() (string, error) { return sealbox.Open(secret, "search-key:ten_2:tavily", sealed) },
-		"another secret": func() (string, error) { return sealbox.Open([]byte("another-secret-of-32-characters-or-more"), "search-key:ten_1:tavily", sealed) },
-		"not sealed":     func() (string, error) { return sealbox.Open(secret, "search-key:ten_1:tavily", "tvly-synthetic-0000") },
+		"another use": func() (string, error) { return sealbox.Open(secret, "search-key:ten_2:tavily", sealed) },
+		"another secret": func() (string, error) {
+			return sealbox.Open([]byte("another-secret-of-32-characters-or-more"), "search-key:ten_1:tavily", sealed)
+		},
+		"not sealed": func() (string, error) { return sealbox.Open(secret, "search-key:ten_1:tavily", "tvly-synthetic-0000") },
 	} {
 		_, err := open()
 		assert.ErrorIs(t, err, sealbox.ErrCannotOpen, name)

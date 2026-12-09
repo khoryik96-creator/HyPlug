@@ -13,6 +13,7 @@ afterEach(() => {
 const settings = (over: Partial<Schemas["LeadSearchSettings"]> = {}): Schemas["LeadSearchSettings"] => ({
   provider: "tavily", internet: true, monthlyCap: 200, usedThisMonth: 12, keysSupported: true, keys: [], ...over,
 });
+const alreadyGrab = { companyName: "Grab", url: "https://my.jobstreet.com/job/81234567", portal: "jobstreet", alreadyLead: true, leadId: "lead_9" } as const;
 const result = (id: string, over: Partial<Schemas["LeadWebResult"]> = {}): Schemas["LeadWebResult"] => ({
   id, title: "Finance Manager", companyName: "Maybank", location: "Kuala Lumpur", url: "https://www.linkedin.com/jobs/view/4012345678/",
   portal: "linkedin", snippet: null, postedAt: "2026-12-07T00:00:00Z", relevance: 90, why: ["Has Finance Manager", "In Malaysia"],
@@ -21,7 +22,7 @@ const result = (id: string, over: Partial<Schemas["LeadWebResult"]> = {}): Schem
 const search = (over: Partial<Schemas["LeadSearch"]> = {}): Schemas["LeadSearch"] => ({
   id: "lsch_1", query: "Finance Manager", region: "Malaysia", provider: "tavily", status: "done", warnings: [], error: null,
   searchCalls: 4, found: 2, createdAt: "2026-12-09T02:00:00Z", finishedAt: "2026-12-09T02:00:09Z",
-  results: [result("lwr_1"), result("lwr_2", { companyName: "Grab", url: "https://my.jobstreet.com/job/81234567", portal: "jobstreet", alreadyLead: true, leadId: "lead_9" })],
+  results: [result("lwr_1"), result("lwr_2", alreadyGrab)],
   ...over,
 });
 
@@ -44,7 +45,7 @@ describe("job leads: search the internet", () => {
     expect(await screen.findByText(/None match “Finance Manager”\./)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Search the internet for “Finance Manager”" }));
     const panel = await screen.findByRole("region", { name: "Search the internet" });
-    expect((await within(panel).findByLabelText("Job title or company") as HTMLInputElement).value).toBe("Finance Manager");
+    expect((await within(panel).findByLabelText<HTMLInputElement>("Job title or company")).value).toBe("Finance Manager");
     expect(await within(panel).findByText(/12 of 200 searches used this month/)).toBeTruthy();
   });
 
@@ -52,7 +53,7 @@ describe("job leads: search the internet", () => {
     reads(settings(), [search({ status: "running", results: undefined }), search()]);
     const post = vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/lead-searches"
       ? search({ status: "queued", results: undefined })
-      : search({ results: [result("lwr_1", { saved: true, leadId: "lead_10" }), search().results?.[1]] })))) as never);
+      : search({ results: [result("lwr_1", { saved: true, leadId: "lead_10" }), result("lwr_2", alreadyGrab)] })))) as never);
     renderWithClient(<JobLeads permissions={["leads:read", "leads:manage"]} titleId="t" />);
     fireEvent.click(await screen.findByRole("button", { name: "🔎 Search the internet" }));
     const panel = await screen.findByRole("region", { name: "Search the internet" });

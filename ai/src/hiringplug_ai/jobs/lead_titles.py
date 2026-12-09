@@ -31,7 +31,7 @@ SYSTEM = (
     "You help a recruiter find job ads for a candidate. From the candidate's job titles, skills, years of "
     "work and seniority, suggest the job titles employers would put on ads this person should apply for: "
     "the titles they have held, the usual other names for them, and the next step up when their years "
-    "support it. Write titles as ads do (for example \"Senior Accountant\", not \"accounting\"), in English, "
+    'support it. Write titles as ads do (for example "Senior Accountant", not "accounting"), in English, '
     "at most 8, best first. Add up to 6 short search keywords (skills or tools an ad would name). Never "
     "invent a field the candidate has not worked in.\n"
     'Answer with JSON only: {"titles": ["..."], "keywords": ["..."]}.'
@@ -62,7 +62,7 @@ def answer_of(text: str) -> dict[str, Any]:
         raise ValueError("no JSON object")
     got = json.loads(m.group())
     if not isinstance(got, dict):
-        raise ValueError("not an object")
+        raise TypeError("not an object")
     return got
 
 
@@ -96,7 +96,7 @@ def run(payload: LeadTitlesSuggestJob, deps: Deps) -> list[FollowUp]:
             titles, keywords = texts(got.get("titles"), 100), texts(got.get("keywords"), 60)
     except ProviderError as exc:
         error = str(exc)
-    except (ValueError, json.JSONDecodeError):
+    except (ValueError, TypeError):  # JSONDecodeError is a ValueError
         error = "its answer could not be read"
     log.info(
         "lead titles suggested",
