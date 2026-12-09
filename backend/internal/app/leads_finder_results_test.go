@@ -217,3 +217,19 @@ func TestIgnoringAResultIsForTheCandidateInEachRun(t *testing.T) {
 	runCoreJobsUntilIdle(t, a, tenant.ID)
 	assert.Contains(t, resultIDs(a.leadRun(sourcer, third.Id)), lead, "no longer left out of her runs")
 }
+
+// Deleting a candidate or a lead (cascading to their results), and taking a
+// save or an ignore back in all a candidate's runs, find the results through
+// an index, not by reading every result the company has.
+func TestLeadFinderResultsAreIndexedByCandidateAndLead(t *testing.T) {
+	t.Parallel()
+	for _, columns := range [][]string{{"tenant_id", "candidate_id"}, {"lead_id"}} {
+		var n int
+		require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(), `
+			SELECT count(*) FROM pg_index i
+			WHERE i.indrelid = 'job_lead_match'::regclass AND i.indpred IS NULL
+			  AND (SELECT array_agg(a.attname::text ORDER BY k.n) FROM unnest((i.indkey::int2[])[0:cardinality($1::text[]) - 1]) WITH ORDINALITY k(attnum, n)
+			       JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum) = $1::text[]`, columns).Scan(&n))
+		assert.Positive(t, n, "an index (not partial) that starts with %v", columns)
+	}
+}
