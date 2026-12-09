@@ -19,6 +19,13 @@ How to write an entry (newest at the top, one per task):
 ```
 
 ## In progress
+### Edit saved activities (calls, meetings, notes) without moving KPI counts
+- Who: Claude (account A), the owner's "for all these activities, update calls, normal calls, etc allow me to edit the activities too" and "after editing it shouldn't increase the kpi count"
+- Branch: claude/edit-activities (from claude/meeting-attendees, PR #114)
+- Touches: notes module (updateNote, new migration 00268), the note reader on Notes and activity, the call forms (edit mode), docs
+- Started: 9 Dec 2026    Last update: 9 Dec 2026
+- State: in progress
+- Next: build, review, fix, merge after #114.
 ### Meeting attendees: several colleagues on a client meeting or internal interview, each credited
 - Who: Claude (account A), the owner's "for client meeting and internal interview, can i have a drop down to choose other recruiter/user who joined, so the kpi will reflect on their dashboard instead of dual keying in" ("choose and select multiple users ... 3 or even up to 5")
 - Branch: claude/meeting-attendees
