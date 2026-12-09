@@ -183,7 +183,8 @@ main.list-page { max-width: 1600px; padding: 0 1.5rem; }
 .banner-strip .label { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: #4A5363; }
 .banner-strip .figure { font-size: 1.9rem; font-weight: 700; line-height: 1.1; }
 .banner-strip .figure.small { font-size: 1.1rem; }
-.banner-strip .figure small, .banner-strip .note { font-size: 0.82rem; font-weight: 400; color: #4A5363; }
+.banner-strip .figure small, .banner-strip .note, .banner-strip .in-ringgit { font-size: 0.82rem; font-weight: 400; color: #4A5363; }
+.banner-strip .in-ringgit { font-variant-numeric: tabular-nums; cursor: help; align-self: flex-start; }
 .banner-column { width: 56px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
 .banner-column > span { writing-mode: vertical-rl; transform: rotate(180deg); color: #fff; font-weight: 800; font-size: 1.1rem; letter-spacing: 0.15em; text-transform: uppercase; }
 @media (max-width: 700px) {

@@ -222,8 +222,9 @@ func RunWorker(ctx context.Context, getenv func(string) string, out io.Writer) e
 
 // upkeep, when the worker starts and every hour after (several workers
 // doing it at once is harmless): deletes finished and dead jobs after
-// jobqueue.KeepFinished, and ends the reading of documents left "being
-// read" with no job to finish it (a crash, a restore).
+// jobqueue.KeepFinished, ends the reading of documents left "being read"
+// with no job to finish it (a crash, a restore), and queues the exchange
+// rates' fetch when none is waiting (none stored yet, or one given up).
 func upkeep(ctx context.Context, d Deps, m *Modules) {
 	for {
 		if n, err := jobqueue.Prune(ctx, d.Pool, jobqueue.KeepFinished); err != nil {
@@ -239,6 +240,14 @@ func upkeep(ctx context.Context, d Deps, m *Modules) {
 			}
 		} else if n > 0 {
 			d.Logger.Info("documents left being read set right", "count", n)
+		}
+		// The day's exchange rates to the ringgit: one fetch waiting for the whole server.
+		if queued, err := m.Rates.Schedule(ctx); err != nil {
+			if ctx.Err() == nil {
+				d.Logger.Warn("exchange rates fetch not queued", "error", err)
+			}
+		} else if queued {
+			d.Logger.Info("exchange rates fetch queued")
 		}
 		select {
 		case <-ctx.Done():

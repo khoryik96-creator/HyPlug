@@ -1,13 +1,16 @@
 // The screening call's salary figures beside the wording typed on the call,
 // like a receipt (1.144.0): the fixed monthly figure and its parts, then the
 // expectation, in the same type. They are filled in from the wording as it is
-// typed, currency and period included, and each can be changed here.
+// typed, currency and period included, and each can be changed here. A
+// figure in another currency shows about how much it is in ringgit beside it.
 import { type ReactNode, useState } from "react";
 
 import type { Schemas } from "../api/client";
 import { keysOf, PAY_PERIOD } from "../labels";
 import { figure } from "./candidateLook";
 import { CURRENCIES } from "./forms";
+import { InRinggit } from "./InRinggit";
+import { useExchangeRates, wantsRates } from "./ringgit";
 import { SALARY_PATHS, type SalaryFormState } from "./salaryFormState";
 import "./salary-receipt.css";
 
@@ -25,6 +28,7 @@ export function SalaryReceipt({ form, set, parts, errors, children }: {
   errors: Record<string, string>;
   children?: ReactNode;
 }) {
+  const rates = useExchangeRates(wantsRates(form.currentCurrency, form.expectedCurrency));
   const problems = (...keys: (keyof SalaryFormState)[]) => [...new Set(keys.map((k) => errors[SALARY_PATHS[k]]).filter(Boolean))];
   return (
     <div className="salary-receipt-body">
@@ -36,6 +40,7 @@ export function SalaryReceipt({ form, set, parts, errors, children }: {
         <label className="receipt-figure">
           <span aria-hidden="true">{currencyMark(form.currentCurrency)}</span>
           <Amount label="Current salary amount" value={form.currentAmount} onValue={(v) => { set("currentAmount", v); }} />
+          <InRinggit min={form.currentAmount} currency={form.currentCurrency} rates={rates} />
         </label>
         {parts?.hasCurrent && parts.currentPeriod === "month" && (Number(parts.allowances) > 0 || Number(parts.bonus) > 0) && (
           <dl className="receipt-parts">
@@ -56,6 +61,7 @@ export function SalaryReceipt({ form, set, parts, errors, children }: {
           <Amount label="Expected salary from" value={form.expectedMin} onValue={(v) => { set("expectedMin", v); }} />
           <span aria-hidden="true" className={form.expectedMax ? undefined : "muted-figure"}>–</span>
           <Amount label="Expected salary to" value={form.expectedMax} onValue={(v) => { set("expectedMax", v); }} placeholder="to" />
+          <InRinggit min={form.expectedMin} max={form.expectedMax} currency={form.expectedCurrency} rates={rates} />
         </div>
         {problems("expectedMin", "expectedMax", "expectedCurrency", "expectedPeriod").map((p) => <p key={p} className="error small">{p}</p>)}
       </section>

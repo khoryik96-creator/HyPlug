@@ -3,6 +3,8 @@ import { useState } from "react";
 import type { Candidate, Compensation } from "../api/client";
 import { PAY_PERIOD } from "../labels";
 import { EditIcon, IconButton, PlusIcon } from "./ActionIcons";
+import { InRinggit } from "./InRinggit";
+import { useExchangeRates, wantsRates } from "./ringgit";
 import { SalaryForm } from "./SalaryForm";
 
 type Salary = NonNullable<Compensation["currentSalary"]>;
@@ -26,7 +28,11 @@ export function SalaryPanel({ candidate, canEdit = false, editing: shownEditing,
   const [ownEditing, setOwnEditing] = useState(false);
   const editing = shownEditing ?? ownEditing;
   const setEditing = onEditingChange ?? setOwnEditing;
-  if (candidate.restrictedFields.includes("compensation")) {
+  const restricted = candidate.restrictedFields.includes("compensation");
+  const comp = candidate.compensation;
+  // About how much in ringgit, beside a salary in another currency.
+  const rates = useExchangeRates(!restricted && wantsRates(comp?.currentSalary?.currency, comp?.expectedSalary?.currency));
+  if (restricted) {
     return (
       <section className="panel" aria-label="Salary">
         <h3>Salary</h3>
@@ -34,7 +40,6 @@ export function SalaryPanel({ candidate, canEdit = false, editing: shownEditing,
       </section>
     );
   }
-  const comp = candidate.compensation;
   return (
     <section className="panel" aria-label="Salary">
       <div className="row spread">
@@ -51,10 +56,12 @@ export function SalaryPanel({ candidate, canEdit = false, editing: shownEditing,
       ) : (
         <dl>
           <dt>Current</dt>
-          <dd>{comp.currentSalary ? formatSalary(comp.currentSalary) : "—"}</dd>
+          <dd>{comp.currentSalary ? <>{formatSalary(comp.currentSalary)} <InRinggit className="muted small" min={comp.currentSalary.amount}
+            currency={comp.currentSalary.currency} rates={rates} /></> : "—"}</dd>
           {comp.currentSalary?.description && <><dt>Current breakdown</dt><dd className="pre" title={comp.currentSalary.breakdown ? `As typed: ${comp.currentSalary.description}` : undefined}>{comp.currentSalary.breakdown ?? comp.currentSalary.description}</dd></>}
           <dt>Expected</dt>
-          <dd>{comp.expectedSalary ? formatRange(comp.expectedSalary) : "—"}</dd>
+          <dd>{comp.expectedSalary ? <>{formatRange(comp.expectedSalary)} <InRinggit className="muted small" min={comp.expectedSalary.min}
+            max={comp.expectedSalary.max} currency={comp.expectedSalary.currency} rates={rates} /></> : "—"}</dd>
           {comp.expectedSalary?.description && <><dt>Expected salary notes</dt><dd className="pre">{comp.expectedSalary.description}</dd></>}
           {comp.salaryNotes && <><dt>Salary notes</dt><dd className="pre">{comp.salaryNotes}</dd></>}
         </dl>

@@ -92,6 +92,10 @@ type Config struct {
 	// webhooks use plain HTTP. Off by default: such an address must not reach
 	// into the server's own network. For local testing only.
 	AllowPrivateNetworks bool // HP_ALLOW_PRIVATE_NETWORKS
+	// FXRatesURL is where the worker fetches the day's exchange rates to the
+	// ringgit: Bank Negara Malaysia's open API (no key), or one that answers
+	// the same way.
+	FXRatesURL string // HP_FX_RATES_URL
 	// AI is the AI assistant: off until a provider is chosen (the Python
 	// worker reads the provider's address, key and model).
 	AI AI
@@ -121,6 +125,9 @@ type SMTP struct {
 }
 
 // devSecret is only accepted outside production.
+// DefaultFXRatesURL is Bank Negara Malaysia's exchange rates (HP_FX_RATES_URL).
+const DefaultFXRatesURL = "https://api.bnm.gov.my/public/exchange-rate"
+
 const devSecret = "dev-only-secret-change-me-0123456789abcdef" //nolint:gosec // placeholder; production refuses it
 
 // Load reads the configuration using getenv (pass os.Getenv). It reports every
@@ -161,6 +168,7 @@ func Load(getenv func(string) string) (Config, error) {
 	if c.AllowPrivateNetworks && c.Env == EnvProduction {
 		r.fail("HP_ALLOW_PRIVATE_NETWORKS must be false in production")
 	}
+	c.FXRatesURL = r.url("HP_FX_RATES_URL", DefaultFXRatesURL)
 	c.AI = AI{
 		Enabled:       r.oneOf("HP_AI_PROVIDER", "off", "off", "openai_compatible") != "off",
 		MonthlyTokens: r.int64("HP_AI_MONTHLY_TOKENS", 2_000_000),
