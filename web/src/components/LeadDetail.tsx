@@ -55,6 +55,7 @@ export function LeadDetail({ lead: known, canManage, onClose, onSaved, onFindHR 
         <dt>Posted</dt><dd>{l.postedAt ? formatDay(localDay(l.postedAt)) : <span className="muted">Not given</span>}</dd>
         <dt>First seen</dt><dd>{formatDay(localDay(l.firstSeenAt))}</dd>
         {l.closedAt && <><dt>Closed</dt><dd>{formatDay(localDay(l.closedAt))} (no longer listed)</dd></>}
+        {l.foundFor.length > 0 && <><dt>Found for</dt><dd>{l.foundFor.map((f, i) => <span key={f.candidateId}>{i > 0 && ", "}<a href={`#/candidates/${f.candidateId}`}>{f.name}</a></span>)}</dd></>}
       </dl>
       {canManage ? <LeadFollowUpForm key={l.version} lead={l} onSaved={onSaved} /> : (
         <div><strong>{LEAD_STATUS[l.status]}</strong><FollowUp lead={l} />{l.notes && <p className="lead-detail-notes">{l.notes}</p>}</div>

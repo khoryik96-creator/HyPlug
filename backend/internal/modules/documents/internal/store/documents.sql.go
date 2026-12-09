@@ -22,6 +22,34 @@ func (q *Queries) BinDocument(ctx context.Context, id string) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const cVForLeads = `-- name: CVForLeads :one
+SELECT candidate_id, source, status, (binned_at IS NOT NULL)::boolean AS binned, coalesce(extracted_text, '')::text AS text
+FROM document WHERE id = $1
+`
+
+type CVForLeadsRow struct {
+	CandidateID string
+	Source      string
+	Status      string
+	Binned      bool
+	Text        string
+}
+
+// A CV's text for Lead finder: whose it is, its kind, whether it was read,
+// and whether it is in the bin.
+func (q *Queries) CVForLeads(ctx context.Context, id string) (CVForLeadsRow, error) {
+	row := q.db.QueryRow(ctx, cVForLeads, id)
+	var i CVForLeadsRow
+	err := row.Scan(
+		&i.CandidateID,
+		&i.Source,
+		&i.Status,
+		&i.Binned,
+		&i.Text,
+	)
+	return i, err
+}
+
 const cVSnippets = `-- name: CVSnippets :many
 WITH q AS (SELECT to_tsquery('english', $1::text) AS query),
 best AS (

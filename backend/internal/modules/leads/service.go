@@ -22,6 +22,8 @@ import (
 type Service struct {
 	pool         *pgxpool.Pool
 	companies    Companies
+	cvs          CVs
+	candidates   Candidates
 	allowPrivate bool
 }
 

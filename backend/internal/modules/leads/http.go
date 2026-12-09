@@ -184,5 +184,14 @@ func leadToAPI(v LeadView) api.JobLead {
 		CompanyName: r.CompanyName, CompanyId: c.OrNull(r.CompanyID), Title: r.Title, Location: c.OrNull(r.Location), Url: c.OrNull(r.Url),
 		PostedAt: c.OrNull(r.PostedAt), FirstSeenAt: r.FirstSeenAt, LastSeenAt: r.LastSeenAt, ClosedAt: c.OrNull(r.ClosedAt),
 		Status: api.LeadStatus(r.Status), FollowUpOn: c.OrNull(followUp), Notes: c.OrNull(r.Notes), Favorite: v.Favorite,
+		FoundFor: foundForToAPI(v.FoundFor),
 	}
+}
+
+func foundForToAPI(found []FoundFor) []api.LeadFoundFor {
+	out := make([]api.LeadFoundFor, len(found))
+	for i, f := range found {
+		out[i] = api.LeadFoundFor{CandidateId: f.CandidateID, Name: f.Name}
+	}
+	return out
 }

@@ -76,6 +76,21 @@ func (q *Queries) DeleteSource(ctx context.Context, id string) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const failRun = `-- name: FailRun :exec
+UPDATE lead_run SET status = 'failed', error = $1, finished_at = now()
+WHERE id = $2 AND status IN ('queued', 'running')
+`
+
+type FailRunParams struct {
+	Error *string
+	ID    string
+}
+
+func (q *Queries) FailRun(ctx context.Context, arg FailRunParams) error {
+	_, err := q.db.Exec(ctx, failRun, arg.Error, arg.ID)
+	return err
+}
+
 const fillLead = `-- name: FillLead :one
 UPDATE job_lead SET location = coalesce(location, $1), posted_at = coalesce(posted_at, $2),
   version = version + CASE WHEN (location IS NULL AND $1::text IS NOT NULL)
@@ -122,6 +137,94 @@ func (q *Queries) FillLead(ctx context.Context, arg FillLeadParams) (JobLead, er
 		&i.FollowUpOn,
 	)
 	return i, err
+}
+
+const finderLeads = `-- name: FinderLeads :many
+SELECT l.id, l.title, l.company_name, l.location, l.url, l.source_kind, l.posted_at, l.first_seen_at,
+  coalesce(left(e.description, 6000), '')::text AS ad_text
+FROM job_lead l
+LEFT JOIN job_lead_evidence e ON e.lead_id = l.id
+WHERE l.closed_at IS NULL AND l.status <> 'ignored'
+  AND NOT EXISTS (SELECT 1 FROM job_lead_match m WHERE m.lead_id = l.id AND m.candidate_id = $1 AND m.ignored_at IS NOT NULL)
+ORDER BY l.id DESC
+LIMIT $2
+`
+
+type FinderLeadsParams struct {
+	CandidateID string
+	RowLimit    int32
+}
+
+type FinderLeadsRow struct {
+	ID          string
+	Title       string
+	CompanyName string
+	Location    *string
+	Url         *string
+	SourceKind  *string
+	PostedAt    *time.Time
+	FirstSeenAt time.Time
+	AdText      string
+}
+
+// The company's open leads Lead finder looks at (newest first), with the
+// start of each ad's text; leads ignored for the candidate before, and leads
+// set to ignored, are left out.
+func (q *Queries) FinderLeads(ctx context.Context, arg FinderLeadsParams) ([]FinderLeadsRow, error) {
+	rows, err := q.db.Query(ctx, finderLeads, arg.CandidateID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FinderLeadsRow
+	for rows.Next() {
+		var i FinderLeadsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.CompanyName,
+			&i.Location,
+			&i.Url,
+			&i.SourceKind,
+			&i.PostedAt,
+			&i.FirstSeenAt,
+			&i.AdText,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const finishRun = `-- name: FinishRun :exec
+UPDATE lead_run SET status = 'done', role = $1, titles = $2, warning = $3,
+  looked = $4, found = $5, finished_at = now()
+WHERE id = $6
+`
+
+type FinishRunParams struct {
+	Role    *string
+	Titles  []string
+	Warning *string
+	Looked  int32
+	Found   int32
+	ID      string
+}
+
+func (q *Queries) FinishRun(ctx context.Context, arg FinishRunParams) error {
+	_, err := q.db.Exec(ctx, finishRun,
+		arg.Role,
+		arg.Titles,
+		arg.Warning,
+		arg.Looked,
+		arg.Found,
+		arg.ID,
+	)
+	return err
 }
 
 const getLead = `-- name: GetLead :one
@@ -175,6 +278,34 @@ func (q *Queries) GetLeadEvidence(ctx context.Context, leadID string) (JobLeadEv
 	return i, err
 }
 
+const getRun = `-- name: GetRun :one
+SELECT id, tenant_id, candidate_id, document_id, input, role, titles, warning, status, error, looked, found, search_calls, created_by, created_at, finished_at FROM lead_run WHERE id = $1
+`
+
+func (q *Queries) GetRun(ctx context.Context, id string) (LeadRun, error) {
+	row := q.db.QueryRow(ctx, getRun, id)
+	var i LeadRun
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CandidateID,
+		&i.DocumentID,
+		&i.Input,
+		&i.Role,
+		&i.Titles,
+		&i.Warning,
+		&i.Status,
+		&i.Error,
+		&i.Looked,
+		&i.Found,
+		&i.SearchCalls,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.FinishedAt,
+	)
+	return i, err
+}
+
 const getSource = `-- name: GetSource :one
 SELECT id, tenant_id, version, kind, identifier, name, company_id, active, open_leads, last_checked_at, last_error, next_check_at, created_by, created_at, updated_at FROM lead_source WHERE id = $1
 `
@@ -200,6 +331,51 @@ func (q *Queries) GetSource(ctx context.Context, id string) (LeadSource, error) 
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const goingRun = `-- name: GoingRun :one
+
+SELECT id FROM lead_run WHERE created_by = app_current_user() AND status IN ('queued', 'running') LIMIT 1
+`
+
+// Lead finder (see 00265_lead_finder.sql).
+// The run the caller has going (queued or running), if any.
+func (q *Queries) GoingRun(ctx context.Context) (string, error) {
+	row := q.db.QueryRow(ctx, goingRun)
+	var id string
+	err := row.Scan(&id)
+	return id, err
+}
+
+const ignoreMatches = `-- name: IgnoreMatches :many
+UPDATE job_lead_match SET ignored_at = now()
+WHERE run_id = $1 AND lead_id = ANY ($2::text[]) AND ignored_at IS NULL
+RETURNING lead_id
+`
+
+type IgnoreMatchesParams struct {
+	RunID   string
+	LeadIds []string
+}
+
+func (q *Queries) IgnoreMatches(ctx context.Context, arg IgnoreMatchesParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, ignoreMatches, arg.RunID, arg.LeadIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var lead_id string
+		if err := rows.Scan(&lead_id); err != nil {
+			return nil, err
+		}
+		items = append(items, lead_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const insertLead = `-- name: InsertLead :one
@@ -265,6 +441,68 @@ func (q *Queries) InsertLead(ctx context.Context, arg InsertLeadParams) (JobLead
 		&i.Origin,
 		&i.UrlKey,
 		&i.FollowUpOn,
+	)
+	return i, err
+}
+
+const insertMatch = `-- name: InsertMatch :exec
+INSERT INTO job_lead_match (tenant_id, run_id, lead_id, candidate_id, rank, relevance, why)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6)
+`
+
+type InsertMatchParams struct {
+	RunID       string
+	LeadID      string
+	CandidateID string
+	Rank        int32
+	Relevance   int32
+	Why         []string
+}
+
+func (q *Queries) InsertMatch(ctx context.Context, arg InsertMatchParams) error {
+	_, err := q.db.Exec(ctx, insertMatch,
+		arg.RunID,
+		arg.LeadID,
+		arg.CandidateID,
+		arg.Rank,
+		arg.Relevance,
+		arg.Why,
+	)
+	return err
+}
+
+const insertRun = `-- name: InsertRun :one
+INSERT INTO lead_run (tenant_id, candidate_id, document_id, input, created_by)
+VALUES (app_current_tenant(), $1, $2, $3, app_current_user())
+RETURNING id, tenant_id, candidate_id, document_id, input, role, titles, warning, status, error, looked, found, search_calls, created_by, created_at, finished_at
+`
+
+type InsertRunParams struct {
+	CandidateID string
+	DocumentID  string
+	Input       []byte
+}
+
+func (q *Queries) InsertRun(ctx context.Context, arg InsertRunParams) (LeadRun, error) {
+	row := q.db.QueryRow(ctx, insertRun, arg.CandidateID, arg.DocumentID, arg.Input)
+	var i LeadRun
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.CandidateID,
+		&i.DocumentID,
+		&i.Input,
+		&i.Role,
+		&i.Titles,
+		&i.Warning,
+		&i.Status,
+		&i.Error,
+		&i.Looked,
+		&i.Found,
+		&i.SearchCalls,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.FinishedAt,
 	)
 	return i, err
 }
@@ -358,6 +596,40 @@ func (q *Queries) LeadFavorite(ctx context.Context, leadID string) (bool, error)
 	return favorite, err
 }
 
+const leadsFoundFor = `-- name: LeadsFoundFor :many
+SELECT lead_id, candidate_id FROM job_lead_match
+WHERE lead_id = ANY ($1::text[]) AND saved_at IS NOT NULL
+GROUP BY lead_id, candidate_id
+ORDER BY lead_id, min(saved_at)
+`
+
+type LeadsFoundForRow struct {
+	LeadID      string
+	CandidateID string
+}
+
+// The candidates leads were saved for (only those the caller may see:
+// row-level security), each once, the first saved first.
+func (q *Queries) LeadsFoundFor(ctx context.Context, leadIds []string) ([]LeadsFoundForRow, error) {
+	rows, err := q.db.Query(ctx, leadsFoundFor, leadIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LeadsFoundForRow
+	for rows.Next() {
+		var i LeadsFoundForRow
+		if err := rows.Scan(&i.LeadID, &i.CandidateID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLeads = `-- name: ListLeads :many
 SELECT l.id, l.tenant_id, l.version, l.source_id, l.source_kind, l.external_id, l.company_name, l.company_id, l.title, l.location, l.url, l.posted_at, l.first_seen_at, l.last_seen_at, l.closed_at, l.status, l.notes, l.created_by, l.updated_at, l.origin, l.url_key, l.follow_up_on, (f.lead_id IS NOT NULL)::boolean AS favorite
 FROM job_lead l
@@ -443,6 +715,56 @@ func (q *Queries) ListLeads(ctx context.Context, arg ListLeadsParams) ([]ListLea
 	return items, nil
 }
 
+const listRuns = `-- name: ListRuns :many
+SELECT id, tenant_id, candidate_id, document_id, input, role, titles, warning, status, error, looked, found, search_calls, created_by, created_at, finished_at FROM lead_run
+WHERE ($1::text IS NULL OR candidate_id = $1)
+ORDER BY id DESC
+LIMIT $2
+`
+
+type ListRunsParams struct {
+	CandidateID *string
+	RowLimit    int32
+}
+
+// Newest first.
+func (q *Queries) ListRuns(ctx context.Context, arg ListRunsParams) ([]LeadRun, error) {
+	rows, err := q.db.Query(ctx, listRuns, arg.CandidateID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LeadRun
+	for rows.Next() {
+		var i LeadRun
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.CandidateID,
+			&i.DocumentID,
+			&i.Input,
+			&i.Role,
+			&i.Titles,
+			&i.Warning,
+			&i.Status,
+			&i.Error,
+			&i.Looked,
+			&i.Found,
+			&i.SearchCalls,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.FinishedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSources = `-- name: ListSources :many
 
 SELECT id, tenant_id, version, kind, identifier, name, company_id, active, open_leads, last_checked_at, last_error, next_check_at, created_by, created_at, updated_at FROM lead_source ORDER BY lower(name), id LIMIT 500
@@ -483,6 +805,35 @@ func (q *Queries) ListSources(ctx context.Context) ([]LeadSource, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const moveCandidateMatches = `-- name: MoveCandidateMatches :exec
+UPDATE job_lead_match SET candidate_id = $1 WHERE candidate_id = $2
+`
+
+type MoveCandidateMatchesParams struct {
+	ToID   string
+	FromID string
+}
+
+func (q *Queries) MoveCandidateMatches(ctx context.Context, arg MoveCandidateMatchesParams) error {
+	_, err := q.db.Exec(ctx, moveCandidateMatches, arg.ToID, arg.FromID)
+	return err
+}
+
+const moveCandidateRuns = `-- name: MoveCandidateRuns :exec
+UPDATE lead_run SET candidate_id = $1 WHERE candidate_id = $2
+`
+
+type MoveCandidateRunsParams struct {
+	ToID   string
+	FromID string
+}
+
+// Merging duplicate candidates: Lead finder runs and their results go to the one kept.
+func (q *Queries) MoveCandidateRuns(ctx context.Context, arg MoveCandidateRunsParams) error {
+	_, err := q.db.Exec(ctx, moveCandidateRuns, arg.ToID, arg.FromID)
+	return err
 }
 
 const moveCompanyLeadSources = `-- name: MoveCompanyLeadSources :exec
@@ -551,6 +902,73 @@ func (q *Queries) RemoveLeadFavorite(ctx context.Context, leadID string) (int64,
 	return result.RowsAffected(), nil
 }
 
+const runMatches = `-- name: RunMatches :many
+SELECT l.id, l.tenant_id, l.version, l.source_id, l.source_kind, l.external_id, l.company_name, l.company_id, l.title, l.location, l.url, l.posted_at, l.first_seen_at, l.last_seen_at, l.closed_at, l.status, l.notes, l.created_by, l.updated_at, l.origin, l.url_key, l.follow_up_on, (f.lead_id IS NOT NULL)::boolean AS favorite, m.relevance, m.why, m.saved_at, m.ignored_at
+FROM job_lead_match m
+JOIN job_lead l ON l.id = m.lead_id
+LEFT JOIN job_lead_favorite f ON f.tenant_id = l.tenant_id AND f.lead_id = l.id AND f.user_id = app_current_user()
+WHERE m.run_id = $1
+ORDER BY m.rank
+`
+
+type RunMatchesRow struct {
+	JobLead   JobLead
+	Favorite  bool
+	Relevance int32
+	Why       []string
+	SavedAt   *time.Time
+	IgnoredAt *time.Time
+}
+
+// A run's results, best first, with the caller's favourite mark on each lead.
+func (q *Queries) RunMatches(ctx context.Context, runID string) ([]RunMatchesRow, error) {
+	rows, err := q.db.Query(ctx, runMatches, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RunMatchesRow
+	for rows.Next() {
+		var i RunMatchesRow
+		if err := rows.Scan(
+			&i.JobLead.ID,
+			&i.JobLead.TenantID,
+			&i.JobLead.Version,
+			&i.JobLead.SourceID,
+			&i.JobLead.SourceKind,
+			&i.JobLead.ExternalID,
+			&i.JobLead.CompanyName,
+			&i.JobLead.CompanyID,
+			&i.JobLead.Title,
+			&i.JobLead.Location,
+			&i.JobLead.Url,
+			&i.JobLead.PostedAt,
+			&i.JobLead.FirstSeenAt,
+			&i.JobLead.LastSeenAt,
+			&i.JobLead.ClosedAt,
+			&i.JobLead.Status,
+			&i.JobLead.Notes,
+			&i.JobLead.CreatedBy,
+			&i.JobLead.UpdatedAt,
+			&i.JobLead.Origin,
+			&i.JobLead.UrlKey,
+			&i.JobLead.FollowUpOn,
+			&i.Favorite,
+			&i.Relevance,
+			&i.Why,
+			&i.SavedAt,
+			&i.IgnoredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const saveLeadEvidence = `-- name: SaveLeadEvidence :exec
 INSERT INTO job_lead_evidence (tenant_id, lead_id, description, truncated)
 VALUES (app_current_tenant(), $1, $2, $3)
@@ -575,6 +993,38 @@ func (q *Queries) SaveLeadEvidence(ctx context.Context, arg SaveLeadEvidencePara
 		arg.Replace,
 	)
 	return err
+}
+
+const saveMatches = `-- name: SaveMatches :many
+UPDATE job_lead_match SET saved_at = now(), saved_by = app_current_user(), ignored_at = NULL
+WHERE run_id = $1 AND lead_id = ANY ($2::text[]) AND saved_at IS NULL
+RETURNING lead_id
+`
+
+type SaveMatchesParams struct {
+	RunID   string
+	LeadIds []string
+}
+
+// Saves results for the run's candidate; returns those newly saved.
+func (q *Queries) SaveMatches(ctx context.Context, arg SaveMatchesParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, saveMatches, arg.RunID, arg.LeadIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var lead_id string
+		if err := rows.Scan(&lead_id); err != nil {
+			return nil, err
+		}
+		items = append(items, lead_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const scheduleCheck = `-- name: ScheduleCheck :one
@@ -693,6 +1143,49 @@ func (q *Queries) SourceLeads(ctx context.Context, sourceID *string) ([]JobLead,
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const startRun = `-- name: StartRun :execrows
+UPDATE lead_run SET status = 'running' WHERE id = $1 AND status = 'queued'
+`
+
+func (q *Queries) StartRun(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.Exec(ctx, startRun, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const unignoreMatches = `-- name: UnignoreMatches :many
+UPDATE job_lead_match SET ignored_at = NULL
+WHERE run_id = $1 AND lead_id = ANY ($2::text[]) AND ignored_at IS NOT NULL
+RETURNING lead_id
+`
+
+type UnignoreMatchesParams struct {
+	RunID   string
+	LeadIds []string
+}
+
+func (q *Queries) UnignoreMatches(ctx context.Context, arg UnignoreMatchesParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, unignoreMatches, arg.RunID, arg.LeadIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var lead_id string
+		if err := rows.Scan(&lead_id); err != nil {
+			return nil, err
+		}
+		items = append(items, lead_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

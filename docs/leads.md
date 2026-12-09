@@ -21,7 +21,10 @@ comes in which step. What the owner sees is in [features.md](features.md)
   **Find HR**, and the ad's text when it was saved. **Find HR** on a row opens
   the same panel at Find HR. **+ Save a lead** saves an ad by hand, with its
   text pasted if wanted.
-- **Lead finder**: step 2 (not on the page until it works).
+- **Lead finder** (`#/leads/finder`, `?candidate=<id>` to start with a
+  candidate picked, as the candidate page's **Find leads** does): only for
+  those with `leads:manage`, `candidates:read` and `documents:read`. See
+  below.
 - **Sources** (`#/leads/sources`): the job board feeds and careers pages
   checked every day.
 
@@ -117,6 +120,86 @@ A capture that adds nothing to a lead saved already (the same location and
 posted date, or none) leaves the lead's version as it was, so a panel open on
 that lead can still save.
 
+## Lead finder (step 2)
+
+CV Studio's Lead Finder searched the internet for one CV. Step 2 brings over
+its rules but looks only through the company's **own open leads** (no cost);
+internet search is step 3.
+
+**A run** (`lead_run`, migration 00265; `POST /v1/lead-finder/runs`, 202)
+holds what was asked (`LeadRunInput`: candidate, CV, target role, notes,
+industry, places, sites, how many results, filters), its status (queued,
+running, done, failed), the role and titles looked for, a warning, and how
+many leads were looked at and kept. Checks when it starts:
+
+- the caller needs `candidates:read` and `documents:read` as well as
+  `leads:manage` (`FORBIDDEN`), and must see the candidate (`NOT_FOUND`);
+- the CV must be that candidate's (another candidate's is `NOT_FOUND`), one
+  they sent (not formatted), read, with text, and not in the bin
+  (`LEAD_CV_NOT_READABLE`, 422). The documents module answers through
+  `documents.CVForLeads`, passed in as the `leads.CVs` interface;
+- one run going at a time per user (`LEAD_RUN_BUSY`, 409, `details.runId`;
+  held by a unique partial index too).
+
+The notes have amounts of money taken out (`redact.WithoutMoney`) before they
+are stored; the audit entry (`lead_run.created`) names the candidate, CV,
+role, places and sites, never the notes or CV text.
+
+**The search** is the core-queue job `lead_run.search` (Go). It reads the CV
+again (it may have been binned meanwhile), takes pay out
+(`redact.WithoutSalary`), and:
+
+1. **the role** (`ResolveRole`, `finder_titles.go`): the target role typed in,
+   unless its role family (14 of CV Studio's: data, software, HR, finance,
+   sales, ...) does not suit the CV's; then the CV's own role, with the
+   warning shown on the run. No target role: from the CV, the notes and the
+   industry;
+2. **the titles** (`TitleAngles`): the role, its seniority variants and the
+   family's titles, up to 40;
+3. **the leads**: the open leads not ignored (and not ignored for this
+   candidate before), on the chosen sites (`FinderPortal`,
+   `finder_urls.go`), in the chosen places (`Placed`; APAC is the region's
+   countries; remote ads count anywhere), whose title matches
+   (`MatchesTitles`, broad words such as "manager" or "business" do not
+   count alone), not ruled out by the filters (`finder_filters.go`);
+4. **search relevance** (`Weigh`, `finder_relevance.go`): title 30 to 50, a
+   direct ad +10, place +5 to +10, posted recently +4 to +10, must-have words
+   up to +15, seniority, work setup, employment type and a preferred company
+   a few points each, at most 100, with why in words. It is labelled
+   **Search relevance** everywhere: it is not a reading of the CV against the
+   ad (a meaning-model fit is for later);
+5. the best 20, 40 or 60, shared fairly between the sites
+   (`BalancePortals`), go into `job_lead_match` (run, lead, candidate, rank,
+   relevance, why).
+
+`WebQueries` and `QueryBudget` (`finder_query.go`) build CV Studio's internet
+search queries; nothing uses them until step 3.
+
+**Results stay on the run.** `POST .../saves` marks picked results saved
+(`saved_at`, `saved_by`): that is what puts a lead in Job leads as **Found
+for** the candidate (`JobLead.foundFor`, from `job_lead_match` rows saved,
+with row-level security on the candidate, so a viewer who cannot see a
+candidate never sees their name). Saving does not copy the lead: two
+candidates' runs saving the same lead make one lead found for both, and
+saving twice changes nothing. Each newly saved result is audited
+(`job_lead.found_for`). `POST .../ignores` (`ignored: true|false`) ignores a
+result for that candidate: their later runs skip it; the lead's own status is
+untouched (`lead_run.results_ignored`).
+
+**Who sees runs**: `lead_run` and `job_lead_match` have tenant row-level
+security that also needs `leads:read` and `candidates:read`, and a
+restrictive policy `app_sees_candidate(candidate_id)`, so a recruiter who
+sees only their own candidates sees only runs for them. Runs follow a merged
+candidate (`MoveCandidate`). A job that dies marks its run failed.
+
+**Not in step 2**: **Email HR with this CV** (sending a candidate's CV to a
+company that is not a client is a disclosure under Malaysia's and
+Singapore's PDPA: it needs the candidate's recorded agreement to be marketed,
+the formatted or blind CV attached rather than the original, and a
+`lead.cv_sent` audit entry; left for later rather than done without those
+safeguards); internet search (step 3); the companion (step 4);
+AI titles (step 5).
+
 ## Favourites
 
 Each user's own (`job_lead_favorite`, row-level security on the user):
@@ -127,8 +210,8 @@ panel, and the **★ My favourites** filter.
 
 | Step | What |
 |---|---|
-| 1 (this) | The page with tabs, the shared list, origin, one lead per ad, statuses and follow-up, favourites, ad text, the side panel, paging, the capture endpoint. |
-| 2 | Lead finder, no cost: search a candidate in HyPlug, pick which of their CVs to read, find matching ads among the company's own leads; results stay on the run and go into Job leads only when picked (Save per row / Save selected). |
+| 1 | The page with tabs, the shared list, origin, one lead per ad, statuses and follow-up, favourites, ad text, the side panel, paging, the capture endpoint. |
+| 2 (this) | Lead finder, no cost: search a candidate in HyPlug, pick which of their CVs to read, find matching ads among the company's own leads; results stay on the run and go into Job leads only when picked (Save per row / Save selected). |
 | 3 | Internet search, chosen per company: none (HyPlug's own leads only), Tavily, or others. |
 | 4 | The companion saves the LinkedIn ad the recruiter is viewing, one ad per click (no search-page reads, no walking through pages), through `POST /v1/job-leads/capture`. |
 | 5 | AI-suggested related titles for Lead finder. |

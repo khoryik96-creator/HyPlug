@@ -13,7 +13,7 @@ afterEach(() => {
 const lead: Schemas["JobLead"] = {
   id: "lead_2", version: 3, sourceId: null, sourceKind: null, origin: "linkedin", portal: "linkedin", companyName: "Maju Foods Bhd", companyId: null,
   title: "HR Business Partner", location: "Petaling Jaya, Selangor", url: "https://www.linkedin.com/jobs/view/4012345678/", postedAt: "2026-12-01T00:00:00Z",
-  firstSeenAt: "2026-12-02T00:00:00Z", lastSeenAt: "2026-12-02T00:00:00Z", closedAt: null, status: "new", followUpOn: null, notes: null, favorite: false,
+  firstSeenAt: "2026-12-02T00:00:00Z", lastSeenAt: "2026-12-02T00:00:00Z", closedAt: null, status: "new", followUpOn: null, notes: null, favorite: false, foundFor: [],
 };
 const older: Schemas["JobLead"] = { ...lead, id: "lead_1", title: "Payroll Executive", origin: "manual", portal: "jobstreet", url: null, followUpOn: "2026-01-05", status: "follow_up" };
 const ad: Schemas["JobLeadAd"] = { text: "About the role\nPartner the plant managers on hiring.", truncated: true, savedAt: "2026-12-02T03:00:00Z" };

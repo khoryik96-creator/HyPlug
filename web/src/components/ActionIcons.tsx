@@ -61,6 +61,10 @@ export const InfoIcon = () => <Svg><circle cx="12" cy="12" r="9" /><path d="M12 
 export const RecordIcon = () => <Svg><circle cx="12" cy="12" r="6" fill="currentColor" stroke="none" /></Svg>;
 export const CloseIcon = () => <Svg><path d="m6 6 12 12M18 6 6 18" /></Svg>;
 export const SideBySideIcon = () => <Svg><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M12 5v14" /></Svg>;
+/** A briefcase with a magnifier: find job leads. */
+export const FindLeadsIcon = () => (
+  <Svg><rect x="3" y="7" width="13" height="11" rx="2" /><path d="M7 7V5h5v2" /><circle cx="17.5" cy="16.5" r="3" /><path d="m19.7 18.7 2 2" /></Svg>
+);
 export const StepsIcon = () => <Svg><path d="M8 6h12M8 12h12M8 18h12M4 6h.1M4 12h.1M4 18h.1" /></Svg>;
 export const BoardIcon = () => <Svg><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M9 5v14m6-14v14" /></Svg>;
 export const DockRightIcon = () => <Svg><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M15 5v14m-8-7h4m-2-2 2 2-2 2" /></Svg>;

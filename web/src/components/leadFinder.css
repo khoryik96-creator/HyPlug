@@ -1,0 +1,53 @@
+/* Leads › Lead finder: the search form, the run's numbers and its results. */
+.lead-finder { display: grid; gap: 1rem; }
+.finder-form { display: grid; gap: 0.75rem; }
+.finder-intro { margin: 0; }
+.finder-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem 0.9rem; }
+.finder-grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.finder-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; border: 0; padding: 0; margin: 0; }
+.finder-chips legend { font-weight: 600; font-size: 0.9rem; margin-bottom: 0.35rem; padding: 0; }
+button.chip { border: 1px solid var(--line); background: var(--surface, #fff); color: var(--ink); cursor: pointer; padding: 0.3rem 0.8rem; }
+button.chip.on { background: var(--accent-soft); border-color: var(--accent); color: #1e3a8a; }
+button.chip.on::before { content: "✓"; font-size: 0.75rem; }
+.finder-more-places { flex: 1 1 14rem; max-width: 22rem; }
+.finder-options summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; color: var(--accent); }
+.finder-options-body { display: grid; gap: 0.6rem; margin-top: 0.6rem; }
+.finder-filters { border: 1px solid var(--line); border-radius: 10px; padding: 0.6rem 0.8rem 0.8rem; display: grid; gap: 0.6rem; margin: 0; }
+.finder-filters legend { font-weight: 600; font-size: 0.9rem; padding: 0 0.3rem; }
+.finder-go { gap: 0.75rem; align-items: center; }
+.finder-runs label { display: flex; gap: 0.5rem; align-items: center; }
+.finder-run { display: grid; gap: 0.75rem; }
+.finder-run-head h3 { margin: 0 0 0.25rem; }
+.finder-run-head p { margin: 0.15rem 0; }
+.finder-warning { padding: 0.45rem 0.7rem; border-radius: 8px; background: #fff7e6; border: 1px solid #f0c36d; color: #7a4b00; }
+.finder-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; }
+.finder-kpis > div { display: grid; gap: 0.1rem; padding: 0.6rem 0.8rem; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); }
+.finder-kpis strong { font-size: 1.35rem; }
+.finder-kpis span { font-size: 0.8rem; color: var(--muted); }
+.finder-actions { flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+.finder-actions label { display: inline-flex; gap: 0.3rem; align-items: center; }
+td.finder-pick { width: 2rem; }
+td.finder-score { width: 11rem; }
+.finder-relevance { display: inline-block; min-width: 2.4rem; text-align: center; font-weight: 700; padding: 0.1rem 0.4rem; border-radius: 6px; background: var(--accent-soft); color: #1e3a8a; }
+.finder-why { margin: 0.25rem 0 0; padding-left: 1rem; }
+td.finder-row-actions { white-space: nowrap; }
+td.finder-row-actions > * + * { margin-left: 0.4rem; }
+.finder-saved { color: #166534; font-weight: 600; }
+tr.finder-ignored td { opacity: 0.55; }
+
+@media (width <= 900px) {
+  .finder-grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .finder-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Phones: one column; each result as a card. */
+@media (width <= 640px) {
+  .finder-grid, .finder-grid.four { grid-template-columns: minmax(0, 1fr); }
+  .finder-more-places { max-width: none; }
+  .finder-table tr { grid-template-columns: 2rem minmax(0, 1fr) auto;
+    grid-template-areas: "pick company score" "pick job job" "pick where posted" "pick actions actions"; }
+  .finder-table td.finder-pick { grid-area: pick; }
+  .finder-table td.finder-score { grid-area: score; width: auto; text-align: right; }
+  .finder-table td.finder-score .finder-why { display: none; }
+  .finder-table td.finder-row-actions { grid-area: actions; padding-top: 0.35rem; white-space: normal; }
+}

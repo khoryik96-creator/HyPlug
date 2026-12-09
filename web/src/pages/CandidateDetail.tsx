@@ -11,8 +11,9 @@ import { WorkAuthorizationPicker } from "../components/WorkAuthorizationPicker";
 import { hashParam } from "../hashQuery";
 import { CandidateForm } from "../components/CandidateForm";
 import { CandidateEmails } from "../components/CandidateEmails";
-import { EditIcon, IconActions, IconButton, IconLink, IconSeparator, InterviewIcon, MailIcon, PhoneCallIcon, PhoneIcon, ReferenceIcon, SideBySideIcon, TrashIcon } from "../components/ActionIcons";
+import { EditIcon, FindLeadsIcon, IconActions, IconButton, IconLink, IconSeparator, InterviewIcon, MailIcon, PhoneCallIcon, PhoneIcon, ReferenceIcon, SideBySideIcon, TrashIcon } from "../components/ActionIcons";
 import { DeleteRecord } from "../components/DeleteRecord";
+import { canFindLeads } from "../components/leadFinderLabels";
 import { Documents } from "../components/Documents";
 import { PrivacyPanel } from "../components/PrivacyPanel";
 import { Chips } from "../components/LabelInput";
@@ -126,8 +127,9 @@ export function CandidateDetail({ id, permissions }: { id: string; permissions: 
             await queryClient.invalidateQueries({ queryKey: candidatesKey });
             await queryClient.invalidateQueries({ queryKey: candidateKey(c.id) });
           }} /></span>
-        {permissions.includes("candidates:update") && !editing && (
+        {(canUpdate || canFindLeads(permissions)) && !editing && (
           <IconActions label="Candidate actions">
+            {canUpdate && <>
             {permissions.includes("emails:read") && permissions.includes("emails:send") &&
               <IconButton label="Email" icon={<MailIcon />} onClick={() => { setWriting(true); setActive("email"); }} />}
             <IconLink label="Screening call" icon={<PhoneIcon />} href={`#/candidates/${c.id}/screening`} />
@@ -135,7 +137,9 @@ export function CandidateDetail({ id, permissions }: { id: string; permissions: 
             {permissions.includes("notes:create") && <IconLink label="Internal interview" icon={<InterviewIcon />} href={`#/candidates/${c.id}/internal-interview`} />}
             {permissions.includes("notes:create") && <IconLink label="Reference check" icon={<ReferenceIcon />} href={`#/candidates/${c.id}/reference-check`} />}
             <IconButton label="Edit profile" icon={<EditIcon />} onClick={() => { setEditing(true); setActive("details"); }} />
-            {permissions.includes("bin:manage") && <><IconSeparator /><DeleteRecord kind="candidate" id={c.id} icon={<TrashIcon />} /></>}
+            </>}
+            {canFindLeads(permissions) && <IconLink label="Find leads" icon={<FindLeadsIcon />} href={`#/leads/finder?candidate=${c.id}`} />}
+            {canUpdate && permissions.includes("bin:manage") && <><IconSeparator /><DeleteRecord kind="candidate" id={c.id} icon={<TrashIcon />} /></>}
           </IconActions>
         )}
       </div>

@@ -79,6 +79,7 @@ export const JOB_LABELS: Record<Schemas["JobKind"], string> = {
   "jd.pdf_rendered": "Saving job descriptions' PDF copies",
   "job.jd_read": "Saving job descriptions",
   "lead_source.check": "Checking job boards for leads",
+  "lead_run.search": "Lead finder searches",
   "match.score": "CV vs job fit scores",
   "match.scored": "Saving fit scores",
   "meaning.sweep": "Search by meaning: finding candidates to read",

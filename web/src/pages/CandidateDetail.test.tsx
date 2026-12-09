@@ -43,6 +43,20 @@ describe("candidate page", () => {
     expect(within(bar).getByRole("link", { name: "Screening call" }).getAttribute("href")).toContain("/screening");
   });
 
+  it("opens Lead finder with the candidate picked, only for those who may find leads", async () => {
+    const c = testCandidate();
+    await show(c, [...RECRUITER, "leads:read", "leads:manage"]);
+    expect(screen.getByRole("link", { name: "Find leads" }).getAttribute("href")).toBe(`#/leads/finder?candidate=${c.id}`);
+    cleanup();
+    await show(c, [...RECRUITER, "leads:read"]);
+    expect(screen.queryByRole("link", { name: "Find leads" }), "not without leads:manage").toBeNull();
+  });
+  it("shows Find leads to a lead finder who may not edit the candidate", async () => {
+    await show(testCandidate(), ["candidates:read", "documents:read", "leads:read", "leads:manage"]);
+    const bar = screen.getByRole("toolbar", { name: "Candidate actions" });
+    expect(within(bar).getAllByRole("link").map((l) => l.getAttribute("aria-label") ?? l.textContent)).toEqual(["Find leads"]);
+    expect(within(bar).queryByRole("button", { name: "Edit profile" })).toBeNull();
+  });
 
   it("explains when a saved screening call kept the later salary", async () => {
     const c = testCandidate();

@@ -1,0 +1,1 @@
+/home/user/HiringPlug/ai/.whisper.cpp

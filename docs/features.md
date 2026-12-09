@@ -1313,8 +1313,9 @@ for each of their jobs, with **Score fit** / **Score again**.
 Finds companies that are hiring, as business development leads (the
 **Leads** page, under More in the top bar; owners, admins, recruiters and
 sourcers). The page has tabs: **Job leads**, the one list of every lead
-whatever brought it in, and **Sources**, the feeds and careers pages checked
-every day (Lead finder joins them in a later update). How it is built:
+whatever brought it in, **Lead finder**, the open leads that suit one
+candidate's CV, and **Sources**, the feeds and careers pages checked every
+day. How it is built:
 [leads.md](leads.md).
 
 **Legal note:** automatically scraping LinkedIn or JobStreet breaks their terms
@@ -1375,6 +1376,35 @@ Adding needs permission to add companies, linking to manage leads. Then the
 company's own **Find HR** runs in the panel (a linked company without a
 LinkedIn page asks for it first). Closing the panel stops a scan still
 running.
+
+**Lead finder** ✅ (for those who manage leads and may read candidates and
+their CVs): find open leads that suit a candidate. Search the candidate by
+name (or press **Find leads**, the briefcase icon, on their page), pick one of
+the CVs they sent (a formatted CV is not offered, one not read yet cannot be
+picked), and optionally a target role, the places (Malaysia, Singapore,
+Indonesia, the Philippines, Brunei, Thailand, Vietnam, **APAC** for the whole
+region, or any other typed in), the sites (JobStreet, LinkedIn Jobs,
+Monster/Foundit, Indeed, Glassdoor, Hiredly, JobsDB, MyCareersFuture,
+Kalibrr, company careers pages, other sites), and under **More options**
+notes about the candidate, an industry, how many results (20, 40 or 60) and
+filters: must-have words, words that rule an ad out, seniority, how recently
+posted, on-site / hybrid / remote, permanent / contract / internship /
+part-time, companies or industries to prefer or leave out. **Find leads**
+works out the role and the job titles to look for from the CV (CV Studio's
+rules; pay in the CV is left out first) and warns when the target role typed
+in does not suit the CV's kind of work. It looks only through your company's
+own open leads (free: no paid searches), so the sources you add decide what
+it can find. Each result shows its **Search relevance** (0 to 100: how well
+the ad's title, place, date and words match the search; not a reading of the
+CV against the ad) and why. Results stay with the search until you pick
+them: **Save** (or tick several and **Save selected**) puts the lead in Job
+leads as **Found for** the candidate (a lead saved for two candidates shows
+both; only those who may see a candidate see their name). **Ignore** keeps a
+result out of that candidate's later searches (**Undo ignore** brings it
+back). **Link company** and **Find HR** open the Find HR panel beside the
+results. One search at a time per user; earlier searches stay listed. Next:
+searching the internet (chosen per company), the LinkedIn companion saving
+the ad you are viewing, and AI-suggested titles.
 
 ## 4, 5. Jobs, pipeline, interviews, matching
 

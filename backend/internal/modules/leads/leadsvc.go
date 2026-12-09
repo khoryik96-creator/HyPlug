@@ -23,6 +23,7 @@ type LeadView struct {
 	Lead     store.JobLead
 	Favorite bool
 	Ad       *store.JobLeadEvidence
+	FoundFor []FoundFor // the candidates it was saved for that the user may see
 }
 
 // LeadFilter narrows the list of leads; Cursor is the last id of the page
@@ -38,12 +39,21 @@ type LeadFilter struct {
 // page (nil on the last).
 func (s *Service) Leads(ctx context.Context, p authz.Principal, f LeadFilter) ([]LeadView, *string, error) {
 	var rows []store.ListLeadsRow
+	var found map[string][]FoundFor
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		var err error
 		rows, err = store.New(tx).ListLeads(ctx, store.ListLeadsParams{
 			Status: f.Status, SourceID: f.SourceID, Origin: f.Origin, Open: f.Open, Q: f.Q,
 			Favorites: f.Favorites, Cursor: f.Cursor, RowLimit: int32(f.Limit + 1), //nolint:gosec // at most 501
 		})
+		if err != nil {
+			return err
+		}
+		ids := make([]string, len(rows))
+		for i, r := range rows {
+			ids[i] = r.JobLead.ID
+		}
+		found, err = s.foundFor(ctx, tx, ids)
 		return err
 	})
 	if err != nil {
@@ -57,7 +67,7 @@ func (s *Service) Leads(ctx context.Context, p authz.Principal, f LeadFilter) ([
 	}
 	out := make([]LeadView, len(rows))
 	for i, r := range rows {
-		out[i] = LeadView{Lead: r.JobLead, Favorite: r.Favorite}
+		out[i] = LeadView{Lead: r.JobLead, Favorite: r.Favorite, FoundFor: found[r.JobLead.ID]}
 	}
 	return out, next, nil
 }
@@ -70,6 +80,11 @@ func (s *Service) Lead(ctx context.Context, p authz.Principal, id string) (LeadV
 		if out, err = view(ctx, store.New(tx), id); err != nil {
 			return err
 		}
+		found, err := s.foundFor(ctx, tx, []string{id})
+		if err != nil {
+			return err
+		}
+		out.FoundFor = found[id]
 		ad, err := store.New(tx).GetLeadEvidence(ctx, id)
 		if database.IsNoRows(err) {
 			return nil

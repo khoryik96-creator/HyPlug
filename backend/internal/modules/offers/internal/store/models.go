@@ -1453,6 +1453,19 @@ type JobLeadFavorite struct {
 	CreatedAt time.Time
 }
 
+type JobLeadMatch struct {
+	TenantID    string
+	RunID       string
+	LeadID      string
+	CandidateID string
+	Rank        int32
+	Relevance   int32
+	Why         []string
+	SavedAt     *time.Time
+	SavedBy     *string
+	IgnoredAt   *time.Time
+}
+
 type JobMatch struct {
 	ID            string
 	TenantID      string
@@ -1561,6 +1574,25 @@ type JobStagePlan struct {
 	Customized bool
 	UpdatedBy  string
 	UpdatedAt  time.Time
+}
+
+type LeadRun struct {
+	ID          string
+	TenantID    string
+	CandidateID string
+	DocumentID  string
+	Input       []byte
+	Role        *string
+	Titles      []string
+	Warning     *string
+	Status      string
+	Error       *string
+	Looked      int32
+	Found       int32
+	SearchCalls int32
+	CreatedBy   string
+	CreatedAt   time.Time
+	FinishedAt  *time.Time
 }
 
 type LeadSource struct {

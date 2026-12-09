@@ -16,7 +16,7 @@ const lead: Schemas["JobLead"] = {
   id: "lead_1", version: 1, sourceId: "lsrc_1", sourceKind: "careers_page", companyName: "Contoh Berhad", companyId: null,
   title: "Account Executive", location: "Kuala Lumpur, MY", url: "https://contoh.com.my/careers", postedAt: "2026-10-05T00:00:00Z",
   firstSeenAt: "2026-11-01T00:00:00Z", lastSeenAt: "2026-11-03T00:00:00Z", closedAt: null, status: "new", notes: null,
-  origin: "feed", portal: "company_site", followUpOn: null, favorite: false,
+  origin: "feed", portal: "company_site", followUpOn: null, favorite: false, foundFor: [],
 };
 const source: Schemas["LeadSource"] = {
   id: "lsrc_1", version: 1, kind: "careers_page", identifier: "https://contoh.com.my/careers", name: "Contoh Berhad", companyId: null,
@@ -55,6 +55,29 @@ describe("leads", () => {
     fireEvent(window, new HashChangeEvent("hashchange"));
     await waitFor(() => { expect(screen.getByRole("tab", { name: "Job leads" }).getAttribute("aria-selected")).toBe("true"); });
     expect(await screen.findByRole("button", { name: "Account Executive" })).toBeTruthy();
+  });
+
+  it("offers Lead finder only to those who manage leads and may read candidates and their CVs", async () => {
+    reads();
+    renderWithClient(<Leads permissions={[...manage]} />);
+    expect(await screen.findByRole("button", { name: "Account Executive" })).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: "Lead finder" })).toBeNull();
+    cleanup();
+    reads();
+    window.history.replaceState(null, "", "#/leads/finder");
+    renderWithClient(<Leads permissions={[...manage, "candidates:read", "documents:read"]} />);
+    expect(screen.getByRole("tab", { name: "Lead finder" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("shows whom a lead was found for, as links to them", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok({ items: path === "/v1/lead-sources" ? [source] : [
+      { ...lead, foundFor: [{ candidateId: "cand_1", name: "Aina Rahman" }, { candidateId: "cand_2", name: "Daniel Lim" }] },
+    ], nextCursor: null }))) as never);
+    renderWithClient(<Leads permissions={[...manage]} />);
+    const row = await screen.findByRole("row", { name: /Contoh Berhad/ });
+    expect(within(row).getByText("Found for")).toBeTruthy();
+    expect(within(row).getByRole("link", { name: "Aina Rahman" }).getAttribute("href")).toBe("#/candidates/cand_1");
+    expect(within(row).getByRole("link", { name: "Daniel Lim" }).getAttribute("href")).toBe("#/candidates/cand_2");
   });
 
   it("never makes a link of an address that is not a web address", async () => {
