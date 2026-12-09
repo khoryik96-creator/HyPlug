@@ -51,3 +51,14 @@ func TestReadCVFactsPutsTheRoleAskedForFirst(t *testing.T) {
 	assert.Equal(t, "Finance Manager", f.Titles[0])
 	assert.Equal(t, "lead / manager", f.Seniority)
 }
+
+// A CV with its skills on one line ("Skills: a, b") or none at all: the
+// job's payload still holds lists (null was refused: the AI was never asked).
+func TestReadCVFactsReadsSkillsOnOneLineAndNeverGivesNull(t *testing.T) {
+	f := leads.ReadCVFacts("HR Business Partner\nSkills: employee relations, workforce planning; Workday\nEducation: Universiti Utara Malaysia", "")
+	assert.Equal(t, []string{"employee relations", "workforce planning", "Workday"}, f.Skills)
+	none := leads.ReadCVFacts("Seorang pekerja yang rajin.", "")
+	assert.NotNil(t, none.Skills)
+	assert.NotNil(t, none.Titles)
+	assert.Empty(t, none.Skills)
+}

@@ -39,6 +39,7 @@ type CVFacts struct {
 
 var (
 	skillsHeading = regexp.MustCompile(`(?i)^\W*(key |technical |core |main )?(skills|competencies|competences|expertise|tools|technologies|tech stack)\b[^a-z]*$`)
+	skillsInline  = regexp.MustCompile(`(?i)^\W*(key |technical |core |main )?(skills|competencies|competences|expertise|tools|technologies|tech stack)\s*:\s*(\S.*)$`)
 	anyHeading    = regexp.MustCompile(`^\W*[A-Z][A-Za-z &/]{2,40}:?\s*$`)
 	skillSplit    = regexp.MustCompile(`[,;•|·▪●/\t]+|\s{2,}|^\W+`)
 	yearsOf       = regexp.MustCompile(`(?i)\b(\d{1,2})\+?\s*(?:years|yrs)\b`)
@@ -56,7 +57,7 @@ var (
 func ReadCVFacts(text, target string) CVFacts {
 	text = redact.WithoutMoney(redact.WithoutSalary(text))
 	role, _ := ResolveRole(RoleSources{Target: target, CV: text})
-	out := CVFacts{}
+	out := CVFacts{Titles: []string{}, Skills: []string{}} // never null: the job's schema wants lists
 	add := func(list *[]string, s string, most, longest int) {
 		s = strings.Trim(squeeze(s), " -–—:.()")
 		if s != "" && len(s) <= longest && len(*list) < most && !containsFold(*list, s) && !contactish.MatchString(s) && !digitsOnly.MatchString(s) {
@@ -71,6 +72,11 @@ func ReadCVFacts(text, target string) CVFacts {
 		switch {
 		case skillsHeading.MatchString(l):
 			inSkills = 12 // the next lines, until a blank line or another heading
+			continue
+		case skillsInline.MatchString(l): // "Skills: a, b, c" on one line
+			for _, part := range skillSplit.Split(skillsInline.FindStringSubmatch(l)[3], -1) {
+				add(&out.Skills, part, 30, 60)
+			}
 			continue
 		case inSkills > 0 && (l == "" || anyHeading.MatchString(l)):
 			inSkills = 0

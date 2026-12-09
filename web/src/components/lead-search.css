@@ -13,7 +13,7 @@
 .lead-search-key { display: grid; gap: 0.4rem; max-width: 32rem; }
 .lead-search-key p { margin: 0; }
 .lead-search-cap { gap: 1rem; align-items: flex-end; flex-wrap: wrap; }
-.lead-search-cap .field { max-width: 12rem; }
+.lead-search-cap .field { width: 16rem; max-width: 100%; }
 .lead-search-cap p { margin: 0 0 0.45rem; flex: 1 1 16rem; }
 .lead-search-actions { gap: 0.6rem; align-items: center; flex-wrap: wrap; }
 .lead-search-test-ok { margin: 0; color: #166534; }

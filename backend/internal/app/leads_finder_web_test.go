@@ -113,6 +113,13 @@ func TestTheAISuggestsTitlesForLeadFinder(t *testing.T) {
 	res.JSON(&s)
 	assert.Equal(t, api.LeadTitleSuggestionStatus("asking"), s.Status)
 
+	// A CV with no skills list is asked about too (its empty list was null,
+	// which the job refused: a 500).
+	wei := a.createCandidate(sourcer, map[string]any{"firstName": "Wei", "lastName": "Ling"})
+	plain := a.readCV(sourcer, wei.Id, "Wei Ling\nData Engineer\nBuilt pipelines for a bank.")
+	res = a.request(http.MethodPost, "/v1/lead-finder/title-suggestions", sourcer, map[string]any{"candidateId": wei.Id, "documentId": plain})
+	require.Equal(t, http.StatusAccepted, res.Status, "a CV with no skills: %s", res.Body)
+
 	aiConn, err := pgx.Connect(ctx, testutil.Current.AIURL)
 	require.NoError(t, err)
 	defer func() { _ = aiConn.Close(ctx) }()
