@@ -184,7 +184,7 @@ describe("Find on LinkedIn in Job leads", () => {
   it("Stop while the company's LinkedIn number is looked up stops that lookup, and opens no LinkedIn search", async () => {
     const companion = fakeCompanion((action) => (action === "companyId" ? null : { result: action === "jobSearchBegin" ? { tab_id: 7 } : {} }), "1.17.0");
     stopCompanion = companion.stop;
-    show(vi.fn(), { id: "comp_1", name: "Maju Foods Bhd", detail: "", linkedinUrl: "https://www.linkedin.com/company/maju-foods/" });
+    show(vi.fn(), { id: "comp_1", name: "Maju Foods Bhd", linkedinUrl: "https://www.linkedin.com/company/maju-foods/" });
     await waitFor(() => { expect(screen.getByRole<HTMLButtonElement>("button", { name: "Find on LinkedIn" }).disabled).toBe(false); });
     fireEvent.click(screen.getByRole("button", { name: "Find on LinkedIn" }));
     expect(await screen.findByText("Finding Maju Foods Bhd's number on LinkedIn…")).toBeTruthy();
