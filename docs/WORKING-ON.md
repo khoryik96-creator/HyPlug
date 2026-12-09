@@ -21,11 +21,11 @@ How to write an entry (newest at the top, one per task):
 ## In progress
 ### Leads: one Leads module with CV Studio's Lead Finder and Job Leads
 - Who: Claude (account A), the owner's "transplant lead finder and job leads from CV Studio (Main) ... a unified module ... a search bar to find a candidate within the ATS and select which CV to parse to find leads"
-- Branch: claude/leads-unified (then one branch per step)
+- Branch: claude/leads-search-ai (steps 3 and 5), claude/companion-save-ad (step 4)
 - Touches: leads module (contract, Go, queries, new migrations), web Leads page and a Find leads entry on the candidate page, the companion (save a LinkedIn job ad, one per click), aiusage (lead_finder feature), settings (search provider keys), docs
 - Started: 9 Dec 2026    Last update: 9 Dec 2026
-- State: steps 1 and 2 merged (1.154.0, PR #113; final review fixes in 1.158.1); steps 3 to 5 not started
-- Next: step 3 search providers per company (free, Tavily and others), step 4 the companion saves a LinkedIn job ad (one per click), step 5 AI titles. Plan: docs/leads.md.
+- State: steps 1 and 2 merged (1.154.0, PR #113; final review fixes in 1.158.1); steps 3 to 5 in progress
+- Next: finish step 3 search providers per company (free, Tavily, SerpAPI, Brave, Serper), step 5 AI titles, step 4 the companion saves a LinkedIn job ad (one per click). Plan: docs/leads.md.
 
 ### Post-migration fixes and the HyPlug rename (taken over)
 - Who: Claude (account B), taken over from Claude (account A) on 26 Nov at the owner's request
