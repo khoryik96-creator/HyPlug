@@ -20,7 +20,11 @@
  *   A sign-in, check or restriction page stops it; nothing of a page's text
  *   leaves in an error.
  * - jobSearchEnd: unbinds (the tab stays). A run is the companion's one read
- *   at a time (worker.js `current`): Stop in HyPlug ends it.
+ *   at a time (worker.js `current`): Stop in HyPlug ends it. A run HyPlug
+ *   abandoned (its tab reloaded or closed mid-run, so no jobSearchEnd comes)
+ *   is ended by expire(): its HyPlug tab gone, no read for IDLE_MS, or past
+ *   its 10 minutes; every other read checks it first, so the companion is
+ *   never left busy.
  * - jobAdRead: Read ad on a lead: the ad open in one of the recruiter's tabs
  *   (its own page, or shown beside a search), read in place, not opened.
  * The binding is kept in session storage, so a restarted worker keeps its
@@ -32,7 +36,8 @@
   const MAX_PAGES = 15;
   const SCROLLS = 8; // a page
   const READ_POLLS = 24; // an ad's details, 350 ms apart
-  let bound = null; // {operation, tabId, key, started, pages, nexts, scrolls, initial, location}
+  const IDLE_MS = 90000; // no read for this long: HyPlug left the run (a reload, say); Chrome slows a hidden tab's timers to one a minute
+  let bound = null; // {operation, tabId, hyplugTab, key, started, lastRead, pages, nexts, scrolls, initial, location}
 
   const clip = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
   const day = v => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
@@ -78,7 +83,7 @@
     const b = (await chrome.storage.session.get(KEY))[KEY];
     if (b && typeof b.operation === 'string' && Number.isInteger(b.tabId) && jobSearchKey(b.key) === b.key && Number.isFinite(b.started) &&
         Date.now() - b.started < RUN_MS && [b.pages, b.nexts, b.scrolls].every(Number.isInteger) && b.pages >= 1 && b.pages <= MAX_PAGES) {
-      bound = b;
+      bound = {...b, lastRead: Number.isFinite(b.lastRead) ? b.lastRead : b.started};
       if (!current) current = {operation: b.operation, cancelled: false, jobs: true}; // worker.js: still the one read
     } else await chrome.storage.session.remove(KEY);
   })().catch(() => { bound = null; });
@@ -87,6 +92,15 @@
     if (current?.jobs && current.operation === bound?.operation) current = null;
     bound = null;
     await persist().catch(() => {});
+  }
+
+  /** Ends a run HyPlug no longer drives: its HyPlug tab closed, no read for IDLE_MS (HyPlug reloaded), or past its 10 minutes. */
+  async function expire() {
+    await restored;
+    if (!bound) return;
+    const now = Date.now();
+    const gone = Number.isInteger(bound.hyplugTab) && !(await chrome.tabs.get(bound.hyplugTab).catch(() => null));
+    if (gone || now - bound.started > RUN_MS || now - bound.lastRead > IDLE_MS) await unbind();
   }
 
   /** The bound run, still going: its operation, not stopped, within its 10 minutes. */
@@ -113,7 +127,7 @@
     const out = await inject(tabId, (name, args) => { // worker.js: the reader once, then this
       try { return {value: globalThis.SourcerReader[name](...args)}; } catch (e) {
         const m = String(e?.message || '');
-        return {failed: /sign in|verification|restricted|unusual activity|too many requests|reached/i.test(m) ? 'access' : /changed/i.test(m) ? 'changed' : 'layout'};
+        return {failed: /sign in|verification|restrict|unusual activity|too many requests|reached/i.test(m) ? 'access' : /changed/i.test(m) ? 'changed' : 'layout'};
       }
     }, [method, values], READ_FAILED);
     if (out?.failed === 'access') { await unbind(); throw safeError(ACCESS); }
@@ -137,7 +151,9 @@
     if (bound.location) {
       if (!context.location) return false; // still drawing its location box
       const norm = v => v.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
-      if (norm(context.location) !== norm(bound.location)) {
+      const shown = norm(context.location), typed = norm(bound.location);
+      // LinkedIn may spell the place out: "Kuala Lumpur" shows as "Kuala Lumpur, Federal Territory of Kuala Lumpur, Malaysia".
+      if (shown !== typed && !shown.startsWith(typed + ',')) {
         const wanted = bound.location;
         await unbind();
         throw safeError(`LinkedIn is showing jobs in ${clip(context.location, 80)}, not ${wanted}. Set the location on LinkedIn, then use the search already open.`);
@@ -163,6 +179,7 @@
     if (!operationRe.test(args.operation_id || '')) throw safeError('Start the search from HyPlug.');
     if (!Number.isInteger(args.max_pages) || args.max_pages < 1 || args.max_pages > MAX_PAGES) throw safeError(`Choose 1 to ${MAX_PAGES} pages.`);
     if (bound?.operation === args.operation_id) return {tab_id: bound.tabId}; // asked again: the same run, its limits kept
+    await expire();
     if (current) throw safeError('The companion is busy with another read. Wait for it, or stop it.');
     let url = '', tab = null;
     if (args.use_open) {
@@ -189,7 +206,7 @@
         tab = await chrome.tabs.create({url, active: false, windowId: sender.tab.windowId, openerTabId: sender.tab.id});
         await group(tab.id, sender.tab.id); // worker.js: in HyPlug's tab group, for looks
       }
-      bound = {operation: op.operation, tabId: tab.id, key: jobSearchKey(url || tab.url), started: Date.now(), pages: args.max_pages,
+      bound = {operation: op.operation, tabId: tab.id, hyplugTab: sender.tab.id, key: jobSearchKey(url || tab.url), started: Date.now(), lastRead: Date.now(), pages: args.max_pages,
         nexts: 0, scrolls: 0, initial: !args.use_open, location: args.use_open ? '' : args.location.trim()};
       await persist();
       return {tab_id: tab.id};
@@ -202,6 +219,7 @@
 
   async function read(args) {
     await live(args.operation_id);
+    bound.lastRead = Date.now(); // HyPlug still drives the run (expire)
     const method = args.method;
     if (args.tab_id !== bound.tabId || !['readJobSearch', 'scrollJobSearch', 'nextJobSearch'].includes(method) ||
         (method !== 'readJobSearch' && (typeof args.signature !== 'string' || !args.signature || args.signature.length > 4096))) {
@@ -265,12 +283,15 @@
       const out = await inject(tabId, expected => {
         try { return {value: globalThis.SourcerReader.readJobPick(expected)}; } catch (e) {
           const m = String(e?.message || '');
-          return /sign in|verification|restricted|unusual activity/i.test(m) ? {failed: 'access'} : {loading: true};
+          return /sign in|verification|restrict|unusual activity/i.test(m) ? {failed: 'access'} : {loading: true};
         }
       }, [url], 'The LinkedIn job ad could not be read. Refresh it and try again.');
       if (out?.failed) throw safeError(ACCESS);
       const read = out?.value ? ad(out.value, url) : null;
-      if (read && (read.description || poll >= 8)) return read; // the text can draw after the title
+      // Only the results card (reader.js readJobPick: the ad beside it not drawn yet): its summary is never the ad's text.
+      const card = out?.value?.from_card === true;
+      if (read && !card && (read.description || poll >= 8)) return read; // the text can draw after the title
+      if (read && card && poll === READ_POLLS - 1) return {...read, description: '', truncated: false, from_card: true};
       await pause(350);
     }
     throw safeError('LinkedIn did not finish showing this job ad. Wait for it to load, then try again.');
@@ -279,6 +300,7 @@
   async function readOpen(args) {
     const url = jobURL(args.url || '');
     if (!url || url !== args.url) throw safeError('This lead is not a LinkedIn job ad.');
+    await expire();
     if (current) throw safeError('The companion is busy with another read. Wait for it, or stop it.');
     const open = (await chrome.tabs.query({url: ['https://www.linkedin.com/*']})).find(t => jobURL(t.url) === url && t.status === 'complete');
     if (!open) throw safeError('Open the ad on LinkedIn in a tab first, then Read ad again.');
@@ -297,7 +319,8 @@
     return readOpen(args);
   }
 
-  chrome.tabs.onRemoved.addListener(tabId => { void restored.then(() => (bound?.tabId === tabId ? unbind() : undefined)); });
+  // The search's tab closed, or the HyPlug tab driving it: the run ends.
+  chrome.tabs.onRemoved.addListener(tabId => { void restored.then(() => (bound && [bound.tabId, bound.hyplugTab].includes(tabId) ? unbind() : undefined)); });
 
-  globalThis.hyplugJobs = {handle, actions: ['jobSearchTabs', 'jobSearchBegin', 'jobSearchRead', 'jobSearchEnd', 'jobAdRead'], jobURL, jobSearchKey, readAd, busy: () => !!bound};
+  globalThis.hyplugJobs = {handle, actions: ['jobSearchTabs', 'jobSearchBegin', 'jobSearchRead', 'jobSearchEnd', 'jobAdRead'], jobURL, jobSearchKey, readAd, expire, busy: () => !!bound};
 })();

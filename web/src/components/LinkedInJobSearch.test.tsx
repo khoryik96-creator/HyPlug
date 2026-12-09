@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api/client";
 import { fakeCompanion, ok, renderWithClient, sentBody } from "../test-utils";
 import type { JobRow } from "./linkedin/linkedinJobSearch";
-import { LinkedInJobSearch } from "./LinkedInJobSearch";
+import { type JobsCompany, LinkedInJobSearch } from "./LinkedInJobSearch";
 
 let stopCompanion: () => void = () => undefined;
 afterEach(() => {
@@ -54,8 +54,8 @@ function leads() {
   ))) as never);
 }
 
-const show = (onOpenLead = vi.fn()) => {
-  renderWithClient(<LinkedInJobSearch canSeeCompanies={false} onClose={vi.fn()} onOpenLead={onOpenLead} />);
+const show = (onOpenLead = vi.fn(), company: JobsCompany | null = null) => {
+  renderWithClient(<LinkedInJobSearch canSeeCompanies={false} company={company} onClose={vi.fn()} onOpenLead={onOpenLead} />);
   return onOpenLead;
 };
 
@@ -98,9 +98,9 @@ describe("Find on LinkedIn in Job leads", () => {
     fireEvent.click(within(list).getByRole("button", { name: "Save selected (1)" }));
     expect(await within(list).findByText("Saved 1.")).toBeTruthy();
     const save = post.mock.calls.findIndex((c) => c[0] === "/v1/job-leads/capture-batch");
+    // No posted day (LinkedIn's "about" is a guess), and no ad's text (a card's summary is not the ad: the lead offers Read ad).
     expect(sentBody(post, save)).toEqual({ items: [{
       url: `${fresh.url}/`, companyName: "Maju Foods Bhd", title: "Finance Manager", location: "Kuala Lumpur, Malaysia",
-      postedAt: "2026-12-07T00:00:00Z", adText: "Finance Manager for Maju Foods Bhd.",
     }] });
     expect(within(list).getAllByRole("button", { name: "Already in Leads" })).toHaveLength(2); // the saved one is in Leads now
     expect(within(list).getByRole<HTMLButtonElement>("button", { name: "Save selected" }).disabled).toBe(true);
@@ -179,5 +179,48 @@ describe("Find on LinkedIn in Job leads", () => {
     fireEvent.change(screen.getByLabelText("Job keywords"), { target: { value: "finance manager" } });
     fireEvent.click(screen.getByRole("button", { name: "Find on LinkedIn" }));
     expect(await screen.findByText("Sign in to LinkedIn in this browser, then try again.")).toBeTruthy();
+  });
+
+  it("Stop while the company's LinkedIn number is looked up stops that lookup, and opens no LinkedIn search", async () => {
+    const companion = fakeCompanion((action) => (action === "companyId" ? null : { result: action === "jobSearchBegin" ? { tab_id: 7 } : {} }), "1.17.0");
+    stopCompanion = companion.stop;
+    show(vi.fn(), { id: "comp_1", name: "Maju Foods Bhd", detail: "", linkedinUrl: "https://www.linkedin.com/company/maju-foods/" });
+    await waitFor(() => { expect(screen.getByRole<HTMLButtonElement>("button", { name: "Find on LinkedIn" }).disabled).toBe(false); });
+    fireEvent.click(screen.getByRole("button", { name: "Find on LinkedIn" }));
+    expect(await screen.findByText("Finding Maju Foods Bhd's number on LinkedIn…")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    const lookup = companion.asked.find((a) => a.action === "companyId");
+    await waitFor(() => { expect(companion.asked.find((a) => a.action === "cancel")?.args.operation_id).toBe(lookup?.args.operation_id); });
+    companion.reply(lookup?.id ?? "", { result: { company_id: "1035" } }); // the lookup ended as it was stopped
+    expect(await screen.findByText(/^Stopped\./)).toBeTruthy();
+    expect(companion.asked.some((a) => a.action === "jobSearchBegin")).toBe(false);
+  });
+
+  it("asks again at the end of the run for the jobs whose lookup in Leads failed while it read", async () => {
+    let fail: (e: Error) => void = () => undefined;
+    let calls = 0;
+    vi.spyOn(api, "POST").mockImplementation(((path: string, init: { body: { items: { url: string }[] } }) => {
+      if (path !== "/v1/job-leads/known") return Promise.reject(new Error("unexpected"));
+      calls++;
+      if (calls === 1) return new Promise((_, reject) => { fail = reject; }); // slow, then fails (after the run ended)
+      return Promise.resolve(ok({ items: init.body.items.map((i) => (i.url === known.url ? { jobLeadId: "lead_9", by: "url" } : { jobLeadId: null, by: null })) }));
+    }) as never);
+    const companion = fakeCompanion((action, args) => {
+      if (action === "jobSearchBegin") return { result: { tab_id: 7 } };
+      if (action === "jobSearchRead" && args.method === "readJobSearch") return { result: snapshot(1, [known, fresh], false) };
+      return { result: {} };
+    }, "1.17.0");
+    stopCompanion = companion.stop;
+    show();
+    await waitFor(() => { expect(screen.getByRole<HTMLButtonElement>("button", { name: "Find on LinkedIn" }).disabled).toBe(false); });
+    fireEvent.change(screen.getByLabelText("Job keywords"), { target: { value: "finance manager" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find on LinkedIn" }));
+    expect(await screen.findByText("Read 1 page: 2 jobs.")).toBeTruthy();
+    await waitFor(() => { expect(calls).toBe(1); });
+    fail(new Error("The network dropped."));
+    const list = screen.getByRole("region", { name: "Jobs found on LinkedIn" });
+    expect(await within(list).findByRole("button", { name: "Already in Leads" })).toBeTruthy();
+    expect(within(list).getAllByText("New")).toHaveLength(1);
+    expect(calls).toBe(2);
   });
 });

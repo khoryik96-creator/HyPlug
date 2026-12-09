@@ -44,6 +44,7 @@ export function LinkedInJobSearch({ canSeeCompanies, company: preset, onClose, o
   const [known, setKnown] = useState<Known>(new Map());
   const walk = useRef<Walk | null>(null);
   const asked = useRef(new Set<string>()); // jobs looked up in Leads already
+  const checking = useRef<Promise<void>>(Promise.resolve()); // one lookup at a time, in turn
   useEffect(() => () => { if (walk.current) walk.current.stopped = true; }, []); // leaving the page stops reading
   const ready = companion.ready === true && companionAtLeast(companion.version, JOBS_COMPANION);
   const running = status === "running";
@@ -52,7 +53,13 @@ export function LinkedInJobSearch({ canSeeCompanies, company: preset, onClose, o
     setMessage("");
     try { setTabs(await openSearches()); } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
   };
-  const check = async (found: JobRow[]) => {
+  // Each lookup waits for the one before, so the last (at the end of a run) asks again for any whose lookup failed.
+  const check = (found: JobRow[]) => {
+    const next = checking.current.catch(() => undefined).then(() => lookUp(found));
+    checking.current = next;
+    return next;
+  };
+  const lookUp = async (found: JobRow[]) => {
     const fresh = found.filter((r) => !asked.current.has(r.url));
     if (!fresh.length) return;
     for (const r of fresh) asked.current.add(r.url);
@@ -78,13 +85,15 @@ export function LinkedInJobSearch({ canSeeCompanies, company: preset, onClose, o
       onProgress: (p) => { setProgress({ page: p.page, pages: p.pages, found: p.found }); if (!p.waiting) void check([...byUrl.values()]).catch(() => undefined); },
     };
     walk.current = w;
-    setRows([]); setKnown(new Map()); asked.current = new Set(); setProgress({ page: 0, pages: form.pages, found: 0 }); setStatus("running");
+    setRows([]); setKnown(new Map()); asked.current = new Set(); checking.current = Promise.resolve(); setProgress({ page: 0, pages: form.pages, found: 0 }); setStatus("running");
     let end: Status = "done";
     try {
       if (!search.useOpen && company) {
         if (!company.linkedinUrl) throw new Error(`${company.name} has no LinkedIn page in HyPlug: add it on the company's page first.`);
         setMessage(`Finding ${company.name}'s number on LinkedIn…`);
-        const found = await companionCall<{ company_id: string }>("companyId", { operation_id: operationId(), company_url: company.linkedinUrl }, 90_000);
+        // The run's own operation: Stop cancels this read too.
+        const found = await companionCall<{ company_id: string }>("companyId", { operation_id: w.operation, company_url: company.linkedinUrl }, 90_000);
+        if (w.stopped) throw new Stopped();
         search = { ...search, companyId: found.company_id };
         setMessage("");
       }

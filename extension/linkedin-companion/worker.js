@@ -8,7 +8,7 @@
  * candidate: More > Save to PDF, as the recruiter would), for the
  * HyPlug address the recruiter connected (and no other site). Adapted
  * from CV Studio's LinkedIn companion (its employment check); reader.js is
- * CV Studio's reader, unchanged.
+ * CV Studio's reader (HyPlug's few changes in it are marked).
  *
  * - One read at a time. Each opens LinkedIn in a new background tab that the
  *   companion owns, and closes it afterwards, unless the recruiter looked at
@@ -377,7 +377,9 @@ async function handle(message, sender) {
     throw safeError('Connect this HyPlug first: click the companion icon in its tab.');
   }
   const {action, args = {}} = message || {};
-  if (action === 'status') return {version: chrome.runtime.getManifest().version, busy: !!current};
+  // A LinkedIn job search HyPlug left (reloaded or closed mid-run, jobsearch.js) never keeps the companion busy.
+  const expire = async () => { await globalThis.hyplugJobs?.expire(); };
+  if (action === 'status') { await expire(); return {version: chrome.runtime.getManifest().version, busy: !!current}; }
   if (action === 'openUpdater') { // HyPlug's "Update the companion": the update page, beside its tab
     if (chrome.runtime.getManifest().update_url) throw safeError('Chrome keeps this companion up to date from the Chrome Web Store.');
     await chrome.tabs.create({url: chrome.runtime.getURL('update.html'), windowId: sender.tab.windowId, index: sender.tab.index + 1});
@@ -394,6 +396,7 @@ async function handle(message, sender) {
   if (globalThis.hyplugJobs?.actions.includes(action)) return globalThis.hyplugJobs.handle(action, args, sender);
   if (!['companyId', 'employment', 'companyAbout', 'companySearch', 'peoplePage', 'profile', 'profilePdf'].includes(action)) throw safeError('The companion does not know this action. Update it.');
   if (!operationRe.test(args.operation_id || '')) throw safeError('Start the check from HyPlug.');
+  await expire();
   if (current) throw safeError('The companion is busy with another check. Wait for it, or stop it.');
   const op = {operation: args.operation_id, cancelled: false, rolePolls: 0, source: {id: sender.tab.id, windowId: sender.tab.windowId}};
   current = op;

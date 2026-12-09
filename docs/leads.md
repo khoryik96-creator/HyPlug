@@ -275,32 +275,51 @@ runs unasked, and nothing is saved unpicked.
 
 - **Find on LinkedIn** (Job leads, for roles that manage leads; also **Jobs
   at this company on LinkedIn** in a lead's panel when it is linked to a
-  company; the search needs that company's LinkedIn page): job keywords, a location, maybe one company, and pages (3,
+  company, offered only while no search is open, so it never replaces one
+  and its jobs not saved; the search needs that company's LinkedIn page): job keywords, a location, maybe one company, and pages (3,
   at most 15); or **Use a search already open**. The companion (1.17.0 or
   later; an older one is asked to update) opens the search in a background
   tab, kept open, and HyPlug walks it: read, scroll to the end of the page
   (8 scrolls at most), Next, showing "Page 2 of 5, 48 jobs so far" with
-  **Stop**. A page that moved somewhere else, a sign-in or check page, or a
-  page that never loads ends it with the reason, keeping the jobs read.
+  **Stop** (which also stops the lookup of a company's LinkedIn number, so
+  no search opens after it). A page that moved somewhere else, a sign-in or
+  check page, or a page that never loads ends it with the reason, keeping
+  the jobs read. The location typed must be the one LinkedIn shows, or the
+  start of it ("Kuala Lumpur" for "Kuala Lumpur, Federal Territory of Kuala
+  Lumpur, Malaysia"). A run HyPlug leaves (its page reloaded or closed
+  mid-run) ends in the companion after 90 seconds without a read, when its
+  HyPlug tab closes, or at 10 minutes, so the companion is never left busy.
+  Each job is looked up in Leads once a page is read; a lookup that failed
+  is asked again at the end of the run.
 - The jobs read are a list to pick from, each marked **Already in Leads**
   (the same ad, by its key, or a lead with the same company and job title,
   case and spaces aside; it opens that lead) or **New**, with filters by
   company and title and **Select all** / **Select none** (of the new ones
   shown). **Save selected** saves them in one transaction (100 at most a
   call; the page sends more in turns) as leads from LinkedIn (origin
-  `linkedin`), with LinkedIn's short summary as the ad's text, and says
-  "Saved 12, 3 already in Leads". A batch never replaces an ad's text saved
-  before, and skips a job whose company and title are a lead already. Each
+  `linkedin`), without text (a results card's summary is not the ad), and
+  says "Saved 12, 3 already in Leads". The posted day is kept only when
+  LinkedIn gives one: its "2 weeks ago" is shown in the list as "about" a
+  day, never saved as the day. A batch never replaces an ad's text saved
+  before, and skips a job whose company and title are a lead already (or a
+  job picked earlier in the same save): company and title are compared with
+  case and every kind of space aside, looked up once for the whole save. Each
   lead saved gets its own `job_lead.captured` audit entry (ids and flags
   only, `batch: true`).
 - The full ad text: a lead from LinkedIn without it has **Read ad**: open
   the ad on LinkedIn, then Read ad keeps its description (the companion reads
   the tab that is open; it opens nothing). Ads are not read in the
-  background during a search.
+  background during a search. An ad beside a search whose pane has not drawn
+  yet is only its results card: the companion waits for it and, if it never
+  draws, keeps no text ("the ad has not loaded"), so a card summary never
+  replaces an ad's text.
 - **Save this job ad** in the companion's side panel, on a LinkedIn job ad:
   one click saves that ad (`POST /v1/job-leads/capture`, with its full
-  description) and says **Saved to Leads** or **Already in Leads**, with
-  **Open in HyPlug** (`#/leads?lead=<id>` opens the lead's panel).
+  description) and says **Saved to Leads** or **Already in Leads**, naming
+  the job and company HyPlug saved, with **Open in HyPlug**
+  (`#/leads?lead=<id>` opens the lead's panel). While LinkedIn moves from
+  one ad to the next, the panel names the new ad by its number until its
+  title catches up, never by the last ad's title.
 - Finding them: **Came from: LinkedIn companion** with the search words
   (company or job, any case, part of a word) lists them; with none yet, the
   page says to use Find on LinkedIn or Save this job ad.

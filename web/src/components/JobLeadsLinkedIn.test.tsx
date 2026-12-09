@@ -66,4 +66,18 @@ describe("job leads from LinkedIn", () => {
       companion.stop();
     }
   });
+
+  it("does not offer a lead's company jobs while a LinkedIn search is open: it would replace that search and its jobs not saved", async () => {
+    const linked = { ...lead, companyId: "comp_1" };
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+      path === "/v1/job-leads/{jobLeadId}" ? linked : { items: [linked], nextCursor: null },
+    ))) as never);
+    renderWithClient(<JobLeads permissions={["leads:read", "leads:manage", "companies:read"]} titleId="t" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Finance Manager" }));
+    const panel = await screen.findByRole("complementary", { name: "Lead: Finance Manager at Sinar Retail Sdn Bhd" });
+    expect(within(panel).getByRole("button", { name: "Jobs at this company on LinkedIn" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Find on LinkedIn" }));
+    expect(screen.getByRole("region", { name: "Find on LinkedIn" })).toBeTruthy();
+    expect(within(panel).queryByRole("button", { name: "Jobs at this company on LinkedIn" })).toBeNull();
+  });
 });

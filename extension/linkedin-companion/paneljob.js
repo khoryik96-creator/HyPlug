@@ -4,7 +4,9 @@
 // then shows "Saved to Leads" or "Already in Leads" with Open in HyPlug, or
 // why not. The button is disabled while it saves, so a double click saves
 // once. The ad saved is the one the panel shows: switching jobs in the search
-// moves the panel to the new ad (the result shown is each ad's own).
+// moves the panel to the new ad (the result shown is each ad's own). The
+// result names the ad HyPlug saved ("Saved to Leads: Finance Manager · Maju
+// Foods Bhd"), so the recruiter sees which one it was.
 (() => {
   const $ = id => document.getElementById(id);
   const view = {tab: null, signedIn: false, saving: '', outcomes: new Map()}; // outcomes: by the ad's address
@@ -23,13 +25,15 @@
     $('save-job').disabled = !view.signedIn || !!view.saving;
     $('save-job').hidden = !!here && !here.error;
     $('job-progress').textContent = busy ? 'Reading the ad and saving it to HyPlug…' : '';
-    $('job-hint').textContent = !view.signedIn ? 'Open HyPlug in a tab, signed in, to save it.' : view.saving && !busy ? 'Saving another ad…' : '';
+    $('job-hint').textContent = !view.signedIn ? 'Open HyPlug in a tab, signed in, to save it.' : view.saving && !busy ? 'Saving another ad…'
+      : here?.noText ? "The ad's text had not loaded on LinkedIn: once it shows, save it again to keep its text." : '';
     $('job-error').textContent = here?.error || '';
     const done = !!here && !here.error;
     $('job-result').hidden = !done;
     $('job-result').className = 'result' + (done && here.status === 'existing' ? ' already' : '');
     if (done) {
-      $('job-text').textContent = here.status === 'existing' ? 'Already in Leads' : 'Saved to Leads';
+      const named = [here.title, here.company].filter(Boolean).join(' · ');
+      $('job-text').textContent = (here.status === 'existing' ? 'Already in Leads' : 'Saved to Leads') + (named ? ': ' + named : '');
       $('job-open').hidden = !here.link;
     }
   }
@@ -42,7 +46,7 @@
     render();
     try {
       const r = await ask('jobAdSave', {url}); // the ad shown: refused if the tab moved to another job meanwhile
-      view.outcomes.set(url, {status: r.status, link: r.url});
+      view.outcomes.set(url, {status: r.status, link: r.url, title: r.title || '', company: r.company || '', noText: r.no_text === true});
     } catch (e) {
       view.outcomes.set(url, {error: e.message});
     } finally {

@@ -23,7 +23,7 @@ export function LeadReadAd({ lead, onRead }: { lead: Schemas["JobLead"]; onRead:
   const read = useMutation({
     mutationFn: async () => {
       const ad = await companionCall<Read>("jobAdRead", { url: job }, 30_000);
-      if (!ad.description.trim()) throw new Error("LinkedIn showed no description for this ad yet. Wait for it to load, then Read ad again.");
+      if (!ad.description.trim()) throw new Error("The ad has not loaded on LinkedIn yet. Wait for it to show in its tab, then Read ad again.");
       return unwrap(await api.POST("/v1/job-leads/capture", { body: { url: `${ad.url}/`, companyName: lead.companyName, title: lead.title, adText: ad.description } }));
     },
     onSuccess: onRead,

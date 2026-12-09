@@ -24,20 +24,20 @@
 
   /** The ad's details as HyPlug's capture takes them (no page text beyond the ad's own). */
   function forHyPlug(ad) {
-    const posted = ad.date_posted || ad.date_posted_estimate;
+    const posted = ad.date_posted; // LinkedIn's "2 weeks ago" is never kept as a posted day
     return {url: ad.url + '/', companyName: ad.company, title: ad.role, ...(ad.location ? {location: ad.location} : {}),
       ...(posted ? {postedAt: posted + 'T00:00:00Z'} : {}), ...(ad.company_url ? {companyUrl: ad.company_url} : {}),
       ...(ad.description ? {adText: ad.description.slice(0, 40000)} : {})};
   }
 
   /** What HyPlug answered: its words, and a link only into that HyPlug. */
-  function outcome(answer, origin) {
+  function outcome(answer, origin, noText = false) {
     if (!answer) throw safeError('HyPlug did not answer. Refresh its tab (the companion was updated), then try again.');
     if (typeof answer.error === 'string' && answer.error) throw safeError(text(answer.error, 300));
     if (!['created', 'existing'].includes(answer.status)) throw safeError('HyPlug did not say what became of the ad. Look in Leads › Job leads.');
     let url = '';
     try { url = new URL(answer.url).origin === origin ? new URL(answer.url).href : ''; } catch { /* none */ }
-    return {status: answer.status, url, company: text(answer.companyName, 200), title: text(answer.title, 240)};
+    return {status: answer.status, url, company: text(answer.companyName, 200), title: text(answer.title, 240), ...(noText ? {no_text: true} : {})};
   }
 
   async function save(windowId, shown) {
@@ -46,6 +46,7 @@
     const url = globalThis.hyplugJobs.jobURL(tab?.url || '');
     if (!url) throw safeError('Open a LinkedIn job ad in this tab first.');
     if (url !== shown) throw safeError('The tab moved to another job: check the ad, then save it again.');
+    await globalThis.hyplugJobs.expire(); // a job search HyPlug left (reloaded mid-run) is over
     if (current) throw safeError(current.jobs ? 'The companion is busy with a LinkedIn job search. Wait for it, or stop it in HyPlug.' : 'The companion is busy with another read. Wait for it, or stop it.');
     const op = {operation: 'save-' + url, cancelled: false};
     current = op; // worker.js: one at a time (a second click is refused above)
@@ -55,7 +56,7 @@
       const stillShown = async () => globalThis.hyplugJobs.jobURL((await chrome.tabs.get(tab.id).catch(() => ({}))).url || '') === url;
       const ad = await globalThis.hyplugJobs.readAd(tab.id, url, stillShown);
       if (!(await stillShown())) throw safeError('The LinkedIn tab moved to another job. Nothing was saved; try again.');
-      return outcome(await askPage(page.id, {step: 'jobAdSave', ad: forHyPlug(ad)}), origin);
+      return outcome(await askPage(page.id, {step: 'jobAdSave', ad: forHyPlug(ad)}), origin, !ad.description);
     } finally {
       if (current === op) current = null;
     }

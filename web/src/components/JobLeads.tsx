@@ -161,7 +161,8 @@ export function JobLeads({ permissions, titleId }: { permissions: Permission[]; 
         </section>
         {shown?.mode === "hr" && <LeadFindHR key={`hr-${shown.lead.id}`} lead={shown.lead} permissions={permissions} onClose={closePanel} onSaved={savedLead} />}
         {shown?.mode === "detail" && <LeadDetail key={`detail-${shown.lead.id}`} lead={shown.lead} canManage={canManage} onClose={closePanel} onSaved={savedLead}
-          onFindJobs={canManage && shown.lead.companyId && permissions.includes("companies:read") ? () => { void findJobsAt(shown.lead); } : undefined}
+          // Not while a LinkedIn search is open: it would replace that search and its jobs not saved yet.
+          onFindJobs={canManage && !finding && shown.lead.companyId && permissions.includes("companies:read") ? () => { void findJobsAt(shown.lead); } : undefined}
           onFindHR={canFindHR ? () => { setPanel({ lead: shown.lead, mode: "hr" }); } : undefined} />}
       </div>
     </>

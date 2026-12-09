@@ -36,11 +36,12 @@
   // 1.16.0's Add | Connect tabs kept the tab chosen (hyplugPanelTab); nothing reads it since 1.16.1, so an update drops it.
   chrome.runtime.onInstalled?.addListener?.(({reason}) => (reason === 'update' ? Promise.resolve().then(() => chrome.storage.local.remove('hyplugPanelTab')).catch(() => {}) : undefined));
 
-  // Per tab: the profile its address last went to, and the title it still had then (stale until it changes).
+  // Per tab: the profile or job ad its address last went to, and the title it still had then (stale until it
+  // changes): LinkedIn moves the address first, so the last person's name, or the last ad's job, is never shown for the next.
   const titles = new Map();
   chrome.tabs?.onUpdated?.addListener?.((tabId, change, tab) => {
     if (change.url !== undefined) {
-      const profile = profileOf(change.url);
+      const profile = profileOf(change.url) || globalThis.hyplugJobs?.jobURL(change.url) || ''; // jobsearch.js: a job ad (1.17.0)
       if (profile !== titles.get(tabId)?.profile) titles.set(tabId, {profile, stale: change.title === undefined ? String(tab?.title ?? '') : null});
     } else if (change.title !== undefined && titles.has(tabId)) {
       titles.get(tabId).stale = null;
@@ -94,7 +95,11 @@
       return {kind: 'profile', url: profile, name: stale ? '' : nameOf(tab.title)};
     }
     const job = globalThis.hyplugJobs?.jobURL(url) || ''; // jobsearch.js (1.17.0): an ad, on its page or beside a search
-    if (job) return {kind: 'job', url: job, title: jobTitleOf(url, tab.title)};
+    if (job) {
+      const seen = titles.get(tab.id);
+      const stale = seen?.profile === job && seen.stale !== null && String(tab.title ?? '') === seen.stale;
+      return {kind: 'job', url: job, title: stale ? '' : jobTitleOf(url, tab.title)};
+    }
     try { if (new URL(url).hostname === 'www.linkedin.com') return {kind: 'linkedin'}; } catch { /* not a web page */ }
     return {kind: 'other'};
   }

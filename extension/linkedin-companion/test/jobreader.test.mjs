@@ -145,3 +145,21 @@ test('the ad shown beside a search (currentJobId) is that ad; another ad than th
   assert.throws(() => beside.readJob('https://www.linkedin.com/jobs/view/4099999999'), /changed/);
   assert.throws(() => adPage(AD, {company: false}).readJob(AD), /has not loaded/, 'no company yet: still loading');
 });
+
+test("an ad picked on a results page while the pane beside it still draws is its card alone, marked so its summary is never the ad's text", () => {
+  const url = SEARCH + '&currentJobId=4011111111';
+  const reader = results([card({id: '4011111111', role: 'Finance Manager', company: 'Maju Foods Bhd', where: 'Kuala Lumpur, Malaysia', ago: '2 days ago'})], {url});
+  const pick = plain(reader.readJobPick(AD));
+  assert.equal(pick.from_card, true);
+  assert.equal(pick.role, 'Finance Manager');
+  const drawn = load(`<main><div class="jobs-search-results-list"><ul>${card({id: '4011111111', role: 'Finance Manager', company: 'Maju Foods Bhd'})}</ul></div>
+    <div class="jobs-search__job-details--container"><div class="job-details-jobs-unified-top-card__job-title"><h1><a href="/jobs/view/4011111111/">Finance Manager</a></h1></div>
+    <div class="job-details-jobs-unified-top-card__company-name"><a href="https://www.linkedin.com/company/maju-foods/">Maju Foods Bhd</a></div>
+    <div id="job-details"><p>Lead the month-end close.</p></div></div></main>`, url);
+  const full = plain(drawn.readJobPick(AD));
+  assert.equal(full.from_card, undefined, 'the ad itself, once drawn');
+  assert.match(full.description, /month-end close/);
+  const checked = load(`<main><div class="jobs-search-results-list"><ul>${card({id: '4011111111', role: 'Finance Manager', company: 'Maju Foods Bhd'})}</ul></div>
+    <div class="jobs-search__job-details--container"><p>Your account is temporarily restricted.</p></div></main>`, url);
+  assert.throws(() => checked.readJobPick(AD), /restriction/, 'a restriction shown beside the results stops the read, never taken as a card');
+});

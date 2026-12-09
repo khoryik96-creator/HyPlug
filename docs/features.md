@@ -1397,12 +1397,13 @@ browser (kept open), page by page, with "Page 2 of 5, 48 jobs so far" and
 this company on LinkedIn**. The jobs read are a list to pick from, each
 marked **Already in Leads** (the same ad, or the same company and job title;
 it opens that lead) or **New**, with filters and Select all or none; **Save
-selected** saves only those picked, as leads from LinkedIn with LinkedIn's
-summary as their text, and says "Saved 12, 3 already in Leads". **Read ad**
-on such a lead keeps the full description of the ad open in a LinkedIn tab.
+selected** saves only those picked, as leads from LinkedIn (a posted day
+only where LinkedIn gives one), and says "Saved 12, 3 already in Leads".
+**Read ad** on such a lead keeps the full description of the ad open in a
+LinkedIn tab.
 In the companion's side panel, on a LinkedIn job ad, **Save this job ad**
 saves it in one click, with its full description, and says **Saved to
-Leads** or **Already in Leads** with **Open in HyPlug**. **Came from:
+Leads** or **Already in Leads** with the job's name and **Open in HyPlug**. **Came from:
 LinkedIn companion** and the search words find them all; with none yet, the
 page says how to bring some in. An older companion is asked to update to
 1.17.0. Details: [leads.md](leads.md).

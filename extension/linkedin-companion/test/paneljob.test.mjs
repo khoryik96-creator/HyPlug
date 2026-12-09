@@ -6,6 +6,7 @@
 // another meanwhile is refused.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import vm from 'node:vm';
 
 import {app, browser, plain} from './browser.mjs';
 import {page, settle} from './page.mjs';
@@ -20,9 +21,13 @@ const read = (id = '4011111111') => ({url: 'https://www.linkedin.com/jobs/view/'
 const saved = {status: 'created', url: app + '/#/leads?lead=lead_1', companyName: 'Maju Foods Bhd', title: 'Finance Manager'};
 
 /** A companion with HyPlug in tab 1 (behind) and the recruiter's LinkedIn tab 20 in front of window 7. */
-function companion({url = AD + '/?trk=x', title = 'Finance Manager | Maju Foods Bhd | LinkedIn', hyplug = () => saved, ready = true, onRead} = {}) {
+function companion({url = AD + '/?trk=x', title = 'Finance Manager | Maju Foods Bhd | LinkedIn', hyplug = () => saved, ready = true, onRead, card = false} = {}) {
   const b = browser({fast: true, hyplug: (tabId, ask) => (ask.step === 'importReady' ? (ready ? {ready: true} : undefined) : ask.step === 'jobAdSave' ? hyplug(ask) : undefined),
-    page: (tab, [expected]) => { onRead?.(tab); return {value: read(expected.split('/').pop())}; }});
+    page: (tab, [expected]) => {
+      onRead?.(tab);
+      const r = read(expected.split('/').pop());
+      return {value: card ? {...r, description: 'Finance Manager Maju Foods Bhd Kuala Lumpur, Malaysia 2 days ago Easy Apply', from_card: true} : r};
+    }});
   b.tabs.get(1).active = false;
   b.tabs.set(20, {id: 20, url, title, status: 'complete', active: true, windowId: 7, groupId: -1});
   return b;
@@ -47,7 +52,7 @@ test('one click saves the ad shown: read in place, handed to HyPlug as the captu
   const [ask] = asked(b);
   assert.equal(ask.tabId, 1, 'to the HyPlug tab');
   assert.deepEqual(plain(ask.ad), {url: AD + '/', companyName: 'Maju Foods Bhd', title: 'Finance Manager', location: 'Kuala Lumpur, Malaysia',
-    postedAt: '2026-12-06T00:00:00Z', companyUrl: 'https://www.linkedin.com/company/maju-foods/', adText: description});
+    companyUrl: 'https://www.linkedin.com/company/maju-foods/', adText: description}, 'no posted day: LinkedIn\'s "3 days ago" is never kept as one');
   assert.equal(b.tabs.size, 2, 'nothing opened');
   assert.equal(b.tabs.get(20).url, AD + '/?trk=x', 'nothing moved');
   assert.equal((await send(b, 'jobAdSave', {url: AD})).error, undefined);
@@ -116,7 +121,7 @@ test('the panel shows the ad and Save this job ad; saving disables it, then says
   await settle(5);
   assert.equal(asked(b).length, 1, 'saved once');
   assert.equal(p.el('job-result').hidden, false);
-  assert.equal(p.el('job-text').textContent, 'Saved to Leads');
+  assert.equal(p.el('job-text').textContent, 'Saved to Leads: Finance Manager · Maju Foods Bhd', 'it names the ad HyPlug saved');
   assert.equal(p.el('save-job').hidden, true);
   await p.el('job-open').click();
   assert.equal(b.tabs.get([...b.tabs.keys()].pop()).url, app + '/#/leads?lead=lead_1', 'the lead opened in HyPlug');
@@ -127,16 +132,48 @@ test('Already in Leads, and an error, are each shown for their own ad; another a
   const p = panel(b);
   await settle(30);
   await p.el('save-job').click();
-  assert.equal(p.el('job-text').textContent, 'Already in Leads');
+  assert.equal(p.el('job-text').textContent, 'Already in Leads: Finance Manager · Maju Foods Bhd');
   assert.equal(p.el('job-result').className, 'result already');
   p.context.hyplugPanelJob.update({kind: 'job', url: 'https://www.linkedin.com/jobs/view/4022222222', title: ''}, {signedIn: true});
   assert.equal(p.el('job-result').hidden, true, "the other ad's result is not this one's");
   assert.equal(p.el('save-job').hidden, false);
   assert.equal(p.el('job-title').textContent, 'LinkedIn job 4022222222');
   p.context.hyplugPanelJob.update({kind: 'job', url: AD, title: ''}, {signedIn: false});
-  assert.equal(p.el('job-text').textContent, 'Already in Leads', 'back on the first ad: its result');
+  assert.equal(p.el('job-text').textContent, 'Already in Leads: Finance Manager · Maju Foods Bhd', 'back on the first ad: its result');
   p.context.hyplugPanelJob.view.outcomes.clear();
   p.context.hyplugPanelJob.render();
   assert.equal(p.el('save-job').disabled, true, 'signed out: cannot save');
   assert.match(p.el('job-hint').textContent, /Open HyPlug in a tab, signed in/);
+});
+
+test('an ad still drawing beside a search is saved without text: its card summary is never the ad, so text saved before is kept', async () => {
+  const b = companion({url: SEARCH + '&currentJobId=4011111111', title: '(4) finance manager Jobs | LinkedIn', card: true});
+  const r = await send(b, 'jobAdSave', {url: AD});
+  assert.equal(r.result.status, 'created');
+  assert.equal(r.result.no_text, true, 'the panel says the text had not loaded');
+  const [ask] = asked(b);
+  assert.equal(ask.ad.adText, undefined, 'no adText: HyPlug keeps the text it has');
+  assert.equal(ask.ad.title, 'Finance Manager');
+});
+
+test('the panel never names the last ad while LinkedIn has moved the address to the next (its title comes later)', async () => {
+  const b = companion();
+  assert.equal((await send(b, 'panelState')).result.tab.title, 'Finance Manager · Maju Foods Bhd');
+  b.navigate(20, 'https://www.linkedin.com/jobs/view/4022222222/'); // a similar job: the address first, the title still the first ad's
+  assert.deepEqual((await send(b, 'panelState')).result.tab, {kind: 'job', url: 'https://www.linkedin.com/jobs/view/4022222222', title: ''});
+  b.tabs.get(20).title = 'Tax Manager | Sinar Kapital | LinkedIn';
+  b.listeners.updated.forEach(f => f(20, {title: b.tabs.get(20).title}, {...b.tabs.get(20)}));
+  assert.equal((await send(b, 'panelState')).result.tab.title, 'Tax Manager · Sinar Kapital');
+});
+
+test('a job search HyPlug left mid-run (reloaded) does not keep Save this job ad busy for good', async () => {
+  const b = companion();
+  const begun = plain(await b.send({action: 'jobSearchBegin', args: {operation_id: 'a'.repeat(32), query: 'finance manager', location: '', max_pages: 2}}));
+  assert.ok(begun.result.tab_id);
+  assert.match((await send(b, 'jobAdSave', {url: AD})).error, /busy with a LinkedIn job search/);
+  const clock = vm.runInContext('Date', b.context);
+  const now = clock.now();
+  clock.now = () => now + 91000; // no read from HyPlug since
+  assert.equal((await send(b, 'jobAdSave', {url: AD})).result.status, 'created');
+  assert.equal(plain(await b.send({action: 'status'})).result.busy, false);
 });

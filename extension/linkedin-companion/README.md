@@ -345,17 +345,26 @@ from the side panel ("One ad per click", "Save only the ones I pick").
   is the recruiter's). **Use a search already open** lists the LinkedIn job
   searches open in tabs (`jobSearchTabs`) and reads the one chosen. Stop
   ends it at the next step. One run at a time, shared with every other read
-  (`current`).
+  (`current`). A run HyPlug left without ending it (its page reloaded or
+  closed mid-run) is ended before any other read starts: its HyPlug tab
+  closed, no read for 90 seconds, or past its 10 minutes (`expire`). The
+  location LinkedIn shows must be the one typed or start with it and a
+  comma ("Kuala Lumpur, Federal Territory of Kuala Lumpur, Malaysia").
 - **Read ad** on a lead from LinkedIn (`jobAdRead`): reads the description of
-  that ad where the recruiter has it open in a tab; it opens nothing.
+  that ad where the recruiter has it open in a tab; it opens nothing. Beside
+  a search, the results card alone (the ad's pane not drawn yet) is waited
+  for and never taken as the ad's text.
 - **Save this job ad** (`sidepaneljob.js`, `paneljob.js`): on a LinkedIn job
   ad (`/jobs/view/<number>`, or a search with that job picked) in the
   window's tab in front, the panel shows the role and company and one
   button. The click reads that ad (still the one shown, checked again just
   before sending) and hands it to the signed-in HyPlug tab, which saves it
   with the recruiter's own sign-in (`POST /v1/job-leads/capture`). The panel
-  says **Saved to Leads** or **Already in Leads**, with **Open in HyPlug**
-  (the lead's panel). The button is off while saving, so one click is one
+  says **Saved to Leads** or **Already in Leads** with the job and company
+  HyPlug saved, and **Open in HyPlug** (the lead's panel). Moving from one
+  ad to the next, the panel shows the new ad's number until its tab title
+  changes, never the last ad's title. Only a posted day LinkedIn gives is
+  sent ("3 days ago" is not). The button is off while saving, so one click is one
   save; an older HyPlug, a signed-out one or a role that cannot save leads
   is said plainly.
 - No new permissions: the same LinkedIn host access, tabs, tab groups and
@@ -363,8 +372,12 @@ from the side panel ("One ad per click", "Save only the ones I pick").
 
 ## Files
 
-- `reader.js`: CV Studio's LinkedIn reader (v24.6.585), unchanged
-  (`readHRJoined`, `readHRCompany`): what is read and how dates are judged.
+- `reader.js`: CV Studio's LinkedIn reader (v24.6.585) (`readHRJoined`,
+  `readHRCompany`): what is read and how dates are judged. HyPlug's few
+  changes are marked in it: "30+ days ago", a profile's name from its tab
+  title, and `readJobPick` marking a read of the results card alone
+  (`from_card`, the ad beside it not drawn yet) so its summary is never saved
+  as the ad's text.
 - `pdf.js`: on a profile, its own More menu opened and Save to PDF clicked,
   once; never on another profile, nor at a sign-in or check page.
 - `callshortcuts.js`: the two shortcuts that record a call into HyPlug

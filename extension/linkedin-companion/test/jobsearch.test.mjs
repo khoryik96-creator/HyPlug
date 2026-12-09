@@ -6,6 +6,7 @@
 // worker too), and never lets a page's own words out in an error.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import vm from 'node:vm';
 
 import {app, browser, plain} from './browser.mjs';
 
@@ -16,7 +17,7 @@ const job = (id, extra = {}) => ({url: 'https://www.linkedin.com/jobs/view/' + i
   date_posted_estimate: '', description: 'Finance Manager Maju Foods Bhd Kuala Lumpur', description_truncated: true, ...extra});
 
 /** A companion whose LinkedIn pages answer as the reader would; what each read asked for is kept. */
-function companion({location = 'Malaysia', rows = [job('4011111111')], session, pageFails = false} = {}) {
+function companion({location = 'Malaysia', rows = [job('4011111111')], session, pageFails = false, card = false} = {}) {
   const asked = [];
   const b = browser({fast: true, session, page: (tab, args) => {
     const [method, values] = args;
@@ -25,7 +26,9 @@ function companion({location = 'Malaysia', rows = [job('4011111111')], session, 
     if (method === 'jobSearchContext') return {value: {location}};
     if (method === 'readJobSearch') return {value: {url: tab.url, jobs: rows, page: 1, signature: rows.map(r => r.url).join('|'), hasNext: true, atBottom: false, empty: false, loading: false}};
     if (method === 'scrollJobSearch' || method === 'nextJobSearch') return {value: values[0] === rows.map(r => r.url).join('|')};
-    if (typeof method === 'string' && method.startsWith('https://')) return {value: job('4011111111', {description: 'About the job\n\nLead the month-end close.'})};
+    if (typeof method === 'string' && method.startsWith('https://')) {
+      return {value: card ? {...job('4011111111'), from_card: true} : job('4011111111', {description: 'About the job\n\nLead the month-end close.'})};
+    }
     return {failed: 'layout'};
   }});
   const send = (action, args = {}) => b.send({action, args}).then(plain);
@@ -191,4 +194,50 @@ test('only the connected HyPlug may start a search', async () => {
   assert.match(r.error, /Connect this HyPlug/);
   assert.equal(c.b.tabs.size, 1);
   assert.equal(app, 'https://ats.agency.test');
+});
+
+/** The companion's clock moved on by ms (its own Date, in its realm). */
+function later(c, ms) {
+  const clock = vm.runInContext('Date', c.b.context);
+  const now = clock.now();
+  clock.now = () => now + ms;
+}
+
+test('a run HyPlug left (its page reloaded or closed mid-run, so no end came) never keeps the companion busy', async () => {
+  const c = companion();
+  const tab = (await c.begin()).result.tab_id;
+  assert.ok((await c.read(tab)).result.jobs);
+  c.b.tabs.set(8, {id: 8, url: SEARCH + '&currentJobId=4011111111', status: 'complete', windowId: 9, groupId: -1});
+  assert.match((await c.send('jobAdRead', {url: 'https://www.linkedin.com/jobs/view/4011111111'})).error, /busy/, 'while HyPlug still reads');
+  later(c, 60000);
+  assert.equal((await c.send('status')).result.busy, true, 'a minute without a read can be a hidden tab slowed by Chrome');
+  later(c, 91000); // HyPlug reloaded: nothing reads any more
+  assert.equal((await c.send('jobAdRead', {url: 'https://www.linkedin.com/jobs/view/4011111111'})).result.role, 'Finance Manager', 'Read ad works again');
+  assert.equal((await c.send('status')).result.busy, false);
+  const again = await c.send('jobSearchBegin', {operation_id: 'c'.repeat(32), query: 'tax', location: '', max_pages: 1});
+  assert.ok(again.result.tab_id, 'a new search can start');
+  assert.ok(c.b.tabs.has(tab), 'the old search stays open for the recruiter');
+
+  const closed = companion();
+  await closed.begin();
+  await closed.b.context.chrome.tabs.remove(1); // the HyPlug tab that drove it
+  await new Promise(r => { setTimeout(r, 0); });
+  assert.equal((await closed.send('status')).result.busy, false, 'its HyPlug tab closed: the run ended');
+});
+
+test('a place LinkedIn spells out in full is the place typed; another place is not', async () => {
+  const c = companion({location: 'Kuala Lumpur, Federal Territory of Kuala Lumpur, Malaysia'});
+  const tab = (await c.begin({location: 'Kuala Lumpur'})).result.tab_id;
+  assert.ok((await c.read(tab)).result.jobs, 'read');
+  const other = companion({location: 'Kuala Lumpur Sentral, Malaysia'});
+  assert.match((await other.read((await other.begin({location: 'Kuala Lumpur'})).result.tab_id)).error, /showing jobs in Kuala Lumpur Sentral/);
+});
+
+test("Read ad on a search whose ad has not drawn beside it keeps no text: the card's summary is never the ad", async () => {
+  const c = companion({card: true});
+  c.b.tabs.set(8, {id: 8, url: SEARCH + '&currentJobId=4011111111', status: 'complete', windowId: 9, groupId: -1});
+  const read = (await c.send('jobAdRead', {url: 'https://www.linkedin.com/jobs/view/4011111111'})).result;
+  assert.equal(read.role, 'Finance Manager');
+  assert.equal(read.description, '', 'not "Finance Manager Maju Foods Bhd Kuala Lumpur"');
+  assert.equal(c.asked.length, 24, 'it waited for the ad to draw (24 looks)');
 });

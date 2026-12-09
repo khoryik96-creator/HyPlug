@@ -573,7 +573,12 @@
     if (/^\/jobs\/search(?:-results)?\/?$/.test(location.pathname)) {
       const row = readJobSearch().jobs.find(value => value.url === expected);
       if (!row) throw Error('This ad is no longer in the visible results.');
-      try { return readJob(expected); } catch { return row; }
+      // HyPlug: the card alone (the ad beside it not drawn yet, or a layout not known) is marked, so its
+      // summary is never taken for the ad's text; a sign-in, check or restriction stops the read.
+      try { return readJob(expected); } catch (error) {
+        if (/sign in|verification|restriction/i.test(String(error?.message || ''))) throw error;
+        return {...row, from_card: true};
+      }
     }
     return readJob(expected);
   }

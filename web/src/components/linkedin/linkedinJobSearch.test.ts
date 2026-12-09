@@ -82,10 +82,11 @@ describe("walking a LinkedIn job search", () => {
 });
 
 describe("saving the picked jobs", () => {
-  it("sends each job as a lead from LinkedIn: its ad address, the posted day, the summary as the ad's text", () => {
-    expect(captureRow({ ...job(1), location: "Shah Alam", date_posted_estimate: "2026-11-30", summary: "Sell to hotels." })).toEqual({
-      url: `${job(1).url}/`, companyName: "Contoh 1 Sdn Bhd", title: "Account Executive", location: "Shah Alam", postedAt: "2026-11-30T00:00:00Z", adText: "Sell to hotels.",
+  it("sends each job as a lead from LinkedIn: its ad address and the day LinkedIn gives; never a guessed day, nor the card's summary as the ad", () => {
+    expect(captureRow({ ...job(1), location: "Shah Alam", date_posted: "2026-11-28", summary: "Sell to hotels." })).toEqual({
+      url: `${job(1).url}/`, companyName: "Contoh 1 Sdn Bhd", title: "Account Executive", location: "Shah Alam", postedAt: "2026-11-28T00:00:00Z",
     });
+    expect(captureRow({ ...job(1), date_posted: "", date_posted_estimate: "2026-11-30" }).postedAt, '"2 weeks ago" is not a posted day').toBeUndefined();
     expect(captureRow(job(2)), "nothing it was not given").toEqual({ url: `${job(2).url}/`, companyName: "Contoh 2 Sdn Bhd", title: "Account Executive" });
   });
 

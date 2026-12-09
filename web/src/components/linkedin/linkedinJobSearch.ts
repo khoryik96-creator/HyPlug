@@ -97,6 +97,7 @@ async function settled(walk: Walk, tab: number, previous: Snapshot | null, curre
 /** Walks the search: each page read, scrolled to its end, then the next, up to walk.pages. Always unbinds at the end. */
 export async function walkJobSearch(walk: Walk, search: Search): Promise<void> {
   const pause = walk.pause ?? wait;
+  check(walk); // stopped already (while the company's number was found): no LinkedIn tab is opened
   try {
     const tab = await begin(walk, search);
     let previous: Snapshot | null = null;
@@ -142,13 +143,15 @@ export async function knownJobs(rows: JobRow[]): Promise<Schemas["JobLeadKnown"]
   return out;
 }
 
-/** A job as the capture takes it: its address, company, title, place, posted day (or LinkedIn's "2 days ago"), its summary. */
+/**
+ * A job as the capture takes it: its address, company, title, place and posted day. Only a day LinkedIn
+ * gives is kept: its "2 weeks ago" is a guess, shown in the pick list as "about", never saved as fact.
+ * The card's summary is not the ad's text: the lead offers Read ad for that.
+ */
 export function captureRow(r: JobRow): Schemas["JobLeadCapture"] {
-  const day = r.date_posted || r.date_posted_estimate;
   return {
     url: `${r.url}/`, companyName: r.company.slice(0, 200), title: r.role.slice(0, 200),
-    ...(r.location ? { location: r.location.slice(0, 200) } : {}), ...(day ? { postedAt: `${day}T00:00:00Z` } : {}),
-    ...(r.summary ? { adText: r.summary } : {}),
+    ...(r.location ? { location: r.location.slice(0, 200) } : {}), ...(r.date_posted ? { postedAt: `${r.date_posted}T00:00:00Z` } : {}),
   };
 }
 
