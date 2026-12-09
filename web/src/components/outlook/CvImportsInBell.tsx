@@ -52,8 +52,10 @@ export function CvImportList({ views, onOpen }: { views: CvImportView[]; onOpen:
   );
 }
 
-/** Where the CV came from: the companion's WhatsApp ("whatsapp:..."), else Outlook. */
-export const cameFrom = (v: CvImportView) => (v.messageId.startsWith("whatsapp:") ? "WhatsApp" : "Outlook");
+/** Where the CV came from: the companion's WhatsApp ("whatsapp:...") or LinkedIn
+ * side panel ("linkedin:..."), else Outlook (1.151.1: LinkedIn said "Outlook"). */
+export const cameFrom = (v: CvImportView) =>
+  v.messageId.startsWith("whatsapp:") ? "WhatsApp" : v.messageId.startsWith("linkedin:") ? "LinkedIn" : "Outlook";
 
 const HAPPENED: Record<CvImportView["status"], string> = {
   uploading: "Sending the CV…",

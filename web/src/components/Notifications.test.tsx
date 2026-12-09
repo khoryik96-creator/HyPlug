@@ -73,11 +73,14 @@ describe("NotificationBell", () => {
         importId: "imp_1", itemId: "itm_1", at: "2026-11-22T02:00:00Z", seen: false },
       { userId: "usr_me", messageId: "whatsapp:+60111111111", attachmentId: "k2", fileName: "CV from Siti Aminah on WhatsApp.pdf", status: "unread",
         candidateId: "cand_8", importId: "imp_1", itemId: "itm_2", at: "2026-11-22T03:00:00Z", seen: false },
+      { userId: "usr_me", messageId: "linkedin:https://www.linkedin.com/in/sean-tan-example", attachmentId: "Profile.pdf",
+        fileName: "Profile.pdf", status: "reading", at: "2026-11-22T04:00:00Z", seen: false },
     ]));
     renderWithClient(<NotificationBell cvImportsFor="usr_me" />);
     fireEvent.click(await screen.findByLabelText(/^Notifications: /));
     const imports = screen.getByRole("region", { name: "CV imports" });
-    const [unnamed, whatsapp, outlook] = within(imports).getAllByRole("listitem");
+    const [linkedin, unnamed, whatsapp, outlook] = within(imports).getAllByRole("listitem");
+    expect(linkedin?.textContent, "the companion's LinkedIn side panel, not Outlook").toBe("Profile.pdfReading the CV…From LinkedIn");
     await waitFor(() => { expect(within(whatsapp as HTMLElement).getByRole("link").textContent).toBe("Hong Zhao Rui"); });
     expect(whatsapp?.textContent).toBe("Hong Zhao RuiCV added to the candidate already in HyPlugFrom WhatsApp");
     expect(within(whatsapp as HTMLElement).getByRole("link").getAttribute("href")).toBe("#/candidates/cand_9");
