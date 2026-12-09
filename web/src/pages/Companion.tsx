@@ -89,7 +89,7 @@ export function Companion({ latest = COMPANION_LATEST, storeLive = COMPANION_STO
         {!storeLive && !fromStore && <HandSteps />}
         <p className="muted small">Once connected: on a company&apos;s contacts, <em>Check employment on LinkedIn</em>; adding a company with its LinkedIn page, <em>Fill in from LinkedIn</em>; in Import, paste a profile&apos;s link and <em>Get PDF</em>.</p>
         <p className="muted small" data-testid="companion-beside">
-          Docked (from 1.14.0): click the companion&apos;s icon, then <strong>Dock</strong>. It stays
+          Docked (from 1.14.0): click the companion&apos;s icon, then <strong>Dock</strong> (<em>Open beside the page</em> before 1.16.1). It stays
           docked in Chrome&apos;s side panel next to every tab in that window, saying whether HyPlug is open and signed in, and
           which LinkedIn profile you have open. <strong>Undock</strong> in the panel closes it; Chrome chooses its side
           (Settings › Appearance › Side panel). From the Chrome Web Store it arrives by itself; a companion loaded from a

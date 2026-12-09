@@ -56,7 +56,7 @@ package itself is built with the web app: `linkedin-companion-store.zip`
   - *downloads*: stops the download of the PDF LinkedIn makes and takes it off the Downloads list (it goes to HyPlug).
   - *tabCapture*: when the recruiter presses the tab shortcut, hands HyPlug that tab's call sound.
   - *desktopCapture*: when the recruiter presses the app shortcut, opens Chrome's share window for the screen's sound.
-  - *sidePanel*: shows the companion docked beside the page, in Chrome's side panel, when the recruiter clicks Dock (from its icon) (the connection to HyPlug and the LinkedIn profile in the tab in front, which Add to HyPlug saves
+  - *sidePanel*: shows the companion docked beside the page, in Chrome's side panel, when the recruiter clicks Dock under its icon (the connection to HyPlug and the LinkedIn profile in the tab in front, which Add to HyPlug saves
     as LinkedIn's PDF and hands to the recruiter's HyPlug, and on which Connect + note presses Connect when the
     recruiter clicks); Undock closes it.
   - *Host permissions* (linkedin.com, licdn.com): the LinkedIn pages and the PDF's file server.

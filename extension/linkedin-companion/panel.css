@@ -1,4 +1,4 @@
-/* The side panel (panel.html): a compact header, the profile with Add to HyPlug, then Connect. 300 to 700 pixels wide. */
+/* The side panel (panel.html): a compact header, the profile with Add to HyPlug, then Connect. Any width up to 700 pixels (no minimum: checked from 280). */
 :root {
   color-scheme: light dark;
   --brand: #7c3aed; --brand-hover: #6d28d9; --brand-ink: #6d28d9; --brand-soft: #f3efff; --brand-ring: #c4b5fd;

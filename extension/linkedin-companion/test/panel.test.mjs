@@ -24,6 +24,13 @@ test('points Chrome side panel at panel.html each time the worker starts', () =>
   assert.doesNotThrow(() => browser({sidePanel: false}), 'a Chrome without the side panel still runs the rest');
 });
 
+test("after an update, 1.16.0's remembered panel tab (hyplugPanelTab) is dropped: nothing reads it since 1.16.1", async () => {
+  const b = browser({stored: {hyplugPanelTab: 'connect'}});
+  await b.installed('update');
+  assert.equal('hyplugPanelTab' in b.store.local, false);
+  assert.ok(b.store.local.hiringplugOrigins, 'the rest is kept');
+});
+
 test('tells its panel the connected HyPlug and the LinkedIn profile in front', async () => {
   const b = browser({hyplug: signedIn});
   assert.deepEqual((await state(b)).result, {
@@ -153,7 +160,9 @@ function popup(panelApi, windowId = 7) {
 
 test('the popup\'s button is named Dock (1.16.1: "Open beside the page" before)', () => {
   const html = readFileSync(new URL('../popup.html', import.meta.url), 'utf8');
-  assert.match(html, /<button id="dock" type="button" class="quiet">Dock<\/button>/);
+  assert.match(html, /<button id="dock" type="button" class="quiet"[^>]*>Dock<\/button>/, 'its visible name, which is also its accessible name (no aria-label)');
+  assert.match(html, /<button id="dock"[^>]* title="Dock: open the companion in Chrome's side panel"/, 'a tooltip says what Dock does');
+  assert.doesNotMatch(html, /<button id="dock"[^>]*aria-label/);
   assert.doesNotMatch(html, /beside the page/);
 });
 

@@ -379,6 +379,9 @@ test('not on a profile, the card says so and has no Add button; a run already go
   assert.match(p.el('tab-state').textContent, /not a person's profile/);
   assert.equal(p.el('add').hidden, false, 'the run still going is shown');
   assert.equal(p.el('add-profile').hidden, true, 'with no Add button');
+  const html = readFileSync(new URL('../panel.html', import.meta.url), 'utf8');
+  assert.ok(html.indexOf('id="profile"') < html.indexOf('id="add"'), '#add comes after #profile, so #profile[hidden] ~ .add reaches it');
+  assert.match(readFileSync(new URL('../panel.css', import.meta.url), 'utf8'), /#profile\[hidden\] ~ \.add \{ padding-left: 0;/, 'with no name beside it, it loses the indent');
   assert.notEqual(p.el('add-progress').textContent, '');
   holding = false;
   await clicked;

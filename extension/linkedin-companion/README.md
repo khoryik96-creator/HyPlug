@@ -30,7 +30,7 @@ in that window; Chrome's settings choose its side (Settings › Appearance ›
 Side panel), an extension cannot. Only the side panel: no floating widget is
 drawn in pages (no content scripts on every site).
 
-- `panel.html`, `panel.css`, `panel.js`: the panel, 320 to 700 pixels wide.
+- `panel.html`, `panel.css`, `panel.js`: the panel, any width up to 700 pixels (no minimum: checked from 280).
   It shows whether this browser's HyPlug is connected, open and signed in
   (**Open HyPlug in a tab** or **Show HyPlug**), and the LinkedIn profile in
   the window's tab in front (the name from its tab title, the profile's own
@@ -218,7 +218,9 @@ while a limit is looser than its default.
   result and errors under it; not on a profile, the card says so and has no
   button (a run already going still shows how it goes there). Below it the
   Connect card, always shown: no tabs (1.16.0's Add | Connect tabs and
-  `paneltabs.js` are gone). The panel has no minimum width, so a scroll bar
+  `paneltabs.js` are gone; a folder install updated from 1.16.0 keeps an unused
+  `paneltabs.js`, as the self-update never deletes files, and an update drops the
+  tab it remembered). The panel has no minimum width, so a scroll bar
   or a zoom never cuts it off on the right. The header
   shows the logo, HyPlug and its version over a state line: a green dot and
   *Connected* while HyPlug is connected and signed in (the address only in

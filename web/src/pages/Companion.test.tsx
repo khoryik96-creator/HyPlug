@@ -64,8 +64,7 @@ describe("LinkedIn companion page", () => {
   it("says how to Dock it beside the page, and that a companion from a folder takes 1.14.0 by hand once", () => {
     render(<Companion storeLive={false} />);
     const beside = screen.getByTestId("companion-beside").textContent;
-    expect(beside).toContain("then Dock.");
-    expect(beside, "the button's old name").not.toContain("Open beside the page");
+    expect(beside).toContain("then Dock (Open beside the page before 1.16.1).");
     expect(beside).toContain("Undock");
     expect(beside).toContain("updated to 1.14.0 by hand once");
     expect(screen.getByText(/1\.14\.0 to Dock/)).toBeTruthy();
