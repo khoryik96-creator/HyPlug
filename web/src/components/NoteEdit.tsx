@@ -90,9 +90,11 @@ function CallEdit({ note, list, onDone }: { note: Note; list: CallList; onDone: 
       {joinable && <AttendeePicker subjectType={note.subjectType} subjectId={note.subjectId} value={attendees} onChange={setAttendees}
         sensitive={note.sensitive} writerId={note.authorId} known={note.attendees} />}
       <CallItems list={list} answers={answers} onChange={setAnswers} />
-      <Field label="Other notes" error={fieldErrors(save.error).body}>
-        <KeepCaretTextarea rows={4} value={other} onValue={setOther} />
-      </Field>
+      <div className="full">
+        <Field label="Other notes" error={fieldErrors(save.error).body}>
+          <KeepCaretTextarea rows={3} value={other} onValue={setOther} />
+        </Field>
+      </div>
       <Buttons busy={save.isPending} onCancel={onDone} />
       <div className="full">{problem}</div>
     </form>
