@@ -1,0 +1,171 @@
+package notes
+
+// Editing a saved note in place (1.156.0): its writer, or anyone with
+// notes:manage, changes what was written, who is tagged and who joined. The
+// note keeps its id, kind, created_at, writer and record, so it still counts
+// once, on the day it was logged, for who it counted for; a client meeting's
+// credit moves only with who joined, as before. Its version guards against
+// two people overwriting each other. The record's Activity says it was
+// edited and which parts, never its words.
+
+import (
+	"context"
+	"slices"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/notes/internal/store"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+)
+
+// edited is what an edit changed.
+type edited struct {
+	body               bool
+	tagged, untagged   []string       // by id
+	attendees          map[string]any // AttendeesChange (or the order only); nil when unchanged
+	attendeesFrom, now []string
+}
+
+func (e edited) any() bool {
+	return e.body || len(e.tagged) > 0 || len(e.untagged) > 0 || e.attendees != nil
+}
+
+// Update edits a note in place: its writer may, or anyone with notes:manage.
+func (s *Service) Update(ctx context.Context, p authz.Principal, id string, e Edit) (Note, error) {
+	var out Note
+	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		n, err := s.editable(ctx, tx, p, id)
+		if err != nil {
+			return err
+		}
+		if n.Version != e.Version {
+			return apperr.StaleVersion("note")
+		}
+		var what edited
+		if out, what, err = s.edit(ctx, tx, p, n, e); err != nil || !what.any() {
+			return err
+		}
+		changes := EditChanges(id, n.Kind, what.body, what.tagged, what.untagged, what.attendees)
+		return audit.Record(ctx, tx, audit.Entry{Action: "note.updated", EntityType: n.SubjectType, EntityID: n.SubjectID, Changes: changes})
+	})
+	return out, err
+}
+
+// editable reads a note for p to edit: one they may not read is not found
+// (the database hides a sensitive note, or one out of their scope), one
+// they did not write needs notes:manage, and some kinds are never edited.
+func (s *Service) editable(ctx context.Context, tx pgx.Tx, p authz.Principal, id string) (Note, error) {
+	row, err := store.New(tx).GetNote(ctx, id)
+	if database.IsNoRows(err) {
+		return Note{}, apperr.NotFound("note")
+	}
+	if err != nil {
+		return Note{}, err
+	}
+	n := fromRow(row)
+	if !MayEdit(n, p.UserID, p.Can(api.PermissionNotesManage)) {
+		return Note{}, apperr.New(api.ErrorCodeFORBIDDEN, "Only whoever wrote it (or an owner or admin) can change it.")
+	}
+	if !Editable(n.Kind) {
+		return Note{}, apperr.New(api.ErrorCodeNOTENOTEDITABLE, "A whole call as recorded, and WhatsApp messages brought in, stay as they were kept: they cannot be edited.")
+	}
+	return n, nil
+}
+
+// edit applies e to n (read in tx, at e's version) and returns it as it is
+// now. Nothing changed: nothing is written, the version stays.
+func (s *Service) edit(ctx context.Context, tx pgx.Tx, p authz.Principal, n Note, e Edit) (Note, edited, error) {
+	q := store.New(tx)
+	body := n.Body
+	if e.Body != nil {
+		body = EditedBody(n.Body, *e.Body)
+		e.Body = &body
+	}
+	if err := CheckEdit(n.Kind, e.Body, e.Mentions, e.Attendees).Err(); err != nil {
+		return Note{}, edited{}, err
+	}
+	var what edited
+	what.body = body != n.Body
+	var wasTagged []string
+	if e.Mentions != nil {
+		rows, err := q.NoteMentions(ctx, []string{n.ID})
+		if err != nil {
+			return Note{}, what, err
+		}
+		for _, r := range rows {
+			wasTagged = append(wasTagged, r.UserID)
+		}
+		what.tagged, what.untagged = Diff(wasTagged, Tagged(*e.Mentions))
+	}
+	kept := map[string]bool{}
+	if e.Attendees != nil {
+		rows, err := q.NoteAttendees(ctx, []string{n.ID})
+		if err != nil {
+			return Note{}, what, err
+		}
+		what.attendeesFrom = []string{}
+		for _, r := range rows {
+			what.attendeesFrom = append(what.attendeesFrom, r.UserID)
+			kept[r.UserID] = true
+		}
+		what.now = Attendees(*e.Attendees, n.AuthorID)
+		if !slices.Equal(what.attendeesFrom, what.now) {
+			if what.attendees = AttendeesChange(what.attendeesFrom, what.now); what.attendees == nil { // only the order changed
+				what.attendees = map[string]any{"attendees": map[string]any{"from": what.attendeesFrom, "to": what.now}}
+			}
+		}
+	}
+	if !what.any() {
+		out, err := s.withNames(ctx, tx, n)
+		return out, what, err
+	}
+	editor := p.Name
+	if editor == "" {
+		editor = p.Email
+	}
+	// From the version read only: someone else's edit saved meanwhile is refused, not overwritten.
+	row, err := q.EditNote(ctx, store.EditNoteParams{ID: n.ID, Version: n.Version, Body: body, EditedByName: &editor})
+	if database.IsNoRows(err) {
+		return Note{}, what, apperr.StaleVersion("note")
+	}
+	if err != nil {
+		return Note{}, what, err
+	}
+	d := Draft{SubjectType: n.SubjectType, SubjectID: n.SubjectID, Kind: n.Kind, Sensitive: n.Sensitive}
+	if len(what.tagged) > 0 { // only those newly tagged are checked, and told (their tag is new)
+		d.Mentions = what.tagged
+		if _, err := s.tag(ctx, tx, p, d, n.ID); err != nil {
+			return Note{}, what, err
+		}
+	}
+	if len(what.untagged) > 0 {
+		if err := q.DeleteMentions(ctx, store.DeleteMentionsParams{NoteID: n.ID, UserIds: what.untagged}); err != nil {
+			return Note{}, what, err
+		}
+	}
+	if what.attendees != nil {
+		if err := q.DeleteAttendees(ctx, n.ID); err != nil {
+			return Note{}, what, err
+		}
+		d.Attendees = what.now
+		if _, err := s.join(ctx, tx, d, n.ID, n.AuthorID, kept); err != nil {
+			return Note{}, what, err
+		}
+	}
+	out, err := s.withNames(ctx, tx, fromRow(row))
+	return out, what, err
+}
+
+// withNames is a note with who was tagged in it and who joined it.
+func (s *Service) withNames(ctx context.Context, tx pgx.Tx, n Note) (Note, error) {
+	one := []Note{n}
+	if err := s.mentionsOf(ctx, tx, one); err != nil {
+		return Note{}, err
+	}
+	err := s.attendeesOf(ctx, tx, one)
+	return one[0], err
+}

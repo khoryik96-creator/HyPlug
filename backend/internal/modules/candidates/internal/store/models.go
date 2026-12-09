@@ -1736,16 +1736,20 @@ type NamedRole struct {
 }
 
 type Note struct {
-	ID          string
-	TenantID    string
-	SubjectType string
-	SubjectID   string
-	Kind        string
-	Body        string
-	Sensitive   bool
-	AuthorID    string
-	AuthorName  string
-	CreatedAt   time.Time
+	ID           string
+	TenantID     string
+	SubjectType  string
+	SubjectID    string
+	Kind         string
+	Body         string
+	Sensitive    bool
+	AuthorID     string
+	AuthorName   string
+	CreatedAt    time.Time
+	Version      int32
+	EditedAt     *time.Time
+	EditedBy     *string
+	EditedByName *string
 }
 
 type NoteAttendee struct {

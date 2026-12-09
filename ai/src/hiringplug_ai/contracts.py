@@ -192,6 +192,7 @@ class ErrorCode(StrEnum):
     MICROSOFT_REQUIRED = "MICROSOFT_REQUIRED"
     MICROSOFT_SIGN_IN_FAILED = "MICROSOFT_SIGN_IN_FAILED"
     MICROSOFT_SIGN_IN_UNAVAILABLE = "MICROSOFT_SIGN_IN_UNAVAILABLE"
+    NOTE_NOT_EDITABLE = "NOTE_NOT_EDITABLE"
     NOT_FOUND = "NOT_FOUND"
     OFFER_NOT_ALLOWED = "OFFER_NOT_ALLOWED"
     OFFICE_NOT_EDITABLE = "OFFICE_NOT_EDITABLE"
@@ -7151,6 +7152,34 @@ class NoteAttendeesUpdate(BaseModel):
     attendees: NoteAttendees
 
 
+class NoteUpdate(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    version: Annotated[int, Field(description="The note's version as read.")]
+    body: Annotated[
+        str | None,
+        Field(
+            description="What it says now (at most 10,000 characters; a call note 100,000). Absent: unchanged.",
+            max_length=100000,
+            min_length=1,
+        ),
+    ] = None
+    mentions: Annotated[
+        list[UserId] | None,
+        Field(
+            description="Everyone tagged with @ in it now, replacing the list before (absent: unchanged). Each newly tagged must be an active teammate who may read the note, as when writing one.\n",
+            max_length=20,
+        ),
+    ] = None
+    attendees: Annotated[
+        NoteAttendees | None,
+        Field(
+            description="Who else joined a client meeting or internal interview now, replacing the list before (absent: unchanged)."
+        ),
+    ] = None
+
+
 class NoteMention(BaseModel):
     id: UserId
     name: str
@@ -11294,6 +11323,18 @@ class Note(BaseModel):
             description="Who else joined a client meeting or internal interview (by name): each is credited with it as its writer is. Empty for other notes.\n"
         ),
     ]
+    version: Annotated[
+        int, Field(description="Send it back when editing the note (updateNote); it goes up with each edit.")
+    ]
+    editedAt: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="When it was last edited (absent when never). Its date for the dashboard stays createdAt."
+        ),
+    ] = None
+    editedBy: Annotated[NoteMention | None, Field(description="Who last edited it (absent when never).")] = (
+        None
+    )
 
 
 class NoteList(BaseModel):

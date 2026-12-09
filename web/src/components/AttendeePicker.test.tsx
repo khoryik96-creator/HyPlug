@@ -128,7 +128,7 @@ describe("the saved meeting", () => {
   const meeting: Note = {
     id: "note_01jbz6w0m0k8q9x2r3s4t5v6w7", subjectType: "contact", subjectId: contact.id, kind: "client_meeting",
     body: "Agenda: next year's hiring", sensitive: false, authorId: ME, authorName: "Aina Zulkifli", createdAt: "2026-12-08T03:00:00Z",
-    mentions: [], attendees: [{ id: TEAM[1]?.id ?? "", name: "Ben Lee" }, { id: TEAM[2]?.id ?? "", name: "Chong Wei Ming" }],
+    version: 1, mentions: [], attendees: [{ id: TEAM[1]?.id ?? "", name: "Ben Lee" }, { id: TEAM[2]?.id ?? "", name: "Chong Wei Ming" }],
   };
   const reads = (notes: Note[]) => vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
     path === "/v1/notes" ? { items: notes, hiddenSensitive: 0 } : path === "/v1/notes/mentionable" ? { items: TEAM } : { items: [] },

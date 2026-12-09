@@ -1,7 +1,7 @@
 // Turns an audit entry into a sentence: "changed Current title from
 // Accountant to Senior Accountant". Salary changes never carry amounts.
 import type { ActivityEntry } from "../api/client";
-import { formatDay } from "../labels";
+import { formatDay, NOTE_KIND } from "../labels";
 
 /** "currentTitle" -> "current title"; a few fields get friendlier names. */
 export function fieldName(field: string): string {
@@ -51,6 +51,14 @@ export function describe(entry: Pick<ActivityEntry, "action" | "changes">): stri
       return null;
     case "note.deleted":
       return "deleted a note";
+    case "note.updated": {
+      // An edit in place (1.156.0): which parts, never the words; its date and kind stay, so the counts do too.
+      const kind = typeof entry.changes.kind === "string" ? (NOTE_KIND as Record<string, string>)[entry.changes.kind] : undefined;
+      const what = !kind || kind === "Note" ? "a note" : `${/^[AEIOU]/.test(kind) ? "an" : "a"} ${kind.toLowerCase()}`;
+      const named: Record<string, string> = { body: "what was written", mentions: "who is tagged", attendees: "who joined" };
+      const parts = Array.isArray(entry.changes.changed) ? entry.changes.changed.flatMap((c) => (typeof c === "string" && named[c] ? [named[c]] : [])) : [];
+      return `edited ${what}${parts.length > 0 ? ` (${parts.join(", ")})` : ""}`;
+    }
     case "note.attendees_changed": {
       // Who joined a meeting or interview (1.155.0): by id only, so how many.
       const n = (v: unknown) => (Array.isArray(v) ? v.length : 0);

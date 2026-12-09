@@ -27,7 +27,7 @@ describe("a call note's lines", () => {
 describe("who made a call and when", () => {
   const note = (body: string): Note => ({
     id: "note_1", subjectType: "candidate", subjectId: "cand_1", kind: "screening", body, sensitive: false,
-    authorId: "usr_aina", authorName: "Aina Rahman", createdAt: "2026-11-09T09:00:00Z", mentions: [], attendees: [],
+    authorId: "usr_aina", authorName: "Aina Rahman", createdAt: "2026-11-09T09:00:00Z", mentions: [], attendees: [], version: 1,
   });
 
   it("is the header's day and caller when the call was logged later or by someone else (review of 1.136.0)", () => {

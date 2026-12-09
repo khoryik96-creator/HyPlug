@@ -9,10 +9,10 @@ x-module:
       description: Read notes (sensitive ones need notes.sensitive:read).
       roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
     notes:create:
-      description: Write notes, and delete your own.
+      description: Write notes, and edit or delete your own.
       roles: [owner, admin, recruiter, sourcer, hiring_manager]
     notes:manage:
-      description: Delete anyone's notes.
+      description: Edit or delete anyone's notes.
       roles: [owner, admin]
     notes.sensitive:read:
       description: Read notes marked sensitive (e.g. salary talks), and mark notes sensitive.
@@ -21,7 +21,13 @@ x-module:
     notes.activity:read:
       description: See the history of changes on a record.
       roles: [owner, admin, recruiter, sourcer, hiring_manager, viewer]
-  errorCodes: {}
+  errorCodes:
+    NOTE_NOT_EDITABLE:
+      status: 409
+      description: >
+        This kind of note cannot be edited: a whole call as recorded
+        (transcript) and WhatsApp messages brought in (whatsapp) stay as they
+        were kept.
   jobs: {}
 
 paths:
@@ -105,6 +111,40 @@ paths:
         in: path
         required: true
         schema: { $ref: '#/components/schemas/NoteId' }
+    patch:
+      operationId: updateNote
+      tags: [notes]
+      summary: Edit a saved note in place (your own, or any with notes:manage)
+      description: >
+        Changes what was written (the body: a call's sections and other
+        notes), who is tagged with @, and who joined a client meeting or
+        internal interview. Its kind, its date, its writer, its record and
+        whether it is sensitive stay as logged, so the dashboard's and
+        reports' counts never move. Send the version you read: a change
+        saved by someone else meanwhile is refused (CONFLICT_STALE_VERSION).
+        A whole call as recorded (transcript) and WhatsApp messages brought
+        in cannot be edited (NOTE_NOT_EDITABLE). Someone newly tagged is told
+        in their bell once; someone tagged before is not told again; someone
+        taken out is no longer tagged. A "Call on … by …" first line (a call
+        logged later or made by someone else) is kept. The record's Activity
+        says the note was edited and which parts (never its words).
+      x-permission: notes:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NoteUpdate' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Note' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
     delete:
       operationId: deleteNote
       tags: [notes]
@@ -189,7 +229,7 @@ components:
       enum: [general, screening, interview, call, reference, whatsapp, transcript, bd_call, update_call, internal_interview, client_meeting]
     Note:
       type: object
-      required: [id, subjectType, subjectId, kind, body, sensitive, authorId, authorName, createdAt, mentions, attendees]
+      required: [id, subjectType, subjectId, kind, body, sensitive, authorId, authorName, createdAt, mentions, attendees, version]
       properties:
         id: { $ref: '#/components/schemas/NoteId' }
         subjectType: { $ref: '#/components/schemas/NoteSubjectType' }
@@ -210,6 +250,16 @@ components:
             Who else joined a client meeting or internal interview (by name):
             each is credited with it as its writer is. Empty for other notes.
           items: { $ref: '#/components/schemas/NoteMention' }
+        version:
+          type: integer
+          description: Send it back when editing the note (updateNote); it goes up with each edit.
+        editedAt:
+          type: string
+          format: date-time
+          description: When it was last edited (absent when never). Its date for the dashboard stays createdAt.
+        editedBy:
+          allOf: [{ $ref: '#/components/schemas/NoteMention' }]
+          description: Who last edited it (absent when never).
     NoteAttendees:
       type: array
       maxItems: 10
@@ -228,6 +278,25 @@ components:
       required: [attendees]
       properties:
         attendees: { $ref: '#/components/schemas/NoteAttendees' }
+    NoteUpdate:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { type: integer, description: The note's version as read. }
+        body: { type: string, minLength: 1, maxLength: 100000, description: "What it says now (at most 10,000 characters; a call note 100,000). Absent: unchanged." }
+        mentions:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          description: >
+            Everyone tagged with @ in it now, replacing the list before (absent:
+            unchanged). Each newly tagged must be an active teammate who may
+            read the note, as when writing one.
+          items: { $ref: '#/components/schemas/UserId' }
+        attendees:
+          allOf: [{ $ref: '#/components/schemas/NoteAttendees' }]
+          description: "Who else joined a client meeting or internal interview now, replacing the list before (absent: unchanged)."
     NoteMention:
       type: object
       required: [id, name]

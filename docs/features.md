@@ -2242,6 +2242,50 @@ it, and others see "2 sensitive notes are hidden". You delete your own notes;
 owners and admins any. Next: templates per company and notes on an
 application.
 
+✅ **Edit a saved note or call** (1.156.0; the owner: "also for all these
+activities, update calls, normal calls, etc allow me to edit the activities
+too", "but after editing it shouldn't increase the kpi count"): the reader of
+*Notes and activity* has **Edit** (the pencil) on every note its writer may
+change; owners and admins (`notes:manage`) on anyone's, as for deleting. A
+call opens in place in the form it was written with, pre-filled: a screening
+call, reference check, update call (a candidate's or a contact's), business
+development call, internal interview or client meeting in its sections from
+Settings (read back from the note: each "Label: answer" line in the list's
+order, the rest under *Other notes*; one hidden or renamed since stays as
+written), a client meeting or internal interview with its **Colleagues who
+joined**; a general note, a note of a call or an interview note as its text,
+with @ to tag as when writing it (so is a screening or reference note written
+in *Add a note* with @ tags, or typed from the screening questions rather than
+in the sections, so its tags can change and nothing lands under empty boxes).
+The edit is based on the note as it was when **Edit** was pressed: if someone
+else saves it meanwhile, Save says so instead of overwriting their change,
+even after the list was read again. A screening call's *Edit the call's
+notes* (on top of a candidate's Notes and activity) opens the same. **Save**
+and **Cancel**. What can change is what was written and who joined (and who
+is tagged); **the date, the kind, the writer and the Sensitive mark stay as
+logged**, so the note still counts once, on its day, for whoever it counted
+for: editing never adds a call or a meeting to the dashboard, the targets or
+the Performance report, and only changing who joined moves a meeting's credit,
+as before. A "Call on 8 Nov 2026 by Hafiz" line (a call logged later or made
+by someone else) is shown and kept as it was. A **whole recorded call**
+(transcript) and **WhatsApp messages** brought in cannot be edited
+(`NOTE_NOT_EDITABLE`). A sensitive note is edited only by who may read it (to
+anyone else it is not there), and everyone tagged in it must read it. The
+edited note says **"Edited 9 Dec by Aisyah"** beside its date (the full time
+on pointing at it; "edited" on its row in the list). Each note has a
+`version`: if someone else saved it while you were editing, Save says
+"Someone else changed this note while you were editing it" with **Reload**,
+instead of overwriting their change (`CONFLICT_STALE_VERSION`). Someone newly
+tagged is told in their bell once (the bell counts a tag from when it was
+made); someone tagged before is not told again; someone taken out is no longer
+tagged. The record's Activity says "edited an update call (what was written,
+who joined)"; the audit entry (`note.updated`) keeps the note's id, kind,
+which parts changed and who was tagged, added or taken off by id, never the
+words. Editing never reads or writes a call page's draft of a new call. No
+/date reminders are added by an edit. `PATCH /v1/notes/{id}` (`version`,
+`body`, `mentions`, `attendees`); `edited_at`, `edited_by` and `version` on
+`note`.
+
 ✅ **Notes as a list beside a reader** (1.116.0, the owner's pick of four
 designs): *Notes and activity* lists everything newest first, each note one
 row (its kind's coloured icon and name, a short time, the first two lines of
