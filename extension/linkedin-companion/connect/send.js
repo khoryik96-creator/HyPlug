@@ -75,12 +75,8 @@
           || (field && (!s.contains(field) || !d.hittable(field) || String(field.value ?? field.textContent ?? '') !== expected))) {
         return {ok: false, step: 'send-check', reason: 'Could not check the invitation and note once more, so Send was not pressed. Review it and press Send on LinkedIn.'};
       }
-      const target = send.querySelector('.artdeco-button__text, span, p') || send;
       mark.sendPressed = true; // from here, whatever happens, the worker counts it
-      for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
-        if (send.isConnected === false || !d.ownVisible(s)) break;
-        target.dispatchEvent(new MouseEvent(type, {bubbles: true, cancelable: true, view: send.ownerDocument.defaultView || window}));
-      }
+      d.press(send, () => send.isConnected !== false && d.ownVisible(s)); // one click, composed: heard above a shadow root
       // From here Stop changes nothing: Send was pressed. Wait for LinkedIn to close it, then for a stop sign.
       const pause = ms => new Promise(resolve => { setTimeout(resolve, ms); });
       let closed = false;

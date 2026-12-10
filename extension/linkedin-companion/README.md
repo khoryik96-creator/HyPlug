@@ -372,6 +372,8 @@ from the side panel ("One ad per click", "Save only the ones I pick").
 
 **1.17.1:** LinkedIn keeps loading job cards into the list while it is read; a list that grew is read again before scrolling or paging (three tries, costing no page or scroll) instead of stopping as a changed search. A search is the same while its keywords (whatever their case and spacing), filters and sort are: LinkedIn tidying the address as it opens, or adding its place code and distance later, no longer stops it. A real change is named in the message (the setting, e.g. keywords or sortBy; never its value).
 
+**1.17.3:** Connect + note pressed Connect, but LinkedIn's "Add a note" no longer answered: LinkedIn now draws its invitation in a shadow root (or a frame of its own) and hears clicks and typing above it, where the companion's pressed events never arrived. Each press is now one composed click, as a real one is (pointer events as pointer events, at the button's centre), the note's typing is composed too, frames of the page are looked in, and an "Add a note" still shown after a press is pressed once more with the browser's own click.
+
 **1.17.2:** A WhatsApp tab left open while the companion was updated or reloaded is cut off from it by Chrome. Import CV (and the picked-photos bar) there now says "The HyPlug companion was updated. Reload WhatsApp (press F5), then try again." instead of "Cannot read properties of undefined (reading 'sendMessage')", and WhatsApp is not asked for the file first.
 
 ## Files

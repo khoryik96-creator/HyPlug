@@ -12,7 +12,7 @@
  */
 (() => {
   const ns = globalThis.hyplugLiConnect = globalThis.hyplugLiConnect || {};
-  const SURFACES = '[role="dialog"], .artdeco-modal, .send-invite, .send-invite-modal, [data-test-modal], [data-test-modal-container], .connect-button-send-invite';
+  const SURFACES = '[role="dialog"], dialog[open], .artdeco-modal, .send-invite, .send-invite-modal, [data-test-modal], [data-test-modal-container], .connect-button-send-invite';
   ns.SURFACES = SURFACES;
 
   ns.invitation = function invitation(d, before) {
@@ -73,7 +73,11 @@
         if (stop) return {stop};
         const add = findAddNote();
         if (add) {
-          trace.addSeen++; d.fireClick(add); trace.addClicked++;
+          // Still there after a press: the next is the browser's own click (a second Add a note is harmless).
+          trace.addSeen++;
+          if (trace.addClicked === 0) d.fireClick(add);
+          else { d.stopIfAsked(); try { add.click(); } catch { d.fireClick(add); } }
+          trace.addClicked++;
           field = await d.waitFor(() => (findAddNote() || blocked() ? null : findNoteField()), 14, 220);
           if (field) { trace.fieldSeen++; break; }
           continue;
@@ -117,18 +121,21 @@
     /** Fills the box like typing (React's own setter, or insertText), then checks it stuck and is on screen. */
     async function fill(field, val) {
       const isTextarea = (field.tagName || '').toLowerCase() === 'textarea';
+      const win = field.ownerDocument.defaultView || window; // a box in a frame: that frame's own setter and editing
       try { field.focus(); } catch { /* detached */ }
       if (isTextarea) {
         try {
-          const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
+          const setter = Object.getOwnPropertyDescriptor(win.HTMLTextAreaElement.prototype, 'value')?.set;
           if (setter) setter.call(field, val); else field.value = val;
         } catch { field.value = val; }
       } else {
-        try { field.textContent = ''; document.execCommand('insertText', false, val); } catch { /* no execCommand */ }
+        try { field.textContent = ''; field.ownerDocument.execCommand('insertText', false, val); } catch { /* no execCommand */ }
         if (d.norm(field.textContent) !== d.norm(val)) { try { field.textContent = val; } catch { /* detached */ } }
       }
-      field.dispatchEvent(new Event('input', {bubbles: true}));
-      field.dispatchEvent(new Event('change', {bubbles: true}));
+      // Composed, as typing is: a page that hears input above the invitation's shadow root hears it too (1.17.3).
+      const Typed = win.InputEvent || win.Event;
+      field.dispatchEvent(new Typed('input', {bubbles: true, composed: true, inputType: 'insertText', data: val}));
+      field.dispatchEvent(new win.Event('change', {bubbles: true, composed: true}));
       await d.sleep(120);
       const landed = isTextarea ? String(field.value || '') : String(field.textContent || '');
       if (landed === val && d.hittable(field)) return null;

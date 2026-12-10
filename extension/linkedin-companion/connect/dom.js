@@ -83,8 +83,9 @@
         if (!el) return false;
         const r = el.getBoundingClientRect();
         if (r.width <= 1 || r.height <= 1) return false;
-        const vw = window.innerWidth || document.documentElement.clientWidth || 0;
-        const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+        const win = (el.ownerDocument && el.ownerDocument.defaultView) || window; // a frame's own viewport
+        const vw = win.innerWidth || el.ownerDocument.documentElement.clientWidth || 0;
+        const vh = win.innerHeight || el.ownerDocument.documentElement.clientHeight || 0;
         const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
         if (cx < 0 || cy < 0 || cx >= vw || cy >= vh) return false;
         let hit = (el.ownerDocument || document).elementFromPoint(cx, cy);
@@ -96,7 +97,8 @@
         return !!hit && (hit === el || (el.contains && el.contains(hit)));
       } catch { return false; }
     };
-    // querySelectorAll that also looks inside open shadow roots (LinkedIn draws some dialogs in web components).
+    // querySelectorAll that also looks inside open shadow roots (LinkedIn draws some dialogs in web components)
+    // and same-origin frames (1.17.3: LinkedIn draws some of its pop-ups in its own pages in a frame).
     function deepAll(sel, root) {
       const out = [];
       const seen = new Set();
@@ -106,7 +108,14 @@
         try { out.push(...node.querySelectorAll(sel)); } catch { /* not a container */ }
         let all = [];
         try { all = Array.from(node.querySelectorAll('*')); } catch { /* not a container */ }
-        for (const el of all) if (el.shadowRoot) walk(el.shadowRoot);
+        for (const el of all) {
+          if (el.shadowRoot) walk(el.shadowRoot);
+          if ((el.tagName || '').toLowerCase() === 'iframe') {
+            let inner = null;
+            try { inner = el.contentDocument; } catch { /* another site's frame */ }
+            if (inner && inner.documentElement) walk(inner);
+          }
+        }
       };
       walk(root || document);
       return out;
@@ -131,9 +140,26 @@
     const fireClick = el => {
       stopIfAsked();
       try { el.scrollIntoView({block: 'center', inline: 'center'}); } catch { /* old page */ }
+      press(el);
+    };
+    // The events of one real click: pointer events as PointerEvents, at the control's centre, and
+    // composed (1.17.3), so they leave a shadow root as a real click does: LinkedIn now draws its
+    // invitation in a shadow root and hears clicks above it, where an uncomposed event never arrives.
+    const press = (el, stillThere = () => true) => {
+      const win = el.ownerDocument.defaultView || window;
       const target = (el.querySelector && el.querySelector('.artdeco-button__text, span, p')) || el;
+      let x = 0, y = 0;
+      try { const r = el.getBoundingClientRect(); x = r.left + r.width / 2; y = r.top + r.height / 2; } catch { /* detached */ }
+      const Pointer = win.PointerEvent || win.MouseEvent;
       for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
-        try { target.dispatchEvent(new MouseEvent(type, {bubbles: true, cancelable: true, view: el.ownerDocument.defaultView || window})); } catch { /* detached */ }
+        if (!stillThere()) break;
+        const down = type.endsWith('down');
+        const init = {bubbles: true, cancelable: true, composed: true, view: win, clientX: x, clientY: y, button: 0, buttons: down ? 1 : 0, detail: 1};
+        try {
+          target.dispatchEvent(type.startsWith('pointer')
+            ? new Pointer(type, {...init, pointerId: 1, pointerType: 'mouse', isPrimary: true})
+            : new win.MouseEvent(type, init));
+        } catch { /* detached */ }
       }
     };
     // The person's name: the top card's heading, else the tab title less "(3) " and " | LinkedIn".
@@ -144,6 +170,6 @@
       return n;
     }
     const pressedConnect = () => { connectPressed = true; };
-    return {slug, stopIfAsked, onProfile, pressedConnect, sleep, norm, visible, enabled, clickable, ownVisible, clickableButton, hittable, deepAll, waitFor, inSuggestionRail, clickTarget, fireClick, profileName};
+    return {slug, stopIfAsked, onProfile, pressedConnect, sleep, norm, visible, enabled, clickable, ownVisible, clickableButton, hittable, deepAll, waitFor, inSuggestionRail, clickTarget, fireClick, press, profileName};
   };
 })();
