@@ -108,6 +108,40 @@ test('a search whose keywords or filters change stops; LinkedIn\'s tracking and 
   assert.match((await c.read(tab)).error, /has ended/);
 });
 
+test("LinkedIn loading more cards before a scroll or a page is read again, not a changed search; it costs no scroll or page", async () => {
+  const sig = job('4011111111').url;
+  let grown = 0;
+  const b = browser({fast: true, page: (tab, args, func) => {
+    const [method] = args;
+    if (method === 'jobSearchContext') return {value: {location: 'Malaysia'}};
+    if (method === 'readJobSearch') return {value: {url: tab.url, jobs: [job('4011111111')], page: 1, signature: sig, hasNext: true, atBottom: false, empty: false, loading: false}};
+    // The real script, against a reader whose list grew since HyPlug's read (reader.js's own words).
+    b.context.SourcerReader = {[method]: () => { if (grown++ < 2) throw Error(method === 'nextJobSearch' ? 'The job search changed before paging.' : 'The job search changed before scrolling.'); return true; }};
+    try { return func(...args); } finally { delete b.context.SourcerReader; }
+  }});
+  const send = (action, args = {}) => b.send({action, args}).then(plain);
+  const tab = (await send('jobSearchBegin', {operation_id: OP, query: 'sap mANAGER', location: 'Malaysia', max_pages: 2})).result.tab_id;
+  const read = (method, signature) => send('jobSearchRead', {operation_id: OP, tab_id: tab, method, ...(signature ? {signature} : {})});
+  assert.ok((await read('readJobSearch')).result.jobs);
+  assert.deepEqual((await read('scrollJobSearch', sig)).result, {refresh: true});
+  assert.equal((await send('status')).result.busy, true, 'the run goes on');
+  assert.deepEqual((await read('nextJobSearch', sig)).result, {refresh: true});
+  assert.equal((await read('nextJobSearch', sig)).result, true, 'page 2: the refresh did not use it up');
+  for (let i = 0; i < 16; i++) assert.equal((await read('scrollJobSearch', sig)).result, true, 'all 16 scrolls still there');
+  assert.match((await read('scrollJobSearch', sig)).error, /scrolled as far as allowed/);
+});
+
+test("LinkedIn tidying the address as the search opens is the same search: keywords in its own case and spacing, its place code added later", async () => {
+  const c = companion();
+  const tab = (await c.begin({query: 'sap mANAGER'})).result.tab_id;
+  c.b.tabs.get(tab).url = 'https://www.linkedin.com/jobs/search/?keywords=SAP%20Manager&location=Malaysia&origin=JOB_SEARCH_PAGE_SEARCH_BUTTON';
+  assert.ok((await c.read(tab)).result.jobs, 'opened as "SAP Manager": the words typed are all there');
+  c.b.tabs.get(tab).url = 'https://www.linkedin.com/jobs/search/?keywords=sap%20manager&location=Malaysia&geoId=106808692&distance=25&currentJobId=4011111111';
+  assert.ok((await c.read(tab)).result.jobs, 'its place code and distance filled in later, keywords lower-cased');
+  c.b.tabs.get(tab).url = 'https://www.linkedin.com/jobs/search/?keywords=sap%20consultant&location=Malaysia&geoId=106808692';
+  assert.match((await c.read(tab)).error, /search changed/, 'other keywords are another search');
+});
+
 test('a new search whose keywords LinkedIn changed as it opened is refused before any read', async () => {
   const c = companion();
   const tab = (await c.begin()).result.tab_id;

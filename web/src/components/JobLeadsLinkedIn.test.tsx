@@ -50,7 +50,7 @@ describe("job leads from LinkedIn", () => {
     const companion = fakeCompanion((action) => (action === "jobAdRead" ? { result: {
       url: "https://www.linkedin.com/jobs/view/4100000003", company: "Sinar Retail Sdn Bhd", role: "Finance Manager", location: "Kuala Lumpur",
       date_posted: "", description: "About the job\nLead the finance team of 12.",
-    } } : null), "1.17.0");
+    } } : null), "1.17.1");
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(lead));
     try {
       window.location.hash = "#/leads?lead=lead_7";

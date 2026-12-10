@@ -10,7 +10,7 @@ import { api, type Schemas, unwrap } from "../../api/client";
 import { companionCall } from "../../companion";
 
 /** The companion that reads LinkedIn job searches. */
-export const JOBS_COMPANION = "1.17.0";
+export const JOBS_COMPANION = "1.17.1"; // 1.17.1: a list LinkedIn grew while it was read is read again, not a changed search
 export const DEFAULT_PAGES = 3; // as CV Studio
 export const MAX_PAGES = 15;
 const MAX_JOBS = 600; // CV Studio's cap on one search
@@ -62,6 +62,12 @@ async function begin(walk: Walk, search: Search): Promise<number> {
   return r.tab_id;
 }
 
+// LinkedIn loads more cards into the list as it settles; the companion then
+// asks for the list to be read again before it scrolls or pages ({refresh: true}).
+const REFRESHES = 3;
+const KEPT_CHANGING = "LinkedIn kept changing the results. The jobs found are kept: start again to read more.";
+const refreshed = (v: unknown) => typeof v === "object" && v !== null && (v as { refresh?: unknown }).refresh === true;
+
 const read = (walk: Walk, tab: number, method: string, signature?: string) =>
   companionCall<unknown>("jobSearchRead", { operation_id: walk.operation, tab_id: tab, method, ...(signature ? { signature } : {}) }, 30_000);
 
@@ -105,10 +111,18 @@ export async function walkJobSearch(walk: Walk, search: Search): Promise<void> {
       let snapshot = await settled(walk, tab, previous);
       if (snapshot.empty) break;
       walk.onJobs(snapshot.jobs);
+      let refreshes = 0;
       for (let scroll = 0; scroll < 8 && !snapshot.at_bottom; scroll++) {
         check(walk);
         const moved = await read(walk, tab, "scrollJobSearch", snapshot.signature);
         check(walk);
+        if (refreshed(moved)) { // LinkedIn loaded more cards since the last read: read them, then scroll again
+          if (++refreshes > REFRESHES) throw new Error(KEPT_CHANGING);
+          snapshot = await settled(walk, tab, null, snapshot.page);
+          walk.onJobs(snapshot.jobs);
+          scroll--;
+          continue;
+        }
         if (typeof moved !== "boolean") throw new Error("LinkedIn was still loading. Start again: the jobs found are kept.");
         if (!moved) break;
         await pause(PAUSE_MS);
@@ -120,8 +134,15 @@ export async function walkJobSearch(walk: Walk, search: Search): Promise<void> {
       if (index + 1 === walk.pages || !snapshot.has_next || walk.found() >= MAX_JOBS) break;
       previous = snapshot;
       check(walk);
-      const advanced = await read(walk, tab, "nextJobSearch", previous.signature);
+      let advanced = await read(walk, tab, "nextJobSearch", previous.signature);
       check(walk);
+      while (refreshed(advanced)) { // the same: read the page again, then page
+        if (++refreshes > REFRESHES) throw new Error(KEPT_CHANGING);
+        previous = await settled(walk, tab, null, previous.page);
+        walk.onJobs(previous.jobs);
+        advanced = await read(walk, tab, "nextJobSearch", previous.signature);
+        check(walk);
+      }
       if (typeof advanced !== "boolean") throw new Error("LinkedIn was still loading. Start again: the jobs found are kept.");
       if (!advanced) break;
     }
