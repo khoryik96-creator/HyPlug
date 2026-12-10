@@ -167,7 +167,7 @@ def residence_country(
         if _address_like(line.text) and (found := _place(line.text)):
             return found
     if phone:
-        number = phone[1].strip()
+        number = phone[0].strip()  # as read: "(016)4282034" for a CV's "(+016)4282034"
         compact = number.replace(" ", "").replace("-", "")
         for prefix in sorted(_CALLING, key=len, reverse=True):
             if compact.startswith(prefix):

@@ -15,15 +15,35 @@ import (
 // with a "+" in front was typed without it (919860470944: +919860470944):
 // only when it is long enough to be a whole international number (11 digits
 // or more) and starts with neither 0 (a local number) nor 1 (an 11-digit
-// Chinese mobile would read as American).
+// Chinese mobile would read as American). No country code starts with 0, so
+// a "+" before a 0 was put on a local number by mistake ("(+016)4282034":
+// +60164282034).
 func NormalizePhone(number, region string) (string, bool) {
 	if e164, ok := validPhone(number, region); ok {
 		return e164, true
 	}
-	if typed := strings.TrimSpace(number); withoutPlus(typed) {
+	typed := strings.TrimSpace(number)
+	if withoutPlus(typed) {
 		return validPhone("+"+typed, region)
 	}
+	if local, ok := plusOnLocal(typed); ok {
+		return validPhone(local, region)
+	}
 	return "", false
+}
+
+// plusOnLocal is typed without its "+" when a 0 follows it, as in
+// "+016-428 2034" or "(+016)4282034".
+func plusOnLocal(typed string) (string, bool) {
+	i := strings.Index(typed, "+")
+	if i < 0 || strings.Trim(typed[:i], " (") != "" {
+		return "", false
+	}
+	rest := strings.TrimLeft(typed[i+1:], " (")
+	if !strings.HasPrefix(rest, "0") {
+		return "", false
+	}
+	return typed[:i] + typed[i+1:], true
 }
 
 // withoutPlus reports whether typed is plainly an international number with

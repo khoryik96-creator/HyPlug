@@ -168,6 +168,18 @@ def test_phone_rules_from_real_cv_mistakes() -> None:
     assert v(parse_cv("Ivy Ng\nMobile: 9123 4567\n").phone) == "9123 4567"
 
 
+def test_a_plus_put_on_a_local_number_is_taken_off() -> None:
+    # No country code starts with 0: "(+016)4282034" is a Malaysian mobile.
+    p = parse_cv(
+        "IVY NG\nEmail: ivy.ng@example.test ;   Linkedin: https://www.linkedin.com/in/ivyng"
+        "                   H/P: (+016)4282034\nSenior SAP Consultant\n"
+    )
+    assert p.phone == SourcedText(value="(016)4282034", quote="+016)4282034")
+    assert p.residenceCountry is not None
+    assert p.residenceCountry.value == "MY"
+    assert v(parse_cv("Ivy Ng\nMobile: +60 12-345 6789\n").phone) == "+60 12-345 6789"  # a real code stays
+
+
 def test_immediate_availability_and_unknown_sections() -> None:
     p = parse_cv("Ali bin Abu\nAvailability: Immediate\nHOBBIES\nFootball, reading\n")
     assert v(p.noticePeriod) == "0 day"
@@ -179,7 +191,7 @@ def test_nothing_to_read_gives_an_empty_profile() -> None:
     p = parse_cv("")
     assert p.fullName is None
     assert p.experience == []
-    assert p.parser == "rules@12"  # raised with the rules: the app reads older CVs again
+    assert p.parser == "rules@13"  # raised with the rules: the app reads older CVs again
 
 
 def test_a_referees_labelled_phone_does_not_beat_the_candidates_own() -> None:

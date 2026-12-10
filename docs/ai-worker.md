@@ -175,7 +175,9 @@ old .doc files):
 - `contacts.py`: email (near the top, then labelled "Email:", then any);
   phone (labelled anywhere, including a label on the line above; never a year
   range; never joined across lines; bare 8-digit runs only as Singapore
-  mobiles; never an IC, NRIC or passport number); LinkedIn; location;
+  mobiles; never an IC, NRIC or passport number; a "+" written before a 0,
+  which no country code starts with, is taken off: "(+016)4282034" is
+  (016)4282034, rules@13); LinkedIn; location;
   nationality; notice period. A location among the contacts ("Pune, Maharashtra,
   India | 98604 70944 | ...") is read from its part of the line, unless that
   part starts with a title ("Regional Manager, Grab Singapore"); a title's
