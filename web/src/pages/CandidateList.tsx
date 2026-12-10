@@ -28,6 +28,8 @@ import { type ColumnMove, useColumnMove } from "../components/useColumnMove";
 import { type ColumnWidths, useColumnWidths } from "../components/useColumnWidths";
 import { hashParam } from "../hashQuery";
 import { OwnerFilter, useOwners } from "../components/OwnerFilter";
+import { DictateButton } from "../components/dictation/Dictate";
+import { useCan } from "../components/useCan";
 
 /** Search and add candidates. */
 export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEmail = false, canAddToJob = false, canFolders = false, canImport = false, canExport = false, canFormat = false, meId = "" }: {
@@ -40,6 +42,9 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
   meId?: string;
 }) {
   const [q, setQ] = useState(() => hashParam("q")); // a search from the dashboard
+  // Who you need, said instead of typed (Whisper, 1.165.0): a search by meaning reads plain speech.
+  const canSpeak = useCan("dictations:create");
+  const said = useCallback((text: string) => { setQ((cur) => (cur.trim() ? `${cur.trim()} ${text}` : text)); }, []);
   const [owners, setOwners] = useOwners(); // whose: kept in the address
   const [adv, setAdv] = useState<SearchState>(loadSearch);
   const [panel, setPanel] = useState(false);
@@ -173,6 +178,7 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
         <BooleanSearchBox value={q} onChange={setQ} byMeaning={byMeaning} describedBy={rulesTyped ? rulesHint : undefined} label={byMeaning ? "Search candidates by meaning" : "Search candidates"}
           placeholder={byMeaning ? "Who do you need? A role or the work, in your words: talent acquisition, someone who hired engineers…" : "Search by name, email, phone, title or company, or AND, OR, NOT…"}>
           <MeaningSwitch on={byMeaning} onChange={setByMeaning} />
+          {byMeaning && canSpeak && <DictateButton what="who you need" onText={said} />}
           <OwnerFilter value={owners} onChange={setOwners} meId={meId} />
           <button type="button" className={`search-pill${filtersOn > 0 ? " on" : ""}`} aria-expanded={panel} title="Filters"
             aria-label={`Filters${filtersOn > 0 ? `, ${String(filtersOn)} on` : ""}`} onClick={() => { setPanel(!panel); }}>

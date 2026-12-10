@@ -276,6 +276,10 @@ for accounts executive (accounting), executive level first, whatever their
 titles say") and, while the company's CVs are still being read, how far it
 has got. When a word search finds few, it offers to search the same words
 by meaning. **Export** of a search by meaning exports its best 100, in order.
+**Say who you need** ✅ (1.165.0): with Meaning on, the **🎤 mic** beside the
+switch (for those who may dictate) records what you say; Whisper writes it into
+the search box, after any words typed, and the search by meaning runs on it.
+The EN / BM / 中 button beside it picks the language spoken, as in notes.
 Only candidates you may see are searched (your scope, never the Bin); with up
 to 2,000 to consider (a folder, filters, or a small company), every one is
 compared, beyond that the nearest are found by an index and compared.

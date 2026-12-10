@@ -224,3 +224,59 @@ describe("searching candidates by meaning", () => {
     expect(screen.getByRole("button", { name: /Wei Tan/ }).textContent).toContain("Good match");
   });
 });
+
+class FakeRecorder {
+  static isTypeSupported = (t: string) => t === "audio/webm;codecs=opus";
+  state = "inactive";
+  mimeType = "audio/webm";
+  ondataavailable: ((e: { data: Blob }) => void) | null = null;
+  onstop: (() => void) | null = null;
+  start() { this.state = "recording"; }
+  stop() {
+    this.state = "inactive";
+    this.ondataavailable?.({ data: new Blob(["opus audio"], { type: "audio/webm" }) });
+    this.onstop?.();
+  }
+}
+
+describe("saying who you need", () => {
+  /** The reads, as someone who may (or may not) dictate, Whisper having heard these words. */
+  function speaking(may: boolean, heard = "someone who hired engineers") {
+    vi.stubGlobal("MediaRecorder", FakeRecorder);
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop: vi.fn() }] }) } });
+    const reads = answer();
+    vi.spyOn(api, "GET").mockImplementation(((path: string, init?: unknown) => {
+      if (path === "/v1/me") return Promise.resolve(ok({ id: "usr_1", permissions: may ? ["candidates:read", "dictations:create"] : ["candidates:read"] }));
+      if (path.startsWith("/v1/dictations")) return Promise.resolve(ok({ id: "dic_1", status: "done", language: "en", text: ` ${heard}. `, error: null, seconds: 2, createdAt: "" }));
+      return (reads as (p: string, i?: unknown) => Promise<unknown>)(path, init);
+    }) as never);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ id: "dic_1", status: "reading" }), { status: 202 }));
+  }
+
+  it("puts what was said into the search by meaning, after the words typed (1.165.0)", async () => {
+    speaking(true);
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ranked());
+    renderWithClient(<CandidateList canSeeSalary />);
+    await screen.findByText("Siti Hajar");
+    expect(screen.queryByRole("button", { name: "Speak who you need" }), "searching by words: no mic").toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Meaning/ }));
+    fireEvent.change(screen.getByLabelText("Search candidates by meaning"), { target: { value: "in Penang" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Speak who you need" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Stop and write it in who you need" }));
+    await waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>("Search candidates by meaning").value).toBe("in Penang someone who hired engineers.");
+    }, { timeout: 4000 });
+    await waitFor(() => { expect(sentBody(post, post.mock.calls.length - 1)).toMatchObject({ meaning: "in Penang someone who hired engineers." }); });
+  });
+
+  it("offers no mic to someone who may not dictate", async () => {
+    speaking(false);
+    vi.spyOn(api, "POST").mockResolvedValue(ranked());
+    renderWithClient(<CandidateList canSeeSalary />);
+    await screen.findByText("Siti Hajar");
+    fireEvent.click(screen.getByRole("button", { name: /Meaning/ }));
+    await screen.findByLabelText("Search candidates by meaning");
+    await new Promise((r) => { setTimeout(r, 50); });
+    expect(screen.queryByRole("button", { name: "Speak who you need" })).toBeNull();
+  });
+});
