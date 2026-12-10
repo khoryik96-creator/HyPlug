@@ -43,7 +43,10 @@
   const day = v => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
   const linkedin = value => { try { return new URL(value).origin === 'https://www.linkedin.com'; } catch { return false; } };
   const STOPPED = 'The LinkedIn job search was stopped. The jobs found are kept in HyPlug.';
-  const CHANGED = 'The LinkedIn job search changed (its keywords, filters or tab). The jobs found are kept: start again to read more.';
+  const REFRESH = Symbol('refresh');
+  // Says what changed, as CV Studio does: the names of LinkedIn's search settings only, never their values.
+  const changed = what => `The LinkedIn job search changed (${what}). The jobs found are kept: start again to read more.`;
+  const LEFT = 'the tab left LinkedIn Jobs search';
   const READ_FAILED = 'LinkedIn job results could not be read. Refresh the LinkedIn tab and try again. If this repeats, update the companion.';
   const ACCESS = 'LinkedIn needs you to sign in or pass a check. Sort it out in the LinkedIn tab, then start again.';
 
@@ -118,8 +121,35 @@
     return tab;
   }
 
+  // What a search means, for telling a real change from LinkedIn tidying its
+  // address: the keywords whatever their case and spacing, the filters and the
+  // sort. Its place (location, geoId, distance) LinkedIn fills in and rewrites
+  // as the page loads, so it is checked once, on the page, when the search opens.
+  const words = v => (v || '').toLocaleLowerCase().replace(/[^\p{L}\p{N}#+.&]+/gu, ' ').trim();
+  function meaning(key) {
+    const url = new URL(key);
+    for (const name of ['location', 'geoId', 'distance']) url.searchParams.delete(name);
+    if (url.searchParams.has('keywords')) url.searchParams.set('keywords', words(url.searchParams.get('keywords')));
+    url.searchParams.sort();
+    return url.href;
+  }
+  const sameSearch = (value, key) => { const k = jobSearchKey(value); return !!k && meaning(k) === meaning(key); };
+  /** Which of LinkedIn's search settings differ between two searches (names only), e.g. "keywords, sortBy". */
+  function differs(a, b) {
+    const x = new URL(meaning(a)), y = new URL(meaning(b));
+    const names = [...new Set([...x.searchParams.keys(), ...y.searchParams.keys()])]
+      .filter(n => JSON.stringify(x.searchParams.getAll(n)) !== JSON.stringify(y.searchParams.getAll(n))).sort();
+    return names.length ? names.join(', ') : 'its address';
+  }
+
   async function same(tab) {
-    if (jobSearchKey(tab.url) !== bound.key || (tab.pendingUrl && jobSearchKey(tab.pendingUrl) !== bound.key)) { await unbind(); throw safeError(CHANGED); }
+    for (const value of [tab.url, tab.pendingUrl]) {
+      if (value === tab.pendingUrl && !value) continue;
+      if (sameSearch(value, bound.key)) continue;
+      const key = jobSearchKey(value), what = key ? differs(bound.key, key) : LEFT; // before unbind: it clears bound
+      await unbind();
+      throw safeError(changed(what));
+    }
   }
 
   /** The page's reader, run with values; its own errors come back as a kind (no page text). */
@@ -127,11 +157,15 @@
     const out = await inject(tabId, (name, args) => { // worker.js: the reader once, then this
       try { return {value: globalThis.SourcerReader[name](...args)}; } catch (e) {
         const m = String(e?.message || '');
-        return {failed: /sign in|verification|restrict|unusual activity|too many requests|reached/i.test(m) ? 'access' : /changed/i.test(m) ? 'changed' : 'layout'};
+        // "changed before scrolling/paging": LinkedIn loaded more cards since the last read,
+        // the same search; HyPlug reads again and retries (as CV Studio does), the run goes on.
+        return {failed: /sign in|verification|restrict|unusual activity|too many requests|reached/i.test(m) ? 'access'
+          : /changed before (?:scrolling|paging)/i.test(m) ? 'refresh' : /changed/i.test(m) ? 'changed' : 'layout'};
       }
     }, [method, values], READ_FAILED);
     if (out?.failed === 'access') { await unbind(); throw safeError(ACCESS); }
-    if (out?.failed === 'changed') { await unbind(); throw safeError(CHANGED); }
+    if (out?.failed === 'changed') { await unbind(); throw safeError(changed('on the page')); }
+    if (out?.failed === 'refresh') return REFRESH;
     if (!out || out.failed) throw safeError(READ_FAILED);
     return out.value;
   }
@@ -139,13 +173,18 @@
   /** The first complete load of a new search: LinkedIn's own location and sort are pinned, any other change stops it. */
   async function settle(tab) {
     const actual = jobSearchKey(tab.url);
-    if (!actual) { await unbind(); throw safeError(CHANGED); }
+    if (!actual) { await unbind(); throw safeError(changed(LEFT)); }
     if (tab.pendingUrl && jobSearchKey(tab.pendingUrl) !== actual) return false;
     const asked = new URL(bound.key), got = new URL(actual);
     for (const name of ['location', 'sortBy']) asked.searchParams.delete(name);
     for (const name of ['location', 'geoId', 'distance', 'sortBy']) got.searchParams.delete(name);
     if (!asked.searchParams.has('keywords')) got.searchParams.delete('keywords'); // a company's jobs: LinkedIn may fill keywords in
-    if (asked.href !== got.href) { await unbind(); throw safeError(CHANGED); }
+    // LinkedIn may tidy the keywords as the search opens ("sap mANAGER" as "sap manager",
+    // or with words of its own added): every word typed must still be there.
+    const typed = words(asked.searchParams.get('keywords')).split(' ').filter(Boolean);
+    const shownWords = new Set(words(got.searchParams.get('keywords')).split(' '));
+    if (typed.length && typed.every(w => shownWords.has(w))) { asked.searchParams.delete('keywords'); got.searchParams.delete('keywords'); }
+    if (meaning(asked.href) !== meaning(got.href)) { await unbind(); throw safeError(changed(differs(asked.href, got.href))); }
     const context = await run(tab.id, 'jobSearchContext', []);
     if (typeof context?.location !== 'string') throw safeError(READ_FAILED);
     if (bound.location) {
@@ -230,7 +269,7 @@
       if (tab.status !== 'complete' || !(await settle(tab))) return {loading: true};
       tab = await boundTab();
     }
-    if (tab.status === 'loading' && (!tab.url || tab.url === 'about:blank') && jobSearchKey(tab.pendingUrl) === bound.key) return {loading: true};
+    if (tab.status === 'loading' && (!tab.url || tab.url === 'about:blank') && sameSearch(tab.pendingUrl, bound.key)) return {loading: true};
     await same(tab);
     if (tab.status !== 'complete') return {loading: true};
     if (method === 'nextJobSearch') {
@@ -244,6 +283,11 @@
     const value = await run(tab.id, method, method === 'readJobSearch' ? [] : [args.signature]);
     await live(args.operation_id);
     await same(await boundTab());
+    if (value === REFRESH) { // nothing moved: it does not count against the pages or scrolls asked for
+      if (method === 'nextJobSearch') bound.nexts--; else bound.scrolls--;
+      await persist();
+      return {refresh: true};
+    }
     if (method !== 'readJobSearch') {
       if (typeof value !== 'boolean') throw safeError(READ_FAILED);
       return value;

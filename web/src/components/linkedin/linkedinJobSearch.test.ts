@@ -55,6 +55,34 @@ describe("walking a LinkedIn job search", () => {
     ]); // the next page settles over two reads; it has no Next, so the walk ends
   });
 
+  it("reads again when LinkedIn loaded more cards before a scroll or a page, and goes on (the owner's \"search changed\")", async () => {
+    const calls = answers({
+      jobSearchBegin: [{ tab_id: 3 }],
+      readJobSearch: [page(1, [job(1)], { at_bottom: false }), page(1, [job(1), job(2)], { at_bottom: false }), page(1, [job(1), job(2), job(4)]),
+        page(1, [job(1), job(2), job(4), job(5)]), page(2, [job(3)]), page(2, [job(3)], { has_next: false })],
+      scrollJobSearch: [{ refresh: true }, true],
+      nextJobSearch: [{ refresh: true }, true],
+    });
+    const w = walk(5);
+    await walkJobSearch(w, { useOpen: false, query: "sap manager", location: "Malaysia" });
+    expect(w.jobs.map((j) => j.url.slice(-2))).toEqual(["01", "02", "04", "05", "03"]);
+    expect(calls.map((c) => c.method ?? c.action)).toEqual([
+      "jobSearchBegin", "readJobSearch", "scrollJobSearch", "readJobSearch", "scrollJobSearch", "readJobSearch",
+      "nextJobSearch", "readJobSearch", "nextJobSearch", "readJobSearch", "readJobSearch", "jobSearchEnd",
+    ]);
+  });
+
+  it("gives up, keeping the jobs found, when LinkedIn keeps changing the list", async () => {
+    answers({
+      jobSearchBegin: [{ tab_id: 3 }],
+      readJobSearch: Array.from({ length: 6 }, () => page(1, [job(1)], { at_bottom: false })),
+      scrollJobSearch: Array.from({ length: 6 }, () => ({ refresh: true })),
+    });
+    const w = walk(2);
+    await expect(walkJobSearch(w, { useOpen: false, query: "sap manager", location: "Malaysia" })).rejects.toThrow(/kept changing the results/);
+    expect(w.jobs).toHaveLength(1);
+  });
+
   it("stops at the pages asked for", async () => {
     const calls = answers({ jobSearchBegin: [{ tab_id: 3 }], readJobSearch: [page(1, [job(1)])] });
     const w = walk(1);

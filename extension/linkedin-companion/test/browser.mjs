@@ -55,7 +55,7 @@ export function browser({page = () => ({joined: '2019-04', left: '2025-08', curr
         if (world === 'MAIN') return [{result: args === undefined && func.length === 0 && tab.noted ? tab.noted : undefined}]; // the page's own world: what it noted
         if (files) { tab.reader = (tab.reader || 0) + 1; return [{}]; }
         if (!args) return [{result: !!tab.reader}]; // is the reader there?
-        return [{result: page(tab, args)}];
+        return [{result: page(tab, args, func)}]; // func: the script itself, for a test that runs it against a fake reader
       },
       getRegisteredContentScripts: async ({ids} = {}) => registered.filter(r => !ids || ids.includes(r.id)).map(r => ({...r})),
       registerContentScripts: async scripts => {

@@ -370,6 +370,8 @@ from the side panel ("One ad per click", "Save only the ones I pick").
 - No new permissions: the same LinkedIn host access, tabs, tab groups and
   side panel as 1.16.
 
+**1.17.1:** LinkedIn keeps loading job cards into the list while it is read; a list that grew is read again before scrolling or paging (three tries, costing no page or scroll) instead of stopping as a changed search. A search is the same while its keywords (whatever their case and spacing), filters and sort are: LinkedIn tidying the address as it opens, or adding its place code and distance later, no longer stops it. A real change is named in the message (the setting, e.g. keywords or sortBy; never its value).
+
 ## Files
 
 - `reader.js`: CV Studio's LinkedIn reader (v24.6.585) (`readHRJoined`,

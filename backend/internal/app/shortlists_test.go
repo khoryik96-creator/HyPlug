@@ -148,9 +148,11 @@ func TestClientShortlistLink(t *testing.T) {
 	require.Len(t, page.Candidates, 2)
 	assert.Equal(t, siti.Label, page.Candidates[0].Label)
 	assert.Equal(t, siti.Label+" CV.docx", page.Candidates[0].CvFileName.MustGet(), "as the download is named: no PDF is made in tests")
-	for _, hidden := range []string{"Siti", "siti.", "+60123456789", "123456789", "8513", sj.candidates["Siti"].Id, sj.apps["Siti"].Id} {
+	for _, hidden := range []string{"Siti", "siti.", "+60123456789", "123456789", sj.candidates["Siti"].Id, sj.apps["Siti"].Id} {
 		assert.NotContains(t, raw, hidden, "the client sees only the label, the note and the CV")
 	}
+	// The pay as an amount, not as any four digits: a random id ("cslc_01m9es8513...") may hold them.
+	assertNoAmount(t, raw, "8513", "the client never sees the pay")
 	a.clientPage(token)
 	var list api.ClientShortlistList
 	a.request(http.MethodGet, "/v1/jobs/"+sj.job.Id+"/client-shortlists", recruiter, nil).JSON(&list)

@@ -40,7 +40,7 @@ function twoPages({ nextLater = false } = {}) {
       return { result: true };
     }
     return { error: `unexpected ${action}` };
-  }, "1.17.0");
+  }, "1.17.1");
   stopCompanion = fake.stop;
   return { ...fake, next: () => { page = 2; } };
 }
@@ -61,9 +61,9 @@ const show = (onOpenLead = vi.fn(), company: JobsCompany | null = null) => {
 
 describe("Find on LinkedIn in Job leads", () => {
   it("asks for the companion that reads LinkedIn jobs when an older one is connected", async () => {
-    stopCompanion = fakeCompanion(() => null, "1.16.1").stop;
+    stopCompanion = fakeCompanion(() => null, "1.17.0").stop; // 1.17.0 stopped when LinkedIn grew the list as it was read
     show();
-    expect(await screen.findByText(/Update the companion to 1\.17\.0 to read LinkedIn jobs \(you have 1\.16\.1\)/)).toBeTruthy();
+    expect(await screen.findByText(/Update the companion to 1\.17\.1 to read LinkedIn jobs \(you have 1\.17\.0\)/)).toBeTruthy();
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Find on LinkedIn" }).disabled).toBe(true);
   });
 
@@ -133,7 +133,7 @@ describe("Find on LinkedIn in Job leads", () => {
       if (action === "jobSearchBegin") return { result: { tab_id: 12 } };
       if (action === "jobSearchRead") return { result: { ...snapshot(1, [], false), empty: true } };
       return { result: {} };
-    }, "1.17.0");
+    }, "1.17.1");
     stopCompanion = companion.stop;
     show();
     await waitFor(() => { expect(screen.getByRole<HTMLButtonElement>("button", { name: "Find on LinkedIn" }).disabled).toBe(false); });
@@ -153,7 +153,7 @@ describe("Find on LinkedIn in Job leads", () => {
       if (action === "jobSearchRead") return null; // Next is slow
       if (action === "cancel") { held = "cancel"; return { result: {} }; }
       return { result: {} };
-    }, "1.17.0");
+    }, "1.17.1");
     stopCompanion = companion.stop;
     leads();
     show();
@@ -170,7 +170,7 @@ describe("Find on LinkedIn in Job leads", () => {
   });
 
   it("says why LinkedIn could not be read", async () => {
-    stopCompanion = fakeCompanion((action) => (action === "jobSearchBegin" ? { error: "Sign in to LinkedIn in this browser, then try again." } : { result: {} }), "1.17.0").stop;
+    stopCompanion = fakeCompanion((action) => (action === "jobSearchBegin" ? { error: "Sign in to LinkedIn in this browser, then try again." } : { result: {} }), "1.17.1").stop;
     show();
     await waitFor(() => { expect(screen.getByRole<HTMLButtonElement>("button", { name: "Find on LinkedIn" }).disabled).toBe(false); });
     fireEvent.click(screen.getByRole("button", { name: "Find on LinkedIn" }));
@@ -182,7 +182,7 @@ describe("Find on LinkedIn in Job leads", () => {
   });
 
   it("Stop while the company's LinkedIn number is looked up stops that lookup, and opens no LinkedIn search", async () => {
-    const companion = fakeCompanion((action) => (action === "companyId" ? null : { result: action === "jobSearchBegin" ? { tab_id: 7 } : {} }), "1.17.0");
+    const companion = fakeCompanion((action) => (action === "companyId" ? null : { result: action === "jobSearchBegin" ? { tab_id: 7 } : {} }), "1.17.1");
     stopCompanion = companion.stop;
     show(vi.fn(), { id: "comp_1", name: "Maju Foods Bhd", linkedinUrl: "https://www.linkedin.com/company/maju-foods/" });
     await waitFor(() => { expect(screen.getByRole<HTMLButtonElement>("button", { name: "Find on LinkedIn" }).disabled).toBe(false); });
@@ -209,7 +209,7 @@ describe("Find on LinkedIn in Job leads", () => {
       if (action === "jobSearchBegin") return { result: { tab_id: 7 } };
       if (action === "jobSearchRead" && args.method === "readJobSearch") return { result: snapshot(1, [known, fresh], false) };
       return { result: {} };
-    }, "1.17.0");
+    }, "1.17.1");
     stopCompanion = companion.stop;
     show();
     await waitFor(() => { expect(screen.getByRole<HTMLButtonElement>("button", { name: "Find on LinkedIn" }).disabled).toBe(false); });
