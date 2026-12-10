@@ -178,6 +178,18 @@ ID_LABEL_RE = re.compile(
 # The number after such a label, blanked so a phone on the same line is still read.
 ID_NUMBER_RE = re.compile(ID_LABEL_RE.pattern + r"[^\d+|]{0,12}[A-Z]{0,2}\d[\d \t-]*\d", re.I)
 
+_PLUS_ON_LOCAL = re.compile(r"\+\s?\(?0")
+
+
+def _local(quote: str) -> str:
+    """The number with a "+" put on a local one taken off: no country code
+    starts with 0 ("H/P: (+016)4282034" is (016)4282034)."""
+    if not _PLUS_ON_LOCAL.match(quote):
+        return quote
+    value = quote.replace("+", "", 1).strip()
+    return "(" + value if ")" in value and "(" not in value else value
+
+
 _LABEL_ONLY = re.compile(rf"^{PHONE_LABEL_RE.pattern}\s*[:：]?\s*$", re.IGNORECASE)
 
 
@@ -204,14 +216,15 @@ def phone(lines: list[Line]) -> tuple[str, str] | None:
             labelled = bool(PHONE_LABEL_RE.search(text[: m.start()][-30:])) or (
                 label_above and m.start() == 0
             )
+            found = (_local(quote), quote)
             if n < 40 and labelled:
-                return quote, quote
+                return found
             if n < 40:
-                near = near or (quote, quote)
+                near = near or found
             elif labelled:
-                labelled_later = labelled_later or (quote, quote)
-            elif quote.startswith("+"):
-                plus = plus or (quote, quote)
+                labelled_later = labelled_later or found
+            elif found[0].startswith("+"):
+                plus = plus or found
     return near or labelled_later or plus
 
 
