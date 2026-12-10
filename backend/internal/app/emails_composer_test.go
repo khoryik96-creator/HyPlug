@@ -232,3 +232,26 @@ func TestSendingACandidateToTheClient(t *testing.T) {
 		}
 	})
 }
+
+// The owner's "for email can i add another option, to insert candidate's email also":
+// [Candidate email] is the candidate's own address, in a preview as when sent.
+func TestAnEmailCanCarryTheCandidatesEmail(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	recruiter := tenant.Users[api.RoleRecruiter].Token
+	address := "farid." + tenant.ID + "@example.test"
+	farid := a.createCandidate(recruiter, map[string]any{"firstName": "Farid", "lastName": "Hassan", "email": address})
+	noEmail := a.createCandidate(recruiter, map[string]any{"firstName": "Wei", "lastName": "Tan"})
+	preview := func(id string) api.EmailPreview {
+		var p api.EmailPreview
+		res := a.request(http.MethodPost, "/v1/email-previews", recruiter, map[string]any{
+			"subject": "x", "bodyHtml": "<p>Reach [Full name] at [Candidate email].</p>", "candidateId": id, "timeZone": "Asia/Kuala_Lumpur",
+		})
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		res.JSON(&p)
+		return p
+	}
+	assert.Contains(t, preview(farid.Id).BodyHtml, "Reach Farid Hassan at "+address+".")
+	assert.Equal(t, []string{"[Candidate email]"}, preview(noEmail.Id).Missing, "no address on record: said, not left blank")
+}

@@ -25,6 +25,7 @@ export const DETAILS: Detail[] = [
   { id: "currentCompany", token: "[Current company]", key: "candidate.currentCompany", label: "Current company" },
   { id: "nationality", token: "[Nationality]", key: "candidate.nationality", label: "Nationality" },
   { id: "workAuthorization", token: "[Expat status]", key: "candidate.workAuthorization", label: "Expat status" },
+  { id: "email", token: "[Candidate email]", key: "candidate.email", label: "Email" },
   { id: "remark", token: "", key: "", label: "Remark", blank: true }, // last: the column to write in after the others
 ];
 export const DEFAULT_DETAILS = ["currentSalary", "expectedSalary", "noticePeriod", "residence"];

@@ -1763,7 +1763,8 @@ the ad you are viewing, and AI-suggested titles.
   **Insert banner**. Fields are filled from the candidate and the job when it
   is sent: [First name], [Last name], [Full name], [Current salary], [Expected
   salary], [Notice period], [Expat status], [Nationality], [Lives in],
-  [Current title], [Current company], [Job title], [Client company], [Client
+  [Current title], [Current company], [Candidate email] (1.160.2; also an
+  **Email** detail when inserting candidates), [Job title], [Client company], [Client
   contact], [Your name], [Agency] (older `{{candidate.firstName}}`
   placeholders work too). **Preview** shows it filled in; a field with no
   value for this candidate refuses the email, naming it. **Salary**: only
