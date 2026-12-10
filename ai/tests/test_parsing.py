@@ -175,7 +175,8 @@ def test_a_plus_put_on_a_local_number_is_taken_off() -> None:
         "                   H/P: (+016)4282034\nSenior SAP Consultant\n"
     )
     assert p.phone == SourcedText(value="(016)4282034", quote="+016)4282034")
-    assert p.residenceCountry is not None and p.residenceCountry.value == "MY"
+    assert p.residenceCountry is not None
+    assert p.residenceCountry.value == "MY"
     assert v(parse_cv("Ivy Ng\nMobile: +60 12-345 6789\n").phone) == "+60 12-345 6789"  # a real code stays
 
 
