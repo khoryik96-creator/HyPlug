@@ -93,6 +93,20 @@ func (m *Module) LinkedinURL(ctx context.Context, tx pgx.Tx, companyID string) (
 	return u, err
 }
 
+// LinkedinPages returns the LinkedIn pages of the given companies, by id
+// (those without one are left out), for other modules' lists (e.g. leads).
+func (m *Module) LinkedinPages(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error) {
+	rows, err := store.New(tx).CompanyLinkedinPages(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(rows))
+	for _, r := range rows {
+		out[r.ID] = r.LinkedinUrl
+	}
+	return out, nil
+}
+
 // JobHandlers returns the module's handlers for the core queue.
 func (m *Module) JobHandlers() jobqueue.Handlers {
 	return jobqueue.Handlers{api.JobKindCompanyAutofill: m.service.autofill, api.JobKindCompanyIndustried: m.service.industried,

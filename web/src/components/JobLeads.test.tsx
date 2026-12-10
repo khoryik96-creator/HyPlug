@@ -12,7 +12,7 @@ afterEach(() => {
 });
 
 const lead: Schemas["JobLead"] = {
-  id: "lead_2", version: 3, sourceId: null, sourceKind: null, origin: "linkedin", portal: "linkedin", companyName: "Maju Foods Bhd", companyId: null,
+  id: "lead_2", version: 3, sourceId: null, sourceKind: null, origin: "linkedin", portal: "linkedin", companyName: "Maju Foods Bhd", companyId: null, companyLinkedinUrl: null,
   title: "HR Business Partner", location: "Petaling Jaya, Selangor", url: "https://www.linkedin.com/jobs/view/4012345678/", postedAt: "2026-12-01T00:00:00Z",
   firstSeenAt: "2026-12-02T00:00:00Z", lastSeenAt: "2026-12-02T00:00:00Z", closedAt: null, status: "new", followUpOn: null, notes: null, favorite: false, foundFor: [],
 };
@@ -155,5 +155,22 @@ describe("job leads", () => {
     fireEvent.click(await within(form).findByRole("button", { name: "Open its lead" }));
     expect(await screen.findByRole("complementary", { name: "Lead: HR Business Partner at Maju Foods Bhd" })).toBeTruthy();
     expect(screen.queryByRole("form", { name: "Save an ad" })).toBeNull();
+  });
+
+  it("links each lead's company on LinkedIn, and offers to add one not in HyPlug", async () => {
+    const linked = { ...older, id: "lead_3", companyName: "Contoh Berhad", companyId: "comp_1", companyLinkedinUrl: "https://www.linkedin.com/company/contoh-berhad" };
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/job-leads" ? { items: [lead, linked], nextCursor: null }
+      : path === "/v1/companies/named-like" ? { items: [] } : {}))) as never);
+    renderWithClient(<JobLeads permissions={[...manage, "companies:read", "companies:create", "contacts:read"]} titleId="t" />);
+    // Its page when HyPlug has one; a LinkedIn search for its name when not.
+    expect((await screen.findByRole("link", { name: "Contoh Berhad on LinkedIn" })).getAttribute("href")).toBe("https://www.linkedin.com/company/contoh-berhad");
+    const find = screen.getByRole("link", { name: "Find Maju Foods Bhd on LinkedIn" });
+    expect(find.getAttribute("href")).toBe("https://www.linkedin.com/search/results/companies/?keywords=Maju%20Foods%20Bhd");
+    expect(find.getAttribute("target")).toBe("_blank");
+    expect(screen.queryByRole("button", { name: "Add Contoh Berhad to HyPlug" }), "in HyPlug already").toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add Maju Foods Bhd to HyPlug" }));
+    // The company step: similar names first, then add it.
+    expect(await screen.findByRole("complementary")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Find HR for Maju Foods Bhd" }).getAttribute("aria-pressed")).toBe("true");
   });
 });

@@ -12532,6 +12532,8 @@ export interface components {
             portal: components["schemas"]["LeadPortal"] | null;
             companyName: string;
             companyId: components["schemas"]["CompanyId"] | null;
+            /** @description The linked company's LinkedIn page in HyPlug; null when it has none or the lead is not linked to a company. */
+            companyLinkedinUrl: string | null;
             title: string;
             location: string | null;
             url: string | null;

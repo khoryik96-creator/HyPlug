@@ -181,7 +181,7 @@ func leadToAPI(v LeadView) api.JobLead {
 	return api.JobLead{
 		Id: r.ID, Version: int(r.Version), SourceId: c.OrNull(r.SourceID), SourceKind: c.OrNull(c.Convert[api.LeadSourceKind](r.SourceKind)),
 		Origin: api.LeadOrigin(r.Origin), Portal: c.OrNull(c.Convert[api.LeadPortal](trimmed(&portal))),
-		CompanyName: r.CompanyName, CompanyId: c.OrNull(r.CompanyID), Title: r.Title, Location: c.OrNull(r.Location), Url: c.OrNull(r.Url),
+		CompanyName: r.CompanyName, CompanyId: c.OrNull(r.CompanyID), CompanyLinkedinUrl: c.OrNull(trimmed(&v.CompanyLinkedin)), Title: r.Title, Location: c.OrNull(r.Location), Url: c.OrNull(r.Url),
 		PostedAt: c.OrNull(r.PostedAt), FirstSeenAt: r.FirstSeenAt, LastSeenAt: r.LastSeenAt, ClosedAt: c.OrNull(r.ClosedAt),
 		Status: api.LeadStatus(r.Status), FollowUpOn: c.OrNull(followUp), Notes: c.OrNull(r.Notes), Favorite: v.Favorite,
 		FoundFor: foundForToAPI(v.FoundFor),

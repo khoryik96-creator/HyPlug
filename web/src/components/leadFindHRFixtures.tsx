@@ -7,7 +7,7 @@ import { ok, renderWithClient } from "../test-utils";
 import { LeadFindHR } from "./LeadFindHR";
 
 export const lead: Schemas["JobLead"] = {
-  id: "lead_1", version: 4, sourceId: null, sourceKind: null, companyName: "Contoh Logistik Sdn Bhd", companyId: null,
+  id: "lead_1", version: 4, sourceId: null, sourceKind: null, companyName: "Contoh Logistik Sdn Bhd", companyId: null, companyLinkedinUrl: null,
   title: "Warehouse Supervisor", location: "Shah Alam, MY", url: null, postedAt: null,
   firstSeenAt: "2026-11-01T00:00:00Z", lastSeenAt: "2026-11-03T00:00:00Z", closedAt: null, status: "new", notes: null,
   origin: "manual", portal: null, followUpOn: null, favorite: false, foundFor: [],

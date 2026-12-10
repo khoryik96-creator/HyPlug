@@ -131,15 +131,23 @@ func TestJobLeadsFromACareersPage(t *testing.T) {
 	})
 
 	t.Run("ads saved by hand, statuses and companies", func(t *testing.T) {
-		company := a.createCompany(token, map[string]any{"name": "Maju Sdn Bhd"})
+		company := a.createCompany(token, map[string]any{"name": "Maju Sdn Bhd", "linkedinUrl": "https://www.linkedin.com/company/maju-sdn-bhd/"})
 		res := a.request(http.MethodPost, "/v1/job-leads", token, map[string]any{"companyName": " Maju  Sdn Bhd ", "title": "Finance Manager", "url": "https://example.com/ad/9"})
 		require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
 		var lead api.JobLead
 		res.JSON(&lead)
 		assert.Equal(t, "Maju Sdn Bhd", lead.CompanyName)
 		assert.True(t, lead.SourceId.IsNull())
+		assert.True(t, lead.CompanyLinkedinUrl.IsNull(), "no company linked yet")
 		res = a.request(http.MethodPatch, "/v1/job-leads/"+lead.Id, token, map[string]any{"version": lead.Version, "status": "contacted", "companyId": company.Id, "notes": "Called HR"})
 		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		// Linked: the lead links to its company's LinkedIn page (1.161.0), in the list and on its own.
+		var linked api.JobLead
+		res.JSON(&linked)
+		assert.Equal(t, "https://www.linkedin.com/company/maju-sdn-bhd", linked.CompanyLinkedinUrl.MustGet())
+		for _, l := range a.jobLeads(token, "?status=contacted") {
+			assert.Equal(t, "https://www.linkedin.com/company/maju-sdn-bhd", l.CompanyLinkedinUrl.MustGet())
+		}
 		res = a.request(http.MethodPatch, "/v1/job-leads/"+lead.Id, token, map[string]any{"version": lead.Version + 1, "companyId": "comp_01jbz6w0m0k8q9x2r3s4t5v6w7"})
 		assert.Equal(t, []string{"companyId"}, fieldNames(t, res.Error()))
 		assert.Len(t, a.jobLeads(token, "?status=contacted"), 1)

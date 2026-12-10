@@ -19194,7 +19194,7 @@ components:
         active: {type: boolean}
     JobLead:
       type: object
-      required: [id, version, sourceId, sourceKind, origin, portal, companyName, companyId, title, location, url, postedAt, firstSeenAt, lastSeenAt, closedAt, status, followUpOn, notes, favorite, foundFor]
+      required: [id, version, sourceId, sourceKind, origin, portal, companyName, companyId, companyLinkedinUrl, title, location, url, postedAt, firstSeenAt, lastSeenAt, closedAt, status, followUpOn, notes, favorite, foundFor]
       properties:
         id: {$ref: '#/components/schemas/JobLeadId'}
         version: {type: integer}
@@ -19214,6 +19214,10 @@ components:
         companyId:
           allOf: [{$ref: '#/components/schemas/CompanyId'}]
           nullable: true
+        companyLinkedinUrl:
+          type: string
+          nullable: true
+          description: The linked company's LinkedIn page in HyPlug; null when it has none or the lead is not linked to a company.
         title: {type: string}
         location: {type: string, nullable: true}
         url: {type: string, nullable: true}

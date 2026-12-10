@@ -43,6 +43,8 @@ import (
 // Companies checks the companies leads are linked to (companies module).
 type Companies interface {
 	Exists(ctx context.Context, tx pgx.Tx, id string) (bool, error)
+	// LinkedinPages: the companies' LinkedIn pages by id (those without one left out).
+	LinkedinPages(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error)
 }
 
 // FinderCV is a CV as Lead finder reads it: whose it is, its kind (source:

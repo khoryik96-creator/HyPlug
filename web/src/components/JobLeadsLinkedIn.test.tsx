@@ -12,7 +12,7 @@ afterEach(() => {
 });
 
 const lead: Schemas["JobLead"] = {
-  id: "lead_7", version: 1, sourceId: null, sourceKind: null, origin: "linkedin", portal: "linkedin", companyName: "Sinar Retail Sdn Bhd", companyId: null,
+  id: "lead_7", version: 1, sourceId: null, sourceKind: null, origin: "linkedin", portal: "linkedin", companyName: "Sinar Retail Sdn Bhd", companyId: null, companyLinkedinUrl: null,
   title: "Finance Manager", location: "Kuala Lumpur", url: "https://www.linkedin.com/jobs/view/4100000003/", postedAt: null,
   firstSeenAt: "2026-12-08T00:00:00Z", lastSeenAt: "2026-12-08T00:00:00Z", closedAt: null, status: "new", followUpOn: null, notes: null, favorite: false, foundFor: [],
 };

@@ -12,7 +12,7 @@ afterEach(() => {
 });
 
 const lead: Schemas["JobLead"] = {
-  id: "lead_1", version: 4, sourceId: null, sourceKind: null, companyName: "Maju Foods Berhad", companyId: null,
+  id: "lead_1", version: 4, sourceId: null, sourceKind: null, companyName: "Maju Foods Berhad", companyId: null, companyLinkedinUrl: null,
   title: "HR Executive", location: "Petaling Jaya, MY", url: null, postedAt: null,
   firstSeenAt: "2026-11-01T00:00:00Z", lastSeenAt: "2026-11-03T00:00:00Z", closedAt: null, status: "new", notes: null,
   origin: "manual", portal: null, followUpOn: null, favorite: false, foundFor: [],

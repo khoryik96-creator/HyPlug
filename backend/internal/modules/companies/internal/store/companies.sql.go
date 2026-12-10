@@ -193,6 +193,35 @@ func (q *Queries) CompanyLinkedin(ctx context.Context, id string) (string, error
 	return column_1, err
 }
 
+const companyLinkedinPages = `-- name: CompanyLinkedinPages :many
+SELECT id, linkedin_url::text AS linkedin_url FROM company WHERE id = ANY($1::text[]) AND linkedin_url IS NOT NULL AND linkedin_url <> ''
+`
+
+type CompanyLinkedinPagesRow struct {
+	ID          string
+	LinkedinUrl string
+}
+
+func (q *Queries) CompanyLinkedinPages(ctx context.Context, ids []string) ([]CompanyLinkedinPagesRow, error) {
+	rows, err := q.db.Query(ctx, companyLinkedinPages, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CompanyLinkedinPagesRow
+	for rows.Next() {
+		var i CompanyLinkedinPagesRow
+		if err := rows.Scan(&i.ID, &i.LinkedinUrl); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const companyLookalikes = `-- name: CompanyLookalikes :many
 SELECT id, name, city, website, industry FROM company WHERE id = ANY($1::text[])
 `

@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 const lead: Schemas["JobLead"] = {
-  id: "lead_1", version: 1, sourceId: "lsrc_1", sourceKind: "careers_page", companyName: "Contoh Berhad", companyId: null,
+  id: "lead_1", version: 1, sourceId: "lsrc_1", sourceKind: "careers_page", companyName: "Contoh Berhad", companyId: null, companyLinkedinUrl: null,
   title: "Account Executive", location: "Kuala Lumpur, MY", url: "https://contoh.com.my/careers", postedAt: "2026-10-05T00:00:00Z",
   firstSeenAt: "2026-11-01T00:00:00Z", lastSeenAt: "2026-11-03T00:00:00Z", closedAt: null, status: "new", notes: null,
   origin: "feed", portal: "company_site", followUpOn: null, favorite: false, foundFor: [],

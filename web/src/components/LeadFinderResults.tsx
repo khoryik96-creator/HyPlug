@@ -12,7 +12,7 @@ import { ErrorMessage } from "./ErrorMessage";
 import { LeadFindHR } from "./LeadFindHR";
 import { SEARCH_PROVIDER } from "./leadSearchLabels";
 import { LeadWebResults } from "./LeadWebResults";
-import { adLink, jobLeadsKey, leadSite, PostedDay } from "./LeadRow";
+import { adLink, jobLeadsKey, LeadCompanyCell, leadSite, PostedDay } from "./LeadRow";
 
 type Run = Schemas["LeadRun"];
 type Result = Schemas["LeadRunResult"];
@@ -155,7 +155,7 @@ function ResultRow({ result: x, picked, busy, hrOpen, onPick, onSave, onIgnore, 
         onChange={(e) => { onPick(e.target.checked); }} /></td>
       <td className="finder-score"><span className="finder-relevance" title="Search relevance">{x.relevance}</span>
         <ul className="finder-why small muted">{x.why.map((w) => <li key={w}>{w}</li>)}</ul></td>
-      <td className="lead-c-company">{l.companyId ? <a href={`#/companies/${l.companyId}`}>{l.companyName}</a> : <><strong>{l.companyName}</strong><div className="muted small">not in HyPlug yet</div></>}</td>
+      <LeadCompanyCell name={l.companyName} companyId={l.companyId} page={l.companyLinkedinUrl} onAdd={x.ignored ? undefined : onHR} />
       <td className="lead-c-job"><div className="lead-title-line"><strong>{l.title}</strong>
         {link && <a className="lead-ad-link" href={link} target="_blank" rel="noreferrer noopener" aria-label={`Open the ad: ${l.title}`} title="Open the ad">↗</a>}</div>
         <div className="muted small">{leadSite(l)}</div></td>

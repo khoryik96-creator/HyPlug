@@ -11386,6 +11386,12 @@ class JobLead(BaseModel):
     portal: Annotated[LeadPortal | None, Field(description="null when the lead has no address.")]
     companyName: str
     companyId: Annotated[CompanyId | None, Field(...)]
+    companyLinkedinUrl: Annotated[
+        str | None,
+        Field(
+            description="The linked company's LinkedIn page in HyPlug; null when it has none or the lead is not linked to a company."
+        ),
+    ]
     title: str
     location: Annotated[str | None, Field(...)]
     url: Annotated[str | None, Field(...)]

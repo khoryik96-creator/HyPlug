@@ -267,8 +267,13 @@ func (s *Service) runIn(ctx context.Context, tx pgx.Tx, id string) (RunView, err
 	if err != nil {
 		return RunView{}, err
 	}
+	pages := make([]*LeadView, len(out.Results))
 	for i := range out.Results {
 		out.Results[i].Lead.FoundFor = found[leadIDs[i]]
+		pages[i] = &out.Results[i].Lead
+	}
+	if err := s.withPages(ctx, tx, pages); err != nil {
+		return RunView{}, err
 	}
 	out.WebResults, err = webResults(ctx, tx, &id, nil)
 	return out, err

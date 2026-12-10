@@ -24,7 +24,7 @@ const cvs = [
   doc({ id: "doc_read", fileName: "Aina_CV_2026.pdf" }),
 ];
 const lead = (id: string, over: Partial<Schemas["JobLead"]> = {}): Schemas["JobLead"] => ({
-  id, version: 1, sourceId: "lsrc_1", sourceKind: "careers_page", companyName: "Maju Data Sdn Bhd", companyId: null, title: "Senior Data Engineer",
+  id, version: 1, sourceId: "lsrc_1", sourceKind: "careers_page", companyName: "Maju Data Sdn Bhd", companyId: null, companyLinkedinUrl: null, title: "Senior Data Engineer",
   location: "Kuala Lumpur, MY", url: "https://my.jobstreet.com/job/1", postedAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
   firstSeenAt: "2026-11-01T00:00:00Z", lastSeenAt: "2026-11-03T00:00:00Z", closedAt: null, status: "new", notes: null,
   origin: "feed", portal: "jobstreet", followUpOn: null, favorite: false, foundFor: [], ...over,

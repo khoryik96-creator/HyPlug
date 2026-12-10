@@ -24,6 +24,32 @@ type LeadView struct {
 	Favorite bool
 	Ad       *store.JobLeadEvidence
 	FoundFor []FoundFor // the candidates it was saved for that the user may see
+	// CompanyLinkedin is its company's LinkedIn page in HyPlug ("" for none, or no company linked).
+	CompanyLinkedin string
+}
+
+// withPages fills in each lead's company's LinkedIn page (1.161.0), so every
+// lead links to its company on LinkedIn.
+func (s *Service) withPages(ctx context.Context, tx pgx.Tx, views []*LeadView) error {
+	var ids []string
+	for _, v := range views {
+		if v.Lead.CompanyID != nil {
+			ids = append(ids, *v.Lead.CompanyID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	pages, err := s.companies.LinkedinPages(ctx, tx, ids)
+	if err != nil {
+		return err
+	}
+	for _, v := range views {
+		if v.Lead.CompanyID != nil {
+			v.CompanyLinkedin = pages[*v.Lead.CompanyID]
+		}
+	}
+	return nil
 }
 
 // LeadFilter narrows the list of leads; Cursor is the last id of the page
@@ -41,6 +67,8 @@ type LeadFilter struct {
 func (s *Service) Leads(ctx context.Context, p authz.Principal, f LeadFilter) ([]LeadView, *string, error) {
 	var rows []store.ListLeadsRow
 	var found map[string][]FoundFor
+	var out []LeadView
+	var ids []string
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		var err error
 		rows, err = store.New(tx).ListLeads(ctx, store.ListLeadsParams{
@@ -50,25 +78,31 @@ func (s *Service) Leads(ctx context.Context, p authz.Principal, f LeadFilter) ([
 		if err != nil {
 			return err
 		}
-		ids := make([]string, len(rows))
+		ids = make([]string, len(rows))
 		for i, r := range rows {
 			ids[i] = r.JobLead.ID
 		}
-		found, err = s.foundFor(ctx, tx, ids)
-		return err
+		if found, err = s.foundFor(ctx, tx, ids); err != nil {
+			return err
+		}
+		if len(rows) > f.Limit {
+			rows = rows[:f.Limit]
+		}
+		out = make([]LeadView, len(rows))
+		views := make([]*LeadView, len(rows))
+		for i, r := range rows {
+			out[i] = LeadView{Lead: r.JobLead, Favorite: r.Favorite, FoundFor: found[r.JobLead.ID]}
+			views[i] = &out[i]
+		}
+		return s.withPages(ctx, tx, views)
 	})
 	if err != nil {
 		return nil, nil, err
 	}
 	var next *string
-	if len(rows) > f.Limit {
-		rows = rows[:f.Limit]
-		last := rows[len(rows)-1].JobLead.ID
+	if len(out) == f.Limit && len(ids) > f.Limit {
+		last := out[len(out)-1].Lead.ID
 		next = &last
-	}
-	out := make([]LeadView, len(rows))
-	for i, r := range rows {
-		out[i] = LeadView{Lead: r.JobLead, Favorite: r.Favorite, FoundFor: found[r.JobLead.ID]}
 	}
 	return out, next, nil
 }
@@ -79,6 +113,9 @@ func (s *Service) Lead(ctx context.Context, p authz.Principal, id string) (LeadV
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		var err error
 		if out, err = view(ctx, store.New(tx), id); err != nil {
+			return err
+		}
+		if err := s.withPages(ctx, tx, []*LeadView{&out}); err != nil {
 			return err
 		}
 		found, err := s.foundFor(ctx, tx, []string{id})
@@ -240,6 +277,9 @@ func (s *Service) UpdateLead(ctx context.Context, p authz.Principal, id string, 
 			return err
 		}
 		out = LeadView{Lead: saved, Favorite: before.Favorite}
+		if err := s.withPages(ctx, tx, []*LeadView{&out}); err != nil {
+			return err
+		}
 		return audit.Record(ctx, tx, audit.Entry{Action: "job_lead.updated", EntityType: "job_lead", EntityID: id,
 			Changes: audit.Diff(
 				map[string]any{"status": row.Status, "notes": row.Notes, "companyId": row.CompanyID, "followUpOn": day(row.FollowUpOn)},

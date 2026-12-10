@@ -27,6 +27,36 @@ export function localDay(at: string): string {
   return ymd(new Date(at));
 }
 
+/** Where a company is on LinkedIn: its page in HyPlug, or else a LinkedIn search for its name; null without either. */
+export function companyOnLinkedin(name: string, page: string | null): string | null {
+  if (page && /^https?:\/\//i.test(page)) return page;
+  const words = name.trim();
+  return words ? `https://www.linkedin.com/search/results/companies/?keywords=${encodeURIComponent(words)}` : null;
+}
+
+/**
+ * A lead's company cell (1.161.0): its name (a link when in HyPlug), a link to
+ * it on LinkedIn, and for one not in HyPlug, Add to HyPlug (which offers the
+ * companies with a similar name first, then adds it).
+ */
+export function LeadCompanyCell({ name, companyId, page, onAdd }: {
+  name: string; companyId: string | null; page: string | null; onAdd?: () => void;
+}) {
+  const linkedin = companyOnLinkedin(name, page);
+  return (
+    <td className="lead-c-company">
+      <div className="lead-company-line">
+        {companyId ? <a href={`#/companies/${companyId}`}>{name}</a> : <strong>{name || <span className="muted">Company not named</span>}</strong>}
+        {linkedin && <a className="lead-linkedin" href={linkedin} target="_blank" rel="noreferrer noopener"
+          aria-label={page ? `${name} on LinkedIn` : `Find ${name} on LinkedIn`} title={page ? "Its LinkedIn page" : "Find it on LinkedIn"}>
+          <span className="linkedin-mark" aria-hidden="true">in</span></a>}
+      </div>
+      {!companyId && <div className="muted small">not in HyPlug yet{onAdd && <> · <button type="button" className="link small lead-add-company"
+        aria-label={`Add ${name} to HyPlug`} onClick={onAdd}>Add to HyPlug</button></>}</div>}
+    </td>
+  );
+}
+
 /** When the ad was posted; without a posted date, when HyPlug first saw it (and says so). */
 export function PostedDay({ lead: l }: { lead: Lead }) {
   if (l.postedAt) return <>{formatDay(localDay(l.postedAt))}</>;
@@ -109,7 +139,7 @@ export function LeadRow({ lead: l, canManage, open, onSaved, onOpen, onFindHR }:
   return (
     <tr className={open ? "lead-open" : undefined}>
       <td className="lead-star"><LeadStar lead={l} /></td>
-      <td className="lead-c-company">{l.companyId ? <a href={`#/companies/${l.companyId}`}>{l.companyName}</a> : <><strong>{l.companyName}</strong><div className="muted small">not in HyPlug yet</div></>}</td>
+      <LeadCompanyCell name={l.companyName} companyId={l.companyId} page={l.companyLinkedinUrl} onAdd={onFindHR} />
       <td className="lead-c-job">
         <div className="lead-title-line">
           <button type="button" id={leadButtonId(l.id)} className="link lead-title" aria-pressed={open === "detail"} onClick={onOpen}>{l.title}</button>

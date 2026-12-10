@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import type { Schemas } from "../api/client";
 import { formatDay, LEAD_PORTAL } from "../labels";
-import { adLink, localDay } from "./LeadRow";
+import { adLink, companyOnLinkedin, localDay } from "./LeadRow";
 
 type WebResult = Schemas["LeadWebResult"];
 
@@ -49,7 +49,11 @@ export function LeadWebResults({ results, busy, canSave, onSave, label }: {
                   disabled={!open} onChange={(e) => { setPicked(e.target.checked ? [...chosen, r.id] : chosen.filter((id) => id !== r.id)); }} />}</td>
                 <td className="finder-score"><span className="finder-relevance" title="Search relevance">{r.relevance}</span>
                   <ul className="finder-why small muted">{r.why.map((w) => <li key={w}>{w}</li>)}</ul></td>
-                <td className="lead-c-company"><strong>{r.companyName}</strong></td>
+                <td className="lead-c-company"><div className="lead-company-line"><strong>{r.companyName || <span className="muted">Company not named</span>}</strong>
+                  {companyOnLinkedin(r.companyName, null) && <a className="lead-linkedin" href={companyOnLinkedin(r.companyName, null) ?? undefined}
+                    target="_blank" rel="noreferrer noopener" aria-label={`Find ${r.companyName} on LinkedIn`} title="Find it on LinkedIn">
+                    <span className="linkedin-mark" aria-hidden="true">in</span></a>}</div>
+                  {canSave && !r.saved && !r.alreadyLead && r.companyName && <div className="muted small">Save it to add the company to HyPlug</div>}</td>
                 <td className="lead-c-job"><div className="lead-title-line"><strong>{r.title}</strong>
                   {link && <a className="lead-ad-link" href={link} target="_blank" rel="noreferrer noopener" aria-label={`Open the ad: ${r.title}`} title="Open the ad">↗</a>}</div>
                   <div className="muted small">{webSite(r)}</div></td>

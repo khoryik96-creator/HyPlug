@@ -82,6 +82,9 @@ LIMIT @row_limit;
 -- name: CompanyNames :many
 SELECT id, name FROM company WHERE id = ANY(@ids::text[]);
 
+-- name: CompanyLinkedinPages :many
+SELECT id, linkedin_url::text AS linkedin_url FROM company WHERE id = ANY(@ids::text[]) AND linkedin_url IS NOT NULL AND linkedin_url <> '';
+
 -- name: AutofillState :one
 SELECT autofill_status, autofill_error, autofill_checked_at, website FROM company WHERE id = @id;
 

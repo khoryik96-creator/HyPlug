@@ -64,6 +64,10 @@ describe("job leads: search the internet", () => {
     const table = within(panel).getByRole("table", { name: "Job ads found on the internet" });
     expect(within(table).getByText("Already a lead"), "an ad saved before is marked").toBeTruthy();
     expect(within(table).getByText("JobStreet")).toBeTruthy();
+    // Each ad's company, to look up on LinkedIn (1.161.0); saving it is how its company comes into HyPlug.
+    expect(within(table).getByRole("link", { name: "Find Grab on LinkedIn" }).getAttribute("href"))
+      .toBe("https://www.linkedin.com/search/results/companies/?keywords=Grab");
+    expect(within(table).getByText("Save it to add the company to HyPlug")).toBeTruthy();
     fireEvent.click(within(table).getByRole("button", { name: "Save Finance Manager at Maybank" }));
     await waitFor(() => { expect(post).toHaveBeenLastCalledWith("/v1/lead-searches/{leadSearchId}/saves", { params: { path: { leadSearchId: "lsch_1" } }, body: { resultIds: ["lwr_1"] } }); });
     expect(await within(table).findByText("✓ Saved")).toBeTruthy();
