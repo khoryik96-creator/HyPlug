@@ -11096,8 +11096,11 @@ export interface components {
             startsAt: string;
         };
         FolderId: string;
-        /** @enum {string} */
-        FolderKind: "candidate" | "contact" | "company";
+        /**
+         * @description What a folder holds: candidates, contacts, companies, or job leads (lead, 1.167.0).
+         * @enum {string}
+         */
+        FolderKind: "candidate" | "contact" | "company" | "lead";
         Folder: {
             id: components["schemas"]["FolderId"];
             kind: components["schemas"]["FolderKind"];
@@ -11132,7 +11135,7 @@ export interface components {
             version: number;
         };
         FolderItemIds: {
-            /** @description Candidate, contact or company ids, as the folder's kind. */
+            /** @description Candidate, contact, company or job lead ids, as the folder's kind. */
             itemIds: string[];
         };
         FolderList: {
@@ -25810,6 +25813,8 @@ export interface operations {
                 favorites?: boolean;
                 /** @description Only the leads saved for this candidate (Found for); none when the caller may not see the candidate. */
                 candidateId?: components["schemas"]["CandidateId"];
+                /** @description Only the leads in this folder (yours, or shared with you) (1.167.0). */
+                folder?: string;
                 /** @description The page after this one: the list's nextCursor. */
                 cursor?: components["schemas"]["JobLeadId"];
                 limit?: number;

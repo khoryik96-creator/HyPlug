@@ -95,3 +95,7 @@ th.movable.moving { opacity: 0.45; }
 th.movable.drop-before { box-shadow: inset 3px 0 0 var(--accent); }
 th.movable.drop-after { box-shadow: inset -3px 0 0 var(--accent); }
 body.moving-column, body.moving-column * { cursor: grabbing !important; user-select: none; }
+/* The menu opens from the dark bar of chosen rows: its buttons are the menu's, not the bar's white-on-dark ones (1.167.0: Done showed blank). */
+.pick-bar.dark .folder-menu .pill-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pick-bar.dark .folder-menu .pill-btn.primary:hover:not(:disabled) { background: var(--accent-dark); }
+.pick-bar.dark .folder-menu button.link { color: var(--accent); border: 0; padding: 0; min-height: 0; }

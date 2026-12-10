@@ -4376,6 +4376,7 @@ class FolderKind(StrEnum):
     candidate = "candidate"
     contact = "contact"
     company = "company"
+    lead = "lead"
 
 
 class Folder(BaseModel):
@@ -4428,7 +4429,7 @@ class FolderItemIds(BaseModel):
     itemIds: Annotated[
         list[ItemId],
         Field(
-            description="Candidate, contact or company ids, as the folder's kind.",
+            description="Candidate, contact, company or job lead ids, as the folder's kind.",
             max_length=500,
             min_length=1,
         ),

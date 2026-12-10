@@ -21,7 +21,7 @@ const TITLE_ID = "leads-title";
 const tabOf = (hash: string): Tab => (/^#\/leads\/sources\b/.test(hash) ? "sources" : /^#\/leads\/finder\b/.test(hash) ? "finder" : "jobs");
 const HASH: Record<Tab, string> = { jobs: "#/leads", finder: "#/leads/finder", sources: "#/leads/sources" };
 
-export function Leads({ permissions }: { permissions: Permission[] }) {
+export function Leads({ permissions, meId = "" }: { permissions: Permission[]; meId?: string }) {
   const finder = canFindLeads(permissions);
   const [tab, setTab] = useState<Tab>(() => tabOf(window.location.hash));
   // A candidate's page opens Lead finder with them picked (#/leads/finder?candidate=cand_...).
@@ -40,7 +40,7 @@ export function Leads({ permissions }: { permissions: Permission[] }) {
     <main className="list-page leads-page">
       <h2 id={TITLE_ID} tabIndex={-1}>Leads</h2>
       <SectionTabs<Tab> name="leads" label="Leads" active={shown} onChange={setTab} sections={[
-        { id: "jobs", label: "Job leads", content: <JobLeads permissions={permissions} titleId={TITLE_ID} /> },
+        { id: "jobs", label: "Job leads", content: <JobLeads permissions={permissions} titleId={TITLE_ID} meId={meId} /> },
         ...(finder ? [{ id: "finder" as const, label: "Lead finder", content: <LeadFinder key={candidateId} permissions={permissions} candidateId={candidateId} /> }] : []),
         { id: "sources", label: "Sources", content: <LeadSources canManage={permissions.includes("leads:manage")} /> },
       ]} />

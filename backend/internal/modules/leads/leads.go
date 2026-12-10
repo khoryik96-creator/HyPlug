@@ -37,6 +37,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/leads/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/folderfilter"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 )
 
@@ -150,3 +151,21 @@ func (m *Module) Names(ctx context.Context, tx pgx.Tx, ids []string) (map[string
 	}
 	return out, nil
 }
+
+// Exist returns which of these job leads exist (for a folder: only leads go
+// in), in the caller's transaction.
+func (m *Module) Exist(ctx context.Context, tx pgx.Tx, ids []string) (map[string]bool, error) {
+	found, err := store.New(tx).LeadIDsIn(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]bool, len(found))
+	for _, id := range found {
+		out[id] = true
+	}
+	return out, nil
+}
+
+// UseFolders sets where a folder's leads come from (internal/app): Job leads
+// in a folder shows only those (1.167.0).
+func (m *Module) UseFolders(f folderfilter.Items) { m.service.folderItems = f }

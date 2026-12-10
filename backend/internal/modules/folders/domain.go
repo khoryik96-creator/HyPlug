@@ -16,6 +16,7 @@ const (
 	Candidates = "candidate"
 	Contacts   = "contact"
 	Companies  = "company"
+	Leads      = "lead" // job leads (1.167.0)
 )
 
 // Folder is one folder, as its owner or someone it is shared with sees it.
@@ -46,6 +47,7 @@ var itemID = map[string]*regexp.Regexp{
 	Candidates: regexp.MustCompile(`^cand_[0-9a-hjkmnp-tv-z]{26}$`),
 	Contacts:   regexp.MustCompile(`^cont_[0-9a-hjkmnp-tv-z]{26}$`),
 	Companies:  regexp.MustCompile(`^comp_[0-9a-hjkmnp-tv-z]{26}$`),
+	Leads:      regexp.MustCompile(`^lead_[0-9a-hjkmnp-tv-z]{26}$`),
 }
 
 // ItemIDs checks that ids are records of the folder's kind (a candidate

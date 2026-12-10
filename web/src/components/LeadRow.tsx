@@ -1,6 +1,7 @@
 // Leads › Job leads: one lead's row, and the bits its side panel shares (the
 // favourite star, the follow-up date, where it came from).
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type React from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { formatDay, keysOf, LEAD_PORTAL, LEAD_STATUS } from "../labels";
@@ -121,17 +122,21 @@ export function LeadStatusSelect({ lead: l, onSaved }: { lead: Lead; onSaved: (s
 export type PanelMode = "detail" | "hr";
 
 /** open: what this lead's side panel shows, if it is open. */
-export function LeadRow({ lead: l, canManage, open, onSaved, onOpen, onFindHR, onAddCompany }: {
+export function LeadRow({ lead: l, canManage, open, onSaved, onOpen, onFindHR, onAddCompany, pick, drag }: {
   lead: Lead; canManage: boolean; open: PanelMode | null; onSaved: (saved: Lead) => void; onOpen: () => void; onFindHR: (() => void) | undefined;
   /** Opens (never closes) the Find HR panel at its company step. */
   onAddCompany?: () => void;
+  /** The row chosen with a click, for folders (useRowPicking's rowProps), and dragged onto a folder (1.167.0). */
+  pick?: { className?: string } & React.HTMLAttributes<HTMLTableRowElement>;
+  drag?: React.HTMLAttributes<HTMLElement>;
 }) {
   const link = adLink(l.url);
+  const { className: picked, ...picking } = pick ?? {};
   return (
-    <tr className={open ? "lead-open" : undefined}>
+    <tr {...picking} className={[open ? "lead-open" : "", picked ?? ""].join(" ").trim() || undefined}>
       <td className="lead-star"><LeadStar lead={l} /></td>
       <LeadCompanyCell name={l.companyName} companyId={l.companyId} page={l.companyLinkedinUrl} onAdd={onAddCompany} />
-      <td className="lead-c-job">
+      <td className="lead-c-job" {...drag}>
         <div className="lead-title-line">
           <button type="button" id={leadButtonId(l.id)} className="link lead-title" aria-pressed={open === "detail"} onClick={onOpen}>{l.title}</button>
           {link && <a className="lead-ad-link" href={link} target="_blank" rel="noreferrer noopener" aria-label={`Open the ad: ${l.title}`} title="Open the ad">↗</a>}

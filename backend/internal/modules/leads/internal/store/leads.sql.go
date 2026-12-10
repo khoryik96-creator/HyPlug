@@ -999,6 +999,31 @@ func (q *Queries) LeadFavorite(ctx context.Context, leadID string) (bool, error)
 	return favorite, err
 }
 
+const leadIDsIn = `-- name: LeadIDsIn :many
+SELECT id FROM job_lead WHERE id = ANY ($1::text[])
+`
+
+// The leads of these ids that exist (for a folder: only leads go in).
+func (q *Queries) LeadIDsIn(ctx context.Context, ids []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, leadIDsIn, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const leadLike = `-- name: LeadLike :one
 SELECT id FROM job_lead
 WHERE url_key = $1
@@ -1076,9 +1101,11 @@ WHERE ($1::text IS NULL OR l.status = $1)
   -- the caller may not see, so then nothing is listed.
   AND ($8::text IS NULL OR EXISTS (SELECT 1 FROM job_lead_match m
     WHERE m.lead_id = l.id AND m.candidate_id = $8 AND m.saved_at IS NOT NULL))
-  AND ($9::text IS NULL OR l.id < $9)
+  -- A folder's leads (1.167.0): their ids, from the folders module.
+  AND ($9::text[] IS NULL OR l.id = ANY ($9::text[]))
+  AND ($10::text IS NULL OR l.id < $10)
 ORDER BY l.id DESC
-LIMIT $10
+LIMIT $11
 `
 
 type ListLeadsParams struct {
@@ -1090,6 +1117,7 @@ type ListLeadsParams struct {
 	Q           *string
 	Favorites   bool
 	CandidateID *string
+	InIds       []string
 	Cursor      *string
 	RowLimit    int32
 }
@@ -1110,6 +1138,7 @@ func (q *Queries) ListLeads(ctx context.Context, arg ListLeadsParams) ([]ListLea
 		arg.Q,
 		arg.Favorites,
 		arg.CandidateID,
+		arg.InIds,
 		arg.Cursor,
 		arg.RowLimit,
 	)

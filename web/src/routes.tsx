@@ -137,7 +137,7 @@ export const ROUTES: Route[] = [
   { section: "placements", path: /^#\/placements/, permission: "placements:read", menu: { in: "main", label: "Placements", href: "#/placements" },
     render: (c) => <Placements permissions={c.permissions} /> },
   { section: "leads", path: /^#\/leads/, permission: "leads:read", menu: { in: "main", label: "Leads", href: "#/leads", more: true },
-    render: (c) => <Leads permissions={c.permissions} /> },
+    render: (c) => <Leads permissions={c.permissions} meId={c.me.user.id} /> },
   { section: "reports", path: /^#\/reports/, permission: "reports:read", menu: { in: "main", label: "Reports", href: "#/reports", more: true },
     render: (c) => <Reports permissions={c.permissions} meId={c.me.user.id} /> },
   { section: "import", path: /^#\/import/, menu: { in: "main", label: "Import", href: "#/import", more: true },

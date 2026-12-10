@@ -1409,7 +1409,13 @@ status (new, to contact, contacted, following up, became a client, ignored),
 **★ My favourites** (each user stars their own leads) and **Closed too**
 (ads no longer listed are hidden until it is ticked), then **Find on
 LinkedIn**, **Find on JobStreet** and **+ Save a lead**. Whom Lead finder
-found a lead for is in the lead's panel (**Found for**), not the list. 100 leads show at a
+found a lead for is in the lead's panel (**Found for**), not the list. **Folders** ✅ (1.167.0,
+as CV Studio's Job Leads had): the folder tabs over the list (**All leads**,
+your folders and those shared with you, **+ New folder**) work as on
+Candidates: click rows to choose them (Shift and Ctrl/⌘ for more), then **Add
+to folder ▾**, or drag them onto a folder; an open folder lists only its leads,
+with the other filters too, and its header shares, renames or deletes it
+(deleting a folder never deletes its leads). 100 leads show at a
 time; **Show more** brings the next. Clicking a job opens its panel beside the
 list: where and when it came in, a status, a **follow-up date** and notes
 saved together (a due follow-up shows in red in the list), the star, Open the

@@ -15,6 +15,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/folderfilter"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 )
 
@@ -27,6 +28,7 @@ type Service struct {
 	ai           AI // nil: AI titles are off
 	search       SearchConfig
 	allowPrivate bool
+	folderItems  folderfilter.Items // a folder's leads (UseFolders)
 }
 
 const oneSourcePerAddress = "lead_source_tenant_id_kind_identifier_key"

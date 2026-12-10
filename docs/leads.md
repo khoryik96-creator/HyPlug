@@ -21,7 +21,11 @@ comes in which step. What the owner sees is in [features.md](features.md)
   on LinkedIn** (the companion) and **Find on JobStreet** (the internet search,
   JobStreet's ads only: `searchPortals`). With nothing listed it says "No
   leads saved yet", or `None match "<words>"` with **Find "<words>" on
-  JobStreet**. Whom a lead was found for is in its side panel, not the list. A page holds 100 leads; **Show more** reads
+  JobStreet**. Whom a lead was found for is in its side panel, not the list.
+  **Folders** (1.167.0): folders of kind `lead` (folders module); the list
+  takes `folder=<id>` (`ListLeads`' `in_ids`, from `folders.ItemsOf(Leads)`,
+  wired in internal/app), and only real leads of the agency go in
+  (`leads.Exist`). A page holds 100 leads; **Show more** reads
   the next (cursor paging on `GET /v1/job-leads`, so nothing drops off the end
   as the 500-row cap did). Clicking a lead's job opens its **side panel**:
   where it came from and the site, posted and first seen dates, status,

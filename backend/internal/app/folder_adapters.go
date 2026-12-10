@@ -11,6 +11,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/contacts"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/folders"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/identity"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/leads"
 )
 
 // folderUsers: a folder is shared only with active users of the same agency.
@@ -27,6 +28,7 @@ type folderRecords struct {
 	candidates *candidates.Module
 	contacts   *contacts.Module
 	companies  *companies.Module
+	leads      *leads.Module
 }
 
 func (r folderRecords) Visible(ctx context.Context, tx pgx.Tx, kind string, ids []string) ([]string, error) {
@@ -37,6 +39,8 @@ func (r folderRecords) Visible(ctx context.Context, tx pgx.Tx, kind string, ids 
 		found, err = has(r.candidates.Briefs(ctx, tx, ids))
 	case folders.Contacts:
 		found, err = has(r.contacts.Briefs(ctx, tx, ids))
+	case folders.Leads:
+		found, err = has(r.leads.Exist(ctx, tx, ids))
 	default:
 		found, err = has(r.companies.Names(ctx, tx, ids))
 	}

@@ -92,9 +92,15 @@ WHERE (sqlc.narg(status)::text IS NULL OR l.status = sqlc.narg(status))
   -- the caller may not see, so then nothing is listed.
   AND (sqlc.narg(candidate_id)::text IS NULL OR EXISTS (SELECT 1 FROM job_lead_match m
     WHERE m.lead_id = l.id AND m.candidate_id = sqlc.narg(candidate_id) AND m.saved_at IS NOT NULL))
+  -- A folder's leads (1.167.0): their ids, from the folders module.
+  AND (sqlc.narg(in_ids)::text[] IS NULL OR l.id = ANY (sqlc.narg(in_ids)::text[]))
   AND (sqlc.narg(cursor)::text IS NULL OR l.id < sqlc.narg(cursor))
 ORDER BY l.id DESC
 LIMIT @row_limit;
+
+-- The leads of these ids that exist (for a folder: only leads go in).
+-- name: LeadIDsIn :many
+SELECT id FROM job_lead WHERE id = ANY (@ids::text[]);
 
 -- name: LeadFavorite :one
 SELECT EXISTS (SELECT 1 FROM job_lead_favorite WHERE lead_id = @lead_id AND user_id = app_current_user())::boolean AS favorite;

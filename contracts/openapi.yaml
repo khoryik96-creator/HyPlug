@@ -8360,6 +8360,7 @@ paths:
         - {name: site, in: query, required: false, description: "Only ads on this site: linkedin, or jobstreet (JobStreet, JobsDB and SEEK) (1.164.0).", schema: {type: string, enum: [linkedin, jobstreet]}}
         - {name: favorites, in: query, required: false, description: Only the caller's favourites (true)., schema: {type: boolean}}
         - {name: candidateId, in: query, required: false, description: "Only the leads saved for this candidate (Found for); none when the caller may not see the candidate.", schema: {$ref: '#/components/schemas/CandidateId'}}
+        - {name: folder, in: query, required: false, description: "Only the leads in this folder (yours, or shared with you) (1.167.0).", schema: {type: string, pattern: '^fld_[0-9a-hjkmnp-tv-z]{26}$'}}
         - {name: cursor, in: query, required: false, description: "The page after this one: the list's nextCursor.", schema: {$ref: '#/components/schemas/JobLeadId'}}
         - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
       responses:
@@ -17318,7 +17319,8 @@ components:
       pattern: '^fld_[0-9a-hjkmnp-tv-z]{26}$'
     FolderKind:
       type: string
-      enum: [candidate, contact, company]
+      description: "What a folder holds: candidates, contacts, companies, or job leads (lead, 1.167.0)."
+      enum: [candidate, contact, company, lead]
     Folder:
       type: object
       required: [id, kind, name, ownerId, mine, sharedWith, itemCount, version, createdAt, updatedAt]
@@ -17366,7 +17368,7 @@ components:
           type: array
           minItems: 1
           maxItems: 500
-          description: Candidate, contact or company ids, as the folder's kind.
+          description: Candidate, contact, company or job lead ids, as the folder's kind.
           items: {type: string, maxLength: 40}
     FolderList:
       type: object

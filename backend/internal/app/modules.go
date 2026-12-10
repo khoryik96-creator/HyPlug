@@ -238,11 +238,12 @@ func NewModules(d Deps) *Modules {
 	})
 	m.Bin = bin.New(d.Pool, binDeps(m, d.Files.Delete))
 	m.Documents.BinWith(m.Bin)
-	m.Folders = folders.New(d.Pool, folderUsers{m.Identity}, folderRecords{m.Candidates, m.Contacts, m.Companies})
+	m.Folders = folders.New(d.Pool, folderUsers{m.Identity}, folderRecords{m.Candidates, m.Contacts, m.Companies, m.Leads})
 	// The lists show a folder's records.
 	m.Candidates.UseFolders(m.Folders.ItemsOf(folders.Candidates))
 	m.Contacts.UseFolders(m.Folders.ItemsOf(folders.Contacts))
 	m.Companies.UseFolders(m.Folders.ItemsOf(folders.Companies))
+	m.Leads.UseFolders(m.Folders.ItemsOf(folders.Leads))
 	m.Calendars = calendars.New(d.Pool)
 	m.Calendars.ConnectOutlookWith(calendars.Deps{
 		Apps: calendarApps{m.Emails}, Sources: calendarSources{m.Interviews, m.Scheduling}, Users: calendarUsers{m.Identity},

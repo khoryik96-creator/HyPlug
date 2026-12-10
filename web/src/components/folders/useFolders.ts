@@ -6,6 +6,7 @@ import type React from "react";
 
 import { api, type Schemas, unwrap } from "../../api/client";
 import { candidatesKey, companiesKey, contactsKey, foldersKey, usersKey } from "../../api/keys";
+import { jobLeadsKey } from "../LeadRow";
 
 export type Folder = Schemas["Folder"];
 export type FolderKind = Schemas["FolderKind"];
@@ -16,7 +17,7 @@ export const MAX_AT_ONCE = 500;
 /** "candidate" → "candidates" (and the like), for labels. */
 export const plural = (kind: FolderKind, n = 2) => (n === 1 ? kind : kind === "company" ? "companies" : `${kind}s`);
 
-const listKey = { candidate: candidatesKey, contact: contactsKey, company: companiesKey } as const;
+const listKey = { candidate: candidatesKey, contact: contactsKey, company: companiesKey, lead: jobLeadsKey } as const;
 
 export function useFolderList(kind: FolderKind, enabled = true) {
   return useQuery({

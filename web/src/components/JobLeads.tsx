@@ -13,12 +13,15 @@ import { keysOf, LEAD_STATUS } from "../labels";
 import { hashParam } from "../hashQuery";
 import { ErrorMessage } from "./ErrorMessage";
 import { JobLeadsInternet } from "./JobLeadsInternet";
+import { useFolderView, WithFolders } from "./folders/FolderView";
 import { jobLeadKey, LeadDetail } from "./LeadDetail";
 import { LeadFindHR } from "./LeadFindHR";
 import { findHrButtonId, jobLeadsKey, leadButtonId, LeadRow, type PanelMode } from "./LeadRow";
 import { LeadSaveAd } from "./LeadSaveAd";
 import { type JobsCompany, LinkedInJobSearch } from "./LinkedInJobSearch";
 import { companyPage } from "./linkedinCompany";
+import { PickBar } from "./SeparateEmail";
+import { useRowPicking } from "./useRowPicking";
 
 type Lead = Schemas["JobLead"];
 type Site = "" | "linkedin" | "jobstreet";
@@ -29,24 +32,35 @@ const PAGE = 100;
 /** The sites leads come from (another is added here once it is wanted). */
 const SITES: [Site, string][] = [["", "All"], ["linkedin", "LinkedIn"], ["jobstreet", "JobStreet"]];
 
-export function JobLeads({ permissions, titleId }: { permissions: Permission[]; titleId: string }) {
+export function JobLeads({ permissions, titleId, meId = "" }: { permissions: Permission[]; titleId: string; meId?: string }) {
   const queryClient = useQueryClient();
+  // Folders of leads (1.167.0): leads chosen in the list go in, a folder open shows only its leads.
+  const canFolders = permissions.includes("folders:use");
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set());
+  const unchoose = () => { setChosen(new Set()); };
+  const folders = useFolderView("lead", canFolders, meId, unchoose);
   const canManage = permissions.includes("leads:manage");
   const canFindHR = permissions.includes("companies:read") && permissions.includes("contacts:read");
   const [filters, setFilters] = useState<Filters>({ status: "", site: "", closedToo: false, q: "", favorites: false });
   const [internet, setInternet] = useState<string | null>(null); // Find on JobStreet, open with these words
   const list = useInfiniteQuery({
-    queryKey: [...jobLeadsKey, filters],
+    queryKey: [...jobLeadsKey, filters, folders.filter],
+    enabled: folders.ready,
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => unwrap(await api.GET("/v1/job-leads", {
       params: { query: {
         status: filters.status || undefined, site: filters.site || undefined, open: filters.closedToo ? undefined : true,
-        q: filters.q.trim() || undefined, favorites: filters.favorites || undefined, cursor: pageParam, limit: PAGE,
+        q: filters.q.trim() || undefined, favorites: filters.favorites || undefined, folder: folders.filter, cursor: pageParam, limit: PAGE,
       } },
     })),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
   const leads = list.data?.pages.flatMap((p) => p.items);
+  const ids = leads?.map((l) => l.id) ?? [];
+  const picking = useRowPicking({
+    ids, chosen, enabled: canFolders, clear: unchoose,
+    set: (some, on) => { setChosen((was) => { const next = new Set(was); for (const id of some) { if (on) next.add(id); else next.delete(id); } return next; }); },
+  });
   const [adding, setAdding] = useState(false);
   const [finding, setFinding] = useState<{ company: JobsCompany | null } | null>(null); // Find on LinkedIn
   // One lead's panel beside the list: the newest copy of it read or saved here, so a change from the panel
@@ -118,6 +132,7 @@ export function JobLeads({ permissions, titleId }: { permissions: Permission[]; 
       {canManage && finding && <LinkedInJobSearch key={finding.company?.id ?? "any"} canSeeCompanies={permissions.includes("companies:read")}
         company={finding.company} onClose={() => { setFinding(null); }} onOpenLead={(id) => { void openSaved(id); }} />}
       {canManage && adding && <LeadSaveAd onDone={() => { setAdding(false); }} onOpen={(id) => { void openSaved(id); }} />}
+      <WithFolders view={folders}>
       <div className={shown ? "leads-layout with-hr" : "leads-layout"}>
         <section className="panel" aria-label="Hiring leads">
           <ErrorMessage error={list.error} />
@@ -127,7 +142,10 @@ export function JobLeads({ permissions, titleId }: { permissions: Permission[]; 
               {canManage && " Bring LinkedIn jobs in with Find on LinkedIn (above), or open a job ad on LinkedIn and click Save this job ad in the companion's side panel."}
             </p>
           )}
-          {leads?.length === 0 && !(fromLinkedIn && !filters.favorites) && (
+          {leads?.length === 0 && folders.filter && !typed && !filtered && (
+            <p className="muted">Nothing in this folder yet: choose leads under All leads, then Add to folder (or drag them onto it).</p>
+          )}
+          {leads?.length === 0 && !(fromLinkedIn && !filters.favorites) && !(folders.filter && !typed && !filtered) && (
             <p className="muted">
               {typed ? <>None match “{typed}”{filtered ? " with these filters" : ""}.</>
                 : <>No leads {filtered ? "here" : "saved"}{filters.favorites ? " among your favourites" : " yet"}.</>}
@@ -137,15 +155,20 @@ export function JobLeads({ permissions, titleId }: { permissions: Permission[]; 
               )}
             </p>
           )}
+          <PickBar count={chosen.size} onClear={unchoose}
+            shown={{ count: ids.length, more: list.hasNextPage, all: ids.length > 0 && ids.every((id) => chosen.has(id)), onAll: () => { setChosen(new Set(ids)); } }}>
+            {folders.actions([...chosen])}
+          </PickBar>
           {leads && leads.length > 0 && (
             <div className="lead-table">
-              <table>
+              <table {...picking.tableProps} className={canFolders ? "pick-table" : undefined}>
                 <thead><tr>
                   <th><span className="visually-hidden">Favourite</span></th><th>Company</th><th>Job</th><th>Where</th><th>Posted</th><th>Status</th>
                   {canFindHR && <th><span className="visually-hidden">Find HR</span></th>}
                 </tr></thead>
                 <tbody>{leads.map((l) => (
                   <LeadRow key={l.id} lead={l} canManage={canManage} open={shown?.lead.id === l.id ? shown.mode : null} onSaved={savedLead}
+                    pick={picking.rowProps(l.id)} drag={folders.drag(l.id, chosen)}
                     onOpen={() => { toggle(l, "detail"); }} onFindHR={canFindHR ? () => { toggle(l, "hr"); } : undefined}
                     onAddCompany={canFindHR ? () => { setPanel({ lead: l, mode: "hr" }); } : undefined} />
                 ))}</tbody>
@@ -166,6 +189,7 @@ export function JobLeads({ permissions, titleId }: { permissions: Permission[]; 
           onFindJobs={canManage && !finding && shown.lead.companyId && permissions.includes("companies:read") ? () => { void findJobsAt(shown.lead); } : undefined}
           onFindHR={canFindHR ? () => { setPanel({ lead: shown.lead, mode: "hr" }); } : undefined} />}
       </div>
+      </WithFolders>
     </>
   );
 }
