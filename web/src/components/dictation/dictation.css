@@ -70,3 +70,9 @@
 .recording-bar.call-out .recording-end { box-shadow: 0 0 0 3px #fff, 0 0 0 6px #c0392b; }
 @keyframes call-out { 50% { box-shadow: 0 0 0 7px rgba(192, 57, 43, 0.15); } }
 @media (prefers-reduced-motion: reduce) { .recording-bar.call-out { animation: none; } }
+/* Record call › Call sound (1.166.0): the device that carries a desktop app's call, and how to turn one on. */
+.record-call-sound { white-space: nowrap; }
+.call-sound { order: 10; flex-basis: 100%; padding: 0.6rem 0.75rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface, #fff); line-height: 1.45; }
+.call-sound .row { flex-wrap: wrap; gap: 0.5rem; align-items: flex-end; }
+.call-sound-steps { margin: 0.25rem 0 0.4rem; padding-left: 1.2rem; }
+.call-sound-steps li { margin: 0.15rem 0; }

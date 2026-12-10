@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { InfoIcon, LockIcon, RecordIcon, StopIcon } from "../ActionIcons";
 import { useCallShortcutKeys } from "./callShortcuts";
+import { CallSoundLink, CallSoundPanel, useCallSoundChoice } from "./CallSoundSetup";
 import type { CallRecordingState } from "./useCallRecording";
 
 /** How long the last minutes may take before Stop waiting is offered (a minute is read in under one, usually). */
@@ -34,6 +35,8 @@ export function useElapsed(on: boolean): number {
 /** Record call, and (i) for how to share the call's sound (both sides are recorded). */
 export function RecordCallButton({ onStart, starting }: { onStart: () => void; starting: boolean }) {
   const [how, setHow] = useState(false);
+  const [sound, setSound] = useCallSoundChoice(); // the device for a desktop app's call (1.166.0)
+  const [soundOpen, setSoundOpen] = useState(false);
   const keys = useCallShortcutKeys(); // the companion's shortcuts, as set in this browser
   const tip = useId();
   return (
@@ -45,7 +48,9 @@ export function RecordCallButton({ onStart, starting }: { onStart: () => void; s
         </button>
         <button type="button" className="link record-call-how" aria-label="How to share the call" aria-expanded={how}
           aria-controls={how ? tip : undefined} onClick={() => { setHow(!how); }}><InfoIcon /></button>
+        <CallSoundLink chosen={sound} open={soundOpen} onToggle={() => { setSoundOpen(!soundOpen); }} />
       </span>
+      {soundOpen && <CallSoundPanel chosen={sound} onChosen={setSound} />}
       {how && ( // under the whole row
         <span id={tip} className="record-call-tip small">
           Share the call’s <b>tab</b> with <b>Also share tab audio</b>, or for the WhatsApp, Teams or Zoom app

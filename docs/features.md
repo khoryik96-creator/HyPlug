@@ -2733,6 +2733,17 @@ sourcers, hiring managers): speak instead of typing.
   shows the keys as set in this browser (`chrome://extensions/shortcuts`).
   Pressed again while the call is still starting (the microphone being asked
   for), it ends as soon as it starts, recording nothing (1.82.1).
+- **Call sound: a desktop app's call in one click** (1.166.0): for a call in
+  the WhatsApp, Teams or Zoom app, **Call sound** beside **● Record call** picks,
+  once on this computer, the recording device that carries the computer's own
+  sound (Windows' *Stereo Mix*, or *CABLE Output* of the free VB-Audio Cable;
+  *BlackHole 2ch* on a Mac, with a Multi-Output Device so the call is still
+  heard); its panel shows how to turn one on, for Windows and for a Mac. Then
+  **● Record call** records that device and the microphone at once, with no
+  share window (the browser asks only once, as for the microphone). The device
+  is found by its name if the browser gave it a new id; when it is not there
+  (unplugged, turned off), the share window opens as before and HyPlug says why.
+  Kept on this computer only (`hyplug.call.sound`).
 - **Words while you speak** (1.71.0): the 🎤 and **● Record call** send what
   is said to the company's own server in short pieces, ended at a pause once
   8 seconds long (at 15 seconds whatever is said), so the words come into the
