@@ -44,7 +44,9 @@
   const linkedin = value => { try { return new URL(value).origin === 'https://www.linkedin.com'; } catch { return false; } };
   const STOPPED = 'The LinkedIn job search was stopped. The jobs found are kept in HyPlug.';
   const REFRESH = Symbol('refresh');
-  const CHANGED = 'The LinkedIn job search changed (its keywords, filters or tab). The jobs found are kept: start again to read more.';
+  // Says what changed, as CV Studio does: the names of LinkedIn's search settings only, never their values.
+  const changed = what => `The LinkedIn job search changed (${what}). The jobs found are kept: start again to read more.`;
+  const LEFT = 'the tab left LinkedIn Jobs search';
   const READ_FAILED = 'LinkedIn job results could not be read. Refresh the LinkedIn tab and try again. If this repeats, update the companion.';
   const ACCESS = 'LinkedIn needs you to sign in or pass a check. Sort it out in the LinkedIn tab, then start again.';
 
@@ -132,9 +134,22 @@
     return url.href;
   }
   const sameSearch = (value, key) => { const k = jobSearchKey(value); return !!k && meaning(k) === meaning(key); };
+  /** Which of LinkedIn's search settings differ between two searches (names only), e.g. "keywords, sortBy". */
+  function differs(a, b) {
+    const x = new URL(meaning(a)), y = new URL(meaning(b));
+    const names = [...new Set([...x.searchParams.keys(), ...y.searchParams.keys()])]
+      .filter(n => JSON.stringify(x.searchParams.getAll(n)) !== JSON.stringify(y.searchParams.getAll(n))).sort();
+    return names.length ? names.join(', ') : 'its address';
+  }
 
   async function same(tab) {
-    if (!sameSearch(tab.url, bound.key) || (tab.pendingUrl && !sameSearch(tab.pendingUrl, bound.key))) { await unbind(); throw safeError(CHANGED); }
+    for (const value of [tab.url, tab.pendingUrl]) {
+      if (value === tab.pendingUrl && !value) continue;
+      if (sameSearch(value, bound.key)) continue;
+      const key = jobSearchKey(value), what = key ? differs(bound.key, key) : LEFT; // before unbind: it clears bound
+      await unbind();
+      throw safeError(changed(what));
+    }
   }
 
   /** The page's reader, run with values; its own errors come back as a kind (no page text). */
@@ -149,7 +164,7 @@
       }
     }, [method, values], READ_FAILED);
     if (out?.failed === 'access') { await unbind(); throw safeError(ACCESS); }
-    if (out?.failed === 'changed') { await unbind(); throw safeError(CHANGED); }
+    if (out?.failed === 'changed') { await unbind(); throw safeError(changed('on the page')); }
     if (out?.failed === 'refresh') return REFRESH;
     if (!out || out.failed) throw safeError(READ_FAILED);
     return out.value;
@@ -158,7 +173,7 @@
   /** The first complete load of a new search: LinkedIn's own location and sort are pinned, any other change stops it. */
   async function settle(tab) {
     const actual = jobSearchKey(tab.url);
-    if (!actual) { await unbind(); throw safeError(CHANGED); }
+    if (!actual) { await unbind(); throw safeError(changed(LEFT)); }
     if (tab.pendingUrl && jobSearchKey(tab.pendingUrl) !== actual) return false;
     const asked = new URL(bound.key), got = new URL(actual);
     for (const name of ['location', 'sortBy']) asked.searchParams.delete(name);
@@ -169,7 +184,7 @@
     const typed = words(asked.searchParams.get('keywords')).split(' ').filter(Boolean);
     const shownWords = new Set(words(got.searchParams.get('keywords')).split(' '));
     if (typed.length && typed.every(w => shownWords.has(w))) { asked.searchParams.delete('keywords'); got.searchParams.delete('keywords'); }
-    if (meaning(asked.href) !== meaning(got.href)) { await unbind(); throw safeError(CHANGED); }
+    if (meaning(asked.href) !== meaning(got.href)) { await unbind(); throw safeError(changed(differs(asked.href, got.href))); }
     const context = await run(tab.id, 'jobSearchContext', []);
     if (typeof context?.location !== 'string') throw safeError(READ_FAILED);
     if (bound.location) {

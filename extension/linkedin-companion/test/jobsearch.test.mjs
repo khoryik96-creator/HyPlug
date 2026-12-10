@@ -103,7 +103,7 @@ test('a search whose keywords or filters change stops; LinkedIn\'s tracking and 
   c.b.tabs.get(tab).url += '&start=25&trackingId=abc';
   assert.ok((await c.read(tab)).result.jobs, 'the next page and tracking are the same search');
   c.b.tabs.get(tab).url = c.b.tabs.get(tab).url.replace('sortBy=R', 'sortBy=DD');
-  assert.match((await c.read(tab)).error, /search changed/);
+  assert.match((await c.read(tab)).error, /search changed \(sortBy\)/);
   assert.equal((await c.send('status')).result.busy, false, 'the run ended');
   assert.match((await c.read(tab)).error, /has ended/);
 });
@@ -139,7 +139,9 @@ test("LinkedIn tidying the address as the search opens is the same search: keywo
   c.b.tabs.get(tab).url = 'https://www.linkedin.com/jobs/search/?keywords=sap%20manager&location=Malaysia&geoId=106808692&distance=25&currentJobId=4011111111';
   assert.ok((await c.read(tab)).result.jobs, 'its place code and distance filled in later, keywords lower-cased');
   c.b.tabs.get(tab).url = 'https://www.linkedin.com/jobs/search/?keywords=sap%20consultant&location=Malaysia&geoId=106808692';
-  assert.match((await c.read(tab)).error, /search changed/, 'other keywords are another search');
+  const error = (await c.read(tab)).error;
+  assert.match(error, /search changed \(keywords\)/, 'other keywords are another search, and it says which setting changed');
+  assert.doesNotMatch(error, /consultant/, 'never the values');
 });
 
 test('a new search whose keywords LinkedIn changed as it opened is refused before any read', async () => {
