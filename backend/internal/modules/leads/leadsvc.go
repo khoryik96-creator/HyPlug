@@ -56,10 +56,10 @@ func (s *Service) withPages(ctx context.Context, tx pgx.Tx, views []*LeadView) e
 // before, Limit the page's size.
 type LeadFilter struct {
 	Status, SourceID, Origin, Site, Q, Cursor *string
-	CandidateID                         *string // only the leads saved for this candidate
-	Open                                *bool
-	Favorites                           bool
-	Limit                               int
+	CandidateID                               *string // only the leads saved for this candidate
+	Open                                      *bool
+	Favorites                                 bool
+	Limit                                     int
 }
 
 // Leads returns a page of leads, newest first, and the cursor of the next
