@@ -7655,10 +7655,10 @@ export interface components {
         /** @example ask_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         AssistantAnswerId: string;
         /**
-         * @description What the question is about; an application is a candidate for a job.
+         * @description What the question is about; an application is a candidate for a job. chat = Owl, the recruiter's own chat in the LinkedIn companion (1.162.0): its subjectId is always the asker's own (send "me"), its kind is always question, and it may come with the page the recruiter has in front.
          * @enum {string}
          */
-        AssistantSubjectType: "candidate" | "job" | "application";
+        AssistantSubjectType: "candidate" | "job" | "application" | "chat";
         /**
          * @description summary = a short summary; red_flags = gaps, red flags and what to ask about; fit = how well the candidate fits the job (applications only); question = your own question; market_map = market insights for a job (jobs only): who to approach, where they work, other titles, skills, pay and difficulty, from what the AI knows of the market as well as the job (estimates, to check).
          * @enum {string}
@@ -7694,6 +7694,16 @@ export interface components {
             kind: components["schemas"]["AssistantKind"];
             /** @description Your question (for kind question). */
             question?: string;
+            /** @description Owl's Read page (chat only): what the page in front shows. */
+            page?: components["schemas"]["AssistantPage"];
+        };
+        /** @description The page the recruiter has in front, for Owl's Read page: its address, title and text (the text selected, or the page's main text). Emails, links, phone numbers, money amounts and the page's person (a LinkedIn profile's name) are taken out before the AI sees it. */
+        AssistantPage: {
+            url: string;
+            title?: string;
+            text: string;
+            /** @description The person the page is about (a LinkedIn profile's name), to take out of the text. */
+            person?: string;
         };
         AssistantAnswer: {
             id: components["schemas"]["AssistantAnswerId"];

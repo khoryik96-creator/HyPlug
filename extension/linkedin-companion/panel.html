@@ -6,6 +6,7 @@
   <title>HyPlug LinkedIn Companion</title>
   <link rel="stylesheet" href="panel.css">
   <link rel="stylesheet" href="connect/panel.css">
+  <link rel="stylesheet" href="owl.css">
   <script defer src="connect/panel.js"></script>
   <script defer src="connect/panellimits.js"></script>
 </head>
@@ -93,10 +94,23 @@
         </details>
       </div>
     </section>
+
+    <section id="pane-owl" class="pane owl" aria-labelledby="owl-title">
+      <div class="owl-head"><h2 id="owl-title">Owl</h2>
+        <label class="owl-switch" for="owl-read" title="On: the page in front goes with each question (names, emails, links, phone numbers and amounts are taken out). Off: never."><span>Read page</span><input type="checkbox" id="owl-read" role="switch"></label></div>
+      <div id="owl-log" class="owl-log" role="log" aria-live="polite" aria-label="Owl chat" tabindex="0"></div>
+      <p id="owl-error" class="warn small" role="alert"></p>
+      <p id="owl-note" class="muted small" role="status"></p>
+      <div class="owl-compose">
+        <textarea id="owl-input" rows="2" maxlength="1000" aria-label="Ask Owl"></textarea>
+        <button id="owl-ask" type="button">Ask</button>
+      </div>
+    </section>
   </main>
   <script src="dock.js"></script>
   <script src="panel.js"></script>
   <script src="panelimport.js"></script>
   <script src="paneljob.js"></script>
+  <script src="panelowl.js"></script>
 </body>
 </html>

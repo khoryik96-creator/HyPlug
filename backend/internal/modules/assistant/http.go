@@ -37,9 +37,11 @@ func (h *HTTP) ListAssistantAnswers(ctx context.Context, req api.ListAssistantAn
 // AskAssistant handles POST /v1/assistant/answers.
 func (h *HTTP) AskAssistant(ctx context.Context, req api.AskAssistantRequestObject) (api.AskAssistantResponseObject, error) {
 	b := req.Body
-	a, err := h.svc.Ask(ctx, authz.MustFromContext(ctx), Question{
-		SubjectType: string(b.SubjectType), SubjectID: b.SubjectId, Kind: string(b.Kind), Question: b.Question,
-	})
+	q := Question{SubjectType: string(b.SubjectType), SubjectID: b.SubjectId, Kind: string(b.Kind), Question: b.Question}
+	if b.Page != nil {
+		q.Page = &Page{URL: b.Page.Url, Text: b.Page.Text, Title: deref(b.Page.Title), Person: deref(b.Page.Person)}
+	}
+	a, err := h.svc.Ask(ctx, authz.MustFromContext(ctx), q)
 	if err != nil {
 		return nil, err
 	}

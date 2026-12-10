@@ -62,6 +62,7 @@ type Section struct{ Title, Text string }
 type Question struct {
 	SubjectType, SubjectID, Kind string
 	Question                     *string
+	Page                         *Page // Owl's Read page (a chat only)
 }
 
 // Limits on what is sent, in characters.
@@ -95,6 +96,7 @@ func CheckQuestion(q Question) (Question, error) {
 	if strings.TrimSpace(q.SubjectID) == "" {
 		errs.Add("subjectId", "is required")
 	}
+	checkChat(q, &errs)
 	return q, errs.Err()
 }
 

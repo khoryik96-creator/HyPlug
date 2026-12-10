@@ -48,6 +48,9 @@ func (s *Service) Status(ctx context.Context, p authz.Principal) (Status, error)
 
 // List returns the user's own latest answers about one subject.
 func (s *Service) List(ctx context.Context, p authz.Principal, subjectType, subjectID string) ([]store.AssistantAnswer, error) {
+	if subjectType == SubjectChat {
+		subjectID = p.UserID // Owl: always one's own chat
+	}
 	var out []store.AssistantAnswer
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		var err error
@@ -76,6 +79,9 @@ func (s *Service) List(ctx context.Context, p authz.Principal, subjectType, subj
 // Ask queues a question for the AI, with what the user may see of its
 // subject.
 func (s *Service) Ask(ctx context.Context, p authz.Principal, q Question) (store.AssistantAnswer, error) {
+	if q.SubjectType == SubjectChat {
+		q.SubjectID = p.UserID // Owl: always one's own chat
+	}
 	q, err := CheckQuestion(q)
 	if err != nil {
 		return store.AssistantAnswer{}, err
@@ -135,6 +141,16 @@ func (s *Service) sections(ctx context.Context, tx pgx.Tx, p authz.Principal, q 
 		return s.deps.Jobs.ForAssistant(ctx, tx, p, id)
 	}
 	switch q.SubjectType {
+	case SubjectChat:
+		rows, err := store.New(tx).ListAnswers(ctx, store.ListAnswersParams{SubjectType: SubjectChat, SubjectID: p.UserID})
+		if err != nil {
+			return nil, person, err
+		}
+		earlier := make([]Turn, len(rows))
+		for i, r := range rows {
+			earlier[i] = Turn{Question: deref(CleanQuestion(r.Question, redact.Identity{})), Answer: deref(r.Answer)}
+		}
+		return ChatSections(q.Page, RecentTurns(earlier)), PageIdentity(q.Page), nil
 	case "candidate":
 		c, text, err := candidate(q.SubjectID)
 		return CandidateSections(c, text), person, err

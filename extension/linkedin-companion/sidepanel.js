@@ -156,6 +156,7 @@
     if (action === 'openHyPlug') return openHyPlug(windowId, args.url);
     if (globalThis.hyplugProfileImport?.actions.includes(action)) return globalThis.hyplugProfileImport.handle(action, windowId, args);
     if (globalThis.hyplugJobAd?.actions.includes(action)) return globalThis.hyplugJobAd.handle(action, windowId, args); // sidepaneljob.js (1.17.0)
+    if (globalThis.hyplugOwl?.actions.includes(action)) return globalThis.hyplugOwl.handle(action, windowId, args); // sideowl.js (1.18.0)
     throw safeError('The companion does not know this action. Update it.');
   }
 

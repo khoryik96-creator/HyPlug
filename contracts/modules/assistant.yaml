@@ -165,8 +165,12 @@ components:
       example: ask_01jbz6w0m0k8q9x2r3s4t5v6w7
     AssistantSubjectType:
       type: string
-      description: What the question is about; an application is a candidate for a job.
-      enum: [candidate, job, application]
+      description: >
+        What the question is about; an application is a candidate for a job.
+        chat = Owl, the recruiter's own chat in the LinkedIn companion (1.162.0):
+        its subjectId is always the asker's own (send "me"), its kind is always
+        question, and it may come with the page the recruiter has in front.
+      enum: [candidate, job, application, chat]
     AssistantKind:
       type: string
       description: >
@@ -198,6 +202,23 @@ components:
         subjectId: { type: string, maxLength: 40 }
         kind: { $ref: '#/components/schemas/AssistantKind' }
         question: { type: string, maxLength: 1000, description: "Your question (for kind question)." }
+        page:
+          allOf: [{ $ref: '#/components/schemas/AssistantPage' }]
+          description: "Owl's Read page (chat only): what the page in front shows."
+    AssistantPage:
+      type: object
+      additionalProperties: false
+      required: [url, text]
+      description: >
+        The page the recruiter has in front, for Owl's Read page: its address,
+        title and text (the text selected, or the page's main text). Emails,
+        links, phone numbers, money amounts and the page's person (a LinkedIn
+        profile's name) are taken out before the AI sees it.
+      properties:
+        url: { type: string, maxLength: 2000 }
+        title: { type: string, maxLength: 300 }
+        text: { type: string, maxLength: 20000 }
+        person: { type: string, maxLength: 200, description: "The person the page is about (a LinkedIn profile's name), to take out of the text." }
     AssistantAnswer:
       type: object
       required: [id, subjectType, subjectId, kind, question, status, answer, error, model, createdAt, answeredAt]

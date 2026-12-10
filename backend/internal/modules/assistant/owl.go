@@ -1,0 +1,125 @@
+package assistant
+
+// Owl (1.162.0), the recruiter's own chat with the AI in the LinkedIn
+// companion's side panel, brought over from Kano: as pure functions, what the
+// AI sees of it. The page in front (Read page) without emails, links, phone
+// numbers, money amounts or the page's person; the last few turns of the chat,
+// so a follow-up question makes sense.
+
+import (
+	"net/url"
+	"strings"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
+)
+
+// SubjectChat is Owl's subject type: the asker's own chat.
+const SubjectChat = "chat"
+
+// Page is the page the recruiter has in front (Read page).
+type Page struct{ URL, Title, Text, Person string }
+
+// Turn is one earlier question in the chat and its answer.
+type Turn struct{ Question, Answer string }
+
+// Limits on what is sent, in characters, and how many earlier turns.
+const (
+	maxPageText   = 12000
+	maxTurnAnswer = 1500
+	chatTurns     = 4
+)
+
+// PageIdentity is who the page is about, to take out of the page and the question.
+func PageIdentity(p *Page) redact.Identity {
+	if p == nil {
+		return redact.Identity{}
+	}
+	return redact.IdentityOf(strings.TrimSpace(p.Person), "", "")
+}
+
+// pageAddress is where the page is, without who: the site and the first part
+// of its path ("www.linkedin.com/in/…"), never a profile's or a search's own words.
+func pageAddress(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Host == "" {
+		return "unknown"
+	}
+	first, rest, _ := strings.Cut(strings.Trim(u.Path, "/"), "/")
+	switch {
+	case first == "":
+		return u.Host
+	case rest == "":
+		return u.Host + "/" + first
+	}
+	return u.Host + "/" + first + "/…"
+}
+
+// PageSection is what the AI sees of the page in front.
+func PageSection(p Page) Section {
+	person := PageIdentity(&p)
+	clean := func(s string) string { return redact.WithoutMoney(redact.ScrubWith(s, person, "the person")) }
+	text := strings.TrimSpace(clip(clean(p.Text), maxPageText))
+	title := strings.TrimSpace(clean(p.Title))
+	head := "Address: " + pageAddress(p.URL)
+	if title != "" {
+		head += "\nTitle: " + title
+	}
+	return Section{Title: "The page the recruiter has open", Text: head + "\n\n" + orNone(text)}
+}
+
+// ChatSections is what the AI sees besides the question: the earlier turns,
+// oldest first, then the page (when Read page sent it).
+func ChatSections(page *Page, turns []Turn) []Section {
+	var out []Section
+	if len(turns) > 0 {
+		var b strings.Builder
+		for i, t := range turns {
+			if i > 0 {
+				b.WriteString("\n\n")
+			}
+			b.WriteString("Recruiter: " + t.Question + "\nYou: " + clip(t.Answer, maxTurnAnswer))
+		}
+		out = append(out, Section{Title: "Earlier in this chat", Text: b.String()})
+	}
+	if page != nil && strings.TrimSpace(page.Text) != "" {
+		out = append(out, PageSection(*page))
+	}
+	return out
+}
+
+// RecentTurns is the chat's last answered turns, oldest first, from its
+// answers newest first (as they are listed).
+func RecentTurns(newestFirst []Turn) []Turn {
+	var out []Turn
+	for _, t := range newestFirst {
+		if t.Question == "" || t.Answer == "" {
+			continue
+		}
+		out = append(out, t)
+		if len(out) == chatTurns {
+			break
+		}
+	}
+	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+		out[i], out[j] = out[j], out[i]
+	}
+	return out
+}
+
+// checkChat: a chat question is a question; a page goes only with one.
+func checkChat(q Question, errs *apperr.FieldErrors) {
+	if q.SubjectType == SubjectChat && q.Kind != "question" {
+		errs.Add("kind", "a chat is questions only (kind question)")
+	}
+	if q.SubjectType != SubjectChat && q.Page != nil {
+		errs.Add("page", "only for a chat (subjectType chat)")
+	}
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}

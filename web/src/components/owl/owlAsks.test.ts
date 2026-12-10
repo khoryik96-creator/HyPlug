@@ -1,0 +1,60 @@
+import { QueryClient } from "@tanstack/react-query";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { api } from "../../api/client";
+import { answerOwl } from "../../companion";
+import { failure, ok, sentBody } from "../../test-utils";
+import { owlAsk, owlChat, owlFind } from "./owlAsks";
+
+afterEach(() => { vi.restoreAllMocks(); });
+
+const answer = (over = {}) => ({ id: "ask_1", subjectType: "chat", subjectId: "usr_1", kind: "question", question: "What does he do?",
+  status: "queued", answer: null, error: null, model: null, createdAt: "2026-12-10T08:00:00Z", answeredAt: null, ...over });
+
+describe("Owl, answered for the companion's side panel (1.162.0)", () => {
+  it("asks the AI as a chat question, with the page when Read page sent one", async () => {
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(answer()));
+    const out = await owlAsk({ question: "What does he do?", page: { url: "https://www.linkedin.com/in/ravi/", title: "Ravi | LinkedIn", text: "Head of Finance", person: "Ravi Kumar" } });
+    expect(post.mock.calls[0]?.[0]).toBe("/v1/assistant/answers");
+    expect(sentBody(post)).toEqual({ subjectType: "chat", subjectId: "me", kind: "question", question: "What does he do?",
+      page: { url: "https://www.linkedin.com/in/ravi/", title: "Ravi | LinkedIn", text: "Head of Finance", person: "Ravi Kumar" } });
+    expect(out).toEqual({ message: { id: "ask_1", question: "What does he do?", status: "queued", answer: null, error: null, at: "2026-12-10T08:00:00Z" } });
+    await owlAsk({ question: "And generally?", page: { url: "https://x.example", text: "   " } });
+    expect((sentBody(post, 1) as { page?: unknown }).page, "an empty page is no page").toBeUndefined();
+  });
+
+  it("reads the chat and whether the AI is on; says a role without the assistant cannot use it", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/assistant"
+      ? { enabled: true, usedTokens: 1, monthlyTokens: 10, usedPercent: 10 }
+      : { items: [answer({ status: "done", answer: "Heads finance." })] }))) as never);
+    expect(await owlChat()).toEqual({ enabled: true, usedPercent: 10, messages: [expect.objectContaining({ answer: "Heads finance.", status: "done" })] });
+    vi.spyOn(api, "POST").mockResolvedValue(failure("FORBIDDEN", "no", undefined, 403));
+    expect(await owlAsk({ question: "Hi" })).toEqual({ error: "Your role cannot use the AI assistant in HyPlug." });
+  });
+
+  it("/find searches only what the person may read, with links into this HyPlug", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/me"
+      ? { permissions: ["contacts:read"] }
+      : { items: [{ id: "ct_1", fullName: "Ravi Kumar", title: "HR Director", companyName: "Maju", email: "ravi@maju.example" }], nextCursor: null }))) as never);
+    const out = await owlFind(new QueryClient(), "ravi") as { groups: { label: string; hits: { name: string; url: string }[] }[]; searched: string[] };
+    expect(out.searched).toEqual(["Contacts"]);
+    expect(out.groups.map((g) => g.label)).toEqual(["Contacts"]);
+    expect(out.groups[0]?.hits[0]).toMatchObject({ name: "Ravi Kumar", url: `${window.location.origin}/#/contacts/ct_1` });
+  });
+
+  it("answers only Owl's own asks, well formed", async () => {
+    const answered: unknown[] = [];
+    const stop = answerOwl((ask) => { answered.push(ask); return Promise.resolve({ ok: true }); });
+    const post = (ask: unknown) => { window.dispatchEvent(new MessageEvent("message", { source: window, origin: window.location.origin,
+      data: { source: "hiringplug-companion", type: "ask", id: "1", ask } })); };
+    post({ step: "owlChat" });
+    post({ step: "owlFind", q: "ravi" });
+    post({ step: "owlAsk", question: "Hi", page: { url: "https://x.example", text: "t" } });
+    post({ step: "owlAsk", question: 5 });
+    post({ step: "owlAsk", question: "Hi", page: { url: 1 } });
+    post({ step: "importReady" });
+    await new Promise((r) => { setTimeout(r, 0); });
+    stop();
+    expect(answered.map((a) => (a as { step: string }).step)).toEqual(["owlChat", "owlFind", "owlAsk"]);
+  });
+});

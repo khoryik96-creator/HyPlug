@@ -804,6 +804,25 @@ links and fields for placeholders, and puts them back, exactly as they were,
 in what comes back; the server also takes out salary lines. What was sent is
 not kept. It uses the company's monthly AI allowance, like the assistant.
 
+**Owl, in the LinkedIn companion's side panel ✅ (1.162.0, companion 1.18.0)**:
+the recruiter's own chat with the agency's AI, brought over from Kano, below
+Connect + note. It asks through the open HyPlug tab (signed in), with the
+agency's AI provider and monthly allowance (`POST /v1/assistant/answers`,
+subject `chat`), and the chat is kept in HyPlug: only its asker sees it, the
+same in every panel and on every computer; the last four turns go with each
+question, so a follow-up makes sense. **Read page** (on at first, remembered)
+sends the page in front: the text selected (more than a few words), else its
+main text, up to 12,000 characters, and on a LinkedIn profile its person's
+name. HyPlug takes that name, emails, links, phone numbers and money amounts
+out before the AI sees it, and the AI is told only the site, never the page's
+address. It reads LinkedIn (and sites the companion was given); elsewhere it
+says so and answers without the page. **/find** a name, email or phone
+searches HyPlug's candidates, jobs, companies and contacts as the top bar's
+search does (no AI; names alike for typos; only what the person may read),
+each match opening in HyPlug; **/find** alone finds the name selected on the
+page, else the LinkedIn profile's person. Answers are drawn as paragraphs and
+points, never as HTML.
+
 ## 3.6 CV vs job match ✅ (off until an AI provider is set up)
 
 A fit score for a candidate on a job, with its reasons, so a recruiter can see

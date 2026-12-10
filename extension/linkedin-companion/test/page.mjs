@@ -33,7 +33,8 @@ export function page(chrome, files, globals = {}) {
       if (!elements.has(id)) { const e = new Element(id); e.parentElement = new Element(); e.ownerDocument = document; elements.set(id, e); }
       return elements.get(id);
     },
-    createElement: () => new Element(),
+    createElement: tag => Object.assign(new Element(), {tagName: String(tag).toUpperCase()}),
+    createTextNode: text => ({nodeType: 3, textContent: String(text)}),
     addEventListener: (type, f) => { (listeners[type] ||= []).push(f); },
   };
   const closed = {count: 0};

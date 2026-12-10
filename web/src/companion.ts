@@ -179,6 +179,24 @@ export function answerJobAds(answer: (ask: JobAdAsk) => Promise<object>): () => 
   return answerAsks(isJobAd, answer, failedWith("HyPlug could not save the ad."));
 }
 
+/** Owl (companion 1.18.0): the side panel's chat, its questions and its /find. */
+export type OwlAsk = { step: "owlChat" } | { step: "owlAsk"; question: string; page?: { url: string; title?: string; text: string; person?: string } }
+  | { step: "owlFind"; q: string };
+
+const isOwl = (a: unknown): a is OwlAsk => {
+  const m = a as { step?: unknown; question?: unknown; q?: unknown; page?: { url?: unknown; text?: unknown } | null } | null;
+  if (typeof m !== "object" || m === null) return false;
+  if (m.step === "owlChat") return true;
+  if (m.step === "owlFind") return typeof m.q === "string";
+  return m.step === "owlAsk" && typeof m.question === "string"
+    && (m.page === undefined || (typeof m.page === "object" && m.page !== null && typeof m.page.url === "string" && typeof m.page.text === "string"));
+};
+
+/** Answers the side panel's Owl with answer's reply. Returns the way to stop answering. */
+export function answerOwl(answer: (ask: OwlAsk) => Promise<object>): () => void {
+  return answerAsks(isOwl, answer, failedWith("HyPlug could not answer Owl."));
+}
+
 /** Answers asks that accepts takes; a failure is answered with failed's reply. */
 function answerAsks<A>(accepts: (a: unknown) => a is A, answer: (ask: A) => Promise<object | null>, failed: (e: unknown) => object | null): () => void {
   const listen = (e: MessageEvent) => {

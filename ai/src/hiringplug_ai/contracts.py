@@ -782,6 +782,7 @@ class AssistantSubjectType(StrEnum):
     candidate = "candidate"
     job = "job"
     application = "application"
+    chat = "chat"
 
 
 class AssistantKind(StrEnum):
@@ -817,15 +818,19 @@ class AssistantStatus(BaseModel):
     ]
 
 
-class AssistantQuestion(BaseModel):
+class AssistantPage(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    subjectType: AssistantSubjectType
-    subjectId: Annotated[str, Field(max_length=40)]
-    kind: AssistantKind
-    question: Annotated[
-        str | None, Field(description="Your question (for kind question).", max_length=1000)
+    url: Annotated[str, Field(max_length=2000)]
+    title: Annotated[str | None, Field(max_length=300)] = None
+    text: Annotated[str, Field(max_length=20000)]
+    person: Annotated[
+        str | None,
+        Field(
+            description="The person the page is about (a LinkedIn profile's name), to take out of the text.",
+            max_length=200,
+        ),
     ] = None
 
 
@@ -9458,6 +9463,21 @@ class AiProviderEntry(BaseModel):
     ]
     updatedAt: Annotated[AwareDatetime | None, Field(...)]
     check: Annotated[AiProviderCheck | None, Field(...)]
+
+
+class AssistantQuestion(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    subjectType: AssistantSubjectType
+    subjectId: Annotated[str, Field(max_length=40)]
+    kind: AssistantKind
+    question: Annotated[
+        str | None, Field(description="Your question (for kind question).", max_length=1000)
+    ] = None
+    page: Annotated[
+        AssistantPage | None, Field(description="Owl's Read page (chat only): what the page in front shows.")
+    ] = None
 
 
 class AuditEntry(BaseModel):

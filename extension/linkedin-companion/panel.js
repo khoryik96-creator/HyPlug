@@ -80,6 +80,7 @@ async function refresh() {
     shown = state;
     globalThis.hyplugPanelImport?.update(state.tab, state.hyplug);
     globalThis.hyplugPanelJob?.update(state.tab, state.hyplug); // Save this job ad (paneljob.js, 1.17.0)
+    globalThis.hyplugOwlPanel?.update(state.hyplug); // Owl (panelowl.js, 1.18.0)
   } catch (e) {
     if (mine === asked) $('hyplug-status').textContent = e.message;
   }
