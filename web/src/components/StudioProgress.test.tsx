@@ -63,7 +63,15 @@ describe("formatting a CV", () => {
     show();
     await screen.findByText("Hyppies CV - Siti Aisyah.docx");
     fireEvent.click(screen.getByRole("button", { name: "Format a CV" }));
-    const form = await screen.findByRole("form", { name: "Format their CV" }); // no question first
+    // Asked first (1.161.0): open the one saved, make another, or not.
+    const ask = screen.getByRole("alertdialog", { name: "A formatted CV is saved already" });
+    expect(ask.textContent).toContain("This profile has a formatted CV already: Hyppies CV - Siti Aisyah.docx, made 3 Nov 2026. Format another one?");
+    expect(screen.queryByRole("form", { name: "Format their CV" })).toBeNull();
+    fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Format a CV" }));
+    fireEvent.click(screen.getByRole("button", { name: "Format another" }));
+    const form = await screen.findByRole("form", { name: "Format their CV" });
     expect(within(form).getByRole("note").textContent).toBe("A formatted CV is saved already: Hyppies CV - Siti Aisyah.docx. This makes another one.");
     expect(within(form).getByRole("button", { name: "Format again" })).toBeTruthy();
     fireEvent.click(within(form).getByRole("checkbox", { name: /Blind CV/ }));
@@ -76,10 +84,22 @@ describe("formatting a CV", () => {
     show();
     await screen.findByText("Hyppies CV - Candidate C-4F2K9Q (Blinded).docx");
     fireEvent.click(screen.getByRole("button", { name: "Format a CV" }));
+    fireEvent.click(screen.getByRole("button", { name: "Format another" }));
     const form = await screen.findByRole("form", { name: "Format their CV" });
     expect(within(form).queryByRole("note")).toBeNull();
     fireEvent.click(within(form).getByRole("checkbox", { name: /Blind CV/ }));
     expect(within(form).getByRole("note").textContent).toContain("A blind CV is saved already");
+  });
+
+  it("opens the formatted CV saved already, when that is what was wanted", async () => {
+    serve({ docs: [doc({}), doc({ id: "doc_f", source: "formatted", fileName: "Hyppies CV - Siti Aisyah.docx" })], runs: [] });
+    show();
+    await screen.findByText("Hyppies CV - Siti Aisyah.docx");
+    fireEvent.click(screen.getByRole("button", { name: "Format a CV" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open it" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.queryByRole("form", { name: "Format their CV" })).toBeNull();
+    expect(screen.getByRole("button", { name: /Hyppies CV - Siti Aisyah\.docx/, pressed: true })).toBeTruthy();
   });
 
   it("opens the form at once when no formatted CV is saved", async () => {

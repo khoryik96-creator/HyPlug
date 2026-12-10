@@ -18,6 +18,7 @@ import { ErrorMessage } from "./ErrorMessage";
 import { fileKind } from "./fileKind";
 import { CvReplacement, replacementCount } from "./CvReplacement";
 import { FormatCv } from "./FormatCv";
+import { FormattedAlready } from "./FormattedAlready";
 import { isReferenceFile, withReferencesKey } from "./referenceFiles";
 import { DetailsButton, isReading, pollEvery, ReadProgress } from "./ReadDetails";
 import { StudioProgress, useStudioRun } from "./StudioProgress";
@@ -43,6 +44,8 @@ const kindOf = (d: Document) => fileKind(d.contentType);
 export function Documents({ candidate, canUpload, canEdit, permissions = [] }: { candidate: Candidate; canUpload: boolean; canEdit: boolean; permissions?: Permission[] }) {
   const [picked, setPicked] = useState<string | undefined>(() => hashParam("doc") || undefined); // a note's file opened here
   const [formatting, setFormatting] = useState(false);
+  // Format a CV asked for while a formatted CV is saved already: asked first (1.161.0).
+  const [askFormat, setAskFormat] = useState(false);
   const [uploading, setUploading] = useState(false);
   const candidateId = candidate.id;
   const queryClient = useQueryClient();
@@ -260,7 +263,9 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
               ? <button type="button" className="doc-btn format-done" onClick={() => { const id = studio.finished?.documentId; if (id) setPicked(id); studio.acknowledge(); }}>Done</button>
               : <IconButton label="Format a CV" icon={<SparkIcon />} onClick={() => {
                 studio.acknowledge();
-                setFormatting(true); // a CV of the same kind saved already is said in the form, once blind or not is chosen
+                // One saved already: asked first; the form then says which kind (blind or not) is saved.
+                if (all.some((d) => d.source === "formatted")) setAskFormat(true);
+                else setFormatting(true);
               }} />)}
           {canUpload && !uploading && <IconButton label="Upload" icon={<UploadIcon />} className="icon-primary" onClick={() => { setUploading(true); }} />}
           {uploading && <IconButton label="Cancel upload" icon={<CloseIcon />} disabled={upload.isPending || checking} onClick={() => { setReplacement(null); setUploading(false); }} />}
@@ -301,6 +306,9 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
           </div>}
         </div>
       )}
+      {askFormat && !formatting && <FormattedAlready formatted={all.filter((d) => d.source === "formatted")}
+        onOpen={(id) => { setAskFormat(false); setPicked(id); }} onFormat={() => { setAskFormat(false); setFormatting(true); }}
+        onCancel={() => { setAskFormat(false); }} />}
       {formatting && <FormatCv candidateId={candidateId} permissions={permissions} onDone={() => { setFormatting(false); }} />}
       {canFormat && <StudioProgress run={studio} />}
       {edit.panels(selected?.id)}

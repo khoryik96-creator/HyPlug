@@ -2,7 +2,7 @@
 // options: each one's newest CV they sent (PDF or Word). Those that cannot be
 // formatted now are listed with the reason; the others are made in the
 // background and appear on each candidate's page.
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
@@ -15,8 +15,24 @@ export const BATCH_MAX = 20;
 
 export type BatchPerson = { candidateId: string; name: string };
 
-export function BatchFormat({ people, onClose }: { people: BatchPerson[]; onClose: () => void }) {
+/** Each person's documents (the cache FormatCv reads too), to see who has a formatted CV already. */
+function useFormattedAlready(people: BatchPerson[]) {
+  const reads = useQueries({
+    queries: people.map((p) => ({
+      queryKey: ["documents", p.candidateId],
+      queryFn: async () => unwrap(await api.GET("/v1/candidates/{candidateId}/documents", { params: { path: { candidateId: p.candidateId } } })).items,
+    })),
+  });
+  return { pending: reads.some((r) => r.isPending), have: people.filter((_, i) => (reads[i]?.data ?? []).some((d) => d.source === "formatted")) };
+}
+
+export function BatchFormat({ people: chosen, onClose }: { people: BatchPerson[]; onClose: () => void }) {
   const queryClient = useQueryClient();
+  const already = useFormattedAlready(chosen);
+  // Some have a formatted CV already: asked whether to format those again too (1.161.0).
+  const [asking, setAsking] = useState(false);
+  const [skip, setSkip] = useState<string[]>([]);
+  const people = chosen.filter((p) => !skip.includes(p.candidateId));
   const [form, setForm] = useState({ blind: false, neutralGender: false, correctLanguage: true, alignment: "left" as "left" | "justify" });
   const [summary, setSummary] = useState(loadSummaryChoice);
   const start = useMutation({
@@ -49,7 +65,12 @@ export function BatchFormat({ people, onClose }: { people: BatchPerson[]; onClos
         formatted now (no CV, one being made already, no room for another formatted CV) is listed afterwards with the reason.
       </p>
       <p className="small batch-names">{people.map((p) => p.name).join(", ")}</p>
-      <form className="form-grid" onSubmit={(e) => { e.preventDefault(); if (!tooMany && !none) start.mutate(); }}>
+      <form className="form-grid" onSubmit={(e) => {
+        e.preventDefault();
+        if (tooMany || none) return;
+        if (already.have.length > 0 && skip.length === 0 && !asking) { setAsking(true); return; }
+        start.mutate();
+      }}>
         <label className="row full">
           <input type="checkbox" checked={form.correctLanguage} onChange={(e) => { setForm({ ...form, correctLanguage: e.target.checked }); }} />{" "}
           Correct spelling, punctuation and capitals (never the meaning, numbers or dates)
@@ -72,8 +93,14 @@ export function BatchFormat({ people, onClose }: { people: BatchPerson[]; onClos
           </select>
         </label>
         <ErrorMessage error={fieldErrors(start.error).summaryDirection ? null : start.error} />
+        {asking && <FormattedAlready have={already.have} all={chosen.length} pending={start.isPending}
+          onAll={() => { setAsking(false); start.mutate(); }}
+          onWithout={() => { setAsking(false); setSkip(already.have.map((p) => p.candidateId)); }}
+          onCancel={() => { setAsking(false); }} />}
+        {skip.length > 0 && <p className="muted small full">Leaving out {skip.length} with a formatted CV already.{" "}
+          <button type="button" className="link small" onClick={() => { setSkip([]); }}>Format them too</button></p>}
         <div className="row full">
-          <button type="submit" className="primary" disabled={start.isPending || tooMany || none}>
+          <button type="submit" className="primary" disabled={start.isPending || tooMany || none || asking || already.pending}>
             {start.isPending ? "Starting…" : `Format ${people.length} CV${people.length === 1 ? "" : "s"}`}
           </button>
           {tooMany && <span className="warning small">At most {BATCH_MAX} at a time.</span>}
@@ -81,6 +108,24 @@ export function BatchFormat({ people, onClose }: { people: BatchPerson[]; onClos
         </div>
       </form>
     </section>
+  );
+}
+
+/** Some of those chosen have a formatted CV already: format them again too, only the others, or not yet. */
+function FormattedAlready({ have, all, pending, onAll, onWithout, onCancel }: {
+  have: BatchPerson[]; all: number; pending: boolean; onAll: () => void; onWithout: () => void; onCancel: () => void;
+}) {
+  const others = all - have.length;
+  return (
+    <div className="warning full format-already" role="alertdialog" aria-label="Some have a formatted CV already">
+      <p><strong>{have.length === all ? (all === 1 ? "They have a formatted CV already" : "They all have a formatted CV already")
+        : `${String(have.length)} of them have a formatted CV already`}</strong>: {have.map((p) => p.name).join(", ")}. Format another one for them?</p>
+      <div className="row">
+        <button type="button" className="doc-btn primary" disabled={pending} autoFocus onClick={onAll}>Format all {all}</button>
+        {others > 0 && <button type="button" className="doc-btn" disabled={pending} onClick={onWithout}>Only the {others} without one</button>}
+        <button type="button" className="link" onClick={onCancel}>Cancel</button>
+      </div>
+    </div>
   );
 }
 
