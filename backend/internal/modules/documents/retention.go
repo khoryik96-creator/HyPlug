@@ -16,7 +16,34 @@ import (
 const (
 	formattedLimit = 3
 	originalLimit  = 4
+	// FileLimit is the most files a candidate profile keeps: CVs, formatted
+	// CVs and reference files together (1.161.0).
+	FileLimit = 8
 )
+
+func fileLimitError(files int) *apperr.Error {
+	return apperr.New(api.ErrorCodeFILELIMIT, fmt.Sprintf(
+		"This profile has %d files: it keeps at most %d (CVs, formatted CVs and reference files together). Delete one first.", files, FileLimit)).
+		WithDetail("limit", FileLimit).WithDetail("files", files)
+}
+
+// checkFileRoom: room for one more file once `leaving` of the candidate's
+// files are replaced (binned in the same transaction). The count takes in
+// files the caller may not see; the lock keeps two adds from both fitting.
+func checkFileRoom(ctx context.Context, tx pgx.Tx, candidateID string, leaving int) error {
+	q := store.New(tx)
+	if err := q.LockCandidateCVs(ctx, candidateID); err != nil {
+		return err
+	}
+	files, err := q.CandidateFileCount(ctx, candidateID)
+	if err != nil {
+		return err
+	}
+	if int(files)-leaving >= FileLimit {
+		return fileLimitError(int(files))
+	}
+	return nil
+}
 
 func cvLimit(formatted bool) int {
 	if formatted {
@@ -49,7 +76,10 @@ func (m *Module) BinWith(b Binner) { m.service.bin = b }
 // CheckFormattedCapacity validates a selection before scheduling CV Studio.
 // The same check runs again when its replacement is ready to be saved.
 func (m *Module) CheckFormattedCapacity(ctx context.Context, tx pgx.Tx, candidateID string, replace []string) error {
-	return checkCVSlots(ctx, tx, candidateID, true, replace)
+	if err := checkCVSlots(ctx, tx, candidateID, true, replace); err != nil {
+		return err
+	}
+	return checkFileRoom(ctx, tx, candidateID, len(replace))
 }
 
 func checkCVSlots(ctx context.Context, tx pgx.Tx, candidateID string, formatted bool, replace []string) error {
@@ -178,6 +208,9 @@ func (m *Module) RestoreDocument(ctx context.Context, tx pgx.Tx, id string) erro
 			return apperr.New(api.ErrorCodeBINRESTORECONFLICT, "This candidate's CV category is full. Free a slot before restoring this CV.")
 		}
 		return err
+	}
+	if err := checkFileRoom(ctx, tx, row.CandidateID, 0); err != nil {
+		return apperr.New(api.ErrorCodeBINRESTORECONFLICT, fmt.Sprintf("This candidate keeps at most %d files and has as many. Delete one before restoring this file.", FileLimit))
 	}
 	n, err := q.RestoreBinnedDocument(ctx, id)
 	if err == nil && n != 1 {

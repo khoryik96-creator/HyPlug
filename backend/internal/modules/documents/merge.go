@@ -40,6 +40,18 @@ func (m *Module) MoveCandidate(ctx context.Context, tx pgx.Tx, fromID, toID stri
 			return apperr.New(api.ErrorCodeDOCUMENTLIMIT, fmt.Sprintf("These candidates have %d %s CVs together. The merged profile can keep %d.", total, category, cvLimit(formatted)))
 		}
 	}
+	files := 0
+	for _, id := range ids {
+		n, err := q.CandidateFileCount(ctx, id)
+		if err != nil {
+			return err
+		}
+		files += int(n)
+	}
+	if files > FileLimit {
+		return apperr.New(api.ErrorCodeFILELIMIT, fmt.Sprintf("These candidates have %d files together (CVs, formatted CVs and reference files). The merged profile can keep %d: delete some first.", files, FileLimit)).
+			WithDetail("limit", FileLimit).WithDetail("files", files)
+	}
 	// The Bin keeps references to CV IDs. Move those CVs with the active ones
 	// so they do not disappear when the duplicate candidate is deleted.
 	return withBinnedDocuments(ctx, tx, func() error {

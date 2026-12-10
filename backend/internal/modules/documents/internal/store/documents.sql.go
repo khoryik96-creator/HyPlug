@@ -145,6 +145,18 @@ func (q *Queries) CVsInCategory(ctx context.Context, arg CVsInCategoryParams) ([
 	return items, nil
 }
 
+const candidateFileCount = `-- name: CandidateFileCount :one
+SELECT app_candidate_file_count($1::text)::integer AS files
+`
+
+// How many files a candidate keeps now (all of them, those the caller may not see too).
+func (q *Queries) CandidateFileCount(ctx context.Context, candidateID string) (int32, error) {
+	row := q.db.QueryRow(ctx, candidateFileCount, candidateID)
+	var files int32
+	err := row.Scan(&files)
+	return files, err
+}
+
 const candidatesWithMatchingCV = `-- name: CandidatesWithMatchingCV :many
 SELECT candidate_id::text FROM cv_search
 WHERE terms @@ to_tsquery('english', $1::text)

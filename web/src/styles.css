@@ -2067,3 +2067,7 @@ mark.mention { background: color-mix(in srgb, #2563eb 12%, #fff); color: #1d4ed8
 .format-already { margin: 0.6rem 0; padding: 0.65rem 0.8rem; border: 1px solid #fcd34d; border-radius: 10px; background: #fffbeb; }
 .format-already p { margin: 0 0 0.5rem; }
 .format-already .row { gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+
+/* CV and files: how many of the 8 files a profile keeps (1.161.0). */
+.docs-count { font-weight: 500; margin-inline-start: 0.35rem; }
+.docs-count.full { color: #b45309; font-weight: 650; }

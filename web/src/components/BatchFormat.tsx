@@ -62,7 +62,7 @@ export function BatchFormat({ people: chosen, onClose }: { people: BatchPerson[]
       </div>
       <p className="muted small">
         Each candidate&apos;s newest CV they sent (PDF or Word) is formatted with these options, in the background. Anyone who cannot be
-        formatted now (no CV, one being made already, no room for another formatted CV) is listed afterwards with the reason.
+        formatted now (no CV, one being made already, no room for another formatted CV, 8 files already) is listed afterwards with the reason.
       </p>
       <p className="small batch-names">{people.map((p) => p.name).join(", ")}</p>
       <form className="form-grid" onSubmit={(e) => {
@@ -119,7 +119,7 @@ function FormattedAlready({ have, all, pending, onAll, onWithout, onCancel }: {
   return (
     <div className="warning full format-already" role="alertdialog" aria-label="Some have a formatted CV already">
       <p><strong>{have.length === all ? (all === 1 ? "They have a formatted CV already" : "They all have a formatted CV already")
-        : `${String(have.length)} of them have a formatted CV already`}</strong>: {have.map((p) => p.name).join(", ")}. Format another one for them?</p>
+        : `${String(have.length)} of them ${have.length === 1 ? "has" : "have"} a formatted CV already`}</strong>: {have.map((p) => p.name).join(", ")}. Format another one for them?</p>
       <div className="row">
         <button type="button" className="doc-btn primary" disabled={pending} autoFocus onClick={onAll}>Format all {all}</button>
         {others > 0 && <button type="button" className="doc-btn" disabled={pending} onClick={onWithout}>Only the {others} without one</button>}

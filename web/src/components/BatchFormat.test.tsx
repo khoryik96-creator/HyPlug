@@ -68,7 +68,7 @@ describe("BatchFormat when some have a formatted CV already", () => {
     renderWithClient(<BatchFormat people={people} onClose={vi.fn()} />);
     fireEvent.click(await ready("Format 3 CVs"));
     const ask = screen.getByRole("alertdialog", { name: "Some have a formatted CV already" });
-    expect(ask.textContent).toContain("1 of them have a formatted CV already: Wei Ming");
+    expect(ask.textContent).toContain("1 of them has a formatted CV already: Wei Ming");
     expect(post).not.toHaveBeenCalled();
     fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();

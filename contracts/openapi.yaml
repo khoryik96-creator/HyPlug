@@ -195,6 +195,10 @@ x-error-codes:
     module: shared
     status: 422
     description: The file contains a virus and was not kept. `details.found` names it.
+  FILE_LIMIT:
+    module: documents
+    status: 409
+    description: 'A candidate profile keeps at most 8 files (CVs, formatted CVs and reference files together): delete one before adding another. `details.limit` is the most it keeps, `details.files` how many it has.'
   FOLDER_OWNER_ONLY:
     module: folders
     status: 403
@@ -11661,6 +11665,7 @@ components:
         - EMAIL_UNDELIVERABLE
         - EXPORT_TOO_LARGE
         - FILE_INFECTED
+        - FILE_LIMIT
         - FOLDER_OWNER_ONLY
         - FORBIDDEN
         - INTERNAL

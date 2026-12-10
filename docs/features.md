@@ -53,6 +53,13 @@ preview and validation keep their existing behavior.
 
 A candidate can keep three formatted CVs and four non-formatted CVs. When a
 category is full, upload or formatting asks which existing CV to replace.
+A profile keeps at most 8 files in all: CVs, formatted CVs and reference
+files together (1.161.0). CV and files says how many it has ("5 of 8
+files"); once it has 8, Upload is greyed out with the reason, and any other
+way of adding one (a reference check from a file, CV Studio, an import, a
+merge, a restore from the Bin) is refused until one is deleted. Reference
+files hidden from someone still count for them. Each file is at most 10 MB
+(`HP_MAX_UPLOAD_BYTES`).
 The old CV goes to Settings → Bin only once the new CV is saved. An admin can
 move any CV to the Bin from its file menu and restore a binned CV when there
 is room in the same category. Word and PDF copies of a formatted CV count as
@@ -436,7 +443,9 @@ renderer lays it out in its template, in the background (a minute). One run
 at a time per candidate (other candidates' CVs can be formatted meanwhile): the
 button turns orange with the seconds elapsed while it runs, under it a bar
 fills, and once saved the button turns green "Done" (clicking it shows the new
-CV and turns it back to "Format a CV"). Once blind or not is chosen, the form
+CV and turns it back to "Format a CV"). With a formatted CV saved already,
+Format a CV asks first, naming the newest: **Open it**, **Format another** or
+Cancel (1.161.0). Once blind or not is chosen, the form
 says when a formatted CV of that kind is saved already (a blind one for a blind
 CV, an ordinary one otherwise) and its button reads "Format again" (1.39.0). Options: correct spelling, punctuation
 and capitals (never the meaning, numbers or dates); blind (no name or contact
@@ -587,7 +596,10 @@ their own page, in the background; each new formatted CV appears on the
 candidate's page when ready. Anyone who cannot be formatted now is listed
 afterwards with the reason and a link to their page: no PDF or Word CV, one
 being formatted already, as many formatted CVs as they can keep (format theirs
-on their page to choose one to replace), or not one you may see. With no AI
+on their page to choose one to replace), 8 files already, or not one you may
+see. When some of those chosen have a formatted CV already, pressing Format
+asks first, naming them: **Format all**, **Only the N without one**, or Cancel
+(1.161.0). With no AI
 set up, nothing starts and the form says so. `POST /v1/studio-cvs/batch`.
 
 **Deleting a formatted CV ✅**: its "..." menu has "Delete this formatted CV"
@@ -1479,7 +1491,11 @@ both; only those who may see a candidate see their name). **Ignore** keeps a
 result out of that candidate's later searches (**Undo ignore** brings it
 back); ignoring a result saved for them unsaves it, so the lead is no longer
 found for them. **Link company** and **Find HR** open the Find HR panel beside the
-results. One search at a time per user; earlier searches stay listed. Next:
+results. Every lead (in Job leads, Lead finder and internet results) links to
+its company on LinkedIn: its page when the company in HyPlug has one, a
+LinkedIn company search for its name otherwise; one whose company is not in
+HyPlug has **Add to HyPlug**, which offers the companies with a similar name
+first, then adds it with its LinkedIn page (1.161.0). One search at a time per user; earlier searches stay listed. Next:
 searching the internet (chosen per company), the LinkedIn companion saving
 the ad you are viewing, and AI-suggested titles.
 

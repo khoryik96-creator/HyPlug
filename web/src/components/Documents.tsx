@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, ApiError, type Candidate, type Document, type Permission, type Schemas, unwrap } from "../api/client";
 import { downloadDocument, downloadDocumentPdf, uploadCandidateDocument } from "../api/files";
 import { candidateKey } from "../api/keys";
-import { CloseIcon, IconButton, ReferenceIcon, SideBySideIcon, SparkIcon, UploadIcon } from "./ActionIcons";
+import { CloseIcon, IconButton, ReferenceIcon, SideBySideIcon, SparkIcon } from "./ActionIcons";
 import { CandidateCv } from "./CandidateCv";
 import { latestCv } from "./CvPane";
 import { CvCompare } from "./CvCompare";
@@ -16,6 +16,7 @@ import { CV_TYPES, DropZone } from "./DropZone";
 import { findMatches, matchText } from "./duplicateCvs";
 import { ErrorMessage } from "./ErrorMessage";
 import { fileKind } from "./fileKind";
+import { FileCount, UploadButton } from "./fileLimit";
 import { CvReplacement, replacementCount } from "./CvReplacement";
 import { FormatCv } from "./FormatCv";
 import { FormattedAlready } from "./FormattedAlready";
@@ -34,7 +35,6 @@ const STATUS_NOTE: Partial<Record<Document["status"], string>> = {
 
 const added = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const kindOf = (d: Document) => fileKind(d.contentType);
-
 
 /**
  * A candidate's CVs on their CV & files tab: upload, reading status (polled while the AI worker reads
@@ -252,7 +252,7 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
   return (
     <section className="panel docs-panel" aria-label="Documents">
       <div className="docs-head">
-        <h3>CVs and documents</h3>
+        <h3>CVs and documents <FileCount files={all.length} /></h3>
         <div className="docs-actions">
           {cvs.length >= 2 && <IconButton label={comparing ? "Back to one CV" : "Compare side by side"}
             icon={<SideBySideIcon />} pressed={comparing} onClick={() => { setComparing(!comparing); }} />}
@@ -267,7 +267,7 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
                 if (all.some((d) => d.source === "formatted")) setAskFormat(true);
                 else setFormatting(true);
               }} />)}
-          {canUpload && !uploading && <IconButton label="Upload" icon={<UploadIcon />} className="icon-primary" onClick={() => { setUploading(true); }} />}
+          {canUpload && !uploading && <UploadButton files={all.length} onUpload={() => { setUploading(true); }} />}
           {uploading && <IconButton label="Cancel upload" icon={<CloseIcon />} disabled={upload.isPending || checking} onClick={() => { setReplacement(null); setUploading(false); }} />}
         </div>
       </div>
@@ -306,9 +306,8 @@ export function Documents({ candidate, canUpload, canEdit, permissions = [] }: {
           </div>}
         </div>
       )}
-      {askFormat && !formatting && <FormattedAlready formatted={all.filter((d) => d.source === "formatted")}
-        onOpen={(id) => { setAskFormat(false); setPicked(id); }} onFormat={() => { setAskFormat(false); setFormatting(true); }}
-        onCancel={() => { setAskFormat(false); }} />}
+      {askFormat && !formatting && <FormattedAlready formatted={all.filter((d) => d.source === "formatted")} onCancel={() => { setAskFormat(false); }}
+        onOpen={(id) => { setAskFormat(false); setPicked(id); }} onFormat={() => { setAskFormat(false); setFormatting(true); }} />}
       {formatting && <FormatCv candidateId={candidateId} permissions={permissions} onDone={() => { setFormatting(false); }} />}
       {canFormat && <StudioProgress run={studio} />}
       {edit.panels(selected?.id)}

@@ -239,6 +239,10 @@ SELECT pg_advisory_xact_lock(hashtextextended(app_current_tenant() || ':candidat
 SELECT id FROM document WHERE candidate_id = @candidate_id AND binned_at IS NULL AND source <> 'reference'
   AND (source = 'formatted') = @formatted::boolean;
 
+-- How many files a candidate keeps now (all of them, those the caller may not see too).
+-- name: CandidateFileCount :one
+SELECT app_candidate_file_count(@candidate_id::text)::integer AS files;
+
 -- name: BinDocument :execrows
 UPDATE document SET binned_at = now(), updated_at = now() WHERE id = @id AND binned_at IS NULL;
 

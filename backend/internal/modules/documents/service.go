@@ -159,6 +159,10 @@ func (s *Service) addRead(ctx context.Context, tx pgx.Tx, tenantID, actorID, can
 	if err := s.binReplaced(ctx, tx, tenantID, actorID, replace); err != nil {
 		return Document{}, "", err
 	}
+	// At most 8 files a profile, reference files too; those replaced are in the Bin now.
+	if err := checkFileRoom(ctx, tx, candidateID, 0); err != nil {
+		return Document{}, "", err
+	}
 	q := store.New(tx)
 	id, err := q.NewDocumentID(ctx)
 	if err != nil {

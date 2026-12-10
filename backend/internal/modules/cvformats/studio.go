@@ -248,6 +248,9 @@ func (s *Service) saveStudio(ctx context.Context, tx pgx.Tx, job jobqueue.Job) e
 		if e, ok := apperr.As(err); ok && e.Code == api.ErrorCodeDOCUMENTLIMIT {
 			return fail("The formatted CV list changed. Start again and choose which CV to replace.")
 		}
+		if e, ok := apperr.As(err); ok && e.Code == api.ErrorCodeFILELIMIT {
+			return fail(e.Message) // a file was added meanwhile: the profile is full
+		}
 		return err
 	}
 	var warning *string

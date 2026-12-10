@@ -21,6 +21,9 @@ x-module:
     DOCUMENT_LIMIT:
       status: 409
       description: Choose which active CVs in this category to replace.
+    FILE_LIMIT:
+      status: 409
+      description: "A candidate profile keeps at most 8 files (CVs, formatted CVs and reference files together): delete one before adding another. `details.limit` is the most it keeps, `details.files` how many it has."
     DOCUMENT_DUPLICATE:
       status: 409
       description: "The candidate already has this exact file (the same bytes): it is not uploaded again. `details.existingDocumentId` is the one they have."

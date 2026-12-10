@@ -37,6 +37,7 @@ var skipReasons = map[api.ErrorCode]string{
 	api.ErrorCodeSTUDIOCVRUNNING: "their CV is being formatted already",
 	api.ErrorCodeSTUDIOCVSOURCE:  "has no PDF or Word CV they sent",
 	api.ErrorCodeDOCUMENTLIMIT:   "already has as many formatted CVs as they can keep: delete one, or format theirs on their page to replace one",
+	api.ErrorCodeFILELIMIT:       "has 8 files already, the most a profile keeps: delete one first",
 }
 
 // BatchSkipReason says why a candidate is skipped, or ok false when err
