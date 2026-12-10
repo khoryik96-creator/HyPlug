@@ -38,6 +38,7 @@ var Fields = []Field{
 	{Label: "Lives in", Key: "candidate.residence"},
 	{Label: "Current title", Key: "candidate.currentTitle"},
 	{Label: "Current company", Key: "candidate.currentCompany"},
+	{Label: "Candidate email", Key: "candidate.email"}, // "[Email]" alone could be anyone's
 	{Label: "Job title", Key: "job.title"},
 	{Label: "Client company", Key: "company.name"},
 	{Label: "Client contact", Key: "client.name"},

@@ -20,6 +20,14 @@ describe("candidates in an email to the client", () => {
     expect(missingDetails([farid, nurul], chosen)).toEqual(["Nurul Huda: Current salary, Expected salary, Location"]);
   });
 
+  it("can carry each candidate's email (the owner's \"insert candidate's email also\")", () => {
+    const email = DETAILS.filter((d) => d.id === "email");
+    expect(email).toEqual([{ id: "email", token: "[Candidate email]", key: "candidate.email", label: "Email" }]);
+    const withEmail = { ...farid, values: { ...farid.values, "[Candidate email]": "farid@example.test" } };
+    expect(blocksHtml([withEmail, nurul], email)).toContain(`Email: <span data-field="candidate.email">farid@example.test</span>`);
+    expect(missingDetails([withEmail, nurul], email)).toEqual(["Nurul Huda: Email"]);
+  });
+
   it("or one table, a row each and a column per detail", () => {
     const html = tableHtml([farid, nurul], chosen);
     const doc = new DOMParser().parseFromString(html, "text/html");
