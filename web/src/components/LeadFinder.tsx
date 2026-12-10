@@ -14,7 +14,7 @@ import { ErrorMessage } from "./ErrorMessage";
 import { LeadFinderOptions, NO_OPTIONS, type Options } from "./LeadFinderOptions";
 import { LeadFinderResults, leadRunsKey } from "./LeadFinderResults";
 import { LeadFinderTitles } from "./LeadFinderTitles";
-import { countriesOf, DEFAULT_PORTALS, FINDER_COUNTRIES, FINDER_PORTAL, type Portal } from "./leadFinderLabels";
+import { countriesOf, DEFAULT_PORTALS, FINDER_COUNTRIES } from "./leadFinderLabels";
 import { localDay } from "./LeadRow";
 import { SearchPicker } from "./SearchPicker";
 import "./lead-finder.css";
@@ -22,7 +22,7 @@ import "./lead-finder.css";
 type Picked = { id: string; name: string };
 type Run = Schemas["LeadRun"];
 
-/** Candidates by name, for a SearchPicker (Lead finder's candidate, Job leads' Found for). */
+/** Candidates by name, for a SearchPicker (Lead finder's candidate). */
 export const searchCandidates = async (q: string) =>
   unwrap(await api.GET("/v1/candidates", { params: { query: { q, limit: 8 } } })).items.map((c) => ({ id: c.id, name: c.fullName, detail: c.currentTitle }));
 
@@ -49,7 +49,6 @@ export function LeadFinder({ permissions, candidateId }: { permissions: Permissi
   const [targetRole, setTargetRole] = useState("");
   const [chosen, setChosen] = useState<string[]>(["Malaysia"]);
   const [typed, setTyped] = useState("");
-  const [portals, setPortals] = useState<Portal[]>(DEFAULT_PORTALS);
   const [options, setOptions] = useState<Options>(NO_OPTIONS);
   const [runId, setRunId] = useState<string | null>(null);
   const [aiTitles, setAiTitles] = useState<string[]>([]);
@@ -72,20 +71,20 @@ export function LeadFinder({ permissions, candidateId }: { permissions: Permissi
 
   const find = useMutation({
     mutationFn: async () => unwrap(await api.POST("/v1/lead-finder/runs", { body: {
-      candidateId: candidate?.id ?? "", documentId: docId, targetRole: targetRole.trim() || undefined, countries, portals, titles: aiTitles.length ? aiTitles : undefined,
+      candidateId: candidate?.id ?? "", documentId: docId, targetRole: targetRole.trim() || undefined, countries, portals: DEFAULT_PORTALS, titles: aiTitles.length ? aiTitles : undefined,
       context: options.context.trim() || undefined, industry: options.industry.trim() || undefined, depth: options.depth, filters: options.filters,
     } })),
     onSuccess: async (run: Run) => { setRunId(run.id); await queryClient.invalidateQueries({ queryKey: leadRunsKey }); },
     onError: (e) => { if (e instanceof ApiError && e.code === "LEAD_RUN_BUSY" && typeof e.details.runId === "string") setRunId(e.details.runId); },
   });
-  const ready = candidate !== null && docId !== "" && countries.length > 0 && portals.length > 0;
+  const ready = candidate !== null && docId !== "" && countries.length > 0;
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const pick = (p: Picked | null) => { setPicked(p); setCleared(p === null); setDocumentId(""); setRunId(null); setAiTitles([]); };
 
   return (
     <div className="lead-finder">
       <form className="panel finder-form" onSubmit={(e) => { e.preventDefault(); if (ready) find.mutate(); }} aria-label="Find leads for a candidate">
-        <p className="muted small finder-intro">Finds open job leads in HyPlug that suit a candidate's CV, and job ads on the internet when internet search is on
+        <p className="muted small finder-intro">Finds open job leads in HyPlug that suit a candidate's CV, and job ads on LinkedIn and JobStreet when internet search is on
           (Settings › Integrations). Only what you pick goes into Job leads.</p>
         <div className="finder-grid">
           <div className="field"><label htmlFor="finder-candidate">Candidate</label>
@@ -118,17 +117,10 @@ export function LeadFinder({ permissions, candidateId }: { permissions: Permissi
           <input aria-label="Other countries or cities" className="finder-more-places" value={typed} placeholder="Other places, comma separated"
             onChange={(e) => { setTyped(e.target.value); }} />
         </fieldset>
-        <fieldset className="finder-chips">
-          <legend>Sites</legend>
-          {(Object.keys(FINDER_PORTAL) as Portal[]).map((p) => (
-            <button key={p} type="button" className={portals.includes(p) ? "chip on" : "chip"} aria-pressed={portals.includes(p)}
-              onClick={() => { setPortals(toggle(portals, p)); }}>{FINDER_PORTAL[p]}</button>
-          ))}
-        </fieldset>
         <LeadFinderOptions value={options} onChange={setOptions} />
         <div className="row finder-go">
           <button type="submit" disabled={!ready || find.isPending}>{find.isPending ? "Starting…" : "Find leads"}</button>
-          {!ready && <span className="muted small">{!candidate ? "Pick a candidate." : docId === "" ? "Pick a CV that has been read." : countries.length === 0 ? "Pick where to look." : "Pick at least one site."}</span>}
+          {!ready && <span className="muted small">{!candidate ? "Pick a candidate." : docId === "" ? "Pick a CV that has been read." : "Pick where to look."}</span>}
         </div>
         <ErrorMessage error={find.error} />
       </form>

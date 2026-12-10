@@ -13,11 +13,15 @@ comes in which step. What the owner sees is in [features.md](features.md)
 
 - **Job leads** (`#/leads`): the one list. Every lead is here, whatever
   brought it in. Filters: words (in the company, the job or the place, any
-  case, part of a word; `%` and `_` are plain letters), status, where it came
-  from, still listed or closed, and **★ My favourites**. **Search the
-  internet** beside the words looks for ads not saved yet (see Internet
-  search). With nothing listed it says "No leads saved yet", or `None match
-  "<words>"` with **Search the internet for "<words>"**. A page holds 100 leads; **Show more** reads
+  case, part of a word; `%` and `_` are plain letters), the site
+  (**All · LinkedIn · JobStreet**: `site=linkedin|jobstreet` on
+  `GET /v1/job-leads`, by the ad's host; JobStreet covers SEEK's JobsDB and
+  SEEK too), status, **★ My favourites** and **Closed too** (still-listed ads
+  only until ticked). Leads come from these two sites only (1.164.0): **Find
+  on LinkedIn** (the companion) and **Find on JobStreet** (the internet search,
+  JobStreet's ads only: `searchPortals`). With nothing listed it says "No
+  leads saved yet", or `None match "<words>"` with **Find "<words>" on
+  JobStreet**. Whom a lead was found for is in its side panel, not the list. A page holds 100 leads; **Show more** reads
   the next (cursor paging on `GET /v1/job-leads`, so nothing drops off the end
   as the 500-row cap did). Clicking a lead's job opens its **side panel**:
   where it came from and the site, posted and first seen dates, status,
@@ -107,8 +111,7 @@ and reports know.
 companion), `web` (an internet result picked in Job leads or Lead finder,
 step 3: "Internet search"), `finder` (picked from a Lead finder run, step 2;
 saving one of the company's own leads never copies a lead, so none has it
-today and Job leads' "Came from" filter does not offer it: those leads are
-under "Found for"). A LinkedIn ad saved by hand before the companion read it
+today; whom a lead was found for is in its side panel, "Found for"). A LinkedIn ad saved by hand before the companion read it
 keeps `manual` (how it came in stays), so it is under "Saved by hand", not
 "LinkedIn companion". `portal` (the
 site: LinkedIn, JobStreet, JobsDB, Indeed, Glassdoor, Hiredly, Foundit,

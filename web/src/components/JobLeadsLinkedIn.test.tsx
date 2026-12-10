@@ -27,11 +27,11 @@ describe("job leads from LinkedIn", () => {
   it("asks for the leads from the LinkedIn companion with the words typed, and says how to bring some in when there are none", async () => {
     const get = reads();
     renderWithClient(<JobLeads permissions={["leads:read", "leads:manage"]} titleId="t" />);
-    fireEvent.change(screen.getByLabelText("Came from"), { target: { value: "linkedin" } });
+    fireEvent.click(within(screen.getByRole("group", { name: "Site" })).getByRole("button", { name: "LinkedIn" }));
     expect(await screen.findByText(/No leads from LinkedIn yet\. Bring LinkedIn jobs in with Find on LinkedIn/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Search leads"), { target: { value: "finance" } });
     expect(await screen.findByText(/No leads from LinkedIn match these words/)).toBeTruthy();
-    expect(get).toHaveBeenLastCalledWith("/v1/job-leads", { params: { query: expect.objectContaining({ origin: "linkedin", q: "finance" }) as unknown } });
+    expect(get).toHaveBeenLastCalledWith("/v1/job-leads", { params: { query: expect.objectContaining({ site: "linkedin", q: "finance" }) as unknown } });
     fireEvent.click(screen.getByRole("button", { name: "Find on LinkedIn" }));
     const panel = screen.getByRole("region", { name: "Find on LinkedIn" });
     expect(within(panel).getByLabelText("Job keywords")).toBeTruthy();

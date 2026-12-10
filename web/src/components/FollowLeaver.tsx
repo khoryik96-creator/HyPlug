@@ -27,7 +27,7 @@ type Target = { id: string; name: string; byName?: boolean } | "new";
 export function FollowLeaver({ contactId, move }: { contactId: string; move: Move }) {
   const queryClient = useQueryClient();
   const [choices, setChoices] = useState<CompanyMatch[] | null>(null);
-  // A new company needs the fields the agency made mandatory (1.163.1).
+  // A new company needs the fields the agency made mandatory (1.164.0).
   const needed = useCompanyExtras();
   const [extras, setExtras] = useState<CompanyExtraValues>({ text: {} });
   const find = useMutation({

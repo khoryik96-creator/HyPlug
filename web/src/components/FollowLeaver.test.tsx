@@ -41,7 +41,7 @@ describe("following a contact who left", () => {
     });
   });
 
-  it("asks for the company fields the agency made mandatory before making their new company (1.163.1)", async () => {
+  it("asks for the company fields the agency made mandatory before making their new company (1.164.0)", async () => {
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/settings/fields"
       ? testFieldSettings([{ form: "company", field: "country" }]) : path === "/v1/companies" ? { items: [], nextCursor: null } : ana))) as never);
     const post = vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(

@@ -1,7 +1,7 @@
 // The company fields an agency made mandatory (Settings › Fields), on quick
 // "add a company" forms that otherwise ask only for its name and LinkedIn
 // page: Find HR's company step for a lead, and following a contact who moved
-// (1.163.1). Without them the server refuses the company ("Country: is
+// (1.164.0). Without them the server refuses the company ("Country: is
 // mandatory in your company's settings") and the form could not be sent.
 import type { Schemas } from "../api/client";
 import { COMPANY_SIZE, keysOf } from "../labels";

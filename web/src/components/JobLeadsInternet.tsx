@@ -1,4 +1,4 @@
-// Job leads › Search the internet: the words typed (a job title or a
+// Job leads › Find on JobStreet (1.164.0; was Search the internet): JobStreet's ads only. The words typed (a job title or a
 // company) and a place, searched with the company's search provider
 // (Settings › Integrations) on the job sites and careers pages. A search runs
 // on the server (queued → running → done or failed) and this panel follows
@@ -55,18 +55,18 @@ export function JobLeadsInternet({ initial, canManage, canSetUp, onClose }: {
   return (
     <section className="panel lead-internet" aria-labelledby="lead-internet-heading">
       <div className="row spread">
-        <h3 id="lead-internet-heading">Search the internet</h3>
+        <h3 id="lead-internet-heading">Find on JobStreet</h3>
         <button type="button" className="link small" onClick={onClose}>Close</button>
       </div>
       {!st ? <ErrorMessage error={settings.error} /> : !st.internet ? (
         <div className="lead-internet-off" role="status">
           <p><strong>Internet search is {st.provider === "free" ? "set to Free" : "off"}.</strong>{" "}
             {st.provider === "free" ? "HyPlug looks only at the leads it has: no key, no cost." : "Job leads lists only the leads saved in HyPlug."}</p>
-          <p className="small">To search job sites and careers pages for ads, an owner or admin chooses a search service (Tavily, Brave Search, SerpAPI or
+          <p className="small">To find JobStreetTo search job sites and careers pages for ads, an ownerapos;s ads, an owner or admin chooses a search service (Tavily, Brave Search, SerpAPI or
             Serper, each with a free tier) and saves your company&apos;s key in {canSetUp ? <a href="#/integrations">Settings › Integrations</a> : "Settings › Integrations"}.</p>
         </div>
       ) : !canManage ? (
-        <p className="muted small">Searching the internet adds leads: it needs permission to manage leads.</p>
+        <p className="muted small">Finding on JobStreet adds leads: it needs permission to manage leads.</p>
       ) : (
         <>
           <form className="row lead-internet-form" onSubmit={(e) => { e.preventDefault(); if (ready) start.mutate(); }}>
@@ -87,7 +87,7 @@ export function JobLeadsInternet({ initial, canManage, canSetUp, onClose }: {
       )}
       {s && (
         <div className="lead-web-section" aria-live="polite">
-          {going(s) && <p className="muted" role="status">{s.status === "queued" ? "Waiting to search…" : `Searching the internet for “${s.query}”…`}</p>}
+          {going(s) && <p className="muted" role="status">{s.status === "queued" ? "Waiting to search…" : `Searching JobStreet for “${s.query}”…`}</p>}
           {s.status === "failed" && <p className="error">The search failed: {s.error ?? "the provider did not answer"}</p>}
           {s.warnings.length > 0 && s.status !== "failed" && <div className="finder-warning small" role="status">{s.warnings.map((w) => <div key={w}>{w}</div>)}</div>}
           {s.status === "done" && (
@@ -95,7 +95,7 @@ export function JobLeadsInternet({ initial, canManage, canSetUp, onClose }: {
               <h4>{results.length} job ad{results.length === 1 ? "" : "s"} for “{s.query}”{s.region ? ` in ${s.region}` : ""}
                 <span className="muted small"> · {s.searchCalls} search{s.searchCalls === 1 ? "" : "es"} used</span></h4>
               {results.length === 0 ? <p className="muted">No direct job ad found. Try other words, or another place.</p>
-                : <LeadWebResults results={results} busy={save.isPending} canSave={canManage} onSave={(ids) => { save.mutate(ids); }} label="Job ads found on the internet" />}
+                : <LeadWebResults results={results} busy={save.isPending} canSave={canManage} onSave={(ids) => { save.mutate(ids); }} label="Job ads found on JobStreet" />}
               <ErrorMessage error={save.error} />
             </>
           )}

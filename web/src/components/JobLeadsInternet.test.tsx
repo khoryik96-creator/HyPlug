@@ -36,15 +36,15 @@ function reads(st: Schemas["LeadSearchSettings"], found: Schemas["LeadSearch"][]
   }) as never);
 }
 
-describe("job leads: search the internet", () => {
-  it("says no lead matches the words typed, and offers to search the internet for them", async () => {
+describe("job leads: find on JobStreet", () => {
+  it("says no lead matches the words typed, and offers to find them on JobStreet", async () => {
     reads(settings(), [search()]);
     renderWithClient(<JobLeads permissions={["leads:read", "leads:manage"]} titleId="t" />);
     expect(await screen.findByText(/No leads saved yet\./)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Search leads"), { target: { value: "Finance Manager" } });
     expect(await screen.findByText(/None match “Finance Manager”\./)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Search the internet for “Finance Manager”" }));
-    const panel = await screen.findByRole("region", { name: "Search the internet" });
+    fireEvent.click(screen.getByRole("button", { name: "Find “Finance Manager” on JobStreet" }));
+    const panel = await screen.findByRole("region", { name: "Find on JobStreet" });
     expect((await within(panel).findByLabelText<HTMLInputElement>("Job title or company")).value).toBe("Finance Manager");
     expect(await within(panel).findByText(/12 of 200 searches used this month/)).toBeTruthy();
   });
@@ -55,13 +55,13 @@ describe("job leads: search the internet", () => {
       ? search({ status: "queued", results: undefined })
       : search({ results: [result("lwr_1", { saved: true, leadId: "lead_10" }), result("lwr_2", alreadyGrab)] })))) as never);
     renderWithClient(<JobLeads permissions={["leads:read", "leads:manage"]} titleId="t" />);
-    fireEvent.click(await screen.findByRole("button", { name: "🔎 Search the internet" }));
-    const panel = await screen.findByRole("region", { name: "Search the internet" });
+    fireEvent.click(await screen.findByRole("button", { name: "Find on JobStreet" }));
+    const panel = await screen.findByRole("region", { name: "Find on JobStreet" });
     fireEvent.change(await within(panel).findByLabelText("Job title or company"), { target: { value: "Finance Manager" } });
     fireEvent.click(within(panel).getByRole("button", { name: "Search" }));
     await waitFor(() => { expect(post).toHaveBeenCalledWith("/v1/lead-searches", { body: { query: "Finance Manager", region: "Malaysia" } }); });
     expect(await within(panel).findByText(/2 job ads for “Finance Manager” in Malaysia/, {}, { timeout: 4000 })).toBeTruthy();
-    const table = within(panel).getByRole("table", { name: "Job ads found on the internet" });
+    const table = within(panel).getByRole("table", { name: "Job ads found on JobStreet" });
     expect(within(table).getByText("Already a lead"), "an ad saved before is marked").toBeTruthy();
     expect(within(table).getByText("JobStreet")).toBeTruthy();
     // Each ad's company, to look up on LinkedIn (1.161.0); saving it is how its company comes into HyPlug.
@@ -77,8 +77,8 @@ describe("job leads: search the internet", () => {
   it("says how internet search is turned on when it is off or Free", async () => {
     reads(settings({ provider: "free", internet: false }));
     renderWithClient(<JobLeads permissions={["leads:read", "leads:manage", "integrations:manage"]} titleId="t" />);
-    fireEvent.click(await screen.findByRole("button", { name: "🔎 Search the internet" }));
-    const panel = await screen.findByRole("region", { name: "Search the internet" });
+    fireEvent.click(await screen.findByRole("button", { name: "Find on JobStreet" }));
+    const panel = await screen.findByRole("region", { name: "Find on JobStreet" });
     expect(await within(panel).findByText("Internet search is set to Free.")).toBeTruthy();
     expect(within(panel).getByRole("link", { name: "Settings › Integrations" }).getAttribute("href")).toBe("#/integrations");
     expect(within(panel).queryByRole("button", { name: "Search" })).toBeNull();
@@ -88,8 +88,8 @@ describe("job leads: search the internet", () => {
     reads(settings(), [search({ status: "failed", error: "Tavily refused the API key (check it in Settings › Integrations).", results: [] })]);
     vi.spyOn(api, "POST").mockResolvedValue(ok(search({ status: "queued", results: undefined })));
     renderWithClient(<JobLeads permissions={["leads:read", "leads:manage"]} titleId="t" />);
-    fireEvent.click(await screen.findByRole("button", { name: "🔎 Search the internet" }));
-    const panel = await screen.findByRole("region", { name: "Search the internet" });
+    fireEvent.click(await screen.findByRole("button", { name: "Find on JobStreet" }));
+    const panel = await screen.findByRole("region", { name: "Find on JobStreet" });
     fireEvent.change(await within(panel).findByLabelText("Job title or company"), { target: { value: "Accountant" } });
     fireEvent.click(within(panel).getByRole("button", { name: "Search" }));
     expect(await within(panel).findByText(/The search failed: Tavily refused the API key/)).toBeTruthy();

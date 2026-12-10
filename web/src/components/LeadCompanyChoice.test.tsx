@@ -127,7 +127,7 @@ describe("a lead's company, step 1", () => {
     expect(screen.getByText("Something went wrong on our side.")).toBeTruthy();
   });
 
-  it("asks for the company fields the agency made mandatory, the country guessed from where the job is (1.163.1)", async () => {
+  it("asks for the company fields the agency made mandatory, the country guessed from where the job is (1.164.0)", async () => {
     serve({ mandatory: ["country", "city"] });
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "comp_new", name: "Maju Foods Berhad", version: 1, linkedinUrl: null }));
     vi.spyOn(api, "PATCH").mockResolvedValue(ok({ ...lead, version: 5, companyId: "comp_new" }));

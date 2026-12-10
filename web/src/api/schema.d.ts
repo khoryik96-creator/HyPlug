@@ -25804,6 +25804,8 @@ export interface operations {
                 /** @description Words in the company, the job title or the place (any case, part of a word). */
                 q?: string;
                 origin?: components["schemas"]["LeadOrigin"];
+                /** @description Only ads on this site: linkedin, or jobstreet (JobStreet, JobsDB and SEEK) (1.164.0). */
+                site?: "linkedin" | "jobstreet";
                 /** @description Only the caller's favourites (true). */
                 favorites?: boolean;
                 /** @description Only the leads saved for this candidate (Found for); none when the caller may not see the candidate. */

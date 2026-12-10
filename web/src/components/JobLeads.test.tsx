@@ -61,43 +61,27 @@ describe("job leads", () => {
     await waitFor(() => { expect(del).toHaveBeenCalledWith("/v1/job-leads/{jobLeadId}/favorite", { params: { path: { jobLeadId: "lead_1" } } }); });
   });
 
-  it("filters by where leads came from and the user's favourites, and shows the next page on asking", async () => {
+  it("filters by the site the ad is on, the user's favourites and closed ads, and shows the next page on asking", async () => {
     const get = reads({ "": { items: [lead], nextCursor: "lead_2" }, lead_2: { items: [older], nextCursor: null } });
     renderWithClient(<JobLeads permissions={["leads:read"]} titleId="t" />);
     fireEvent.click(await screen.findByRole("button", { name: "Show more" }));
     expect(await screen.findByRole("button", { name: "Payroll Executive" })).toBeTruthy();
     expect(screen.getByText("Follow up due 5 Jan 2026"), "a follow-up due shows").toBeTruthy();
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
-    // Saving a Lead finder result never copies a lead: no lead comes from
-    // "finder", so it is no choice here ("Found for" finds those leads).
-    const origins = within(screen.getByLabelText("Came from")).getAllByRole("option").map((o) => (o as HTMLOptionElement).value);
-    expect(origins).toEqual(["", "feed", "manual", "linkedin", "web"]);
-    fireEvent.change(screen.getByLabelText("Came from"), { target: { value: "linkedin" } });
+    expect(get, "only ads still listed, to begin with").toHaveBeenLastCalledWith("/v1/job-leads", { params: { query: expect.objectContaining({ open: true }) as unknown } });
+    // LinkedIn and JobStreet only (1.164.0): no "Came from", "Still listed" or "Found for".
+    const sites = within(screen.getByRole("group", { name: "Site" })).getAllByRole("button").map((b) => b.textContent);
+    expect(sites).toEqual(["All", "LinkedIn", "JobStreet"]);
+    expect(screen.queryByLabelText("Came from")).toBeNull();
+    expect(screen.queryByLabelText("Still listed")).toBeNull();
+    expect(screen.queryByLabelText("Found for")).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: "From" }), "no From column").toBeNull();
+    fireEvent.click(within(screen.getByRole("group", { name: "Site" })).getByRole("button", { name: "JobStreet" }));
     fireEvent.click(screen.getByRole("button", { name: "★ My favourites" }));
+    fireEvent.click(screen.getByLabelText("Closed too"));
     await waitFor(() => {
-      expect(get).toHaveBeenLastCalledWith("/v1/job-leads", { params: { query: expect.objectContaining({ origin: "linkedin", favorites: true, limit: 100 }) as unknown } });
+      expect(get).toHaveBeenLastCalledWith("/v1/job-leads", { params: { query: expect.objectContaining({ site: "jobstreet", favorites: true, open: undefined, limit: 100 }) as unknown } });
     });
-  });
-
-  it("lists the leads found for one candidate, for those who may see candidates", async () => {
-    const aina = { id: "cand_aina", fullName: "Aina Rahman", currentTitle: "Data Engineer" };
-    const get = vi.spyOn(api, "GET").mockImplementation(((path: string, init: { params?: { query?: { candidateId?: string } } }) => {
-      if (path === "/v1/candidates") return Promise.resolve(ok({ items: [aina], nextCursor: null }));
-      const found = init.params?.query?.candidateId === aina.id;
-      return Promise.resolve(ok({ items: found ? [] : [lead], nextCursor: null }));
-    }) as never);
-    renderWithClient(<JobLeads permissions={["leads:read", "candidates:read"]} titleId="t" />);
-    fireEvent.change(await screen.findByLabelText("Found for"), { target: { value: "Aina" } });
-    fireEvent.click(await screen.findByRole("button", { name: /Aina Rahman/ }));
-    await waitFor(() => {
-      expect(get).toHaveBeenLastCalledWith("/v1/job-leads", { params: { query: expect.objectContaining({ candidateId: aina.id }) as unknown } });
-    });
-    expect(await screen.findByText("No leads here found for Aina Rahman.")).toBeTruthy();
-    cleanup();
-    reads({ "": { items: [lead], nextCursor: null } });
-    renderWithClient(<JobLeads permissions={["leads:read"]} titleId="t" />);
-    expect(await screen.findByRole("button", { name: "HR Business Partner" })).toBeTruthy();
-    expect(screen.queryByLabelText("Found for"), "not without candidates:read").toBeNull();
   });
 
   it("shows when an ad was posted, or says the day HyPlug first saw it, on the viewer's own day", async () => {

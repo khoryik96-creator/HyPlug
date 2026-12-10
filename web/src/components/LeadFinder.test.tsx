@@ -68,15 +68,14 @@ describe("lead finder", () => {
     fireEvent.change(screen.getByLabelText(/Target role/), { target: { value: "Data Engineer" } });
     fireEvent.click(screen.getByRole("button", { name: "APAC" }));
     fireEvent.change(screen.getByLabelText("Other countries or cities"), { target: { value: "Penang, malaysia" } });
-    fireEvent.click(screen.getByRole("button", { name: "LinkedIn Jobs" })); // off
-    fireEvent.click(screen.getByRole("button", { name: "Hiredly" })); // on
+    expect(screen.queryByRole("group", { name: "Sites" }), "LinkedIn and JobStreet, nothing to choose").toBeNull();
     fireEvent.change(screen.getByLabelText("Seniority"), { target: { value: "senior" } });
     fireEvent.change(screen.getByLabelText("Leave out companies or industries"), { target: { value: "Acme" } });
     fireEvent.click(screen.getByRole("button", { name: "Find leads" }));
     await waitFor(() => { expect(post).toHaveBeenCalled(); });
     expect(sentBody(post)).toEqual({
       candidateId: aina.id, documentId: "doc_read", targetRole: "Data Engineer", countries: ["Malaysia", "APAC", "Penang"],
-      portals: ["jobstreet", "company_careers", "hiredly"], depth: "standard", filters: { seniority: "senior", excludeCompanies: "Acme" },
+      portals: ["jobstreet", "linkedin"], depth: "standard", filters: { seniority: "senior", excludeCompanies: "Acme" },
     });
   });
 

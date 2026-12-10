@@ -1397,15 +1397,15 @@ record. Fetches never reach the server's own or private networks. Next:
 licensed job-data providers.
 
 **One list for every lead** ✅: Job leads shows each lead's company, job (its
-**↗** opens the ad), where, the site it is on (LinkedIn, JobStreet, Indeed, a
-careers page, ...) and how it came in (from a source, saved by hand, the
-LinkedIn companion, Lead finder), when it was posted (or "seen <day>" when the
-ad gives no date), its status and Find HR.
-Filters beside the title: words, status (new, to contact, contacted, following
-up, became a client, ignored), where it came from, still listed or closed,
-**★ My favourites** (each user stars their own leads), and **Found for** a
-candidate searched by name (the leads Lead finder saved for them; for those
-who may see that candidate). 100 leads show at a
+**↗** opens the ad, with the site it is on beside it), where, when it was
+posted (or "seen <day>" when the ad gives no date), its status and Find HR.
+Leads come from two sites, LinkedIn and JobStreet (1.164.0, until another is
+wanted), so the toolbar is short: words, **All · LinkedIn · JobStreet**,
+status (new, to contact, contacted, following up, became a client, ignored),
+**★ My favourites** (each user stars their own leads) and **Closed too**
+(ads no longer listed are hidden until it is ticked), then **Find on
+LinkedIn**, **Find on JobStreet** and **+ Save a lead**. Whom Lead finder
+found a lead for is in the lead's panel (**Found for**), not the list. 100 leads show at a
 time; **Show more** brings the next. Clicking a job opens its panel beside the
 list: where and when it came in, a status, a **follow-up date** and notes
 saved together (a due follow-up shows in red in the list), the star, Open the
@@ -1437,8 +1437,8 @@ only where LinkedIn gives one), and says "Saved 12, 3 already in Leads".
 LinkedIn tab.
 In the companion's side panel, on a LinkedIn job ad, **Save this job ad**
 saves it in one click, with its full description, and says **Saved to
-Leads** or **Already in Leads** with the job's name and **Open in HyPlug**. **Came from:
-LinkedIn companion** and the search words find them all; with none yet, the
+Leads** or **Already in Leads** with the job's name and **Open in HyPlug**. **LinkedIn**
+and the search words find them all; with none yet, the
 page says how to bring some in. An older companion is asked to update to
 1.17.0. Details: [leads.md](leads.md).
 
@@ -1448,14 +1448,15 @@ Free (no key, no cost: only the leads HyPlug has), or Tavily, Brave Search,
 SerpAPI or Serper with the company's own key (each has a free tier; the key
 is stored sealed and only its last four characters are shown), with a
 monthly cap on searches ("12 of 200 searches used this month") and a Test
-button. Job leads then has **Search the internet** beside the search box (a
-job title or company, and a place): only direct ads are shown (no listings
-or articles), each once, best first with why; an ad already saved says
-**Already a lead**, and only the ads you save become leads ("Came from:
-Internet search"). Lead finder shows the internet's ads that suit the
+button. Job leads then has **Find on JobStreet** (1.164.0; was Search the
+internet) beside the search box (a job title or company, and a place):
+JobStreet's direct ads only (no listings, articles or other sites), each
+once, best first with why; an ad already saved says **Already a lead**, and
+only the ads you save become leads. Lead finder looks on LinkedIn and
+JobStreet (no sites to choose) and shows the ads that suit the
 candidate after the company's own leads; saving one makes it a lead found for
 them. When nothing is listed, Job leads says "No leads saved yet", or "None
-match "…"" with **Search the internet for "…"**; words typed also find the
+match "…"" with **Find "…" on JobStreet**; words typed also find the
 place. With search Off or Free it explains how to turn it on.
 
 **AI-suggested titles in Lead finder** ✅ (1.160.0): **Suggest titles with

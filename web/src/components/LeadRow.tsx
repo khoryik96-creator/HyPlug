@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Schemas, unwrap } from "../api/client";
-import { formatDay, keysOf, LEAD_ORIGIN, LEAD_PORTAL, LEAD_STATUS } from "../labels";
+import { formatDay, keysOf, LEAD_PORTAL, LEAD_STATUS } from "../labels";
 import { ErrorMessage } from "./ErrorMessage";
 import "./favouriteStars.css";
 
@@ -118,17 +118,6 @@ export function LeadStatusSelect({ lead: l, onSaved }: { lead: Lead; onSaved: (s
   );
 }
 
-/** The candidates a lead was saved for from Lead finder (those the viewer may see), as links. */
-export function FoundFor({ lead: l }: { lead: Lead }) {
-  if (l.foundFor.length === 0) return null;
-  return (
-    <div className="lead-found-for small">
-      <span className="muted">Found for</span>
-      {l.foundFor.map((f) => <a key={f.candidateId} className="chip" href={`#/candidates/${f.candidateId}`}>{f.name}</a>)}
-    </div>
-  );
-}
-
 export type PanelMode = "detail" | "hr";
 
 /** open: what this lead's side panel shows, if it is open. */
@@ -146,12 +135,11 @@ export function LeadRow({ lead: l, canManage, open, onSaved, onOpen, onFindHR, o
         <div className="lead-title-line">
           <button type="button" id={leadButtonId(l.id)} className="link lead-title" aria-pressed={open === "detail"} onClick={onOpen}>{l.title}</button>
           {link && <a className="lead-ad-link" href={link} target="_blank" rel="noreferrer noopener" aria-label={`Open the ad: ${l.title}`} title="Open the ad">↗</a>}
+          {leadSite(l) && <span className="lead-site-tag">{leadSite(l)}</span>}
         </div>
         {l.notes && <div className="muted small lead-notes">{l.notes}</div>}
-        <FoundFor lead={l} />
       </td>
       <td className="lead-c-where">{l.location}</td>
-      <td className="lead-c-from small">{leadSite(l)}<div className="muted">{LEAD_ORIGIN[l.origin]}</div></td>
       <td className="lead-c-posted"><PostedDay lead={l} />{l.closedAt && <span className="muted"> · closed</span>}</td>
       <td className="lead-c-status">
         {canManage ? <LeadStatusSelect lead={l} onSaved={onSaved} /> : LEAD_STATUS[l.status]}

@@ -1,6 +1,6 @@
 package leads
 
-// Job leads › Search the internet: a job title or a company, and a place,
+// Job leads › Find on JobStreet (was Search the internet): a job title or a company, and a place,
 // searched through the company's provider (lead_search.run, a core job that
 // searches with no transaction open). The results stay with the search until
 // a recruiter saves the ones they pick (each a lead, origin web).
@@ -30,9 +30,10 @@ type SearchView struct {
 
 const oneSearchGoing = "lead_search_one_going_idx"
 
-// searchPortals are the sites a Job leads search looks on: LinkedIn's and
-// JobStreet's ad pages, careers pages, and any other job site.
-var searchPortals = []string{PortalLinkedIn, PortalJobStreet, PortalCompanyCareers, PortalOther}
+// searchPortals are the sites a Job leads search looks on (Find on JobStreet,
+// 1.164.0): JobStreet's ad pages only. LinkedIn's jobs come through the
+// companion (Find on LinkedIn); another site is added here when it is wanted.
+var searchPortals = []string{PortalJobStreet}
 
 // searchResultLimit is how many results a Job leads search keeps.
 const searchResultLimit = 40
@@ -222,7 +223,7 @@ func (s *Service) runLeadSearch(ctx context.Context, job jobqueue.Job) error {
 	queries := WebQueries(searchPortals, []string{row.Query}, regions, row.Query, FinderFilters{}, len(searchPortals))
 	got := s.webSearch(ctx, p, acc, queries, 8, len(queries), searchResultLimit)
 	at := time.Now()
-	found := KeepWebHits(got.hits, nil, []string{row.Query}, regions, SearchScorer(row.Query, strings.Join(regions, ""), at), at)
+	found := KeepWebHits(got.hits, searchPortals, []string{row.Query}, regions, SearchScorer(row.Query, strings.Join(regions, ""), at), at)
 	failure := ""
 	if len(found) == 0 && got.calls > 0 && len(got.hits) == 0 && len(got.warnings) > 0 {
 		failure = strings.TrimPrefix(got.warnings[0], "A search failed: ")

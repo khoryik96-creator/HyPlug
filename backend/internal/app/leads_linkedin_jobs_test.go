@@ -43,7 +43,7 @@ func (a *testApp) knownLeads(token string, items ...map[string]any) []api.JobLea
 
 // The owner's complaint ("when i select linkedin companion, or if i type
 // anything, i dont get any hits"): the jobs a recruiter picks from a LinkedIn
-// job search are saved from LinkedIn, so Came from: LinkedIn companion lists
+// job search are saved from LinkedIn, so the LinkedIn site filter lists
 // them, and words typed find them by company or title, in any letter case
 // and from part of a word.
 func TestPickedLinkedInJobsAreFoundInJobLeads(t *testing.T) {

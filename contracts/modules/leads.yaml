@@ -186,6 +186,7 @@ paths:
         - { name: open, in: query, required: false, description: Only openings still listed (true) or closed (false)., schema: { type: boolean } }
         - { name: q, in: query, required: false, description: "Words in the company, the job title or the place (any case, part of a word).", schema: { type: string, maxLength: 100 } }
         - { name: origin, in: query, required: false, schema: { $ref: '#/components/schemas/LeadOrigin' } }
+        - { name: site, in: query, required: false, description: "Only ads on this site: linkedin, or jobstreet (JobStreet, JobsDB and SEEK) (1.164.0).", schema: { type: string, enum: [linkedin, jobstreet] } }
         - { name: favorites, in: query, required: false, description: Only the caller's favourites (true)., schema: { type: boolean } }
         - { name: candidateId, in: query, required: false, description: "Only the leads saved for this candidate (Found for); none when the caller may not see the candidate.", schema: { $ref: '#/components/schemas/CandidateId' } }
         - { name: cursor, in: query, required: false, description: "The page after this one: the list's nextCursor.", schema: { $ref: '#/components/schemas/JobLeadId' } }

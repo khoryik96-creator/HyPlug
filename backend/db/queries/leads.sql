@@ -79,6 +79,10 @@ LEFT JOIN job_lead_favorite f ON f.tenant_id = l.tenant_id AND f.lead_id = l.id 
 WHERE (sqlc.narg(status)::text IS NULL OR l.status = sqlc.narg(status))
   AND (sqlc.narg(source_id)::text IS NULL OR l.source_id = sqlc.narg(source_id))
   AND (sqlc.narg(origin)::text IS NULL OR l.origin = sqlc.narg(origin))
+  -- The site an ad is on, by its address (as Portal reads it): LinkedIn, or JobStreet by SEEK (and SEEK's own).
+  AND (sqlc.narg(site)::text IS NULL
+    OR (sqlc.narg(site) = 'linkedin' AND l.url ~* '^https?://([a-z0-9-]+\.)*linkedin\.com/')
+    OR (sqlc.narg(site) = 'jobstreet' AND l.url ~* '^https?://([a-z0-9-]+\.)*(jobstreet|jobsdb|seek)\.[a-z.]+/'))
   AND (sqlc.narg(open)::boolean IS NULL OR (l.closed_at IS NULL) = sqlc.narg(open))
   -- Words typed: in the company, the job title or the place, any case, part of a word ("%" and "_" are plain letters).
   AND (sqlc.narg(q)::text IS NULL OR concat_ws(' ', l.company_name, l.title, l.location)

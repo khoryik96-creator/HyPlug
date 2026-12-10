@@ -55,7 +55,7 @@ func (s *Service) withPages(ctx context.Context, tx pgx.Tx, views []*LeadView) e
 // LeadFilter narrows the list of leads; Cursor is the last id of the page
 // before, Limit the page's size.
 type LeadFilter struct {
-	Status, SourceID, Origin, Q, Cursor *string
+	Status, SourceID, Origin, Site, Q, Cursor *string
 	CandidateID                         *string // only the leads saved for this candidate
 	Open                                *bool
 	Favorites                           bool
@@ -72,7 +72,7 @@ func (s *Service) Leads(ctx context.Context, p authz.Principal, f LeadFilter) ([
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		var err error
 		rows, err = store.New(tx).ListLeads(ctx, store.ListLeadsParams{
-			Status: f.Status, SourceID: f.SourceID, Origin: f.Origin, Open: f.Open, Q: f.Q,
+			Status: f.Status, SourceID: f.SourceID, Origin: f.Origin, Site: f.Site, Open: f.Open, Q: f.Q,
 			Favorites: f.Favorites, CandidateID: f.CandidateID, Cursor: f.Cursor, RowLimit: int32(f.Limit + 1), //nolint:gosec // at most 501
 		})
 		if err != nil {

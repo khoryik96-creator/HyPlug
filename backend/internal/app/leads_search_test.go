@@ -76,9 +76,10 @@ func TestJobLeadsFindWhatIsTypedAndWhatTheCompanionAdded(t *testing.T) {
 	assert.Empty(t, a.jobLeads(token, "?origin=linkedin&q=maju"))
 }
 
-// Job leads searches the internet for what is typed, with the company's
-// provider: direct ads only, each once, an ad saved already marked as a
-// lead; only the results picked become leads (origin web).
+// Job leads finds what is typed on JobStreet, with the company's provider
+// (Find on JobStreet, 1.164.0: an ad on another site is left out, LinkedIn's
+// come through the companion): direct ads only, each once, an ad saved
+// already marked as a lead; only the results picked become leads (origin web).
 func TestJobLeadsSearchTheInternet(t *testing.T) {
 	t.Parallel()
 	a, fake, logs := searchApp(t)
@@ -91,6 +92,11 @@ func TestJobLeadsSearchTheInternet(t *testing.T) {
 	require.Equal(t, http.StatusUnprocessableEntity, res.Status, "off until chosen: %s", res.Body)
 	assert.Equal(t, api.ErrorCodeLEADSEARCHNOTSETUP, res.Error().Error.Code)
 	a.turnOnSearch(owner, 100)
+	fake.answer([]map[string]string{
+		{"title": "Finance Manager at Maybank", "url": "https://my.jobstreet.com/job/81230001", "content": "Maybank is hiring in Kuala Lumpur, Malaysia. Posted 2 days ago"},
+		{"title": "Finance Manager at CIMB", "url": "https://www.linkedin.com/jobs/view/4012345679/", "content": "CIMB, Kuala Lumpur, Malaysia"},
+		fakeAds[1], fakeAds[2], fakeAds[3], fakeAds[4],
+	}, nil)
 
 	res = a.request(http.MethodPost, "/v1/lead-searches", viewer, map[string]any{"query": "Finance Manager"})
 	assert.Equal(t, http.StatusForbidden, res.Status, "searching adds leads: %s", res.Body)
@@ -120,13 +126,17 @@ func TestJobLeadsSearchTheInternet(t *testing.T) {
 	require.NotNil(t, search.Results)
 	results := *search.Results
 	assert.ElementsMatch(t, []string{"Maybank", "Grab"}, []string{results[0].CompanyName, results[1].CompanyName},
-		"the data job, the listing and the article are left out")
+		"the LinkedIn ad, the data job, the listing and the article are left out")
 	require.Len(t, results, 2)
 	maybank, grabAd := webResultOf(results, "Maybank"), webResultOf(results, "Grab")
 	require.NotNil(t, maybank)
 	require.NotNil(t, grabAd)
 	assert.Equal(t, "Finance Manager", maybank.Title)
-	assert.Equal(t, api.LeadPortal("linkedin"), maybank.Portal)
+	assert.Equal(t, api.LeadPortal("jobstreet"), maybank.Portal)
+	for _, q := range queries {
+		assert.Contains(t, q, "jobstreet", "JobStreet only")
+		assert.NotContains(t, q, "linkedin")
+	}
 	assert.False(t, maybank.AlreadyLead)
 	assert.True(t, grabAd.AlreadyLead, "the same ad, saved before")
 	assert.Equal(t, grab.Id, grabAd.LeadId.MustGet())

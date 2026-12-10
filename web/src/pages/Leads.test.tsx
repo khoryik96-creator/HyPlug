@@ -35,7 +35,7 @@ describe("leads", () => {
     renderWithClient(<Leads permissions={[...manage]} />);
     expect(await screen.findByRole("button", { name: "Account Executive" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open the ad: Account Executive" }).getAttribute("href")).toBe("https://contoh.com.my/careers");
-    expect(screen.getByRole("row", { name: /Contoh Berhad/ }).textContent).toContain("Careers pageFrom a source");
+    expect(screen.getByRole("row", { name: /Contoh Berhad/ }).textContent, "the site the ad is on, beside its link").toContain("Careers page");
     expect(screen.getByRole("tab", { name: "Job leads" }).getAttribute("aria-selected")).toBe("true");
     expect(screen.queryByRole("region", { name: "Sources" }), "the sources are on their own tab").toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Sources" }));
@@ -69,15 +69,19 @@ describe("leads", () => {
     expect(screen.getByRole("tab", { name: "Lead finder" }).getAttribute("aria-selected")).toBe("true");
   });
 
-  it("shows whom a lead was found for, as links to them", async () => {
-    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok({ items: path === "/v1/lead-sources" ? [source] : [
-      { ...lead, foundFor: [{ candidateId: "cand_1", name: "Aina Rahman" }, { candidateId: "cand_2", name: "Daniel Lim" }] },
-    ], nextCursor: null }))) as never);
+  it("shows whom a lead was found for in the lead, not in the list (1.164.0)", async () => {
+    const found = { ...lead, foundFor: [{ candidateId: "cand_1", name: "Aina Rahman" }, { candidateId: "cand_2", name: "Daniel Lim" }] };
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/job-leads/{jobLeadId}" ? { ...found, ad: null }
+      : { items: path === "/v1/lead-sources" ? [source] : [found], nextCursor: null }))) as never);
     renderWithClient(<Leads permissions={[...manage]} />);
     const row = await screen.findByRole("row", { name: /Contoh Berhad/ });
-    expect(within(row).getByText("Found for")).toBeTruthy();
-    expect(within(row).getByRole("link", { name: "Aina Rahman" }).getAttribute("href")).toBe("#/candidates/cand_1");
-    expect(within(row).getByRole("link", { name: "Daniel Lim" }).getAttribute("href")).toBe("#/candidates/cand_2");
+    expect(within(row).queryByText("Found for"), "the list stays to the ad and the company").toBeNull();
+    expect(within(row).queryByRole("link", { name: "Aina Rahman" })).toBeNull();
+    fireEvent.click(within(row).getByRole("button", { name: "Account Executive" }));
+    const detail = await screen.findByRole("complementary", { name: "Lead: Account Executive at Contoh Berhad" });
+    expect(within(detail).getByText("Found for")).toBeTruthy();
+    expect(within(detail).getByRole("link", { name: "Aina Rahman" }).getAttribute("href")).toBe("#/candidates/cand_1");
+    expect(within(detail).getByRole("link", { name: "Daniel Lim" }).getAttribute("href")).toBe("#/candidates/cand_2");
   });
 
   it("never makes a link of an address that is not a web address", async () => {

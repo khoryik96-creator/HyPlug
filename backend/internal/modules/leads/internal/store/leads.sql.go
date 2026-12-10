@@ -1063,24 +1063,29 @@ LEFT JOIN job_lead_favorite f ON f.tenant_id = l.tenant_id AND f.lead_id = l.id 
 WHERE ($1::text IS NULL OR l.status = $1)
   AND ($2::text IS NULL OR l.source_id = $2)
   AND ($3::text IS NULL OR l.origin = $3)
-  AND ($4::boolean IS NULL OR (l.closed_at IS NULL) = $4)
+  -- The site an ad is on, by its address (as Portal reads it): LinkedIn, or JobStreet by SEEK (and SEEK's own).
+  AND ($4::text IS NULL
+    OR ($4 = 'linkedin' AND l.url ~* '^https?://([a-z0-9-]+\.)*linkedin\.com/')
+    OR ($4 = 'jobstreet' AND l.url ~* '^https?://([a-z0-9-]+\.)*(jobstreet|jobsdb|seek)\.[a-z.]+/'))
+  AND ($5::boolean IS NULL OR (l.closed_at IS NULL) = $5)
   -- Words typed: in the company, the job title or the place, any case, part of a word ("%" and "_" are plain letters).
-  AND ($5::text IS NULL OR concat_ws(' ', l.company_name, l.title, l.location)
-    ILIKE '%' || replace(replace(replace($5, '\', '\\'), '%', '\%'), '_', '\_') || '%')
-  AND (NOT $6::boolean OR f.lead_id IS NOT NULL)
+  AND ($6::text IS NULL OR concat_ws(' ', l.company_name, l.title, l.location)
+    ILIKE '%' || replace(replace(replace($6, '\', '\\'), '%', '\%'), '_', '\_') || '%')
+  AND (NOT $7::boolean OR f.lead_id IS NOT NULL)
   -- Found for a candidate: the match's row-level security hides candidates
   -- the caller may not see, so then nothing is listed.
-  AND ($7::text IS NULL OR EXISTS (SELECT 1 FROM job_lead_match m
-    WHERE m.lead_id = l.id AND m.candidate_id = $7 AND m.saved_at IS NOT NULL))
-  AND ($8::text IS NULL OR l.id < $8)
+  AND ($8::text IS NULL OR EXISTS (SELECT 1 FROM job_lead_match m
+    WHERE m.lead_id = l.id AND m.candidate_id = $8 AND m.saved_at IS NOT NULL))
+  AND ($9::text IS NULL OR l.id < $9)
 ORDER BY l.id DESC
-LIMIT $9
+LIMIT $10
 `
 
 type ListLeadsParams struct {
 	Status      *string
 	SourceID    *string
 	Origin      *string
+	Site        *string
 	Open        *bool
 	Q           *string
 	Favorites   bool
@@ -1100,6 +1105,7 @@ func (q *Queries) ListLeads(ctx context.Context, arg ListLeadsParams) ([]ListLea
 		arg.Status,
 		arg.SourceID,
 		arg.Origin,
+		arg.Site,
 		arg.Open,
 		arg.Q,
 		arg.Favorites,

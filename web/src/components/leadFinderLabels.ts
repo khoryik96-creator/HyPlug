@@ -10,7 +10,8 @@ export const FINDER_PORTAL: Record<Portal, string> = {
   hiredly: "Hiredly", jobsdb: "JobsDB", mycareersfuture: "MyCareersFuture", kalibrr: "Kalibrr", company_careers: "Company careers",
   other: "Other sites",
 };
-export const DEFAULT_PORTALS: Portal[] = ["jobstreet", "linkedin", "company_careers"];
+/** The sites Lead finder looks on (1.164.0): LinkedIn and JobStreet, until another is wanted. */
+export const DEFAULT_PORTALS: Portal[] = ["jobstreet", "linkedin"];
 
 /** The countries offered as buttons (any other can be typed); APAC is the whole region. */
 export const FINDER_COUNTRIES = ["Malaysia", "Singapore", "Indonesia", "Philippines", "Brunei", "Thailand", "Vietnam", "APAC"];

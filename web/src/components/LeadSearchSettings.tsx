@@ -21,7 +21,7 @@ export function LeadSearchSettings() {
         {saved && <span className={saved.internet ? "badge lead-search-on" : "badge"}>{saved.internet ? `On: ${SEARCH_PROVIDER[saved.provider]}` : SEARCH_PROVIDER[saved.provider]}</span>}
       </div>
       <p className="muted small">
-        Job leads&apos; <strong>Search the internet</strong> and Lead finder look for job ads with the search service chosen here, using your company&apos;s
+        Job leadsJob leads&apos; <strong>Search the internet</strong>apos; <strong>Find on JobStreet</strong> and Lead finder look for job ads with the search service chosen here, using your company&apos;s
         own account. Only direct ads are kept (no listings or articles), and only the ones a recruiter picks become leads.
       </p>
       {saved ? <SettingsForm key={`${saved.provider}-${String(saved.monthlyCap)}`} saved={saved} />

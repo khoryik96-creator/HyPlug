@@ -104,8 +104,8 @@ func TestAResultSavedMeanwhileIsAlreadyALead(t *testing.T) {
 	owner, sourcer := tenant.Users[api.RoleOwner].Token, tenant.Users[api.RoleSourcer].Token
 	a.turnOnSearch(owner, 100)
 	fake.answer([]map[string]string{
-		{"title": "Finance Manager at Mutiara Logistik Bhd", "url": "https://www.linkedin.com/jobs/view/4012345679/", "content": "Port Klang, Malaysia"},
-		{"title": "Finance Manager - Careers at Mutiara Logistik Bhd", "url": "https://careers.mutiara.example/jobs/finance-manager", "content": "Port Klang, Malaysia"},
+		{"title": "Finance Manager at Mutiara Logistik Bhd", "url": "https://my.jobstreet.com/job/81000001", "content": "Port Klang, Malaysia"},
+		{"title": "Finance Manager at Mutiara Logistik Bhd", "url": "https://www.jobstreet.com.my/job/81000003", "content": "Port Klang, Malaysia"},
 		{"title": "Finance Manager at Kenari Pharma Sdn Bhd", "url": "https://my.jobstreet.com/job/81000002", "content": "Petaling Jaya, Malaysia"},
 	}, nil)
 	search := a.startSearch(sourcer, "Finance Manager")
@@ -115,7 +115,7 @@ func TestAResultSavedMeanwhileIsAlreadyALead(t *testing.T) {
 	require.Len(t, *search.Results, 2, "one job of one company is offered once")
 	mutiara := webResultOf(*search.Results, "Mutiara Logistik Bhd")
 	require.NotNil(t, mutiara)
-	assert.Equal(t, "https://careers.mutiara.example/jobs/finance-manager", mutiara.Url, "the careers page is kept")
+	assert.Equal(t, "https://my.jobstreet.com/job/81000001", mutiara.Url, "the first copy is kept")
 	kenari := webResultOf(*search.Results, "Kenari Pharma Sdn Bhd")
 	require.NotNil(t, kenari)
 	assert.False(t, kenari.AlreadyLead)

@@ -1,4 +1,4 @@
-// Job ads found on the internet (Job leads' Search the internet, and Lead
+// Job ads found on the internet (Job leads' Find on JobStreet, and Lead
 // finder's results from the internet): best first, each with why it scored
 // as it did. None is a lead until picked: Save makes it one (origin "web"),
 // or says it is one already.
