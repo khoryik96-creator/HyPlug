@@ -221,6 +221,9 @@ func (s *Service) CreateLead(ctx context.Context, p authz.Principal, in ManualLe
 			return err
 		}
 		out = LeadView{Lead: row}
+		if err := s.withPages(ctx, tx, []*LeadView{&out}); err != nil {
+			return err
+		}
 		if err := saveAdText(ctx, q, row.ID, in.AdText, false, true); err != nil {
 			return err
 		}

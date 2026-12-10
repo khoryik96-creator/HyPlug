@@ -210,7 +210,10 @@ func (m *Module) RestoreDocument(ctx context.Context, tx pgx.Tx, id string) erro
 		return err
 	}
 	if err := checkFileRoom(ctx, tx, row.CandidateID, 0); err != nil {
-		return apperr.New(api.ErrorCodeBINRESTORECONFLICT, fmt.Sprintf("This candidate keeps at most %d files and has as many. Delete one before restoring this file.", FileLimit))
+		if e, ok := apperr.As(err); ok && e.Code == api.ErrorCodeFILELIMIT {
+			return apperr.New(api.ErrorCodeBINRESTORECONFLICT, fmt.Sprintf("This candidate keeps at most %d files and has as many. Delete one before restoring this file.", FileLimit))
+		}
+		return err // a fault, not a full profile
 	}
 	n, err := q.RestoreBinnedDocument(ctx, id)
 	if err == nil && n != 1 {

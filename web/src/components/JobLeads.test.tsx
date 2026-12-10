@@ -172,5 +172,8 @@ describe("job leads", () => {
     // The company step: similar names first, then add it.
     expect(await screen.findByRole("complementary")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Find HR for Maju Foods Bhd" }).getAttribute("aria-pressed")).toBe("true");
+    // Clicked again, it keeps the panel open (it opens, never closes).
+    fireEvent.click(screen.getByRole("button", { name: "Add Maju Foods Bhd to HyPlug" }));
+    expect(screen.getByRole("complementary")).toBeTruthy();
   });
 });

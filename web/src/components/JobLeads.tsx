@@ -160,7 +160,8 @@ export function JobLeads({ permissions, titleId }: { permissions: Permission[]; 
                 </tr></thead>
                 <tbody>{leads.map((l) => (
                   <LeadRow key={l.id} lead={l} canManage={canManage} open={shown?.lead.id === l.id ? shown.mode : null} onSaved={savedLead}
-                    onOpen={() => { toggle(l, "detail"); }} onFindHR={canFindHR ? () => { toggle(l, "hr"); } : undefined} />
+                    onOpen={() => { toggle(l, "detail"); }} onFindHR={canFindHR ? () => { toggle(l, "hr"); } : undefined}
+                    onAddCompany={canFindHR ? () => { setPanel({ lead: l, mode: "hr" }); } : undefined} />
                 ))}</tbody>
               </table>
             </div>

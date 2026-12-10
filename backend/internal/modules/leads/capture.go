@@ -42,10 +42,10 @@ func (s *Service) Capture(ctx context.Context, p authz.Principal, in CapturedAd)
 		created = isNew
 		if isNew {
 			out = LeadView{Lead: row}
-			return nil
+		} else if out, err = view(ctx, q, row.ID); err != nil {
+			return err
 		}
-		out, err = view(ctx, q, row.ID)
-		return err
+		return s.withPages(ctx, tx, []*LeadView{&out}) // a lead saved before may be linked to a company
 	})
 	return out, created, err
 }

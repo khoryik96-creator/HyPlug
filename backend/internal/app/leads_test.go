@@ -148,6 +148,12 @@ func TestJobLeadsFromACareersPage(t *testing.T) {
 		for _, l := range a.jobLeads(token, "?status=contacted") {
 			assert.Equal(t, "https://www.linkedin.com/company/maju-sdn-bhd", l.CompanyLinkedinUrl.MustGet())
 		}
+		// Saved by hand already linked to the company: its page comes back at once.
+		res = a.request(http.MethodPost, "/v1/job-leads", token, map[string]any{"companyName": "Maju Sdn Bhd", "title": "Payroll Lead", "url": "https://example.com/ad/10", "companyId": company.Id})
+		require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+		var created api.JobLead
+		res.JSON(&created)
+		assert.Equal(t, "https://www.linkedin.com/company/maju-sdn-bhd", created.CompanyLinkedinUrl.MustGet())
 		res = a.request(http.MethodPatch, "/v1/job-leads/"+lead.Id, token, map[string]any{"version": lead.Version + 1, "companyId": "comp_01jbz6w0m0k8q9x2r3s4t5v6w7"})
 		assert.Equal(t, []string{"companyId"}, fieldNames(t, res.Error()))
 		assert.Len(t, a.jobLeads(token, "?status=contacted"), 1)

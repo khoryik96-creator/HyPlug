@@ -122,7 +122,8 @@ export function LeadFinderResults({ runId, permissions }: { runId: string; permi
                     <ResultRow key={x.lead.id} result={x} picked={chosen.includes(x.lead.id)} busy={busy} hrOpen={hrFor === x.lead.id}
                       onPick={(on) => { setPicked(on ? [...chosen, x.lead.id] : chosen.filter((id) => id !== x.lead.id)); }}
                       onSave={() => { save.mutate([x.lead.id]); }} onIgnore={(ignored) => { ignore.mutate({ leadIds: [x.lead.id], ignored }); }}
-                      onHR={canFindHR ? () => { setHrFor(hrFor === x.lead.id ? null : x.lead.id); } : undefined} />
+                      onHR={canFindHR ? () => { setHrFor(hrFor === x.lead.id ? null : x.lead.id); } : undefined}
+                      onAdd={canFindHR ? () => { setHrFor(x.lead.id); } : undefined} />
                   ))}</tbody>
                 </table>
               </div>
@@ -143,9 +144,11 @@ export function LeadFinderResults({ runId, permissions }: { runId: string; permi
   );
 }
 
-function ResultRow({ result: x, picked, busy, hrOpen, onPick, onSave, onIgnore, onHR }: {
+function ResultRow({ result: x, picked, busy, hrOpen, onPick, onSave, onIgnore, onHR, onAdd }: {
   result: Result; picked: boolean; busy: boolean; hrOpen: boolean;
   onPick: (on: boolean) => void; onSave: () => void; onIgnore: (ignored: boolean) => void; onHR: (() => void) | undefined;
+  /** Opens (never closes) the Find HR panel at its company step. */
+  onAdd: (() => void) | undefined;
 }) {
   const l = x.lead;
   const link = adLink(l.url);
@@ -155,7 +158,7 @@ function ResultRow({ result: x, picked, busy, hrOpen, onPick, onSave, onIgnore, 
         onChange={(e) => { onPick(e.target.checked); }} /></td>
       <td className="finder-score"><span className="finder-relevance" title="Search relevance">{x.relevance}</span>
         <ul className="finder-why small muted">{x.why.map((w) => <li key={w}>{w}</li>)}</ul></td>
-      <LeadCompanyCell name={l.companyName} companyId={l.companyId} page={l.companyLinkedinUrl} onAdd={x.ignored ? undefined : onHR} />
+      <LeadCompanyCell name={l.companyName} companyId={l.companyId} page={l.companyLinkedinUrl} onAdd={x.ignored ? undefined : onAdd} />
       <td className="lead-c-job"><div className="lead-title-line"><strong>{l.title}</strong>
         {link && <a className="lead-ad-link" href={link} target="_blank" rel="noreferrer noopener" aria-label={`Open the ad: ${l.title}`} title="Open the ad">↗</a>}</div>
         <div className="muted small">{leadSite(l)}</div></td>

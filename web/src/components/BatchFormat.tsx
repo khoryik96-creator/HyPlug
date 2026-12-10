@@ -16,19 +16,20 @@ export const BATCH_MAX = 20;
 export type BatchPerson = { candidateId: string; name: string };
 
 /** Each person's documents (the cache FormatCv reads too), to see who has a formatted CV already. */
-function useFormattedAlready(people: BatchPerson[]) {
+function useFormattedAlready(people: BatchPerson[], enabled: boolean) {
   const reads = useQueries({
     queries: people.map((p) => ({
+      enabled,
       queryKey: ["documents", p.candidateId],
       queryFn: async () => unwrap(await api.GET("/v1/candidates/{candidateId}/documents", { params: { path: { candidateId: p.candidateId } } })).items,
     })),
   });
-  return { pending: reads.some((r) => r.isPending), have: people.filter((_, i) => (reads[i]?.data ?? []).some((d) => d.source === "formatted")) };
+  return { pending: enabled && reads.some((r) => r.isPending), have: people.filter((_, i) => (reads[i]?.data ?? []).some((d) => d.source === "formatted")) };
 }
 
 export function BatchFormat({ people: chosen, onClose }: { people: BatchPerson[]; onClose: () => void }) {
   const queryClient = useQueryClient();
-  const already = useFormattedAlready(chosen);
+  const already = useFormattedAlready(chosen, chosen.length <= BATCH_MAX); // more cannot be sent: nobody's files are read
   // Some have a formatted CV already: asked whether to format those again too (1.161.0).
   const [asking, setAsking] = useState(false);
   const [skip, setSkip] = useState<string[]>([]);

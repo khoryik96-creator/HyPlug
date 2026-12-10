@@ -132,14 +132,16 @@ export function FoundFor({ lead: l }: { lead: Lead }) {
 export type PanelMode = "detail" | "hr";
 
 /** open: what this lead's side panel shows, if it is open. */
-export function LeadRow({ lead: l, canManage, open, onSaved, onOpen, onFindHR }: {
+export function LeadRow({ lead: l, canManage, open, onSaved, onOpen, onFindHR, onAddCompany }: {
   lead: Lead; canManage: boolean; open: PanelMode | null; onSaved: (saved: Lead) => void; onOpen: () => void; onFindHR: (() => void) | undefined;
+  /** Opens (never closes) the Find HR panel at its company step. */
+  onAddCompany?: () => void;
 }) {
   const link = adLink(l.url);
   return (
     <tr className={open ? "lead-open" : undefined}>
       <td className="lead-star"><LeadStar lead={l} /></td>
-      <LeadCompanyCell name={l.companyName} companyId={l.companyId} page={l.companyLinkedinUrl} onAdd={onFindHR} />
+      <LeadCompanyCell name={l.companyName} companyId={l.companyId} page={l.companyLinkedinUrl} onAdd={onAddCompany} />
       <td className="lead-c-job">
         <div className="lead-title-line">
           <button type="button" id={leadButtonId(l.id)} className="link lead-title" aria-pressed={open === "detail"} onClick={onOpen}>{l.title}</button>

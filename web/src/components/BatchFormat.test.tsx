@@ -55,7 +55,10 @@ describe("BatchFormat", () => {
     cleanup();
 
     const many = Array.from({ length: 21 }, (_, i) => ({ candidateId: `cand_${String(i)}`, name: `Person ${String(i)}` }));
+    const reads = documents();
+    reads.mockClear(); // the first form's reads
     renderWithClient(<BatchFormat people={many} onClose={vi.fn()} />);
+    expect(reads, "more than 20 cannot be sent: nobody's files are read").not.toHaveBeenCalled();
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Format 21 CVs" }).disabled).toBe(true);
     expect(screen.getByText("At most 20 at a time.")).toBeTruthy();
   });
