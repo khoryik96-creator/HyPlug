@@ -36,6 +36,9 @@ func Values(c Context) map[string]string {
 	if c.Candidate.LastName != "" {
 		v["candidate.lastName"] = c.Candidate.LastName
 	}
+	if e := c.Candidate.Email; e != nil && strings.TrimSpace(*e) != "" {
+		v["candidate.email"] = strings.TrimSpace(*e)
+	}
 	if d := c.Candidate.Details; d != nil {
 		for key, val := range map[string]*string{
 			"candidate.nationality": d.Nationality, "candidate.residence": d.Residence,
