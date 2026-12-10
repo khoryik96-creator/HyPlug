@@ -21,7 +21,9 @@ func TestAProfileKeepsAtMostEightFiles(t *testing.T) {
 	token := tenant.Users[api.RoleRecruiter].Token
 	c := a.createCandidate(token, map[string]any{"firstName": "Aina", "lastName": "Rahman"})
 	path := "/v1/candidates/" + c.Id + "/documents"
-	cv := func(i int) []byte { return fmt.Appendf(nil, "Aina Rahman\naina@mail.test\nCurriculum vitae, version %d: finance manager.", i) }
+	cv := func(i int) []byte {
+		return fmt.Appendf(nil, "Aina Rahman\naina@mail.test\nCurriculum vitae, version %d: finance manager.", i)
+	}
 	var originals []string
 	for i := range 4 {
 		res := a.upload(path, token, "original", fmt.Sprintf("Aina CV %d.txt", i), cv(i))
