@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "../api/client";
-import { ok, renderWithClient } from "../test-utils";
+import { ok, renderWithClient, testFieldSettings } from "../test-utils";
 import { JobsNeedingContact, LeaverMoves } from "./FollowLeaver";
 
 afterEach(() => {
@@ -39,6 +39,21 @@ describe("following a contact who left", () => {
       subjectType: "company", subjectId: "comp_acme",
       body: "Lead: Ana Lim, HR Manager at Maju Sdn Bhd (our contact), joined Acme Bhd in Sep 2025 as Head of HR.",
     });
+  });
+
+  it("asks for the company fields the agency made mandatory before making their new company (1.163.1)", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/settings/fields"
+      ? testFieldSettings([{ form: "company", field: "country" }]) : path === "/v1/companies" ? { items: [], nextCursor: null } : ana))) as never);
+    const post = vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(
+      path === "/v1/companies" ? { id: "comp_acme", name: "Acme Bhd" } : path === "/v1/contacts" ? { id: "cont_new", fullName: "Ana Lim" } : { id: "note_1" },
+    ))) as never);
+    renderWithClient(<LeaverMoves contactId="cont_ana" moves={[move]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Add at Acme Bhd" }));
+    fireEvent.change(await screen.findByLabelText("Country (2-letter code)"), { target: { value: "sg" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create Acme Bhd and add them" }));
+    await screen.findByRole("status");
+    const sent = Object.fromEntries(post.mock.calls.map((c) => [c[0], (c[1] as { body: unknown }).body]));
+    expect(sent["/v1/companies"]).toEqual({ name: "Acme Bhd", linkedinUrl: move.companyUrl, country: "SG" });
   });
 
   it("uses the company already here with that LinkedIn page", async () => {

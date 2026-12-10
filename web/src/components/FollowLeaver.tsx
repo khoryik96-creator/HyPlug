@@ -5,6 +5,7 @@ import { api, type Schemas, unwrap } from "../api/client";
 import { companiesKey, contactKey, contactsKey, jobsKey } from "../api/keys";
 import { linkedinDates } from "../labels";
 import { afterContactAdded, type CompanyMatch, companiesNamed } from "./contactLinkedin";
+import { CompanyExtras, companyExtrasBody, type CompanyExtraValues, useCompanyExtras } from "./CompanyExtras";
 import { ErrorMessage } from "./ErrorMessage";
 
 /** Where they work now: a LinkedIn role (with its company page), or the current job on a profile PDF (no page). */
@@ -26,6 +27,9 @@ type Target = { id: string; name: string; byName?: boolean } | "new";
 export function FollowLeaver({ contactId, move }: { contactId: string; move: Move }) {
   const queryClient = useQueryClient();
   const [choices, setChoices] = useState<CompanyMatch[] | null>(null);
+  // A new company needs the fields the agency made mandatory (1.163.1).
+  const needed = useCompanyExtras();
+  const [extras, setExtras] = useState<CompanyExtraValues>({ text: {} });
   const find = useMutation({
     mutationFn: async (): Promise<{ page: { id: string; name: string } | undefined; named: CompanyMatch[] }> => {
       const slug = slugOf(move.companyUrl);
@@ -42,7 +46,9 @@ export function FollowLeaver({ contactId, move }: { contactId: string; move: Mov
       const old = unwrap(await api.GET("/v1/contacts/{contactId}", { params: { path: { contactId } } }));
       const isNew = target === "new";
       const byName = !isNew && target.byName === true;
-      const company = isNew ? unwrap(await api.POST("/v1/companies", { body: { name: move.companyName, ...(move.companyUrl ? { linkedinUrl: move.companyUrl } : {}) } })) : target;
+      const company = isNew ? unwrap(await api.POST("/v1/companies", { body: {
+        name: move.companyName, ...(move.companyUrl ? { linkedinUrl: move.companyUrl } : {}), ...companyExtrasBody(extras, needed),
+      } })) : target;
       if (!isNew) {
         // Followed already (or added by hand): not twice.
         const there = unwrap(await api.GET("/v1/contacts", { params: { query: { companyId: company.id, q: old.fullName, limit: 20 } } })).items
@@ -101,6 +107,11 @@ export function FollowLeaver({ contactId, move }: { contactId: string; move: Mov
             Add at {c.name}{c.detail ? ` (${c.detail})` : ""}
           </button>
         ))}
+        {needed.length > 0 && (
+          <span className="follow-extras" role="group" aria-label={`${move.companyName}: what your settings make mandatory`}>
+            <CompanyExtras needed={needed} values={extras} onChange={setExtras} disabled={busy} idPrefix={`follow-${contactId}`} />
+          </span>
+        )}
         <button type="button" className={`small-button${choices.length ? " secondary" : ""}`} disabled={busy} onClick={() => { follow.mutate("new"); }}>
           {choices.length ? `None of these: create ${move.companyName}` : `Create ${move.companyName} and add them`}
         </button>

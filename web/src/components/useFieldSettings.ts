@@ -110,7 +110,7 @@ export function fieldHelpers(data: Settings | undefined) {
   };
   /** Whether a field must be filled in on a form (the app's own required ones included). */
   const mandatory = (form: Schemas["FieldForm"], field: string): boolean =>
-    data?.mandatory.some((m) => m.form === form && m.field === field && m.mandatory) ?? false;
+    Array.isArray(data?.mandatory) && data.mandatory.some((m) => m.form === form && m.field === field && m.mandatory); // an answer without the list: none
   /** An option's colour (lists with colours), grey when it has none. */
   const color = (name: ListName, key: string): string =>
     list(name)?.options.find((o) => o.key === key)?.color ?? BUILT_IN_COLOR[key] ?? "#6b7280";

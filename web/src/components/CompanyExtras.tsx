@@ -1,0 +1,95 @@
+// The company fields an agency made mandatory (Settings › Fields), on quick
+// "add a company" forms that otherwise ask only for its name and LinkedIn
+// page: Find HR's company step for a lead, and following a contact who moved
+// (1.163.1). Without them the server refuses the company ("Country: is
+// mandatory in your company's settings") and the form could not be sent.
+import type { Schemas } from "../api/client";
+import { COMPANY_SIZE, keysOf } from "../labels";
+import { CountryList, useFavourites } from "./favourites";
+import { type IndustryChoices, IndustryPicker } from "./IndustryPicker";
+import { useFieldSettings } from "./useFieldSettings";
+
+export type CompanyExtraValues = { text: Record<string, string>; industry?: IndustryChoices; industryLabel?: string };
+type Body = Partial<Schemas["CompanyCreate"]>;
+
+const TEXT: Record<string, { label: string; code?: boolean; area?: boolean }> = {
+  website: { label: "Website" }, phone: { label: "Phone" }, city: { label: "City" },
+  country: { label: "Country (2-letter code)", code: true }, registrationNumber: { label: "Registration no. (e.g. SSM)" },
+  address: { label: "Address", area: true }, about: { label: "About", area: true },
+};
+/** The fields these forms may need beyond the name and the LinkedIn page they always ask for. */
+const EXTRA = ["country", "city", "industry", "size", "website", "phone", "registrationNumber", "address", "about"] as const;
+
+/** The mandatory fields still to ask for (none while the settings load). */
+export function useCompanyExtras(): string[] {
+  const fs = useFieldSettings();
+  return EXTRA.filter((f) => fs.mandatory("company", f));
+}
+
+/** A country a place names ("Petaling Jaya, Malaysia", "Singapore", "…, MY"), else "". */
+export function countryIn(place: string | null | undefined): string {
+  const p = (place ?? "").trim();
+  const code = /,\s*([A-Z]{2})$/.exec(p)?.[1];
+  if (code) return code;
+  const known: [RegExp, string][] = [[/\bmalaysia\b|kuala lumpur|selangor|penang|johor|petaling jaya|shah alam|cyberjaya|putrajaya/i, "MY"],
+    [/\bsingapore\b/i, "SG"], [/\bindonesia\b|jakarta/i, "ID"], [/\bphilippines\b|manila/i, "PH"], [/\bthailand\b|bangkok/i, "TH"],
+    [/\bvietnam\b|ho chi minh|hanoi/i, "VN"], [/\bhong kong\b/i, "HK"], [/\bindia\b/i, "IN"], [/\baustralia\b/i, "AU"],
+    [/\bunited kingdom\b|\bengland\b|\blondon\b/i, "GB"], [/\bunited states\b|\busa\b/i, "US"], [/\bunited arab emirates\b|\bdubai\b/i, "AE"]];
+  return known.find(([re]) => re.test(p))?.[1] ?? "";
+}
+
+/** Inputs for the mandatory fields, labelled and required. */
+export function CompanyExtras({ needed, values, onChange, disabled = false, idPrefix }: {
+  needed: string[]; values: CompanyExtraValues; onChange: (v: CompanyExtraValues) => void; disabled?: boolean; idPrefix: string;
+}) {
+  const favs = useFavourites();
+  const set = (f: string, v: string) => { onChange({ ...values, text: { ...values.text, [f]: v } }); };
+  return (
+    <>
+      {needed.map((f) => {
+        if (f === "industry") {
+          return <IndustryPicker key={f} required value={values.industry} legacy={values.industryLabel ?? ""}
+            onChange={(industry, industryLabel) => { onChange({ ...values, industry, industryLabel }); }} />;
+        }
+        if (f === "size") {
+          return (
+            <label key={f} className="field">Size
+              <select required value={values.text.size ?? ""} disabled={disabled} onChange={(e) => { set(f, e.target.value); }}>
+                <option value="">Choose…</option>
+                {keysOf(COMPANY_SIZE).map((k) => <option key={k} value={k}>{COMPANY_SIZE[k]}</option>)}
+              </select>
+            </label>
+          );
+        }
+        const t = TEXT[f] ?? { label: f };
+        return (
+          <span key={f} className="company-extra">
+            <label className="field">{t.label}
+              {t.area
+                ? <textarea required rows={2} value={values.text[f] ?? ""} disabled={disabled} onChange={(e) => { set(f, e.target.value); }} />
+                : <input required value={values.text[f] ?? ""} disabled={disabled} maxLength={t.code ? 2 : 300}
+                  className={t.code ? "code" : undefined} list={t.code ? `${idPrefix}-countries` : undefined}
+                  onChange={(e) => { set(f, t.code ? e.target.value.toUpperCase() : e.target.value); }} />}
+            </label>
+            {t.code && <CountryList id={`${idPrefix}-countries`} fav={favs.of("country")} />}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
+/** The extras asked for as request fields (empty ones left out, so the API names what is missing). */
+export function companyExtrasBody(values: CompanyExtraValues, needed: string[]): Body {
+  const out: Record<string, unknown> = {};
+  for (const [f, raw] of Object.entries(values.text)) {
+    const v = raw.trim();
+    if (!needed.includes(f)) continue; // only what was shown
+    if (v) out[f] = f === "country" ? v.toUpperCase() : v;
+  }
+  if (needed.includes("industry") && values.industry && values.industry.ids.length > 0) {
+    out.industrySelections = values.industry;
+    if (values.industryLabel) out.industry = values.industryLabel;
+  }
+  return out;
+}

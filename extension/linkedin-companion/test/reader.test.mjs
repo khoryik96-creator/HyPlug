@@ -100,6 +100,21 @@ test('a companies search is read into its companies, each once, with its own Lin
   ], empty: false});
 });
 
+test('a search LinkedIn drew in a layout of its own: its company links read, never the side rail\'s (1.18.2)', () => {
+  // No card of a known kind: plain list items, the name in a link, the line under it its own.
+  const page = `<div aria-label="Primary content"><ul>
+    <li><a href="https://www.linkedin.com/company/clarks/"><img alt=""></a>\n<a href="https://www.linkedin.com/company/clarks/?trk=x"><span>Clarks</span></a>\n<div>Retail Apparel and Fashion • Street, Somerset</div>\n</li>
+    <li><a href="https://www.linkedin.com/company/clarks-malaysia/"><span>Clarks Malaysia</span></a>\n<div>Retail • Kuala Lumpur</div>\n</li>
+  </ul></div><aside><a href="https://www.linkedin.com/company/other-shoes/">Other Shoes</a></aside>`;
+  assert.deepEqual(JSON.parse(JSON.stringify(searchPage(page, searchURL('Clarks')).readSearch('Clarks'))), {companies: [
+    {url: 'https://www.linkedin.com/company/clarks/', name: 'Clarks', subtitle: 'Retail Apparel and Fashion • Street, Somerset'},
+    {url: 'https://www.linkedin.com/company/clarks-malaysia/', name: 'Clarks Malaysia', subtitle: 'Retail • Kuala Lumpur'},
+  ], empty: false});
+  // LinkedIn sending the search to its All results, for the same words.
+  const all = 'https://www.linkedin.com/search/results/all/?keywords=Clarks';
+  assert.equal(searchPage(page, all).readSearch('Clarks').companies.length, 2);
+});
+
 test('a companies search with no results, still drawing, for another name, or at a sign-in page', () => {
   const none = companies([]);
   assert.deepEqual({...none.readSearch('Contoh Logistik')}, {loading: true, cards: 0}, 'still drawing');

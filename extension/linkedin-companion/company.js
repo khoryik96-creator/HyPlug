@@ -125,11 +125,28 @@
     const problem = issue(!cards.length);
     if (problem) return {blocked: problem};
     const keywords = new URLSearchParams(location.search).get('keywords');
-    if (!/^\/search\/results\/companies\/?$/.test(location.pathname) || compact(keywords).toLowerCase() !== compact(expectedName).toLowerCase()) {
+    // The companies search, or (LinkedIn sending it there, 1.18.2) its All results for the same words.
+    if (!/^\/search\/results\/(?:companies|all)\/?$/.test(location.pathname) || compact(keywords).toLowerCase() !== compact(expectedName).toLowerCase()) {
       return {failed: true};
     }
     if (!scope) return {loading: true};
     const companies = [], seen = new Set();
+    // No card LinkedIn's known layouts draw (it redraws its search now and then, 1.18.2): the
+    // results' own company links, each its name and the line under it; never the side rail's.
+    if (!cards.length) {
+      for (const a of scope.querySelectorAll('a[href*="/company/"]')) {
+        if (!visible(a) || a.closest('aside, .scaffold-layout__aside, nav, header')) continue;
+        const url = companyURL(a.href);
+        const name = compact(String(a.innerText || '').split('\n').find(l => compact(l)) || a.getAttribute('aria-label')).slice(0, 200);
+        if (!url || !name || seen.has(url.toLowerCase())) continue;
+        const card = a.closest('li, [role="listitem"]') || a.parentElement?.parentElement || a;
+        const lines = String(card.innerText || '').split('\n').map(compact).filter(l => l && l !== name);
+        seen.add(url.toLowerCase());
+        companies.push({url, name, subtitle: (lines[0] || '').slice(0, 300)});
+        if (companies.length >= 10) break;
+      }
+      if (companies.length) return {companies, empty: false};
+    }
     for (const card of cards) {
       const legacy = card.querySelector('.entity-result__title-text a[href]');
       const paragraphs = [...card.querySelectorAll('p')].filter(visible);

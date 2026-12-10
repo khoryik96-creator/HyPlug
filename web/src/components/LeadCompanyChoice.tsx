@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { api, ApiError, type Company, type Permission, type Schemas, unwrap } from "../api/client";
 import { companyKey } from "../api/keys";
+import { CompanyExtras, companyExtrasBody, type CompanyExtraValues, countryIn, useCompanyExtras } from "./CompanyExtras";
 import { ErrorMessage } from "./ErrorMessage";
 import { companyPage, companySlug } from "./linkedinCompany";
 import { LinkedinPageFinder } from "./LinkedinPageFinder";
@@ -30,6 +31,9 @@ export function LeadCompanyChoice({ lead, permissions, onLinked, onSaved }: {
   const [name, setName] = useState(lead.companyName);
   const [linkedin, setLinkedin] = useState("");
   const [addAnyway, setAddAnyway] = useState(false);
+  // The company fields the agency made mandatory (Country, say), the country guessed from where the job is.
+  const needed = useCompanyExtras();
+  const [extras, setExtras] = useState<CompanyExtraValues>(() => ({ text: { country: countryIn(lead.location) } }));
   // Added already, then the link failed: trying again only links it (its name and page are kept).
   const [created, setCreated] = useState<Company | null>(null);
   // A company in HyPlug has the LinkedIn page chosen, under another name.
@@ -66,7 +70,7 @@ export function LeadCompanyChoice({ lead, permissions, onLinked, onSaved }: {
           setPageOwner({ page, id: owner.id, name: owner.name });
           return;
         }
-        target = unwrap(await api.POST("/v1/companies", { body: { name: name.trim(), ...(page ? { linkedinUrl: page } : {}) } }));
+        target = unwrap(await api.POST("/v1/companies", { body: { name: name.trim(), ...(page ? { linkedinUrl: page } : {}), ...companyExtrasBody(extras, needed) } }));
         setCreated(target);
         void keepSaved(queryClient, companyKey(target.id), target);
         void queryClient.invalidateQueries({ queryKey: ["companies"] });
@@ -120,6 +124,7 @@ export function LeadCompanyChoice({ lead, permissions, onLinked, onSaved }: {
             <input required maxLength={200} value={created ? created.name : name} disabled={busy || created !== null} onChange={(e) => { setName(e.target.value); }} />
           </label>
           <LinkedinPageFinder name={name} value={created ? (created.linkedinUrl ?? "") : linkedin} onChange={setLinkedin} disabled={busy || created !== null} />
+          {!created && <CompanyExtras needed={needed} values={extras} onChange={setExtras} disabled={busy} idPrefix={`lead-${lead.id}`} />}
           {samePage && (
             <div className="warning small" role="status">
               <p>{samePage.name} in HyPlug has this LinkedIn page.</p>

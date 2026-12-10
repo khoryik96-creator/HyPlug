@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Company, type Schemas } from "../api/client";
 import * as companion from "../companion";
-import { failure, ok, renderWithClient, sentBody } from "../test-utils";
+import { failure, ok, renderWithClient, sentBody, testFieldSettings } from "../test-utils";
 import { LeadCompanyChoice } from "./LeadCompanyChoice";
 
 afterEach(() => {
@@ -21,10 +21,11 @@ const ALL = ["leads:read", "leads:manage", "companies:read", "companies:create",
 const page = "https://www.linkedin.com/company/maju-foods/";
 
 /** The companies API: named-like answers from `named()`, and `byPage` for a LinkedIn page lookup. */
-function serve({ named = () => [] as Schemas["CompanyNamedLike"][], byPage = [] as { id: string; name: string }[] } = {}) {
+function serve({ named = () => [] as Schemas["CompanyNamedLike"][], byPage = [] as { id: string; name: string }[], mandatory = [] as string[] } = {}) {
   vi.spyOn(companion, "useCompanion").mockReturnValue({ ready: false, version: null });
   return vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { query?: Record<string, unknown> } }) => Promise.resolve(ok(
-    path === "/v1/companies/named-like" ? { items: named() }
+    path === "/v1/settings/fields" ? testFieldSettings(mandatory.map((field) => ({ form: "company" as const, field })))
+      : path === "/v1/companies/named-like" ? { items: named() }
       : path === "/v1/companies" && init?.params?.query?.linkedinCompany ? { items: byPage } : { items: [] },
   ))) as never);
 }
@@ -125,5 +126,26 @@ describe("a lead's company, step 1", () => {
     expect(await within(owner).findByText(/changed by someone else/)).toBeTruthy();
     expect(screen.getByText("Something went wrong on our side.")).toBeTruthy();
   });
-});
 
+  it("asks for the company fields the agency made mandatory, the country guessed from where the job is (1.163.1)", async () => {
+    serve({ mandatory: ["country", "city"] });
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "comp_new", name: "Maju Foods Berhad", version: 1, linkedinUrl: null }));
+    vi.spyOn(api, "PATCH").mockResolvedValue(ok({ ...lead, version: 5, companyId: "comp_new" }));
+    const onLinked = show();
+    const form = await screen.findByRole("form", { name: "New company" });
+    const country = await within(form).findByLabelText<HTMLInputElement>("Country (2-letter code)");
+    expect(country.value, "Petaling Jaya, MY").toBe("MY");
+    expect(country.required).toBe(true);
+    fireEvent.change(within(form).getByLabelText("City"), { target: { value: "Petaling Jaya" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Add and link" }));
+    await waitFor(() => { expect(onLinked).toHaveBeenCalledWith("comp_new"); });
+    expect(sentBody(post)).toEqual({ name: "Maju Foods Berhad", country: "MY", city: "Petaling Jaya" });
+  });
+
+  it("asks for nothing more when the agency made no company field mandatory", async () => {
+    serve();
+    show();
+    const form = await screen.findByRole("form", { name: "New company" });
+    await waitFor(() => { expect(within(form).queryByLabelText("Country (2-letter code)")).toBeNull(); });
+  });
+});
