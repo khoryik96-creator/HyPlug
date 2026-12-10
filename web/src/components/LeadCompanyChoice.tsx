@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import { api, ApiError, type Company, type Permission, type Schemas, unwrap } from "../api/client";
 import { companyKey } from "../api/keys";
-import { CompanyExtras, companyExtrasBody, type CompanyExtraValues, countryIn, useCompanyExtras } from "./CompanyExtras";
+import { CompanyExtras, companyExtrasBody, companyExtrasFilled, type CompanyExtraValues, countryIn, useCompanyExtras } from "./CompanyExtras";
 import { ErrorMessage } from "./ErrorMessage";
 import { companyPage, companySlug } from "./linkedinCompany";
 import { LinkedinPageFinder } from "./LinkedinPageFinder";
@@ -140,7 +140,7 @@ export function LeadCompanyChoice({ lead, permissions, onLinked, onSaved }: {
             </>
           )}
           <div className="row">
-            <button type="submit" className="primary" disabled={busy || !name.trim() || pageWrong || samePage !== null}>
+            <button type="submit" className="primary" disabled={busy || !name.trim() || pageWrong || samePage !== null || (!created && !companyExtrasFilled(extras, needed))}>
               {add.isPending ? (created ? "Linking…" : "Adding…") : created ? `Link to ${created.name}` : "Add and link"}
             </button>
           </div>

@@ -49,7 +49,9 @@ describe("following a contact who left", () => {
     ))) as never);
     renderWithClient(<LeaverMoves contactId="cont_ana" moves={[move]} />);
     fireEvent.click(screen.getByRole("button", { name: "Add at Acme Bhd" }));
-    fireEvent.change(await screen.findByLabelText("Country (2-letter code)"), { target: { value: "sg" } });
+    const country = await screen.findByLabelText("Country (2-letter code)");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Create Acme Bhd and add them" }).disabled, "review: not sent without it").toBe(true);
+    fireEvent.change(country, { target: { value: "sg" } });
     fireEvent.click(screen.getByRole("button", { name: "Create Acme Bhd and add them" }));
     await screen.findByRole("status");
     const sent = Object.fromEntries(post.mock.calls.map((c) => [c[0], (c[1] as { body: unknown }).body]));

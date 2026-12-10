@@ -4,12 +4,6 @@ import type { Permission, Schemas } from "../api/client";
 export type Portal = Schemas["LeadFinderPortal"];
 export type Filters = Schemas["LeadFinderFilters"];
 
-/** CV Studio's sites, in its order. */
-export const FINDER_PORTAL: Record<Portal, string> = {
-  jobstreet: "JobStreet", linkedin: "LinkedIn Jobs", foundit: "Monster/Foundit", indeed: "Indeed", glassdoor: "Glassdoor",
-  hiredly: "Hiredly", jobsdb: "JobsDB", mycareersfuture: "MyCareersFuture", kalibrr: "Kalibrr", company_careers: "Company careers",
-  other: "Other sites",
-};
 /** The sites Lead finder looks on (1.164.0): LinkedIn and JobStreet, until another is wanted. */
 export const DEFAULT_PORTALS: Portal[] = ["jobstreet", "linkedin"];
 

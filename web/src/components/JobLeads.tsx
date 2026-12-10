@@ -132,7 +132,7 @@ export function JobLeads({ permissions, titleId }: { permissions: Permission[]; 
               {typed ? <>None match “{typed}”{filtered ? " with these filters" : ""}.</>
                 : <>No leads {filtered ? "here" : "saved"}{filters.favorites ? " among your favourites" : " yet"}.</>}
               {canManage && !typed && !filters.favorites && " Bring some in with Find on LinkedIn or Find on JobStreet."}
-              {typed && (
+              {typed && canManage && (
                 <button type="button" className="link lead-empty-search" onClick={() => { setInternet(typed); }}>Find “{typed}” on JobStreet</button>
               )}
             </p>

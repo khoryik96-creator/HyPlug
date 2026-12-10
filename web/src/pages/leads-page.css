@@ -12,7 +12,6 @@
 .lead-fav-filter.on { color: #b7791f; border-color: #e8a317; background: rgba(232, 163, 23, 0.12); }
 .lead-table { overflow-x: auto; position: relative; }
 .lead-table table { min-width: 720px; }
-.with-hr .lead-c-from { display: none; }
 .with-hr .lead-table table { min-width: 600px; }
 td.lead-c-posted { white-space: nowrap; }
 td.lead-star { width: 2rem; padding-right: 0; }
@@ -38,7 +37,7 @@ button.lead-title:hover, button.lead-title[aria-pressed="true"] { color: var(--a
 .lead-ad-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.9rem; line-height: 1.5; padding: 0.7rem 0.85rem; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); }
 .lead-ad button.link { justify-self: start; }
 
-/* Phones: each lead as a card (star, company, job, where and when, site, status). */
+/* Phones: each lead as a card (star, company, job and its site, where and when, status). */
 @media (width <= 640px) {
   .lead-filters > input { max-width: none; flex-basis: 100%; }
   .lead-filters select { flex: 1 1 9rem; }
@@ -46,7 +45,7 @@ button.lead-title:hover, button.lead-title[aria-pressed="true"] { color: var(--a
   .lead-table table, .with-hr .lead-table table { min-width: 0; }
   .lead-table thead { display: none; }
   .lead-table tr { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; column-gap: 0.5rem;
-    grid-template-areas: "star company company" "star job job" "star where posted" "star from from" "star status hr";
+    grid-template-areas: "star company company" "star job job" "star where posted" "star status hr";
     padding: 0.7rem 0.25rem; border-bottom: 1px solid var(--line); }
   .lead-table tr.lead-open { background: var(--accent-soft); }
   .lead-table td { display: block; padding: 0.1rem 0; border: 0; background: none !important; box-shadow: none !important; }
@@ -55,8 +54,6 @@ button.lead-title:hover, button.lead-title[aria-pressed="true"] { color: var(--a
   .lead-table td.lead-c-job { grid-area: job; }
   .lead-table td.lead-c-where { grid-area: where; font-size: 0.85rem; }
   .lead-table td.lead-c-posted { grid-area: posted; font-size: 0.85rem; text-align: right; }
-  .lead-table td.lead-c-from { grid-area: from; display: flex; gap: 0.4rem; flex-wrap: wrap; }
-  .lead-table td.lead-c-from:empty { display: none; }
   .lead-table td.lead-c-status { grid-area: status; padding-top: 0.35rem; }
   .lead-table td.lead-find-hr { grid-area: hr; align-self: start; padding-top: 0.35rem; }
 }

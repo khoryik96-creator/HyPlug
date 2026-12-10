@@ -130,17 +130,25 @@
       return {failed: true};
     }
     if (!scope) return {loading: true};
+    // LinkedIn saying it found nothing for this name, or that it shows
+    // results for another (a spelling it corrected), means no company of this
+    // name, whatever cards it shows instead. Only the page's own words count,
+    // not what a card says of its company.
+    if (/\b(?:no results found|no results|0 results|showing results for)\b/i.test(pageWords(main, cards))) return {companies: [], empty: true};
     const companies = [], seen = new Set();
     // No card LinkedIn's known layouts draw (it redraws its search now and then, 1.18.2): the
-    // results' own company links, each its name and the line under it; never the side rail's.
+    // results' own company links, each its name and the line of its own result under it; never
+    // the side rail's. On All results (posts and people too) only a company named as searched.
     if (!cards.length) {
+      const all = /\/all\/?$/.test(location.pathname), wanted = compact(expectedName).toLowerCase();
       for (const a of scope.querySelectorAll('a[href*="/company/"]')) {
         if (!visible(a) || a.closest('aside, .scaffold-layout__aside, nav, header')) continue;
         const url = companyURL(a.href);
         const name = compact(String(a.innerText || '').split('\n').find(l => compact(l)) || a.getAttribute('aria-label')).slice(0, 200);
         if (!url || !name || seen.has(url.toLowerCase())) continue;
-        const card = a.closest('li, [role="listitem"]') || a.parentElement?.parentElement || a;
-        const lines = String(card.innerText || '').split('\n').map(compact).filter(l => l && l !== name);
+        if (all && !name.toLowerCase().includes(wanted)) continue;
+        const card = a.closest('li, [role="listitem"]');
+        const lines = card ? String(card.innerText || '').split('\n').map(compact).filter(l => l && l !== name) : [];
         seen.add(url.toLowerCase());
         companies.push({url, name, subtitle: (lines[0] || '').slice(0, 300)});
         if (companies.length >= 10) break;
@@ -159,11 +167,6 @@
       companies.push({url, name, subtitle});
       if (companies.length >= 10) break;
     }
-    // LinkedIn saying it found nothing for this name, or that it shows
-    // results for another (a spelling it corrected), means no company of this
-    // name, whatever cards it shows instead. Only the page's own words count,
-    // not what a card says of its company.
-    if (/\b(?:no results found|no results|0 results|showing results for)\b/i.test(pageWords(main, cards))) return {companies: [], empty: true};
     // Cards that show no company yet may still be drawing: wait (the worker
     // says, if it stays so, that LinkedIn showed no company page).
     if (!companies.length) return {loading: true, cards: cards.length};

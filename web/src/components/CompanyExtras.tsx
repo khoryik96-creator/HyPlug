@@ -5,6 +5,7 @@
 // mandatory in your company's settings") and the form could not be sent.
 import type { Schemas } from "../api/client";
 import { COMPANY_SIZE, keysOf } from "../labels";
+import { ALL_COUNTRIES } from "./countries";
 import { CountryList, useFavourites } from "./favourites";
 import { type IndustryChoices, IndustryPicker } from "./IndustryPicker";
 import { useFieldSettings } from "./useFieldSettings";
@@ -20,22 +21,29 @@ const TEXT: Record<string, { label: string; code?: boolean; area?: boolean }> = 
 /** The fields these forms may need beyond the name and the LinkedIn page they always ask for. */
 const EXTRA = ["country", "city", "industry", "size", "website", "phone", "registrationNumber", "address", "about"] as const;
 
-/** The mandatory fields still to ask for (none while the settings load). */
+/** The mandatory fields still to ask for (none while the settings load: the server then names any missing). */
 export function useCompanyExtras(): string[] {
   const fs = useFieldSettings();
   return EXTRA.filter((f) => fs.mandatory("company", f));
 }
 
-/** A country a place names ("Petaling Jaya, Malaysia", "Singapore", "…, MY"), else "". */
+/** Whether every needed field has a value (the create waits until it has: the server would refuse it). */
+export function companyExtrasFilled(values: CompanyExtraValues, needed: string[]): boolean {
+  return needed.every((f) => (f === "industry" ? (values.industry?.ids.length ?? 0) > 0 : (values.text[f] ?? "").trim() !== ""));
+}
+
+/** A country a place names ("Petaling Jaya, Malaysia", "Singapore", "…, MY"), else "". A
+ *  place's own name counts first; a closing code only when it is a country's ("Austin, TX" is not). */
 export function countryIn(place: string | null | undefined): string {
   const p = (place ?? "").trim();
-  const code = /,\s*([A-Z]{2})$/.exec(p)?.[1];
-  if (code) return code;
   const known: [RegExp, string][] = [[/\bmalaysia\b|kuala lumpur|selangor|penang|johor|petaling jaya|shah alam|cyberjaya|putrajaya/i, "MY"],
     [/\bsingapore\b/i, "SG"], [/\bindonesia\b|jakarta/i, "ID"], [/\bphilippines\b|manila/i, "PH"], [/\bthailand\b|bangkok/i, "TH"],
     [/\bvietnam\b|ho chi minh|hanoi/i, "VN"], [/\bhong kong\b/i, "HK"], [/\bindia\b/i, "IN"], [/\baustralia\b/i, "AU"],
     [/\bunited kingdom\b|\bengland\b|\blondon\b/i, "GB"], [/\bunited states\b|\busa\b/i, "US"], [/\bunited arab emirates\b|\bdubai\b/i, "AE"]];
-  return known.find(([re]) => re.test(p))?.[1] ?? "";
+  const named = known.find(([re]) => re.test(p))?.[1];
+  if (named) return named;
+  const code = /,\s*([A-Z]{2})$/.exec(p)?.[1];
+  return code && ALL_COUNTRIES.includes(code) ? code : "";
 }
 
 /** Inputs for the mandatory fields, labelled and required. */

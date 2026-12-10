@@ -5,7 +5,7 @@ import { api, type Schemas, unwrap } from "../api/client";
 import { companiesKey, contactKey, contactsKey, jobsKey } from "../api/keys";
 import { linkedinDates } from "../labels";
 import { afterContactAdded, type CompanyMatch, companiesNamed } from "./contactLinkedin";
-import { CompanyExtras, companyExtrasBody, type CompanyExtraValues, useCompanyExtras } from "./CompanyExtras";
+import { CompanyExtras, companyExtrasBody, companyExtrasFilled, type CompanyExtraValues, useCompanyExtras } from "./CompanyExtras";
 import { ErrorMessage } from "./ErrorMessage";
 
 /** Where they work now: a LinkedIn role (with its company page), or the current job on a profile PDF (no page). */
@@ -112,7 +112,8 @@ export function FollowLeaver({ contactId, move }: { contactId: string; move: Mov
             <CompanyExtras needed={needed} values={extras} onChange={setExtras} disabled={busy} idPrefix={`follow-${contactId}`} />
           </span>
         )}
-        <button type="button" className={`small-button${choices.length ? " secondary" : ""}`} disabled={busy} onClick={() => { follow.mutate("new"); }}>
+        <button type="button" className={`small-button${choices.length ? " secondary" : ""}`} disabled={busy || !companyExtrasFilled(extras, needed)}
+          title={companyExtrasFilled(extras, needed) ? undefined : "Fill in what your settings make mandatory first"} onClick={() => { follow.mutate("new"); }}>
           {choices.length ? `None of these: create ${move.companyName}` : `Create ${move.companyName} and add them`}
         </button>
         <button type="button" className="link small" disabled={busy} onClick={() => { setChoices(null); }}>Cancel</button>

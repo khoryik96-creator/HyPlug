@@ -49,6 +49,14 @@ describe("job leads: find on JobStreet", () => {
     expect(await within(panel).findByText(/12 of 200 searches used this month/)).toBeTruthy();
   });
 
+  it("offers Find on JobStreet only to those who can save leads, the empty list's link too (review of 1.164.0)", async () => {
+    reads(settings(), [search()]);
+    renderWithClient(<JobLeads permissions={["leads:read"]} titleId="t" />);
+    fireEvent.change(await screen.findByLabelText("Search leads"), { target: { value: "Finance Manager" } });
+    expect(await screen.findByText(/None match “Finance Manager”\./)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /on JobStreet/ })).toBeNull();
+  });
+
   it("searches, follows the search until done, and saves only the ads picked", async () => {
     reads(settings(), [search({ status: "running", results: undefined }), search()]);
     const post = vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/lead-searches"

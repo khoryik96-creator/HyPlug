@@ -137,6 +137,9 @@ func TestJobLeadsSearchTheInternet(t *testing.T) {
 		assert.Contains(t, q, "jobstreet", "JobStreet only")
 		assert.NotContains(t, q, "linkedin")
 	}
+	for _, n := range fake.resultsAsked() {
+		assert.Equal(t, 10, n, "the most a provider gives for one counted search")
+	}
 	assert.False(t, maybank.AlreadyLead)
 	assert.True(t, grabAd.AlreadyLead, "the same ad, saved before")
 	assert.Equal(t, grab.Id, grabAd.LeadId.MustGet())

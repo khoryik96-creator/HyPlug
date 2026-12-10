@@ -221,7 +221,7 @@ func (s *Service) runLeadSearch(ctx context.Context, job jobqueue.Job) error {
 		regions = append(regions, *row.Region)
 	}
 	queries := WebQueries(searchPortals, []string{row.Query}, regions, row.Query, FinderFilters{}, len(searchPortals))
-	got := s.webSearch(ctx, p, acc, queries, 8, len(queries), searchResultLimit)
+	got := s.webSearch(ctx, p, acc, queries, 10, len(queries), searchResultLimit) // 10: the most a provider gives per search
 	at := time.Now()
 	found := KeepWebHits(got.hits, searchPortals, []string{row.Query}, regions, SearchScorer(row.Query, strings.Join(regions, ""), at), at)
 	failure := ""

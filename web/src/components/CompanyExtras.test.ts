@@ -1,0 +1,22 @@
+import { describe, expect, it } from "vitest";
+
+import { companyExtrasFilled, countryIn } from "./CompanyExtras";
+
+describe("company extras", () => {
+  it("guesses the country a place names, a closing code only when it is a country's (review of 1.164.0)", () => {
+    expect(countryIn("Petaling Jaya, Selangor")).toBe("MY");
+    expect(countryIn("Marina Bay, Singapore")).toBe("SG");
+    expect(countryIn("Remote, SG")).toBe("SG");
+    expect(countryIn("Kuala Lumpur, KL"), "a place's own name wins over a code that is no country's").toBe("MY");
+    expect(countryIn("Austin, TX"), "a state is no country").toBe("");
+    expect(countryIn("Indiana")).toBe("");
+    expect(countryIn(null)).toBe("");
+  });
+
+  it("says whether every mandatory field is filled in", () => {
+    expect(companyExtrasFilled({ text: {} }, [])).toBe(true);
+    expect(companyExtrasFilled({ text: { country: " " } }, ["country"])).toBe(false);
+    expect(companyExtrasFilled({ text: { country: "MY" } }, ["country", "industry"])).toBe(false);
+    expect(companyExtrasFilled({ text: { country: "MY" }, industry: { ids: ["ind_1"] } as never }, ["country", "industry"])).toBe(true);
+  });
+});

@@ -22,6 +22,7 @@ const searchKey = "tvly-test-key-0123456789-WXYZ"
 type fakeSearchAPI struct {
 	mu      sync.Mutex
 	queries []string
+	asked   []int               // how many results each search asked for
 	fail    int                 // answer every search with this HTTP status
 	ads     []map[string]string // nil: fakeAds
 	during  func()              // run while each search is being answered
@@ -49,11 +50,13 @@ var fakeAds = []map[string]string{
 
 func (f *fakeSearchAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Query string `json:"query"`
+		Query      string `json:"query"`
+		MaxResults int    `json:"max_results"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&body)
 	f.mu.Lock()
 	f.queries = append(f.queries, body.Query)
+	f.asked = append(f.asked, body.MaxResults)
 	fail, ads, during := f.fail, f.ads, f.during
 	f.mu.Unlock()
 	if ads == nil {
@@ -88,6 +91,13 @@ func (f *fakeSearchAPI) answer(ads []map[string]string, during func()) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.ads, f.during = ads, during
+}
+
+// resultsAsked is how many results each search asked for.
+func (f *fakeSearchAPI) resultsAsked() []int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]int{}, f.asked...)
 }
 
 func (f *fakeSearchAPI) searches() []string {

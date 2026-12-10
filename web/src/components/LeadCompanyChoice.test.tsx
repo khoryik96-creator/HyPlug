@@ -136,6 +136,7 @@ describe("a lead's company, step 1", () => {
     const country = await within(form).findByLabelText<HTMLInputElement>("Country (2-letter code)");
     expect(country.value, "Petaling Jaya, MY").toBe("MY");
     expect(country.required).toBe(true);
+    expect(within(form).getByRole<HTMLButtonElement>("button", { name: "Add and link" }).disabled, "review: not sent until City is filled in").toBe(true);
     fireEvent.change(within(form).getByLabelText("City"), { target: { value: "Petaling Jaya" } });
     fireEvent.click(within(form).getByRole("button", { name: "Add and link" }));
     await waitFor(() => { expect(onLinked).toHaveBeenCalledWith("comp_new"); });

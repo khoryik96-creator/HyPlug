@@ -113,6 +113,18 @@ test('a search LinkedIn drew in a layout of its own: its company links read, nev
   // LinkedIn sending the search to its All results, for the same words.
   const all = 'https://www.linkedin.com/search/results/all/?keywords=Clarks';
   assert.equal(searchPage(page, all).readSearch('Clarks').companies.length, 2);
+  // Review: on All results a post's company or a person's employer is no match for the name searched.
+  const mixed = `<div aria-label="Primary content"><ul>
+    <li><a href="https://www.linkedin.com/company/grab/posts/"><span>Grab</span></a>\n<div>We are hiring!</div>\n</li>
+    <li><a href="https://www.linkedin.com/in/aina/">Aina Rahman</a>\n<div>HR at <a href="https://www.linkedin.com/company/maybank/">Maybank</a></div>\n</li>
+    <li><a href="https://www.linkedin.com/company/clarks/"><span>Clarks</span></a>\n<div>Retail Apparel and Fashion</div>\n</li>
+  </ul></div>`;
+  assert.deepEqual(JSON.parse(JSON.stringify(searchPage(mixed, all).readSearch('Clarks').companies.map((c) => c.name))), ['Clarks']);
+  // Review: LinkedIn showing results for a name it corrected is no company of this name, in this layout too.
+  const corrected = `<div aria-label="Primary content"><h2>Showing results for Clark</h2><ul>
+    <li><a href="https://www.linkedin.com/company/clark-associates/"><span>Clark Associates</span></a>\n<div>Wholesale</div>\n</li>
+  </ul></div>`;
+  assert.deepEqual(JSON.parse(JSON.stringify(searchPage(corrected, searchURL('Clarks')).readSearch('Clarks'))), {companies: [], empty: true});
 });
 
 test('a companies search with no results, still drawing, for another name, or at a sign-in page', () => {
