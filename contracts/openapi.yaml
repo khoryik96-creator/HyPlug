@@ -11753,6 +11753,7 @@ components:
         - aiprovider.reported
         - assistant.answered
         - assistant.ask
+        - assistant.chat_expire
         - assistant.email
         - assistant.emailed
         - automation.event
@@ -12358,6 +12359,12 @@ components:
         model: {type: string, nullable: true}
         inputTokens: {type: integer, minimum: 0}
         outputTokens: {type: integer, minimum: 0}
+    AssistantChatExpireJob:
+      type: object
+      additionalProperties: false
+      required: [answerId]
+      properties:
+        answerId: {$ref: '#/components/schemas/AssistantAnswerId'}
     AssistantAnsweredJob:
       type: object
       additionalProperties: false
@@ -23467,6 +23474,12 @@ x-jobs:
     payload: AssistantAskJob
     priority: high
     description: Ask the AI provider one question with the context Go gathered (Python AI worker).
+  assistant.chat_expire:
+    module: assistant
+    queue: core
+    payload: AssistantChatExpireJob
+    priority: low
+    description: Deletes one Owl chat message (its question and answer) 30 days after it was asked (1.163.0).
   assistant.email:
     module: assistant
     queue: ai

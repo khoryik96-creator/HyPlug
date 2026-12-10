@@ -810,7 +810,10 @@ Connect + note. It asks through the open HyPlug tab (signed in), with the
 agency's AI provider and monthly allowance (`POST /v1/assistant/answers`,
 subject `chat`), and the chat is kept in HyPlug: only its asker sees it, the
 same in every panel and on every computer; the last four turns go with each
-question, so a follow-up makes sense. **Read page** (on at first, remembered)
+question, so a follow-up makes sense. A chat is private in the database too:
+no one else in the agency reads or changes it, whatever their role (1.163.0).
+Each message is kept 30 days, then deleted, question and answer; an older one
+is not shown or sent to the AI meanwhile. **Read page** (on at first, remembered)
 sends the page in front: the text selected (more than a few words), else its
 main text, up to 12,000 characters, and on a LinkedIn profile its person's
 name. HyPlug takes that name, emails, links, phone numbers and money amounts

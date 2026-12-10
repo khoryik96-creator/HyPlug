@@ -21,6 +21,11 @@ x-module:
       status: 429
       description: The company has used this month's AI allowance; it starts again on the 1st.
   jobs:
+    assistant.chat_expire:
+      queue: core
+      payload: AssistantChatExpireJob
+      priority: low
+      description: "Deletes one Owl chat message (its question and answer) 30 days after it was asked (1.163.0)."
     assistant.ask:
       queue: ai
       payload: AssistantAskJob
@@ -349,6 +354,12 @@ components:
         model: { type: string, nullable: true }
         inputTokens: { type: integer, minimum: 0 }
         outputTokens: { type: integer, minimum: 0 }
+    AssistantChatExpireJob:
+      type: object
+      additionalProperties: false
+      required: [answerId]
+      properties:
+        answerId: { $ref: '#/components/schemas/AssistantAnswerId' }
     AssistantAnsweredJob:
       type: object
       additionalProperties: false

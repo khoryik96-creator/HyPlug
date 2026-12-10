@@ -9,6 +9,19 @@ import (
 	"context"
 )
 
+const deleteChatAnswer = `-- name: DeleteChatAnswer :execrows
+DELETE FROM assistant_answer WHERE id = $1 AND subject_type = 'chat'
+`
+
+// An Owl chat message, 30 days after it was asked (1.163.0).
+func (q *Queries) DeleteChatAnswer(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteChatAnswer, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const forgetAnswers = `-- name: ForgetAnswers :exec
 DELETE FROM assistant_answer WHERE subject_type = $1 AND subject_id = ANY ($2::text[])
 `
@@ -132,6 +145,7 @@ WHERE user_id = app_current_user() AND subject_type = $1 AND subject_id = $2
   AND (subject_type NOT IN ('candidate','application') OR app_has_permission('candidates:read'))
   AND (subject_type NOT IN ('job','application') OR app_has_permission('jobs:read'))
   AND (subject_type <> 'application' OR app_has_permission('pipeline:read'))
+  AND (subject_type <> 'chat' OR created_at > now() - interval '30 days') -- Owl keeps 30 days (1.163.0)
   AND (kind <> 'market_map' OR (app_has_permission('candidates:read') AND
        (app_scope_all() OR market_scope = current_setting('app.scope_users', true) || ':' || current_setting('app.scope_jobs', true))))
 ORDER BY created_at DESC, id DESC

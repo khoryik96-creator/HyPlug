@@ -113,6 +113,12 @@ func (s *Service) Ask(ctx context.Context, p authz.Principal, q Question) (store
 		if _, err := jobqueue.Enqueue(ctx, tx, p.TenantID, api.JobKindAssistantAsk, job); err != nil {
 			return err
 		}
+		if q.SubjectType == SubjectChat { // Owl keeps 30 days: deleted then, question and answer
+			if _, err := jobqueue.EnqueueAt(ctx, tx, p.TenantID, api.JobKindAssistantChatExpire,
+				api.AssistantChatExpireJob{AnswerId: out.ID}, out.CreatedAt.Add(ChatKeptFor)); err != nil {
+				return err
+			}
+		}
 		return audit.Record(ctx, tx, audit.Entry{
 			Action: "assistant.asked", EntityType: "assistant_answer", EntityID: out.ID,
 			Changes: map[string]any{"subjectType": q.SubjectType, "subjectId": q.SubjectID, "kind": q.Kind},

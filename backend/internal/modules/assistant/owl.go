@@ -9,6 +9,7 @@ package assistant
 import (
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
@@ -22,6 +23,10 @@ type Page struct{ URL, Title, Text, Person string }
 
 // Turn is one earlier question in the chat and its answer.
 type Turn struct{ Question, Answer string }
+
+// ChatKeptFor is how long an Owl chat message is kept (1.163.0): then it is
+// deleted, question and answer, and before that it is no longer shown.
+const ChatKeptFor = 30 * 24 * time.Hour
 
 // Limits on what is sent, in characters, and how many earlier turns.
 const (

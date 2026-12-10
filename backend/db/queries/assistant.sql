@@ -14,6 +14,7 @@ WHERE user_id = app_current_user() AND subject_type = @subject_type AND subject_
   AND (subject_type NOT IN ('candidate','application') OR app_has_permission('candidates:read'))
   AND (subject_type NOT IN ('job','application') OR app_has_permission('jobs:read'))
   AND (subject_type <> 'application' OR app_has_permission('pipeline:read'))
+  AND (subject_type <> 'chat' OR created_at > now() - interval '30 days') -- Owl keeps 30 days (1.163.0)
   AND (kind <> 'market_map' OR (app_has_permission('candidates:read') AND
        (app_scope_all() OR market_scope = current_setting('app.scope_users', true) || ':' || current_setting('app.scope_jobs', true))))
 ORDER BY created_at DESC, id DESC
@@ -43,6 +44,10 @@ SET status = @status, subject = sqlc.narg(subject), body = sqlc.narg(body), erro
     input_tokens = @input_tokens, output_tokens = @output_tokens, written_at = now()
 WHERE id = @id AND status = 'queued'
 RETURNING user_id;
+
+-- An Owl chat message, 30 days after it was asked (1.163.0).
+-- name: DeleteChatAnswer :execrows
+DELETE FROM assistant_answer WHERE id = @id AND subject_type = 'chat';
 
 -- What the AI said about records deleted for good (the Bin): it describes them.
 -- name: ForgetAnswers :exec

@@ -254,6 +254,7 @@ class JobKind(StrEnum):
     aiprovider_reported = "aiprovider.reported"
     assistant_answered = "assistant.answered"
     assistant_ask = "assistant.ask"
+    assistant_chat_expire = "assistant.chat_expire"
     assistant_email = "assistant.email"
     assistant_emailed = "assistant.emailed"
     automation_event = "automation.event"
@@ -995,6 +996,13 @@ class AssistantEmailedJob(BaseModel):
     model: Annotated[str | None, Field(...)]
     inputTokens: Annotated[int, Field(ge=0)]
     outputTokens: Annotated[int, Field(ge=0)]
+
+
+class AssistantChatExpireJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    answerId: AssistantAnswerId
 
 
 class AssistantAnsweredJob(BaseModel):
