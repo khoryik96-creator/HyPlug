@@ -47,6 +47,16 @@ test('a page it may not read is said, and the question still asked without it', 
   assert.equal(owlAsks(b)[0].page, undefined);
 });
 
+test("Read page never reads HyPlug's own pages", async () => {
+  let read = 0;
+  const b = companion({owl: () => ({message: msg()}), onPage: () => { read++; return read; }});
+  b.tabs.get(20).url = app + '/#/candidates/cand_1';
+  const r = await send(b, 'owlAsk', {question: 'Summarise this', readPage: true});
+  assert.match(r.result.pageNote, /does not read HyPlug's own pages/);
+  assert.equal(owlAsks(b)[0].page, undefined);
+  assert.equal(read, 0, 'nothing read in that tab');
+});
+
 test('/find searches HyPlug; alone it finds the name selected, else the profile\'s person', async () => {
   const groups = [{label: 'Candidates', hits: [{name: 'Ravi Kumar', detail: 'Finance · Maju', url: app + '/#/candidates/cand_1', alike: false}], more: ''}];
   const b = companion({owl: () => ({groups, searched: ['Candidates']})});
@@ -125,6 +135,23 @@ test('the panel shows the chat oldest first, answers as points, and asks with Re
   assert.ok(owlAsks(b).find(a => a.step === 'owlAsk').page, 'with the page');
   assert.equal(p.el('owl-input').value, '');
   assert.deepEqual(log.children.at(-1).children[1].children.map(c => c.textContent), ['Thinking…'], 'its answer is awaited');
+  p.context.hyplugOwlPanel.stop();
+});
+
+test('with the AI not set up, a question says so and /find still works', async () => {
+  const b = companion({owl: ask => (ask.step === 'owlChat' ? {enabled: false, messages: []} : {groups: [], searched: ['Candidates']})});
+  const p = panel(b);
+  await settle(40);
+  assert.equal(p.el('owl-ask').disabled, false, 'Ask stays usable for /find');
+  p.el('owl-input').value = 'Who is this?';
+  await p.el('owl-ask').click();
+  await settle(10);
+  assert.match(p.el('owl-error').textContent, /AI is not set up.*\/find still works/);
+  assert.equal(owlAsks(b).filter(a => a.step === 'owlAsk').length, 0, 'not asked');
+  p.el('owl-input').value = '/find siti';
+  await p.el('owl-ask').click();
+  await settle(10);
+  assert.equal(owlAsks(b).filter(a => a.step === 'owlFind').length, 1);
   p.context.hyplugOwlPanel.stop();
 });
 

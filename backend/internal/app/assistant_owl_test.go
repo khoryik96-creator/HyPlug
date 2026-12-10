@@ -45,15 +45,17 @@ func TestOwlChatsAboutThePageAndKeepsItsOwnChat(t *testing.T) {
 	}
 	assert.NotContains(t, asked.Question.MustGet(), "Ravi Kumar", "the page's person is out of the question too")
 
-	// A follow-up carries the turn before it; with Read page off, no page.
-	res = a.ask(token, map[string]any{"subjectType": "chat", "subjectId": "me", "kind": "question", "question": "Is that senior?"})
+	// A follow-up on the same page carries the turn before it, the page's person out of that turn too.
+	res = a.ask(token, map[string]any{"subjectType": "chat", "subjectId": "me", "kind": "question", "question": "Is that senior?", "page": page})
 	require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
 	var second api.AssistantAnswer
 	res.JSON(&second)
 	asked = aiAnswers(t, a, aiConn, second.Id, api.AssistantAnsweredJob{Answer: nullable.NewNullableWithValue("Yes."), Model: nullable.NewNullableWithValue("m"), InputTokens: 10, OutputTokens: 5})
-	require.Len(t, asked.Sections, 1)
+	require.Len(t, asked.Sections, 2)
 	assert.Equal(t, "Earlier in this chat", asked.Sections[0].Title)
 	assert.Contains(t, asked.Sections[0].Text, "You: They head finance at Maju.")
+	assert.Contains(t, asked.Sections[0].Text, "Recruiter: What does the person do?")
+	assert.NotContains(t, asked.Sections[0].Text, "Ravi", "a name kept as typed never reaches the AI in the history either")
 
 	// The chat is the asker's own: listed newest first, whatever subjectId is sent; another sees none of it.
 	mine := a.answers(token, "chat", "me")

@@ -103,8 +103,12 @@ func (s *Service) Ask(ctx context.Context, p authz.Principal, q Question) (store
 		if err != nil {
 			return err
 		}
+		clean := CleanQuestion
+		if q.SubjectType == SubjectChat {
+			clean = CleanChat // the page's words: "the person", not "the candidate"
+		}
 		job := api.AssistantAskJob{
-			AnswerId: out.ID, Kind: api.AssistantKind(q.Kind), SubjectType: ptr(api.AssistantSubjectType(q.SubjectType)), Question: apiconv.OrNull(CleanQuestion(q.Question, person)), Sections: toAPISections(sections), Ai: ai,
+			AnswerId: out.ID, Kind: api.AssistantKind(q.Kind), SubjectType: ptr(api.AssistantSubjectType(q.SubjectType)), Question: apiconv.OrNull(clean(q.Question, person)), Sections: toAPISections(sections), Ai: ai,
 		}
 		if _, err := jobqueue.Enqueue(ctx, tx, p.TenantID, api.JobKindAssistantAsk, job); err != nil {
 			return err
@@ -146,11 +150,13 @@ func (s *Service) sections(ctx context.Context, tx pgx.Tx, p authz.Principal, q 
 		if err != nil {
 			return nil, person, err
 		}
+		// The earlier turns as the question is: the page's person out of them too (they were kept as typed).
+		person := PageIdentity(q.Page)
 		earlier := make([]Turn, len(rows))
 		for i, r := range rows {
-			earlier[i] = Turn{Question: deref(CleanQuestion(r.Question, redact.Identity{})), Answer: deref(r.Answer)}
+			earlier[i] = Turn{Question: deref(CleanChat(r.Question, person)), Answer: redact.ScrubWith(deref(r.Answer), person, "the person")}
 		}
-		return ChatSections(q.Page, RecentTurns(earlier)), PageIdentity(q.Page), nil
+		return ChatSections(q.Page, RecentTurns(earlier)), person, nil
 	case "candidate":
 		c, text, err := candidate(q.SubjectID)
 		return CandidateSections(c, text), person, err

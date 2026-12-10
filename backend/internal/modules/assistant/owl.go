@@ -107,6 +107,16 @@ func RecentTurns(newestFirst []Turn) []Turn {
 	return out
 }
 
+// CleanChat is a chat question (or an earlier one) as the AI may see it: like
+// the page, without money, contact details or the page's person ("the person").
+func CleanChat(q *string, person redact.Identity) *string {
+	if q == nil {
+		return nil
+	}
+	clean := redact.WithoutMoney(redact.ScrubWith(*q, person, "the person"))
+	return &clean
+}
+
 // checkChat: a chat question is a question; a page goes only with one.
 func checkChat(q Question, errs *apperr.FieldErrors) {
 	if q.SubjectType == SubjectChat && q.Kind != "question" {

@@ -12,6 +12,7 @@
  *   on a LinkedIn profile its person's name (HyPlug takes the name, emails,
  *   links, phone numbers and amounts out before the AI sees it). Only pages the
  *   companion may read (LinkedIn, and sites it was given): else it says so.
+ *   Never HyPlug's own pages (its records reach its AI only by its own rules).
  * - owlFind: /find in HyPlug's own search (no AI). With nothing after it, the
  *   text selected on the page, else the LinkedIn profile's name.
  */
@@ -43,6 +44,10 @@
   async function readPage(windowId) {
     const tab = await activeTab(windowId);
     if (!tab || !/^https?:/i.test(tab.url || '')) return {why: 'This tab is not a web page Owl can read.'};
+    // Never HyPlug's own pages: what HyPlug shows goes to its AI only by its own rules (its AI assistant).
+    let origin = '';
+    try { origin = new URL(tab.url).origin; } catch { /* checked above */ }
+    if ((await connectedOrigins()).includes(origin)) return {why: "Owl does not read HyPlug's own pages: use HyPlug's AI assistant on a record instead."};
     const [done] = await chrome.scripting.executeScript({target: {tabId: tab.id}, func: readPageInPage, args: [PAGE_TEXT]}).catch(() => []);
     const page = done?.result;
     if (!page || !String(page.text || '').trim()) return {why: 'Owl can read LinkedIn pages (and sites the companion was given): it answered without this one.'};

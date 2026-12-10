@@ -84,7 +84,7 @@
     }
     if (atBottom || view.follow) { log.scrollTop = log.scrollHeight; view.follow = false; }
     $('owl-read').checked = view.readPage;
-    $('owl-ask').disabled = view.busy || view.enabled === false;
+    $('owl-ask').disabled = view.busy; // with the AI off, /find still works (it uses none)
     $('owl-ask').textContent = view.busy ? 'Asking…' : 'Ask';
     $('owl-note').textContent = view.note;
     $('owl-error').textContent = view.error || (view.enabled === false ? "HyPlug's AI is not set up: an admin sets it up in Settings › AI." : '');
@@ -121,6 +121,8 @@
         } catch (e) { view.finds.push({at, q: find[1].trim() || '(this page)', groups: [], error: e.message}); }
         box.value = '';
         view.follow = true;
+      } else if (view.enabled === false) {
+        view.error = "HyPlug's AI is not set up: an admin sets it up in Settings › AI. /find still works.";
       } else {
         const r = await ask('owlAsk', {question: text, readPage: view.readPage});
         box.value = '';

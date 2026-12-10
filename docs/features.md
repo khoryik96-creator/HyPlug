@@ -815,8 +815,8 @@ sends the page in front: the text selected (more than a few words), else its
 main text, up to 12,000 characters, and on a LinkedIn profile its person's
 name. HyPlug takes that name, emails, links, phone numbers and money amounts
 out before the AI sees it, and the AI is told only the site, never the page's
-address. It reads LinkedIn (and sites the companion was given); elsewhere it
-says so and answers without the page. **/find** a name, email or phone
+address. It reads LinkedIn (and sites the companion was given), never HyPlug's own
+pages; elsewhere it says so and answers without the page. **/find** a name, email or phone
 searches HyPlug's candidates, jobs, companies and contacts as the top bar's
 search does (no AI; names alike for typos; only what the person may read),
 each match opening in HyPlug; **/find** alone finds the name selected on the

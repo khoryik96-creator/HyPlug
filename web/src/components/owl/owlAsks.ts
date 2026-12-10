@@ -14,7 +14,7 @@ import { BOXES } from "../searchSources";
 import { link } from "../whatsapp/whatsappImports";
 
 export type OwlMessage = { id: string; question: string; status: Schemas["AssistantAnswerStatus"]; answer: string | null; error: string | null; at: string };
-export type OwlFound = { label: string; hits: { name: string; detail: string; url: string; alike: boolean }[]; more: string };
+export type OwlFound = { label: string; hits: { name: string; detail: string; url: string; alike: boolean }[] };
 
 const NOT_ALLOWED = "Your role cannot use the AI assistant in HyPlug.";
 const why = (e: unknown, fallback: string) => ({ error: e instanceof ApiError && e.code === "FORBIDDEN" ? NOT_ALLOWED : e instanceof Error ? e.message : fallback });
@@ -53,7 +53,7 @@ export async function owlFind(client: QueryClient, q: string): Promise<object> {
     const found: OwlFound[] = await Promise.all(boxes.map(async (box) => {
       const res = await box.find(q);
       const hits = res.blocks.flatMap((b) => [...b.hits.map((h) => ({ h, alike: false })), ...(b.hits.length === 0 ? b.similar.map((h) => ({ h, alike: true })) : [])]);
-      return { label: box.label, more: link(`${box.list}?q=${encodeURIComponent(q)}`),
+      return { label: box.label,
         hits: hits.slice(0, 5).map(({ h, alike }) => ({ name: h.name, detail: h.detail, url: link(h.href), alike })) };
     }));
     return { groups: found.filter((g) => g.hits.length > 0), searched: boxes.map((b) => b.label) };
