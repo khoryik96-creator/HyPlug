@@ -147,6 +147,20 @@
     else document.documentElement.removeAttribute('data-hyplug-keep-until');
   }
 
+  // When the companion is updated or reloaded, Chrome cuts off the pages it was already in:
+  // their chrome.runtime is gone, and asking it failed with "Cannot read properties of
+  // undefined (reading 'sendMessage')". Such a page says to reload WhatsApp (1.17.2).
+  const RELOAD = 'The HyPlug companion was updated. Reload WhatsApp (press F5), then try again.';
+  const cutOff = e => (/context invalidated/i.test(e?.message || '') ? new Error(RELOAD) : e);
+  function companion() {
+    const runtime = globalThis.chrome?.runtime;
+    if (!runtime?.sendMessage) throw new Error(RELOAD);
+    return runtime;
+  }
+  function ask(message) {
+    try { return Promise.resolve(companion().sendMessage(message)).catch(e => { throw cutOff(e); }); } catch (e) { return Promise.reject(cutOff(e)); }
+  }
+
   async function fileOf(row, what = 'cv') {
     const imgs = pictures(row);
     if (imgs.length > 1) { // an album: its photos, one CV (or job description)
@@ -168,7 +182,7 @@
     keepBlobs(true);
     try {
       // The companion is told to catch the download first (not awaited: it answers once caught), then WhatsApp's own arrow is clicked.
-      const caught = chrome.runtime.sendMessage({action: 'whatsappCatchDownload'});
+      const caught = ask({action: 'whatsappCatchDownload'});
       await new Promise(resolve => { setTimeout(resolve, 200); });
       const before = new Set(outsideChat(FIND.viewerDownload));
       (download.closest('[role="button"]') || download).click();
@@ -240,10 +254,11 @@
     if (other) other.hidden = true;
     state(btn, 'busy', pictures(row).length ? 'Reading the picture…' : 'Getting the file from WhatsApp…');
     try {
+      companion(); // before WhatsApp is asked for the file
       const {blob, name} = await fileOf(row, what);
       if (blob.size > 20 * 1024 * 1024) throw new Error('The file is over 20 MB.');
       state(btn, 'busy', what === 'cv' ? 'Uploading to HyPlug…' : 'Opening Add job…');
-      const answer = await chrome.runtime.sendMessage({
+      const answer = await ask({
         action: 'whatsappImport', what, key: row.getAttribute('data-id') || name,
         file: {name, type: blob.type, data: await toBase64(blob)}, chat: chatOf(row),
       });
@@ -307,11 +322,12 @@
     go.disabled = true;
     go.textContent = 'Importing…';
     try {
+      companion();
       const blobs = await Promise.all(rows.map(async r => (await fetch(pictures(r)[0].src)).blob()));
       const blob = rows.length > 1 ? await asOnePdf(blobs) : blobs[0];
       const name = rows.length > 1 ? `WhatsApp pictures ${day()} (${rows.length} pages).pdf`
         : `WhatsApp picture ${day()}.${(blob.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg')}`;
-      const answer = await chrome.runtime.sendMessage({
+      const answer = await ask({
         action: 'whatsappImport', what: 'cv', key: 'picked:' + rows.map(r => r.getAttribute('data-id')).join(','),
         file: {name, type: blob.type, data: await toBase64(blob)}, chat: chatOf(rows[0]),
       });
