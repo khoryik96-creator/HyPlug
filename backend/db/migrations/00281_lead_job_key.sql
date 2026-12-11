@@ -16,7 +16,8 @@ LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
 $$;
 CREATE FUNCTION lead_job_key(company text, title text) RETURNS text
 LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
-  SELECT lead_company_key(company) || '|' ||
+  -- public.: a restore runs with no schema search path, so a function this one calls is named in full.
+  SELECT public.lead_company_key(company) || '|' ||
     nullif(btrim(regexp_replace(regexp_replace(lower(coalesce(title, '')), '[^[:alnum:]]+', ' ', 'g'), '\s+', ' ', 'g')), '')
 $$;
 -- +goose StatementEnd
