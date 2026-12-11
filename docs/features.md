@@ -823,6 +823,12 @@ links and fields for placeholders, and puts them back, exactly as they were,
 in what comes back; the server also takes out salary lines. What was sent is
 not kept. It uses the company's monthly AI allowance, like the assistant.
 
+**The side panel's pages ✅ (1.178.0, companion 1.20.0)**: Profile (the tab
+in front: Add to HyPlug, Save this job ad), Connect (Connect + note, the
+person it acts on at its top) and Owl (its chat filling the panel) are each
+their own page, as tabs under the header; the page used last opens next time,
+and a file dragged over the panel opens Owl.
+
 **Owl, in the LinkedIn companion's side panel ✅ (1.162.0, companion 1.18.0)**:
 the recruiter's own chat with the agency's AI, brought over from Kano, below
 Connect + note. It asks through the open HyPlug tab (signed in), with the

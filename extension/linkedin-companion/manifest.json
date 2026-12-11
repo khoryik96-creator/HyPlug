@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "HiringPlug LinkedIn Companion",
-  "version": "1.19.1",
-  "description": "Your agency's HyPlug in your browser: reads LinkedIn, saves profile PDFs, imports CVs from WhatsApp Web and LinkedIn messages, records WhatsApp calls.",
+  "version": "1.20.0",
+  "description": "Your agency's HyPlug in your browser: reads LinkedIn, saves profile PDFs, imports CVs from WhatsApp and LinkedIn, records calls.",
   "minimum_chrome_version": "116",
   "permissions": ["activeTab", "scripting", "storage", "tabGroups", "downloads", "tabCapture", "desktopCapture", "sidePanel"],
   "host_permissions": ["https://www.linkedin.com/*", "https://*.licdn.com/*"],

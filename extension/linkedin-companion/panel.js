@@ -53,6 +53,7 @@ function showTab(tab) {
   const profile = tab.kind === 'profile';
   if (tab.kind === 'unknown') {
     $('profile').hidden = true;
+    globalThis.hyplugPanelTabs?.person('', '');
     $('tab-state').textContent = 'The companion could not tell which window this is. Undock, then Dock again.';
     return;
   }
@@ -63,6 +64,7 @@ function showTab(tab) {
     $('profile-name').textContent = name;
     $('profile-url').textContent = tab.url.replace(/^https:\/\/www\./, '');
   }
+  globalThis.hyplugPanelTabs?.person(profile ? tab.name || 'LinkedIn profile' : '', profile ? initials(tab.name || '') : ''); // Connect's person (1.20.0)
   $('tab-state').textContent = profile || tab.kind === 'job' ? '' : tab.kind === 'linkedin'
     ? "A LinkedIn page, not a person's profile. Open someone's profile to see them here."
     : "Not LinkedIn. Open a person's LinkedIn profile to see them here.";

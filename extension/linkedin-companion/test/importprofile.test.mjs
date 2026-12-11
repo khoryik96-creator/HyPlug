@@ -339,7 +339,7 @@ test("the panel's Add to HyPlug shows the profile though panel.js had its first 
   assert.equal(p.el('add-profile').disabled, false);
 });
 
-test('Add to HyPlug sits in the profile card, under the LinkedIn address and in line with it; no Add | Connect tabs (1.16.1)', () => {
+test('Add to HyPlug sits in the profile card, under the LinkedIn address and in line with it; no Add | Connect tabs (1.16.1); Profile, Connect and Owl pages (1.20.0)', () => {
   const html = readFileSync(new URL('../panel.html', import.meta.url), 'utf8');
   const card = /<section class="who-row"[\s\S]*?<\/section>/.exec(html)[0];
   const at = id => card.indexOf(`id="${id}"`);
@@ -349,8 +349,12 @@ test('Add to HyPlug sits in the profile card, under the LinkedIn address and in 
   assert.ok(at('profile-url') < at('add') && at('add') < at('add-profile'), 'the button comes after the address');
   assert.ok(at('add-profile') < at('add-progress') && at('add-progress') < at('add-result') && at('add-result') < at('add-error'), 'how it goes, under the button');
   assert.match(card, /<button id="add-profile" type="button" class="add-btn">Add to HyPlug<\/button>/);
-  for (const gone of ['role="tab"', 'role="tablist"', 'role="tabpanel"', 'id="tabs"', 'id="pane-add"', 'paneltabs.js', 'class="badge"', 'pane-empty']) assert.ok(!html.includes(gone), gone);
-  assert.match(html, /<section id="pane-connect" class="pane li" aria-labelledby="li-title">/, 'Connect is always shown, below the card');
+  for (const gone of ['id="tabs"', 'id="pane-add"', 'paneltabs.js', 'class="badge"', 'pane-empty']) assert.ok(!html.includes(gone), gone);
+  // The owner's choice A (1.20.0): Profile (this card), Connect and Owl, each its own page, as tabs under the header.
+  assert.deepEqual([...html.matchAll(/role="tab" id="tab-(\w+)"/g)].map(m => m[1]), ['profile', 'connect', 'owl']);
+  assert.ok(html.indexOf('id="page-profile"') < html.indexOf('class="who-row"') && html.indexOf('class="who-row"') < html.indexOf('id="page-connect"'), 'the card is the Profile page');
+  assert.ok(html.indexOf('id="page-connect"') < html.indexOf('id="pane-connect"') && html.indexOf('id="pane-connect"') < html.indexOf('id="page-owl"'), 'Connect + note is its own page');
+  assert.ok(html.indexOf('id="page-owl"') < html.indexOf('id="pane-owl"'), 'and Owl its own');
   const css = readFileSync(new URL('../panel.css', import.meta.url), 'utf8');
   // In line with the name: the avatar (36) and its gap (10).
   assert.match(css, /\.avatar \{ width: 36px;/);

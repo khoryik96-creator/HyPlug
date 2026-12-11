@@ -109,7 +109,7 @@ function panel(b, stored = {}, globals = {}) {
     tabs: {onActivated: {addListener() {}}, onUpdated: {addListener() {}}, onRemoved: {addListener() {}}},
     storage: {onChanged: {addListener() {}}, local: {get: async () => stored, set: async v => { Object.assign(stored, v); }}},
   };
-  return page(chrome, ['dock.js', 'panel.js', 'panelimport.js', 'paneljob.js', 'panelowl.js', 'panelowlfiles.js'], {clearInterval: () => {}, window: {addEventListener() {}}, ...globals});
+  return page(chrome, ['dock.js', 'panel.js', 'panelimport.js', 'paneljob.js', 'panelowl.js', 'panelowlfiles.js', 'panelpages.js'], {clearInterval: () => {}, window: {addEventListener() {}}, ...globals});
 }
 const texts = el => (el.children || []).flatMap(c => [c.textContent, ...texts(c)]).filter(Boolean);
 
@@ -253,4 +253,29 @@ test('a file dropped while another is being sent stays on Owl', async () => {
   assert.equal(p.el('owl-file').hidden, false);
   assert.equal(p.el('owl-file-name').textContent, 'B_CV.pdf', 'the one dropped meanwhile stays');
   p.context.hyplugOwlPanel.stop();
+});
+
+test('Profile, Connect and Owl are pages under the header: one shown at a time, the last one used remembered (1.20.0)', async () => {
+  const b = companion({owl: () => ({enabled: true, messages: []})});
+  const stored = {};
+  const p = panel(b, stored);
+  await settle(40);
+  const shown = () => ['profile', 'connect', 'owl'].filter(k => !p.el('page-' + k).hidden);
+  assert.deepEqual(shown(), ['profile'], 'Profile at first');
+  assert.equal(p.el('tab-profile').getAttribute('aria-selected'), 'true');
+  await p.el('tab-owl').click();
+  assert.deepEqual(shown(), ['owl']);
+  assert.equal(p.el('tab-owl').getAttribute('aria-selected'), 'true');
+  assert.equal(p.el('tab-profile').getAttribute('aria-selected'), 'false');
+  assert.equal(stored.hyplugPanelPage, 'owl', 'remembered');
+  const again = panel(b, {hyplugPanelPage: 'connect'});
+  await settle(20);
+  assert.deepEqual(['profile', 'connect', 'owl'].filter(k => !again.el('page-' + k).hidden), ['connect'], 'opens where it was left');
+  p.context.hyplugPanelTabs.person('Ravi Kumar', 'RK');
+  assert.equal(p.el('connect-who').hidden, false);
+  assert.equal(p.el('connect-name').textContent, 'Ravi Kumar', 'Connect names the person it acts on');
+  p.context.hyplugPanelTabs.person('', '');
+  assert.equal(p.el('connect-who').hidden, true, 'not on a profile: no one');
+  p.context.hyplugOwlPanel.stop();
+  again.context.hyplugOwlPanel.stop();
 });
