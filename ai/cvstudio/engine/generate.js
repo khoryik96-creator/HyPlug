@@ -170,7 +170,7 @@ function normalizeDateRange(value) {
   if (loneEndYear) text = loneEndYear[1];
   else if (/^to$/i.test(text)) return '';
   text = text.replace(/[–—−]/g, '-');
-  text = text.replace(/\b(till\s*date|till\s*now|to\s*date|current|presently|now)\b/gi, 'Present');
+  text = text.replace(/\b(till\s*date|till\s*now|to\s*date|current|presently|now|continu(?:e|es|ing|ous))\b/gi, 'Present');
   text = text.replace(/\bpresent\b/gi, 'Present');
   // Mirror Python: short years are not days without explicit date evidence.
   const monthWord = '(?:January|February|March|April|September|October|November|December|June|July|August|Sept|May|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)';
@@ -816,8 +816,14 @@ function skillItemLines(skill) {
     : String(rawItems).split(/[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]+/).map(line => line.trim()).filter(line => line.length > 0);
 }
 
-function makeAdditionalSection(certs, skills) {
+// A skills group that is the candidate's profile or summary ("Summary",
+// "Professional Profile"): with the summary written on the first page it
+// would say it all again under Skills (HyPlug, Sunil Kumar's CV).
+const SUMMARY_GROUP = /^(?:professional |career |profile |executive )?(?:summary|profile|overview)$/i;
+
+function makeAdditionalSection(certs, skills, hasSummary = false) {
   certs = (certs || []).filter(c => String(c || '').trim());
+  if (hasSummary) skills = (skills || []).filter(s => !(s && SUMMARY_GROUP.test(String(s.category || '').replace(/:$/, '').trim())));
   // A skills group only counts when it actually has an item to print. A parse
   // can emit a category with empty items (e.g. {category:"Skills", items:""}),
   // which previously still satisfied this filter and printed the "Skills:"
@@ -842,7 +848,8 @@ function makeAdditionalSection(certs, skills) {
       Array.isArray(s.item_headings) && s.item_headings.length > 0);
     if (!contributionOnly) {
       xml += boldBlackPara('Skills:', 24);
-      xml += emptyPara();
+      // Kept with the first group below it: never "Skills:" alone at a page's foot.
+      xml += '<w:p><w:pPr><w:keepNext/></w:pPr></w:p>';
     }
     for (const s of skills) {
       // Category label on its own bold line
@@ -958,9 +965,13 @@ const newBodyContent =
   (summaryBox.filled ? '' : makeSummarySection(cv.summary_bullets || [])) +
   makeWorkSection(cv.work_experiences || []) +
   makeEducationSection(cv.education || []) +
-  makeAdditionalSection(cv.certifications || [], cv.skills || []) +
+  makeAdditionalSection(cv.certifications || [], cv.skills || [], (cv.summary_bullets || []).length > 0) +
   emptyPara() +
-  makeTnCBody();
+  makeTnCBody() +
+  // The document never ends on a paragraph pinned to the page (the T&C's
+  // frame): LibreOffice cannot open one that does, so HyPlug's PDF of it
+  // failed. One paragraph two twips tall, invisible, ends it.
+  '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:pPr></w:p>';
 
 // Patch sectPr to reference the footer
 const patchedSectPr = sectPr.includes('w:footerReference')

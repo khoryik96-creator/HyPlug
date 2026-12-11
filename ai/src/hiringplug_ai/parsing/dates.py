@@ -44,7 +44,7 @@ DATE = (
 )
 _NOW = (
     r"(?:(?:till|until|up\s?to|to)\s?(?:to\s+)?(?:date|now|present|current)|todate|present(?:ly)?|current(?:ly)?|now"
-    r"|ongoing|today|kini|sekarang|masa\s+kini|date)"
+    r"|ongoing|continu(?:e|es|ing|ous)|today|kini|sekarang|masa\s+kini|date)"
 )
 RANGE_RE = re.compile(
     rf"(?<![\w/])(?P<start>{DATE})\s*(?:[-–—~]+|\bto\b|\buntil\b|\btill\b|\bhingga\b"

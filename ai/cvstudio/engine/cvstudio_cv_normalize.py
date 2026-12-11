@@ -87,7 +87,7 @@ _CV_RANGE_SEP = (
 # separator alternation above only covers "till" standing in for the dash.
 _CV_OPEN_END = (
     r"(?:(?:till|until|up[ \t]?to|to)[ \t]?(?:date|now|present|current)"
-    r"|todate|current(?:ly)?|present(?:ly)?|now|ongoing|date)"
+    r"|todate|current(?:ly)?|present(?:ly)?|now|ongoing|continu(?:e|es|ing|ous)|date)"
 )
 # "2025 june", "2025 June.", "2025 Jun,"
 _CV_YEAR_FIRST_TOKEN = (
@@ -516,7 +516,7 @@ def _normalize_cv_date_range(value):
     elif re.fullmatch(r"to", text, flags=re.I):
         return ""
     text = text.replace("–", "-").replace("—", "-").replace("−", "-")
-    text = re.sub(r"\b(till\s*date|till\s*now|to\s*date|current|presently|now)\b", "Present", text, flags=re.I)
+    text = re.sub(r"\b(till\s*date|till\s*now|to\s*date|current|presently|now|continu(?:e|es|ing|ous))\b", "Present", text, flags=re.I)
     text = re.sub(r"\bpresent\b", "Present", text, flags=re.I)
     # House style is month + year, so drop any day-of-month first. This must run
     # before the ISO rewrite: "Apr 2022-11 Jul 2026" would otherwise have its
@@ -1614,16 +1614,17 @@ def _normalize_cv_structured_content(parsed):
                     if item.strip()
                 ]
                 # Providers occasionally wrap an entire comma-separated expertise
-                # paragraph in a one-element list. Three or more comma-delimited
-                # values are strong list evidence; a single comma remains intact
-                # to protect phrases such as "Mergers, Acquisitions & Integration".
+                # paragraph in one line. Three or more comma-delimited short
+                # values on a single line are strong list evidence; a single
+                # comma remains intact to protect phrases such as "Mergers,
+                # Acquisitions & Integration". Lines that are already one point
+                # each ("Installation, migration, upgrades ... and
+                # troubleshooting.") are never cut at their commas (HyPlug,
+                # Sunil Kumar's CV: every point came out in pieces).
                 split_commas = (
-                    not structured_items
-                    or (
-                        len(raw_item_values) == 1
-                        and len(lines) == 1
-                        and lines[0].count(",") >= 2
-                    )
+                    len(raw_item_values) == 1
+                    and len(lines) == 1
+                    and _cv_short_comma_list(lines[0])
                 )
                 for line in lines:
                     values = re.split(r",\s*", line) if split_commas else [line]
@@ -1636,6 +1637,17 @@ def _normalize_cv_structured_content(parsed):
         normalized_skills.append(skill)
     parsed["skills"] = normalized_skills
     return parsed
+
+
+def _cv_short_comma_list(line):
+    """Whether one line is a bare list of short values ("Python, SQL, Docker"):
+    three or more comma-separated pieces of at most eight words, not a
+    sentence (no full stop at its end, no "and ..." clause joining them)."""
+    text = str(line or "").strip()
+    if text.count(",") < 2 or text.endswith("."):
+        return False
+    pieces = [piece.strip() for piece in re.split(r",\s*", text) if piece.strip()]
+    return len(pieces) >= 3 and all(len(piece.split()) <= 8 for piece in pieces)
 
 
 def _recover_cv_source_skill_item_punctuation(parsed, source_text):

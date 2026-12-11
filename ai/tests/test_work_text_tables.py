@@ -240,3 +240,10 @@ def test_a_file_name_title_keeps_its_joining_words_and_goes_to_the_current_job()
     assert newest([old, new]) is new, "a CV listing its jobs oldest first"
     now = ParsedJob(title=None, company=None, dates=None, startDate="2012-01", endDate=None, current=True)
     assert newest([old, new, now]) is now, "the one marked current first"
+
+
+def test_continue_after_a_dash_is_now() -> None:
+    found = find_range("09 Jun 2022 \u2013 Continue")  # an en dash, as Word writes it
+    assert found is not None
+    assert found.current
+    assert found.start == "2022-06"
