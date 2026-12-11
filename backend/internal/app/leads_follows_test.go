@@ -79,3 +79,24 @@ func TestFollowingClientsToPullTheirLinkedInAds(t *testing.T) {
 	assert.Equal(t, http.StatusOK, a.request(http.MethodPut, "/v1/lead-follows/"+sinar.Id, me.Token, nil).Status)
 	assert.Len(t, a.leadFollows(me.Token), 252, "every one listed")
 }
+
+// Review of 1.170.1: merging two duplicate companies moves everyone's
+// follows of the one merged away to the one kept, once per person.
+func TestAMergeOfCompaniesKeepsTheirFollows(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleSourcer)
+	recruiter, sourcer := tenant.Users[api.RoleRecruiter], tenant.Users[api.RoleSourcer]
+	keep := a.createCompany(recruiter.Token, map[string]any{"name": "Maju Foods Bhd"})
+	dup := a.createCompany(recruiter.Token, map[string]any{"name": "Maju Foods Sdn Bhd"})
+	for _, follow := range []struct{ token, company string }{{sourcer.Token, dup.Id}, {recruiter.Token, dup.Id}, {recruiter.Token, keep.Id}} {
+		require.Equal(t, http.StatusOK, a.request(http.MethodPut, "/v1/lead-follows/"+follow.company, follow.token, nil).Status)
+	}
+	res := a.request(http.MethodPost, "/v1/companies/"+keep.Id+"/merge", recruiter.Token, map[string]any{"duplicateId": dup.Id, "version": keep.Version})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	for _, who := range []string{sourcer.Token, recruiter.Token} {
+		got := a.leadFollows(who)
+		require.Len(t, got, 1, "one follow each, of the company kept")
+		assert.Equal(t, keep.Id, got[0].CompanyId)
+	}
+}

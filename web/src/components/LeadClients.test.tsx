@@ -20,6 +20,7 @@ const company = (id: string, name: string, category: string, linkedinUrl: string
 });
 const maju = company("comp_01jbz6w0m0k8q9x2r3s4t5v6c1", "Maju Foods Bhd", "signed_client", "https://www.linkedin.com/company/maju-foods/");
 const sinar = company("comp_01jbz6w0m0k8q9x2r3s4t5v6c2", "Sinar Kapital", "vip_client", null);
+const moved = company("comp_01jbz6w0m0k8q9x2r3s4t5v6c3", "Kenanga Analytics", "prospective_client", "https://www.linkedin.com/company/kenanga/");
 const job = (id: string, role: string): JobRow => ({
   url: `https://www.linkedin.com/jobs/view/${id}`, company: "Maju Foods Bhd", role, location: "Kuala Lumpur, Malaysia",
   date_posted: "2026-12-01", date_posted_estimate: "", summary: "",
@@ -34,6 +35,10 @@ function serve(follows: Schemas["LeadFollow"][]) {
     if (path === "/v1/settings/fields") return Promise.resolve(ok(testFieldSettings()));
     if (path === "/v1/lead-follows") return Promise.resolve(ok({ items: follows }));
     if (path === "/v1/folders") return Promise.resolve(ok({ items: [] }));
+    if (path === "/v1/companies/{companyId}") {
+      const id = (init as { params?: { path?: { companyId?: string } } } | undefined)?.params?.path?.companyId;
+      return Promise.resolve(id === moved.id ? ok(moved) : { data: undefined, error: { error: { code: "NOT_FOUND" } }, response: new Response(null, { status: 404 }) });
+    }
     if (path === "/v1/companies") {
       const items = [maju, sinar].filter((c) => c.category === query.category);
       return Promise.resolve(ok({ items, nextCursor: null }));
@@ -107,5 +112,28 @@ describe("Leads › Clients (1.168.0)", () => {
     expect(await screen.findByText(/Needs the LinkedIn companion 1\.17\.1/)).toBeTruthy();
     expect((await screen.findByRole<HTMLButtonElement>("button", { name: "Pull job ads (1)" })).disabled).toBe(true);
     expect(screen.getByText("9 Dec 2026"), "when it was last pulled").toBeTruthy();
+  });
+
+  it("still shows a followed company outside the client categories, and none gone from HyPlug (review of 1.170.1)", async () => {
+    serve([
+      { companyId: moved.id, linkedinCompanyId: null, lastPulledAt: null, createdAt: "2026-12-10T00:00:00Z" },
+      { companyId: "comp_01jbz6w0m0k8q9x2r3s4t5v6c9", linkedinCompanyId: null, lastPulledAt: null, createdAt: "2026-12-10T00:00:00Z" },
+    ]);
+    vi.spyOn(api, "DELETE").mockResolvedValue({ data: undefined, error: undefined, response: new Response(null, { status: 204 }) });
+    stopCompanion = fakeCompanion(() => null, "1.18.1").stop;
+    renderWithClient(<LeadClients canManage canFolders={false} onOpenLead={vi.fn()} />);
+    const row = (await screen.findByRole("link", { name: "Kenanga Analytics" })).closest("tr") as HTMLElement;
+    expect(within(row).getByRole("button", { name: "Following" })).toBeTruthy();
+    expect(within(row).getByText("Prospective client")).toBeTruthy();
+    expect(screen.getAllByRole("row")).toHaveLength(4); // the heading, Maju, Sinar, Kenanga: not the one gone
+  });
+
+  it("shows no pull tick boxes to someone who may only read leads", async () => {
+    serve([{ companyId: maju.id, linkedinCompanyId: "1234567", lastPulledAt: null, createdAt: "2026-12-01T00:00:00Z" }]);
+    stopCompanion = fakeCompanion(() => null, "1.18.1").stop;
+    renderWithClient(<LeadClients canManage={false} canFolders={false} onOpenLead={vi.fn()} />);
+    expect(await screen.findByRole("link", { name: "Maju Foods Bhd" })).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: /^Pull / })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Pull job ads/ })).toBeNull();
   });
 });

@@ -2,7 +2,7 @@
 // in HyPlug with the same or a similar name, to link the lead to, or the
 // lead's company added as a new one (with its LinkedIn page) and linked.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { api, ApiError, type Company, type Permission, type Schemas, unwrap } from "../api/client";
 import { companyKey } from "../api/keys";
@@ -52,23 +52,28 @@ export function LeadCompanyChoice({ lead, permissions, onLinked, onSaved }: {
       if (companyPage(linkedin) !== page) return; // another page chosen meanwhile
       setFromLinkedin({ page, about });
       const city = about.headquarters.split(",")[0]?.trim() ?? "";
-      const country = countryIn(about.headquarters);
-      const size = sizeFromLinkedin(about.size);
-      setExtras((x) => ({ ...x, text: {
-        ...x.text,
-        ...(country && !x.text.country ? { country } : {}),
-        ...(city && !x.text.city?.trim() ? { city: city.slice(0, 100) } : {}),
-        ...(about.website && !x.text.website?.trim() ? { website: about.website } : {}),
-        ...(size && !x.text.size ? { size } : {}),
-        ...(about.about && !x.text.about?.trim() ? { about: about.about.slice(0, 4000) } : {}),
-      } }));
-      if (about.name && name === lead.companyName) setName(about.name.slice(0, 200));
+      const read: Record<string, string> = {
+        country: countryIn(about.headquarters), city: city.slice(0, 100), website: about.website,
+        size: sizeFromLinkedin(about.size) ?? "", about: about.about.slice(0, 4000),
+      };
+      // A field is filled when empty, or replaced when an earlier page's read filled it (review of 1.170.1: a page
+      // typed in reads partway first): what the person typed themselves stays.
+      const before = filledFromPage.current;
+      setExtras((x) => {
+        const text = { ...x.text };
+        for (const [f, v] of Object.entries(read)) {
+          const was = (text[f] ?? "").trim();
+          if (!was || was === before[f]) text[f] = v;
+        }
+        return { ...x, text };
+      });
+      filledFromPage.current = read;
+      if (about.name && (name === lead.companyName || name === before.name)) setName(about.name.slice(0, 200));
+      filledFromPage.current.name = about.name.slice(0, 200);
     },
   });
+  const filledFromPage = useRef<Record<string, string>>({}); // what the last page read filled in
   const page = companyPage(linkedin);
-  useEffect(() => {
-    if (canRead && page && fromLinkedin?.page !== page && !readPage.isPending && readPage.variables !== page) readPage.mutate(page);
-  }, [canRead, page]); // eslint-disable-line react-hooks/exhaustive-deps -- once for each page chosen
   /** What LinkedIn gave that is not asked for as mandatory: saved with the new company too. */
   const fromPage = (): Partial<Schemas["CompanyCreate"]> => {
     if (!fromLinkedin || fromLinkedin.page !== page) return {};
@@ -131,6 +136,14 @@ export function LeadCompanyChoice({ lead, permissions, onLinked, onSaved }: {
   // Kept once linking to it fails, so "Link the lead to that one" stays to try again beside its error.
   const existing = typeof duplicateOf === "string" ? duplicateOf : link.variables?.from === "existing" && link.isError ? link.variables.companyId : undefined;
   const pageWrong = linkedin.trim() !== "" && companyPage(linkedin) === "";
+  // The page is read only while a new company is being added (review of 1.170.1: never for one already in HyPlug),
+  // once typing has paused, and again for the page there now when a read of another ends.
+  const wantRead = canLink && canAdd && showAdd && created === null;
+  useEffect(() => {
+    if (!wantRead || !canRead || !page || fromLinkedin?.page === page || readPage.isPending || readPage.variables === page) return undefined;
+    const t = setTimeout(() => { readPage.mutate(page); }, 600);
+    return () => { clearTimeout(t); };
+  }, [wantRead, canRead, page, readPage.isPending]); // eslint-disable-line react-hooks/exhaustive-deps -- once for each page there
   const samePage = pageOwner && pageOwner.page === companyPage(linkedin) ? pageOwner : null;
 
   return (

@@ -78,8 +78,10 @@ func (s *Service) Leads(ctx context.Context, p authz.Principal, f LeadFilter) ([
 			return err
 		}
 		rows, err = store.New(tx).ListLeads(ctx, store.ListLeadsParams{
-			// One lead per open job, unless the list is of one site, folder, source or candidate (1.170.0).
-			OnePerJob: f.Site == nil && f.Folder == nil && f.SourceID == nil && f.CandidateID == nil,
+			// One lead per open job, unless the list is of one site, folder, source or candidate (1.170.0), or
+			// filtered by status, favourites or words: there the copy hidden may be the very one that matches.
+			OnePerJob: f.Site == nil && f.Folder == nil && f.SourceID == nil && f.CandidateID == nil &&
+				f.Status == nil && !f.Favorites && f.Q == nil,
 			Status:    f.Status, SourceID: f.SourceID, Origin: f.Origin, Site: f.Site, Open: f.Open, Q: f.Q, InIds: inIDs,
 			Favorites: f.Favorites, CandidateID: f.CandidateID, Cursor: f.Cursor, RowLimit: int32(f.Limit + 1), //nolint:gosec // at most 501
 		})

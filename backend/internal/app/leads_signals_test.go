@@ -73,3 +73,20 @@ func TestJobLeadsSayWhyALeadIsHotAndListOneLeadPerJob(t *testing.T) {
 		}
 	}
 }
+
+// Review of 1.170.1: a list filtered by status, favourites or words shows a
+// lead whose job has another copy (that copy may not match the filter).
+func TestAFilteredListShowsACopyThatMatches(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleSourcer)
+	token := tenant.Users[api.RoleSourcer].Token
+	a.saveLead(token, map[string]any{"companyName": "Maju Foods", "title": "Finance Manager", "url": "https://www.linkedin.com/jobs/view/4300000011/"})
+	copied := a.saveLead(token, map[string]any{"companyName": "Maju Foods Sdn Bhd", "title": "Finance Manager", "url": "https://my.jobstreet.com/job/81300011"})
+	res := a.request(http.MethodPatch, "/v1/job-leads/"+copied.Id, token, map[string]any{"version": copied.Version, "status": "contacted"})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	got := a.jobLeads(token, "?status=contacted")
+	require.Len(t, got, 1, "the contacted copy is found")
+	assert.Equal(t, copied.Id, got[0].Id)
+	assert.Len(t, a.jobLeads(token, "?open=true"), 1, "unfiltered: one lead for the job")
+}

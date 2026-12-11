@@ -133,6 +133,22 @@ func (q *Queries) DeleteSource(ctx context.Context, id string) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const dropMergedFollows = `-- name: DropMergedFollows :exec
+DELETE FROM lead_follow d WHERE d.company_id = $1
+  AND EXISTS (SELECT 1 FROM lead_follow k WHERE k.tenant_id = d.tenant_id AND k.user_id = d.user_id AND k.company_id = $2)
+`
+
+type DropMergedFollowsParams struct {
+	FromID string
+	ToID   string
+}
+
+// A merge of duplicate companies (1.170.2): whoever followed both keeps one follow, of the company kept.
+func (q *Queries) DropMergedFollows(ctx context.Context, arg DropMergedFollowsParams) error {
+	_, err := q.db.Exec(ctx, dropMergedFollows, arg.FromID, arg.ToID)
+	return err
+}
+
 const failRun = `-- name: FailRun :exec
 UPDATE lead_run SET status = 'failed', error = $1, finished_at = now()
 WHERE id = $2 AND status IN ('queued', 'running')
@@ -1477,6 +1493,20 @@ type MoveCandidateLeadFinderParams struct {
 // one kept, those the person merging may not see too (00266).
 func (q *Queries) MoveCandidateLeadFinder(ctx context.Context, arg MoveCandidateLeadFinderParams) error {
 	_, err := q.db.Exec(ctx, moveCandidateLeadFinder, arg.FromID, arg.ToID)
+	return err
+}
+
+const moveCompanyFollows = `-- name: MoveCompanyFollows :exec
+UPDATE lead_follow SET company_id = $1 WHERE company_id = $2
+`
+
+type MoveCompanyFollowsParams struct {
+	ToID   string
+	FromID string
+}
+
+func (q *Queries) MoveCompanyFollows(ctx context.Context, arg MoveCompanyFollowsParams) error {
+	_, err := q.db.Exec(ctx, moveCompanyFollows, arg.ToID, arg.FromID)
 	return err
 }
 

@@ -168,6 +168,43 @@ describe("a lead's company, step 1", () => {
     });
   });
 
+  it("reads no LinkedIn page while the company is one in HyPlug, only once adding a new one (review of 1.170.1)", async () => {
+    serve({ named: () => [{ id: "comp_maju", name: "Maju Foods Berhad", sameName: true, city: null } as Schemas["CompanyNamedLike"]] });
+    vi.spyOn(companion, "useCompanion").mockReturnValue({ ready: true, version: "1.18.1" });
+    const read = vi.spyOn(companion, "companionCall").mockResolvedValue({
+      company_url: page, name: "Maju Foods Berhad", industry: "", size: "", website: "", headquarters: "", about: "",
+    });
+    renderWithClient(<LeadCompanyChoice lead={{ ...lead, companyLinkedinUrl: page }} permissions={[...ALL]} onLinked={vi.fn()} />);
+    expect(await screen.findByRole("button", { name: "This one: Maju Foods Berhad" })).toBeTruthy();
+    await new Promise((r) => { setTimeout(r, 800); });
+    expect(read, "the company is in HyPlug: nothing to fill in").not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /None of these/ }));
+    await waitFor(() => { expect(read).toHaveBeenCalledWith("companyAbout", expect.objectContaining({ company_url: page }), 90_000); });
+  });
+
+  it("reads a page typed in once typing pauses, and a later page's read replaces what an earlier one filled", async () => {
+    serve({ mandatory: ["city"] });
+    vi.spyOn(companion, "useCompanion").mockReturnValue({ ready: true, version: "1.18.1" });
+    const about = (url: string, city: string) => ({ company_url: url, name: "Maju Foods Berhad", industry: "", size: "", website: "", headquarters: `${city}, Malaysia`, about: "" });
+    const read = vi.spyOn(companion, "companionCall").mockImplementation(((action: string, args: { company_url: string }) =>
+      Promise.resolve(action === "companySearch" ? { companies: [] } : about(args.company_url, args.company_url.includes("maju-foods-berhad") ? "Shah Alam" : "Ipoh"))) as never);
+    const reads = () => read.mock.calls.filter((c) => c[0] === "companyAbout").map((c) => (c[1] as { company_url: string }).company_url);
+    renderWithClient(<LeadCompanyChoice lead={lead} permissions={[...ALL]} onLinked={vi.fn()} />);
+    const form = await screen.findByRole("form", { name: "New company" });
+    const box = within(form).getByLabelText("LinkedIn page");
+    fireEvent.change(box, { target: { value: "linkedin.com/company/maju" } });
+    fireEvent.change(box, { target: { value: "linkedin.com/company/maju-foods" } }); // typed on: no read of the first
+    await waitFor(() => { expect(within(form).getByLabelText<HTMLInputElement>("City").value).toBe("Ipoh"); });
+    expect(reads()).toEqual([page]);
+    fireEvent.change(box, { target: { value: "linkedin.com/company/maju-foods-berhad" } });
+    await waitFor(() => { expect(within(form).getByLabelText<HTMLInputElement>("City").value, "the earlier page's city replaced").toBe("Shah Alam"); });
+    fireEvent.change(within(form).getByLabelText("City"), { target: { value: "Klang" } });
+    fireEvent.change(box, { target: { value: "linkedin.com/company/maju-foods" } });
+    await waitFor(() => { expect(reads()).toHaveLength(3); });
+    await new Promise((r) => { setTimeout(r, 50); });
+    expect(within(form).getByLabelText<HTMLInputElement>("City").value, "what the person typed stays").toBe("Klang");
+  });
+
   it("asks for nothing more when the agency made no company field mandatory", async () => {
     serve();
     show();

@@ -49,10 +49,22 @@ export function LeadClients({ canManage, canFolders, onOpenLead }: { canManage: 
   const all = fs.options("company_category");
   const [chosen, setChosen] = useState<string[] | null>(() => kept(CATEGORIES));
   // Until some are chosen here: the categories that say "client" (Signed client, VIP client…), not a prospect.
-  const categories = chosen ?? all.filter((o) => /client/i.test(`${o.key} ${o.label}`) && !/prospect/i.test(`${o.key} ${o.label}`)).map((o) => o.key);
-  const companies = useQuery({ queryKey: ["companies", "clients", categories], queryFn: () => clientsIn(categories), enabled: categories.length > 0 });
+  const categories = chosen ?? (!fs.loaded ? [] : all).filter((o) => /client/i.test(`${o.key} ${o.label}`) && !/prospect/i.test(`${o.key} ${o.label}`)).map((o) => o.key);
+  const listed = useQuery({ queryKey: ["companies", "clients", categories], queryFn: () => clientsIn(categories), enabled: categories.length > 0 });
   const follows = useQuery({ queryKey: followsKey, queryFn: async () => unwrap(await api.GET("/v1/lead-follows")).items });
   const followed = new Map((follows.data ?? []).map((f) => [f.companyId, f]));
+  // Followed companies not in these categories (moved to another, say) are shown too, so they can be pulled or
+  // let go (review of 1.170.1); one no longer in HyPlug is left out.
+  const elsewhere = listed.data || categories.length === 0
+    ? [...followed.keys()].filter((id) => !(listed.data ?? []).some((c) => c.id === id)).sort() : [];
+  const outside = useQuery({
+    queryKey: ["companies", "clients", "followed", elsewhere], enabled: elsewhere.length > 0,
+    queryFn: async () => (await Promise.all(elsewhere.slice(0, 100).map(async (companyId) => {
+      const r = await api.GET("/v1/companies/{companyId}", { params: { path: { companyId } } });
+      return r.data ?? null; // gone, or no longer to be seen
+    }))).filter((c): c is NonNullable<typeof c> => c !== null),
+  });
+  const companies = { data: listed.data || outside.data ? [...(listed.data ?? []), ...(outside.data ?? [])] as Company[] : undefined, error: listed.error ?? outside.error };
   const [q, setQ] = useState("");
   const [onlyFollowed, setOnlyFollowed] = useState(false);
   const [ticks, setTicks] = useState<string[] | null>(() => kept(TICKS));
@@ -141,7 +153,7 @@ export function LeadClients({ canManage, canFolders, onOpenLead }: { canManage: 
         <span className="muted small">{followed.size} followed</span>
       </div>
       <ErrorMessage error={companies.error ?? follows.error ?? problem} />
-      {categories.length === 0 && <p className="muted">Choose the categories your clients are in.</p>}
+      {categories.length === 0 && (chosen !== null || fs.loaded) && <p className="muted">Choose the categories your clients are in.</p>}
       {companies.data && list.length === 0 && <p className="muted">No company here{q.trim() ? " by that name" : ""}.</p>}
       {list.length > 0 && (
         <div className="lead-table">
@@ -153,7 +165,7 @@ export function LeadClients({ canManage, canFolders, onOpenLead }: { canManage: 
               const f = followed.get(c.id);
               return (
                 <tr key={c.id}>
-                  <td>{f && <input type="checkbox" aria-label={`Pull ${c.name}'s job ads`} checked={ticked.has(c.id) && pullable(c)}
+                  <td>{f && canManage && <input type="checkbox" aria-label={`Pull ${c.name}'s job ads`} checked={ticked.has(c.id) && pullable(c)}
                     disabled={running || !pullable(c) || (!ticked.has(c.id) && toPull.length >= MAX_PULL)}
                     title={pullable(c) ? undefined : "Add its LinkedIn page on the company's page first"}
                     onChange={(e) => { tick(c.id, e.target.checked); }} />}</td>
@@ -199,6 +211,7 @@ export function LeadClients({ canManage, canFolders, onOpenLead }: { canManage: 
         <div className="li-progress done" role="status">
           <p>{result.stopped ? "Stopped. " : ""}Pulled {result.done.length} {result.done.length === 1 ? "company" : "companies"}: {rows.length} {rows.length === 1 ? "job" : "jobs"}.</p>
           {result.failed.map((f) => <p key={f.company} className="error">{f.company}: {f.why}</p>)}
+          {result.unrecorded.length > 0 && <p className="muted small">When {result.unrecorded.join(", ")} {result.unrecorded.length === 1 ? "was" : "were"} pulled could not be kept: the jobs are below.</p>}
         </div>
       )}
       {rows.length > 0 && <LinkedInJobPicks rows={rows} known={known} reading={running} onOpenLead={onOpenLead} onSaved={(ids) => { void saved(ids); }} />}

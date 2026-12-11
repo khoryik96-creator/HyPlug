@@ -6,7 +6,7 @@
 // and a side panel for one lead (its details, or Find HR). Who a lead was
 // found for is Lead finder's. #/leads?lead=<id> opens that lead's panel.
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { keysOf, LEAD_STATUS } from "../labels";
@@ -204,11 +204,21 @@ export function JobLeads({ permissions, titleId, meId = "" }: { permissions: Per
 function FindNewAds({ site, onFind }: { site: Site; onFind: (site: "linkedin" | "jobstreet") => void }) {
   const [menu, setMenu] = useState(false);
   const pick = (s: "linkedin" | "jobstreet") => { setMenu(false); onFind(s); };
+  // Closed by Esc or a click elsewhere (review of 1.170.1).
+  const wrap = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!menu) return undefined;
+    const away = (e: MouseEvent) => { if (!wrap.current?.contains(e.target as Node)) setMenu(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(false); };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+  }, [menu]);
   if (site) {
     return <button type="button" className="doc-btn lead-find-new" onClick={() => { pick(site); }}>Find new ads on {site === "linkedin" ? "LinkedIn" : "JobStreet"}</button>;
   }
   return (
-    <span className="lead-find-new-wrap">
+    <span className="lead-find-new-wrap" ref={wrap}>
       <button type="button" className="doc-btn lead-find-new" aria-expanded={menu} aria-haspopup="menu" onClick={() => { setMenu(!menu); }}>Find new ads ▾</button>
       {menu && (
         <span className="lead-find-menu" role="menu" aria-label="Find new ads on">

@@ -77,6 +77,12 @@ describe("job leads from LinkedIn", () => {
     const panel = await screen.findByRole("complementary", { name: "Lead: Finance Manager at Sinar Retail Sdn Bhd" });
     expect(within(panel).getByRole("button", { name: "Jobs at this company on LinkedIn" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Find new ads ▾" }));
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("menuitem", { name: "On LinkedIn" }), "Esc closes the menu").toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Find new ads ▾" }));
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole("menuitem", { name: "On LinkedIn" }), "so does a click elsewhere").toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Find new ads ▾" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "On LinkedIn" }));
     expect(screen.getByRole("region", { name: "Find on LinkedIn" })).toBeTruthy();
     expect(within(panel).queryByRole("button", { name: "Jobs at this company on LinkedIn" })).toBeNull();

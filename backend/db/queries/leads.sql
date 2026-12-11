@@ -457,3 +457,11 @@ SELECT l.id,
     WHERE o.tenant_id = l.tenant_id AND o.job_key = l.job_key AND o.id <> l.id AND o.closed_at IS NULL AND o.url IS NOT NULL), '[]')::jsonb AS copies
 FROM job_lead l
 WHERE l.id = ANY (@ids::text[]);
+
+-- A merge of duplicate companies (1.170.2): whoever followed both keeps one follow, of the company kept.
+-- name: DropMergedFollows :exec
+DELETE FROM lead_follow d WHERE d.company_id = @from_id
+  AND EXISTS (SELECT 1 FROM lead_follow k WHERE k.tenant_id = d.tenant_id AND k.user_id = d.user_id AND k.company_id = @to_id);
+
+-- name: MoveCompanyFollows :exec
+UPDATE lead_follow SET company_id = @to_id WHERE company_id = @from_id;
