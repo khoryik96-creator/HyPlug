@@ -42,9 +42,18 @@ func countsToAPI(n Counts) api.ActivityCounts {
 		CvsSent: n.CVsSent, Interviews: n.Interviews, Placements: n.Placements, Categories: categories}
 }
 
+// reportPeriod is a report's period as the contract has it: any other than a
+// week or month (a range, an export's) is custom.
+func reportPeriod(period string) api.ActivityReportPeriod {
+	if period == Week || period == Month {
+		return api.ActivityReportPeriod(period)
+	}
+	return api.ActivityReportPeriodCustom
+}
+
 // ActivityToAPI is an activity report as the contract has it.
 func ActivityToAPI(r ActivityReport) api.ActivityReport {
-	out := api.ActivityReport{Period: api.ActivityPeriod(r.Period), From: openapi_types.Date{Time: r.From}, To: openapi_types.Date{Time: r.To},
+	out := api.ActivityReport{Period: reportPeriod(r.Period), From: openapi_types.Date{Time: r.From}, To: openapi_types.Date{Time: r.To},
 		Team: r.Team, Rows: make([]api.ActivityRow, len(r.Rows)), Shared: make([]api.SharedActivity, len(r.Shared))}
 	for i, sh := range r.Shared {
 		out.Shared[i] = api.SharedActivity{Activity: api.SharedActivityActivity(sh.Activity), UserIds: sh.UserIDs}
@@ -67,7 +76,7 @@ func (h *HTTP) GetActivity(ctx context.Context, req api.GetActivityRequestObject
 	if req.Params.Period != nil {
 		period = string(*req.Params.Period)
 	}
-	r, err := h.svc.Activity(ctx, authz.MustFromContext(ctx), period, day(req.Params.Day))
+	r, err := h.svc.Activity(ctx, authz.MustFromContext(ctx), period, day(req.Params.Day), day(req.Params.From), day(req.Params.To))
 	if err != nil {
 		return nil, err
 	}

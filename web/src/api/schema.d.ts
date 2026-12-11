@@ -6675,7 +6675,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Activity per user in a week or month, against their targets (your own only, unless you may see the team's) */
+        /** Activity per user in a week, a month or a range of days, against their targets (your own only, unless you may see the team's) */
         get: operations["getActivity"];
         put?: never;
         post?: never;
@@ -14776,6 +14776,11 @@ export interface components {
         };
         /** @enum {string} */
         ActivityPeriod: "week" | "month";
+        /**
+         * @description The report's period, week or month, or custom for a range of days of your own (from and to, 1.176.0).
+         * @enum {string}
+         */
+        ActivityReportPeriod: "week" | "month" | "custom";
         ActivityCounts: {
             /** @description Calls with candidates: screening calls, update calls, reference checks and notes of a call about a candidate. */
             calls: number;
@@ -14818,16 +14823,16 @@ export interface components {
             userId: components["schemas"]["UserId"];
             userName: string;
             done: components["schemas"]["ActivityCounts"];
-            /** @description The user's own target for the period, else the one for everyone; null when neither is set. */
+            /** @description The user's own target for the period, else the one for everyone; null when neither is set, and for a range of days of your own (custom). */
             target: components["schemas"]["ActivityGoal"] | null;
         };
         ActivityReport: {
-            period: components["schemas"]["ActivityPeriod"];
+            period: components["schemas"]["ActivityReportPeriod"];
             /** Format: date */
             from: string;
             /**
              * Format: date
-             * @description The last day of the week or month.
+             * @description The last day of the week, month or range.
              */
             to: string;
             /** @description Every active user who recruits (whose role may move candidates) is listed, and anyone else who did something (reports.team:read); else only you. */
@@ -14903,7 +14908,7 @@ export interface components {
             items: components["schemas"]["ActivityItem"][];
         };
         ActivityItems: {
-            period: components["schemas"]["ActivityPeriod"];
+            period: components["schemas"]["ActivityReportPeriod"];
             /** Format: date */
             from: string;
             /** Format: date */
@@ -28659,6 +28664,10 @@ export interface operations {
                 period?: components["schemas"]["ActivityPeriod"];
                 /** @description Any day in the week or month (today unless given). */
                 day?: string;
+                /** @description A range of days of your own (1.176.0): its first day, with to; period and day are then not used. At most a year; a range has no targets. */
+                from?: string;
+                /** @description The range's last day (with from). */
+                to?: string;
             };
             header?: never;
             path?: never;
@@ -28687,6 +28696,10 @@ export interface operations {
                 period?: components["schemas"]["ActivityPeriod"];
                 /** @description Any day in the week or month (today unless given). */
                 day?: string;
+                /** @description A range of days of your own (1.176.0): its first day, with to; period and day are then not used. At most a year; a range has no targets. */
+                from?: string;
+                /** @description The range's last day (with from). */
+                to?: string;
                 /** @description calls (with candidates), clientCalls, clientMeetings, internalInterviews, cvsSent, interviews, placements, or category: and a stage category's key (category:interview). */
                 activity: string;
                 /** @description Whose: one person's; everyone's you may see when left out. Only your own unless you may see the team's (reports.team:read). */

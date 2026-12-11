@@ -64,9 +64,11 @@ export function Dashboard({ permissions, meId }: { permissions: Permission[]; me
       </div>
         ) },
         ...(permissions.includes("reports:read") && meId
-          ? [{ id: "activity" as const, label: "Your activity", node: people === undefined || whose === "Me"
+          // Whose: chosen in the panel too (1.176.0), the same choice as at the top.
+          ? [{ id: "activity" as const, label: "Your activity", node: people === undefined
             ? <ActivityProgress onlyUser={meId} title="Your activity" />
-            : <ActivityProgress people={people} title={`Activity: ${whose}`} /> }] : []),
+            : <ActivityProgress people={people} title={whose === "Me" ? "Your activity" : `Activity: ${whose}`}
+              chooser={{ everyone, meId, onChange: choose }} /> }] : []),
         { id: "needsYou", label: "Needs you today", node: <NeedsYouToday permissions={permissions} jobs={s.jobs} progress={progress.data} /> },
         ...(permissions.includes("intake:create") ? [{ id: "import" as const, label: "Import profiles", node: <CvImports foldedHistory /> }] : []),
         ...(permissions.includes("automations.tasks:read")

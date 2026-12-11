@@ -49,10 +49,10 @@ type ItemsReport struct {
 }
 
 // ActivityItems lists what is behind one activity number in the week or month
-// that day is in (today when nil): userID's (everyone's the user may see when
+// that day is in (today when nil), or from..to: userID's (everyone's the user may see when
 // nil: a meeting several joined once), counted by the same rules as Activity. Only the user's own unless
 // they may see the team's.
-func (s *Service) ActivityItems(ctx context.Context, p authz.Principal, period string, day *time.Time, activity string, userID *string) (ItemsReport, error) {
+func (s *Service) ActivityItems(ctx context.Context, p authz.Principal, period string, day, from, to *time.Time, activity string, userID *string) (ItemsReport, error) {
 	team := p.Can(api.PermissionReportsTeamRead)
 	who := ""
 	if userID != nil {
@@ -64,14 +64,14 @@ func (s *Service) ActivityItems(ctx context.Context, p authz.Principal, period s
 		}
 		who = p.UserID
 	}
-	if period != Month {
-		period = Week
-	}
 	d := s.today()
 	if day != nil {
 		d = *day
 	}
-	first, last := PeriodOf(period, d)
+	period, first, last, errs := RangeOf(period, d, from, to)
+	if err := errs.Err(); err != nil {
+		return ItemsReport{}, err
+	}
 	out := ItemsReport{Period: period, Activity: activity, From: first, To: last}
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		categories, err := s.deps.Activity.Categories(ctx, tx)

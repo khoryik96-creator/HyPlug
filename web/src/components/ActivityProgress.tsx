@@ -3,17 +3,16 @@
 // week or this month. A recruiter sees their own; owners and admins see
 // everyone's (the Reports page) or their own (the dashboard). Each number
 // opens the list behind it.
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
-import { formatDay } from "../labels";
 import { ActivityItems } from "./ActivityItems";
+import { type ActivityRange, ActivityRangeBar, rangeQuery, todayHere } from "./ActivityRange";
 import { ErrorMessage } from "./ErrorMessage";
-import type { People } from "./PeoplePicker";
+import { type People, PeoplePicker } from "./PeoplePicker";
 import { targetCategories, useStageCategories } from "./stages/categories";
 
-type Period = Schemas["ActivityPeriod"];
 type Counts = Schemas["ActivityCounts"];
 type Goal = Schemas["ActivityGoal"];
 
@@ -24,7 +23,7 @@ export const ACTIVITIES: [Activity, string][] = [
   ["cvsSent", "CVs sent"], ["interviews", "Interviews arranged"], ["placements", "Placements"],
 ];
 
-export const activityKey = (period: Period) => ["reports", "activity", period];
+export const activityKey = (range: ActivityRange) => ["reports", "activity", rangeQuery(range)];
 
 /** "3 of 20" and how far along (0 to 100), or just "3" without a target. */
 export function progress(done: number, target: number | null | undefined): { text: string; percent: number | null } {
@@ -88,20 +87,28 @@ export function sumRows(rows: Schemas["ActivityRow"][], userName: string, shared
   return { userId: "total", userName, done, target: any ? target : null };
 }
 
+/** Choosing whose activity in the panel itself (1.176.0): yourself, someone, several people or the whole team. */
+export interface Chooser { everyone: { id: string; name: string }[]; meId?: string; onChange: (p: People) => void }
+
 /**
  * A panel of activity against targets. people chooses whose: one person
  * (cards), several (a row each and their total), or the whole team (its
- * total); onlyUser is one person. Without either, everyone listed.
+ * total); onlyUser is one person. Without either, everyone listed. chooser
+ * changes whose from the panel. Its days: a week or month (stepped with ‹ and
+ * ›) or a range of days of your own, which has no targets.
  */
-export function ActivityProgress({ onlyUser, people, title = "Activity against targets" }: { onlyUser?: string; people?: People; title?: string }) {
+export function ActivityProgress({ onlyUser, people, title = "Activity against targets", chooser }: {
+  onlyUser?: string; people?: People; title?: string; chooser?: Chooser;
+}) {
   const chosen: People | undefined = people ?? (onlyUser ? [onlyUser] : undefined);
-  const [period, setPeriod] = useState<Period>("week");
+  const [range, setRange] = useState<ActivityRange>(() => ({ period: "week", day: todayHere() }));
   const [open, setOpen] = useState<string | null>(null); // the number whose list is open
   const [cell, setCell] = useState<{ userId: string; key: string } | null>(null); // in the table: whose number is open
   const listId = useId();
   const activity = useQuery({
-    queryKey: activityKey(period),
-    queryFn: async () => unwrap(await api.GET("/v1/reports/activity", { params: { query: { period } } })),
+    queryKey: activityKey(range),
+    queryFn: async () => unwrap(await api.GET("/v1/reports/activity", { params: { query: rangeQuery(range) } })),
+    placeholderData: keepPreviousData, // the last numbers stay while the next week's load
   });
   const a = activity.data;
   const all = a?.rows ?? [];
@@ -111,20 +118,17 @@ export function ActivityProgress({ onlyUser, people, title = "Activity against t
   const me = chosen === "team" ? (a ? sumRows(all, "Whole team", a.shared) : undefined) : single ? rows[0] : undefined;
   const total = Array.isArray(chosen) && rows.length > 1 ? sumRows(rows, "Together", a?.shared) : undefined;
   const measures = measuresOf(rows, useStageCategories().data?.items ?? []);
+  const custom = range.period === "custom";
   return (
     <section className="panel" aria-label={title}>
-      <div className="row spread">
+      <div className="row spread activity-head">
         <h3>{title}</h3>
-        <div className="row" role="group" aria-label="Activity period">
-          {(["week", "month"] as const).map((p) => (
-            <button key={p} type="button" className="choice-pill" aria-pressed={period === p} onClick={() => { setPeriod(p); }}>
-              {p === "week" ? "This week" : "This month"}
-            </button>
-          ))}
+        <div className="activity-head-tools">
+          {chooser && chosen !== undefined && <PeoplePicker people={chosen} onChange={chooser.onChange} everyone={chooser.everyone} meId={chooser.meId} />}
+          <ActivityRangeBar range={range} onChange={setRange} shown={a ? { from: a.from, to: a.to } : undefined} />
         </div>
       </div>
       <ErrorMessage error={activity.error} />
-      {a && <p className="muted small">{formatDay(a.from)} to {formatDay(a.to)}</p>}
       {me && (
         <div className="activity-cards">
           {measures.map(({ key, label, done, target: targetOf }) => {
@@ -136,14 +140,14 @@ export function ActivityProgress({ onlyUser, people, title = "Activity against t
                 <span className="kpi-label">{label}<span className="card-chevron" aria-hidden="true">{shown ? "⌃" : "⌄"}</span></span>
                 <strong>{done(me)}</strong>
                 <Meter label={`${label}: progress`} done={done(me)} target={target} bare />
-                <small className="muted">{target === null || target === undefined ? "No target set" : `of ${String(target)}`}</small>
+                <small className="muted">{target === null || target === undefined ? (custom ? "No target" : "No target set") : `of ${String(target)}`}</small>
               </button>
             );
           })}
         </div>
       )}
       {me && open && measures.some((m) => m.key === open) && (
-        <ActivityItems id={listId} period={period} label={`${measures.find((m) => m.key === open)?.label ?? ""} list`}
+        <ActivityItems id={listId} range={range} label={`${measures.find((m) => m.key === open)?.label ?? ""} list`}
           activity={open} userId={me.userId === "total" ? undefined : me.userId} />
       )}
       {!me && rows.length > 0 && (
@@ -172,12 +176,13 @@ export function ActivityProgress({ onlyUser, people, title = "Activity against t
         </table></div>
       )}
       {!me && cell && rows.some((r) => r.userId === cell.userId) && measures.some((m) => m.key === cell.key) && (
-        <ActivityItems id={listId} period={period}
+        <ActivityItems id={listId} range={range}
           label={`${rows.find((r) => r.userId === cell.userId)?.userName ?? ""}: ${measures.find((m) => m.key === cell.key)?.label ?? ""} list`}
           activity={cell.key} userId={cell.userId} />
       )}
       {a && !me && rows.length === 0 && <p className="muted">Nobody to show.</p>}
-      {a?.rows.every((r) => r.target === null) && (
+      {custom && <p className="muted small">Targets are for a week or a month: these days of your own have none.</p>}
+      {!custom && a?.rows.every((r) => r.target === null) && (
         <p className="muted small">No targets are set yet: owners and admins set them in Settings, Targets &amp; forecast.</p>
       )}
     </section>

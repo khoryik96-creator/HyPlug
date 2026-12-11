@@ -18,6 +18,46 @@ const (
 	Month = "month"
 )
 
+// Custom is the period of a report over a range of days of the user's own
+// (1.176.0): it has no targets.
+const Custom = "custom"
+
+// MaxRangeDays is the most days a range of one's own covers, first and last
+// included.
+const MaxRangeDays = 366
+
+// RangeOf is an activity report's period and its first and last day: from..to
+// when either is given (both are needed, from not after to, at most
+// MaxRangeDays days), else the week or month day is in.
+func RangeOf(period string, day time.Time, from, to *time.Time) (string, time.Time, time.Time, apperr.FieldErrors) {
+	if from == nil && to == nil {
+		if period != Month {
+			period = Week
+		}
+		first, last := PeriodOf(period, day)
+		return period, first, last, nil
+	}
+	var errs apperr.FieldErrors
+	switch {
+	case from == nil:
+		errs.Add("from", "is needed with to")
+	case to == nil:
+		errs.Add("to", "is needed with from")
+	case from.After(*to):
+		errs.Add("from", "is after the end of the range")
+	case to.Sub(*from) >= MaxRangeDays*24*time.Hour:
+		errs.Add("from", "a range covers at most a year")
+	}
+	if errs != nil {
+		return Custom, time.Time{}, time.Time{}, errs
+	}
+	return Custom, dateOf(*from), dateOf(*to), nil
+}
+
+func dateOf(t time.Time) time.Time {
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+}
+
 // PeriodOf returns the first and last day of the week (Monday to Sunday) or
 // month that day is in.
 func PeriodOf(period string, day time.Time) (time.Time, time.Time) {

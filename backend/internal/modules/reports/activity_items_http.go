@@ -19,12 +19,12 @@ func (h *HTTP) GetActivityItems(ctx context.Context, req api.GetActivityItemsReq
 	if req.Params.Period != nil {
 		period = string(*req.Params.Period)
 	}
-	r, err := h.svc.ActivityItems(ctx, authz.MustFromContext(ctx), period, day(req.Params.Day), req.Params.Activity, req.Params.UserId)
+	r, err := h.svc.ActivityItems(ctx, authz.MustFromContext(ctx), period, day(req.Params.Day), day(req.Params.From), day(req.Params.To), req.Params.Activity, req.Params.UserId)
 	if err != nil {
 		return nil, err
 	}
 	out := api.ActivityItems{
-		Period: api.ActivityPeriod(r.Period), Activity: r.Activity, Total: r.Total,
+		Period: reportPeriod(r.Period), Activity: r.Activity, Total: r.Total,
 		From: openapi_types.Date{Time: r.From}, To: openapi_types.Date{Time: r.To}, Items: itemsToAPI(r.Items),
 	}
 	return api.GetActivityItems200JSONResponse(out), nil

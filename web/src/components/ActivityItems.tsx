@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
+import { type ActivityRange, rangeQuery } from "./ActivityRange";
 import { formatDay, formatMoney } from "../labels";
 import { ErrorMessage } from "./ErrorMessage";
 
@@ -120,15 +121,17 @@ export function ItemsList({ id, label, activity, data, error, pending }: {
 }
 
 /**
- * The list behind one activity number in a week or month: userId's, or
- * everyone's the user may see when left out.
+ * The list behind one activity number in a week, a month or a range of days:
+ * userId's, or everyone's the user may see when left out.
  */
-export function ActivityItems({ id, period, activity, label, userId }: {
-  id: string; period: Schemas["ActivityPeriod"]; activity: string; label: string; userId?: string;
+export function ActivityItems({ id, range, activity, label, userId }: {
+  id: string; range: ActivityRange; activity: string; label: string; userId?: string;
 }) {
   const items = useQuery({
-    queryKey: ["reports", "activity", period, "items", activity, userId ?? "everyone"],
-    queryFn: async () => unwrap(await api.GET("/v1/reports/activity/items", { params: { query: { period, activity, ...(userId ? { userId } : {}) } } })),
+    queryKey: ["reports", "activity", rangeQuery(range), "items", activity, userId ?? "everyone"],
+    queryFn: async () => unwrap(await api.GET("/v1/reports/activity/items", {
+      params: { query: { ...rangeQuery(range), activity, ...(userId ? { userId } : {}) } },
+    })),
   });
   return <ItemsList id={id} label={label} activity={activity} data={items.data} error={items.error} pending={items.isPending} />;
 }

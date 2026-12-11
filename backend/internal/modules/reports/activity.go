@@ -27,7 +27,7 @@ type ActivityRow struct {
 
 // ActivityReport is each user's activity from one day to another.
 type ActivityReport struct {
-	Period   string // week, month, or "" for any other period
+	Period   string // week, month, custom (a range asked for), or "" for any other period
 	From, To time.Time
 	Team     bool // everyone is listed; else only the user
 	Rows     []ActivityRow
@@ -40,16 +40,17 @@ func (s *Service) today() time.Time {
 }
 
 // Activity is each user's activity in the week or month that day is in
-// (today when nil), against their targets.
-func (s *Service) Activity(ctx context.Context, p authz.Principal, period string, day *time.Time) (ActivityReport, error) {
-	if period != Month {
-		period = Week
-	}
+// (today when nil), or from..to (a range of one's own, without targets),
+// against their targets.
+func (s *Service) Activity(ctx context.Context, p authz.Principal, period string, day, from, to *time.Time) (ActivityReport, error) {
 	d := s.today()
 	if day != nil {
 		d = *day
 	}
-	first, last := PeriodOf(period, d)
+	period, first, last, errs := RangeOf(period, d, from, to)
+	if err := errs.Err(); err != nil {
+		return ActivityReport{}, err
+	}
 	var out ActivityReport
 	err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		var err error
@@ -58,6 +59,9 @@ func (s *Service) Activity(ctx context.Context, p authz.Principal, period string
 			return err
 		}
 		out.Period = period
+		if period == Custom {
+			return nil // a range of one's own has no targets
+		}
 		targets, err := s.currentTargets(ctx, tx)
 		for i, r := range out.Rows {
 			if g, ok := TargetFor(targets, r.UserID, period); ok {

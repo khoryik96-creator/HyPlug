@@ -131,7 +131,7 @@ func TestActivityAgainstTargets(t *testing.T) {
 	assert.True(t, target.ClientMeetings.IsNull())
 
 	month := a.activity(token, today+"&period=month")
-	assert.Equal(t, api.ActivityPeriodMonth, month.Period)
+	assert.Equal(t, api.ActivityReportPeriodMonth, month.Period)
 	assert.Equal(t, 1, month.From.Day())
 	assert.Equal(t, 80, month.Rows[0].Target.MustGet().Calls.MustGet(), "their own monthly target")
 	assert.Equal(t, 30, month.Rows[0].Target.MustGet().ClientCalls.MustGet(), "a target for calls with clients")
@@ -145,6 +145,28 @@ func TestActivityAgainstTargets(t *testing.T) {
 	assert.True(t, rowOf(t, team, owner.ID).Target.IsSpecified())
 	for _, row := range team.Rows {
 		assert.NotEqual(t, tenant.Users[api.RoleViewer].ID, row.UserId, "a viewer does not recruit: no row, no target")
+	}
+
+	// A range of one's own (1.176.0): the days asked for, counted the same way, without targets.
+	day := time.Now().In(a.deps.Config.TimeZone)
+	since := "?from=" + day.AddDate(0, 0, -20).Format(time.DateOnly) + "&to=" + day.Format(time.DateOnly)
+	ranged := a.activity(token, since)
+	assert.Equal(t, api.ActivityReportPeriodCustom, ranged.Period)
+	assert.Equal(t, day.AddDate(0, 0, -20).Format(time.DateOnly), ranged.From.Format(time.DateOnly))
+	assert.Equal(t, day.Format(time.DateOnly), ranged.To.Format(time.DateOnly))
+	assert.Equal(t, mine.Done, ranged.Rows[0].Done, "everything done today is in it")
+	assert.True(t, ranged.Rows[0].Target.IsNull(), "a range has no targets")
+	items := a.activityItems(token, since+"&activity=calls")
+	assert.Equal(t, api.ActivityReportPeriodCustom, items.Period)
+	assert.Equal(t, 3, items.Total, "the list behind the number, over the same range")
+	for query, field := range map[string]string{
+		"?from=2026-03-10":               "to",
+		"?to=2026-03-10":                 "from",
+		"?from=2026-03-10&to=2026-03-01": "from",
+		"?from=2025-01-01&to=2026-01-02": "from",
+	} {
+		res := a.request(http.MethodGet, "/v1/reports/activity"+query, token, nil)
+		assert.Equal(t, []string{field}, fieldNames(t, res.Error()), query)
 	}
 
 	lastYear := a.activity(token, "?day=2020-03-04")

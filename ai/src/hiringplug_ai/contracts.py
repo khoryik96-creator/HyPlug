@@ -8738,6 +8738,12 @@ class ActivityPeriod(StrEnum):
     month = "month"
 
 
+class ActivityReportPeriod(StrEnum):
+    week = "week"
+    month = "month"
+    custom = "custom"
+
+
 class ActivityCounts(BaseModel):
     calls: Annotated[
         int,
@@ -8813,7 +8819,7 @@ class ActivityRow(BaseModel):
     target: Annotated[
         ActivityGoal | None,
         Field(
-            description="The user's own target for the period, else the one for everyone; null when neither is set."
+            description="The user's own target for the period, else the one for everyone; null when neither is set, and for a range of days of your own (custom)."
         ),
     ]
 
@@ -12096,9 +12102,9 @@ class TimeToFill(BaseModel):
 
 
 class ActivityReport(BaseModel):
-    period: ActivityPeriod
+    period: ActivityReportPeriod
     from_: Annotated[date_aliased, Field(alias="from")]
-    to: Annotated[date_aliased, Field(description="The last day of the week or month.")]
+    to: Annotated[date_aliased, Field(description="The last day of the week, month or range.")]
     team: Annotated[
         bool,
         Field(
@@ -12177,7 +12183,7 @@ class PerformanceItems(BaseModel):
 
 
 class ActivityItems(BaseModel):
-    period: ActivityPeriod
+    period: ActivityReportPeriod
     from_: Annotated[date_aliased, Field(alias="from")]
     to: date_aliased
     activity: str

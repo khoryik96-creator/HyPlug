@@ -27,6 +27,29 @@ func TestPeriodOf(t *testing.T) {
 	assert.Equal(t, date("2026-02-28"), last)
 }
 
+func TestRangeOf(t *testing.T) {
+	period, first, last, errs := RangeOf("month", date("2026-02-14"), nil, nil)
+	assert.Nil(t, errs)
+	assert.Equal(t, []any{Month, date("2026-02-01"), date("2026-02-28")}, []any{period, first, last}, "a month without a range")
+	period, first, last, _ = RangeOf("", date("2026-11-22"), nil, nil)
+	assert.Equal(t, []any{Week, date("2026-11-16"), date("2026-11-22")}, []any{period, first, last}, "a week by default")
+	from, to := date("2026-11-03"), date("2026-11-19")
+	period, first, last, errs = RangeOf("week", date("2026-01-01"), &from, &to)
+	assert.Nil(t, errs)
+	assert.Equal(t, []any{Custom, from, to}, []any{period, first, last}, "a range of one's own wins")
+	yearEnd := date("2026-11-02")
+	_, _, _, errs = RangeOf("", from, &from, &yearEnd)
+	assert.NotNil(t, errs, "backwards")
+	long := date("2027-11-04")
+	_, _, _, errs = RangeOf("", from, &from, &long)
+	assert.NotNil(t, errs, "over a year")
+	leap := date("2027-11-03")
+	_, _, _, errs = RangeOf("", from, &from, &leap)
+	assert.Nil(t, errs, "a whole year")
+	_, _, _, errs = RangeOf("", from, &from, nil)
+	assert.NotNil(t, errs, "half a range")
+}
+
 func TestCountActivity(t *testing.T) {
 	note := "note_1"
 	at := time.Date(2026, 11, 18, 9, 0, 0, 0, time.UTC)

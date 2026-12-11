@@ -10453,11 +10453,13 @@ paths:
     get:
       operationId: getActivity
       tags: [reports]
-      summary: Activity per user in a week or month, against their targets (your own only, unless you may see the team's)
+      summary: Activity per user in a week, a month or a range of days, against their targets (your own only, unless you may see the team's)
       x-permission: reports:read
       parameters:
         - {name: period, in: query, required: false, description: week (Monday to Sunday) or month; week unless given., schema: {$ref: '#/components/schemas/ActivityPeriod'}}
         - {name: day, in: query, required: false, description: Any day in the week or month (today unless given)., schema: {type: string, format: date}}
+        - {name: from, in: query, required: false, description: "A range of days of your own (1.176.0): its first day, with to; period and day are then not used. At most a year; a range has no targets.", schema: {type: string, format: date}}
+        - {name: to, in: query, required: false, description: The range's last day (with from)., schema: {type: string, format: date}}
       responses:
         '200':
           description: OK
@@ -10479,6 +10481,8 @@ paths:
       parameters:
         - {name: period, in: query, required: false, description: week (Monday to Sunday) or month; week unless given., schema: {$ref: '#/components/schemas/ActivityPeriod'}}
         - {name: day, in: query, required: false, description: Any day in the week or month (today unless given)., schema: {type: string, format: date}}
+        - {name: from, in: query, required: false, description: "A range of days of your own (1.176.0): its first day, with to; period and day are then not used. At most a year; a range has no targets.", schema: {type: string, format: date}}
+        - {name: to, in: query, required: false, description: The range's last day (with from)., schema: {type: string, format: date}}
         - {name: activity, in: query, required: true, description: "calls (with candidates), clientCalls, clientMeetings, internalInterviews, cvsSent, interviews, placements, or category: and a stage category's key (category:interview).", schema: {type: string, pattern: '^(calls|clientCalls|clientMeetings|internalInterviews|cvsSent|interviews|placements|category:[a-z0-9_]{1,40})$'}}
         - {name: userId, in: query, required: false, description: "Whose: one person's; everyone's you may see when left out. Only your own unless you may see the team's (reports.team:read).", schema: {$ref: '#/components/schemas/UserId'}}
       responses:
@@ -21980,6 +21984,10 @@ components:
     ActivityPeriod:
       type: string
       enum: [week, month]
+    ActivityReportPeriod:
+      type: string
+      description: The report's period, week or month, or custom for a range of days of your own (from and to, 1.176.0).
+      enum: [week, month, custom]
     ActivityCounts:
       type: object
       required: [calls, clientCalls, clientMeetings, internalInterviews, cvsSent, interviews, placements, categories]
@@ -22021,16 +22029,16 @@ components:
         userName: {type: string}
         done: {$ref: '#/components/schemas/ActivityCounts'}
         target:
-          description: The user's own target for the period, else the one for everyone; null when neither is set.
+          description: The user's own target for the period, else the one for everyone; null when neither is set, and for a range of days of your own (custom).
           nullable: true
           allOf: [{$ref: '#/components/schemas/ActivityGoal'}]
     ActivityReport:
       type: object
       required: [period, from, to, team, rows, shared]
       properties:
-        period: {$ref: '#/components/schemas/ActivityPeriod'}
+        period: {$ref: '#/components/schemas/ActivityReportPeriod'}
         from: {type: string, format: date}
-        to: {type: string, format: date, description: The last day of the week or month.}
+        to: {type: string, format: date, description: "The last day of the week, month or range."}
         team: {type: boolean, description: "Every active user who recruits (whose role may move candidates) is listed, and anyone else who did something (reports.team:read); else only you."}
         rows:
           type: array
@@ -22117,7 +22125,7 @@ components:
       type: object
       required: [period, from, to, activity, total, items]
       properties:
-        period: {$ref: '#/components/schemas/ActivityPeriod'}
+        period: {$ref: '#/components/schemas/ActivityReportPeriod'}
         from: {type: string, format: date}
         to: {type: string, format: date}
         activity: {type: string}

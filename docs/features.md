@@ -3290,11 +3290,16 @@ history before this was rebuilt from the audit log.
   attached to an email to anyone but that candidate; the same candidate on the
   same day counts once), **interviews arranged** (scheduled by them) and
   **placements** (recorded and credited to them; not cancelled or backed out),
-  **this week** (Monday to Sunday) or **this month**, in the company's time
-  zone. A recruiter sees their own, as cards with a bar towards each target,
+  by **Week** (Monday to Sunday) or **Month**, in the company's time zone:
+  **‹** and **›** go back and forward a week (or a month) at a time, and
+  **This week** (or **This month**) comes back to today's; **Custom** counts
+  any days of your own, up to a year (`from` and `to`), without targets
+  (1.176.0). A recruiter sees their own, as cards with a bar towards each target,
   on the dashboard (**Your activity**, a block that can be moved) and on the
   Reports page; owners and admins (`reports.team:read`) see everyone who
-  recruits (roles that may move candidates) in a table. Emails sent before
+  recruits (roles that may move candidates) in a table. On the dashboard they
+  choose whose in the panel too (**Showing**: themselves, one or more people,
+  or the whole team; the same choice as at the top of the dashboard, 1.176.0). Emails sent before
   1.36.0 did not record their CVs, so they count only from then on.
 - **What is behind a number (1.75.0):** click a number on the cards (or, on
   the Reports page's table, a person's number: 1.145.0) and the list behind
