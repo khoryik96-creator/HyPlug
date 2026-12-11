@@ -82,7 +82,7 @@ func (s *Service) Leads(ctx context.Context, p authz.Principal, f LeadFilter) ([
 			// filtered by status, favourites or words: there the copy hidden may be the very one that matches.
 			OnePerJob: f.Site == nil && f.Folder == nil && f.SourceID == nil && f.CandidateID == nil &&
 				f.Status == nil && !f.Favorites && f.Q == nil,
-			Status:    f.Status, SourceID: f.SourceID, Origin: f.Origin, Site: f.Site, Open: f.Open, Q: f.Q, InIds: inIDs,
+			Status: f.Status, SourceID: f.SourceID, Origin: f.Origin, Site: f.Site, Open: f.Open, Q: f.Q, InIds: inIDs,
 			Favorites: f.Favorites, CandidateID: f.CandidateID, Cursor: f.Cursor, RowLimit: int32(f.Limit + 1), //nolint:gosec // at most 501
 		})
 		if err != nil {
