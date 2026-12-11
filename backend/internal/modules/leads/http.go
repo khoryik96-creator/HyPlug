@@ -178,7 +178,9 @@ func leadToAPI(v LeadView) api.JobLead {
 		followUp = &openapi_types.Date{Time: *r.FollowUpOn}
 	}
 	portal := Portal(r.Url, r.SourceKind)
+	signals, copies := signalsToAPI(v)
 	return api.JobLead{
+		Signals: signals, AlsoAt: copies,
 		Id: r.ID, Version: int(r.Version), SourceId: c.OrNull(r.SourceID), SourceKind: c.OrNull(c.Convert[api.LeadSourceKind](r.SourceKind)),
 		Origin: api.LeadOrigin(r.Origin), Portal: c.OrNull(c.Convert[api.LeadPortal](trimmed(&portal))),
 		CompanyName: r.CompanyName, CompanyId: c.OrNull(r.CompanyID), CompanyLinkedinUrl: c.OrNull(firstPage(v.CompanyLinkedin, r.CompanyPage)), Title: r.Title, Location: c.OrNull(r.Location), Url: c.OrNull(r.Url),

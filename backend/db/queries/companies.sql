@@ -85,6 +85,10 @@ SELECT id, name FROM company WHERE id = ANY(@ids::text[]);
 -- name: CompanyLinkedinPages :many
 SELECT id, linkedin_url::text AS linkedin_url FROM company WHERE id = ANY(@ids::text[]) AND linkedin_url IS NOT NULL AND linkedin_url <> '';
 
+-- The categories of these companies (those with one), for Job leads' "your client" (1.170.0).
+-- name: CompanyCategories :many
+SELECT id, category::text AS category FROM company WHERE id = ANY(@ids::text[]) AND category IS NOT NULL;
+
 -- name: AutofillState :one
 SELECT autofill_status, autofill_error, autofill_checked_at, website FROM company WHERE id = @id;
 

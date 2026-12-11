@@ -120,6 +120,36 @@ func (q *Queries) CompaniesNamedLike(ctx context.Context, name string) ([]Compan
 	return items, nil
 }
 
+const companyCategories = `-- name: CompanyCategories :many
+SELECT id, category::text AS category FROM company WHERE id = ANY($1::text[]) AND category IS NOT NULL
+`
+
+type CompanyCategoriesRow struct {
+	ID       string
+	Category string
+}
+
+// The categories of these companies (those with one), for Job leads' "your client" (1.170.0).
+func (q *Queries) CompanyCategories(ctx context.Context, ids []string) ([]CompanyCategoriesRow, error) {
+	rows, err := q.db.Query(ctx, companyCategories, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CompanyCategoriesRow
+	for rows.Next() {
+		var i CompanyCategoriesRow
+		if err := rows.Scan(&i.ID, &i.Category); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const companyDuplicateGroups = `-- name: CompanyDuplicateGroups :many
 SELECT kind::text AS kind, ids::text[] AS ids FROM (
   SELECT 'similar_name' AS kind, array_agg(id ORDER BY id) AS ids FROM company WHERE name_core <> '' GROUP BY name_core HAVING count(*) > 1

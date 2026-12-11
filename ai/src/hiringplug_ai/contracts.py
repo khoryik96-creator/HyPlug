@@ -6199,6 +6199,33 @@ class LeadFollowPulled(BaseModel):
     ] = None
 
 
+class LeadSignals(BaseModel):
+    openDays: Annotated[
+        int | None,
+        Field(description="Days the ad has been open (from its posting, else first seen); null once closed."),
+    ]
+    reposted: Annotated[
+        bool,
+        Field(
+            description="The same job (company and title) was advertised before, and that ad closed: posted again, hard to fill."
+        ),
+    ]
+    roles: Annotated[
+        int, Field(description="The jobs its company has open, one per job however many sites post it.", ge=1)
+    ]
+    client: Annotated[
+        bool,
+        Field(
+            description="Linked to a company the agency counts as a client (a category saying client, not prospect)."
+        ),
+    ]
+
+
+class LeadCopy(BaseModel):
+    leadId: JobLeadId
+    url: str
+
+
 class LeadSourceKind(StrEnum):
     greenhouse = "greenhouse"
     lever = "lever"
@@ -11476,6 +11503,13 @@ class JobLead(BaseModel):
             description="The candidates a Lead finder result on this lead was saved for (only those the caller may see)."
         ),
     ]
+    signals: LeadSignals | None = None
+    alsoAt: Annotated[
+        list[LeadCopy] | None,
+        Field(
+            description="The same job's open ads on other sites (1.170.0: its copies, by company and title), listed with this lead, not on their own."
+        ),
+    ] = None
     ad: Annotated[
         JobLeadAd | None,
         Field(

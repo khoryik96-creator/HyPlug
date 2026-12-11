@@ -12558,6 +12558,21 @@ export interface components {
             /** @description LinkedIn's number for the company, as read for this pull (kept for the next). */
             linkedinCompanyId?: string;
         };
+        /** @description Why a lead is worth a call now (1.170.0), in the lists (not on one lead read alone). */
+        LeadSignals: {
+            /** @description Days the ad has been open (from its posting, else first seen); null once closed. */
+            openDays: number | null;
+            /** @description The same job (company and title) was advertised before, and that ad closed: posted again, hard to fill. */
+            reposted: boolean;
+            /** @description The jobs its company has open, one per job however many sites post it. */
+            roles: number;
+            /** @description Linked to a company the agency counts as a client (a category saying client, not prospect). */
+            client: boolean;
+        };
+        LeadCopy: {
+            leadId: components["schemas"]["JobLeadId"];
+            url: string;
+        };
         /**
          * @description greenhouse, lever, ashby, smartrecruiters = the company's public job board on that system (identifier: its board name, e.g. "acme" from boards.greenhouse.io/acme); careers_page = a careers page address whose jobs carry schema.org JobPosting markup.
          * @enum {string}
@@ -12653,6 +12668,9 @@ export interface components {
             favorite: boolean;
             /** @description The candidates a Lead finder result on this lead was saved for (only those the caller may see). */
             foundFor: components["schemas"]["LeadFoundFor"][];
+            signals?: components["schemas"]["LeadSignals"];
+            /** @description The same job's open ads on other sites (1.170.0: its copies, by company and title), listed with this lead, not on their own. */
+            alsoAt?: components["schemas"]["LeadCopy"][];
             /** @description The ad's text as saved (from its source or the companion, or pasted); only on GET /v1/job-leads/{jobLeadId}, null when none was saved. */
             ad?: components["schemas"]["JobLeadAd"] | null;
         };

@@ -830,6 +830,21 @@ components:
       additionalProperties: false
       properties:
         linkedinCompanyId: { type: string, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company, as read for this pull (kept for the next)." }
+    LeadSignals:
+      type: object
+      description: "Why a lead is worth a call now (1.170.0), in the lists (not on one lead read alone)."
+      required: [openDays, reposted, roles, client]
+      properties:
+        openDays: { type: integer, nullable: true, description: "Days the ad has been open (from its posting, else first seen); null once closed." }
+        reposted: { type: boolean, description: "The same job (company and title) was advertised before, and that ad closed: posted again, hard to fill." }
+        roles: { type: integer, minimum: 1, description: "The jobs its company has open, one per job however many sites post it." }
+        client: { type: boolean, description: "Linked to a company the agency counts as a client (a category saying client, not prospect)." }
+    LeadCopy:
+      type: object
+      required: [leadId, url]
+      properties:
+        leadId: { $ref: '#/components/schemas/JobLeadId' }
+        url: { type: string }
     LeadSourceKind:
       type: string
       description: >
@@ -943,6 +958,11 @@ components:
           type: array
           description: The candidates a Lead finder result on this lead was saved for (only those the caller may see).
           items: { $ref: '#/components/schemas/LeadFoundFor' }
+        signals: { $ref: '#/components/schemas/LeadSignals' }
+        alsoAt:
+          type: array
+          description: "The same job's open ads on other sites (1.170.0: its copies, by company and title), listed with this lead, not on their own."
+          items: { $ref: '#/components/schemas/LeadCopy' }
         ad:
           description: The ad's text as saved (from its source or the companion, or pasted); only on GET /v1/job-leads/{jobLeadId}, null when none was saved.
           allOf: [{ $ref: '#/components/schemas/JobLeadAd' }]

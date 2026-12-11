@@ -92,6 +92,10 @@ WHERE (sqlc.narg(status)::text IS NULL OR l.status = sqlc.narg(status))
   -- the caller may not see, so then nothing is listed.
   AND (sqlc.narg(candidate_id)::text IS NULL OR EXISTS (SELECT 1 FROM job_lead_match m
     WHERE m.lead_id = l.id AND m.candidate_id = sqlc.narg(candidate_id) AND m.saved_at IS NOT NULL))
+  -- One lead per open job (1.170.0): an open lead with an older open copy (the same job_key) is listed with it, not
+  -- on its own; only when the list is not of one site, folder, source or candidate (where the copy may be the one wanted).
+  AND (NOT @one_per_job::boolean OR l.job_key IS NULL OR l.closed_at IS NOT NULL OR NOT EXISTS (SELECT 1 FROM job_lead o
+    WHERE o.tenant_id = l.tenant_id AND o.job_key = l.job_key AND o.closed_at IS NULL AND o.id < l.id))
   -- A folder's leads (1.167.0): their ids, from the folders module.
   AND (sqlc.narg(in_ids)::text[] IS NULL OR l.id = ANY (sqlc.narg(in_ids)::text[]))
   AND (sqlc.narg(cursor)::text IS NULL OR l.id < sqlc.narg(cursor))
@@ -436,3 +440,20 @@ DELETE FROM lead_follow WHERE user_id = app_current_user() AND company_id = @com
 UPDATE lead_follow SET last_pulled_at = now(), linkedin_company_id = coalesce(sqlc.narg(linkedin_company_id), linkedin_company_id)
 WHERE user_id = app_current_user() AND company_id = @company_id
 RETURNING *;
+
+-- Leads › Job leads' signals (1.170.0), for these leads: days open (an open
+-- ad, from its posting or first sighting), posted again (an earlier ad of the
+-- same job closed before this one came), how many jobs its company has open
+-- (one per job however many copies), and its open copies on other sites.
+-- name: LeadSignals :many
+SELECT l.id,
+  -- -1 once closed (sqlc reads the column as never null).
+  coalesce(CASE WHEN l.closed_at IS NULL THEN current_date - coalesce(l.posted_at, l.first_seen_at)::date END, -1)::int AS open_days,
+  (l.job_key IS NOT NULL AND EXISTS (SELECT 1 FROM job_lead o WHERE o.tenant_id = l.tenant_id AND o.job_key = l.job_key
+    AND o.id <> l.id AND o.closed_at IS NOT NULL AND o.closed_at <= coalesce(l.posted_at, l.first_seen_at)))::boolean AS reposted,
+  (CASE WHEN l.company_key IS NULL THEN 1 ELSE (SELECT count(DISTINCT coalesce(o.job_key, o.id)) FROM job_lead o
+    WHERE o.tenant_id = l.tenant_id AND o.company_key = l.company_key AND o.closed_at IS NULL) END)::int AS roles,
+  coalesce((SELECT jsonb_agg(jsonb_build_object('leadId', o.id, 'url', o.url) ORDER BY o.id) FROM job_lead o
+    WHERE o.tenant_id = l.tenant_id AND o.job_key = l.job_key AND o.id <> l.id AND o.closed_at IS NULL AND o.url IS NOT NULL), '[]')::jsonb AS copies
+FROM job_lead l
+WHERE l.id = ANY (@ids::text[]);

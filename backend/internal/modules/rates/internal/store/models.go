@@ -1447,6 +1447,8 @@ type JobLead struct {
 	UrlKey      *string
 	FollowUpOn  pgtype.Date
 	CompanyPage *string
+	CompanyKey  *string
+	JobKey      *string
 }
 
 type JobLeadEvidence struct {

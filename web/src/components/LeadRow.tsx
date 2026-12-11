@@ -142,6 +142,7 @@ export function LeadRow({ lead: l, canManage, open, onSaved, onOpen, onFindHR, o
           {link && <a className="lead-ad-link" href={link} target="_blank" rel="noreferrer noopener" aria-label={`Open the ad: ${l.title}`} title="Open the ad">↗</a>}
           {leadSite(l) && <span className="lead-site-tag">{leadSite(l)}</span>}
         </div>
+        <LeadSignals lead={l} />
         {l.notes && <div className="muted small lead-notes">{l.notes}</div>}
       </td>
       <td className="lead-c-where">{l.location}</td>
@@ -154,5 +155,42 @@ export function LeadRow({ lead: l, canManage, open, onSaved, onOpen, onFindHR, o
         <button type="button" id={findHrButtonId(l.id)} className="doc-btn" aria-pressed={open === "hr"} aria-label={`Find HR for ${l.companyName}`} onClick={onFindHR}>Find HR</button>
       </td>}
     </tr>
+  );
+}
+
+/** The site an address is on, by name ("JobStreet"; another by its host). */
+export function siteOf(url: string): string {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, "");
+    if (/(^|\.)linkedin\.com$/.test(host)) return "LinkedIn";
+    if (/(^|\.)(jobstreet|jobsdb|seek)\./.test(host)) return /jobsdb/.test(host) ? "JobsDB" : /seek/.test(host) ? "SEEK" : "JobStreet";
+    return host;
+  } catch { return "another site"; }
+}
+
+/**
+ * Why a lead is worth a call now (1.170.0): its company is your client, has
+ * several roles open, the ad has been open a month or more, or the job was
+ * posted again after its earlier ad closed. And the same job's ads on other
+ * sites ("Also on JobStreet"), listed with it.
+ */
+export function LeadSignals({ lead: l }: { lead: Lead }) {
+  const s = l.signals;
+  const copies = (l.alsoAt ?? []).filter((c) => adLink(c.url));
+  const open = s?.openDays ?? null;
+  const said = [
+    s?.client && { key: "client", text: "Your client", tip: "Its company is one of your clients" },
+    s && s.roles >= 2 && { key: "roles", text: `Hiring ${String(s.roles)} roles`, tip: "Jobs this company has open now, one per job however many sites post it" },
+    open !== null && open >= 30 && { key: "open", text: `Open ${String(open)} days`, tip: "Still listed a month or more after it was posted: hard to fill" },
+    s?.reposted && { key: "reposted", text: "Posted again", tip: "An earlier ad for this job closed, and it was posted again: hard to fill" },
+  ].filter((x): x is { key: string; text: string; tip: string } => !!x);
+  if (said.length === 0 && copies.length === 0) return null;
+  return (
+    <div className="lead-signals small">
+      {said.map((x) => <span key={x.key} className={`lead-signal ${x.key}`} title={x.tip}>{x.text}</span>)}
+      {copies.map((c) => (
+        <a key={c.leadId} className="lead-also" href={c.url} target="_blank" rel="noreferrer noopener" title="The same job's ad on another site">Also on {siteOf(c.url)} ↗</a>
+      ))}
+    </div>
   );
 }

@@ -107,6 +107,20 @@ func (m *Module) LinkedinPages(ctx context.Context, tx pgx.Tx, ids []string) (ma
 	return out, nil
 }
 
+// Categories returns the companies' categories by id (those without one left
+// out), in the caller's transaction (Job leads' "your client", 1.170.0).
+func (m *Module) Categories(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error) {
+	rows, err := store.New(tx).CompanyCategories(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(rows))
+	for _, r := range rows {
+		out[r.ID] = r.Category
+	}
+	return out, nil
+}
+
 // JobHandlers returns the module's handlers for the core queue.
 func (m *Module) JobHandlers() jobqueue.Handlers {
 	return jobqueue.Handlers{api.JobKindCompanyAutofill: m.service.autofill, api.JobKindCompanyIndustried: m.service.industried,

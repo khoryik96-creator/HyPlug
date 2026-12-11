@@ -26,6 +26,9 @@ type LeadView struct {
 	FoundFor []FoundFor // the candidates it was saved for that the user may see
 	// CompanyLinkedin is its company's LinkedIn page in HyPlug ("" for none, or no company linked).
 	CompanyLinkedin string
+	// Signals and Copies (1.170.0): why it is worth a call now, and the same job's open ads on other sites (lists only).
+	Signals *Signals
+	Copies  []Copy
 }
 
 // withPages fills in each lead's company's LinkedIn page (1.161.0), so every
@@ -75,7 +78,9 @@ func (s *Service) Leads(ctx context.Context, p authz.Principal, f LeadFilter) ([
 			return err
 		}
 		rows, err = store.New(tx).ListLeads(ctx, store.ListLeadsParams{
-			Status: f.Status, SourceID: f.SourceID, Origin: f.Origin, Site: f.Site, Open: f.Open, Q: f.Q, InIds: inIDs,
+			// One lead per open job, unless the list is of one site, folder, source or candidate (1.170.0).
+			OnePerJob: f.Site == nil && f.Folder == nil && f.SourceID == nil && f.CandidateID == nil,
+			Status:    f.Status, SourceID: f.SourceID, Origin: f.Origin, Site: f.Site, Open: f.Open, Q: f.Q, InIds: inIDs,
 			Favorites: f.Favorites, CandidateID: f.CandidateID, Cursor: f.Cursor, RowLimit: int32(f.Limit + 1), //nolint:gosec // at most 501
 		})
 		if err != nil {
@@ -96,6 +101,9 @@ func (s *Service) Leads(ctx context.Context, p authz.Principal, f LeadFilter) ([
 		for i, r := range rows {
 			out[i] = LeadView{Lead: r.JobLead, Favorite: r.Favorite, FoundFor: found[r.JobLead.ID]}
 			views[i] = &out[i]
+		}
+		if err := s.withSignals(ctx, tx, views); err != nil {
+			return err
 		}
 		return s.withPages(ctx, tx, views)
 	})

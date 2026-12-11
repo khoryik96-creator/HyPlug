@@ -63,3 +63,9 @@ button.lead-title:hover, button.lead-title[aria-pressed="true"] { color: var(--a
   background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
 .lead-find-menu button { border: 0; background: none; text-align: left; padding: 0.45rem 0.6rem; border-radius: 6px; box-shadow: none; }
 .lead-find-menu button:hover, .lead-find-menu button:focus-visible { background: var(--accent-soft); }
+/* Why a lead is worth a call now, and the same job on other sites (1.170.0). */
+.lead-signals { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.3rem; align-items: center; }
+.lead-signal { border-radius: 999px; padding: 0.05rem 0.5rem; font-size: 0.74rem; font-weight: 600; white-space: nowrap;
+  background: color-mix(in srgb, #e8590c 12%, var(--surface)); color: #b54708; }
+.lead-signal.client { background: var(--accent-soft); color: var(--accent-dark); }
+.lead-also { font-size: 0.76rem; text-decoration: none; white-space: nowrap; }

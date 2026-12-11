@@ -1469,6 +1469,16 @@ that fails is said and the next goes on. The jobs found are listed to pick, as
 in Find on LinkedIn (those in Leads already marked); only those saved become
 leads, into the folder chosen.
 
+**Why a lead is hot, and one lead per job** ✅ (1.170.0): under each job,
+**Your client** (its company is in a client category), **Hiring 4 roles**
+(jobs its company has open, one per job however many sites post it), **Open
+41 days** (still listed a month or more after posting: hard to fill) and
+**Posted again** (an earlier ad for the job closed, then it came back). The
+same job on LinkedIn and JobStreet (the company's name without its legal
+words, and the title, in any case) is one lead, listed with **Also on
+JobStreet ↗**; a list of one site, folder or source still shows each site's
+own copy.
+
 **A new company filled in from its LinkedIn page** ✅ (1.169.0): a job saved
 from LinkedIn keeps its company's LinkedIn page (as the card names it), so the
 lead's **in** opens it and Find HR's **Add as a new company** fills in its
