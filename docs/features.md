@@ -409,7 +409,12 @@ name is kept), new skills are added, and its work history and education are
 taken when they are at least as long as the profile's (keeping the
 descriptions written on the same jobs). A CV older than the
 profile's work history (an old CV found later) only fills empty fields, and
-reading an older CV again changes nothing. The change is audited
+reading an older CV again changes nothing. While the AI reads it, the
+profile waits to be edited (Edit profile, the quick edits, the card and the
+owner; a note says so) and is shown filled in, whichever tab is open, as soon
+as it is done (1.176.1: before, only the CV & files tab read it again, so an
+edit started on Details was refused as changed meanwhile); a new company's
+page likewise waits while the AI picks its industry. The change is audited
 (`candidate.updated_from_cv`, naming the CV) and the page shows it as soon as
 the CV is read. If the profile cannot be saved (someone saving it at the same
 moment), the CV's details are still kept for **Review details**. On the candidate's page, **Review details

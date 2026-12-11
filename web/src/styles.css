@@ -61,6 +61,8 @@ tr.total td { font-weight: 600; }
 .ai-notice button { flex: none; color: inherit; }
 /* A newer HyPlug on the server than this tab's (NewVersionNotice): news, not a warning. */
 .new-version-notice { align-items: center; background: var(--accent-soft); border-bottom-color: var(--line-strong); color: var(--accent-dark); }
+/* The AI filling a record in (a CV being read, an industry being picked): editing waits (1.176.1). */
+.ai-filling { background: var(--accent-soft); border-color: var(--line-strong); color: var(--accent-dark); font-size: 0.9rem; padding: 0.6rem 1rem; }
 .new-version-actions { display: flex; flex: none; align-items: center; gap: 0.75rem; }
 .new-version-notice .new-version-actions button.primary { color: #fff; } /* the notice's own colour is for its words */
 .warning-panel ul { margin: 0.25rem 0 0; }

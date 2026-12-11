@@ -32,6 +32,28 @@ async function show(candidate: Candidate, permissions: Permission[]) {
 const buttons = () => screen.queryAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent);
 
 describe("candidate page", () => {
+  it("waits with editing while the AI reads the CV into the profile, then shows the filled-in profile on Details (1.176.1)", async () => {
+    let reading = true;
+    const before = testCandidate({ currentTitle: null, version: 1 });
+    const cv = { id: "doc_1", candidateId: before.id, source: "original", fileName: "cv.pdf", contentType: "application/pdf", sizeBytes: 10,
+      sha256: "0".repeat(64), status: "extracted", pageCount: 1, extractor: "x", errorMessage: null, extractionWarnings: [], parseError: null,
+      pdfStatus: null, readingJob: "running", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+    const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => {
+      if (path === "/v1/candidates/{candidateId}") return Promise.resolve(ok(reading ? before : { ...before, currentTitle: "Finance Manager", version: 2 }));
+      if (path === "/v1/candidates/{candidateId}/documents") return Promise.resolve(ok({ items: [{ ...cv, parseStatus: reading ? "queued" : "parsed" }] }));
+      return Promise.reject(new Error(`unexpected GET ${path}`));
+    }) as never);
+    renderWithClient(<CandidateDetail id={before.id} permissions={RECRUITER} />);
+    expect(await screen.findByText(/The AI is reading the CV and filling in this profile/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Edit profile" }).hasAttribute("disabled"), "no edit to be refused as stale").toBe(true);
+    reading = false;
+    await waitFor(() => { expect(screen.getByRole("button", { name: "Edit profile" }).hasAttribute("disabled")).toBe(false); }, { timeout: 5000 });
+    await waitFor(() => { expect(get.mock.calls.filter((c) => c[0] === "/v1/candidates/{candidateId}").length, "read again on Details").toBeGreaterThan(1); });
+    expect(await screen.findByText(/Finance Manager/)).toBeTruthy();
+    expect(screen.queryByText(/The AI is reading the CV/)).toBeNull();
+  });
+
+
   it("shows its actions as named icons, each with a tooltip", async () => {
     await show(testCandidate(), RECRUITER);
     const bar = screen.getByRole("toolbar", { name: "Candidate actions" });

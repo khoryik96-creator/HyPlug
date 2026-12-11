@@ -71,6 +71,18 @@ describe("company pages", () => {
     expect(screen.getAllByText(/Technology/).length).toBeGreaterThan(0);
   });
 
+  it("waits with editing while the AI picks the industry, which it saves (1.176.1)", async () => {
+    let current: Company = { ...company, industry: null, industryPending: true, version: 1 };
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/companies/{companyId}"
+      ? current : answers[path] ?? { items: [], nextCursor: null }))) as never);
+    renderWithClient(<CompanyDetail id={company.id} permissions={RECRUITER.concat("companies:update")} />);
+    expect((await screen.findByText(/The AI is picking this company.s industry/)).getAttribute("role")).toBe("status");
+    expect(screen.getByRole("button", { name: "Edit company" }).hasAttribute("disabled"), "no edit to be refused as stale").toBe(true);
+    current = { ...company, industry: "Technology", industryPending: false, version: 2 };
+    await waitFor(() => { expect(screen.getByRole("button", { name: "Edit company" }).hasAttribute("disabled")).toBe(false); }, { timeout: 5000 });
+    expect(screen.queryByText(/The AI is picking this company.s industry/)).toBeNull();
+  });
+
   it("lays its sections out as tabs, like a candidate's, and shows its billing to those who see fees", async () => {
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/companies/{companyId}/billing"
       ? { year: 2026, thisYear: [{ currency: "MYR", total: "20000.00", notInvoiced: "20000.00", invoiced: "0.00", paid: "0.00" }],

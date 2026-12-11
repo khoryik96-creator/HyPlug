@@ -44,7 +44,10 @@ export function CompanyDetail({ id, permissions }: { id: string; permissions: Pe
   useTabName(`#/companies/${id}`, company.data?.name); // its tab, by the company's name
   const c = company.data;
   if (!c) return company.error ? <ErrorMessage error={company.error} /> : <p className="muted">Loading…</p>;
-  const canEdit = permissions.includes("companies:update");
+  const mayEdit = permissions.includes("companies:update");
+  // The AI picking a new company's industry saves it: editing waits for it (1.176.1).
+  const picking = c.industryPending === true;
+  const canEdit = mayEdit && !picking;
 
   const sections: Section<Tab>[] = [
     { id: "details", label: "Details", content: <>
@@ -93,13 +96,17 @@ export function CompanyDetail({ id, permissions }: { id: string; permissions: Pe
             await keepSaved(queryClient, companyKey(id), saved);
             await queryClient.invalidateQueries({ queryKey: companiesKey });
           }} /></span>
-        {(canEdit || permissions.includes("bin:manage")) && !editing && (
+        {(mayEdit || permissions.includes("bin:manage")) && !editing && (
           <IconActions label="Company actions">
-            {canEdit && <IconButton label="Edit company" icon={<EditIcon />} onClick={() => { setEditing(true); setActive("details"); }} />}
-            {permissions.includes("bin:manage") && <>{canEdit && <IconSeparator />}<DeleteRecord kind="company" id={c.id} icon={<TrashIcon />} /></>}
+            {mayEdit && <IconButton label="Edit company" icon={<EditIcon />} disabled={picking}
+              tip={picking ? "The AI is picking the industry: edit once it is done" : "Edit company"}
+              onClick={() => { setEditing(true); setActive("details"); }} />}
+            {permissions.includes("bin:manage") && <>{mayEdit && <IconSeparator />}<DeleteRecord kind="company" id={c.id} icon={<TrashIcon />} /></>}
           </IconActions>
         )}
       </div>
+      {mayEdit && picking && <p className="panel ai-filling" role="status">
+        The AI is picking this company&apos;s industry. You can edit it as soon as it is done: the page updates by itself.</p>}
       {/* While the edit form is open the card is read-only: a change there would make the form's save stale. */}
       <CompanyBanner company={c} canEdit={canEdit && !editing} permissions={permissions} />
       <SimilarCompanies company={c} canMerge={permissions.includes("companies:merge")} />
