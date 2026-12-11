@@ -5,6 +5,7 @@
 // [Expected salary] showing the candidate's value at once (editable, the
 // record untouched), and attachments.
 import { MailDeliveryNotice, useMailbox } from "../MailDeliveryNotice";
+import { forgetEmail, keptEmail, useKeepOnClose } from "../keepOnClose";
 import { EmailRecipients } from "../EmailRecipients";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -21,7 +22,7 @@ import { ErrorMessage } from "../ErrorMessage";
 import { Attachments, type CvChoice, useEmailAttach } from "./Attachments";
 import { RichEditor } from "./RichEditor";
 import { useSpokenEmail } from "../dictation/useSpokenEmail";
-import { atCursor, fillTokens, plainToHtml, showBanners, valuesToTokens, withoutCaretMarks } from "./richText";
+import { atCursor, editorText as textOf, fillTokens, plainToHtml, showBanners, valuesToTokens, withoutCaretMarks } from "./richText";
 import { SaveAsTemplate } from "./SaveAsTemplate";
 import { type Shortlisted, ShortlistPanel, useShortlist } from "./Shortlist";
 import { useCandidatePackages } from "./useCandidatePackages";
@@ -51,9 +52,12 @@ export function ClientEmail({ candidateId = "", applicationId, shortlist, jobId,
   const [picked, setPicked] = useState("");
   const [name, setName] = useState("");
   const nameField = useRef<HTMLInputElement>(null);
-  const [form, setForm] = useState({ cc: "", bcc: "", subject: "" });
-  const [typedTo, setTypedTo] = useState<string | null>(null); // null: the job's hiring contact
-  const [html, setHtml] = useState("");
+  // An email to the client closed unsent here before (no Outlook mailbox): back, to finish (1.174.0).
+  const keptKey = `client:${applicationId ?? jobId ?? candidateId}`;
+  const [kept] = useState(() => keptEmail(keptKey));
+  const [form, setForm] = useState({ cc: kept?.cc ?? "", bcc: kept?.bcc ?? "", subject: kept?.subject ?? "" });
+  const [typedTo, setTypedTo] = useState<string | null>(kept ? kept.to : null); // null: the job's hiring contact
+  const [html, setHtml] = useState(kept?.html ?? "");
   const [reset, setReset] = useState(0);
   const signature = useStartSigned((change) => { setHtml(change); setReset((n) => n + 1); });
   const own = useMemo(() => unsigned(html), [html]); // what they wrote, without their signature
@@ -132,12 +136,16 @@ export function ClientEmail({ candidateId = "", applicationId, shortlist, jobId,
       },
     })),
     onSuccess: async () => {
+      forgetEmail(keptKey); // sent: nothing to keep
       setSent(true);
       for (const id of multi ? people.map((p) => p.candidateId) : [candidateId]) await queryClient.invalidateQueries({ queryKey: candidateEmailsKey(id) });
     },
   });
   const errors = emailFieldErrors(send.error);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => { setForm((f) => ({ ...f, [k]: e.target.value })); };
+  // Closed unsent: kept in Outlook's Drafts, or here (1.174.0).
+  const keeper = useKeepOnClose(keptKey, !!textOf(own).trim() || !!form.subject.trim(),
+    () => ({ to, cc: form.cc, bcc: form.bcc, subject, html }), onClose);
 
   if (sent) {
     return (
@@ -151,7 +159,8 @@ export function ClientEmail({ candidateId = "", applicationId, shortlist, jobId,
     <section className="panel client-email" aria-label="Email client">
       <div className="row spread">
         <h3>{multi ? `Email client about ${String(people.length)} candidate${people.length === 1 ? "" : "s"}` : "Email client"}</h3>
-        <button type="button" onClick={onClose}>Close</button>
+        <button type="button" disabled={keeper.keeping} onClick={keeper.close}
+          title="Closes it, kept in your Outlook Drafts (or here, to finish later)">{keeper.keeping ? "Keeping…" : "Close"}</button>
       </div>
       <MailDeliveryNotice/>
       <p>From: {me.data ? `${me.data.user.name} (${me.data.tenant.name}) · replies go to ${mailbox.data?.connected ? mailbox.data.address ?? me.data.user.email : me.data.user.email}` : "you"}</p>

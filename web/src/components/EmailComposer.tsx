@@ -23,6 +23,7 @@ import { EditIcon, IconLink } from "./ActionIcons";
 import { ErrorMessage } from "./ErrorMessage";
 import { emailFieldErrors } from "./clientEmail/emailFieldErrors";
 import { SaveError } from "./SaveError";
+import { forgetEmail, keptEmail, useKeepOnClose } from "./keepOnClose";
 
 import { addresses } from "./emailAddresses";
 
@@ -51,6 +52,8 @@ type Props = {
   canBook?: boolean;
   iconTools?: boolean;
   onDone: () => void;
+  /** Set to what closing does (keeping what was written: keepOnClose.ts), for a window's own ✕. */
+  closeRef?: { current: (() => void) | null };
 };
 
 /**
@@ -60,7 +63,7 @@ type Props = {
  * send. Placeholders without a value stay in brackets, and sending waits
  * until they are filled in.
  */
-export function EmailComposer({ candidateId, contactId, defaultTo = "", applications = [], applicationId, interviewId, template, canManageTemplates, canCreateTemplates = false, canBook = false, iconTools = false, permissions = [], onDone }: Props) {
+export function EmailComposer({ candidateId, contactId, defaultTo = "", applications = [], applicationId, interviewId, template, canManageTemplates, canCreateTemplates = false, canBook = false, iconTools = false, permissions = [], onDone, closeRef }: Props) {
   const queryClient = useQueryClient();
   const templates = useQuery({ queryKey: emailTemplatesKey, queryFn: async () => unwrap(await api.GET("/v1/email-templates")) });
   const [about, setAbout] = useState(applicationId ?? "");
@@ -71,10 +74,14 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
   // The template as it was put in (its fields as the editor filled them): what was typed since is never filled over.
   const filled = useRef<{ to: string; subject: string; html: string } | null>(null);
   const lastPick = useRef(0); // the latest template fill asked for: one asked before it and answered after is not put in
-  const [form, setForm] = useState({ templateId: "", to: defaultTo, cc: "", bcc: "", subject: "" });
+  // An email closed unsent here before, kept on this computer (no Outlook mailbox): back, to finish (1.174.0).
+  const keptKey = `${contactId ? `contact:${contactId}` : `candidate:${candidateId ?? ""}`}:${interviewId ?? ""}`;
+  const [kept] = useState(() => (template ? null : keptEmail(keptKey)));
+  const [form, setForm] = useState({ templateId: "", to: kept?.to ?? defaultTo, cc: kept?.cc ?? "", bcc: kept?.bcc ?? "", subject: kept?.subject ?? "" });
   // Whom the fields are filled from: the candidate (and a job), or the contact (and their company).
   const who = contactId ? { contactId } : { candidateId };
-  const [html, setHtml] = useState("");
+  const [html, setHtml] = useState(kept?.html ?? "");
+  const [keptShown, setKeptShown] = useState(kept !== null);
   const [tried, setTried] = useState(false); // Send was pressed: an empty message is outlined
   const [reset, setReset] = useState(0); // puts html back into the editor (a template)
   // Starts with the person's signature (as put in, a template's fill is still "untouched").
@@ -186,6 +193,7 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
       }));
     },
     onSuccess: async () => {
+      forgetEmail(keptKey); // sent: nothing to keep
       await queryClient.invalidateQueries({ queryKey: contactId ? contactEmailsKey(contactId) : candidateEmailsKey(candidateId ?? "") });
       for(const p of packages.people) void queryClient.invalidateQueries({queryKey:candidateEmailsKey(p.candidateId)});
       onDone();
@@ -196,10 +204,25 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
   const own = useMemo(() => unsigned(html), [html]); // what they wrote: a signature alone is not a message
   const written = textOf(own);
   const set = (field: keyof typeof form) => (e: { target: { value: string } }) => { setForm({ ...form, [field]: e.target.value }); };
+  // Closed unsent: kept in Outlook's Drafts, or here (1.174.0).
+  const keeper = useKeepOnClose(keptKey, !!written || !!form.subject.trim(),
+    () => ({ to: form.to, cc: form.cc, bcc: form.bcc, subject, html }), onDone);
+  useEffect(() => { if (closeRef) closeRef.current = keeper.close; });
 
   return (
     <form className="panel form-grid" aria-label="Write email" onSubmit={(e) => { e.preventDefault(); setTried(true); if (unfilled.length === 0 && written && !spoken.tidying) send.mutate(); }}>
       <MailDeliveryNotice/>
+      {keptShown && (
+        <p className="full email-kept small" role="status">
+          Your email from before, not sent yet.{" "}
+          <button type="button" className="link" onClick={() => {
+            forgetEmail(keptKey);
+            setKeptShown(false);
+            setForm((f) => ({ ...f, to: defaultTo, cc: "", bcc: "", subject: "" }));
+            setHtml(""); setReset((n) => n + 1);
+          }}>Discard it</button>
+        </p>
+      )}
       <ErrorMessage error={templates.error ?? draft.error ?? uploadBanner.error} />
       {/* The template, and making or changing templates, together (1.133.0). */}
       <div className="full email-template-row">
@@ -267,7 +290,8 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
         <button type="submit" disabled={spoken.tidying || uploading || !!attachmentProblem(uploads, list.cvs.length) || (packages.people.length>0 && (list.loading || !!list.error)) || send.isPending || draft.isPending}>
           Send
         </button>
-        <button type="button" className="cancel-btn" onClick={onDone}>Cancel</button>
+        <button type="button" className="cancel-btn" disabled={keeper.keeping} onClick={keeper.close}
+          title="Closes it, kept in your Outlook Drafts (or here, to finish later)">{keeper.keeping ? "Keeping…" : "Cancel"}</button>
       </div>
     </form>
   );

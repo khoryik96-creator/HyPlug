@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../../api/client";
 import { uploadOutlookDraftFile } from "../../api/files";
 import { formatWhen } from "../../labels";
+import { unsigned } from "../clientEmail/useStartSigned";
 import { CloseIcon, DockRightIcon, IconButton, RefreshIcon, TrashIcon } from "../ActionIcons";
 import { ErrorMessage } from "../ErrorMessage";
 import { Field } from "../Field";
@@ -41,6 +42,7 @@ export function OutlookDraftEditor({ id, onClose, focusMessage = false, fresh = 
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const busy = useRef(false);
+  const close = useRef<(() => void) | null>(null); // the message's own: kept in Drafts first (1.174.0)
   const query = useQuery({
     queryKey: draftKey(id),
     queryFn: async () => unwrap(await api.GET("/v1/outlook/drafts/{messageId}", { params: { path: { messageId: id ?? "" } } })),
@@ -53,7 +55,7 @@ export function OutlookDraftEditor({ id, onClose, focusMessage = false, fresh = 
   const dock = <IconButton label="Dock right" tip={docked ? "Back to the middle" : "Dock on the right, to read mail beside it"}
     icon={<DockRightIcon />} pressed={docked} onClick={() => { setDocked(!docked); }} />;
   return <OutlookDialog className="outlook-draft-dialog" dialogRef={dialog} labelledBy="outlook-draft-heading" docked={docked}
-    onCancel={() => { if (!busy.current) onClose(); }}>
+    onCancel={() => { if (!busy.current) (close.current ?? onClose)(); }}>
     {id && !query.data ? <>
       <div className="row spread outlook-draft-head">
         <h3 id="outlook-draft-heading">Outlook draft</h3>
@@ -62,16 +64,18 @@ export function OutlookDraftEditor({ id, onClose, focusMessage = false, fresh = 
       <ErrorMessage error={query.error}/>
       {query.isPending && <p className="muted">Opening draft…</p>}
     </> : <DraftFields key={query.dataUpdatedAt} opened={query.data} focusMessage={focusMessage} setBusy={(pending) => { busy.current = pending; }}
-      onClose={onClose} fresh={fresh} permissions={permissions} about={about} dock={dock}/>}
+      onClose={onClose} closeRef={close} fresh={fresh} permissions={permissions} about={about} dock={dock}/>}
   </OutlookDialog>;
 }
 
-type Operation = "save" | "send" | "schedule" | "discard";
+type Operation = "save" | "keep" | "send" | "schedule" | "discard"; // keep: saved in Drafts, then closed
 type DraftAction = Operation | "reload" | { file: File | (() => Promise<File>); onAttached?: (name: string) => void } | { remove: string };
 
-function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permissions, about, dock }: {
+function DraftFields({ opened, onClose, closeRef, setBusy, focusMessage, fresh, permissions, about, dock }: {
   /** The button that docks the window on the right. */
   dock?: ReactNode;
+  /** Set to what closing does: what was written is saved in Drafts first (1.174.0). */
+  closeRef: { current: (() => void) | null };
   opened?: Draft; onClose: DraftClose; setBusy: (pending: boolean) => void;
   focusMessage: boolean; fresh: boolean; permissions: Permission[]; about: ComposeContext;
 }) {
@@ -172,7 +176,7 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
       let saved = draft;
       if (!saved) {
         saved = unwrap(await api.POST("/v1/outlook/drafts", { body: changes }));
-      } else if (operation === "save" && Object.keys(changes).length) {
+      } else if ((operation === "save" || operation === "keep") && Object.keys(changes).length) {
         saved = unwrap(await api.PATCH("/v1/outlook/drafts/{messageId}", { params: { path: { messageId: saved.messageId } }, body: { ...changes, version: saved.version } }));
       }
       if (operation === "send" || operation === "schedule") {
@@ -192,7 +196,9 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
     onSuccess: (operation) => {
       void client.invalidateQueries({ queryKey: ["outlook", "list"] });
       void client.invalidateQueries({ queryKey: outlookScheduledKey });
-      if (operation === "save") {
+      if (operation === "keep") {
+        onClose(); // saved in Drafts, as Outlook keeps a message closed unsent
+      } else if (operation === "save") {
         setNotice("Saved in Outlook Drafts.");
       } else if (operation === "files" || typeof operation === "object") {
         void client.invalidateQueries({ queryKey: ["outlook", "attachments"] });
@@ -233,13 +239,19 @@ function DraftFields({ opened, onClose, setBusy, focusMessage, fresh, permission
   const errorFor = (name: string) => errors[name] ?? Object.entries(errors).find(([field]) => field.startsWith(`${name}.`) || field.startsWith(`${name}[`))?.[1];
   const update = (field: keyof typeof form, value: string) => { setForm({ ...form, [field]: value }); setNotice(""); };
   const messageText = editorText(form.html).replace(/\s+/g, " ");
+  // Closed unsent: what was written is saved in Outlook's Drafts first, as Outlook does (1.174.0); a
+  // message never written in (its signature alone), or a draft not changed, just closes.
+  const written = !!form.to.trim() || !!form.subject.trim() || !!editorText(unsigned(form.html)).trim();
+  const changed = draft ? Object.keys(inputOf(filled, draft)).length > 0 : written;
+  const closeKeeping = () => { if (changed && !locked) run("keep"); else onClose(); };
+  useEffect(() => { closeRef.current = closeKeeping; });
   // A salary field whose value is still to come (asked for once it is in): never sent as [Expected salary].
   const salaryToCome = tools.withheld.filter((t) => mentionsField(`${subject}\n${messageText}`, [t]));
   const readyToSend = !spoken.tidying && !!form.to.trim() && !!subject.trim() && !!messageText && messageText !== originalReplyText && salaryToCome.length === 0;
   return <>
     <div className="row spread outlook-draft-head">
       <h3 id="outlook-draft-heading">{draft ? "Outlook draft" : "New Outlook message"}</h3>
-      <span className="row">{dock}<IconButton label="Close" icon={<CloseIcon />} disabled={action.isPending} onClick={() => { onClose(); }} /></span>
+      <span className="row">{dock}<IconButton label="Close" tip={changed ? "Close: kept in Outlook Drafts" : undefined} icon={<CloseIcon />} disabled={action.isPending} onClick={closeKeeping} /></span>
     </div>
     <form className={`form-grid outlook-draft-form${drop.dropping ? " dropping" : ""}`} onSubmit={(event) => { event.preventDefault(); run("save"); }} {...drop.handlers}>
       <fieldset disabled={locked || action.isPending} className="full outlook-draft-fields">

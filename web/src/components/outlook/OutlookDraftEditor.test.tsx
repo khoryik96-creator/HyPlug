@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../../api/client";
 import { expectLeftOfInsertField, ok, renderWithClient, sentBody } from "../../test-utils";
@@ -230,4 +230,44 @@ it("attaches files dropped anywhere on the message, one after another, to one dr
     "/v1/outlook/drafts/omg_test/attachments?version=after-1", // the second takes the version the first left
   ]);
   expect(form.className).not.toContain("dropping");
+});
+
+describe("closing a message unsent keeps it in Drafts, as Outlook does (1.174.0)", () => {
+  const draft: Schemas["OutlookDraft"] = {
+    messageId: "omg_test", version: "v1", subject: "Interview", body: "Tuesday is available.", bodyHtml: "<p>Tuesday is available.</p>",
+    to: ["nadia@example.test"], cc: [], bcc: [], hasAttachments: false, bodyTruncated: false, schedule: null, scheduleNeedsReview: false, webUrl: null,
+  };
+
+  it("saves a new message written in, then closes", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ items: [], fields: [] }));
+    const post = vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(path === "/v1/outlook/drafts"
+      ? ok({ ...draft, subject: "Hello" }) : ok({ subject: "", bodyHtml: "", missing: [], salary: false, fieldValues: {} }))) as never);
+    const onClose = vi.fn();
+    renderWithClient(<OutlookDraftEditor id={null} onClose={onClose} />);
+    fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Hello" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Close" })[0] as HTMLElement);
+    await waitFor(() => { expect(onClose).toHaveBeenCalledWith(); });
+    const call = post.mock.calls.findIndex((c) => c[0] === "/v1/outlook/drafts");
+    expect(call, "saved in Drafts first").toBeGreaterThanOrEqual(0);
+    expect(sentBody(post, call)).toMatchObject({ subject: "Hello" });
+  });
+
+  it("saves a draft's changes when closed, and closes an untouched one as it is", async () => {
+    vi.spyOn(api, "GET").mockImplementation((path) => Promise.resolve(path === "/v1/outlook/messages/{messageId}/attachments"
+      ? ok({ items: [], more: false }) : ok(draft)));
+    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok({ ...draft, subject: "Interview on Tuesday", version: "v2" }));
+    const onClose = vi.fn();
+    renderWithClient(<OutlookDraftEditor id="omg_test" onClose={onClose} />);
+    await screen.findByLabelText("Subject");
+    fireEvent.click(screen.getAllByRole("button", { name: "Close" })[0] as HTMLElement);
+    await waitFor(() => { expect(onClose).toHaveBeenCalledTimes(1); });
+    expect(patch, "nothing changed: nothing saved").not.toHaveBeenCalled();
+    cleanup();
+    onClose.mockClear();
+    renderWithClient(<OutlookDraftEditor id="omg_test" onClose={onClose} />);
+    fireEvent.change(await screen.findByLabelText("Subject"), { target: { value: "Interview on Tuesday" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Close" })[0] as HTMLElement);
+    await waitFor(() => { expect(onClose).toHaveBeenCalledTimes(1); });
+    expect(sentBody(patch)).toMatchObject({ subject: "Interview on Tuesday", version: "v1" });
+  });
 });

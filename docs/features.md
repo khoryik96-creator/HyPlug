@@ -3684,6 +3684,18 @@ Job details can be expanded or collapsed below the pipeline and start collapsed.
 
 Email composers show Cc and Bcc on demand beside To. Filled copy recipients and invalid fields stay visible.
 
+**Closed unsent, kept as a draft** ✅ (1.174.0): as Outlook keeps a message
+closed unsent in Drafts, so does HyPlug. On the Outlook page, closing a message
+written in (or changed, for a draft) saves it in Outlook › Drafts first; one
+never written in (its signature alone) or a draft left as it was just closes.
+On a candidate's, contact's or interview's email, an email to the client from a
+job, and Write with HyPlug, **Cancel** (or ✕) keeps what was written: in the
+person's Outlook Drafts when their Outlook mailbox is connected (whole
+addresses only; one half typed is left out), else on this computer for that
+record (`hyplug.email.unsent.*`), back the next time they write from it with
+**Discard it**; when Outlook cannot take it, it is kept here, never lost.
+Sending clears it.
+
 **The job's JD to a candidate** ✅ (1.103.0): every email window (a candidate's
 or a contact's email, the email about several candidates, one email sent
 separately to many, and an Outlook draft) has **Attach JD** beside Attach files,
