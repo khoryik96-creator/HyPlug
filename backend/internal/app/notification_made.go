@@ -47,6 +47,19 @@ func (a notificationSources) NewJobs(ctx context.Context, tx pgx.Tx, userID stri
 	return out, nil
 }
 
+// NewCompanies: the companies the user added from Leads (1.172.0).
+func (a notificationSources) NewCompanies(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]notifications.NewCompany, error) {
+	added, err := a.m.Companies.AddedFromLeadsBy(ctx, tx, userID, since)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]notifications.NewCompany, len(added))
+	for i, c := range added {
+		out[i] = notifications.NewCompany{ID: c.ID, Name: c.Name, At: c.At}
+	}
+	return out, nil
+}
+
 // BlindAds: the AI blind rewrites of ads the user asked for that finished.
 func (a notificationSources) BlindAds(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]notifications.BlindAd, error) {
 	done, err := a.m.Jobs.BlindRewritesFinishedFor(ctx, tx, userID, since)

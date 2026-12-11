@@ -326,3 +326,14 @@ UPDATE company SET touched_at = now() WHERE id = @id AND touched_at < now() - in
 -- How many companies nobody touched since then (the morning email's line).
 -- name: CountUntouchedCompanies :one
 SELECT count(*)::integer FROM company WHERE touched_at < @since;
+
+-- A company added from Leads (1.172.0).
+-- name: SetCompanyMadeFromLeads :exec
+UPDATE company SET made_from = 'lead' WHERE id = @id;
+
+-- The companies a user added from Leads since then, newest first (the bell).
+-- name: CompaniesFromLeadsSince :many
+SELECT id, name, created_at FROM company
+ WHERE created_by = @user_id AND made_from = 'lead' AND created_at >= @since
+ ORDER BY created_at DESC, id DESC
+ LIMIT 50;

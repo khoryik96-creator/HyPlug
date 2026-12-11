@@ -11,12 +11,13 @@ from ..contracts import ParsedEducation, ParsedJob, ParsedProfile, SourcedText
 from . import contacts
 from .education import education
 from .experience import experience
+from .file_title import title_from_file_name
 from .layout import read_lines
 from .names import name
 from .residence import home_country, residence_country
 from .skills import skills
 
-PARSER = "rules@13"
+PARSER = "rules@14"
 
 
 def _sourced(found: tuple[str, str] | None) -> SourcedText | None:
@@ -48,6 +49,10 @@ def parse_cv(text: str, file_name: str | None = None) -> ParsedProfile:
         )
         for job in found
     ]
+    full_name = _sourced(name(lines, email and email[0], linkedin and linkedin[0], file_name))
+    if jobs and all(j.title is None for j in jobs):
+        # No job has a title in the CV: the current one takes the file name's (file_title.py).
+        jobs[0].title = _text(title_from_file_name(file_name, full_name.value if full_name else None))
     schools = [
         ParsedEducation(
             qualification=_text(s.qualification),
@@ -59,7 +64,7 @@ def parse_cv(text: str, file_name: str | None = None) -> ParsedProfile:
     ]
     return ParsedProfile(
         parser=PARSER,
-        fullName=_sourced(name(lines, email and email[0], linkedin and linkedin[0], file_name)),
+        fullName=full_name,
         email=_sourced(email),
         phone=_sourced(phone),
         linkedinUrl=_sourced(linkedin),

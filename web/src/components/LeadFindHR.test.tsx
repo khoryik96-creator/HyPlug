@@ -46,7 +46,7 @@ describe("a lead's Find HR panel", () => {
     fireEvent.click(within(form).getByRole("button", { name: "Add and link" }));
     await waitFor(() => { expect(patch).toHaveBeenCalled(); });
     expect(post.mock.calls[0]?.[0]).toBe("/v1/companies");
-    expect(sentBody(post)).toEqual({ name: "Contoh Logistik", linkedinUrl: "https://www.linkedin.com/company/contoh-logistik/" });
+    expect(sentBody(post), "marked as added from Leads: its adder is told in the bell (1.172.0)").toEqual({ name: "Contoh Logistik", fromLeads: true, linkedinUrl: "https://www.linkedin.com/company/contoh-logistik/" });
     expect(sentBody(patch)).toEqual({ version: 4, companyId: "comp_9" });
     expect(await screen.findByRole("region", { name: "Find HR" })).toBeTruthy();
   });

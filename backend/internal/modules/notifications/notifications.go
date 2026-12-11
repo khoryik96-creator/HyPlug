@@ -53,6 +53,8 @@ type Sources interface {
 	NewProfiles(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]NewProfile, error)
 	// NewJobs is the jobs the user made from a job description since then.
 	NewJobs(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]NewJob, error)
+	// NewCompanies is the companies the user added from Leads since then.
+	NewCompanies(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]NewCompany, error)
 	// BlindAds is the AI blind rewrites of ads the user asked for that
 	// finished since then (done, or failed with why).
 	BlindAds(ctx context.Context, tx pgx.Tx, userID string, since time.Time) ([]BlindAd, error)

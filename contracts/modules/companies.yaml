@@ -815,6 +815,7 @@ components:
         linkedinUrl: { type: string, maxLength: 300, nullable: true, description: 'linkedin.com/company/... (https://www. is added).' }
         fillFromWebsite: { type: boolean, description: "Read the website at once (with a website): what it says fills the details left empty; the rest are suggestions, as usual." }
         nameGuessed: { type: boolean, description: "The name was guessed from the website or LinkedIn address: the website's own name replaces it (with fillFromWebsite)." }
+        fromLeads: { type: boolean, description: "Added from Leads (Find HR's Add to HyPlug on a job lead): whoever added it is told in the bell (1.172.0)." }
         industryHint: { type: string, maxLength: 200, description: "An industry named elsewhere (LinkedIn's, say): the AI picks the closest of the agency's industries with it. Never saved as an industry itself." }
         industry: { type: string, maxLength: 100, nullable: true }
         industrySelections: { $ref: '#/components/schemas/IndustrySelections' }

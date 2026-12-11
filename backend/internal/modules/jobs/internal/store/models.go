@@ -626,6 +626,7 @@ type Company struct {
 	SiteKey             *string
 	TouchedAt           time.Time
 	OwnerID             *string
+	MadeFrom            *string
 }
 
 type CompanyBenefit struct {

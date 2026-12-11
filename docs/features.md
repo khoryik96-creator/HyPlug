@@ -1003,7 +1003,10 @@ for each of their jobs, with **Score fit** / **Score again**.
   ("Job created: title"). Both are in the bell only, can be turned off, and a
   profile already listed among the Outlook CV imports is not said twice. The
   bell and the CV imports icon are marked while open, and close by themselves
-  after 30 seconds. **Notes that tag you ✅ (1.114.0):** "X mentioned you in a
+  after 30 seconds. **Companies added from Leads ✅ (1.172.0):** a company you
+  added with Find HR's Add to HyPlug on a job lead is said, "Company added:
+  name", from Leads, for two days (bell only; can be turned off; the audit log
+  says it came from Leads). **Notes that tag you ✅ (1.114.0):** "X mentioned you in a
   note on Y", for seven days, opening that note (see 5. Notes and activity).
 - **Exports and Excel import** ✅ (1.34.0): **Export** (Excel .xlsx or CSV)
   on Candidates, Companies, Contacts, Jobs, Placements and Reports gives what

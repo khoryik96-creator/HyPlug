@@ -7676,6 +7676,7 @@ class NotificationKind(StrEnum):
     cv_formatted = "cv_formatted"
     profile_created = "profile_created"
     job_created = "job_created"
+    company_created = "company_created"
     client_answer = "client_answer"
     ai_limit = "ai_limit"
     stale_records = "stale_records"
@@ -10271,6 +10272,12 @@ class CompanyCreate(BaseModel):
         bool | None,
         Field(
             description="The name was guessed from the website or LinkedIn address: the website's own name replaces it (with fillFromWebsite)."
+        ),
+    ] = None
+    fromLeads: Annotated[
+        bool | None,
+        Field(
+            description="Added from Leads (Find HR's Add to HyPlug on a job lead): whoever added it is told in the bell (1.172.0)."
         ),
     ] = None
     industryHint: Annotated[

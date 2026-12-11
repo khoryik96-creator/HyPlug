@@ -13,7 +13,7 @@ import (
 func DigestFor(items []Item, since time.Time) []Item {
 	var out []Item
 	for _, it := range items {
-		if it.Kind == KindCVFormatted || it.Kind == KindProfileCreated || it.Kind == KindJobCreated || it.Kind == KindBlindAd || it.Kind == KindAdPublished { // for the moment it happens, in the bell
+		if it.Kind == KindCVFormatted || it.Kind == KindProfileCreated || it.Kind == KindJobCreated || it.Kind == KindCompanyCreated || it.Kind == KindBlindAd || it.Kind == KindAdPublished { // for the moment it happens, in the bell
 			continue
 		}
 		if it.Kind == KindStaleRecords { // its own monthly line (stale.go), never an item

@@ -75,7 +75,7 @@ components:
   schemas:
     NotificationKind:
       type: string
-      enum: [applicant, task, offer_approval, interview, cv_formatted, profile_created, job_created, client_answer, ai_limit, stale_records, mention, blind_ad, ad_published, security]
+      enum: [applicant, task, offer_approval, interview, cv_formatted, profile_created, job_created, company_created, client_answer, ai_limit, stale_records, mention, blind_ad, ad_published, security]
       description: >
         applicant: someone applied to a job you own (last 7 days);
         task: a task of yours due today or overdue;
@@ -85,6 +85,7 @@ components:
         profile_created: a CV you uploaded (any way: a drop box, Import, an Outlook attachment, a LinkedIn link)
         was read and made a profile, or was added to the candidate it belongs to (last 2 days; in the bell only);
         job_created: a job you made from a job description (dropped, or an email's attachment) (last 2 days; in the bell only);
+        company_created: a company you added from Leads (Find HR's Add to HyPlug on a job lead) (last 2 days; in the bell only);
         client_answer: a client approved or rejected a candidate on a shortlist link you sent (last 7 days);
         ai_limit: this month's AI use reached the company's warning level or its whole limit (with aiusage:read);
         stale_records: on the first morning of each month, the morning email says how many contacts (with contacts:read)

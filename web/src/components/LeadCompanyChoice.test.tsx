@@ -140,7 +140,7 @@ describe("a lead's company, step 1", () => {
     fireEvent.change(within(form).getByLabelText("City"), { target: { value: "Petaling Jaya" } });
     fireEvent.click(within(form).getByRole("button", { name: "Add and link" }));
     await waitFor(() => { expect(onLinked).toHaveBeenCalledWith("comp_new"); });
-    expect(sentBody(post)).toEqual({ name: "Maju Foods Berhad", country: "MY", city: "Petaling Jaya" });
+    expect(sentBody(post)).toEqual({ name: "Maju Foods Berhad", fromLeads: true, country: "MY", city: "Petaling Jaya" });
   });
 
   it("reads the lead's LinkedIn company page and fills the new company from it (1.168.1)", async () => {
@@ -163,7 +163,7 @@ describe("a lead's company, step 1", () => {
     fireEvent.click(within(form).getByRole("button", { name: "Add and link" }));
     await waitFor(() => { expect(onLinked).toHaveBeenCalledWith("comp_new"); });
     expect(sentBody(post)).toEqual({
-      name: "Maju Foods Berhad", linkedinUrl: page, country: "MY", city: "Shah Alam", website: "https://majufoods.example", size: "large",
+      name: "Maju Foods Berhad", fromLeads: true, linkedinUrl: page, country: "MY", city: "Shah Alam", website: "https://majufoods.example", size: "large",
       about: "We make sauces.", industryHint: "Food and Beverage Manufacturing", fillFromWebsite: true,
     });
   });

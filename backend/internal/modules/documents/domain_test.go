@@ -8,6 +8,7 @@ import (
 
 	"github.com/oapi-codegen/nullable"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 )
@@ -91,14 +92,38 @@ func TestValuesMustBeReadableFromTheirQuote(t *testing.T) {
 // name is kept, not dropped as unreadable from its quote.
 func TestANameWrittenSurnameFirstIsKept(t *testing.T) {
 	text := "Koh, Siew Yee\nsiewyee@example.com\n"
-	got := groundProfile(text, api.ParsedProfile{FullName: nullable.NewNullableWithValue(api.SourcedText{Value: "Siew Yee Koh", Quote: "Koh, Siew Yee"})})
+	got := groundProfile(text, "", api.ParsedProfile{FullName: nullable.NewNullableWithValue(api.SourcedText{Value: "Siew Yee Koh", Quote: "Koh, Siew Yee"})})
 	assert.Equal(t, 0, got.Dropped)
 	assert.Equal(t, "Siew Yee Koh", got.FullName.MustGet().Value)
 }
 
 func TestLengthLimitsCountCharactersNotBytes(t *testing.T) {
 	name := strings.Repeat("陈", 200) // 200 characters, 600 bytes: within the 300-character limit
-	got := groundProfile(name, api.ParsedProfile{FullName: nullable.NewNullableWithValue(api.SourcedText{Value: name, Quote: name})})
+	got := groundProfile(name, "", api.ParsedProfile{FullName: nullable.NewNullableWithValue(api.SourcedText{Value: name, Quote: name})})
 	assert.Equal(t, 0, got.Dropped)
 	assert.Equal(t, name, got.FullName.MustGet().Value)
+}
+
+// A CV whose jobs have no titles takes the current one's from its file name
+// (1.172.0): kept when quoted from the file name, for the current job only;
+// nothing else may be quoted from it.
+func TestTheCurrentJobsTitleMayComeFromTheFileName(t *testing.T) {
+	text := "Duration: 23 Feb 2016 - Till to date\nOrganization: Contoh Tech Pvt Ltd\n"
+	job := func(title string) api.ParsedJob {
+		return api.ParsedJob{
+			Title:   nullable.NewNullableWithValue(api.SourcedText{Value: title, Quote: title}),
+			Company: nullable.NewNullableWithValue(api.SourcedText{Value: "Contoh Tech Pvt Ltd", Quote: "Contoh Tech Pvt Ltd"}),
+		}
+	}
+	file := "Resume-Arjun_Example_(Sybase_DB_Architect).pdf"
+	got := groundProfile(text, file, api.ParsedProfile{
+		FullName:   nullable.NewNullableWithValue(api.SourcedText{Value: "Arjun Example", Quote: "Arjun Example"}),
+		Experience: []api.ParsedJob{job("Sybase DB Architect"), job("Sybase DB Architect")},
+	})
+	require.Len(t, got.Experience, 2)
+	assert.Equal(t, "Sybase DB Architect", got.Experience[0].Title.MustGet().Value)
+	assert.False(t, isSet(got.Experience[1].Title), "an earlier job's title is never the file name's")
+	assert.False(t, isSet(got.FullName), "nor anything but the current job's title")
+	assert.Equal(t, 2, got.Dropped)
+	assert.Equal(t, "Resume Arjun Example Sybase DB Architect", FileNameWords(file))
 }

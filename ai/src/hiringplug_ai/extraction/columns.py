@@ -24,6 +24,7 @@ from .spacing import respaced as _respaced
 from .spacing import word_options
 from .spacing import word_rows as _rows
 from .tables import work_tables
+from .text_tables import text_work_tables
 
 BIN = 2.0  # points
 MIN_GUTTER = 8.0  # points of empty space between the columns
@@ -102,7 +103,8 @@ def page_text(page: Any) -> str:
     two-column page, within its column (a sidebar beside it is read as the
     other column, never inside the work history); else between the text
     above and below it, with text beside it before or after it."""
-    tables = work_tables(page)
+    ruled = work_tables(page)
+    tables = sorted(ruled + text_work_tables(page, ruled), key=lambda t: t.top)
     if not tables:
         return _region_text(page)
     x0, top, x1, bottom = (float(v) for v in page.bbox)

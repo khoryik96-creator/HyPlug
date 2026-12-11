@@ -57,7 +57,7 @@ func (h *HTTP) CreateCompany(ctx context.Context, req api.CreateCompanyRequestOb
 		in.Type = string(*b.Type)
 	}
 	fill := FillOnCreate{FromWebsite: b.FillFromWebsite != nil && *b.FillFromWebsite, NameGuessed: b.NameGuessed != nil && *b.NameGuessed,
-		IndustryHint: b.IndustryHint}
+		IndustryHint: b.IndustryHint, FromLeads: b.FromLeads != nil && *b.FromLeads}
 	company, err := h.svc.Create(ctx, authz.MustFromContext(ctx), in, fill)
 	if err != nil {
 		return nil, err

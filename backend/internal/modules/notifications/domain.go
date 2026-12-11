@@ -19,6 +19,7 @@ const (
 	KindCVFormatted    = "cv_formatted"
 	KindProfileCreated = "profile_created"
 	KindJobCreated     = "job_created"
+	KindCompanyCreated = "company_created"
 	KindClientAnswer   = "client_answer"
 	KindAILimit        = "ai_limit"
 	// KindStaleRecords is the morning email's monthly line about contacts and
@@ -30,7 +31,7 @@ const (
 )
 
 // Kinds is every kind, in the order Settings lists them.
-var Kinds = []string{KindApplicant, KindTask, KindOfferApproval, KindInterview, KindCVFormatted, KindProfileCreated, KindJobCreated,
+var Kinds = []string{KindApplicant, KindTask, KindOfferApproval, KindInterview, KindCVFormatted, KindProfileCreated, KindJobCreated, KindCompanyCreated,
 	KindClientAnswer, KindAILimit, KindStaleRecords, KindMention, KindBlindAd, KindAdPublished, KindSecurity}
 
 // NormalizeMuted checks the kinds a user turned off and puts them in order,
@@ -141,6 +142,7 @@ type Inputs struct {
 	FormattedCVs       []FormattedCV
 	Profiles           []NewProfile
 	Jobs               []NewJob
+	Companies          []NewCompany
 	ClientAnswers      []ClientAnswer
 	Mentions           []Mention
 	BlindAds           []BlindAd

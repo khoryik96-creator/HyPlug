@@ -1,6 +1,8 @@
 package documents
 
 import (
+	"regexp"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/oapi-codegen/nullable"
@@ -12,8 +14,12 @@ import (
 // groundProfile keeps only the values of p whose quote is in the CV text and
 // whose value can be read from the quote (rules in domain.go), and
 // counts what it dropped. Jobs and schools left with nothing are dropped.
-func groundProfile(text string, p api.ParsedProfile) api.ParsedProfile {
+// The current job's title may also be quoted from the file name (fileName,
+// read as words: see FileNameWords), for a CV whose jobs have no titles
+// ("Resume-Sunil_Kumar_Sybase_DB_Architect.pdf", 1.172.0).
+func groundProfile(text, fileName string, p api.ParsedProfile) api.ParsedProfile {
 	g := grounder{text: quote.Prepare(text)}
+	named := grounder{text: quote.Prepare(FileNameWords(fileName))}
 	out := api.ParsedProfile{
 		Parser:           p.Parser,
 		FullName:         g.one(p.FullName, FieldName),
@@ -34,8 +40,12 @@ func groundProfile(text string, p api.ParsedProfile) api.ParsedProfile {
 			out.Skills = append(out.Skills, s)
 		}
 	}
-	for _, j := range p.Experience {
-		j.Title, j.Company, j.Dates = g.one(j.Title, FieldText), g.one(j.Company, FieldText), g.one(j.Dates, FieldText)
+	for i, j := range p.Experience {
+		title := g.one(j.Title, FieldText)
+		if i == 0 && !isSet(title) && isSet(j.Title) && named.ok(j.Title.MustGet(), FieldText) {
+			title, g.dropped = j.Title, g.dropped-1 // in the file name, not the text
+		}
+		j.Title, j.Company, j.Dates = title, g.one(j.Company, FieldText), g.one(j.Dates, FieldText)
 		if !j.Dates.IsSpecified() || j.Dates.IsNull() {
 			j.StartDate, j.EndDate = nullable.NewNullNullable[string](), nullable.NewNullNullable[string]()
 		}
@@ -76,6 +86,17 @@ func (g *grounder) one(v nullable.Nullable[api.SourcedText], kind string) nullab
 		return v
 	}
 	return nullable.NewNullNullable[api.SourcedText]()
+}
+
+var (
+	fileExtension = regexp.MustCompile(`\.[A-Za-z0-9]{1,5}$`)
+	fileSeparator = regexp.MustCompile(`[\s_.,()\[\]\-]+`)
+)
+
+// FileNameWords is a file name as words, as the CV reader reads it
+// (ai/.../parsing/file_title.py): the extension off, "_", "-", ".", "," and brackets as spaces.
+func FileNameWords(name string) string {
+	return strings.Join(strings.Fields(fileSeparator.ReplaceAllString(fileExtension.ReplaceAllString(name, ""), " ")), " ")
 }
 
 func isSet[T any](v nullable.Nullable[T]) bool {

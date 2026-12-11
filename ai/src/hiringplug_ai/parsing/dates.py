@@ -43,7 +43,7 @@ DATE = (
     rf"|{_YEAR})"
 )
 _NOW = (
-    r"(?:(?:till|until|up\s?to|to)\s?(?:date|now|present|current)|todate|present(?:ly)?|current(?:ly)?|now"
+    r"(?:(?:till|until|up\s?to|to)\s?(?:to\s+)?(?:date|now|present|current)|todate|present(?:ly)?|current(?:ly)?|now"
     r"|ongoing|today|kini|sekarang|masa\s+kini|date)"
 )
 RANGE_RE = re.compile(

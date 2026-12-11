@@ -476,7 +476,9 @@ def _job(section: list[str], i: int, start: int, end: int, *, dates_first: bool)
         unknown += u
     # Names without a title or company word fill what is still missing:
     # "ExxonMobil IT | Jan 2025 - Present" under a line with the title.
-    for name in unknown:
+    for name in (
+        _label_off(u) or u for u in unknown
+    ):  # "Organization: Indian Navy" is the employer, labelled
         if title is None and name != company:
             title = name
         elif company is None and name != title:

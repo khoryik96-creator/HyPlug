@@ -44,6 +44,7 @@ type Service struct {
 // it was only guessed from the address).
 type FillOnCreate struct {
 	FromWebsite, NameGuessed bool
+	FromLeads                bool    // added from Leads (Find HR on a job lead): its adder is told in the bell
 	IndustryHint             *string // an industry named elsewhere (LinkedIn's), for the AI's pick only
 }
 
@@ -87,6 +88,11 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, in Details, fil
 		if err := s.saveIndustries(ctx, tx, row.ID, d); err != nil {
 			return err
 		}
+		if fill.FromLeads {
+			if err := q.SetCompanyMadeFromLeads(ctx, row.ID); err != nil {
+				return err
+			}
+		}
 		if h := fill.IndustryHint; h != nil && strings.TrimSpace(*h) != "" {
 			hint := clip(strings.TrimSpace(*h), 200)
 			if err := q.SetIndustryHint(ctx, store.SetIndustryHintParams{ID: row.ID, IndustryHint: &hint}); err != nil {
@@ -116,7 +122,7 @@ func (s *Service) Create(ctx context.Context, p authz.Principal, in Details, fil
 		}
 		return audit.Record(ctx, tx, audit.Entry{
 			Action: "company.created", EntityType: "company", EntityID: row.ID,
-			Changes: audit.Diff(map[string]any{}, fields(d)),
+			Changes: withOrigin(audit.Diff(map[string]any{}, fields(d)), fill.FromLeads),
 		})
 	})
 	return out, err

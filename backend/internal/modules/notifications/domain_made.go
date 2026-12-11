@@ -19,6 +19,12 @@ type NewJob struct {
 	At                  time.Time
 }
 
+// NewCompany is a company the user added from Leads (1.172.0).
+type NewCompany struct {
+	ID, Name string
+	At       time.Time
+}
+
 func madeItems(in Inputs) []Item {
 	var out []Item
 	for _, p := range in.Profiles {
@@ -32,6 +38,10 @@ func madeItems(in Inputs) []Item {
 	for _, j := range in.Jobs {
 		out = append(out, Item{ID: KindJobCreated + ":" + j.ID, Kind: KindJobCreated, At: j.At, Href: "#/jobs/" + j.ID,
 			Title: "Job created: " + j.Title, Detail: "From " + j.FileName})
+	}
+	for _, c := range in.Companies {
+		out = append(out, Item{ID: KindCompanyCreated + ":" + c.ID, Kind: KindCompanyCreated, At: c.At, Href: "#/companies/" + c.ID,
+			Title: "Company added: " + c.Name, Detail: "From Leads"})
 	}
 	return out
 }

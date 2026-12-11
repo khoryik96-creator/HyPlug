@@ -119,7 +119,7 @@ export function LeadCompanyChoice({ lead, permissions, onLinked, onSaved }: {
           setPageOwner({ page, id: owner.id, name: owner.name });
           return;
         }
-        target = unwrap(await api.POST("/v1/companies", { body: { name: name.trim(), ...(page ? { linkedinUrl: page } : {}), ...fromPage(), ...companyExtrasBody(extras, needed) } }));
+        target = unwrap(await api.POST("/v1/companies", { body: { name: name.trim(), fromLeads: true, ...(page ? { linkedinUrl: page } : {}), ...fromPage(), ...companyExtrasBody(extras, needed) } }));
         setCreated(target);
         void keepSaved(queryClient, companyKey(target.id), target);
         void queryClient.invalidateQueries({ queryKey: ["companies"] });

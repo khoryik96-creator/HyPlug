@@ -31,6 +31,7 @@ export const KINDS: { kind: Kind; label: string; short: string; permission: Perm
   { kind: "cv_formatted", label: "CVs you had formatted, ready or failed", short: "CV ready", permission: "cvformats:create" },
   { kind: "profile_created", label: "Profiles made from CVs you uploaded, any way (drop box, Import, Outlook, LinkedIn)", short: "Profile", permission: "intake:create" },
   { kind: "job_created", label: "Jobs you made from a job description (dropped or from an email)", short: "Job", permission: "jobs:create" },
+  { kind: "company_created", label: "Companies you added from Leads (Find HR's Add to HyPlug)", short: "Company", permission: "companies:create" },
   { kind: "client_answer", label: "Clients' answers on shortlist links you sent", short: "Client", permission: "shortlists:share" },
   { kind: "ai_limit", label: "The company's AI use near or at this month's limit", short: "AI limit", permission: "aiusage:read" },
   { kind: "mention", label: "Notes that tag you with @ (candidates, contacts, companies, jobs)", short: "Mention", permission: "notes:read" },
