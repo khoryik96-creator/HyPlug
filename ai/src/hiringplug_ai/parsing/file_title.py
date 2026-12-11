@@ -17,9 +17,11 @@ from .vocab import ROLE_RE
 _EXTENSION = re.compile(r"\.[A-Za-z0-9]{1,5}$")
 _SPLIT = re.compile(r"[\s_.,()\[\]\-]+")
 _NOISE = re.compile(
-    r"^(?:resume|résumé|cv|curriculum|vitae|biodata|profile|updated?|final|latest|new|copy|my|of|for|and|v\d+|\d+)$",
+    r"^(?:resume|résumé|cv|curriculum|vitae|biodata|profile|updated?|final|latest|new|copy|my|v\d+|\d+)$",
     re.IGNORECASE,
 )
+# Joining words: inside a title ("Head of Sales"), never at its ends ("CV for SAP Lead").
+_JOINING = re.compile(r"^(?:of|for|and|&|in|at|the|to)$", re.IGNORECASE)
 
 
 def file_name_words(file_name: str | None) -> str:
@@ -39,6 +41,11 @@ def title_from_file_name(file_name: str | None, full_name: str | None) -> str | 
             runs.append([])
         else:
             runs[-1].append(word)
+    for run in runs:
+        while run and _JOINING.match(run[0]):
+            run.pop(0)
+        while run and _JOINING.match(run[-1]):
+            run.pop()
     best = max(runs, key=len)
     title = " ".join(best)
     if not 1 <= len(best) <= 8 or len(title) > 100 or not ROLE_RE.search(title):

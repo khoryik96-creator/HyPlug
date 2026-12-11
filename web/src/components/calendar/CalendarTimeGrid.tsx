@@ -56,13 +56,15 @@ function atHour(from: number, index: number, week: boolean) {
   return date;
 }
 
-export function CalendarTimeGrid({ days, events, onOpen, onCreate, onMove }: {
+export function CalendarTimeGrid({ days, events, onOpen, onCreate, onMove, canMoveInterviews = false }: {
   days: Date[];
   events: Event[];
   onOpen: (event: Event) => void;
   onCreate?: (start: Date) => void;
   /** Moves or stretches a meeting (1.173.0): its new start and end. */
   onMove?: (event: Event, start: Date, end: Date) => void;
+  /** Interviews move too (interviews:schedule). */
+  canMoveInterviews?: boolean;
 }) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragged = useRef(false); // the click that ends a drag opens nothing
@@ -95,7 +97,8 @@ export function CalendarTimeGrid({ days, events, onOpen, onCreate, onMove }: {
   const shownHour = (index: number) => week ? weekHourShort.format(index * hour) : atHour(from, index, false).toLocaleTimeString(undefined, { hour: "numeric" });
   const dayIndex = (event: Event) => columns.findIndex((c) => Date.parse(event.startsAt) >= c.from && Date.parse(event.startsAt) < c.to);
   function begin(e: PointerEvent<HTMLElement>, event: Event, stretch: boolean) {
-    if (!onMove || !movable(event) || e.button !== 0) return;
+    // Mouse and pen only: a finger on a meeting scrolls the calendar, as on a phone it should.
+    if (!onMove || !movable(event, canMoveInterviews) || e.button !== 0 || e.pointerType === "touch") return;
     const column = e.currentTarget.closest(".calendar-time-column");
     try { e.currentTarget.closest("button")?.setPointerCapture(e.pointerId); } catch { /* the drag still follows while the pointer stays on it */ }
     dragged.current = false;
@@ -105,7 +108,8 @@ export function CalendarTimeGrid({ days, events, onOpen, onCreate, onMove }: {
     if (drag?.id !== event.id) return;
     const at = dayIndex(event);
     const wanted = week && drag.width > 0 && !drag.stretch ? Math.round((e.clientX - drag.x) / drag.width) : 0;
-    const shift = Math.max(-at, Math.min(columns.length - 1 - at, wanted)); // within the days shown
+    // Within the days shown; a meeting that began before them moves in time only.
+    const shift = at < 0 ? 0 : Math.max(-at, Math.min(columns.length - 1 - at, wanted));
     const moved = drag.moved || Math.abs(e.clientY - drag.y) > 4 || Math.abs(e.clientX - drag.x) > 4;
     setDrag({ ...drag, steps: stepsFor(e.clientY - drag.y, rowHeight), days: shift, moved });
   }
@@ -120,13 +124,13 @@ export function CalendarTimeGrid({ days, events, onOpen, onCreate, onMove }: {
   }
   // Alt+arrows: up and down by 15 minutes, left and right a day (Week); with Shift, the end only.
   function byKeys(e: KeyboardEvent<HTMLButtonElement>, event: Event) {
-    if (!onMove || !movable(event) || !e.altKey) return;
+    if (!onMove || !movable(event, canMoveInterviews) || !e.altKey) return;
     const steps = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
     const shift = week && !e.shiftKey ? (e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0) : 0;
     const at = dayIndex(event);
-    if (steps === 0 && (shift === 0 || at + shift < 0 || at + shift >= columns.length)) return;
+    if (steps === 0 && (shift === 0 || at < 0 || at + shift < 0 || at + shift >= columns.length)) return;
     e.preventDefault();
-    const { start, end } = movedTimes(event.startsAt, event.endsAt, steps, shift, e.shiftKey);
+    const { start, end } = movedTimes(event.startsAt, event.endsAt, steps, at < 0 ? 0 : shift, e.shiftKey);
     onMove(event, start, end);
   }
   return <section aria-label={week ? "Week calendar" : "Day calendar"} className="calendar-day-view">
@@ -160,9 +164,9 @@ export function CalendarTimeGrid({ days, events, onOpen, onCreate, onMove }: {
                 const height = Math.max(step, (end - start) * rowHeight + (moving?.stretch ? moving.steps * step : 0));
                 // As Outlook: the title first, then the time; one line when the meeting is short.
                 const short = height < 44;
-                const can = onMove ? movable(event) : null;
+                const can = onMove ? movable(event, canMoveInterviews) : null;
                 const shown = moving ? movedTimes(event.startsAt, event.endsAt, moving.steps, moving.days, moving.stretch) : null;
-                const fixed = onMove ? whyFixed(event) : "";
+                const fixed = onMove ? whyFixed(event, canMoveInterviews) : "";
                 return <button key={event.id} type="button"
                   className={`${eventClass(event)}${short ? " calendar-event-short" : ""}${short && columns > 1 ? " calendar-event-narrow" : ""}${can ? " calendar-event-movable" : ""}${moving ? " calendar-event-moving" : ""}`}
                   onClick={() => { if (dragged.current) { dragged.current = false; return; } onOpen(event); }}

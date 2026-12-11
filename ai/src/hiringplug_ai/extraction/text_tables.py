@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from itertools import pairwise
 from statistics import median
 from typing import Any
 
@@ -39,6 +40,7 @@ MAX_ROWS = 80  # lines of a table, at most
 class Column:
     name: str
     left: float  # where its header starts
+    right: float  # and ends
 
 
 def header_name(text: str) -> str:
@@ -70,53 +72,81 @@ def is_work_header(names: list[str]) -> bool:
     return dated and ("org" in kinds or "role" in kinds)
 
 
-def cells(words: list[dict[str, Any]]) -> list[tuple[float, str]]:
+def cells(words: list[dict[str, Any]]) -> list[tuple[float, float, str]]:
     """A line's words grouped into cells by the wide gaps between them (a
-    gap of over two letters' width), each with where it starts."""
+    gap of over two letters' width), each with where it starts and ends."""
     if not words:
         return []
     widths = [(float(w["x1"]) - float(w["x0"])) / max(1, len(str(w["text"]))) for w in words]
     gap = 2 * median(widths)
-    out: list[tuple[float, list[str]]] = []
-    end = None
+    out: list[tuple[float, float, list[str]]] = []
     for w in sorted(words, key=lambda w: float(w["x0"])):
-        if end is None or float(w["x0"]) - end > gap:
-            out.append((float(w["x0"]), []))
-        out[-1][1].append(str(w["text"]))
-        end = float(w["x1"])
-    return [(x, " ".join(ws)) for x, ws in out]
+        if not out or float(w["x0"]) - out[-1][1] > gap:
+            out.append((float(w["x0"]), float(w["x1"]), []))
+        out[-1] = (out[-1][0], float(w["x1"]), out[-1][2])
+        out[-1][2].append(str(w["text"]))
+    return [(x0, x1, " ".join(ws)) for x0, x1, ws in out]
 
 
-def column_of(columns: list[Column], x: float) -> int:
-    """The column a word starting at x is in: the last whose header starts
-    at or before it (a little leeway), the first for one further left."""
+def column_of(columns: list[Column], word: dict[str, Any]) -> int:
+    """The column a word is in, by its middle: columns meet halfway across
+    the gap between their headers, so a cell centred or set right under its
+    header (starting left of it) is still its own. Pure: unit tested."""
+    middle = (float(word["x0"]) + float(word["x1"])) / 2
     found = 0
-    for i, c in enumerate(columns):
-        if x >= c.left - 3:
+    for i in range(1, len(columns)):
+        if middle >= (columns[i - 1].right + columns[i].left) / 2:
             found = i
     return found
 
 
-def _is_heading(text: str) -> bool:
-    return text.rstrip().endswith(":") or (text.isupper() and len(text.split()) <= 4)
+def span(columns: list[Column]) -> tuple[float, float]:
+    """Where the table's words are, left to right: from a little left of its
+    first header to its last column's likely width past its header (text
+    beside it, a sidebar, is not the table's)."""
+    lead = max(12.0, (columns[1].left - columns[0].right) if len(columns) > 1 else 12.0)
+    pitch = max(c.left - p.left for p, c in pairwise(columns)) if len(columns) > 1 else 0.0
+    return columns[0].left - lead, max(columns[-1].right, columns[-1].left + pitch) + lead
+
+
+def is_heading(text: str, gap: float, height: float, dated: bool) -> bool:
+    """Whether a line under a table is the next heading, ending it: "Skills:",
+    or a short line in capitals set apart from the table ("EDUCATION"), never
+    a row with a date nor a cell wrapped onto the next line ("LIMITED").
+    Pure: unit tested."""
+    if dated:
+        return False
+    if text.rstrip().endswith(":"):
+        return True
+    return text.isupper() and len(text.split()) <= 4 and gap > 0.8 * height
 
 
 def table_rows(columns: list[Column], lines: list[list[dict[str, Any]]]) -> list[dict[str, list[str]]]:
     """The table's rows from the lines under its header: a line with a date
     where the dates are starts a row, the lines after it (its cells wrapped)
     are added to it. Pure: unit tested."""
-    dated = [i for i, c in enumerate(columns) if _kind(c.name) in ("dates", "from")]
     rows: list[dict[str, list[str]]] = []
     for words in lines:
-        by_column: dict[int, list[str]] = {}
-        for w in sorted(words, key=lambda w: float(w["x0"])):
-            by_column.setdefault(column_of(columns, float(w["x0"])), []).append(str(w["text"]))
-        starts = any(_DATED.search(t) for i in dated for t in by_column.get(i, []))
+        by_column = _by_column(columns, words)
+        starts = _dated(columns, by_column)
         if starts or not rows:
             rows.append({})
         for i, ws in by_column.items():
             rows[-1].setdefault(columns[i].name, []).extend(ws)
     return [r for r in rows if r]
+
+
+def _by_column(columns: list[Column], words: list[dict[str, Any]]) -> dict[int, list[str]]:
+    by_column: dict[int, list[str]] = {}
+    for w in sorted(words, key=lambda w: float(w["x0"])):
+        by_column.setdefault(column_of(columns, w), []).append(str(w["text"]))
+    return by_column
+
+
+def _dated(columns: list[Column], by_column: dict[int, list[str]]) -> bool:
+    """Whether a line has a date where the dates are (a row starts there)."""
+    dated = [i for i, c in enumerate(columns) if _kind(c.name) in ("dates", "from")]
+    return any(_DATED.search(t) for i in dated for t in by_column.get(i, []))
 
 
 def rows_as_lines(columns: list[Column], rows: list[dict[str, list[str]]]) -> str:
@@ -178,27 +208,32 @@ def text_work_tables(page: Any, ruled: list[WorkTable]) -> list[WorkTable]:
     i = 0
     while i < len(rows):
         head = cells(_row_words(rows[i]))
-        names = [header_name(t) for _, t in head]
+        names = [header_name(t) for _, _, t in head]
         if not is_work_header(names):
             i += 1
             continue
-        columns = [Column(n, x) for (x, _), n in zip(head, names, strict=True)]
+        columns = [Column(n, x0, x1) for (x0, x1, _), n in zip(head, names, strict=True)]
+        left, right = span(columns)
         height = median([r.bottom - r.top for r in rows]) or 10.0
         body: list[list[dict[str, Any]]] = []
         end = rows[i].bottom
         j = i + 1
         while j < len(rows) and len(body) < MAX_ROWS:
-            r = rows[j]
-            text = " ".join(str(w["text"]) for w in r.words)
-            if r.top - end > 2.5 * height or _is_heading(text):
+            words_in = [w for w in rows[j].words if left <= float(w["x0"]) and float(w["x1"]) <= right]
+            if not words_in:  # only text beside the table on this line
+                j += 1
+                continue
+            text = " ".join(str(w["text"]) for w in words_in)
+            gap = rows[j].top - end
+            if gap > 2.5 * height or is_heading(
+                text, gap, height, _dated(columns, _by_column(columns, words_in))
+            ):
                 break
-            body.append(_row_words(r))
-            end = r.bottom
+            body.append(words_in)
+            end = rows[j].bottom
             j += 1
         text = rows_as_lines(columns, table_rows(columns, body))
         if text:
-            x0 = min(float(w["x0"]) for r in rows[i:j] for w in r.words)
-            x1 = max(float(w["x1"]) for r in rows[i:j] for w in r.words)
-            found.append(WorkTable(left=x0, top=rows[i].top, right=x1, bottom=end, text=text))
+            found.append(WorkTable(left=left, top=rows[i].top, right=right, bottom=end, text=text))
         i = j
     return found

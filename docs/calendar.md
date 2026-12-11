@@ -18,6 +18,10 @@ as Outlook does); an interview moves as when it is rescheduled (its holds
 and Outlook invitation with it; an interviewer busy then is asked about).
 A meeting made in Outlook stays put here (move it in Outlook), and so does a
 call a candidate booked (reschedule it from the booking); their tooltip says so.
+Interviews move only for those who may schedule them. A finger swiping over
+a meeting scrolls the calendar (moving is with a mouse or pen, or the keys);
+a meeting is moved again only once its last move is saved; one that began
+the day before moves in time only; attendees keep their names.
 
 ## Connect Microsoft
 

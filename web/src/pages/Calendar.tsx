@@ -18,7 +18,8 @@ type Event = Schemas["CalendarEvent"];
 const views = ["month", "week", "day", "agenda"] as const;
 /** Meetings a month day shows before "+2 more" (which opens the day), as Outlook does. */
 const MONTH_SHOWN = 3;
-export function Calendar({ docked = false, userId }: { docked?: boolean; userId?: string }) {
+/** canMoveInterviews: interviews can be dragged to another time (interviews:schedule). */
+export function Calendar({ docked = false, userId, canMoveInterviews = false }: { docked?: boolean; userId?: string; canMoveInterviews?: boolean }) {
   const client = useQueryClient();
   const [date, setDate] = useState(() => new Date());
   const viewKey = userId ? `hp.calendarView.${userId}` : null;
@@ -90,7 +91,7 @@ export function Calendar({ docked = false, userId }: { docked?: boolean; userId?
       {outsideOutlookWindow && <p role="status" className="warning small">This period extends beyond the synced Outlook window. Appointments outside it may be missing.</p>}
       {searching ? <CalendarSearchResults search={search} onOpen={setSelected} onShowDay={(day) => { setSearch(""); setDate(day); chooseView("day"); }} />
         : query.isPending ? <p role="status">Loading calendar…</p> : mode === "day" || mode === "week"
-        ? <CalendarTimeGrid days={days} events={events} onOpen={setSelected} onCreate={status ? newAppointment : undefined} onMove={moving.move}/>
+        ? <CalendarTimeGrid days={days} events={events} onOpen={setSelected} onCreate={status ? newAppointment : undefined} onMove={moving.move} canMoveInterviews={canMoveInterviews}/>
         : mode === "agenda" ? <div className="calendar-agenda">{days.map((day) => <div key={day.toISOString()} className="calendar-agenda-day"><strong>{dateLabel(day)}</strong><div>{onDay(day).length ? onDay(day).map((event) => <EventButton key={event.id} event={event} onClick={() => { setSelected(event); }}/>) : <span className="muted small">No appointments</span>}</div></div>)}</div> : <div className="calendar-month-scroll">
         <div className="calendar-weekdays">{days.slice(0, 7).map((day) => <span key={day.toISOString()}>{day.toLocaleDateString(undefined, { weekday: "short" })}</span>)}</div>
         <div className="calendar-grid">{days.map((day) => <div key={day.toISOString()} className={`calendar-day ${day.getMonth() !== date.getMonth() ? "calendar-outside" : ""}`}><button className={`calendar-date ${sameDay(day, new Date()) ? "calendar-today" : ""}`} aria-label={`New appointment ${dateLabel(day)}`} onClick={() => { setDate(day); newAppointment(); }}>{day.getDate()}</button>{onDay(day).slice(0, MONTH_SHOWN).map((event) => <EventButton key={event.id} event={event} onClick={() => { setSelected(event); }}/>)}

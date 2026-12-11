@@ -11,6 +11,7 @@ import (
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/testutil"
 )
 
@@ -120,10 +121,36 @@ func TestEveryLeadComesWithTheCandidatesWhoFitIt(t *testing.T) {
 	require.Equal(t, []string{fiona.Id}, personIDs(theirsNow), "Aina is the owner's, and this recruiter sees only their own")
 	assert.Nil(t, theirsNow.People[0].Snippet, "no CV text without documents:read")
 
+	// Review of 1.171.0: the database itself shows each person only the
+	// candidates they may see, whatever the query (their CV's words are kept here).
+	scoped := authz.NewPrincipalWithAccess(tenant.ID, tenant.Users[api.RoleRecruiter].ID, "", "", api.RoleRecruiter,
+		authz.PermissionsForRole(api.RoleRecruiter), authz.Scope{Users: []string{tenant.Users[api.RoleRecruiter].ID}})
+	var seen []string
+	require.NoError(t, database.InTx(ctx, testutil.Current.App, scoped, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT candidate_id FROM lead_person WHERE lead_id = $1 ORDER BY position`, lead.Id)
+		if err != nil {
+			return err
+		}
+		seen, err = pgx.CollectRows(rows, pgx.RowTo[string])
+		return err
+	}))
+	assert.Equal(t, []string{fiona.Id}, seen, "not the owner's candidate")
+
+	// Review of 1.171.0: someone who withdraws consent is no longer shown,
+	// and deleting a candidate for good deletes what was kept of them on leads.
+	a.setConsent(owner, aina.Id, map[string]any{"expectedVersion": 0, "status": "withdrawn", "method": "email", "day": klDay(t, 0)}, http.StatusOK)
+	assert.Equal(t, []string{fiona.Id}, personIDs(a.leadPeople(owner, lead.Id)[lead.Id]), "never suggested once consent is withdrawn")
+	_, err = testutil.Current.Admin.Exec(ctx, `DELETE FROM candidate WHERE id = $1`, fiona.Id)
+	require.NoError(t, err)
+	var kept int
+	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT count(*) FROM lead_person WHERE candidate_id = $1`, fiona.Id).Scan(&kept))
+	assert.Zero(t, kept, "nothing of hers (her CV's words) is kept on leads")
+	a.setConsent(owner, aina.Id, map[string]any{"expectedVersion": 1, "status": "given", "method": "email", "day": klDay(t, 0)}, http.StatusOK)
+
 	// Found again a week later.
 	_, err = testutil.Current.Admin.Exec(ctx, `UPDATE job_lead SET people_at = now() - interval '8 days', people_asked_at = NULL WHERE id = $1`, lead.Id)
 	require.NoError(t, err)
 	again := a.leadPeople(owner, lead.Id)[lead.Id]
 	assert.True(t, again.Finding)
-	assert.Equal(t, []string{aina.Id, fiona.Id}, personIDs(again), "those found before, meanwhile")
+	assert.Equal(t, []string{aina.Id}, personIDs(again), "those found before, meanwhile")
 }

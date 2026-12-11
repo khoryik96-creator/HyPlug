@@ -31,6 +31,16 @@ def _text(value: str | None) -> SourcedText | None:
     return _sourced((value, value)) if value else None
 
 
+def newest(jobs: list[ParsedJob]) -> ParsedJob:
+    """The current job: the first marked current, else the one that started
+    last, else the first listed (a CV may list its jobs oldest first)."""
+    current = [j for j in jobs if j.current]
+    if current:
+        return current[0]
+    dated = [j for j in jobs if j.startDate]
+    return max(dated, key=lambda j: j.startDate or "") if dated else jobs[0]
+
+
 def parse_cv(text: str, file_name: str | None = None) -> ParsedProfile:
     """The details in a CV's text; file_name (often the candidate's name) helps find the name."""
     lines = read_lines(text)
@@ -52,7 +62,7 @@ def parse_cv(text: str, file_name: str | None = None) -> ParsedProfile:
     full_name = _sourced(name(lines, email and email[0], linkedin and linkedin[0], file_name))
     if jobs and all(j.title is None for j in jobs):
         # No job has a title in the CV: the current one takes the file name's (file_title.py).
-        jobs[0].title = _text(title_from_file_name(file_name, full_name.value if full_name else None))
+        newest(jobs).title = _text(title_from_file_name(file_name, full_name.value if full_name else None))
     schools = [
         ParsedEducation(
             qualification=_text(s.qualification),

@@ -191,14 +191,14 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
           }} />
         </div>
         {calendarModal && <div className="calendar-dock-backdrop" aria-hidden="true" />}
-        {showCalendarDock && <CalendarDock userId={me.data.user.id} modal={calendarModal} onClose={closeCalendarDock} onOpenFull={() => { setDock(null); }} />}
+        {showCalendarDock && <CalendarDock canMoveInterviews={permissions.includes("interviews:schedule")} userId={me.data.user.id} modal={calendarModal} onClose={closeCalendarDock} onOpenFull={() => { setDock(null); }} />}
         {showMailDock && <MailDock userId={me.data.user.id} permissions={permissions} modal={calendarModal} onClose={closeMailDock} onOpenFull={() => { setDock(null); }} />}
       </div>
     </div>
   );
 }
 
-function CalendarDock({ userId, modal, onClose, onOpenFull }: { userId: string; modal: boolean; onClose: () => void; onOpenFull?: () => void }) {
+function CalendarDock({ userId, canMoveInterviews, modal, onClose, onOpenFull }: { userId: string; canMoveInterviews: boolean; modal: boolean; onClose: () => void; onOpenFull?: () => void }) {
   const dock = useRef<HTMLElement>(null);
   useEffect(() => { dock.current?.focus(); }, []);
   const onKey = (event: KeyboardEvent<HTMLElement>) => {
@@ -224,7 +224,7 @@ function CalendarDock({ userId, modal, onClose, onOpenFull }: { userId: string; 
         </IconActions>
       </header>
       <PageErrorBoundary>
-        <Suspense fallback={<p className="muted" role="status">Loading calendar…</p>}><Calendar docked userId={userId} /></Suspense>
+        <Suspense fallback={<p className="muted" role="status">Loading calendar…</p>}><Calendar docked userId={userId} canMoveInterviews={canMoveInterviews} /></Suspense>
       </PageErrorBoundary>
     </aside>
   );

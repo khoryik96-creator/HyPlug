@@ -136,9 +136,11 @@ func (s *Service) queuePeople(ctx context.Context, tx pgx.Tx, tenantID string, i
 }
 
 // findPeople handles lead_people.find: each lead's candidates found as the
-// app and kept; leads whose ads meaning is still reading are asked again in
-// a moment (those found by the words kept meanwhile).
-func (s *Service) findPeople(ctx context.Context, tx pgx.Tx, job jobqueue.Job) error {
+// app and kept, one transaction a lead (a lead is never held while the
+// others are ranked); leads whose ads meaning is still reading are asked
+// again in a moment (those found by the words kept meanwhile). Safe to run
+// again: each lead's list is replaced.
+func (s *Service) findPeople(ctx context.Context, job jobqueue.Job) error {
 	var payload api.LeadPeopleFindJob
 	if err := job.Decode(&payload); err != nil {
 		return err
@@ -146,33 +148,17 @@ func (s *Service) findPeople(ctx context.Context, tx pgx.Tx, job jobqueue.Job) e
 	if s.people == nil {
 		return nil
 	}
-	q := store.New(tx)
 	system := authz.System(job.TenantID)
 	var again []string
 	for _, id := range payload.LeadIds {
-		lead, err := q.LeadForPeople(ctx, id)
-		if database.IsNoRows(err) {
-			continue // deleted since
-		}
+		err := database.InTx(ctx, s.pool, system, func(tx pgx.Tx) error {
+			reading, err := s.findFor(ctx, tx, system, id)
+			if reading {
+				again = append(again, id)
+			}
+			return err
+		})
 		if err != nil {
-			return err
-		}
-		ad := PeopleAd{Title: lead.Title, Text: lead.Ad, CompanyName: lead.CompanyName}
-		if lead.Location != nil {
-			ad.Location = *lead.Location
-		}
-		found, reading, err := s.people.ForAd(ctx, tx, system, ad, peopleKept)
-		if err != nil {
-			return err
-		}
-		if err := keepPeople(ctx, q, id, found); err != nil {
-			return err
-		}
-		if reading {
-			again = append(again, id)
-			continue
-		}
-		if err := q.LeadPeopleFound(ctx, id); err != nil {
 			return err
 		}
 	}
@@ -183,7 +169,37 @@ func (s *Service) findPeople(ctx context.Context, tx pgx.Tx, job jobqueue.Job) e
 	if len(again) == 0 || round >= peopleRounds {
 		return nil
 	}
-	return s.queuePeople(ctx, tx, job.TenantID, again, round+1)
+	return database.InTx(ctx, s.pool, system, func(tx pgx.Tx) error {
+		return s.queuePeople(ctx, tx, job.TenantID, again, round+1)
+	})
+}
+
+// findFor finds and keeps one lead's candidates; reading: meaning is still
+// reading its ad (found again in a moment). A lead deleted since is skipped.
+func (s *Service) findFor(ctx context.Context, tx pgx.Tx, system authz.Principal, id string) (reading bool, err error) {
+	q := store.New(tx)
+	lead, err := q.LeadForPeople(ctx, id)
+	if database.IsNoRows(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	ad := PeopleAd{Title: lead.Title, Text: lead.Ad, CompanyName: lead.CompanyName}
+	if lead.Location != nil {
+		ad.Location = *lead.Location
+	}
+	found, reading, err := s.people.ForAd(ctx, tx, system, ad, peopleKept)
+	if err != nil {
+		return false, err
+	}
+	if err := keepPeople(ctx, q, id, found); err != nil {
+		return false, err
+	}
+	if reading {
+		return true, nil
+	}
+	return false, q.LeadPeopleFound(ctx, id)
 }
 
 // keepPeople replaces a lead's kept candidates.

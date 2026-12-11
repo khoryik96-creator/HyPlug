@@ -3,6 +3,10 @@
 -- name: GetConsent :one
 SELECT * FROM candidate_consent WHERE candidate_id = @candidate_id;
 
+-- Which of these candidates withdrew consent (a lead's candidates, review of 1.171.0).
+-- name: WithdrawnAmong :many
+SELECT candidate_id FROM candidate_consent WHERE candidate_id = ANY (@ids::text[]) AND status = 'withdrawn';
+
 -- name: InsertConsent :one
 INSERT INTO candidate_consent (candidate_id, tenant_id, status, method, day, note, recorded_by)
 VALUES (@candidate_id, app_current_tenant(), @status, @method, @day, sqlc.narg(note), app_current_user())

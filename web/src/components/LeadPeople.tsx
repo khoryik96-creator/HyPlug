@@ -2,7 +2,7 @@
 // in the background (by meaning, then by the ad's words), on its row
 // ("3 people") and in its panel (who, and why).
 import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { Highlighted, tidySnippet } from "./possible/snippets";
@@ -20,6 +20,7 @@ const AGAIN_TIMES = 45; // ...for about three minutes at most
 
 /** The candidates who fit each of these leads, by lead id (on: whether to ask; the user may read candidates). */
 export function useLeadPeople(ids: string[], on: boolean): Map<string, People> {
+  const polls = useRef(0); // asked again since nothing was being found (a later finding starts again)
   const query = useQuery({
     queryKey: leadPeopleKey(ids),
     enabled: on && ids.length > 0,
@@ -31,7 +32,14 @@ export function useLeadPeople(ids: string[], on: boolean): Map<string, People> {
       }
       return out;
     },
-    refetchInterval: (q) => (q.state.data?.some((p) => p.finding) && q.state.dataUpdateCount < AGAIN_TIMES ? AGAIN_MS : false),
+    refetchInterval: (q) => {
+      if (!q.state.data?.some((p) => p.finding)) {
+        polls.current = 0;
+        return false;
+      }
+      polls.current += 1;
+      return polls.current <= AGAIN_TIMES ? AGAIN_MS : false;
+    },
   });
   return useMemo(() => new Map((query.data ?? []).map((p) => [p.leadId, p])), [query.data]);
 }

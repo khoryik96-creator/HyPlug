@@ -148,7 +148,7 @@ export const ROUTES: Route[] = [
   { section: "outlook", path: /^#\/outlook$/, permission: "emails:send",
     render: (c) => <OutlookMail canImportCv={can(c, "intake:create")} userId={c.me.user.id}
       permissions={c.permissions} /> },
-  { section: "calendar", path: /^#\/calendar(?:\?|$)/, permission: "calendars:use", render: (c) => <Calendar userId={c.me.user.id} /> },
+  { section: "calendar", path: /^#\/calendar(?:\?|$)/, permission: "calendars:use", render: (c) => <Calendar userId={c.me.user.id} canMoveInterviews={can(c, "interviews:schedule")} /> },
   // Expense claims: for those who claim, and for approvers who do not claim themselves.
   { section: "claims", path: /^#\/claims$/, permission: "claims:create", menu: { in: "main", label: "Claims", href: "#/claims", more: true },
     render: (c) => <Claims permissions={c.permissions} /> },

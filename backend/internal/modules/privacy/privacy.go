@@ -90,6 +90,17 @@ func (m *Module) RecordFormConsent(ctx context.Context, tx pgx.Tx, candidateID s
 	})
 }
 
+// WithdrawnAmong says which of these candidates withdrew consent, in the
+// caller's transaction (those who did are not suggested anywhere).
+func (m *Module) WithdrawnAmong(ctx context.Context, tx pgx.Tx, ids []string) (map[string]bool, error) {
+	rows, err := store.New(tx).WithdrawnAmong(ctx, ids)
+	out := make(map[string]bool, len(rows))
+	for _, id := range rows {
+		out[id] = true
+	}
+	return out, err
+}
+
 // DoNotContact reports whether the candidate withdrew consent, in the
 // caller's transaction (emails to them are refused).
 func (m *Module) DoNotContact(ctx context.Context, tx pgx.Tx, candidateID string) (bool, error) {

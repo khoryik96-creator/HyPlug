@@ -480,3 +480,28 @@ func (q *Queries) UpdateConsent(ctx context.Context, arg UpdateConsentParams) (C
 	)
 	return i, err
 }
+
+const withdrawnAmong = `-- name: WithdrawnAmong :many
+SELECT candidate_id FROM candidate_consent WHERE candidate_id = ANY ($1::text[]) AND status = 'withdrawn'
+`
+
+// Which of these candidates withdrew consent (a lead's candidates, review of 1.171.0).
+func (q *Queries) WithdrawnAmong(ctx context.Context, ids []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, withdrawnAmong, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var candidate_id string
+		if err := rows.Scan(&candidate_id); err != nil {
+			return nil, err
+		}
+		items = append(items, candidate_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

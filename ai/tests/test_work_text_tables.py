@@ -10,9 +10,17 @@ import io
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
+from hiringplug_ai.contracts import ParsedJob
 from hiringplug_ai.extraction import extract
-from hiringplug_ai.extraction.text_tables import Column, is_work_header, rows_as_lines, table_rows
-from hiringplug_ai.parsing import parse_cv
+from hiringplug_ai.extraction.text_tables import (
+    Column,
+    column_of,
+    is_heading,
+    is_work_header,
+    rows_as_lines,
+    table_rows,
+)
+from hiringplug_ai.parsing import newest, parse_cv
 from hiringplug_ai.parsing.dates import find_range
 from hiringplug_ai.parsing.file_title import file_name_words, title_from_file_name
 
@@ -99,7 +107,12 @@ def test_a_header_names_an_employer_or_role_and_its_dates() -> None:
 
 
 def test_rows_start_at_a_date_and_wrapped_lines_join_them() -> None:
-    cols = [Column("Company Name", 40), Column("Client Name", 150), Column("From", 370), Column("To", 450)]
+    cols = [
+        Column("Company Name", 40, 105),
+        Column("Client Name", 150, 195),
+        Column("From", 370, 390),
+        Column("To", 450, 460),
+    ]
 
     def w(x: float, text: str) -> dict[str, object]:
         return {"x0": x, "x1": x + 5 * len(text), "text": text}
@@ -151,3 +164,79 @@ def test_a_title_in_the_file_name() -> None:
         file_name_words("Resume-Sunil_Kumar_Sybase_DB_Architect.pdf")
         == "Resume Sunil Kumar Sybase DB Architect"
     )
+
+
+def sidebar_cv() -> bytes:
+    """The same kind of table on a page with a skills sidebar on its left, its
+    dates centred under their headers, and an employer in capitals wrapped
+    onto a second line."""
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    c.setFont("Helvetica", 9)
+    c.drawString(160, 800, "ARJUN EXAMPLE")
+    c.drawString(20, 730, "SKILLS")
+    c.drawString(160, 730, "Professional Summary:")
+    cols = [160, 300, 410, 490]
+    y = 714
+    for x, text in zip(cols, ["Company_Name", "Client_Name", "From", "To"], strict=True):
+        c.drawString(x, y, text)
+    rows = [
+        [("SAMPEL TECHNOLOGIES", "Nordik Bank", "01 Nov 2014", "22 Feb 2016"), ("LIMITED", "", "", "")],
+        [("Contoh Navy", "Contoh Navy", "01 Apr 2007", "28 Feb 2011")],
+    ]
+    side = iter(["Sybase ASE", "Python", "Shell"])
+    for row in rows:
+        for line in row:
+            y -= 13
+            c.drawString(20, y, next(side, ""))
+            for x, text in zip(cols, line, strict=True):
+                if text:
+                    # dates centred under From and To: they start left of their headers
+                    c.drawString(x - 12 if text[:2].isdigit() else x, y, text)
+    c.drawString(160, y - 30, "EDUCATION")
+    c.drawString(160, y - 44, "MCA, Contoh University, 2011")
+    c.save()
+    return buf.getvalue()
+
+
+def test_a_sidebar_centred_dates_and_a_wrapped_name_in_capitals_keep_each_row_whole() -> None:
+    text = extract(sidebar_cv(), ocr=None).text
+    assert text is not None
+    assert (
+        "Duration: 01 Nov 2014 - 22 Feb 2016\nOrganization: SAMPEL TECHNOLOGIES LIMITED\nClient: Nordik Bank"
+        in text
+    ), "centred dates are dates; LIMITED is the employer's second line; the sidebar is not in the row"
+    assert "Duration: 01 Apr 2007 - 28 Feb 2011\nOrganization: Contoh Navy" in text
+    assert "Python" in text, "the sidebar is still read, beside the table"
+    assert text.index("Contoh Navy") < text.index("EDUCATION"), "the heading set apart below ends the table"
+
+
+def test_columns_meet_halfway_between_their_headers() -> None:
+    cols = [Column("Company Name", 40, 105), Column("From", 200, 220), Column("To", 300, 312)]
+    assert column_of(cols, {"x0": 188, "x1": 232, "text": "01 Nov 2014"}) == 1, (
+        "a date centred under From starts left of it"
+    )
+    assert column_of(cols, {"x0": 40, "x1": 120, "text": "Contoh Berhad"}) == 0
+    assert column_of(cols, {"x0": 290, "x1": 330, "text": "Present"}) == 2
+
+
+def test_a_heading_ends_a_table_but_a_wrapped_cell_does_not() -> None:
+    assert is_heading("Technical Skills:", 1, 10, dated=False)
+    assert is_heading("EDUCATION", 20, 10, dated=False), "capitals set apart"
+    assert not is_heading("LIMITED", 2, 10, dated=False), "capitals right under a row: its cell wrapped"
+    assert not is_heading("TCS TCS 2010 2012", 20, 10, dated=True), "a row in capitals"
+
+
+def test_a_file_name_title_keeps_its_joining_words_and_goes_to_the_current_job() -> None:
+    assert title_from_file_name("Aina_Rahman_Head_of_Sales.pdf", "Aina Rahman") == "Head of Sales"
+    assert (
+        title_from_file_name("CV for Senior Accountant - Aina Rahman.pdf", "Aina Rahman")
+        == "Senior Accountant"
+    )
+    old = ParsedJob(
+        title=None, company=None, dates=None, startDate="2007-04", endDate="2011-02", current=False
+    )
+    new = ParsedJob(title=None, company=None, dates=None, startDate="2016-02", endDate=None, current=False)
+    assert newest([old, new]) is new, "a CV listing its jobs oldest first"
+    now = ParsedJob(title=None, company=None, dates=None, startDate="2012-01", endDate=None, current=True)
+    assert newest([old, new, now]) is now, "the one marked current first"

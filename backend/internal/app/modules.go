@@ -182,7 +182,7 @@ func NewModules(d Deps) *Modules {
 	}, d.Config.TimeZone)
 	m.Offers = offers.New(d.Pool, offerApplications{m.Pipeline}, m.Identity)
 	m.Integrations = integrations.New(d.Pool, m.Identity, d.Config.AllowPrivateNetworks, d.Config.WebhookKeysSecret, d.Config.AuthJWTSecret)
-	m.Leads = leads.New(d.Pool, leads.Deps{Companies: m.Companies, CVs: leadCVs{m.Documents}, Candidates: leadCandidates{m.Candidates},
+	m.Leads = leads.New(d.Pool, leads.Deps{Companies: m.Companies, CVs: leadCVs{m.Documents}, Candidates: leadCandidates{m.Candidates, m.Privacy},
 		AI: cvReadingAI{aiLedger{m.AIUsage}, m.AIProviders}}, d.Config.AllowPrivateNetworks) // suggested titles, in the AI allowance
 	m.Leads.SearchWith(leads.SearchConfig{KeysSecret: d.Config.AI.KeysSecret, Client: leads.SearchClient{BaseURL: d.Config.LeadsSearchURL}, Zone: d.Config.TimeZone})
 	m.Cvformats = cvformats.New(d.Pool, cvformats.Deps{

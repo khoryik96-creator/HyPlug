@@ -10,6 +10,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/documents"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/leads"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/matching"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/privacy"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 )
 
@@ -23,7 +24,10 @@ func (a leadCVs) CVForLeads(ctx context.Context, tx pgx.Tx, documentID string) (
 
 // leadCandidates: Lead finder names the candidates its runs and saved
 // results are for (candidates module; only those the caller may see).
-type leadCandidates struct{ candidates *candidates.Module }
+type leadCandidates struct {
+	candidates *candidates.Module
+	privacy    *privacy.Module // nil: nobody withdrew consent
+}
 
 func (a leadCandidates) Names(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error) {
 	briefs, err := a.candidates.Briefs(ctx, tx, ids)
@@ -37,14 +41,24 @@ func (a leadCandidates) Names(ctx context.Context, tx pgx.Tx, ids []string) (map
 	return out, nil
 }
 
+// Briefs: a lead's candidates as shown, leaving out those who withdrew
+// consent since they were found (never suggested), and those the caller may not see.
 func (a leadCandidates) Briefs(ctx context.Context, tx pgx.Tx, ids []string) (map[string]leads.PersonBrief, error) {
 	briefs, err := a.candidates.Briefs(ctx, tx, ids)
 	if err != nil {
 		return nil, err
 	}
+	withdrawn := map[string]bool{}
+	if a.privacy != nil {
+		if withdrawn, err = a.privacy.WithdrawnAmong(ctx, tx, ids); err != nil {
+			return nil, err
+		}
+	}
 	out := make(map[string]leads.PersonBrief, len(briefs))
 	for id, b := range briefs {
-		out[id] = leads.PersonBrief{Name: b.Name, Title: b.CurrentTitle}
+		if !withdrawn[id] {
+			out[id] = leads.PersonBrief{Name: b.Name, Title: b.CurrentTitle}
+		}
 	}
 	return out, nil
 }

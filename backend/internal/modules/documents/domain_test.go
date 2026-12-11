@@ -105,25 +105,28 @@ func TestLengthLimitsCountCharactersNotBytes(t *testing.T) {
 }
 
 // A CV whose jobs have no titles takes the current one's from its file name
-// (1.172.0): kept when quoted from the file name, for the current job only;
+// (1.172.0): kept when quoted from the file name, for one job only, whichever
+// the reader gave it to (a CV listing its jobs oldest first: its last);
 // nothing else may be quoted from it.
-func TestTheCurrentJobsTitleMayComeFromTheFileName(t *testing.T) {
+func TestOneJobsTitleMayComeFromTheFileName(t *testing.T) {
 	text := "Duration: 23 Feb 2016 - Till to date\nOrganization: Contoh Tech Pvt Ltd\n"
 	job := func(title string) api.ParsedJob {
-		return api.ParsedJob{
-			Title:   nullable.NewNullableWithValue(api.SourcedText{Value: title, Quote: title}),
-			Company: nullable.NewNullableWithValue(api.SourcedText{Value: "Contoh Tech Pvt Ltd", Quote: "Contoh Tech Pvt Ltd"}),
+		j := api.ParsedJob{Company: nullable.NewNullableWithValue(api.SourcedText{Value: "Contoh Tech Pvt Ltd", Quote: "Contoh Tech Pvt Ltd"})}
+		if title != "" {
+			j.Title = nullable.NewNullableWithValue(api.SourcedText{Value: title, Quote: title})
 		}
+		return j
 	}
 	file := "Resume-Arjun_Example_(Sybase_DB_Architect).pdf"
 	got := groundProfile(text, file, api.ParsedProfile{
 		FullName:   nullable.NewNullableWithValue(api.SourcedText{Value: "Arjun Example", Quote: "Arjun Example"}),
-		Experience: []api.ParsedJob{job("Sybase DB Architect"), job("Sybase DB Architect")},
+		Experience: []api.ParsedJob{job(""), job("Sybase DB Architect"), job("Sybase DB Architect")},
 	})
-	require.Len(t, got.Experience, 2)
-	assert.Equal(t, "Sybase DB Architect", got.Experience[0].Title.MustGet().Value)
-	assert.False(t, isSet(got.Experience[1].Title), "an earlier job's title is never the file name's")
-	assert.False(t, isSet(got.FullName), "nor anything but the current job's title")
+	require.Len(t, got.Experience, 3)
+	assert.False(t, isSet(got.Experience[0].Title))
+	assert.Equal(t, "Sybase DB Architect", got.Experience[1].Title.MustGet().Value, "the job the reader gave it to, not only the first")
+	assert.False(t, isSet(got.Experience[2].Title), "one job's title only")
+	assert.False(t, isSet(got.FullName), "nor anything but a job's title")
 	assert.Equal(t, 2, got.Dropped)
 	assert.Equal(t, "Resume Arjun Example Sybase DB Architect", FileNameWords(file))
 }

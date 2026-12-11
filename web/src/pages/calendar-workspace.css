@@ -76,7 +76,7 @@
 .calendar-day-timed .calendar-event-time { font-size:.68rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex-shrink:0; }
 .calendar-day-timed .calendar-event-short { flex-direction:row; align-items:center; gap:.35rem; padding-block:0 0; }
 /* Moving and stretching a meeting (1.173.0), as Outlook: drag it, or its bottom edge. */
-.calendar-day-timed .calendar-event-movable { cursor:grab; touch-action:none; }
+.calendar-day-timed .calendar-event-movable { cursor:grab; }
 .calendar-day-timed .calendar-event-moving { cursor:grabbing; z-index:5; opacity:.9; box-shadow:0 6px 16px rgb(0 0 0 / 18%); outline:2px solid var(--accent); }
 .calendar-day-timed .calendar-event-stretch { position:absolute; left:0; right:0; bottom:0; height:6px; cursor:ns-resize; }
 .calendar-day-timed .calendar-event-short .calendar-event-title { white-space:nowrap; text-overflow:ellipsis; flex:0 1 auto; min-width:min(100%, 4.5rem); }

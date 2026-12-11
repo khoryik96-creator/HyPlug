@@ -3,7 +3,7 @@
 // Outlook asks first), or an interview (its holds and invitation move with
 // it; an interviewer busy then is asked about, as when rescheduling it).
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { api, ApiError, type Schemas, unwrap } from "../../api/client";
 import { movable } from "./blockMove";
@@ -25,7 +25,8 @@ async function moveAppointment({ event, start, end }: Move, ask: (question: stri
     body: {
       title: event.title, notes: event.notes, location: event.location, startsAt: start.toISOString(), endsAt: end.toISOString(),
       timeZone: event.timeZone, allDay: false, teams: event.teams, version: event.version,
-      attendees: event.attendees.map((a) => (a.optional ? { email: a.email, optional: true } : { email: a.email })),
+      // As they were, their names too.
+      attendees: event.attendees.map((a) => ({ email: a.email, ...(a.name ? { name: a.name } : {}), ...(a.optional ? { optional: true } : {}) })),
     },
   }));
 }
@@ -50,19 +51,39 @@ async function moveInterview({ event, start, end }: Move, ask: (question: string
  */
 export function useMoveEvent(ask: (question: string) => boolean = (q) => window.confirm(q)) {
   const client = useQueryClient();
-  const [saving, setSaving] = useState<Record<string, { startsAt: string; endsAt: string }>>({});
+  // Meetings being saved, at their new time: busy while the save is under
+  // way (moved again only once it is done), then with the version it saved
+  // until the calendar is read again (a second move must not send the old one).
+  const [saving, setSaving] = useState<Record<string, { startsAt: string; endsAt: string; version?: number }>>({});
+  const busy = useRef(new Set<string>()); // set at once, so a key held down sends one move at a time
   const save = useMutation({
     mutationFn: async (m: Move) => (movable(m.event) === "interview" ? moveInterview(m, ask) : moveAppointment(m, ask)),
     onMutate: (m) => { setSaving((s) => ({ ...s, [m.event.id]: { startsAt: m.start.toISOString(), endsAt: m.end.toISOString() } })); },
+    onSuccess: (saved, m) => {
+      // An appointment answers with its new version; an interview's hold moves on its own.
+      const version = movable(m.event) === "appointment" ? saved.version : undefined;
+      setSaving((s) => {
+        const was = s[m.event.id];
+        return was ? { ...s, [m.event.id]: { ...was, version } } : s;
+      });
+    },
     onSettled: async (_data, _error, m) => {
+      busy.current.delete(m.event.id); // moved again from here, with the version it saved
       await client.invalidateQueries({ queryKey: ["calendar"] });
       setSaving((s) => Object.fromEntries(Object.entries(s).filter(([id]) => id !== m.event.id)));
     },
   });
   const error = save.error instanceof NotMoved ? null : save.error;
   return {
-    move: (event: Event, start: Date, end: Date) => { save.mutate({ event, start, end }); },
-    shown: (events: Event[]) => events.map((e) => (saving[e.id] ? { ...e, ...saving[e.id] } : e)),
+    move: (event: Event, start: Date, end: Date) => {
+      if (busy.current.has(event.id)) return;
+      busy.current.add(event.id);
+      save.mutate({ event, start, end });
+    },
+    shown: (events: Event[]) => events.map((e) => {
+      const s = saving[e.id];
+      return s ? { ...e, startsAt: s.startsAt, endsAt: s.endsAt, version: s.version ?? e.version } : e;
+    }),
     error,
   };
 }

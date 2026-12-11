@@ -14,7 +14,7 @@ import (
 // groundProfile keeps only the values of p whose quote is in the CV text and
 // whose value can be read from the quote (rules in domain.go), and
 // counts what it dropped. Jobs and schools left with nothing are dropped.
-// The current job's title may also be quoted from the file name (fileName,
+// One job's title (the current one's) may also be quoted from the file name (fileName,
 // read as words: see FileNameWords), for a CV whose jobs have no titles
 // ("Resume-Sunil_Kumar_Sybase_DB_Architect.pdf", 1.172.0).
 func groundProfile(text, fileName string, p api.ParsedProfile) api.ParsedProfile {
@@ -40,10 +40,11 @@ func groundProfile(text, fileName string, p api.ParsedProfile) api.ParsedProfile
 			out.Skills = append(out.Skills, s)
 		}
 	}
-	for i, j := range p.Experience {
+	fromName := false // one job's title, at most, from the file name (the current one's, as the reader picks it)
+	for _, j := range p.Experience {
 		title := g.one(j.Title, FieldText)
-		if i == 0 && !isSet(title) && isSet(j.Title) && named.ok(j.Title.MustGet(), FieldText) {
-			title, g.dropped = j.Title, g.dropped-1 // in the file name, not the text
+		if !fromName && !isSet(title) && isSet(j.Title) && named.ok(j.Title.MustGet(), FieldText) {
+			title, g.dropped, fromName = j.Title, g.dropped-1, true // in the file name, not the text
 		}
 		j.Title, j.Company, j.Dates = title, g.one(j.Company, FieldText), g.one(j.Dates, FieldText)
 		if !j.Dates.IsSpecified() || j.Dates.IsNull() {

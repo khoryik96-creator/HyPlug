@@ -41,17 +41,18 @@ export type Movable = "appointment" | "interview" | null;
  * moves there), a call a candidate booked (rescheduled from the booking), an
  * all-day or cancelled one.
  */
-export function movable(event: Event): Movable {
+export function movable(event: Event, interviews = true): Movable {
   if (event.allDay || event.status !== "active") return null;
   if (event.source === "local" && event.editable) return "appointment";
-  if ((event.source === "interview" || event.source === "interview_invitation") && event.sourceId) return "interview";
+  if ((event.source === "interview" || event.source === "interview_invitation") && event.sourceId) return interviews ? "interview" : null;
   return null;
 }
 
-/** Why a meeting cannot be moved here, for its tooltip ("" when it can). */
-export function whyFixed(event: Event): string {
-  if (movable(event) || event.allDay || event.status !== "active") return "";
+/** Why a meeting cannot be moved here, for its tooltip ("" when it can); interviews: whether the user may reschedule them. */
+export function whyFixed(event: Event, interviews = true): string {
+  if (movable(event, interviews) || event.allDay || event.status !== "active") return "";
   if (event.source === "outlook") return "Made in Outlook: move it there";
   if (event.source === "booking") return "Booked by the candidate: reschedule it from the booking";
+  if (event.source === "interview" || event.source === "interview_invitation") return "Only those who may schedule interviews move them";
   return "";
 }

@@ -25,18 +25,18 @@ const invited = { ...mine, id: "cev_2", title: "Client call", startsAt: at(13), 
 const interview = { ...base, id: "cev_3", title: "Interview: Aina", startsAt: at(15), endsAt: at(16), source: "interview", sourceId: "int_1", editable: false } as unknown as Schemas["CalendarEvent"];
 const outlook = { ...base, id: "cev_4", title: "Team lunch", startsAt: at(11), endsAt: at(12), source: "outlook", editable: false } as unknown as Schemas["CalendarEvent"];
 
-function showDay(items: Schemas["CalendarEvent"][]) {
+function showDay(items: Schemas["CalendarEvent"][], canMoveInterviews = true) {
   vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/interviews/{interviewId}"
     ? ok({ id: "int_1", version: 7 })
     : ok({ items, connection }))) as never);
   try { localStorage.setItem("hp.calendarView.usr_1", "day"); } catch { /* the default view then */ }
-  renderWithClient(<Calendar userId="usr_1" />);
+  renderWithClient(<Calendar userId="usr_1" canMoveInterviews={canMoveInterviews} />);
 }
 
 /** Drags the meeting by its body (or its bottom edge) down by dy pixels (64 an hour). */
-function drag(block: HTMLElement, dy: number, edge = false) {
+function drag(block: HTMLElement, dy: number, edge = false, pointerType = "mouse") {
   const target = edge ? block.querySelector(".calendar-event-stretch") as HTMLElement : block;
-  fireEvent.pointerDown(target, { button: 0, pointerId: 1, clientX: 50, clientY: 100 });
+  fireEvent.pointerDown(target, { button: 0, pointerId: 1, clientX: 50, clientY: 100, pointerType });
   fireEvent.pointerMove(block, { pointerId: 1, clientX: 50, clientY: 100 + dy });
   fireEvent.pointerUp(block, { pointerId: 1, clientX: 50, clientY: 100 + dy });
   fireEvent.click(block); // the click a drag ends with opens nothing
@@ -96,6 +96,60 @@ describe("moving a meeting on the calendar (1.173.0)", () => {
     expect(block.querySelector(".calendar-event-stretch")).toBeNull();
     drag(block, 64);
     expect(put).not.toHaveBeenCalled();
+  });
+});
+
+describe("moving a meeting: review of 1.173.0", () => {
+  it("scrolls, never moves, when a finger swipes over a meeting", async () => {
+    showDay([mine]);
+    const put = vi.spyOn(api, "PUT");
+    drag((await screen.findByText("Plan the week")).closest("button") as HTMLElement, 96, false, "touch");
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it("moves again with the version the last move saved, and not while it is saving", async () => {
+    const items = [mine];
+    showDay(items);
+    let answer: (v: unknown) => void = () => undefined;
+    const put = vi.spyOn(api, "PUT")
+      .mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }) as never)
+      .mockResolvedValueOnce(ok({ ...mine, version: 5 }));
+    const block = (await screen.findByText("Plan the week")).closest("button") as HTMLElement;
+    fireEvent.keyDown(block, { key: "ArrowDown", altKey: true });
+    fireEvent.keyDown(block, { key: "ArrowDown", altKey: true }); // while the first is saving: not sent
+    await waitFor(() => { expect(put).toHaveBeenCalledTimes(1); });
+    const saved = { ...mine, startsAt: at(9, 15), endsAt: at(10, 15), version: 4 };
+    items[0] = saved; // what the calendar reads from now on
+    answer(ok(saved));
+    await new Promise((r) => setTimeout(r, 0));
+    await waitFor(() => { fireEvent.keyDown(screen.getByText("Plan the week").closest("button") as HTMLElement, { key: "ArrowDown", altKey: true }); expect(put).toHaveBeenCalledTimes(2); });
+    expect(sentBody(put, 1)).toMatchObject({ version: 4, startsAt: at(9, 30) }); // not 3: the version the first move saved
+  });
+
+  it("moves a meeting that began the day before in time only, never a day on", async () => {
+    const late = { ...mine, id: "cev_9", title: "Night release", startsAt: at(-1), endsAt: at(1) }; // 11 pm yesterday to 1 am
+    showDay([late]);
+    const put = vi.spyOn(api, "PUT").mockResolvedValue(ok(late));
+    drag((await screen.findByText("Night release")).closest("button") as HTMLElement, 16);
+    await waitFor(() => { expect(sentBody(put)).toMatchObject({ startsAt: at(-1, 15), endsAt: at(1, 15) }); });
+  });
+
+  it("keeps the attendees' names", async () => {
+    const named = { ...invited, attendees: [{ email: "hr@maju.test", name: "Siti (HR)" }, { email: "cfo@maju.test", optional: true }] } as unknown as Schemas["CalendarEvent"];
+    showDay([named]);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const put = vi.spyOn(api, "PUT").mockResolvedValue(ok(named));
+    fireEvent.keyDown((await screen.findByText("Client call")).closest("button") as HTMLElement, { key: "ArrowDown", altKey: true });
+    await waitFor(() => { expect(sentBody(put)).toMatchObject({ attendees: [{ email: "hr@maju.test", name: "Siti (HR)" }, { email: "cfo@maju.test", optional: true }] }); });
+  });
+
+  it("leaves interviews where they are for those who may not schedule them", async () => {
+    showDay([interview], false);
+    const patch = vi.spyOn(api, "PATCH");
+    const block = (await screen.findByText("Interview: Aina")).closest("button") as HTMLElement;
+    expect(block.title).toContain("Only those who may schedule interviews move them");
+    drag(block, 64);
+    expect(patch).not.toHaveBeenCalled();
   });
 });
 

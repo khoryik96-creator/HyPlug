@@ -143,7 +143,13 @@ or whose ad text changed since (`job_lead.people_at`; `people_asked_at` keeps
 a lead from being queued twice in ten minutes). Each person sees at most 5,
 only those they may see (named through the candidates module, which leaves
 out the others), and CV text only with `documents:read`; without
-`candidates:read` nothing is asked.
+`candidates:read` nothing is asked. Review of 1.171.0: someone who withdrew
+consent since is left out when shown (privacy's `WithdrawnAmong`); the
+kept rows go with their candidate (a foreign key, so deleting a candidate
+for good deletes the part of their CV kept here) and the database shows each
+person only the candidates they may see (a restrictive `candidate_scope`
+policy, as on `job_lead_match`, 00285); the job ranks each lead in its own
+transaction (an outside handler), so no lead is held while others are ranked.
 
 ## Where a lead came from
 

@@ -114,14 +114,14 @@ func (m *Module) SearchWith(c SearchConfig) {
 
 // JobHandlers returns the module's handlers for the core queue.
 func (m *Module) JobHandlers() jobqueue.Handlers {
-	return jobqueue.Handlers{api.JobKindLeadSourceCheck: m.service.check, api.JobKindLeadTitlesSuggested: m.service.titlesSuggested,
-		api.JobKindLeadPeopleFind: m.service.findPeople}
+	return jobqueue.Handlers{api.JobKindLeadSourceCheck: m.service.check, api.JobKindLeadTitlesSuggested: m.service.titlesSuggested}
 }
 
 // OutsideJobHandlers are the module's core jobs that search the internet,
 // with no transaction open while they wait on the search provider.
 func (m *Module) OutsideJobHandlers() jobqueue.OutsideHandlers {
-	return jobqueue.OutsideHandlers{api.JobKindLeadRunSearch: m.service.runFinder, api.JobKindLeadSearchRun: m.service.runLeadSearch}
+	return jobqueue.OutsideHandlers{api.JobKindLeadRunSearch: m.service.runFinder, api.JobKindLeadSearchRun: m.service.runLeadSearch,
+		api.JobKindLeadPeopleFind: m.service.findPeople} // one transaction a lead (people.go)
 }
 
 // DeadJobHandlers keep a source's daily checks going when one ended without
