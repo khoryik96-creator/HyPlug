@@ -11,6 +11,7 @@ import { CalendarTimeGrid } from "../components/calendar/CalendarTimeGrid";
 import { CalendarSearchBox, CalendarSearchResults, SEARCH_FROM } from "../components/calendar/CalendarSearch";
 import { addDays, daysFor, dateLabel, fullDateLabel, sameDay, type CalendarView } from "../components/calendar/dates";
 import { JumpToDate } from "../components/calendar/JumpToDate";
+import { useMoveEvent } from "../components/calendar/useMoveEvent";
 import "./calendar-workspace.css";
 
 type Event = Schemas["CalendarEvent"];
@@ -59,7 +60,8 @@ export function Calendar({ docked = false, userId }: { docked?: boolean; userId?
     setEditing(undefined);
     setForm(true);
   }
-  const events = query.data?.items ?? [];
+  const moving = useMoveEvent(); // dragging a meeting to another time (1.173.0)
+  const events = moving.shown(query.data?.items ?? []);
   const onDay = (day: Date) => events.filter((e) => new Date(e.startsAt) < addDays(day, 1) && new Date(e.endsAt) > day);
   const synced = status?.lastSyncAt ? new Date(status.lastSyncAt) : null;
   const syncedDay = synced ? new Date(Date.UTC(synced.getUTCFullYear(), synced.getUTCMonth(), synced.getUTCDate())) : null;
@@ -76,7 +78,7 @@ export function Calendar({ docked = false, userId }: { docked?: boolean; userId?
     <details className="small calendar-wide"><summary>Connection details</summary><p>Web redirect URI: <code>{status.callbackUrl}</code></p><p>Microsoft Graph delegated permission: Calendars.ReadWrite. Your admin may need to approve it.</p>{status.lastSyncAt && <p>Last synced: {new Date(status.lastSyncAt).toLocaleString()}</p>}</details>
   </section>;
   return <Container className="calendar-page">{!docked && <div className="calendar-heading"><h2>Calendar</h2><div className="row"><IconButton label="Dock calendar" tip="Dock calendar: beside the page you were on" icon={<DockRightIcon />} onClick={() => { askDock("calendar"); }} /><button className="primary" disabled={!status} onClick={() => { newAppointment(); }}>New appointment</button></div></div>}
-    <ErrorMessage error={query.error ?? connect.error ?? disconnect.error ?? refresh.error ?? finish.error}/>
+    <ErrorMessage error={query.error ?? connect.error ?? disconnect.error ?? refresh.error ?? finish.error ?? moving.error}/>
     {callbackFailed && <p className="error" role="alert">Outlook sign-in was not completed. Connect again.</p>}
     {finish.isPending && <p role="status">Connecting Outlook…</p>}
     {docked ? <div className="row spread calendar-dock-controls">
@@ -88,7 +90,7 @@ export function Calendar({ docked = false, userId }: { docked?: boolean; userId?
       {outsideOutlookWindow && <p role="status" className="warning small">This period extends beyond the synced Outlook window. Appointments outside it may be missing.</p>}
       {searching ? <CalendarSearchResults search={search} onOpen={setSelected} onShowDay={(day) => { setSearch(""); setDate(day); chooseView("day"); }} />
         : query.isPending ? <p role="status">Loading calendar…</p> : mode === "day" || mode === "week"
-        ? <CalendarTimeGrid days={days} events={events} onOpen={setSelected} onCreate={status ? newAppointment : undefined}/>
+        ? <CalendarTimeGrid days={days} events={events} onOpen={setSelected} onCreate={status ? newAppointment : undefined} onMove={moving.move}/>
         : mode === "agenda" ? <div className="calendar-agenda">{days.map((day) => <div key={day.toISOString()} className="calendar-agenda-day"><strong>{dateLabel(day)}</strong><div>{onDay(day).length ? onDay(day).map((event) => <EventButton key={event.id} event={event} onClick={() => { setSelected(event); }}/>) : <span className="muted small">No appointments</span>}</div></div>)}</div> : <div className="calendar-month-scroll">
         <div className="calendar-weekdays">{days.slice(0, 7).map((day) => <span key={day.toISOString()}>{day.toLocaleDateString(undefined, { weekday: "short" })}</span>)}</div>
         <div className="calendar-grid">{days.map((day) => <div key={day.toISOString()} className={`calendar-day ${day.getMonth() !== date.getMonth() ? "calendar-outside" : ""}`}><button className={`calendar-date ${sameDay(day, new Date()) ? "calendar-today" : ""}`} aria-label={`New appointment ${dateLabel(day)}`} onClick={() => { setDate(day); newAppointment(); }}>{day.getDate()}</button>{onDay(day).slice(0, MONTH_SHOWN).map((event) => <EventButton key={event.id} event={event} onClick={() => { setSelected(event); }}/>)}

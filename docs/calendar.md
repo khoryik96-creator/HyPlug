@@ -7,6 +7,18 @@ work independently. **Day** and **Week** show hourly slots in your browser's
 time zone, with all-day events above them. Click an empty hour to start an
 appointment.
 
+**Moving a meeting (1.173.0).** On Day and Week, as in Outlook, drag a
+meeting to another time (or, on Week, another day), or drag its bottom edge
+to make it longer or shorter, in steps of 15 minutes; with the keyboard,
+Alt+Up/Down moves it 15 minutes, Alt+Left/Right a day, and Shift with them
+changes its end. It shows at its new time at once (back where it was if the
+save fails). Your own appointments move (and so their Outlook copy: when
+they have attendees, HyPlug first asks whether to send them the new time,
+as Outlook does); an interview moves as when it is rescheduled (its holds
+and Outlook invitation with it; an interviewer busy then is asked about).
+A meeting made in Outlook stays put here (move it in Outlook), and so does a
+call a candidate booked (reschedule it from the booking); their tooltip says so.
+
 ## Connect Microsoft
 
 1. An owner/admin configures the Microsoft app in **Settings > Email connection**,

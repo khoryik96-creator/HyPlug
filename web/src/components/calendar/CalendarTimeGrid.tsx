@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 import type { Schemas } from "../../api/client";
+import { movable, movedTimes, STEP_MINUTES, stepsFor, whyFixed } from "./blockMove";
 import { addDays, dateLabel, sameDay, startDay, timeLabel } from "./dates";
 
 type Event = Schemas["CalendarEvent"];
@@ -13,6 +14,8 @@ type Column = {
   events: Event[];
 };
 type Block = { event: Event; start: number; end: number; lane: number; columns: number };
+/** A meeting being dragged: from where, how far (in 15-minute steps and days), and whether by its bottom edge. */
+type Drag = { id: string; x: number; y: number; width: number; steps: number; days: number; stretch: boolean; moved: boolean };
 
 function offset(instant: number, column: Column, week: boolean) {
   if (instant <= column.from) return 0;
@@ -53,12 +56,16 @@ function atHour(from: number, index: number, week: boolean) {
   return date;
 }
 
-export function CalendarTimeGrid({ days, events, onOpen, onCreate }: {
+export function CalendarTimeGrid({ days, events, onOpen, onCreate, onMove }: {
   days: Date[];
   events: Event[];
   onOpen: (event: Event) => void;
   onCreate?: (start: Date) => void;
+  /** Moves or stretches a meeting (1.173.0): its new start and end. */
+  onMove?: (event: Event, start: Date, end: Date) => void;
 }) {
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const dragged = useRef(false); // the click that ends a drag opens nothing
   const week = days.length > 1;
   const [today] = useState(() => startDay(new Date()));
   const first = days[0] ?? today;
@@ -86,6 +93,42 @@ export function CalendarTimeGrid({ days, events, onOpen, onCreate }: {
   // What the hour rows show: "9 AM", as Outlook writes them (labelFor names the slot buttons).
   const weekHourShort = new Intl.DateTimeFormat(undefined, { timeZone: "UTC", hour: "numeric" });
   const shownHour = (index: number) => week ? weekHourShort.format(index * hour) : atHour(from, index, false).toLocaleTimeString(undefined, { hour: "numeric" });
+  const dayIndex = (event: Event) => columns.findIndex((c) => Date.parse(event.startsAt) >= c.from && Date.parse(event.startsAt) < c.to);
+  function begin(e: PointerEvent<HTMLElement>, event: Event, stretch: boolean) {
+    if (!onMove || !movable(event) || e.button !== 0) return;
+    const column = e.currentTarget.closest(".calendar-time-column");
+    try { e.currentTarget.closest("button")?.setPointerCapture(e.pointerId); } catch { /* the drag still follows while the pointer stays on it */ }
+    dragged.current = false;
+    setDrag({ id: event.id, x: e.clientX, y: e.clientY, width: column?.getBoundingClientRect().width ?? 0, steps: 0, days: 0, stretch, moved: false });
+  }
+  function follow(e: PointerEvent<HTMLElement>, event: Event) {
+    if (drag?.id !== event.id) return;
+    const at = dayIndex(event);
+    const wanted = week && drag.width > 0 && !drag.stretch ? Math.round((e.clientX - drag.x) / drag.width) : 0;
+    const shift = Math.max(-at, Math.min(columns.length - 1 - at, wanted)); // within the days shown
+    const moved = drag.moved || Math.abs(e.clientY - drag.y) > 4 || Math.abs(e.clientX - drag.x) > 4;
+    setDrag({ ...drag, steps: stepsFor(e.clientY - drag.y, rowHeight), days: shift, moved });
+  }
+  function finish(event: Event) {
+    if (drag?.id !== event.id) return;
+    setDrag(null);
+    if (!drag.moved || !onMove) return;
+    dragged.current = true;
+    if (drag.steps === 0 && drag.days === 0) return;
+    const { start, end } = movedTimes(event.startsAt, event.endsAt, drag.steps, drag.days, drag.stretch);
+    onMove(event, start, end);
+  }
+  // Alt+arrows: up and down by 15 minutes, left and right a day (Week); with Shift, the end only.
+  function byKeys(e: KeyboardEvent<HTMLButtonElement>, event: Event) {
+    if (!onMove || !movable(event) || !e.altKey) return;
+    const steps = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+    const shift = week && !e.shiftKey ? (e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0) : 0;
+    const at = dayIndex(event);
+    if (steps === 0 && (shift === 0 || at + shift < 0 || at + shift >= columns.length)) return;
+    e.preventDefault();
+    const { start, end } = movedTimes(event.startsAt, event.endsAt, steps, shift, e.shiftKey);
+    onMove(event, start, end);
+  }
   return <section aria-label={week ? "Week calendar" : "Day calendar"} className="calendar-day-view">
     <div ref={viewport} className="calendar-day-scroll">
       <div className={week ? "calendar-time-width" : undefined}>
@@ -112,14 +155,25 @@ export function CalendarTimeGrid({ days, events, onOpen, onCreate }: {
             })}
             <div className="calendar-day-timed">
               {placeEvents(column, week, hours).map(({ event, start, end, lane, columns }) => {
+                const moving = drag?.id === event.id && drag.moved ? drag : null;
+                const step = STEP_MINUTES / 60 * rowHeight;
+                const height = Math.max(step, (end - start) * rowHeight + (moving?.stretch ? moving.steps * step : 0));
                 // As Outlook: the title first, then the time; one line when the meeting is short.
-                const short = (end - start) * rowHeight < 44;
+                const short = height < 44;
+                const can = onMove ? movable(event) : null;
+                const shown = moving ? movedTimes(event.startsAt, event.endsAt, moving.steps, moving.days, moving.stretch) : null;
+                const fixed = onMove ? whyFixed(event) : "";
                 return <button key={event.id} type="button"
-                  className={`${eventClass(event)}${short ? " calendar-event-short" : ""}${short && columns > 1 ? " calendar-event-narrow" : ""}`} onClick={() => { onOpen(event); }}
-                  style={{ top: start * rowHeight, height: (end - start) * rowHeight, left: `${lane / columns * 100}%`, width: `calc(${100 / columns}% - 4px)` }}
-                  title={`${timeLabel(event.startsAt)}–${timeLabel(event.endsAt)} · ${event.title}`}>
+                  className={`${eventClass(event)}${short ? " calendar-event-short" : ""}${short && columns > 1 ? " calendar-event-narrow" : ""}${can ? " calendar-event-movable" : ""}${moving ? " calendar-event-moving" : ""}`}
+                  onClick={() => { if (dragged.current) { dragged.current = false; return; } onOpen(event); }}
+                  onPointerDown={(e) => { begin(e, event, false); }} onPointerMove={(e) => { follow(e, event); }}
+                  onPointerUp={() => { finish(event); }} onPointerCancel={() => { setDrag(null); }} onKeyDown={(e) => { byKeys(e, event); }}
+                  style={{ top: start * rowHeight, height, left: `${lane / columns * 100}%`, width: `calc(${100 / columns}% - 4px)`,
+                    transform: moving && !moving.stretch ? `translate(${String(moving.days * moving.width)}px, ${String(moving.steps * step)}px)` : undefined }}
+                  title={`${timeLabel(event.startsAt)}–${timeLabel(event.endsAt)} · ${event.title}${can ? " · Drag to move, or its bottom edge to change its length (Alt+arrows with keys)" : fixed ? ` · ${fixed}` : ""}`}>
                   <span className="calendar-event-title">{event.title}</span>
-                  <span className="calendar-event-time">{clockRange(event.startsAt, event.endsAt)}</span>
+                  <span className="calendar-event-time">{shown ? clockRange(shown.start.toISOString(), shown.end.toISOString()) : clockRange(event.startsAt, event.endsAt)}</span>
+                  {can && <span className="calendar-event-stretch" aria-hidden="true" onPointerDown={(e) => { e.stopPropagation(); begin(e, event, true); }} />}
                 </button>;
               })}
             </div>
