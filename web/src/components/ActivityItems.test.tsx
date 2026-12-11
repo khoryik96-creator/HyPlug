@@ -5,7 +5,6 @@ import { api, type Schemas } from "../api/client";
 import { ok, renderWithClient } from "../test-utils";
 import { PerformanceItems, shortWhen } from "./ActivityItems";
 import { ActivityProgress } from "./ActivityProgress";
-import { todayHere } from "./ActivityRange";
 
 afterEach(() => {
   cleanup();
@@ -52,7 +51,7 @@ describe("the list behind an activity number", () => {
     fireEvent.click(calls);
     const list = await screen.findByRole("region", { name: "Candidate calls list" });
     expect(calls.getAttribute("aria-expanded")).toBe("true");
-    await waitFor(() => { expect(get).toHaveBeenCalledWith("/v1/reports/activity/items", { params: { query: { period: "week", day: todayHere(), activity: "calls", userId: "usr_a" } } }); });
+    await waitFor(() => { expect(get).toHaveBeenCalledWith("/v1/reports/activity/items", { params: { query: { period: "week", activity: "calls", userId: "usr_a" } } }); });
     expect((await within(list).findByRole("link", { name: "Daniel Tan" })).getAttribute("href")).toBe("#/candidates/cand_1");
     expect([...list.querySelectorAll("th")].map((th) => th.textContent)).toEqual(["Called", "When", "Kind", "Who"]);
     expect(within(list).getByRole("link", { name: "Aisyah Rahman" }).getAttribute("href")).toBe("#/contacts/cont_1");
@@ -80,7 +79,7 @@ describe("the list behind an activity number", () => {
     renderWithClient(<ActivityProgress people="team" title="Activity: Whole team" />);
     fireEvent.click(await screen.findByRole("button", { name: /^Candidate calls/ }));
     await screen.findByRole("region", { name: "Candidate calls list" });
-    expect(get).toHaveBeenCalledWith("/v1/reports/activity/items", { params: { query: { period: "week", day: todayHere(), activity: "calls" } } });
+    expect(get).toHaveBeenCalledWith("/v1/reports/activity/items", { params: { query: { period: "week", activity: "calls" } } });
   });
 
   it("opens a person's number in the Reports table, and only theirs", async () => {
@@ -101,7 +100,7 @@ describe("the list behind an activity number", () => {
     fireEvent.click(number);
     const list = await screen.findByRole("region", { name: "Wei: Client calls list" });
     expect(number.getAttribute("aria-expanded")).toBe("true");
-    await waitFor(() => { expect(get).toHaveBeenCalledWith("/v1/reports/activity/items", { params: { query: { period: "week", day: todayHere(), activity: "clientCalls", userId: "usr_w" } } }); });
+    await waitFor(() => { expect(get).toHaveBeenCalledWith("/v1/reports/activity/items", { params: { query: { period: "week", activity: "clientCalls", userId: "usr_w" } } }); });
     expect(await within(list).findByText("☎ Business development")).toBeTruthy();
     fireEvent.click(number);
     expect(screen.queryByRole("region", { name: "Wei: Client calls list" })).toBeNull();

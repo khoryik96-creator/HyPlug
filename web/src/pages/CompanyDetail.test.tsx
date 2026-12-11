@@ -83,6 +83,14 @@ describe("company pages", () => {
     expect(screen.queryByText(/The AI is picking this company.s industry/)).toBeNull();
   });
 
+  it("lets them edit a company anyway while the industry is picked (1.176.2)", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/companies/{companyId}"
+      ? { ...company, industryPending: true } : answers[path] ?? { items: [], nextCursor: null }))) as never);
+    renderWithClient(<CompanyDetail id={company.id} permissions={RECRUITER.concat("companies:update")} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit anyway" }));
+    expect(screen.getByRole("button", { name: "Edit company" }).hasAttribute("disabled")).toBe(false);
+  });
+
   it("lays its sections out as tabs, like a candidate's, and shows its billing to those who see fees", async () => {
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/companies/{companyId}/billing"
       ? { year: 2026, thisYear: [{ currency: "MYR", total: "20000.00", notInvoiced: "20000.00", invoiced: "0.00", paid: "0.00" }],

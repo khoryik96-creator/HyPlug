@@ -52,6 +52,7 @@ describe("long other notes, where call words not sorted by the AI are kept, are 
     renderWithClient(<NoteReader note={note("screening", `RFL: wants a regional role\n${spoken}\n${spoken}`)} />);
     expect(screen.queryByText("Other notes")).toBeNull();
     expect(screen.getAllByText(spoken)).toHaveLength(2);
+    expect(screen.getAllByText("RFL"), "its label once, not on every line").toHaveLength(1);
   });
 
   it("opens the fold holding what Activity is searched for", () => {

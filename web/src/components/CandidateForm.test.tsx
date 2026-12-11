@@ -32,6 +32,14 @@ describe("candidate form", () => {
     expect(sentBody(patch)).toMatchObject({ version: 3, currentTitle: "Senior Accountant", linkedinUrl: "linkedin.com/in/siti-aisyah" });
   });
 
+  it("waits to save while the AI reads a CV into the profile (1.176.2)", () => {
+    const { rerender } = renderWithClient(<CandidateForm candidate={testCandidate()} onDone={vi.fn()} filling />);
+    expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByText(/The AI is reading a CV into this profile now/)).toBeTruthy();
+    rerender(<CandidateForm candidate={testCandidate()} onDone={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(false);
+  });
+
   it("names the candidate who already has the email, with a link", async () => {
     vi.spyOn(api, "PATCH").mockResolvedValue(failure("CANDIDATE_DUPLICATE_EMAIL", "Another candidate already has this email.",
       { existingCandidateId: "cand_9", existingCandidateName: "Siti Aishah", existingOwnerName: "Aina" }, 409));

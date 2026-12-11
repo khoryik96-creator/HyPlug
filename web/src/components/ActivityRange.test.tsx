@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, type Schemas } from "../api/client";
 import { ok, renderWithClient } from "../test-utils";
 import { ActivityProgress } from "./ActivityProgress";
-import { rangeQuery, stepRange, todayHere, validRange } from "./ActivityRange";
+import { rangeQuery, stepRange, validRange } from "./ActivityRange";
 
 afterEach(() => {
   cleanup();
@@ -27,26 +27,29 @@ describe("the activity panel's days (1.176.0)", () => {
     expect(stepRange({ period: "week", day: "2026-12-30" }, 1)).toEqual({ period: "week", day: "2027-01-06" });
     expect(stepRange({ period: "month", day: "2027-01-31" }, 1), "never March").toEqual({ period: "month", day: "2027-02-01" });
     expect(stepRange({ period: "month", day: "2026-01-15" }, -1)).toEqual({ period: "month", day: "2025-12-01" });
+    expect(stepRange({ period: "week" }, -1, "2026-11-16"), "this week: from the one shown").toEqual({ period: "week", day: "2026-11-09" });
+    expect(rangeQuery({ period: "month" }), "this month: the server's today").toEqual({ period: "month" });
     expect(rangeQuery({ period: "custom", from: "2026-11-01", to: "2026-11-20" })).toEqual({ from: "2026-11-01", to: "2026-11-20" });
     expect(validRange("2026-11-20", "2026-11-01"), "backwards").toBe(false);
     expect(validRange("2026-01-01", "2026-12-31")).toBe(true);
     expect(validRange("2025-01-01", "2026-01-02"), "over a year").toBe(false);
   });
 
-  it("goes back and forward a week with ‹ and ›, and back to this week", async () => {
+  it("goes back and forward a week with ‹ and ›, and back to this week (the server's, in the company's time zone)", async () => {
     const get = vi.spyOn(api, "GET").mockImplementation(((_: string, init: { params: { query: { day?: string } } }) =>
-      Promise.resolve(ok(report(init.params.query.day === todayHere() ? {} : { from: "2020-01-06", to: "2020-01-12" })))) as never);
+      Promise.resolve(ok(init.params.query.day ? report({ from: "2020-01-06", to: "2020-01-12" }) : report()))) as never);
     renderWithClient(<ActivityProgress onlyUser="usr_a" title="Your activity" />);
     const panel = await screen.findByRole("region", { name: "Your activity" });
-    expect(lastQuery(get)).toEqual({ period: "week", day: todayHere() });
+    expect(lastQuery(get), "no day: the server's today").toEqual({ period: "week" });
+    await within(panel).findByText("16 Nov 2026 to 22 Nov 2026");
     fireEvent.click(within(panel).getByRole("button", { name: "The week before" }));
+    await waitFor(() => { expect(lastQuery(get)).toEqual({ period: "week", day: "2026-11-09" }); }); // from the week shown
     fireEvent.click(within(panel).getByRole("button", { name: "The week before" }));
-    const twoBack = stepRange(stepRange({ period: "week", day: todayHere() }, -1), -1);
-    await waitFor(() => { expect(lastQuery(get)).toEqual(rangeQuery(twoBack)); });
+    await waitFor(() => { expect(lastQuery(get)).toEqual({ period: "week", day: "2026-11-02" }); });
     fireEvent.click(within(panel).getByRole("button", { name: "The week after" }));
-    await waitFor(() => { expect(lastQuery(get)).toEqual(rangeQuery(stepRange(twoBack, 1))); });
+    await waitFor(() => { expect(lastQuery(get)).toEqual({ period: "week", day: "2026-11-09" }); });
     fireEvent.click(await within(panel).findByRole("button", { name: "This week" }));
-    await waitFor(() => { expect(lastQuery(get)).toEqual({ period: "week", day: todayHere() }); });
+    await waitFor(() => { expect(lastQuery(get)).toEqual({ period: "week" }); });
   });
 
   it("counts days of your own, without targets", async () => {

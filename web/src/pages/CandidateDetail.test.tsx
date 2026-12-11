@@ -53,6 +53,20 @@ describe("candidate page", () => {
     expect(screen.queryByText(/The AI is reading the CV/)).toBeNull();
   });
 
+  it("lets them edit anyway, as a CV waiting long for the reader never locks the profile (1.176.2)", async () => {
+    const c = testCandidate();
+    const cv = { id: "doc_1", candidateId: c.id, source: "original", fileName: "cv.pdf", contentType: "application/pdf", sizeBytes: 10,
+      sha256: "0".repeat(64), status: "extracted", pageCount: 1, extractor: "x", errorMessage: null, extractionWarnings: [], parseError: null,
+      pdfStatus: null, readingJob: "waiting", parseStatus: "queued", createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/candidates/{candidateId}" ? c
+      : path === "/v1/settings/fields" ? testFieldSettings() : path === "/v1/candidates/{candidateId}/documents" ? { items: [cv] } : { items: [] }))) as never);
+    renderWithClient(<CandidateDetail id={c.id} permissions={RECRUITER} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit anyway" }));
+    expect(screen.queryByText(/The AI is reading the CV and filling/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Edit profile" }));
+    expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled"), "their choice: they may save").toBe(false);
+  });
+
 
   it("shows its actions as named icons, each with a tooltip", async () => {
     await show(testCandidate(), RECRUITER);

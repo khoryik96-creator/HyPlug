@@ -31,7 +31,9 @@ type TextKey = "firstName" | "lastName" | "email" | "phone" | "altEmail" | "altP
 
 /** Edit a candidate's profile. Salary is edited separately (its own permission). */
 /** canMerge: an email another candidate has offers to merge this one into them. */
-export function CandidateForm({ candidate, onDone, canMerge = false }: { candidate: Candidate; onDone: () => void; canMerge?: boolean }) {
+export function CandidateForm({ candidate, onDone, canMerge = false, filling = false }: { candidate: Candidate; onDone: () => void; canMerge?: boolean;
+  /** The AI is reading a CV into this profile now (1.176.2): a save would be refused once it saves, so Save waits. */
+  filling?: boolean }) {
   const queryClient = useQueryClient();
   // What the user started from. Saving sends this version even if the page
   // refreshes in the meantime, so a newer change by someone else comes back as
@@ -136,8 +138,9 @@ export function CandidateForm({ candidate, onDone, canMerge = false }: { candida
         </Field>
       </div>
 
+      {filling && <p className="full muted" role="status">The AI is reading a CV into this profile now: cancel, and edit again once it is done.</p>}
       <div className="row full">
-        <button type="submit" disabled={save.isPending}>Save</button>
+        <button type="submit" disabled={save.isPending || filling}>Save</button>
         <button type="button" className="link" onClick={onDone}>Cancel</button>
       </div>
       <SaveError

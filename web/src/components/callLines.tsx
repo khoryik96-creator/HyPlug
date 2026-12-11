@@ -56,10 +56,10 @@ export function CallQA({ body, found = "" }: { body: string;
           // Its other notes, where a call's words not sorted into its boxes by the AI are kept (1.175.0): folded away
           // when long, opened on a click.
           <div key={i} className="plain call-unsorted"><dd><Folded label="Other notes" text={run.lines.join("\n")} open={has(run.lines.join("\n"), found)} /></dd></div>
-        ) : run.lines.map((l, j) => (
-          run.label ? <div key={`${String(i)}-${String(j)}`}><dt>{run.label}</dt><dd>{l}</dd></div>
-            : <div key={`${String(i)}-${String(j)}`} className="plain"><dd>{l}</dd></div>
-        ))
+        ) : run.label ? (
+          // An answer's label once, with all its lines beside it.
+          <div key={i}><dt>{run.label}</dt><dd>{run.lines.map((l, j) => <span key={j} className="call-line">{l}</span>)}</dd></div>
+        ) : run.lines.map((l, j) => <div key={`${String(i)}-${String(j)}`} className="plain"><dd>{l}</dd></div>)
       ))}
     </dl>
   );

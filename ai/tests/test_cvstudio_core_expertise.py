@@ -99,6 +99,13 @@ def test_list_shapes_and_sentences() -> None:
         "Stakeholder Management",
     ], "a closing full stop is not a reason to keep a list whole"
     assert items("Oracle, MySQL, PostgreSQL, etc.") == ["Oracle", "MySQL", "PostgreSQL"]
+    assert items("Oracle, MySQL, PostgreSQL, etc") == ["Oracle", "MySQL", "PostgreSQL"], (
+        "etc without its full stop"
+    )
+    assert items("Node.js, Vue.js, Express.js") == ["Node.js", "Vue.js", "Express.js"]
+    assert items("Installation, migration, upgrades, etc.") == ["Installation", "migration", "upgrades"], (
+        "etc. makes it a list"
+    )
     point = "Installation, migration, upgrades, patching, backup/recovery, reorganization and troubleshooting"
     assert items(point) == [point], "one point running on in lower case is a sentence"
 

@@ -19,6 +19,7 @@ import { CompanyForm } from "../components/CompanyForm";
 import { CompanyJobs } from "../components/CompanyJobs";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { useTabName } from "../components/openRecords";
+import { AiFillingNote, useAiFilling } from "../components/AiFilling";
 import { type Section, SectionTabs } from "../components/SectionTabs";
 import { Timeline } from "../components/Timeline";
 import { hashParam } from "../hashQuery";
@@ -42,12 +43,12 @@ export function CompanyDetail({ id, permissions }: { id: string; permissions: Pe
     refetchInterval: (q) => (q.state.data?.industryPending ? 3000 : false),
   });
   useTabName(`#/companies/${id}`, company.data?.name); // its tab, by the company's name
+  // The AI picking a new company's industry saves it: editing waits for it (1.176.1), or edits anyway (1.176.2).
+  const filling = useAiFilling(company.data?.industryPending === true);
   const c = company.data;
   if (!c) return company.error ? <ErrorMessage error={company.error} /> : <p className="muted">Loading…</p>;
   const mayEdit = permissions.includes("companies:update");
-  // The AI picking a new company's industry saves it: editing waits for it (1.176.1).
-  const picking = c.industryPending === true;
-  const canEdit = mayEdit && !picking;
+  const canEdit = mayEdit && !filling.locked;
 
   const sections: Section<Tab>[] = [
     { id: "details", label: "Details", content: <>
@@ -98,15 +99,14 @@ export function CompanyDetail({ id, permissions }: { id: string; permissions: Pe
           }} /></span>
         {(mayEdit || permissions.includes("bin:manage")) && !editing && (
           <IconActions label="Company actions">
-            {mayEdit && <IconButton label="Edit company" icon={<EditIcon />} disabled={picking}
-              tip={picking ? "The AI is picking the industry: edit once it is done" : "Edit company"}
+            {mayEdit && <IconButton label="Edit company" icon={<EditIcon />} disabled={filling.locked}
+              tip={filling.locked ? "The AI is picking the industry: edit once it is done" : "Edit company"}
               onClick={() => { setEditing(true); setActive("details"); }} />}
             {permissions.includes("bin:manage") && <>{mayEdit && <IconSeparator />}<DeleteRecord kind="company" id={c.id} icon={<TrashIcon />} /></>}
           </IconActions>
         )}
       </div>
-      {mayEdit && picking && <p className="panel ai-filling" role="status">
-        The AI is picking this company&apos;s industry. You can edit it as soon as it is done: the page updates by itself.</p>}
+      {mayEdit && filling.locked && <AiFillingNote doing="The AI is picking this company's industry." onEditAnyway={filling.editAnyway} />}
       {/* While the edit form is open the card is read-only: a change there would make the form's save stale. */}
       <CompanyBanner company={c} canEdit={canEdit && !editing} permissions={permissions} />
       <SimilarCompanies company={c} canMerge={permissions.includes("companies:merge")} />

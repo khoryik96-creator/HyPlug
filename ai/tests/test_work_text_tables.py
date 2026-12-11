@@ -252,6 +252,14 @@ def test_continue_after_a_dash_is_now() -> None:
 def test_continue_in_prose_is_not_a_date_range() -> None:
     assert find_range("Returned to KL in 2019 to continue leading the SAP programme") is None
     assert find_range("2018 - Continuous Improvement Award") is None
-    found = find_range("Mar 2021 - Continuing")
-    assert found is not None
-    assert found.current
+    assert find_range("in 2019 to continue.") is None
+    for line in [
+        "Mar 2021 - Continuing",
+        "09 Jun 2022 \u2013 Continue    HCL Technologies",  # another column after it
+        "09 Jun 2022 \u2013   Continue",  # a padded cell
+        "09-Jun-2022 to Continue",
+        "Jun 2022 - Continue | HCL",
+    ]:
+        found = find_range(line)
+        assert found is not None, line
+        assert found.current, line

@@ -46,14 +46,15 @@ _NOW = (
     r"(?:(?:till|until|up\s?to|to)\s?(?:to\s+)?(?:date|now|present|current)|todate|present(?:ly)?|current(?:ly)?|now"
     r"|ongoing|today|kini|sekarang|masa\s+kini|date)"
 )
-# "09 Jun 2022 - Continue": read as now only straight after a dash and when it
-# ends the field, so "in 2019 to continue the rollout" and "2018 - Continuous
-# Improvement Award" stay prose.
+# "09 Jun 2022 - Continue", "09-Jun-2022 to Continue": read as now only straight
+# after a dash or "to" (a few spaces between), and when it ends the field: the
+# line, a bracket or comma, or a column gap of two or more spaces. So "in 2019
+# to continue the rollout" and "2018 - Continuous Improvement Award" stay prose.
 _CONTINUE = r"continu(?:e|es|ing|ous)"
-_CONTINUE_END = (
-    rf"(?:(?<=[-–—~])|(?<=[-–—~]\s)|(?<=[-–—~]\s\s)){_CONTINUE}"
-    r"(?=[ \t]*(?:$|\n|[)\]|,;]))"
+_BEFORE_CONTINUE = "|".join(
+    [r"(?<=[-–—~]" + r"\s" * n + ")" for n in range(5)] + [r"(?<=\bto" + r"\s" * n + ")" for n in range(1, 5)]
 )
+_CONTINUE_END = rf"(?:{_BEFORE_CONTINUE}){_CONTINUE}(?=[ \t]*(?:$|\n|[)\]|,;])|[ \t]{{2,}}\S)"
 RANGE_RE = re.compile(
     rf"(?<![\w/])(?P<start>{DATE})\s*(?:[-–—~]+|\bto\b|\buntil\b|\btill\b|\bhingga\b"
     # "2022-Oct 2023-May": two year-first dates side by side

@@ -5,8 +5,11 @@ import { useState } from "react";
 import { formatDay } from "../labels";
 import "./activity-range.css";
 
-/** A week or month by any day in it (YYYY-MM-DD), or a range of days of your own. */
-export type ActivityRange = { period: "week" | "month"; day: string } | { period: "custom"; from: string; to: string };
+/**
+ * A week or month by any day in it (YYYY-MM-DD; none: this one, by the
+ * server's today in the company's time zone), or a range of days of your own.
+ */
+export type ActivityRange = { period: "week" | "month"; day?: string } | { period: "custom"; from: string; to: string };
 
 /** Today on this computer, YYYY-MM-DD. */
 export const todayHere = () => new Date().toLocaleDateString("en-CA");
@@ -19,13 +22,17 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 
 /** The report's query for a range. Pure: unit tested. */
 export function rangeQuery(r: ActivityRange): { period?: "week" | "month"; day?: string; from?: string; to?: string } {
-  return r.period === "custom" ? { from: r.from, to: r.to } : { period: r.period, day: r.day };
+  if (r.period === "custom") return { from: r.from, to: r.to };
+  return r.day ? { period: r.period, day: r.day } : { period: r.period };
 }
 
-/** The week or month before (-1) or after (1): a week is seven days, a month the calendar's. Pure: unit tested. */
-export function stepRange(r: ActivityRange, by: 1 | -1): ActivityRange {
+/**
+ * The week or month before (-1) or after (1): a week is seven days, a month the
+ * calendar's. From is a day of the one shown when the range names none (this one). Pure: unit tested.
+ */
+export function stepRange(r: ActivityRange, by: 1 | -1, from = todayHere()): ActivityRange {
   if (r.period === "custom") return r;
-  const d = parse(r.day);
+  const d = parse(r.day ?? from);
   if (r.period === "week") d.setUTCDate(d.getUTCDate() + 7 * by);
   else d.setUTCMonth(d.getUTCMonth() + by, 1); // the 1st: 31 January plus a month is February, not March
   return { period: r.period, day: iso(d) };
@@ -55,15 +62,15 @@ export function ActivityRangeBar({ range, onChange, shown }: {
       setFrom(start); setTo(end);
       onChange({ period, from: start, to: end });
     } else {
-      // The same days, by week or month.
-      onChange({ period, day: range.period === "custom" ? today : range.day });
+      // The same days, by week or month (this one, after Custom).
+      onChange(range.period === "custom" || !range.day ? { period } : { period, day: range.day });
     }
   };
   const setDays = (f: string, t: string) => {
     setFrom(f); setTo(t);
     if (validRange(f, t)) onChange({ period: "custom", from: f, to: t });
   };
-  const away = range.period !== "custom" && shown !== undefined && (today < shown.from || today > shown.to);
+  const away = range.period !== "custom" && range.day !== undefined && shown !== undefined && (today < shown.from || today > shown.to);
   const unit = range.period === "month" ? "month" : "week";
   return (
     <div className="activity-range">
@@ -83,12 +90,12 @@ export function ActivityRangeBar({ range, onChange, shown }: {
       ) : (
         <div className="row activity-range-step">
           <button type="button" className="activity-range-arrow" aria-label={`The ${unit} before`} title={`The ${unit} before`}
-            onClick={() => { onChange(stepRange(range, -1)); }}>‹</button>
+            onClick={() => { onChange(stepRange(range, -1, shown?.from)); }}>‹</button>
           <span className="activity-range-days-shown">{shown ? `${formatDay(shown.from)} to ${formatDay(shown.to)}` : "…"}</span>
           <button type="button" className="activity-range-arrow" aria-label={`The ${unit} after`} title={`The ${unit} after`}
-            onClick={() => { onChange(stepRange(range, 1)); }}>›</button>
+            onClick={() => { onChange(stepRange(range, 1, shown?.from)); }}>›</button>
           {away && (
-            <button type="button" className="activity-range-now" onClick={() => { onChange({ period: range.period, day: today }); }}>
+            <button type="button" className="activity-range-now" onClick={() => { onChange({ period: range.period }); }}>
               This {unit}
             </button>
           )}

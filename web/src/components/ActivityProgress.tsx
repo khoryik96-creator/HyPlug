@@ -8,7 +8,7 @@ import { useId, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { ActivityItems } from "./ActivityItems";
-import { type ActivityRange, ActivityRangeBar, rangeQuery, todayHere } from "./ActivityRange";
+import { type ActivityRange, ActivityRangeBar, rangeQuery } from "./ActivityRange";
 import { ErrorMessage } from "./ErrorMessage";
 import { type People, PeoplePicker } from "./PeoplePicker";
 import { targetCategories, useStageCategories } from "./stages/categories";
@@ -101,7 +101,7 @@ export function ActivityProgress({ onlyUser, people, title = "Activity against t
   onlyUser?: string; people?: People; title?: string; chooser?: Chooser;
 }) {
   const chosen: People | undefined = people ?? (onlyUser ? [onlyUser] : undefined);
-  const [range, setRange] = useState<ActivityRange>(() => ({ period: "week", day: todayHere() }));
+  const [range, setRange] = useState<ActivityRange>({ period: "week" }); // this week, by the server's today
   const [open, setOpen] = useState<string | null>(null); // the number whose list is open
   const [cell, setCell] = useState<{ userId: string; key: string } | null>(null); // in the table: whose number is open
   const listId = useId();

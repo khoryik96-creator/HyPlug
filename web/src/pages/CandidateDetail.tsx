@@ -29,6 +29,7 @@ import { StageMoves } from "../components/StageMoves";
 import { CvBeside, useCvBeside } from "../components/CvBeside";
 import { useFieldSettings } from "../components/useFieldSettings";
 import { useCvReading } from "../components/useCvReading";
+import { AiFillingNote, useAiFilling } from "../components/AiFilling";
 import { candidateShowsSalary } from "../api/salaryShown";
 /**
  * One candidate: profile, salary (if permitted) and documents. Render it with
@@ -52,6 +53,7 @@ export function CandidateDetail({ id, permissions }: { id: string; permissions: 
   });
   // The AI reading their CV fills the profile in: editing waits for it (1.176.1).
   const reading = useCvReading(id, permissions.includes("documents:read"));
+  const filling = useAiFilling(reading);
   // Its tab in the strip of open records, by the candidate's name.
   useTabName(`#/candidates/${id}`, candidate.data && [candidate.data.firstName, candidate.data.lastName].filter(Boolean).join(" "));
   const c = candidate.data;
@@ -67,7 +69,7 @@ export function CandidateDetail({ id, permissions }: { id: string; permissions: 
   }
 
   const mayUpdate = permissions.includes("candidates:update");
-  const canUpdate = mayUpdate && !reading;
+  const canUpdate = mayUpdate && !filling.locked;
   const canSeeCv = permissions.includes("documents:read");
   // The CV & files tab already shows the CV: not twice.
   const beside = canSeeCv && besideOn && active !== "cv";
@@ -75,7 +77,7 @@ export function CandidateDetail({ id, permissions }: { id: string; permissions: 
     { id: "details", label: "Details", content: <>
       <SimilarCandidates candidate={c} canMerge={permissions.includes("candidates:merge")} />
       {editing ? (
-        <CandidateForm candidate={c} canMerge={permissions.includes("candidates:merge")} onDone={() => { setEditing(false); }} />
+        <CandidateForm candidate={c} canMerge={permissions.includes("candidates:merge")} onDone={() => { setEditing(false); }} filling={filling.locked} />
       ) : (
         <section className="panel candidate-profile one-column" aria-label="Profile">
           {/* Email, phone and LinkedIn are on the card above (click to copy). */}
@@ -140,8 +142,8 @@ export function CandidateDetail({ id, permissions }: { id: string; permissions: 
             {permissions.includes("notes:create") && <IconLink label="Update call" icon={<PhoneCallIcon />} href={`#/candidates/${c.id}/update-call`} />}
             {permissions.includes("notes:create") && <IconLink label="Internal interview" icon={<InterviewIcon />} href={`#/candidates/${c.id}/internal-interview`} />}
             {permissions.includes("notes:create") && <IconLink label="Reference check" icon={<ReferenceIcon />} href={`#/candidates/${c.id}/reference-check`} />}
-            <IconButton label="Edit profile" icon={<EditIcon />} disabled={reading}
-              tip={reading ? "The AI is reading the CV into the profile: edit once it is done" : "Edit profile"}
+            <IconButton label="Edit profile" icon={<EditIcon />} disabled={filling.locked}
+              tip={filling.locked ? "The AI is reading the CV into the profile: edit once it is done" : "Edit profile"}
               onClick={() => { setEditing(true); setActive("details"); }} />
             </>}
             {canFindLeads(permissions) && <IconLink label="Find leads" icon={<FindLeadsIcon />} href={`#/leads/finder?candidate=${c.id}`} />}
@@ -149,8 +151,7 @@ export function CandidateDetail({ id, permissions }: { id: string; permissions: 
           </IconActions>
         )}
       </div>
-      {mayUpdate && reading && <p className="panel ai-filling" role="status">
-        The AI is reading the CV and filling in this profile. You can edit it as soon as it is done: the page updates by itself.</p>}
+      {mayUpdate && filling.locked && <AiFillingNote doing="The AI is reading the CV and filling in this profile." onEditAnyway={filling.editAnyway} />}
       <CandidateBanner candidate={c} canEdit={canUpdate} canEditStatus={permissions.includes("candidates.status:update")}
         onAdd={() => { setEditing(true); setActive("details"); }}
         canEditSalary={permissions.includes("candidates.compensation:update")}

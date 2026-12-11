@@ -1644,8 +1644,9 @@ def _cv_short_comma_list(line):
     sentence that runs on in lower case ("Installation, migration, upgrades and
     troubleshooting") is one point, not a list."""
     text = str(line or "").strip()
-    ended = text.endswith(".")
-    text = re.sub(r"(?:,?\s*etc)?\.\s*$", "", text, flags=re.I).strip()
+    # A sentence's full stop, not the one after "etc" (a list's).
+    ended = text.endswith(".") and not re.search(r"\betc\.\s*$", text, flags=re.I)
+    text = re.sub(r"(?:,?\s*\betc\b\.?|\.)\s*$", "", text, flags=re.I).strip()
     if text.count(",") < 2:
         return None
     pieces = [piece.strip() for piece in re.split(r",\s*", text) if piece.strip()]

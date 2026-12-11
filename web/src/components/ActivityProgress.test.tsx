@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, type Schemas } from "../api/client";
 import { ok, renderWithClient } from "../test-utils";
 import { ActivityProgress, progress } from "./ActivityProgress";
-import { todayHere } from "./ActivityRange";
 import { monthName, RevenueForecast } from "./RevenueForecast";
 
 afterEach(() => {
@@ -40,7 +39,7 @@ describe("activity against targets", () => {
     const wei = within(panel).getByRole("row", { name: /Wei/ });
     expect(within(wei).queryByRole("meter"), "no target: just the count").toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Month" }));
-    await waitFor(() => { expect(get).toHaveBeenLastCalledWith("/v1/reports/activity", { params: { query: { period: "month", day: todayHere() } } }); });
+    await waitFor(() => { expect(get).toHaveBeenLastCalledWith("/v1/reports/activity", { params: { query: { period: "month" } } }); });
   });
 
   it("shows no made-up zeros for the whole team while loading", async () => {
