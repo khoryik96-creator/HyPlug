@@ -1,13 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type InputHTMLAttributes, useState } from "react";
 
-import { api, type Candidate, unwrap } from "../api/client";
+import { api, ApiError, type Candidate, unwrap } from "../api/client";
 import { candidateKey, candidatesKey } from "../api/keys";
 import {
   type CandidateFormState,
   candidateProblems,
   FIELD_PATHS,
   formFromCandidate,
+  rebased,
   toUpdateBody,
 } from "./candidateFormState";
 import { Field } from "./Field";
@@ -46,7 +47,19 @@ export function CandidateForm({ candidate, onDone, canMerge = false, filling = f
       if (Object.keys(problems).length > 0) throw new FormInvalid(problems);
       const body = toUpdateBody(form, opened.version);
       if (sameBody(body, toUpdateBody(opened.form, opened.version))) return null; // nothing changed
-      return unwrap(await api.PATCH("/v1/candidates/{candidateId}", { params: { path: { candidateId: opened.id } }, body }));
+      const patch = async (b: typeof body) => unwrap(await api.PATCH("/v1/candidates/{candidateId}", { params: { path: { candidateId: opened.id } }, body: b }));
+      try {
+        return await patch(body);
+      } catch (err) {
+        // Changed meanwhile (a CV read into the profile, say): when only other fields were, save over it, keeping both.
+        if (!(err instanceof ApiError) || err.code !== "CONFLICT_STALE_VERSION") throw err;
+        const latest = await api.GET("/v1/candidates/{candidateId}", { params: { path: { candidateId: opened.id } } })
+          .then(unwrap).catch(() => null); // not read: the conflict as it was
+        if (!latest) throw err;
+        const both = rebased(form, opened.form, formFromCandidate(latest));
+        if (!both) throw err;
+        return await patch(toUpdateBody(both, latest.version));
+      }
     },
     onSuccess: (updated) => {
       if (updated) {

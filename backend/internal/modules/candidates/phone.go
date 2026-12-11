@@ -3,6 +3,7 @@ package candidates
 // Phone numbers, kept in international (E.164) form.
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/nyaruka/phonenumbers"
@@ -14,7 +15,7 @@ import (
 // is not a valid phone number. A number that is none in region but is one
 // with a "+" in front was typed without it (919860470944: +919860470944; 65
 // 9123 4567: +6591234567, 1.176.3): only when it is long enough to be a whole
-// international number (10 digits or more) and starts with neither 0 (a
+// international number (11 digits or more; 10 for a country next door) and starts with neither 0 (a
 // local number) nor 1 (an 11-digit Chinese mobile would read as American).
 // No country code starts with 0, so a "+" before a 0 was put on a local
 // number by mistake ("(+016)4282034": +60164282034). Last, a number of a
@@ -32,8 +33,14 @@ func ReadPhone(number, region string) (e164 string, isNextDoor, ok bool) {
 		return e164, false, true
 	}
 	typed := strings.TrimSpace(number)
-	if withoutPlus(typed) {
+	if digits := withoutPlus(typed); digits >= 11 {
 		if e164, ok := validPhone("+"+typed, region); ok {
+			return e164, false, true
+		}
+	} else if digits == 10 {
+		// Ten digits only as a number next door: an Indian mobile typed
+		// without +91 (95123 45678) is no Myanmar number (1.176.4).
+		if e164, ok := validPhone("+"+typed, region); ok && slices.Contains(nextDoor[strings.ToUpper(region)], regionOf(e164)) {
 			return e164, false, true
 		}
 	}
@@ -70,11 +77,11 @@ func plusOnLocal(typed string) (string, bool) {
 	return typed[:i] + typed[i+1:], true
 }
 
-// withoutPlus reports whether typed is plainly an international number with
-// its "+" left out.
-func withoutPlus(typed string) bool {
+// withoutPlus is how many digits typed has when it may be an international
+// number with its "+" left out (0 when it plainly is not).
+func withoutPlus(typed string) int {
 	if typed == "" || strings.ContainsAny(typed[:1], "+01") {
-		return false
+		return 0
 	}
 	digits := 0
 	for _, r := range typed {
@@ -82,7 +89,16 @@ func withoutPlus(typed string) bool {
 			digits++
 		}
 	}
-	return digits >= 10
+	return digits
+}
+
+// regionOf is the country of a number in E.164 form.
+func regionOf(e164 string) string {
+	parsed, err := phonenumbers.Parse(e164, "")
+	if err != nil {
+		return ""
+	}
+	return phonenumbers.GetRegionCodeForNumber(parsed)
 }
 
 func validPhone(number, region string) (string, bool) {

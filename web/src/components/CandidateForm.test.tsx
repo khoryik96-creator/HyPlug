@@ -32,6 +32,32 @@ describe("candidate form", () => {
     expect(sentBody(patch)).toMatchObject({ version: 3, currentTitle: "Senior Accountant", linkedinUrl: "linkedin.com/in/siti-aisyah" });
   });
 
+  it("saves over a change made meanwhile to other fields, keeping both; refuses a clash (1.176.4)", async () => {
+    const opened = testCandidate({ version: 3, phone: null, currentTitle: null });
+    // The AI read a CV into the profile meanwhile: a job title, nothing this form changed.
+    const latest = { ...opened, version: 4, currentTitle: "Finance Manager" };
+    const patch = vi.spyOn(api, "PATCH")
+      .mockResolvedValueOnce(failure("CONFLICT_STALE_VERSION", "Changed meanwhile.", undefined, 409))
+      .mockResolvedValueOnce(ok({ ...latest, version: 5, phone: "+60123456789" }));
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => (path === "/v1/candidates/{candidateId}" ? Promise.resolve(ok(latest))
+      : Promise.reject(new Error(`not asked for here: ${path}`)))) as never);
+    const onDone = vi.fn();
+    renderWithClient(<CandidateForm candidate={opened} onDone={onDone} />);
+    change("Phone", "+60123456789");
+    save();
+    await waitFor(() => { expect(onDone).toHaveBeenCalled(); });
+    const again = sentBody(patch, 1) as { version: number; phone: string; currentTitle: string };
+    expect([again.version, again.phone, again.currentTitle], "the newest version, the AI's title and this form's phone").toEqual([4, "+60123456789", "Finance Manager"]);
+
+    patch.mockReset().mockResolvedValue(failure("CONFLICT_STALE_VERSION", "Changed meanwhile.", undefined, 409));
+    cleanup();
+    renderWithClient(<CandidateForm candidate={opened} onDone={vi.fn()} />);
+    change("Current title", "Accountant"); // the AI changed this one too
+    save();
+    expect(await screen.findByRole("button", { name: /Reload their version/ }), "a real clash is shown").toBeTruthy();
+    expect(patch).toHaveBeenCalledTimes(1);
+  });
+
   it("waits to save while the AI reads a CV into the profile (1.176.2)", () => {
     const { rerender } = renderWithClient(<CandidateForm candidate={testCandidate()} onDone={vi.fn()} filling />);
     expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);

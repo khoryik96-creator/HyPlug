@@ -253,6 +253,8 @@ def test_continue_in_prose_is_not_a_date_range() -> None:
     assert find_range("Returned to KL in 2019 to continue leading the SAP programme") is None
     assert find_range("2018 - Continuous Improvement Award") is None
     assert find_range("in 2019 to continue.") is None
+    assert find_range("Moved to Singapore in 2019 to continue  my studies") is None, "justified prose"
+    assert find_range("in 2019 to continue") is None, "after to, only a capitalised Continue"
     for line in [
         "Mar 2021 - Continuing",
         "09 Jun 2022 \u2013 Continue    HCL Technologies",  # another column after it

@@ -1,6 +1,6 @@
 // The candidate edit form's state, its checks, and its conversion to the API request.
 import type { Candidate, Schemas } from "../api/client";
-import { orNull } from "./forms";
+import { orNull, sameBody } from "./forms";
 
 export interface CandidateFormState {
   firstName: string;
@@ -131,4 +131,17 @@ export function toUpdateBody(f: CandidateFormState, version: number): Schemas["C
     skills: f.skills,
     certifications: f.certifications,
   };
+}
+
+/**
+ * A save refused as changed meanwhile (the AI read a CV into the profile, or
+ * someone else saved), made again on the newest version (1.176.4): the
+ * fields this form changed put on top of it, when the newest changed none of
+ * them; null when it did (a real clash, for the person to see). Pure: unit tested.
+ */
+export function rebased(form: CandidateFormState, opened: CandidateFormState, latest: CandidateFormState): CandidateFormState | null {
+  const keys = Object.keys(form) as (keyof CandidateFormState)[];
+  const changed = keys.filter((k) => !sameBody(form[k], opened[k]));
+  if (changed.some((k) => !sameBody(latest[k], opened[k]))) return null;
+  return { ...latest, ...Object.fromEntries(changed.map((k) => [k, form[k]])) };
 }

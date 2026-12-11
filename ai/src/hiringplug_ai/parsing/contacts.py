@@ -160,15 +160,17 @@ def linkedin(lines: list[Line]) -> tuple[str, str] | None:
     return None
 
 
-def _phone_ok(candidate: str) -> bool:
+def _phone_ok(candidate: str, labelled: bool = False) -> bool:
     digits = re.sub(r"\D", "", candidate)
     if not 8 <= len(digits) <= 16:
         return False
     if YEAR_RANGE_RE.search(candidate):  # employment years such as 1999-2001
         return False
-    # A bare 8-digit run is only a phone if it looks like a Singapore mobile;
+    # A bare 8-digit run is only a phone if it looks like a Singapore mobile,
+    # or a Singapore landline (6123 4567) after a phone label (1.176.4);
     # otherwise it is a reference number or a packed date (20240115).
-    return not (len(digits) == 8 and not candidate.strip().startswith("+") and digits[0] not in "89")
+    starts = "689" if labelled else "89"
+    return not (len(digits) == 8 and not candidate.strip().startswith("+") and digits[0] not in starts)
 
 
 # An identity card or passport number (Malaysian IC numbers look like phones).
@@ -211,11 +213,11 @@ def phone(lines: list[Line]) -> tuple[str, str] | None:
         label_above = n > 0 and bool(_LABEL_ONLY.match(lines[n - 1].text))
         for m in PHONE_RE.finditer(text):
             quote = line.text[m.start() : m.end()].strip(" .-(")
-            if not _phone_ok(quote):
-                continue
             labelled = bool(PHONE_LABEL_RE.search(text[: m.start()][-30:])) or (
                 label_above and m.start() == 0
             )
+            if not _phone_ok(quote, labelled):
+                continue
             found = (_local(quote), quote)
             if n < 40 and labelled:
                 return found

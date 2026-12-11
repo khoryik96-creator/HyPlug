@@ -166,6 +166,9 @@ def test_phone_rules_from_real_cv_mistakes() -> None:
     p = parse_cv("Ivy Ng\nlinkedin.com/in/ivy-ng-123\n0122223333\n")
     assert v(p.phone) == "0122223333"
     assert v(parse_cv("Ivy Ng\nMobile: 9123 4567\n").phone) == "9123 4567"
+    # A Singapore landline after a phone label (1.176.4); a bare one is no phone.
+    assert v(parse_cv("Ivy Ng\nTel: 6123 4567\n").phone) == "6123 4567"
+    assert parse_cv("Ivy Ng\nRef 6123 4567\n").phone is None
 
 
 def test_a_plus_put_on_a_local_number_is_taken_off() -> None:
@@ -191,7 +194,7 @@ def test_nothing_to_read_gives_an_empty_profile() -> None:
     p = parse_cv("")
     assert p.fullName is None
     assert p.experience == []
-    assert p.parser == "rules@15"  # raised with the rules: the app reads older CVs again
+    assert p.parser == "rules@16"  # raised with the rules: the app reads older CVs again
 
 
 def test_a_referees_labelled_phone_does_not_beat_the_candidates_own() -> None:

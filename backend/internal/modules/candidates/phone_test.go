@@ -28,7 +28,8 @@ func TestANumberTypedWithoutItsPlusIsReadWithIt(t *testing.T) {
 	}
 	// A Chinese mobile typed locally is not American; an Indian mobile without its code is no Iranian number; 8 digits
 	// Singapore has none of are no number.
-	for _, typed := range []string{"12345", "0919860470944x", "abc", "15012345678", "9860470944", "+0", "+01", "1234 5678", "5123 4567"} {
+	for _, typed := range []string{"12345", "0919860470944x", "abc", "15012345678", "9860470944", "+0", "+01", "1234 5678", "5123 4567",
+		"9512345678", "6623456789", "8223456789"} { // Indian mobiles without +91: no Myanmar, Thai or Korean numbers (1.176.4)
 		_, ok := NormalizePhone(typed, "MY")
 		assert.False(t, ok, typed)
 	}

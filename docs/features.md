@@ -416,7 +416,8 @@ as it is done (1.176.1: before, only the CV & files tab read it again, so an
 edit started on Details was refused as changed meanwhile); a new company's
 page likewise waits while the AI picks its industry. **Edit anyway** (1.176.2)
 edits all the same, so a CV waiting long for the reader never locks a profile;
-an Edit profile already open waits to save while a CV is read. The change is audited
+an Edit profile already open waits to save while a CV is read, and once it
+is, saves over it keeping both when they changed different fields (1.176.4). The change is audited
 (`candidate.updated_from_cv`, naming the CV) and the page shows it as soon as
 the CV is read. If the profile cannot be saved (someone saving it at the same
 moment), the CV's details are still kept for **Review details**. On the candidate's page, **Review details
