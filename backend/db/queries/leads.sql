@@ -414,3 +414,22 @@ WHERE id = @id AND status = 'asking';
 -- would each see none going, the run's and the search's indexes being apart).
 -- name: LockGoing :exec
 SELECT pg_advisory_xact_lock(hashtext('lead_going:' || app_current_tenant() || ':' || app_current_user()));
+
+-- Leads › Clients (1.168.0): the companies the caller follows, the newest first.
+-- name: ListLeadFollows :many
+SELECT * FROM lead_follow WHERE user_id = app_current_user() ORDER BY created_at DESC, company_id;
+
+-- Following again changes nothing.
+-- name: FollowLeadCompany :one
+INSERT INTO lead_follow (tenant_id, user_id, company_id)
+VALUES (app_current_tenant(), app_current_user(), @company_id)
+ON CONFLICT (tenant_id, user_id, company_id) DO UPDATE SET company_id = EXCLUDED.company_id
+RETURNING *, (xmax = 0)::boolean AS created;
+
+-- name: UnfollowLeadCompany :execrows
+DELETE FROM lead_follow WHERE user_id = app_current_user() AND company_id = @company_id;
+
+-- name: LeadFollowPulled :one
+UPDATE lead_follow SET last_pulled_at = now(), linkedin_company_id = coalesce(sqlc.narg(linkedin_company_id), linkedin_company_id)
+WHERE user_id = app_current_user() AND company_id = @company_id
+RETURNING *;

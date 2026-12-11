@@ -87,6 +87,71 @@ x-module:
       description: Keep the AI's suggested titles for Lead finder and count the tokens used (Go worker).
 
 paths:
+  /v1/lead-follows:
+    get:
+      operationId: listLeadFollows
+      tags: [leads]
+      summary: "Leads › Clients (1.168.0): the companies you follow, to pull their LinkedIn job ads"
+      description: Yours only (each person follows their own, as many as they like); with each company's LinkedIn number once known, and when its ads were last pulled.
+      x-permission: leads:read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadFollowList' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/lead-follows/{companyId}:
+    parameters:
+      - { name: companyId, in: path, required: true, schema: { $ref: '#/components/schemas/CompanyId' } }
+    put:
+      operationId: followLeadCompany
+      tags: [leads]
+      summary: Follow a company, to pull its LinkedIn job ads (following it again changes nothing)
+      description: A company you may see.
+      x-permission: leads:manage
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadFollow' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: unfollowLeadCompany
+      tags: [leads]
+      summary: Stop following a company (the leads already saved stay)
+      x-permission: leads:manage
+      responses:
+        '204': { description: Not followed any more (or never was) }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/lead-follows/{companyId}/pulled:
+    parameters:
+      - { name: companyId, in: path, required: true, schema: { $ref: '#/components/schemas/CompanyId' } }
+    post:
+      operationId: leadFollowPulled
+      tags: [leads]
+      summary: Says a followed company's LinkedIn job ads were pulled now (and its LinkedIn number, read on the way)
+      x-permission: leads:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LeadFollowPulled' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadFollow' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /v1/lead-sources:
     get:
       operationId: listLeadSources
@@ -747,6 +812,24 @@ components:
       type: string
       pattern: '^lead_[0-9a-hjkmnp-tv-z]{26}$'
       example: lead_01jbz6w0m0k8q9x2r3s4t5v6w7
+    LeadFollow:
+      type: object
+      required: [companyId, linkedinCompanyId, lastPulledAt, createdAt]
+      properties:
+        companyId: { $ref: '#/components/schemas/CompanyId' }
+        linkedinCompanyId: { type: string, nullable: true, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company (its jobs search's f_C), once read; null before." }
+        lastPulledAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+    LeadFollowList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/LeadFollow' } }
+    LeadFollowPulled:
+      type: object
+      additionalProperties: false
+      properties:
+        linkedinCompanyId: { type: string, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company, as read for this pull (kept for the next)." }
     LeadSourceKind:
       type: string
       description: >

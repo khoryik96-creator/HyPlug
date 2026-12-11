@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 
 import type { Permission } from "../api/client";
 import { JobLeads } from "../components/JobLeads";
+import { LeadClients } from "../components/LeadClients";
 import { LeadFinder } from "../components/LeadFinder";
 import { canFindLeads } from "../components/leadFinderLabels";
 import { LeadSources } from "../components/LeadSources";
@@ -15,11 +16,12 @@ import { SectionTabs } from "../components/SectionTabs";
 import { hashParam } from "../hashQuery";
 import "./leads-page.css";
 
-type Tab = "jobs" | "finder" | "sources";
+type Tab = "jobs" | "clients" | "finder" | "sources";
 const TITLE_ID = "leads-title";
 
-const tabOf = (hash: string): Tab => (/^#\/leads\/sources\b/.test(hash) ? "sources" : /^#\/leads\/finder\b/.test(hash) ? "finder" : "jobs");
-const HASH: Record<Tab, string> = { jobs: "#/leads", finder: "#/leads/finder", sources: "#/leads/sources" };
+const tabOf = (hash: string): Tab => (/^#\/leads\/sources\b/.test(hash) ? "sources" : /^#\/leads\/finder\b/.test(hash) ? "finder"
+  : /^#\/leads\/clients\b/.test(hash) ? "clients" : "jobs");
+const HASH: Record<Tab, string> = { jobs: "#/leads", clients: "#/leads/clients", finder: "#/leads/finder", sources: "#/leads/sources" };
 
 export function Leads({ permissions, meId = "" }: { permissions: Permission[]; meId?: string }) {
   const finder = canFindLeads(permissions);
@@ -35,12 +37,18 @@ export function Leads({ permissions, meId = "" }: { permissions: Permission[]; m
     window.addEventListener("hashchange", follow);
     return () => { window.removeEventListener("hashchange", follow); };
   }, []);
-  const shown = tab === "finder" && !finder ? "jobs" : tab;
+  // Leads › Clients (1.168.0): the agency's clients, followed to pull their LinkedIn job ads.
+  const clients = permissions.includes("companies:read");
+  const shown = (tab === "finder" && !finder) || (tab === "clients" && !clients) ? "jobs" : tab;
   return (
     <main className="list-page leads-page">
       <h2 id={TITLE_ID} tabIndex={-1}>Leads</h2>
       <SectionTabs<Tab> name="leads" label="Leads" active={shown} onChange={setTab} sections={[
         { id: "jobs", label: "Job leads", content: <JobLeads permissions={permissions} titleId={TITLE_ID} meId={meId} /> },
+        ...(clients ? [{ id: "clients" as const, label: "Clients", content: (
+          <LeadClients canManage={permissions.includes("leads:manage")} canFolders={permissions.includes("folders:use")}
+            onOpenLead={(id) => { window.location.hash = `#/leads?lead=${encodeURIComponent(id)}`; }} />
+        ) }] : []),
         ...(finder ? [{ id: "finder" as const, label: "Lead finder", content: <LeadFinder key={candidateId} permissions={permissions} candidateId={candidateId} /> }] : []),
         { id: "sources", label: "Sources", content: <LeadSources canManage={permissions.includes("leads:manage")} /> },
       ]} />

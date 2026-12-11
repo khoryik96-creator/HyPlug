@@ -357,6 +357,39 @@ func (q *Queries) FinishTitleSuggestion(ctx context.Context, arg FinishTitleSugg
 	return result.RowsAffected(), nil
 }
 
+const followLeadCompany = `-- name: FollowLeadCompany :one
+INSERT INTO lead_follow (tenant_id, user_id, company_id)
+VALUES (app_current_tenant(), app_current_user(), $1)
+ON CONFLICT (tenant_id, user_id, company_id) DO UPDATE SET company_id = EXCLUDED.company_id
+RETURNING tenant_id, user_id, company_id, linkedin_company_id, last_pulled_at, created_at, (xmax = 0)::boolean AS created
+`
+
+type FollowLeadCompanyRow struct {
+	TenantID          string
+	UserID            string
+	CompanyID         string
+	LinkedinCompanyID *string
+	LastPulledAt      *time.Time
+	CreatedAt         time.Time
+	Created           bool
+}
+
+// Following again changes nothing.
+func (q *Queries) FollowLeadCompany(ctx context.Context, companyID string) (FollowLeadCompanyRow, error) {
+	row := q.db.QueryRow(ctx, followLeadCompany, companyID)
+	var i FollowLeadCompanyRow
+	err := row.Scan(
+		&i.TenantID,
+		&i.UserID,
+		&i.CompanyID,
+		&i.LinkedinCompanyID,
+		&i.LastPulledAt,
+		&i.CreatedAt,
+		&i.Created,
+	)
+	return i, err
+}
+
 const getLead = `-- name: GetLead :one
 SELECT id, tenant_id, version, source_id, source_kind, external_id, company_name, company_id, title, location, url, posted_at, first_seen_at, last_seen_at, closed_at, status, notes, created_by, updated_at, origin, url_key, follow_up_on FROM job_lead WHERE id = $1
 `
@@ -999,6 +1032,31 @@ func (q *Queries) LeadFavorite(ctx context.Context, leadID string) (bool, error)
 	return favorite, err
 }
 
+const leadFollowPulled = `-- name: LeadFollowPulled :one
+UPDATE lead_follow SET last_pulled_at = now(), linkedin_company_id = coalesce($1, linkedin_company_id)
+WHERE user_id = app_current_user() AND company_id = $2
+RETURNING tenant_id, user_id, company_id, linkedin_company_id, last_pulled_at, created_at
+`
+
+type LeadFollowPulledParams struct {
+	LinkedinCompanyID *string
+	CompanyID         string
+}
+
+func (q *Queries) LeadFollowPulled(ctx context.Context, arg LeadFollowPulledParams) (LeadFollow, error) {
+	row := q.db.QueryRow(ctx, leadFollowPulled, arg.LinkedinCompanyID, arg.CompanyID)
+	var i LeadFollow
+	err := row.Scan(
+		&i.TenantID,
+		&i.UserID,
+		&i.CompanyID,
+		&i.LinkedinCompanyID,
+		&i.LastPulledAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const leadIDsIn = `-- name: LeadIDsIn :many
 SELECT id FROM job_lead WHERE id = ANY ($1::text[])
 `
@@ -1071,6 +1129,38 @@ func (q *Queries) LeadsFoundFor(ctx context.Context, leadIds []string) ([]LeadsF
 	for rows.Next() {
 		var i LeadsFoundForRow
 		if err := rows.Scan(&i.LeadID, &i.CandidateID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLeadFollows = `-- name: ListLeadFollows :many
+SELECT tenant_id, user_id, company_id, linkedin_company_id, last_pulled_at, created_at FROM lead_follow WHERE user_id = app_current_user() ORDER BY created_at DESC, company_id
+`
+
+// Leads › Clients (1.168.0): the companies the caller follows, the newest first.
+func (q *Queries) ListLeadFollows(ctx context.Context) ([]LeadFollow, error) {
+	rows, err := q.db.Query(ctx, listLeadFollows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LeadFollow
+	for rows.Next() {
+		var i LeadFollow
+		if err := rows.Scan(
+			&i.TenantID,
+			&i.UserID,
+			&i.CompanyID,
+			&i.LinkedinCompanyID,
+			&i.LastPulledAt,
+			&i.CreatedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1789,6 +1879,18 @@ func (q *Queries) StartSearch(ctx context.Context, id string) (LeadSearch, error
 		&i.FinishedAt,
 	)
 	return i, err
+}
+
+const unfollowLeadCompany = `-- name: UnfollowLeadCompany :execrows
+DELETE FROM lead_follow WHERE user_id = app_current_user() AND company_id = $1
+`
+
+func (q *Queries) UnfollowLeadCompany(ctx context.Context, companyID string) (int64, error) {
+	result, err := q.db.Exec(ctx, unfollowLeadCompany, companyID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const unignoreForCandidate = `-- name: UnignoreForCandidate :exec

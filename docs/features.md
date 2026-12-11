@@ -1452,6 +1452,21 @@ and the search words find them all; with none yet, the
 page says how to bring some in. An older companion is asked to update to
 1.17.0. Details: [leads.md](leads.md).
 
+**Clients: follow your clients and pull their LinkedIn job ads** ✅ (1.168.0,
+as CV Studio's Signed clients): Leads › **Clients** lists the agency's
+companies in the categories ticked over it (to begin with those that say
+client, never a prospect: Signed client, VIP client), with their category,
+whether HyPlug has their LinkedIn page, and when their ads were last pulled.
+**Follow** the ones you want (each person their own, as many as they like).
+Tick followed companies (up to 15; the first 15 to begin with, remembered on
+this computer), choose **Pages each** (1 to 5) and **Save picked into** a
+folder, and **Pull job ads**: the LinkedIn companion reads each company's
+LinkedIn jobs in turn (LinkedIn's number for the company is read once from its
+page and kept), saying which company and page it is on, with Stop; a company
+that fails is said and the next goes on. The jobs found are listed to pick, as
+in Find on LinkedIn (those in Leads already marked); only those saved become
+leads, into the folder chosen.
+
 **Search the internet for job ads** ✅ (1.160.0): in Settings › Integrations
 an owner or admin chooses how HyPlug searches the internet for job ads: Off,
 Free (no key, no cost: only the leads HyPlug has), or Tavily, Brave Search,

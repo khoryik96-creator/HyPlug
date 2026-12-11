@@ -5016,6 +5016,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/lead-follows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Leads › Clients (1.168.0): the companies you follow, to pull their LinkedIn job ads
+         * @description Yours only (each person follows their own, as many as they like); with each company's LinkedIn number once known, and when its ads were last pulled.
+         */
+        get: operations["listLeadFollows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lead-follows/{companyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["schemas"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Follow a company, to pull its LinkedIn job ads (following it again changes nothing)
+         * @description A company you may see.
+         */
+        put: operations["followLeadCompany"];
+        post?: never;
+        /** Stop following a company (the leads already saved stay) */
+        delete: operations["unfollowLeadCompany"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/lead-follows/{companyId}/pulled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["schemas"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Says a followed company's LinkedIn job ads were pulled now (and its LinkedIn number, read on the way) */
+        post: operations["leadFollowPulled"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/lead-sources": {
         parameters: {
             query?: never;
@@ -12480,6 +12542,22 @@ export interface components {
         LeadSourceId: string;
         /** @example lead_01jbz6w0m0k8q9x2r3s4t5v6w7 */
         JobLeadId: string;
+        LeadFollow: {
+            companyId: components["schemas"]["CompanyId"];
+            /** @description LinkedIn's number for the company (its jobs search's f_C), once read; null before. */
+            linkedinCompanyId: string | null;
+            /** Format: date-time */
+            lastPulledAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        LeadFollowList: {
+            items: components["schemas"]["LeadFollow"][];
+        };
+        LeadFollowPulled: {
+            /** @description LinkedIn's number for the company, as read for this pull (kept for the next). */
+            linkedinCompanyId?: string;
+        };
         /**
          * @description greenhouse, lever, ashby, smartrecruiters = the company's public job board on that system (identifier: its board name, e.g. "acme" from boards.greenhouse.io/acme); careers_page = a careers page address whose jobs carry schema.org JobPosting markup.
          * @enum {string}
@@ -25667,6 +25745,105 @@ export interface operations {
                     "text/html": string;
                 };
             };
+        };
+    };
+    listLeadFollows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadFollowList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    followLeadCompany: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["schemas"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadFollow"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    unfollowLeadCompany: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["schemas"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not followed any more (or never was) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    leadFollowPulled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: components["schemas"]["CompanyId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeadFollowPulled"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadFollow"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listLeadSources: {

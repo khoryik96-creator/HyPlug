@@ -6169,6 +6169,36 @@ class JobLeadId(RootModel[str]):
     ]
 
 
+class LeadFollow(BaseModel):
+    companyId: CompanyId
+    linkedinCompanyId: Annotated[
+        str | None,
+        Field(
+            description="LinkedIn's number for the company (its jobs search's f_C), once read; null before.",
+            pattern="^[0-9]{1,24}$",
+        ),
+    ]
+    lastPulledAt: Annotated[AwareDatetime | None, Field(...)]
+    createdAt: AwareDatetime
+
+
+class LeadFollowList(BaseModel):
+    items: list[LeadFollow]
+
+
+class LeadFollowPulled(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    linkedinCompanyId: Annotated[
+        str | None,
+        Field(
+            description="LinkedIn's number for the company, as read for this pull (kept for the next).",
+            pattern="^[0-9]{1,24}$",
+        ),
+    ] = None
+
+
 class LeadSourceKind(StrEnum):
     greenhouse = "greenhouse"
     lever = "lever"

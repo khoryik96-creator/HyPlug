@@ -37,6 +37,14 @@ comes in which step. What the owner sees is in [features.md](features.md)
   candidate picked, as the candidate page's **Find leads** does): only for
   those with `leads:manage`, `candidates:read` and `documents:read`. See
   below.
+- **Clients** (`#/leads/clients`, 1.168.0, for those who may see companies):
+  the companies in the client categories chosen (`GET /v1/companies?category=`,
+  kept on the device), each followed per person (`lead_follow`: `PUT/DELETE
+  /v1/lead-follows/{companyId}`, no limit); **Pull job ads** runs in the
+  browser (`clientPull.ts`): for each ticked company (at most 15) LinkedIn's
+  number (`lead_follow.linkedin_company_id`, else the companion's `companyId`
+  from its page), then its jobs search (`f_C`, no keywords) walked as Find on
+  LinkedIn walks one, then `POST .../pulled` keeps the number and the time.
 - **Sources** (`#/leads/sources`): the job board feeds and careers pages
   checked every day.
 

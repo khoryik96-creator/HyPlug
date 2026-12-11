@@ -1586,6 +1586,15 @@ type JobStagePlan struct {
 	UpdatedAt  time.Time
 }
 
+type LeadFollow struct {
+	TenantID          string
+	UserID            string
+	CompanyID         string
+	LinkedinCompanyID *string
+	LastPulledAt      *time.Time
+	CreatedAt         time.Time
+}
+
 type LeadRun struct {
 	ID          string
 	TenantID    string
