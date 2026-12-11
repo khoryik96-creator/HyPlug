@@ -12,7 +12,8 @@ import { guardLeaving } from "../../leaveGuard";
 import { useHoldPage, usePageHidden, usePageKept } from "../keptPages";
 import { useTabHidden } from "../tabHidden";
 import { CLICK_FIRST, type CallSource, ENDED_STARTING, registerRecorder, tellCallEnded, tellCallStarted } from "./callShortcuts";
-import { callSoundMissing, openCallSound } from "./callSound";
+import { useSilenceWatch } from "./callSilence";
+import { callSoundMissing, openCallSound, savedCallSound } from "./callSound";
 import { MIC_BLOCKED, micProblem, whenMicAllowed } from "./micProblem";
 import { loudness, PIECE_MAX_MS, type Recording, recordPieces } from "./pieces";
 import { readText, recorderType, savedLanguage, uploadPiece } from "./useDictation";
@@ -218,6 +219,7 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
     };
     let display: MediaStream;
     let missing = ""; // the call sound device chosen here, not found: said once recording
+    let device: string | null = null; // the call sound device recorded from, by name
     if (source) {
       // Without a click on this page first, Chrome keeps its sound off: the call would be recorded silent.
       await Promise.race([audio.resume(), new Promise((r) => setTimeout(r, 1000))]);
@@ -230,10 +232,12 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
       }
     } else {
       // The call sound device chosen on this computer (callSound.ts): both sides with no share window.
-      const device = await openCallSound();
-      if (device.missing) missing = device.missing;
-      if (device.stream) display = device.stream;
-      else try {
+      const opened = await openCallSound();
+      if (opened.missing) missing = opened.missing;
+      if (opened.stream) {
+        display = opened.stream;
+        device = savedCallSound()?.label || "the Call sound device";
+      } else try {
         const share: DisplayMediaStreamOptions & { systemAudio: string; selfBrowserSurface: string } = {
           video: { frameRate: { ideal: 1, max: 5 } }, // needed to share; never recorded
           audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
@@ -281,12 +285,16 @@ export function useCallRecording(onText: (text: string) => boolean | undefined, 
       onEnded: () => { if (live.current?.recording === recording) end(); }, // the mixed sound ended: as End
     });
     live.current = { display, mic, audio, mixed: out.stream, recording, started: Date.now(), shortcut: source !== null };
+    listenForSilence(audio, display, mic, device);
     setState("recording");
     if (source) tellCallStarted();
     if (missing) setError(callSoundMissing(missing));
     return null;
   };
   const start = async () => { await begin(null); };
+
+  // Said while recording when the call's side stays silent as the recruiter talks (callSilence.ts).
+  const listenForSilence = useSilenceWatch(setError, () => live.current !== null && !gone.current);
 
   // The companion's shortcuts record into this call screen while it is in front and offers Record call.
   const pageHidden = usePageHidden();

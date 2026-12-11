@@ -2797,6 +2797,10 @@ sourcers, hiring managers): speak instead of typing.
   app's Speakers set to CABLE Input and CABLE Output's *Listen to this device*
   set to **Default Playback Device**, one setup for earphones and speakers
   alike; on a Mac, a Multi-Output Device with the earphones and BlackHole.
+  **Only your side?** (1.173.2): when the other side stays silent for 12
+  seconds while you talk (a device that carries nothing, or a tab or screen
+  shared without its sound), the call box says so at once, naming the device
+  and what to change, and clears once the other side is heard.
 - **Words while you speak** (1.71.0): the 🎤 and **● Record call** send what
   is said to the company's own server in short pieces, ended at a pause once
   8 seconds long (at 15 seconds whatever is said), so the words come into the
