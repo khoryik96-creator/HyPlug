@@ -23,8 +23,11 @@
     link: ['a.ui-attachment__download-button', 'a[download]', 'a[href*="/dms/"]', 'a[href*="messaging-attachment"]'],
     card: ['.msg-s-event-listitem__attachment-item', '.ui-attachment', '[class*="attachment-item"]', '[class*="ui-attachment"]'],
     fileName: ['.ui-attachment__filename', '[class*="attachment__filename"]', '[class*="filename"]', '[title]'],
-    thread: ['.msg-overlay-conversation-bubble', '.msg-convo-wrapper', '.msg-thread', '[class*="msg-overlay-conversation"]'],
-    title: ['.msg-overlay-bubble-header__title', '.msg-entity-lockup__entity-title', '.msg-thread__link-to-profile', 'h2'],
+    bubble: ['.msg-overlay-conversation-bubble', '[class*="msg-overlay-conversation"]'],
+    thread: ['.msg-convo-wrapper', '.msg-thread'],
+    // A chat box's title; the messaging page's.
+    bubbleTitle: ['.msg-overlay-bubble-header__title', 'h2'],
+    title: ['.msg-entity-lockup__entity-title', '.msg-thread__link-to-profile', 'h2'],
   };
   const FILE_NAME = /\.(pdf|docx?|odt|rtf|txt|jpe?g|png|webp|heic|heif|tiff?|bmp)$/i;
   const first = (root, list) => { for (const s of list) { const el = root.querySelector(s); if (el) return el; } return null; };
@@ -51,10 +54,13 @@
     return '';
   }
 
-  /** The conversation's name: the chat box's or the messaging page's. */
+  /** The conversation's name: its chat box's, else the messaging page's thread (never another chat box's). */
   function chatName(card) {
-    const thread = closest(card, FIND.thread) || document;
-    return words(first(thread, FIND.title)?.textContent || first(document, FIND.title)?.textContent).slice(0, 120);
+    const bubble = closest(card, FIND.bubble);
+    if (bubble) return words(first(bubble, FIND.bubbleTitle)?.textContent).slice(0, 120);
+    const thread = closest(card, FIND.thread);
+    const main = document.querySelector('main') || document;
+    return words(first(thread || main, FIND.title)?.textContent || first(main, FIND.title)?.textContent).slice(0, 120);
   }
 
   // ---- Looks: one style sheet, every class starting hyplug- so LinkedIn's own stay apart.
@@ -71,6 +77,18 @@
   document.head.append(style);
 
   const LABEL = {cv: 'Import CV', job: 'Create job'};
+  // What each file became, by its address: kept when LinkedIn draws the message again (it does as the chat scrolls).
+  const outcomes = new Map();
+
+  /** A button shows a file's outcome: done with its link to HyPlug, the other one hidden. */
+  function shown(btn, other, what, r, name) {
+    btn.dataset.state = 'done';
+    btn.textContent = what === 'job' ? '✓ Add job opened in HyPlug ↗'
+      : r.status === 'duplicate' ? `✓ Already in HyPlug · ${r.candidateName || name} ↗`
+        : r.status === 'reading' ? '✓ Uploaded · HyPlug is reading it ↗' : `✓ Uploaded · ${r.candidateName || name} ↗`;
+    other.hidden = true;
+    if (r.url) { btn.setAttribute('href', r.url); btn.setAttribute('target', '_blank'); btn.setAttribute('rel', 'noopener'); }
+  }
 
   async function go(btn, other, what, file) {
     if (btn.dataset.state === 'busy' || btn.dataset.state === 'done') return;
@@ -89,11 +107,8 @@
       setTimeout(() => { if (btn.dataset.state === 'failed') { delete btn.dataset.state; btn.textContent = LABEL[what]; btn.title = ''; } }, 8000);
       return;
     }
-    btn.dataset.state = 'done';
-    btn.textContent = what === 'job' ? '✓ Add job opened in HyPlug ↗'
-      : r.status === 'duplicate' ? `✓ Already in HyPlug · ${r.candidateName || file.name} ↗`
-        : r.status === 'reading' ? '✓ Uploaded · HyPlug is reading it ↗' : `✓ Uploaded · ${r.candidateName || file.name} ↗`;
-    if (r.url) { btn.setAttribute('href', r.url); btn.setAttribute('target', '_blank'); btn.setAttribute('rel', 'noopener'); }
+    outcomes.set(file.url, {what, r});
+    shown(btn, other, what, r, file.name);
   }
 
   function actions(file) {
@@ -121,19 +136,20 @@
       btn.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') click(e); });
     }
     box.append(cv, job);
+    const done = outcomes.get(file.url);
+    if (done) shown(done.what === 'cv' ? cv : job, done.what === 'cv' ? job : cv, done.what, done.r, file.name);
     return box;
   }
 
-  /** Buttons under each file not yet given them. */
+  /** Buttons under each file without them: a new one, or one LinkedIn drew again without ours. */
   function scan() {
     for (const link of document.querySelectorAll(FIND.link.join(','))) {
       if (link.closest('.hyplug-li-acts')) continue;
       const card = closest(link, FIND.card) || link;
-      if (card.dataset.hyplugLi) continue;
+      if (card.nextElementSibling?.classList.contains('hyplug-li-acts')) continue;
       const url = fileAddress(link.getAttribute('href') || '');
       const name = url ? nameOf(card, link) : '';
       if (!name) continue;
-      card.dataset.hyplugLi = '1';
       card.after(actions({url, name}));
     }
   }

@@ -235,3 +235,22 @@ test('in the panel, a dropped file shows as a card; Add as candidate imports it,
   assert.equal(asked.at(-1)?.question, 'What does Siti do?', 'the words asked as if typed');
   p.context.hyplugOwlPanel.stop();
 });
+
+test('a file dropped while another is being sent stays on Owl', async () => {
+  let answer;
+  const b = companion({owl: ask => (ask.step === 'owlChat' ? {enabled: true, messages: []} : {}),
+    onImport: () => new Promise(resolve => { answer = resolve; })});
+  const p = panel(b, {}, {FileReader: Reader, Blob});
+  await settle(40);
+  const files = p.context.hyplugOwlFiles;
+  const file = (name) => Object.assign(new Blob(['%PDF-1.7'], {type: 'application/pdf'}), {name});
+  files.take(file('A_CV.pdf'));
+  const sending = files.send('cv');
+  await settle(20);
+  files.take(file('B_CV.pdf'));
+  answer({status: 'created', candidateName: 'A', url: app + '/#/candidates/cand_1'});
+  await sending;
+  assert.equal(p.el('owl-file').hidden, false);
+  assert.equal(p.el('owl-file-name').textContent, 'B_CV.pdf', 'the one dropped meanwhile stays');
+  p.context.hyplugOwlPanel.stop();
+});

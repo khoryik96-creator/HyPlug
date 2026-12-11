@@ -38,6 +38,13 @@
   });
 
   const clean = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+  const AWAKE_MS = 20000;
+
+  /** What waiting brings, the worker kept awake meanwhile (HyPlug may take minutes to read a CV; Chrome stops an idle worker). */
+  async function awake(waiting) {
+    const tick = setInterval(() => { chrome.runtime.getPlatformInfo?.().catch(() => {}); }, AWAKE_MS);
+    try { return await waiting; } finally { clearInterval(tick); }
+  }
 
   /** Hands the file to HyPlug: {status, candidateName, url} or {url} for a job; {error} when it could not. */
   async function importFile(m) {
@@ -50,11 +57,11 @@
     const page = ready.find(Boolean);
     if (!page) return {error: 'Sign in to HyPlug in its tab (or refresh it), then try again.'};
     const from = m.from === 'linkedin-message' ? {from: 'linkedin-message'} : {}; // a LinkedIn message's file (1.19.0)
-    const answer = await askPage(page.id, {
+    const answer = await awake(askPage(page.id, {
       step: 'import', ...from, what: m.what, key: clean(m.key, 200),
       file: {name: clean(m.file.name, 200) || (from.from ? 'LinkedIn file' : 'WhatsApp file'), type: clean(m.file.type, 100), data: m.file.data},
       chat: {name: clean(m.chat?.name, 120), number: clean(m.chat?.number, 20)},
-    });
+    }));
     if (!answer) return {error: 'Refresh your HyPlug tab (the companion was updated), then try again.'};
     if (m.what === 'job' && !answer.error) await chrome.tabs.update(page.id, {active: true}).catch(() => {});
     return answer;
@@ -66,5 +73,5 @@
     return {error: 'The companion does not know this action. Update it.'};
   }
 
-  globalThis.hyplugWhatsAppImport = {from, handle, importFile};
+  globalThis.hyplugWhatsAppImport = {from, handle, importFile, awake};
 })();

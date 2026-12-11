@@ -118,3 +118,45 @@ test('Create job in a chat box sends the job description with that chat\'s name;
   assert.equal(btn.dataset.state, 'done');
   assert.equal(btn.textContent, '✓ Add job opened in HyPlug ↗');
 });
+
+// ---- Review of 1.19.0.
+
+test('a redirect away from LinkedIn is not followed into HyPlug', async () => {
+  const away = {ok: true, url: 'https://files.example/cv.pdf', headers: new Headers({'content-type': 'application/pdf'}), arrayBuffer: async () => new TextEncoder().encode('%PDF').buffer};
+  const {b} = companion(() => away);
+  assert.match((await fromLinkedIn(b, message)).error, /not on LinkedIn/);
+  assert.equal(b.calls.asked.filter(a => a.step === 'import').length, 0);
+});
+
+test('LinkedIn tabs open before an install or update get the buttons too', async () => {
+  const {b} = companion();
+  b.tabs.set(30, {id: 30, url: LI + '/messaging/thread/2-abc/', status: 'complete', active: false, windowId: 7, groupId: -1});
+  b.context.chrome.tabs.query = async ({url}) => [...b.tabs.values()].filter(t => t.url.startsWith(url.replace(/\*$/, '')));
+  const added = [];
+  const run = b.context.chrome.scripting.executeScript;
+  b.context.chrome.scripting.executeScript = async opts => { added.push(plain(opts)); return run(opts); };
+  await b.installed('update');
+  assert.deepEqual(added.filter(o => o.files?.includes('linkedinmessages.js')).map(o => o.target.tabId), [30], 'only the LinkedIn tab');
+});
+
+test('buttons LinkedIn drops when it draws a message again come back, with what the file became', async () => {
+  const w = conversation(async () => ({status: 'created', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'}));
+  w.document.querySelector('.hyplug-li-btn[data-what="cv"]').click();
+  await settle();
+  for (const acts of w.document.querySelectorAll('.hyplug-li-acts')) acts.remove(); // LinkedIn redraws the list
+  await new Promise(resolve => { setTimeout(resolve, 400); });
+  const acts = [...w.document.querySelectorAll('.hyplug-li-acts')];
+  assert.equal(acts.length, 2, 'back under both files');
+  const cv = acts[0].querySelector('[data-what="cv"]');
+  assert.equal(cv.dataset.state, 'done');
+  assert.equal(cv.getAttribute('href'), app + '/#/candidates/cand_1');
+});
+
+test("on the messaging page, a file's conversation is its thread's, not another chat box's", async () => {
+  const sent = [];
+  const w = conversation(async m => { sent.push(m); return {status: 'created', url: app + '/#/candidates/cand_1'}; });
+  w.document.querySelector('.msg-convo-wrapper').classList.remove('msg-convo-wrapper'); // its thread box not known
+  w.document.querySelector('.hyplug-li-btn[data-what="cv"]').click();
+  await settle();
+  assert.equal(sent[0].chat.name, 'Siti Aminah', 'never Ravi Kumar, whose chat box is open too');
+});

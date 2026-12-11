@@ -38,6 +38,8 @@
     let res;
     try { res = await fetch(m.url, {credentials: 'include'}); } catch { return {error: 'LinkedIn did not hand over the file. Check you are signed in, then try again.'}; }
     if (!res.ok) return {error: 'LinkedIn did not hand over the file. Check you are signed in, then try again.'};
+    // Followed to another site (a redirect): not LinkedIn's file.
+    if (res.url && !linkedinFile(res.url)) return {error: 'That file is not on LinkedIn.'};
     const bytes = new Uint8Array(await res.arrayBuffer());
     if (!bytes.length) return {error: 'LinkedIn handed over an empty file.'};
     if (bytes.length > MAX_BYTES) return {error: 'The file is over 20 MB.'};
@@ -53,5 +55,14 @@
     return null; // another of LinkedIn's messages, for the worker's own handle
   }
 
-  globalThis.hyplugLinkedInMessages = {from, handle, linkedinFile};
+  /**
+   * After an install or update: LinkedIn tabs already open get the page's script too (Chrome adds a manifest's
+   * page scripts only to pages loaded afterwards); it runs once per page.
+   */
+  async function addToOpenTabs() {
+    const tabs = await chrome.tabs.query({url: LI + '/*'}).catch(() => []);
+    await Promise.all(tabs.map(t => chrome.scripting.executeScript({target: {tabId: t.id}, files: ['linkedinmessages.js']}).catch(() => {})));
+  }
+
+  globalThis.hyplugLinkedInMessages = {from, handle, linkedinFile, addToOpenTabs};
 })();

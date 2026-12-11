@@ -68,7 +68,7 @@
       if (what === 'job') view.result = {text: `Add job opened in HyPlug with ${file.name}: check it, then Save.`, url: r.url};
       else view.result = {text: r.status === 'duplicate' ? `Already in HyPlug: ${r.candidateName || file.name}` + (r.why ? ` (${r.why})` : '')
         : r.status === 'reading' ? `HyPlug is still reading ${file.name}: it shows in its bell when done.` : `Added: ${r.candidateName || file.name}`, url: r.url};
-      view.file = null;
+      if (view.file === file) view.file = null; // not a file dropped meanwhile
     } catch (e) { view.error = e.message; } finally { view.busy = ''; render(); }
   }
 

@@ -80,10 +80,11 @@
     const f = args.file;
     if (!['cv', 'job'].includes(args.what) || typeof f?.data !== 'string' || !f.data) throw safeError('No file came with it. Drop it on Owl again.');
     if (f.data.length > MAX_FILE) throw safeError('The file is over 20 MB.');
-    const answer = answered(await askPage(page.id, {
+    // HyPlug answers once the CV is read (up to 3 minutes): the worker kept awake meanwhile.
+    const answer = answered(await globalThis.hyplugWhatsAppImport.awake(askPage(page.id, {
       step: 'import', from: 'owl', what: args.what, key: `owl:${Date.now()}:${++dropped}`,
       file: {name: text(f.name, 200) || 'File dropped on Owl', type: text(f.type, 100), data: f.data}, chat: {name: '', number: ''},
-    }));
+    })));
     if (args.what === 'job') await chrome.tabs.update(page.id, {active: true}).catch(() => {});
     return answer;
   }
@@ -93,7 +94,7 @@
     const audio = args.audio;
     if (typeof audio?.data !== 'string' || !audio.data) throw safeError('Nothing was recorded.');
     if (audio.data.length > MAX_AUDIO) throw safeError('The recording is over 10 MB: ask in shorter parts.');
-    return answered(await askPage(page.id, {step: 'owlListen', audio: {type: text(audio.type, 100) || 'audio/webm', data: audio.data}}));
+    return answered(await globalThis.hyplugWhatsAppImport.awake(askPage(page.id, {step: 'owlListen', audio: {type: text(audio.type, 100) || 'audio/webm', data: audio.data}})));
   }
 
   async function handle(action, windowId, args = {}) {
