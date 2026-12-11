@@ -28,3 +28,18 @@ button.link.owl-hit:focus-visible { outline: 2px solid var(--brand); outline-off
 .owl-compose textarea { flex: 1; min-width: 0; resize: vertical; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--field); border-radius: 8px; padding: 6px 8px; }
 .owl-compose textarea:focus { outline: 2px solid color-mix(in srgb, var(--brand) 30%, transparent); border-color: var(--brand); }
 .owl-compose button { min-height: 36px; }
+/* A CV or job description dropped on Owl, and the microphone (1.19.0). */
+.owl.owl-dropping { outline: 2px dashed var(--brand); outline-offset: 2px; background: var(--brand-soft); }
+.owl-file { border: 1px solid var(--border); background: var(--surface-2); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.owl-file-head { display: flex; align-items: center; gap: 8px; margin: 0; }
+.owl-file-mark svg { width: 18px; height: 18px; fill: none; stroke: var(--brand); stroke-width: 1.4; stroke-linejoin: round; }
+.owl-file-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.owl-file-who strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.owl-file-acts { display: flex; gap: 6px; flex-wrap: wrap; margin: 0; }
+.owl-tool { flex: none; min-height: 36px; width: 36px; }
+.owl-tool svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.owl-mic[aria-pressed="true"] { color: #fff; background: #dc2626; border-color: #dc2626; animation: owl-pulse 1.2s ease-in-out infinite; }
+@keyframes owl-pulse { 50% { box-shadow: 0 0 0 4px rgb(220 38 38 / .25); } }
+@media (prefers-reduced-motion: reduce) { .owl-mic[aria-pressed="true"] { animation: none; } }
+.micallow main { max-width: 520px; margin: 48px auto; padding: 0 16px; display: flex; flex-direction: column; gap: 10px; }
+.owl-tool { height: 36px; }

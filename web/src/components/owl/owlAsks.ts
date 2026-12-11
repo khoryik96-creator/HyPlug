@@ -6,10 +6,13 @@
 //   in the background by the agency's AI as the assistant's other answers are;
 // - owlFind: /find, HyPlug's own search box (searchSources.ts: candidates,
 //   jobs, companies and contacts, names alike for typos), no AI: only the
-//   kinds the person may read, a few each, with links into this HyPlug.
+//   kinds the person may read, a few each, with links into this HyPlug;
+// - owlListen: a question asked aloud (1.177.0), read into words by HyPlug's
+//   speech reader (Whisper) as dictation is, in the language last chosen.
 import type { QueryClient } from "@tanstack/react-query";
 
 import { api, ApiError, type Schemas, unwrap } from "../../api/client";
+import { readText, savedLanguage, uploadPiece } from "../dictation/useDictation";
 import { BOXES } from "../searchSources";
 import { link } from "../whatsapp/whatsappImports";
 
@@ -58,4 +61,23 @@ export async function owlFind(client: QueryClient, q: string): Promise<object> {
     }));
     return { groups: found.filter((g) => g.hits.length > 0), searched: boxes.map((b) => b.label) };
   } catch (e) { return why(e, "HyPlug could not search."); }
+}
+
+const MAX_AUDIO = 10 * 1024 * 1024; // as a dictation takes
+const LISTEN_MS = 120_000;
+
+/** A question asked aloud: its words, read by the speech reader (or why not). */
+export async function owlListen(ask: { audio: { type: string; data: string } }, read = { upload: uploadPiece, text: readText }): Promise<object> {
+  try {
+    let bytes: Uint8Array<ArrayBuffer>;
+    try { bytes = Uint8Array.from(atob(ask.audio.data), (c) => c.charCodeAt(0)); } catch { return { error: "The recording could not be read." }; }
+    if (bytes.length === 0) return { error: "Nothing was recorded." };
+    if (bytes.length > MAX_AUDIO) return { error: "The recording is over 10 MB: ask in shorter parts." };
+    const blob = new Blob([bytes], { type: ask.audio.type || "audio/webm" });
+    const started = await read.upload(blob, savedLanguage(), () => false, LISTEN_MS);
+    const words = await read.text(started.id, () => false, LISTEN_MS);
+    return { text: (words ?? "").trim() };
+  } catch (e) {
+    return { error: e instanceof ApiError && e.code === "FORBIDDEN" ? "Your role cannot dictate in HyPlug." : e instanceof Error ? e.message : "HyPlug could not read the recording." };
+  }
 }

@@ -16,8 +16,9 @@ const read = {url: PROFILE, title: 'Ravi Kumar | LinkedIn', text: 'Ravi Kumar\nH
 const msg = (over = {}) => ({id: 'ask_1', question: 'What does he do?', status: 'done', answer: 'Heads finance.', error: null, at: '2026-12-10T08:00:00Z', ...over});
 
 /** A companion with HyPlug in tab 1 (behind) and LinkedIn tab 20 in front of window 7; owl(ask) is HyPlug's answer. */
-function companion({owl = () => ({}), onPage = () => read, ready = true} = {}) {
-  const b = browser({fast: true, hyplug: (tabId, ask) => (ask.step === 'importReady' ? (ready ? {ready: true} : undefined) : ask.step.startsWith('owl') ? owl(ask) : undefined),
+function companion({owl = () => ({}), onPage = () => read, ready = true, onImport = () => undefined} = {}) {
+  const b = browser({fast: true, hyplug: (tabId, ask) => (ask.step === 'importReady' ? (ready ? {ready: true} : undefined)
+    : ask.step.startsWith('owl') ? owl(ask) : ask.step === 'import' ? onImport(ask) : undefined),
     page: (tab, args, func) => onPage(tab, args, func)});
   b.tabs.get(1).active = false;
   b.tabs.set(20, {id: 20, url: PROFILE, title: 'Ravi Kumar | LinkedIn', status: 'complete', active: true, windowId: 7, groupId: -1});
@@ -101,14 +102,14 @@ test('Read page takes a selection of a few words, else the main text, capped; a 
 });
 
 /** The panel page with Owl, its worker the companion b. */
-function panel(b, stored = {}) {
+function panel(b, stored = {}, globals = {}) {
   const chrome = {
     windows: {getCurrent: async () => ({id: 7})},
     runtime: {getManifest: () => ({version: '1.18.0'}), sendMessage: message => b.sendFrom(message, PANEL)},
     tabs: {onActivated: {addListener() {}}, onUpdated: {addListener() {}}, onRemoved: {addListener() {}}},
     storage: {onChanged: {addListener() {}}, local: {get: async () => stored, set: async v => { Object.assign(stored, v); }}},
   };
-  return page(chrome, ['dock.js', 'panel.js', 'panelimport.js', 'paneljob.js', 'panelowl.js'], {clearInterval: () => {}, window: {addEventListener() {}}});
+  return page(chrome, ['dock.js', 'panel.js', 'panelimport.js', 'paneljob.js', 'panelowl.js', 'panelowlfiles.js'], {clearInterval: () => {}, window: {addEventListener() {}}, ...globals});
 }
 const texts = el => (el.children || []).flatMap(c => [c.textContent, ...texts(c)]).filter(Boolean);
 
@@ -172,5 +173,65 @@ test('/find in the panel lists HyPlug\'s matches, each opening in HyPlug; signed
   assert.equal(b.tabs.get([...b.tabs.keys()].pop()).url, hit.url, 'opened in HyPlug');
   p.context.hyplugOwlPanel.update({connected: true, open: true, signedIn: false});
   assert.match(p.el('owl-error').textContent, /Owl needs HyPlug open in a tab, signed in/);
+  p.context.hyplugOwlPanel.stop();
+});
+
+// ---- A CV or job description dropped on Owl, and a question asked aloud (1.19.0).
+
+const cvFile = {name: 'Siti_Aminah_CV.pdf', type: 'application/pdf', data: btoa('%PDF-1.7')};
+
+test('a file dropped on Owl goes to the HyPlug tab as a CV or a job description, Add job brought to the front', async () => {
+  const b = companion({onImport: ask => (ask.what === 'job' ? {opened: true, url: app + '/#/jobs'} : {status: 'created', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'})});
+  const r = await send(b, 'owlFile', {what: 'cv', file: cvFile});
+  assert.deepEqual(plain(r.result), {status: 'created', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'});
+  const [cv] = b.calls.asked.filter(a => a.step === 'import');
+  assert.equal(cv.tabId, 1, 'the signed-in HyPlug tab');
+  assert.deepEqual([cv.from, cv.what, plain(cv.file), plain(cv.chat)], ['owl', 'cv', cvFile, {name: '', number: ''}]);
+  assert.match(cv.key, /^owl:/);
+  assert.equal(b.tabs.get(1).active, false, 'a CV: the LinkedIn tab stays in front');
+  await send(b, 'owlFile', {what: 'job', file: cvFile});
+  assert.equal(b.tabs.get(1).active, true, 'Add job opened: HyPlug brought to the front');
+  assert.match((await send(b, 'owlFile', {what: 'cv', file: {...cvFile, data: ''}})).error, /No file came/);
+  assert.match((await send(b, 'owlFile', {what: 'cv', file: {...cvFile, data: 'A'.repeat(28 * 1024 * 1024)}})).error, /over 20 MB/);
+});
+
+test('a question asked aloud goes to HyPlug to be read into words', async () => {
+  const b = companion({owl: ask => (ask.step === 'owlListen' ? {text: 'Who is Ravi Kumar?'} : {})});
+  const r = await send(b, 'owlListen', {audio: {type: 'audio/webm', data: btoa('webm')}});
+  assert.deepEqual(r.result, {text: 'Who is Ravi Kumar?'});
+  const [heard] = owlAsks(b).filter(a => a.step === 'owlListen');
+  assert.deepEqual(plain(heard.audio), {type: 'audio/webm', data: btoa('webm')});
+  assert.match((await send(b, 'owlListen', {audio: {type: 'audio/webm', data: ''}})).error, /Nothing was recorded/);
+});
+
+/** FileReader as a page has it: the bytes as a data: address. */
+class Reader {
+  readAsDataURL(blob) { blob.arrayBuffer().then(buf => { this.result = `data:${blob.type};base64,` + Buffer.from(buf).toString('base64'); this.onload(); }); }
+}
+
+test('in the panel, a dropped file shows as a card; Add as candidate imports it, and a question asked aloud is asked', async () => {
+  const b = companion({owl: ask => (ask.step === 'owlChat' ? {enabled: true, messages: []} : ask.step === 'owlListen' ? {text: 'What does Siti do?'}
+    : {message: msg({question: ask.question, status: 'queued', answer: null})}),
+  onImport: () => ({status: 'created', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'})});
+  const p = panel(b, {}, {FileReader: Reader, Blob});
+  await settle(40);
+  const files = p.context.hyplugOwlFiles;
+  files.take({name: 'notes.exe', size: 10});
+  assert.match(p.el('owl-file-error').textContent, /CV or job description/);
+  assert.equal(p.el('owl-file').hidden, true);
+  const dropped = new Blob(['%PDF-1.7'], {type: 'application/pdf'});
+  dropped.name = 'Siti_Aminah_CV.pdf';
+  files.take(dropped);
+  assert.equal(p.el('owl-file').hidden, false);
+  assert.equal(p.el('owl-file-name').textContent, 'Siti_Aminah_CV.pdf');
+  await p.el('owl-file-cv').click();
+  await settle(20);
+  assert.equal(p.el('owl-file').hidden, true, 'sent: the card goes');
+  assert.equal(p.el('owl-file-text').textContent, 'Added: Siti Aminah');
+  assert.equal(p.el('owl-file-result').hidden, false);
+  await files.heard(new Blob(['webm'], {type: 'audio/webm'}));
+  await settle(20);
+  const asked = b.calls.asked.filter(a => a.step === 'owlAsk');
+  assert.equal(asked.at(-1)?.question, 'What does Siti do?', 'the words asked as if typed');
   p.context.hyplugOwlPanel.stop();
 });

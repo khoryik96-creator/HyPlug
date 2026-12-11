@@ -44,9 +44,11 @@ describe("the companion download", () => {
     const worker = files.get("hiringplug-linkedin-companion/worker.js")?.toString() ?? "";
     expect(worker).toContain("'sidepanel.js', 'sidepanelimport.js'");
     const loaded = [...panel.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1] ?? "");
-    expect(worker).toContain("importScripts('jobsearch.js', 'sidepaneljob.js', 'sideowl.js')");
-    expect(loaded.filter((n) => !n.startsWith("connect/"))).toEqual(["panel.css", "owl.css", "dock.js", "panel.js", "panelimport.js", "paneljob.js", "panelowl.js"]);
-    for (const name of [...loaded, "sidepanel.js", "sidepanelimport.js", "jobsearch.js", "sidepaneljob.js", "sideowl.js"]) expect([...files.keys()]).toContain(`hiringplug-linkedin-companion/${name}`);
+    expect(worker).toContain("importScripts('jobsearch.js', 'sidepaneljob.js', 'sideowl.js', 'linkedinmessagesimport.js')");
+    expect(loaded.filter((n) => !n.startsWith("connect/"))).toEqual(["panel.css", "owl.css", "dock.js", "panel.js", "panelimport.js", "paneljob.js", "panelowl.js", "panelowlfiles.js"]);
+    // Owl's files and voice, and LinkedIn messages' Import CV and Create job (1.19.0), with the tab that allows the microphone.
+    for (const name of [...loaded, "sidepanel.js", "sidepanelimport.js", "jobsearch.js", "sidepaneljob.js", "sideowl.js", "linkedinmessagesimport.js",
+      "linkedinmessages.js", "micallow.html", "micallow.js"]) expect([...files.keys()]).toContain(`hiringplug-linkedin-companion/${name}`);
   });
 
   it("carries Connect + note (1.16.0): the panel's and the worker's connect files, and every file the worker injects", () => {

@@ -1,0 +1,120 @@
+// Import CV and Create job in LinkedIn messages (1.19.0), as on WhatsApp Web:
+// the page's buttons (linkedinmessages.js, on a stand-in conversation) and the
+// worker fetching the file from LinkedIn and handing it to HyPlug
+// (linkedinmessagesimport.js, in the fake browser).
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {test} from 'node:test';
+
+import {app, browser, plain} from './browser.mjs';
+
+const LI = 'https://www.linkedin.com';
+const {JSDOM} = createRequire(new URL('../../../web/package.json', import.meta.url))('jsdom');
+const source = readFileSync(new URL('../linkedinmessages.js', import.meta.url), 'utf8');
+const FILE = LI + '/dms/prv/vid/v2/D5606AQ_abc/messaging-attachmentFile/0/1734000000000?m=AQ';
+
+// ---- The worker's side.
+
+const fromLinkedIn = (b, message, origin = LI) => b.sendFrom(message, {id: 'companion', tab: {id: 20, windowId: 7}, frameId: 0, origin});
+const message = {action: 'linkedinMessageImport', what: 'cv', url: FILE, name: 'Siti_Aminah_CV.pdf', key: FILE, chat: {name: 'Siti Aminah'}};
+
+function companion(fetched = new Response('%PDF-1.7', {headers: {'content-type': 'application/pdf'}})) {
+  const got = [];
+  const b = browser({fast: true, fetch: async (url, init) => { got.push({url, init}); return typeof fetched === 'function' ? fetched() : fetched; },
+    hyplug: (tabId, ask) => (ask.step === 'importReady' ? {ready: true}
+      : ask.step === 'import' ? (ask.what === 'job' ? {opened: true, url: app + '/#/jobs'} : {status: 'created', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'}) : undefined)});
+  return {b, got};
+}
+
+test("a LinkedIn message's file is fetched from LinkedIn with its sign-in and handed to HyPlug as from a LinkedIn message", async () => {
+  const {b, got} = companion();
+  const answer = await fromLinkedIn(b, message);
+  assert.deepEqual(plain(answer), {status: 'created', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'});
+  assert.equal(got[0].url, FILE);
+  assert.equal(got[0].init.credentials, 'include', "with the recruiter's LinkedIn sign-in");
+  const asked = b.calls.asked.find(a => a.step === 'import');
+  assert.equal(asked.tabId, 1);
+  assert.deepEqual([asked.from, asked.what, asked.file.name, asked.file.type, atob(asked.file.data)], ['linkedin-message', 'cv', 'Siti_Aminah_CV.pdf', 'application/pdf', '%PDF-1.7']);
+  assert.deepEqual(plain(asked.chat), {name: 'Siti Aminah', number: ''});
+});
+
+test('only a file on LinkedIn, asked for by LinkedIn\'s own page', async () => {
+  const {b, got} = companion();
+  assert.match((await fromLinkedIn(b, {...message, url: 'https://evil.example/cv.pdf'})).error, /not on LinkedIn/);
+  assert.match((await fromLinkedIn(b, {...message, url: 'http://www.linkedin.com/dms/x'})).error, /not on LinkedIn/);
+  assert.equal(got.length, 0, 'nothing fetched');
+  const elsewhere = await fromLinkedIn(b, message, 'https://evil.example');
+  assert.equal(b.calls.asked.filter(a => a.step === 'import').length, 0, 'another site is never answered as LinkedIn');
+  assert.notEqual(elsewhere?.status, 'created');
+});
+
+test('says why when LinkedIn does not hand the file over, or it is too big', async () => {
+  assert.match((await fromLinkedIn(companion(new Response('no', {status: 403})).b, message)).error, /did not hand over the file/);
+  assert.match((await fromLinkedIn(companion(new Response('')).b, message)).error, /empty file/);
+  assert.match((await fromLinkedIn(companion(new Response(new Uint8Array(21 * 1024 * 1024))).b, message)).error, /over 20 MB/);
+});
+
+// ---- The page's side: a stand-in for a LinkedIn conversation (the messaging page) and a chat box.
+
+function conversation(sendMessage) {
+  const dom = new JSDOM(`<main>
+    <div class="msg-convo-wrapper"><h2 class="msg-entity-lockup__entity-title">Siti Aminah</h2>
+      <ul class="msg-s-message-list">
+        <li><p class="msg-s-event-listitem__body">Hi Aina, here's my CV.</p></li>
+        <li><div class="msg-s-event-listitem__attachment-item"><div class="ui-attachment">
+          <p class="ui-attachment__filename">Siti_Aminah_CV.pdf</p><p class="ui-attachment__filesize">120 KB</p>
+          <a class="ui-attachment__download-button" href="${FILE}" aria-label="Download Siti_Aminah_CV.pdf">Download</a></div></div></li>
+        <li><a href="${LI}/in/siti-aminah/">Siti's profile</a></li>
+        <li><div class="ui-attachment"><p class="ui-attachment__filename">holiday.mp4</p><a class="ui-attachment__download-button" href="${LI}/dms/prv/vid/2">Download</a></div></li>
+      </ul></div>
+    <div class="msg-overlay-conversation-bubble"><h2 class="msg-overlay-bubble-header__title">Ravi Kumar</h2>
+      <div class="ui-attachment"><a href="${LI}/dms/prv/vid/3" download="Finance_Manager_JD.docx">Finance_Manager_JD.docx</a></div></div>
+  </main>`, {url: LI + '/messaging/thread/2-abc/', runScripts: 'outside-only'});
+  const w = dom.window;
+  w.chrome = {runtime: {sendMessage}};
+  w.eval(source);
+  return w;
+}
+const settle = () => new Promise(resolve => { setTimeout(resolve, 20); });
+
+test('Import CV and Create job under each CV or job description sent, and only there', () => {
+  const w = conversation(async () => ({}));
+  const acts = [...w.document.querySelectorAll('.hyplug-li-acts')];
+  assert.equal(acts.length, 2, 'not under a profile link, a plain message or a video');
+  assert.deepEqual([...acts[0].querySelectorAll('.hyplug-li-btn')].map(b => b.textContent), ['Import CV', 'Create job']);
+  assert.ok(acts[0].previousElementSibling.matches('.msg-s-event-listitem__attachment-item'), 'right under the file');
+  w.eval(source);
+  assert.equal(w.document.querySelectorAll('.hyplug-li-acts').length, 2, 'run twice: once each');
+});
+
+test('one click imports the file with its conversation\'s name, and the button links to HyPlug', async () => {
+  const sent = [];
+  const w = conversation(async m => { sent.push(m); return {status: 'created', candidateName: 'Siti Aminah', url: app + '/#/candidates/cand_1'}; });
+  const btn = w.document.querySelector('.hyplug-li-btn[data-what="cv"]');
+  btn.click();
+  assert.equal(btn.dataset.state, 'busy');
+  await settle();
+  assert.deepEqual(plain(sent[0]), {action: 'linkedinMessageImport', what: 'cv', url: FILE, name: 'Siti_Aminah_CV.pdf', key: FILE.slice(0, 200), chat: {name: 'Siti Aminah'}});
+  assert.equal(btn.dataset.state, 'done');
+  assert.equal(btn.textContent, '✓ Uploaded · Siti Aminah ↗');
+  assert.equal(btn.getAttribute('href'), app + '/#/candidates/cand_1');
+  assert.equal(btn.parentElement.querySelector('[data-what="job"]').hidden, true);
+});
+
+test('Create job in a chat box sends the job description with that chat\'s name; a failure says why and can be tried again', async () => {
+  const sent = [];
+  let answer = {error: 'Open HyPlug in a tab (signed in), then try again.'};
+  const w = conversation(async m => { sent.push(m); return answer; });
+  const btn = w.document.querySelectorAll('.hyplug-li-acts')[1].querySelector('[data-what="job"]');
+  btn.click();
+  await settle();
+  assert.deepEqual([sent[0].what, sent[0].name, sent[0].chat.name], ['job', 'Finance_Manager_JD.docx', 'Ravi Kumar']);
+  assert.equal(btn.dataset.state, 'failed');
+  assert.match(btn.textContent, /Open HyPlug in a tab/);
+  answer = {opened: true, url: app + '/#/jobs'};
+  btn.click();
+  await settle();
+  assert.equal(btn.dataset.state, 'done');
+  assert.equal(btn.textContent, '✓ Add job opened in HyPlug ↗');
+});

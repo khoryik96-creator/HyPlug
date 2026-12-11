@@ -6,7 +6,7 @@ import type { WhatsAppImportAsk } from "../../companion";
 import { ok } from "../../test-utils";
 import { takeJd } from "../jdHandover";
 import { resetCvImports } from "../outlook/outlookCvImports";
-import { answerImport, fileFrom, nameOf, whatsappSource } from "./whatsappImports";
+import { answerImport, fileFrom, nameOf, sourceFrom, whatsappSource } from "./whatsappImports";
 
 afterEach(() => { vi.restoreAllMocks(); resetCvImports(); window.location.hash = ""; });
 
@@ -77,6 +77,35 @@ describe("a CV from a WhatsApp chat", () => {
   it("gets WhatsApp as its source when the company's list has it, else as from an email", () => {
     expect(whatsappSource([{ key: "direct", label: "Direct" }, { key: "whatsapp", label: "WA" }])).toBe("whatsapp");
     expect(whatsappSource([{ key: "direct", label: "Direct" }, { key: "other", label: "Other" }])).toBe("direct");
+  });
+});
+
+describe("a CV from a LinkedIn message, or dropped on Owl (1.177.0)", () => {
+  const list = [{ key: "direct", label: "Direct" }, { key: "linkedin", label: "LinkedIn" }, { key: "wa", label: "WhatsApp" }];
+
+  it("gets LinkedIn as its source from a LinkedIn message, and as from an email when dropped on Owl", () => {
+    expect(sourceFrom("linkedin-message", list)).toBe("linkedin");
+    expect(sourceFrom("owl", list)).toBe("direct");
+    expect(sourceFrom(undefined, list)).toBe("wa");
+  });
+
+  it("is named after its LinkedIn chat, or its own name when dropped", () => {
+    const linkedin = { ...ask(), from: "linkedin-message" as const, file: { ...ask().file, name: "" } };
+    expect(nameOf(linkedin)).toBe("CV from Siti Aminah on LinkedIn.pdf");
+    expect(nameOf({ ...ask(), from: "owl", file: { ...ask().file, name: "Ravi Kumar resume" }, chat: { name: "", number: "" } })).toBe("Ravi Kumar resume.pdf");
+    expect(nameOf({ ...ask(), from: "owl", file: { ...ask().file, name: "Ravi_CV.docx" }, chat: { name: "", number: "" } })).toBe("Ravi_CV.docx");
+  });
+
+  it("is imported with that source, and kept apart from WhatsApp's imports", async () => {
+    const { post } = serve(["intake:create"], [{ status: "created", candidateId: "cand_1", candidateName: "Siti Aminah" }]);
+    vi.mocked(api.GET).mockImplementation(((path: string) => {
+      if (path === "/v1/me") return Promise.resolve(ok({ user: { id: "usr_aina" }, permissions: ["intake:create"] }));
+      if (path === "/v1/settings/fields") return Promise.resolve(ok({ lists: [{ name: "candidate_source", options: list }], mandatory: [] }));
+      return Promise.resolve(ok({ id: "cvi_1", items: [{ id: "cvit_1", fileName: "Siti_Aminah_CV.pdf", status: "created",
+        candidateId: "cand_1", candidateName: "Siti Aminah", error: null, updatedAt: "2026-12-03T10:00:00Z" }] }));
+    }) as never);
+    expect(await answerImport(new QueryClient(), { ...ask(), from: "linkedin-message" }, fast)).toMatchObject({ status: "created", candidateName: "Siti Aminah" });
+    expect(post).toHaveBeenCalledWith("/v1/cv-imports", { body: { source: "linkedin" } });
   });
 });
 

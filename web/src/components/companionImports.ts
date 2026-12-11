@@ -1,5 +1,6 @@
 // Files the companion hands this page to import, answered once for the whole
 // app (PageSlots): a CV or job description from a WhatsApp Web chat (1.117.0),
+// a LinkedIn message or dropped on Owl (1.177.0),
 // and a LinkedIn profile's PDF from the companion's side panel (1.150.0); and
 // the side panel's Save this job ad, a LinkedIn job ad saved as a lead (1.159.0),
 // and its Owl chat (1.162.0).
@@ -8,7 +9,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { answerCompanionImports, answerJobAds, answerOwl } from "../companion";
 import { answerJobAd } from "./linkedin/linkedinJobAds";
 import { answerLinkedInImport, checkLinkedIn } from "./linkedin/linkedinImports";
-import { owlAsk, owlChat, owlFind } from "./owl/owlAsks";
+import { owlAsk, owlChat, owlFind, owlListen } from "./owl/owlAsks";
 import { answerImport } from "./whatsapp/whatsappImports";
 
 /** Answers the companion's imports while signed in. Returns the way to stop. */
@@ -18,7 +19,8 @@ export function answerCompanionFiles(client: QueryClient): () => void {
     checkLinkedIn,
   );
   const stopJobAds = answerJobAds((ask) => answerJobAd(client, ask));
-  // Owl, the side panel's chat with the AI (1.162.0).
-  const stopOwl = answerOwl((ask) => (ask.step === "owlChat" ? owlChat() : ask.step === "owlAsk" ? owlAsk(ask) : owlFind(client, ask.q)));
+  // Owl, the side panel's chat with the AI (1.162.0), and a question asked aloud (1.177.0).
+  const stopOwl = answerOwl((ask) => (ask.step === "owlChat" ? owlChat() : ask.step === "owlAsk" ? owlAsk(ask)
+    : ask.step === "owlListen" ? owlListen(ask) : owlFind(client, ask.q)));
   return () => { stopImports(); stopJobAds(); stopOwl(); };
 }

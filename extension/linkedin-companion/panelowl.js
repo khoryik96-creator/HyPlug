@@ -8,6 +8,8 @@
 //   finds the name selected on the page, or the LinkedIn profile's person.
 // - Enter asks, Shift+Enter is a new line. The chat opens at its newest and
 //   follows new answers unless scrolled up to read.
+// - A CV or job description dropped on it, and a question asked aloud
+//   (1.19.0): panelowlfiles.js.
 // Answers are text only: drawn as paragraphs and points, never as HTML.
 (() => {
   const $ = id => document.getElementById(id);
@@ -158,5 +160,11 @@
   }
 
   render();
-  globalThis.hyplugOwlPanel = {refresh, drawText, update, stop: () => { clearTimeout(view.timer); view.signedIn = false; }};
+  /** A question asked aloud (panelowlfiles.js, 1.19.0): its words asked as if typed. */
+  async function askText(words) {
+    $('owl-input').value = String(words).slice(0, 1000);
+    await send();
+  }
+
+  globalThis.hyplugOwlPanel = {refresh, drawText, update, askText, stop: () => { clearTimeout(view.timer); view.signedIn = false; }};
 })();

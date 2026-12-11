@@ -427,6 +427,11 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     globalThis.hyplugWhatsAppImport.handle(message, sender).then(reply, () => reply({error: 'The companion stopped. Try again.'}));
     return true;
   }
+  // Import CV and Create job in LinkedIn messages (linkedinmessagesimport.js, 1.19.0): only from LinkedIn's own page.
+  if (message?.action === 'linkedinMessageImport' && globalThis.hyplugLinkedInMessages?.from(sender)) {
+    globalThis.hyplugLinkedInMessages.handle(message).then(reply, () => reply({error: 'The companion stopped. Try again.'}));
+    return true;
+  }
   handle(message, sender).then(result => reply({result}), error => reply(publicError(error)));
   return true;
 });
@@ -436,7 +441,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 // and its Add to HyPlug (sidepanelimport.js, 1.15.0).
 importScripts('profilepdf.js', 'callshortcuts.js', 'whatsappimport.js', 'whatsappsetup.js', 'sidepanel.js', 'sidepanelimport.js');
 // LinkedIn jobs for Job leads: a job search read page by page, and Save this job ad in the side panel (1.17.0).
-importScripts('jobsearch.js', 'sidepaneljob.js', 'sideowl.js');
+importScripts('jobsearch.js', 'sidepaneljob.js', 'sideowl.js', 'linkedinmessagesimport.js');
 chrome.runtime.onInstalled.addListener(({reason}) => (reason === 'update' ? globalThis.hiringplugWhatsApp.refresh().catch(() => false) : undefined));
 
 globalThis.hiringplugCompanion = {handle, owned, viewed, callShortcut}; // for tests

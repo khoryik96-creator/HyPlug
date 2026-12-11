@@ -49,9 +49,10 @@
     const ready = await Promise.all(pages.map(async p => ((await askPage(p.id, {step: 'importReady'}))?.ready ? p : null)));
     const page = ready.find(Boolean);
     if (!page) return {error: 'Sign in to HyPlug in its tab (or refresh it), then try again.'};
+    const from = m.from === 'linkedin-message' ? {from: 'linkedin-message'} : {}; // a LinkedIn message's file (1.19.0)
     const answer = await askPage(page.id, {
-      step: 'import', what: m.what, key: clean(m.key, 200),
-      file: {name: clean(m.file.name, 200) || 'WhatsApp file', type: clean(m.file.type, 100), data: m.file.data},
+      step: 'import', ...from, what: m.what, key: clean(m.key, 200),
+      file: {name: clean(m.file.name, 200) || (from.from ? 'LinkedIn file' : 'WhatsApp file'), type: clean(m.file.type, 100), data: m.file.data},
       chat: {name: clean(m.chat?.name, 120), number: clean(m.chat?.number, 20)},
     });
     if (!answer) return {error: 'Refresh your HyPlug tab (the companion was updated), then try again.'};
@@ -65,5 +66,5 @@
     return {error: 'The companion does not know this action. Update it.'};
   }
 
-  globalThis.hyplugWhatsAppImport = {from, handle};
+  globalThis.hyplugWhatsAppImport = {from, handle, importFile};
 })();

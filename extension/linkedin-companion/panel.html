@@ -101,8 +101,21 @@
       <div id="owl-log" class="owl-log" role="log" aria-live="polite" aria-label="Owl chat" tabindex="0"></div>
       <p id="owl-error" class="warn small" role="alert"></p>
       <p id="owl-note" class="muted small" role="status"></p>
+      <div id="owl-file" class="owl-file" hidden>
+        <p class="owl-file-head"><span class="owl-file-mark" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 1.5h5l3 3v10H4z"/><path d="M9 1.5v3h3"/></svg></span>
+          <span class="owl-file-who"><strong id="owl-file-name"></strong><span id="owl-file-size" class="muted small"></span></span>
+          <button id="owl-file-clear" type="button" class="icon quiet" title="Not this file" aria-label="Not this file">×</button></p>
+        <p class="owl-file-acts"><button id="owl-file-cv" type="button" class="add-btn">Add as candidate</button><button id="owl-file-job" type="button" class="quiet">Create job</button></p>
+        <p id="owl-file-status" class="muted small progress" role="status"></p>
+      </div>
+      <p id="owl-file-result" class="result" hidden><span id="owl-file-text"></span><button id="owl-file-open" type="button" class="quiet">Open</button></p>
+      <p id="owl-file-error" class="warn small" role="alert"></p>
+      <p id="owl-voice" class="muted small" role="status"></p>
       <div class="owl-compose">
+        <button id="owl-attach" type="button" class="icon quiet owl-tool" title="Add a CV or job description (or drop it on Owl)" aria-label="Add a CV or job description"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 4.5l-5 5a1.5 1.5 0 0 0 2.1 2.1l5.3-5.3a3 3 0 0 0-4.2-4.2L3.4 7.4a4.5 4.5 0 0 0 6.4 6.4l4.2-4.3"/></svg></button>
+        <input id="owl-attach-input" type="file" hidden accept=".pdf,.doc,.docx,.odt,.rtf,.txt,image/*">
         <textarea id="owl-input" rows="2" maxlength="1000" aria-label="Ask Owl"></textarea>
+        <button id="owl-mic" type="button" class="icon quiet owl-tool owl-mic" title="Ask aloud" aria-label="Ask aloud" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="1.5" width="5" height="8" rx="2.5"/><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2"/></svg></button>
         <button id="owl-ask" type="button">Ask</button>
       </div>
     </section>
@@ -112,5 +125,6 @@
   <script src="panelimport.js"></script>
   <script src="paneljob.js"></script>
   <script src="panelowl.js"></script>
+  <script src="panelowlfiles.js"></script>
 </body>
 </html>

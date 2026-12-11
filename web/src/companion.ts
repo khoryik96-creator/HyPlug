@@ -87,14 +87,16 @@ export function answerCompanion(answer: (ask: CompanionAsk) => Promise<object | 
 }
 
 /**
- * A file from a WhatsApp Web chat the recruiter clicked Import CV or Create
- * job on (1.117.0): its name, type and bytes (base64), and the chat's name
- * and number (when WhatsApp shows one). key names the message.
+ * A file the recruiter clicked Import CV or Create job on: in a WhatsApp Web
+ * chat (1.117.0), in a LinkedIn message (from linkedin-message, 1.177.0), or
+ * dropped on Owl in the side panel (from owl, 1.177.0): its name, type and
+ * bytes (base64), and the chat's name and number (when there is one). key
+ * names the message (or the file dropped).
  */
 export interface WhatsAppImportAsk {
   step: "import";
   what: "cv" | "job";
-  from?: "whatsapp";
+  from?: "whatsapp" | "linkedin-message" | "owl";
   key: string;
   file: { name: string; type: string; data: string };
   chat: { name: string; number: string };
@@ -129,7 +131,7 @@ const isImportAsk = (a: unknown): a is CompanionImportAsk => {
     chat?: { name?: unknown; number?: unknown } } | null;
   if (typeof m !== "object" || m === null || m.step !== "import" || !isFile(m.file)) return false;
   if (m.from === "linkedin") return m.what === "cv" && typeof m.linkedinUrl === "string";
-  return (m.from === undefined || m.from === "whatsapp") && (m.what === "cv" || m.what === "job")
+  return (m.from === undefined || m.from === "whatsapp" || m.from === "linkedin-message" || m.from === "owl") && (m.what === "cv" || m.what === "job")
     && typeof m.key === "string" && typeof m.chat?.name === "string" && typeof m.chat.number === "string";
 };
 
@@ -179,15 +181,17 @@ export function answerJobAds(answer: (ask: JobAdAsk) => Promise<object>): () => 
   return answerAsks(isJobAd, answer, failedWith("HyPlug could not save the ad."));
 }
 
-/** Owl (companion 1.18.0): the side panel's chat, its questions and its /find. */
+/** Owl (companion 1.18.0): the side panel's chat, its questions, its /find, and a question asked aloud (1.177.0). */
 export type OwlAsk = { step: "owlChat" } | { step: "owlAsk"; question: string; page?: { url: string; title?: string; text: string; person?: string } }
-  | { step: "owlFind"; q: string };
+  | { step: "owlFind"; q: string } | { step: "owlListen"; audio: { type: string; data: string } };
 
 const isOwl = (a: unknown): a is OwlAsk => {
-  const m = a as { step?: unknown; question?: unknown; q?: unknown; page?: { url?: unknown; text?: unknown } | null } | null;
+  const m = a as { step?: unknown; question?: unknown; q?: unknown; page?: { url?: unknown; text?: unknown } | null;
+    audio?: { type?: unknown; data?: unknown } | null } | null;
   if (typeof m !== "object" || m === null) return false;
   if (m.step === "owlChat") return true;
   if (m.step === "owlFind") return typeof m.q === "string";
+  if (m.step === "owlListen") return typeof m.audio === "object" && m.audio !== null && typeof m.audio.type === "string" && typeof m.audio.data === "string";
   return m.step === "owlAsk" && typeof m.question === "string"
     && (m.page === undefined || (typeof m.page === "object" && m.page !== null && typeof m.page.url === "string" && typeof m.page.text === "string"));
 };

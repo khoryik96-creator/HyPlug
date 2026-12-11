@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api/client";
 import { answerOwl } from "../../companion";
 import { failure, ok, sentBody } from "../../test-utils";
-import { owlAsk, owlChat, owlFind } from "./owlAsks";
+import { owlAsk, owlChat, owlFind, owlListen } from "./owlAsks";
 
 afterEach(() => { vi.restoreAllMocks(); });
 
@@ -52,9 +52,23 @@ describe("Owl, answered for the companion's side panel (1.162.0)", () => {
     post({ step: "owlAsk", question: "Hi", page: { url: "https://x.example", text: "t" } });
     post({ step: "owlAsk", question: 5 });
     post({ step: "owlAsk", question: "Hi", page: { url: 1 } });
+    post({ step: "owlListen", audio: { type: "audio/webm", data: "AAAA" } });
+    post({ step: "owlListen", audio: { type: "audio/webm" } });
     post({ step: "importReady" });
     await new Promise((r) => { setTimeout(r, 0); });
     stop();
-    expect(answered.map((a) => (a as { step: string }).step)).toEqual(["owlChat", "owlFind", "owlAsk"]);
+    expect(answered.map((a) => (a as { step: string }).step)).toEqual(["owlChat", "owlFind", "owlAsk", "owlListen"]);
+  });
+
+  it("reads a question asked aloud into words with the speech reader (1.177.0)", async () => {
+    const upload = vi.fn().mockResolvedValue({ id: "dic_1" });
+    const text = vi.fn().mockResolvedValue("  Who is Ravi Kumar?  ");
+    expect(await owlListen({ audio: { type: "audio/webm", data: btoa("webm bytes") } }, { upload, text })).toEqual({ text: "Who is Ravi Kumar?" });
+    const sent = upload.mock.calls[0]?.[0] as Blob;
+    expect([sent.type, await sent.text()]).toEqual(["audio/webm", "webm bytes"]);
+    expect(await owlListen({ audio: { type: "audio/webm", data: "" } }, { upload, text })).toEqual({ error: "Nothing was recorded." });
+    expect(await owlListen({ audio: { type: "audio/webm", data: "%%%" } }, { upload, text })).toEqual({ error: "The recording could not be read." });
+    const refused = vi.fn().mockRejectedValue(new Error("The speech reader is not answering (is the AI worker running?): type it for now."));
+    expect(JSON.stringify(await owlListen({ audio: { type: "audio/webm", data: btoa("x") } }, { upload: refused, text }))).toMatch(/"error":"The speech reader/);
   });
 });

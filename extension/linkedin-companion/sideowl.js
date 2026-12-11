@@ -15,6 +15,12 @@
  *   Never HyPlug's own pages (its records reach its AI only by its own rules).
  * - owlFind: /find in HyPlug's own search (no AI). With nothing after it, the
  *   text selected on the page, else the LinkedIn profile's name.
+ * - owlFile (1.19.0): a file dropped on Owl (a CV or a job description),
+ *   handed to that HyPlug tab, which imports it as a CV from WhatsApp is
+ *   (what cv) or opens Add job filled in from it (what job, that tab brought
+ *   to the front). Up to 20 MB.
+ * - owlListen (1.19.0): a question asked aloud, its recording read into words
+ *   by HyPlug's speech reader (Whisper), as dictation is. Up to 10 MB.
  */
 (() => {
   const PAGE_TEXT = 12000;
@@ -65,9 +71,36 @@
     return globalThis.hyplugProfileImport.takingPage(); // sidepanelimport.js: the signed-in HyPlug tab
   }
 
+  const MAX_FILE = Math.ceil((20 * 1024 * 1024 * 4) / 3) + 4; // 20 MB, in base64
+  const MAX_AUDIO = Math.ceil((10 * 1024 * 1024 * 4) / 3) + 4; // 10 MB
+  let dropped = 0;
+
+  /** A file dropped on Owl, to HyPlug: the candidate (or Add job opened) with its link, or why not. */
+  async function file(page, args) {
+    const f = args.file;
+    if (!['cv', 'job'].includes(args.what) || typeof f?.data !== 'string' || !f.data) throw safeError('No file came with it. Drop it on Owl again.');
+    if (f.data.length > MAX_FILE) throw safeError('The file is over 20 MB.');
+    const answer = answered(await askPage(page.id, {
+      step: 'import', from: 'owl', what: args.what, key: `owl:${Date.now()}:${++dropped}`,
+      file: {name: text(f.name, 200) || 'File dropped on Owl', type: text(f.type, 100), data: f.data}, chat: {name: '', number: ''},
+    }));
+    if (args.what === 'job') await chrome.tabs.update(page.id, {active: true}).catch(() => {});
+    return answer;
+  }
+
+  /** A question asked aloud, as words (or why not). */
+  async function listen(page, args) {
+    const audio = args.audio;
+    if (typeof audio?.data !== 'string' || !audio.data) throw safeError('Nothing was recorded.');
+    if (audio.data.length > MAX_AUDIO) throw safeError('The recording is over 10 MB: ask in shorter parts.');
+    return answered(await askPage(page.id, {step: 'owlListen', audio: {type: text(audio.type, 100) || 'audio/webm', data: audio.data}}));
+  }
+
   async function handle(action, windowId, args = {}) {
     const page = await hyplugPage();
     if (action === 'owlChat') return answered(await askPage(page.id, {step: 'owlChat'}));
+    if (action === 'owlFile') return file(page, args);
+    if (action === 'owlListen') return listen(page, args);
     if (action === 'owlFind') {
       let q = text(args.q, 300);
       if (!q) {
@@ -87,5 +120,5 @@
       ...(read.why ? {pageNote: read.why} : {}), ...(sent ? {pageRead: true} : {})};
   }
 
-  globalThis.hyplugOwl = {handle, actions: ['owlChat', 'owlAsk', 'owlFind'], readPageInPage};
+  globalThis.hyplugOwl = {handle, actions: ['owlChat', 'owlAsk', 'owlFind', 'owlFile', 'owlListen'], readPageInPage};
 })();

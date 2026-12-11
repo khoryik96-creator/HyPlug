@@ -1,6 +1,6 @@
-// Import CV and Create job from a WhatsApp Web chat (1.117.0): the companion
-// hands this page the file the recruiter clicked (with the chat's name and
-// number). A CV is imported as Outlook's Import CV does (kept with those
+// Import CV and Create job from a WhatsApp Web chat (1.117.0), a LinkedIn
+// message or a file dropped on Owl (1.177.0): the companion hands this page
+// the file the recruiter clicked (with the chat's name and number). A CV is imported as Outlook's Import CV does (kept with those
 // imports, so the bell shows it), and the answer, once it is read, carries
 // the candidate and their link; a job description opens Add job filled in
 // from it, as Outlook's Create job does.
@@ -39,8 +39,11 @@ const FILE_NAME = /\.(pdf|docx?|odt|rtf|txt|jpe?g|png|webp|heic|heif|tiff?|bmp)$
 export function nameOf(ask: WhatsAppImportAsk): string {
   const given = ask.file.name.replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 200);
   if (FILE_NAME.test(given)) return given;
-  const who = (ask.chat.name || "").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) || "a WhatsApp chat";
-  return `CV from ${who} on WhatsApp.${KINDS[ask.file.type] ?? "pdf"}`;
+  const kind = KINDS[ask.file.type] ?? "pdf";
+  if (ask.from === "owl") return `${given || "File dropped on Owl"}.${kind}`;
+  const where = ask.from === "linkedin-message" ? "LinkedIn" : "WhatsApp";
+  const who = (ask.chat.name || "").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) || `a ${where} chat`;
+  return `CV from ${who} on ${where}.${kind}`;
 }
 
 /** The file from its base64 (a WhatsApp file named by nameOf, another by its own name or fallback), or null when it is not one (or too big). */
@@ -61,6 +64,13 @@ export function whatsappSource(options: { key: string; label: string }[]): strin
   return options.find((o) => o.key === "whatsapp" || /whatsapp/i.test(o.label))?.key ?? emailSource(options);
 }
 
+/** The source a CV gets by where it came from: WhatsApp's, LinkedIn's (a LinkedIn message), or as from an email (dropped on Owl). */
+export function sourceFrom(from: WhatsAppImportAsk["from"], options: { key: string; label: string }[]): string {
+  if (from === "linkedin-message") return options.find((o) => o.key === "linkedin" || /linkedin/i.test(o.label))?.key ?? emailSource(options);
+  if (from === "owl") return emailSource(options);
+  return whatsappSource(options);
+}
+
 const pause = (ms: number) => new Promise((resolve) => { setTimeout(resolve, ms); });
 /** This HyPlug's address for a page in it ("#/candidates/…"). */
 export const link = (path: string) => `${window.location.origin}/${path}`;
@@ -78,9 +88,9 @@ export async function answerImport(client: QueryClient, ask: WhatsAppImportAsk, 
   }
   if (!me.permissions.includes("intake:create")) return { error: "Your role cannot import CVs in HyPlug." };
   const settings = unwrap(await api.GET("/v1/settings/fields"));
-  const source = whatsappSource(fieldHelpers(settings).options("candidate_source", null));
+  const source = sourceFrom(ask.from, fieldHelpers(settings).options("candidate_source", null));
   const entry = await importCvFile(client, {
-    userId: me.user.id, messageId: `whatsapp:${ask.chat.number || ask.chat.name}`, attachmentId: ask.key || file.name,
+    userId: me.user.id, messageId: `${ask.from ?? "whatsapp"}:${ask.chat.number || ask.chat.name}`, attachmentId: ask.key || file.name,
     fileName: file.name, source, file: () => Promise.resolve(file),
   });
   return followImport(entry, wait);

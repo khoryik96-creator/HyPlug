@@ -843,7 +843,15 @@ searches HyPlug's candidates, jobs, companies and contacts as the top bar's
 search does (no AI; names alike for typos; only what the person may read),
 each match opening in HyPlug; **/find** alone finds the name selected on the
 page, else the LinkedIn profile's person. Answers are drawn as paragraphs and
-points, never as HTML.
+points, never as HTML. **Files and voice** (1.177.0, companion 1.19.0): a CV or job
+description dropped on Owl (or picked with its paperclip: PDF, Word, ODT, RTF,
+text or a picture, up to 20 MB) shows as a card with **Add as candidate**
+(imported as a CV from WhatsApp is, Owl then saying *Added: Siti Aminah* with
+**Open**) and **Create job** (HyPlug's Add job opened, filled in from it). The
+**microphone** records a question (up to two minutes); clicked again, HyPlug's
+speech reader (Whisper, as dictation; the language last chosen there) writes it
+out and Owl asks it. The first time, Chrome asks for the microphone in a tab
+of the companion's own (a side panel cannot ask).
 
 ## 3.6 CV vs job match ✅ (off until an AI provider is set up)
 
@@ -2739,6 +2747,17 @@ sourcers, hiring managers): speak instead of typing.
   shares it): it says to open the call in the browser, in Chrome or Edge. At
   most an hour (or 95,000 characters). Phones cannot share another app's
   sound: the panel is not shown there.
+- **Import CV and Create job in LinkedIn messages** (1.177.0, companion
+  1.19.0), as on WhatsApp Web: under each CV or job description sent in a
+  LinkedIn conversation (the messaging page, and the chat boxes at the foot of
+  any LinkedIn page), **Import CV** and **Create job**. The companion fetches
+  the file from LinkedIn with the recruiter's own LinkedIn sign-in (only from
+  LinkedIn's own sites), and the HyPlug tab used last imports it (source
+  LinkedIn; the CV reader finds the person, and joins a candidate already in
+  HyPlug) or opens Add job filled in from it; the button turns green with the
+  candidate and a link to them, or red with why (click again to retry).
+  Nothing is read before a click, nor sent anywhere but the connected HyPlug;
+  no new permission is asked for.
 - **Import CV and Create job from WhatsApp Web** (1.117.0, companion 1.11.0;
   turned on once in the companion's popup, *Use in WhatsApp Web*, where Chrome
   asks for web.whatsapp.com): under each file and picture in a chat, **Import
