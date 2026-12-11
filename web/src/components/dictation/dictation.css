@@ -76,3 +76,4 @@
 .call-sound .row { flex-wrap: wrap; gap: 0.5rem; align-items: flex-end; }
 .call-sound-steps { margin: 0.25rem 0 0.4rem; padding-left: 1.2rem; }
 .call-sound-steps li { margin: 0.15rem 0; }
+.record-call-start { white-space: nowrap; }

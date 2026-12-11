@@ -2787,6 +2787,13 @@ sourcers, hiring managers): speak instead of typing.
   is found by its name if the browser gave it a new id; when it is not there
   (unplugged, turned off), the share window opens as before and HyPlug says why.
   Kept on this computer only (`hyplug.call.sound`).
+  With it chosen, the **🎤 in the call box** records the call too, you and the
+  other person, in one click (1.170.1; without it, the box says the mic writes
+  down only you). With **earphones**, Stereo Mix hears nothing (it carries only
+  the computer's own speakers): the steps lead with VB-Audio Cable, the call
+  app's Speakers set to CABLE Input and CABLE Output's *Listen to this device*
+  set to **Default Playback Device**, one setup for earphones and speakers
+  alike; on a Mac, a Multi-Output Device with the earphones and BlackHole.
 - **Words while you speak** (1.71.0): the 🎤 and **● Record call** send what
   is said to the company's own server in short pieces, ended at a pause once
   8 seconds long (at 15 seconds whatever is said), so the words come into the

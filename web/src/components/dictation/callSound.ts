@@ -19,11 +19,15 @@ export function savedCallSound(): CallSound | null {
   return null;
 }
 
+/** Said on this page when the device chosen changes, so every call box knows (1.170.1). */
+export const CALL_SOUND_EVENT = "hyplug:call-sound";
+
 export function saveCallSound(s: CallSound | null) {
   try {
     if (s) window.localStorage.setItem(KEY, JSON.stringify(s));
     else window.localStorage.removeItem(KEY);
   } catch { /* only a convenience */ }
+  window.dispatchEvent(new Event(CALL_SOUND_EVENT));
 }
 
 /** Names that are a computer's own sound (what it plays), not a microphone: offered first. */

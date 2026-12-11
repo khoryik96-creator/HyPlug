@@ -18,7 +18,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../../api/client";
-import { CheckIcon, SparkIcon } from "../ActionIcons";
+import { CheckIcon, MicIcon, SparkIcon } from "../ActionIcons";
+import { useCallSoundChoice } from "./CallSoundSetup";
 import { PART_LIMITS, partsOf } from "./callParts";
 import { DictationTextarea } from "./Dictate";
 import { type CallWaits, clock, type KeptCall, minutesOf, RecordCallButton, RecordingBar, useElapsed } from "./RecordCall";
@@ -218,6 +219,7 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
   const recording = rec.state === "recording" || rec.state === "finishing";
   const sortingFor = useElapsed(sorting);
   const offerRecording = onCall && !call && !recording && canRecordCall();
+  const [sound] = useCallSoundChoice(); // the computer's call sound, chosen beside Record call
   const callWaiting = callToSort !== null && value.trim() !== ""; // a recorded call in the box, not sorted yet
   const busy = recording ? END_FIRST : sorting ? "Sorting… save when done."
     : callWaiting ? (call?.keep ? "Sort the call into the boxes first (or empty the call notes: the full call is kept)."
@@ -256,7 +258,19 @@ export function CallTranscript({ value, onValue, sections, dictate, onSorted, ca
             else if (waits && callToSort === null && v.includes(waits.words)) setCallToSort(waits.seconds); // its words back (undone, pasted): sorted first again
             onValue(v);
           }}
-          dictate={dictate && !recording} what="the call notes" />
+          dictate={dictate && !recording} what="the call notes"
+          // The owner: the mic in a call should hear both ends at once (1.170.1). With the computer's call sound
+          // chosen (Call sound), it records the call, you and the other person, as Record call does.
+          mic={offerRecording && sound ? (
+            <span className="dictate">
+              <button type="button" className="dictate-mic both" aria-label="Record the call: you and the other person"
+                data-tip={`Records you and the other person (${sound.label || "the call sound"})`} disabled={rec.state === "starting"}
+                onClick={() => { void rec.start(); }}><MicIcon /></button>
+            </span>
+          ) : undefined} />
+        {offerRecording && !sound && dictate && (
+          <p className="muted small call-mic-hint">The mic writes down only you. To record you and the other person with one click, set <b>Call sound</b> beside Record call (once on this computer).</p>
+        )}
       </div>
       {(sorting || !recording) && ( // while recording, the red bar says how it goes
         <div className="row call-transcript-bar">

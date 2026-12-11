@@ -56,8 +56,10 @@ export function DictateButton({ onText, onPiece, what }: { onText: (text: string
 }
 
 /** A text box with the mic in its corner (when the person may dictate). */
-export function DictationTextarea({ value, onValue, dictate, what, onDictated, onSpoken, ...rest }: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "value" | "onChange"> & {
+export function DictationTextarea({ value, onValue, dictate, what, onDictated, onSpoken, mic, ...rest }: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "value" | "onChange"> & {
   value: string; onValue: (v: string) => void; dictate: boolean; what: string;
+  /** A mic of the box's own in the corner instead (a call box's: both sides of the call, 1.170.1). */
+  mic?: React.ReactNode;
   /** Dictated words went in: the box's whole text now, and where the words said are in it. */
   onDictated?: (v: string, said: { from: number; to: number }) => void;
   /** Words read while still speaking went in (the box's text now); onDictated follows once all is read. */
@@ -121,9 +123,9 @@ export function DictationTextarea({ value, onValue, dictate, what, onDictated, o
     onDictated?.(now, { from: at.from, to: at.to });
   };
   return (
-    <span className={dictate ? "dictation-box" : undefined}>
+    <span className={dictate || mic ? "dictation-box" : undefined}>
       <textarea ref={box} value={value} onChange={(e) => { keepCaret.current = null; onValue(e.target.value); }} {...rest} />
-      {dictate && <DictateButton onPiece={piece} onText={done} what={what} />}
+      {mic ?? (dictate && <DictateButton onPiece={piece} onText={done} what={what} />)}
     </span>
   );
 }

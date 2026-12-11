@@ -4,20 +4,28 @@
 // how to turn one on, for Windows and for a Mac.
 import { useEffect, useState } from "react";
 
+import { CALL_SOUND_EVENT } from "./callSound";
+
 import { type CallSound, isMac, saveCallSound, savedCallSound, soundInputs } from "./callSound";
 
 const NONE = "";
 
 function WindowsSteps() {
   return (
-    <ol className="call-sound-steps">
-      <li>Open <b>Sound settings</b> › <b>More sound settings</b> › the <b>Recording</b> tab.</li>
-      <li>Right-click in the list, tick <b>Show Disabled Devices</b>, right-click <b>Stereo Mix</b> › <b>Enable</b>.</li>
-      <li>No Stereo Mix (some laptops)? Install the free <b>VB-Audio Cable</b>, set <b>Sound settings › Output</b> to
-        <b> CABLE Input</b>, then in the <b>Recording</b> tab open <b>CABLE Output</b> › Properties › <b>Listen</b>, tick
-        <b> Listen to this device</b> and pick your headset or speakers, so you still hear the call.</li>
-      <li>Come back here, click <b>Find devices</b> and pick <b>Stereo Mix</b> (or <b>CABLE Output</b>).</li>
-    </ol>
+    <>
+      <p className="muted">One setup for <b>earphones and speakers</b> alike (USB or Bluetooth earphones too): VB-Audio Cable. Stereo Mix
+        hears only the computer&apos;s own speakers, never earphones.</p>
+      <ol className="call-sound-steps">
+        <li>Install the free <b>VB-Audio Cable</b> (vb-audio.com/Cable) and restart the computer.</li>
+        <li>In <b>WhatsApp › Settings › Video &amp; voice</b>, set <b>Speakers</b> to <b>CABLE Input</b> (Teams and Zoom have the same setting).</li>
+        <li>Open <b>Sound settings › More sound settings</b> › the <b>Recording</b> tab › <b>CABLE Output</b> › Properties › <b>Listen</b>: tick
+          <b> Listen to this device</b> and pick <b>Default Playback Device</b>: you hear the call in your earphones when they are in,
+          on the speakers when they are not, with nothing to change.</li>
+        <li>Come back here, click <b>Find devices</b> and pick <b>CABLE Output</b>.</li>
+      </ol>
+      <p className="muted">Only ever on the computer&apos;s own speakers? Stereo Mix is enough: in the Recording tab, right-click, tick
+        <b> Show Disabled Devices</b>, enable <b>Stereo Mix</b>, and pick it here.</p>
+    </>
   );
 }
 
@@ -25,9 +33,10 @@ function MacSteps() {
   return (
     <ol className="call-sound-steps">
       <li>Install the free <b>BlackHole 2ch</b> (existential.audio/blackhole).</li>
-      <li>Open <b>Audio MIDI Setup</b>, click <b>+</b> › <b>Create Multi-Output Device</b>, tick your headphones or speakers and
-        <b> BlackHole 2ch</b>.</li>
-      <li>In <b>System Settings › Sound › Output</b>, choose that <b>Multi-Output Device</b> (you still hear the call).</li>
+      <li>Open <b>Audio MIDI Setup</b>, click <b>+</b> › <b>Create Multi-Output Device</b>, tick <b>your earphones</b> (or speakers) and
+        <b> BlackHole 2ch</b>; with AirPods or other Bluetooth earphones, tick <b>Drift Correction</b> beside BlackHole. Using both earphones and
+        speakers? Make one Multi-Output Device for each, and choose the one you are using in Sound › Output.</li>
+      <li>In <b>System Settings › Sound › Output</b>, choose that <b>Multi-Output Device</b> (you still hear the call in your earphones).</li>
       <li>Come back here, click <b>Find devices</b> and pick <b>BlackHole 2ch</b>.</li>
     </ol>
   );
@@ -36,6 +45,12 @@ function MacSteps() {
 /** The device chosen on this computer, shared by the link beside Record call and its panel. */
 export function useCallSoundChoice(): [CallSound | null, (s: CallSound | null) => void] {
   const [chosen, setChosen] = useState<CallSound | null>(() => savedCallSound());
+  // Chosen elsewhere on the page (beside another call box): known here too.
+  useEffect(() => {
+    const follow = () => { setChosen(savedCallSound()); };
+    window.addEventListener(CALL_SOUND_EVENT, follow);
+    return () => { window.removeEventListener(CALL_SOUND_EVENT, follow); };
+  }, []);
   return [chosen, (s) => { saveCallSound(s); setChosen(s); }];
 }
 
@@ -43,8 +58,9 @@ export function useCallSoundChoice(): [CallSound | null, (s: CallSound | null) =
 export function CallSoundLink({ chosen, open, onToggle }: { chosen: CallSound | null; open: boolean; onToggle: () => void }) {
   return (
     <button type="button" className="link small record-call-sound" aria-expanded={open} onClick={onToggle}
-      title="The other side of a call in the WhatsApp, Teams or Zoom app, recorded with no share window">
-      Call sound: {chosen ? chosen.label || "chosen" : "not set"}
+      title={`The other side of a call in the WhatsApp, Teams or Zoom app, recorded with no share window${chosen?.label ? `: ${chosen.label}` : ""}`}>
+      {/* "Stereo Mix (Realtek(R) Audio)" is shown as "Stereo Mix": the whole name is in the tip. */}
+      Call sound: {chosen ? chosen.label.split(" (")[0] || "chosen" : "not set"}
     </button>
   );
 }

@@ -76,7 +76,8 @@ describe("a call in a desktop app, from the computer's own sound (1.166.0)", () 
     renderWithClient(<Screen />);
     fireEvent.click(screen.getByRole("button", { name: /Call sound: not set/ }));
     const panel = screen.getByRole("group", { name: "Call sound" });
-    expect(within(panel).getAllByText(/Stereo Mix/, { selector: "b" }).length, "how to turn it on").toBeGreaterThan(0);
+    expect(within(panel).getAllByText(/CABLE Output/, { selector: "b" }).length, "how to turn it on, with earphones first").toBeGreaterThan(0);
+    expect(within(panel).getByText(/One setup for/).textContent).toContain("earphones and speakers");
     fireEvent.click(within(panel).getByRole("button", { name: "Find devices" }));
     const select = await within(panel).findByLabelText<HTMLSelectElement>("The other person's sound");
     expect([...select.options].map((o) => o.textContent)).toEqual([
@@ -87,5 +88,26 @@ describe("a call in a desktop app, from the computer's own sound (1.166.0)", () 
     expect(screen.getByRole("button", { name: /Call sound: Stereo Mix/ })).toBeTruthy();
     fireEvent.click(within(panel).getByRole("button", { name: "Stop using it" }));
     await waitFor(() => { expect(savedCallSound()).toBeNull(); });
+  });
+
+  it("the mic in the call box records both sides at once when the call sound is chosen (1.170.1)", async () => {
+    const { opened } = devices();
+    saveCallSound({ id: "mix-1", label: "Stereo Mix (Realtek(R) Audio)" });
+    server(["Hello, is this Nurul?"]);
+    events.length = 0;
+    renderWithClient(<Screen />);
+    expect(screen.queryByText(/The mic writes down only you/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Record the call: you and the other person" }));
+    await screen.findByRole("button", { name: "End" });
+    expect(opened).toEqual(["mix-1"]);
+    expect(events).not.toContain("share picked");
+  });
+
+  it("says the mic writes down only you until the call sound is chosen", async () => {
+    devices();
+    server([]);
+    renderWithClient(<Screen />);
+    expect(await screen.findByText(/The mic writes down only you/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Record the call: you and the other person" })).toBeNull();
   });
 });
