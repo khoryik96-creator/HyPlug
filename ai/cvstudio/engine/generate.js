@@ -816,14 +816,8 @@ function skillItemLines(skill) {
     : String(rawItems).split(/[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]+/).map(line => line.trim()).filter(line => line.length > 0);
 }
 
-// A skills group that is the candidate's profile or summary ("Summary",
-// "Professional Profile"): with the summary written on the first page it
-// would say it all again under Skills (HyPlug, Sunil Kumar's CV).
-const SUMMARY_GROUP = /^(?:professional |career |profile |executive )?(?:summary|profile|overview)$/i;
-
-function makeAdditionalSection(certs, skills, hasSummary = false) {
+function makeAdditionalSection(certs, skills) {
   certs = (certs || []).filter(c => String(c || '').trim());
-  if (hasSummary) skills = (skills || []).filter(s => !(s && SUMMARY_GROUP.test(String(s.category || '').replace(/:$/, '').trim())));
   // A skills group only counts when it actually has an item to print. A parse
   // can emit a category with empty items (e.g. {category:"Skills", items:""}),
   // which previously still satisfied this filter and printed the "Skills:"
@@ -965,7 +959,7 @@ const newBodyContent =
   (summaryBox.filled ? '' : makeSummarySection(cv.summary_bullets || [])) +
   makeWorkSection(cv.work_experiences || []) +
   makeEducationSection(cv.education || []) +
-  makeAdditionalSection(cv.certifications || [], cv.skills || [], (cv.summary_bullets || []).length > 0) +
+  makeAdditionalSection(cv.certifications || [], cv.skills || []) +
   emptyPara() +
   makeTnCBody() +
   // The document never ends on a paragraph pinned to the page (the T&C's

@@ -146,7 +146,7 @@ def test_till_to_date_after_a_dash_is_now() -> None:
 
 def test_a_title_in_the_file_name() -> None:
     assert (
-        title_from_file_name("Resume-Sunil_Kumar_Sybase_DB_Architect.pdf", "Sunil Kumar")
+        title_from_file_name("Resume-Arjun_Example_Sybase_DB_Architect.pdf", "Arjun Example")
         == "Sybase DB Architect"
     )
     assert (
@@ -161,8 +161,8 @@ def test_a_title_in_the_file_name() -> None:
         "words that name no role"
     )
     assert (
-        file_name_words("Resume-Sunil_Kumar_Sybase_DB_Architect.pdf")
-        == "Resume Sunil Kumar Sybase DB Architect"
+        file_name_words("Resume-Arjun_Example_Sybase_DB_Architect.pdf")
+        == "Resume Arjun Example Sybase DB Architect"
     )
 
 
@@ -247,3 +247,11 @@ def test_continue_after_a_dash_is_now() -> None:
     assert found is not None
     assert found.current
     assert found.start == "2022-06"
+
+
+def test_continue_in_prose_is_not_a_date_range() -> None:
+    assert find_range("Returned to KL in 2019 to continue leading the SAP programme") is None
+    assert find_range("2018 - Continuous Improvement Award") is None
+    found = find_range("Mar 2021 - Continuing")
+    assert found is not None
+    assert found.current

@@ -44,16 +44,24 @@ DATE = (
 )
 _NOW = (
     r"(?:(?:till|until|up\s?to|to)\s?(?:to\s+)?(?:date|now|present|current)|todate|present(?:ly)?|current(?:ly)?|now"
-    r"|ongoing|continu(?:e|es|ing|ous)|today|kini|sekarang|masa\s+kini|date)"
+    r"|ongoing|today|kini|sekarang|masa\s+kini|date)"
+)
+# "09 Jun 2022 - Continue": read as now only straight after a dash and when it
+# ends the field, so "in 2019 to continue the rollout" and "2018 - Continuous
+# Improvement Award" stay prose.
+_CONTINUE = r"continu(?:e|es|ing|ous)"
+_CONTINUE_END = (
+    rf"(?:(?<=[-–—~])|(?<=[-–—~]\s)|(?<=[-–—~]\s\s)){_CONTINUE}"
+    r"(?=[ \t]*(?:$|\n|[)\]|,;]))"
 )
 RANGE_RE = re.compile(
     rf"(?<![\w/])(?P<start>{DATE})\s*(?:[-–—~]+|\bto\b|\buntil\b|\btill\b|\bhingga\b"
     # "2022-Oct 2023-May": two year-first dates side by side
-    rf"|(?<=[a-z.])\s+(?=(?:19|20)\d\d\s*[-/ ]\s*[a-z]))\s*(?P<end>{DATE}|{_NOW})(?![\w/])",
+    rf"|(?<=[a-z.])\s+(?=(?:19|20)\d\d\s*[-/ ]\s*[a-z]))\s*(?P<end>{DATE}|{_NOW}|{_CONTINUE_END})(?![\w/])",
     re.IGNORECASE,
 )
 YEAR_RE = re.compile(rf"(?<!\d){_YEAR}(?!\d)")
-_NOW_RE = re.compile(rf"^{_NOW}$", re.IGNORECASE)
+_NOW_RE = re.compile(rf"^(?:{_NOW}|{_CONTINUE})$", re.IGNORECASE)
 _SEP = r"\s*(?:[-–—~]+|\bto\b|\buntil\b|\btill\b)\s*"
 # "Dec - Jan 2026", "1 Jul - 31 Aug, 2026": both months share the year at the end.
 _SHARED_YEAR_RE = re.compile(
@@ -64,7 +72,7 @@ _SHARED_YEAR_RE = re.compile(
 # "Jan '20 - Dec '21", "Sep 99 - May 01", "Jan 2020 to Dec 21": two-digit years after a month.
 _SHORT_YEAR_RE = re.compile(
     rf"(?<![\w/])(?P<sm>{_MONTH})\.?\s*['’]?(?P<sy>\d{{2}}|{_YEAR})(?!\d){_SEP}"
-    rf"(?:(?P<em>{_MONTH})\.?\s*['’]?(?P<ey>\d{{2}}|{_YEAR})(?!\d)|(?P<now>{_NOW}))(?![\w/])",
+    rf"(?:(?P<em>{_MONTH})\.?\s*['’]?(?P<ey>\d{{2}}|{_YEAR})(?!\d)|(?P<now>{_NOW}|{_CONTINUE_END}))(?![\w/])",
     re.IGNORECASE,
 )
 

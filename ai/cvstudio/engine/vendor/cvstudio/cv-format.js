@@ -475,7 +475,7 @@ function cvNormDateRange(value) {
   if (loneEndYear) text = loneEndYear[1];
   else if (/^to$/i.test(text)) return '';
   text = text.replace(/[–—−]/g, '-');
-  text = text.replace(/\b(till\s*date|till\s*now|to\s*date|current|presently|now)\b/gi, 'Present');
+  text = text.replace(/\b(till\s*date|till\s*now|to\s*date|current|presently|now|continu(?:e|es|ing|ous))\b/gi, 'Present');
   text = text.replace(/\bpresent\b/gi, 'Present');
   // Mirror Python and generate.js; preserve ambiguous two-digit years.
   var monthWord = '(?:January|February|March|April|September|October|November|December|June|July|August|Sept|May|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)';

@@ -1,5 +1,5 @@
 """A job title only the file name gives. Recruiters and candidates often
-name a CV "Resume-Sunil_Kumar_Sybase_DB_Architect.pdf" while the CV itself
+name a CV "Resume-Arjun_Example_Sybase_DB_Architect.pdf" while the CV itself
 lists its jobs by employer and dates alone. When no job in the CV has a
 title, the current one takes the file name's: its words after the name,
 "Resume", "CV" and the like, as long as they name a role.
@@ -25,8 +25,8 @@ _JOINING = re.compile(r"^(?:of|for|and|&|in|at|the|to)$", re.IGNORECASE)
 
 
 def file_name_words(file_name: str | None) -> str:
-    """The file name as words: "Resume-Sunil_Kumar_Sybase_DB_Architect.pdf" is
-    "Resume Sunil Kumar Sybase DB Architect". Pure: unit tested."""
+    """The file name as words: "Resume-Arjun_Example_Sybase_DB_Architect.pdf" is
+    "Resume Arjun Example Sybase DB Architect". Pure: unit tested."""
     return " ".join(w for w in _SPLIT.split(_EXTENSION.sub("", file_name or "")) if w)
 
 

@@ -16,7 +16,7 @@ import (
 // counts what it dropped. Jobs and schools left with nothing are dropped.
 // One job's title (the current one's) may also be quoted from the file name (fileName,
 // read as words: see FileNameWords), for a CV whose jobs have no titles
-// ("Resume-Sunil_Kumar_Sybase_DB_Architect.pdf", 1.172.0).
+// ("Resume-Arjun_Example_Sybase_DB_Architect.pdf", 1.172.0).
 func groundProfile(text, fileName string, p api.ParsedProfile) api.ParsedProfile {
 	g := grounder{text: quote.Prepare(text)}
 	named := grounder{text: quote.Prepare(FileNameWords(fileName))}

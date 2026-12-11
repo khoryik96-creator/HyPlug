@@ -190,6 +190,7 @@ def _with_summary(
     cv["summary_bullets"], pay = _summary(
         ask_text, cv_text, length=payload.summary.value, focus=focus, direction=payload.summaryDirection or ""
     )
+    cvstudio_summary.without_repeated_profile(cv)  # said once, in About Him / Her
     return pay
 
 

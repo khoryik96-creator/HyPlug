@@ -1619,16 +1619,14 @@ def _normalize_cv_structured_content(parsed):
                 # comma remains intact to protect phrases such as "Mergers,
                 # Acquisitions & Integration". Lines that are already one point
                 # each ("Installation, migration, upgrades ... and
-                # troubleshooting.") are never cut at their commas (HyPlug,
-                # Sunil Kumar's CV: every point came out in pieces).
-                split_commas = (
-                    len(raw_item_values) == 1
-                    and len(lines) == 1
-                    and _cv_short_comma_list(lines[0])
+                # troubleshooting.") are never cut at their commas (HyPlug:
+                # a CV's every point came out in pieces).
+                listed = (
+                    _cv_short_comma_list(lines[0])
+                    if len(raw_item_values) == 1 and len(lines) == 1
+                    else None
                 )
-                for line in lines:
-                    values = re.split(r",\s*", line) if split_commas else [line]
-                    item_lines.extend(value.strip() for value in values if value.strip())
+                item_lines.extend(listed or lines)
             if item_lines:
                 skill["items"] = item_lines
         skill["items"] = _strip_cv_additional_bullet_markers(
@@ -1640,14 +1638,23 @@ def _normalize_cv_structured_content(parsed):
 
 
 def _cv_short_comma_list(line):
-    """Whether one line is a bare list of short values ("Python, SQL, Docker"):
-    three or more comma-separated pieces of at most eight words, not a
-    sentence (no full stop at its end, no "and ..." clause joining them)."""
+    """The values of one line that is a bare list ("Python, SQL, Docker", "Oracle,
+    MySQL, PostgreSQL, etc."), or None: three or more comma-separated pieces of
+    at most eight words. A closing full stop or "etc." is not a value. A
+    sentence that runs on in lower case ("Installation, migration, upgrades and
+    troubleshooting") is one point, not a list."""
     text = str(line or "").strip()
-    if text.count(",") < 2 or text.endswith("."):
-        return False
+    ended = text.endswith(".")
+    text = re.sub(r"(?:,?\s*etc)?\.\s*$", "", text, flags=re.I).strip()
+    if text.count(",") < 2:
+        return None
     pieces = [piece.strip() for piece in re.split(r",\s*", text) if piece.strip()]
-    return len(pieces) >= 3 and all(len(piece.split()) <= 8 for piece in pieces)
+    if len(pieces) < 3 or any(len(piece.split()) > 8 for piece in pieces):
+        return None
+    runs_on = pieces[0][:1].isupper() and all(piece[:1].islower() for piece in pieces[1:])
+    if runs_on and (ended or " and " in pieces[-1]):
+        return None
+    return pieces
 
 
 def _recover_cv_source_skill_item_punctuation(parsed, source_text):

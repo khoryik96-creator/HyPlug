@@ -459,3 +459,23 @@ def test_the_word_file_is_valid_by_the_schema() -> None:
         w + "type" not in h.attrib for h in doc.iter(w + "trHeight")
     )
     assert all((c.text or "").strip() or len(c) for c in app), "no empty document properties"
+
+
+def test_a_profile_among_the_skills_saying_the_summary_again_is_left_out() -> None:
+    parsed = json.loads(json.dumps(PARSED))
+    parsed["skills"] = [
+        *(parsed.get("skills") or []),
+        {
+            "category": "Summary",
+            "items": "Cloud operations engineer with automation depth and disaster recovery.",
+        },
+    ]
+    result = run(FakeAI(json.dumps(parsed), SUMMARY), job(summary="normal"))
+    assert result.error is None
+    assert result.docxBase64 is not None
+    assert "automation depth and disaster recovery" not in word_text(result.docxBase64), (
+        "said once, at the top"
+    )
+    assert result.cv is not None
+    groups = result.cv["skills"]
+    assert all(group["category"] != "Summary" for group in groups), "the editor shows what prints"

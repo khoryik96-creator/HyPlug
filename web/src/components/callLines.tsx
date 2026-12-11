@@ -27,25 +27,35 @@ export function callWhenWho(note: Note): { text: string; title: string } {
   return { text: `${formatDay(held.on)} · ${held.by}`, title: `Call on ${fullDay(held.on)} by ${held.by}; logged by ${note.authorName}, ${fullWhen(note.createdAt)}` };
 }
 
-/** A call's lines "RFL: wants regional scope" as label and answer; its "Call on … by …" line is in the header (callHeld). */
-export function callLines(body: string): { label: string | null; text: string }[] {
-  const lines = body.split("\n").filter((l) => l.trim());
-  if (callHeld(body)) lines.shift();
-  return lines.map((l) => {
+/**
+ * A call's lines "RFL: wants regional scope" as label and answer; its "Call on … by …" line is in the header (callHeld).
+ * `gap`: a blank line comes before it (the answers end there and the other notes start).
+ */
+export function callLines(body: string): { label: string | null; text: string; gap: boolean }[] {
+  const out: { label: string | null; text: string; gap: boolean }[] = [];
+  let gap = false;
+  for (const l of body.split("\n")) {
+    if (!l.trim()) { gap = out.length > 0; continue; }
     // Up to 60 characters: a section such as "Hiring needs (roles, headcount, seniority)" is a label too.
     const m = /^([^:\n]{1,60}):\s+(.+)$/.exec(l.trim());
-    return m ? { label: m[1] ?? null, text: m[2] ?? "" } : { label: null, text: l.trim() };
-  });
+    out.push(m ? { label: m[1] ?? null, text: m[2] ?? "", gap } : { label: null, text: l.trim(), gap });
+    gap = false;
+  }
+  if (callHeld(body)) out.shift();
+  return out;
 }
 
 /** A call note as a short question-and-answer list. */
-export function CallQA({ body }: { body: string }) {
+export function CallQA({ body, found = "" }: { body: string;
+  /** What Activity is searched for (lower case): other notes holding it open, so the match shows. */
+  found?: string }) {
   return (
     <dl className="call-qa">
       {callRuns(callLines(body)).map((run, i) => (
         run.long ? (
-          // A call's words kept as spoken, not sorted into its boxes by the AI (1.175.0): folded away, opened on a click.
-          <div key={i} className="plain call-unsorted"><dd><Folded label="Call words, not sorted" text={run.lines.join("\n")} /></dd></div>
+          // Its other notes, where a call's words not sorted into its boxes by the AI are kept (1.175.0): folded away
+          // when long, opened on a click.
+          <div key={i} className="plain call-unsorted"><dd><Folded label="Other notes" text={run.lines.join("\n")} open={has(run.lines.join("\n"), found)} /></dd></div>
         ) : run.lines.map((l, j) => (
           run.label ? <div key={`${String(i)}-${String(j)}`}><dt>{run.label}</dt><dd>{l}</dd></div>
             : <div key={`${String(i)}-${String(j)}`} className="plain"><dd>{l}</dd></div>
@@ -55,29 +65,36 @@ export function CallQA({ body }: { body: string }) {
   );
 }
 
-/** More words than this, kept as spoken, are folded away (1.175.0). */
+/** Other notes longer than this many characters are folded away (1.175.0). */
 export const FOLD_AT = 280;
 
 type Run = { label: string | null; lines: string[]; long: boolean };
 
-/** A call's lines with its plain (unlabelled) ones run together: a long run is folded. Pure: unit tested. */
-export function callRuns(lines: { label: string | null; text: string }[]): Run[] {
+/**
+ * A call's lines as runs: an answer with the lines it runs on to (an answer of several lines, or words the AI added
+ * to it), then the other notes after them run together. Only long other notes are folded. Pure: unit tested.
+ */
+export function callRuns(lines: { label: string | null; text: string; gap?: boolean }[]): Run[] {
   const out: Run[] = [];
   for (const l of lines) {
     const last = out[out.length - 1];
-    if (l.label === null && last && last.label === null) last.lines.push(l.text);
+    // An unlabelled line straight after an answer goes on with that answer; after a blank line it is the other notes.
+    if (l.label === null && last && (last.label === null || !l.gap)) last.lines.push(l.text);
     else out.push({ label: l.label, lines: [l.text], long: false });
   }
   for (const r of out) r.long = r.label === null && r.lines.join(" ").length > FOLD_AT;
   return out;
 }
 
+/** Whether text holds what is searched for (lower case; nothing searched: no). */
+export const has = (text: string, found: string) => found !== "" && text.toLowerCase().includes(found);
+
 const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
 /** Long words folded under a line saying what they are and how many, opened and closed with a click. */
-export function Folded({ label, text }: { label: string; text: string }) {
+export function Folded({ label, text, open = false }: { label: string; text: string; open?: boolean }) {
   return (
-    <details className="note-folded">
+    <details className="note-folded" open={open}>
       <summary>{label} <span className="muted">· {wordCount(text).toLocaleString()} words</span></summary>
       <p className="pre">{text}</p>
     </details>

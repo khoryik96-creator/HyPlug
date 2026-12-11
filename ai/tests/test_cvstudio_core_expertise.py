@@ -1,5 +1,6 @@
 """A formatted CV whose Core Expertise came out in pieces (every point cut at
-its commas), its own profile repeated under Skills, its current job without
+its commas), its own profile repeated under Skills (now left out when the
+About Him / Her says the same), its current job without
 "to Present" ("09 Jun 2022 - Continue"), and a Word file LibreOffice could not
 open (it ended on the paragraph pinned to the page's foot). All text is
 invented."""
@@ -13,7 +14,7 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-from hiringplug_ai import cvstudio, office
+from hiringplug_ai import cvstudio, cvstudio_summary, office
 
 POINTS = [
     "Oracle and PostgreSQL administration, replication, partitioning ; some exposure to MongoDB",
@@ -85,24 +86,60 @@ def test_continue_is_present() -> None:
     assert job["date_range"] == "Jun 2022 to Present"
 
 
-def test_the_profile_is_not_said_again_under_skills_and_libreoffice_opens_the_file() -> None:
+def test_list_shapes_and_sentences() -> None:
+    def items(text: str) -> list[str]:
+        found = checked(cv(skills=[{"category": "Core Expertise", "items": text}]))["skills"][0]["items"]
+        assert isinstance(found, list)
+        return [str(item) for item in found]
+
+    assert items("Strategic Planning, Budgeting, Team Leadership, Stakeholder Management.") == [
+        "Strategic Planning",
+        "Budgeting",
+        "Team Leadership",
+        "Stakeholder Management",
+    ], "a closing full stop is not a reason to keep a list whole"
+    assert items("Oracle, MySQL, PostgreSQL, etc.") == ["Oracle", "MySQL", "PostgreSQL"]
+    point = "Installation, migration, upgrades, patching, backup/recovery, reorganization and troubleshooting"
+    assert items(point) == [point], "one point running on in lower case is a sentence"
+
+
+def test_the_profile_is_said_once() -> None:
     data = checked(cv())
+    assert cvstudio_summary.without_repeated_profile(data) == 1
+    assert [s["category"] for s in data["skills"]] == ["Core Expertise", "Databases"]
+
+
+def test_a_profile_group_with_other_words_stays() -> None:
+    other = {
+        "category": "About Him / Her",
+        "items": "Nationality: Malaysian. Driving licence: B2. Willing to relocate.",
+    }
+    same = {
+        "category": "Professional Summary:",
+        "items": "Database professional with 15+ years across Oracle and PostgreSQL.",
+    }
+    data = cv(skills=[other, same])
+    assert cvstudio_summary.without_repeated_profile(data) == 1
+    assert data["skills"] == [other]
+    blank = cv(summary_bullets=["", "  "])
+    assert cvstudio_summary.without_repeated_profile(blank) == 0, "no summary printed: the profile stays"
+
+
+def test_the_word_file_opens_in_libreoffice_and_keeps_skills_with_its_first_group() -> None:
+    data = checked(cv())
+    data["work_experiences"][0]["date_range"] = "09 Jun 2022 - Continue"  # as the editor may send it
+    data["work_experiences"][0]["roles"][0]["date_range"] = "09 Jun 2022 - Continue"
     docx = cvstudio.render(data, alignment="left", bullet_levels=[])
     text = cvstudio.word_text(docx)
-    assert "Database professional with 15+ years" not in text, "the summary is on the first page already"
+    assert "Jun 2022 to Present" in text, "the renderer reads Continue as Present too"
     assert "Installation, migration, upgrades, patching" in text
     body = body_xml(docx)
-    last = re.findall(r"<w:p[ >].*?</w:p>|<w:p/>", body[: body.rindex("<w:sectPr")], re.S)[-1]
-    assert "w:framePr" not in last, "the document never ends on a pinned paragraph"
+    paragraphs = re.findall(r"<w:p[ >].*?</w:p>|<w:p/>", body[: body.rindex("<w:sectPr")], re.S)
+    assert "w:framePr" not in paragraphs[-1], "the document never ends on a pinned paragraph"
+    skills = next(i for i, p in enumerate(paragraphs) if re.sub(r"<[^>]+>", "", p).strip() == "Skills:")
+    assert "<w:keepNext/>" in paragraphs[skills + 1], "Skills: is never alone at a page's foot"
     assert office.available(), "LibreOffice is needed for this test (see AGENTS.md)"
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "cv.docx"
         path.write_bytes(docx)
         assert office.convert(path, Path(tmp), "pdf"), "LibreOffice opens it"
-
-
-def test_without_a_written_summary_the_profile_stays_under_skills() -> None:
-    data = checked(cv(summary_bullets=[]))
-    data["summary_bullets"] = []
-    docx = cvstudio.render(data, alignment="left", bullet_levels=[])
-    assert "Database professional with 15+ years" in cvstudio.word_text(docx), "never lost"
