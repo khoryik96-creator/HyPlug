@@ -42,9 +42,44 @@ export function callLines(body: string): { label: string | null; text: string }[
 export function CallQA({ body }: { body: string }) {
   return (
     <dl className="call-qa">
-      {callLines(body).map((l, i) => (
-        l.label ? <div key={i}><dt>{l.label}</dt><dd>{l.text}</dd></div> : <div key={i} className="plain"><dd>{l.text}</dd></div>
+      {callRuns(callLines(body)).map((run, i) => (
+        run.long ? (
+          // A call's words kept as spoken, not sorted into its boxes by the AI (1.175.0): folded away, opened on a click.
+          <div key={i} className="plain call-unsorted"><dd><Folded label="Call words, not sorted" text={run.lines.join("\n")} /></dd></div>
+        ) : run.lines.map((l, j) => (
+          run.label ? <div key={`${String(i)}-${String(j)}`}><dt>{run.label}</dt><dd>{l}</dd></div>
+            : <div key={`${String(i)}-${String(j)}`} className="plain"><dd>{l}</dd></div>
+        ))
       ))}
     </dl>
+  );
+}
+
+/** More words than this, kept as spoken, are folded away (1.175.0). */
+export const FOLD_AT = 280;
+
+type Run = { label: string | null; lines: string[]; long: boolean };
+
+/** A call's lines with its plain (unlabelled) ones run together: a long run is folded. Pure: unit tested. */
+export function callRuns(lines: { label: string | null; text: string }[]): Run[] {
+  const out: Run[] = [];
+  for (const l of lines) {
+    const last = out[out.length - 1];
+    if (l.label === null && last && last.label === null) last.lines.push(l.text);
+    else out.push({ label: l.label, lines: [l.text], long: false });
+  }
+  for (const r of out) r.long = r.label === null && r.lines.join(" ").length > FOLD_AT;
+  return out;
+}
+
+const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
+
+/** Long words folded under a line saying what they are and how many, opened and closed with a click. */
+export function Folded({ label, text }: { label: string; text: string }) {
+  return (
+    <details className="note-folded">
+      <summary>{label} <span className="muted">· {wordCount(text).toLocaleString()} words</span></summary>
+      <p className="pre">{text}</p>
+    </details>
   );
 }

@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import type { Schemas } from "../api/client";
 import { NOTE_KIND } from "../labels";
 import { withNames } from "./AttendeePicker";
-import { CallQA, callHeld } from "./callLines";
+import { CallQA, callHeld, FOLD_AT, Folded } from "./callLines";
 import { NoteText } from "./MentionPicker";
 import { NoteFile } from "./NoteFile";
 import { editedLine } from "./noteEditing";
@@ -111,7 +111,8 @@ export function NoteReader({ note, actions, joined, editor, filesOpen = false }:
       {editor ?? <>
         {joined ?? (note.attendees.length > 0 && <p className="activity-reader-with">{withNames(note.attendees)}</p>)}
         {qa ? <CallQA body={note.body} />
-          : <p className="pre activity-reader-body"><NoteText body={note.body} mentions={note.mentions} /></p>}
+          : note.kind === "transcript" && note.body.length > FOLD_AT ? <div className="activity-reader-body"><Folded label="The whole call, as recorded" text={note.body} /></div>
+            : <p className="pre activity-reader-body"><NoteText body={note.body} mentions={note.mentions} /></p>}
         <NoteFile note={note} canOpen={filesOpen} />
       </>}
     </article>

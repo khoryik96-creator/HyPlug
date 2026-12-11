@@ -505,6 +505,12 @@ this browser; only roles that read notes see it). From 1.133.5 it starts with
 breakdown written one way, expected salary, salary notes) and each screening
 call shows the salary given on it; salary only for roles that see salaries. An update call (1.133.6) shows the
 last screening call above its form: what was said and the salary given on it.
+**Call words not sorted, folded ✅ (1.175.0)**: a call's words kept as spoken,
+not sorted into its boxes by the AI (over 280 characters), show folded under
+"Call words, not sorted · N words", opened with a click; the boxes it was
+sorted into show as before. So does a whole call as recorded ("The whole call,
+as recorded"). Everywhere a call note is read: the update call's last screening
+call, the call notes beside a CV, and a record's Activity.
 
 **Renaming a formatted CV ✅ (1.85.0)**: the pencil beside the CV's name in its
 editor's bar (the Word-like editor's or the page editor's) renames it: the
