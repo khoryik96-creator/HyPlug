@@ -6,6 +6,7 @@ import type React from "react";
 import { api, type Schemas, unwrap } from "../api/client";
 import { formatDay, keysOf, LEAD_PORTAL, LEAD_STATUS } from "../labels";
 import { ErrorMessage } from "./ErrorMessage";
+import { LeadPeopleTag } from "./LeadPeople";
 import "./favouriteStars.css";
 
 type Lead = Schemas["JobLead"];
@@ -122,8 +123,10 @@ export function LeadStatusSelect({ lead: l, onSaved }: { lead: Lead; onSaved: (s
 export type PanelMode = "detail" | "hr";
 
 /** open: what this lead's side panel shows, if it is open. */
-export function LeadRow({ lead: l, canManage, open, onSaved, onOpen, onFindHR, onAddCompany, pick, drag }: {
+export function LeadRow({ lead: l, canManage, open, onSaved, onOpen, onFindHR, onAddCompany, pick, drag, people }: {
   lead: Lead; canManage: boolean; open: PanelMode | null; onSaved: (saved: Lead) => void; onOpen: () => void; onFindHR: (() => void) | undefined;
+  /** Your candidates who fit its ad (1.171.0); undefined: not asked or not known yet. */
+  people?: Schemas["LeadPeople"];
   /** Opens (never closes) the Find HR panel at its company step. */
   onAddCompany?: () => void;
   /** The row chosen with a click, for folders (useRowPicking's rowProps), and dragged onto a folder (1.167.0). */
@@ -142,7 +145,7 @@ export function LeadRow({ lead: l, canManage, open, onSaved, onOpen, onFindHR, o
           {link && <a className="lead-ad-link" href={link} target="_blank" rel="noreferrer noopener" aria-label={`Open the ad: ${l.title}`} title="Open the ad">↗</a>}
           {leadSite(l) && <span className="lead-site-tag">{leadSite(l)}</span>}
         </div>
-        <LeadSignals lead={l} />
+        <LeadSignals lead={l} people={people} onPeople={() => { if (open !== "detail") onOpen(); }} />
         {l.notes && <div className="muted small lead-notes">{l.notes}</div>}
       </td>
       <td className="lead-c-where">{l.location}</td>
@@ -172,9 +175,10 @@ export function siteOf(url: string): string {
  * Why a lead is worth a call now (1.170.0): its company is your client, has
  * several roles open, the ad has been open a month or more, or the job was
  * posted again after its earlier ad closed. And the same job's ads on other
- * sites ("Also on JobStreet"), listed with it.
+ * sites ("Also on JobStreet"), listed with it. First, how many of your
+ * candidates fit it (1.171.0), opening the lead to see who.
  */
-export function LeadSignals({ lead: l }: { lead: Lead }) {
+export function LeadSignals({ lead: l, people, onPeople }: { lead: Lead; people?: Schemas["LeadPeople"]; onPeople?: () => void }) {
   const s = l.signals;
   const copies = (l.alsoAt ?? []).filter((c) => adLink(c.url));
   const open = s?.openDays ?? null;
@@ -184,9 +188,11 @@ export function LeadSignals({ lead: l }: { lead: Lead }) {
     open !== null && open >= 30 && { key: "open", text: `Open ${String(open)} days`, tip: "Still listed a month or more after it was posted: hard to fill" },
     s?.reposted && { key: "reposted", text: "Posted again", tip: "An earlier ad for this job closed, and it was posted again: hard to fill" },
   ].filter((x): x is { key: string; text: string; tip: string } => !!x);
-  if (said.length === 0 && copies.length === 0) return null;
+  const hasPeople = !!onPeople && (people?.people.length ?? 0) > 0;
+  if (said.length === 0 && copies.length === 0 && !hasPeople) return null;
   return (
     <div className="lead-signals small">
+      {hasPeople && <LeadPeopleTag people={people} title={l.title} onOpen={onPeople} />}
       {said.map((x) => <span key={x.key} className={`lead-signal ${x.key}`} title={x.tip}>{x.text}</span>)}
       {copies.map((c) => (
         <a key={c.leadId} className="lead-also" href={c.url} target="_blank" rel="noreferrer noopener" title="The same job's ad on another site">Also on {siteOf(c.url)} ↗</a>

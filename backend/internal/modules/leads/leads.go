@@ -68,6 +68,8 @@ type CVs interface {
 // transaction: those the caller may not see are left out.
 type Candidates interface {
 	Names(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error)
+	// Briefs: their names and current titles (a lead's candidates, 1.171.0).
+	Briefs(ctx context.Context, tx pgx.Tx, ids []string) (map[string]PersonBrief, error)
 }
 
 // AI is the company's AI provider, if it has one and allowance left this
@@ -112,7 +114,8 @@ func (m *Module) SearchWith(c SearchConfig) {
 
 // JobHandlers returns the module's handlers for the core queue.
 func (m *Module) JobHandlers() jobqueue.Handlers {
-	return jobqueue.Handlers{api.JobKindLeadSourceCheck: m.service.check, api.JobKindLeadTitlesSuggested: m.service.titlesSuggested}
+	return jobqueue.Handlers{api.JobKindLeadSourceCheck: m.service.check, api.JobKindLeadTitlesSuggested: m.service.titlesSuggested,
+		api.JobKindLeadPeopleFind: m.service.findPeople}
 }
 
 // OutsideJobHandlers are the module's core jobs that search the internet,

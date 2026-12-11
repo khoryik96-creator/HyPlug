@@ -1,0 +1,10 @@
+/* Leads › Job leads (1.171.0): your candidates who fit a lead's ad. */
+.lead-people-tag { display: inline-flex; align-items: center; gap: 0.25rem; border: 0; box-shadow: none; cursor: pointer; min-height: 0; line-height: 1.5;
+  border-radius: 999px; padding: 0.05rem 0.55rem; font-size: 0.74rem; font-weight: 600; white-space: nowrap;
+  background: color-mix(in srgb, #157a3c 13%, var(--surface)); color: #13703a; }
+.lead-people-tag:hover, .lead-people-tag:focus-visible { background: color-mix(in srgb, #157a3c 22%, var(--surface)); }
+.lead-people { display: grid; gap: 0.4rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--line); }
+.lead-people h4 { margin: 0; }
+.lead-people-list { display: grid; gap: 0.55rem; margin: 0; padding-left: 1.2rem; }
+.lead-people-list li { overflow-wrap: anywhere; }
+.lead-people-list .why-line { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: baseline; margin-top: 0.15rem; }

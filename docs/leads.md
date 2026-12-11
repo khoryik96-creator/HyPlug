@@ -129,6 +129,22 @@ ad of the job closed before this one came), roles open at its company and
 its open copies; "your client" is the linked company's category
 (`companies.Categories`, a key saying client but not prospect).
 
+## Your candidates on every lead (1.171.0)
+
+Each lead shows how many of your candidates fit its ad ("2 people for this")
+and its panel names them, best first, with why. They are found by the
+matching module's `ForAd` (the ad's title and text read by meaning, as a
+job's possible candidates are, then the ad's words in CVs; never those who
+withdrew consent), in the background as the app (`lead_people.find`, 20 leads
+a job, asked again every 15 seconds while meaning reads the ad), and the
+best 10 are kept in `lead_person`. `POST /v1/job-leads/people` lists them for
+the leads on screen and queues those due: never found, found over a week ago,
+or whose ad text changed since (`job_lead.people_at`; `people_asked_at` keeps
+a lead from being queued twice in ten minutes). Each person sees at most 5,
+only those they may see (named through the candidates module, which leaves
+out the others), and CV text only with `documents:read`; without
+`candidates:read` nothing is asked.
+
 ## Where a lead came from
 
 `origin`: `feed` (a source), `manual` (saved by hand), `linkedin` (read by the

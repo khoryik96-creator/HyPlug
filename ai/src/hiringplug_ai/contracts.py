@@ -309,6 +309,7 @@ class JobKind(StrEnum):
     jd_render_pdf = "jd.render_pdf"
     job_jd_read = "job.jd_read"
     job_read_jd = "job.read_jd"
+    lead_people_find = "lead_people.find"
     lead_run_search = "lead_run.search"
     lead_search_run = "lead_search.run"
     lead_source_check = "lead_source.check"
@@ -6199,6 +6200,27 @@ class LeadFollowPulled(BaseModel):
     ] = None
 
 
+class LeadPeopleAsk(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    leadIds: Annotated[list[JobLeadId], Field(max_length=100, min_length=1)]
+
+
+class LeadPeopleFindJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    leadIds: Annotated[list[JobLeadId], Field(max_length=100, min_length=1)]
+    round: Annotated[
+        int | None,
+        Field(
+            description="How many times these were asked again while meaning was still reading their ads.",
+            ge=0,
+        ),
+    ] = None
+
+
 class LeadSignals(BaseModel):
     openDays: Annotated[
         int | None,
@@ -11471,6 +11493,22 @@ class JobAdUpdate(BaseModel):
     ] = None
 
 
+class LeadPerson(BaseModel):
+    candidateId: CandidateId
+    name: str
+    currentTitle: Annotated[str | None, Field(...)]
+    why: Annotated[
+        MeaningWhy | None,
+        Field(description="Why meaning found them (none for a candidate found only by the ad's words)."),
+    ] = None
+    snippet: Annotated[
+        str | None,
+        Field(
+            description="Where their CV has the ad's words, marked [[like this]] (for those who may read documents)."
+        ),
+    ] = None
+
+
 class JobLead(BaseModel):
     id: JobLeadId
     version: int
@@ -12681,6 +12719,18 @@ class JdFile(BaseModel):
     createdAt: AwareDatetime
 
 
+class LeadPeople(BaseModel):
+    leadId: JobLeadId
+    finding: Annotated[
+        bool,
+        Field(
+            description="Its candidates are being found (ask again in a moment); those found before, if any, are listed meanwhile."
+        ),
+    ]
+    foundAt: Annotated[AwareDatetime | None, Field(description="When its candidates were last found.")] = None
+    people: Annotated[list[LeadPerson], Field(max_length=5)]
+
+
 class LeadRun(BaseModel):
     id: LeadRunId
     candidateId: CandidateId
@@ -12821,6 +12871,10 @@ class StudioCvBatch(BaseModel):
 
 class JdFileList(BaseModel):
     items: list[JdFile]
+
+
+class LeadPeopleList(BaseModel):
+    items: list[LeadPeople]
 
 
 class MarketMap(BaseModel):

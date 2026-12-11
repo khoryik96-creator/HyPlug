@@ -5,9 +5,12 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/candidates"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/documents"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/leads"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/matching"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 )
 
 // leadCVs: Lead finder reads a candidate's CV (documents module).
@@ -32,4 +35,28 @@ func (a leadCandidates) Names(ctx context.Context, tx pgx.Tx, ids []string) (map
 		out[id] = b.Name
 	}
 	return out, nil
+}
+
+func (a leadCandidates) Briefs(ctx context.Context, tx pgx.Tx, ids []string) (map[string]leads.PersonBrief, error) {
+	briefs, err := a.candidates.Briefs(ctx, tx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]leads.PersonBrief, len(briefs))
+	for id, b := range briefs {
+		out[id] = leads.PersonBrief{Name: b.Name, Title: b.CurrentTitle}
+	}
+	return out, nil
+}
+
+// leadPeople finds the candidates who fit a lead's ad (matching module, 1.171.0).
+type leadPeople struct{ matching *matching.Module }
+
+func (a leadPeople) ForAd(ctx context.Context, tx pgx.Tx, p authz.Principal, ad leads.PeopleAd, limit int) ([]leads.PeopleMatch, bool, error) {
+	found, err := a.matching.ForAd(ctx, tx, p, matching.Ad{Title: ad.Title, Text: ad.Text, CompanyName: ad.CompanyName, Location: ad.Location}, limit)
+	out := make([]leads.PeopleMatch, len(found.Matches))
+	for i, m := range found.Matches {
+		out[i] = leads.PeopleMatch{CandidateID: m.CandidateID, Why: m.Why, Snippet: m.Snippet}
+	}
+	return out, found.Status == api.MeaningOutcomeStatusReading, err
 }

@@ -6,7 +6,7 @@
 // and a side panel for one lead (its details, or Find HR). Who a lead was
 // found for is Lead finder's. #/leads?lead=<id> opens that lead's panel.
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { keysOf, LEAD_STATUS } from "../labels";
@@ -15,6 +15,7 @@ import { ErrorMessage } from "./ErrorMessage";
 import { JobLeadsInternet } from "./JobLeadsInternet";
 import { useFolderView, WithFolders } from "./folders/FolderView";
 import { jobLeadKey, LeadDetail } from "./LeadDetail";
+import { useLeadPeople } from "./LeadPeople";
 import { LeadFindHR } from "./LeadFindHR";
 import { findHrButtonId, jobLeadsKey, leadButtonId, LeadRow, type PanelMode } from "./LeadRow";
 import { LeadSaveAd } from "./LeadSaveAd";
@@ -56,6 +57,7 @@ export function JobLeads({ permissions, titleId, meId = "" }: { permissions: Per
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
   const leads = list.data?.pages.flatMap((p) => p.items);
+  const people = useLeadPeople(useMemo(() => (leads ?? []).map((l) => l.id), [leads]), permissions.includes("candidates:read"));
   const ids = leads?.map((l) => l.id) ?? [];
   const picking = useRowPicking({
     ids, chosen, enabled: canFolders, clear: unchoose,
@@ -171,7 +173,7 @@ export function JobLeads({ permissions, titleId, meId = "" }: { permissions: Per
                   <LeadRow key={l.id} lead={l} canManage={canManage} open={shown?.lead.id === l.id ? shown.mode : null} onSaved={savedLead}
                     pick={picking.rowProps(l.id)} drag={folders.drag(l.id, chosen)}
                     onOpen={() => { toggle(l, "detail"); }} onFindHR={canFindHR ? () => { toggle(l, "hr"); } : undefined}
-                    onAddCompany={canFindHR ? () => { setPanel({ lead: l, mode: "hr" }); } : undefined} />
+                    onAddCompany={canFindHR ? () => { setPanel({ lead: l, mode: "hr" }); } : undefined} people={people.get(l.id)} />
                 ))}</tbody>
               </table>
             </div>
@@ -186,6 +188,7 @@ export function JobLeads({ permissions, titleId, meId = "" }: { permissions: Per
         </section>
         {shown?.mode === "hr" && <LeadFindHR key={`hr-${shown.lead.id}`} lead={shown.lead} permissions={permissions} onClose={closePanel} onSaved={savedLead} />}
         {shown?.mode === "detail" && <LeadDetail key={`detail-${shown.lead.id}`} lead={shown.lead} canManage={canManage} onClose={closePanel} onSaved={savedLead}
+          canSeePeople={permissions.includes("candidates:read")}
           // Not while a LinkedIn search is open: it would replace that search and its jobs not saved yet.
           onFindJobs={canManage && !finding && shown.lead.companyId && permissions.includes("companies:read") ? () => { void findJobsAt(shown.lead); } : undefined}
           onFindHR={canFindHR ? () => { setPanel({ lead: shown.lead, mode: "hr" }); } : undefined} />}

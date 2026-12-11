@@ -8326,6 +8326,29 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /v1/job-leads/people:
+    post:
+      operationId: listLeadPeople
+      tags: [leads]
+      summary: "The candidates who fit each of these leads' ads (1.171.0): found for every lead, shown at once"
+      description: >
+        For each lead asked about, its best candidates (at most 5, best first), found by search by meaning (the ad's title and text read as a recruiter reads them) and by the ad's words in CVs, leaving out those who withdrew consent. They are found once in the background, as the app, and again a week later; a lead not looked at yet (or looked at over a week ago) is queued now and says finding until it is done (ask again in a moment). Each person sees only the candidates they may see, and the part of a CV that matched only if they may read documents; without candidates:read the list is empty. Leads that do not exist are left out.
+
+      x-permission: leads:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LeadPeopleAsk'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LeadPeopleList'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /v1/lead-sources:
     get:
       operationId: listLeadSources
@@ -11875,6 +11898,7 @@ components:
         - jd.render_pdf
         - job.jd_read
         - job.read_jd
+        - lead_people.find
         - lead_run.search
         - lead_search.run
         - lead_source.check
@@ -19238,6 +19262,43 @@ components:
       additionalProperties: false
       properties:
         linkedinCompanyId: {type: string, pattern: '^[0-9]{1,24}$', description: "LinkedIn's number for the company, as read for this pull (kept for the next)."}
+    LeadPeopleAsk:
+      type: object
+      additionalProperties: false
+      required: [leadIds]
+      properties:
+        leadIds: {type: array, minItems: 1, maxItems: 100, items: {$ref: '#/components/schemas/JobLeadId'}}
+    LeadPeopleList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/LeadPeople'}}
+    LeadPeople:
+      type: object
+      required: [leadId, finding, people]
+      properties:
+        leadId: {$ref: '#/components/schemas/JobLeadId'}
+        finding: {type: boolean, description: "Its candidates are being found (ask again in a moment); those found before, if any, are listed meanwhile."}
+        foundAt: {type: string, format: date-time, description: When its candidates were last found.}
+        people: {type: array, maxItems: 5, items: {$ref: '#/components/schemas/LeadPerson'}}
+    LeadPerson:
+      type: object
+      required: [candidateId, name, currentTitle]
+      properties:
+        candidateId: {$ref: '#/components/schemas/CandidateId'}
+        name: {type: string}
+        currentTitle: {type: string, nullable: true}
+        why:
+          description: Why meaning found them (none for a candidate found only by the ad's words).
+          allOf: [{$ref: '#/components/schemas/MeaningWhy'}]
+        snippet: {type: string, description: "Where their CV has the ad's words, marked [[like this]] (for those who may read documents)."}
+    LeadPeopleFindJob:
+      type: object
+      additionalProperties: false
+      required: [leadIds]
+      properties:
+        leadIds: {type: array, minItems: 1, maxItems: 100, items: {$ref: '#/components/schemas/JobLeadId'}}
+        round: {type: integer, minimum: 0, description: "How many times these were asked again while meaning was still reading their ads."}
     LeadSignals:
       type: object
       description: "Why a lead is worth a call now (1.170.0), in the lists (not on one lead read alone)."
@@ -23913,6 +23974,13 @@ x-jobs:
     payload: JobReadJdJob
     priority: high
     description: Read the text of an uploaded job description (Python AI worker).
+  lead_people.find:
+    module: leads
+    queue: core
+    payload: LeadPeopleFindJob
+    priority: low
+    description: |
+      Find the candidates who fit leads' ads, as the app (matching module: meaning and the ad's words), and keep the best for each; asked again in a moment while meaning is still reading an ad.
   lead_run.search:
     module: leads
     queue: core

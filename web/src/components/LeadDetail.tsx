@@ -9,6 +9,7 @@ import { formatDay, formatWhen, keysOf, LEAD_ORIGIN, LEAD_STATUS } from "../labe
 import { ErrorMessage } from "./ErrorMessage";
 import { useUnderBars } from "./LeadFindHR";
 import { adLink, FollowUp, jobLeadsKey, leadSite, LeadStar, localDay } from "./LeadRow";
+import { LeadPeopleList } from "./LeadPeople";
 import { LeadReadAd } from "./LeadReadAd";
 import { SaveError } from "./SaveError";
 
@@ -16,8 +17,10 @@ type Lead = Schemas["JobLead"];
 export const jobLeadKey = (id: string) => ["job-leads", "one", id] as const;
 
 /** Render it with key={lead.id}. `lead` is the newest copy known; the panel reads the lead (with its ad) again. */
-export function LeadDetail({ lead: known, canManage, onClose, onSaved, onFindHR, onFindJobs }: {
+export function LeadDetail({ lead: known, canManage, canSeePeople = false, onClose, onSaved, onFindHR, onFindJobs }: {
   lead: Lead; canManage: boolean; onClose: () => void; onSaved: (lead: Lead) => void; onFindHR: (() => void) | undefined;
+  /** Shows your candidates who fit its ad (1.171.0): those who may read candidates. */
+  canSeePeople?: boolean;
   /** Find on LinkedIn, for this lead's company's jobs (1.159.0). */
   onFindJobs?: (() => void) | undefined;
 }) {
@@ -62,6 +65,7 @@ export function LeadDetail({ lead: known, canManage, onClose, onSaved, onFindHR,
         {l.closedAt && <><dt>Closed</dt><dd>{formatDay(localDay(l.closedAt))} (no longer listed)</dd></>}
         {l.foundFor.length > 0 && <><dt>Found for</dt><dd>{l.foundFor.map((f, i) => <span key={f.candidateId}>{i > 0 && ", "}<a href={`#/candidates/${f.candidateId}`}>{f.name}</a></span>)}</dd></>}
       </dl>
+      {canSeePeople && <LeadPeopleList leadId={l.id} />}
       {canManage ? <LeadFollowUpForm key={l.version} lead={l} onSaved={onSaved} /> : (
         <div><strong>{LEAD_STATUS[l.status]}</strong><FollowUp lead={l} />{l.notes && <p className="lead-detail-notes">{l.notes}</p>}</div>
       )}

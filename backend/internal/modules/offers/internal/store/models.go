@@ -1424,31 +1424,33 @@ type JobDismissal struct {
 }
 
 type JobLead struct {
-	ID          string
-	TenantID    string
-	Version     int32
-	SourceID    *string
-	SourceKind  *string
-	ExternalID  *string
-	CompanyName string
-	CompanyID   *string
-	Title       string
-	Location    *string
-	Url         *string
-	PostedAt    *time.Time
-	FirstSeenAt time.Time
-	LastSeenAt  time.Time
-	ClosedAt    *time.Time
-	Status      string
-	Notes       *string
-	CreatedBy   string
-	UpdatedAt   time.Time
-	Origin      string
-	UrlKey      *string
-	FollowUpOn  *time.Time
-	CompanyPage *string
-	CompanyKey  *string
-	JobKey      *string
+	ID            string
+	TenantID      string
+	Version       int32
+	SourceID      *string
+	SourceKind    *string
+	ExternalID    *string
+	CompanyName   string
+	CompanyID     *string
+	Title         string
+	Location      *string
+	Url           *string
+	PostedAt      *time.Time
+	FirstSeenAt   time.Time
+	LastSeenAt    time.Time
+	ClosedAt      *time.Time
+	Status        string
+	Notes         *string
+	CreatedBy     string
+	UpdatedAt     time.Time
+	Origin        string
+	UrlKey        *string
+	FollowUpOn    *time.Time
+	CompanyPage   *string
+	CompanyKey    *string
+	JobKey        *string
+	PeopleAt      *time.Time
+	PeopleAskedAt *time.Time
 }
 
 type JobLeadEvidence struct {
@@ -1596,6 +1598,15 @@ type LeadFollow struct {
 	LinkedinCompanyID *string
 	LastPulledAt      *time.Time
 	CreatedAt         time.Time
+}
+
+type LeadPerson struct {
+	TenantID    string
+	LeadID      string
+	CandidateID string
+	Position    int16
+	Why         []byte
+	Snippet     *string
 }
 
 type LeadRun struct {
