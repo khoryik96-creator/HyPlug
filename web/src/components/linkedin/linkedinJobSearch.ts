@@ -173,6 +173,8 @@ export function captureRow(r: JobRow): Schemas["JobLeadCapture"] {
   return {
     url: `${r.url}/`, companyName: r.company.slice(0, 200), title: r.role.slice(0, 200),
     ...(r.location ? { location: r.location.slice(0, 200) } : {}), ...(r.date_posted ? { postedAt: `${r.date_posted}T00:00:00Z` } : {}),
+    // The company's LinkedIn page the card names: kept on the lead, for Find HR to fill in a new company from (1.169.0).
+    ...(r.company_url ? { companyUrl: r.company_url.slice(0, 300) } : {}),
   };
 }
 

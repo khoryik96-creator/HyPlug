@@ -128,3 +128,28 @@ func Portal(address, sourceKind *string) string {
 	}
 	return "other"
 }
+
+// companyPageRe is a LinkedIn company page, with or without www and after its name.
+var companyPageRe = regexp.MustCompile(`^https?://(?:[a-z]{2,3}\.)?linkedin\.com/company/([A-Za-z0-9%_.-]{1,200})(?:[/?#].*)?$`)
+
+// companyPageOf is a company's LinkedIn page as kept
+// (https://www.linkedin.com/company/<name>/), nil for anything else (1.169.0).
+func companyPageOf(raw *string) *string {
+	if raw == nil {
+		return nil
+	}
+	m := companyPageRe.FindStringSubmatch(strings.TrimSpace(*raw))
+	if m == nil {
+		return nil
+	}
+	page := "https://www.linkedin.com/company/" + m[1] + "/"
+	return &page
+}
+
+// firstPage is the linked company's LinkedIn page in HyPlug, else the one the ad named; nil for neither.
+func firstPage(linked string, named *string) *string {
+	if linked = strings.TrimSpace(linked); linked != "" {
+		return &linked
+	}
+	return named
+}

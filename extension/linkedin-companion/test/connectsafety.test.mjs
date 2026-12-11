@@ -65,8 +65,17 @@ test('a box kept ready but clipped: "Add a note" is pressed first, then the real
   await page.close();
 });
 
-test('a box kept ready off screen behind an unlabelled "Add a note": never a false "filled"', async () => {
+test('a box kept ready off screen behind an unlabelled "Add a note": pressed (1.18.3), then the box it shows filled', async () => {
   const page = await open(browser, choice(`<div id="an" style="cursor:pointer"><span>Add a note</span></div>
+    <div id="nw" style="position:absolute;left:-9999px;top:0"><textarea id="custom-message" name="message" style="height:40px;width:200px"></textarea></div>`));
+  const out = await run(page, 'Hi {name}, keen to connect.', {}, () => ({pressed: !!window.__addNoteClicked}));
+  assert.equal(out.res.step, 'filled', JSON.stringify(out.res));
+  assert.equal(out.pressed, true, 'only once "Add a note" was pressed and the box came on screen');
+  await page.close();
+});
+
+test('an unlabelled "Add a note" that shows nothing when pressed: the box kept off screen is never a false "filled"', async () => {
+  const page = await open(browser, choice(`<div id="dead" style="cursor:pointer"><span>Add a note</span></div>
     <div id="nw" style="position:absolute;left:-9999px;top:0"><textarea id="custom-message" name="message" style="height:40px;width:200px"></textarea></div>`));
   const out = await run(page, 'Hi {name}, keen to connect.', {});
   assert.equal(out.res.ok, false, JSON.stringify(out.res));

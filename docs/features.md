@@ -1407,8 +1407,10 @@ Leads come from two sites, LinkedIn and JobStreet (1.164.0, until another is
 wanted), so the toolbar is short: words, **All · LinkedIn · JobStreet**,
 status (new, to contact, contacted, following up, became a client, ignored),
 **★ My favourites** (each user stars their own leads) and **Closed too**
-(ads no longer listed are hidden until it is ticked), then **Find on
-LinkedIn**, **Find on JobStreet** and **+ Save a lead**. Whom Lead finder
+(ads no longer listed are hidden until it is ticked), then **Find new ads**
+(1.169.0, one button for Find on LinkedIn and Find on JobStreet: on the site
+the pills show, or with All, the site chosen from its menu; the pills only
+filter the leads saved) and **+ Save a lead**. Whom Lead finder
 found a lead for is in the lead's panel (**Found for**), not the list. **Folders** ✅ (1.167.0,
 as CV Studio's Job Leads had): the folder tabs over the list (**All leads**,
 your folders and those shared with you, **+ New folder**) work as on
@@ -1466,6 +1468,16 @@ page and kept), saying which company and page it is on, with Stop; a company
 that fails is said and the next goes on. The jobs found are listed to pick, as
 in Find on LinkedIn (those in Leads already marked); only those saved become
 leads, into the folder chosen.
+
+**A new company filled in from its LinkedIn page** ✅ (1.169.0): a job saved
+from LinkedIn keeps its company's LinkedIn page (as the card names it), so the
+lead's **in** opens it and Find HR's **Add as a new company** fills in its
+**LinkedIn page**; without one, the companion looks for the page by the
+company's name at once and picks the one company of that name. The
+companion then reads the page and the form shows **From LinkedIn:** its
+industry, size, website and headquarters; the company is added with them (its
+city, country, size, website and about), LinkedIn's industry helping pick the
+agency's own, and its website read for the rest.
 
 **Search the internet for job ads** ✅ (1.160.0): in Settings › Integrations
 an owner or admin chooses how HyPlug searches the internet for job ads: Off,

@@ -1446,6 +1446,7 @@ type JobLead struct {
 	Origin      string
 	UrlKey      *string
 	FollowUpOn  pgtype.Date
+	CompanyPage *string
 }
 
 type JobLeadEvidence struct {

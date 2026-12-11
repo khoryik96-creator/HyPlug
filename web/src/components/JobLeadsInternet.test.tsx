@@ -63,7 +63,8 @@ describe("job leads: find on JobStreet", () => {
       ? search({ status: "queued", results: undefined })
       : search({ results: [result("lwr_1", { saved: true, leadId: "lead_10" }), result("lwr_2", alreadyGrab)] })))) as never);
     renderWithClient(<JobLeads permissions={["leads:read", "leads:manage"]} titleId="t" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Find on JobStreet" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Find new ads ▾" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "On JobStreet" }));
     const panel = await screen.findByRole("region", { name: "Find on JobStreet" });
     fireEvent.change(await within(panel).findByLabelText("Job title or company"), { target: { value: "Finance Manager" } });
     fireEvent.click(within(panel).getByRole("button", { name: "Search" }));
@@ -85,7 +86,8 @@ describe("job leads: find on JobStreet", () => {
   it("says how internet search is turned on when it is off or Free", async () => {
     reads(settings({ provider: "free", internet: false }));
     renderWithClient(<JobLeads permissions={["leads:read", "leads:manage", "integrations:manage"]} titleId="t" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Find on JobStreet" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Find new ads ▾" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "On JobStreet" }));
     const panel = await screen.findByRole("region", { name: "Find on JobStreet" });
     expect(await within(panel).findByText("Internet search is set to Free.")).toBeTruthy();
     expect(within(panel).getByRole("link", { name: "Settings › Integrations" }).getAttribute("href")).toBe("#/integrations");
@@ -96,7 +98,8 @@ describe("job leads: find on JobStreet", () => {
     reads(settings(), [search({ status: "failed", error: "Tavily refused the API key (check it in Settings › Integrations).", results: [] })]);
     vi.spyOn(api, "POST").mockResolvedValue(ok(search({ status: "queued", results: undefined })));
     renderWithClient(<JobLeads permissions={["leads:read", "leads:manage"]} titleId="t" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Find on JobStreet" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Find new ads ▾" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "On JobStreet" }));
     const panel = await screen.findByRole("region", { name: "Find on JobStreet" });
     fireEvent.change(await within(panel).findByLabelText("Job title or company"), { target: { value: "Accountant" } });
     fireEvent.click(within(panel).getByRole("button", { name: "Search" }));

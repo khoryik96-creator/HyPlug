@@ -218,3 +218,42 @@ test("still never: a namesake's or a suggestion's Connect, nor one of several a 
   assert.equal(out.connects, 0);
   await page.close();
 });
+
+// The owner's trace (companion 1.18.3): LinkedIn's invitation as one [componentkey] box (its words "Add a note to your
+// invitation? Personalize…"), "Send without a note" a [componentkey] control, and "Add a note" a link, no button at all.
+test('the invitation whose "Add a note" is a link inside a componentkey box', async () => {
+  const page = await open(browser, `<!doctype html><html><body><main><section><h1>Elissa Ng</h1>
+    <button aria-label="Invite Elissa Ng to connect">Connect</button></section></main>
+    <div id="modal" role="dialog" style="display:none"><div componentkey="0e33e9ff-b792-4059-a7b6-3b44c3" tabindex="-1">
+      <h2>Add a note to your invitation?</h2><p>Personalize your invitation to Elissa Ng by adding a note.</p>
+      <a href="#" id="an" class="pill"><span>Add a note</span></a>
+      <div componentkey="c7c156f5-22d6-43fb-82e1-1b9ba3" tabindex="0">Send without a note</div>
+      <div id="note-wrap" style="display:none"><textarea id="custom-message" name="message"></textarea></div>
+    </div></div>
+    <script>document.addEventListener('click', function(e){
+      var c=e.target.closest('button'); if(c && (c.getAttribute('aria-label')||'').indexOf('to connect')>=0){ document.getElementById('modal').style.display='block'; return; }
+      var a=e.target.closest('#an'); if(a){ e.preventDefault(); document.getElementById('note-wrap').style.display='block'; a.style.display='none'; } });</script>
+  </body></html>`);
+  const out = await run(page, 'Hi {name}', {}, filled);
+  assert.equal(out.res.step, 'filled', JSON.stringify(out.res));
+  assert.equal(out.filled, 'Hi Elissa');
+  await page.close();
+});
+
+test('"Add a note" as plain words in a box that says more: the words are clicked, never the box', async () => {
+  const page = await open(browser, `<!doctype html><html><body><main><section><h1>Elissa Ng</h1>
+    <button aria-label="Invite Elissa Ng to connect">Connect</button></section></main>
+    <div id="modal" role="dialog" style="display:none"><div componentkey="0e33e9ff" tabindex="-1" id="box">
+      <h2>Add a note to your invitation?</h2>
+      <div class="pill"><span id="an">Add a note</span></div>
+      <div componentkey="c7c156f5" tabindex="0">Send without a note</div>
+      <div id="note-wrap" style="display:none"><textarea id="custom-message" name="message"></textarea></div>
+    </div></div>
+    <script>document.addEventListener('click', function(e){
+      var c=e.target.closest('button'); if(c && (c.getAttribute('aria-label')||'').indexOf('to connect')>=0){ document.getElementById('modal').style.display='block'; return; }
+      if(e.target.closest('.pill')){ document.getElementById('note-wrap').style.display='block'; document.querySelector('.pill').style.display='none'; } });</script>
+  </body></html>`);
+  const out = await run(page, 'Hi {name}', {}, filled);
+  assert.equal(out.res.step, 'filled', JSON.stringify(out.res));
+  await page.close();
+});

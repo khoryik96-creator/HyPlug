@@ -143,6 +143,31 @@ describe("a lead's company, step 1", () => {
     expect(sentBody(post)).toEqual({ name: "Maju Foods Berhad", country: "MY", city: "Petaling Jaya" });
   });
 
+  it("reads the lead's LinkedIn company page and fills the new company from it (1.168.1)", async () => {
+    serve({ mandatory: ["country"] });
+    vi.spyOn(companion, "useCompanion").mockReturnValue({ ready: true, version: "1.18.1" });
+    const read = vi.spyOn(companion, "companionCall").mockResolvedValue({
+      company_url: page, name: "Maju Foods Berhad", industry: "Food and Beverage Manufacturing", size: "201-500 employees",
+      website: "https://majufoods.example", headquarters: "Shah Alam, Selangor", about: "We make sauces.",
+    });
+    const post = vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "comp_new", name: "Maju Foods Berhad", version: 1, linkedinUrl: page }));
+    vi.spyOn(api, "PATCH").mockResolvedValue(ok({ ...lead, version: 5, companyId: "comp_new" }));
+    const onLinked = vi.fn();
+    renderWithClient(<LeadCompanyChoice lead={{ ...lead, companyLinkedinUrl: page, location: "Malaysia" }} permissions={[...ALL]} onLinked={onLinked} />);
+    const form = await screen.findByRole("form", { name: "New company" });
+    expect(within(form).getByLabelText<HTMLInputElement>("LinkedIn page").value, "the lead's own page").toBe(page);
+    expect((await within(form).findByText(/From LinkedIn:/)).parentElement?.textContent)
+      .toBe("From LinkedIn: Food and Beverage Manufacturing · 201–1,000 people · https://majufoods.example · Shah Alam, Selangor");
+    expect(read).toHaveBeenCalledWith("companyAbout", expect.objectContaining({ company_url: page }), 90_000);
+    expect(within(form).getByLabelText<HTMLInputElement>("Country (2-letter code)").value).toBe("MY");
+    fireEvent.click(within(form).getByRole("button", { name: "Add and link" }));
+    await waitFor(() => { expect(onLinked).toHaveBeenCalledWith("comp_new"); });
+    expect(sentBody(post)).toEqual({
+      name: "Maju Foods Berhad", linkedinUrl: page, country: "MY", city: "Shah Alam", website: "https://majufoods.example", size: "large",
+      about: "We make sauces.", industryHint: "Food and Beverage Manufacturing", fillFromWebsite: true,
+    });
+  });
+
   it("asks for nothing more when the agency made no company field mandatory", async () => {
     serve();
     show();

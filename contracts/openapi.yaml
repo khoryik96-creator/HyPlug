@@ -19332,7 +19332,7 @@ components:
         companyLinkedinUrl:
           type: string
           nullable: true
-          description: The linked company's LinkedIn page in HyPlug; null when it has none or the lead is not linked to a company.
+          description: "The company's LinkedIn page: the linked company's in HyPlug, else the one the ad named (1.169.0); null when neither is known."
         title: {type: string}
         location: {type: string, nullable: true}
         url: {type: string, nullable: true}
@@ -19394,6 +19394,7 @@ components:
         location: {type: string, maxLength: 200}
         postedAt: {type: string, format: date-time}
         adText: {type: string, maxLength: 40000, description: "The ad's text as read (kept up to 16,000 characters)."}
+        companyUrl: {type: string, maxLength: 300, description: "The company's LinkedIn page as the ad names it (linkedin.com/company/<name>); kept on the lead (1.169.0). Another address is left out."}
     JobLeadCaptureBatch:
       type: object
       additionalProperties: false

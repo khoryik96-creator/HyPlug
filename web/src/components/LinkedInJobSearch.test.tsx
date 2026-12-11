@@ -19,7 +19,7 @@ const job = (id: string, company: string, role: string, over: Partial<JobRow> = 
   date_posted: "2026-12-01", date_posted_estimate: "", summary: `${role} for ${company}.`, ...over,
 });
 const known = job("4100000001", "Contoh Logistik Sdn Bhd", "Finance Manager");
-const fresh = job("4100000002", "Maju Foods Bhd", "Finance Manager", { date_posted: "", date_posted_estimate: "2026-12-07" });
+const fresh = job("4100000002", "Maju Foods Bhd", "Finance Manager", { date_posted: "", date_posted_estimate: "2026-12-07", company_url: "https://www.linkedin.com/company/maju-foods/" });
 const later = job("4100000003", "Sinar Retail Sdn Bhd", "Senior Finance Manager");
 const snapshot = (page: number, jobs: JobRow[], hasNext: boolean) => ({
   jobs, page, signature: jobs.map((j) => j.url).join(","), empty: false, loading: false, has_next: hasNext, at_bottom: true,
@@ -101,6 +101,7 @@ describe("Find on LinkedIn in Job leads", () => {
     // No posted day (LinkedIn's "about" is a guess), and no ad's text (a card's summary is not the ad: the lead offers Read ad).
     expect(sentBody(post, save)).toEqual({ items: [{
       url: `${fresh.url}/`, companyName: "Maju Foods Bhd", title: "Finance Manager", location: "Kuala Lumpur, Malaysia",
+      companyUrl: "https://www.linkedin.com/company/maju-foods/", // the company's page the card named: kept on the lead (1.169.0)
     }] });
     expect(within(list).getAllByRole("button", { name: "Already in Leads" })).toHaveLength(2); // the saved one is in Leads now
     expect(within(list).getByRole<HTMLButtonElement>("button", { name: "Save selected" }).disabled).toBe(true);

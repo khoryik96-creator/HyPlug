@@ -1,7 +1,7 @@
 // Leads › Job leads: the one list of leads, a page at a time, from the two
-// sites leads come from (1.164.0): LinkedIn (Find on LinkedIn reads a LinkedIn
+// sites leads come from (1.164.0): LinkedIn (Find new ads › LinkedIn reads a LinkedIn
 // job search through the companion and saves the jobs picked) and JobStreet
-// (Find on JobStreet, JobLeadsInternet, searches its ads with the company's
+// (Find new ads › JobStreet, JobLeadsInternet, searches its ads with the company's
 // search provider). A few filters (the site, status, favourites, closed too)
 // and a side panel for one lead (its details, or Find HR). Who a lead was
 // found for is Lead finder's. #/leads?lead=<id> opens that lead's panel.
@@ -120,9 +120,10 @@ export function JobLeads({ permissions, titleId, meId = "" }: { permissions: Per
         <label className="small lead-closed-too"><input type="checkbox" checked={filters.closedToo} onChange={(e) => { set("closedToo", e.target.checked); }} /> Closed too</label>
         {canManage && (
           <span className="row lead-add-buttons">
-            {!finding && <button type="button" className="doc-btn" onClick={() => { setFinding({ company: null }); }}>Find on LinkedIn</button>}
-            <button type="button" className="doc-btn lead-internet-button" aria-expanded={internet !== null}
-              onClick={() => { setInternet(internet === null ? filters.q.trim() : null); }}>Find on JobStreet</button>
+            <FindNewAds site={filters.site} onFind={(site) => {
+              if (site === "linkedin") setFinding({ company: null });
+              else setInternet(filters.q.trim());
+            }} />
             {!adding && <button type="button" className="lead-save-button" onClick={() => { setAdding(true); }}>+ Save a lead</button>}
           </span>
         )}
@@ -139,7 +140,7 @@ export function JobLeads({ permissions, titleId, meId = "" }: { permissions: Per
           {leads?.length === 0 && fromLinkedIn && !filters.favorites && (
             <p className="muted lead-empty-linkedin">
               No leads from LinkedIn{filters.q.trim() ? " match these words" : " yet"}.
-              {canManage && " Bring LinkedIn jobs in with Find on LinkedIn (above), or open a job ad on LinkedIn and click Save this job ad in the companion's side panel."}
+              {canManage && " Bring LinkedIn jobs in with Find new ads (above), or open a job ad on LinkedIn and click Save this job ad in the companion's side panel."}
             </p>
           )}
           {leads?.length === 0 && folders.filter && !typed && !filtered && (
@@ -149,7 +150,7 @@ export function JobLeads({ permissions, titleId, meId = "" }: { permissions: Per
             <p className="muted">
               {typed ? <>None match “{typed}”{filtered ? " with these filters" : ""}.</>
                 : <>No leads {filtered ? "here" : "saved"}{filters.favorites ? " among your favourites" : " yet"}.</>}
-              {canManage && !typed && !filters.favorites && " Bring some in with Find on LinkedIn or Find on JobStreet."}
+              {canManage && !typed && !filters.favorites && " Bring some in with Find new ads (above)."}
               {typed && canManage && (
                 <button type="button" className="link lead-empty-search" onClick={() => { setInternet(typed); }}>Find “{typed}” on JobStreet</button>
               )}
@@ -191,5 +192,30 @@ export function JobLeads({ permissions, titleId, meId = "" }: { permissions: Per
       </div>
       </WithFolders>
     </>
+  );
+}
+
+/**
+ * Find new ads (1.169.0; was Find on LinkedIn and Find on JobStreet): ads not
+ * saved yet, on the site the pills show (LinkedIn: the companion's job
+ * search; JobStreet: the company's search provider), or, with All, on the
+ * site chosen from its menu. The pills only filter the leads saved.
+ */
+function FindNewAds({ site, onFind }: { site: Site; onFind: (site: "linkedin" | "jobstreet") => void }) {
+  const [menu, setMenu] = useState(false);
+  const pick = (s: "linkedin" | "jobstreet") => { setMenu(false); onFind(s); };
+  if (site) {
+    return <button type="button" className="doc-btn lead-find-new" onClick={() => { pick(site); }}>Find new ads on {site === "linkedin" ? "LinkedIn" : "JobStreet"}</button>;
+  }
+  return (
+    <span className="lead-find-new-wrap">
+      <button type="button" className="doc-btn lead-find-new" aria-expanded={menu} aria-haspopup="menu" onClick={() => { setMenu(!menu); }}>Find new ads ▾</button>
+      {menu && (
+        <span className="lead-find-menu" role="menu" aria-label="Find new ads on">
+          <button type="button" role="menuitem" onClick={() => { pick("linkedin"); }}>On LinkedIn</button>
+          <button type="button" role="menuitem" onClick={() => { pick("jobstreet"); }}>On JobStreet</button>
+        </span>
+      )}
+    </span>
   );
 }

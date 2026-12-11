@@ -47,12 +47,25 @@
       if (['without', 'sans', 'send', 'envoyer', 'cancel'].some(w => name.includes(w))) return false;
       return name.length <= 60;
     };
+    // LinkedIn may draw "Add a note" as a link, or as any element of its own (1.18.3: a link in a componentkey box that
+    // itself says "Add a note to your invitation?…"): the innermost visible one that says just "add a note", in the invitation.
+    const plainAddNote = () => {
+      const s = surface();
+      if (!s) return null;
+      const said = d.deepAll('a, [role="link"], [tabindex], span, div', s)
+        .filter(el => btnText(el) === 'add a note' && d.ownVisible(el));
+      const inner = said.filter(el => !said.some(other => other !== el && el.contains(other)));
+      // Up to the outermost element that still says only "add a note" (the link or control), never the box that says more.
+      let el = inner[0] || null;
+      while (el && el.parentElement && el.parentElement !== s && btnText(el.parentElement) === 'add a note') el = el.parentElement;
+      return el;
+    };
     const findAddNote = () => {
       const btns = actionBtns();
       return btns.find(el => btnText(el) === 'add a note')
         || btns.find(el => d.norm(el.getAttribute('aria-label')) === 'add a note')
         || btns.find(el => /\badd\b/.test(accessibleName(el)) && isAddNote(el))
-        || btns.find(isAddNote) || null;
+        || btns.find(isAddNote) || plainAddNote() || null;
     };
     // A "Next"/"Continue" before the note step: exact label, never page chrome or a feed carousel.
     const inPageChrome = el => !!el.closest('nav, header, [role="banner"], [role="navigation"], .global-nav, article, .feed-shared-update-v2, .scaffold-layout__aside, .update-components-actor, .artdeco-carousel');

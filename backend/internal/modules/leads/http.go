@@ -109,7 +109,7 @@ func (h *HTTP) CreateJobLead(ctx context.Context, req api.CreateJobLeadRequestOb
 func (h *HTTP) CaptureJobLead(ctx context.Context, req api.CaptureJobLeadRequestObject) (api.CaptureJobLeadResponseObject, error) {
 	b := req.Body
 	row, created, err := h.svc.Capture(ctx, authz.MustFromContext(ctx), CapturedAd{
-		URL: b.Url, CompanyName: b.CompanyName, Title: b.Title, Location: b.Location, AdText: b.AdText, PostedAt: b.PostedAt,
+		URL: b.Url, CompanyName: b.CompanyName, Title: b.Title, Location: b.Location, AdText: b.AdText, PostedAt: b.PostedAt, CompanyPage: b.CompanyUrl,
 	})
 	if err != nil {
 		return nil, err
@@ -181,7 +181,7 @@ func leadToAPI(v LeadView) api.JobLead {
 	return api.JobLead{
 		Id: r.ID, Version: int(r.Version), SourceId: c.OrNull(r.SourceID), SourceKind: c.OrNull(c.Convert[api.LeadSourceKind](r.SourceKind)),
 		Origin: api.LeadOrigin(r.Origin), Portal: c.OrNull(c.Convert[api.LeadPortal](trimmed(&portal))),
-		CompanyName: r.CompanyName, CompanyId: c.OrNull(r.CompanyID), CompanyLinkedinUrl: c.OrNull(trimmed(&v.CompanyLinkedin)), Title: r.Title, Location: c.OrNull(r.Location), Url: c.OrNull(r.Url),
+		CompanyName: r.CompanyName, CompanyId: c.OrNull(r.CompanyID), CompanyLinkedinUrl: c.OrNull(firstPage(v.CompanyLinkedin, r.CompanyPage)), Title: r.Title, Location: c.OrNull(r.Location), Url: c.OrNull(r.Url),
 		PostedAt: c.OrNull(r.PostedAt), FirstSeenAt: r.FirstSeenAt, LastSeenAt: r.LastSeenAt, ClosedAt: c.OrNull(r.ClosedAt),
 		Status: api.LeadStatus(r.Status), FollowUpOn: c.OrNull(followUp), Notes: c.OrNull(r.Notes), Favorite: v.Favorite,
 		FoundFor: foundForToAPI(v.FoundFor),

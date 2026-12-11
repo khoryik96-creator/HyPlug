@@ -34,9 +34,9 @@ SELECT * FROM job_lead WHERE source_id = @source_id;
 
 -- No row returned: the ad (url_key) is a lead already (see LeadByURLKey).
 -- name: InsertLead :one
-INSERT INTO job_lead (tenant_id, source_id, source_kind, external_id, company_name, company_id, title, location, url, url_key, origin, posted_at, notes, created_by)
+INSERT INTO job_lead (tenant_id, source_id, source_kind, external_id, company_name, company_id, title, location, url, url_key, origin, posted_at, notes, created_by, company_page)
 VALUES (app_current_tenant(), sqlc.narg(source_id), sqlc.narg(source_kind), sqlc.narg(external_id), @company_name, sqlc.narg(company_id),
-        @title, sqlc.narg(location), sqlc.narg(url), sqlc.narg(url_key), @origin, sqlc.narg(posted_at), sqlc.narg(notes), app_current_user())
+        @title, sqlc.narg(location), sqlc.narg(url), sqlc.narg(url_key), @origin, sqlc.narg(posted_at), sqlc.narg(notes), app_current_user(), sqlc.narg(company_page))
 ON CONFLICT (tenant_id, url_key) WHERE url_key IS NOT NULL DO NOTHING
 RETURNING *;
 
@@ -128,10 +128,13 @@ WHERE @replace::boolean AND job_lead_evidence.description IS DISTINCT FROM EXCLU
 -- added, the lead is as it was (same version: a panel open on it can still save).
 -- name: FillLead :one
 UPDATE job_lead SET location = coalesce(location, sqlc.narg(location)), posted_at = coalesce(posted_at, sqlc.narg(posted_at)),
+  company_page = coalesce(company_page, sqlc.narg(company_page)),
   version = version + CASE WHEN (location IS NULL AND sqlc.narg(location)::text IS NOT NULL)
-    OR (posted_at IS NULL AND sqlc.narg(posted_at)::timestamptz IS NOT NULL) THEN 1 ELSE 0 END,
+    OR (posted_at IS NULL AND sqlc.narg(posted_at)::timestamptz IS NOT NULL)
+    OR (company_page IS NULL AND sqlc.narg(company_page)::text IS NOT NULL) THEN 1 ELSE 0 END,
   updated_at = CASE WHEN (location IS NULL AND sqlc.narg(location)::text IS NOT NULL)
-    OR (posted_at IS NULL AND sqlc.narg(posted_at)::timestamptz IS NOT NULL) THEN now() ELSE updated_at END
+    OR (posted_at IS NULL AND sqlc.narg(posted_at)::timestamptz IS NOT NULL)
+    OR (company_page IS NULL AND sqlc.narg(company_page)::text IS NOT NULL) THEN now() ELSE updated_at END
 WHERE id = @id
 RETURNING *;
 

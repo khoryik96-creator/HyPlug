@@ -372,6 +372,8 @@ from the side panel ("One ad per click", "Save only the ones I pick").
 
 **1.17.1:** LinkedIn keeps loading job cards into the list while it is read; a list that grew is read again before scrolling or paging (three tries, costing no page or scroll) instead of stopping as a changed search. A search is the same while its keywords (whatever their case and spacing), filters and sort are: LinkedIn tidying the address as it opens, or adding its place code and distance later, no longer stops it. A real change is named in the message (the setting, e.g. keywords or sortBy; never its value).
 
+**1.18.3:** Connect + note finds LinkedIn's "Add a note" when it is a link (or any element) rather than a button, in an invitation drawn as one box that itself says "Add a note to your invitation?", and clicks that control, never the box.
+
 **1.18.2:** Find HR reads LinkedIn's company search in its newer layout (the company links in the results, whatever the cards look like), so "LinkedIn did not finish loading" no longer shows when the results are there.
 
 **1.18.1:** Owl's Read page never reads HyPlug's own pages (a record there reaches the AI only by HyPlug's own rules, in its AI assistant); with the AI not set up, /find still works and a question says so.

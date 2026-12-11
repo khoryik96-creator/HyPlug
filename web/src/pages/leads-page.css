@@ -57,3 +57,9 @@ button.lead-title:hover, button.lead-title[aria-pressed="true"] { color: var(--a
   .lead-table td.lead-c-status { grid-area: status; padding-top: 0.35rem; }
   .lead-table td.lead-find-hr { grid-area: hr; align-self: start; padding-top: 0.35rem; }
 }
+/* Find new ads (1.169.0): one button, with a menu of sites when All is shown. */
+.lead-find-new-wrap { position: relative; display: inline-flex; }
+.lead-find-menu { position: absolute; z-index: 20; top: calc(100% + 4px); right: 0; display: grid; min-width: 11rem; padding: 0.3rem;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
+.lead-find-menu button { border: 0; background: none; text-align: left; padding: 0.45rem 0.6rem; border-radius: 6px; box-shadow: none; }
+.lead-find-menu button:hover, .lead-find-menu button:focus-visible { background: var(--accent-soft); }

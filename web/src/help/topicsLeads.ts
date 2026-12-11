@@ -17,7 +17,7 @@ export const LEADS_TOPIC: HelpTopic = {
         "The Sources tab adds a job board feed or a careers page (checked every day); \"+ Save a lead\" keeps an ad you found elsewhere.",
         "Click a lead's job to open it beside the list: where it came from, the ad's text as saved, and its status, follow-up date and notes.",
         "Mark each lead new, to contact, contacted, following up, became a client or ignored, and set a follow-up date (in red once due). Star a lead to add it to your own favourites; \"My favourites\" shows only those.",
-        "The search box finds saved leads by company, job or place; All, LinkedIn and JobStreet show the leads on one site, and Closed too adds ads no longer listed. Find on LinkedIn brings jobs in through the companion; Find on JobStreet looks for JobStreet ads not saved yet (a job title or company, and a place): only direct ads are shown, an ad saved before says Already a lead, and only the ads you save become leads.",
+        "The search box finds saved leads by company, job or place; All, LinkedIn and JobStreet show the leads on one site, and Closed too adds ads no longer listed. Find new ads brings in ads not saved yet: on LinkedIn through the companion, on JobStreet with your search service (a job title or company, and a place): only direct ads are shown, an ad saved before says Already a lead, and only the ads you save become leads.",
         "Clients lists your clients (the company categories ticked there: Signed client, VIP client). Follow the ones you want, tick up to 15 and Pull job ads: the LinkedIn companion reads their LinkedIn jobs, and the ones you pick become leads, into a folder if you choose one.",
       ],
     },

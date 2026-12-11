@@ -2,13 +2,15 @@
 // in HyPlug with the same or a similar name, to link the lead to, or the
 // lead's company added as a new one (with its LinkedIn page) and linked.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { api, ApiError, type Company, type Permission, type Schemas, unwrap } from "../api/client";
 import { companyKey } from "../api/keys";
+import { companionCall, operationId, useCompanion } from "../companion";
 import { CompanyExtras, companyExtrasBody, companyExtrasFilled, type CompanyExtraValues, countryIn, useCompanyExtras } from "./CompanyExtras";
 import { ErrorMessage } from "./ErrorMessage";
-import { companyPage, companySlug } from "./linkedinCompany";
+import { companionCan, companyPage, companySlug, type LinkedinAbout, sizeFromLinkedin } from "./linkedinCompany";
+import { COMPANY_SIZE } from "../labels";
 import { LinkedinPageFinder } from "./LinkedinPageFinder";
 import { keepSaved } from "../api/keepSaved";
 
@@ -29,7 +31,8 @@ export function LeadCompanyChoice({ lead, permissions, onLinked, onSaved }: {
     queryFn: async () => unwrap(await api.GET("/v1/companies/named-like", { params: { query: { name: lead.companyName } } })).items,
   });
   const [name, setName] = useState(lead.companyName);
-  const [linkedin, setLinkedin] = useState("");
+  // The lead's own LinkedIn company page (the "in" beside its company), read for the new company's details (1.168.1).
+  const [linkedin, setLinkedin] = useState(() => (lead.companyLinkedinUrl ? companyPage(lead.companyLinkedinUrl) : ""));
   const [addAnyway, setAddAnyway] = useState(false);
   // The company fields the agency made mandatory (Country, say), the country guessed from where the job is.
   const needed = useCompanyExtras();
@@ -38,6 +41,47 @@ export function LeadCompanyChoice({ lead, permissions, onLinked, onSaved }: {
   const [created, setCreated] = useState<Company | null>(null);
   // A company in HyPlug has the LinkedIn page chosen, under another name.
   const [pageOwner, setPageOwner] = useState<{ page: string; id: string; name: string } | null>(null);
+
+  // The page's details (industry, size, website, headquarters, about), read by the companion once it is known.
+  const companion = useCompanion();
+  const canRead = companion.ready === true && companionCan(companion.version);
+  const [fromLinkedin, setFromLinkedin] = useState<{ page: string; about: LinkedinAbout } | null>(null);
+  const readPage = useMutation({
+    mutationFn: async (page: string) => ({ page, about: await companionCall<LinkedinAbout>("companyAbout", { company_url: page, operation_id: operationId() }, 90_000) }),
+    onSuccess: ({ page, about }) => {
+      if (companyPage(linkedin) !== page) return; // another page chosen meanwhile
+      setFromLinkedin({ page, about });
+      const city = about.headquarters.split(",")[0]?.trim() ?? "";
+      const country = countryIn(about.headquarters);
+      const size = sizeFromLinkedin(about.size);
+      setExtras((x) => ({ ...x, text: {
+        ...x.text,
+        ...(country && !x.text.country ? { country } : {}),
+        ...(city && !x.text.city?.trim() ? { city: city.slice(0, 100) } : {}),
+        ...(about.website && !x.text.website?.trim() ? { website: about.website } : {}),
+        ...(size && !x.text.size ? { size } : {}),
+        ...(about.about && !x.text.about?.trim() ? { about: about.about.slice(0, 4000) } : {}),
+      } }));
+      if (about.name && name === lead.companyName) setName(about.name.slice(0, 200));
+    },
+  });
+  const page = companyPage(linkedin);
+  useEffect(() => {
+    if (canRead && page && fromLinkedin?.page !== page && !readPage.isPending && readPage.variables !== page) readPage.mutate(page);
+  }, [canRead, page]); // eslint-disable-line react-hooks/exhaustive-deps -- once for each page chosen
+  /** What LinkedIn gave that is not asked for as mandatory: saved with the new company too. */
+  const fromPage = (): Partial<Schemas["CompanyCreate"]> => {
+    if (!fromLinkedin || fromLinkedin.page !== page) return {};
+    const t = extras.text;
+    const pick = (f: "website" | "city" | "about") => (!needed.includes(f) && t[f]?.trim() ? { [f]: t[f].trim() } : {});
+    return {
+      ...pick("website"), ...pick("city"), ...pick("about"),
+      ...(!needed.includes("size") && t.size ? { size: t.size as Schemas["CompanySize"] } : {}),
+      ...(!needed.includes("country") && t.country ? { country: t.country } : {}),
+      ...(fromLinkedin.about.industry ? { industryHint: fromLinkedin.about.industry.slice(0, 200) } : {}),
+      ...(t.website?.trim() ? { fillFromWebsite: true } : {}),
+    };
+  };
 
   const linkTo = async (companyId: string) => {
     try {
@@ -70,7 +114,7 @@ export function LeadCompanyChoice({ lead, permissions, onLinked, onSaved }: {
           setPageOwner({ page, id: owner.id, name: owner.name });
           return;
         }
-        target = unwrap(await api.POST("/v1/companies", { body: { name: name.trim(), ...(page ? { linkedinUrl: page } : {}), ...companyExtrasBody(extras, needed) } }));
+        target = unwrap(await api.POST("/v1/companies", { body: { name: name.trim(), ...(page ? { linkedinUrl: page } : {}), ...fromPage(), ...companyExtrasBody(extras, needed) } }));
         setCreated(target);
         void keepSaved(queryClient, companyKey(target.id), target);
         void queryClient.invalidateQueries({ queryKey: ["companies"] });
@@ -123,7 +167,15 @@ export function LeadCompanyChoice({ lead, permissions, onLinked, onSaved }: {
           <label className="field">Name
             <input required maxLength={200} value={created ? created.name : name} disabled={busy || created !== null} onChange={(e) => { setName(e.target.value); }} />
           </label>
-          <LinkedinPageFinder name={name} value={created ? (created.linkedinUrl ?? "") : linkedin} onChange={setLinkedin} disabled={busy || created !== null} />
+          <LinkedinPageFinder name={name} value={created ? (created.linkedinUrl ?? "") : linkedin} onChange={setLinkedin} disabled={busy || created !== null} auto />
+          {!created && readPage.isPending && <p className="muted small" role="status"><span className="spinner" aria-hidden="true" /> Reading its LinkedIn page…</p>}
+          {!created && fromLinkedin?.page === page && (
+            <p className="small lead-hr-linkedin" role="status">
+              <b>From LinkedIn:</b> {[fromLinkedin.about.industry, extras.text.size ? COMPANY_SIZE[extras.text.size as Schemas["CompanySize"]] : "",
+                extras.text.website, fromLinkedin.about.headquarters].filter(Boolean).join(" · ") || "nothing more on its page"}
+            </p>
+          )}
+          {!created && readPage.isError && <p className="muted small">Its LinkedIn page could not be read: fill in what you know.</p>}
           {!created && <CompanyExtras needed={needed} values={extras} onChange={setExtras} disabled={busy} idPrefix={`lead-${lead.id}`} />}
           {samePage && (
             <div className="warning small" role="status">

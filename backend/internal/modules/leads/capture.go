@@ -19,6 +19,7 @@ import (
 type CapturedAd struct {
 	URL, CompanyName, Title string
 	Location, AdText        *string
+	CompanyPage             *string // the company's LinkedIn page the ad named (1.169.0), checked by checkCapture
 	PostedAt                *time.Time
 }
 
@@ -55,6 +56,7 @@ func (s *Service) Capture(ctx context.Context, p authz.Principal, in CapturedAd)
 func checkCapture(in *CapturedAd) (link, key *string, errs apperr.FieldErrors) {
 	in.CompanyName, in.Title = strings.Join(strings.Fields(in.CompanyName), " "), strings.Join(strings.Fields(in.Title), " ")
 	in.Location = trimmed(in.Location)
+	in.CompanyPage = companyPageOf(in.CompanyPage) // not a LinkedIn company page: left out
 	if in.CompanyName == "" {
 		errs.Add("companyName", "is required")
 	}
@@ -79,6 +81,7 @@ func storeCapture(ctx context.Context, tx pgx.Tx, q *store.Queries, in CapturedA
 	}
 	row, err := q.InsertLead(ctx, store.InsertLeadParams{
 		CompanyName: in.CompanyName, Title: in.Title, Location: in.Location, Url: link, UrlKey: key, Origin: origin, PostedAt: in.PostedAt,
+		CompanyPage: in.CompanyPage,
 	})
 	created := err == nil
 	if database.IsNoRows(err) {
@@ -86,7 +89,7 @@ func storeCapture(ctx context.Context, tx pgx.Tx, q *store.Queries, in CapturedA
 		if err != nil {
 			return store.JobLead{}, false, err
 		}
-		if row, err = q.FillLead(ctx, store.FillLeadParams{ID: saved.ID, Location: in.Location, PostedAt: in.PostedAt}); err != nil {
+		if row, err = q.FillLead(ctx, store.FillLeadParams{ID: saved.ID, Location: in.Location, PostedAt: in.PostedAt, CompanyPage: in.CompanyPage}); err != nil {
 			return store.JobLead{}, false, err
 		}
 	} else if err != nil {

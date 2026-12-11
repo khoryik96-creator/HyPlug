@@ -37,4 +37,33 @@ describe("finding a company's LinkedIn page with the companion", () => {
     rerender(<LinkedinPageFinder name="Nusantara Freight" value="" onChange={vi.fn()} />);
     await waitFor(() => { expect(screen.queryByRole("list", { name: "Found on LinkedIn" })).toBeNull(); });
   });
+
+  it("with auto, looks at once and picks the one company of the same name, legal words aside (1.169.0)", async () => {
+    vi.spyOn(companion, "useCompanion").mockReturnValue({ ready: true, version: "1.18.2" });
+    vi.spyOn(companion, "companionCall").mockResolvedValue({ companies: [
+      { url: "https://www.linkedin.com/company/nexsap-solution/", name: "NexSap Solution Sdn. Bhd.", subtitle: "IT Services · Kuala Lumpur" },
+      { url: "https://www.linkedin.com/company/nexsap-labs/", name: "NexSap Labs", subtitle: "" },
+    ] });
+    const onChange = vi.fn();
+    renderWithClient(<LinkedinPageFinder name="NexSap Solution" value="" onChange={onChange} auto />);
+    await waitFor(() => { expect(onChange).toHaveBeenCalledWith("https://www.linkedin.com/company/nexsap-solution/"); });
+    expect(await screen.findByRole("list", { name: "Found on LinkedIn" }), "the others shown to pick from").toBeTruthy();
+  });
+
+  it("with auto, picks none when several have the name, and never looks when a page is there", async () => {
+    vi.spyOn(companion, "useCompanion").mockReturnValue({ ready: true, version: "1.18.2" });
+    const call = vi.spyOn(companion, "companionCall").mockResolvedValue({ companies: [
+      { url: "https://www.linkedin.com/company/clarks/", name: "Clarks", subtitle: "" },
+      { url: "https://www.linkedin.com/company/clarks-malaysia/", name: "Clarks Sdn Bhd", subtitle: "" },
+    ] });
+    const onChange = vi.fn();
+    renderWithClient(<LinkedinPageFinder name="Clarks" value="" onChange={onChange} auto />);
+    expect(await screen.findByRole("list", { name: "Found on LinkedIn" })).toBeTruthy();
+    expect(onChange).not.toHaveBeenCalled();
+    cleanup();
+    call.mockClear();
+    renderWithClient(<LinkedinPageFinder name="Clarks" value="https://www.linkedin.com/company/clarks/" onChange={onChange} auto />);
+    await new Promise((r) => { setTimeout(r, 30); });
+    expect(call).not.toHaveBeenCalled();
+  });
 });

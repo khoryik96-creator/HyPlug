@@ -28,11 +28,11 @@ describe("job leads from LinkedIn", () => {
     const get = reads();
     renderWithClient(<JobLeads permissions={["leads:read", "leads:manage"]} titleId="t" />);
     fireEvent.click(within(screen.getByRole("group", { name: "Site" })).getByRole("button", { name: "LinkedIn" }));
-    expect(await screen.findByText(/No leads from LinkedIn yet\. Bring LinkedIn jobs in with Find on LinkedIn/)).toBeTruthy();
+    expect(await screen.findByText(/No leads from LinkedIn yet\. Bring LinkedIn jobs in with Find new ads/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Search leads"), { target: { value: "finance" } });
     expect(await screen.findByText(/No leads from LinkedIn match these words/)).toBeTruthy();
     expect(get).toHaveBeenLastCalledWith("/v1/job-leads", { params: { query: expect.objectContaining({ site: "linkedin", q: "finance" }) as unknown } });
-    fireEvent.click(screen.getByRole("button", { name: "Find on LinkedIn" }));
+    fireEvent.click(screen.getByRole("button", { name: "Find new ads on LinkedIn" })); // the LinkedIn pill: that site at once (1.169.0)
     const panel = screen.getByRole("region", { name: "Find on LinkedIn" });
     expect(within(panel).getByLabelText("Job keywords")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Find on LinkedIn" }), "the panel's own button only").toHaveLength(1);
@@ -42,7 +42,7 @@ describe("job leads from LinkedIn", () => {
     reads([lead]);
     renderWithClient(<JobLeads permissions={["leads:read"]} titleId="t" />);
     expect(await screen.findByRole("button", { name: "Finance Manager" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Find on LinkedIn" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Find new ads/ })).toBeNull();
   });
 
   it("opens the lead the companion's Open in HyPlug points to, and reads its ad from the LinkedIn tab", async () => {
@@ -76,7 +76,8 @@ describe("job leads from LinkedIn", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Finance Manager" }));
     const panel = await screen.findByRole("complementary", { name: "Lead: Finance Manager at Sinar Retail Sdn Bhd" });
     expect(within(panel).getByRole("button", { name: "Jobs at this company on LinkedIn" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Find on LinkedIn" }));
+    fireEvent.click(screen.getByRole("button", { name: "Find new ads ▾" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "On LinkedIn" }));
     expect(screen.getByRole("region", { name: "Find on LinkedIn" })).toBeTruthy();
     expect(within(panel).queryByRole("button", { name: "Jobs at this company on LinkedIn" })).toBeNull();
   });

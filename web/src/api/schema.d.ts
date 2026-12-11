@@ -12626,7 +12626,7 @@ export interface components {
             portal: components["schemas"]["LeadPortal"] | null;
             companyName: string;
             companyId: components["schemas"]["CompanyId"] | null;
-            /** @description The linked company's LinkedIn page in HyPlug; null when it has none or the lead is not linked to a company. */
+            /** @description The company's LinkedIn page: the linked company's in HyPlug, else the one the ad named (1.169.0); null when neither is known. */
             companyLinkedinUrl: string | null;
             title: string;
             location: string | null;
@@ -12690,6 +12690,8 @@ export interface components {
             postedAt?: string;
             /** @description The ad's text as read (kept up to 16,000 characters). */
             adText?: string;
+            /** @description The company's LinkedIn page as the ad names it (linkedin.com/company/<name>); kept on the lead (1.169.0). Another address is left out. */
+            companyUrl?: string;
         };
         JobLeadCaptureBatch: {
             items: components["schemas"]["JobLeadCapture"][];

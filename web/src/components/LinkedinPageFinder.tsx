@@ -13,8 +13,13 @@ export const SEARCH_NEEDS = "1.6.0";
 
 export interface LinkedinCompanyFound { url: string; name: string; subtitle: string }
 
-export function LinkedinPageFinder({ name, value, onChange, disabled = false }: {
-  name: string; value: string; onChange: (url: string) => void; disabled?: boolean;
+/** A company's name without case, punctuation or its legal words ("Maju Foods Sdn. Bhd." is "maju foods"). */
+export const plainName = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")
+  .replace(/\b(sdn|bhd|berhad|pte|pvt|ltd|limited|inc|plc|llc|corp|corporation|co|company|the|pt|tbk|gmbh)\b/g, " ").replace(/\s+/g, " ").trim();
+
+/** auto (1.169.0): with no page yet, it is looked for at once, and the one company of the same name is chosen. */
+export function LinkedinPageFinder({ name, value, onChange, disabled = false, auto = false }: {
+  name: string; value: string; onChange: (url: string) => void; disabled?: boolean; auto?: boolean;
 }) {
   const companion = useCompanion();
   const id = useId();
@@ -51,6 +56,18 @@ export function LinkedinPageFinder({ name, value, onChange, disabled = false }: 
     reset();
   }, [searchedName, stop, reset]);
   const found = search.data;
+  const tried = useRef(false);
+  useEffect(() => {
+    if (!auto || tried.current || !canSearch || disabled || value.trim() || !name.trim()) return;
+    tried.current = true;
+    search.mutate(undefined, {
+      onSuccess: (companies) => {
+        const same = companies.filter((c) => plainName(c.name) === plainName(name));
+        const only = same.length === 1 ? same[0] : undefined;
+        if (only) onChange(only.url);
+      },
+    });
+  }, [auto, canSearch, disabled, value, name]); // eslint-disable-line react-hooks/exhaustive-deps -- once, when it can
   const wrong = value.trim() !== "" && companyPage(value) === "";
   return (
     <div className="linkedin-finder">

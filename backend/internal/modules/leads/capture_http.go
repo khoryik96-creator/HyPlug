@@ -14,7 +14,7 @@ import (
 func (h *HTTP) CaptureJobLeads(ctx context.Context, req api.CaptureJobLeadsRequestObject) (api.CaptureJobLeadsResponseObject, error) {
 	ads := make([]CapturedAd, len(req.Body.Items))
 	for i, b := range req.Body.Items {
-		ads[i] = CapturedAd{URL: b.Url, CompanyName: b.CompanyName, Title: b.Title, Location: b.Location, AdText: b.AdText, PostedAt: b.PostedAt}
+		ads[i] = CapturedAd{URL: b.Url, CompanyName: b.CompanyName, Title: b.Title, Location: b.Location, AdText: b.AdText, PostedAt: b.PostedAt, CompanyPage: b.CompanyUrl}
 	}
 	saved, err := h.svc.CaptureMany(ctx, authz.MustFromContext(ctx), ads)
 	if err != nil {
