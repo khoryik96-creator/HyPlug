@@ -1799,6 +1799,12 @@ class CandidateFoundEmployer(BaseModel):
 
 
 class PhoneReading(BaseModel):
+    nextDoor: Annotated[
+        bool,
+        Field(
+            description="Read as a number of a country next door to the agency's, written without its code (1.176.3); its code is in e164."
+        ),
+    ]
     e164: Annotated[
         str | None,
         Field(

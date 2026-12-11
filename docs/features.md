@@ -3751,7 +3751,11 @@ a template filled) turned back into fields, to check and name first; and
 the window (adding needs permission to add templates, changing or deleting to
 manage them). In Settings › WhatsApp templates the fields go in where the
 cursor is. Numbers saved
-without a country code are read as `HP_DEFAULT_PHONE_REGION`'s. Nothing is
+without a country code are read as `HP_DEFAULT_PHONE_REGION`'s. A phone
+typed with its country code but no "+" (65 9123 4567) is saved with it, and
+one of a country next door written without its code, as its people do
+(9123 4567 from a Malaysian agency is +65 9123 4567; 12-345 6789 from a
+Singapore one is Malaysian), gets that country's code (1.176.3). Nothing is
 sent by HyPlug itself, so no WhatsApp Business account is needed.
 
 ## On a phone ✅

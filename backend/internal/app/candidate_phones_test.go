@@ -26,6 +26,9 @@ func TestANumberTypedWithoutItsPlusIsSavedWithIt(t *testing.T) {
 	assert.Equal(t, "+919860470944", c.Phone.MustGet())
 	local := a.createCandidate(token, map[string]any{"firstName": "Siti", "phone": "012-345 6789"})
 	assert.Equal(t, "+60123456789", local.Phone.MustGet(), "a local number is still the agency country's")
+	sg := a.createCandidate(token, map[string]any{"firstName": "Wei Ling", "phone": "65 9123 4567", "altPhone": "8123 4567"})
+	assert.Equal(t, "+6591234567", sg.Phone.MustGet(), "Singapore's code without its + (1.176.3)")
+	assert.Equal(t, "+6581234567", sg.AltPhone.MustGet(), "and a Singapore number without its code")
 }
 
 // A phone box puts the "+" in when it is left only where the server reads the
@@ -45,6 +48,11 @@ func TestAPhoneBoxIsToldHowANumberIsReadInTheAgencysCountry(t *testing.T) {
 	assert.Equal(t, "+919860470944", read(my, "919860470944").E164.MustGet(), "India's, typed in Malaysia without its +")
 	assert.Equal(t, "+60123456789", read(my, "012-345 6789").E164.MustGet())
 	assert.True(t, read(my, "12345").E164.IsNull(), "no number")
+	sg := read(my, "9123 4567")
+	assert.Equal(t, "+6591234567", sg.E164.MustGet(), "a Singapore number typed without its code (1.176.3)")
+	assert.True(t, sg.NextDoor, "so the box puts Singapore's code in")
+	assert.False(t, read(my, "65 9123 4567").NextDoor, "its code typed: only the + is missing")
+	assert.False(t, read(my, "012-345 6789").NextDoor)
 
 	id := newTestApp(t, map[string]string{"HP_DEFAULT_PHONE_REGION": "ID"})
 	assert.Equal(t, "+6281234567890", read(id, "812 3456 7890").E164.MustGet(), "an Indonesian mobile typed locally, not a number in Japan")

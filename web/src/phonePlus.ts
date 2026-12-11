@@ -1,46 +1,63 @@
 // A phone number typed without its "+" (1.124.0): 919860470944 is +91 98604
-// 70944. Digits that may be a whole international number (11 or more, not
-// starting with 0, which a local number does, nor 1: an 11-digit Chinese
-// mobile, a toll-free 1800 number) get their "+" when the box is left, where
-// the server reads them so: it reads a number as a local one of the agency's
-// country first (HP_DEFAULT_PHONE_REGION), so in Indonesia 812 3456 7890 is a
-// mobile there, not a number in Japan. A local number (012-345 6789, 9123
-// 4567) is left as typed. Contacts and companies save a phone as sent, so
-// their forms put the "+" in when saved too, waiting for a reading still on
+// 70944, and 65 9123 4567 is +65 9123 4567 (1.176.3). Digits that may be a
+// whole international number (10 or more, not starting with 0, which a local
+// number does, nor 1: an 11-digit Chinese mobile, a toll-free 1800 number) get
+// their "+" when the box is left, where the server reads them so: it reads a
+// number as a local one of the agency's country first (HP_DEFAULT_PHONE_REGION),
+// so in Indonesia 812 3456 7890 is a mobile there, not a number in Japan. A
+// number of a country next door written as its people do (9123 4567 from
+// Malaysia: Singapore's) gets that country's code (1.176.3). A local number
+// (012-345 6789) is left as typed. Contacts and companies save a phone as sent,
+// so their forms put the "+" in when saved too, waiting for a reading still on
 // its way (phonesRead); the server puts a candidate's in itself.
 import { api, unwrap } from "./api/client";
+
+/** Digits alone (spaces, dashes, brackets), as a number missing its code may be: 8 to 15, not starting with 0 or 1. */
+function mayLackCode(typed: string): boolean {
+  const t = typed.trim();
+  if (!/^[\d\s\-().]+$/.test(t)) return false;
+  const digits = t.replace(/\D/g, "");
+  return digits.length >= 8 && digits.length <= 15 && !/^[01]/.test(digits);
+}
 
 /** The number with its "+" when it may be a whole international number without it; otherwise as typed. */
 export function withPlus(typed: string): string {
   const t = typed.trim();
-  if (!/^[\d\s\-().]+$/.test(t)) return typed;
-  const digits = t.replace(/\D/g, "");
-  if (digits.length < 11 || digits.length > 15 || /^[01]/.test(digits)) return typed;
+  if (!mayLackCode(t) || t.replace(/\D/g, "").length < 10) return typed;
   return `+${t.replace(/^\(\s*(\d+)\s*\)/, "$1").replace(/^[\s(]+/, "")}`; // "(60) 12…": the code without its brackets
 }
 
 /** Readings asked for and not answered yet, by number: a form saved meanwhile waits for its box's. */
-const reading = new Map<string, Promise<boolean>>();
+const reading = new Map<string, Promise<string>>();
 
-/** Whether the server reads the number typed as its own digits with a "+" in front (as a candidate's phone is
- *  saved); not when it cannot be asked (offline, say): left as typed then, for the server to read when saved. */
-function readWithPlus(typed: string): Promise<boolean> {
+/**
+ * The number as the server reads it (as a candidate's phone is saved): with its "+" where it reads the digits typed
+ * so, with a next-door country's code where it reads a number there; as typed otherwise, or when it cannot be asked
+ * (offline, say), for the server to read when saved.
+ */
+function read(typed: string): Promise<string> {
   const number = typed.trim();
   const asked = reading.get(number);
   if (asked) return asked;
-  const read = api.GET("/v1/candidates/phone-reading", { params: { query: { number } } })
-    // A trunk 0 in brackets after the country code ("44 (0)20 …") is not dialled from abroad.
-    .then((res) => unwrap(res).e164 === `+${number.replace(/\(\s*0\s*\)/, "").replace(/\D/g, "")}`)
-    .catch(() => false)
+  // A trunk 0 in brackets after the country code ("44 (0)20 …") is not dialled from abroad.
+  const digits = number.replace(/\(\s*0\s*\)/, "").replace(/\D/g, "");
+  const answer = api.GET("/v1/candidates/phone-reading", { params: { query: { number } } })
+    .then((res) => {
+      const { e164, nextDoor } = unwrap(res);
+      if (!e164) return typed;
+      if (e164 === `+${digits}`) return withPlus(typed);
+      if (nextDoor && e164.endsWith(digits)) return `${e164.slice(0, e164.length - digits.length)} ${number}`; // "+65 9123 4567"
+      return typed;
+    })
+    .catch(() => typed)
     .finally(() => { reading.delete(number); });
-  reading.set(number, read);
-  return read;
+  reading.set(number, answer);
+  return answer;
 }
 
-/** The number with its "+" where it may be a whole international number without it and the server reads it so; otherwise as typed. */
+/** The number with its "+" (or next-door country code) where the server reads it so; otherwise as typed. */
 export async function withPlusRead(typed: string): Promise<string> {
-  const fixed = withPlus(typed);
-  return fixed !== typed && await readWithPlus(typed) ? fixed : typed;
+  return mayLackCode(typed) ? read(typed) : typed;
 }
 
 /**
@@ -64,7 +81,6 @@ export function phoneBox(put: (value: string) => void) {
     onBlur: (e: { currentTarget: HTMLInputElement }) => {
       const box = e.currentTarget;
       const value = box.value;
-      if (withPlus(value) === value) return;
       void withPlusRead(value).then((read) => { if (read !== value && box.value === value) put(read); }); // unless typed on meanwhile
     },
   };

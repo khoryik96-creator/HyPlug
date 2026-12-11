@@ -15,15 +15,34 @@ func TestANumberTypedWithoutItsPlusIsReadWithIt(t *testing.T) {
 		"(+016)4282034":  "+60164282034", // a local number with a "+" put on it (a CV's "H/P: (+016)4282034")
 		"+016)4282034":   "+60164282034", // as the CV reader quotes it
 		"+012-345 6789":  "+60123456789",
+		// Singapore's from a Malaysian agency (1.176.3): its code without the "+", or none.
+		"65 9123 4567":   "+6591234567",
+		"(65) 9123-4567": "+6591234567",
+		"9123 4567":      "+6591234567",
+		"8123 4567":      "+6581234567",
+		"6123 4567":      "+6561234567", // a landline
 	} {
 		got, ok := NormalizePhone(typed, "MY")
 		assert.True(t, ok, typed)
 		assert.Equal(t, want, got, typed)
 	}
-	for _, typed := range []string{"12345", "0919860470944x", "abc", "15012345678", "9860470944", "+0", "+01"} { // a Chinese mobile typed locally is not American; 10 digits are no whole international number
+	// A Chinese mobile typed locally is not American; an Indian mobile without its code is no Iranian number; 8 digits
+	// Singapore has none of are no number.
+	for _, typed := range []string{"12345", "0919860470944x", "abc", "15012345678", "9860470944", "+0", "+01", "1234 5678", "5123 4567"} {
 		_, ok := NormalizePhone(typed, "MY")
 		assert.False(t, ok, typed)
 	}
+}
+
+func TestANumberNextDoorIsReadThere(t *testing.T) {
+	got, ok := NormalizePhone("12-345 6789", "SG")
+	assert.True(t, ok)
+	assert.Equal(t, "+60123456789", got, "a Malaysian mobile typed in Singapore without its 0")
+	got, ok = NormalizePhone("9123 4567", "SG")
+	assert.True(t, ok)
+	assert.Equal(t, "+6591234567", got, "the agency's own country first")
+	_, ok = NormalizePhone("9123 4567", "IN")
+	assert.False(t, ok, "only the countries next door")
 }
 
 func TestACVsNumberIsReadInTheCountryItPutsThePersonIn(t *testing.T) {

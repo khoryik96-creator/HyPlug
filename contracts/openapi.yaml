@@ -1700,7 +1700,7 @@ paths:
       tags: [candidates]
       summary: How a phone number as typed is read when saved
       description: >
-        As a candidate's phone is read when saved: first as a local number of the agency's country (HP_DEFAULT_PHONE_REGION); only a number that is none there but is a whole international number typed without its "+" (11 digits or more, starting with neither 0 nor 1) is read with the "+" put in front. A phone box puts that "+" in when it is left only when the server reads the number so (1.124.0), never turning a local number into another country's.
+        As a candidate's phone is read when saved: first as a local number of the agency's country (HP_DEFAULT_PHONE_REGION); a number that is none there but is a whole international number typed without its "+" (10 digits or more, starting with neither 0 nor 1; 65 9123 4567) is read with the "+" put in front; last, a number of a country next door written as its people do, without the code (9123 4567 from Malaysia is Singapore's: nextDoor, 1.176.3). A phone box puts that "+" in when it is left only when the server reads the number so (1.124.0), or the next-door country's code, never turning a local number into another country's.
 
       x-permission: authenticated
       parameters:
@@ -13873,8 +13873,11 @@ components:
         current: {type: boolean, description: "true: works there now; false: worked there."}
     PhoneReading:
       type: object
-      required: [e164]
+      required: [e164, nextDoor]
       properties:
+        nextDoor:
+          type: boolean
+          description: Read as a number of a country next door to the agency's, written without its code (1.176.3); its code is in e164.
         e164:
           type: string
           nullable: true

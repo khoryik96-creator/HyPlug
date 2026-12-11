@@ -14,18 +14,21 @@ describe("a phone number typed without its +", () => {
     expect(withPlus("60 12-345 6789")).toBe("+60 12-345 6789");
     expect(withPlus(" 60123456789")).toBe("+60123456789"); // the space in front goes too
     expect(withPlus("(60) 12-345 6789")).toBe("+60 12-345 6789"); // the code's brackets go
+    expect(withPlus("65 9123 4567")).toBe("+65 9123 4567"); // ten digits may be one too (1.176.3)
   });
 
   it("leaves local numbers, numbers with their + and anything else as typed", () => {
-    for (const typed of ["012-345 6789", "0060123456789", "9123 4567", "9860470944", "+919860470944", "ext 1234567890", "", "1234567890123456", "15012345678", "1800 123 4567"]) {
+    for (const typed of ["012-345 6789", "0060123456789", "9123 4567", "+919860470944", "ext 1234567890", "", "1234567890123456", "15012345678", "1800 123 4567"]) {
       expect(withPlus(typed), typed).toBe(typed);
     }
   });
 
   /** A phone box, and how the server reads each number (as a candidate's phone is read when saved). */
-  function renderBox(reads: Record<string, string | null>) {
-    const get = vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { query?: { number?: string } } }) =>
-      Promise.resolve(path === "/v1/candidates/phone-reading" ? ok({ e164: reads[init?.params?.query?.number ?? ""] ?? null }) : ok({}))) as never);
+  function renderBox(reads: Record<string, string | null>, nextDoor: string[] = []) {
+    const get = vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { query?: { number?: string } } }) => {
+      const number = init?.params?.query?.number ?? "";
+      return Promise.resolve(path === "/v1/candidates/phone-reading" ? ok({ e164: reads[number] ?? null, nextDoor: nextDoor.includes(number) }) : ok({}));
+    }) as never);
     function Box() {
       const [value, setValue] = useState("");
       return <input aria-label="Phone" value={value} onChange={(e) => { setValue(e.target.value); }} {...phoneBox(setValue)} />;
@@ -70,6 +73,25 @@ describe("a phone number typed without its +", () => {
     get.mockRejectedValue(new Error("offline"));
     expect(await phonesRead({ ...opened, mobile: "447911123456" }, opened, ["mobile"]), "not read: as typed, for the server to say")
       .toEqual({ ...opened, mobile: "447911123456" });
+  });
+
+  it("gets a next-door country's code where the server reads the number there (1.176.3)", async () => {
+    const { box } = renderBox({ "9123 4567": "+6591234567", "65 9123 4567": "+6591234567" }, ["9123 4567"]);
+    fireEvent.change(box, { target: { value: "9123 4567" } });
+    fireEvent.blur(box);
+    await waitFor(() => { expect(box.value, "a Singapore number from a Malaysian agency").toBe("+65 9123 4567"); });
+    fireEvent.change(box, { target: { value: "65 9123 4567" } });
+    fireEvent.blur(box);
+    await waitFor(() => { expect(box.value, "its code typed without the +").toBe("+65 9123 4567"); });
+  });
+
+  it("leaves eight digits the server reads as no number", async () => {
+    const { get, box } = renderBox({});
+    fireEvent.change(box, { target: { value: "5123 4567" } });
+    fireEvent.blur(box);
+    await waitFor(() => { expect(get).toHaveBeenCalled(); });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(box.value).toBe("5123 4567");
   });
 
   it("asks nothing for a number that is plainly local", () => {

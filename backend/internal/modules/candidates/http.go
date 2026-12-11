@@ -94,10 +94,11 @@ func (h *HTTP) ListCandidateUsedValues(ctx context.Context, _ api.ListCandidateU
 // where the server would.
 func (h *HTTP) ReadPhoneNumber(_ context.Context, req api.ReadPhoneNumberRequestObject) (api.ReadPhoneNumberResponseObject, error) {
 	var e164 *string
-	if read, ok := NormalizePhone(req.Params.Number, h.svc.phoneRegion); ok {
+	read, isNextDoor, ok := ReadPhone(req.Params.Number, h.svc.phoneRegion)
+	if ok {
 		e164 = &read
 	}
-	return api.ReadPhoneNumber200JSONResponse{E164: orNull(e164)}, nil
+	return api.ReadPhoneNumber200JSONResponse{E164: orNull(e164), NextDoor: isNextDoor}, nil
 }
 
 // CreateCandidate handles POST /v1/candidates.
