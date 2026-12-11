@@ -45,7 +45,7 @@ const filterOf = (n: Note): Filter => (isCall(n) || n.kind === "transcript" ? "c
  * full (the latest call to start with). Changes are grey lines in the list.
  * A candidate's screening calls stay on top, the latest open with its salary.
  */
-export function Timeline({ subjectType, subjectId, permissions, compact = false }: { subjectType: Subject; subjectId: string; permissions: Permission[]; compact?: boolean }) {
+export function Timeline({ subjectType, subjectId, permissions }: { subjectType: Subject; subjectId: string; permissions: Permission[] }) {
   const canWrite = permissions.includes("notes:create");
   const canSensitive = permissions.includes("notes.sensitive:read");
   const canSpeak = permissions.includes("dictations:create");
@@ -132,8 +132,8 @@ export function Timeline({ subjectType, subjectId, permissions, compact = false 
   return (
     <section className="panel activity" aria-label="Notes and activity">
       <h3>Notes and activity</h3>
-      {canWrite && (compact ? <details><summary>Add a note</summary><NoteForm subjectType={subjectType} subjectId={subjectId} canSensitive={canSensitive} canSpeak={canSpeak} /></details>
-        : <NoteForm subjectType={subjectType} subjectId={subjectId} canSensitive={canSensitive} canSpeak={canSpeak} />)}
+      {/* Always open, never folded behind "Add a note" (1.175.3). */}
+      {canWrite && <NoteForm subjectType={subjectType} subjectId={subjectId} canSensitive={canSensitive} canSpeak={canSpeak} />}
       <ErrorMessage error={notes.error ?? activity.error} />
       {notes.data && notes.data.hiddenSensitive > 0 && (
         <p className="muted">🔒 {String(notes.data.hiddenSensitive)} sensitive note{notes.data.hiddenSensitive === 1 ? " is" : "s are"} hidden for your role.</p>

@@ -100,7 +100,7 @@ export function CandidateDetail({ id, permissions }: { id: string; permissions: 
       <CandidateApplications candidateId={c.id} candidateName={[c.firstName, c.lastName].filter(Boolean).join(" ")} canUpdate={permissions.includes("pipeline:update")} permissions={permissions} />
       <StageMoves candidateId={c.id} title="Stage history" limit={50} />
     </> }] : []),
-    { id: "activity", label: "Activity", content: <Timeline compact subjectType="candidate" subjectId={c.id} permissions={permissions} /> },
+    { id: "activity", label: "Activity", content: <Timeline subjectType="candidate" subjectId={c.id} permissions={permissions} /> },
     { id: "salary", label: "Salary", content: <SalaryPanel candidate={c} canEdit={permissions.includes("candidates.compensation:update")}
       editing={editingSalary} onEditingChange={setEditingSalary} /> },
     ...(permissions.includes("emails:read") ? [{ id: "email" as const, label: "Email", content:

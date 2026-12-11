@@ -105,7 +105,7 @@ export function ContactDetail({ id, permissions }: { id: string; permissions: Pe
     ) },
     ...(permissions.includes("emails:read") ? [{ id: "email" as const, label: "Email", content:
       <ContactEmails contactId={c.id} email={c.email} permissions={permissions} writing={writing} onWritingChange={setWriting} /> }] : []),
-    { id: "activity", label: "Activity", content: <Timeline compact subjectType="contact" subjectId={c.id} permissions={permissions} /> },
+    { id: "activity", label: "Activity", content: <Timeline subjectType="contact" subjectId={c.id} permissions={permissions} /> },
   ];
 
   return (

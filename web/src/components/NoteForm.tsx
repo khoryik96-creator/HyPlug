@@ -49,7 +49,6 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
   const latest = useRef(body); // the note as it is (a call's minutes come in between renders)
   useEffect(() => { latest.current = body; });
   const callFrom = useRef(0); // where a recorded call's words begin in the note
-  const formRef = useRef<HTMLFormElement>(null);
   const [callSays, setCallSays] = useState<string | null>(null);
   const [recorded, setRecorded] = useState(false); // a call recorded into the note, not saved yet
   useHoldPage(recorded && body.trim() ? "A recorded call is not saved yet" : null); // going elsewhere keeps the page, the call in it
@@ -67,8 +66,6 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
     // The companion's shortcut records a call here too, as Record call (the note's kind set to Call).
     offered: canSpeak && !spoken.tidying && canRecordCall(),
     before: () => {
-      const folded = formRef.current?.closest("details"); // "Add a note" folded: opened, the call seen going in
-      if (folded) folded.open = true;
       setKind("call"); callFrom.current = latest.current.trim().length; setCallSays(null); setRecorded(true);
     },
   });
@@ -104,7 +101,7 @@ export function NoteForm({ subjectType, subjectId, canSensitive, canSpeak }: { s
   });
   const errors = fieldErrors(save.error);
   return (
-    <form ref={formRef} className="form-grid" aria-label="Add a note" onSubmit={(e) => { e.preventDefault(); if (body.trim() && !busy && !blocked) save.mutate(dates.reminders.length > 0 ? { reminders: dates.reminders } : {}); }}>
+    <form className="form-grid" aria-label="Add a note" onSubmit={(e) => { e.preventDefault(); if (body.trim() && !busy && !blocked) save.mutate(dates.reminders.length > 0 ? { reminders: dates.reminders } : {}); }}>
       <Field label="Kind">
         <select value={kind} disabled={busy} onChange={(e) => {
           const k = e.target.value as Schemas["NoteKind"];

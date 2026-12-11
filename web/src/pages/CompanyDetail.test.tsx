@@ -89,6 +89,15 @@ describe("company pages", () => {
     expect(await screen.findByRole("region", { name: "Contacts" })).toBeTruthy();
   });
 
+  it("shows Add a note open on Activity, never folded (1.175.3)", async () => {
+    vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(answers[path] ?? { items: [], nextCursor: null, hiddenSensitive: 0 }))) as never);
+    renderWithClient(<CompanyDetail id={company.id} permissions={RECRUITER.concat("notes:create")} />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Activity" }));
+    const form = await screen.findByRole("form", { name: "Add a note" });
+    expect(form.closest("details"), "not behind a fold").toBeNull();
+    expect(within(form).getByRole("textbox", { name: "Note" })).toBeTruthy();
+  });
+
   it("keeps the card read-only while the edit form is open", async () => {
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(answers[path] ?? { items: [], nextCursor: null }))) as never);
     renderWithClient(<CompanyDetail id={company.id} permissions={RECRUITER.concat("companies:update")} />);
