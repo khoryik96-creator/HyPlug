@@ -13,8 +13,11 @@ import (
 	"time"
 )
 
-// statusContacted: the company was approached.
-const statusContacted = "contacted"
+// statusContacted: the company was approached; statusFollowUp: it is being followed up.
+const (
+	statusContacted = "contacted"
+	statusFollowUp  = "follow_up"
+)
 
 const (
 	// FollowUpDays is how long after writing to a company it is followed up.
@@ -24,9 +27,11 @@ const (
 )
 
 // FirstFollowUp is the follow-up day set when a lead is marked contacted:
-// four days on, unless one was chosen (or it was contacted already).
+// four days on, unless one was chosen with it, one still to come was set
+// before, or it was contacted already (a day gone by is not kept: it would
+// be due at once).
 func FirstFollowUp(before, after string, chosen bool, current *time.Time, today time.Time) *time.Time {
-	if chosen || current != nil || after != statusContacted || before == statusContacted {
+	if chosen || (current != nil && current.After(today)) || after != statusContacted || before == statusContacted {
 		return current
 	}
 	next := today.AddDate(0, 0, FollowUpDays)

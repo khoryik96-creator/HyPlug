@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"regexp"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -56,7 +57,8 @@ func (s *Service) withSignals(ctx context.Context, tx pgx.Tx, views []*LeadView)
 			companies = append(companies, *v.Lead.CompanyID)
 		}
 	}
-	rows, err := store.New(tx).LeadSignals(ctx, ids)
+	today := s.today(time.Now())
+	rows, err := store.New(tx).LeadSignals(ctx, store.LeadSignalsParams{Ids: ids, Today: today, Zone: s.zoneName()})
 	if err != nil {
 		return err
 	}

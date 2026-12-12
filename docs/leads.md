@@ -164,7 +164,7 @@ candidates who fit it (12 each, at most 36: `lead_person`, whose policy
 counts only those the caller may see), posted today to 3 days ago (20) or
 within a week (10), or open over 30 days (15, unless posted again); equal
 weights, the newest first. Each reason is said in words, the strongest first
-(`why`); the web leaves out the candidates' reason when it names them. A lead
+(`why`); the web leaves out the candidates' reason when it names them. Candidates count only for those who may read them (1.180.1), and every fresh lead weighed has its candidates found in the background (they count from the next opening). Open days are counted in the server's time zone. With more than 300 fresh leads the count says at least (`atLeast`). A lead
 leaves Today once it has a status (**To contact**, **Not for us** = ignored),
 closes, or is over a week old.
 
@@ -173,7 +173,7 @@ person with `leads:manage` turns it on (`PUT /v1/job-leads/inbox/setting`:
 on or off, and where, default Malaysia), JobStreet is searched once a day for
 the titles of the newest open jobs (at most 4, each once: the jobs module's
 `Open`, through `internal/app`), one search per title through the company's
-provider and counted against its monthly cap. It has no schedule of its own:
+provider and counted against its monthly cap. It is held after a restore, as a Job leads search is (`jobqueue.Outbound`). It says `unavailable` when the month's searches are used up. It has no schedule of its own:
 the inbox says `due` when it has not run today (the server's time zone), and
 the page starts it (`POST /v1/job-leads/inbox/morning-search`, once a day;
 again returns today's) when someone who manages leads opens Today. The job

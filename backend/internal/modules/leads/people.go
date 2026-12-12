@@ -110,6 +110,25 @@ func (s *Service) People(ctx context.Context, p authz.Principal, leadIDs []strin
 	return out, err
 }
 
+// queueDuePeople queues finding the candidates for those of these leads
+// whose finding is due and not asked already (nothing when none are found).
+func (s *Service) queueDuePeople(ctx context.Context, tx pgx.Tx, tenantID string, leadIDs []string) error {
+	if s.people == nil || len(leadIDs) == 0 {
+		return nil
+	}
+	states, err := store.New(tx).LeadsPeopleState(ctx, leadIDs)
+	if err != nil {
+		return err
+	}
+	var queue []string
+	for _, st := range states {
+		if st.Due && !st.Asked {
+			queue = append(queue, st.ID)
+		}
+	}
+	return s.queuePeople(ctx, tx, tenantID, queue, 0)
+}
+
 // queuePeople queues finding the candidates for these leads, peopleBatch a job.
 func (s *Service) queuePeople(ctx context.Context, tx pgx.Tx, tenantID string, ids []string, round int) error {
 	if len(ids) == 0 {

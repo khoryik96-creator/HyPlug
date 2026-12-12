@@ -109,6 +109,16 @@ func (s *Service) morningIn(ctx context.Context, tx pgx.Tx, p authz.Principal, d
 		}
 		return out, nil
 	}
+	// The month's searches used up: it cannot start (and is not tried each time Today opens).
+	if used, err := q.SearchesUsed(ctx, s.month(time.Now())); err != nil {
+		return out, err
+	} else if used >= search.MonthlyCap {
+		out.State = "unavailable"
+		if ae, ok := apperr.As(limitReached(int(search.MonthlyCap))); ok {
+			out.Note = ae.Message
+		}
+		return out, nil
+	}
 	if len(out.Titles) == 0 {
 		out.State, out.Note = "unavailable", morningNoJobs
 	}

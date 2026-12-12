@@ -13174,6 +13174,8 @@ export interface components {
             items: components["schemas"]["LeadInboxItem"][];
             /** @description Fresh leads not shown (beyond the 10). */
             more: number;
+            /** @description More fresh leads than are weighed (the newest 300): more is the least there are (1.180.1). */
+            atLeast: boolean;
             morning: components["schemas"]["LeadMorning"];
         };
         LeadInboxItem: {
@@ -18612,7 +18614,7 @@ export interface operations {
                 type?: components["schemas"]["CompanyType"];
                 /** @description Only companies in this category (a key of the company_category list). */
                 category?: string;
-                /** @description Only the company with this LinkedIn page: the name after linkedin.com/company/ (any letter case). */
+                /** @description Only the company with this LinkedIn page: the name after linkedin.com/company/ (any letter case), a character LinkedIn writes encoded as it is saved (applecrumby%C2%AE). */
                 linkedinCompany?: string;
                 /** @description Only companies nobody touched for a year: not edited, written a note on, given or changed a job, nor any of their people touched (touchedAt). */
                 stale?: boolean;
@@ -18662,7 +18664,7 @@ export interface operations {
                 type?: components["schemas"]["CompanyType"];
                 /** @description Only companies in this category (a key of the company_category list). */
                 category?: string;
-                /** @description Only the company with this LinkedIn page: the name after linkedin.com/company/ (any letter case). */
+                /** @description Only the company with this LinkedIn page: the name after linkedin.com/company/ (any letter case), a character LinkedIn writes encoded as it is saved (applecrumby%C2%AE). */
                 linkedinCompany?: string;
                 /** @description Only companies nobody touched for a year: not edited, written a note on, given or changed a job, nor any of their people touched (touchedAt). */
                 stale?: boolean;

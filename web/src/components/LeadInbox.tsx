@@ -91,6 +91,7 @@ export function LeadInbox({ permissions, candidateId }: { permissions: Permissio
   const items = inbox.data?.items ?? [];
   const people = useLeadPeople(items.map((i) => i.lead.id), canSeePeople);
   const total = items.length + (inbox.data?.more ?? 0);
+  const many = inbox.data?.atLeast ? `${String(total)}+` : String(total); // more fresh leads than are weighed
 
   return (
     <div className="lead-inbox">
@@ -100,7 +101,7 @@ export function LeadInbox({ permissions, candidateId }: { permissions: Permissio
           <div className="inbox-top">
             <h3>{formatDay(inbox.data.day)}</h3>
             <p className="muted small">
-              {total === 0 ? "No fresh leads." : `${String(total)} fresh ${total === 1 ? "lead" : "leads"} nobody has looked at yet`}
+              {total === 0 ? "No fresh leads." : `${many} fresh ${total === 1 ? "lead" : "leads"} nobody has looked at yet`}
               {inbox.data.more > 0 && `: the best ${String(items.length)} first`}
               {total > 0 && ". A lead leaves Today once it has a status, closes, or is over a week old."}
             </p>

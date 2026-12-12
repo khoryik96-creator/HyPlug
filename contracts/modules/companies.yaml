@@ -81,8 +81,8 @@ paths:
           schema: { type: string, pattern: '^[a-z0-9_]{1,40}$' }
         - name: linkedinCompany
           in: query
-          description: "Only the company with this LinkedIn page: the name after linkedin.com/company/ (any letter case)."
-          schema: { type: string, pattern: '^[A-Za-z0-9_-]{1,100}$' }
+          description: "Only the company with this LinkedIn page: the name after linkedin.com/company/ (any letter case), a character LinkedIn writes encoded as it is saved (applecrumby%C2%AE)."
+          schema: { type: string, pattern: '^(?:[A-Za-z0-9_-]|%[0-9A-Fa-f]{2}){1,100}$' }
         - name: stale
           in: query
           description: "Only companies nobody touched for a year: not edited, written a note on, given or changed a job, nor any of their people touched (touchedAt)."
@@ -144,8 +144,8 @@ paths:
           schema: { type: string, pattern: '^[a-z0-9_]{1,40}$' }
         - name: linkedinCompany
           in: query
-          description: "Only the company with this LinkedIn page: the name after linkedin.com/company/ (any letter case)."
-          schema: { type: string, pattern: '^[A-Za-z0-9_-]{1,100}$' }
+          description: "Only the company with this LinkedIn page: the name after linkedin.com/company/ (any letter case), a character LinkedIn writes encoded as it is saved (applecrumby%C2%AE)."
+          schema: { type: string, pattern: '^(?:[A-Za-z0-9_-]|%[0-9A-Fa-f]{2}){1,100}$' }
         - name: stale
           in: query
           description: "Only companies nobody touched for a year: not edited, written a note on, given or changed a job, nor any of their people touched (touchedAt)."

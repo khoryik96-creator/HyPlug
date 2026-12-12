@@ -1167,7 +1167,8 @@ func (q *Queries) LeadLike(ctx context.Context, arg LeadLikeParams) (string, err
 const leadSignals = `-- name: LeadSignals :many
 SELECT l.id,
   -- -1 once closed (sqlc reads the column as never null).
-  coalesce(CASE WHEN l.closed_at IS NULL THEN current_date - coalesce(l.posted_at, l.first_seen_at)::date END, -1)::int AS open_days,
+  -- Days counted in the time zone of the server (1.180.1: the date of the database is in UTC).
+  coalesce(CASE WHEN l.closed_at IS NULL THEN $1::date - (coalesce(l.posted_at, l.first_seen_at) AT TIME ZONE $2::text)::date END, -1)::int AS open_days,
   (l.job_key IS NOT NULL AND EXISTS (SELECT 1 FROM job_lead o WHERE o.tenant_id = l.tenant_id AND o.job_key = l.job_key
     AND o.id <> l.id AND o.closed_at IS NOT NULL AND o.closed_at <= coalesce(l.posted_at, l.first_seen_at)))::boolean AS reposted,
   (CASE WHEN l.company_key IS NULL THEN 1 ELSE (SELECT count(DISTINCT coalesce(o.job_key, o.id)) FROM job_lead o
@@ -1175,8 +1176,14 @@ SELECT l.id,
   coalesce((SELECT jsonb_agg(jsonb_build_object('leadId', o.id, 'url', o.url) ORDER BY o.id) FROM job_lead o
     WHERE o.tenant_id = l.tenant_id AND o.job_key = l.job_key AND o.id <> l.id AND o.closed_at IS NULL AND o.url IS NOT NULL), '[]')::jsonb AS copies
 FROM job_lead l
-WHERE l.id = ANY ($1::text[])
+WHERE l.id = ANY ($3::text[])
 `
+
+type LeadSignalsParams struct {
+	Today time.Time
+	Zone  string
+	Ids   []string
+}
 
 type LeadSignalsRow struct {
 	ID       string
@@ -1190,8 +1197,8 @@ type LeadSignalsRow struct {
 // ad, from its posting or first sighting), posted again (an earlier ad of the
 // same job closed before this one came), how many jobs its company has open
 // (one per job however many copies), and its open copies on other sites.
-func (q *Queries) LeadSignals(ctx context.Context, ids []string) ([]LeadSignalsRow, error) {
-	rows, err := q.db.Query(ctx, leadSignals, ids)
+func (q *Queries) LeadSignals(ctx context.Context, arg LeadSignalsParams) ([]LeadSignalsRow, error) {
+	rows, err := q.db.Query(ctx, leadSignals, arg.Today, arg.Zone, arg.Ids)
 	if err != nil {
 		return nil, err
 	}

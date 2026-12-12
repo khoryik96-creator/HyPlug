@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../api/client";
 import { ok, renderWithClient, sentBody } from "../test-utils";
-import { daysAfter, LeadFollowUps, LeadFollowUpsDue, mailto, sinceLine } from "./LeadFollowUps";
+import { daysAfter, followUpCount, LeadFollowUps, LeadFollowUpsDue, sinceLine } from "./LeadFollowUps";
 
 afterEach(() => {
   cleanup();
@@ -42,8 +42,8 @@ describe("lead follow-ups", () => {
     expect((note as HTMLTextAreaElement).value).toContain("Finance Manager role at Maju Foods");
     fireEvent.change(note, { target: { value: "Hi Aisyah, any news on the Finance Manager role?" } });
     const email = await within(card).findByRole("link", { name: "Email Aisyah Tan" });
-    expect(email.getAttribute("href"), "the note as changed, to the one contact with an email")
-      .toBe(mailto("aisyah@maju.example", "Following up: Finance Manager", "Hi Aisyah, any news on the Finance Manager role?"));
+    expect(email.getAttribute("href"), "the note as changed, to the one contact with an email, the address as it is")
+      .toBe("mailto:aisyah@maju.example?subject=Following%20up%3A%20Finance%20Manager&body=Hi%20Aisyah%2C%20any%20news%20on%20the%20Finance%20Manager%20role%3F");
 
     fireEvent.click(within(card).getByRole("button", { name: "Sent: Finance Manager at Maju Foods" }));
     await waitFor(() => { expect(post).toHaveBeenCalledTimes(1); });
@@ -78,6 +78,21 @@ describe("lead follow-ups", () => {
     renderWithClient(<LeadFollowUpsDue />);
     expect((await screen.findByRole("link", { name: "Send the follow-up (drafted for you)" })).getAttribute("href")).toBe("#/leads/today");
     expect(screen.getByText("Finance Manager")).toBeTruthy();
+  });
+
+  it("says when it could not copy the note (1.180.1)", async () => {
+    mockAll(due);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: () => Promise.reject(new Error("denied")) } });
+    renderWithClient(<LeadFollowUps permissions={[...manage]} />);
+    const card = await screen.findByRole("listitem", { name: "Follow-up: Finance Manager at Maju Foods" });
+    fireEvent.click(within(card).getByRole("button", { name: "Copy" }));
+    expect((await within(card).findByRole("alert")).textContent).toBe("Could not copy: select the note and copy it.");
+  });
+
+  it("says which follow-up it is, past the three set too (1.180.1)", () => {
+    expect(followUpCount(0)).toBe("follow-up 1 of 3");
+    expect(followUpCount(2)).toBe("follow-up 3 of 3");
+    expect(followUpCount(3)).toBe("follow-up 4");
   });
 
   it("says when the company was last written to", () => {

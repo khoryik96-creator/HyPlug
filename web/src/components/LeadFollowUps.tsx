@@ -31,9 +31,14 @@ export function daysAfter(day: string, n: number): string {
   return new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
 }
 
-/** A mailto: link with the note in it. */
+/** A mailto: link with the note in it (the address as it is: some mail programs do not decode %40). */
 export function mailto(to: string, subject: string, body: string): string {
-  return `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  return `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+/** Which follow-up this is: "follow-up 2 of 3", or past the three set ("follow-up 4", a day set by hand). */
+export function followUpCount(nudges: number): string {
+  return nudges < 3 ? `follow-up ${String(nudges + 1)} of 3` : `follow-up ${String(nudges + 1)}`;
 }
 
 export function useLeadFollowUps(on = true) {
@@ -51,7 +56,6 @@ function FollowUpCard({ f, day, canManage, canContacts }: { f: FollowUp; day: st
   const [subject, setSubject] = useState(f.draft.subject);
   const [body, setBody] = useState(f.draft.body);
   const [to, setTo] = useState("");
-  const [copied, setCopied] = useState(false);
   const [now] = useState(() => Date.now());
   const contacts = useQuery({
     queryKey: ["contacts", "of-company", l.companyId],
@@ -70,9 +74,14 @@ function FollowUpCard({ f, day, canManage, canContacts }: { f: FollowUp; day: st
       unwrap(await api.PATCH("/v1/job-leads/{jobLeadId}", { params: { path: { jobLeadId: l.id } }, body: { version: l.version, followUpOn } })),
     onSettled: refresh,
   });
+  const [copied, setCopied] = useState<"" | "yes" | "no">("");
   const copy = async () => {
-    await navigator.clipboard.writeText(`${subject}\n\n${body}`);
-    setCopied(true);
+    try {
+      await navigator.clipboard.writeText(`${subject}\n\n${body}`);
+      setCopied("yes");
+    } catch {
+      setCopied("no"); // the browser refused the clipboard
+    }
   };
   const busy = sent.isPending || move.isPending;
   return (
@@ -80,7 +89,7 @@ function FollowUpCard({ f, day, canManage, canContacts }: { f: FollowUp; day: st
       <div className="follow-up-head">
         <a className="follow-up-title" href={`#/leads?lead=${encodeURIComponent(l.id)}`}>{l.title}</a>
         <span className="follow-up-company">{l.companyName}</span>
-        <span className="muted small">{sinceLine(f, now)} · follow-up {f.nudges + 1} of 3</span>
+        <span className="muted small">{sinceLine(f, now)} · {followUpCount(f.nudges)}</span>
       </div>
       <label className="follow-up-field small">Subject
         <input value={subject} onChange={(e) => { setSubject(e.target.value); }} />
@@ -97,7 +106,8 @@ function FollowUpCard({ f, day, canManage, canContacts }: { f: FollowUp; day: st
         {address
           ? <a className="button" href={mailto(address, subject, body)}>Email {withEmail.length === 1 ? withEmail[0]?.fullName : ""}</a>
           : <span className="muted small">{l.companyId ? "No contact with an email at this company yet." : "Link the lead to a company to email its contacts."}</span>}
-        <button type="button" className="secondary" onClick={() => { void copy(); }}>{copied ? "Copied" : "Copy"}</button>
+        <button type="button" className="secondary" onClick={() => { void copy(); }}>{copied === "yes" ? "Copied" : "Copy"}</button>
+        {copied === "no" && <span className="error small" role="alert">Could not copy: select the note and copy it.</span>}
         {canManage && (
           <>
             <button type="button" disabled={busy} onClick={() => { sent.mutate(); }} aria-label={`Sent: ${named}`}>Sent</button>

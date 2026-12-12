@@ -22,7 +22,8 @@ func (h *HTTP) GetLeadInbox(ctx context.Context, _ api.GetLeadInboxRequestObject
 	for i, it := range v.Items {
 		items[i] = api.LeadInboxItem{Lead: leadToAPI(it.View), Why: it.Why, People: it.People}
 	}
-	return api.GetLeadInbox200JSONResponse{Day: openapi_types.Date{Time: v.Day}, Items: items, More: v.More, Morning: morningToAPI(v.Morning)}, nil
+	return api.GetLeadInbox200JSONResponse{Day: openapi_types.Date{Time: v.Day}, Items: items, More: v.More, AtLeast: v.AtLeast,
+		Morning: morningToAPI(v.Morning)}, nil
 }
 
 // StartLeadMorningSearch handles POST /v1/job-leads/inbox/morning-search.

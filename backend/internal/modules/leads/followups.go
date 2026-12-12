@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/leads/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/audit"
@@ -40,6 +41,7 @@ func (s *Service) FollowUps(ctx context.Context, p authz.Principal) (time.Time, 
 		}
 		out = make([]FollowUp, len(rows))
 		views := make([]*LeadView, len(rows))
+		seesPeople := p.Can(api.PermissionCandidatesRead) // without it, no candidates are named or counted
 		for i, r := range rows {
 			l := r.JobLead
 			since := l.NudgedAt
@@ -50,8 +52,12 @@ func (s *Service) FollowUps(ctx context.Context, p authz.Principal) (time.Time, 
 			if l.Location != nil {
 				location = *l.Location
 			}
-			out[i] = FollowUp{View: LeadView{Lead: l, Favorite: r.Favorite}, Since: since, Nudges: int(l.Nudges), People: int(r.People),
-				Draft: FollowUpDraft(l.Title, l.CompanyName, location, int(l.Nudges), int(r.People))}
+			people := 0
+			if seesPeople {
+				people = int(r.People)
+			}
+			out[i] = FollowUp{View: LeadView{Lead: l, Favorite: r.Favorite}, Since: since, Nudges: int(l.Nudges), People: people,
+				Draft: FollowUpDraft(l.Title, l.CompanyName, location, int(l.Nudges), people)}
 			views[i] = &out[i].View
 		}
 		return s.withPages(ctx, tx, views)
@@ -71,6 +77,11 @@ func (s *Service) Nudge(ctx context.Context, p authz.Principal, id string, versi
 		}
 		if int(before.Lead.Version) != version {
 			return apperr.StaleVersion("lead")
+		}
+		if st := before.Lead.Status; st != statusContacted && st != statusFollowUp {
+			var errs apperr.FieldErrors
+			errs.Add("status", "the lead is not being followed up: mark it contacted first")
+			return errs.Err()
 		}
 		next := NextFollowUp(int(before.Lead.Nudges)+1, s.today(time.Now()))
 		saved, err := q.NudgeLead(ctx, store.NudgeLeadParams{ID: id, ExpectedVersion: int32(version), NextOn: next}) //nolint:gosec // versions are small

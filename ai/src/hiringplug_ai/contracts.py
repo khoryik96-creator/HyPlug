@@ -12897,6 +12897,12 @@ class LeadInbox(BaseModel):
     day: Annotated[date_aliased, Field(description="Today, in the server's time zone.")]
     items: Annotated[list[LeadInboxItem], Field(max_length=10)]
     more: Annotated[int, Field(description="Fresh leads not shown (beyond the 10).", ge=0)]
+    atLeast: Annotated[
+        bool,
+        Field(
+            description="More fresh leads than are weighed (the newest 300): more is the least there are (1.180.1)."
+        ),
+    ]
     morning: LeadMorning
 
 

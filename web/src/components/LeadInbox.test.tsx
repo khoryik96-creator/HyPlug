@@ -20,7 +20,7 @@ const morning = (m: Partial<Schemas["LeadMorning"]> = {}): Schemas["LeadMorning"
   enabled: false, region: "Malaysia", state: "off", titles: [], found: 0, added: 0, note: null, ...m,
 });
 const inbox = (m: Partial<Schemas["LeadMorning"]> = {}): Schemas["LeadInbox"] => ({
-  day: "2026-12-12", more: 4, morning: morning(m), items: [
+  day: "2026-12-12", more: 4, atLeast: false, morning: morning(m), items: [
     { lead: lead("lead_1", "Maju Foods", "Finance Manager"), why: ["A client", "Posted today"], people: 2 },
     { lead: lead("lead_2", "Kenanga Analytics", "Data Engineer"), why: ["Hiring 3 roles"], people: 0 },
   ],
@@ -66,6 +66,12 @@ describe("Leads › Today", () => {
     fireEvent.click(screen.getByRole("button", { name: "Not for us: Data Engineer at Kenanga Analytics" }));
     await waitFor(() => { expect(patch).toHaveBeenCalledTimes(2); });
     expect(sentBody(patch, 1)).toEqual({ version: 2, status: "ignored" });
+  });
+
+  it("says at least how many when there are more fresh leads than are weighed (1.180.1)", async () => {
+    mockAll({ ...inbox(), more: 290, atLeast: true });
+    renderWithClient(<LeadInbox permissions={[...manage]} candidateId="" />);
+    expect(await screen.findByText(/^292\+ fresh leads nobody has looked at yet/)).toBeTruthy();
   });
 
   it("offers no actions or candidates to those who only read leads", async () => {

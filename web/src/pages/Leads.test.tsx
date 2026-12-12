@@ -58,7 +58,7 @@ describe("leads", () => {
   });
 
   it("has Today, the morning inbox, with Lead finder in it only for those who may read candidates and their CVs (1.179.0)", async () => {
-    const inbox: Schemas["LeadInbox"] = { day: "2026-12-12", items: [], more: 0,
+    const inbox: Schemas["LeadInbox"] = { day: "2026-12-12", items: [], more: 0, atLeast: false,
       morning: { enabled: false, region: "Malaysia", state: "off", titles: [], found: 0, added: 0, note: null } };
     const getInbox = () => vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/job-leads/inbox" ? inbox
       : { items: [lead], nextCursor: null }))) as never);
