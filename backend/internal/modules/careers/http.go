@@ -24,12 +24,12 @@ type HTTP struct {
 
 // GetCareersPage handles GET /v1/public/careers/{slug}.
 func (h *HTTP) GetCareersPage(ctx context.Context, req api.GetCareersPageRequestObject) (api.GetCareersPageResponseObject, error) {
-	name, ads, err := h.svc.Page(ctx, req.Slug)
+	page, err := h.svc.Page(ctx, req.Slug)
 	if err != nil {
 		return nil, err
 	}
-	out := api.GetCareersPage200JSONResponse{CompanyName: name, Ads: make([]api.PublicJobAd, len(ads))}
-	for i, a := range ads {
+	out := api.GetCareersPage200JSONResponse{CompanyName: page.Name, Slug: page.Slug, Ads: make([]api.PublicJobAd, len(page.Ads))}
+	for i, a := range page.Ads {
 		out.Ads[i] = adToAPI(a)
 	}
 	return out, nil

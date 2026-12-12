@@ -469,3 +469,7 @@ DELETE FROM lead_follow d WHERE d.company_id = @from_id
 
 -- name: MoveCompanyFollows :exec
 UPDATE lead_follow SET company_id = @to_id WHERE company_id = @from_id;
+
+-- A job lead deleted for good (1.181.0): its ad text, matches, candidates and favourites go with it.
+-- name: DeleteLead :execrows
+DELETE FROM job_lead WHERE id = @id;

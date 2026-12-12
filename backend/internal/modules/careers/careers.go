@@ -48,7 +48,8 @@ type Applicant struct {
 
 // Tenants finds the company behind a careers page address (identity module).
 type Tenants interface {
-	CareersTenant(ctx context.Context, slug string) (tenantID, name string, ok bool, err error)
+	// CareersTenant: by an address the company has now or had before; current is the one it has now.
+	CareersTenant(ctx context.Context, slug string) (tenantID, name, current string, ok bool, err error)
 }
 
 // Ads reads published ads (jobs module).

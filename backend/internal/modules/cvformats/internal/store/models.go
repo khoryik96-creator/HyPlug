@@ -2303,6 +2303,12 @@ type Tenant struct {
 	TwoStepRequiredAdmins    bool
 }
 
+type TenantFormerSlug struct {
+	Slug      string
+	TenantID  string
+	ChangedAt time.Time
+}
+
 type TenantPolicy struct {
 	TenantID string
 	Key      string

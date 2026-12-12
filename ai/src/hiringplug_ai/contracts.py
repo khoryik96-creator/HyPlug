@@ -85,6 +85,7 @@ class Permission(StrEnum):
     jobs_export = "jobs:export"
     jobs_read = "jobs:read"
     jobs_update = "jobs:update"
+    leads_any_delete = "leads.any:delete"
     leads_manage = "leads:manage"
     leads_read = "leads:read"
     market_read = "market:read"
@@ -144,6 +145,7 @@ class ErrorCode(StrEnum):
     CALENDAR_EVENT_READ_ONLY = "CALENDAR_EVENT_READ_ONLY"
     CALENDAR_NOT_CONNECTED = "CALENDAR_NOT_CONNECTED"
     CANDIDATE_DUPLICATE_EMAIL = "CANDIDATE_DUPLICATE_EMAIL"
+    CAREERS_ADDRESS_TAKEN = "CAREERS_ADDRESS_TAKEN"
     CAREERS_TOO_MANY_APPLICATIONS = "CAREERS_TOO_MANY_APPLICATIONS"
     CATEGORY_IN_USE = "CATEGORY_IN_USE"
     CLAIM_DUPLICATE = "CLAIM_DUPLICATE"
@@ -4670,6 +4672,20 @@ class Tenant(BaseModel):
     ]
     id: TenantId
     name: str
+
+
+class CareersAddressInput(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    slug: Annotated[
+        str,
+        Field(
+            description='The new address; spaces and capitals are tidied ("Hyppies Recruitment" becomes hyppies-recruitment).',
+            max_length=80,
+            min_length=1,
+        ),
+    ]
 
 
 class RememberedDevice(RootModel[str]):
@@ -11611,6 +11627,12 @@ class JobLead(BaseModel):
     followUpOn: Annotated[date_aliased | None, Field(description="When to follow the company up.")]
     notes: Annotated[str | None, Field(...)]
     favorite: Annotated[bool, Field(description="In the caller's favourites.")]
+    savedBy: Annotated[
+        str | None,
+        Field(
+            description="Who saved it: a person's id, or system for one a source or the morning search brought in (1.181.0)."
+        ),
+    ] = None
     foundFor: Annotated[
         list[LeadFoundFor],
         Field(
@@ -12579,6 +12601,12 @@ class CandidateFindSearch(BaseModel):
 
 class CareersPage(BaseModel):
     companyName: str
+    slug: Annotated[
+        str,
+        Field(
+            description="The page's address now: a page opened at an address it had before (1.181.0) moves to this one."
+        ),
+    ]
     ads: list[PublicJobAd]
 
 

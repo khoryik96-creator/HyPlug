@@ -201,6 +201,16 @@ the status to follow-up, counts it, and sets the next four days on (none
 after the third); **In 2 days** and **Stop** change the follow-up day. The
 dashboard's **Lead follow-ups** block lists them in short, opening Today.
 
+## Deleting a lead (1.181.0)
+
+`DELETE /v1/job-leads/{id}` (`leads:manage`): whoever saved the lead
+(`job_lead.created_by`, shown as `savedBy`) may delete it; another person's,
+or one a source or the morning search brought in (`system`), only someone
+with `leads.any:delete` (owners and admins). It goes for good with its ad's
+text, matches, candidates and favourites (cascades); a folder's item for it is
+no longer listed. A source's opening still listed comes back at its next check.
+The lead's side panel shows **Delete** (asked first) to those who may.
+
 ## Where a lead came from
 
 `origin`: `feed` (a source), `manual` (saved by hand), `linkedin` (read by the

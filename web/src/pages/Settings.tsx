@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { api, type Schemas, unwrap } from "../api/client";
 import { fieldSettingsKey, policiesKey } from "../api/keys";
 import { type Availability, WORK_STATUS_CHOICES } from "../components/candidateLook";
+import { CareersAddress } from "../components/CareersAddress";
 import { ChoiceButtons } from "../components/ChoiceButtons";
 import { SalaryCalculationSettings } from "../components/SalaryCalculationSettings";
 import { ErrorMessage } from "../components/ErrorMessage";
@@ -20,6 +21,7 @@ export function Settings() {
       <h2>General</h2>
       <ErrorMessage error={settings.error} />
       <AgencyName />
+      <CareersAddress />
       <NewCandidateStatus />
       {settings.data && <MandatoryFields fields={settings.data.mandatory} />}
     </main>

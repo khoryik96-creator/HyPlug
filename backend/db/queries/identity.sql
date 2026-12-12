@@ -9,10 +9,29 @@ SELECT id, name, careers_slug::text AS careers_slug FROM tenant WHERE id = @id;
 -- name: UserNames :many
 SELECT id, name FROM app_user WHERE id = ANY(@ids::text[]);
 
--- The company behind a public careers page address (no tenant scope yet:
--- app_careers_tenant returns only the company's id and name).
+-- The company behind a public careers page address it has now or had before
+-- (no tenant scope yet: the function returns only the company id, name and
+-- the address it has now, 1.181.0).
 -- name: CareersTenant :one
-SELECT tenant_id::text AS tenant_id, tenant_name::text AS tenant_name FROM app_careers_tenant(@slug::text);
+SELECT tenant_id::text AS tenant_id, tenant_name::text AS tenant_name, careers_slug::text AS careers_slug
+FROM app_careers_tenant_by_any(@slug::text);
+
+-- Whether another company has this careers address now or had it before.
+-- name: CareersSlugTaken :one
+SELECT app_careers_slug_taken(@slug::text, app_current_tenant())::boolean AS taken;
+
+-- name: SetCareersSlug :one
+UPDATE tenant SET careers_slug = @slug WHERE id = app_current_tenant()
+RETURNING id, name, careers_slug::text AS careers_slug;
+
+-- The address the company had: kept, so links already shared still find it.
+-- name: KeepFormerSlug :exec
+INSERT INTO tenant_former_slug (slug, tenant_id) VALUES (@slug, app_current_tenant())
+ON CONFLICT (slug) DO NOTHING;
+
+-- An address the company had and takes again is no longer a former one.
+-- name: DropFormerSlug :exec
+DELETE FROM tenant_former_slug WHERE slug = @slug;
 
 -- name: ListActiveUsers :many
 SELECT id, name, role FROM app_user WHERE active ORDER BY name LIMIT 500;

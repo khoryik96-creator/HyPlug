@@ -88,6 +88,19 @@ func (q *Queries) CloseLead(ctx context.Context, id string) error {
 	return err
 }
 
+const deleteLead = `-- name: DeleteLead :execrows
+DELETE FROM job_lead WHERE id = $1
+`
+
+// A job lead deleted for good (1.181.0): its ad text, matches, candidates and favourites go with it.
+func (q *Queries) DeleteLead(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteLead, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteOldSearches = `-- name: DeleteOldSearches :exec
 DELETE FROM lead_search WHERE created_at < now() - interval '30 days'
 `

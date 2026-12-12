@@ -171,18 +171,19 @@ func (m *Module) tenant(ctx context.Context, p authz.Principal) (store.GetTenant
 	return t, err
 }
 
-// CareersTenant finds the company behind a public careers page address. It
-// runs outside any tenant scope: the database function returns only the
-// company's id and name. ok is false for an unknown address.
-func (m *Module) CareersTenant(ctx context.Context, slug string) (tenantID, name string, ok bool, err error) {
+// CareersTenant finds the company behind a public careers page address, one
+// it has now or had before (1.181.0), and the address it has now. It runs
+// outside any tenant scope: the database function returns only the
+// company's id, name and address. ok is false for an unknown address.
+func (m *Module) CareersTenant(ctx context.Context, slug string) (tenantID, name, current string, ok bool, err error) {
 	row, err := store.New(m.pool).CareersTenant(ctx, slug)
 	if database.IsNoRows(err) {
-		return "", "", false, nil
+		return "", "", "", false, nil
 	}
 	if err != nil {
-		return "", "", false, err
+		return "", "", "", false, err
 	}
-	return row.TenantID, row.TenantName, true, nil
+	return row.TenantID, row.TenantName, row.CareersSlug, true, nil
 }
 
 // UserNames returns the names of the given users (missing ones are left out),

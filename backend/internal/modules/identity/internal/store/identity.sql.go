@@ -126,21 +126,36 @@ func (q *Queries) ActiveUserRoles(ctx context.Context, ids []string) ([]ActiveUs
 	return items, nil
 }
 
+const careersSlugTaken = `-- name: CareersSlugTaken :one
+SELECT app_careers_slug_taken($1::text, app_current_tenant())::boolean AS taken
+`
+
+// Whether another company has this careers address now or had it before.
+func (q *Queries) CareersSlugTaken(ctx context.Context, slug string) (bool, error) {
+	row := q.db.QueryRow(ctx, careersSlugTaken, slug)
+	var taken bool
+	err := row.Scan(&taken)
+	return taken, err
+}
+
 const careersTenant = `-- name: CareersTenant :one
-SELECT tenant_id::text AS tenant_id, tenant_name::text AS tenant_name FROM app_careers_tenant($1::text)
+SELECT tenant_id::text AS tenant_id, tenant_name::text AS tenant_name, careers_slug::text AS careers_slug
+FROM app_careers_tenant_by_any($1::text)
 `
 
 type CareersTenantRow struct {
-	TenantID   string
-	TenantName string
+	TenantID    string
+	TenantName  string
+	CareersSlug string
 }
 
-// The company behind a public careers page address (no tenant scope yet:
-// app_careers_tenant returns only the company's id and name).
+// The company behind a public careers page address it has now or had before
+// (no tenant scope yet: the function returns only the company id, name and
+// the address it has now, 1.181.0).
 func (q *Queries) CareersTenant(ctx context.Context, slug string) (CareersTenantRow, error) {
 	row := q.db.QueryRow(ctx, careersTenant, slug)
 	var i CareersTenantRow
-	err := row.Scan(&i.TenantID, &i.TenantName)
+	err := row.Scan(&i.TenantID, &i.TenantName, &i.CareersSlug)
 	return i, err
 }
 
@@ -231,6 +246,16 @@ func (q *Queries) DisableTwoStep(ctx context.Context, userID string) (int64, err
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const dropFormerSlug = `-- name: DropFormerSlug :exec
+DELETE FROM tenant_former_slug WHERE slug = $1
+`
+
+// An address the company had and takes again is no longer a former one.
+func (q *Queries) DropFormerSlug(ctx context.Context, slug string) error {
+	_, err := q.db.Exec(ctx, dropFormerSlug, slug)
+	return err
 }
 
 const dropStaleMicrosoftLink = `-- name: DropStaleMicrosoftLink :exec
@@ -774,6 +799,17 @@ UPDATE app_user SET active = true, invited = false WHERE id = $1 AND invited
 // Accepting an invitation with Microsoft: active, without a password.
 func (q *Queries) JoinWithMicrosoft(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, joinWithMicrosoft, id)
+	return err
+}
+
+const keepFormerSlug = `-- name: KeepFormerSlug :exec
+INSERT INTO tenant_former_slug (slug, tenant_id) VALUES ($1, app_current_tenant())
+ON CONFLICT (slug) DO NOTHING
+`
+
+// The address the company had: kept, so links already shared still find it.
+func (q *Queries) KeepFormerSlug(ctx context.Context, slug string) error {
+	_, err := q.db.Exec(ctx, keepFormerSlug, slug)
 	return err
 }
 
@@ -1475,6 +1511,24 @@ ON CONFLICT (tenant_id, user_id) DO UPDATE SET candidate_columns = EXCLUDED.cand
 func (q *Queries) SetCandidateColumns(ctx context.Context, candidateColumns []string) error {
 	_, err := q.db.Exec(ctx, setCandidateColumns, candidateColumns)
 	return err
+}
+
+const setCareersSlug = `-- name: SetCareersSlug :one
+UPDATE tenant SET careers_slug = $1 WHERE id = app_current_tenant()
+RETURNING id, name, careers_slug::text AS careers_slug
+`
+
+type SetCareersSlugRow struct {
+	ID          string
+	Name        string
+	CareersSlug string
+}
+
+func (q *Queries) SetCareersSlug(ctx context.Context, slug *string) (SetCareersSlugRow, error) {
+	row := q.db.QueryRow(ctx, setCareersSlug, slug)
+	var i SetCareersSlugRow
+	err := row.Scan(&i.ID, &i.Name, &i.CareersSlug)
+	return i, err
 }
 
 const setDashboardBlocks = `-- name: SetDashboardBlocks :exec

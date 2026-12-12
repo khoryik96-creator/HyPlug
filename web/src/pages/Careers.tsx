@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { adPreview, countryWords } from "../careersAd";
@@ -25,13 +25,27 @@ const isNew = (ad: Ad, now = Date.now()) => now - new Date(ad.publishedAt).getTi
  */
 export function Careers({ route, pathStyle }: { route: CareersRoute; pathStyle: boolean }) {
   const { slug, adId, via } = route;
-  const href = (ad?: string) =>
-    `${pathStyle ? "" : "#"}/careers/${slug}${ad ? `/${ad}` : ""}${via ? `?via=${encodeURIComponent(via)}` : ""}`;
+  const at = (address: string, ad?: string) =>
+    `${pathStyle ? "" : "#"}/careers/${address}${ad ? `/${ad}` : ""}${via ? `?via=${encodeURIComponent(via)}` : ""}`;
+  const href = (ad?: string) => at(slug, ad);
   const page = useQuery({
     queryKey: ["careers", slug],
     queryFn: async () => unwrap(await api.GET("/v1/public/careers/{slug}", { params: { path: { slug } } })),
   });
   const ad = adId ? page.data?.ads.find((a) => a.id === adId) : undefined;
+  const company = page.data?.companyName;
+  // Opened at an address the page had before (1.181.0): the address bar shows the one it has now.
+  const now = page.data?.slug;
+  useEffect(() => {
+    if (now && now !== slug) window.history.replaceState(window.history.state, "", at(now, adId));
+  }, [now]); // eslint-disable-line react-hooks/exhaustive-deps -- once, when the page says where it is now
+  // The browser tab says whose careers page it is (an ad's page names the ad: AdPage), never just HyPlug (1.181.0).
+  useEffect(() => {
+    if (adId) return undefined;
+    const before = document.title;
+    document.title = company ? `Careers · ${company}` : "Careers";
+    return () => { document.title = before; };
+  }, [adId, company]);
   return (
     <div className="careers-page">
       <header className="careers-brand">

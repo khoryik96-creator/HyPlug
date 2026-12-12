@@ -42,6 +42,36 @@ describe("careers page", () => {
     expect(within(card).getByText("New")).toBeTruthy(); // posted this week
   });
 
+  it("names the browser tab after the company's careers page, not HyPlug (1.181.0)", async () => {
+    page();
+    document.title = "HyPlug";
+    renderWithClient(<Careers route={{ slug: "contoh-berhad", adId: undefined, via: undefined }} pathStyle={false} />);
+    await screen.findByRole("link", { name: "Contoh Berhad" });
+    expect(document.title).toBe("Careers · Contoh Berhad");
+  });
+
+  it("names the browser tab after the job on a job's page, and the careers page again back on the list (1.181.0)", async () => {
+    page();
+    document.title = "HyPlug";
+    const list = { slug: "contoh-berhad", adId: undefined, via: undefined };
+    const { rerender } = renderWithClient(<Careers route={list} pathStyle={false} />);
+    await screen.findByRole("link", { name: "Contoh Berhad" });
+    rerender(<Careers route={{ ...list, adId: ad.id }} pathStyle={false} />);
+    await screen.findByRole("heading", { name: "Senior Accountant" });
+    expect(document.title).toBe("Senior Accountant · Contoh Berhad");
+    rerender(<Careers route={list} pathStyle={false} />);
+    await waitFor(() => { expect(document.title).toBe("Careers · Contoh Berhad"); });
+  });
+
+  it("moves an address the page had before to the one it has now, in the address bar (1.181.0)", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(ok({ companyName: "Contoh Berhad", slug: "contoh-berhad", ads: [ad] }));
+    window.history.replaceState(null, "", "#/careers/contoh-trial?via=indeed");
+    renderWithClient(<Careers route={{ slug: "contoh-trial", adId: undefined, via: "indeed" }} pathStyle={false} />);
+    await screen.findByRole("link", { name: "Contoh Berhad" });
+    await waitFor(() => { expect(window.location.hash).toBe("#/careers/contoh-berhad?via=indeed"); });
+    window.history.replaceState(null, "", "#/");
+  });
+
   it("finds jobs by words, place and type", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok({ companyName: "Contoh Berhad", ads: [
       ad,

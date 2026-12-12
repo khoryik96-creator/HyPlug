@@ -24,53 +24,60 @@ type Service struct {
 	publicURL string
 }
 
-// Feed returns the careers page's open ads as an XML job feed.
+// Feed returns the careers page's open ads as an XML job feed (its links at the page's address now).
 func (s *Service) Feed(ctx context.Context, slug string) ([]byte, error) {
-	name, ads, err := s.Page(ctx, slug)
+	page, err := s.Page(ctx, slug)
 	if err != nil {
 		return nil, err
 	}
-	return Feed(name, slug, s.publicURL, ads, time.Now())
+	return Feed(page.Name, page.Slug, s.publicURL, page.Ads, time.Now())
 }
 
 // LinkedInFeed returns the page's ads as LinkedIn's XML job feed (job wrapping).
 func (s *Service) LinkedInFeed(ctx context.Context, slug string) ([]byte, error) {
-	name, ads, err := s.Page(ctx, slug)
+	page, err := s.Page(ctx, slug)
 	if err != nil {
 		return nil, err
 	}
-	return LinkedInFeed(name, slug, s.publicURL, ads, time.Now())
+	return LinkedInFeed(page.Name, page.Slug, s.publicURL, page.Ads, time.Now())
 }
 
-// tenant turns a page address into the company's tenant scope.
-func (s *Service) tenant(ctx context.Context, slug string) (authz.Principal, string, error) {
-	tenantID, name, ok, err := s.deps.Tenants.CareersTenant(ctx, slug)
+// tenant turns a page address (now or before) into the company's tenant scope,
+// its name and its address now.
+func (s *Service) tenant(ctx context.Context, slug string) (p authz.Principal, name, current string, err error) {
+	tenantID, name, current, ok, err := s.deps.Tenants.CareersTenant(ctx, slug)
 	if err != nil {
-		return authz.Principal{}, "", err
+		return authz.Principal{}, "", "", err
 	}
 	if !ok {
-		return authz.Principal{}, "", apperr.NotFound("careers page")
+		return authz.Principal{}, "", "", apperr.NotFound("careers page")
 	}
-	return authz.System(tenantID), name, nil
+	return authz.System(tenantID), name, current, nil
 }
 
-// Page returns the company's name and its published ads.
-func (s *Service) Page(ctx context.Context, slug string) (string, []Ad, error) {
-	p, name, err := s.tenant(ctx, slug)
+// Page is a careers page: the company's name, its address now and its published ads.
+type Page struct {
+	Name, Slug string
+	Ads        []Ad
+}
+
+// Page returns the company's careers page, by an address it has now or had before.
+func (s *Service) Page(ctx context.Context, slug string) (Page, error) {
+	p, name, current, err := s.tenant(ctx, slug)
 	if err != nil {
-		return "", nil, err
+		return Page{}, err
 	}
-	var ads []Ad
+	out := Page{Name: name, Slug: current}
 	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		ads, err = s.deps.Ads.PublishedAds(ctx, tx)
+		out.Ads, err = s.deps.Ads.PublishedAds(ctx, tx)
 		return err
 	})
-	return name, ads, err
+	return out, err
 }
 
 // Ad returns one published ad.
 func (s *Service) Ad(ctx context.Context, slug, adID string) (Ad, error) {
-	p, _, err := s.tenant(ctx, slug)
+	p, _, _, err := s.tenant(ctx, slug)
 	if err != nil {
 		return Ad{}, err
 	}
@@ -96,7 +103,7 @@ func (s *Service) Apply(ctx context.Context, slug, adID, clientAddr string, f Fo
 	if !s.limiter.Allow(clientAddr) {
 		return apperr.New(api.ErrorCodeCAREERSTOOMANYAPPLICATIONS, "Too many applications from your connection. Please try again later.")
 	}
-	p, _, err := s.tenant(ctx, slug)
+	p, _, _, err := s.tenant(ctx, slug)
 	if err != nil {
 		return err
 	}

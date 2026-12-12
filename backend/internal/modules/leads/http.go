@@ -186,7 +186,7 @@ func leadToAPI(v LeadView) api.JobLead {
 		CompanyName: r.CompanyName, CompanyId: c.OrNull(r.CompanyID), CompanyLinkedinUrl: c.OrNull(firstPage(v.CompanyLinkedin, r.CompanyPage)), Title: r.Title, Location: c.OrNull(r.Location), Url: c.OrNull(r.Url),
 		PostedAt: c.OrNull(r.PostedAt), FirstSeenAt: r.FirstSeenAt, LastSeenAt: r.LastSeenAt, ClosedAt: c.OrNull(r.ClosedAt),
 		Status: api.LeadStatus(r.Status), FollowUpOn: c.OrNull(followUp), Notes: c.OrNull(r.Notes), Favorite: v.Favorite,
-		FoundFor: foundForToAPI(v.FoundFor),
+		FoundFor: foundForToAPI(v.FoundFor), SavedBy: &r.CreatedBy,
 	}
 }
 
@@ -196,4 +196,12 @@ func foundForToAPI(found []FoundFor) []api.LeadFoundFor {
 		out[i] = api.LeadFoundFor{CandidateId: f.CandidateID, Name: f.Name}
 	}
 	return out
+}
+
+// DeleteJobLead handles DELETE /v1/job-leads/{jobLeadId} (1.181.0).
+func (h *HTTP) DeleteJobLead(ctx context.Context, req api.DeleteJobLeadRequestObject) (api.DeleteJobLeadResponseObject, error) {
+	if err := h.svc.DeleteLead(ctx, authz.MustFromContext(ctx), req.JobLeadId); err != nil {
+		return nil, err
+	}
+	return api.DeleteJobLead204Response{}, nil
 }

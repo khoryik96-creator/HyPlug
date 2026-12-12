@@ -106,6 +106,10 @@ x-error-codes:
     module: candidates
     status: 409
     description: 'Another candidate already has this email (one candidate per email). details: existingCandidateId, existingCandidateName and existingOwnerName, when the user may see them.'
+  CAREERS_ADDRESS_TAKEN:
+    module: identity
+    status: 409
+    description: Another company's careers page has this address now, or had it before (1.181.0).
   CAREERS_TOO_MANY_APPLICATIONS:
     module: careers
     status: 429
@@ -6085,6 +6089,30 @@ paths:
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/agency/careers-address:
+    put:
+      operationId: setCareersAddress
+      tags: [identity]
+      summary: "Change the careers page address (1.181.0): the addresses it had before keep working"
+      description: >
+        Lower-case letters, digits and single hyphens (3 to 60). Links already shared at an address the page had before still find it (it moves to the new one), so no other company may take one; an address the page had before can be taken again. Refused when another company has it, or had it (CAREERS_ADDRESS_TAKEN).
+
+      x-permission: settings:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CareersAddressInput'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Tenant'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /v1/users:
     get:
       operationId: listUsers
@@ -8692,6 +8720,19 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+    delete:
+      operationId: deleteJobLead
+      tags: [leads]
+      summary: "Delete a job lead you saved (1.181.0): owners and admins delete any"
+      description: >
+        Whoever saved a lead (by hand, from the companion, a search or Lead finder) may delete it; a lead another person saved, or one a source or the morning search brought in, only someone with leads.any:delete (owners and admins). The lead goes for good, with its ad's text, candidates and favourites. A source's opening still listed comes back at its next check.
+
+      x-permission: leads:manage
+      responses:
+        '204': {description: Deleted}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /v1/job-leads/{jobLeadId}/favorite:
     parameters:
       - $ref: '#/components/parameters/JobLeadIdPath'
@@ -11779,6 +11820,7 @@ components:
         - jobs:export
         - jobs:read
         - jobs:update
+        - leads.any:delete
         - leads:manage
         - leads:read
         - market:read
@@ -11838,6 +11880,7 @@ components:
         - CALENDAR_EVENT_READ_ONLY
         - CALENDAR_NOT_CONNECTED
         - CANDIDATE_DUPLICATE_EMAIL
+        - CAREERS_ADDRESS_TAKEN
         - CAREERS_TOO_MANY_APPLICATIONS
         - CATEGORY_IN_USE
         - CLAIM_DUPLICATE
@@ -14041,9 +14084,12 @@ components:
         salaryNotes: {type: string, nullable: true}
     CareersPage:
       type: object
-      required: [companyName, ads]
+      required: [companyName, slug, ads]
       properties:
         companyName: {type: string}
+        slug:
+          type: string
+          description: "The page's address now: a page opened at an address it had before (1.181.0) moves to this one."
         ads:
           type: array
           items: {$ref: '#/components/schemas/PublicJobAd'}
@@ -17849,6 +17895,12 @@ components:
           description: The company's public careers page address, e.g. contoh-recruitment (/#/careers/contoh-recruitment).
         id: {$ref: '#/components/schemas/TenantId'}
         name: {type: string}
+    CareersAddressInput:
+      type: object
+      additionalProperties: false
+      required: [slug]
+      properties:
+        slug: {type: string, minLength: 1, maxLength: 80, description: "The new address; spaces and capitals are tidied (\"Hyppies Recruitment\" becomes hyppies-recruitment)."}
     SignInInput:
       type: object
       additionalProperties: false
@@ -19531,6 +19583,9 @@ components:
         followUpOn: {type: string, format: date, nullable: true, description: When to follow the company up.}
         notes: {type: string, nullable: true}
         favorite: {type: boolean, description: In the caller's favourites.}
+        savedBy:
+          type: string
+          description: "Who saved it: a person's id, or system for one a source or the morning search brought in (1.181.0)."
         foundFor:
           type: array
           description: The candidates a Lead finder result on this lead was saved for (only those the caller may see).
@@ -23612,9 +23667,14 @@ x-permissions:
     description: Edit jobs and change their status.
     sensitive: false
     roles: [owner, admin, recruiter]
+  leads.any:delete:
+    module: leads
+    description: Delete any job lead, whoever saved it or whatever brought it in (1.181.0).
+    sensitive: false
+    roles: [owner, admin]
   leads:manage:
     module: leads
-    description: Add and change sources and leads.
+    description: Add and change sources and leads, and delete the leads you saved.
     sensitive: false
     roles: [owner, admin, recruiter, sourcer]
   leads:read:

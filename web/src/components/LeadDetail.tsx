@@ -17,8 +17,10 @@ type Lead = Schemas["JobLead"];
 export const jobLeadKey = (id: string) => ["job-leads", "one", id] as const;
 
 /** Render it with key={lead.id}. `lead` is the newest copy known; the panel reads the lead (with its ad) again. */
-export function LeadDetail({ lead: known, canManage, canSeePeople = false, onClose, onSaved, onFindHR, onFindJobs }: {
+export function LeadDetail({ lead: known, canManage, canSeePeople = false, canDelete = false, onClose, onSaved, onFindHR, onFindJobs }: {
   lead: Lead; canManage: boolean; onClose: () => void; onSaved: (lead: Lead) => void; onFindHR: (() => void) | undefined;
+  /** May delete it (1.181.0): whoever saved it, or an owner or admin (leads.any:delete). */
+  canDelete?: boolean;
   /** Shows your candidates who fit its ad (1.171.0): those who may read candidates. */
   canSeePeople?: boolean;
   /** Find on LinkedIn, for this lead's company's jobs (1.159.0). */
@@ -56,6 +58,7 @@ export function LeadDetail({ lead: known, canManage, canSeePeople = false, onClo
         {link && <a className="doc-btn" href={link} target="_blank" rel="noreferrer noopener">Open the ad ↗</a>}
         {onFindHR && <button type="button" className="doc-btn" onClick={onFindHR}>Find HR</button>}
         {onFindJobs && <button type="button" className="doc-btn" onClick={onFindJobs}>Jobs at this company on LinkedIn</button>}
+        {canDelete && <LeadDelete lead={l} onDeleted={onClose} />}
       </div>
       <dl className="lead-detail-facts small">
         <dt>Came in</dt><dd>{LEAD_ORIGIN[l.origin]}</dd>
@@ -73,6 +76,24 @@ export function LeadDetail({ lead: known, canManage, canSeePeople = false, onClo
       <LeadAd ad={detail.data?.ad} loading={detail.isPending} hasLink={link !== null} />
       {canManage && detail.data && !detail.data.ad && <LeadReadAd lead={l} onRead={async () => { await queryClient.invalidateQueries({ queryKey: jobLeadKey(l.id) }); }} />}
     </aside>
+  );
+}
+
+/** Delete the lead for good (1.181.0), asked first. */
+function LeadDelete({ lead: l, onDeleted }: { lead: Lead; onDeleted: () => void }) {
+  const queryClient = useQueryClient();
+  const remove = useMutation({
+    mutationFn: async () => { unwrap(await api.DELETE("/v1/job-leads/{jobLeadId}", { params: { path: { jobLeadId: l.id } } })); },
+    onSuccess: async () => { onDeleted(); await queryClient.invalidateQueries({ queryKey: jobLeadsKey }); },
+  });
+  return (
+    <>
+      <button type="button" className="doc-btn danger" disabled={remove.isPending} aria-label={`Delete lead: ${l.title} at ${l.companyName}`}
+        onClick={() => { if (window.confirm(`Delete the lead "${l.title}" at ${l.companyName}? It goes for good, with its notes and the ad's text.`)) remove.mutate(); }}>
+        Delete
+      </button>
+      <ErrorMessage error={remove.error} />
+    </>
   );
 }
 

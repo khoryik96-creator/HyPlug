@@ -26,8 +26,11 @@ x-module:
       description: View hiring leads and their sources.
       roles: [owner, admin, recruiter, sourcer]
     leads:manage:
-      description: Add and change sources and leads.
+      description: Add and change sources and leads, and delete the leads you saved.
       roles: [owner, admin, recruiter, sourcer]
+    leads.any:delete:
+      description: Delete any job lead, whoever saved it or whatever brought it in (1.181.0).
+      roles: [owner, admin]
   errorCodes:
     JOB_LEAD_EXISTS:
       status: 409
@@ -553,6 +556,21 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+    delete:
+      operationId: deleteJobLead
+      tags: [leads]
+      summary: "Delete a job lead you saved (1.181.0): owners and admins delete any"
+      description: >
+        Whoever saved a lead (by hand, from the companion, a search or Lead finder) may delete it; a lead
+        another person saved, or one a source or the morning search brought in, only someone with
+        leads.any:delete (owners and admins). The lead goes for good, with its ad's text, candidates and
+        favourites. A source's opening still listed comes back at its next check.
+      x-permission: leads:manage
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /v1/job-leads/{jobLeadId}/favorite:
     parameters:
       - $ref: '#/components/parameters/JobLeadIdPath'
@@ -1141,6 +1159,9 @@ components:
         followUpOn: { type: string, format: date, nullable: true, description: When to follow the company up. }
         notes: { type: string, nullable: true }
         favorite: { type: boolean, description: In the caller's favourites. }
+        savedBy:
+          type: string
+          description: "Who saved it: a person's id, or system for one a source or the morning search brought in (1.181.0)."
         foundFor:
           type: array
           description: The candidates a Lead finder result on this lead was saved for (only those the caller may see).

@@ -160,9 +160,12 @@ components:
   schemas:
     CareersPage:
       type: object
-      required: [companyName, ads]
+      required: [companyName, slug, ads]
       properties:
         companyName: { type: string }
+        slug:
+          type: string
+          description: "The page's address now: a page opened at an address it had before (1.181.0) moves to this one."
         ads:
           type: array
           items: { $ref: '#/components/schemas/PublicJobAd' }

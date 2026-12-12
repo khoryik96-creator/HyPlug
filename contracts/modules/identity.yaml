@@ -11,6 +11,9 @@ x-module:
       description: Choose what each role may do and which candidates it sees (Roles and access). Only owners have it.
       roles: [owner]
   errorCodes:
+    CAREERS_ADDRESS_TAKEN:
+      status: 409
+      description: Another company's careers page has this address now, or had it before (1.181.0).
     ROLE_NOT_EDITABLE:
       status: 422
       description: The owner role always has every permission and sees all candidates; it cannot be changed.
@@ -113,6 +116,33 @@ paths:
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/agency/careers-address:
+    put:
+      operationId: setCareersAddress
+      tags: [identity]
+      summary: "Change the careers page address (1.181.0): the addresses it had before keep working"
+      description: >
+        Lower-case letters, digits and single hyphens (3 to 60). Links already shared at an address the page
+        had before still find it (it moves to the new one), so no other company may take one; an address
+        the page had before can be taken again. Refused when another company has it, or had it
+        (CAREERS_ADDRESS_TAKEN).
+      x-permission: settings:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CareersAddressInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Tenant' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /v1/users:
     get:
@@ -1380,6 +1410,12 @@ components:
           description: The company's public careers page address, e.g. contoh-recruitment (/#/careers/contoh-recruitment).
         id: { $ref: '#/components/schemas/TenantId' }
         name: { type: string }
+    CareersAddressInput:
+      type: object
+      additionalProperties: false
+      required: [slug]
+      properties:
+        slug: { type: string, minLength: 1, maxLength: 80, description: "The new address; spaces and capitals are tidied (\"Hyppies Recruitment\" becomes hyppies-recruitment)." }
     SignInInput:
       type: object
       additionalProperties: false
