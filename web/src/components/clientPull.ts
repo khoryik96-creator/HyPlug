@@ -7,6 +7,7 @@
 import { api, type Schemas, unwrap } from "../api/client";
 import { companionCall } from "../companion";
 import { type JobRow, Stopped, type Walk, walkJobSearch } from "./linkedin/linkedinJobSearch";
+import { companyPage } from "./linkedinCompany";
 
 export const MAX_PULL = 15; // companies at a time, as CV Studio
 export const PULL_PAGES = 2; // each company's search, pages read by default (1 to 5)
@@ -33,7 +34,10 @@ export async function pullClients({ companies, follows, pages, walk, onJobs, onS
       let number = follows.get(company.id)?.linkedinCompanyId ?? null;
       if (!number) {
         if (!company.linkedinUrl) throw new Error("no LinkedIn page in HyPlug: add it on the company's page");
-        number = (await companionCall<{ company_id: string }>("companyId", { operation_id: walk.operation, company_url: company.linkedinUrl }, 90_000)).company_id;
+        // As the companion opens it (https://www.linkedin.com/company/<name>/), whatever way it was saved (1.178.1).
+        const page = companyPage(company.linkedinUrl);
+        if (!page) throw new Error("its LinkedIn page in HyPlug is not a company page (linkedin.com/company/…): fix it on the company's page");
+        number = (await companionCall<{ company_id: string }>("companyId", { operation_id: walk.operation, company_url: page }, 90_000)).company_id;
       }
       if (halted()) throw new Stopped();
       // The same run object throughout: Stop sets its stopped flag, which the search reads.

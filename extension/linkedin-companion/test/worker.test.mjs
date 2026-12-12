@@ -273,3 +273,20 @@ test('a profile that never shows a name says so, after waiting for it', async ()
   assert.match(reply.error, /LinkedIn showed no name on this profile/);
   assert.equal(b.tabs.size, 1, 'its tab is closed');
 });
+
+test("a company's LinkedIn page in whatever form HyPlug saved it is opened as LinkedIn names it (1.20.1)", async () => {
+  const b = browser();
+  const pageOf = b.context.hiringplugCompanion.companyPageOf;
+  for (const [saved, page] of [
+    ['https://www.linkedin.com/company/cenviro-group', 'https://www.linkedin.com/company/cenviro-group/'],
+    ['my.linkedin.com/company/cenviro-group/about/?trk=public', 'https://www.linkedin.com/company/cenviro-group/'],
+    ['https://www.linkedin.com/company/applecrumby%C2%AE/', 'https://www.linkedin.com/company/applecrumby%C2%AE/'],
+    ['https://www.linkedin.com/company/applecrumby®', 'https://www.linkedin.com/company/applecrumby%C2%AE/'],
+    ['http://linkedin.com/company/12345/people/', 'https://www.linkedin.com/company/12345/'],
+    ['https://www.linkedin.com/in/someone/', ''],
+    ['https://www.linkedin.com.evil.test/company/maju/', ''],
+  ]) assert.equal(pageOf(saved), page, saved);
+  // Asked with an untidy page, the company's number is looked for on its page, never refused.
+  const r = await b.send({action: 'companyId', args: {operation_id: 'op_01jbz6w0m0k8q9x2r3s4t5v6w7', company_url: 'https://www.linkedin.com/company/cenviro-group'}});
+  assert.doesNotMatch(String(r.error || ''), /Add the company's LinkedIn page in HyPlug first/);
+});

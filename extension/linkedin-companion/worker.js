@@ -48,7 +48,21 @@ let current = null;       // the read in progress: {operation, cancelled}
 
 const operationRe = /^(?:[a-z]{2,8}_[0-9a-hjkmnp-tv-z]{26}|[a-f0-9]{32})$/;
 const profileRe = /^https:\/\/www\.linkedin\.com\/in\/[A-Za-z0-9_%~-]+$/;
-const companyRe = /^https:\/\/www\.linkedin\.com\/company\/[A-Za-z0-9_-]+\/$/;
+const companyRe = /^https:\/\/www\.linkedin\.com\/company\/(?:[A-Za-z0-9_-]|%[0-9A-Fa-f]{2})+\/$/;
+
+/**
+ * A company's LinkedIn page as the companion opens it (https://www.linkedin.com/company/<name>/), however HyPlug
+ * saved it: no last slash, a country's own LinkedIn (my.linkedin.com), an /about/ or /people/ after it, a ?trk=, a
+ * character written encoded (%C2%AE) or not (1.20.1); "" when it is no company page.
+ */
+function companyPageOf(raw) {
+  try {
+    const s = String(raw || '').trim();
+    const u = new URL(/^https?:\/\//i.test(s) ? s : 'https://' + s);
+    const m = /^\/company\/((?:[A-Za-z0-9_-]|%[0-9A-Fa-f]{2})+)(?:\/.*)?$/.exec(new URL(u.href).pathname);
+    return /(^|\.)linkedin\.com$/i.test(u.hostname) && m ? `https://www.linkedin.com/company/${m[1]}/` : '';
+  } catch { return ''; }
+}
 const dateRe = /^(?:(?:19|20)\d{2}(?:-(?:0[1-9]|1[0-2]))?)?$/;
 
 function safeError(message) { const e = Error(message); e.hiringplugSafe = true; return e; }
@@ -377,6 +391,8 @@ async function handle(message, sender) {
     throw safeError('Connect this HyPlug first: click the companion icon in its tab.');
   }
   const {action, args = {}} = message || {};
+  // A company's LinkedIn page in whatever form HyPlug saved it, as the companion opens it (1.20.1).
+  if (typeof args.company_url === 'string') args.company_url = companyPageOf(args.company_url) || args.company_url;
   // A LinkedIn job search HyPlug left (reloaded or closed mid-run, jobsearch.js) never keeps the companion busy.
   const expire = async () => { await globalThis.hyplugJobs?.expire(); };
   if (action === 'status') { await expire(); return {version: chrome.runtime.getManifest().version, busy: !!current}; }
@@ -446,4 +462,4 @@ chrome.runtime.onInstalled.addListener(({reason}) => (reason === 'update' ? glob
 // LinkedIn tabs open before an install or update get Import CV and Create job in their messages too (1.19.0).
 chrome.runtime.onInstalled.addListener(() => globalThis.hyplugLinkedInMessages.addToOpenTabs().catch(() => undefined));
 
-globalThis.hiringplugCompanion = {handle, owned, viewed, callShortcut}; // for tests
+globalThis.hiringplugCompanion = {handle, owned, viewed, callShortcut, companyPageOf}; // for tests

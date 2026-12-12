@@ -19,7 +19,8 @@ export function companyPage(raw: string): string {
   if (!s) return "";
   try {
     const u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`);
-    const m = /^\/company\/([A-Za-z0-9_-]+)(?:\/.*)?$/.exec(u.pathname);
+    // A page's own name in its address: letters, digits, _ and -, or a character LinkedIn writes encoded (%C2%AE).
+    const m = /^\/company\/((?:[A-Za-z0-9_-]|%[0-9A-Fa-f]{2})+)(?:\/.*)?$/.exec(u.pathname);
     return /(^|\.)linkedin\.com$/i.test(u.hostname) && m ? `https://www.linkedin.com/company/${m[1] ?? ""}/` : "";
   } catch {
     return "";
@@ -28,7 +29,7 @@ export function companyPage(raw: string): string {
 
 /** The company's name in its LinkedIn page's address ("contoh-logistik"), or undefined if it is not a company page. */
 export function companySlug(raw: string): string | undefined {
-  return /\/company\/([A-Za-z0-9_-]+)\//.exec(companyPage(raw))?.[1];
+  return /\/company\/((?:[A-Za-z0-9_-]|%[0-9A-Fa-f]{2})+)\//.exec(companyPage(raw))?.[1];
 }
 
 /**

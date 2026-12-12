@@ -244,5 +244,7 @@ describe("LinkedIn company sizes", () => {
       .map(sizeFromLinkedin)).toEqual(["micro", "micro", "small", "medium", "large", "enterprise", "enterprise", null]);
     expect(companyPage("my.linkedin.com/company/maju-logistik/about")).toBe("https://www.linkedin.com/company/maju-logistik/");
     expect(companyPage("linkedin.com/in/someone")).toBe("");
+    expect(companyPage("https://www.linkedin.com/company/applecrumby%C2%AE"), "a character LinkedIn writes encoded (1.178.1)").toBe("https://www.linkedin.com/company/applecrumby%C2%AE/");
+    expect(companyPage("https://www.linkedin.com/company/applecrumby®/"), "or not").toBe("https://www.linkedin.com/company/applecrumby%C2%AE/");
   });
 });

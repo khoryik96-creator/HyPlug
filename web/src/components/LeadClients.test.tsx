@@ -18,7 +18,8 @@ const company = (id: string, name: string, category: string, linkedinUrl: string
   id, name, type: "client", category, industry: null, city: null, country: null, website: null, linkedinUrl,
   updatedAt: "2026-12-01T00:00:00Z", touchedAt: "2026-12-01T00:00:00Z", ownerId: null, ownerName: null,
 });
-const maju = company("comp_01jbz6w0m0k8q9x2r3s4t5v6c1", "Maju Foods Bhd", "signed_client", "https://www.linkedin.com/company/maju-foods/");
+// Saved untidily, as people paste it: the companion is sent its page as it opens it (1.178.1).
+const maju = company("comp_01jbz6w0m0k8q9x2r3s4t5v6c1", "Maju Foods Bhd", "signed_client", "my.linkedin.com/company/maju-foods/about/?trk=public_profile");
 const sinar = company("comp_01jbz6w0m0k8q9x2r3s4t5v6c2", "Sinar Kapital", "vip_client", null);
 const moved = company("comp_01jbz6w0m0k8q9x2r3s4t5v6c3", "Kenanga Analytics", "prospective_client", "https://www.linkedin.com/company/kenanga/");
 const job = (id: string, role: string): JobRow => ({
@@ -94,7 +95,8 @@ describe("Leads › Clients (1.168.0)", () => {
     fireEvent.click(pull);
 
     expect(await screen.findByText(/Pulled 1 company: 2 jobs\./)).toBeTruthy();
-    expect(fake.asked.find((a) => a.action === "companyId")?.args).toMatchObject({ company_url: maju.linkedinUrl });
+    expect(fake.asked.find((a) => a.action === "companyId")?.args, "its page as the companion opens it, however it was saved")
+      .toMatchObject({ company_url: "https://www.linkedin.com/company/maju-foods/" });
     expect(fake.asked.find((a) => a.action === "jobSearchBegin")?.args).toMatchObject({ use_open: false, query: "", company_id: "1234567", max_pages: 2 });
     const pulled = post.mock.calls.findIndex((c) => c[0] === "/v1/lead-follows/{companyId}/pulled");
     expect(sentBody(post, pulled), "LinkedIn's number kept for the next pull").toEqual({ linkedinCompanyId: "1234567" });

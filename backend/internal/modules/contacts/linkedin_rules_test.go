@@ -23,6 +23,9 @@ func TestLinkedinAddressesAreTheOnesTheCompanionOpens(t *testing.T) {
 		"https://www.linkedin.com/company/12345/":         "https://www.linkedin.com/company/12345/",
 		"https://www.linkedin.com/school/maju":            "",
 		"https://www.linkedin.com.evil.test/company/maju": "",
+		// A character LinkedIn writes encoded in a page's name (1.178.1), sent so or not.
+		"https://www.linkedin.com/company/applecrumby%C2%AE":  "https://www.linkedin.com/company/applecrumby%C2%AE/",
+		"https://my.linkedin.com/company/applecrumby®/about/": "https://www.linkedin.com/company/applecrumby%C2%AE/",
 	} {
 		if got := CompanyPageURL(in); got != want {
 			t.Errorf("CompanyPageURL(%q) = %q, want %q", in, got, want)

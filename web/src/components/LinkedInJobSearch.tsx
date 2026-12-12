@@ -92,7 +92,10 @@ export function LinkedInJobSearch({ canSeeCompanies, company: preset, onClose, o
         if (!company.linkedinUrl) throw new Error(`${company.name} has no LinkedIn page in HyPlug: add it on the company's page first.`);
         setMessage(`Finding ${company.name}'s number on LinkedIn…`);
         // The run's own operation: Stop cancels this read too.
-        const found = await companionCall<{ company_id: string }>("companyId", { operation_id: w.operation, company_url: company.linkedinUrl }, 90_000);
+        // As the companion opens it, whatever way it was saved (1.178.1).
+        const page = companyPage(company.linkedinUrl);
+        if (!page) throw new Error(`${company.name}'s LinkedIn page in HyPlug is not a company page (linkedin.com/company/…): fix it on the company's page.`);
+        const found = await companionCall<{ company_id: string }>("companyId", { operation_id: w.operation, company_url: page }, 90_000);
         if (w.stopped) throw new Stopped();
         search = { ...search, companyId: found.company_id };
         setMessage("");

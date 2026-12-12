@@ -12,7 +12,7 @@ import (
 
 var (
 	profilePathRe = regexp.MustCompile(`^/in/([A-Za-z0-9_%~-]+)/?$`)
-	companyPathRe = regexp.MustCompile(`^/company/([A-Za-z0-9_-]+)(?:/.*)?$`)
+	companyPathRe = regexp.MustCompile(`^/company/((?:[A-Za-z0-9_-]|%[0-9A-Fa-f]{2})+)(?:/.*)?$`)
 	yearMonthRe   = regexp.MustCompile(`^(?:19|20)\d{2}(?:-(?:0[1-9]|1[0-2]))?$`)
 	// LinkedIn's number for a company.
 	linkedinCompanyIDRe = regexp.MustCompile(`^[0-9]{1,24}$`)
