@@ -33,6 +33,7 @@ export const LEADS_TOPIC: HelpTopic = {
       points: [
         "Leads › Today shows the 10 freshest open leads nobody has looked at yet (first seen in the last week), best first: a client's, a job posted again, a company hiring several roles, your candidates who fit it, and posted lately. Each says why now.",
         "To contact or Not for us gives the lead a status, and it leaves Today (as it does once it closes or is over a week old).",
+        "Follow-ups due: marking a lead Contacted sets a follow-up four days on. When the day comes it shows first on Today (and on the dashboard) with a note drafted for you: change it, Email it to the company's contact or Copy it, then press Sent, which sets the next follow-up four days on (three at most). In 2 days and Stop change it; a closed ad drops off.",
         "The morning search: turned on (Turn on, and where), HyPlug searches JobStreet once a day for the titles of your newest open jobs, and the ads it finds come into Today. It starts when someone who manages leads opens Today, and each search counts against your monthly internet searches.",
       ],
     },

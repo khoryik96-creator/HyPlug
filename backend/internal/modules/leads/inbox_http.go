@@ -55,3 +55,26 @@ func morningToAPI(v MorningView) api.LeadMorning {
 	return api.LeadMorning{Enabled: v.Enabled, Region: v.Region, State: api.LeadMorningState(v.State), Titles: titles,
 		Found: v.Found, Added: v.Added, Note: c.OrNull(note)}
 }
+
+// ListLeadFollowUps handles GET /v1/job-leads/follow-ups.
+func (h *HTTP) ListLeadFollowUps(ctx context.Context, _ api.ListLeadFollowUpsRequestObject) (api.ListLeadFollowUpsResponseObject, error) {
+	day, due, err := h.svc.FollowUps(ctx, authz.MustFromContext(ctx))
+	if err != nil {
+		return nil, err
+	}
+	items := make([]api.LeadFollowUp, len(due))
+	for i, f := range due {
+		items[i] = api.LeadFollowUp{Lead: leadToAPI(f.View), Since: c.OrNull(f.Since), Nudges: f.Nudges, People: f.People,
+			Draft: api.LeadDraft{Subject: f.Draft.Subject, Body: f.Draft.Body}}
+	}
+	return api.ListLeadFollowUps200JSONResponse{Day: openapi_types.Date{Time: day}, Items: items}, nil
+}
+
+// NudgeJobLead handles POST /v1/job-leads/{jobLeadId}/nudges.
+func (h *HTTP) NudgeJobLead(ctx context.Context, req api.NudgeJobLeadRequestObject) (api.NudgeJobLeadResponseObject, error) {
+	v, err := h.svc.Nudge(ctx, authz.MustFromContext(ctx), req.JobLeadId, req.Body.Version)
+	if err != nil {
+		return nil, err
+	}
+	return api.NudgeJobLead200JSONResponse(leadToAPI(v)), nil
+}

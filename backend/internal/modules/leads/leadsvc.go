@@ -279,6 +279,8 @@ func (s *Service) UpdateLead(ctx context.Context, p authz.Principal, id string, 
 		apiconv.Apply(&notes, patch.Notes)
 		apiconv.Apply(&companyID, patch.CompanyID)
 		apiconv.Apply(&followUp, patch.FollowUpOn)
+		// Marked contacted: followed up four days on, unless a day was chosen (1.180.0).
+		followUp = FirstFollowUp(row.Status, status, patch.FollowUpOn.Set, followUp, s.today(time.Now()))
 		notes = trimmed(notes)
 		if patch.CompanyID.Set {
 			if err := s.checkCompany(ctx, tx, companyID); err != nil {

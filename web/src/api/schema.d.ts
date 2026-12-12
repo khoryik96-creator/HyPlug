@@ -5098,6 +5098,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/job-leads/follow-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The follow-ups due today (1.180.0), each with a drafted note to send
+         * @description The open leads being followed up (contacted, or follow-up) whose follow-up day has come, the oldest first (at most 100); a lead whose ad closed drops off. Marking a lead contacted sets its follow-up four days on, unless one was chosen. Each comes with a drafted note (the role, the company, and how many of your candidates fit, never who), for a person to read, change and send.
+         */
+        get: operations["listLeadFollowUps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/job-leads/{jobLeadId}/nudges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobLeadId: components["schemas"]["JobLeadId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A follow-up was sent (1.180.0): the lead is being followed up, and the next is set four days on (none after the third) */
+        post: operations["nudgeJobLead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/job-leads/inbox": {
         parameters: {
             query?: never;
@@ -11413,7 +11452,7 @@ export interface components {
          * @description A block of the dashboard that can be moved.
          * @enum {string}
          */
-        DashboardBlock: "numbers" | "needsYou" | "import" | "tasks" | "offersToApprove" | "interviews" | "activity" | "openJobs";
+        DashboardBlock: "numbers" | "needsYou" | "import" | "tasks" | "offersToApprove" | "interviews" | "activity" | "openJobs" | "leadFollowUps";
         /**
          * @description A column the candidate list can show.
          * @enum {string}
@@ -13096,6 +13135,35 @@ export interface components {
             error: string | null;
             /** Format: date-time */
             createdAt: string;
+        };
+        LeadFollowUpList: {
+            /**
+             * Format: date
+             * @description Today, in the server's time zone.
+             */
+            day: string;
+            items: components["schemas"]["LeadFollowUp"][];
+        };
+        LeadFollowUp: {
+            lead: components["schemas"]["JobLead"];
+            /**
+             * Format: date-time
+             * @description When the company was last written to: the last follow-up sent, else when it was marked contacted (null: before 1.180.0).
+             */
+            since: string | null;
+            /** @description Follow-ups sent since it was marked contacted. */
+            nudges: number;
+            /** @description How many of the caller's candidates fit it. */
+            people: number;
+            draft: components["schemas"]["LeadDraft"];
+        };
+        LeadDraft: {
+            subject: string;
+            body: string;
+        };
+        LeadNudgeInput: {
+            /** @description The lead's version, as read. */
+            version: number;
         };
         LeadInbox: {
             /**
@@ -26052,6 +26120,59 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listLeadFollowUps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadFollowUpList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    nudgeJobLead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobLeadId: components["schemas"]["JobLeadId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeadNudgeInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobLead"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     getLeadInbox: {

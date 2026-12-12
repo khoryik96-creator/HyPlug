@@ -1452,6 +1452,9 @@ type JobLead struct {
 	JobKey        *string
 	PeopleAt      *time.Time
 	PeopleAskedAt *time.Time
+	ContactedAt   *time.Time
+	Nudges        int16
+	NudgedAt      *time.Time
 }
 
 type JobLeadEvidence struct {

@@ -32,7 +32,9 @@ const people: Schemas["LeadPeopleList"] = { items: [
 ] };
 
 const mockAll = (data: Schemas["LeadInbox"]) => {
-  vi.spyOn(api, "GET").mockResolvedValue(ok(data));
+  vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(
+    path === "/v1/job-leads/follow-ups" ? { day: "2026-12-12", items: [] } : data,
+  ))) as never);
   const post = vi.spyOn(api, "POST").mockImplementation(((path: string) => Promise.resolve(ok(
     path === "/v1/job-leads/people" ? people : morning({ enabled: true, state: "queued", titles: ["Finance Manager"] }),
   ))) as never);

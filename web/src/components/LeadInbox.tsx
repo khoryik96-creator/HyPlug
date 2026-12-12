@@ -1,6 +1,7 @@
 // Leads › Today (1.179.0), the morning lead inbox: the freshest open leads
 // nobody has looked at yet, best first, each saying why now and who of your
 // candidates fit it, ready to act on (To contact, or Not for us). With the
+// follow-ups due (LeadFollowUps, 1.180.0), the
 // morning search of JobStreet (LeadMorning), and Lead finder for one
 // candidate below, folded (open when a candidate's page sent you here).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,6 +11,7 @@ import { api, type Permission, type Schemas, unwrap } from "../api/client";
 import { formatDay } from "../labels";
 import { ErrorMessage } from "./ErrorMessage";
 import { LeadFinder } from "./LeadFinder";
+import { LeadFollowUps } from "./LeadFollowUps";
 import { canFindLeads } from "./leadFinderLabels";
 import { leadInboxKey, LeadMorning } from "./LeadMorning";
 import { LeadPeopleList, useLeadPeople } from "./LeadPeople";
@@ -103,6 +105,7 @@ export function LeadInbox({ permissions, candidateId }: { permissions: Permissio
               {total > 0 && ". A lead leaves Today once it has a status, closes, or is over a week old."}
             </p>
           </div>
+          <LeadFollowUps permissions={permissions} />
           <LeadMorning morning={inbox.data.morning} canManage={canManage} />
           {items.length > 0 ? (
             <ol className="inbox-list" aria-label="Today's leads">

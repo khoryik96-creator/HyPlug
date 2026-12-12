@@ -10,6 +10,7 @@ import { Change, Heat, HeatLegend, lastActivity } from "../components/heat";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { FirstRunGuide } from "../components/FirstRunGuide";
 import { MyInterviews } from "../components/Interviews";
+import { LeadFollowUpsDue } from "../components/LeadFollowUps";
 import { useJobProgress } from "../components/JobProgressTable";
 import { MyTasks } from "../components/MyTasks";
 import { NeedsYouToday } from "../components/NeedsYouToday";
@@ -75,6 +76,8 @@ export function Dashboard({ permissions, meId }: { permissions: Permission[]; me
           ? [{ id: "tasks" as const, label: "Your tasks", node: <MyTasks approvals={permissions.includes("automations:approve")} /> }] : []),
         ...(permissions.includes("offers:approve")
           ? [{ id: "offersToApprove" as const, label: "Offers to approve", node: <OffersToApprove permissions={permissions} /> }] : []),
+        // Follow-ups that run themselves (1.180.0): the lead follow-ups due, drafted, sent from Leads › Today.
+        ...(permissions.includes("leads:read") ? [{ id: "leadFollowUps" as const, label: "Lead follow-ups", node: <LeadFollowUpsDue /> }] : []),
         ...(permissions.includes("interviews:read")
           ? [{ id: "interviews" as const, label: "My upcoming interviews", node: <MyInterviews permissions={permissions} /> }] : []),
         { id: "openJobs", label: "Open jobs", node: (

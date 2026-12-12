@@ -142,8 +142,11 @@ UPDATE job_lead SET location = coalesce(location, sqlc.narg(location)), posted_a
 WHERE id = @id
 RETURNING *;
 
+-- Marked contacted (1.180.0): when, and the follow-ups sent since start again.
 -- name: UpdateLead :one
 UPDATE job_lead SET status = @status, notes = sqlc.narg(notes), company_id = sqlc.narg(company_id), follow_up_on = sqlc.narg(follow_up_on),
+  contacted_at = CASE WHEN @status = 'contacted' AND status <> 'contacted' THEN now() ELSE contacted_at END,
+  nudges = CASE WHEN @status = 'contacted' AND status <> 'contacted' THEN 0 ELSE nudges END,
   version = version + 1, updated_at = now()
 WHERE id = @id AND version = @expected_version
 RETURNING *;

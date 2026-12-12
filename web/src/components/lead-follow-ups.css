@@ -1,0 +1,15 @@
+/* Follow-ups that run themselves (1.180.0): on Leads › Today and the dashboard. */
+.lead-follow-ups { display: grid; gap: 0.5rem; }
+.lead-follow-ups h3 { margin: 0; }
+.lead-follow-ups > p { margin: 0; }
+.follow-up-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.follow-up-list > .follow-up { margin: 0; }
+.follow-up { display: grid; gap: 0.5rem; padding: 0.75rem 0.9rem; border-left: 4px solid #f59e0b; }
+.follow-up-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.6rem; }
+.follow-up-title { font-weight: 700; }
+.follow-up-company { font-weight: 600; }
+.follow-up-field { display: grid; gap: 0.2rem; }
+.follow-up-field textarea { resize: vertical; font: inherit; }
+.follow-up-acts { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.follow-up-acts select { max-width: 100%; min-width: 0; }
+.lead-follow-ups-due ul { margin: 0.3rem 0 0.5rem; padding-left: 1.1rem; }

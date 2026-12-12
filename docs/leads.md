@@ -183,6 +183,24 @@ found and added; a job that died marks the day failed. `unavailable` says why
 it cannot run: internet search not set up (the provider only: keys are read by
 the job), or no open jobs (`LEAD_MORNING_OFF` when started). Days are kept 30.
 
+## Follow-ups that run themselves (1.180.0)
+
+Marking a lead **contacted** (from any other status) keeps when
+(`job_lead.contacted_at`, 00287), starts its follow-ups again (`nudges` = 0)
+and sets its follow-up day four days on, unless a day was chosen in the same
+change or one was set already (`FirstFollowUp`, `followups_rules.go`).
+`GET /v1/job-leads/follow-ups` (`leads:read`) lists the open leads being
+followed up (contacted or follow-up) whose day has come, the oldest first (at
+most 100; a closed ad drops off), each with a drafted note: the role, the
+company and place, and how many of the caller's candidates fit it (never who,
+nothing about pay), worded for the first, second and last follow-up. Leads ›
+Today shows them first (**Follow-ups due**): the note can be changed, sent
+by email to one of the company's contacts (a `mailto:` link) or copied (for
+LinkedIn); **Sent** (`POST /v1/job-leads/{id}/nudges`, `leads:manage`) sets
+the status to follow-up, counts it, and sets the next four days on (none
+after the third); **In 2 days** and **Stop** change the follow-up day. The
+dashboard's **Lead follow-ups** block lists them in short, opening Today.
+
 ## Where a lead came from
 
 `origin`: `feed` (a source), `manual` (saved by hand), `linkedin` (read by the

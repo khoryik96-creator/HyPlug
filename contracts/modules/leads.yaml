@@ -200,6 +200,49 @@ paths:
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/job-leads/follow-ups:
+    get:
+      operationId: listLeadFollowUps
+      tags: [leads]
+      summary: "The follow-ups due today (1.180.0), each with a drafted note to send"
+      description: >
+        The open leads being followed up (contacted, or follow-up) whose follow-up day has come, the oldest
+        first (at most 100); a lead whose ad closed drops off. Marking a lead contacted sets its follow-up four
+        days on, unless one was chosen. Each comes with a drafted note (the role, the company, and how many of
+        your candidates fit, never who), for a person to read, change and send.
+      x-permission: leads:read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadFollowUpList' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/job-leads/{jobLeadId}/nudges:
+    parameters:
+      - { name: jobLeadId, in: path, required: true, schema: { $ref: '#/components/schemas/JobLeadId' } }
+    post:
+      operationId: nudgeJobLead
+      tags: [leads]
+      summary: "A follow-up was sent (1.180.0): the lead is being followed up, and the next is set four days on (none after the third)"
+      x-permission: leads:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LeadNudgeInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobLead' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /v1/job-leads/inbox:
     get:
       operationId: getLeadInbox
@@ -1529,6 +1572,37 @@ components:
         createdAt: { type: string, format: date-time }
 
     # --- Job payloads (messages on the job queue, not HTTP bodies) ---
+    LeadFollowUpList:
+      type: object
+      required: [day, items]
+      properties:
+        day: { type: string, format: date, description: "Today, in the server's time zone." }
+        items: { type: array, items: { $ref: '#/components/schemas/LeadFollowUp' } }
+    LeadFollowUp:
+      type: object
+      required: [lead, since, nudges, people, draft]
+      properties:
+        lead: { $ref: '#/components/schemas/JobLead' }
+        since:
+          type: string
+          format: date-time
+          nullable: true
+          description: "When the company was last written to: the last follow-up sent, else when it was marked contacted (null: before 1.180.0)."
+        nudges: { type: integer, minimum: 0, description: Follow-ups sent since it was marked contacted. }
+        people: { type: integer, minimum: 0, description: "How many of the caller's candidates fit it." }
+        draft: { $ref: '#/components/schemas/LeadDraft' }
+    LeadDraft:
+      type: object
+      required: [subject, body]
+      properties:
+        subject: { type: string }
+        body: { type: string }
+    LeadNudgeInput:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { type: integer, description: "The lead's version, as read." }
     LeadInbox:
       type: object
       required: [day, items, more, morning]

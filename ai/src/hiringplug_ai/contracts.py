@@ -4625,6 +4625,7 @@ class DashboardBlock(StrEnum):
     interviews = "interviews"
     activity = "activity"
     openJobs = "openJobs"
+    leadFollowUps = "leadFollowUps"
 
 
 class CandidateColumn(StrEnum):
@@ -6772,6 +6773,18 @@ class LeadTitleSuggestion(BaseModel):
     keywords: Annotated[list[str], Field(description="Words an ad for the candidate would have.")]
     error: Annotated[str | None, Field(...)]
     createdAt: AwareDatetime
+
+
+class LeadDraft(BaseModel):
+    subject: str
+    body: str
+
+
+class LeadNudgeInput(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    version: Annotated[int, Field(description="The lead's version, as read.")]
 
 
 class State2(StrEnum):
@@ -11664,6 +11677,19 @@ class LeadSearch(BaseModel):
     ] = None
 
 
+class LeadFollowUp(BaseModel):
+    lead: JobLead
+    since: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="When the company was last written to: the last follow-up sent, else when it was marked contacted (null: before 1.180.0)."
+        ),
+    ]
+    nudges: Annotated[int, Field(description="Follow-ups sent since it was marked contacted.", ge=0)]
+    people: Annotated[int, Field(description="How many of the caller's candidates fit it.", ge=0)]
+    draft: LeadDraft
+
+
 class LeadInboxItem(BaseModel):
     lead: JobLead
     why: Annotated[
@@ -12860,6 +12886,11 @@ class LeadRun(BaseModel):
 
 class LeadRunList(BaseModel):
     items: list[LeadRun]
+
+
+class LeadFollowUpList(BaseModel):
+    day: Annotated[date_aliased, Field(description="Today, in the server's time zone.")]
+    items: list[LeadFollowUp]
 
 
 class LeadInbox(BaseModel):
