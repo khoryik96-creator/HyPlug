@@ -1601,6 +1601,30 @@ type LeadFollow struct {
 	CreatedAt         time.Time
 }
 
+type LeadMorning struct {
+	TenantID    string
+	Day         time.Time
+	Status      string
+	Region      string
+	Titles      []string
+	SearchCalls int32
+	Found       int32
+	Added       int32
+	Warnings    []string
+	Error       *string
+	CreatedBy   string
+	CreatedAt   time.Time
+	FinishedAt  *time.Time
+}
+
+type LeadMorningSetting struct {
+	TenantID  string
+	Enabled   bool
+	Region    string
+	UpdatedBy string
+	UpdatedAt time.Time
+}
+
 type LeadPerson struct {
 	TenantID    string
 	LeadID      string

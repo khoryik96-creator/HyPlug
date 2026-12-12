@@ -53,6 +53,9 @@ x-module:
     LEAD_SEARCH_PROVIDER_FAILED:
       status: 502
       description: The search provider refused the search or did not answer (the message says why, never the key).
+    LEAD_MORNING_OFF:
+      status: 422
+      description: The morning search is off, or the agency has no open jobs to search JobStreet for.
     LEAD_AI_OFF:
       status: 422
       description: Suggesting titles needs the AI, and the company has none (or this month's AI allowance is used up).
@@ -75,6 +78,13 @@ x-module:
       payload: LeadSearchRunJob
       priority: high
       description: Search the internet for job ads from Job leads (Go worker, no transaction open while it searches).
+    lead_morning.search:
+      queue: core
+      payload: LeadMorningSearchJob
+      priority: low
+      description: >
+        The morning search (1.179.0): JobStreet searched for the titles of the agency's open jobs through the
+        company's provider (Go worker, no transaction open while it searches); the ads found become leads.
     lead_people.find:
       queue: core
       payload: LeadPeopleFindJob
@@ -187,6 +197,65 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/LeadPeopleList' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/job-leads/inbox:
+    get:
+      operationId: getLeadInbox
+      tags: [leads]
+      summary: "Today's leads (1.179.0): the freshest open leads not looked at yet, best first"
+      description: >
+        At most 10 open leads still new (one per job), first seen in the last 7 days, best first: a client's,
+        posted again (hard to fill), a company hiring several roles, posted lately, and the more of the caller's
+        candidates fit it, the higher. Each says why, in words. With how the morning search of JobStreet stands
+        today (due: it may be started now).
+      x-permission: leads:read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadInbox' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/job-leads/inbox/morning-search:
+    post:
+      operationId: startLeadMorningSearch
+      tags: [leads]
+      summary: Start today's morning search of JobStreet (once a day; again changes nothing)
+      description: >
+        Searches JobStreet for the titles of the agency's newest open jobs (at most 5), where the setting says,
+        through the company's provider and counted against its monthly cap; the ads found become leads (origin
+        web) and come into the inbox. Refused when the morning search is off, or internet search is not set up.
+      x-permission: leads:manage
+      responses:
+        '202':
+          description: Started (or started already today)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadMorning' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/LeadSearchRefused' }
+        '429': { $ref: '#/components/responses/LeadSearchLimitReached' }
+  /v1/job-leads/inbox/setting:
+    put:
+      operationId: saveLeadMorningSetting
+      tags: [leads]
+      summary: Turn the morning search of JobStreet on or off, and say where it looks
+      x-permission: leads:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LeadMorningSettingInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadMorning' }
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -804,7 +873,7 @@ components:
     LeadSearchRefused:
       description: >
         Internet search or the AI cannot be used now (LEAD_SEARCH_NOT_SET_UP, LEAD_SEARCH_NO_KEY,
-        LEAD_SEARCH_KEYS_NOT_SET_UP, LEAD_AI_OFF, LEAD_CV_NOT_READABLE).
+        LEAD_SEARCH_KEYS_NOT_SET_UP, LEAD_AI_OFF, LEAD_CV_NOT_READABLE, LEAD_MORNING_OFF).
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -1460,6 +1529,57 @@ components:
         createdAt: { type: string, format: date-time }
 
     # --- Job payloads (messages on the job queue, not HTTP bodies) ---
+    LeadInbox:
+      type: object
+      required: [day, items, more, morning]
+      properties:
+        day: { type: string, format: date, description: "Today, in the server's time zone." }
+        items:
+          type: array
+          maxItems: 10
+          items: { $ref: '#/components/schemas/LeadInboxItem' }
+        more: { type: integer, minimum: 0, description: Fresh leads not shown (beyond the 10). }
+        morning: { $ref: '#/components/schemas/LeadMorning' }
+    LeadInboxItem:
+      type: object
+      required: [lead, why, people]
+      properties:
+        lead: { $ref: '#/components/schemas/JobLead' }
+        why:
+          type: array
+          description: 'Why now, in words, the strongest first ("A client", "Posted again: hard to fill", "Posted 2 days ago").'
+          items: { type: string }
+        people: { type: integer, minimum: 0, description: "How many of the caller's candidates fit it (found in the background)." }
+    LeadMorning:
+      type: object
+      description: The morning search of JobStreet for the titles of the agency's open jobs, and how it stands today.
+      required: [enabled, region, state, titles, found, added, note]
+      properties:
+        enabled: { type: boolean }
+        region: { type: string }
+        state:
+          type: string
+          description: >
+            off = turned off; unavailable = on, but it cannot run (note says why: internet search not set up, no
+            open jobs); due = not run today yet; queued, running, done, failed = today's.
+          enum: [off, unavailable, due, queued, running, done, failed]
+        titles: { type: array, items: { type: string }, description: "What today's search looked for (or will)." }
+        found: { type: integer, minimum: 0, description: Ads found today. }
+        added: { type: integer, minimum: 0, description: "Of those, the ones that were not leads yet." }
+        note: { type: string, nullable: true, description: "Why it cannot run, why it failed, or what it warned about." }
+    LeadMorningSettingInput:
+      type: object
+      additionalProperties: false
+      required: [enabled, region]
+      properties:
+        enabled: { type: boolean }
+        region: { type: string, minLength: 1, maxLength: 60 }
+    LeadMorningSearchJob:
+      type: object
+      additionalProperties: false
+      required: [day]
+      properties:
+        day: { type: string, format: date }
     LeadSearchRunJob:
       type: object
       additionalProperties: false

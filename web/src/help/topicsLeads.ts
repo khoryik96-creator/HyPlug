@@ -29,10 +29,18 @@ export const LEADS_TOPIC: HelpTopic = {
       ],
     },
     {
+      heading: "Today, the morning inbox",
+      points: [
+        "Leads › Today shows the 10 freshest open leads nobody has looked at yet (first seen in the last week), best first: a client's, a job posted again, a company hiring several roles, your candidates who fit it, and posted lately. Each says why now.",
+        "To contact or Not for us gives the lead a status, and it leaves Today (as it does once it closes or is over a week old).",
+        "The morning search: turned on (Turn on, and where), HyPlug searches JobStreet once a day for the titles of your newest open jobs, and the ads it finds come into Today. It starts when someone who manages leads opens Today, and each search counts against your monthly internet searches.",
+      ],
+    },
+    {
       heading: "Lead finder",
       needs: ["leads:manage", "candidates:read", "documents:read"],
       points: [
-        "Leads › Lead finder (or Find leads on a candidate's page): pick the candidate and one of the CVs they sent, where to look and which sites, and press Find leads. More options adds notes, an industry, how many results and filters.",
+        "Leads › Today › Find leads for one candidate (or Find leads on a candidate's page): pick the candidate and one of the CVs they sent, where to look and which sites, and press Find leads. More options adds notes, an industry, how many results and filters.",
         "It looks through your company's own open leads, at no cost, for jobs that suit the CV, and with internet search on, job ads on the internet too (shown after your own leads; saving one makes it a lead found for the candidate). It warns when the target role you typed does not suit the CV.",
         "Suggest titles with AI asks your AI for the job titles employers would use for this candidate, from the CV's job titles, skills and years only (never their name, contacts, employers or pay). The titles ticked are searched too.",
         "Search relevance scores how well each ad's title, place, date and words match the search; it is not a reading of the CV against the ad.",

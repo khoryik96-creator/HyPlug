@@ -2,12 +2,14 @@ package app
 
 import (
 	"context"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/candidates"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/documents"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobs"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/leads"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/matching"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/privacy"
@@ -73,4 +75,28 @@ func (a leadPeople) ForAd(ctx context.Context, tx pgx.Tx, p authz.Principal, ad 
 		out[i] = leads.PeopleMatch{CandidateID: m.CandidateID, Why: m.Why, Snippet: m.Snippet}
 	}
 	return out, found.Status == api.MeaningOutcomeStatusReading, err
+}
+
+// leadJobs gives the morning search (1.179.0) the titles of the newest open jobs, each once.
+type leadJobs struct{ jobs *jobs.Module }
+
+func (a leadJobs) OpenTitles(ctx context.Context, tx pgx.Tx, limit int) ([]string, error) {
+	open, err := a.jobs.Open(ctx, tx, 50, nil)
+	if err != nil {
+		return nil, err
+	}
+	out := []string{}
+	seen := map[string]bool{}
+	for _, j := range open {
+		key := strings.ToLower(strings.Join(strings.Fields(j.Title), " "))
+		if key == "" || seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, strings.Join(strings.Fields(j.Title), " "))
+		if len(out) == limit {
+			break
+		}
+	}
+	return out, nil
 }

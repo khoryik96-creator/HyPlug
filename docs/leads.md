@@ -33,10 +33,12 @@ comes in which step. What the owner sees is in [features.md](features.md)
   **Find HR**, and the ad's text when it was saved. **Find HR** on a row opens
   the same panel at Find HR. **+ Save a lead** saves an ad by hand, with its
   text pasted if wanted.
-- **Lead finder** (`#/leads/finder`, `?candidate=<id>` to start with a
-  candidate picked, as the candidate page's **Find leads** does): only for
-  those with `leads:manage`, `candidates:read` and `documents:read`. See
-  below.
+- **Today** (`#/leads/today`, 1.179.0): the morning lead inbox. See
+  "Today: the morning inbox" below. **Lead finder** is folded under it
+  (**Find leads for one candidate**), only for those with `leads:manage`,
+  `candidates:read` and `documents:read`; `#/leads/finder?candidate=<id>` (the
+  candidate page's **Find leads**) opens Today with it open and the candidate
+  picked. See below.
 - **Clients** (`#/leads/clients`, 1.168.0, for those who may see companies):
   the companies in the client categories chosen (`GET /v1/companies?category=`,
   kept on the device), each followed per person (`lead_follow`: `PUT/DELETE
@@ -150,6 +152,36 @@ for good deletes the part of their CV kept here) and the database shows each
 person only the candidates they may see (a restrictive `candidate_scope`
 policy, as on `job_lead_match`, 00285); the job ranks each lead in its own
 transaction (an outside handler), so no lead is held while others are ranked.
+
+## Today: the morning inbox (1.179.0)
+
+`GET /v1/job-leads/inbox` (`leads:read`) weighs the open leads still `new`
+(one per job, as the list) first seen in the last 7 days (the newest 300, the
+partial index `job_lead_inbox_idx`) and returns the best 10, and how many more
+there are. The order (`inbox_rules.go`, pure): a client's (40), posted again
+(30), the company's other open roles (10 each, at most 30), the caller's
+candidates who fit it (12 each, at most 36: `lead_person`, whose policy
+counts only those the caller may see), posted today to 3 days ago (20) or
+within a week (10), or open over 30 days (15, unless posted again); equal
+weights, the newest first. Each reason is said in words, the strongest first
+(`why`); the web leaves out the candidates' reason when it names them. A lead
+leaves Today once it has a status (**To contact**, **Not for us** = ignored),
+closes, or is over a week old.
+
+**The morning search** (`lead_morning_setting`, `lead_morning`, 00286): when a
+person with `leads:manage` turns it on (`PUT /v1/job-leads/inbox/setting`:
+on or off, and where, default Malaysia), JobStreet is searched once a day for
+the titles of the newest open jobs (at most 4, each once: the jobs module's
+`Open`, through `internal/app`), one search per title through the company's
+provider and counted against its monthly cap. It has no schedule of its own:
+the inbox says `due` when it has not run today (the server's time zone), and
+the page starts it (`POST /v1/job-leads/inbox/morning-search`, once a day;
+again returns today's) when someone who manages leads opens Today. The job
+(`lead_morning.search`, an outside handler) makes a lead (origin `web`) of each
+JobStreet ad kept (at most 40) that is not one already, and keeps what was
+found and added; a job that died marks the day failed. `unavailable` says why
+it cannot run: internet search not set up (the provider only: keys are read by
+the job), or no open jobs (`LEAD_MORNING_OFF` when started). Days are kept 30.
 
 ## Where a lead came from
 

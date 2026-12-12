@@ -82,6 +82,7 @@ export const JOB_LABELS: Record<Schemas["JobKind"], string> = {
   "lead_source.check": "Checking job boards for leads",
   "lead_run.search": "Lead finder searches",
   "lead_search.run": "Job leads: searching the internet",
+  "lead_morning.search": "Leads › Today: the morning search of JobStreet",
   "lead_people.find": "Finding your candidates for job leads",
   "lead_titles.suggest": "AI: suggesting titles for Lead finder",
   "lead_titles.suggested": "Saving AI-suggested titles for Lead finder",

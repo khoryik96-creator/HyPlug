@@ -1406,8 +1406,9 @@ for each of their jobs, with **Score fit** / **Score again**.
 Finds companies that are hiring, as business development leads (the
 **Leads** page, under More in the top bar; owners, admins, recruiters and
 sourcers). The page has tabs: **Job leads**, the one list of every lead
-whatever brought it in, **Lead finder**, the open leads that suit one
-candidate's CV, and **Sources**, the feeds and careers pages checked every
+whatever brought it in, **Today** (1.179.0), the morning inbox of the freshest
+leads, best first, with the morning search of JobStreet and **Lead finder**
+(the open leads that suit one candidate's CV) under it, **Clients**, and **Sources**, the feeds and careers pages checked every
 day. How it is built:
 [leads.md](leads.md).
 

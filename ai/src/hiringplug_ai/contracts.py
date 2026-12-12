@@ -181,6 +181,7 @@ class ErrorCode(StrEnum):
     JOB_LEAD_EXISTS = "JOB_LEAD_EXISTS"
     LEAD_AI_OFF = "LEAD_AI_OFF"
     LEAD_CV_NOT_READABLE = "LEAD_CV_NOT_READABLE"
+    LEAD_MORNING_OFF = "LEAD_MORNING_OFF"
     LEAD_RUN_BUSY = "LEAD_RUN_BUSY"
     LEAD_SEARCH_KEYS_NOT_SET_UP = "LEAD_SEARCH_KEYS_NOT_SET_UP"
     LEAD_SEARCH_LIMIT_REACHED = "LEAD_SEARCH_LIMIT_REACHED"
@@ -309,6 +310,7 @@ class JobKind(StrEnum):
     jd_render_pdf = "jd.render_pdf"
     job_jd_read = "job.jd_read"
     job_read_jd = "job.read_jd"
+    lead_morning_search = "lead_morning.search"
     lead_people_find = "lead_people.find"
     lead_run_search = "lead_run.search"
     lead_search_run = "lead_search.run"
@@ -6772,6 +6774,48 @@ class LeadTitleSuggestion(BaseModel):
     createdAt: AwareDatetime
 
 
+class State2(StrEnum):
+    off = "off"
+    unavailable = "unavailable"
+    due = "due"
+    queued = "queued"
+    running = "running"
+    done = "done"
+    failed = "failed"
+
+
+class LeadMorning(BaseModel):
+    enabled: bool
+    region: str
+    state: Annotated[
+        State2,
+        Field(
+            description="off = turned off; unavailable = on, but it cannot run (note says why: internet search not set up, no open jobs); due = not run today yet; queued, running, done, failed = today's.\n"
+        ),
+    ]
+    titles: Annotated[list[str], Field(description="What today's search looked for (or will).")]
+    found: Annotated[int, Field(description="Ads found today.", ge=0)]
+    added: Annotated[int, Field(description="Of those, the ones that were not leads yet.", ge=0)]
+    note: Annotated[
+        str | None, Field(description="Why it cannot run, why it failed, or what it warned about.")
+    ]
+
+
+class LeadMorningSettingInput(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    enabled: bool
+    region: Annotated[str, Field(max_length=60, min_length=1)]
+
+
+class LeadMorningSearchJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    day: date_aliased
+
+
 class LeadSearchRunJob(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -9108,7 +9152,7 @@ class Name(StrEnum):
     ai_worker = "ai-worker"
 
 
-class State2(StrEnum):
+class State3(StrEnum):
     running = "running"
     stopped = "stopped"
     replaced = "replaced"
@@ -9125,7 +9169,7 @@ class ServerProcess(BaseModel):
         ),
     ]
     state: Annotated[
-        State2,
+        State3,
         Field(
             description="running; stopped (it reported before but not in the last 2 minutes); replaced (stopped, and another of its kind started just after: a restart; not a problem, and forgotten after a week); old_version (running another version than the API: restart it after an update); never_seen (it never reported: not set up here)."
         ),
@@ -11620,6 +11664,19 @@ class LeadSearch(BaseModel):
     ] = None
 
 
+class LeadInboxItem(BaseModel):
+    lead: JobLead
+    why: Annotated[
+        list[str],
+        Field(
+            description='Why now, in words, the strongest first ("A client", "Posted again: hard to fill", "Posted 2 days ago").'
+        ),
+    ]
+    people: Annotated[
+        int, Field(description="How many of the caller's candidates fit it (found in the background).", ge=0)
+    ]
+
+
 class MarketPay(BaseModel):
     currency: str
     period: PayPeriod
@@ -12803,6 +12860,13 @@ class LeadRun(BaseModel):
 
 class LeadRunList(BaseModel):
     items: list[LeadRun]
+
+
+class LeadInbox(BaseModel):
+    day: Annotated[date_aliased, Field(description="Today, in the server's time zone.")]
+    items: Annotated[list[LeadInboxItem], Field(max_length=10)]
+    more: Annotated[int, Field(description="Fresh leads not shown (beyond the 10).", ge=0)]
+    morning: LeadMorning
 
 
 class MarketPool(BaseModel):

@@ -159,7 +159,7 @@ sql:
         <<: *go
         out: internal/modules/integrations/internal/store
   - <<: *module
-    queries: [db/queries/leads.sql, db/queries/leads_capture.sql, db/queries/leads_people.sql]
+    queries: [db/queries/leads.sql, db/queries/leads_capture.sql, db/queries/leads_people.sql, db/queries/leads_inbox.sql]
     gen:
       go:
         <<: *go

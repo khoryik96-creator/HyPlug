@@ -120,7 +120,7 @@ func (m *Module) JobHandlers() jobqueue.Handlers {
 // OutsideJobHandlers are the module's core jobs that search the internet,
 // with no transaction open while they wait on the search provider.
 func (m *Module) OutsideJobHandlers() jobqueue.OutsideHandlers {
-	return jobqueue.OutsideHandlers{api.JobKindLeadRunSearch: m.service.runFinder, api.JobKindLeadSearchRun: m.service.runLeadSearch,
+	return jobqueue.OutsideHandlers{api.JobKindLeadRunSearch: m.service.runFinder, api.JobKindLeadSearchRun: m.service.runLeadSearch, api.JobKindLeadMorningSearch: m.service.runMorning,
 		api.JobKindLeadPeopleFind: m.service.findPeople} // one transaction a lead (people.go)
 }
 
@@ -129,7 +129,7 @@ func (m *Module) OutsideJobHandlers() jobqueue.OutsideHandlers {
 // queues the next, so they would stop for good.
 func (m *Module) DeadJobHandlers() jobqueue.Handlers {
 	return jobqueue.Handlers{api.JobKindLeadSourceCheck: checkDied, api.JobKindLeadRunSearch: searchDied,
-		api.JobKindLeadSearchRun: searchJobDied, api.JobKindLeadTitlesSuggest: titlesDied, api.JobKindLeadTitlesSuggested: titlesDied}
+		api.JobKindLeadSearchRun: searchJobDied, api.JobKindLeadMorningSearch: morningDied, api.JobKindLeadTitlesSuggest: titlesDied, api.JobKindLeadTitlesSuggested: titlesDied}
 }
 
 // MoveCandidate gives a merged duplicate's Lead finder runs and results to

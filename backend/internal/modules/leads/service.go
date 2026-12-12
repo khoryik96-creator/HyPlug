@@ -30,6 +30,7 @@ type Service struct {
 	allowPrivate bool
 	folderItems  folderfilter.Items // a folder's leads (UseFolders)
 	people       People             // finds a lead's candidates (FindPeopleWith); nil: none
+	jobs         Jobs               // the open jobs, for the morning search (UseJobs); nil: none
 }
 
 const oneSourcePerAddress = "lead_source_tenant_id_kind_identifier_key"

@@ -57,16 +57,26 @@ describe("leads", () => {
     expect(await screen.findByRole("button", { name: "Account Executive" })).toBeTruthy();
   });
 
-  it("offers Lead finder only to those who manage leads and may read candidates and their CVs", async () => {
-    reads();
+  it("has Today, the morning inbox, with Lead finder in it only for those who may read candidates and their CVs (1.179.0)", async () => {
+    const inbox: Schemas["LeadInbox"] = { day: "2026-12-12", items: [], more: 0,
+      morning: { enabled: false, region: "Malaysia", state: "off", titles: [], found: 0, added: 0, note: null } };
+    const getInbox = () => vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/job-leads/inbox" ? inbox
+      : { items: [lead], nextCursor: null }))) as never);
+    getInbox();
+    window.history.replaceState(null, "", "#/leads/today");
     renderWithClient(<Leads permissions={[...manage]} />);
-    expect(await screen.findByRole("button", { name: "Account Executive" })).toBeTruthy();
-    expect(screen.queryByRole("tab", { name: "Lead finder" })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Today" }).getAttribute("aria-selected")).toBe("true");
+    expect(await screen.findByText("12 Dec 2026")).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: "Lead finder" }), "Lead finder is no tab of its own").toBeNull();
+    expect(screen.queryByRole("button", { name: /Find leads for one candidate/ })).toBeNull();
     cleanup();
-    reads();
-    window.history.replaceState(null, "", "#/leads/finder");
+    getInbox();
+    window.history.replaceState(null, "", "#/leads/finder?candidate=cand_1");
     renderWithClient(<Leads permissions={[...manage, "candidates:read", "documents:read"]} />);
-    expect(screen.getByRole("tab", { name: "Lead finder" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Today" }).getAttribute("aria-selected"), "a candidate's Find leads opens Today").toBe("true");
+    const finder = await screen.findByRole("button", { name: /Find leads for one candidate/ });
+    expect(finder.getAttribute("aria-expanded"), "with Lead finder open").toBe("true");
+    expect(screen.getByRole("form", { name: "Find leads for a candidate" })).toBeTruthy();
   });
 
   it("shows whom a lead was found for in the lead, not in the list (1.164.0)", async () => {
