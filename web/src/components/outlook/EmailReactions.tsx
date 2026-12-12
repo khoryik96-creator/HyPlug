@@ -23,17 +23,15 @@ const BY_ID = new Map(REACTIONS.map((r) => [r.id, r]));
 
 export const emailReactionsKey = (key: string) => ["email-reactions", key] as const;
 
-/** Who reacted, in words: "You, Aina Rahman and 2 others" (me: the caller's name, shown as You). */
-export function whoReacted(people: string[], mine: boolean, me: string): string {
-  const at = mine ? people.indexOf(me) : -1;
-  const names = mine ? ["You", ...people.filter((_, i) => i !== (at === -1 ? people.length - 1 : at))] : people;
+/** Who reacted, in words: "You, Aina Rahman and 2 others" (mine: the caller is the first, whatever they were called then). */
+export function whoReacted(people: string[], mine: boolean): string {
+  const names = mine ? ["You", ...people.slice(1)] : people;
   if (names.length <= 3) return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}` : (names[0] ?? "");
   return `${names.slice(0, 2).join(", ")} and ${String(names.length - 2)} others`;
 }
 
 export function EmailReactions({ messageKey }: { messageKey: string }) {
   const queryClient = useQueryClient();
-  const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")) }).data?.user.name ?? "";
   const [picking, setPicking] = useState(false);
   const reactions = useQuery({
     queryKey: emailReactionsKey(messageKey),
@@ -54,7 +52,7 @@ export function EmailReactions({ messageKey }: { messageKey: string }) {
     <div className="email-reactions" role="group" aria-label="Reactions">
       {groups.map((g) => {
         const r = BY_ID.get(g.reaction);
-        const who = whoReacted(g.people, g.mine, me);
+        const who = whoReacted(g.people, g.mine);
         return (
           <button key={g.reaction} type="button" className={g.mine ? "email-reaction mine" : "email-reaction"} aria-pressed={g.mine}
             title={`${who} reacted with ${r?.name.toLowerCase() ?? g.reaction}`} aria-label={`${r?.name ?? g.reaction}: ${who}`}

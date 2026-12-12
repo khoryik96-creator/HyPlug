@@ -80,6 +80,15 @@ func (m *Module) MoveContact(ctx context.Context, tx pgx.Tx, fromID, toID string
 	return m.moveItem(ctx, tx, fromID, toID)
 }
 
+// ForgetItems takes records deleted for good out of every folder, in the
+// deleting transaction (1.182.1: job leads), whoever's folders they are in.
+func (m *Module) ForgetItems(ctx context.Context, tx pgx.Tx, ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	return store.New(tx).DropItems(ctx, ids)
+}
+
 func (m *Module) moveItem(ctx context.Context, tx pgx.Tx, fromID, toID string) error {
 	q := store.New(tx)
 	if err := q.MoveItems(ctx, store.MoveItemsParams{FromID: fromID, ToID: toID}); err != nil {

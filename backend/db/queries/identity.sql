@@ -494,3 +494,12 @@ DELETE FROM named_role r WHERE r.id = @id AND NOT EXISTS (SELECT 1 FROM app_user
 -- their role: it moves with it.
 -- name: SetUserNamedRole :exec
 UPDATE app_user SET named_role_id = sqlc.narg(named_role_id) WHERE id = @id;
+
+-- The company row, locked while its careers address changes (two changes at once: the second waits, then sees the first).
+-- name: LockTenant :one
+SELECT id, name, careers_slug::text AS careers_slug FROM tenant WHERE id = app_current_tenant() FOR UPDATE;
+
+-- At most this many former addresses are kept: the oldest beyond go (1.182.1).
+-- name: TrimFormerSlugs :exec
+DELETE FROM tenant_former_slug WHERE slug IN (
+  SELECT slug FROM tenant_former_slug ORDER BY changed_at DESC, slug OFFSET @keep::integer);

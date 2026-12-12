@@ -398,6 +398,18 @@ func (q *Queries) ForgetStaleOutlookPreview(ctx context.Context, arg ForgetStale
 	return i, err
 }
 
+const hasOutlookMessageKey = `-- name: HasOutlookMessageKey :one
+SELECT EXISTS (SELECT 1 FROM email_outlook_message WHERE user_id = app_current_user() AND message_key = $1)::boolean AS has
+`
+
+// Whether the caller got an email with this Message-ID (a copy they read in HyPlug).
+func (q *Queries) HasOutlookMessageKey(ctx context.Context, messageKey *string) (bool, error) {
+	row := q.db.QueryRow(ctx, hasOutlookMessageKey, messageKey)
+	var has bool
+	err := row.Scan(&has)
+	return has, err
+}
+
 const knownOutlookMessages = `-- name: KnownOutlookMessages :many
 SELECT m.remote_id, f.remote_id AS folder_remote_id FROM email_outlook_message m
 JOIN email_outlook_folder f ON f.id = m.folder_id
@@ -437,7 +449,7 @@ func (q *Queries) KnownOutlookMessages(ctx context.Context, arg KnownOutlookMess
 }
 
 const listOutlookMessages = `-- name: ListOutlookMessages :many
-SELECT m.id, m.mailbox_id, m.tenant_id, m.user_id, m.folder_id, m.remote_id, m.conversation, m.subject, m.sender, m.participants, m.received_at, m.changed_at, m.is_read, m.is_draft, m.has_attachments, m.web_url, m.sender_name, m.flagged FROM email_outlook_message m
+SELECT m.id, m.mailbox_id, m.tenant_id, m.user_id, m.folder_id, m.remote_id, m.conversation, m.subject, m.sender, m.participants, m.received_at, m.changed_at, m.is_read, m.is_draft, m.has_attachments, m.web_url, m.sender_name, m.flagged, m.message_key FROM email_outlook_message m
 LEFT JOIN email_outlook_link l ON l.mailbox_id=m.mailbox_id AND l.conversation=m.conversation
 WHERE m.mailbox_id= $1
  AND ($2::text='' OR m.folder_id= $2)
@@ -494,6 +506,7 @@ func (q *Queries) ListOutlookMessages(ctx context.Context, arg ListOutlookMessag
 			&i.WebUrl,
 			&i.SenderName,
 			&i.Flagged,
+			&i.MessageKey,
 		); err != nil {
 			return nil, err
 		}
@@ -607,7 +620,7 @@ func (q *Queries) OutlookActiveSend(ctx context.Context, arg OutlookActiveSendPa
 }
 
 const outlookByRemoteID = `-- name: OutlookByRemoteID :one
-SELECT id, mailbox_id, tenant_id, user_id, folder_id, remote_id, conversation, subject, sender, participants, received_at, changed_at, is_read, is_draft, has_attachments, web_url, sender_name, flagged FROM email_outlook_message WHERE mailbox_id = $1 AND remote_id = $2
+SELECT id, mailbox_id, tenant_id, user_id, folder_id, remote_id, conversation, subject, sender, participants, received_at, changed_at, is_read, is_draft, has_attachments, web_url, sender_name, flagged, message_key FROM email_outlook_message WHERE mailbox_id = $1 AND remote_id = $2
 `
 
 type OutlookByRemoteIDParams struct {
@@ -637,6 +650,7 @@ func (q *Queries) OutlookByRemoteID(ctx context.Context, arg OutlookByRemoteIDPa
 		&i.WebUrl,
 		&i.SenderName,
 		&i.Flagged,
+		&i.MessageKey,
 	)
 	return i, err
 }
@@ -840,7 +854,7 @@ func (q *Queries) OutlookLink(ctx context.Context, arg OutlookLinkParams) (Email
 }
 
 const outlookMessage = `-- name: OutlookMessage :one
-SELECT id, mailbox_id, tenant_id, user_id, folder_id, remote_id, conversation, subject, sender, participants, received_at, changed_at, is_read, is_draft, has_attachments, web_url, sender_name, flagged FROM email_outlook_message WHERE id= $1 AND mailbox_id= $2
+SELECT id, mailbox_id, tenant_id, user_id, folder_id, remote_id, conversation, subject, sender, participants, received_at, changed_at, is_read, is_draft, has_attachments, web_url, sender_name, flagged, message_key FROM email_outlook_message WHERE id= $1 AND mailbox_id= $2
 `
 
 type OutlookMessageParams struct {
@@ -870,6 +884,7 @@ func (q *Queries) OutlookMessage(ctx context.Context, arg OutlookMessageParams) 
 		&i.WebUrl,
 		&i.SenderName,
 		&i.Flagged,
+		&i.MessageKey,
 	)
 	return i, err
 }
@@ -1441,6 +1456,21 @@ type SetOutlookFlagParams struct {
 
 func (q *Queries) SetOutlookFlag(ctx context.Context, arg SetOutlookFlagParams) error {
 	_, err := q.db.Exec(ctx, setOutlookFlag, arg.Flagged, arg.ChangedAt, arg.ID)
+	return err
+}
+
+const setOutlookMessageKey = `-- name: SetOutlookMessageKey :exec
+UPDATE email_outlook_message SET message_key = $1 WHERE id = $2 AND message_key IS DISTINCT FROM $1
+`
+
+type SetOutlookMessageKeyParams struct {
+	MessageKey *string
+	ID         string
+}
+
+// The email's Message-ID on the copy in this mailbox, kept when it is read (1.182.1: reactions).
+func (q *Queries) SetOutlookMessageKey(ctx context.Context, arg SetOutlookMessageKeyParams) error {
+	_, err := q.db.Exec(ctx, setOutlookMessageKey, arg.MessageKey, arg.ID)
 	return err
 }
 

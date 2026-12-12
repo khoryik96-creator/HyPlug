@@ -30,7 +30,8 @@ const open = async (title: string) => {
 describe("deleting job leads (1.181.0)", () => {
   it("lets whoever saved a lead delete it, asked first, and not another's", async () => {
     reads();
-    const del = vi.spyOn(api, "DELETE").mockResolvedValue({ data: undefined, error: undefined, response: new Response(null, { status: 204 }) });
+    const del = vi.spyOn(api, "DELETE").mockResolvedValue(ok({ deleted: 1, kept: 0 }));
+    const alert = vi.spyOn(window, "alert").mockImplementation(() => undefined);
     const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     renderWithClient(<JobLeads permissions={["leads:read", "leads:manage"]} titleId="t" meId="usr_me" />);
     let panel = await open("Payroll Executive");
@@ -44,6 +45,18 @@ describe("deleting job leads (1.181.0)", () => {
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(del.mock.calls[0]?.[0]).toBe("/v1/job-leads/{jobLeadId}");
     await waitFor(() => { expect(screen.queryByRole("complementary")).toBeNull(); });
+    expect(alert, "nothing stayed").not.toHaveBeenCalled();
+  });
+
+  it("says when a copy of the job someone else saved stays (1.182.1)", async () => {
+    reads();
+    vi.spyOn(api, "DELETE").mockResolvedValue(ok({ deleted: 1, kept: 1 }));
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const alert = vi.spyOn(window, "alert").mockImplementation(() => undefined);
+    renderWithClient(<JobLeads permissions={["leads:read", "leads:manage"]} titleId="t" meId="usr_me" />);
+    const panel = await open("Finance Manager");
+    fireEvent.click(within(panel).getByRole("button", { name: "Delete lead: Finance Manager at Maju Foods Bhd" }));
+    await waitFor(() => { expect(alert).toHaveBeenCalledWith("Deleted. A copy of this job on another site was saved by someone else: it stays."); });
   });
 
   it("lets an owner or admin delete anyone's", async () => {

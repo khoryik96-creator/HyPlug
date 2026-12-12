@@ -19,7 +19,7 @@ test("an email opened once opens from this browser's copy after a reload", async
   await page.route(/\/v1\/outlook\/messages\/omg_\d$/, (r) => {
     const id = new URL(r.request().url()).pathname.split("/").pop() ?? "";
     asked.push(id);
-    return r.fulfill({ json: { text: "", truncated: false, blockedImages: 0, importance: "normal", sentAt: "2026-12-01T08:00:00Z", cc: [],
+    return r.fulfill({ json: { text: "", truncated: false, blockedImages: 0, importance: "normal", sentAt: "2026-12-01T08:00:00Z", cc: [], messageKey: null,
       html: `<p>The body of ${id}</p>`, from: { name: "Nadia Lim", address: "nadia@example.test" }, to: [] } });
   });
   await page.addInitScript((t) => { if (window === window.top) sessionStorage.setItem("hiringplug.token", t); }, token);

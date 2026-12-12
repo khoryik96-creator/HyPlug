@@ -1110,6 +1110,24 @@ func (q *Queries) LockMicrosoftSettings(ctx context.Context) error {
 	return err
 }
 
+const lockTenant = `-- name: LockTenant :one
+SELECT id, name, careers_slug::text AS careers_slug FROM tenant WHERE id = app_current_tenant() FOR UPDATE
+`
+
+type LockTenantRow struct {
+	ID          string
+	Name        string
+	CareersSlug string
+}
+
+// The company row, locked while its careers address changes (two changes at once: the second waits, then sees the first).
+func (q *Queries) LockTenant(ctx context.Context) (LockTenantRow, error) {
+	row := q.db.QueryRow(ctx, lockTenant)
+	var i LockTenantRow
+	err := row.Scan(&i.ID, &i.Name, &i.CareersSlug)
+	return i, err
+}
+
 const microsoftAccountHolder = `-- name: MicrosoftAccountHolder :one
 SELECT user_id FROM user_microsoft WHERE ms_tenant_id = $1 AND ms_object_id = $2
 `
@@ -1889,6 +1907,17 @@ func (q *Queries) TeamUserIDs(ctx context.Context, teamID *string) ([]string, er
 		return nil, err
 	}
 	return items, nil
+}
+
+const trimFormerSlugs = `-- name: TrimFormerSlugs :exec
+DELETE FROM tenant_former_slug WHERE slug IN (
+  SELECT slug FROM tenant_former_slug ORDER BY changed_at DESC, slug OFFSET $1::integer)
+`
+
+// At most this many former addresses are kept: the oldest beyond go (1.182.1).
+func (q *Queries) TrimFormerSlugs(ctx context.Context, keep int32) error {
+	_, err := q.db.Exec(ctx, trimFormerSlugs, keep)
+	return err
 }
 
 const twoStepRequired = `-- name: TwoStepRequired :one

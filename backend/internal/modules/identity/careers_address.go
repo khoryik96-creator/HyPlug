@@ -20,6 +20,10 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
+// formerAddressesKept is how many addresses a company had are kept working
+// (and kept from other companies): the oldest beyond go (1.182.1).
+const formerAddressesKept = 5
+
 var (
 	notSlug = regexp.MustCompile(`[^a-z0-9]+`)
 	slugRe  = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
@@ -48,7 +52,8 @@ func (m *Module) SetCareersAddress(ctx context.Context, p authz.Principal, raw s
 	var out api.Tenant
 	err = database.InTx(ctx, m.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		before, err := q.GetTenant(ctx, p.TenantID)
+		// Locked: a change at the same moment waits, then sees this one's address as the one it had.
+		before, err := q.LockTenant(ctx)
 		if err != nil {
 			return err
 		}
@@ -65,6 +70,9 @@ func (m *Module) SetCareersAddress(ctx context.Context, p authz.Principal, raw s
 			return err
 		}
 		if err := q.KeepFormerSlug(ctx, before.CareersSlug); err != nil {
+			return err
+		}
+		if err := q.TrimFormerSlugs(ctx, formerAddressesKept); err != nil { // never more than a few held from others
 			return err
 		}
 		row, err := q.SetCareersSlug(ctx, &slug)

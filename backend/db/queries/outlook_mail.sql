@@ -286,3 +286,11 @@ SELECT id FROM email_outlook_message WHERE id = @id AND user_id = app_current_us
 -- name: ForgetOutlookPreviews :many
 -- The mailbox's index dropped (Outlook sync turned off, another mailbox connected): all its PDFs go.
 DELETE FROM email_outlook_preview WHERE user_id = app_current_user() RETURNING *;
+
+-- The email's Message-ID on the copy in this mailbox, kept when it is read (1.182.1: reactions).
+-- name: SetOutlookMessageKey :exec
+UPDATE email_outlook_message SET message_key = @message_key WHERE id = @id AND message_key IS DISTINCT FROM @message_key;
+
+-- Whether the caller got an email with this Message-ID (a copy they read in HyPlug).
+-- name: HasOutlookMessageKey :one
+SELECT EXISTS (SELECT 1 FROM email_outlook_message WHERE user_id = app_current_user() AND message_key = @message_key)::boolean AS has;

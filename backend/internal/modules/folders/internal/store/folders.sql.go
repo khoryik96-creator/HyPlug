@@ -83,6 +83,16 @@ func (q *Queries) DropItem(ctx context.Context, itemID string) error {
 	return err
 }
 
+const dropItems = `-- name: DropItems :exec
+DELETE FROM folder_item WHERE item_id = ANY ($1::text[])
+`
+
+// Records deleted for good leave every folder (1.182.1: job leads).
+func (q *Queries) DropItems(ctx context.Context, itemIds []string) error {
+	_, err := q.db.Exec(ctx, dropItems, itemIds)
+	return err
+}
+
 const folderItemIDs = `-- name: FolderItemIDs :many
 SELECT item_id FROM folder_item WHERE folder_id = $1 ORDER BY added_at DESC, item_id
 `

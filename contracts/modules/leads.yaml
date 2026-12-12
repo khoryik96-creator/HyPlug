@@ -564,10 +564,16 @@ paths:
         Whoever saved a lead (by hand, from the companion, a search or Lead finder) may delete it; a lead
         another person saved, or one a source or the morning search brought in, only someone with
         leads.any:delete (owners and admins). The lead goes for good, with its ad's text, candidates and
-        favourites. A source's opening still listed comes back at its next check.
+        favourites, and leaves every folder. The same job's open ads on other sites (its copies, listed with it)
+        go too when the caller may delete them; those another person saved stay (kept says how many). A
+        source's opening still listed comes back at its next check.
       x-permission: leads:manage
       responses:
-        '204': { description: Deleted }
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadDeleted' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1618,6 +1624,12 @@ components:
       properties:
         subject: { type: string }
         body: { type: string }
+    LeadDeleted:
+      type: object
+      required: [deleted, kept]
+      properties:
+        deleted: { type: integer, minimum: 1, description: "Leads deleted: this one and its copies the caller may delete (1.182.1)." }
+        kept: { type: integer, minimum: 0, description: "The same job's open copies another person saved: they stay." }
     LeadNudgeInput:
       type: object
       additionalProperties: false

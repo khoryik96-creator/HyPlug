@@ -5388,7 +5388,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a job lead you saved (1.181.0): owners and admins delete any
-         * @description Whoever saved a lead (by hand, from the companion, a search or Lead finder) may delete it; a lead another person saved, or one a source or the morning search brought in, only someone with leads.any:delete (owners and admins). The lead goes for good, with its ad's text, candidates and favourites. A source's opening still listed comes back at its next check.
+         * @description Whoever saved a lead (by hand, from the companion, a search or Lead finder) may delete it; a lead another person saved, or one a source or the morning search brought in, only someone with leads.any:delete (owners and admins). The lead goes for good, with its ad's text, candidates and favourites, and leaves every folder. The same job's open ads on other sites (its copies, listed with it) go too when the caller may delete them; those another person saved stay (kept says how many). A source's opening still listed comes back at its next check.
          */
         delete: operations["deleteJobLead"];
         options?: never;
@@ -13240,6 +13240,12 @@ export interface components {
         LeadDraft: {
             subject: string;
             body: string;
+        };
+        LeadDeleted: {
+            /** @description Leads deleted: this one and its copies the caller may delete (1.182.1). */
+            deleted: number;
+            /** @description The same job's open copies another person saved: they stay. */
+            kept: number;
         };
         LeadNudgeInput: {
             /** @description The lead's version, as read. */
@@ -26735,11 +26741,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Deleted */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["LeadDeleted"];
+                };
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];

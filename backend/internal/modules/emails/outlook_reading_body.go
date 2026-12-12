@@ -29,7 +29,7 @@ func (s *Service) outlookBody(ctx context.Context, p authz.Principal, id string)
 	out := api.OutlookMessageBody{To: []api.OutlookPerson{}, Cc: []api.OutlookPerson{}, Importance: api.OutlookMessageBodyImportanceNormal,
 		Html: apiconv.OrNull[string](nil), From: apiconv.OrNull[api.OutlookPerson](nil), SentAt: apiconv.OrNull[time.Time](nil),
 		MessageKey: apiconv.OrNull[string](nil)}
-	var path, token string
+	var path, token, rowID string
 	// Reading only: never the mailbox's lock, which a sync holds while it
 	// fetches from Microsoft (up to 45 s); the message opens at once instead.
 	// A token refreshed meanwhile is saved on its own (mailboxAccess).
@@ -42,6 +42,7 @@ func (s *Service) outlookBody(ctx context.Context, p authz.Principal, id string)
 			return outlookFailure(err, false)
 		}
 		path = s.outlookMessagePath(row)
+		rowID = row.ID
 		return nil
 	})
 	if err != nil {
@@ -71,6 +72,12 @@ func (s *Service) outlookBody(ctx context.Context, p authz.Principal, id string)
 	// The same in every copy of the email: its reactions are found by it (1.182.0).
 	if key := ReactionKey(remote.InternetMessageID); key != "" {
 		out.MessageKey = apiconv.OrNull(&key)
+		// Kept on this mailbox's copy: the reactions to it are this person's to see and make (1.182.1).
+		if err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+			return store.New(tx).SetOutlookMessageKey(ctx, store.SetOutlookMessageKeyParams{ID: rowID, MessageKey: &key})
+		}); err != nil {
+			return out, err
+		}
 	}
 	switch strings.ToLower(remote.Importance) {
 	case "high":

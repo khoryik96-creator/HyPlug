@@ -92,3 +92,7 @@ WHERE fi.item_id = @from_id
 
 -- name: DropItem :exec
 DELETE FROM folder_item WHERE item_id = @item_id;
+
+-- Records deleted for good leave every folder (1.182.1: job leads).
+-- name: DropItems :exec
+DELETE FROM folder_item WHERE item_id = ANY (@item_ids::text[]);

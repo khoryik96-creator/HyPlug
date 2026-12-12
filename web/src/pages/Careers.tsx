@@ -27,7 +27,8 @@ export function Careers({ route, pathStyle }: { route: CareersRoute; pathStyle: 
   const { slug, adId, via } = route;
   const at = (address: string, ad?: string) =>
     `${pathStyle ? "" : "#"}/careers/${address}${ad ? `/${ad}` : ""}${via ? `?via=${encodeURIComponent(via)}` : ""}`;
-  const href = (ad?: string) => at(slug, ad);
+  // The page's address now (1.182.1): links never put an address it had back in the bar.
+  const href = (ad?: string) => at(page.data?.slug ?? slug, ad);
   const page = useQuery({
     queryKey: ["careers", slug],
     queryFn: async () => unwrap(await api.GET("/v1/public/careers/{slug}", { params: { path: { slug } } })),

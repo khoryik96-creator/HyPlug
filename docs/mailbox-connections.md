@@ -358,7 +358,10 @@ heart, celebrate, laugh, surprised, sad. Reading a message also asks Outlook
 for its Message-ID (`internetMessageId`), returned as `messageKey` (without
 the angle brackets, in lower case): every copy of an email has the same one,
 so `email_reaction` (00289) keeps reactions by it, and whoever at the company
-got the same email sees who reacted and how (`GET /v1/email-reactions?key=`;
+got the same email sees who reacted and how. Reading a message keeps its
+Message-ID on that mailbox's copy (`email_outlook_message.message_key`,
+00290): only someone with a copy sees or adds reactions (1.182.1), never one
+who only knows the Message-ID; the caller is listed first in each reaction (`GET /v1/email-reactions?key=`;
 `PUT` with `on` adds or takes back the caller's own, with their name as it is
 then; `emails:send`). Microsoft does not give Outlook's own reactions to other
 apps, so only those made in HyPlug show. A message body kept in the browser

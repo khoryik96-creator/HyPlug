@@ -83,8 +83,13 @@ export function LeadDetail({ lead: known, canManage, canSeePeople = false, canDe
 function LeadDelete({ lead: l, onDeleted }: { lead: Lead; onDeleted: () => void }) {
   const queryClient = useQueryClient();
   const remove = useMutation({
-    mutationFn: async () => { unwrap(await api.DELETE("/v1/job-leads/{jobLeadId}", { params: { path: { jobLeadId: l.id } } })); },
-    onSuccess: async () => { onDeleted(); await queryClient.invalidateQueries({ queryKey: jobLeadsKey }); },
+    mutationFn: async () => unwrap(await api.DELETE("/v1/job-leads/{jobLeadId}", { params: { path: { jobLeadId: l.id } } })),
+    onSuccess: async (done) => {
+      // Its copies on other sites another person saved stay (1.182.1): said, as one shows in its place.
+      if (done.kept > 0) window.alert(`Deleted. ${done.kept === 1 ? "A copy of this job on another site was" : `${String(done.kept)} copies of this job on other sites were`} saved by someone else: ${done.kept === 1 ? "it stays" : "they stay"}.`);
+      onDeleted();
+      await Promise.all([queryClient.invalidateQueries({ queryKey: jobLeadsKey }), queryClient.invalidateQueries({ queryKey: ["folders"] })]);
+    },
   });
   return (
     <>

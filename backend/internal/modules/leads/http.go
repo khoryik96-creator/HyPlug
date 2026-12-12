@@ -200,8 +200,9 @@ func foundForToAPI(found []FoundFor) []api.LeadFoundFor {
 
 // DeleteJobLead handles DELETE /v1/job-leads/{jobLeadId} (1.181.0).
 func (h *HTTP) DeleteJobLead(ctx context.Context, req api.DeleteJobLeadRequestObject) (api.DeleteJobLeadResponseObject, error) {
-	if err := h.svc.DeleteLead(ctx, authz.MustFromContext(ctx), req.JobLeadId); err != nil {
+	out, err := h.svc.DeleteLead(ctx, authz.MustFromContext(ctx), req.JobLeadId)
+	if err != nil {
 		return nil, err
 	}
-	return api.DeleteJobLead204Response{}, nil
+	return api.DeleteJobLead200JSONResponse{Deleted: out.Deleted, Kept: out.Kept}, nil
 }

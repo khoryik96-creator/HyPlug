@@ -473,3 +473,7 @@ UPDATE lead_follow SET company_id = @to_id WHERE company_id = @from_id;
 -- A job lead deleted for good (1.181.0): its ad text, matches, candidates and favourites go with it.
 -- name: DeleteLead :execrows
 DELETE FROM job_lead WHERE id = @id;
+
+-- The same job's other open ads (its copies on other sites), as Job leads lists one per job.
+-- name: OpenLeadCopies :many
+SELECT id, created_by FROM job_lead WHERE job_key = @job_key AND id <> @id AND closed_at IS NULL ORDER BY id;

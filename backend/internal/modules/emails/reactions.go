@@ -50,9 +50,11 @@ func GroupReactions(rows []store.EmailReactionsRow, me string) []api.EmailReacti
 			out = append(out, api.EmailReactionGroup{Reaction: api.EmailReaction(r.Reaction), People: []string{}})
 		}
 		out[i].Count++
-		out[i].People = append(out[i].People, r.UserName)
-		if r.UserID == me {
+		if r.UserID == me { // the caller first, whatever they were called then (the page says "You")
 			out[i].Mine = true
+			out[i].People = append([]string{r.UserName}, out[i].People...)
+		} else {
+			out[i].People = append(out[i].People, r.UserName)
 		}
 	}
 	return out
@@ -63,6 +65,20 @@ func reactionsIn(ctx context.Context, tx pgx.Tx, p authz.Principal, key string) 
 	return api.EmailReactions{Key: key, Reactions: GroupReactions(rows, p.UserID)}, err
 }
 
+// gotEmail refuses one the caller never got (1.182.1): reactions are seen and
+// made only by those with a copy of the email in their mailbox (read in HyPlug,
+// which keeps its Message-ID), never by someone who only knows its Message-ID.
+func gotEmail(ctx context.Context, q *store.Queries, key string) error {
+	has, err := q.HasOutlookMessageKey(ctx, &key)
+	if err != nil {
+		return err
+	}
+	if !has {
+		return apperr.NotFound("email")
+	}
+	return nil
+}
+
 // Reactions returns who at the company reacted to an email, and how.
 func (s *Service) Reactions(ctx context.Context, p authz.Principal, raw string) (api.EmailReactions, error) {
 	key, err := reactionKeyOf(raw)
@@ -71,6 +87,9 @@ func (s *Service) Reactions(ctx context.Context, p authz.Principal, raw string) 
 	}
 	var out api.EmailReactions
 	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		if err := gotEmail(ctx, store.New(tx), key); err != nil {
+			return err
+		}
 		out, err = reactionsIn(ctx, tx, p, key)
 		return err
 	})
@@ -90,6 +109,9 @@ func (s *Service) React(ctx context.Context, p authz.Principal, raw string, reac
 	var out api.EmailReactions
 	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
 		q := store.New(tx)
+		if err := gotEmail(ctx, q, key); err != nil {
+			return err
+		}
 		var changed int64
 		if on {
 			name := strings.TrimSpace(p.Name)

@@ -11,6 +11,7 @@ const scrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, "scrol
 
 afterEach(() => {
   cleanup();
+  window.history.replaceState(null, "", "#/"); // a test that moves the address never leaves it moved
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -69,7 +70,8 @@ describe("careers page", () => {
     renderWithClient(<Careers route={{ slug: "contoh-trial", adId: undefined, via: "indeed" }} pathStyle={false} />);
     await screen.findByRole("link", { name: "Contoh Berhad" });
     await waitFor(() => { expect(window.location.hash).toBe("#/careers/contoh-berhad?via=indeed"); });
-    window.history.replaceState(null, "", "#/");
+    expect(screen.getByRole("link", { name: ad.title }).getAttribute("href"), "a job's link at the address now (1.182.1)")
+      .toBe(`#/careers/contoh-berhad/${ad.id}?via=indeed`);
   });
 
   it("finds jobs by words, place and type", async () => {

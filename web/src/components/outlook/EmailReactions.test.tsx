@@ -16,7 +16,7 @@ const reactions = (r: Schemas["EmailReactionGroup"][]): Schemas["EmailReactions"
 describe("email reactions (1.182.0)", () => {
   it("shows who reacted and how, and adds or takes back the caller's own", async () => {
     vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(ok(path === "/v1/me" ? me : reactions([
-      { reaction: "like", count: 2, mine: true, people: ["Aina Rahman", "Khor Guok"] },
+      { reaction: "like", count: 2, mine: true, people: ["Khor G.", "Aina Rahman"] },
       { reaction: "celebrate", count: 1, mine: false, people: ["Daniel Lim"] },
     ])))) as never);
     const put = vi.spyOn(api, "PUT").mockResolvedValue(ok(reactions([{ reaction: "celebrate", count: 1, mine: false, people: ["Daniel Lim"] }])));
@@ -39,9 +39,10 @@ describe("email reactions (1.182.0)", () => {
   });
 
   it("says who reacted in words", () => {
-    expect(whoReacted(["Aina Rahman"], false, "Khor Guok")).toBe("Aina Rahman");
-    expect(whoReacted(["Khor Guok"], true, "Khor Guok")).toBe("You");
-    expect(whoReacted(["Aina Rahman", "Khor Guok", "Daniel Lim"], true, "Khor Guok")).toBe("You, Aina Rahman and Daniel Lim");
-    expect(whoReacted(["A", "B", "C", "D", "E"], false, "Z")).toBe("A, B and 3 others");
+    expect(whoReacted(["Aina Rahman"], false)).toBe("Aina Rahman");
+    expect(whoReacted(["Khor G."], true)).toBe("You");
+    // The caller first (as the server lists them), whatever they were called when they reacted: nobody else is dropped.
+    expect(whoReacted(["Khor G.", "Aina Rahman", "Daniel Lim"], true)).toBe("You, Aina Rahman and Daniel Lim");
+    expect(whoReacted(["A", "B", "C", "D", "E"], false)).toBe("A, B and 3 others");
   });
 });

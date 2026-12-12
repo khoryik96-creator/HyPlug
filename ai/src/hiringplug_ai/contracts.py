@@ -6825,6 +6825,16 @@ class LeadDraft(BaseModel):
     body: str
 
 
+class LeadDeleted(BaseModel):
+    deleted: Annotated[
+        int,
+        Field(description="Leads deleted: this one and its copies the caller may delete (1.182.1).", ge=1),
+    ]
+    kept: Annotated[
+        int, Field(description="The same job's open copies another person saved: they stay.", ge=0)
+    ]
+
+
 class LeadNudgeInput(BaseModel):
     model_config = ConfigDict(
         extra="forbid",

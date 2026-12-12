@@ -1584,6 +1584,41 @@ func (q *Queries) MoveCompanyLeads(ctx context.Context, arg MoveCompanyLeadsPara
 	return err
 }
 
+const openLeadCopies = `-- name: OpenLeadCopies :many
+SELECT id, created_by FROM job_lead WHERE job_key = $1 AND id <> $2 AND closed_at IS NULL ORDER BY id
+`
+
+type OpenLeadCopiesParams struct {
+	JobKey *string
+	ID     string
+}
+
+type OpenLeadCopiesRow struct {
+	ID        string
+	CreatedBy string
+}
+
+// The same job's other open ads (its copies on other sites), as Job leads lists one per job.
+func (q *Queries) OpenLeadCopies(ctx context.Context, arg OpenLeadCopiesParams) ([]OpenLeadCopiesRow, error) {
+	rows, err := q.db.Query(ctx, openLeadCopies, arg.JobKey, arg.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OpenLeadCopiesRow
+	for rows.Next() {
+		var i OpenLeadCopiesRow
+		if err := rows.Scan(&i.ID, &i.CreatedBy); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const recordCheck = `-- name: RecordCheck :exec
 UPDATE lead_source SET last_checked_at = now(), last_error = $1, open_leads = $2,
   next_check_at = $3, name = $4

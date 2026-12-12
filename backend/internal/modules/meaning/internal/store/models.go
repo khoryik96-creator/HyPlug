@@ -1018,6 +1018,7 @@ type EmailOutlookMessage struct {
 	WebUrl         *string
 	SenderName     string
 	Flagged        bool
+	MessageKey     *string
 }
 
 type EmailOutlookPreview struct {
