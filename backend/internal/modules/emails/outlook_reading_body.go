@@ -20,14 +20,15 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
-const outlookReadingFields = "?$select=body,from,sender,toRecipients,ccRecipients,sentDateTime,importance"
+const outlookReadingFields = "?$select=body,from,sender,toRecipients,ccRecipients,sentDateTime,importance,internetMessageId"
 
 // outlookBody is a message as the reading pane shows it: who it is from and
 // to, its formatting made safe, and its plain text. Outlook is read after
 // the transaction that checks who may read it ends.
 func (s *Service) outlookBody(ctx context.Context, p authz.Principal, id string) (api.OutlookMessageBody, error) {
 	out := api.OutlookMessageBody{To: []api.OutlookPerson{}, Cc: []api.OutlookPerson{}, Importance: api.OutlookMessageBodyImportanceNormal,
-		Html: apiconv.OrNull[string](nil), From: apiconv.OrNull[api.OutlookPerson](nil), SentAt: apiconv.OrNull[time.Time](nil)}
+		Html: apiconv.OrNull[string](nil), From: apiconv.OrNull[api.OutlookPerson](nil), SentAt: apiconv.OrNull[time.Time](nil),
+		MessageKey: apiconv.OrNull[string](nil)}
 	var path, token string
 	// Reading only: never the mailbox's lock, which a sync holds while it
 	// fetches from Microsoft (up to 45 s); the message opens at once instead.
@@ -66,6 +67,10 @@ func (s *Service) outlookBody(ctx context.Context, p authz.Principal, id string)
 	}
 	if !remote.SentDateTime.IsZero() {
 		out.SentAt = apiconv.OrNull(&remote.SentDateTime)
+	}
+	// The same in every copy of the email: its reactions are found by it (1.182.0).
+	if key := ReactionKey(remote.InternetMessageID); key != "" {
+		out.MessageKey = apiconv.OrNull(&key)
 	}
 	switch strings.ToLower(remote.Importance) {
 	case "high":

@@ -1063,6 +1063,15 @@ type EmailOutlookSync struct {
 	SyncError   *string
 }
 
+type EmailReaction struct {
+	TenantID   string
+	MessageKey string
+	UserID     string
+	UserName   string
+	Reaction   string
+	CreatedAt  time.Time
+}
+
 type EmailSignature struct {
 	TenantID  string
 	UserID    string

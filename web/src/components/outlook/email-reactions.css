@@ -1,0 +1,11 @@
+/* Reactions to an email (1.182.0), under its header as Outlook shows them. */
+.email-reactions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0.4rem 0 0.6rem; }
+.email-reaction { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.55rem; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 0.85rem; cursor: pointer; }
+.email-reaction.mine { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-dark); font-weight: 600; }
+.email-reaction.add { color: var(--muted); }
+.email-react-add { position: relative; }
+.email-react-picker { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; display: flex; gap: 0.15rem; padding: 0.3rem;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface); box-shadow: 0 4px 16px rgba(29, 21, 48, 0.15); }
+.email-react-picker button { border: 0; background: transparent; font-size: 1.25rem; line-height: 1; padding: 0.2rem 0.3rem; border-radius: 50%; cursor: pointer; }
+.email-react-picker button:hover, .email-react-picker button:focus-visible { background: var(--soft); transform: scale(1.15); }

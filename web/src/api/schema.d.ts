@@ -2912,6 +2912,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/email-reactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who at the company reacted to an email, and how (1.182.0)
+         * @description By the email's Message-ID (an Outlook message's messageKey): every copy of the email has it, so whoever at the company got the same email sees the same reactions. Outlook's own reactions are not given to other apps, so only those made in HyPlug show.
+         */
+        get: operations["getEmailReactions"];
+        /** React to an email, or take your reaction back (on: false) (1.182.0) */
+        put: operations["reactToEmail"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/mailbox": {
         parameters: {
             query?: never;
@@ -10820,6 +10841,31 @@ export interface components {
             id: string;
             name: string;
         };
+        /**
+         * @description Outlook's reactions: like 👍, heart ❤️, celebrate 🎉, laugh 😆, surprised 😮, sad 😢.
+         * @enum {string}
+         */
+        EmailReaction: "like" | "heart" | "celebrate" | "laugh" | "surprised" | "sad";
+        EmailReactionInput: {
+            /** @description The email's Message-ID (messageKey). */
+            key: string;
+            reaction: components["schemas"]["EmailReaction"];
+            /** @description true: react; false: take your reaction back. */
+            on: boolean;
+        };
+        EmailReactions: {
+            key: string;
+            /** @description Each reaction made, the first made first, with who made it. */
+            reactions: components["schemas"]["EmailReactionGroup"][];
+        };
+        EmailReactionGroup: {
+            reaction: components["schemas"]["EmailReaction"];
+            count: number;
+            /** @description The caller is one of them. */
+            mine: boolean;
+            /** @description Who reacted, the first first (their name as it was then). */
+            people: string[];
+        };
         OutlookMessageBody: {
             text: string;
             truncated: boolean;
@@ -10836,6 +10882,8 @@ export interface components {
             sentAt: string | null;
             /** @enum {string} */
             importance: "low" | "normal" | "high";
+            /** @description The email's Message-ID, the same in every copy of it: its reactions are found by it (1.182.0). Null when Outlook gives none. */
+            messageKey?: string | null;
         };
         OutlookPerson: {
             name: string;
@@ -21967,6 +22015,58 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    getEmailReactions: {
+        parameters: {
+            query: {
+                key: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailReactions"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    reactToEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailReactionInput"];
+            };
+        };
+        responses: {
+            /** @description The email's reactions now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailReactions"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getMailboxConnection: {

@@ -212,6 +212,7 @@ type outlookRemoteMessage struct {
 	Body                                                            struct{ ContentType, Content string }
 	Importance                                                      string
 	Flag                                                            struct{ FlagStatus string }
+	InternetMessageID                                               string `json:"internetMessageId"`
 }
 
 // senderName is who sent it, as their mail app names them.

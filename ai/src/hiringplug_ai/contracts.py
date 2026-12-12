@@ -3881,6 +3881,35 @@ class OutlookRuleFolder(BaseModel):
     name: str
 
 
+class EmailReaction(StrEnum):
+    like = "like"
+    heart = "heart"
+    celebrate = "celebrate"
+    laugh = "laugh"
+    surprised = "surprised"
+    sad = "sad"
+
+
+class EmailReactionInput(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    key: Annotated[
+        str, Field(description="The email's Message-ID (messageKey).", max_length=500, min_length=3)
+    ]
+    reaction: EmailReaction
+    on: Annotated[bool, Field(description="true: react; false: take your reaction back.")]
+
+
+class EmailReactionGroup(BaseModel):
+    reaction: EmailReaction
+    count: Annotated[int, Field(ge=1)]
+    mine: Annotated[bool, Field(description="The caller is one of them.")]
+    people: Annotated[
+        list[str], Field(description="Who reacted, the first first (their name as it was then).")
+    ]
+
+
 class Importance(StrEnum):
     low = "low"
     normal = "normal"
@@ -10981,6 +11010,14 @@ class OutlookRuleList(BaseModel):
     folders: list[OutlookRuleFolder]
 
 
+class EmailReactions(BaseModel):
+    key: str
+    reactions: Annotated[
+        list[EmailReactionGroup],
+        Field(description="Each reaction made, the first made first, with who made it."),
+    ]
+
+
 class OutlookMessageBody(BaseModel):
     text: str
     truncated: bool
@@ -11005,6 +11042,12 @@ class OutlookMessageBody(BaseModel):
     cc: list[OutlookPerson]
     sentAt: Annotated[AwareDatetime | None, Field(...)]
     importance: Importance
+    messageKey: Annotated[
+        str | None,
+        Field(
+            description="The email's Message-ID, the same in every copy of it: its reactions are found by it (1.182.0). Null when Outlook gives none."
+        ),
+    ] = None
 
 
 class OutlookAttachmentList(BaseModel):

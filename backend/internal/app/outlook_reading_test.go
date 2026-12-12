@@ -37,6 +37,7 @@ func richOutlookMail(t *testing.T, f *outlookMailFixture) http.HandlerFunc {
 				"toRecipients": []any{map[string]any{"emailAddress": map[string]string{"name": "Samuel", "address": "samuel@client.test"}}},
 				"ccRecipients": []any{map[string]any{"emailAddress": map[string]string{"name": "", "address": "henk@client.test"}}},
 				"sentDateTime": "2026-11-19T06:49:00Z", "importance": "high",
+				"internetMessageId": "<CAB1x9Q@MAIL.hyppies.test>",
 			})
 		case r.URL.Path == "/me/messages/remote-message/attachments" && strings.Contains(r.URL.Query().Get("$select"), "contentType"):
 			// A banner some mail apps send unmarked, as a plain file.
@@ -108,6 +109,7 @@ func TestOutlookMailReadsLikeOutlook(t *testing.T) {
 	assert.Equal(t, api.OutlookPerson{Name: "Leander Natasha", Address: "natasha@hyppies.test"}, body.From.MustGet())
 	assert.Equal(t, []api.OutlookPerson{{Name: "Samuel", Address: "samuel@client.test"}}, body.To)
 	assert.Equal(t, []api.OutlookPerson{{Name: "", Address: "henk@client.test"}}, body.Cc)
+	assert.Equal(t, "cab1x9q@mail.hyppies.test", body.MessageKey.MustGet(), "its Message-ID, for its reactions (1.182.0)")
 	assert.Equal(t, api.OutlookMessageBodyImportanceHigh, body.Importance)
 	html := body.Html.MustGet()
 	assert.Contains(t, html, "<b>Samuel</b>")

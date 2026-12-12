@@ -13,6 +13,7 @@ import { localMail } from "./localMail";
 import { OutlookAttachments } from "./OutlookAttachments";
 import { OutlookMessageFrame } from "./OutlookMessageFrame";
 import type { OutlookProfile } from "./OutlookProfileMail";
+import { EmailReactions } from "./EmailReactions";
 
 type Message = Schemas["OutlookMessage"];
 type Folder = Schemas["OutlookMailFolder"];
@@ -33,7 +34,8 @@ export function outlookBodyQuery(messageId: string) {
     queryKey: ["outlook", "body", messageId],
     queryFn: async () => {
       const kept = await localMail.read("body", messageId);
-      if (kept && "body" in kept) return kept.body;
+      // A copy kept before 1.182.0 has no messageKey (its reactions): read again once.
+      if (kept && "body" in kept && "messageKey" in kept.body) return kept.body;
       const body = unwrap(await api.GET("/v1/outlook/messages/{messageId}", { params: { path: { messageId } } }));
       if (!body.missingPictures) void localMail.keep("body", messageId, { body }); // one missing a picture is read again
       return body;
@@ -159,6 +161,7 @@ export function OutlookReadingPane({ message, folders, profile, linked, canImpor
         </div>
       )}
     </div>
+    {b?.messageKey && <EmailReactions key={b.messageKey} messageKey={b.messageKey} />}
     {profile && <div className="row outlook-profile-link">
       {linked
         ? <button type="button" className="doc-btn" disabled={link.isPending} onClick={() => { link.mutate(true); }}><LinkIcon /> Unlink from profile</button>

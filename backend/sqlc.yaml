@@ -96,7 +96,7 @@ sql:
         <<: *go
         out: internal/modules/interviews/internal/store
   - <<: *module
-    queries: [db/queries/emails.sql, db/queries/outlook_mail.sql]
+    queries: [db/queries/emails.sql, db/queries/outlook_mail.sql, db/queries/emails_reactions.sql]
     gen:
       go:
         <<: *go

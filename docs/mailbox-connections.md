@@ -351,6 +351,19 @@ be confirmed. **Check Outlook again** checks the original message. If Outlook
 still has the draft, you can review it and verify Sent Items before scheduling
 it again. Rechecking never sends email.
 
+### Reactions (1.182.0)
+
+The reading pane shows reactions under the header, as Outlook does: like,
+heart, celebrate, laugh, surprised, sad. Reading a message also asks Outlook
+for its Message-ID (`internetMessageId`), returned as `messageKey` (without
+the angle brackets, in lower case): every copy of an email has the same one,
+so `email_reaction` (00289) keeps reactions by it, and whoever at the company
+got the same email sees who reacted and how (`GET /v1/email-reactions?key=`;
+`PUT` with `on` adds or takes back the caller's own, with their name as it is
+then; `emails:send`). Microsoft does not give Outlook's own reactions to other
+apps, so only those made in HyPlug show. A message body kept in the browser
+before 1.182.0 has no `messageKey` and is read again once.
+
 ## Outlook connected at sign-in
 
 A company that signs in with Microsoft (Settings › Roles and access ›
