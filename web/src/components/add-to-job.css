@@ -13,4 +13,16 @@
 .pick-bar.dark .add-to-job-done a { color: #d9d3f0; }
 /* On a result row (AI search): the menu opens under the button, from its right edge. */
 .fit-add .job-menu { left: auto; right: 0; }
-.fit-add { justify-content: flex-end; }
+/* The button over the line saying where they went, kept narrow so the AI's notes keep their room. */
+.fit-add { flex: none; flex-direction: column; align-items: flex-end; max-width: 10rem; text-align: right; }
+.fit-add > [role="status"] { order: 1; }
+/* Phones: the menu spans the bar of chosen rows, or the result card, so it stays on the screen;
+   a result's Add goes under the AI's notes instead of squeezing them. */
+@media (max-width: 700px) {
+  .pick-bar.dark { position: relative; }
+  .pick-bar .add-to-job { position: static; }
+  .pick-bar .job-menu, .fit-add .job-menu { left: 0; right: 0; width: auto; }
+  .fit-card { flex-wrap: wrap; }
+  .fit-add { flex-basis: 100%; max-width: none; flex-direction: row; justify-content: flex-end; }
+  .fit-add > [role="status"] { order: 0; }
+}
