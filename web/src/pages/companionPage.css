@@ -16,6 +16,8 @@
 .companion-reads { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .companion-reads th, .companion-reads td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .companion-reads th { color: var(--muted); font-weight: 600; }
-.companion-reads td:nth-child(3), .companion-reads td:nth-child(4) { font-variant-numeric: tabular-nums; }
+.companion-reads td:nth-child(2), .companion-reads td:nth-child(3) { font-variant-numeric: tabular-nums; }
+.companion-reads td:first-child { white-space: normal; min-width: 6.5rem; }
+@media (max-width: 600px) { .companion-reads th, .companion-reads td { padding: 0.4rem 0.45rem; } }
 .companion-reads tr.failing td { background: #fff7ed; }
 .companion-failing { color: #b45309; font-weight: 600; }

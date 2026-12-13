@@ -83,7 +83,7 @@ function Reads({ reads, version }: { reads: Schemas["CompanionReadCount"][]; ver
       {reads.length === 0 ? <p className="muted">No reads reported yet.</p> : (
         <div className="table-wrap">
           <table className="companion-reads">
-            <thead><tr><th>Read</th><th>Companion</th><th>Worked</th><th>Failed</th><th>Last failed</th><th><span className="visually-hidden">Page outline</span></th></tr></thead>
+            <thead><tr><th>Read</th><th>Worked</th><th>Failed</th><th>Companion</th><th>Last failed</th><th><span className="visually-hidden">Page outline</span></th></tr></thead>
             <tbody>
               {reads.map((r) => {
                 const key = `${r.read}-${r.companionVersion}`;
@@ -91,9 +91,9 @@ function Reads({ reads, version }: { reads: Schemas["CompanionReadCount"][]; ver
                 return (
                   <tr key={key} className={failing ? "failing" : undefined}>
                     <td>{readName(r.read)}</td>
-                    <td>{r.companionVersion}</td>
                     <td>{r.worked}</td>
                     <td>{r.failed}{failing && <span className="companion-failing"> · failing</span>}</td>
+                    <td>{r.companionVersion}</td>
                     <td>{r.lastFailedAt ? <span title={formatWhen(r.lastFailedAt)}>{timeAgo(r.lastFailedAt)}</span> : "—"}</td>
                     <td>{r.outline && r.outline.length > 0 && (
                       <button type="button" className="link" onClick={() => { copy(r); }}>
