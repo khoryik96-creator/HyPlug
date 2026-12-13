@@ -39,12 +39,15 @@ func QueueRecheck(ctx context.Context, tx pgx.Tx, tenantID, batch string) (int, 
 	if err != nil || len(rows) == 0 {
 		return 0, err
 	}
-	learned, err := learnedForReading(ctx, q) // read as any CV is read now
+	learned, ok, err := learnedForReading(ctx, q) // read as any CV is read now
 	if err != nil {
 		return 0, err
 	}
 	for _, r := range rows {
-		job := api.DocumentRecheckCvJob{DocumentId: r.ID, Text: r.ExtractedText, BatchId: batch, Learned: learned}
+		job := api.DocumentRecheckCvJob{DocumentId: r.ID, Text: r.ExtractedText, BatchId: batch}
+		if ok {
+			job.Learned = &learned
+		}
 		if name := []rune(r.FileName); len(name) > 0 {
 			short := string(name[:min(len(name), 255)])
 			job.FileName = &short

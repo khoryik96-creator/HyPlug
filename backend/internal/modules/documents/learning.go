@@ -83,7 +83,7 @@ func LearnPerCompany(companies int) int {
 
 // LearningCVs are tx's company's reviewed CVs, the newest limit.
 func LearningCVs(ctx context.Context, tx pgx.Tx, limit int) ([]LearningCV, error) {
-	rows, err := store.New(tx).LearningCVs(ctx, int32(min(limit, learnPerCompany)))
+	rows, err := store.New(tx).LearningCVs(ctx, int32(min(limit, learnPerCompany))) //nolint:gosec // at most learnPerCompany
 	out := make([]LearningCV, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, LearningCV{DocumentID: r.ID, CandidateID: r.CandidateID, Text: r.ExtractedText, FileName: r.FileName, Corrected: r.Corrected})
@@ -333,8 +333,8 @@ func LearningRunState(ctx context.Context, tx pgx.Tx, run string) (LearningRun, 
 	if model.Version != *r.Version {
 		return out, nil // a newer run's scorer since: this one's fields are not kept apart
 	}
-	var fits api.CvReaderFitByField
-	if json.Unmarshal(model.Fields, &fits) != nil {
+	fits, readable := readFits(model.Fields)
+	if !readable {
 		return out, nil
 	}
 	out.Active = model.Active

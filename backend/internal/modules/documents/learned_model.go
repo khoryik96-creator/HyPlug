@@ -86,19 +86,27 @@ func (s *Service) saveLearned(ctx context.Context, tx pgx.Tx, job jobqueue.Job) 
 		Changes: map[string]any{"run": run.ID, "active": active, "examples": run.Examples, "corrections": run.Corrections}})
 }
 
-// learnedForReading is the learned scorer a CV reading brings (tx's): the
-// newest, when it is in use, with the fields it reads better; nil else.
-func learnedForReading(ctx context.Context, q *store.Queries) (*api.CvReaderModel, error) {
-	row, err := q.NewestLearnedModel(ctx)
-	if database.IsNoRows(err) || (err == nil && !row.Active) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
+// readFits reads a learned scorer's fields (false: unreadable, the rules alone).
+func readFits(raw []byte) (api.CvReaderFitByField, bool) {
 	var fits api.CvReaderFitByField
-	if json.Unmarshal(row.Fields, &fits) != nil {
-		return nil, nil // unreadable: the rules alone
+	return fits, json.Unmarshal(raw, &fits) == nil
+}
+
+// learnedForReading is the learned scorer a CV reading brings (tx's): the
+// newest, when it is in use, with the fields it reads better (ok false: the
+// rules alone).
+func learnedForReading(ctx context.Context, q *store.Queries) (model api.CvReaderModel, ok bool, err error) {
+	row, err := q.NewestLearnedModel(ctx)
+	if database.IsNoRows(err) {
+		return model, false, nil
+	}
+	if err != nil || !row.Active {
+		return model, false, err
+	}
+	fits, readable := readFits(row.Fields)
+	if !readable {
+		logx.From(ctx).Warn("the learned scorer could not be read: CVs are read by the rules alone", "version", row.Version)
+		return model, false, nil
 	}
 	weights := func(f *api.CvReaderFieldFit) *api.CvReaderWeights {
 		if f == nil || !f.Use {
@@ -106,16 +114,10 @@ func learnedForReading(ctx context.Context, q *store.Queries) (*api.CvReaderMode
 		}
 		return &api.CvReaderWeights{Weights: f.Weights, Bias: f.Bias, SureFrom: f.SureFrom}
 	}
-	return &api.CvReaderModel{Version: int(row.Version), Features: row.Features, Fields: api.CvReaderWeightsByField{
+	return api.CvReaderModel{Version: int(row.Version), Features: row.Features, Fields: api.CvReaderWeightsByField{
 		FullName: weights(fits.FullName), Email: weights(fits.Email), Phone: weights(fits.Phone), Location: weights(fits.Location),
 		Nationality: weights(fits.Nationality), ResidenceCountry: weights(fits.ResidenceCountry), WorkPass: weights(fits.WorkPass),
-	}}, nil
-}
-
-// LearnedForReading is the learned scorer CV readings bring now, in tx
-// (nil: the rules alone); hp cv-recheck reads with it too.
-func LearnedForReading(ctx context.Context, tx pgx.Tx) (*api.CvReaderModel, error) {
-	return learnedForReading(ctx, store.New(tx))
+	}}, true, nil
 }
 
 // learnStatus is the line beside "CV readings corrected": the newest

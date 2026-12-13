@@ -152,11 +152,13 @@ func (s *Service) queueParse(ctx context.Context, tx pgx.Tx, tenantID string, ro
 		job.AiAnswers = &kept
 	}
 	// The server's learned scorer, when in use: the reader picks among its values with it.
-	learned, err := learnedForReading(ctx, store.New(tx))
+	learned, ok, err := learnedForReading(ctx, store.New(tx))
 	if err != nil {
 		return err
 	}
-	job.Learned = learned
+	if ok {
+		job.Learned = &learned
+	}
 	if useAI || len(kept) > 0 {
 		job.Ai = ai
 		forAI := redact.WithoutSalary(*row.ExtractedText) // salary never goes to the AI
