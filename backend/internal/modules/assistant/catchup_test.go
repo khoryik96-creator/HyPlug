@@ -131,3 +131,17 @@ func TestCatchUpIsForACandidateOrAJob(t *testing.T) {
 		assert.NoError(t, err)
 	}
 }
+
+func TestCandidatesWhoShareASurnameKeepTheirOwnNumbers(t *testing.T) {
+	now := time.Date(2026, 12, 13, 10, 0, 0, 0, zone)
+	h := History{
+		Notes:  []HistoryNote{{Kind: "client_meeting", At: now, Body: "Aisyah wants Siti Tan and Wei Tan met this week; Tan family names are common."}},
+		People: []Person{{ID: "c1", Name: "Siti Tan"}, {ID: "c2", Name: "Wei Tan"}},
+	}
+	raw, err := json.Marshal(CatchUpSections(Section{Title: "Job", Text: "Title: Finance Manager"}, h, redact.Identity{}, now, zone))
+	require.NoError(t, err)
+	sent := string(raw)
+	assert.Contains(t, sent, "wants Candidate 1 and Candidate 2 met this week", "each whole name its own number")
+	assert.Contains(t, sent, "a candidate family names", "a name two share is no one in particular")
+	assert.NotContains(t, sent, "Tan")
+}

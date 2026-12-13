@@ -109,7 +109,7 @@ func TestCatchMeUpSendsTheAINoSalarySensitiveNotesOrContactDetails(t *testing.T)
 		"Keen on the finance role", "Prefers a hybrid arrangement", "Call:", "Good on month-end close",
 		"the candidate for Finance Manager at Maju Bhd moved from Submitted to the client to Interview",
 		"First interview with the candidate for Finance Manager at Maju Bhd (scheduled)",
-		"Reminder: Prefers a hybrid arrangement", "Current title", "Today",
+		"Reminder: Prefers a hybrid arrangement", "Candidate profile", "Today",
 	} {
 		assert.Contains(t, sent, kept)
 	}
@@ -125,9 +125,9 @@ func TestCatchMeUpSendsTheAINoSalarySensitiveNotesOrContactDetails(t *testing.T)
 		for _, leak := range []string{"Siti", "Wei Tan", "12,000", "019-888", "888 7777"} {
 			assert.NotContains(t, sent, leak)
 		}
-		assert.Regexp(t, `wants Candidate \d and Candidate \d met this week`, sent)
+		assert.Regexp(t, `wants Candidate \d and Candidate \d met this week`, sent, "Siti Tan and Wei Tan share a surname, not a number")
 		assert.Contains(t, sent, "the client approved Candidate")
-		assert.Contains(t, sent, "Their comment: Call me on [number]")
+		assert.Contains(t, sent, "Their comment: Call me on [phone removed] to set up a meeting.")
 		assert.Contains(t, answer.Read.MustGet(), "1 client comment")
 	})
 
@@ -159,7 +159,8 @@ func TestCatchMeUpReadsOnlyWhatTheAskerMaySee(t *testing.T) {
 	t.Run("an interviewer who has not given feedback reads nobody else's", func(t *testing.T) {
 		sent, _ := a.catchUpSent(sourcer.Token, "candidate", r.siti.Id)
 		assert.NotContains(t, sent, "Manager's view")
-		assert.Contains(t, sent, "Feedback", "the interview itself is there")
+		assert.NotContains(t, sent, "Feedback")
+		assert.Contains(t, sent, "First interview with the candidate for Finance Manager", "the interview itself is there")
 	})
 
 	t.Run("only one's own tasks", func(t *testing.T) {

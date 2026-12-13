@@ -7,6 +7,7 @@ package assistant
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -35,6 +36,7 @@ var interviewWords = map[string]string{"scheduled": "scheduled", "completed": "c
 // other amounts, and every number hidden.
 type catchUpText struct {
 	people []labelled
+	shared []string // name words two of them have ("Tan"): no one in particular
 }
 
 type labelled struct {
@@ -44,12 +46,56 @@ type labelled struct {
 
 func (c catchUpText) clean(text string, n int) string {
 	// Contact details and links, salary and amounts, every number left; then
-	// the names (a label may hold a number: "Candidate 2").
+	// the names (a label may hold a number: "Candidate 2"): each whole name
+	// first, then the words of a name only one of them has, then the words
+	// two share, so "Siti Tan and Wei Tan" is never "Candidate 1 Candidate 2".
 	text = redact.WithoutNumbers(redact.WithoutMoney(redact.Scrub(strings.TrimSpace(text), redact.Identity{})))
 	for _, p := range c.people {
-		text = redact.ScrubWith(text, p.id, p.label)
+		text = redact.ScrubWith(text, redact.Identity{Full: p.id.Full}, p.label)
+	}
+	for _, p := range c.people {
+		own := slices.DeleteFunc(slices.Clone(p.id.Names), func(w string) bool { return slices.Contains(c.shared, strings.ToLower(w)) })
+		text = redact.ScrubWith(text, redact.Identity{Full: p.id.Full, Names: own}, p.label)
+	}
+	if len(c.shared) > 0 {
+		text = redact.ScrubWith(text, redact.Identity{Names: c.sharedNames()}, "a candidate")
 	}
 	return clip(text, n)
+}
+
+// sharedNames are the name words two of them share, as their names write
+// them.
+func (c catchUpText) sharedNames() []string {
+	var out []string
+	for _, p := range c.people {
+		for _, w := range p.id.Names {
+			if slices.Contains(c.shared, strings.ToLower(w)) && !slices.Contains(out, w) {
+				out = append(out, w)
+			}
+		}
+	}
+	return out
+}
+
+// withShared finds the name words more than one of them has.
+func (c catchUpText) withShared() catchUpText {
+	seen := map[string]int{}
+	for _, p := range c.people {
+		words := map[string]bool{}
+		for _, w := range p.id.Names {
+			words[strings.ToLower(w)] = true
+		}
+		for w := range words {
+			seen[w]++
+		}
+	}
+	for w, n := range seen {
+		if n > 1 {
+			c.shared = append(c.shared, w)
+		}
+	}
+	slices.Sort(c.shared)
+	return c
 }
 
 // CatchUpSections is what the AI sees for Catch me up: about the record (a
@@ -165,5 +211,5 @@ func catchUpPeople(h History, person redact.Identity) (func(o OnJob) string, cat
 			return l
 		}
 		return "a candidate"
-	}, text
+	}, text.withShared()
 }
