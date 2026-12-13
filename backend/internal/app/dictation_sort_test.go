@@ -119,19 +119,23 @@ func TestASortThatLostANumberLeavesTheNotesAsSpoken(t *testing.T) {
 	assert.Empty(t, got.Sections)
 }
 
-// Without the AI, sorting says so at once (the notes stay as spoken).
-func TestSortingNeedsTheAI(t *testing.T) {
+// Without the AI, a note said aloud (no sections to sort into) says so at
+// once: it stays as spoken. A call's notes are sorted roughly instead
+// (TestWithoutTheAICallNotesAreSortedRoughlyAndFree).
+func TestANoteSaidAloudNeedsTheAI(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t) // no AI provider
 	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleViewer)
-	res := a.sortNotes(tenant.Users[api.RoleRecruiter].Token, "Expects 9k.")
+	note := map[string]any{"text": "Spoke to Siti, wants 2 CVs.", "kind": "note", "sections": []any{}}
+	res := a.request(http.MethodPost, "/v1/dictations/sorts", tenant.Users[api.RoleRecruiter].Token, note)
 	assert.Equal(t, http.StatusConflict, res.Status, "%s", res.Body)
 	assert.Contains(t, string(res.Body), "DICTATION_SORT_AI_OFF")
 	assert.Equal(t, http.StatusForbidden, a.sortNotes(tenant.Users[api.RoleViewer].Token, "Expects 9k.").Status)
 }
 
 // A sort waiting for the AI holds its share of the AI limits, as other AI
-// work does: with room for one, a second waits until the first is answered.
+// work does: with room for one, a second is not sent to the AI until the
+// first is answered; it is sorted roughly, without the AI, instead.
 func TestASortInProgressHoldsTheAILimit(t *testing.T) {
 	t.Parallel()
 	for _, limit := range []string{"month", "feature"} {
@@ -147,8 +151,19 @@ func TestASortInProgressHoldsTheAILimit(t *testing.T) {
 			res := a.request(http.MethodPut, "/v1/ai-usage/settings", tenant.Users[api.RoleOwner].Token, body)
 			require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 			token := tenant.Users[api.RoleRecruiter].Token
-			require.Equal(t, http.StatusAccepted, a.sortNotes(token, "Expects 9k.").Status)
-			assert.Equal(t, http.StatusConflict, a.sortNotes(token, "Notice 1 month.").Status, "the first is still being sorted")
+			first := a.sortNotes(token, "Expects 9k.")
+			require.Equal(t, http.StatusAccepted, first.Status)
+			assert.Nil(t, first.Map()["rough"], "sent to the AI")
+			second := a.sortNotes(token, "Notice 1 month.")
+			require.Equal(t, http.StatusAccepted, second.Status, "%s", second.Body)
+			var started api.DictationSort
+			second.JSON(&started)
+			var asked api.DictationSortJob
+			require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
+				`SELECT payload FROM job WHERE payload->>'sortId' = $1`, started.Id).Scan(&asked))
+			require.NotNil(t, asked.Rough, "the first is still being sorted: the limit is held")
+			assert.True(t, *asked.Rough)
+			assert.Nil(t, asked.Ai, "a rough sort asks no provider")
 		})
 	}
 }
@@ -166,4 +181,57 @@ func TestNotesWithTooManyNumbersAreSortedInParts(t *testing.T) {
 	require.Less(t, len(long), 20000)
 	res = a.sortNotes(token, long)
 	assert.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
+}
+
+// With the AI off, a call's notes are sorted roughly (1.195.0): the AI
+// worker puts each sentence, as said, in the section nearest in meaning, on
+// the server; numbers stay hidden and come back here, the section's hint is
+// sent to read with its name, and nothing is counted against the AI.
+func TestWithoutTheAICallNotesAreSortedRoughlyAndFree(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t) // no AI provider
+	aiConn := aiConnFor(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	token := tenant.Users[api.RoleRecruiter].Token
+	sections := []map[string]string{{"key": "rfl", "label": "RFL"}, {"key": "car", "label": "Car", "description": "Own car or not"}}
+	res := a.request(http.MethodPost, "/v1/dictations/sorts", token, map[string]any{
+		"text": "No growth since the merger. Has her own car. Expects RM 9,500.", "kind": "call", "sections": sections})
+	require.Equal(t, http.StatusAccepted, res.Status, "%s", res.Body)
+	var started api.DictationSort
+	res.JSON(&started)
+
+	job := claimAIJobWhere(t, aiConn, "sortId", started.Id)
+	var asked api.DictationSortJob
+	require.NoError(t, json.Unmarshal(job.Payload, &asked))
+	require.NotNil(t, asked.Rough)
+	assert.True(t, *asked.Rough, "sorted roughly: the AI is off")
+	assert.Nil(t, asked.Ai)
+	assert.NotContains(t, asked.Text, "9,500", "numbers stay hidden from the AI worker")
+	require.Len(t, asked.Sections, 2)
+	require.NotNil(t, asked.Sections[1].Description)
+	assert.Equal(t, "Own car or not", *asked.Sections[1].Description)
+
+	rough := true
+	answerAIJob(t, a, aiConn, job, api.JobKindDictationSorted, api.DictationSortedJob{
+		SortId:   started.Id,
+		Sections: []api.DictationSortedText{{Key: "rfl", Text: "No growth since the merger."}, {Key: "car", Text: "Has her own car."}},
+		Other:    nullable.NewNullableWithValue("Expects RM ⟨1⟩."), Error: nullable.NewNullNullable[string](),
+		Model: nullable.NewNullNullable[string](), Rough: &rough,
+	})
+	got := a.notesSort(token, started.Id)
+	assert.Equal(t, api.DictationSortStatusDone, got.Status)
+	require.NotNil(t, got.Rough)
+	assert.True(t, *got.Rough, "the page says it is a rough sort to check")
+	assert.Equal(t, []api.DictationSortedText{{Key: "rfl", Text: "No growth since the merger."}, {Key: "car", Text: "Has her own car."}}, got.Sections)
+	assert.Equal(t, "Expects RM 9,500.", got.Other.MustGet(), "the number is back")
+
+	var used int
+	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
+		`SELECT count(*) FROM ai_use WHERE source_id = $1`, started.Id).Scan(&used))
+	assert.Zero(t, used, "a rough sort is free")
+	var audit string
+	require.NoError(t, testutil.Current.Admin.QueryRow(context.Background(),
+		`SELECT changes::text FROM audit_log WHERE entity_id = $1 AND action = 'dictation.sort_asked'`, started.Id).Scan(&audit))
+	assert.Contains(t, audit, `"rough": true`)
+	assert.NotContains(t, audit, "merger")
 }

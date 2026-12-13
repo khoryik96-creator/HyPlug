@@ -23,8 +23,12 @@ const MinOutcomeExamples = 200
 // MaxOutcomeExamples is the most calls one learning reads (the newest).
 const MaxOutcomeExamples = 4000
 
-// MinSuggestSure is how sure the model must be of an outcome to suggest it.
-const MinSuggestSure = 0.45
+// MinSuggestSure is how sure the model must be of an outcome to suggest it,
+// and minLead how far ahead of the next most likely (a tie suggests nothing).
+const (
+	MinSuggestSure = 0.45
+	minLead        = 0.15
+)
 
 // beatBy is how much better than always naming the most common outcome the
 // model must do on the calls held out, for its suggestions to be shown.
@@ -80,16 +84,19 @@ func (m OutcomeModel) Suggest(model string, meaning []float32) (string, float64)
 		scores[i] = s
 		top = max(top, s)
 	}
-	sum, best := 0.0, 0
+	sum, best, next := 0.0, 0, -1
 	for i, s := range scores {
 		scores[i] = math.Exp(s - top)
 		sum += scores[i]
-		if scores[i] > scores[best] {
-			best = i
+		switch {
+		case scores[i] > scores[best]:
+			best, next = i, best
+		case i != best && (next < 0 || scores[i] > scores[next]):
+			next = i
 		}
 	}
 	sure := scores[best] / sum
-	if sure < MinSuggestSure {
+	if sure < MinSuggestSure || (next >= 0 && sure-scores[next]/sum < minLead) {
 		return "", sure
 	}
 	return m.Labels[best], sure

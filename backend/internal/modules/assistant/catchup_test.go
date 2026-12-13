@@ -157,3 +157,19 @@ func TestWhatTheAskerMayNotSeeIsSaidNotReadNotNone(t *testing.T) {
 	assert.Equal(t, catchUpNotRead, got["The client's answers on shortlist links (newest first)"])
 	assert.Equal(t, "(none in the last 90 days)", got["Stage moves (newest first)"], "read, and none")
 }
+
+// How a call ended (its outcome, 1.195.0) is read with it, and shown as the
+// last contact without the AI; never anyone's name.
+func TestCatchMeUpSaysHowACallEnded(t *testing.T) {
+	now := time.Date(2026, 12, 13, 10, 0, 0, 0, zone)
+	h := History{Notes: []HistoryNote{{Kind: "call", Outcome: "call_back", Body: "Siti is driving, ring after lunch", At: now.Add(-time.Hour)}}}
+	sections := CatchUpSections(Section{Title: "Candidate profile", Text: "Accountant"}, h, redact.IdentityOf("Siti Aisyah", "", ""), now, zone)
+	raw, err := json.Marshal(sections)
+	require.NoError(t, err)
+	assert.Contains(t, string(raw), "Call (outcome: asked to be called back):")
+	assert.NotContains(t, string(raw), "Siti")
+	p := PlainCatchUp(h, now.AddDate(0, 0, -CatchUpDays), now, zone)
+	require.NotNil(t, p.LastContact)
+	assert.Equal(t, "call_back", p.LastContact.Outcome)
+	assert.Empty(t, p.LastContact.Body)
+}

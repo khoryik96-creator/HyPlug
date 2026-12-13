@@ -46,7 +46,7 @@ type Screening struct {
 	Version    int
 	Notes      string
 	Sensitive  bool
-	Transcript string // the whole call as recorded: its own sensitive note
+	Transcript string      // the whole call as recorded: its own sensitive note
 	Outcome    string      // how the call ended, on its note ("" for none; 1.195.0)
 	Reminders  []time.Time // days to be reminded of it, on its note (Call back's day, /date)
 	Patch      ProfilePatch
