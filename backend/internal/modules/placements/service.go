@@ -445,6 +445,9 @@ func (s *Service) views(ctx context.Context, tx pgx.Tx, p authz.Principal, rows 
 		if !ok {
 			app = imported[r.ID]
 		}
+		if r.ImportedFrom != nil {
+			d.InvoiceStatus = Invoiced // invoiced in JobAdder: never one to chase here
+		}
 		v := View{
 			ID: r.ID, Version: int(r.Version), ApplicationID: appID(r), App: OnSheet(app, d.Sheet), Details: d, Imported: importedOf(r),
 			Money: money[r.ID], MoneyHidden: !seeMoney, Invoicing: invoicing[r.ID], CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,

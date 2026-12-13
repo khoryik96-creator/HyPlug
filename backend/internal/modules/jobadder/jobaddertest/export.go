@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -92,6 +93,34 @@ func (e *Export) CandidateList(ids []string, items []string) {
 	for i, id := range ids {
 		e.record("candidates", id, blob, "/items/"+strconv.Itoa(i))
 	}
+}
+
+// Detail adds a record's detail response (part 2: GET /companies/{id},
+// /contacts/{id}, /jobs/{id} or /placements/{id}), body byte for byte:
+// entity "companies", route "/companies/{companyId}", path "/companies/5".
+func (e *Export) Detail(entity, route, path, id, body string) {
+	blob := e.fetch(route, path, []byte(body), false, jsonType)
+	e.record(entity, id, blob, "")
+}
+
+// List adds a page of a listing (GET /jobs, or /companies/{id}/jobs)
+// holding these records (ids and items, in order).
+func (e *Export) List(entity, route, path string, ids []string, items []string) {
+	body := `{"items":[` + strings.Join(items, ",") + fmt.Sprintf(`],"totalCount":%d}`, len(items))
+	blob := e.fetch(route, path, []byte(body), false, jsonType)
+	for i, id := range ids {
+		e.record(entity, id, blob, "/items/"+strconv.Itoa(i))
+	}
+}
+
+// Invoices adds a job's invoice listing (GET /jobs/{jobId}/invoices).
+func (e *Export) Invoices(jobID string, items ...string) {
+	e.fetch("/jobs/{jobId}/invoices", "/jobs/"+jobID+"/invoices", []byte(`{"items":[`+strings.Join(items, ",")+`]}`), false, jsonType)
+}
+
+// Invoice adds one of a job's invoices (GET /jobs/{jobId}/invoices/{invoiceId}).
+func (e *Export) Invoice(jobID, invoiceID, body string) {
+	e.fetch("/jobs/{jobId}/invoices/{invoiceId}", "/jobs/"+jobID+"/invoices/"+invoiceID, []byte(body), false, jsonType)
 }
 
 // Note adds a note's detail (GET /notes/{id}) about these candidates: a

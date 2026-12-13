@@ -166,3 +166,17 @@ func (s *Service) File(ctx context.Context, p authz.Principal, personID, fileID 
 	}
 	return file.FileName, f, file.SizeBytes, nil
 }
+
+// peopleNamed names archive people for imported placements (their name as
+// shown, and the candidate once brought in).
+func (s *Service) peopleNamed(ctx context.Context, tx pgx.Tx, ids []string) (map[string]PersonName, error) {
+	rows, err := store.New(tx).JobadderPeopleByIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]PersonName, len(rows))
+	for _, r := range rows {
+		out[r.ID] = PersonName{Name: Person{FirstName: r.FirstName, LastName: r.LastName}.FullName(r.JobadderID), CandidateID: r.CandidateID}
+	}
+	return out, nil
+}

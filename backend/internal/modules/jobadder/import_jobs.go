@@ -1,0 +1,258 @@
+package jobadder
+
+// Part 2's jobs and placements. A job is made on its company (and contact),
+// its JobAdder status kept as written beside HyPlug's reading of it; a
+// newer extraction changes it only if no one has since. A placement is made
+// on its job, about its archive person (the live candidate once brought
+// in), with its salary and fee in HyPlug's placement tables, behind the fee
+// and salary permissions. Nothing is queued, sent or reminded for either.
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/jobadder/internal/store"
+)
+
+var (
+	jobsQuery       = recordsQuery("jobs", routeJob, routeJobs, routeCompanyJobs, routeContactJobs)
+	placementsQuery = recordsQuery("placements", routePlacement, routePlacements, routeJobPlacements, routePersonPlacements, routeCompanyPlaces)
+)
+
+func (im *importer) jobs(ctx context.Context) error {
+	return im.eachRecord(ctx, "jobs", jobsQuery, func(ctx context.Context, tx pgx.Tx, batch []rec) error {
+		q := store.New(tx)
+		read := make([]Job, len(batch))
+		var contactIDs []string
+		for i, r := range batch {
+			read[i] = ReadJob(r.raw)
+			im.counts.year(read[i].CreatedAt).Jobs++
+			if read[i].Contact.ID != "" {
+				contactIDs = append(contactIDs, read[i].Contact.ID)
+			}
+		}
+		contacts, err := targets(ctx, q, "contacts", contactIDs)
+		if err != nil {
+			return err
+		}
+		known := map[string]string{}
+		var added, updated []string
+		c := &im.counts.Jobs
+		for i, r := range batch {
+			if r.unchanged() {
+				c.Unchanged++
+				continue
+			}
+			j := read[i]
+			id, version := "", 0
+			if r.old != nil && r.old.TargetID != nil {
+				id = *r.old.TargetID
+				if r.old.TargetVersion != nil {
+					version = int(*r.old.TargetVersion)
+				}
+			}
+			companyID, err := im.companyOf(ctx, tx, q, j.Company, known)
+			if err != nil {
+				return err
+			}
+			out := outcome{}
+			newID, newVersion, changed := id, version, false
+			if companyID != "" {
+				title := "JobAdder job " + r.jobadderID // a job must have a title
+				if j.Title != nil {
+					title = cut(*j.Title, 200)
+				}
+				in := JobIn{CompanyID: companyID, ContactID: opt(contacts[j.Contact.ID]), Title: title, Status: JobStatus(j.SourceStatus, j.Active),
+					SourceStatus: j.SourceStatus, Location: j.Location, Description: j.Description, CreatedAt: j.CreatedAt}
+				if newID, newVersion, changed, err = im.importJob(ctx, tx, id, version, in); err != nil {
+					return fmt.Errorf("job %s: %w", r.jobadderID, err)
+				}
+			}
+			switch {
+			case newID == "":
+				out.leftOut = "no_company"
+				c.NoCompany++
+			case id == "":
+				added = append(added, newID)
+				c.Added++
+			case changed:
+				updated = append(updated, newID)
+				c.Updated++
+			default:
+				c.Kept++ // changed in HyPlug since (or its company gone): left as it is
+			}
+			if newID != "" {
+				v := int32(newVersion) //nolint:gosec // versions are small
+				out.target, out.version = &newID, &v
+			}
+			if _, err := im.keep(ctx, q, "jobs", r, out); err != nil {
+				return err
+			}
+		}
+		return im.audited(ctx, tx, "jobadder.jobs_imported", map[string][]string{"added": added, "updated": updated})
+	})
+}
+
+// importJob makes or updates the job; one whose company or contact has
+// gone from HyPlug since is made without the contact, else left out ("").
+func (im *importer) importJob(ctx context.Context, tx pgx.Tx, id string, version int, in JobIn) (string, int, bool, error) {
+	for {
+		var newID string
+		var v int
+		var changed bool
+		err := pgx.BeginFunc(ctx, tx, func(sp pgx.Tx) error {
+			var err error
+			newID, v, changed, err = im.s.deps.Jobs.ImportJob(ctx, sp, id, version, in)
+			return err
+		})
+		switch {
+		case isGone(err) && in.ContactID != nil:
+			in.ContactID = nil
+		case isGone(err):
+			return id, version, false, nil
+		default:
+			return newID, v, changed, err
+		}
+	}
+}
+
+func (im *importer) placements(ctx context.Context) error {
+	return im.eachRecord(ctx, "placements", placementsQuery, func(ctx context.Context, tx pgx.Tx, batch []rec) error {
+		q := store.New(tx)
+		read := make([]Placement, len(batch))
+		var jobIDs, personIDs []string
+		for i, r := range batch {
+			p := ReadPlacement(r.raw)
+			read[i] = p
+			y := im.counts.year(p.StartDate)
+			y.Placements++
+			if p.Money.Unread {
+				im.counts.Placements.FeesUnread++
+			}
+			if !p.Cancelled && p.Money.FeeAmount != nil {
+				add(y.Fees, *p.Money.FeeCurrency, *p.Money.FeeAmount)
+			}
+			jobIDs, personIDs = append(jobIDs, p.Job.ID), append(personIDs, p.Person.ID)
+		}
+		jobs, err := targets(ctx, q, "jobs", jobIDs)
+		if err != nil {
+			return err
+		}
+		rows, err := q.JobadderPeopleIDs(ctx, personIDs)
+		if err != nil {
+			return err
+		}
+		people := make(map[string]store.JobadderPeopleIDsRow, len(rows))
+		for _, row := range rows {
+			people[row.JobadderID] = row
+		}
+		var added, updated []string
+		c := &im.counts.Placements
+		for i, r := range batch {
+			if r.unchanged() {
+				c.Unchanged++
+				continue
+			}
+			p := read[i]
+			var old *string
+			if r.old != nil {
+				old = r.old.TargetID
+			}
+			out := outcome{}
+			jobID := jobs[p.Job.ID]
+			switch {
+			case jobID == "" && old != nil: // its job left as it was: so is it
+				out.target = old
+				c.Unchanged++
+			case jobID == "":
+				out.leftOut = "no_job"
+				c.NoJob++
+			case p.StartDate == nil:
+				out.leftOut = "no_start_date"
+				c.NoStartDate++
+			default:
+				id, err := im.importPlacement(ctx, tx, ptr(old), im.placementIn(p, jobID, people, r.jobadderID))
+				if err != nil {
+					return fmt.Errorf("placement %s: %w", r.jobadderID, err)
+				}
+				switch {
+				case id == "":
+					out.leftOut = "no_job"
+					c.NoJob++
+				case old == nil:
+					out.target = &id
+					added = append(added, id)
+					c.Added++
+				default:
+					out.target = &id
+					updated = append(updated, id)
+					c.Updated++
+				}
+			}
+			if _, err := im.keep(ctx, q, "placements", r, out); err != nil {
+				return err
+			}
+		}
+		return im.audited(ctx, tx, "jobadder.placements_imported", map[string][]string{"added": added, "updated": updated})
+	})
+}
+
+// placementIn is a placement as the placements module takes it.
+func (im *importer) placementIn(p Placement, jobID string, people map[string]store.JobadderPeopleIDsRow, jobadderID string) PlacementIn {
+	in := PlacementIn{JobID: jobID, SourceStatus: p.SourceStatus, Status: "active", StartDate: *p.StartDate, EndDate: p.EndDate,
+		GuaranteeDays: p.GuaranteeDays, JobTitle: p.JobTitle, CompanyName: p.CompanyName, JobType: "permanent", CreatedAt: p.CreatedAt,
+		Money: p.Money}
+	if p.Cancelled {
+		in.Status = "cancelled"
+	}
+	if p.Contract {
+		in.JobType = "contract"
+	}
+	name := p.PersonName
+	if person, ok := people[p.Person.ID]; ok {
+		in.PersonID = &person.ID
+		if name == nil {
+			full := Person{FirstName: person.FirstName, LastName: person.LastName}.FullName(person.JobadderID)
+			name = &full
+		}
+	}
+	if name == nil {
+		who := "JobAdder placement " + jobadderID
+		if p.Person.ID != "" {
+			who = "JobAdder " + p.Person.ID
+		}
+		name = &who
+	}
+	n := cut(*name, 300)
+	in.CandidateName = &n
+	if in.JobTitle != nil {
+		t := cut(*in.JobTitle, 200)
+		in.JobTitle = &t
+	}
+	if in.CompanyName != nil {
+		cn := cut(*in.CompanyName, 200)
+		in.CompanyName = &cn
+	}
+	if in.SourceStatus != nil {
+		s := cut(*in.SourceStatus, 200)
+		in.SourceStatus = &s
+	}
+	return in
+}
+
+// importPlacement writes the placement ("" when its job has gone from
+// HyPlug since).
+func (im *importer) importPlacement(ctx context.Context, tx pgx.Tx, id string, in PlacementIn) (string, error) {
+	var out string
+	err := pgx.BeginFunc(ctx, tx, func(sp pgx.Tx) error {
+		var err error
+		out, err = im.s.deps.Placements.ImportPlacement(ctx, sp, id, in)
+		return err
+	})
+	if isGone(err) {
+		return "", nil
+	}
+	return out, err
+}

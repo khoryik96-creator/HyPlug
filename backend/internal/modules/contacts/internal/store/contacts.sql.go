@@ -871,22 +871,25 @@ func (q *Queries) InsertEmploymentCheck(ctx context.Context, arg InsertEmploymen
 }
 
 const insertImportedContact = `-- name: InsertImportedContact :one
-INSERT INTO contact (tenant_id, company_id, first_name, last_name, title, email, email_check_reasons, phone, mobile, status,
-  imported_from, created_by, created_at)
-VALUES (app_current_tenant(), $1, $2, $3, $4, $5, '{}', $6,
-  $7, 'active', 'jobadder', app_current_user(), coalesce($8::timestamptz, now()))
+INSERT INTO contact (tenant_id, company_id, first_name, last_name, title, email, email_check_status, email_check_reasons, email_checked_at,
+  phone, mobile, status, imported_from, created_by, created_at)
+VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6,
+  $7, CASE WHEN $5::text IS NULL THEN NULL ELSE now() END, $8,
+  $9, 'active', 'jobadder', app_current_user(), coalesce($10::timestamptz, now()))
 RETURNING id
 `
 
 type InsertImportedContactParams struct {
-	CompanyID string
-	FirstName string
-	LastName  string
-	Title     *string
-	Email     *string
-	Phone     *string
-	Mobile    *string
-	CreatedAt *time.Time
+	CompanyID         string
+	FirstName         string
+	LastName          string
+	Title             *string
+	Email             *string
+	EmailCheckStatus  *string
+	EmailCheckReasons []string
+	Phone             *string
+	Mobile            *string
+	CreatedAt         *time.Time
 }
 
 func (q *Queries) InsertImportedContact(ctx context.Context, arg InsertImportedContactParams) (string, error) {
@@ -896,6 +899,8 @@ func (q *Queries) InsertImportedContact(ctx context.Context, arg InsertImportedC
 		arg.LastName,
 		arg.Title,
 		arg.Email,
+		arg.EmailCheckStatus,
+		arg.EmailCheckReasons,
 		arg.Phone,
 		arg.Mobile,
 		arg.CreatedAt,

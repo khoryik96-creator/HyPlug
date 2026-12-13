@@ -73,11 +73,17 @@ func (s *stage) close(ctx context.Context) {
 var routes = map[string]bool{
 	routeCandidate: true, routeCandidates: true, routeNote: true, routeNotes: true, routeCandidateNotes: true,
 	routeCandidateFiles: true, routeCandidateFile: true, routeNoteFile: true,
+	routeCompany: true, routeCompanies: true, routeContact: true, routeContacts: true, routeCompanyContacts: true,
+	routeJob: true, routeJobs: true, routeCompanyJobs: true, routeContactJobs: true, routePlacement: true, routePlacements: true,
+	routeJobPlacements: true, routePersonPlacements: true, routeCompanyPlaces: true, routeJobInvoices: true, routeJobInvoice: true,
 }
 
+// entities are the records the archive reads.
+var entities = map[string]bool{"candidates": true, "notes": true, "companies": true, "contacts": true, "jobs": true, "placements": true}
+
 // load copies the manifest's indexes into the staging tables: the tasks of
-// the routes read, every fetch (a blob's request), candidates' and notes'
-// records, and the links between notes and candidates.
+// the routes read, every fetch (a blob's request), the records of the
+// entities read, and the links between notes and candidates.
 func (s *stage) load(ctx context.Context, m *export.Manifest) error {
 	steps := []struct {
 		member  string
@@ -112,7 +118,7 @@ func (s *stage) load(ctx context.Context, m *export.Manifest) error {
 				if !ok || err != nil {
 					return nil, false, err
 				}
-				if r.Entity == "candidates" || r.Entity == "notes" {
+				if entities[r.Entity] {
 					return []any{r.Entity, r.SourceID, r.BlobID, r.Pointer}, true, nil
 				}
 			}

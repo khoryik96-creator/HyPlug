@@ -69,6 +69,19 @@ type ImportedPlacement struct {
 // anything listens for.
 func (m *Module) ImportPlacement(ctx context.Context, tx pgx.Tx, id string, in ImportedPlacement) (string, error) {
 	q := store.New(tx)
+	if id != "" {
+		n, err := q.UpdateImportedPlacement(ctx, store.UpdateImportedPlacementParams{
+			ID: id, JobOrderID: in.JobID, JobadderPersonID: in.PersonID, CandidateName: in.CandidateName, SourceStatus: in.SourceStatus,
+			Status: in.Status, StartDate: in.StartDate, EndDate: in.EndDate, GuaranteeDays: int32(in.GuaranteeDays), //nolint:gosec // 0..365
+			JobTitle: in.JobTitle, CompanyName: in.CompanyName, JobType: in.JobType,
+		})
+		if err != nil {
+			return "", err
+		}
+		if n == 0 {
+			id = "" // gone since: made again
+		}
+	}
 	if id == "" {
 		var err error
 		id, err = q.InsertImportedPlacement(ctx, store.InsertImportedPlacementParams{
@@ -79,12 +92,6 @@ func (m *Module) ImportPlacement(ctx context.Context, tx pgx.Tx, id string, in I
 		if err != nil {
 			return "", err
 		}
-	} else if _, err := q.UpdateImportedPlacement(ctx, store.UpdateImportedPlacementParams{
-		ID: id, JobOrderID: in.JobID, JobadderPersonID: in.PersonID, CandidateName: in.CandidateName, SourceStatus: in.SourceStatus,
-		Status: in.Status, StartDate: in.StartDate, EndDate: in.EndDate, GuaranteeDays: int32(in.GuaranteeDays), //nolint:gosec // 0..365
-		JobTitle: in.JobTitle, CompanyName: in.CompanyName, JobType: in.JobType,
-	}); err != nil {
-		return "", err
 	}
 	var money *Money
 	if in.SalaryAndFeeOK {

@@ -443,8 +443,9 @@ SELECT set_config('app.show_binned', 'on', true);
 SELECT set_config('app.show_binned', '', true);
 
 -- name: InsertImportedContact :one
-INSERT INTO contact (tenant_id, company_id, first_name, last_name, title, email, email_check_reasons, phone, mobile, status,
-  imported_from, created_by, created_at)
-VALUES (app_current_tenant(), @company_id, @first_name, @last_name, sqlc.narg(title), sqlc.narg(email), '{}', sqlc.narg(phone),
+INSERT INTO contact (tenant_id, company_id, first_name, last_name, title, email, email_check_status, email_check_reasons, email_checked_at,
+  phone, mobile, status, imported_from, created_by, created_at)
+VALUES (app_current_tenant(), @company_id, @first_name, @last_name, sqlc.narg(title), sqlc.narg(email), sqlc.narg(email_check_status),
+  @email_check_reasons, CASE WHEN sqlc.narg(email)::text IS NULL THEN NULL ELSE now() END, sqlc.narg(phone),
   sqlc.narg(mobile), 'active', 'jobadder', app_current_user(), coalesce(sqlc.narg(created_at)::timestamptz, now()))
 RETURNING id;

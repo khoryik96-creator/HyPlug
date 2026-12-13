@@ -5,7 +5,8 @@ package contacts
 // email in any case, else the same name words at the same company; never a
 // lookalike), else a new contact at their company, marked as from JobAdder.
 // The importer runs this in its own transaction and audits it; no check of
-// the email or LinkedIn is queued.
+// the email or LinkedIn is queued, and no mail server is asked (an address
+// is marked not checked yet until someone checks it again).
 
 import (
 	"context"
@@ -64,8 +65,16 @@ func (m *Module) ImportContact(ctx context.Context, tx pgx.Tx, in ImportedContac
 	if strings.TrimSpace(first) == "" {
 		first, last = last, ""
 	}
-	id, err = q.InsertImportedContact(ctx, store.InsertImportedContactParams{CompanyID: in.CompanyID, FirstName: first, LastName: last,
-		Title: fits(in.Title, 200), Email: email, Phone: fits(in.Phone, 40), Mobile: fits(in.Mobile, 40), CreatedAt: in.CreatedAt})
+	params := store.InsertImportedContactParams{CompanyID: in.CompanyID, FirstName: first, LastName: last, Title: fits(in.Title, 200),
+		Email: email, EmailCheckReasons: []string{}, Phone: fits(in.Phone, 40), Mobile: fits(in.Mobile, 40), CreatedAt: in.CreatedAt}
+	if email != nil { // not looked up (no mail server asked for thousands at once): "Check again" does
+		status, reasons := EmailUnknown, []string{"imported from JobAdder: not checked yet"}
+		if !WellFormedEmail(*email) {
+			status, reasons = CheckEmail(*email, MailServerFound)
+		}
+		params.EmailCheckStatus, params.EmailCheckReasons = &status, reasons
+	}
+	id, err = q.InsertImportedContact(ctx, params)
 	return id, "", err
 }
 

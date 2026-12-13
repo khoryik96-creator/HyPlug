@@ -20,6 +20,7 @@ package jobadder
 import (
 	"context"
 	"os"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -68,11 +69,75 @@ type Documents interface {
 	AddCV(ctx context.Context, tx pgx.Tx, tenantID, candidateID, fileName string, data []byte) (added bool, undo func(), err error)
 }
 
+// CompanyIn is a JobAdder company as the companies module takes it.
+type CompanyIn struct {
+	Name           string
+	Website, Phone *string
+	CreatedAt      *time.Time
+}
+
+// ContactIn is a JobAdder contact as the contacts module takes them.
+type ContactIn struct {
+	CompanyID                   string
+	FirstName, LastName         string
+	Title, Email, Phone, Mobile *string
+	CreatedAt                   *time.Time
+}
+
+// Clients finds a JobAdder company or contact in HyPlug by the duplicate
+// rules' exact keys only (matchedBy says which: website, name or email),
+// else makes it, marked as from JobAdder, in the caller's transaction (the
+// companies and contacts modules). Nothing is queued.
+type Clients interface {
+	Company(ctx context.Context, tx pgx.Tx, in CompanyIn) (id, matchedBy string, err error)
+	Contact(ctx context.Context, tx pgx.Tx, in ContactIn) (id, matchedBy string, err error)
+}
+
+// JobIn is a JobAdder job as the jobs module takes it.
+type JobIn struct {
+	CompanyID                           string
+	ContactID                           *string
+	Title, Status                       string // Status: open, closed or filled
+	SourceStatus, Location, Description *string
+	CreatedAt                           *time.Time
+}
+
+// Jobs makes an imported job (id "") or brings it up to date, if no one has
+// changed it since (version: as the import left it), in the caller's
+// transaction (the jobs module). Nothing is queued.
+type Jobs interface {
+	ImportJob(ctx context.Context, tx pgx.Tx, id string, version int, in JobIn) (newID string, newVersion int, changed bool, err error)
+}
+
+// PlacementIn is a JobAdder placement as the placements module takes it.
+type PlacementIn struct {
+	JobID                                 string
+	PersonID, CandidateName, SourceStatus *string
+	Status                                string // active or cancelled
+	StartDate                             time.Time
+	EndDate                               *time.Time
+	GuaranteeDays                         int
+	JobTitle, CompanyName                 *string
+	JobType                               string // permanent or contract
+	CreatedAt                             *time.Time
+	Money                                 Money
+}
+
+// Placements writes or rewrites an imported placement with its salary and
+// fee, in the caller's transaction (the placements module). Nothing is
+// queued, sent or reminded.
+type Placements interface {
+	ImportPlacement(ctx context.Context, tx pgx.Tx, id string, in PlacementIn) (string, error)
+}
+
 // Deps are the other modules the archive uses (wired in internal/app).
 type Deps struct {
 	Candidates Candidates
 	Notes      Notes
 	Documents  Documents
+	Clients    Clients
+	Jobs       Jobs
+	Placements Placements
 }
 
 // Module is the jobadder module.
@@ -90,4 +155,16 @@ func New(pool *pgxpool.Pool, files Files, deps Deps) *Module {
 // Import runs hp jobadder-import.
 func (m *Module) Import(ctx context.Context, opts ImportOptions) (ImportCounts, error) {
 	return m.service.Import(ctx, opts)
+}
+
+// PersonName is an archive person as an imported placement names them.
+type PersonName struct {
+	Name        string
+	CandidateID *string // brought into HyPlug as this candidate
+}
+
+// People names some archive people (ids), in the caller's transaction:
+// who imported placements are about.
+func (m *Module) People(ctx context.Context, tx pgx.Tx, ids []string) (map[string]PersonName, error) {
+	return m.service.peopleNamed(ctx, tx, ids)
 }

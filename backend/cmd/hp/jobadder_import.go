@@ -9,14 +9,19 @@ package main
 // or a changed file refuses the whole run. Records are kept exactly as
 // extracted, keyed by JobAdder's ids: run it again with a newer export and
 // it adds what is new and updates what changed, leaving people already
-// brought into HyPlug as they are. -dry-run checks and counts, and writes
-// nothing. Counts only are printed, never a value.
+// brought into HyPlug as they are. Companies and contacts are found in
+// HyPlug by the duplicate rules' exact keys, else made; jobs, placements
+// (their fees in the placement tables) and invoices follow. -dry-run checks
+// and counts, and writes nothing. Counts are printed, and the fees and
+// amounts invoiced per year: never a record's other values.
 
 import (
 	"context"
 	"fmt"
 	"io"
+	"math/big"
 	"os"
+	"sort"
 	"strings"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/app"
@@ -65,4 +70,62 @@ func printJobAdderCounts(w io.Writer, dry bool, c jobadder.ImportCounts) {
 	for _, key := range f.NotKept {
 		_, _ = fmt.Fprintf(w, "  not kept (too large, or a virus found): %s\n", key)
 	}
+	co, ct, j, pl, inv := c.Companies, c.Contacts, c.Jobs, c.Placements, c.Invoices
+	_, _ = fmt.Fprintf(w, "companies         %d added, %d already in HyPlug (matched, left as they are), %d unchanged\n", co.Added, co.Matched, co.Unchanged)
+	_, _ = fmt.Fprintf(w, "contacts          %d added, %d already in HyPlug (matched, left as they are), %d unchanged, %d with no company (archive only)\n",
+		ct.Added, ct.Matched, ct.Unchanged, ct.NoCompany)
+	_, _ = fmt.Fprintf(w, "jobs              %d added, %d updated, %d unchanged, %d changed in HyPlug since (left as they are), %d with no company (archive only)\n",
+		j.Added, j.Updated, j.Unchanged, j.Kept, j.NoCompany)
+	_, _ = fmt.Fprintf(w, "placements        %d added, %d updated, %d unchanged, %d with no job, %d with no start date (archive only)\n",
+		pl.Added, pl.Updated, pl.Unchanged, pl.NoJob, pl.NoStartDate)
+	if pl.FeesUnread > 0 {
+		_, _ = fmt.Fprintf(w, "                  %d with a salary or fee HyPlug cannot hold as written (kept in the archive, not counted)\n", pl.FeesUnread)
+	}
+	_, _ = fmt.Fprintf(w, "invoices          %d added, %d updated, %d unchanged, %d of a job not in HyPlug\n", inv.Added, inv.Updated, inv.Unchanged, inv.NoJob)
+	if inv.AmountsUnread > 0 {
+		_, _ = fmt.Fprintf(w, "                  %d with no amount and currency to add up (not counted)\n", inv.AmountsUnread)
+	}
+	printJobAdderYears(w, c.Years)
+}
+
+// printJobAdderYears is the export's jobs, placements and invoices per
+// year, with the fees (placements not cancelled) and the amounts invoiced
+// per currency, to set beside JobAdder's own reports. Fees appear only
+// here, in the command's output: never in a log or the audit trail.
+func printJobAdderYears(w io.Writer, years map[int]*jobadder.Year) {
+	if len(years) == 0 {
+		return
+	}
+	order := make([]int, 0, len(years))
+	for y := range years {
+		order = append(order, y)
+	}
+	sort.Ints(order)
+	_, _ = fmt.Fprintf(w, "\nper year (every record in the export)\n")
+	_, _ = fmt.Fprintf(w, "%-8s %6s %10s %8s  %s\n", "year", "jobs", "placements", "invoices", "fees (not cancelled) / invoiced")
+	for _, y := range order {
+		t := years[y]
+		label := fmt.Sprint(y)
+		if y == 0 {
+			label = "no date"
+		}
+		_, _ = fmt.Fprintf(w, "%-8s %6d %10d %8d  fees %s / invoiced %s\n", label, t.Jobs, t.Placements, t.Invoices, totals(t.Fees), totals(t.Invoiced))
+	}
+}
+
+// totals is each currency's total ("none" when there is none).
+func totals(byCurrency map[string]*big.Rat) string {
+	if len(byCurrency) == 0 {
+		return "none"
+	}
+	curs := make([]string, 0, len(byCurrency))
+	for c := range byCurrency {
+		curs = append(curs, c)
+	}
+	sort.Strings(curs)
+	parts := make([]string, len(curs))
+	for i, c := range curs {
+		parts[i] = c + " " + byCurrency[c].FloatString(2)
+	}
+	return strings.Join(parts, ", ")
 }

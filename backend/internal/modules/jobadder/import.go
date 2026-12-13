@@ -13,6 +13,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/big"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -49,6 +51,69 @@ type ImportCounts struct {
 		NotKept          []string // too large, or a virus found: where JobAdder served them
 	}
 	Objects int // objects checked
+
+	// Part 2: JobAdder's companies and contacts (found in HyPlug by the
+	// duplicate rules' exact keys, else made), jobs, placements and invoices.
+	Companies struct {
+		Added, Matched, Unchanged int
+	}
+	Contacts struct {
+		Added, Matched, Unchanged int
+		NoCompany                 int // their company not in HyPlug: kept in the archive only
+	}
+	Jobs struct {
+		Added, Updated, Unchanged int
+		Kept                      int // changed in HyPlug since: left as they are
+		NoCompany                 int // kept in the archive only
+	}
+	Placements struct {
+		Added, Updated, Unchanged int
+		NoJob, NoStartDate        int // kept in the archive only
+		FeesUnread                int // a salary or fee given that HyPlug cannot hold as written: none recorded for it
+	}
+	Invoices struct {
+		Added, Updated, Unchanged int
+		NoJob                     int // of a job not in HyPlug (kept, on no job)
+		AmountsUnread             int // not added to the totals (not an amount as written)
+	}
+	// Years are the export's jobs (by when made), placements (by start) and
+	// invoices (by date) per year, with the fees and invoiced amounts: only
+	// the command prints them; they are never logged, kept or audited.
+	Years map[int]*Year
+}
+
+// Year is a year's count, and its fees and invoiced amounts per currency
+// (cancelled placements not counted).
+type Year struct {
+	Jobs, Placements, Invoices int
+	Fees, Invoiced             map[string]*big.Rat
+}
+
+// year is the tally of a day's year (0: no day given).
+func (c *ImportCounts) year(t *time.Time) *Year {
+	y := 0
+	if t != nil {
+		y = t.Year()
+	}
+	if c.Years == nil {
+		c.Years = map[int]*Year{}
+	}
+	if c.Years[y] == nil {
+		c.Years[y] = &Year{Fees: map[string]*big.Rat{}, Invoiced: map[string]*big.Rat{}}
+	}
+	return c.Years[y]
+}
+
+// add adds an amount (exact, as written) to a currency's total.
+func add(totals map[string]*big.Rat, cur, amount string) {
+	v, ok := new(big.Rat).SetString(amount)
+	if !ok {
+		return
+	}
+	if totals[cur] == nil {
+		totals[cur] = new(big.Rat)
+	}
+	totals[cur].Add(totals[cur], v)
 }
 
 // maxRecordBytes bounds a saved JSON response read whole (MigratorX indexes
@@ -72,6 +137,7 @@ type importer struct {
 	run     string // the jobadder_import row ("" on a dry run)
 	counts  ImportCounts
 	cache   blobCache
+	dry     pgx.Tx // a dry run's one transaction (rolled back at the end)
 }
 
 // Import runs the importer.
@@ -112,26 +178,49 @@ func (s *Service) Import(ctx context.Context, opts ImportOptions) (ImportCounts,
 	}
 	im.objects = export.NewObjects(paths)
 	defer func() { _ = im.objects.Close() }()
-	if !opts.DryRun {
-		if err := im.start(ctx, m); err != nil {
-			return ImportCounts{}, err
+	if opts.DryRun { // one transaction, rolled back: later steps see what earlier ones would write
+		err := database.InTx(ctx, s.pool, im.who, func(tx pgx.Tx) error {
+			im.dry = tx
+			if err := im.start(ctx, m); err != nil {
+				return err
+			}
+			if err := im.steps(ctx); err != nil {
+				return err
+			}
+			return errDry
+		})
+		im.dry, im.run = nil, ""
+		if !errors.Is(err, errDry) {
+			return im.counts, err
 		}
+		return im.counts, nil
 	}
+	if err := im.start(ctx, m); err != nil {
+		return ImportCounts{}, err
+	}
+	if err := im.steps(ctx); err != nil {
+		return im.counts, err
+	}
+	if err := im.finish(ctx); err != nil {
+		return im.counts, err
+	}
+	return im.counts, nil
+}
+
+// steps writes the archive's people, notes and files, then the companies,
+// contacts, jobs, placements and invoices.
+func (im *importer) steps(ctx context.Context) error {
 	for _, step := range []struct {
 		what string
 		run  func(context.Context) error
-	}{{"people", im.people}, {"notes", im.notes}, {"files", im.files}} {
+	}{{"people", im.people}, {"notes", im.notes}, {"files", im.files}, {"companies", im.companies}, {"contacts", im.contacts},
+		{"jobs", im.jobs}, {"placements", im.placements}, {"invoices", im.invoices}} {
 		im.say("Importing %s…", step.what)
 		if err := step.run(ctx); err != nil {
-			return im.counts, err
+			return err
 		}
 	}
-	if !opts.DryRun {
-		if err := im.finish(ctx); err != nil {
-			return im.counts, err
-		}
-	}
-	return im.counts, nil
+	return nil
 }
 
 func (im *importer) say(format string, args ...any) {
@@ -180,7 +269,7 @@ func (im *importer) verify(ctx context.Context, m *export.Manifest) ([]string, e
 
 // start records the run.
 func (im *importer) start(ctx context.Context, m *export.Manifest) error {
-	return database.InTx(ctx, im.s.pool, im.who, func(tx pgx.Tx) error {
+	return im.write(ctx, func(tx pgx.Tx) error {
 		id, err := store.New(tx).StartJobadderImport(ctx, store.StartJobadderImportParams{
 			Snapshot: cut(m.Snapshot, 200), Source: cut(m.Report.Summary.Source, 200), Demo: m.Demo,
 		})
@@ -212,27 +301,28 @@ func (im *importer) summary() map[string]any {
 			"kept": c.People.Kept, "noProfile": c.People.NoProfile, "withPay": c.People.WithPay},
 		"notes": map[string]int{"added": c.Notes.Added, "updated": c.Notes.Updated, "unchanged": c.Notes.Unchanged,
 			"notAboutPeople": c.Notes.NotAboutPeople},
-		"files":   map[string]int{"added": c.Files.Added, "unchanged": c.Files.Unchanged, "noOwner": c.Files.NoOwner, "notKept": len(c.Files.NotKept)},
-		"objects": c.Objects,
+		"files":     map[string]int{"added": c.Files.Added, "unchanged": c.Files.Unchanged, "noOwner": c.Files.NoOwner, "notKept": len(c.Files.NotKept)},
+		"objects":   c.Objects,
+		"companies": map[string]int{"added": c.Companies.Added, "matched": c.Companies.Matched, "unchanged": c.Companies.Unchanged},
+		"contacts": map[string]int{"added": c.Contacts.Added, "matched": c.Contacts.Matched, "unchanged": c.Contacts.Unchanged,
+			"noCompany": c.Contacts.NoCompany},
+		"jobs": map[string]int{"added": c.Jobs.Added, "updated": c.Jobs.Updated, "unchanged": c.Jobs.Unchanged, "kept": c.Jobs.Kept,
+			"noCompany": c.Jobs.NoCompany},
+		"placements": map[string]int{"added": c.Placements.Added, "updated": c.Placements.Updated, "unchanged": c.Placements.Unchanged,
+			"noJob": c.Placements.NoJob, "noStartDate": c.Placements.NoStartDate, "feesUnread": c.Placements.FeesUnread},
+		"invoices": map[string]int{"added": c.Invoices.Added, "updated": c.Invoices.Updated, "unchanged": c.Invoices.Unchanged,
+			"noJob": c.Invoices.NoJob},
 	}
 }
 
 // write runs f in one transaction of the company, unless the run is dry
-// (then f runs in one that is rolled back: it reads, and writes nothing).
+// (then f runs inside the dry run's one transaction, rolled back at the
+// end: it writes nothing that stays).
 func (im *importer) write(ctx context.Context, f func(tx pgx.Tx) error) error {
-	if !im.opts.DryRun {
+	if im.dry == nil {
 		return database.InTx(ctx, im.s.pool, im.who, f)
 	}
-	err := database.InTx(ctx, im.s.pool, im.who, func(tx pgx.Tx) error {
-		if err := f(tx); err != nil {
-			return err
-		}
-		return errDry
-	})
-	if errors.Is(err, errDry) {
-		return nil
-	}
-	return err
+	return pgx.BeginFunc(ctx, im.dry, f) // a savepoint
 }
 
 var errDry = errors.New("dry run: rolled back")
