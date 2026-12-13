@@ -409,10 +409,12 @@ LIMIT @max_rows;
 SELECT count(*)::integer AS n FROM cv_reading_correction;
 
 -- hp cv-recheck: the CVs corrected or flagged, with their text, to be read
--- again with the current rules.
+-- again with the current rules. hp runs on the database owner's connection,
+-- where row-level security does not apply: the re-check queries name the
+-- company themselves.
 -- name: CorrectedCVs :many
 SELECT d.id, d.extracted_text::text AS extracted_text, d.file_name FROM document d
-WHERE d.extracted_text IS NOT NULL AND d.binned_at IS NULL
+WHERE d.tenant_id = app_current_tenant() AND d.extracted_text IS NOT NULL AND d.binned_at IS NULL
   AND EXISTS (SELECT 1 FROM cv_reading_correction r WHERE r.document_id = d.id)
 ORDER BY d.id
 LIMIT @max_rows;
@@ -428,8 +430,8 @@ SELECT k.document_id, d.candidate_id, k.profile AS reread, k.reader, d.parsed_pr
        coalesce((SELECT array_agg(coalesce(r.field, '') || ':' || r.kind ORDER BY r.created_at)
                  FROM cv_reading_correction r WHERE r.document_id = k.document_id), '{}')::text[] AS corrections
 FROM document_recheck k JOIN document d ON d.id = k.document_id
-WHERE k.batch_id = @batch_id
+WHERE k.batch_id = @batch_id AND k.tenant_id = app_current_tenant()
 ORDER BY k.document_id;
 
 -- name: RecheckCount :one
-SELECT count(*)::integer AS n FROM document_recheck WHERE batch_id = @batch_id;
+SELECT count(*)::integer AS n FROM document_recheck WHERE batch_id = @batch_id AND tenant_id = app_current_tenant();

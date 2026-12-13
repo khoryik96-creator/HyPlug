@@ -16,7 +16,7 @@ import (
 )
 
 // Every name, email and number here is invented.
-const twoPhonesCV = "FARID HASSAN\nfarid@example.com\nHome: +60 3-1234 5678 | Mobile: +60 12-345 6789\nKuala Lumpur\n" +
+const twoPhonesCV = "FARID HASSAN\nfarid@example.com\nHome: +60 3-2123 4567 | Mobile: +60 12-345 6789\nKuala Lumpur\n" +
 	"Accounts Executive | Maju Foods Bhd | 2019 - Present\nIFRS\n"
 
 // twoPhonesProfile is the CV as read: the rules took the home phone, the AI the mobile (read two ways).
@@ -24,7 +24,7 @@ func twoPhonesProfile() api.ParsedProfile {
 	p := cvProfile("Kuala Lumpur", cvJob("Accounts Executive", "Maju Foods Bhd", "2019 - Present", "2019", true))
 	p.FullName = sourced("Farid Hassan", "FARID HASSAN")
 	p.Email = sourced("farid@example.com", "farid@example.com")
-	p.Phone = sourced("+60 3-1234 5678", "+60 3-1234 5678")
+	p.Phone = sourced("+60 3-2123 4567", "+60 3-2123 4567")
 	p.ReadTwoWays = &[]api.TwoWayReading{{Field: api.TwoWayFieldPhone, Other: api.SourcedText{Value: "+60 12-345 6789", Quote: "+60 12-345 6789"}}}
 	return p
 }
@@ -59,9 +59,9 @@ func TestAFieldTheAIReadDifferentlyIsKeptBesideTheRulesReading(t *testing.T) {
 	a := newTestApp(t)
 	token := testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token
 	c, doc := readTwoPhonesCV(t, a, token)
-	assert.Equal(t, "+60312345678", c.Phone.MustGet(), "the rules' reading fills the empty phone")
+	assert.Equal(t, "+60321234567", c.Phone.MustGet(), "the rules' reading fills the empty phone")
 	read := getDocument(t, a, token, doc.Id).ParsedProfile.MustGet()
-	assert.Equal(t, "+60 3-1234 5678", read.Phone.MustGet().Value)
+	assert.Equal(t, "+60 3-2123 4567", read.Phone.MustGet().Value)
 	require.NotNil(t, read.ReadTwoWays)
 	assert.Equal(t, []api.TwoWayReading{{Field: api.TwoWayFieldPhone, Other: api.SourcedText{Value: "+60 12-345 6789", Quote: "+60 12-345 6789"}}}, *read.ReadTwoWays)
 
@@ -70,7 +70,7 @@ func TestAFieldTheAIReadDifferentlyIsKeptBesideTheRulesReading(t *testing.T) {
 	readAgain(t, a, token, doc.Id, twoPhonesCV, invented)
 	read = getDocument(t, a, token, doc.Id).ParsedProfile.MustGet()
 	assert.Nil(t, read.ReadTwoWays, "the AI's reading is not in the CV: not offered")
-	assert.Equal(t, "+60 3-1234 5678", read.Phone.MustGet().Value)
+	assert.Equal(t, "+60 3-2123 4567", read.Phone.MustGet().Value)
 }
 
 // recordTwoPhonesCorrections plays a recruiter correcting the CV's reading:
@@ -212,5 +212,5 @@ func TestCVRecheckCountsWhatTheCurrentRulesReadNow(t *testing.T) {
 	assert.Equal(t, map[string][]string{"location": {doc.Id}, "currentTitle": {doc.Id}}, report.StillOff)
 
 	kept := getDocument(t, a, token, doc.Id).ParsedProfile.MustGet()
-	assert.Equal(t, "+60 3-1234 5678", kept.Phone.MustGet().Value, "the CV's own reading is untouched")
+	assert.Equal(t, "+60 3-2123 4567", kept.Phone.MustGet().Value, "the CV's own reading is untouched")
 }

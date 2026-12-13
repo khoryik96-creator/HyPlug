@@ -195,7 +195,7 @@ func (q *Queries) CandidatesWithMatchingCV(ctx context.Context, arg CandidatesWi
 
 const correctedCVs = `-- name: CorrectedCVs :many
 SELECT d.id, d.extracted_text::text AS extracted_text, d.file_name FROM document d
-WHERE d.extracted_text IS NOT NULL AND d.binned_at IS NULL
+WHERE d.tenant_id = app_current_tenant() AND d.extracted_text IS NOT NULL AND d.binned_at IS NULL
   AND EXISTS (SELECT 1 FROM cv_reading_correction r WHERE r.document_id = d.id)
 ORDER BY d.id
 LIMIT $1
@@ -208,7 +208,9 @@ type CorrectedCVsRow struct {
 }
 
 // hp cv-recheck: the CVs corrected or flagged, with their text, to be read
-// again with the current rules.
+// again with the current rules. hp runs on the database owner's connection,
+// where row-level security does not apply: the re-check queries name the
+// company themselves.
 func (q *Queries) CorrectedCVs(ctx context.Context, maxRows int32) ([]CorrectedCVsRow, error) {
 	rows, err := q.db.Query(ctx, correctedCVs, maxRows)
 	if err != nil {
@@ -1392,7 +1394,7 @@ func (q *Queries) ReadingStuck(ctx context.Context, arg ReadingStuckParams) ([]R
 }
 
 const recheckCount = `-- name: RecheckCount :one
-SELECT count(*)::integer AS n FROM document_recheck WHERE batch_id = $1
+SELECT count(*)::integer AS n FROM document_recheck WHERE batch_id = $1 AND tenant_id = app_current_tenant()
 `
 
 func (q *Queries) RecheckCount(ctx context.Context, batchID string) (int32, error) {
@@ -1407,7 +1409,7 @@ SELECT k.document_id, d.candidate_id, k.profile AS reread, k.reader, d.parsed_pr
        coalesce((SELECT array_agg(coalesce(r.field, '') || ':' || r.kind ORDER BY r.created_at)
                  FROM cv_reading_correction r WHERE r.document_id = k.document_id), '{}')::text[] AS corrections
 FROM document_recheck k JOIN document d ON d.id = k.document_id
-WHERE k.batch_id = $1
+WHERE k.batch_id = $1 AND k.tenant_id = app_current_tenant()
 ORDER BY k.document_id
 `
 
