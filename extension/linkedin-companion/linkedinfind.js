@@ -188,7 +188,11 @@
     return null;
   }
 
-  /** In a content script: HyPlug's last page locations (kept by the worker) used here too, and when they change. */
+  /**
+   * In a LinkedIn page: HyPlug's last page locations (kept by the worker) used here too, and when they change. Run by
+   * this file itself in every page it is put into (the manifest's, the open-tabs pass after an update or browser start,
+   * or with a reader): put in again, it starts over from the companion's own, so it reads them again at once.
+   */
   function load() {
     const apply = saved => use(merged(saved));
     try {
@@ -218,4 +222,5 @@
   }
 
   globalThis.HyplugFind = {VERSION, KEY, DEFAULTS, valid, merged, use, list, css, one, closest, load, selector, outline, table: () => table};
+  if (typeof document === 'object' && document) load(); // a page (not the worker)
 })();

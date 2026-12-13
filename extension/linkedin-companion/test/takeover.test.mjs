@@ -167,6 +167,26 @@ test('LinkedIn buttons of a companion from before 1.21.0 are replaced, not doubl
   assert.deepEqual([...w.document.querySelectorAll('.hyplug-li-acts')].map(a => a.getAttribute('data-hyplug-copy')), [newestLinkedIn(w)]);
 });
 
+test("HyPlug's newer page locations stay in use in a LinkedIn tab whose scripts are put in again while they run (a browser start)", async () => {
+  const w = conversation();
+  const r = runtime();
+  // What the worker kept of HyPlug's answer: LinkedIn now draws a sent file as a.msg-file-v2.
+  const kept = {version: 2, find: {'messages.link': ['a.msg-file-v2']}, off: [], at: 1};
+  const storage = {local: {get: async () => ({hyplugPageLocations: kept})}, onChanged: {addListener() {}}};
+  const copy = () => { w.chrome = {runtime: r, storage}; w.eval(linkedin); };
+  copy();
+  await wait(20);
+  assert.deepEqual([...w.HyplugFind.list('messages.link')], ['a.msg-file-v2'], "HyPlug's page locations are used");
+  copy(); // the worker's open-tabs pass (opentabs.js), with this copy still connected
+  await wait(20);
+  assert.deepEqual([...w.HyplugFind.list('messages.link')], ['a.msg-file-v2'], "still HyPlug's, not the companion's own");
+  w.document.querySelector('ul').insertAdjacentHTML('beforeend',
+    '<li><a class="msg-file-v2" href="https://media.licdn.com/v2/file/nurul-huda">Nurul_Huda_CV.pdf</a></li>');
+  await wait(300);
+  assert.ok(w.document.querySelector('a.msg-file-v2').nextElementSibling?.classList.contains('hyplug-li-acts'),
+    'a file found only by HyPlug\'s newer place gets Import CV and Create job');
+});
+
 test("WhatsApp's own-page part, put in again, keeps a file's address once, not twice over", () => {
   const w = new JSDOM('<p></p>', {url: 'https://web.whatsapp.com/', runScripts: 'outside-only'}).window;
   const revoked = [];

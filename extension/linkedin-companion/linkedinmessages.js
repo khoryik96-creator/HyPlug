@@ -36,9 +36,9 @@
   let retired = false;
 
   // Where LinkedIn keeps things: FIND's messages places (linkedinfind.js, put in before this; 1.187.0), several guesses
-  // each, the first that matches used; HyPlug's newer page locations, when its server has them, are used here too.
+  // each, the first that matches used; HyPlug's newer page locations, when its server has them, are used here too
+  // (linkedinfind.js reads them itself, each time it is put in).
   const FIND = key => globalThis.HyplugFind.list('messages.' + key);
-  globalThis.HyplugFind.load();
   const FILE_NAME = /\.(pdf|docx?|odt|rtf|txt|jpe?g|png|webp|heic|heif|tiff?|bmp)$/i;
   const first = (root, list) => { for (const s of list) { const el = root.querySelector(s); if (el) return el; } return null; };
   const closest = (el, list) => { for (const s of list) { const c = el.closest(s); if (c) return c; } return null; };
