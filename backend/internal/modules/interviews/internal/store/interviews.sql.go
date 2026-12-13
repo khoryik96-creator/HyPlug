@@ -381,6 +381,39 @@ func (q *Queries) InterviewIDsOnApplications(ctx context.Context, applicationIds
 	return items, nil
 }
 
+const lastArranged = `-- name: LastArranged :many
+SELECT application_id, max(created_at)::timestamptz AS arranged_at FROM interview
+WHERE application_id = ANY($1::text[]) AND status <> 'cancelled'
+GROUP BY application_id
+`
+
+type LastArrangedRow struct {
+	ApplicationID string
+	ArrangedAt    time.Time
+}
+
+// The Today list: when an interview was last arranged on some applications
+// (one not cancelled), to tell whether a client's answer was acted on.
+func (q *Queries) LastArranged(ctx context.Context, applicationIds []string) ([]LastArrangedRow, error) {
+	rows, err := q.db.Query(ctx, lastArranged, applicationIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LastArrangedRow
+	for rows.Next() {
+		var i LastArrangedRow
+		if err := rows.Scan(&i.ApplicationID, &i.ArrangedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listApplicationInterviews = `-- name: ListApplicationInterviews :many
 SELECT id, tenant_id, application_id, version, title, starts_at, duration_minutes, ends_at, mode, location, instructions, status, interviewer_ids, created_by, created_at, updated_at, reminded_for, outlook_changed_at FROM interview WHERE application_id = $1 ORDER BY starts_at LIMIT 100
 `
@@ -521,6 +554,59 @@ type MarkRemindedParams struct {
 func (q *Queries) MarkReminded(ctx context.Context, arg MarkRemindedParams) error {
 	_, err := q.db.Exec(ctx, markReminded, arg.StartsAt, arg.ID)
 	return err
+}
+
+const quietInterviews = `-- name: QuietInterviews :many
+SELECT i.id, i.application_id, i.title, i.starts_at, i.ends_at FROM interview i
+WHERE i.status IN ('scheduled', 'completed') AND i.ends_at < $1 AND i.ends_at >= $2
+  AND ($3::text = ANY(i.interviewer_ids) OR i.created_by = $3::text)
+  AND NOT EXISTS (SELECT 1 FROM interview_feedback f WHERE f.interview_id = i.id)
+  AND NOT EXISTS (SELECT 1 FROM interview l WHERE l.application_id = i.application_id AND l.starts_at > i.starts_at AND l.status <> 'cancelled')
+ORDER BY i.ends_at, i.id
+LIMIT 50
+`
+
+type QuietInterviewsParams struct {
+	EndedBefore time.Time
+	EndedAfter  time.Time
+	UserID      string
+}
+
+type QuietInterviewsRow struct {
+	ID            string
+	ApplicationID string
+	Title         string
+	StartsAt      time.Time
+	EndsAt        time.Time
+}
+
+// The Today list (1.191.0): a user's interviews (they interview or arranged
+// it) that ended in a time range with no feedback from anyone and no later
+// interview on the application, the longest ago first.
+func (q *Queries) QuietInterviews(ctx context.Context, arg QuietInterviewsParams) ([]QuietInterviewsRow, error) {
+	rows, err := q.db.Query(ctx, quietInterviews, arg.EndedBefore, arg.EndedAfter, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []QuietInterviewsRow
+	for rows.Next() {
+		var i QuietInterviewsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ApplicationID,
+			&i.Title,
+			&i.StartsAt,
+			&i.EndsAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const standingInterviewIDs = `-- name: StandingInterviewIDs :many

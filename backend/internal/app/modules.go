@@ -277,7 +277,7 @@ func NewModules(d Deps) *Modules {
 	recordSalaryViews(m)                                                                            // every module that shows a salary counts it there
 	m.Dictations = dictations.New(d.Pool, d.Files, cvReadingAI{aiLedger{m.AIUsage}, m.AIProviders}) // sorting call notes, in the AI allowance
 	m.Rates = rates.New(d.Pool, d.Config.FXRatesURL, d.Config.AllowPrivateNetworks)                 // the day's exchange rates to the ringgit
-	m.Today = today.New(d.Pool)
+	m.Today = today.New(d.Pool, todaySources{m}, today.Settings{TimeZone: d.Config.TimeZone}) // the dashboard's Today list
 	// scaffold:constructors
 	// A merged duplicate's CVs, jobs, notes, emails, consent, requests and salary views follow it.
 	m.Candidates.MoveRecordsWith(m.Industries, m.Documents, m.Pipeline, m.Notes, m.Emails, m.Privacy, m.Scheduling, m.Cvformats, m.Intake, m.Folders, m.Claims, m.Shortlists, m.AuditLog, m.Automations, m.Leads)

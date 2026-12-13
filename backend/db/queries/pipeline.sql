@@ -355,7 +355,3 @@ SELECT * FROM application
 WHERE job_order_id = ANY(@job_ids::text[]) AND stage = @stage AND stage_changed_at < @before
 ORDER BY stage_changed_at, id
 LIMIT 200;
-
--- The Today list: where some applications stand now.
--- name: TodayPositions :many
-SELECT * FROM application WHERE id = ANY(@ids::text[]);

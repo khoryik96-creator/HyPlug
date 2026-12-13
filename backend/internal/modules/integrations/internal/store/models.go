@@ -2325,6 +2325,15 @@ type TenantPolicy struct {
 	Value    string
 }
 
+type TodayMark struct {
+	TenantID string
+	UserID   string
+	ItemKey  string
+	Mark     string
+	Until    *time.Time
+	MarkedAt time.Time
+}
+
 type UserLink struct {
 	ID           string
 	TenantID     string

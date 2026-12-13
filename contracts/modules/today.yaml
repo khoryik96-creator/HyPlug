@@ -97,21 +97,23 @@ components:
       enum: [offer_ends, client_answer, new_applicant, interview, offer_approval, client_quiet, no_feedback, interview_quiet,
         mention, task, feedback_due, automation_approval, lead_follow_up, waiting]
       description: >
-        offer_ends: an offer sent that lapses today, tomorrow or in 2 days (offers:read);
+        offer_ends: an offer sent on an open job you own that lapses today, tomorrow or in 2 days (offers:read);
         client_answer: the client approved or rejected a candidate on a shortlist link you sent, in the last 7 days,
         and nothing has moved since (shortlists:share);
-        new_applicant: someone applied themselves to a job you own in the last 3 days and is still at Applied (pipeline:read);
-        interview: an interview of yours (you interview or arranged it) today or in the next 14 days (interviews:read);
+        new_applicant: someone applied themselves to an open job you own in the last 3 days and is still at Applied (pipeline:read);
+        interview: a scheduled interview of yours (you interview or arranged it) today or in the next 14 days (interviews:read);
         offer_approval: an offer waiting for your approval (offers:approve);
         client_quiet: a client opened a shortlist link you sent 3 or more days ago and has answered none of it (shortlists:share);
-        no_feedback: candidates at Submitted for 7 or more days on a job you own (pipeline:read);
-        interview_quiet: an interview of yours that took place 2 or more days ago with no feedback recorded, and nothing moved since (interviews:read);
+        no_feedback: candidates at Submitted for 7 or more days on an open job you own, one row per job (pipeline:read);
+        interview_quiet: an interview of yours that took place 2 to 30 days ago with no feedback recorded, no later interview,
+        the candidate still at Interview, and no feedback owed by you (interviews:read);
         mention: a note that tags you, in the last 7 days (notes:read; the note's words are not in the list);
         task: one of your open tasks, any day (automations.tasks:read);
-        feedback_due: an interview you were on and owe feedback for (interviews:feedback);
+        feedback_due: an interview you were on and owe feedback for (interviews:read and interviews:feedback);
         automation_approval: automation emails waiting for an OK, per automation and job (automations:approve);
-        lead_follow_up: a lead's follow-up due today (leads:read);
-        waiting: candidates waiting over 7 days in one stage before Submitted, or at Interview or Offer, on a job you own (pipeline:read).
+        lead_follow_up: a lead's follow-up due today, as on Leads › Today (leads:read);
+        waiting: candidates waiting over 7 days at Applied, Screening, Interview or Offer on an open job you own, one row per job (pipeline:read;
+        those at Submitted are no_feedback).
     TodayCategory:
       type: string
       enum: [candidates, clients, approvals, tasks]
@@ -120,11 +122,17 @@ components:
       enum: [done, later, stop, not_a_fit]
       description: >
         The buttons a row offers beside its main one. not_a_fit closes the application (the pipeline's move
-        to rejected, reason not_qualified, with refs.applicationVersion); the others are marks.
+        to rejected, reason not_qualified, with refs.applicationVersion); the others are marks (POST /v1/today/marks).
+        On a lead_follow_up row they are the lead's own: done is Sent (its nudges endpoint), later moves the
+        follow-up two days on and stop ends the follow-ups (the lead's update, with refs.leadVersion).
     TodayActionKind:
       type: string
-      enum: [open, call, screen, review, reply, send_chaser, give_feedback, send_follow_up]
-      description: "send_chaser: open the email composer with the row's draft; nothing is sent until the person sends it."
+      enum: [open, call, screen, review, reply, tell, send_chaser, give_feedback, send_follow_up, done]
+      description: >
+        send_chaser: open the email composer with the row's draft (nothing is sent until the person sends it there,
+        and the composer applies consent and do-not-contact); after sending, the page puts the row off (later).
+        tell: let the candidate know the client's answer. done: nothing to open (a task with no record), the
+        button marks the row done.
     TodayAction:
       type: object
       required: [kind, label, href]
@@ -137,7 +145,7 @@ components:
       required: [text, strong]
       properties:
         text: { type: string }
-        strong: { type: boolean, description: The names and the time that matter, shown in bold. }
+        strong: { type: boolean, description: "The names and the time that matter, shown in bold." }
     TodayDraft:
       type: object
       required: [subject, body]
@@ -173,7 +181,7 @@ components:
         key: { $ref: '#/components/schemas/TodayKey' }
         kind: { $ref: '#/components/schemas/TodayKind' }
         category: { $ref: '#/components/schemas/TodayCategory' }
-        label: { type: string, description: 'The tag before it, e.g. "Offer ends", "New applicant", "Call back".' }
+        label: { type: string, description: 'The tag before it, e.g. "Offer ends", "New applicant", "Call back" ("Interview": the page adds its time, from at).' }
         title:
           type: array
           items: { $ref: '#/components/schemas/TodayText' }

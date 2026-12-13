@@ -114,3 +114,10 @@ WHERE i.status IN ('scheduled', 'completed') AND i.ends_at < @ended_before AND i
   AND NOT EXISTS (SELECT 1 FROM interview l WHERE l.application_id = i.application_id AND l.starts_at > i.starts_at AND l.status <> 'cancelled')
 ORDER BY i.ends_at, i.id
 LIMIT 50;
+
+-- The Today list: when an interview was last arranged on some applications
+-- (one not cancelled), to tell whether a client's answer was acted on.
+-- name: LastArranged :many
+SELECT application_id, max(created_at)::timestamptz AS arranged_at FROM interview
+WHERE application_id = ANY(@application_ids::text[]) AND status <> 'cancelled'
+GROUP BY application_id;

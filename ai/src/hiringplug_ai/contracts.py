@@ -124,6 +124,7 @@ class Permission(StrEnum):
     settings_manage = "settings:manage"
     settings_read = "settings:read"
     shortlists_share = "shortlists:share"
+    today_read = "today:read"
 
 
 class ErrorCode(StrEnum):
@@ -9677,6 +9678,180 @@ class PublicShortlistCandidate(BaseModel):
     decision: Annotated[ClientShortlistDecision | None, Field(...)]
     comment: Annotated[str | None, Field(...)]
     answeredAt: Annotated[AwareDatetime | None, Field(...)]
+
+
+class TodayKey(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="A row: its kind and the ids it is about (e.g. new_applicant:appl_...). Only ids, never names.",
+            max_length=240,
+            min_length=3,
+            pattern="^[a-z_]{1,30}:[A-Za-z0-9_:.-]{1,200}$",
+        ),
+    ]
+
+
+class TodayKind(StrEnum):
+    offer_ends = "offer_ends"
+    client_answer = "client_answer"
+    new_applicant = "new_applicant"
+    interview = "interview"
+    offer_approval = "offer_approval"
+    client_quiet = "client_quiet"
+    no_feedback = "no_feedback"
+    interview_quiet = "interview_quiet"
+    mention = "mention"
+    task = "task"
+    feedback_due = "feedback_due"
+    automation_approval = "automation_approval"
+    lead_follow_up = "lead_follow_up"
+    waiting = "waiting"
+
+
+class TodayCategory(StrEnum):
+    candidates = "candidates"
+    clients = "clients"
+    approvals = "approvals"
+    tasks = "tasks"
+
+
+class TodayChoice(StrEnum):
+    done = "done"
+    later = "later"
+    stop = "stop"
+    not_a_fit = "not_a_fit"
+
+
+class TodayActionKind(StrEnum):
+    open = "open"
+    call = "call"
+    screen = "screen"
+    review = "review"
+    reply = "reply"
+    tell = "tell"
+    send_chaser = "send_chaser"
+    give_feedback = "give_feedback"
+    send_follow_up = "send_follow_up"
+    done = "done"
+
+
+class TodayAction(BaseModel):
+    kind: TodayActionKind
+    label: Annotated[str, Field(description='The button, e.g. "Screen", "Call Nurul", "Send chaser".')]
+    href: Annotated[str, Field(description="Where it opens in the app, e.g. #/candidates/cand_...")]
+
+
+class TodayText(BaseModel):
+    text: str
+    strong: Annotated[bool, Field(description="The names and the time that matter, shown in bold.")]
+
+
+class TodayDraft(BaseModel):
+    contactId: Annotated[
+        str | None,
+        Field(description="The client's contact it is for (when known and you may read contacts)."),
+    ] = None
+    contactName: str | None = None
+    to: Annotated[str | None, Field(description="The contact's email address, when they have one.")] = None
+    subject: str
+    body: str
+
+
+class TodayRefs(BaseModel):
+    candidateId: str | None = None
+    applicationId: str | None = None
+    applicationVersion: Annotated[
+        int | None, Field(description="new_applicant: the version, for Not a fit.")
+    ] = None
+    jobId: str | None = None
+    companyId: str | None = None
+    contactId: str | None = None
+    linkId: str | None = None
+    taskId: str | None = None
+    interviewId: str | None = None
+    offerId: str | None = None
+    noteId: str | None = None
+    leadId: str | None = None
+    leadVersion: Annotated[
+        int | None, Field(description="lead_follow_up: the lead's version, for its own Sent, Later and Stop.")
+    ] = None
+    automationId: str | None = None
+
+
+class TodayItem(BaseModel):
+    key: TodayKey
+    kind: TodayKind
+    category: TodayCategory
+    label: Annotated[
+        str,
+        Field(
+            description='The tag before it, e.g. "Offer ends", "New applicant", "Call back" ("Interview": the page adds its time, from at).'
+        ),
+    ]
+    title: list[TodayText]
+    why: Annotated[str, Field(description='The line under it, e.g. "2 hours ago, from the careers page".')]
+    at: Annotated[
+        AwareDatetime, Field(description="When it happened or is due (an interview: when it starts).")
+    ]
+    due: Annotated[date_aliased | None, Field(description="A task's day, or the day an offer lapses.")] = None
+    action: TodayAction
+    choices: list[TodayChoice]
+    refs: TodayRefs
+    draft: TodayDraft | None = None
+
+
+class TodayCounts(BaseModel):
+    all: Annotated[int, Field(ge=0)]
+    candidates: Annotated[int, Field(ge=0)]
+    clients: Annotated[int, Field(ge=0)]
+    approvals: Annotated[int, Field(ge=0)]
+    tasks: Annotated[int, Field(ge=0)]
+
+
+class TodayList(BaseModel):
+    items: Annotated[list[TodayItem], Field(max_length=30)]
+    total: Annotated[
+        int,
+        Field(description="How many rows there are (in the filter asked for); at most 30 are listed.", ge=0),
+    ]
+    counts: TodayCounts
+    doneToday: Annotated[int, Field(description="Rows you marked done today (agency time).", ge=0)]
+    totalToday: Annotated[int, Field(description="Done today plus the rows still on the list.", ge=0)]
+    putOff: Annotated[int, Field(description="Rows you put off today until tomorrow or later.", ge=0)]
+    asOf: AwareDatetime
+
+
+class Mark(StrEnum):
+    done = "done"
+    later = "later"
+    stop = "stop"
+
+
+class Later(StrEnum):
+    later_today = "later_today"
+    tomorrow = "tomorrow"
+    next_week = "next_week"
+
+
+class TodayMarkCreate(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    key: TodayKey
+    mark: Mark
+    later: Annotated[
+        Later | None,
+        Field(
+            description="For later: in 3 hours, tomorrow at 8:00 or next Monday at 8:00 (agency time); tomorrow when left out."
+        ),
+    ] = None
+
+
+class TodayMark(BaseModel):
+    key: TodayKey
+    mark: Mark
+    until: Annotated[AwareDatetime | None, Field(description="later: hidden until then.")] = None
 
 
 class AiProviderEntry(BaseModel):
