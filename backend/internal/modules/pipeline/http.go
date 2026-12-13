@@ -34,6 +34,15 @@ func (h *HTTP) AddApplication(ctx context.Context, req api.AddApplicationRequest
 	return api.AddApplication201JSONResponse(toAPI(view)), nil
 }
 
+// AddApplications handles POST /v1/jobs/{jobId}/applications/batch.
+func (h *HTTP) AddApplications(ctx context.Context, req api.AddApplicationsRequestObject) (api.AddApplicationsResponseObject, error) {
+	done, err := h.svc.AddMany(ctx, authz.MustFromContext(ctx), req.JobId, req.Body.CandidateIds)
+	if err != nil {
+		return nil, err
+	}
+	return api.AddApplications200JSONResponse{Added: done.Added, AlreadyOn: done.AlreadyOn, NotFound: done.NotFound}, nil
+}
+
 // ListCandidateApplications handles GET /v1/candidates/{candidateId}/applications.
 func (h *HTTP) ListCandidateApplications(ctx context.Context, req api.ListCandidateApplicationsRequestObject) (api.ListCandidateApplicationsResponseObject, error) {
 	views, next, err := h.svc.ForCandidate(ctx, authz.MustFromContext(ctx), req.CandidateId, req.Params.Cursor, applicationPageSize(req.Params.Limit, 200))

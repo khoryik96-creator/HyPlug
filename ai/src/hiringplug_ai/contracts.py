@@ -181,6 +181,7 @@ class ErrorCode(StrEnum):
     JOB_AD_BLIND_TOO_SHORT = "JOB_AD_BLIND_TOO_SHORT"
     JOB_AD_NOT_PUBLISHABLE = "JOB_AD_NOT_PUBLISHABLE"
     JOB_LEAD_EXISTS = "JOB_LEAD_EXISTS"
+    JOB_LEAD_HAS_JOB = "JOB_LEAD_HAS_JOB"
     LEAD_AI_OFF = "LEAD_AI_OFF"
     LEAD_CV_NOT_READABLE = "LEAD_CV_NOT_READABLE"
     LEAD_MORNING_OFF = "LEAD_MORNING_OFF"
@@ -6148,31 +6149,6 @@ class JobOrder(BaseModel):
     updatedAt: AwareDatetime
 
 
-class JobOrderCreate(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    jdFileId: Annotated[
-        JdFileId | None,
-        Field(
-            description="The job description the form was filled in from (uploaded without a job); it is kept with the new job."
-        ),
-    ] = None
-    companyId: CompanyId
-    contactId: ContactId | None = None
-    title: Annotated[str, Field(max_length=200, min_length=1)]
-    status: JobStatus | None = None
-    location: Annotated[str | None, Field(max_length=200)] = None
-    country: CountryCode | None = None
-    workType: WorkType | None = None
-    workArrangement: WorkArrangement | None = None
-    openings: Annotated[int | None, Field(description="Defaults to 1.", ge=1, le=999)] = None
-    description: Annotated[str | None, Field(max_length=20000)] = None
-    intakeDate: Annotated[
-        date_aliased | None, Field(description="When the job was officially received; today if left out.")
-    ] = None
-
-
 class JobOrderUpdate(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -6391,6 +6367,11 @@ class LeadSourceUpdate(BaseModel):
     name: Annotated[str | None, Field(max_length=200, min_length=1)] = None
     companyId: CompanyId | None = None
     active: bool | None = None
+
+
+class JobLeadJob(BaseModel):
+    id: JobOrderId
+    title: str
 
 
 class JobLeadAd(BaseModel):
@@ -8223,6 +8204,25 @@ class ApplicationCreate(BaseModel):
     )
     candidateId: CandidateId
     stage: Annotated[Stage | None, Field(description="Defaults to applied. Must be an open stage.")] = None
+
+
+class ApplicationBatchCreate(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    candidateIds: Annotated[list[CandidateId], Field(max_length=200, min_length=1)]
+
+
+class ApplicationBatch(BaseModel):
+    added: Annotated[
+        list[CandidateId], Field(description="The candidates put on the job, in the order sent.")
+    ]
+    alreadyOn: Annotated[
+        list[CandidateId], Field(description="The candidates already on the job (left as they were).")
+    ]
+    notFound: Annotated[
+        list[CandidateId], Field(description="Candidates that do not exist, or the caller may not see.")
+    ]
 
 
 class ApplicationMove(BaseModel):
@@ -11642,6 +11642,37 @@ class JobAdUpdate(BaseModel):
     ] = None
 
 
+class JobOrderCreate(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    jdFileId: Annotated[
+        JdFileId | None,
+        Field(
+            description="The job description the form was filled in from (uploaded without a job); it is kept with the new job."
+        ),
+    ] = None
+    jobLeadId: Annotated[
+        JobLeadId | None,
+        Field(
+            description="The job lead the job is made from (1.188.0): the lead is linked to the job and marked as became a client."
+        ),
+    ] = None
+    companyId: CompanyId
+    contactId: ContactId | None = None
+    title: Annotated[str, Field(max_length=200, min_length=1)]
+    status: JobStatus | None = None
+    location: Annotated[str | None, Field(max_length=200)] = None
+    country: CountryCode | None = None
+    workType: WorkType | None = None
+    workArrangement: WorkArrangement | None = None
+    openings: Annotated[int | None, Field(description="Defaults to 1.", ge=1, le=999)] = None
+    description: Annotated[str | None, Field(max_length=20000)] = None
+    intakeDate: Annotated[
+        date_aliased | None, Field(description="When the job was officially received; today if left out.")
+    ] = None
+
+
 class LeadPerson(BaseModel):
     candidateId: CandidateId
     name: str
@@ -11707,6 +11738,12 @@ class JobLead(BaseModel):
         JobLeadAd | None,
         Field(
             description="The ad's text as saved (from its source or the companion, or pasted); only on GET /v1/job-leads/{jobLeadId}, null when none was saved."
+        ),
+    ] = None
+    job: Annotated[
+        JobLeadJob | None,
+        Field(
+            description="The job made from this lead (1.188.0: Create job from this lead); null when none, or when the caller may not see it or it was deleted."
         ),
     ] = None
 

@@ -151,6 +151,12 @@ UPDATE job_lead SET status = @status, notes = sqlc.narg(notes), company_id = sql
 WHERE id = @id AND version = @expected_version
 RETURNING *;
 
+-- A job made from the lead (1.188.0): linked, and the lead became a client.
+-- name: SetLeadJob :one
+UPDATE job_lead SET job_id = @job_id, status = 'client', version = version + 1, updated_at = now()
+WHERE id = @id
+RETURNING *;
+
 -- Merging duplicate companies: leads and lead sources linked to the duplicate go to the one kept.
 -- name: MoveCompanyLeads :exec
 UPDATE job_lead SET company_id = @to_id WHERE company_id = @from_id;

@@ -63,11 +63,14 @@ func (h *HTTP) CreateJob(ctx context.Context, req api.CreateJobRequestObject) (a
 	if b.Openings != nil {
 		in.Openings = *b.Openings
 	}
-	var jdFileID string
+	var from Origin
 	if b.JdFileId != nil {
-		jdFileID = *b.JdFileId
+		from.JDFileID = *b.JdFileId
 	}
-	view, err := h.svc.Create(ctx, authz.MustFromContext(ctx), in, jdFileID)
+	if b.JobLeadId != nil {
+		from.LeadID = *b.JobLeadId
+	}
+	view, err := h.svc.Create(ctx, authz.MustFromContext(ctx), in, from)
 	if err != nil {
 		return nil, err
 	}

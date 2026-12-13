@@ -186,8 +186,15 @@ func leadToAPI(v LeadView) api.JobLead {
 		CompanyName: r.CompanyName, CompanyId: c.OrNull(r.CompanyID), CompanyLinkedinUrl: c.OrNull(firstPage(v.CompanyLinkedin, r.CompanyPage)), Title: r.Title, Location: c.OrNull(r.Location), Url: c.OrNull(r.Url),
 		PostedAt: c.OrNull(r.PostedAt), FirstSeenAt: r.FirstSeenAt, LastSeenAt: r.LastSeenAt, ClosedAt: c.OrNull(r.ClosedAt),
 		Status: api.LeadStatus(r.Status), FollowUpOn: c.OrNull(followUp), Notes: c.OrNull(r.Notes), Favorite: v.Favorite,
-		FoundFor: foundForToAPI(v.FoundFor), SavedBy: &r.CreatedBy,
+		FoundFor: foundForToAPI(v.FoundFor), SavedBy: &r.CreatedBy, Job: jobToAPI(v.Job),
 	}
+}
+
+func jobToAPI(j *JobLink) nullable.Nullable[api.JobLeadJob] {
+	if j == nil {
+		return nullable.NewNullNullable[api.JobLeadJob]()
+	}
+	return nullable.NewNullableWithValue(api.JobLeadJob{Id: j.ID, Title: j.Title})
 }
 
 func foundForToAPI(found []FoundFor) []api.LeadFoundFor {
