@@ -4099,6 +4099,50 @@ paths:
         '400': {$ref: '#/components/responses/ValidationFailed'}
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/documents/{documentId}/reading-feedback:
+    parameters:
+      - $ref: '#/components/parameters/DocumentIdPath'
+    post:
+      operationId: recordCvReadingFeedback
+      tags: [documents]
+      summary: Tell what was wrong with a CV's reading
+      description: >
+        Sent by Review details when a recruiter uses the ticked details or closes the review (the details ticked for them that they unticked), and by "This was read wrong". Each is kept with the CV, the candidate, the reader that read it, who and when (never the values), for Settings › System's "CV readings corrected" and hp cv-recheck. A CV whose details were never read is DOCUMENT_HAS_NO_TEXT. Returns the document.
+
+      x-permission: documents:create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CvReadingFeedback'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Document'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /v1/cv-reading-corrections:
+    get:
+      operationId: listCvReadingCorrections
+      tags: [documents]
+      summary: The CV readings recruiters corrected
+      description: >
+        Settings › System, for owners and admins: how often each detail a CV reading gave was corrected on the profile, unticked in Review details or read the other way, per field and per reader version, and the newest 200, each with its CV. Values are never kept.
+
+      x-permission: documents.corrections:read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CvReadingCorrections'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /v1/documents/{documentId}/parse:
     parameters:
       - $ref: '#/components/parameters/DocumentIdPath'
@@ -11870,6 +11914,7 @@ components:
         - cvformats.templates:manage
         - cvformats:create
         - dictations:create
+        - documents.corrections:read
         - documents:create
         - documents:delete
         - documents:read
@@ -12099,9 +12144,11 @@ components:
         - dictation.transcribe
         - dictation.transcribed
         - document.cv_parsed
+        - document.cv_rechecked
         - document.extract_text
         - document.parse_cv
         - document.pdf_rendered
+        - document.recheck_cv
         - document.render_pdf
         - document.text_extracted
         - email.attachment_pdf_rendered
@@ -16305,6 +16352,10 @@ components:
           type: boolean
           description: >-
             A CV the candidate sent, read by older CV-reading rules than this server's: reading it again (POST .../parse) may find more. Reviewing its details reads it again first.
+        readWrong:
+          type: boolean
+          description: >-
+            A recruiter flagged this CV's reading as wrong ("This was read wrong"). Only included when fetching a single document.
         parsedProfile:
           allOf: [{$ref: '#/components/schemas/ParsedProfile'}]
           nullable: true
@@ -16389,6 +16440,102 @@ components:
           type: integer
           minimum: 0
           description: How many values were dropped because their quote was not found in the CV.
+        readTwoWays:
+          type: array
+          maxItems: 3
+          description: >
+            The name, email or phone the rules and the AI read differently (the AI is asked for them whenever it reads a CV, in the same question as the work history). The field's value is the rules' reading; other is the AI's. Both quote the CV (checked again here); when only one does, that one is the field's value and nothing is listed. Review details shows the field amber, "Read two ways: check", with both.
+
+          items: {$ref: '#/components/schemas/TwoWayReading'}
+    TwoWayReading:
+      type: object
+      additionalProperties: false
+      required: [field, other]
+      properties:
+        field: {$ref: '#/components/schemas/TwoWayField'}
+        other:
+          allOf: [{$ref: '#/components/schemas/SourcedText'}]
+          description: The AI's reading (the field's value is the rules').
+    TwoWayField:
+      type: string
+      enum: [fullName, email, phone]
+    CvReadField:
+      type: string
+      description: A detail Review details offers from a CV.
+      enum: [name, email, phone, linkedinUrl, location, nationality, residenceCountry, industry, noticePeriod, currentTitle, currentCompany]
+    CvReadingFeedback:
+      type: object
+      additionalProperties: false
+      description: >
+        What a recruiter told about a CV's reading in Review details: the details ticked for them that they unticked, and "This was read wrong" (readWrong true flags it, false takes the flag off). Recorded with the CV, its reader, who and when; never the values. Picking the AI's reading of a field read two ways needs no feedback: the profile's change says so.
+
+      properties:
+        unticked:
+          type: array
+          maxItems: 11
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/CvReadField'}
+        readWrong: {type: boolean}
+    CvReadingCorrectionKind:
+      type: string
+      enum: [corrected, unticked, other_reading, read_wrong]
+      description: "corrected: a value a CV reading gave, changed by a person on the profile; other_reading: the AI's reading of a field read two ways put on the profile; unticked: a detail Review details ticked, unticked; read_wrong: the whole reading flagged."
+    CvReadingCorrections:
+      type: object
+      additionalProperties: false
+      required: [total, byField, byReader, items]
+      properties:
+        total: {type: integer, minimum: 0, description: Every correction and flag kept.}
+        byField:
+          type: array
+          maxItems: 11
+          items: {$ref: '#/components/schemas/CvReadingFieldCount'}
+        byReader:
+          type: array
+          maxItems: 50
+          description: Per reader version (e.g. rules@16+ai-history), the newest first.
+          items: {$ref: '#/components/schemas/CvReadingReaderCount'}
+        items:
+          type: array
+          maxItems: 200
+          description: The newest 200, each linking to its CV.
+          items: {$ref: '#/components/schemas/CvReadingCorrection'}
+    CvReadingFieldCount:
+      type: object
+      additionalProperties: false
+      required: [field, corrected, unticked, otherReading]
+      properties:
+        field: {$ref: '#/components/schemas/CvReadField'}
+        corrected: {type: integer, minimum: 0}
+        unticked: {type: integer, minimum: 0}
+        otherReading: {type: integer, minimum: 0}
+    CvReadingReaderCount:
+      type: object
+      additionalProperties: false
+      required: [reader, corrected, readWrong, cvs]
+      properties:
+        reader: {type: string}
+        corrected: {type: integer, minimum: 0, description: 'Fields corrected, unticked or read the other way.'}
+        readWrong: {type: integer, minimum: 0, description: CVs flagged as read wrong.}
+        cvs: {type: integer, minimum: 0, description: CVs with any of them.}
+    CvReadingCorrection:
+      type: object
+      additionalProperties: false
+      required: [id, documentId, candidateId, candidateName, fileName, field, kind, reader, byName, at]
+      properties:
+        id: {type: string}
+        documentId: {$ref: '#/components/schemas/DocumentId'}
+        candidateId: {$ref: '#/components/schemas/CandidateId'}
+        candidateName: {type: string, nullable: true, description: 'null when the candidate is in the Bin.'}
+        fileName: {type: string}
+        field:
+          allOf: [{$ref: '#/components/schemas/CvReadField'}]
+          nullable: true
+          description: null for a CV flagged as read wrong.
+        kind: {$ref: '#/components/schemas/CvReadingCorrectionKind'}
+        reader: {type: string}
+        byName: {type: string, nullable: true}
+        at: {type: string, format: date-time}
     DocumentExtractTextJob:
       type: object
       additionalProperties: false
@@ -16407,6 +16554,32 @@ components:
     PdfStatus:
       type: string
       enum: [queued, ready, failed]
+    DocumentRecheckCvJob:
+      type: object
+      additionalProperties: false
+      required: [documentId, text, batchId]
+      properties:
+        documentId: {$ref: '#/components/schemas/DocumentId'}
+        text:
+          type: string
+          pattern: '^[^\x00]*$'
+          description: The document's saved text, so quotes match it exactly.
+        fileName: {type: string, maxLength: 255}
+        batchId:
+          type: string
+          pattern: '^[A-Za-z0-9]{8,40}$'
+          description: "The hp cv-recheck run, sent back unchanged."
+    DocumentCvRecheckedJob:
+      type: object
+      additionalProperties: false
+      required: [documentId, batchId, profile]
+      properties:
+        documentId: {$ref: '#/components/schemas/DocumentId'}
+        batchId: {type: string, pattern: '^[A-Za-z0-9]{8,40}$'}
+        profile:
+          allOf: [{$ref: '#/components/schemas/ParsedProfile'}]
+          nullable: true
+          description: What the current rules read; null when they could not read it.
     DocumentRenderPdfJob:
       type: object
       additionalProperties: false
@@ -23710,6 +23883,11 @@ x-permissions:
     description: 'Speak instead of typing (notes and emails): the recording is read on the company''s own server and then deleted.'
     sensitive: false
     roles: [owner, admin, recruiter, sourcer, hiring_manager]
+  documents.corrections:read:
+    module: documents
+    description: 'See the CV readings recruiters corrected (Settings › System): counts per field and per reader, and the CVs.'
+    sensitive: false
+    roles: [owner, admin]
   documents:create:
     module: documents
     description: Upload candidate documents.
@@ -24261,6 +24439,12 @@ x-jobs:
     payload: DocumentCvParsedJob
     priority: normal
     description: Save parsed CV details on the document, keeping only values whose quote is found in the CV (Go worker).
+  document.cv_rechecked:
+    module: documents
+    queue: core
+    payload: DocumentCvRecheckedJob
+    priority: low
+    description: Keep what hp cv-recheck's rules read from a CV, grounded as a reading is, for the command to compare with what the recruiter set (Go worker).
   document.extract_text:
     module: documents
     queue: ai
@@ -24279,6 +24463,12 @@ x-jobs:
     payload: DocumentPdfRenderedJob
     priority: normal
     description: Save a formatted CV's PDF with it (Go worker).
+  document.recheck_cv:
+    module: documents
+    queue: ai
+    payload: DocumentRecheckCvJob
+    priority: low
+    description: Read a corrected or flagged CV's details again with the current rules, never the AI, for hp cv-recheck (Python AI worker). Nothing on the CV or the candidate changes.
   document.render_pdf:
     module: documents
     queue: ai

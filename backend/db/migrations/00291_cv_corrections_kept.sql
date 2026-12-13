@@ -18,6 +18,17 @@
 --
 -- matching: a fit score keeps its CV text's fingerprint (as it keeps the
 -- job's), so the same CV read again is not scored again.
+--
+-- cv_reading_correction (documents): each time a recruiter corrects a value
+-- a CV reading gave (on the profile), unticks one Review details ticked for
+-- them, picks the other reading of a field read two ways, or flags a CV's
+-- reading as wrong ("This was read wrong"): the field, the CV, the candidate,
+-- the reader that read it, who and when. Never the values (the CV is on the
+-- server) and never salary. Settings › System counts them per field and per
+-- reader; hp cv-recheck reads those CVs again with the current rules.
+--
+-- document_recheck (documents): what hp cv-recheck's rules read from each of
+-- those CVs (a batch per run), compared there with what the recruiter set.
 -- Committed migrations are never edited (CI enforces this): add a new file.
 
 -- +goose Up
@@ -81,7 +92,45 @@ CREATE POLICY tenant_isolation ON document_reading
 
 ALTER TABLE job_match ADD COLUMN cv_hash text CHECK (cv_hash ~ '^[0-9a-f]{64}$');
 
+CREATE TABLE cv_reading_correction (
+  id           text PRIMARY KEY DEFAULT new_id('crr'),
+  tenant_id    text NOT NULL REFERENCES tenant (id),
+  document_id  text NOT NULL REFERENCES document (id) ON DELETE CASCADE,
+  candidate_id text NOT NULL,
+  field        text CHECK (field IN ('name', 'email', 'phone', 'linkedinUrl', 'location', 'nationality', 'residenceCountry',
+                                     'industry', 'noticePeriod', 'currentTitle', 'currentCompany')),
+  kind         text NOT NULL CHECK (kind IN ('corrected', 'unticked', 'other_reading', 'read_wrong')),
+  reader       text NOT NULL CHECK (length(reader) BETWEEN 1 AND 100),
+  actor_id     text,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  -- A flag is on the whole reading; every other kind names its field.
+  CONSTRAINT cv_reading_correction_field CHECK ((kind = 'read_wrong') = (field IS NULL))
+);
+CREATE INDEX cv_reading_correction_tenant_idx ON cv_reading_correction (tenant_id, created_at DESC);
+CREATE INDEX cv_reading_correction_document_idx ON cv_reading_correction (document_id);
+-- One flag per CV (flagged again: kept as it was).
+CREATE UNIQUE INDEX cv_reading_correction_flag_idx ON cv_reading_correction (document_id) WHERE kind = 'read_wrong';
+ALTER TABLE cv_reading_correction ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON cv_reading_correction
+  USING (tenant_id = app_current_tenant()) WITH CHECK (tenant_id = app_current_tenant());
+
+CREATE TABLE document_recheck (
+  batch_id     text NOT NULL CHECK (batch_id ~ '^[A-Za-z0-9]{8,40}$'),
+  document_id  text NOT NULL REFERENCES document (id) ON DELETE CASCADE,
+  tenant_id    text NOT NULL REFERENCES tenant (id),
+  profile      jsonb CHECK (profile IS NULL OR jsonb_typeof(profile) = 'object'),
+  reader       text CHECK (length(reader) BETWEEN 1 AND 100),
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (batch_id, document_id)
+);
+CREATE INDEX document_recheck_tenant_idx ON document_recheck (tenant_id, batch_id);
+ALTER TABLE document_recheck ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON document_recheck
+  USING (tenant_id = app_current_tenant()) WITH CHECK (tenant_id = app_current_tenant());
+
 -- +goose Down
+DROP TABLE IF EXISTS document_recheck;
+DROP TABLE IF EXISTS cv_reading_correction;
 ALTER TABLE job_match DROP COLUMN IF EXISTS cv_hash;
 DROP TABLE IF EXISTS document_reading;
 DROP TABLE IF EXISTS candidate_field_source;

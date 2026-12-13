@@ -41,6 +41,7 @@ type Service struct {
 	folderItems folderfilter.Items  // a folder's candidates (UseFolders)
 	meaning     Meaning             // search by meaning (SearchByMeaningWith)
 	salaryViews salaryview.Recorder // who was shown a salary (RecordSalaryViewsWith)
+	cvReadings  CVReadings          // told when a person corrects what a CV read (RecordCVCorrectionsWith)
 }
 
 // Create adds a candidate.
@@ -203,6 +204,11 @@ func (s *Service) updateIn(ctx context.Context, tx pgx.Tx, p authz.Principal, id
 	if p.UserID != authz.SystemUserID { // a person's value: a CV never changes it again
 		if err := markSetBy(ctx, q, id, byPerson, before, after); err != nil {
 			return View{}, err
+		}
+		if s.cvReadings != nil { // a value a CV read, corrected: "CV readings corrected"
+			if err := s.cvReadings.PersonChanged(ctx, tx, p.UserID, id, cvReadValues(before), cvReadValues(after)); err != nil {
+				return View{}, err
+			}
 		}
 	}
 	if err := audit.Record(ctx, tx, audit.Entry{

@@ -50,6 +50,7 @@ type Document struct {
 	ParseError    *string  // why the details could not be read (failed only)
 	ReadOutdated  bool     // a candidate's CV read by older CV-reading rules than CVReader
 	ParsedProfile []byte   // JSON (api.ParsedProfile); only loaded for single-document reads
+	ReadWrong     *bool    // flagged "This was read wrong"; only loaded for single-document reads
 	PdfStatus     *string  // formatted CVs made by the app: queued, ready, failed
 	Salary        bool     // a formatted CV made with the salary (CVFile only)
 	// ReadingJob is how far the job reading it is ("waiting", "running",

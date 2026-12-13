@@ -37,6 +37,7 @@ from ..contracts import (
     DictationTranscribeJob,
     DocumentExtractTextJob,
     DocumentParseCvJob,
+    DocumentRecheckCvJob,
     DocumentRenderPdfJob,
     InterviewPrepWriteJob,
     JdBlindJob,
@@ -75,6 +76,7 @@ from . import (
     read_jd,
     read_linkedin,
     read_receipt,
+    recheck_cv,
     render_attachment_pdf,
     render_jd_pdf,
     render_pdf,
@@ -299,6 +301,7 @@ class Handler:
 HANDLERS: dict[JobKind, Handler] = {
     JobKind.document_extract_text: Handler(DocumentExtractTextJob, extract_text.run),
     JobKind.document_parse_cv: Handler(DocumentParseCvJob, parse_cv.run),
+    JobKind.document_recheck_cv: Handler(DocumentRecheckCvJob, recheck_cv.run),
     JobKind.document_render_pdf: Handler(DocumentRenderPdfJob, render_pdf.run),
     JobKind.jd_render_pdf: Handler(JdRenderPdfJob, render_jd_pdf.run),
     JobKind.email_attachment_render_pdf: Handler(OutlookAttachmentRenderPdfJob, render_attachment_pdf.run),

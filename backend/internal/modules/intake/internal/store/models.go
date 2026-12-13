@@ -805,6 +805,18 @@ type CvImportItem struct {
 	Merged      bool
 }
 
+type CvReadingCorrection struct {
+	ID          string
+	TenantID    string
+	DocumentID  string
+	CandidateID string
+	Field       *string
+	Kind        string
+	Reader      string
+	ActorID     *string
+	CreatedAt   time.Time
+}
+
 type CvSearch struct {
 	DocumentID  string
 	TenantID    string
@@ -894,6 +906,15 @@ type DocumentReading struct {
 	Reader     string
 	AiAnswers  []byte
 	UpdatedAt  time.Time
+}
+
+type DocumentRecheck struct {
+	BatchID    string
+	DocumentID string
+	TenantID   string
+	Profile    []byte
+	Reader     *string
+	CreatedAt  time.Time
 }
 
 type Email struct {

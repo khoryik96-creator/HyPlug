@@ -39,6 +39,7 @@ type Service struct {
 	ai             AIAllowance         // nil: the AI never fills in CV readings
 	salaryCVs      SalaryCVs           // formatted CVs made with the salary (CheckSalaryCVsWith)
 	salaryViews    salaryview.Recorder // who was shown a salary (RecordSalaryViewsWith)
+	users          UserNames           // who corrected a CV reading (NameUsersWith)
 	// stuckFailed are the documents the upkeep could not set right lately (ReconcileReading).
 	stuckMu     sync.Mutex
 	stuckFailed map[string]time.Time
@@ -265,6 +266,11 @@ func (s *Service) Get(ctx context.Context, p authz.Principal, id string) (Docume
 		doc = fromRow(row)
 		doc.ExtractedText = row.ExtractedText
 		doc.ParsedProfile = row.ParsedProfile
+		wrong, err := store.New(tx).IsReadWrong(ctx, id)
+		if err != nil {
+			return err
+		}
+		doc.ReadWrong = &wrong
 		one := []Document{doc}
 		err = readingJobs(ctx, tx, one)
 		doc = one[0]

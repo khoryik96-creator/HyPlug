@@ -59,6 +59,8 @@ export const JOB_LABELS: Record<Schemas["JobKind"], string> = {
   "document.text_extracted": "Saving CV text",
   "document.parse_cv": "Reading details from CVs",
   "document.cv_parsed": "Saving details read from CVs",
+  "document.recheck_cv": "Reading corrected CVs again with the current rules (hp cv-recheck)",
+  "document.cv_rechecked": "Keeping what corrected CVs read now (hp cv-recheck)",
   "document.render_pdf": "Making PDF copies of Word files",
   "document.pdf_rendered": "Saving PDF copies",
   "email.attachment_render_pdf": "Making previews of Word files attached to emails",
