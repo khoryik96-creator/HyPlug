@@ -1172,7 +1172,8 @@ paths:
       description: >
         By the email's Message-ID (an Outlook message's messageKey): every copy of the email has it, so whoever
         at the company got the same email sees the same reactions. Outlook's own reactions are not given to
-        other apps, so only those made in HyPlug show.
+        other apps, so only those made in HyPlug show. Not found (here and when reacting) for an email the
+        caller has no copy of read in HyPlug (1.182.1).
       x-permission: emails:send
       parameters:
         - { name: key, in: query, required: true, schema: { type: string, minLength: 3, maxLength: 500 } }
@@ -1185,6 +1186,7 @@ paths:
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     put:
       operationId: reactToEmail
       tags: [emails]
@@ -1204,6 +1206,7 @@ paths:
         '400': { $ref: '#/components/responses/ValidationFailed' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /v1/mailbox:
     get:
       operationId: getMailboxConnection

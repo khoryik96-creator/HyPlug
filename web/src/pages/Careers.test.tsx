@@ -64,6 +64,14 @@ describe("careers page", () => {
     await waitFor(() => { expect(document.title).toBe("Careers · Contoh Berhad"); });
   });
 
+  it("names the browser tab after the careers page on a job no longer open, not HyPlug (1.182.2)", async () => {
+    page();
+    document.title = "HyPlug";
+    renderWithClient(<Careers route={{ slug: "contoh-berhad", adId: "ad_01jbz6w0m0k8q9x2r3s4t5gone", via: undefined }} pathStyle={false} />);
+    await screen.findByText(/This job is no longer open/);
+    expect(document.title).toBe("Careers · Contoh Berhad");
+  });
+
   it("moves an address the page had before to the one it has now, in the address bar (1.181.0)", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(ok({ companyName: "Contoh Berhad", slug: "contoh-berhad", ads: [ad] }));
     window.history.replaceState(null, "", "#/careers/contoh-trial?via=indeed");

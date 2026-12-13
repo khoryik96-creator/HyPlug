@@ -2921,7 +2921,7 @@ export interface paths {
         };
         /**
          * Who at the company reacted to an email, and how (1.182.0)
-         * @description By the email's Message-ID (an Outlook message's messageKey): every copy of the email has it, so whoever at the company got the same email sees the same reactions. Outlook's own reactions are not given to other apps, so only those made in HyPlug show.
+         * @description By the email's Message-ID (an Outlook message's messageKey): every copy of the email has it, so whoever at the company got the same email sees the same reactions. Outlook's own reactions are not given to other apps, so only those made in HyPlug show. Not found (here and when reacting) for an email the caller has no copy of read in HyPlug (1.182.1).
          */
         get: operations["getEmailReactions"];
         /** React to an email, or take your reaction back (on: false) (1.182.0) */
@@ -5388,7 +5388,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a job lead you saved (1.181.0): owners and admins delete any
-         * @description Whoever saved a lead (by hand, from the companion, a search or Lead finder) may delete it; a lead another person saved, or one a source or the morning search brought in, only someone with leads.any:delete (owners and admins). The lead goes for good, with its ad's text, candidates and favourites, and leaves every folder. The same job's open ads on other sites (its copies, listed with it) go too when the caller may delete them; those another person saved stay (kept says how many). A source's opening still listed comes back at its next check.
+         * @description Whoever saved a lead (by hand, from the companion, a search or Lead finder) may delete it; a lead another person saved, or one a source or the morning search brought in, only someone with leads.any:delete (owners and admins). The lead goes for good, with its ad's text, candidates and favourites, and leaves every folder. The same job's open ads on other sites (its copies, listed with it) go too when the caller may delete them; those they may not (another person's, or a source's) stay (kept says how many). A source's opening still listed comes back at its next check.
          */
         delete: operations["deleteJobLead"];
         options?: never;
@@ -13244,7 +13244,7 @@ export interface components {
         LeadDeleted: {
             /** @description Leads deleted: this one and its copies the caller may delete (1.182.1). */
             deleted: number;
-            /** @description The same job's open copies another person saved: they stay. */
+            /** @description The same job's open copies the caller may not delete (another person saved them, or a source brought them in): they stay. */
             kept: number;
         };
         LeadNudgeInput: {
@@ -22046,6 +22046,7 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     reactToEmail: {
@@ -22073,6 +22074,7 @@ export interface operations {
             400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getMailboxConnection: {

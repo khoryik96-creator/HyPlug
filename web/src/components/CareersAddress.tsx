@@ -24,7 +24,12 @@ export function CareersAddress() {
   const slug = tidySlug(value);
   const save = useMutation({
     mutationFn: async () => unwrap(await api.PUT("/v1/agency/careers-address", { body: { slug: value } })),
-    onSuccess: async () => { setTyped(null); await queryClient.invalidateQueries({ queryKey: ["me"] }); },
+    // The address saved shows at once (1.182.2), not the one before until the company is read again.
+    onSuccess: async (tenant) => {
+      queryClient.setQueryData(["me"], (old: typeof me.data) => (old ? { ...old, tenant } : old));
+      setTyped(null);
+      await queryClient.invalidateQueries({ queryKey: ["me"] });
+    },
   });
   const errors = fieldErrors(save.error);
   return (

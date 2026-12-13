@@ -209,8 +209,8 @@ or one a source or the morning search brought in (`system`), only someone
 with `leads.any:delete` (owners and admins). It goes for good with its ad's
 text, matches, candidates and favourites (cascades); a folder's item for it is
 removed from every folder (1.182.1). The same job's open copies on other sites
-(listed with it) go too when the caller may delete them; those another person
-saved stay, and the answer says how many (`kept`). A source's opening still
+(listed with it) go too when the caller may delete them; those they may not
+(another person's, or a source's) stay, and the answer says how many (`kept`). A source's opening still
 listed comes back at its next check.
 The lead's side panel shows **Delete** (asked first) to those who may.
 

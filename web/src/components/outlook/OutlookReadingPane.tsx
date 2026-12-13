@@ -34,10 +34,11 @@ export function outlookBodyQuery(messageId: string) {
     queryKey: ["outlook", "body", messageId],
     queryFn: async () => {
       const kept = await localMail.read("body", messageId);
-      // A copy kept before 1.182.0 has no messageKey (its reactions): read again once.
-      if (kept && "body" in kept && "messageKey" in kept.body) return kept.body;
+      // A copy kept before 1.182.2 has no messageKey (before 1.182.0), or one the server never kept on
+      // this mailbox's copy (1.182.0), so its reactions would not open: read again once.
+      if (kept && "body" in kept && kept.keyKept) return kept.body;
       const body = unwrap(await api.GET("/v1/outlook/messages/{messageId}", { params: { path: { messageId } } }));
-      if (!body.missingPictures) void localMail.keep("body", messageId, { body }); // one missing a picture is read again
+      if (!body.missingPictures) void localMail.keep("body", messageId, { body, keyKept: true }); // one missing a picture is read again
       return body;
     },
     staleTime: 5 * 60_000,

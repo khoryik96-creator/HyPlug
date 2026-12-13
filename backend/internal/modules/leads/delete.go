@@ -32,7 +32,8 @@ func MayDeleteLead(p authz.Principal, savedBy string) bool {
 	return savedBy == p.UserID || p.Can(api.PermissionLeadsAnyDelete)
 }
 
-// LeadDeleted is what a delete did: leads deleted, and the job's copies another person saved, which stay.
+// LeadDeleted is what a delete did: leads deleted, and the job's copies the
+// caller may not delete (another person's, or a source's), which stay.
 type LeadDeleted struct{ Deleted, Kept int }
 
 // DeleteLead deletes a job lead for good, with its open copies the caller may delete.

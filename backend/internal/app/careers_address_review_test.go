@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -46,14 +47,14 @@ func TestFormerCareersAddressesStayTheirCompanys(t *testing.T) {
 	// Microsoft sign-in: a link by the address it had finds it; when another company has that address
 	// now (as a sign-up could be given before 1.182.1), that company comes first.
 	_, err := testutil.Current.Admin.Exec(ctx, `UPDATE tenant SET microsoft_sign_in = true, microsoft_tenant_id = $2 WHERE id = $1`,
-		tenant.ID, "11111111-2222-3333-4444-555555555555")
+		tenant.ID, newGUID())
 	require.NoError(t, err)
 	var first string
 	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT tenant_id FROM app_microsoft_sign_in_tenants($1) LIMIT 1`, before).Scan(&first))
 	assert.Equal(t, tenant.ID, first, "a link by the address it had finds it")
 	var holder string
 	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `UPDATE tenant SET careers_slug = $2, microsoft_sign_in = true, microsoft_tenant_id = $3
-		WHERE careers_slug = $1 RETURNING id`, given, before, "66666666-7777-8888-9999-000000000000").Scan(&holder))
+		WHERE careers_slug = $1 RETURNING id`, given, before, newGUID()).Scan(&holder))
 	given = before
 	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT tenant_id FROM app_microsoft_sign_in_tenants($1) LIMIT 1`, before).Scan(&first))
 	assert.Equal(t, holder, first, "the company that has the address now comes first")
@@ -94,4 +95,34 @@ func TestCareersAddressChangesAtOnceAndAtMostFiveKept(t *testing.T) {
 	assert.Equal(t, 5, kept, "at most 5 former addresses")
 	status, _ := a.careersPage("name-" + tag + "-f")
 	assert.Equal(t, http.StatusOK, status, "the newest stay")
+}
+
+// Review of 1.182.1 (1.182.2): an address change that waited for another is
+// timed when it got the company's lock, not when it began, so the former
+// addresses keep the order they were replaced in (the oldest is trimmed).
+func TestAFormerCareersAddressIsTimedWhenItWasReplaced(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	ctx := context.Background()
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner)
+	owner := tenant.Users[api.RoleOwner].Token
+	before := a.me(owner).Tenant.CareersSlug
+	held, err := testutil.Current.Admin.Begin(ctx) // another change holding the company
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = held.Rollback(context.Background()) })
+	_, err = held.Exec(ctx, `SELECT 1 FROM tenant WHERE id = $1 FOR UPDATE`, tenant.ID)
+	require.NoError(t, err)
+	done := make(chan *response)
+	go func() {
+		done <- a.request(http.MethodPut, "/v1/agency/careers-address", owner, map[string]any{"slug": "timed-" + tenant.ID[len(tenant.ID)-8:]})
+	}()
+	time.Sleep(1500 * time.Millisecond)
+	var released time.Time
+	require.NoError(t, held.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&released))
+	require.NoError(t, held.Commit(ctx))
+	res := <-done
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	var changed time.Time
+	require.NoError(t, testutil.Current.Admin.QueryRow(ctx, `SELECT changed_at FROM tenant_former_slug WHERE slug = $1`, before).Scan(&changed))
+	assert.False(t, changed.Before(released), "timed when it got the lock (%s), not when it began (%s)", released, changed)
 }

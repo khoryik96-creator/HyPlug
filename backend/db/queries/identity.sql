@@ -9,30 +9,6 @@ SELECT id, name, careers_slug::text AS careers_slug FROM tenant WHERE id = @id;
 -- name: UserNames :many
 SELECT id, name FROM app_user WHERE id = ANY(@ids::text[]);
 
--- The company behind a public careers page address it has now or had before
--- (no tenant scope yet: the function returns only the company id, name and
--- the address it has now, 1.181.0).
--- name: CareersTenant :one
-SELECT tenant_id::text AS tenant_id, tenant_name::text AS tenant_name, careers_slug::text AS careers_slug
-FROM app_careers_tenant_by_any(@slug::text);
-
--- Whether another company has this careers address now or had it before.
--- name: CareersSlugTaken :one
-SELECT app_careers_slug_taken(@slug::text, app_current_tenant())::boolean AS taken;
-
--- name: SetCareersSlug :one
-UPDATE tenant SET careers_slug = @slug WHERE id = app_current_tenant()
-RETURNING id, name, careers_slug::text AS careers_slug;
-
--- The address the company had: kept, so links already shared still find it.
--- name: KeepFormerSlug :exec
-INSERT INTO tenant_former_slug (slug, tenant_id) VALUES (@slug, app_current_tenant())
-ON CONFLICT (slug) DO NOTHING;
-
--- An address the company had and takes again is no longer a former one.
--- name: DropFormerSlug :exec
-DELETE FROM tenant_former_slug WHERE slug = @slug;
-
 -- name: ListActiveUsers :many
 SELECT id, name, role FROM app_user WHERE active ORDER BY name LIMIT 500;
 
@@ -494,12 +470,3 @@ DELETE FROM named_role r WHERE r.id = @id AND NOT EXISTS (SELECT 1 FROM app_user
 -- their role: it moves with it.
 -- name: SetUserNamedRole :exec
 UPDATE app_user SET named_role_id = sqlc.narg(named_role_id) WHERE id = @id;
-
--- The company row, locked while its careers address changes (two changes at once: the second waits, then sees the first).
--- name: LockTenant :one
-SELECT id, name, careers_slug::text AS careers_slug FROM tenant WHERE id = app_current_tenant() FOR UPDATE;
-
--- At most this many former addresses are kept: the oldest beyond go (1.182.1).
--- name: TrimFormerSlugs :exec
-DELETE FROM tenant_former_slug WHERE slug IN (
-  SELECT slug FROM tenant_former_slug ORDER BY changed_at DESC, slug OFFSET @keep::integer);

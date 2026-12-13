@@ -47,6 +47,18 @@ it("never keeps in this browser an email Outlook gave without all its pictures",
   expect(kept).toHaveBeenCalledWith("body", "omg_2", expect.anything());
 });
 
+it("reads again once an email kept before its Message-ID was kept on the server, so its reactions open (1.182.2)", async () => {
+  const answer = { text: "Hi", truncated: false, html: null, blockedImages: 0, missingPictures: 0, from: null, to: [], cc: [], sentAt: null, importance: "normal" as const, messageKey: "cab1@mail.test" };
+  const kept = vi.spyOn(localMail, "keep").mockResolvedValue(undefined);
+  vi.spyOn(localMail, "read").mockResolvedValueOnce({ body: answer }).mockResolvedValueOnce({ body: answer, keyKept: true });
+  const get = vi.spyOn(api, "GET").mockResolvedValue(ok(answer));
+  await outlookBodyQuery("omg_1").queryFn();
+  expect(get).toHaveBeenCalledTimes(1); // kept by 1.182.0: read again
+  expect(kept).toHaveBeenCalledWith("body", "omg_1", { body: answer, keyKept: true });
+  await outlookBodyQuery("omg_1").queryFn();
+  expect(get).toHaveBeenCalledTimes(1); // kept since: from this browser
+});
+
 it("forgets the emails kept in this browser when Outlook sync is turned off", async () => {
   const forget = vi.spyOn(localMail, "forget").mockResolvedValue(undefined);
   vi.spyOn(api, "GET").mockResolvedValue(ok({ connected: true, enabled: true, folders: [{ id: "omf_inbox", name: "Inbox", kind: "inbox" }], items: [] }));

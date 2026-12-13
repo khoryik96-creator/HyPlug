@@ -16,7 +16,7 @@ tenant ─┬─ app_user (role)
 
 | Table | Key fields |
 |---|---|
-| `tenant` | name, careers page address (`careers_slug`: unique, made from the name when the company is created); an owner or admin changes it in Settings, 1.181.0) |
+| `tenant` | name, careers page address (`careers_slug`: unique, made from the name when the company is created; an owner or admin changes it in Settings, 1.181.0) |
 | `tenant_former_slug` | the careers page addresses a company had (1.181.0): they still find its page (it moves to the address now) and Microsoft sign-in links, and no other company may take one, nor be given one at sign-up; at most 5 are kept (1.182.1) |
 | `email_reaction` | reactions to emails made in HyPlug (1.182.0): by the email's Message-ID, who (their name then) and which of Outlook's six; each person adds and takes back only their own |
 | `app_user` | email, name, role, team, active |
