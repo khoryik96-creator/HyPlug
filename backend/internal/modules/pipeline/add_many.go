@@ -5,6 +5,7 @@ package pipeline
 
 import (
 	"context"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -55,18 +56,19 @@ func (s *Service) AddMany(ctx context.Context, p authz.Principal, jobID string, 
 		if err != nil {
 			return err
 		}
-		seen := make(map[string]bool, len(candidateIDs))
-		for _, id := range candidateIDs {
-			if seen[id] {
-				continue
-			}
-			seen[id] = true
+		sent := uniq(candidateIDs)
+		// Put on in one order whatever the order sent: two additions to the job at
+		// once then wait for each other, instead of each holding a candidate the
+		// other is waiting for (a deadlock, which would fail one of them).
+		inOrder := slices.Sorted(slices.Values(sent))
+		outcome := make(map[string]*[]string, len(sent))
+		for _, id := range inOrder {
 			ok, err := s.candidates.Exists(ctx, tx, id)
 			if err != nil {
 				return err
 			}
 			if !ok {
-				out.NotFound = append(out.NotFound, id)
+				outcome[id] = &out.NotFound
 				continue
 			}
 			_, existed, err := s.put(ctx, tx, p.TenantID, jobID, id, Applied, category)
@@ -74,12 +76,28 @@ func (s *Service) AddMany(ctx context.Context, p authz.Principal, jobID string, 
 			case err != nil:
 				return err
 			case existed:
-				out.AlreadyOn = append(out.AlreadyOn, id)
+				outcome[id] = &out.AlreadyOn
 			default:
-				out.Added = append(out.Added, id)
+				outcome[id] = &out.Added
 			}
+		}
+		for _, id := range sent { // each list in the order sent
+			*outcome[id] = append(*outcome[id], id)
 		}
 		return nil
 	})
 	return out, err
+}
+
+// uniq is ids in order, each once.
+func uniq(ids []string) []string {
+	seen := make(map[string]bool, len(ids))
+	out := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if !seen[id] {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+	return out
 }

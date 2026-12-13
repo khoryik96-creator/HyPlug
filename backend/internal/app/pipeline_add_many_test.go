@@ -3,6 +3,8 @@ package app_test
 import (
 	"context"
 	"net/http"
+	"slices"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -74,4 +76,46 @@ func TestPipelineAddsManyCandidatesToAJob(t *testing.T) {
 
 	assert.Equal(t, http.StatusNotFound, a.addManyToJob(other, job.Id, stranger.Id).Status, "another company's job")
 	assert.Equal(t, http.StatusBadRequest, a.addManyToJob(token, job.Id).Status, "nobody to add")
+}
+
+// Two people adding the same candidates to one job at the same moment, chosen
+// in a different order: both get through (one adds each candidate, the other
+// finds them on it), never one refused with a server error.
+func TestPipelineAddManyAtOnceInAnyOrder(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleSourcer)
+	tokens := []string{tenant.Users[api.RoleRecruiter].Token, tenant.Users[api.RoleSourcer].Token}
+	company := a.createCompany(tokens[0], map[string]any{"name": "Maju Foods Bhd"})
+	var ids []string
+	for range 24 {
+		ids = append(ids, a.createCandidate(tokens[0], map[string]any{"firstName": "Nurul", "lastName": "Huda"}).Id)
+	}
+	backwards := slices.Clone(ids)
+	slices.Reverse(backwards)
+	for round := range 3 {
+		job := a.createJob(tokens[0], map[string]any{"companyId": company.Id, "title": "Plant Accountant"})
+		orders := [][]string{ids, backwards}
+		results := make([]*response, len(orders))
+		var wg sync.WaitGroup
+		for i, order := range orders {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				results[i] = a.addManyToJob(tokens[i], job.Id, order...)
+			}()
+		}
+		wg.Wait()
+		added := 0
+		for i, res := range results {
+			require.Equal(t, http.StatusOK, res.Status, "round %d, adder %d: %s", round, i, res.Body)
+			var done api.ApplicationBatch
+			res.JSON(&done)
+			assert.Len(t, done.Added, len(ids)-len(done.AlreadyOn), "everyone, added or on it already")
+			added += len(done.Added)
+			sent := orders[i]
+			assert.True(t, slices.IsSortedFunc(done.Added, func(x, y string) int { return slices.Index(sent, x) - slices.Index(sent, y) }), "in the order sent")
+		}
+		assert.Equal(t, len(ids), added, "round %d: each added once", round)
+	}
 }
