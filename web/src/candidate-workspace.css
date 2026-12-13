@@ -144,3 +144,17 @@
 .copy-text:focus-visible { outline: 2px solid #7653ed; outline-offset: 2px; border-radius: 3px; }
 .copy-done { font-size: 11px; color: #15803d; font-weight: 700; white-space: nowrap; }
 @media (max-width: 760px) { .candidate-banner .contact-plate { min-width: 0; max-width: none; width: 100%; } }
+
+/* What a CV read since says against values a person set (1.183.0): "CV says X · you set Y". */
+.cv-says { display: grid; gap: 0.4rem; border-left: 3px solid var(--accent); }
+.cv-says h4 { margin: 0; }
+.cv-says p { margin: 0; }
+.cv-says ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.cv-says-row { display: grid; grid-template-columns: 9rem minmax(0, 1fr) auto; align-items: center; gap: 0.35rem 0.75rem;
+  padding: 0.45rem 0.6rem; border: 1px solid var(--line); border-radius: 10px; background: var(--accent-soft); }
+.cv-says-name { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.cv-says-values { overflow-wrap: anywhere; }
+.cv-says-buttons { gap: 0.4rem; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .cv-says-row { grid-template-columns: minmax(0, 1fr); }
+}

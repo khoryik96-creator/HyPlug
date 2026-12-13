@@ -7,6 +7,7 @@ import { RefreshIcon } from "./ActionIcons";
 import { applyBody, historyFromProfile, newSkills, suggestions, unlistedSkills } from "./cvSuggestions";
 import { ErrorMessage } from "./ErrorMessage";
 import { DuplicateEmail } from "./DuplicateEmail";
+import { CvFieldSuggestions } from "./CvFieldSuggestions";
 import { SaveError } from "./SaveError";
 import { useFieldSettings } from "./useFieldSettings";
 import { keepSaved } from "../api/keepSaved";
@@ -110,6 +111,8 @@ function Review({ profile, candidate, skillList, onDone, onReread, canMerge }: {
           <button type="button" className="doc-btn" onClick={() => { all(false); }}>Unselect all</button>
         </div>
       )}
+      {/* Values a person set that a CV read since says otherwise: answered here too. */}
+      <CvFieldSuggestions candidate={candidate} canEdit />
       {opened.rows.length === 0 && opened.skills.length === 0 && <p className="muted">The profile already has everything this CV says.</p>}
       {/* A card per detail: a click anywhere on it ticks it. */}
       {opened.rows.map((r) => (

@@ -49,6 +49,10 @@ type Service struct {
 // records each AI run's tokens in the company's AI use (aiusage).
 type AIAllowance interface {
 	Allowed(ctx context.Context, tx pgx.Tx, tenantID, feature string) (*api.AiAccess, bool, error)
+	// Access says whether the company has the AI on (whatever allowance is
+	// left), and which: the AI's answers kept for a CV's text are given back
+	// to its reading again while it is on.
+	Access(ctx context.Context, tx pgx.Tx) (*api.AiAccess, bool, error)
 	RecordAI(ctx context.Context, tx pgx.Tx, tenantID, feature, sourceID, runKey string, userID *string, input, output int64) error
 }
 

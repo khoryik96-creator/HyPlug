@@ -671,6 +671,15 @@ components:
             Which reading of the document this is, sent back unchanged in the
             result: the AI use it took is counted once per reading, however
             often the result is delivered.
+        aiAnswers:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/AiAnswer' }
+          description: >
+            The AI's answers when this same text was read before (sent with
+            aiText, even when the allowance is used up): a question asked again
+            word for word takes its answer from here and costs nothing; only a
+            new question (with useAi) goes to the AI.
     DocumentCvParsedJob:
       type: object
       additionalProperties: false
@@ -681,3 +690,16 @@ components:
         errorMessage: { type: string, nullable: true }
         aiTokens: { type: integer, minimum: 0, description: Tokens the AI used (counted in the monthly allowance). }
         runKey: { type: string, maxLength: 200, description: "The parse job's runKey, unchanged." }
+        aiAnswers:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/AiAnswer' }
+          description: "Every AI answer this reading used (new or given back), kept with the text's fingerprint for the next reading of it."
+    AiAnswer:
+      type: object
+      additionalProperties: false
+      required: [key, text]
+      description: One question to the AI about a CV's text and its answer.
+      properties:
+        key: { type: string, pattern: '^[0-9a-f]{64}$', description: "The question's fingerprint (SHA-256 of what was asked, word for word)." }
+        text: { type: string, maxLength: 40000, pattern: '^[^\x00]*$', description: "The AI's answer, as it came." }

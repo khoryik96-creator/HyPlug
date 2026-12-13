@@ -12,6 +12,7 @@ from ..parsing import parse_cv
 from ..providers import ProviderError
 from ..queue import FollowUp
 from . import cv_ai, cv_history
+from .ai_answers import Answers, kept_from
 
 if TYPE_CHECKING:
     from . import Deps
@@ -23,14 +24,20 @@ RESULT_QUEUE = "core"  # checked against the contract by tests/test_contract_wir
 
 def run(payload: DocumentParseCvJob, deps: Deps) -> list[FollowUp]:
     tokens = 0
+    ai: Answers | None = None
     try:
         profile = parse_cv(payload.text, file_name=payload.fileName)
-        ai = None
+        provider = None
         if payload.useAi and payload.aiText:
             try:
-                ai = deps.provider(payload.ai)
+                provider = deps.provider(payload.ai)
             except ProviderError as exc:  # a key that cannot be opened, or paid AI paused
                 log.warning("the AI was not used: %s", exc, extra={"document_id": payload.documentId.root})
+        # The same text read before: what the AI answered then is given back,
+        # and only a new question goes to the AI (never paid twice).
+        kept = kept_from(payload.aiAnswers)
+        if payload.aiText and (provider is not None or kept):
+            ai = Answers(kept, provider)
         if ai is not None and payload.aiText:
             try:
                 # The AI reads the work history whenever it is on (the rules confuse a
@@ -59,7 +66,7 @@ def run(payload: DocumentParseCvJob, deps: Deps) -> list[FollowUp]:
             "ai_tokens": tokens,
         },
     )
-    return [_result(payload, profile, None, tokens)]
+    return [_result(payload, profile, None, tokens, ai)]
 
 
 def where(exc: BaseException) -> str:
@@ -73,7 +80,11 @@ def where(exc: BaseException) -> str:
 
 
 def _result(
-    payload: DocumentParseCvJob, profile: ParsedProfile | None, error: str | None, tokens: int = 0
+    payload: DocumentParseCvJob,
+    profile: ParsedProfile | None,
+    error: str | None,
+    tokens: int = 0,
+    ai: Answers | None = None,
 ) -> FollowUp:
     return FollowUp(
         queue=RESULT_QUEUE,
@@ -84,5 +95,6 @@ def _result(
             errorMessage=error,
             aiTokens=tokens,
             runKey=payload.runKey,  # unchanged: the reading's AI use counts once
+            aiAnswers=ai.to_keep() if ai is not None else None,  # kept with the text for its next reading
         ),
     )

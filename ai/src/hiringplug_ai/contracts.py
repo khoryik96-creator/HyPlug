@@ -1487,6 +1487,35 @@ class CalendarSourceJob(BaseModel):
     sourceId: str
 
 
+class CvSuggestionField(StrEnum):
+    currentTitle = "currentTitle"
+    currentCompany = "currentCompany"
+    industry = "industry"
+    location = "location"
+    phone = "phone"
+
+
+class CvSuggestion(BaseModel):
+    field: CvSuggestionField
+    value: Annotated[str, Field(description="What the CV says (a phone in international format).")]
+    documentId: Annotated[str, Field(description="The CV it was read from.")]
+    suggestedAt: AwareDatetime
+
+
+class Choice(StrEnum):
+    keep = "keep"
+    use = "use"
+
+
+class CvSuggestionAnswer(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    choice: Annotated[
+        Choice, Field(description="keep: the person's value stays; use: the CV's value replaces it.")
+    ]
+
+
 class OwnerChoice(RootModel[str]):
     root: Annotated[
         str,
@@ -3654,68 +3683,20 @@ class Industry(RootModel[str]):
     root: Annotated[str, Field(max_length=120)]
 
 
-class DocumentParseCvJob(BaseModel):
+class AiAnswer(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    documentId: DocumentId
-    text: Annotated[
+    key: Annotated[
         str,
-        Field(description="The document's saved text, so quotes match it exactly.", pattern="^[^\\x00]*$"),
+        Field(
+            description="The question's fingerprint (SHA-256 of what was asked, word for word).",
+            pattern="^[0-9a-f]{64}$",
+        ),
     ]
-    fileName: Annotated[
-        str | None,
-        Field(
-            description="The file's name, a hint to the candidate's name (\"SITI AISYAH-SEEK-Profile.pdf\").",
-            max_length=255,
-        ),
-    ] = None
-    useAi: Annotated[
-        bool | None,
-        Field(
-            description="The AI may fill what the rules leave empty (Kano's way: when the rules find name, email, phone, current title and company, only the industry is asked for). Set when the AI is on and the company has allowance left.\n"
-        ),
-    ] = None
-    industries: Annotated[
-        list[Industry] | None,
-        Field(
-            description="The company's industry list (labels), sent with useAi: the AI names the newest employer's industry as one of them, and Go tags it when its own rules cannot tell from the employer's name.\n",
-            max_length=400,
-        ),
-    ] = None
-    aiText: Annotated[
-        str | None,
-        Field(
-            description="What the AI may read: the text with salary figures taken out (salary never goes to the AI). Sent with useAi; quotes still come from text.\n",
-            pattern="^[^\\x00]*$",
-        ),
-    ] = None
-    ai: Annotated[
-        AiAccess | None,
-        Field(description="The provider the company chose; left out = the server's own (HP_AI_*)."),
-    ] = None
-    runKey: Annotated[
-        str | None,
-        Field(
-            description="Which reading of the document this is, sent back unchanged in the result: the AI use it took is counted once per reading, however often the result is delivered.\n",
-            max_length=200,
-        ),
-    ] = None
-
-
-class DocumentCvParsedJob(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    documentId: DocumentId
-    profile: Annotated[ParsedProfile | None, Field(...)]
-    errorMessage: Annotated[str | None, Field(...)]
-    aiTokens: Annotated[
-        int | None, Field(description="Tokens the AI used (counted in the monthly allowance).", ge=0)
-    ] = None
-    runKey: Annotated[str | None, Field(description="The parse job's runKey, unchanged.", max_length=200)] = (
-        None
-    )
+    text: Annotated[
+        str, Field(description="The AI's answer, as it came.", max_length=40000, pattern="^[^\\x00]*$")
+    ]
 
 
 class OutlookAddress(BaseModel):
@@ -9887,6 +9868,13 @@ class Candidate(BaseModel):
             description='When the status was last set (the page shows "Not looking since 3 Nov, 5 days"); null without a status.'
         ),
     ]
+    cvSuggestions: Annotated[
+        list[CvSuggestion] | None,
+        Field(
+            description="What a CV read since says against values a person set (a CV fills empty fields and keeps what a CV set up to date, never a person's value): answered with POST .../cv-suggestions/{field}. Left out where not worked out (lists).\n",
+            max_length=5,
+        ),
+    ] = None
     workAuthorizationSuggestion: Annotated[
         WorkAuthorizationSuggestion | None,
         Field(
@@ -10995,6 +10983,84 @@ class Document(BaseModel):
 
 class DocumentList(BaseModel):
     items: list[Document]
+
+
+class DocumentParseCvJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    documentId: DocumentId
+    text: Annotated[
+        str,
+        Field(description="The document's saved text, so quotes match it exactly.", pattern="^[^\\x00]*$"),
+    ]
+    fileName: Annotated[
+        str | None,
+        Field(
+            description="The file's name, a hint to the candidate's name (\"SITI AISYAH-SEEK-Profile.pdf\").",
+            max_length=255,
+        ),
+    ] = None
+    useAi: Annotated[
+        bool | None,
+        Field(
+            description="The AI may fill what the rules leave empty (Kano's way: when the rules find name, email, phone, current title and company, only the industry is asked for). Set when the AI is on and the company has allowance left.\n"
+        ),
+    ] = None
+    industries: Annotated[
+        list[Industry] | None,
+        Field(
+            description="The company's industry list (labels), sent with useAi: the AI names the newest employer's industry as one of them, and Go tags it when its own rules cannot tell from the employer's name.\n",
+            max_length=400,
+        ),
+    ] = None
+    aiText: Annotated[
+        str | None,
+        Field(
+            description="What the AI may read: the text with salary figures taken out (salary never goes to the AI). Sent with useAi; quotes still come from text.\n",
+            pattern="^[^\\x00]*$",
+        ),
+    ] = None
+    ai: Annotated[
+        AiAccess | None,
+        Field(description="The provider the company chose; left out = the server's own (HP_AI_*)."),
+    ] = None
+    runKey: Annotated[
+        str | None,
+        Field(
+            description="Which reading of the document this is, sent back unchanged in the result: the AI use it took is counted once per reading, however often the result is delivered.\n",
+            max_length=200,
+        ),
+    ] = None
+    aiAnswers: Annotated[
+        list[AiAnswer] | None,
+        Field(
+            description="The AI's answers when this same text was read before (sent with aiText, even when the allowance is used up): a question asked again word for word takes its answer from here and costs nothing; only a new question (with useAi) goes to the AI.\n",
+            max_length=20,
+        ),
+    ] = None
+
+
+class DocumentCvParsedJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    documentId: DocumentId
+    profile: Annotated[ParsedProfile | None, Field(...)]
+    errorMessage: Annotated[str | None, Field(...)]
+    aiTokens: Annotated[
+        int | None, Field(description="Tokens the AI used (counted in the monthly allowance).", ge=0)
+    ] = None
+    runKey: Annotated[str | None, Field(description="The parse job's runKey, unchanged.", max_length=200)] = (
+        None
+    )
+    aiAnswers: Annotated[
+        list[AiAnswer] | None,
+        Field(
+            description="Every AI answer this reading used (new or given back), kept with the text's fingerprint for the next reading of it.",
+            max_length=20,
+        ),
+    ] = None
 
 
 class OutlookAddressList(BaseModel):

@@ -475,6 +475,18 @@ type CandidateEducation struct {
 	EndYear       *int32
 }
 
+type CandidateFieldSource struct {
+	TenantID      string
+	CandidateID   string
+	Field         string
+	Source        string
+	CvValue       *string
+	CvDocumentID  *string
+	SuggestedAt   *time.Time
+	DeclinedValue *string
+	UpdatedAt     time.Time
+}
+
 type CandidateWork struct {
 	TenantID    string
 	CandidateID string
@@ -873,6 +885,15 @@ type DocumentAiUse struct {
 	DocumentID string
 	Tokens     int32
 	CreatedAt  time.Time
+}
+
+type DocumentReading struct {
+	DocumentID string
+	TenantID   string
+	TextSha256 string
+	Reader     string
+	AiAnswers  []byte
+	UpdatedAt  time.Time
 }
 
 type Email struct {
@@ -1518,6 +1539,7 @@ type JobMatch struct {
 	Dimensions    []byte
 	Strengths     []string
 	Gaps          []string
+	CvHash        *string
 }
 
 type JobOrder struct {

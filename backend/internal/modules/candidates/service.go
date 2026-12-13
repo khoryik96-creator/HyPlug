@@ -200,6 +200,11 @@ func (s *Service) updateIn(ctx context.Context, tx pgx.Tx, p authz.Principal, id
 	case err != nil:
 		return View{}, err
 	}
+	if p.UserID != authz.SystemUserID { // a person's value: a CV never changes it again
+		if err := markSetBy(ctx, q, id, byPerson, before, after); err != nil {
+			return View{}, err
+		}
+	}
 	if err := audit.Record(ctx, tx, audit.Entry{
 		Action: "candidate.updated", EntityType: "candidate", EntityID: id,
 		Changes: audit.Diff(profileFields(before), profileFields(after)),
@@ -308,7 +313,11 @@ func (s *Service) loadView(ctx context.Context, tx pgx.Tx, users Users, p authz.
 	if err != nil {
 		return View{}, err
 	}
-	view := View{Candidate: c, History: history}
+	sources, err := loadSources(ctx, q, c.ID)
+	if err != nil {
+		return View{}, err
+	}
+	view := View{Candidate: c, History: history, CVSuggestions: append([]CVSuggestion{}, sources.suggestions...)}
 	if s.industries != nil {
 		choices, err := s.industries.ReadIn(ctx, tx, "candidate", c.ID)
 		if err != nil {

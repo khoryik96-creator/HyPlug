@@ -847,6 +847,29 @@ export interface paths {
         patch: operations["updateCandidate"];
         trace?: never;
     };
+    "/v1/candidates/{candidateId}/cv-suggestions/{field}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidateId: components["parameters"]["CandidateIdPath"];
+                field: components["schemas"]["CvSuggestionField"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep the profile's value, or use what the CV says
+         * @description A CV read since a person set this field says something else (`cvSuggestions`). `keep` keeps the person's value (what the CV said is not suggested again while a CV says the same); `use` puts the CV's in its place (the field is then the CV's: a newer CV may bring it up to date). Either way the suggestion is answered. 404 when there is no suggestion for the field (answered already).
+         */
+        post: operations["answerCvSuggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/candidates/{candidateId}/history": {
         parameters: {
             query?: never;
@@ -8465,6 +8488,28 @@ export interface components {
             kind: "interview" | "booking";
             sourceId: string;
         };
+        /**
+         * @description A profile field a CV keeps up to date.
+         * @enum {string}
+         */
+        CvSuggestionField: "currentTitle" | "currentCompany" | "industry" | "location" | "phone";
+        /** @description What a CV says against a value a person set (a CV never replaces a person's value): shown as "CV says X · you set Y" until someone keeps theirs or uses the CV's. */
+        CvSuggestion: {
+            field: components["schemas"]["CvSuggestionField"];
+            /** @description What the CV says (a phone in international format). */
+            value: string;
+            /** @description The CV it was read from. */
+            documentId: string;
+            /** Format: date-time */
+            suggestedAt: string;
+        };
+        CvSuggestionAnswer: {
+            /**
+             * @description keep: the person's value stays; use: the CV's value replaces it.
+             * @enum {string}
+             */
+            choice: "keep" | "use";
+        };
         WorkAuthorizationSuggestion: {
             status: components["schemas"]["WorkAuthorizationStatus"];
             basis: components["schemas"]["WorkAuthorizationBasis"] | null;
@@ -8607,6 +8652,8 @@ export interface components {
              * @description When the status was last set (the page shows "Not looking since 3 Nov, 5 days"); null without a status.
              */
             availabilitySince: string | null;
+            /** @description What a CV read since says against values a person set (a CV fills empty fields and keeps what a CV set up to date, never a person's value): answered with POST .../cv-suggestions/{field}. Left out where not worked out (lists). */
+            cvSuggestions?: components["schemas"]["CvSuggestion"][];
             /** @description Suggested from their CV while no work authorization is set (shown striped until confirmed); null otherwise. */
             workAuthorizationSuggestion?: components["schemas"]["WorkAuthorizationSuggestion"] | null;
             workAuthorization: components["schemas"]["WorkAuthorization"] | null;
@@ -10691,6 +10738,8 @@ export interface components {
             ai?: components["schemas"]["AiAccess"];
             /** @description Which reading of the document this is, sent back unchanged in the result: the AI use it took is counted once per reading, however often the result is delivered. */
             runKey?: string;
+            /** @description The AI's answers when this same text was read before (sent with aiText, even when the allowance is used up): a question asked again word for word takes its answer from here and costs nothing; only a new question (with useAi) goes to the AI. */
+            aiAnswers?: components["schemas"]["AiAnswer"][];
         };
         DocumentCvParsedJob: {
             documentId: components["schemas"]["DocumentId"];
@@ -10700,6 +10749,15 @@ export interface components {
             aiTokens?: number;
             /** @description The parse job's runKey, unchanged. */
             runKey?: string;
+            /** @description Every AI answer this reading used (new or given back), kept with the text's fingerprint for the next reading of it. */
+            aiAnswers?: components["schemas"]["AiAnswer"][];
+        };
+        /** @description One question to the AI about a CV's text and its answer. */
+        AiAnswer: {
+            /** @description The question's fingerprint (SHA-256 of what was asked, word for word). */
+            key: string;
+            /** @description The AI's answer, as it came. */
+            text: string;
         };
         OutlookAddressList: {
             items: components["schemas"]["OutlookAddress"][];
@@ -17810,6 +17868,37 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    answerCvSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidateId: components["parameters"]["CandidateIdPath"];
+                field: components["schemas"]["CvSuggestionField"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CvSuggestionAnswer"];
+            };
+        };
+        responses: {
+            /** @description The candidate as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Candidate"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     replaceCandidateHistory: {

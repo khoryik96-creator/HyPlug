@@ -495,6 +495,25 @@ func (q *Queries) GetDocument(ctx context.Context, id string) (Document, error) 
 	return i, err
 }
 
+const getReading = `-- name: GetReading :one
+SELECT text_sha256, reader, ai_answers FROM document_reading WHERE document_id = $1
+`
+
+type GetReadingRow struct {
+	TextSha256 string
+	Reader     string
+	AiAnswers  []byte
+}
+
+// What a CV's details were last read from: its text's fingerprint, the
+// reader, and the AI's answers for that text (reading it again replays them).
+func (q *Queries) GetReading(ctx context.Context, documentID string) (GetReadingRow, error) {
+	row := q.db.QueryRow(ctx, getReading, documentID)
+	var i GetReadingRow
+	err := row.Scan(&i.TextSha256, &i.Reader, &i.AiAnswers)
+	return i, err
+}
+
 const hiddenReferenceFiles = `-- name: HiddenReferenceFiles :one
 SELECT app_hidden_reference_files($1::text)::integer AS hidden
 `
@@ -1371,6 +1390,37 @@ func (q *Queries) SavePdf(ctx context.Context, arg SavePdfParams) (string, error
 	var id string
 	err := row.Scan(&id)
 	return id, err
+}
+
+const saveReading = `-- name: SaveReading :exec
+INSERT INTO document_reading (document_id, tenant_id, text_sha256, reader, ai_answers)
+VALUES ($1, app_current_tenant(), $2, $3, coalesce($4::jsonb, '[]'::jsonb))
+ON CONFLICT (document_id) DO UPDATE
+SET reader = EXCLUDED.reader,
+    ai_answers = CASE WHEN $4::jsonb IS NOT NULL THEN EXCLUDED.ai_answers
+                      WHEN document_reading.text_sha256 = EXCLUDED.text_sha256 THEN document_reading.ai_answers
+                      ELSE '[]'::jsonb END,
+    text_sha256 = EXCLUDED.text_sha256,
+    updated_at = now()
+`
+
+type SaveReadingParams struct {
+	DocumentID string
+	TextSha256 string
+	Reader     string
+	AiAnswers  []byte
+}
+
+// A reading saved: the AI's answers are kept for the same text when this
+// reading asked it nothing new, and dropped once the text is another.
+func (q *Queries) SaveReading(ctx context.Context, arg SaveReadingParams) error {
+	_, err := q.db.Exec(ctx, saveReading,
+		arg.DocumentID,
+		arg.TextSha256,
+		arg.Reader,
+		arg.AiAnswers,
+	)
+	return err
 }
 
 const searchCVs = `-- name: SearchCVs :many
