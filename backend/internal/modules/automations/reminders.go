@@ -46,6 +46,12 @@ func (m *Module) RetitleNote(ctx context.Context, tx pgx.Tx, noteID, title strin
 	return nil
 }
 
+// NoteReminderDays is the days a note reminds of (anyone, done or not), in
+// the caller's transaction (an edit adds only the others, 1.184.1).
+func (m *Module) NoteReminderDays(ctx context.Context, tx pgx.Tx, noteID string) ([]time.Time, error) {
+	return store.New(tx).NoteReminderDays(ctx, noteID)
+}
+
 // ForgetNote deletes a deleted note's reminders, in its transaction.
 func (m *Module) ForgetNote(ctx context.Context, tx pgx.Tx, noteID string) error {
 	_, err := store.New(tx).DeleteNoteReminders(ctx, noteID)

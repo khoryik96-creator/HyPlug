@@ -2495,12 +2495,14 @@ made); someone tagged before is not told again; someone taken out is no longer
 tagged. The record's Activity says "edited an update call (what was written,
 who joined)"; the audit entry (`note.updated`) keeps the note's id, kind,
 which parts changed and who was tagged, added or taken off by id, never the
-words. Editing never reads or writes a call page's draft of a new call. No
-/date reminders are added by an edit, and their days stay as set; the note's
-reminders not done yet take its first line as edited (1.158.1: words taken
-out are not left on the task; audited as `task.updated`, without the words). `PATCH /v1/notes/{id}` (`version`,
-`body`, `mentions`, `attendees`); `edited_at`, `edited_by` and `version` on
-`note`.
+words. Editing never reads or writes a call page's draft of a new call.
+**/date** works in the editor as when writing a note (1.184.1; see *Remind
+yourself with /date*): a day picked reminds whoever edits it, and the days set
+before stay as set; the note's reminders not done yet take its first line as
+edited (1.158.1: words taken out are not left on the task; audited as
+`task.updated`, without the words). `PATCH /v1/notes/{id}` (`version`,
+`body`, `mentions`, `attendees`, `reminders`); `edited_at`, `edited_by` and
+`version` on `note`.
 
 ✅ **Notes as a list beside a reader** (1.116.0, the owner's pick of four
 designs): *Notes and activity* lists everything newest first, each note one
@@ -2555,6 +2557,17 @@ note's only "Reminder: a sensitive note"); the morning email says "Reminder
 of your note on Siti Aminah", never the note's words. Deleting the note
 deletes its reminders, as does deleting the record for good (the Bin, or
 erasure); merging duplicates moves them to the record kept.
+**Editing a note** (1.184.1, the owner: "also /date doesnt work when editing
+note"): /date works in the editor too (a note's text, or a call's *Other
+notes*), with the same calendar, the same "🔔 Reminds you on …" line and the
+same limit. Save sends the days written in it from today on (`reminders` on
+`PATCH /v1/notes/{id}`); the server adds a reminder for whoever edits it
+(they must see tasks) only for a day the note does not remind of yet, anyone's,
+done or not, so a day is never reminded twice, and a note reminds of at most
+5 days in all (those set before included). Taking a "📅" day out of the
+words does **not** delete its reminder (tick it off under Your tasks);
+deleting the note still deletes them all. The record's Activity (`note.updated`)
+lists the days added, never the note's words.
 
 ✅ **A contact's calls** (1.98.0): a contact's page opens a **Business
 development call** (briefcase icon) and an **Update call** (phone icon), each

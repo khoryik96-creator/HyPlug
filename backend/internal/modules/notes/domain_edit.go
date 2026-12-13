@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
@@ -20,10 +21,11 @@ const KindWhatsApp = "whatsapp"
 
 // Edit is a change to a saved note. Nil parts are left as they are.
 type Edit struct {
-	Version   int32     // the note's version as read
-	Body      *string   // what it says now
-	Mentions  *[]string // everyone tagged with @ in it now
-	Attendees *[]string // who else joined a client meeting or internal interview now
+	Version   int32       // the note's version as read
+	Body      *string     // what it says now
+	Mentions  *[]string   // everyone tagged with @ in it now
+	Attendees *[]string   // who else joined a client meeting or internal interview now
+	Reminders []time.Time // days to be reminded of it (/date): those it does not remind of yet are added (1.184.1)
 }
 
 // Editable reports whether a note of this kind can be edited: not a whole
@@ -103,9 +105,10 @@ func Diff(before, after []string) (added, removed []string) {
 }
 
 // EditChanges is what the record's Activity says of an edit: the note, its
-// kind, which parts changed (by name), and who was tagged or untagged and
-// who joined or was taken off, by id. Never the note's words.
-func EditChanges(noteID, kind string, bodyChanged bool, tagged, untagged []string, attendees map[string]any) map[string]any {
+// kind, which parts changed (by name), who was tagged or untagged and who
+// joined or was taken off, by id, and the days it now reminds of too
+// (YYYY-MM-DD). Never the note's words.
+func EditChanges(noteID, kind string, bodyChanged bool, tagged, untagged []string, attendees map[string]any, reminders []string) map[string]any {
 	parts := []string{}
 	if bodyChanged {
 		parts = append(parts, "body")
@@ -125,6 +128,10 @@ func EditChanges(noteID, kind string, bodyChanged bool, tagged, untagged []strin
 		for k, v := range attendees {
 			out[k] = v
 		}
+	}
+	if len(reminders) > 0 {
+		parts = append(parts, "reminders")
+		out["reminders"] = reminders
 	}
 	out["changed"] = parts
 	return out

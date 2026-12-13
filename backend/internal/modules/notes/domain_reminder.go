@@ -4,6 +4,7 @@ package notes
 // it, each kept as a task of theirs (automations module) due that day.
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -47,6 +48,33 @@ func CheckReminders(days []time.Time, today time.Time) ([]time.Time, apperr.Fiel
 	}
 	slices.SortFunc(out, func(a, b time.Time) int { return a.Compare(b) })
 	return out, errs
+}
+
+// NewReminders is the days of an edit's (through CheckReminders) a note
+// does not remind of yet, given the days it does (anyone's, done or not):
+// those are never set twice. A note reminds of at most MaxReminders days in
+// all, those it already does included; a day taken out of its words keeps
+// its reminder (deleting the note takes them all).
+func NewReminders(days, set []time.Time) ([]time.Time, apperr.FieldErrors) {
+	var errs apperr.FieldErrors
+	out := []time.Time{}
+	for _, day := range days {
+		if !slices.ContainsFunc(set, func(s time.Time) bool { return sameDay(s, day) }) {
+			out = append(out, day)
+		}
+	}
+	if len(out) > 0 && len(set)+len(out) > MaxReminders {
+		errs.Add("reminders", fmt.Sprintf("has too many days: a note reminds of at most %d (this one already of %d)", MaxReminders, len(set)))
+		return nil, errs
+	}
+	return out, errs
+}
+
+// sameDay reports whether two times fall on the same calendar day (as written).
+func sameDay(a, b time.Time) bool {
+	ay, am, ad := a.Date()
+	by, bm, bd := b.Date()
+	return ay == by && am == bm && ad == bd
 }
 
 // dateMark is a day written in a note by /date ("📅 12 Dec 2026").

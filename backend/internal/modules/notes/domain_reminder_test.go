@@ -33,3 +33,18 @@ func TestAReminderIsTitledByTheNotesFirstLine(t *testing.T) {
 	assert.LessOrEqual(t, len([]rune(long)), len("Reminder: ")+121)
 	assert.Contains(t, long, "…")
 }
+
+func TestAnEditRemindsOnlyOfDaysTheNoteDoesNotYet(t *testing.T) {
+	d := func(day int) time.Time { return time.Date(2026, 12, day, 0, 0, 0, 0, time.UTC) }
+	set := []time.Time{d(14), time.Date(2026, 12, 20, 0, 0, 0, 0, time.FixedZone("MYT", 8*3600))} // as read back
+	add, errs := NewReminders([]time.Time{d(14), d(16), d(20)}, set)
+	assert.Empty(t, errs)
+	assert.Equal(t, []time.Time{d(16)}, add, "a day it reminds of already (done or not) is never set twice")
+	add, errs = NewReminders([]time.Time{d(14)}, set)
+	assert.Empty(t, errs)
+	assert.Empty(t, add, "nothing new")
+	_, errs = NewReminders([]time.Time{d(15), d(16), d(17)}, set)
+	assert.Empty(t, errs, "five in all")
+	_, errs = NewReminders([]time.Time{d(15), d(16), d(17), d(18)}, set)
+	assert.Len(t, errs, 1, "at most 5 in all, those it reminds of included")
+}

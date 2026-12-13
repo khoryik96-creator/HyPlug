@@ -54,12 +54,19 @@ func TestEditChangesNameThePartsNeverTheWords(t *testing.T) {
 	added, removed := Diff([]string{"a", "b"}, []string{"b", "c"})
 	assert.Equal(t, []string{"c"}, added)
 	assert.Equal(t, []string{"a"}, removed)
-	c := EditChanges("note_x", "update_call", true, []string{"c"}, nil, AttendeesChange([]string{"a"}, []string{"b"}))
+	c := EditChanges("note_x", "update_call", true, []string{"c"}, nil, AttendeesChange([]string{"a"}, []string{"b"}), nil)
 	assert.Equal(t, []string{"body", "mentions", "attendees"}, c["changed"])
 	assert.Equal(t, []string{"c"}, c["tagged"])
 	assert.Equal(t, []string{"b"}, c["added"])
 	assert.Equal(t, []string{"a"}, c["removed"])
 	assert.Equal(t, "note_x", c["noteId"])
 	assert.NotContains(t, c, "body")
-	assert.Equal(t, []string{}, EditChanges("note_x", "general", false, nil, nil, nil)["changed"])
+	assert.Equal(t, []string{}, EditChanges("note_x", "general", false, nil, nil, nil, nil)["changed"])
+}
+
+func TestAnEditsRemindersAreNamedByDayOnly(t *testing.T) {
+	c := EditChanges("note_x", "general", false, nil, nil, nil, []string{"2026-12-20"})
+	assert.Equal(t, []string{"reminders"}, c["changed"])
+	assert.Equal(t, []string{"2026-12-20"}, c["reminders"])
+	assert.NotContains(t, EditChanges("note_x", "general", true, nil, nil, nil, nil), "reminders")
 }

@@ -6076,7 +6076,7 @@ export interface paths {
         head?: never;
         /**
          * Edit a saved note in place (your own, or any with notes:manage)
-         * @description Changes what was written (the body: a call's sections and other notes), who is tagged with @, and who joined a client meeting or internal interview. Its kind, its date, its writer, its record and whether it is sensitive stay as logged, so the dashboard's and reports' counts never move. Send the version you read: a change saved by someone else meanwhile is refused (CONFLICT_STALE_VERSION). A whole call as recorded (transcript) and WhatsApp messages brought in cannot be edited (NOTE_NOT_EDITABLE). Someone newly tagged is told in their bell once; someone tagged before is not told again; someone taken out is no longer tagged. A "Call on … by …" first line (a call logged later or made by someone else) is kept. The record's Activity says the note was edited and which parts (never its words).
+         * @description Changes what was written (the body: a call's sections and other notes), who is tagged with @, and who joined a client meeting or internal interview. Its kind, its date, its writer, its record and whether it is sensitive stay as logged, so the dashboard's and reports' counts never move. Send the version you read: a change saved by someone else meanwhile is refused (CONFLICT_STALE_VERSION). A whole call as recorded (transcript) and WhatsApp messages brought in cannot be edited (NOTE_NOT_EDITABLE). Someone newly tagged is told in their bell once; someone tagged before is not told again; someone taken out is no longer tagged. A "Call on … by …" first line (a call logged later or made by someone else) is kept. Days sent in reminders (/date in it) each become a task of yours due that day, except days the note already reminds of; a day taken out of its words leaves its reminder as it is. The record's Activity says the note was edited and which parts (never its words; reminders by day).
          */
         patch: operations["updateNote"];
         trace?: never;
@@ -14141,6 +14141,8 @@ export interface components {
             mentions?: components["schemas"]["UserId"][];
             /** @description Who else joined a client meeting or internal interview now, replacing the list before (absent: unchanged). */
             attendees?: components["schemas"]["NoteAttendees"];
+            /** @description Days to be reminded of the note (/date in it), as when writing one: each a day the note does not remind of yet becomes a task of yours due that day (a day it already reminds of, done or not, is left as it is). Needs automations.tasks:read. Not before yesterday, nor more than 5 years and a day ahead (time zones); a note reminds of at most 5 days in all. Taking a day out of the words does not take its reminder away; deleting the note does. */
+            reminders?: string[];
         };
         NoteMention: {
             id: components["schemas"]["UserId"];

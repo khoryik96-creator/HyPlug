@@ -7735,6 +7735,13 @@ class NoteUpdate(BaseModel):
             description="Who else joined a client meeting or internal interview now, replacing the list before (absent: unchanged)."
         ),
     ] = None
+    reminders: Annotated[
+        list[date_aliased] | None,
+        Field(
+            description="Days to be reminded of the note (/date in it), as when writing one: each a day the note does not remind of yet becomes a task of yours due that day (a day it already reminds of, done or not, is left as it is). Needs automations.tasks:read. Not before yesterday, nor more than 5 years and a day ahead (time zones); a note reminds of at most 5 days in all. Taking a day out of the words does not take its reminder away; deleting the note does.\n",
+            max_length=5,
+        ),
+    ] = None
 
 
 class NoteMention(BaseModel):
