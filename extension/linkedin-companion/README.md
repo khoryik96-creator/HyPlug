@@ -414,6 +414,8 @@ from the side panel ("One ad per click", "Save only the ones I pick").
   12 selectors of at most 300 characters, no markup, no `{`, `;`, `\`,
   `url(` or `javascript:`); in a page, a selector the browser cannot read is
   dropped. On any error the companion's own are used. Nothing in it is run.
+  Each time `linkedinfind.js` is put into a LinkedIn tab (by the manifest,
+  the open-tabs pass or a reader) it reads the kept answer itself.
 - **A read LinkedIn redraws** half-way (the script could not run, or the page
   changed under it) is read again, twice at most, then said to have failed.
 - **How the reads went.** Each read counts as worked or failed (by read:
@@ -427,7 +429,9 @@ from the side panel ("One ad per click", "Save only the ones I pick").
   the agency (Connect + note, Add to HyPlug, Import CV / Create job on
   WhatsApp Web and in LinkedIn messages, Save this job ad). The side panel
   disables it and the worker refuses it with "Turned off by your HyPlug admin
-  for now."; before a click an answer older than 5 minutes is asked again.
+  for now."; before a click an answer older than 5 minutes is asked again,
+  waited for 2 seconds at most (an older HyPlug never answers), then the last
+  answer is used.
 - **Put on a job.** Add to HyPlug's **Put on a job** lists HyPlug's open jobs
   (asked through its tab, so only those the recruiter may see); HyPlug puts
   the person on the job chosen with the recruiter's own permissions.
