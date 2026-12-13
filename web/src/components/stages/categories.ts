@@ -10,8 +10,9 @@ import { OPEN_STAGES, STAGE } from "../../labels";
 export type Category = Schemas["StageCategory"];
 type Stage = Schemas["Stage"];
 
-export function useStageCategories() {
-  return useQuery({ queryKey: stageCategoriesKey, queryFn: async () => unwrap(await api.GET("/v1/stage-categories")), staleTime: 60_000 });
+/** The company's stage categories (pipeline:read; enabled false for a role without it). */
+export function useStageCategories(enabled = true) {
+  return useQuery({ queryKey: stageCategoriesKey, queryFn: async () => unwrap(await api.GET("/v1/stage-categories")), staleTime: 60_000, enabled });
 }
 
 /** The categories grouped by kind, in order (kinds with none left out). */

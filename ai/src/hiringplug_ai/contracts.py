@@ -8170,6 +8170,12 @@ class Application(BaseModel):
     version: int
     jobId: JobOrderId
     jobTitle: str
+    jobStatus: Annotated[
+        JobStatus | None,
+        Field(
+            description="Its job's status: an application left open on a job filled or closed is not one the candidate is on now."
+        ),
+    ] = None
     companyId: CompanyId
     companyName: str
     candidateId: CandidateId

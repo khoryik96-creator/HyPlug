@@ -71,8 +71,13 @@ func toAPIList(views []View) []api.Application {
 }
 
 func toAPI(v View) api.Application {
+	var jobStatus *api.JobStatus
+	if v.JobStatus != "" { // left out when its job is not found
+		s := api.JobStatus(v.JobStatus)
+		jobStatus = &s
+	}
 	return api.Application{
-		Id: v.ID, Version: v.Version, JobId: v.JobID, JobTitle: v.JobTitle, CompanyId: v.CompanyID, CompanyName: v.CompanyName,
+		Id: v.ID, Version: v.Version, JobId: v.JobID, JobTitle: v.JobTitle, JobStatus: jobStatus, CompanyId: v.CompanyID, CompanyName: v.CompanyName,
 		CandidateId: v.CandidateID, CandidateName: v.CandidateName, CandidateTitle: c.OrNull(v.CandidateTitle),
 		CandidateAvailability: c.OrNull(c.Convert[api.CandidateAvailability](v.CandidateAvailability)),
 		Stage:                 api.Stage(v.Stage), Step: c.OrNull(v.Step), Category: c.OrNull(v.Category), Reason: c.OrNull(c.Convert[api.CloseReason](v.Reason)), ReasonNote: c.OrNull(v.ReasonNote),

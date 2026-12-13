@@ -21445,6 +21445,9 @@ components:
         version: {type: integer}
         jobId: {$ref: '#/components/schemas/JobOrderId'}
         jobTitle: {type: string}
+        jobStatus:
+          description: "Its job's status: an application left open on a job filled or closed is not one the candidate is on now."
+          allOf: [{$ref: '#/components/schemas/JobStatus'}]
         companyId: {$ref: '#/components/schemas/CompanyId'}
         companyName: {type: string}
         candidateId: {$ref: '#/components/schemas/CandidateId'}

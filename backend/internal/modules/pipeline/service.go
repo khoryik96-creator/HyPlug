@@ -277,7 +277,7 @@ func (s *Service) views(ctx context.Context, tx pgx.Tx, rows []store.Application
 		job := jobs[r.JobOrderID]
 		candidate := candidates[r.CandidateID]
 		out[i] = View{
-			Application: fromRow(r), JobTitle: job.Title, CompanyID: job.CompanyID, CompanyName: companies[job.CompanyID],
+			Application: fromRow(r), JobTitle: job.Title, JobStatus: job.Status, CompanyID: job.CompanyID, CompanyName: companies[job.CompanyID],
 			CandidateName: candidate.Name, CandidateTitle: candidate.Title, CandidateAvailability: candidate.Availability,
 		}
 	}

@@ -7,7 +7,7 @@ import { CandidateDetail } from "../pages/CandidateDetail";
 import { ok, RECRUITER, renderWithClient, testCandidate, testFieldSettings, testMe } from "../test-utils";
 import { CandidateBanner } from "./CandidateBanner";
 import { WhereNow } from "./WhereNow";
-import { lastContact, liveApplications, nextInterview } from "./whereNowRules";
+import { justQueued, lastContact, liveApplications, nextInterview } from "./whereNowRules";
 
 afterEach(() => {
   cleanup();
@@ -18,8 +18,8 @@ type Application = Schemas["Application"];
 const NOW = Date.parse("2026-12-13T09:00:00Z");
 const ago = (d: number) => new Date(NOW - d * 86_400_000).toISOString();
 const ahead = (d: number) => new Date(NOW + d * 86_400_000).toISOString();
-const app = (n: number, stage: Application["stage"], days: number, job = `Job ${String(n)}`): Application => ({
-  id: `appl_${String(n)}`, version: 1, jobId: `jo_${String(n)}`, jobTitle: job, companyId: `comp_${String(n)}`, companyName: `Client ${String(n)}`,
+const app = (n: number, stage: Application["stage"], days: number, job = `Job ${String(n)}`, jobStatus: Schemas["JobStatus"] = "open"): Application => ({
+  id: `appl_${String(n)}`, version: 1, jobId: `jo_${String(n)}`, jobTitle: job, jobStatus, companyId: `comp_${String(n)}`, companyName: `Client ${String(n)}`,
   candidateId: "cand_1", candidateName: "Farid Hassan", candidateTitle: null, candidateAvailability: null, stage, category: null, reason: null,
   reasonNote: null, channel: null, stageChangedAt: ago(days), createdAt: ago(40), updatedAt: ago(days),
 });
@@ -27,20 +27,20 @@ const interview = (applicationId: string, startsAt: string, status: Schemas["Int
   ({ id: `iv_${startsAt}`, applicationId, startsAt, status }) as Schemas["Interview"];
 const note = (kind: Schemas["NoteKind"], at: string, by = "Aisyah Rahman", body = "Said the salary is RM 9,000, keep it quiet") =>
   ({ id: `note_${kind}_${at}`, kind, createdAt: at, authorName: by, body, sensitive: false }) as Schemas["Note"];
-const email = (to: string, at: string, status: Schemas["EmailStatus"] = "sent", by = "Daniel Lee") =>
-  ({ id: `em_${at}`, to: [to], status, sentAt: status === "sent" ? at : null, createdAt: at, sentByName: by, subject: "", body: "" }) as Schemas["Email"];
+const email = (to: string, at: string, status: Schemas["EmailStatus"] = "sent", by = "Daniel Lee", bouncedTo: string[] = []) =>
+  ({ id: `em_${at}`, to: [to], status, sentAt: status === "sent" ? at : null, createdAt: at, sentByName: by, subject: "", body: "", bouncedTo }) as Schemas["Email"];
 
 const ALL: Permission[] = ["pipeline:read", "interviews:read", "notes:read", "emails:read"];
 const candidate = testCandidate({ id: "cand_1", fullName: "Farid Hassan", email: "farid@example.com", altEmail: "farid.h@example.net" });
 
 /** Answers the line's reads; anything else fails the test. */
-function reads(data: { apps?: Application[]; interviews?: Record<string, Schemas["Interview"][]>; notes?: Schemas["Note"][]; emails?: Schemas["Email"][] }) {
+function reads(data: { apps?: Application[]; interviews?: Record<string, Schemas["Interview"][]>; notes?: Schemas["Note"][]; emails?: Schemas["Email"][] | (() => Schemas["Email"][]) }) {
   return vi.spyOn(api, "GET").mockImplementation(((path: string, init?: { params?: { path?: { applicationId?: string } } }) => {
     if (path === "/v1/candidates/{candidateId}/applications") return Promise.resolve(ok({ items: data.apps ?? [] }));
     if (path === "/v1/stage-categories") return Promise.resolve(ok({ items: [] }));
     if (path === "/v1/applications/{applicationId}/interviews") return Promise.resolve(ok({ items: data.interviews?.[init?.params?.path?.applicationId ?? ""] ?? [] }));
     if (path === "/v1/notes") return Promise.resolve(ok({ items: data.notes ?? [], hiddenSensitive: 0 }));
-    if (path === "/v1/emails") return Promise.resolve(ok({ items: data.emails ?? [] }));
+    if (path === "/v1/emails") return Promise.resolve(ok({ items: typeof data.emails === "function" ? data.emails() : data.emails ?? [] }));
     return Promise.reject(new Error(`unexpected GET ${path}`));
   }) as never);
 }
@@ -57,6 +57,15 @@ describe("where they are now", () => {
     expect(chips[1]?.getAttribute("href"), "a chip opens the job's pipeline").toBe("#/jobs/jo_2");
     fireEvent.click(within(list).getByRole("button", { name: "+2 more" })); // submitted and screening; not rejected nor placed
     expect(more).toHaveBeenCalledOnce();
+  });
+
+  it("leaves out a job filled or closed, where an application was left open; keeps one on hold", async () => {
+    reads({ apps: [app(1, "offer", 2, "Head of Finance", "filled"), app(2, "interview", 3, "Financial Controller", "closed"),
+      app(3, "submitted", 4, "Finance Manager", "on_hold"), app(4, "screening", 5, "Accountant")] });
+    renderWithClient(<WhereNow candidate={candidate} permissions={ALL} onMore={() => {}} now={NOW} />);
+    const list = await screen.findByRole("list", { name: "Jobs they are on now" });
+    expect(within(list).getAllByRole("link").map((c) => c.getAttribute("href"))).toEqual(["#/jobs/jo_3", "#/jobs/jo_4"]);
+    expect(within(list).queryByRole("button", { name: /more/ }), "the filled and closed jobs are not counted in +N more").toBeNull();
   });
 
   it("turns the days in a stage red after 14 days", async () => {
@@ -90,6 +99,11 @@ describe("where they are now", () => {
     expect(lastContact([note("call", ago(4))], [email("Farid.H@example.net", ago(2))], [candidate.email, candidate.altEmail]))
       .toEqual({ kind: "Email", at: ago(2), by: "Daniel Lee" });
     expect(lastContact([], [email("farid@example.com", ago(1), "queued")], [candidate.email])).toBeNull();
+    // One that came back from their address never reached them; one that reached their other address did.
+    expect(lastContact([note("call", ago(4))], [email("farid@example.com", ago(1), "sent", "Daniel Lee", ["Farid@example.com"])], [candidate.email]))
+      .toEqual({ kind: "Call", at: ago(4), by: "Aisyah Rahman" });
+    const both = { ...email("farid@example.com", ago(1)), to: ["farid@example.com", "farid.h@example.net"], bouncedTo: ["farid@example.com"] };
+    expect(lastContact([], [both], [candidate.email, candidate.altEmail])?.kind).toBe("Email");
   });
 
   it("is not there with no live job and no contact, nor reads what the role may not", async () => {
@@ -104,6 +118,34 @@ describe("where they are now", () => {
     expect(screen.getByRole("region", { name: "Candidate" }).querySelector(".banner-now")).toBeNull();
     expect(get.mock.calls.map((c) => c[0]), "no emails:read, no interviews:read").not.toContain("/v1/emails");
     expect(liveApplications([app(1, "withdrawn", 1), app(2, "applied", 1)]).map((a) => a.id)).toEqual(["appl_2"]);
+  });
+
+  it("reads nothing of the pipeline, its stage names included, for a role without pipeline:read", async () => {
+    const get = reads({ notes: [note("whatsapp", ago(2))] });
+    renderWithClient(<WhereNow candidate={candidate} permissions={["notes:read"]} onMore={() => {}} now={NOW} />);
+    expect(await screen.findByText("Last contact: WhatsApp 2 days ago, by Aisyah Rahman")).toBeTruthy();
+    expect(get.mock.calls.map((c) => c[0])).toEqual(["/v1/notes"]);
+  });
+
+  it("says an email just written once it is sent, without opening the page again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
+    try {
+      let sent = false;
+      const get = reads({ emails: () => [email("farid@example.com", ago(0.0001), sent ? "sent" : "queued")] });
+      renderWithClient(<WhereNow candidate={candidate} permissions={["emails:read"]} onMore={() => {}} now={NOW} />);
+      await vi.waitFor(() => { expect(get).toHaveBeenCalledTimes(1); });
+      expect(screen.queryByText(/Last contact/), "still on its way").toBeNull();
+      sent = true;
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(await screen.findByText("Last contact: Email today, by Daniel Lee")).toBeTruthy();
+      // Not asked again once sent, nor for one queued for later (an interview reminder written long ago).
+      const asked = get.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(9000);
+      expect(get.mock.calls.length).toBe(asked);
+      expect(justQueued([email("farid@example.com", ago(1), "queued")], NOW)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

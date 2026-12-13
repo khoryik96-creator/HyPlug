@@ -14,10 +14,16 @@ export const SHOWN_JOBS = 2;
 // Furthest along first: an offer before an interview before a CV sent.
 const ORDER: Schemas["Stage"][] = ["offer", "interview", "submitted", "screening", "applied"];
 
-/** The jobs they are on now (not placed, rejected or withdrawn): furthest along first, then the latest moved. */
+// A job filled (by someone else) or closed (cancelled or lost) takes no one on: an application left open there is over.
+const OVER: readonly (Schemas["JobStatus"] | undefined)[] = ["filled", "closed"];
+
+/**
+ * The jobs they are on now (not placed, rejected or withdrawn, on a job still open or on hold):
+ * furthest along first, then the latest moved.
+ */
 export function liveApplications(items: readonly Application[]): Application[] {
   return items
-    .filter((a) => ORDER.includes(a.stage))
+    .filter((a) => ORDER.includes(a.stage) && !OVER.includes(a.jobStatus))
     .sort((x, y) => ORDER.indexOf(x.stage) - ORDER.indexOf(y.stage) || y.stageChangedAt.localeCompare(x.stageChangedAt));
 }
 
@@ -46,7 +52,8 @@ export interface Contact {
 
 /**
  * The latest call, meeting, note or email recorded for them: a note's kind, when and who wrote it, never
- * what it says; an email counts once sent to one of their own addresses (not one to a client about them).
+ * what it says; an email counts once sent to one of their own addresses (not one to a client about them)
+ * and not returned from there (a bounce: it never reached them).
  */
 export function lastContact(notes: readonly Note[] | undefined, emails: readonly Email[] | undefined,
   addresses: readonly (string | null | undefined)[]): Contact | null {
@@ -56,10 +63,21 @@ export function lastContact(notes: readonly Note[] | undefined, emails: readonly
       const kind = CONTACT_KIND[n.kind];
       return kind ? [{ kind, at: n.createdAt, by: n.authorName }] : [];
     }),
-    ...(emails ?? []).flatMap((e) => (e.status === "sent" && e.to.some((t) => theirs.has(t.trim().toLowerCase()))
-      ? [{ kind: "Email", at: e.sentAt ?? e.createdAt, by: e.sentByName }] : [])),
+    ...(emails ?? []).flatMap((e) => {
+      const bounced = new Set(e.bouncedTo.map((t) => t.trim().toLowerCase()));
+      const reached = e.to.some((t) => theirs.has(t.trim().toLowerCase()) && !bounced.has(t.trim().toLowerCase()));
+      return e.status === "sent" && reached ? [{ kind: "Email", at: e.sentAt ?? e.createdAt, by: e.sentByName }] : [];
+    }),
   ];
   let latest: Contact | null = null;
   for (const c of all) if (latest === null || Date.parse(c.at) > Date.parse(latest.at)) latest = c;
   return latest;
+}
+
+/** How long an email just written may take to be sent before it is no longer looked at again. */
+export const SENDING_WAIT = 2 * 60_000;
+
+/** An email written in the last two minutes is still on its way (queued): look again until it is sent. */
+export function justQueued(emails: readonly Email[] | undefined, now: number): boolean {
+  return (emails ?? []).some((e) => e.status === "queued" && now - Date.parse(e.createdAt) < SENDING_WAIT);
 }

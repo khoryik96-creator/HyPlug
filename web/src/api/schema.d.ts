@@ -14273,6 +14273,8 @@ export interface components {
             version: number;
             jobId: components["schemas"]["JobOrderId"];
             jobTitle: string;
+            /** @description Its job's status: an application left open on a job filled or closed is not one the candidate is on now. */
+            jobStatus?: components["schemas"]["JobStatus"];
             companyId: components["schemas"]["CompanyId"];
             companyName: string;
             candidateId: components["schemas"]["CandidateId"];
