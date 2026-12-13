@@ -52,7 +52,8 @@ WITH vals AS (
   FROM (SELECT id, name_text FROM candidate WHERE coalesce(name_text, '') <> '' ORDER BY created_at DESC, id DESC LIMIT 300) r
   JOIN LATERAL (
     SELECT o.id FROM candidate o
-    WHERE o.id <> r.id AND o.name_text % r.name_text AND similarity(o.name_text, r.name_text) >= 0.6
+    WHERE o.id <> r.id AND o.name_text <> r.name_text AND o.name_text % r.name_text
+      AND similarity(o.name_text, r.name_text) >= 0.6
     ORDER BY similarity(o.name_text, r.name_text) DESC, o.id DESC LIMIT 5
   ) c ON true
   UNION

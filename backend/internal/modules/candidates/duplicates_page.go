@@ -186,7 +186,7 @@ func (h *HTTP) MarkCandidatesNotDuplicates(ctx context.Context, req api.MarkCand
 	return api.MarkCandidatesNotDuplicates204Response{}, nil
 }
 
-// ListCandidateMerges handles GET /v1/candidates/merges.
+// ListCandidateMerges handles GET /v1/candidate-merges.
 func (h *HTTP) ListCandidateMerges(ctx context.Context, req api.ListCandidateMergesRequestObject) (api.ListCandidateMergesResponseObject, error) {
 	kept := ""
 	if req.Params.CandidateId != nil {
@@ -204,7 +204,7 @@ func (h *HTTP) ListCandidateMerges(ctx context.Context, req api.ListCandidateMer
 	return out, nil
 }
 
-// UndoCandidateMerge handles POST /v1/candidates/merges/{mergeId}/undo.
+// UndoCandidateMerge handles POST /v1/candidate-merges/{mergeId}/undo.
 func (h *HTTP) UndoCandidateMerge(ctx context.Context, req api.UndoCandidateMergeRequestObject) (api.UndoCandidateMergeResponseObject, error) {
 	kept, dup, err := h.svc.UndoMerge(ctx, authz.MustFromContext(ctx), req.MergeId)
 	if err != nil {

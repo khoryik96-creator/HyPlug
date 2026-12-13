@@ -475,7 +475,7 @@ func (q *Queries) PutConsent(ctx context.Context, arg PutConsentParams) error {
 }
 
 const restoreConsent = `-- name: RestoreConsent :exec
-INSERT INTO candidate_consent SELECT jsonb_populate_record FROM jsonb_populate_record(NULL::candidate_consent, $1::jsonb)
+INSERT INTO candidate_consent SELECT (jsonb_populate_record(NULL::candidate_consent, $1::jsonb)).*
 `
 
 func (q *Queries) RestoreConsent(ctx context.Context, consent []byte) error {

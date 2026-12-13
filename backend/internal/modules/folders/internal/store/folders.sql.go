@@ -355,7 +355,7 @@ func (q *Queries) RenameFolder(ctx context.Context, arg RenameFolderParams) (int
 }
 
 const restoreItems = `-- name: RestoreItems :execrows
-INSERT INTO folder_item SELECT jsonb_populate_recordset FROM jsonb_populate_recordset(NULL::folder_item, $1::jsonb) ON CONFLICT DO NOTHING
+INSERT INTO folder_item SELECT (jsonb_populate_record(NULL::folder_item, x)).* FROM jsonb_array_elements($1::jsonb) AS x ON CONFLICT DO NOTHING
 `
 
 func (q *Queries) RestoreItems(ctx context.Context, rows []byte) (int64, error) {

@@ -290,4 +290,4 @@ UPDATE email_candidate SET candidate_id = @to_id WHERE candidate_id = @from_id R
 UPDATE email_candidate SET candidate_id = @to_id WHERE candidate_id = @from_id AND email_id = ANY(@email_ids::text[]) RETURNING email_id;
 
 -- name: RestoreShortlistMentions :execrows
-INSERT INTO email_candidate SELECT * FROM jsonb_populate_recordset(NULL::email_candidate, @rows::jsonb) ON CONFLICT DO NOTHING;
+INSERT INTO email_candidate SELECT (jsonb_populate_record(NULL::email_candidate, x)).* FROM jsonb_array_elements(@rows::jsonb) AS x ON CONFLICT DO NOTHING;

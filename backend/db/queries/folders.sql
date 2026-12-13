@@ -114,4 +114,4 @@ SELECT coalesce(jsonb_agg(to_jsonb(gone)), '[]'::jsonb)::jsonb AS rows FROM gone
 UPDATE folder_item SET item_id = @to_id WHERE item_id = @from_id AND folder_id = ANY(@folder_ids::text[]) RETURNING folder_id;
 
 -- name: RestoreItems :execrows
-INSERT INTO folder_item SELECT * FROM jsonb_populate_recordset(NULL::folder_item, @rows::jsonb) ON CONFLICT DO NOTHING;
+INSERT INTO folder_item SELECT (jsonb_populate_record(NULL::folder_item, x)).* FROM jsonb_array_elements(@rows::jsonb) AS x ON CONFLICT DO NOTHING;

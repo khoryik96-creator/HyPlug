@@ -90,4 +90,4 @@ UPDATE privacy_request SET candidate_id = @to_id, updated_at = now() WHERE candi
 SELECT to_jsonb(c)::jsonb AS consent FROM candidate_consent c WHERE candidate_id = @candidate_id;
 
 -- name: RestoreConsent :exec
-INSERT INTO candidate_consent SELECT * FROM jsonb_populate_record(NULL::candidate_consent, @consent::jsonb);
+INSERT INTO candidate_consent SELECT (jsonb_populate_record(NULL::candidate_consent, @consent::jsonb)).*;

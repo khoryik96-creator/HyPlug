@@ -353,11 +353,13 @@ UPDATE application SET candidate_id = @to_id, updated_at = now() WHERE candidate
 SELECT coalesce((SELECT jsonb_agg(to_jsonb(a)) FROM application a WHERE a.id = ANY(@ids::text[])), '[]'::jsonb)::jsonb AS apps,
        coalesce((SELECT jsonb_agg(to_jsonb(c)) FROM application_stage_change c WHERE c.application_id = ANY(@ids::text[])), '[]'::jsonb)::jsonb AS changes;
 
+-- (jsonb_populate_record(...)).*, not SELECT * FROM jsonb_populate_recordset:
+-- sqlc rewrites that star into one column, the whole row.
 -- name: RestoreApplications :execrows
-INSERT INTO application SELECT * FROM jsonb_populate_recordset(NULL::application, @apps::jsonb);
+INSERT INTO application SELECT (jsonb_populate_record(NULL::application, x)).* FROM jsonb_array_elements(@apps::jsonb) AS x;
 
 -- name: ClearStageChanges :exec
 DELETE FROM application_stage_change WHERE application_id = ANY(@ids::text[]);
 
 -- name: RestoreStageChanges :exec
-INSERT INTO application_stage_change SELECT * FROM jsonb_populate_recordset(NULL::application_stage_change, @changes::jsonb);
+INSERT INTO application_stage_change SELECT (jsonb_populate_record(NULL::application_stage_change, x)).* FROM jsonb_array_elements(@changes::jsonb) AS x;

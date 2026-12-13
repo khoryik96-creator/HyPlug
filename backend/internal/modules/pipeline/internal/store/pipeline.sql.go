@@ -1573,7 +1573,7 @@ func (q *Queries) RecentResults(ctx context.Context, arg RecentResultsParams) (R
 }
 
 const restoreApplications = `-- name: RestoreApplications :execrows
-INSERT INTO application SELECT jsonb_populate_recordset FROM jsonb_populate_recordset(NULL::application, $1::jsonb)
+INSERT INTO application SELECT (jsonb_populate_record(NULL::application, x)).* FROM jsonb_array_elements($1::jsonb) AS x
 `
 
 func (q *Queries) RestoreApplications(ctx context.Context, apps []byte) (int64, error) {
@@ -1585,7 +1585,7 @@ func (q *Queries) RestoreApplications(ctx context.Context, apps []byte) (int64, 
 }
 
 const restoreStageChanges = `-- name: RestoreStageChanges :exec
-INSERT INTO application_stage_change SELECT jsonb_populate_recordset FROM jsonb_populate_recordset(NULL::application_stage_change, $1::jsonb)
+INSERT INTO application_stage_change SELECT (jsonb_populate_record(NULL::application_stage_change, x)).* FROM jsonb_array_elements($1::jsonb) AS x
 `
 
 func (q *Queries) RestoreStageChanges(ctx context.Context, changes []byte) error {

@@ -1398,7 +1398,7 @@ func (q *Queries) ReleaseEmailDelivery(ctx context.Context, id string) error {
 }
 
 const restoreShortlistMentions = `-- name: RestoreShortlistMentions :execrows
-INSERT INTO email_candidate SELECT jsonb_populate_recordset FROM jsonb_populate_recordset(NULL::email_candidate, $1::jsonb) ON CONFLICT DO NOTHING
+INSERT INTO email_candidate SELECT (jsonb_populate_record(NULL::email_candidate, x)).* FROM jsonb_array_elements($1::jsonb) AS x ON CONFLICT DO NOTHING
 `
 
 func (q *Queries) RestoreShortlistMentions(ctx context.Context, rows []byte) (int64, error) {
