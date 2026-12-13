@@ -23,7 +23,7 @@ export const ROWS: TodayItem[] = [
     title: text(["Aisyah Rahman"], " applied for Finance Manager · Maju Foods Bhd"), why: "2 hours ago, from the careers page",
     action: { kind: "screen", label: "Screen", href: "#/candidates/cand_aisyah" }, choices: ["not_a_fit", "later"],
     refs: { candidateId: "cand_aisyah", applicationId: "appl_aisyah", applicationVersion: 1, jobId: "job_1" } },
-  { key: "interview:iv_1", kind: "interview", category: "candidates", label: "Interview", at: new Date(Date.now() + 3_600_000).toISOString(),
+  { key: "interview:iv_1", kind: "interview", category: "candidates", label: "Interview", at: hours(0), // begun just now: today at any hour
     title: text(["Priya Nair"], " · 1st interview for Finance Manager · Maju Foods Bhd"), why: "Today, 2:30 PM",
     action: { kind: "open", label: "Open", href: "#/candidates/cand_priya" }, choices: ["done"], refs: { candidateId: "cand_priya", interviewId: "iv_1" } },
   { key: "client_quiet:link_1", kind: "client_quiet", category: "clients", label: "Client quiet", at: hours(96),
