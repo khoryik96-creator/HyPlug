@@ -125,10 +125,6 @@ GROUP BY status, receipt_type, claim_type, link_kind, link_id, user_id, month, c
 ORDER BY month, status
 LIMIT 5000;
 
--- A merged duplicate candidate's claims follow the candidate kept.
--- name: MoveCandidateClaims :exec
-UPDATE claim SET link_id = @to_id WHERE link_kind = 'candidate' AND link_id = @from_id;
-
 -- Claims holding a Settings option (an option in use is hidden, not removed).
 -- name: CountClaimsWithReceiptType :one
 SELECT count(*)::int FROM claim WHERE receipt_type = @key;
@@ -237,3 +233,11 @@ SELECT EXISTS (SELECT 1 FROM claim WHERE upload_provider = @upload_provider AND 
 -- name: ResetClaimUpload :exec
 UPDATE claim SET upload_status = 'none', upload_error = NULL
 WHERE id = @id AND upload_sequence = @upload_sequence AND upload_status = 'pending';
+
+-- A candidate merge that can be undone for 30 days (1.192.0): the claims it
+-- moved, by id, and only those back (everyone's: run as the system).
+-- name: MoveCandidateClaimsNoted :many
+UPDATE claim SET link_id = @to_id WHERE link_kind = 'candidate' AND link_id = @from_id RETURNING id;
+
+-- name: MoveCandidateClaimsBack :many
+UPDATE claim SET link_id = @to_id WHERE link_kind = 'candidate' AND link_id = @from_id AND id = ANY(@ids::text[]) RETURNING id;

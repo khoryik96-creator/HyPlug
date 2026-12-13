@@ -17,12 +17,15 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/candidates"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/documents"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/industries"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/intake"
 )
 
 type intakeCandidates struct{ *candidates.Module }
 
-func (a intakeCandidates) FillFromCV(ctx context.Context, tx pgx.Tx, id string, p api.ParsedProfile) (string, error) {
-	return a.Module.FillFromCV(ctx, tx, id, cvFromParsed(p))
+// SettleCV fills an imported file's candidate in and runs the one duplicate
+// check (1.192.0), with who sent the file.
+func (a intakeCandidates) SettleCV(ctx context.Context, tx pgx.Tx, id string, p api.ParsedProfile, s intake.Sender) (string, bool, error) {
+	return a.Module.SettleCV(ctx, tx, id, cvFromParsed(p), candidates.Sender{Name: s.Name, Phone: s.Phone, Email: s.Email})
 }
 
 func (a intakeCandidates) Names(ctx context.Context, tx pgx.Tx, ids []string) (map[string]string, error) {

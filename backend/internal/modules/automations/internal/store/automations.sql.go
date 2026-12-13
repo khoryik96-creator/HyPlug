@@ -629,6 +629,67 @@ func (q *Queries) MoveSubjectReminders(ctx context.Context, arg MoveSubjectRemin
 	return result.RowsAffected(), nil
 }
 
+const moveSubjectRemindersBack = `-- name: MoveSubjectRemindersBack :many
+UPDATE recruiter_task SET subject_id = $1::text WHERE subject_type = 'candidate' AND subject_id = $2::text AND id = ANY($3::text[]) RETURNING id
+`
+
+type MoveSubjectRemindersBackParams struct {
+	ToID   string
+	FromID string
+	Ids    []string
+}
+
+func (q *Queries) MoveSubjectRemindersBack(ctx context.Context, arg MoveSubjectRemindersBackParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveSubjectRemindersBack, arg.ToID, arg.FromID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const moveSubjectRemindersNoted = `-- name: MoveSubjectRemindersNoted :many
+UPDATE recruiter_task SET subject_id = $1::text WHERE subject_type = 'candidate' AND subject_id = $2::text RETURNING id
+`
+
+type MoveSubjectRemindersNotedParams struct {
+	ToID   string
+	FromID string
+}
+
+// A candidate merge that can be undone for 30 days (1.192.0): the notes'
+// reminders it moved, by id, and only those back.
+func (q *Queries) MoveSubjectRemindersNoted(ctx context.Context, arg MoveSubjectRemindersNotedParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveSubjectRemindersNoted, arg.ToID, arg.FromID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const noteReminderDays = `-- name: NoteReminderDays :many
 SELECT due_on FROM recruiter_task WHERE note_id = $1::text ORDER BY due_on
 `

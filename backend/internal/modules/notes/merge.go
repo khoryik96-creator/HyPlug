@@ -2,6 +2,7 @@ package notes
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/jackc/pgx/v5"
 
@@ -12,7 +13,41 @@ import (
 // ones and kept calls too, whoever merges: 00232), inside the transaction
 // merging two duplicate candidates.
 func (m *Module) MoveCandidate(ctx context.Context, tx pgx.Tx, fromID, toID string) error {
-	return store.New(tx).MoveSubjectNotes(ctx, store.MoveSubjectNotesParams{SubjectType: "candidate", FromID: fromID, ToID: toID})
+	_, err := m.MoveCandidateKeeping(ctx, tx, fromID, toID)
+	return err
+}
+
+// mergeMoved is what a candidate merge moved here, to be put back (1.192.0).
+type mergeMoved struct {
+	Notes []string `json:"notes,omitempty"`
+}
+
+// MoveCandidateKeeping moves as MoveCandidate does and returns which notes
+// moved (candidates.UndoableMover).
+func (m *Module) MoveCandidateKeeping(ctx context.Context, tx pgx.Tx, fromID, toID string) (json.RawMessage, error) {
+	ids, err := store.New(tx).MoveCandidateNotesNoted(ctx, store.MoveCandidateNotesNotedParams{FromID: fromID, ToID: toID})
+	if err != nil || len(ids) == 0 {
+		return nil, err
+	}
+	return json.Marshal(mergeMoved{Notes: ids})
+}
+
+// MoveCandidateBack puts the notes a merge moved back on fromID (sensitive
+// ones too, whoever undoes it), or says one was deleted since
+// (candidates.UndoableMover). A note edited since goes back as it is now.
+func (m *Module) MoveCandidateBack(ctx context.Context, tx pgx.Tx, fromID, toID string, moved json.RawMessage) (string, error) {
+	var mv mergeMoved
+	if err := json.Unmarshal(moved, &mv); err != nil {
+		return "", err
+	}
+	if len(mv.Notes) == 0 {
+		return "", nil
+	}
+	back, err := store.New(tx).MoveCandidateNotesNoted(ctx, store.MoveCandidateNotesNotedParams{FromID: toID, ToID: fromID, OnlyIds: mv.Notes})
+	if err != nil || len(back) == len(mv.Notes) {
+		return "", err
+	}
+	return "a note that moved was deleted", nil
 }
 
 // MoveCompany moves the notes about company fromID to toID (sensitive ones

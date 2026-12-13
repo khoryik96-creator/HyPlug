@@ -6,7 +6,6 @@ package candidates
 import (
 	"fmt"
 	"net/mail"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -89,32 +88,6 @@ type View struct {
 	// CVSuggestions is what a CV says against values a person set (nil
 	// where not worked out).
 	CVSuggestions []CVSuggestion
-}
-
-// Compensation holds salary details. Amounts are exact decimal strings.
-type Compensation struct {
-	SalaryNotes *string
-	Version     int
-	Current     *SalaryAmount
-	Expected    *SalaryRange
-	UpdatedAt   time.Time
-}
-
-// SalaryAmount is one figure, e.g. 8500.00 MYR per month.
-type SalaryAmount struct {
-	Description *string
-	Amount      string
-	Currency    string
-	Period      string // hour | day | month | year
-}
-
-// SalaryRange is an expected salary: Min alone, or Min to Max.
-type SalaryRange struct {
-	Description *string
-	Min         string
-	Max         *string
-	Currency    string
-	Period      string
 }
 
 // Change is one field of a partial update. Set is false when the client did
@@ -282,50 +255,6 @@ func FullName(p Profile) string {
 	return strings.TrimSpace(p.FirstName + " " + p.LastName)
 }
 
-// ValidateCompensation checks salary details beyond what the contract's
-// schemas check: an expected range must not run backwards.
-func ValidateCompensation(current *SalaryAmount, expected *SalaryRange) apperr.FieldErrors {
-	var errs apperr.FieldErrors
-	if current != nil {
-		if _, ok := Cents(current.Amount); !ok {
-			errs.Add("currentSalary.amount", "must be an amount like 8500 or 8500.50")
-		}
-	}
-	if expected != nil {
-		lo, okMin := Cents(expected.Min)
-		if !okMin {
-			errs.Add("expectedSalary.min", "must be an amount like 8500 or 8500.50")
-		}
-		if expected.Max != nil {
-			hi, okMax := Cents(*expected.Max)
-			switch {
-			case !okMax:
-				errs.Add("expectedSalary.max", "must be an amount like 9000 or 9000.50")
-			case okMin && hi < lo:
-				errs.Add("expectedSalary.max", "must not be less than min")
-			}
-		}
-	}
-	return errs
-}
-
-// Cents converts a decimal string like "8500.5" to 850050 without floating
-// point. It accepts up to 12 digits and 2 decimal places.
-func Cents(s string) (int64, bool) {
-	whole, frac, hasFrac := strings.Cut(s, ".")
-	if whole == "" || len(whole) > 12 || (hasFrac && (frac == "" || len(frac) > 2)) {
-		return 0, false
-	}
-	for len(frac) < 2 {
-		frac += "0"
-	}
-	n, err := strconv.ParseInt(whole+frac, 10, 64)
-	if err != nil || n < 0 || strings.ContainsAny(whole+frac, "+-") {
-		return 0, false
-	}
-	return n, true
-}
-
 // squeeze trims and collapses runs of whitespace to one space.
 func squeeze(s string) string {
 	return strings.Join(strings.Fields(s), " ")
@@ -385,78 +314,6 @@ func CleanLabels(labels []string) []string {
 		out = append(out, l)
 	}
 	return out
-}
-
-// Job is one entry of a candidate's work history.
-type Job struct {
-	Title, Company     *string
-	StartDate, EndDate *string // YYYY-MM or YYYY
-	Current            bool
-	Description        *string
-}
-
-// Qualification is one entry of a candidate's education.
-type Qualification struct {
-	Qualification, Institution *string
-	EndYear                    *int
-}
-
-// History is a candidate's work history and education, newest first.
-type History struct {
-	Work      []Job
-	Education []Qualification
-}
-
-// NormalizeHistory tidies text and checks each entry: a job needs a title or
-// a company, dates in order, and no end date while current; a qualification
-// needs a name or an institution.
-func NormalizeHistory(h History) (History, apperr.FieldErrors) {
-	var errs apperr.FieldErrors
-	out := History{Work: make([]Job, len(h.Work)), Education: make([]Qualification, len(h.Education))}
-	for i, j := range h.Work {
-		at := "experience[" + strconv.Itoa(i) + "]"
-		j.Title, j.Company, j.Description = trimmedOrNil(j.Title), trimmedOrNil(j.Company), linesOrNil(j.Description)
-		j.StartDate, j.EndDate = trimmedOrNil(j.StartDate), trimmedOrNil(j.EndDate)
-		if j.Title == nil && j.Company == nil {
-			errs.Add(at+".title", "enter a job title or a company")
-		}
-		for field, d := range map[string]*string{"startDate": j.StartDate, "endDate": j.EndDate} {
-			if d != nil && !validYearMonth(*d) {
-				errs.Add(at+"."+field, "use YYYY-MM or YYYY")
-			}
-		}
-		if j.Current && j.EndDate != nil {
-			errs.Add(at+".endDate", "leave the end date empty for a current job")
-		}
-		if j.StartDate != nil && j.EndDate != nil && (*j.EndDate)[:4] < (*j.StartDate)[:4] ||
-			j.StartDate != nil && j.EndDate != nil && len(*j.StartDate) == 7 && len(*j.EndDate) == 7 && *j.EndDate < *j.StartDate {
-			errs.Add(at+".endDate", "is before the start date")
-		}
-		out.Work[i] = j
-	}
-	for i, q := range h.Education {
-		q.Qualification, q.Institution = trimmedOrNil(q.Qualification), trimmedOrNil(q.Institution)
-		if q.Qualification == nil && q.Institution == nil {
-			errs.Add("education["+strconv.Itoa(i)+"].qualification", "enter a qualification or an institution")
-		}
-		out.Education[i] = q
-	}
-	return out, errs
-}
-
-func validYearMonth(s string) bool {
-	if len(s) != 4 && len(s) != 7 {
-		return false
-	}
-	year, err := strconv.Atoi(s[:4])
-	if err != nil || year < 1950 || year > 2100 {
-		return false
-	}
-	if len(s) == 4 {
-		return true
-	}
-	month, err := strconv.Atoi(s[5:])
-	return err == nil && s[4] == '-' && month >= 1 && month <= 12
 }
 
 // normalEmail is an email trimmed and lower case (nil when empty); one that

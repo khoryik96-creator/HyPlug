@@ -282,20 +282,24 @@ func (q *Queries) DeleteWhatsAppTemplate(ctx context.Context, id string) (int64,
 	return result.RowsAffected(), nil
 }
 
-const dropShortlistDuplicates = `-- name: DropShortlistDuplicates :exec
-DELETE FROM email_candidate d WHERE d.candidate_id = $1
-  AND EXISTS (SELECT 1 FROM email_candidate k WHERE k.email_id = d.email_id AND k.candidate_id = $2)
+const dropShortlistDuplicatesNoted = `-- name: DropShortlistDuplicatesNoted :one
+WITH gone AS (
+  DELETE FROM email_candidate d WHERE d.candidate_id = $1
+    AND EXISTS (SELECT 1 FROM email_candidate k WHERE k.email_id = d.email_id AND k.candidate_id = $2)
+  RETURNING d.tenant_id, d.email_id, d.candidate_id, d.application_id, d.position)
+SELECT coalesce(jsonb_agg(to_jsonb(gone)), '[]'::jsonb)::jsonb AS rows FROM gone
 `
 
-type DropShortlistDuplicatesParams struct {
+type DropShortlistDuplicatesNotedParams struct {
 	FromID string
 	ToID   string
 }
 
-// A shortlist that named both keeps the one kept, once.
-func (q *Queries) DropShortlistDuplicates(ctx context.Context, arg DropShortlistDuplicatesParams) error {
-	_, err := q.db.Exec(ctx, dropShortlistDuplicates, arg.FromID, arg.ToID)
-	return err
+func (q *Queries) DropShortlistDuplicatesNoted(ctx context.Context, arg DropShortlistDuplicatesNotedParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, dropShortlistDuplicatesNoted, arg.FromID, arg.ToID)
+	var rows []byte
+	err := row.Scan(&rows)
+	return rows, err
 }
 
 const emailAttachments = `-- name: EmailAttachments :many
@@ -1205,36 +1209,125 @@ func (q *Queries) MoveContactEmails(ctx context.Context, arg MoveContactEmailsPa
 	return err
 }
 
-const moveEmailsToCandidate = `-- name: MoveEmailsToCandidate :execrows
-UPDATE email SET candidate_id = $1 WHERE candidate_id = $2
+const moveEmailsBack = `-- name: MoveEmailsBack :many
+UPDATE email SET candidate_id = $1::text WHERE candidate_id = $2::text AND id = ANY($3::text[]) RETURNING id
 `
 
-type MoveEmailsToCandidateParams struct {
-	ToID   *string
-	FromID *string
+type MoveEmailsBackParams struct {
+	ToID   string
+	FromID string
+	Ids    []string
 }
 
-// Merging candidates: the duplicate's emails follow them.
-func (q *Queries) MoveEmailsToCandidate(ctx context.Context, arg MoveEmailsToCandidateParams) (int64, error) {
-	result, err := q.db.Exec(ctx, moveEmailsToCandidate, arg.ToID, arg.FromID)
+func (q *Queries) MoveEmailsBack(ctx context.Context, arg MoveEmailsBackParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveEmailsBack, arg.ToID, arg.FromID, arg.Ids)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected(), nil
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
-const moveShortlistsToCandidate = `-- name: MoveShortlistsToCandidate :exec
-UPDATE email_candidate SET candidate_id = $1 WHERE candidate_id = $2
+const moveEmailsToCandidateNoted = `-- name: MoveEmailsToCandidateNoted :many
+UPDATE email SET candidate_id = $1::text WHERE candidate_id = $2::text RETURNING id
 `
 
-type MoveShortlistsToCandidateParams struct {
+type MoveEmailsToCandidateNotedParams struct {
 	ToID   string
 	FromID string
 }
 
-func (q *Queries) MoveShortlistsToCandidate(ctx context.Context, arg MoveShortlistsToCandidateParams) error {
-	_, err := q.db.Exec(ctx, moveShortlistsToCandidate, arg.ToID, arg.FromID)
-	return err
+// A candidate merge that can be undone for 30 days (1.192.0): the emails and
+// shortlist mentions it moved, by id, and only those back; a mention dropped
+// (a shortlist that named both) is kept whole and put back.
+func (q *Queries) MoveEmailsToCandidateNoted(ctx context.Context, arg MoveEmailsToCandidateNotedParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveEmailsToCandidateNoted, arg.ToID, arg.FromID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const moveShortlistsBack = `-- name: MoveShortlistsBack :many
+UPDATE email_candidate SET candidate_id = $1 WHERE candidate_id = $2 AND email_id = ANY($3::text[]) RETURNING email_id
+`
+
+type MoveShortlistsBackParams struct {
+	ToID     string
+	FromID   string
+	EmailIds []string
+}
+
+func (q *Queries) MoveShortlistsBack(ctx context.Context, arg MoveShortlistsBackParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveShortlistsBack, arg.ToID, arg.FromID, arg.EmailIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var email_id string
+		if err := rows.Scan(&email_id); err != nil {
+			return nil, err
+		}
+		items = append(items, email_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const moveShortlistsToCandidateNoted = `-- name: MoveShortlistsToCandidateNoted :many
+UPDATE email_candidate SET candidate_id = $1 WHERE candidate_id = $2 RETURNING email_id
+`
+
+type MoveShortlistsToCandidateNotedParams struct {
+	ToID   string
+	FromID string
+}
+
+func (q *Queries) MoveShortlistsToCandidateNoted(ctx context.Context, arg MoveShortlistsToCandidateNotedParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, moveShortlistsToCandidateNoted, arg.ToID, arg.FromID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var email_id string
+		if err := rows.Scan(&email_id); err != nil {
+			return nil, err
+		}
+		items = append(items, email_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const parkMailboxCode = `-- name: ParkMailboxCode :execrows
@@ -1302,6 +1395,22 @@ UPDATE email SET delivery_attempted_at = NULL WHERE id = $1 AND status = 'queued
 func (q *Queries) ReleaseEmailDelivery(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, releaseEmailDelivery, id)
 	return err
+}
+
+const restoreShortlistMentions = `-- name: RestoreShortlistMentions :execrows
+INSERT INTO email_candidate SELECT (jsonb_populate_record(NULL::email_candidate, x)).* FROM jsonb_array_elements($1::jsonb) AS x
+WHERE EXISTS (SELECT 1 FROM email_candidate k WHERE k.email_id = x->>'email_id') OR EXISTS (SELECT 1 FROM email e WHERE e.id = x->>'email_id')
+ON CONFLICT DO NOTHING
+`
+
+// An email deleted since is left out (the undo goes on without it): it is
+// there while it names someone, or while the user may see it.
+func (q *Queries) RestoreShortlistMentions(ctx context.Context, rows []byte) (int64, error) {
+	result, err := q.db.Exec(ctx, restoreShortlistMentions, rows)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const saveEmailSignature = `-- name: SaveEmailSignature :one

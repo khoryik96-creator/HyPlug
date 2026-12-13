@@ -35,6 +35,8 @@ const TIMELINE = new Set([
   "candidate.merged_into", "candidate.filled_from_cv", "candidate.word_renamed", "email.shortlist_sent", "client_shortlist.created",
   "client_shortlist.shared", "client_shortlist.opened", "client_shortlist.revoked", "client_shortlist.answered", "client_shortlist.answer_changed",
   "job.jd_uploaded", "job.jd_deleted", "job.jd_kept", "contact.employment_check_started", "contact.employment_checked",
+  "candidate.joined", "candidate.duplicate_flagged", "candidate.contact_filled", "candidate.merge_undone", "candidate.unmerged",
+  "candidate.merge_purged", "candidate.not_duplicate",
 ]);
 
 /** Verbs that, on a setting, mean it was changed (the rest are things done in Settings, e.g. a backup downloaded). */
