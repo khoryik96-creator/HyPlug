@@ -45,6 +45,10 @@ type Props = {
   interviewId?: string;
   /** The template to start with, by name (e.g. "Interview invitation"). */
   template?: string;
+  /** A message to start with instead (plain text, e.g. telling a candidate the client's answer). */
+  start?: { subject: string; body: string };
+  /** Called once it is sent (before onDone), e.g. to put a Today row off. */
+  onSent?: () => void;
   canManageTemplates: boolean;
   /** The sender may save the email as a new template (emails.templates:create). */
   canCreateTemplates?: boolean;
@@ -63,7 +67,7 @@ type Props = {
  * send. Placeholders without a value stay in brackets, and sending waits
  * until they are filled in.
  */
-export function EmailComposer({ candidateId, contactId, defaultTo = "", applications = [], applicationId, interviewId, template, canManageTemplates, canCreateTemplates = false, canBook = false, iconTools = false, permissions = [], onDone, closeRef }: Props) {
+export function EmailComposer({ candidateId, contactId, defaultTo = "", applications = [], applicationId, interviewId, template, start, onSent, canManageTemplates, canCreateTemplates = false, canBook = false, iconTools = false, permissions = [], onDone, closeRef }: Props) {
   const queryClient = useQueryClient();
   const templates = useQuery({ queryKey: emailTemplatesKey, queryFn: async () => unwrap(await api.GET("/v1/email-templates")) });
   const [about, setAbout] = useState(applicationId ?? "");
@@ -76,11 +80,11 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
   const lastPick = useRef(0); // the latest template fill asked for: one asked before it and answered after is not put in
   // An email closed unsent here before, kept on this computer (no Outlook mailbox): back, to finish (1.174.0).
   const keptKey = `${contactId ? `contact:${contactId}` : `candidate:${candidateId ?? ""}`}:${interviewId ?? ""}`;
-  const [kept] = useState(() => (template ? null : keptEmail(keptKey)));
-  const [form, setForm] = useState({ templateId: "", to: kept?.to ?? defaultTo, cc: kept?.cc ?? "", bcc: kept?.bcc ?? "", subject: kept?.subject ?? "" });
+  const [kept] = useState(() => (template || start ? null : keptEmail(keptKey)));
+  const [form, setForm] = useState({ templateId: "", to: kept?.to ?? defaultTo, cc: kept?.cc ?? "", bcc: kept?.bcc ?? "", subject: kept?.subject ?? start?.subject ?? "" });
   // Whom the fields are filled from: the candidate (and a job), or the contact (and their company).
   const who = contactId ? { contactId } : { candidateId };
-  const [html, setHtml] = useState(kept?.html ?? "");
+  const [html, setHtml] = useState(kept?.html ?? (start ? plainToHtml(start.body) : ""));
   const [keptShown, setKeptShown] = useState(kept !== null);
   const [tried, setTried] = useState(false); // Send was pressed: an empty message is outlined
   const [reset, setReset] = useState(0); // puts html back into the editor (a template)
@@ -194,6 +198,7 @@ export function EmailComposer({ candidateId, contactId, defaultTo = "", applicat
     },
     onSuccess: async () => {
       forgetEmail(keptKey); // sent: nothing to keep
+      onSent?.();
       await queryClient.invalidateQueries({ queryKey: contactId ? contactEmailsKey(contactId) : candidateEmailsKey(candidateId ?? "") });
       for(const p of packages.people) void queryClient.invalidateQueries({queryKey:candidateEmailsKey(p.candidateId)});
       onDone();

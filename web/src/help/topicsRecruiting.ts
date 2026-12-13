@@ -240,7 +240,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         points: [
           "After the interview each interviewer gives strong yes, yes, no or strong no with comments.",
           "You see your colleagues' feedback only after giving your own, so the first opinion does not steer the rest.",
-          "\"My upcoming interviews\" on the Dashboard lists the next two weeks.",
+          "The Dashboard's Today list shows your interviews of the next two weeks, the feedback you owe, and an interview with no feedback from the client.",
         ],
       },
       {
@@ -275,7 +275,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         needs: ["offers:read"],
         points: [
           "On a candidate's job (from submitted on), Make offer drafts the salary, start date, the day to answer by and other terms.",
-          "Recruiters ask for approval; owners, admins and hiring managers approve it or send it back. \"Offers to approve\" is on their Dashboard.",
+          "Recruiters ask for approval; owners, admins and hiring managers approve it or send it back. Offers waiting for their approval show in their Dashboard's Today list.",
           "Then mark it sent, and accepted or declined.",
         ],
       },

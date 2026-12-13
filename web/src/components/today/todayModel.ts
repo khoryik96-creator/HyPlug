@@ -1,0 +1,88 @@
+// The dashboard's Today list (1.191.0): its rows' colours, tags and counts,
+// as plain functions (the list itself comes from GET /v1/today).
+import type { Schemas } from "../../api/client";
+
+export type TodayList = Schemas["TodayList"];
+export type TodayItem = Schemas["TodayItem"];
+export type TodayCategory = Schemas["TodayCategory"];
+export type Filter = TodayCategory | "all";
+
+/** The list's queries: ["today", filter] each. */
+export const todayKey = ["today"] as const;
+
+export const FILTERS: { id: Filter; label: string }[] = [
+  { id: "all", label: "All" }, { id: "candidates", label: "Candidates" }, { id: "clients", label: "Clients" },
+  { id: "approvals", label: "Approvals" }, { id: "tasks", label: "Tasks" },
+];
+
+/** The tag's colour: red about to lapse, blue the client answered, green new, purple an interview, amber gone quiet, grey yours to do. */
+const TONE: Record<Schemas["TodayKind"], string> = {
+  offer_ends: "urgent", client_answer: "client", new_applicant: "new", interview: "today",
+  client_quiet: "quiet", no_feedback: "quiet", interview_quiet: "quiet", waiting: "quiet",
+  offer_approval: "you", mention: "you", task: "you", feedback_due: "you", automation_approval: "you", lead_follow_up: "you",
+};
+export const tone = (it: TodayItem) => TONE[it.kind];
+
+const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+const dayName = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" });
+
+/** The tag: an interview's says when ("Interview 2:30 pm", "Interview tomorrow", "Interview Mon 21 Dec"). */
+export function tag(it: TodayItem, now: number): string {
+  if (it.kind !== "interview") return it.label;
+  const at = new Date(it.at);
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  const days = Math.floor((at.getTime() - start.getTime()) / 86_400_000);
+  if (days <= 0) return `${it.label} ${clock.format(at)}`;
+  return `${it.label} ${days === 1 ? "tomorrow" : dayName.format(at)}`;
+}
+
+/** The dashed hint under a row with a draft ready. */
+export function draftHint(it: TodayItem): string | null {
+  const d = it.draft;
+  if (!d || it.action.kind === "send_follow_up") return null; // a lead's note is drafted on Leads › Today
+  if (it.kind === "client_answer") {
+    const first = it.action.label.replace(/^Tell /, "");
+    return `Message to ${first} ready: "${clip(opening(d.body), 60)}"`;
+  }
+  if (!d.contactId) return "Chaser drafted (the job has no client contact yet)";
+  return it.kind === "client_quiet" ? `Chaser drafted: "${clip(opening(d.body), 60)}"` : `Chaser drafted for ${d.contactName ?? "the client"}`;
+}
+
+/** A message's first words after its greeting. */
+function opening(body: string): string {
+  const lines = body.split("\n").map((l) => l.trim()).filter(Boolean);
+  const greeting = lines[0] ?? "";
+  return [greeting, lines[1] ?? ""].join(" ").trim();
+}
+
+function clip(s: string, n: number): string {
+  return s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s;
+}
+
+export type Gone = "done" | "later" | "stop" | "closed";
+
+/**
+ * The list with a row taken off at once (before the server answers): the
+ * counts lose it, done today gains it, and a row put off until another day
+ * counts as put off. A list filtered to another kind keeps its rows.
+ */
+export function without(list: TodayList, it: TodayItem, gone: Gone, untilTomorrow: boolean): TodayList {
+  const listed = list.items.some((x) => x.key === it.key);
+  return {
+    ...list,
+    items: list.items.filter((x) => x.key !== it.key),
+    total: listed ? Math.max(0, list.total - 1) : list.total,
+    counts: { ...list.counts, all: Math.max(0, list.counts.all - 1), [it.category]: Math.max(0, list.counts[it.category] - 1) },
+    doneToday: list.doneToday + (gone === "done" ? 1 : 0),
+    totalToday: gone === "done" ? list.totalToday : Math.max(0, list.totalToday - 1),
+    putOff: list.putOff + (gone === "later" && untilTomorrow ? 1 : 0),
+  };
+}
+
+/** "updated just now", "updated 5 minutes ago". */
+export function updated(at: number, now: number): string {
+  const minutes = Math.floor((now - at) / 60_000);
+  if (minutes < 1) return "updated just now";
+  return `updated ${minutes === 1 ? "a minute" : `${String(minutes)} minutes`} ago`;
+}

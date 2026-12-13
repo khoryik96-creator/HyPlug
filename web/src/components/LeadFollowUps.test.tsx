@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../api/client";
 import { ok, renderWithClient, sentBody } from "../test-utils";
-import { daysAfter, followUpCount, LeadFollowUps, LeadFollowUpsDue, sinceLine } from "./LeadFollowUps";
+import { daysAfter, followUpCount, LeadFollowUps, sinceLine } from "./LeadFollowUps";
 
 afterEach(() => {
   cleanup();
@@ -66,18 +66,11 @@ describe("lead follow-ups", () => {
     expect(within(card).queryByRole("button", { name: /Sent/ })).toBeNull();
   });
 
-  it("shows nothing on Today when none is due, and says so on the dashboard", async () => {
+  it("shows nothing on Today when none is due", async () => {
     mockAll({ day: "2026-12-12", items: [] });
-    renderWithClient(<><LeadFollowUps permissions={[...manage]} /><LeadFollowUpsDue /></>);
-    expect(await screen.findByText("None due today.")).toBeTruthy();
+    renderWithClient(<LeadFollowUps permissions={[...manage]} />);
+    await waitFor(() => { expect(api.GET).toHaveBeenCalledWith("/v1/job-leads/follow-ups"); });
     expect(screen.queryByRole("region", { name: "Follow-ups due" })).toBeNull();
-  });
-
-  it("lists them in short on the dashboard, opening Today", async () => {
-    mockAll(due);
-    renderWithClient(<LeadFollowUpsDue />);
-    expect((await screen.findByRole("link", { name: "Send the follow-up (drafted for you)" })).getAttribute("href")).toBe("#/leads/today");
-    expect(screen.getByText("Finance Manager")).toBeTruthy();
   });
 
   it("says when it could not copy the note (1.180.1)", async () => {
