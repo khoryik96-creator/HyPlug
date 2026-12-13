@@ -37,7 +37,7 @@
   let last = null; // the last one ended: {id, url, result} or {id, url, error}
 
   const stopped = () => safeError('Stopped. Nothing was added to HyPlug.');
-  const JOB = /^job_[0-9a-hjkmnp-tv-z]{26}$/;
+  const JOB = /^jo_[0-9a-hjkmnp-tv-z]{26}$/; // a HyPlug job's id (contracts/modules/jobs.yaml, JobOrderId)
   const text = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
 
   /** An operation id as HyPlug's own (32 hex), for the read's lock and its Stop. */

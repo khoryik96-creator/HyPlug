@@ -11,7 +11,8 @@ export type OpenJob = { id: string; title: string; company: string };
 /** What became of the job asked for: put on it, or why not. */
 export type JobOutcome = { added: boolean; title: string; why: string };
 
-const JOB = /^job_[0-9a-hjkmnp-tv-z]{26}$/;
+/** A job's id (the contract's JobOrderId). */
+const JOB = /^jo_[0-9a-hjkmnp-tv-z]{26}$/;
 
 /** The open jobs the user may put someone on (none without pipeline:update, so the panel shows no picker). */
 export async function openJobs(): Promise<{ jobs: OpenJob[] }> {

@@ -10,7 +10,8 @@ import { answerLinkedInImport, checkLinkedIn } from "./linkedinImports";
 
 afterEach(() => { vi.restoreAllMocks(); resetCvImports(); });
 
-const JOB = "job_01jbz6w0m0k8q9x2r3s4t5v6w7";
+/** A job's id as HyPlug makes them (the contract's JobOrderId example). */
+const JOB = "jo_01jbz6w0m0k8q9x2r3s4t5v6w7";
 const finance = { id: JOB, title: "Finance Manager", companyName: "Maju Foods Bhd" };
 const profile = "https://www.linkedin.com/in/ana-lim-example";
 const me = (permissions: string[]) => ok({ user: { id: "usr_aina" }, permissions });
@@ -32,9 +33,9 @@ describe("the companion's own asks", () => {
 
   it("lists the open jobs only to someone who may put candidates on them", async () => {
     const get = vi.spyOn(api, "GET").mockImplementation(((path: string) => Promise.resolve(path === "/v1/me"
-      ? me(["jobs:read", "pipeline:update"]) : ok({ items: [finance, { id: "job_01jbz6w0m0k8q9x2r3s4t5v6w8", title: "Accounts Executive", companyName: "" }] }))) as never);
+      ? me(["jobs:read", "pipeline:update"]) : ok({ items: [finance, { id: "jo_01jbz6w0m0k8q9x2r3s4t5v6w8", title: "Accounts Executive", companyName: "" }] }))) as never);
     expect(await answerCompanionAsk({ step: "openJobs" })).toEqual({ jobs: [
-      { id: JOB, title: "Finance Manager", company: "Maju Foods Bhd" }, { id: "job_01jbz6w0m0k8q9x2r3s4t5v6w8", title: "Accounts Executive", company: "" },
+      { id: JOB, title: "Finance Manager", company: "Maju Foods Bhd" }, { id: "jo_01jbz6w0m0k8q9x2r3s4t5v6w8", title: "Accounts Executive", company: "" },
     ] });
     expect(get).toHaveBeenCalledWith("/v1/jobs", { params: { query: { status: "open", limit: 100 } } });
     vi.restoreAllMocks();
@@ -51,7 +52,8 @@ describe("the companion's own asks", () => {
     expect(await putOnJob(JOB, "cand_1")).toEqual({ added: false, title: "Finance Manager", why: "They are on it already." });
     post.mockResolvedValue(failure("FORBIDDEN", "Not allowed.", {}, 403));
     expect((await putOnJob(JOB, "cand_1")).why).toBe("Your role cannot put candidates on jobs.");
-    expect(await putOnJob("job_<b>", "cand_1")).toEqual({ added: false, title: "", why: "Choose the job again." });
+    expect(await putOnJob("jo_<b>", "cand_1")).toEqual({ added: false, title: "", why: "Choose the job again." });
+    expect((await putOnJob("job_01jbz6w0m0k8q9x2r3s4t5v6w7", "cand_1")).why).toBe("Choose the job again.");
   });
 });
 

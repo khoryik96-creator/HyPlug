@@ -4,6 +4,7 @@
 // whether the person was put on it. Turned off by an owner or admin, the
 // button is disabled with what happened.
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 
 import {app, browser, plain, profile} from './browser.mjs';
@@ -11,11 +12,14 @@ import {page, settle} from './page.mjs';
 
 const PANEL = {id: 'companion', url: 'chrome-extension://companion/panel.html'};
 const pdf = '%PDF-1.4\n% an invented LinkedIn profile\n%%EOF\n';
-const JOB = 'job_01jbz6w0m0k8q9x2r3s4t5v6w7';
+// A job's id as HyPlug makes them: the contract's own example (contracts/modules/jobs.yaml, JobOrderId).
+const contract = readFileSync(new URL('../../../contracts/modules/jobs.yaml', import.meta.url), 'utf8');
+const JOB = /\n {4}JobOrderId:\n(?: {6}.*\n)*? {6}example: (\S+)/.exec(contract)[1];
+const another = last => JOB.slice(0, -1) + last;
 const jobs = [
   {id: JOB, title: 'Finance Manager', company: 'Maju Foods Bhd'},
-  {id: 'job_01jbz6w0m0k8q9x2r3s4t5v6w8', title: 'Accounts Executive', company: ''},
-  {id: 'not-a-job', title: 'Dropped'}, {id: 'job_01jbz6w0m0k8q9x2r3s4t5v6w9', title: ''},
+  {id: another('8'), title: 'Accounts Executive', company: ''},
+  {id: 'not-a-job', title: 'Dropped'}, {id: 'job_01jbz6w0m0k8q9x2r3s4t5v6w9', title: 'Not one of its ids'}, {id: another('9'), title: ''},
 ];
 const added = {status: 'created', candidateId: 'cand_1', candidateName: 'Ana Lim', url: app + '/#/candidates/cand_1',
   job: {added: true, title: 'Finance Manager', why: ''}};
@@ -62,6 +66,7 @@ async function until(p, done) {
 }
 
 test("the worker lists HyPlug's open jobs as HyPlug gives them, leaving out anything not a job", async () => {
+  assert.match(JOB, /^jo_[0-9a-z]{26}$/, "the contract's job id");
   const b = companion({hyplug: hyplugSays()});
   const listed = plain(await b.sendFrom({action: 'importJobs', args: {windowId: 7}}, PANEL));
   assert.deepEqual(listed.result.jobs, [jobs[0], jobs[1]]);
@@ -92,7 +97,7 @@ test('with no job chosen nothing is sent about one; a job HyPlug could not put t
   await until(p, () => !p.el('add-result').hidden);
   assert.deepEqual(asked(b, 'importCheck').map(a => 'jobId' in a), [false], 'no job: added as before');
   assert.equal(p.el('add-text').textContent, 'Added: Ana Lim · not put on Finance Manager: You may not change this job.');
-  const bad = plain(await b.sendFrom({action: 'importProfile', args: {windowId: 7, url: profile, jobId: 'job_<script>'}}, PANEL));
+  const bad = plain(await b.sendFrom({action: 'importProfile', args: {windowId: 7, url: profile, jobId: 'jo_<script>'}}, PANEL));
   assert.equal(bad.error, 'Choose the job again.');
 });
 
