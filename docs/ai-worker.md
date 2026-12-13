@@ -122,6 +122,15 @@ own employer-name rules cannot tell and the pick names that employer and is
 on the list. Then the older fill (`cv_ai.py`) asks for name, email, phone or
 location when they are still missing.
 
+**The same text is never paid for twice** (`jobs/ai_answers.py`, 1.183.0):
+the result carries every AI answer the reading used (`aiAnswers`, each known
+by the SHA-256 of its question, word for word), and Go keeps them with the
+text's fingerprint and the reader (`document_reading`). When the same text is
+read again (a newer reader, "Read again"), Go sends them back with the job,
+even with the allowance used up while the AI is on; the worker answers a
+question asked again word for word from them (no tokens) and asks the AI only
+what is new (another industry list, more of the CV), with `useAi`.
+
 **The JD's details** (`jobs/jd_ai.py`, `job.read_jd` with `useAi`): the AI
 reads the title, hiring company, location, country, work type and
 arrangement and how many are wanted from the JD's text with every line
@@ -452,7 +461,10 @@ is worked out from what passes (met 1, partly ½). It suggests; recruiters
 decide.
 
 Scores are asked for automatically too (on joining a job, on a new CV), and
-marked outdated when the job's text changes (`job_match.job_hash`). Possible
+marked outdated when the job's text changes (`job_match.job_hash`). A score
+keeps its CV text's fingerprint too (`job_match.cv_hash`, 1.183.0): a CV read
+again with the same text is not scored again while the last score was made
+from the same job text. Possible
 candidates for a job are found by meaning (below; `matching/suggest_meaning.go`
 reads the job's title and the needs its description lists, without salary),
 with the job's distinctive words in CVs (`cv_search`, kept by a trigger)

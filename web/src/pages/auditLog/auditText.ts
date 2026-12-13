@@ -77,6 +77,8 @@ export function whatHappened(entry: Pick<AuditEntry, "action" | "changes">): str
     case "match.scored": return "Scored a candidate's fit";
     case "auditlog.exported": return "Downloaded the audit log";
     case "candidate.updated_from_cv": return "Updated a candidate from their CV";
+    case "candidate.cv_value_kept": return "Kept a candidate's value over what their CV says";
+    case "candidate.cv_value_used": return "Used what a candidate's CV says in place of a value set by hand";
     case "folder.items_added": return "Added to a folder";
     case "folder.items_removed": return "Removed from a folder";
     case "tenant.renamed": return "Renamed the company";

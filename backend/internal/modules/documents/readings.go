@@ -35,8 +35,8 @@ func keptAnswers(ctx context.Context, q *store.Queries, documentID, text string)
 		return nil, err
 	}
 	var answers []api.AiAnswer
-	if err := json.Unmarshal(r.AiAnswers, &answers); err != nil {
-		return nil, nil // unreadable: asked again
+	if json.Unmarshal(r.AiAnswers, &answers) != nil {
+		answers = nil // unreadable: asked again
 	}
 	return answers, nil
 }

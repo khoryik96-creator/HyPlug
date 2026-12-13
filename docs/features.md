@@ -409,7 +409,21 @@ name is kept), new skills are added, and its work history and education are
 taken when they are at least as long as the profile's (keeping the
 descriptions written on the same jobs). A CV older than the
 profile's work history (an old CV found later) only fills empty fields, and
-reading an older CV again changes nothing. While the AI reads it, the
+reading an older CV again changes nothing. **A person's value is never
+undone** ✅ (1.183.0): a current title, company, industry, location, phone or
+name that a person set (on the profile, a screening call, or by ticking it in
+Review details) is never changed by a CV, read again by a newer reader or
+not; a CV still fills empty fields and keeps what a CV set up to date. What a
+CV says instead is shown on the candidate's Details and at the top of the
+CV's review, "CV says Finance Manager · you set Head of Finance", with **Keep
+mine** (the CV's value is not offered again while a CV says the same) and
+**Use the CV's** (the field is the CV's again: a newer CV keeps it up to
+date); changing the field by hand answers it too. Who set each field is kept
+per candidate (`candidate_field_source`); values set before 1.183.0 count as
+the CV's unless the audit log shows a person changed them last and the value
+is still theirs. The CV's update audits only the field names it suggested
+(`suggested`); the answers are audited as `candidate.cv_value_kept` and
+`candidate.cv_value_used`. While the AI reads it, the
 profile waits to be edited (Edit profile, the quick edits, the card and the
 owner; a note says so) and is shown filled in, whichever tab is open, as soon
 as it is done (1.176.1: before, only the CV & files tab read it again, so an
@@ -746,7 +760,15 @@ Built in 1.44.0.
   its input and output tokens. The ledger is append-only: deleting the record
   (Bin purge, a JD file deleted, answers forgotten) leaves the use counted. A
   result delivered twice counts once (each run has its own key); a new run of
-  the same record (a CV read again, a fit score refreshed) counts again. A use
+  the same record (a CV read again, a fit score refreshed) counts again. The
+  same CV text is never paid for twice (1.183.0): each CV's reading keeps its
+  text's fingerprint (SHA-256), the reader that read it and the AI's answers
+  (`document_reading`); reading the same text again gives the answers back to
+  the AI worker, which answers a question asked word for word again from them
+  (no tokens) and asks the AI only what is new (with allowance left; with
+  none, the answers kept still serve). A fit score keeps its CV text's
+  fingerprint as it keeps the job's, so the same CV read again is not scored
+  again while its last score was made from the same job text. A use
   counts in the month the AI did the work (agency time, `HP_TIME_ZONE`).
 - **The limit.** Each company has one monthly limit for every AI feature
   together: in tokens (`HP_AI_MONTHLY_TOKENS` is the default for a company that
