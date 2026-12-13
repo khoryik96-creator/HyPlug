@@ -37,10 +37,9 @@ export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEm
   canSeeSalary?: boolean; canAiSearch?: boolean; canEmail?: boolean; canAddToJob?: boolean; canFolders?: boolean;
   /** May add candidates from CVs (the drop box). */
   canImport?: boolean;
-  canExport?: boolean;
+  canExport?: boolean; meId?: string;
   /** May format CVs CV Studio's way (several at once from the chosen rows). */
   canFormat?: boolean;
-  meId?: string;
 }) {
   const [q, setQ] = useState(() => hashParam("q")); // a search from the dashboard
   // Who you need, said instead of typed (Whisper, 1.165.0): a search by meaning reads plain speech.
