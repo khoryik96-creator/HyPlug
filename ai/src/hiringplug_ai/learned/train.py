@@ -9,7 +9,7 @@ CVs at least as well as the fixed rules (`use`); Go uses the scorer only
 when, over all fields, it reads them better and it was trained on enough
 corrections. `sureFrom` is how likely a value must be for the AI's
 double-check to be skipped: the lowest chance at which the held-out picks
-were right 98 times in 100 or more (at least 10 of them); 2 (never) else.
+were right 98 times in 100 or more (at least 30 of them); 2 (never) else.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ HOLD_OUT_EVERY = 5
 L2 = 0.01  # keeps weights small where a clue is rare
 STEPS = 30
 SURE_PRECISION = 0.98
-SURE_AT_LEAST = 10
+SURE_AT_LEAST = 30
 SURE_STEPS = (0.8, 0.85, 0.9, 0.95, 0.97, 0.98, 0.99, 0.995)
 
 

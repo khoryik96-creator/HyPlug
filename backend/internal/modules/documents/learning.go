@@ -51,12 +51,6 @@ const (
 	LearnByHand = "hp cv-learn"
 )
 
-// learnFields are the CV read fields the scorer learns, by its own names.
-var learnFields = map[string]string{
-	"name": "fullName", "email": "email", "phone": "phone", "location": "location",
-	"nationality": "nationality", "residenceCountry": "residenceCountry",
-}
-
 // HoldsWorkAuthorization is the key of a candidate's work authorization
 // ("status" or "status/basis") among the values they hold (WorkPassOf).
 const HoldsWorkAuthorization = "workAuthorization"
@@ -177,6 +171,9 @@ func StartLearning(ctx context.Context, tx pgx.Tx, by string, minCorrections int
 		return "", err
 	}
 	if err := q.ForgetFinishedLearning(ctx); err != nil {
+		return "", err
+	}
+	if err := q.ForgetOldLearningRuns(ctx); err != nil {
 		return "", err
 	}
 	if by == LearnWeekly {

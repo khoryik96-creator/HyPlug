@@ -138,9 +138,10 @@ def email_choices(lines: list[Line]) -> list[Choice]:
     for n, line in enumerate(lines):
         if n in referees:
             continue
-        for m in EMAIL_RE.finditer(line.text):
+        for k, m in enumerate(EMAIL_RE.finditer(line.text)):
             labelled = bool(EMAIL_LABEL_RE.search(line.text[: m.start()]))
-            tier = 0 if n < 40 else 1 if labelled else 2
+            # Further down, a line's first email as the rules always took it; any after it last.
+            tier = 0 if n < 40 else 3 if k else 1 if labelled else 2
             clues = {"labelled": float(labelled), "at": float(m.start() > 0)}
             out.append(Choice(m.group(0).lower(), m.group(0), n, tier, clues))
     return ordered(out)

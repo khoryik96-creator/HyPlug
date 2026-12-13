@@ -54,7 +54,7 @@ sql:
         <<: *go
         out: internal/modules/candidates/internal/store
   - <<: *module
-    queries: db/queries/documents.sql
+    queries: [db/queries/documents.sql, db/queries/documents_learning.sql]
     gen:
       go:
         <<: *go

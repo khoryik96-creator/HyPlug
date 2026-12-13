@@ -17,8 +17,8 @@ from hiringplug_ai.contracts import (
 )
 from hiringplug_ai.learned.examples import rows_of, same_reading
 from hiringplug_ai.learned.features import FEATURES, FIELDS, NAMES, vector
-from hiringplug_ai.learned.model import Learned
-from hiringplug_ai.learned.train import Row, fit, held_out
+from hiringplug_ai.learned.model import NEVER_SURE, Learned
+from hiringplug_ai.learned.train import Row, _sure_from, fit, held_out
 from hiringplug_ai.parsing import parse_cv, read_people
 from hiringplug_ai.parsing.layout import read_lines
 
@@ -199,3 +199,20 @@ def test_weights_for_other_clues_are_not_used() -> None:
         is None
     )
     assert Learned.of(None) is None
+
+
+def test_the_ai_check_is_skipped_only_from_30_held_out_picks_nearly_all_right() -> None:
+    assert _sure_from([(0.99, True)] * 29) == NEVER_SURE, "too few to tell"
+    assert _sure_from([(0.99, True)] * 30) == 0.8
+    assert _sure_from([(0.99, True)] * 29 + [(0.99, False)]) == NEVER_SURE, "29 in 30 is not 98 in 100"
+    assert _sure_from([(0.85, False)] + [(0.99, True)] * 40) == 0.9, "from where the picks are right"
+
+
+def test_without_learned_weights_the_rules_read_as_they_always_did() -> None:
+    # Far down a CV, a line's first email is the one the rules take, as before 1.194.0.
+    filler = "".join(f"- Prepared monthly report number {n}\n" for n in range(45))
+    text = f"AIMAN ROSLI\n\nWORK EXPERIENCE\n{filler}Work: aiman@majufoods.com.my | Email: aiman.rosli@example.com\n"
+    got = parse_cv(text)
+    assert got.email is not None
+    assert got.email.value == "aiman@majufoods.com.my"
+    assert got.parser == "rules@16"

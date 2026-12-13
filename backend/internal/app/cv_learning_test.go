@@ -140,9 +140,15 @@ func TestTheCVReaderLearnsFromEveryCompanysCorrections(t *testing.T) {
 	res := a.bin(two.Users[api.RoleOwner].Token, map[string]any{"kind": "candidate", "id": binned.Id})
 	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
 
+	_, err := admin.Exec(ctx, `INSERT INTO cv_reader_run (id, started_by, min_corrections, batches, started_at, finished_at)
+		VALUES ('OldRun000001', 'weekly', 200, 0, now() - interval '2 years', now() - interval '2 years')`)
+	require.NoError(t, err)
 	queued, err := app.QueueCVLearning(ctx, admin, app.CVLearnOptions{By: documents.LearnByHand, MinCorrections: 3, Companies: []string{one.ID, two.ID}})
 	require.NoError(t, err)
 	require.NotEmpty(t, queued.Run)
+	var old int
+	require.NoError(t, admin.QueryRow(ctx, `SELECT count(*) FROM cv_reader_run WHERE id = 'OldRun000001'`).Scan(&old))
+	assert.Zero(t, old, "a year of runs is kept")
 	assert.Equal(t, app.CVLearnQueued{Run: queued.Run, CVs: 3, Corrections: 3, Batches: 2}, queued, "both companies' CVs, one phone correction each")
 
 	conn := aiConnFor(t)
