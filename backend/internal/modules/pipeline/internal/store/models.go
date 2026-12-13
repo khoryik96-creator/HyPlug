@@ -592,6 +592,7 @@ type ClientShortlistCandidate struct {
 	StageBefore   *string
 	StepBefore    *string
 	StageAfter    *string
+	VersionAfter  *int32
 	ChangedAt     *time.Time
 	ChangedFrom   *string
 }

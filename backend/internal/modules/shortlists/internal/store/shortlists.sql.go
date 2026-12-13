@@ -12,22 +12,25 @@ import (
 
 const answerShortlistCandidate = `-- name: AnswerShortlistCandidate :one
 UPDATE client_shortlist_candidate SET decision = $1, comment = $2, answered_at = now(),
-  stage_before = $3, step_before = $4, stage_after = $5
-WHERE id = $6 AND (decision IS NULL OR decision = 'question')
-RETURNING id, tenant_id, shortlist_id, position, application_id, candidate_id, document_id, blind, label, note, decision, comment, answered_at, note_has_salary, stage_before, step_before, stage_after, changed_at, changed_from
+  stage_before = $3, step_before = $4, stage_after = $5,
+  version_after = $6
+WHERE id = $7 AND (decision IS NULL OR decision = 'question')
+RETURNING id, tenant_id, shortlist_id, position, application_id, candidate_id, document_id, blind, label, note, decision, comment, answered_at, note_has_salary, stage_before, step_before, stage_after, version_after, changed_at, changed_from
 `
 
 type AnswerShortlistCandidateParams struct {
-	Decision    *string
-	Comment     *string
-	StageBefore *string
-	StepBefore  *string
-	StageAfter  *string
-	ID          string
+	Decision     *string
+	Comment      *string
+	StageBefore  *string
+	StepBefore   *string
+	StageAfter   *string
+	VersionAfter *int32
+	ID           string
 }
 
 // A first answer, or one after a question. stage_before/step_before/stage_after:
-// where the answer moved the application (NULL: it did not move).
+// where the answer moved the application (NULL: it did not move); version_after:
+// the application's version once moved (a move made since changes it).
 func (q *Queries) AnswerShortlistCandidate(ctx context.Context, arg AnswerShortlistCandidateParams) (ClientShortlistCandidate, error) {
 	row := q.db.QueryRow(ctx, answerShortlistCandidate,
 		arg.Decision,
@@ -35,6 +38,7 @@ func (q *Queries) AnswerShortlistCandidate(ctx context.Context, arg AnswerShortl
 		arg.StageBefore,
 		arg.StepBefore,
 		arg.StageAfter,
+		arg.VersionAfter,
 		arg.ID,
 	)
 	var i ClientShortlistCandidate
@@ -56,6 +60,7 @@ func (q *Queries) AnswerShortlistCandidate(ctx context.Context, arg AnswerShortl
 		&i.StageBefore,
 		&i.StepBefore,
 		&i.StageAfter,
+		&i.VersionAfter,
 		&i.ChangedAt,
 		&i.ChangedFrom,
 	)
@@ -144,8 +149,8 @@ type AnswersOnLinksByRow struct {
 	AnsweredAt    time.Time
 }
 
-// The client's answers on links a user sent, since a moment (their bell): a
-// decision (” when taken back since), and the one taken back last (” none).
+// The client's answers on links a user sent, since a moment (their bell): the
+// decision (empty when taken back since), and the one taken back last (empty: none).
 func (q *Queries) AnswersOnLinksBy(ctx context.Context, arg AnswersOnLinksByParams) ([]AnswersOnLinksByRow, error) {
 	rows, err := q.db.Query(ctx, answersOnLinksBy, arg.UserID, arg.Since)
 	if err != nil {
@@ -271,7 +276,7 @@ func (q *Queries) InsertShortlist(ctx context.Context, arg InsertShortlistParams
 const insertShortlistCandidate = `-- name: InsertShortlistCandidate :one
 INSERT INTO client_shortlist_candidate (tenant_id, shortlist_id, position, application_id, candidate_id, document_id, blind, label, note, note_has_salary)
 VALUES (app_current_tenant(), $1, $2, $3, $4, $5, $6, $7, $8, $9)
-RETURNING id, tenant_id, shortlist_id, position, application_id, candidate_id, document_id, blind, label, note, decision, comment, answered_at, note_has_salary, stage_before, step_before, stage_after, changed_at, changed_from
+RETURNING id, tenant_id, shortlist_id, position, application_id, candidate_id, document_id, blind, label, note, decision, comment, answered_at, note_has_salary, stage_before, step_before, stage_after, version_after, changed_at, changed_from
 `
 
 type InsertShortlistCandidateParams struct {
@@ -317,6 +322,7 @@ func (q *Queries) InsertShortlistCandidate(ctx context.Context, arg InsertShortl
 		&i.StageBefore,
 		&i.StepBefore,
 		&i.StageAfter,
+		&i.VersionAfter,
 		&i.ChangedAt,
 		&i.ChangedFrom,
 	)
@@ -412,7 +418,7 @@ func (q *Queries) LockShortlistByToken(ctx context.Context, tokenHash string) (C
 }
 
 const lockShortlistCandidate = `-- name: LockShortlistCandidate :one
-SELECT id, tenant_id, shortlist_id, position, application_id, candidate_id, document_id, blind, label, note, decision, comment, answered_at, note_has_salary, stage_before, step_before, stage_after, changed_at, changed_from FROM client_shortlist_candidate WHERE id = $1 AND shortlist_id = $2 FOR UPDATE
+SELECT id, tenant_id, shortlist_id, position, application_id, candidate_id, document_id, blind, label, note, decision, comment, answered_at, note_has_salary, stage_before, step_before, stage_after, version_after, changed_at, changed_from FROM client_shortlist_candidate WHERE id = $1 AND shortlist_id = $2 FOR UPDATE
 `
 
 type LockShortlistCandidateParams struct {
@@ -441,6 +447,7 @@ func (q *Queries) LockShortlistCandidate(ctx context.Context, arg LockShortlistC
 		&i.StageBefore,
 		&i.StepBefore,
 		&i.StageAfter,
+		&i.VersionAfter,
 		&i.ChangedAt,
 		&i.ChangedFrom,
 	)
@@ -529,7 +536,7 @@ func (q *Queries) ShortlistByToken(ctx context.Context, tokenHash string) (Clien
 }
 
 const shortlistCandidates = `-- name: ShortlistCandidates :many
-SELECT id, tenant_id, shortlist_id, position, application_id, candidate_id, document_id, blind, label, note, decision, comment, answered_at, note_has_salary, stage_before, step_before, stage_after, changed_at, changed_from FROM client_shortlist_candidate WHERE shortlist_id = ANY ($1::text[]) ORDER BY shortlist_id, position
+SELECT id, tenant_id, shortlist_id, position, application_id, candidate_id, document_id, blind, label, note, decision, comment, answered_at, note_has_salary, stage_before, step_before, stage_after, version_after, changed_at, changed_from FROM client_shortlist_candidate WHERE shortlist_id = ANY ($1::text[]) ORDER BY shortlist_id, position
 `
 
 func (q *Queries) ShortlistCandidates(ctx context.Context, shortlistIds []string) ([]ClientShortlistCandidate, error) {
@@ -559,6 +566,7 @@ func (q *Queries) ShortlistCandidates(ctx context.Context, shortlistIds []string
 			&i.StageBefore,
 			&i.StepBefore,
 			&i.StageAfter,
+			&i.VersionAfter,
 			&i.ChangedAt,
 			&i.ChangedFrom,
 		); err != nil {
@@ -591,9 +599,10 @@ func (q *Queries) ShortlistTenant(ctx context.Context, tokenHash string) (Shortl
 
 const takeBackShortlistAnswer = `-- name: TakeBackShortlistAnswer :one
 UPDATE client_shortlist_candidate SET changed_from = decision, changed_at = now(),
-  decision = NULL, comment = NULL, answered_at = NULL, stage_before = NULL, step_before = NULL, stage_after = NULL
+  decision = NULL, comment = NULL, answered_at = NULL, stage_before = NULL, step_before = NULL, stage_after = NULL,
+  version_after = NULL
 WHERE id = $1 AND decision IS NOT NULL
-RETURNING id, tenant_id, shortlist_id, position, application_id, candidate_id, document_id, blind, label, note, decision, comment, answered_at, note_has_salary, stage_before, step_before, stage_after, changed_at, changed_from
+RETURNING id, tenant_id, shortlist_id, position, application_id, candidate_id, document_id, blind, label, note, decision, comment, answered_at, note_has_salary, stage_before, step_before, stage_after, version_after, changed_at, changed_from
 `
 
 // "Change my answer": the answer is taken back (the client may answer again);
@@ -619,6 +628,7 @@ func (q *Queries) TakeBackShortlistAnswer(ctx context.Context, id string) (Clien
 		&i.StageBefore,
 		&i.StepBefore,
 		&i.StageAfter,
+		&i.VersionAfter,
 		&i.ChangedAt,
 		&i.ChangedFrom,
 	)
