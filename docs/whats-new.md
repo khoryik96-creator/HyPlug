@@ -22,6 +22,7 @@ number is not the top one here.
 ## 1.195.0
 - Calls end in one tap: Interested, Not now, Not interested, Call back, No answer or Voicemail, shown on the timeline (optional). Call back offers a day to be reminded. Once HyPlug has learned from enough calls it suggests one: tap it to choose it.
 - With the AI off or its limit used, call notes said aloud are still sorted into the boxes, roughly and free: each sentence as said, in the box nearest in meaning. Check each box before saving.
+
 ## 1.192.0
 - One duplicate check everywhere a candidate comes in: the same email or LinkedIn joins them; the same phone with another name goes to Candidates › Possible duplicates, side by side with what matches, to Merge or mark Not the same person.
 - A merge can now be undone for 30 days: Undo merge on the kept candidate's history, or Settings › Merged candidates.
