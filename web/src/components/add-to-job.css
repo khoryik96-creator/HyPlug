@@ -1,0 +1,16 @@
+/* Adding candidates to an open job (1.188.0): "Add 3 to a job ▾" on the bar of
+   chosen rows, AI search's Add, and the open jobs to choose from. */
+.add-to-job { position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.job-menu { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: min(22rem, 86vw); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 16px 40px rgba(15, 23, 42, 0.18); padding: 0.6rem; display: grid; gap: 0.4rem; color: var(--ink); }
+.job-menu > input { min-height: 36px; width: 100%; }
+.job-menu ul { list-style: none; margin: 0; padding: 0; max-height: 15rem; overflow: auto; }
+.job-menu li.muted { padding: 0.4rem 0.35rem; }
+.job-menu li button, .pick-bar.dark .job-menu li button { display: block; width: 100%; text-align: left; background: transparent; color: var(--ink); border: 0; border-radius: 6px; min-height: 0; padding: 0.45rem 0.4rem; font-size: 0.88rem; font-weight: 400; overflow-wrap: anywhere; }
+.job-menu li button:hover, .pick-bar.dark .job-menu li button:hover:not(:disabled) { background: var(--soft); }
+.job-menu .job-menu-title { font-weight: 600; }
+.job-menu small { color: var(--muted); }
+.add-to-job-done { font-size: 0.82rem; }
+.pick-bar.dark .add-to-job-done a { color: #d9d3f0; }
+/* On a result row (AI search): the menu opens under the button, from its right edge. */
+.fit-add .job-menu { left: auto; right: 0; }
+.fit-add { justify-content: flex-end; }
