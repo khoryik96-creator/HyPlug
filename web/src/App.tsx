@@ -12,7 +12,7 @@ import { glowClicked } from "./components/topbarGlow";
 import { ErrorMessage } from "./components/ErrorMessage";
 import { forgetPlace } from "./components/outlook/outlookPlace";
 import { askInboxRefresh, useInboxChecking } from "./components/outlook/inboxRefresh";
-import { NewVersionNotice } from "./components/NewVersionNotice";
+import { AppVersion, UpdateNotices } from "./components/whatsNew/AppUpdates";
 import { NotificationBell } from "./components/Notifications";
 import { ProfileMenu } from "./components/ProfileMenu";
 import { careersRoute } from "./careersRoute";
@@ -158,7 +158,7 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
       <SessionKeeper onSignOut={signOutEverywhere} onExpired={onSignOut} />
       <header className={menuOpen ? "topbar menu-open" : "topbar"} inert={calendarModal}>
         <span className="brand">Hy<span>Plug</span></span>
-        <span className="app-version" title="HyPlug version">v{__APP_VERSION__}</span>
+        <AppVersion />
         <MainMenu routes={menu("main", permissions)} current={route.section} />
         <GlobalSearch permissions={permissions} />
         <div className="topbar-tools" onClickCapture={glowClicked}>
@@ -178,7 +178,7 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
       </header>
       <div className="shell-content">
         <div className="shell-page" inert={calendarModal}>
-          <NewVersionNotice />
+          <UpdateNotices />
           <AiNotice permissions={permissions} />
           <AiLimitNotice permissions={permissions} />
           <OpenTabs hash={hash} />

@@ -19,11 +19,11 @@ type Props = { entries?: readonly WhatsNewEntry[]; running?: string };
 function Entry({ entry, fresh = false }: { entry: WhatsNewEntry; fresh?: boolean }) {
   return (
     <li className="whats-new-entry">
-      <span className="whats-new-version">{entry.version}</span>
-      <div>
-        {entry.lines.map((line) => <p key={line}>{line}</p>)}
-        {fresh && <span className="whats-new-fresh">New</span>}
-      </div>
+      <span className="whats-new-when">
+        <span className="whats-new-version">{entry.version}</span>
+        {fresh && <span className="whats-new-fresh">New to you</span>}
+      </span>
+      <div>{entry.lines.map((line) => <p key={line}>{line}</p>)}</div>
     </li>
   );
 }
@@ -45,7 +45,7 @@ export function WhatsNewList({ entries, running, fresh, onClose }: { entries: re
         <h2 id="whats-new-list-title">What's new in HyPlug</h2>
         <IconButton label="Close" icon={<CloseIcon />} onClick={onClose} />
       </div>
-      <p className="muted small">You are on version {running}. The newest changes are at the top.</p>
+      <p className="muted small whats-new-intro">You are on version {running}. The newest changes are at the top.</p>
       <ul className="whats-new-entries">
         {entries.map((e) => <Entry key={e.version} entry={e} fresh={fresh.includes(e.version)} />)}
       </ul>
@@ -83,7 +83,7 @@ export function WhatsNewPanel({ entries = WHATS_NEW, running = __APP_VERSION__ }
             <ul className="whats-new-entries">
               {unseen.slice(0, PANEL_ENTRIES).map((e) => <Entry key={e.version} entry={e} />)}
             </ul>
-            {more > 0 && <p className="small">And {more} more {more === 1 ? "update" : "updates"}: See all.</p>}
+            {more > 0 && <p className="small whats-new-more">And {more} more {more === 1 ? "update" : "updates"} since you last looked, in See all.</p>}
           </div>
           <div className="whats-new-actions">
             <button type="button" className="link" aria-haspopup="dialog" onClick={() => { setOpen(unseen.map((e) => e.version)); markSeen(); }}>See all</button>
