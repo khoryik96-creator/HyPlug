@@ -4002,7 +4002,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Your own settings, such as the columns of your candidate list, your dashboard's order and its getting-started checklist */
+        /** Your own settings, such as the columns of your candidate list, your dashboard's order, its getting-started checklist and the What's new you have seen */
         get: operations["getMyPreferences"];
         /** Change your own settings (no one else's) */
         put: operations["putMyPreferences"];
@@ -11509,6 +11509,11 @@ export interface components {
             favouritesVersion?: number;
             /** @description You hid the dashboard's getting-started checklist (false: it shows while a step you can do is left). */
             guideDismissed?: boolean;
+            /**
+             * @description The newest HyPlug version whose What's new you have seen (the panel shown after an update closed, or the list opened). Left out until then. Saving an older version than the one kept keeps the newer one (a tab not reloaded since an update cannot bring the panel back).
+             * @example 1.190.0
+             */
+            whatsNewSeen?: string;
         };
         /** @description Your favourites in the dropdowns, shown first for you only. Saving sends the kinds it changes; a kind left out keeps its favourites. Nothing is removed from the lists themselves, and every item can still be chosen. */
         Favourites: {

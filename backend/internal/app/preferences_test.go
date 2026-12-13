@@ -154,3 +154,47 @@ func TestEachPersonHidesTheirOwnGettingStartedChecklist(t *testing.T) {
 	a.request(http.MethodGet, "/v1/me/preferences", me, nil).JSON(&p)
 	assert.Equal(t, []api.CandidateColumn{"status"}, p.CandidateColumns.MustGet(), "the columns stay as chosen")
 }
+
+func TestEachPersonKeepsTheNewestWhatsNewTheySaw(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleViewer)
+	me, other := tenant.Users[api.RoleRecruiter].Token, tenant.Users[api.RoleViewer].Token
+	seen := func(token string) string {
+		var p api.Preferences
+		res := a.request(http.MethodGet, "/v1/me/preferences", token, nil)
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		res.JSON(&p)
+		if p.WhatsNewSeen == nil {
+			return ""
+		}
+		return *p.WhatsNewSeen
+	}
+	save := func(token string, body map[string]any) {
+		res := a.request(http.MethodPut, "/v1/me/preferences", token, body)
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	}
+	assert.Empty(t, seen(me), "nothing seen yet")
+
+	save(me, map[string]any{"whatsNewSeen": "1.190.0"})
+	assert.Equal(t, "1.190.0", seen(me))
+	assert.Empty(t, seen(other), "someone else's is theirs (a viewer may keep one too)")
+	save(other, map[string]any{"whatsNewSeen": "1.189.2"})
+	assert.Equal(t, "1.189.2", seen(other))
+	assert.Equal(t, "1.190.0", seen(me))
+
+	// A tab still on an older version closing its panel never brings the newer one back.
+	save(me, map[string]any{"whatsNewSeen": "1.189.9"})
+	assert.Equal(t, "1.190.0", seen(me), "the newer one is kept")
+	save(me, map[string]any{"whatsNewSeen": "1.190.10"})
+	assert.Equal(t, "1.190.10", seen(me), "compared as numbers: 10 is after 9")
+	save(me, map[string]any{"whatsNewSeen": "1.190.9"})
+	assert.Equal(t, "1.190.10", seen(me))
+	save(me, map[string]any{"guideDismissed": true})
+	assert.Equal(t, "1.190.10", seen(me), "left out: kept")
+
+	for _, bad := range []string{"", "v1.190.0", "1.190", "1.190.0.1", "1.190.0-beta", "99999.0.0"} {
+		assert.Equal(t, http.StatusBadRequest, a.request(http.MethodPut, "/v1/me/preferences", me, map[string]any{"whatsNewSeen": bad}).Status, "%q is no version", bad)
+	}
+	assert.Equal(t, "1.190.10", seen(me))
+}

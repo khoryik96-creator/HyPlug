@@ -1,7 +1,8 @@
 package identity
 
-// Each person's own settings, such as the columns of their candidate list
-// and whether they hid the dashboard's getting-started checklist.
+// Each person's own settings, such as the columns of their candidate list,
+// whether they hid the dashboard's getting-started checklist and the newest
+// version whose What's new they have seen.
 // The database lets a person see and change only their own.
 
 import (
@@ -118,6 +119,12 @@ func (m *Module) SetPreferences(ctx context.Context, p authz.Principal, in api.P
 			}
 			changes["guideDismissed"] = *in.GuideDismissed
 		}
+		if in.WhatsNewSeen != nil {
+			if err := q.SetWhatsNewSeen(ctx, *in.WhatsNewSeen); err != nil {
+				return err
+			}
+			changes["whatsNewSeen"] = *in.WhatsNewSeen
+		}
 		row, err := q.GetPreferences(ctx)
 		if err != nil && !database.IsNoRows(err) {
 			return err
@@ -142,6 +149,7 @@ func preferencesOf(row store.GetPreferencesRow) api.Preferences {
 	out.FavouritesVersion = &version
 	dismissed := row.GuideDismissed
 	out.GuideDismissed = &dismissed
+	out.WhatsNewSeen = row.WhatsNewSeen
 	if row.CandidateColumns != nil {
 		cols := make([]api.CandidateColumn, 0, len(row.CandidateColumns))
 		for _, c := range row.CandidateColumns {

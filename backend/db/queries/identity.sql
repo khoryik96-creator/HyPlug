@@ -167,7 +167,7 @@ SELECT EXISTS (SELECT 1 FROM revoked_session WHERE id = @id);
 
 -- The signed-in person's own settings (none until they change one).
 -- name: GetPreferences :one
-SELECT candidate_columns, dashboard_blocks, favourites, favourites_version, guide_dismissed FROM user_preference WHERE user_id = app_current_user();
+SELECT candidate_columns, dashboard_blocks, favourites, favourites_version, guide_dismissed, whats_new_seen FROM user_preference WHERE user_id = app_current_user();
 
 -- name: SetCandidateColumns :exec
 INSERT INTO user_preference (tenant_id, user_id, candidate_columns)
@@ -195,6 +195,15 @@ RETURNING favourites_version;
 INSERT INTO user_preference (tenant_id, user_id, guide_dismissed)
 VALUES (app_current_tenant(), app_current_user(), @guide_dismissed::boolean)
 ON CONFLICT (tenant_id, user_id) DO UPDATE SET guide_dismissed = EXCLUDED.guide_dismissed, updated_at = now();
+
+-- What's new seen up to a version: never back to an older one (a tab not
+-- reloaded since an update closing its panel), compared as numbers.
+-- name: SetWhatsNewSeen :exec
+INSERT INTO user_preference (tenant_id, user_id, whats_new_seen)
+VALUES (app_current_tenant(), app_current_user(), @whats_new_seen::text)
+ON CONFLICT (tenant_id, user_id) DO UPDATE SET whats_new_seen = EXCLUDED.whats_new_seen, updated_at = now()
+WHERE user_preference.whats_new_seen IS NULL
+   OR string_to_array(EXCLUDED.whats_new_seen, '.')::int[] > string_to_array(user_preference.whats_new_seen, '.')::int[];
 
 -- name: ResetCandidateColumns :exec
 UPDATE user_preference SET candidate_columns = NULL, updated_at = now() WHERE user_id = app_current_user();

@@ -2358,6 +2358,7 @@ type UserPreference struct {
 	Favourites        []byte
 	GuideDismissed    bool
 	FavouritesVersion int32
+	WhatsNewSeen      *string
 }
 
 type UserTwoStep struct {
