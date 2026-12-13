@@ -195,6 +195,8 @@ func NewModules(d Deps) *Modules {
 		Candidates: assistantCandidates{m.Candidates}, CVs: m.Documents, Jobs: assistantJobs{m.Jobs},
 		Applications: assistantApplications{m.Pipeline},
 		Market:       assistantMarket{m},
+		History:      assistantHistory{m}, // Catch me up (1.189.0)
+		Zone:         d.Config.TimeZone,
 		AI:           m.AIProviders,
 		Agency:       m.Identity,
 		Usage:        assistantUsage{aiLedger{m.AIUsage}},

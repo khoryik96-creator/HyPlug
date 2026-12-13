@@ -1,0 +1,133 @@
+package assistant
+
+import (
+	"encoding/json"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
+)
+
+func TestWhatCatchMeUpReadIsSaidInWords(t *testing.T) {
+	assert.Equal(t, "nothing", ReadText(Counts{}))
+	assert.Equal(t, "6 notes, 2 calls, 1 interview, 4 stage moves", ReadText(Counts{Notes: 6, Calls: 2, Interviews: 1, StageMoves: 4}))
+	assert.Equal(t, "1 note, 1 client comment, 2 open tasks", ReadText(Counts{Notes: 1, ClientComments: 1, Tasks: 2}))
+	c := CountsOf(History{Notes: []HistoryNote{{Kind: "screening"}, {Kind: "general"}, {Kind: "bd_call"}, {Kind: "whatsapp"}}})
+	assert.Equal(t, Counts{Notes: 2, Calls: 2}, c, "calls and meetings apart from notes")
+}
+
+func TestCatchMeUpReadsTheNewestOfEachKindUpToItsLimit(t *testing.T) {
+	notes := make([]HistoryNote, 30)
+	for i := range notes {
+		notes[i] = HistoryNote{Kind: "general", Body: "n", At: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC).Add(-time.Duration(i) * time.Hour)}
+	}
+	got := Capped(History{Notes: notes})
+	require.Len(t, got.Notes, maxCatchUpNotes)
+	assert.Equal(t, notes[0], got.Notes[0], "the newest kept")
+}
+
+var zone = time.FixedZone("MYT", 8*3600)
+
+func TestCatchMeUpWithoutTheAIFillsItsPartsFromTheData(t *testing.T) {
+	now := time.Date(2026, 12, 13, 10, 0, 0, 0, zone)
+	submitted := "submitted"
+	h := History{
+		Notes: []HistoryNote{{Kind: "screening", Body: "Expects RM 8,000", At: now.Add(-48 * time.Hour)}, {Kind: "general", Body: "Old", At: now.Add(-240 * time.Hour)}},
+		Moves: []HistoryMove{
+			{OnJob: OnJob{ApplicationID: "appl_1", JobTitle: "Finance Manager"}, From: &submitted, To: "interview", At: now.Add(-24 * time.Hour)},
+			{OnJob: OnJob{ApplicationID: "appl_1", JobTitle: "Finance Manager"}, To: "submitted", At: now.Add(-72 * time.Hour)},
+			{OnJob: OnJob{ApplicationID: "appl_2", JobTitle: "Auditor"}, To: "applied", At: now.Add(-96 * time.Hour)},
+		},
+		Interviews: []HistoryInterview{
+			{Title: "Second", StartsAt: now.Add(96 * time.Hour), Status: "scheduled"},
+			{Title: "First", StartsAt: now.Add(24 * time.Hour), Status: "scheduled", Feedback: []HistoryFeedback{{Recommendation: "yes"}}},
+			{Title: "Screen", StartsAt: now.Add(-24 * time.Hour), Status: "completed"},
+		},
+		ClientAnswers: []HistoryClientAnswer{{Approved: true, Comment: "Call me on 019-888 7777", At: now}},
+		Tasks: []HistoryTask{
+			{Title: "Chase the client", DueOn: time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)},
+			{Title: "Prepare the candidate", DueOn: time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC)},
+		},
+	}
+	p := PlainCatchUp(h, now.AddDate(0, 0, -CatchUpDays), now, zone)
+	assert.Equal(t, "1 note, 1 call, 3 interviews, 3 stage moves, 1 client comment, 2 open tasks", p.ReadText)
+	require.Len(t, p.Moves, 2, "the latest move of each application")
+	assert.Equal(t, "interview", p.Moves[0].To)
+	assert.Equal(t, "Auditor", p.Moves[1].JobTitle)
+	require.NotNil(t, p.LastContact)
+	assert.Equal(t, HistoryNote{Kind: "screening", At: h.Notes[0].At}, *p.LastContact, "when and what kind, never its words")
+	require.NotNil(t, p.NextInterview)
+	assert.Equal(t, "First", p.NextInterview.Title, "the soonest to come")
+	assert.Empty(t, p.NextInterview.Feedback)
+	require.Len(t, p.ClientAnswers, 1)
+	assert.Empty(t, p.ClientAnswers[0].Comment, "the plain catch-up shows no comment")
+	require.Len(t, p.Tasks, 2)
+	assert.True(t, p.Tasks[0].Overdue, "due yesterday")
+	assert.False(t, p.Tasks[1].Overdue, "due today")
+}
+
+func TestTheAISeesNoContactDetailsNamesSalaryOrNumbersInACatchUp(t *testing.T) {
+	now := time.Date(2026, 12, 13, 10, 0, 0, 0, zone)
+	comments := "Strong yes. Siti wants RM 9,500, reach her on 012-345 6789."
+	h := History{
+		Notes: []HistoryNote{{Kind: "call", At: now.Add(-time.Hour), Body: "Siti Aisyah (siti@mail.test, +60 12-345 6789) is keen.\n" +
+			"Expected salary: 9000\nIC 900101-14-5678, passport A12345678. Asks for lapan ribu. Notice two months."}},
+		Moves:         []HistoryMove{{OnJob: OnJob{ApplicationID: "appl_1", CandidateID: "cand_1", JobTitle: "Finance Manager", CompanyName: "Maju Bhd"}, To: "submitted", At: now.Add(-2 * time.Hour)}},
+		Interviews:    []HistoryInterview{{OnJob: OnJob{ApplicationID: "appl_1"}, Title: "First interview", StartsAt: now.Add(-time.Hour), Status: "completed", Feedback: []HistoryFeedback{{Recommendation: "strong_yes", Comments: &comments, At: now}}}},
+		ClientAnswers: []HistoryClientAnswer{{OnJob: OnJob{ApplicationID: "appl_1"}, Approved: false, Comment: "Too dear at 12k; call 019-888 7777", At: now}},
+		Tasks:         []HistoryTask{{Title: "Reminder: call Siti back", DueOn: time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)}},
+	}
+	person := redact.IdentityOf("Siti Aisyah", "siti@mail.test", "+60 12-345 6789")
+	sections := CatchUpSections(Section{Title: "Candidate profile", Text: "Current title: Accountant"}, h, person, now, zone)
+	raw, err := json.Marshal(sections)
+	require.NoError(t, err)
+	sent := string(raw)
+	for _, leak := range []string{"Siti", "Aisyah", "siti@mail.test", "345 6789", "9000", "9,500", "900101", "5678", "12345678", "lapan ribu", "12k", "888 7777"} {
+		assert.NotContains(t, sent, leak)
+	}
+	for _, kept := range []string{"is keen", "Notice two months", "13 Dec 2026", "Call:", "the candidate for Finance Manager at Maju Bhd was added at Submitted to the client",
+		"Feedback (13 Dec 2026): strong yes", "the client turned down", "(due 10 Dec 2026, overdue)", "[number]"} {
+		assert.Contains(t, sent, kept)
+	}
+	titles := []string{}
+	for _, s := range sections {
+		titles = append(titles, s.Title)
+	}
+	assert.Equal(t, []string{"Candidate profile", "Today", "Stage moves (newest first)", "Notes and calls (newest first; sensitive ones are never included)",
+		"Interviews (latest first, those to come included)", "The client's answers on shortlist links (newest first)",
+		"The recruiter's open tasks and reminders on it (soonest first)"}, titles)
+}
+
+func TestOnAJobTheCandidatesAreNumberedNotNamed(t *testing.T) {
+	now := time.Date(2026, 12, 13, 10, 0, 0, 0, zone)
+	h := History{
+		Notes: []HistoryNote{{Kind: "client_meeting", At: now, Body: "The client prefers Nurul Huda over Farid."}},
+		Moves: []HistoryMove{
+			{OnJob: OnJob{ApplicationID: "a1", CandidateID: "c1", CandidateName: "Farid Hassan"}, To: "interview", At: now},
+			{OnJob: OnJob{ApplicationID: "a2", CandidateID: "c2", CandidateName: "Nurul Huda"}, To: "submitted", At: now.Add(-time.Hour)},
+		},
+		People: []Person{{ID: "c1", Name: "Farid Hassan"}, {ID: "c2", Name: "Nurul Huda"}, {ID: "c3", Name: "Mei Ling Chong"}},
+		Tasks:  []HistoryTask{{Title: "Send Mei Ling's CV", DueOn: time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)}},
+	}
+	raw, err := json.Marshal(CatchUpSections(Section{Title: "Job", Text: "Title: Finance Manager"}, h, redact.Identity{}, now, zone))
+	require.NoError(t, err)
+	sent := string(raw)
+	for _, name := range []string{"Farid", "Hassan", "Nurul", "Huda", "Mei Ling"} {
+		assert.NotContains(t, sent, name)
+	}
+	assert.Contains(t, sent, "Candidate 1 was added at Interview")
+	assert.Contains(t, sent, "The client prefers Candidate 2 over Candidate 1.")
+	assert.Contains(t, sent, "Send Candidate 3")
+}
+
+func TestCatchUpIsForACandidateOrAJob(t *testing.T) {
+	_, err := CheckQuestion(Question{SubjectType: "application", SubjectID: "appl_1", Kind: KindCatchUp})
+	assert.Error(t, err, "not for a candidate's job")
+	for _, subject := range []string{"candidate", "job"} {
+		_, err := CheckQuestion(Question{SubjectType: subject, SubjectID: "x_1", Kind: KindCatchUp})
+		assert.NoError(t, err)
+	}
+}

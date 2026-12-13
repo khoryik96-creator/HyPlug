@@ -797,6 +797,7 @@ class AssistantKind(StrEnum):
     fit = "fit"
     question = "question"
     market_map = "market_map"
+    catch_up = "catch_up"
 
 
 class AssistantAnswerStatus(StrEnum):
@@ -850,12 +851,62 @@ class AssistantAnswer(BaseModel):
     answer: Annotated[str | None, Field(...)]
     error: Annotated[str | None, Field(...)]
     model: Annotated[str | None, Field(description="The AI model that answered.")]
+    read: Annotated[
+        str | None,
+        Field(
+            description='What Catch me up read, in words ("6 notes, 2 calls, 1 interview, 4 stage moves"); null for other kinds.'
+        ),
+    ]
     createdAt: AwareDatetime
     answeredAt: Annotated[AwareDatetime | None, Field(...)]
 
 
 class AssistantAnswerList(BaseModel):
     items: list[AssistantAnswer]
+
+
+class AssistantCatchUpSubject(StrEnum):
+    candidate = "candidate"
+    job = "job"
+
+
+class AssistantCatchUpRead(BaseModel):
+    notes: Annotated[int, Field(ge=0)]
+    calls: Annotated[
+        int,
+        Field(
+            description="Notes of calls and meetings (screening, update, business development, reference, client meeting, internal interview).",
+            ge=0,
+        ),
+    ]
+    interviews: Annotated[int, Field(ge=0)]
+    stageMoves: Annotated[int, Field(ge=0)]
+    clientComments: Annotated[int, Field(description="The client's answers on shortlist links.", ge=0)]
+    tasks: Annotated[int, Field(description="Your open tasks and reminders on it.", ge=0)]
+
+
+class AssistantCatchUpInterview(BaseModel):
+    title: str
+    startsAt: AwareDatetime
+    candidateName: str
+    jobTitle: str
+    companyName: str
+
+
+class AssistantCatchUpClientAnswer(BaseModel):
+    approved: Annotated[
+        bool, Field(description="The client approved the candidate (false: turned them down).")
+    ]
+    at: AwareDatetime
+    candidateName: str
+    jobTitle: str
+    companyName: str
+
+
+class AssistantCatchUpTask(BaseModel):
+    title: str
+    dueOn: date_aliased
+    overdue: bool
 
 
 class AssistantSection(BaseModel):
@@ -9702,6 +9753,56 @@ class AssistantQuestion(BaseModel):
     page: Annotated[
         AssistantPage | None, Field(description="Owl's Read page (chat only): what the page in front shows.")
     ] = None
+
+
+class AssistantCatchUpMove(BaseModel):
+    candidateName: str
+    jobTitle: str
+    companyName: str
+    fromStage: Annotated[
+        Stage | None, Field(description="Null when the candidate was added to the job at toStage.")
+    ]
+    toStage: Stage
+    at: AwareDatetime
+
+
+class AssistantCatchUpContact(BaseModel):
+    kind: NoteKind
+    at: AwareDatetime
+
+
+class AssistantCatchUp(BaseModel):
+    since: Annotated[AwareDatetime, Field(description="From when the history was read (90 days back).")]
+    read: AssistantCatchUpRead
+    readText: Annotated[
+        str,
+        Field(
+            description='What was read, in words, as the AI\'s Catch me up says it ("6 notes, 2 calls"; "nothing").'
+        ),
+    ]
+    moves: Annotated[
+        list[AssistantCatchUpMove],
+        Field(
+            description="The latest stage move of each application moved in the period, newest first.",
+            max_length=5,
+        ),
+    ]
+    lastContact: Annotated[
+        AssistantCatchUpContact | None,
+        Field(description="The newest note or call (null when none in the period)."),
+    ]
+    nextInterview: Annotated[
+        AssistantCatchUpInterview | None,
+        Field(description="The soonest interview still to come (null when none)."),
+    ]
+    clientAnswers: Annotated[
+        list[AssistantCatchUpClientAnswer],
+        Field(description="The client's latest answers on shortlist links, newest first.", max_length=3),
+    ]
+    tasks: Annotated[
+        list[AssistantCatchUpTask],
+        Field(description="Your open tasks and reminders on it, soonest due first.", max_length=5),
+    ]
 
 
 class AuditEntry(BaseModel):

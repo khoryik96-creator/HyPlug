@@ -18,6 +18,12 @@ SELECT * FROM interview WHERE id = @id;
 -- name: ListApplicationInterviews :many
 SELECT * FROM interview WHERE application_id = @application_id ORDER BY starts_at LIMIT 100;
 
+-- Some applications' interviews from a moment on (those to come too), the
+-- latest first: what the assistant's Catch me up reads (1.189.0).
+-- name: InterviewsOnApplicationsSince :many
+SELECT * FROM interview WHERE application_id = ANY(@application_ids::text[]) AND starts_at >= @since
+ORDER BY starts_at DESC, id DESC LIMIT @max_rows::integer;
+
 -- Interviews in a time range, optionally only one interviewer's.
 -- name: ListInterviews :many
 SELECT * FROM interview

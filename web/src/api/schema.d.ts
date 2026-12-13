@@ -190,6 +190,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/assistant/catch-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Catch me up without the AI, from a record's recent history (when the AI is off)
+         * @description What a candidate's or a job's last 90 days hold that is not sensitive and that you may see, as data: the latest stage moves, the last contact, the next interview, the client's answers on shortlist links, your open tasks and reminders, and what was read. The page puts them in Catch me up's four parts (1.189.0).
+         */
+        get: operations["getCatchUp"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/assistant/answers": {
         parameters: {
             query?: never;
@@ -7883,10 +7903,10 @@ export interface components {
          */
         AssistantSubjectType: "candidate" | "job" | "application" | "chat";
         /**
-         * @description summary = a short summary; red_flags = gaps, red flags and what to ask about; fit = how well the candidate fits the job (applications only); question = your own question; market_map = market insights for a job (jobs only): who to approach, where they work, other titles, skills, pay and difficulty, from what the AI knows of the market as well as the job (estimates, to check).
+         * @description summary = a short summary; red_flags = gaps, red flags and what to ask about; fit = how well the candidate fits the job (applications only); question = your own question; market_map = market insights for a job (jobs only): who to approach, where they work, other titles, skills, pay and difficulty, from what the AI knows of the market as well as the job (estimates, to check); catch_up = Catch me up (candidates and jobs, 1.189.0): the record's recent history that is not sensitive (notes and calls, interview feedback, the client's comments on shortlist links, stage moves, your open tasks; the last 90 days) in four short parts: where things stand, who we are waiting on, risks, the next step. The page asks for catch_up in place of summary.
          * @enum {string}
          */
-        AssistantKind: "summary" | "red_flags" | "fit" | "question" | "market_map";
+        AssistantKind: "summary" | "red_flags" | "fit" | "question" | "market_map" | "catch_up";
         /**
          * @description queued = waiting for the AI; done = answered; failed = the AI could not answer (see error).
          * @enum {string}
@@ -7939,6 +7959,8 @@ export interface components {
             error: string | null;
             /** @description The AI model that answered. */
             model: string | null;
+            /** @description What Catch me up read, in words ("6 notes, 2 calls, 1 interview, 4 stage moves"); null for other kinds. */
+            read: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -7946,6 +7968,82 @@ export interface components {
         };
         AssistantAnswerList: {
             items: components["schemas"]["AssistantAnswer"][];
+        };
+        /**
+         * @description What Catch me up is about.
+         * @enum {string}
+         */
+        AssistantCatchUpSubject: "candidate" | "job";
+        /** @description How much of each kind of history was read (counts only). */
+        AssistantCatchUpRead: {
+            notes: number;
+            /** @description Notes of calls and meetings (screening, update, business development, reference, client meeting, internal interview). */
+            calls: number;
+            interviews: number;
+            stageMoves: number;
+            /** @description The client's answers on shortlist links. */
+            clientComments: number;
+            /** @description Your open tasks and reminders on it. */
+            tasks: number;
+        };
+        AssistantCatchUpMove: {
+            candidateName: string;
+            jobTitle: string;
+            companyName: string;
+            /** @description Null when the candidate was added to the job at toStage. */
+            fromStage: components["schemas"]["Stage"] | null;
+            toStage: components["schemas"]["Stage"];
+            /** Format: date-time */
+            at: string;
+        };
+        AssistantCatchUpContact: {
+            kind: components["schemas"]["NoteKind"];
+            /** Format: date-time */
+            at: string;
+        };
+        AssistantCatchUpInterview: {
+            title: string;
+            /** Format: date-time */
+            startsAt: string;
+            candidateName: string;
+            jobTitle: string;
+            companyName: string;
+        };
+        AssistantCatchUpClientAnswer: {
+            /** @description The client approved the candidate (false: turned them down). */
+            approved: boolean;
+            /** Format: date-time */
+            at: string;
+            candidateName: string;
+            jobTitle: string;
+            companyName: string;
+        };
+        AssistantCatchUpTask: {
+            title: string;
+            /** Format: date */
+            dueOn: string;
+            overdue: boolean;
+        };
+        /** @description A record's recent history as data, for Catch me up without the AI. Only what is not sensitive and what the asking user may see. */
+        AssistantCatchUp: {
+            /**
+             * Format: date-time
+             * @description From when the history was read (90 days back).
+             */
+            since: string;
+            read: components["schemas"]["AssistantCatchUpRead"];
+            /** @description What was read, in words, as the AI's Catch me up says it ("6 notes, 2 calls"; "nothing"). */
+            readText: string;
+            /** @description The latest stage move of each application moved in the period, newest first. */
+            moves: components["schemas"]["AssistantCatchUpMove"][];
+            /** @description The newest note or call (null when none in the period). */
+            lastContact: components["schemas"]["AssistantCatchUpContact"] | null;
+            /** @description The soonest interview still to come (null when none). */
+            nextInterview: components["schemas"]["AssistantCatchUpInterview"] | null;
+            /** @description The client's latest answers on shortlist links, newest first. */
+            clientAnswers: components["schemas"]["AssistantCatchUpClientAnswer"][];
+            /** @description Your open tasks and reminders on it, soonest due first. */
+            tasks: components["schemas"]["AssistantCatchUpTask"][];
         };
         AssistantSection: {
             /** @description What this is, e.g. Profile, CV text, Job. */
@@ -16604,6 +16702,33 @@ export interface operations {
                     "application/json": components["schemas"]["AssistantEmailDraft"];
                 };
             };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getCatchUp: {
+        parameters: {
+            query: {
+                subjectType: components["schemas"]["AssistantCatchUpSubject"];
+                subjectId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantCatchUp"];
+                };
+            };
+            400: components["responses"]["ValidationFailed"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

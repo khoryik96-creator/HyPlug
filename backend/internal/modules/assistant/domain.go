@@ -93,6 +93,9 @@ func CheckQuestion(q Question) (Question, error) {
 	if q.Kind == "market_map" && q.SubjectType != "job" {
 		errs.Add("kind", "market_map is for a job")
 	}
+	if q.Kind == KindCatchUp && q.SubjectType != "candidate" && q.SubjectType != "job" {
+		errs.Add("kind", "catch_up is for a candidate or a job")
+	}
 	if strings.TrimSpace(q.SubjectID) == "" {
 		errs.Add("subjectId", "is required")
 	}

@@ -11,6 +11,7 @@
 //
 //	assistant.go  the module's public API and what it needs from other modules
 //	domain.go     what the AI may see, and the rules for a question (unit tested)
+//	catchup*.go   Catch me up: a record's recent history, for the AI or as data
 //	service.go    use cases: one transaction each
 //	http.go       HTTP handlers: contract types <-> service calls
 //	internal/store generated SQL (db/queries/assistant.sql); private to this module
@@ -52,6 +53,16 @@ type Deps struct {
 	Market interface {
 		PoolText(ctx context.Context, tx pgx.Tx, p authz.Principal, jobID string) (string, error)
 	}
+	// History is a candidate's or a job's history since a moment that is
+	// not sensitive, as the user may see it, in the caller's transaction:
+	// what Catch me up reads (notes, pipeline, interviews, shortlists and
+	// automations). Nil: none.
+	History interface {
+		CatchUp(ctx context.Context, tx pgx.Tx, p authz.Principal, subjectType, subjectID string, since time.Time) (History, error)
+	}
+	// Zone is the company's time zone, for the days Catch me up gives
+	// (nil: UTC).
+	Zone *time.Location
 	// AI is the AI provider the company uses (aiproviders).
 	AI interface {
 		Access(ctx context.Context, tx pgx.Tx) (*api.AiAccess, bool, error)

@@ -752,6 +752,28 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /v1/assistant/catch-up:
+    get:
+      operationId: getCatchUp
+      tags: [assistant]
+      summary: Catch me up without the AI, from a record's recent history (when the AI is off)
+      description: >
+        What a candidate's or a job's last 90 days hold that is not sensitive and that you may see, as data: the latest stage moves, the last contact, the next interview, the client's answers on shortlist links, your open tasks and reminders, and what was read. The page puts them in Catch me up's four parts (1.189.0).
+
+      x-permission: assistant:use
+      parameters:
+        - {name: subjectType, in: query, required: true, schema: {$ref: '#/components/schemas/AssistantCatchUpSubject'}}
+        - {name: subjectId, in: query, required: true, schema: {type: string, maxLength: 40}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssistantCatchUp'}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /v1/assistant/answers:
     get:
       operationId: listAssistantAnswers
@@ -12482,9 +12504,9 @@ components:
     AssistantKind:
       type: string
       description: >
-        summary = a short summary; red_flags = gaps, red flags and what to ask about; fit = how well the candidate fits the job (applications only); question = your own question; market_map = market insights for a job (jobs only): who to approach, where they work, other titles, skills, pay and difficulty, from what the AI knows of the market as well as the job (estimates, to check).
+        summary = a short summary; red_flags = gaps, red flags and what to ask about; fit = how well the candidate fits the job (applications only); question = your own question; market_map = market insights for a job (jobs only): who to approach, where they work, other titles, skills, pay and difficulty, from what the AI knows of the market as well as the job (estimates, to check); catch_up = Catch me up (candidates and jobs, 1.189.0): the record's recent history that is not sensitive (notes and calls, interview feedback, the client's comments on shortlist links, stage moves, your open tasks; the last 90 days) in four short parts: where things stand, who we are waiting on, risks, the next step. The page asks for catch_up in place of summary.
 
-      enum: [summary, red_flags, fit, question, market_map]
+      enum: [summary, red_flags, fit, question, market_map, catch_up]
     AssistantAnswerStatus:
       type: string
       description: queued = waiting for the AI; done = answered; failed = the AI could not answer (see error).
@@ -12523,7 +12545,7 @@ components:
         person: {type: string, maxLength: 200, description: "The person the page is about (a LinkedIn profile's name), to take out of the text."}
     AssistantAnswer:
       type: object
-      required: [id, subjectType, subjectId, kind, question, status, answer, error, model, createdAt, answeredAt]
+      required: [id, subjectType, subjectId, kind, question, status, answer, error, model, read, createdAt, answeredAt]
       properties:
         id: {$ref: '#/components/schemas/AssistantAnswerId'}
         subjectType: {$ref: '#/components/schemas/AssistantSubjectType'}
@@ -12534,6 +12556,7 @@ components:
         answer: {type: string, nullable: true}
         error: {type: string, nullable: true}
         model: {type: string, nullable: true, description: The AI model that answered.}
+        read: {type: string, nullable: true, description: "What Catch me up read, in words (\"6 notes, 2 calls, 1 interview, 4 stage moves\"); null for other kinds."}
         createdAt: {type: string, format: date-time}
         answeredAt: {type: string, format: date-time, nullable: true}
     AssistantAnswerList:
@@ -12543,6 +12566,98 @@ components:
         items:
           type: array
           items: {$ref: '#/components/schemas/AssistantAnswer'}
+    AssistantCatchUpSubject:
+      type: string
+      description: What Catch me up is about.
+      enum: [candidate, job]
+    AssistantCatchUpRead:
+      type: object
+      description: How much of each kind of history was read (counts only).
+      required: [notes, calls, interviews, stageMoves, clientComments, tasks]
+      properties:
+        notes: {type: integer, minimum: 0}
+        calls: {type: integer, minimum: 0, description: "Notes of calls and meetings (screening, update, business development, reference, client meeting, internal interview)."}
+        interviews: {type: integer, minimum: 0}
+        stageMoves: {type: integer, minimum: 0}
+        clientComments: {type: integer, minimum: 0, description: The client's answers on shortlist links.}
+        tasks: {type: integer, minimum: 0, description: Your open tasks and reminders on it.}
+    AssistantCatchUpMove:
+      type: object
+      required: [candidateName, jobTitle, companyName, fromStage, toStage, at]
+      properties:
+        candidateName: {type: string}
+        jobTitle: {type: string}
+        companyName: {type: string}
+        fromStage:
+          description: Null when the candidate was added to the job at toStage.
+          allOf: [{$ref: '#/components/schemas/Stage'}]
+          nullable: true
+        toStage: {$ref: '#/components/schemas/Stage'}
+        at: {type: string, format: date-time}
+    AssistantCatchUpContact:
+      type: object
+      required: [kind, at]
+      properties:
+        kind: {$ref: '#/components/schemas/NoteKind'}
+        at: {type: string, format: date-time}
+    AssistantCatchUpInterview:
+      type: object
+      required: [title, startsAt, candidateName, jobTitle, companyName]
+      properties:
+        title: {type: string}
+        startsAt: {type: string, format: date-time}
+        candidateName: {type: string}
+        jobTitle: {type: string}
+        companyName: {type: string}
+    AssistantCatchUpClientAnswer:
+      type: object
+      required: [approved, at, candidateName, jobTitle, companyName]
+      properties:
+        approved: {type: boolean, description: "The client approved the candidate (false: turned them down)."}
+        at: {type: string, format: date-time}
+        candidateName: {type: string}
+        jobTitle: {type: string}
+        companyName: {type: string}
+    AssistantCatchUpTask:
+      type: object
+      required: [title, dueOn, overdue]
+      properties:
+        title: {type: string}
+        dueOn: {type: string, format: date}
+        overdue: {type: boolean}
+    AssistantCatchUp:
+      type: object
+      description: >
+        A record's recent history as data, for Catch me up without the AI. Only what is not sensitive and what the asking user may see.
+
+      required: [since, read, readText, moves, lastContact, nextInterview, clientAnswers, tasks]
+      properties:
+        since: {type: string, format: date-time, description: From when the history was read (90 days back).}
+        read: {$ref: '#/components/schemas/AssistantCatchUpRead'}
+        readText: {type: string, description: "What was read, in words, as the AI's Catch me up says it (\"6 notes, 2 calls\"; \"nothing\")."}
+        moves:
+          type: array
+          maxItems: 5
+          description: The latest stage move of each application moved in the period, newest first.
+          items: {$ref: '#/components/schemas/AssistantCatchUpMove'}
+        lastContact:
+          description: The newest note or call (null when none in the period).
+          allOf: [{$ref: '#/components/schemas/AssistantCatchUpContact'}]
+          nullable: true
+        nextInterview:
+          description: The soonest interview still to come (null when none).
+          allOf: [{$ref: '#/components/schemas/AssistantCatchUpInterview'}]
+          nullable: true
+        clientAnswers:
+          type: array
+          maxItems: 3
+          description: The client's latest answers on shortlist links, newest first.
+          items: {$ref: '#/components/schemas/AssistantCatchUpClientAnswer'}
+        tasks:
+          type: array
+          maxItems: 5
+          description: Your open tasks and reminders on it, soonest due first.
+          items: {$ref: '#/components/schemas/AssistantCatchUpTask'}
     AssistantSection:
       type: object
       additionalProperties: false

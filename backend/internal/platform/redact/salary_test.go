@@ -35,3 +35,8 @@ func TestWithoutMoneyTakesOutEveryAmount(t *testing.T) {
 		}
 	}
 }
+
+func TestWithoutNumbersHidesEveryNumberAsCallSortingDoes(t *testing.T) {
+	got := WithoutNumbers("Expects RM 8,500 (lapan ribu lima ratus), IC 900101-14-5678, notice two months, 3 years.")
+	assert.Equal(t, "Expects RM [number] ([number]), IC [number]-[number]-[number], notice two months, [number] years.", got)
+}

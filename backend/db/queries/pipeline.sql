@@ -156,11 +156,14 @@ SELECT application_id, to_stage, to_category, max(changed_at)::timestamptz AS la
 WHERE application_id = ANY(@ids::text[])
 GROUP BY application_id, to_stage, to_category;
 
--- Stage moves, newest first (the dashboard's timeline, or one candidate's).
+-- Stage moves, newest first (the dashboard's timeline, or one candidate's;
+-- one job's, or since a moment: the assistant's Catch me up, 1.189.0).
 -- name: StageMoves :many
 SELECT c.id, c.application_id, c.from_stage, c.to_stage, c.from_category, c.to_category, c.changed_at, c.changed_by, a.candidate_id, a.job_order_id
 FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
 WHERE (sqlc.narg(candidate_id)::text IS NULL OR a.candidate_id = sqlc.narg(candidate_id)::text)
+  AND (sqlc.narg(job_id)::text IS NULL OR a.job_order_id = sqlc.narg(job_id)::text)
+  AND (sqlc.narg(since)::timestamptz IS NULL OR c.changed_at >= sqlc.narg(since)::timestamptz)
 ORDER BY c.changed_at DESC, c.id DESC
 LIMIT @max_rows::integer;
 

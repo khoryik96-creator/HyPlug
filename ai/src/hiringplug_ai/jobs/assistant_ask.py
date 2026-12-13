@@ -18,6 +18,7 @@ from ..contracts import (
 )
 from ..providers import UNNAMED, ProviderError
 from ..queue import FollowUp
+from . import assistant_catch_up
 
 if TYPE_CHECKING:
     from . import Deps
@@ -76,6 +77,7 @@ JOB_TASKS: dict[AssistantKind, str] = {
         "If nothing is missing, say so."
     ),
     AssistantKind.question: "Answer the recruiter's question about this job.",
+    AssistantKind.catch_up: assistant_catch_up.TASK_JOB,
 }
 
 SYSTEM_ASK_JOB = f"""You help recruiters at a recruitment agency in Malaysia with a job they are filling.
@@ -140,6 +142,7 @@ TASKS: dict[AssistantKind, str] = {
         "Map the talent market for this job: who to approach and where they work now, "
         "what to search for, what they are paid, and how hard the role will be to fill."
     ),
+    AssistantKind.catch_up: assistant_catch_up.TASK_CANDIDATE,
 }
 
 
@@ -154,6 +157,8 @@ def system_for(payload: AssistantAskJob) -> str:
         return SYSTEM_CHAT
     if payload.kind == AssistantKind.market_map:
         return SYSTEM_MARKET
+    if payload.kind == AssistantKind.catch_up:  # Catch me up (1.189.0)
+        return assistant_catch_up.system(_about_job(payload))
     if payload.kind == AssistantKind.question:
         return SYSTEM_ASK_JOB if _about_job(payload) else SYSTEM_ASK
     return SYSTEM_JOB if _about_job(payload) else SYSTEM
@@ -170,6 +175,14 @@ def prompt(payload: AssistantAskJob) -> str:
     return "\n\n".join(parts)
 
 
+def _max_tokens(kind: AssistantKind) -> int:
+    if kind == AssistantKind.market_map:
+        return MAX_MARKET_TOKENS
+    if kind == AssistantKind.catch_up:
+        return assistant_catch_up.MAX_TOKENS
+    return MAX_ANSWER_TOKENS
+
+
 def run(payload: AssistantAskJob, deps: Deps) -> list[FollowUp]:
     answer = error = model = None
     input_tokens = output_tokens = 0
@@ -178,14 +191,11 @@ def run(payload: AssistantAskJob, deps: Deps) -> list[FollowUp]:
         if ai is None:
             error = "the AI assistant is switched off in the AI worker (HP_AI_PROVIDER is off)"
         else:
-            market = payload.kind == AssistantKind.market_map
             system = system_for(payload)
-            done = ai.complete(
-                system,
-                prompt(payload),
-                max_tokens=MAX_MARKET_TOKENS if market else MAX_ANSWER_TOKENS,
-            )
+            done = ai.complete(system, prompt(payload), max_tokens=_max_tokens(payload.kind))
             answer, model = done.text.strip() or None, done.model
+            if answer is not None and payload.kind == AssistantKind.catch_up:
+                answer = assistant_catch_up.four_parts(answer)
             input_tokens, output_tokens = done.input_tokens, done.output_tokens
             if answer is None:
                 error = "the AI gave an empty answer"

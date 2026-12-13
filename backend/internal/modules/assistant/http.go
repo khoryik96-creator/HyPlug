@@ -3,6 +3,9 @@ package assistant
 import (
 	"context"
 
+	"github.com/oapi-codegen/nullable"
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/assistant/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apiconv"
@@ -32,6 +35,15 @@ func (h *HTTP) ListAssistantAnswers(ctx context.Context, req api.ListAssistantAn
 		out.Items[i] = answerToAPI(r)
 	}
 	return api.ListAssistantAnswers200JSONResponse(out), nil
+}
+
+// GetCatchUp handles GET /v1/assistant/catch-up.
+func (h *HTTP) GetCatchUp(ctx context.Context, req api.GetCatchUpRequestObject) (api.GetCatchUpResponseObject, error) {
+	c, err := h.svc.CatchUp(ctx, authz.MustFromContext(ctx), string(req.Params.SubjectType), req.Params.SubjectId)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetCatchUp200JSONResponse(catchUpToAPI(c)), nil
 }
 
 // AskAssistant handles POST /v1/assistant/answers.
@@ -82,6 +94,39 @@ func answerToAPI(r store.AssistantAnswer) api.AssistantAnswer {
 	return api.AssistantAnswer{
 		Id: r.ID, SubjectType: api.AssistantSubjectType(r.SubjectType), SubjectId: r.SubjectID, Kind: api.AssistantKind(r.Kind),
 		Question: apiconv.OrNull(r.Question), Status: api.AssistantAnswerStatus(r.Status), Answer: apiconv.OrNull(r.Answer),
-		Error: apiconv.OrNull(r.Error), Model: apiconv.OrNull(r.Model), CreatedAt: r.CreatedAt, AnsweredAt: apiconv.OrNull(r.AnsweredAt),
+		Error: apiconv.OrNull(r.Error), Model: apiconv.OrNull(r.Model), Read: apiconv.OrNull(r.Read), CreatedAt: r.CreatedAt, AnsweredAt: apiconv.OrNull(r.AnsweredAt),
 	}
+}
+
+func catchUpToAPI(c Plain) api.AssistantCatchUp {
+	out := api.AssistantCatchUp{
+		Since: c.Since, ReadText: c.ReadText,
+		Read: api.AssistantCatchUpRead{Notes: c.Read.Notes, Calls: c.Read.Calls, Interviews: c.Read.Interviews,
+			StageMoves: c.Read.StageMoves, ClientComments: c.Read.ClientComments, Tasks: c.Read.Tasks},
+		Moves: []api.AssistantCatchUpMove{}, ClientAnswers: []api.AssistantCatchUpClientAnswer{}, Tasks: []api.AssistantCatchUpTask{},
+		LastContact: nullable.NewNullNullable[api.AssistantCatchUpContact](), NextInterview: nullable.NewNullNullable[api.AssistantCatchUpInterview](),
+	}
+	for _, m := range c.Moves {
+		mv := api.AssistantCatchUpMove{CandidateName: m.CandidateName, JobTitle: m.JobTitle, CompanyName: m.CompanyName,
+			ToStage: api.Stage(m.To), At: m.At, FromStage: nullable.NewNullNullable[api.Stage]()}
+		if m.From != nil {
+			mv.FromStage = nullable.NewNullableWithValue(api.Stage(*m.From))
+		}
+		out.Moves = append(out.Moves, mv)
+	}
+	if n := c.LastContact; n != nil {
+		out.LastContact = nullable.NewNullableWithValue(api.AssistantCatchUpContact{Kind: api.NoteKind(n.Kind), At: n.At})
+	}
+	if iv := c.NextInterview; iv != nil {
+		out.NextInterview = nullable.NewNullableWithValue(api.AssistantCatchUpInterview{Title: iv.Title, StartsAt: iv.StartsAt,
+			CandidateName: iv.CandidateName, JobTitle: iv.JobTitle, CompanyName: iv.CompanyName})
+	}
+	for _, a := range c.ClientAnswers {
+		out.ClientAnswers = append(out.ClientAnswers, api.AssistantCatchUpClientAnswer{Approved: a.Approved, At: a.At,
+			CandidateName: a.CandidateName, JobTitle: a.JobTitle, CompanyName: a.CompanyName})
+	}
+	for _, t := range c.Tasks {
+		out.Tasks = append(out.Tasks, api.AssistantCatchUpTask{Title: t.Title, DueOn: openapi_types.Date{Time: t.DueOn}, Overdue: t.Overdue})
+	}
+	return out
 }

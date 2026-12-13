@@ -381,6 +381,58 @@ func (q *Queries) InterviewIDsOnApplications(ctx context.Context, applicationIds
 	return items, nil
 }
 
+const interviewsOnApplicationsSince = `-- name: InterviewsOnApplicationsSince :many
+SELECT id, tenant_id, application_id, version, title, starts_at, duration_minutes, ends_at, mode, location, instructions, status, interviewer_ids, created_by, created_at, updated_at, reminded_for, outlook_changed_at FROM interview WHERE application_id = ANY($1::text[]) AND starts_at >= $2
+ORDER BY starts_at DESC, id DESC LIMIT $3::integer
+`
+
+type InterviewsOnApplicationsSinceParams struct {
+	ApplicationIds []string
+	Since          time.Time
+	MaxRows        int32
+}
+
+// Some applications' interviews from a moment on (those to come too), the
+// latest first: what the assistant's Catch me up reads (1.189.0).
+func (q *Queries) InterviewsOnApplicationsSince(ctx context.Context, arg InterviewsOnApplicationsSinceParams) ([]Interview, error) {
+	rows, err := q.db.Query(ctx, interviewsOnApplicationsSince, arg.ApplicationIds, arg.Since, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Interview
+	for rows.Next() {
+		var i Interview
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.ApplicationID,
+			&i.Version,
+			&i.Title,
+			&i.StartsAt,
+			&i.DurationMinutes,
+			&i.EndsAt,
+			&i.Mode,
+			&i.Location,
+			&i.Instructions,
+			&i.Status,
+			&i.InterviewerIds,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.RemindedFor,
+			&i.OutlookChangedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listApplicationInterviews = `-- name: ListApplicationInterviews :many
 SELECT id, tenant_id, application_id, version, title, starts_at, duration_minutes, ends_at, mode, location, instructions, status, interviewer_ids, created_by, created_at, updated_at, reminded_for, outlook_changed_at FROM interview WHERE application_id = $1 ORDER BY starts_at LIMIT 100
 `
