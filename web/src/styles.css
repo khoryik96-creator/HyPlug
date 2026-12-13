@@ -1033,6 +1033,9 @@ td .category-chip { margin-left: 0.5rem; vertical-align: middle; }
 .answer .prose-text { font-size: 0.92rem; line-height: 1.5; }
 .answer .prose-text ul { padding-left: 1.2rem; margin: 0.3rem 0; }
 .answer .prose-text li { margin: 0.15rem 0; }
+/* Catch me up from the record (1.189.0): on a phone its note goes under the title. */
+.catch-up .answer-head { flex-wrap: wrap; }
+.catch-up .answer-head strong { white-space: nowrap; }
 .answer.folded .prose-text { max-height: 7.5rem; overflow: hidden; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
 .answer-foot { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-top: 0.3rem; }
 .answer-foot .link { margin-left: auto; }

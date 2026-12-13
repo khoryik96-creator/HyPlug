@@ -87,9 +87,9 @@ describe("Catch me up (1.189.0)", () => {
     expect(post).not.toHaveBeenCalled();
     expect(within(card).getByText("From the record, without the AI")).toBeTruthy();
     const part = (name: string) => within(card).getByRole("region", { name }).textContent;
-    expect(part("Where things stand")).toContain("Finance Manager (Maju Foods Bhd): Submitted since 10 Dec 2026");
+    expect(part("Where things stand")).toContain("Finance Manager at Maju Foods Bhd: Submitted since 10 Dec 2026");
     expect(part("Where things stand")).toContain("Last contact: Screening, 11 Dec 2026");
-    expect(part("Who we are waiting on")).toContain("The client, on Finance Manager (Maju Foods Bhd)");
+    expect(part("Who we are waiting on")).toContain("The client, on Finance Manager at Maju Foods Bhd");
     expect(part("Who we are waiting on")).toContain("The interview: First interview");
     expect(part("Risks")).toContain("Overdue: Chase the client (due 12 Dec 2026)");
     expect(part("Next step")).toContain("Chase the client (due 12 Dec 2026)");
@@ -125,6 +125,6 @@ describe("Catch me up's parts without the AI", () => {
     expect(stand).toContain("The client turned down Farid Hassan, Finance Manager, 1 Dec 2026");
     expect(waiting).toContain("The candidate, on the offer for Farid Hassan, Finance Manager (since 5 Dec 2026)");
     expect(risks).toEqual(["No note or call for 20 days", "The client turned down Farid Hassan, Finance Manager"]);
-    expect(plainParts(quiet, "candidate", NOW)[0]?.[0]).toBe("Finance Manager (Maju Foods Bhd): Offer since 5 Dec 2026");
+    expect(plainParts(quiet, "candidate", NOW)[0]?.[0]).toBe("Finance Manager at Maju Foods Bhd: Offer since 5 Dec 2026");
   });
 });

@@ -23,7 +23,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "n
  * on a job, the candidate.
  */
 export function plainParts(c: CatchUp, about: "candidate" | "job", now = Date.now()): string[][] {
-  const who = (o: OnJob) => (about === "candidate" ? `${o.jobTitle} (${o.companyName})` : `${o.candidateName}, ${o.jobTitle}`);
+  const who = (o: OnJob) => (about === "candidate" ? `${o.jobTitle} at ${o.companyName}` : `${o.candidateName}, ${o.jobTitle}`);
   const stand = c.moves.map((m) => `${who(m)}: ${STAGE[m.toStage]} since ${day(m.at)}`);
   if (c.lastContact) stand.push(`Last contact: ${NOTE_KIND[c.lastContact.kind]}, ${day(c.lastContact.at)}`);
   for (const a of c.clientAnswers) stand.push(`The client ${a.approved ? "approved" : "turned down"} ${who(a)}, ${day(a.at)}`);
