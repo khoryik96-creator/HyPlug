@@ -174,3 +174,36 @@ func TestACompanionReadThatKeepsFailingReachesTheAlertEmail(t *testing.T) {
 		assert.False(t, strings.Contains(text, one.ID) || strings.Contains(text, two.ID), "no company is named")
 	}
 }
+
+func TestTheAlertEmailNamesTenFailingReadsAtMostThoseAtTheMostCompaniesFirst(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	one := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	two := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	report := func(tenant testutil.Tenant, version string, failed int, reads ...string) {
+		body := map[string]any{"companionVersion": version, "reads": []map[string]any{}}
+		for _, read := range reads {
+			body["reads"] = append(body["reads"].([]map[string]any), map[string]any{"read": read, "worked": 0, "failed": failed})
+		}
+		res := a.request(http.MethodPost, "/v1/companion/reads", tenant.Users[api.RoleRecruiter].Token, body)
+		require.Equal(t, http.StatusNoContent, res.Status, "%s", res.Body)
+	}
+	// One company's user tells HyPlug made-up counts: twelve reads that "keep failing".
+	var madeUp []string
+	for i := range 12 {
+		madeUp = append(madeUp, "made_up_"+string(rune('a'+i)))
+	}
+	report(one, "8.8.801", 40, madeUp...)
+	// A read failing at two companies, half as often each (and named after them in the alphabet).
+	report(one, "8.8.802", 20, "people_search")
+	report(two, "8.8.802", 20, "people_search")
+
+	problems, err := a.modules.Companion.AlertProblems(context.Background())
+	require.NoError(t, err)
+	assert.Len(t, problems, 10, "ten at most")
+	var keys []string
+	for _, p := range problems {
+		keys = append(keys, p.Key)
+	}
+	assert.Contains(t, keys, "companion-people_search-8.8.802", "the read failing at the most companies is named")
+}

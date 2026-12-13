@@ -20,8 +20,10 @@
 package companion
 
 import (
+	"cmp"
 	"context"
 	_ "embed"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -58,10 +60,13 @@ func New(pool *pgxpool.Pool) *Module {
 }
 
 // Alert limits: a read is reported once it failed this often in the last day,
-// more often than it worked.
+// more often than it worked; the email names alertMost of them at most, those
+// failing at the most companies first (any signed-in user's companion tells
+// HyPlug its counts, so made-up ones never make the email longer).
 const (
 	alertSince   = 24 * time.Hour
 	alertAtLeast = 5
+	alertMost    = 10
 )
 
 // AlertProblems are the reads that keep failing across every company on the
@@ -74,6 +79,10 @@ func (m *Module) AlertProblems(ctx context.Context) ([]alerts.Problem, error) {
 	if err != nil {
 		return nil, err
 	}
+	slices.SortStableFunc(rows, func(a, b store.CompanionReadFailuresRow) int {
+		return cmp.Or(cmp.Compare(b.Agencies, a.Agencies), cmp.Compare(b.Failed, a.Failed))
+	})
+	rows = rows[:min(len(rows), alertMost)]
 	out := make([]alerts.Problem, len(rows))
 	for i, r := range rows {
 		out[i] = alerts.Problem{
