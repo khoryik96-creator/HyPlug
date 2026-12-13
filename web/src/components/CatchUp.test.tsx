@@ -13,6 +13,7 @@ afterEach(() => {
 });
 
 const NOW = Date.parse("2026-12-13T02:00:00Z");
+const ALL = { notes: true, pipeline: true };
 const on: Schemas["AssistantStatus"] = { enabled: true, usedTokens: 1, monthlyTokens: 2, usedPercent: 50 };
 const answer = (over: Partial<Schemas["AssistantAnswer"]>): Schemas["AssistantAnswer"] => ({
   id: "ask_1", subjectType: "candidate", subjectId: "cand_1", kind: "catch_up", question: null, status: "done", answer: null,
@@ -109,7 +110,7 @@ describe("Catch me up (1.189.0)", () => {
 describe("Catch me up's parts without the AI", () => {
   it("says so when the record has nothing to say", () => {
     const empty = plain({ moves: [], lastContact: null, nextInterview: null, tasks: [], readText: "nothing" });
-    expect(plainParts(empty, "candidate", NOW)).toEqual([
+    expect(plainParts(empty, "candidate", ALL, NOW)).toEqual([
       ["No stage move or contact in the last 90 days"], ["Nobody, from what was read"],
       ["No note or call in the last 90 days"], ["No open task or reminder: add one for what comes next"],
     ]);
@@ -121,10 +122,32 @@ describe("Catch me up's parts without the AI", () => {
       clientAnswers: [{ ...job, approved: false, at: "2026-12-01T02:00:00Z" }],
       moves: [{ ...job, fromStage: "interview", toStage: "offer", at: "2026-12-05T02:00:00Z" }],
     });
-    const [stand, waiting, risks] = plainParts(quiet, "job", NOW);
+    const [stand, waiting, risks] = plainParts(quiet, "job", ALL, NOW);
     expect(stand).toContain("The client turned down Farid Hassan, Finance Manager, 1 Dec 2026");
     expect(waiting).toContain("The candidate, on the offer for Farid Hassan, Finance Manager (since 5 Dec 2026)");
     expect(risks).toEqual(["No note or call for 20 days", "The client turned down Farid Hassan, Finance Manager"]);
-    expect(plainParts(quiet, "candidate", NOW)[0]?.[0]).toBe("Finance Manager at Maju Foods Bhd: Offer since 5 Dec 2026");
+    expect(plainParts(quiet, "candidate", ALL, NOW)[0]?.[0]).toBe("Finance Manager at Maju Foods Bhd: Offer since 5 Dec 2026");
+  });
+
+  it("never calls no note or call a risk to one who may not read notes", () => {
+    const empty = plain({ moves: [], lastContact: null, nextInterview: null, tasks: [], readText: "nothing" });
+    const [stand, , risks] = plainParts(empty, "job", { notes: false, pipeline: true }, NOW);
+    expect(risks).toEqual(["None seen"]);
+    expect(stand).toEqual(["Nothing you may see from the last 90 days"]);
+  });
+});
+
+describe("Catch me up without the AI, on the page", () => {
+  it("shows two lines that read the same, each once, and says nothing of notes to one who may not read them", async () => {
+    const same = { title: "Chase the client", dueOn: "2026-12-12", overdue: true };
+    reads({ ...on, enabled: false }, [], plain({ lastContact: null, tasks: [same, same] }));
+    const warn = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    renderWithClient(<Assistant subjectType="job" subjectId="job_1" permissions={[...USE]} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Catch me up" }));
+    const card = await screen.findByRole("article", { name: "Catch me up" });
+    const risks = await within(card).findByRole("region", { name: "Risks" });
+    expect(within(risks).getAllByText("Overdue: Chase the client (due 12 Dec 2026)")).toHaveLength(2);
+    expect(risks.textContent).not.toContain("No note or call");
+    expect(warn.mock.calls.filter((c) => String(c[0]).includes("same key"))).toEqual([]);
   });
 });

@@ -33,7 +33,13 @@ type History struct {
 	// People are the candidates the history may name (a job's pipeline), to
 	// take their names out of what the AI sees.
 	People []Person
+	// NotRead are the kinds the asker may not see (their permissions): the
+	// AI is told they were not read, never that there were none.
+	NotRead Kinds
 }
+
+// Kinds says, for each kind of history, yes or no.
+type Kinds struct{ Notes, Moves, Interviews, ClientAnswers, Tasks bool }
 
 // Person is a candidate on a job's pipeline.
 type Person struct{ ID, Name string }

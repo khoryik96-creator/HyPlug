@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import { api, unwrap } from "../api/client";
 import { assistantCatchUpKey } from "../api/keys";
-import { CATCH_UP_PARTS, plainParts } from "./catchUpParts";
+import { CATCH_UP_PARTS, plainParts, type Sees } from "./catchUpParts";
 import { ErrorMessage } from "./ErrorMessage";
 
 type About = "candidate" | "job";
@@ -18,7 +18,7 @@ export function ReadLine({ read }: { read: string }) {
  * allowance left): asked for with its button (open: already asked), the four
  * parts filled from the record's history as data (1.189.0).
  */
-export function PlainCatchUp({ subjectType, subjectId, open = false }: { subjectType: About; subjectId: string; open?: boolean }) {
+export function PlainCatchUp({ subjectType, subjectId, sees, open = false }: { subjectType: About; subjectId: string; sees: Sees; open?: boolean }) {
   const [asked, setAsked] = useState(open);
   const plain = useQuery({
     queryKey: assistantCatchUpKey(subjectType, subjectId),
@@ -43,10 +43,11 @@ export function PlainCatchUp({ subjectType, subjectId, open = false }: { subject
       {!c && !plain.error && <p className="muted thinking" role="status">Reading…</p>}
       {c && (
         <div className="prose-text">
-          {plainParts(c, subjectType).map((lines, i) => (
+          {plainParts(c, subjectType, sees).map((lines, i) => (
             <section key={CATCH_UP_PARTS[i]} aria-label={CATCH_UP_PARTS[i]}>
               <p className="prose-heading"><strong>{CATCH_UP_PARTS[i]}</strong></p>
-              <ul>{lines.map((l) => <li key={l}>{l}</li>)}</ul>
+              {/* Two lines may read the same (two tasks so titled): each by its place. */}
+              <ul>{lines.map((l, j) => <li key={j}>{l}</li>)}</ul>
             </section>
           ))}
         </div>

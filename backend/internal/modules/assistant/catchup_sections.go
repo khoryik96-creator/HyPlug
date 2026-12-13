@@ -31,6 +31,9 @@ var recommendationWords = map[string]string{"strong_yes": "strong yes", "yes": "
 
 var interviewWords = map[string]string{"scheduled": "scheduled", "completed": "completed", "cancelled": "cancelled", "no_show": "the candidate did not come"}
 
+// catchUpNotRead stands for a kind of history the recruiter may not see.
+const catchUpNotRead = "(not read: the recruiter may not see these, so nothing is known of them)"
+
 // catchUpText cleans what people wrote for the AI: no contact details, no
 // names of the candidates it is about (each as its label), no salary or
 // other amounts, and every number hidden.
@@ -109,9 +112,12 @@ func CatchUpSections(about Section, h History, person redact.Identity, now time.
 	who, text := catchUpPeople(h, person)
 
 	sections := []Section{about, {Title: "Today", Text: date(now)}}
-	list := func(title, none string, lines []string) {
+	list := func(title, none string, notRead bool, lines []string) {
 		body := strings.Join(lines, "\n")
-		if body == "" {
+		switch {
+		case notRead: // not "none": the AI must not read silence into it
+			body = catchUpNotRead
+		case body == "":
 			body = none
 		}
 		sections = append(sections, Section{Title: title, Text: body})
@@ -125,14 +131,14 @@ func CatchUpSections(about Section, h History, person redact.Identity, now time.
 		}
 		lines = append(lines, fmt.Sprintf("- %s: %s %s", date(m.At), who(m.OnJob), moved))
 	}
-	list("Stage moves (newest first)", "(none in the last 90 days)", lines)
+	list("Stage moves (newest first)", "(none in the last 90 days)", h.NotRead.Moves, lines)
 
 	lines = nil
 	for _, n := range h.Notes {
 		lines = append(lines, fmt.Sprintf("- %s, %s:\n  %s", date(n.At), noteWords[n.Kind],
 			strings.ReplaceAll(text.clean(n.Body, maxCatchUpNoteText), "\n", "\n  ")))
 	}
-	list("Notes and calls (newest first; sensitive ones are never included)", "(none in the last 90 days)", lines)
+	list("Notes and calls (newest first; sensitive ones are never included)", "(none in the last 90 days)", h.NotRead.Notes, lines)
 
 	lines = nil
 	for _, iv := range h.Interviews {
@@ -145,7 +151,7 @@ func CatchUpSections(about Section, h History, person redact.Identity, now time.
 			lines = append(lines, line)
 		}
 	}
-	list("Interviews (latest first, those to come included)", "(none in the last 90 days)", lines)
+	list("Interviews (latest first, those to come included)", "(none in the last 90 days)", h.NotRead.Interviews, lines)
 
 	lines = nil
 	for _, a := range h.ClientAnswers {
@@ -159,7 +165,7 @@ func CatchUpSections(about Section, h History, person redact.Identity, now time.
 		}
 		lines = append(lines, line)
 	}
-	list("The client's answers on shortlist links (newest first)", "(none in the last 90 days)", lines)
+	list("The client's answers on shortlist links (newest first)", "(none in the last 90 days)", h.NotRead.ClientAnswers, lines)
 
 	lines = nil
 	today := day(now.In(zone))
@@ -170,7 +176,7 @@ func CatchUpSections(about Section, h History, person redact.Identity, now time.
 		}
 		lines = append(lines, fmt.Sprintf("- %s (%s)", text.clean(t.Title, 200), due))
 	}
-	list("The recruiter's open tasks and reminders on it (soonest first)", "(none open)", lines)
+	list("The recruiter's open tasks and reminders on it (soonest first)", "(none open)", h.NotRead.Tasks, lines)
 	return sections
 }
 

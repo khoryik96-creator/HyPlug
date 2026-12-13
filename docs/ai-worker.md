@@ -469,7 +469,8 @@ answer ("the AI provider did not answer in time"), not a retry loop.
 
 Catch me up (kind `catch_up`, 1.189.0) is asked the same way: Go sends what
 the record is and its last 90 days that are not sensitive, dated and already
-without names, contact details, salary or any number (`[number]`), gathered
+without candidates' names, contact details, salary or any number
+(`[number]`; what the asker may not see says "not read", never none), gathered
 in `internal/app/assistant_history.go` from the modules that own each part
 and turned into sections by `assistant/catchup_sections.go`.
 `jobs/assistant_catch_up.py` holds its prompt (four parts: where things

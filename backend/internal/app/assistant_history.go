@@ -32,8 +32,13 @@ const (
 )
 
 func (a assistantHistory) CatchUp(ctx context.Context, tx pgx.Tx, p authz.Principal, subjectType, subjectID string, since time.Time) (assistant.History, error) {
-	var h assistant.History
-	if p.Can(api.PermissionNotesRead) {
+	h := assistant.History{NotRead: assistant.Kinds{
+		Notes: !p.Can(api.PermissionNotesRead), Moves: !p.Can(api.PermissionPipelineRead),
+		Interviews:    !p.Can(api.PermissionPipelineRead) || !p.Can(api.PermissionInterviewsRead),
+		ClientAnswers: !p.Can(api.PermissionPipelineRead) || !p.Can(api.PermissionShortlistsShare),
+		Tasks:         !p.Can(api.PermissionAutomationsTasksRead),
+	}}
+	if !h.NotRead.Notes {
 		notes, err := a.m.Notes.RecentPlain(ctx, tx, subjectType, subjectID, since, historyNotes)
 		if err != nil {
 			return h, err
@@ -42,24 +47,31 @@ func (a assistantHistory) CatchUp(ctx context.Context, tx pgx.Tx, p authz.Princi
 			h.Notes = append(h.Notes, assistant.HistoryNote{Kind: n.Kind, Body: n.Body, At: n.At})
 		}
 	}
-	if !p.Can(api.PermissionPipelineRead) {
-		return h, a.tasks(ctx, tx, p, subjectType, subjectID, nil, &h)
-	}
 	candidateID, jobID := subjectID, ""
 	if subjectType == "job" {
 		candidateID, jobID = "", subjectID
 	}
-	apps, err := a.m.Pipeline.BriefsOf(ctx, tx, candidateID, jobID)
-	if err != nil {
-		return h, err
+	var apps []pipeline.Brief
+	if jobID != "" || !h.NotRead.Moves {
+		var err error
+		if apps, err = a.m.Pipeline.BriefsOf(ctx, tx, candidateID, jobID); err != nil {
+			return h, err
+		}
+	}
+	// A job's candidates are taken out of what the AI sees (their notes may
+	// name them) whether or not the asker may see its pipeline.
+	for _, b := range apps {
+		if jobID != "" {
+			h.People = append(h.People, assistant.Person{ID: b.CandidateID, Name: b.CandidateName})
+		}
+	}
+	if h.NotRead.Moves {
+		return h, a.tasks(ctx, tx, p, subjectType, subjectID, nil, &h)
 	}
 	byID := make(map[string]pipeline.Brief, len(apps))
 	ids := make([]string, 0, len(apps))
 	for _, b := range apps {
 		byID[b.ID], ids = b, append(ids, b.ID)
-		if jobID != "" {
-			h.People = append(h.People, assistant.Person{ID: b.CandidateID, Name: b.CandidateName})
-		}
 	}
 	onJob := func(id string) assistant.OnJob {
 		b := byID[id]
@@ -75,7 +87,7 @@ func (a assistantHistory) CatchUp(ctx context.Context, tx pgx.Tx, p authz.Princi
 			From:  mv.From, To: mv.To, At: mv.At,
 		})
 	}
-	if p.Can(api.PermissionInterviewsRead) {
+	if !h.NotRead.Interviews {
 		views, err := a.m.Interviews.OnApplicationsSince(ctx, tx, p, ids, since, historyInterviews)
 		if err != nil {
 			return h, err
@@ -88,7 +100,7 @@ func (a assistantHistory) CatchUp(ctx context.Context, tx pgx.Tx, p authz.Princi
 			h.Interviews = append(h.Interviews, iv)
 		}
 	}
-	if p.Can(api.PermissionShortlistsShare) && len(apps) > 0 {
+	if !h.NotRead.ClientAnswers && len(apps) > 0 {
 		var jobs []string
 		for _, b := range apps {
 			if !slices.Contains(jobs, b.JobID) {
@@ -114,7 +126,7 @@ func (a assistantHistory) CatchUp(ctx context.Context, tx pgx.Tx, p authz.Princi
 // tasks adds the user's own open tasks on the record: a note's reminders on
 // it, and tasks about its applications (soonest due first).
 func (a assistantHistory) tasks(ctx context.Context, tx pgx.Tx, p authz.Principal, subjectType, subjectID string, apps map[string]pipeline.Brief, h *assistant.History) error {
-	if !p.Can(api.PermissionAutomationsTasksRead) {
+	if h.NotRead.Tasks {
 		return nil
 	}
 	tasks, err := a.m.Automations.OpenTasks(ctx, tx, p.UserID)

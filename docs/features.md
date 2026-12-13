@@ -693,10 +693,14 @@ the panel takes the whole width).
   writes), and the card says what was read ("Read: 6 notes, 2 calls, 1
   interview, 4 stage moves (the last 90 days; nothing sensitive)"). What the
   AI is sent has no salary, fees or compensation, no sensitive note, no
-  names, phones, emails or links, and every number in what people wrote
-  hidden as `[number]` (`redact.WithoutNumbers`, as call sorting hides them),
+  candidate's name (on a job, none of its candidates', even for one who may
+  not see its pipeline), no phones, emails or links, and every number in
+  what people wrote hidden as `[number]` (`redact.WithoutNumbers`, as call
+  sorting hides them),
   identity card numbers included; on a job its candidates are "Candidate 1",
-  "Candidate 2" (two who share a surname keep their own numbers). It is
+  "Candidate 2" (two who share a surname keep their own numbers). What you
+  may not see is told to the AI as not read, never as none (a sourcer is not
+  told the client gave no answer). It is
   queued like every assistant answer (`assistant.ask`, kind `catch_up`) and
   kept with the answers. With the AI off (no provider) or this month's
   allowance used, **Catch me up** fills the same four parts from the record
@@ -705,7 +709,7 @@ the panel takes the whole width).
   the next interview, the client's latest answers and the open tasks, with
   "who we are waiting on" read from the stages (submitted: the client; offer:
   the candidate) and risks from overdue tasks, a client's no, a rejection
-  and no note or call for 14 days.
+  and no note or call for 14 days (only for those who may read notes).
 - **It sees only what you may see.** Go gathers the context with the asking
   user's permissions: the profile, work history, education and the newest
   CV's text (with `documents:read`), the job and its description. A record you

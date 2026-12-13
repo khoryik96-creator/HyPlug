@@ -8,6 +8,7 @@ import { assistantAnswersKey, assistantKey, candidateApplicationsKey } from "../
 import { ASSISTANT_KIND, formatWhen } from "../labels";
 import { AdText } from "./AdText";
 import { PlainCatchUp, ReadLine } from "./CatchUp";
+import type { Sees } from "./catchUpParts";
 import { ErrorMessage } from "./ErrorMessage";
 import { usePageHidden } from "./keptPages";
 import { type DockState, useDock } from "./useDock";
@@ -39,6 +40,7 @@ export function Assistant({ subjectType, subjectId, permissions }: { subjectType
   const [chosen, setChosen] = useState(own.id);
   const subject = subjects.find((s) => s.id === chosen) ?? own;
 
+  const sees: Sees = { notes: permissions.includes("notes:read"), pipeline: permissions.includes("pipeline:read") };
   const hidden = usePageHidden(); // its page kept behind another: no dock over that one
   const dock = useDock("assistant", hidden);
   if (!allowed) return null;
@@ -49,7 +51,7 @@ export function Assistant({ subjectType, subjectId, permissions }: { subjectType
       {s && !s.enabled && (
         <>
           <p className="muted">Off: no AI provider is set up.{permissions.includes("aiproviders:manage") && <> <a href="#/ai-provider">Set one up</a></>}</p>
-          <PlainCatchUp subjectType={subjectType} subjectId={subjectId} />
+          <PlainCatchUp subjectType={subjectType} subjectId={subjectId} sees={sees} />
         </>
       )}
       {s?.enabled && (
@@ -61,7 +63,7 @@ export function Assistant({ subjectType, subjectId, permissions }: { subjectType
               </select>
             </label>
           )}
-          <Conversation key={subject.id} subject={subject} />
+          <Conversation key={subject.id} subject={subject} sees={sees} />
           <p className="muted small assistant-usage">
             {s.usedPercent.toLocaleString("en")}% of this month's AI allowance used
           </p>
@@ -138,7 +140,7 @@ function Docked({ state, onState, width, onWidth, hidden, children }: {
 }
 
 /** Asking about one subject, and the answers so far (yours only). */
-function Conversation({ subject }: { subject: Subject }) {
+function Conversation({ subject, sees }: { subject: Subject; sees: Sees }) {
   const queryClient = useQueryClient();
   const [question, setQuestion] = useState("");
   const key = assistantAnswersKey(subject.type, subject.id);
@@ -175,7 +177,7 @@ function Conversation({ subject }: { subject: Subject }) {
         <button type="submit" disabled={waiting}>Ask</button>
       </form>
       <ErrorMessage error={ask.error ?? answers.error} />
-      {noAI && (subject.type === "candidate" || subject.type === "job") && <PlainCatchUp subjectType={subject.type} subjectId={subject.id} open />}
+      {noAI && (subject.type === "candidate" || subject.type === "job") && <PlainCatchUp subjectType={subject.type} subjectId={subject.id} sees={sees} open />}
       {answers.data?.length === 0 && <p className="muted small">{subject.type === "job"
         ? "Ask to be caught up (where things stand, who we are waiting on, risks, the next step), the gaps to ask the client about, anything about the job, or anything else (a skill, the market, what to ask)."
         : subject.type === "candidate"

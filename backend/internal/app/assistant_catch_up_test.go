@@ -3,6 +3,7 @@ package app_test
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -228,4 +229,54 @@ func TestCatchMeUpWithoutTheAIGivesTheHistoryAsData(t *testing.T) {
 	assert.Len(t, job.Moves, 2, "one for each candidate on the job")
 	assert.NotContains(t, job.ReadText, "open task", "the reminder is on the candidate, not the job")
 	a.plainCatchUp(token, "application", r.sj.apps["Siti"].Id, http.StatusBadRequest)
+}
+
+// catchUpPart is the text the AI was sent under the section whose title
+// starts so.
+func catchUpPart(t *testing.T, sent, title string) string {
+	t.Helper()
+	var sections []api.AssistantSection
+	require.NoError(t, json.Unmarshal([]byte(sent), &sections))
+	for _, s := range sections {
+		if strings.HasPrefix(s.Title, title) {
+			return s.Text
+		}
+	}
+	t.Fatalf("no section %q in %s", title, sent)
+	return ""
+}
+
+func TestCatchMeUpTellsTheAIWhatWasNotReadAndNamesNoCandidateOnAJob(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t, assistantOn)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter, api.RoleHiringManager, api.RoleSourcer)
+	owner, recruiter := tenant.Users[api.RoleOwner].Token, tenant.Users[api.RoleRecruiter].Token
+	r := a.catchUpRecord(owner, tenant.ID, tenant.Users[api.RoleHiringManager].ID)
+	a.mustNote(owner, map[string]any{"subjectType": "job", "subjectId": r.sj.job.Id, "kind": "client_meeting",
+		"body": "The client liked Siti Tan best."})
+	const notRead = "(not read: "
+
+	t.Run("one who may not see the client's answers is not told there were none", func(t *testing.T) {
+		sent, _ := a.catchUpSent(tenant.Users[api.RoleSourcer].Token, "job", r.sj.job.Id)
+		assert.True(t, strings.HasPrefix(catchUpPart(t, sent, "The client's answers"), notRead), "a sourcer may not see them")
+		assert.True(t, strings.HasPrefix(catchUpPart(t, sent, "Stage moves"), "- "), "the stage moves they may see are read")
+	})
+
+	t.Run("a job's candidates are never named, even to one who may not see its pipeline", func(t *testing.T) {
+		a.setRole(owner, "recruiter", map[string]any{
+			"version": 0, "permissions": without(authz.PermissionsForRole(api.RoleRecruiter), api.PermissionPipelineRead, api.PermissionNotesRead),
+			"candidateScope": "all", "jobCandidates": true,
+		}, http.StatusOK)
+		sent, _ := a.catchUpSent(recruiter, "job", r.sj.job.Id)
+		for _, title := range []string{"Stage moves", "Notes and calls", "Interviews", "The client's answers"} {
+			assert.True(t, strings.HasPrefix(catchUpPart(t, sent, title), notRead), "%s: not read, never none", title)
+		}
+		a.setRole(owner, "recruiter", map[string]any{
+			"version": 1, "permissions": without(authz.PermissionsForRole(api.RoleRecruiter), api.PermissionPipelineRead),
+			"candidateScope": "all", "jobCandidates": true,
+		}, http.StatusOK)
+		sent, _ = a.catchUpSent(recruiter, "job", r.sj.job.Id)
+		assert.Regexp(t, `^- .*\n  The client liked Candidate \d best\.$`, catchUpPart(t, sent, "Notes and calls"))
+		assert.NotContains(t, sent, "Siti")
+	})
 }

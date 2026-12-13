@@ -145,3 +145,15 @@ func TestCandidatesWhoShareASurnameKeepTheirOwnNumbers(t *testing.T) {
 	assert.Contains(t, sent, "a candidate family names", "a name two share is no one in particular")
 	assert.NotContains(t, sent, "Tan")
 }
+
+func TestWhatTheAskerMayNotSeeIsSaidNotReadNotNone(t *testing.T) {
+	now := time.Date(2026, 12, 13, 10, 0, 0, 0, zone)
+	h := History{NotRead: Kinds{Notes: true, ClientAnswers: true}}
+	got := map[string]string{}
+	for _, s := range CatchUpSections(Section{Title: "Job", Text: "Title: Finance Manager"}, h, redact.Identity{}, now, zone) {
+		got[s.Title] = s.Text
+	}
+	assert.Equal(t, catchUpNotRead, got["Notes and calls (newest first; sensitive ones are never included)"])
+	assert.Equal(t, catchUpNotRead, got["The client's answers on shortlist links (newest first)"])
+	assert.Equal(t, "(none in the last 90 days)", got["Stage moves (newest first)"], "read, and none")
+}
