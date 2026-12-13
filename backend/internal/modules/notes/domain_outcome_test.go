@@ -24,11 +24,26 @@ func TestOnlyCallsTakeAnOutcome(t *testing.T) {
 }
 
 func TestAnOutcomeChangeIsAuditedAsTheOutcomeOnly(t *testing.T) {
-	changes := WithOutcomeChange(map[string]any{"changed": []string{"body"}}, "call_back", "")
+	changes := WithOutcomeChange(map[string]any{"changed": []string{"body"}}, "call_back", "", false)
 	assert.Equal(t, []string{"body", "outcome"}, changes["changed"])
 	assert.Equal(t, map[string]any{"from": "call_back", "to": nil}, changes["outcome"])
-	changes = WithOutcomeChange(map[string]any{}, "", "interested")
+	assert.NotContains(t, changes, "sensitive")
+	changes = WithOutcomeChange(map[string]any{}, "", "interested", true)
 	assert.Equal(t, map[string]any{"from": nil, "to": "interested"}, changes["outcome"])
+	assert.Equal(t, true, changes["sensitive"])
+}
+
+func TestASensitiveCallsOutcomeIsSeenOnlyByThoseWhoMayReadIt(t *testing.T) {
+	created := map[string]any{"noteId": "note_1", "kind": "call", "sensitive": true, "outcome": "not_interested"}
+	assert.Equal(t, map[string]any{"noteId": "note_1", "kind": "call", "sensitive": true}, OutcomeSeenBy(created, false))
+	assert.Equal(t, created, OutcomeSeenBy(created, true), "with notes.sensitive:read, as kept")
+	assert.Contains(t, created, "outcome", "the entry itself is untouched")
+	edited := WithOutcomeChange(map[string]any{"noteId": "note_1"}, "call_back", "interested", true)
+	seen := OutcomeSeenBy(edited, false)
+	assert.NotContains(t, seen, "outcome")
+	assert.Equal(t, []string{"outcome"}, seen["changed"], "that it changed is still said")
+	plain := map[string]any{"noteId": "note_2", "sensitive": false, "outcome": "interested"}
+	assert.Equal(t, plain, OutcomeSeenBy(plain, false), "a plain call's outcome is seen by all")
 }
 
 func TestACallBacksReminderSaysSo(t *testing.T) {
@@ -93,6 +108,17 @@ func TestWhatTheMeaningModelReadsOfACallHasNoSalaryOrNumbers(t *testing.T) {
 	assert.Empty(t, LearnText("No answer"), "only the outcome's name")
 	assert.Empty(t, LearnText("Call back."), "only the outcome's name")
 	assert.Empty(t, LearnText("Rang twice"), "too few words")
-	assert.Len(t, []rune(LearnText(strings.Repeat("keen on the role ", 200))), maxLearnText)
-	assert.Len(t, []rune(SuggestText(strings.Repeat("keen on the role ", 200))), maxSuggestText)
+}
+
+func TestALongCallIsReadByItsStartAndItsEndAlikeLearningAndSuggesting(t *testing.T) {
+	long := "Rang about the Finance Manager role. " + strings.Repeat("Talked through the team and the systems they use. ", 60) +
+		"In the end she was driving and asked me to ring back on Friday."
+	got := LearnText(long)
+	assert.LessOrEqual(t, len([]rune(got)), maxMeaningText, "about what the meaning model reads")
+	assert.True(t, strings.HasPrefix(got, "Rang about the Finance Manager role."), got)
+	assert.True(t, strings.HasSuffix(got, "asked me to ring back on Friday."), "how it ended, said last, is read: %q", got)
+	assert.Contains(t, got, " … ")
+	assert.Equal(t, got, SuggestText(long), "a suggestion reads a call as the model learned calls")
+	short := "Keen on the role, send the JD."
+	assert.Equal(t, short, LearnText(short))
 }

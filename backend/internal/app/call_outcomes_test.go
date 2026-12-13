@@ -202,3 +202,41 @@ func TestAScreeningCallKeepsItsOutcome(t *testing.T) {
 		assert.NotContains(t, entry, "Driving")
 	}
 }
+
+// How a sensitive call ended is part of its note: a role that may not read
+// sensitive notes sees in the record's Activity that a call was added or
+// its outcome changed, never which outcome.
+func TestASensitiveCallsOutcomeStaysOutOfOthersActivity(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter, api.RoleSourcer)
+	recruiter, sourcer := tenant.Users[api.RoleRecruiter], tenant.Users[api.RoleSourcer]
+	c := a.createCandidate(recruiter.Token, map[string]any{"firstName": "Nurul", "lastName": "Huda"})
+	n, res := a.writeNote(recruiter.Token, map[string]any{"subjectType": "candidate", "subjectId": c.Id, "kind": "call",
+		"body": "Talked through her pay and family plans", "sensitive": true, "outcome": "not_interested"})
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	res = a.request(http.MethodPatch, "/v1/notes/"+n.Id, recruiter.Token, map[string]any{"version": n.Version, "outcome": "not_now"})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+
+	seen := func(token string) map[string]map[string]any {
+		var activity api.ActivityList
+		res := a.request(http.MethodGet, "/v1/activity?entityType=candidate&entityId="+c.Id, token, nil)
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+		res.JSON(&activity)
+		out := map[string]map[string]any{}
+		for _, e := range activity.Items {
+			if e.Action == "note.created" || e.Action == "note.updated" {
+				out[e.Action] = e.Changes
+			}
+		}
+		require.Len(t, out, 2)
+		return out
+	}
+	mine := seen(recruiter.Token)
+	assert.Equal(t, "not_interested", mine["note.created"]["outcome"])
+	assert.Equal(t, map[string]any{"from": "not_interested", "to": "not_now"}, mine["note.updated"]["outcome"])
+	theirs := seen(sourcer.Token)
+	assert.NotContains(t, theirs["note.created"], "outcome")
+	assert.NotContains(t, theirs["note.updated"], "outcome")
+	assert.Equal(t, []any{"outcome"}, theirs["note.updated"]["changed"], "that it changed is said")
+}

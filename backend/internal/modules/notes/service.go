@@ -223,12 +223,13 @@ func (s *Service) Activity(ctx context.Context, p authz.Principal, entityType, e
 			return err
 		}
 		out = make([]Activity, len(entries))
+		canSensitive := p.Can(api.PermissionNotesSensitiveRead)
 		for i, e := range entries {
 			name := names[e.ActorID]
 			if name == "" {
 				name = "System"
 			}
-			out[i] = Activity{ID: e.ID, Action: e.Action, ActorName: name, Changes: e.Changes, At: e.CreatedAt}
+			out[i] = Activity{ID: e.ID, Action: e.Action, ActorName: name, Changes: OutcomeSeenBy(e.Changes, canSensitive), At: e.CreatedAt}
 		}
 		return nil
 	})

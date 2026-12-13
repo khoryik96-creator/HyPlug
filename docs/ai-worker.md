@@ -597,7 +597,9 @@ reads the server's calls saved with an outcome, newest first, at most 4,000:
 not sensitive, not a recorded call kept whole, not on a candidate or contact
 in the Bin, not with a candidate who withdrew consent (privacy module); each
 note's salary and money taken out (`redact.WithoutMoney`) and every number
-hidden (`redact.WithoutNumbers`). Below 200 calls, or with fewer than two
+hidden (`redact.WithoutNumbers`); a note over about 1,000 characters is
+read by its start and its end, where how a call ended is often said, and a
+suggestion reads a call the same way. Below 200 calls, or with fewer than two
 outcomes, nothing is learned and no outcome is suggested. Otherwise it queues
 `call_outcome.train` with the texts and outcomes (on the AI queue, so in the
 job row until it is done; no names are taken out, as search by meaning reads

@@ -60,7 +60,7 @@ func (s *Service) Update(ctx context.Context, p authz.Principal, id string, e Ed
 		}
 		changes := EditChanges(id, n.Kind, what.body, what.tagged, what.untagged, what.attendees, what.reminded)
 		if what.outcome {
-			changes = WithOutcomeChange(changes, n.Outcome, what.outcomeTo)
+			changes = WithOutcomeChange(changes, n.Outcome, what.outcomeTo, n.Sensitive)
 		}
 		return audit.Record(ctx, tx, audit.Entry{Action: "note.updated", EntityType: n.SubjectType, EntityID: n.SubjectID, Changes: changes})
 	})

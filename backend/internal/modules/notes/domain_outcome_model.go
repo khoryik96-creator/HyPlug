@@ -10,7 +10,6 @@ package notes
 import (
 	"math"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/redact"
 )
@@ -38,8 +37,11 @@ const beatBy = 0.05
 const Dimensions = 384
 
 const (
-	maxLearnText   = 1200 // characters of a call's note learned from (the meaning model reads about 200 words)
-	maxSuggestText = 2000
+	// maxMeaningText is the characters of a call's note the meaning model
+	// reads, learning or suggesting alike (it reads about 200 words): a longer
+	// note is read by its start and its end, where how a call ended is often
+	// said ("… asked me to ring back on Friday").
+	maxMeaningText = 1000
 	minLearnWords  = 3
 )
 
@@ -134,17 +136,19 @@ var outcomeWords = map[string]string{
 	"call_back": "call back", "no_answer": "no answer", "voicemail": "voicemail",
 }
 
-// MeaningText is a call's note as the meaning model may read it (to learn
+// MeaningText is a call's note as the meaning model reads it (to learn
 // from, or to suggest from): without a "Call on … by …" header, salary,
-// money and numbers taken out (redact), one line, cut short; "" when there
-// is too little left to tell anything (a few words, or only the outcome's
-// name).
-func MeaningText(body string, limit int) string {
+// money and numbers taken out (redact), one line, a long one by its start
+// and its end (maxMeaningText); "" when there is too little left to tell
+// anything (a few words, or only the outcome's name).
+func MeaningText(body string) string {
 	text := heldLine.ReplaceAllString(strings.TrimSpace(body), "")
 	text = redact.WithoutNumbers(redact.WithoutMoney(text))
 	text = strings.Join(strings.Fields(text), " ")
-	if utf8.RuneCountInString(text) > limit {
-		text = string([]rune(text)[:limit])
+	if runes := []rune(text); len(runes) > maxMeaningText {
+		head := maxMeaningText * 2 / 5
+		tail := maxMeaningText - head - 3
+		text = strings.TrimSpace(string(runes[:head])) + " … " + strings.TrimSpace(string(runes[len(runes)-tail:]))
 	}
 	if len(strings.Fields(text)) < minLearnWords {
 		return ""
@@ -157,8 +161,8 @@ func MeaningText(body string, limit int) string {
 	return text
 }
 
-// LearnText is a call's note as it is learned from (MeaningText, shorter).
-func LearnText(body string) string { return MeaningText(body, maxLearnText) }
+// LearnText is a call's note as it is learned from (MeaningText).
+func LearnText(body string) string { return MeaningText(body) }
 
-// SuggestText is a call's note as a suggestion reads it.
-func SuggestText(body string) string { return MeaningText(body, maxSuggestText) }
+// SuggestText is a call's note as a suggestion reads it: as learned from.
+func SuggestText(body string) string { return MeaningText(body) }

@@ -605,8 +605,9 @@ move between them; a call with no words but an outcome is saved as that
 outcome). Reference checks, client meetings and internal interviews have none.
 The outcome is kept on the call's note, changed or taken off when the note is
 edited, tagged beside the call's kind on the timeline and in the note reader,
-named in Activity ("how it ended: Call back to Interested") and audited as the
-outcome alone, never the note's words. **Call back** offers "Remind me on"
+named in Activity ("how it ended: Call back to Interested"; a sensitive call's
+only to roles that read sensitive notes) and audited as the outcome alone,
+never the note's words. **Call back** offers "Remind me on"
 (Today, Tomorrow, In a week or a day): Save sets a task "Call back: …" on that
 day (only roles that see tasks). Catch me up reads it too ("Call (outcome:
 asked to be called back)"), never with a name.

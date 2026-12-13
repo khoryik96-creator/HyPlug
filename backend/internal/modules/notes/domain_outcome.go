@@ -41,12 +41,32 @@ func CheckOutcome(kind, outcome string) apperr.FieldErrors {
 
 // WithOutcomeChange adds an edit's change of outcome to what the record's
 // Activity says of it (EditChanges): "outcome" among the parts changed, and
-// from what to what (nil for none). The outcome only, never the words.
-func WithOutcomeChange(changes map[string]any, from, to string) map[string]any {
+// from what to what (nil for none), with whether the note is sensitive
+// (OutcomeSeenBy). The outcome only, never the words.
+func WithOutcomeChange(changes map[string]any, from, to string, sensitive bool) map[string]any {
 	parts, _ := changes["changed"].([]string)
 	changes["changed"] = append(parts, "outcome")
 	changes["outcome"] = map[string]any{"from": orNil(from), "to": orNil(to)}
+	if sensitive {
+		changes["sensitive"] = true
+	}
 	return changes
+}
+
+// OutcomeSeenBy is an Activity entry's changes as someone sees them: a
+// sensitive note's outcome (how that call ended, as its note says) only for
+// those who may read sensitive notes; the others see that it changed.
+func OutcomeSeenBy(changes map[string]any, canSensitive bool) map[string]any {
+	if _, has := changes["outcome"]; canSensitive || !has || changes["sensitive"] != true {
+		return changes
+	}
+	out := make(map[string]any, len(changes)-1)
+	for k, v := range changes {
+		if k != "outcome" {
+			out[k] = v
+		}
+	}
+	return out
 }
 
 func orNil(s string) any {
