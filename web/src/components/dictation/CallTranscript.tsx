@@ -40,7 +40,7 @@ export const NOTHING_HEARD = "Nothing was heard on the call: check that its soun
 export type CallSection = Schemas["DictationSection"];
 export type SortedCall = { sections: Schemas["DictationSortedText"][]; other: string; rough?: boolean };
 /** Sorted without the AI (1.195.0): it is off, has used its limit or failed. */
-export const ROUGH = "Roughly sorted without the AI (it is off or has used its limit): each sentence, as said, is in the box nearest in meaning. Check each box.";
+export const ROUGH = "Roughly sorted without the AI (it is off, has used its limit or did not answer): each sentence, as said, is in the box nearest in meaning. Check each box.";
 type Kind = Schemas["DictationNotesKind"];
 
 const ASK_EVERY_MS = 1000;

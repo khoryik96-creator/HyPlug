@@ -19,6 +19,10 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.195.0
+- Calls end in one tap: Interested, Not now, Not interested, Call back, No answer or Voicemail, shown on the timeline (optional). Call back offers a day to be reminded. Once HyPlug has learned from enough calls it suggests one: tap it to choose it.
+- With the AI off or its limit used, call notes said aloud are still sorted into the boxes, roughly and free: each sentence as said, in the box nearest in meaning. Check each box before saving.
+
 ## 1.191.0
 - One Today list on the dashboard, best first, in place of Needs you today, Your tasks, Offers to approve, Lead follow-ups and My upcoming interviews. Each row has a button to act on it, and Done or Later. The Open jobs table stays.
 - /date now works when you edit a saved note, as when you write one: pick the day and Save sets the reminder.
