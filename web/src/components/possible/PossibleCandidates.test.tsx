@@ -129,17 +129,10 @@ describe("possible candidates", () => {
     expect(screen.getByRole("button", { name: "Add Farid to the job" }), "each can still be added on its own").toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Weak · 1" }));
     expect(screen.queryByRole("button", { name: /Add all/ }), "only the fits").toBeNull();
-  });
-
-  it("offer no Add all fits to those who may not add to the job", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok({
-      items: [{ candidateId: "cand_1", candidateName: "Farid", currentTitle: null, rank: 0.5, snippet: "",
-        scope: { fit: 85, verdict: "strong", reasons: [], gaps: [], checkedAt: "2026-11-29T00:00:00Z" } }],
-      dismissed: [], scopeCheck: { checked: 1, waiting: 0, failed: 0 }, needsText: false,
-    }));
+    cleanup();
     renderWithClient(<PossibleCandidates jobId="jo_1" permissions={SEE} />);
     expect(await screen.findByText("Farid")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Add/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Add/ }), "not for those who may not add to the job").toBeNull();
   });
 
   it("mark someone not for this job with why, and put them back", async () => {

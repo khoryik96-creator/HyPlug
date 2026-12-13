@@ -49,8 +49,14 @@ describe("Add to a job from the chosen candidates (1.188.0)", () => {
     expect(screen.queryByRole("group", { name: "Open jobs to add them to" }), "the menu closes").toBeNull();
   });
 
-  it("is not offered to those who may not add candidates to jobs", async () => {
+  it("lets those who may only add to jobs choose rows, and is not offered to those who may not", async () => {
     vi.spyOn(api, "GET").mockImplementation(answer as never);
+    renderWithClient(<CandidateList canAddToJob />);
+    fireEvent.click((await screen.findByText("Farid Hassan")).closest("tr")?.querySelector("td:last-child") as Element);
+    expect(screen.getByText("1 chosen")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add 1 to a job ▾" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Email each separately/ }), "no email without emails:send").toBeNull();
+    cleanup();
     renderWithClient(<CandidateList canEmail />);
     fireEvent.click((await screen.findByText("Farid Hassan")).closest("tr")?.querySelector("td:last-child") as Element);
     expect(screen.getByText("1 chosen")).toBeTruthy();

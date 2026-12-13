@@ -8,7 +8,7 @@ import { jobsKey } from "../api/keys";
 import { downloadExport } from "../api/files";
 import { ExportButton } from "../components/ExportButton";
 import { ErrorMessage } from "../components/ErrorMessage";
-import { handJd, onJdHanded, takeJd } from "../components/jdHandover";
+import { handJd, onJdHanded, takeJd, takeLead } from "../components/jdHandover";
 import { JD_TYPES } from "../components/JdDrop";
 import { DropHint, usePageDrop } from "../components/PageDrop";
 import { JobForm } from "../components/JobForm";
@@ -54,11 +54,15 @@ export function JobList({ canCreate, canExport = false }: { canCreate: boolean; 
   const [status, setStatus] = useState<StatusFilter>(() => (hashParam("q") ? "" : "open")); // a search looks at every job
   // A job description handed over from an email ("Create job"): the Add job form opens with it.
   const [handed, setHanded] = useState(takeJd);
-  const [adding, setAdding] = useState(handed !== null);
+  // A job lead handed over ("Create job from this lead", 1.188.0): the Add job form opens filled in from it.
+  const [lead, setLead] = useState(takeLead);
+  const [adding, setAdding] = useState(handed !== null || lead !== null);
   // One handed over while Jobs is open: the form opens with it, or the open one reads it (what was typed stays).
   useEffect(() => onJdHanded(() => {
     const file = takeJd();
     if (file) { setHanded(file); setAdding(true); }
+    const from = takeLead();
+    if (from) { setLead(from); setAdding(true); }
   }), []);
   const [view, setView] = useState<View>("all");
   // A job description dropped anywhere on Jobs (from the computer, or the WhatsApp app): Add job, filled in from it.
@@ -109,7 +113,8 @@ export function JobList({ canCreate, canExport = false }: { canCreate: boolean; 
       </div>
       {adding && (
         // Closed (cancelled or saved), its JD goes with it: the next Add job starts blank.
-        <JobForm job={null} jdFile={handed} onDone={() => { setAdding(false); setHanded(null); }} onSaved={(j) => { window.location.hash = `#/jobs/${j.id}`; }} />
+        <JobForm key={lead?.leadId ?? "new"} job={null} jdFile={handed} lead={lead} onDone={() => { setAdding(false); setHanded(null); setLead(null); }}
+          onSaved={(j) => { window.location.hash = `#/jobs/${j.id}`; }} />
       )}
       <div className="row job-views">
         <div className="segmented" role="group" aria-label="Which jobs">

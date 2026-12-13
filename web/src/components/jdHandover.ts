@@ -1,5 +1,6 @@
 // A job description handed to the Add job form from elsewhere (an email's
-// attachment, a WhatsApp chat's file): kept in memory until Jobs takes it,
+// attachment, a WhatsApp chat's file), or a job lead to make a job from
+// (1.188.0): kept in memory until Jobs takes it,
 // once. Jobs already open is told at once (1.117.0: before, it took one only
 // when it opened, so Create job on a Jobs page left open did nothing).
 let pending: File | null = null;
@@ -17,8 +18,33 @@ export function takeJd(): File | null {
   return file;
 }
 
-/** Calls tell whenever a job description is handed over. Returns the way to stop. */
+/** Calls tell whenever a job description or a job lead is handed over. Returns the way to stop. */
 export function onJdHanded(tell: () => void): () => void {
   waiting.add(tell);
   return () => { waiting.delete(tell); };
+}
+
+/** A job lead to add a job from (1.188.0): what fills the Add job form, and the lead the job is linked to. */
+export interface LeadDraft {
+  leadId: string;
+  title: string;
+  companyId: string | null;
+  companyName: string;
+  location: string | null;
+  adText: string | null;
+}
+
+let pendingLead: LeadDraft | null = null;
+
+/** Hands a job lead to the Add job form (Jobs opens it filled in from the lead). */
+export function handLead(lead: LeadDraft) {
+  pendingLead = lead;
+  for (const tell of waiting) tell();
+}
+
+/** The job lead handed over, if any (it is then gone). */
+export function takeLead(): LeadDraft | null {
+  const lead = pendingLead;
+  pendingLead = null;
+  return lead;
 }

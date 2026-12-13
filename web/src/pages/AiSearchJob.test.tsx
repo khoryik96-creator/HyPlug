@@ -44,6 +44,12 @@ describe("AI candidate search from a job (1.188.0)", () => {
     await waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
     expect(post).toHaveBeenLastCalledWith("/v1/jobs/{jobId}/applications", { params: { path: { jobId: job.id } }, body: { candidateId: search.results[0]?.candidateId } });
     expect((await screen.findByText(/Added to/)).textContent).toBe("Added to Finance Manager");
+    cleanup();
+    renderWithClient(<AiSearch canSeeSalary={false} canReadJd={false} />);
+    fireEvent.change(await screen.findByRole("combobox", { name: "Earlier searches" }), { target: { value: search.id } });
+    expect(await screen.findByRole("link", { name: "Farid Hassan" })).toBeTruthy();
+    expect(screen.queryByPlaceholderText("Type an open job's title"), "not for those who may not read jobs").toBeNull();
+    expect(screen.queryByRole("button", { name: /Add/ }), "not for those who may not add to jobs").toBeNull();
   });
 
   it("asks which job when none is used, and says when the person is on it already", async () => {
@@ -58,14 +64,5 @@ describe("AI candidate search from a job (1.188.0)", () => {
     expect(post).toHaveBeenCalledWith("/v1/jobs/{jobId}/applications", { params: { path: { jobId: other.id } }, body: { candidateId: search.results[0]?.candidateId } });
     expect((await screen.findByText(/Already on/)).textContent).toBe("Already on Plant Accountant");
     expect(screen.queryByRole("alert"), "not an error").toBeNull();
-  });
-
-  it("offers neither to those who may not read jobs or add to them", async () => {
-    serve();
-    renderWithClient(<AiSearch canSeeSalary={false} canReadJd={false} />);
-    fireEvent.change(await screen.findByRole("combobox", { name: "Earlier searches" }), { target: { value: search.id } });
-    expect(await screen.findByRole("link", { name: "Farid Hassan" })).toBeTruthy();
-    expect(screen.queryByPlaceholderText("Type an open job's title")).toBeNull();
-    expect(screen.queryByRole("button", { name: /Add/ })).toBeNull();
   });
 });
