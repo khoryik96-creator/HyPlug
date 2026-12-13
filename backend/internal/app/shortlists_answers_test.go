@@ -163,6 +163,56 @@ func TestClientShortlistChangeMyAnswer(t *testing.T) {
 	assert.Equal(t, api.ClientShortlistDecisionApproved, list.Items[0].Candidates[0].ChangedFrom.MustGet())
 }
 
+// A move the recruiter made since the answer is kept, also one within the
+// stage the answer put the candidate at (another interview) or one away and
+// back to it.
+func TestClientShortlistChangeMyAnswerKeepsAMoveMadeSince(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
+	recruiter := tenant.Users[api.RoleRecruiter].Token
+	sj := a.shortlistJob(recruiter, tenant.ID, map[string]map[string]any{"Siti": {}, "Wei": {}})
+	own := []map[string]any{{"label": "New", "stage": "applied"}, {"label": "Sent", "stage": "submitted"}, {"label": "First interview", "stage": "interview"},
+		{"label": "Second interview", "stage": "interview"}, {"label": "Offer", "stage": "offer"}, {"label": "Placed", "stage": "placed"}}
+	res := a.request(http.MethodPut, "/v1/jobs/"+sj.job.Id+"/stages", recruiter, map[string]any{"version": 0, "steps": own})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	var js api.JobStages
+	res.JSON(&js)
+	sent, first, second, offer := js.Steps[1].Key, js.Steps[2].Key, js.Steps[3].Key, js.Steps[4].Key
+	for _, name := range []string{"Siti", "Wei"} {
+		res = a.move(recruiter, a.appsOnJob(recruiter, sj.job.Id)[sj.candidates[name].Id], map[string]any{"stage": "submitted", "step": sent})
+		require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	}
+	created, token := a.makeShortlist(recruiter, sj.job.Id, map[string]any{"candidates": []any{pick(sj, "Siti"), pick(sj, "Wei")}}, http.StatusCreated)
+	siti, wei := created.Shortlist.Candidates[0].Id, created.Shortlist.Candidates[1].Id
+	require.Equal(t, http.StatusOK, a.clientAnswer(token, siti, map[string]any{"decision": "approved"}).Status)
+	require.Equal(t, http.StatusOK, a.clientAnswer(token, wei, map[string]any{"decision": "approved"}).Status)
+	apps := a.appsOnJob(recruiter, sj.job.Id)
+	require.Equal(t, first, apps[sj.candidates["Siti"].Id].Step.MustGet())
+
+	// Siti on to the second interview; Wei to the offer and back to the first interview.
+	res = a.move(recruiter, apps[sj.candidates["Siti"].Id], map[string]any{"stage": "interview", "step": second})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	res = a.move(recruiter, apps[sj.candidates["Wei"].Id], map[string]any{"stage": "offer", "step": offer})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	var back api.Application
+	res.JSON(&back)
+	res = a.move(recruiter, back, map[string]any{"stage": "interview", "step": first})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+
+	require.Equal(t, http.StatusOK, a.clientTakeBack(token, siti).Status)
+	require.Equal(t, http.StatusOK, a.clientTakeBack(token, wei).Status)
+	apps = a.appsOnJob(recruiter, sj.job.Id)
+	assert.Equal(t, api.StageInterview, apps[sj.candidates["Siti"].Id].Stage, "the recruiter's move is kept")
+	assert.Equal(t, second, apps[sj.candidates["Siti"].Id].Step.MustGet())
+	assert.Equal(t, api.StageInterview, apps[sj.candidates["Wei"].Id].Stage, "moved since, even back to where the answer put them")
+	assert.Equal(t, first, apps[sj.candidates["Wei"].Id].Step.MustGet())
+	page, _ := a.clientPage(token)
+	for _, c := range page.Candidates {
+		assert.True(t, c.Decision.IsNull(), "%s: the answer is taken back all the same", c.Label)
+	}
+}
+
 // After 30 minutes the answer stands: it can no longer be taken back.
 func TestClientShortlistAnswerStandsAfter30Minutes(t *testing.T) {
 	t.Parallel()

@@ -51,10 +51,12 @@ type Application struct {
 
 // Move is what an answer did to an application: the stage it is at
 // afterwards ("" when it is gone) and, when the answer moved it, the stage
-// and the job's own stage (step) it left (From "" when it did not move).
+// and the job's own stage (step) it left (From "" when it did not move) and
+// its version once moved (a move anyone made since changes it; 0 unknown).
 type Move struct {
 	Stage, From string
 	FromStep    *string
+	Version     int32
 }
 
 // Recruiter is how the client reaches whoever made the link (identity module).
@@ -94,8 +96,8 @@ type Deps struct {
 		Approved(ctx context.Context, tx pgx.Tx, id string) (Move, error)
 		Rejected(ctx context.Context, tx pgx.Tx, id, comment string) (Move, error)
 		// TakenBack puts an application back where an answer moved it from,
-		// while it is still where the answer put it; it returns the stage it
-		// is at afterwards ("" when it is gone).
+		// while no one has moved it since; it returns the stage it is at
+		// afterwards ("" when it is gone).
 		TakenBack(ctx context.Context, tx pgx.Tx, id string, m Move) (string, error)
 	}
 	Candidates interface {

@@ -40,10 +40,11 @@ func ClientApprovedStep(steps []Step, custom bool) (step *string, ok bool) {
 // ClientMove is what a client's answer did to an application: the stage it
 // is at afterwards ("" when it is gone) and, when the answer moved it, the
 // stage and the job's own stage (step) it was at before (From "" when it did
-// not move).
+// not move) and its version once moved (any move made since changes it).
 type ClientMove struct {
 	Stage, From string
 	FromStep    *string
+	Version     int32
 }
 
 // ClientApproved moves an application the client approved to interview, in
@@ -70,7 +71,8 @@ func (m *Module) ClientApproved(ctx context.Context, tx pgx.Tx, id string) (Clie
 	if !ok {
 		return ClientMove{Stage: row.Stage}, nil
 	}
-	return ClientMove{Stage: Interview, From: row.Stage, FromStep: row.Step}, m.clientMove(ctx, tx, row, Interview, step, nil, nil)
+	version, err := m.clientMove(ctx, tx, row, Interview, step, nil, nil)
+	return ClientMove{Stage: Interview, From: row.Stage, FromStep: row.Step, Version: version}, err
 }
 
 // ClientRejectedWith closes an application the client rejected, in the
@@ -97,13 +99,16 @@ func (m *Module) ClientRejectedWith(ctx context.Context, tx pgx.Tx, id, comment 
 		}
 		note = &c
 	}
-	return ClientMove{Stage: Rejected, From: row.Stage, FromStep: row.Step}, m.clientMove(ctx, tx, row, Rejected, nil, &reason, note)
+	version, err := m.clientMove(ctx, tx, row, Rejected, nil, &reason, note)
+	return ClientMove{Stage: Rejected, From: row.Stage, FromStep: row.Step, Version: version}, err
 }
 
 // ClientAnswerTakenBack puts an application back where it was before a
 // client's answer moved it (mv), in the caller's transaction, when the client
-// takes the answer back: only while it is still at the stage the answer put
-// it, so a move someone made since is kept. A job's own stage (step) no
+// takes the answer back: only while no one has moved it since (its version
+// is the one the answer left; else still at the stage the answer put it), so
+// a move someone made since is kept, even within that stage or back to it.
+// A job's own stage (step) no
 // longer on the job becomes the first of its kind. It returns the stage the
 // application is at afterwards ("" when it is gone).
 func (m *Module) ClientAnswerTakenBack(ctx context.Context, tx pgx.Tx, id string, mv ClientMove) (string, error) {
@@ -115,7 +120,7 @@ func (m *Module) ClientAnswerTakenBack(ctx context.Context, tx pgx.Tx, id string
 	if err != nil {
 		return "", err
 	}
-	if mv.From == "" || row.Stage != mv.Stage || mv.From == mv.Stage {
+	if mv.From == "" || row.Stage != mv.Stage || mv.From == mv.Stage || (mv.Version != 0 && row.Version != mv.Version) {
 		return row.Stage, nil
 	}
 	step := mv.FromStep
@@ -128,7 +133,8 @@ func (m *Module) ClientAnswerTakenBack(ctx context.Context, tx pgx.Tx, id string
 			step = nil // the standard stages have no steps
 		}
 	}
-	return mv.From, m.clientMove(ctx, tx, row, mv.From, step, nil, nil)
+	_, err = m.clientMove(ctx, tx, row, mv.From, step, nil, nil)
+	return mv.From, err
 }
 
 // StepStill is a job's own stage (step) of the given kind (stage): key when
@@ -150,19 +156,21 @@ func StepStill(steps []Step, stage, key string) *string {
 	return first
 }
 
-func (m *Module) clientMove(ctx context.Context, tx pgx.Tx, row store.Application, to string, step, reason, note *string) error {
+// clientMove moves the application for the client's answer; it returns its
+// version afterwards.
+func (m *Module) clientMove(ctx context.Context, tx pgx.Tx, row store.Application, to string, step, reason, note *string) (int32, error) {
 	category, err := m.service.appCategory(ctx, tx, row.JobOrderID, to, step)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	moved, err := store.New(tx).MoveApplication(ctx, store.MoveApplicationParams{
 		ID: row.ID, ExpectedVersion: row.Version, Stage: to, Step: step, Category: category, Reason: reason, ReasonNote: note,
 	})
 	if database.IsNoRows(err) {
-		return apperr.StaleVersion("application")
+		return 0, apperr.StaleVersion("application")
 	}
 	if err != nil {
-		return err
+		return 0, err
 	}
 	changes := map[string]any{"stage": map[string]string{"from": row.Stage, "to": moved.Stage}, "via": viaShortlist}
 	if reason != nil {
@@ -171,5 +179,5 @@ func (m *Module) clientMove(ctx context.Context, tx pgx.Tx, row store.Applicatio
 	if note != nil {
 		changes["reasonNote"] = *note
 	}
-	return audit.Record(ctx, tx, audit.Entry{Action: "application.moved", EntityType: "application", EntityID: row.ID, Changes: changes})
+	return moved.Version, audit.Record(ctx, tx, audit.Entry{Action: "application.moved", EntityType: "application", EntityID: row.ID, Changes: changes})
 }

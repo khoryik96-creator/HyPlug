@@ -55,7 +55,7 @@ func (s *Service) Answer(ctx context.Context, token, itemID, decision string, co
 		}
 		params := store.AnswerShortlistCandidateParams{ID: it.ID, Decision: &decision, Comment: comment}
 		if mv.From != "" { // where it moved from and to, to put it back if the client changes their mind
-			params.StageBefore, params.StepBefore, params.StageAfter = &mv.From, mv.FromStep, &mv.Stage
+			params.StageBefore, params.StepBefore, params.StageAfter, params.VersionAfter = &mv.From, mv.FromStep, &mv.Stage, &mv.Version
 		}
 		if _, err := store.New(tx).AnswerShortlistCandidate(ctx, params); err != nil {
 			return err
@@ -75,8 +75,8 @@ func (s *Service) Answer(ctx context.Context, token, itemID, decision string, co
 
 // TakeBack is "Change my answer": within ChangeWindow of answering, the
 // answer is taken back and the application goes back where the answer moved
-// it from (unless someone moved it since). With no answer, the page is as it
-// was.
+// it from (unless someone moved it since, even within that stage). With no
+// answer, the page is as it was.
 func (s *Service) TakeBack(ctx context.Context, token, itemID, client string) (Page, error) {
 	if !s.limiter.Allow(client) {
 		return Page{}, tooMany()
@@ -109,7 +109,11 @@ func (s *Service) TakeBack(ctx context.Context, token, itemID, client string) (P
 func (s *Service) takeBack(ctx context.Context, tx pgx.Tx, row store.ClientShortlist, it store.ClientShortlistCandidate) error {
 	about := map[string]any{"shortlistId": row.ID, "decision": *it.Decision}
 	if it.StageBefore != nil && it.StageAfter != nil {
-		stage, err := s.deps.Applications.TakenBack(ctx, tx, it.ApplicationID, Move{Stage: *it.StageAfter, From: *it.StageBefore, FromStep: it.StepBefore})
+		mv := Move{Stage: *it.StageAfter, From: *it.StageBefore, FromStep: it.StepBefore}
+		if it.VersionAfter != nil {
+			mv.Version = *it.VersionAfter
+		}
+		stage, err := s.deps.Applications.TakenBack(ctx, tx, it.ApplicationID, mv)
 		if err != nil {
 			return err
 		}
