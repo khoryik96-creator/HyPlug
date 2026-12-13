@@ -211,7 +211,8 @@ def test_the_ai_check_is_skipped_only_from_30_held_out_picks_nearly_all_right() 
 def test_without_learned_weights_the_rules_read_as_they_always_did() -> None:
     # Far down a CV, a line's first email is the one the rules take, as before 1.194.0.
     filler = "".join(f"- Prepared monthly report number {n}\n" for n in range(45))
-    text = f"AIMAN ROSLI\n\nWORK EXPERIENCE\n{filler}Work: aiman@majufoods.com.my | Email: aiman.rosli@example.com\n"
+    contacts = "Work: aiman@majufoods.com.my | Email: aiman.rosli@example.com\n"
+    text = f"AIMAN ROSLI\n\nWORK EXPERIENCE\n{filler}{contacts}"
     got = parse_cv(text)
     assert got.email is not None
     assert got.email.value == "aiman@majufoods.com.my"
