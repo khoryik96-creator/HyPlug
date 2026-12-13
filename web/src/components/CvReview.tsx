@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { api, type Candidate, type Schemas, unwrap } from "../api/client";
 import { candidateKey } from "../api/keys";
 import { RefreshIcon } from "./ActionIcons";
-import { applyBody, historyFromProfile, newSkills, suggestions, unlistedSkills } from "./cvSuggestions";
+import { applyBody, historyFromProfile, newSkills, pickedOnProfile, type SuggestionKey, suggestions, unlistedSkills, withReadings } from "./cvSuggestions";
+import { ReadWrong, sendUnticked, TwoWayDetail } from "./CvReadingFeedback";
 import { ErrorMessage } from "./ErrorMessage";
 import { DuplicateEmail } from "./DuplicateEmail";
 import { CvFieldSuggestions } from "./CvFieldSuggestions";
@@ -18,8 +19,13 @@ import { keepSaved } from "../api/keepSaved";
  * recruiter ticks what to use; empty profile fields are ticked by default,
  * filled ones never are. Each value shows the CV text it came from.
  */
-/** canMerge: an email another candidate has offers to merge this one into them. */
-export function CvReview({ documentId, candidate, onDone, onReread, canMerge = false }: { documentId: string; candidate: Candidate; onDone: () => void; onReread?: () => void; canMerge?: boolean }) {
+/**
+ * canMerge: an email another candidate has offers to merge this one into
+ * them. canFlag: "This was read wrong" is offered.
+ */
+export function CvReview({ documentId, candidate, onDone, onReread, canMerge = false, canFlag = false }: {
+  documentId: string; candidate: Candidate; onDone: () => void; onReread?: () => void; canMerge?: boolean; canFlag?: boolean;
+}) {
   const doc = useQuery({
     queryKey: ["document", documentId],
     queryFn: async () => unwrap(await api.GET("/v1/documents/{documentId}", { params: { path: { documentId } } })),
@@ -33,11 +39,13 @@ export function CvReview({ documentId, candidate, onDone, onReread, canMerge = f
   if (!doc.data || !doc.isFetchedAfterMount || !fs.loaded) return <p className="muted">Loading…</p>;
   if (!profile) return <p className="muted">No details were read from this CV.</p>;
   const skillList = fs.options("it_skill").map((o) => o.label);
-  return <Review profile={profile} candidate={candidate} skillList={skillList} onDone={onDone} onReread={onReread} canMerge={canMerge} />;
+  const flag = canFlag ? <ReadWrong documentId={documentId} flagged={doc.data.readWrong === true} /> : null;
+  return <Review documentId={documentId} profile={profile} candidate={candidate} skillList={skillList} onDone={onDone} onReread={onReread} canMerge={canMerge} flag={flag} />;
 }
 
-function Review({ profile, candidate, skillList, onDone, onReread, canMerge }: {
-  profile: Schemas["ParsedProfile"]; candidate: Candidate; skillList: string[]; onDone: () => void; onReread?: () => void; canMerge: boolean;
+function Review({ documentId, profile, candidate, skillList, onDone, onReread, canMerge, flag }: {
+  documentId: string; profile: Schemas["ParsedProfile"]; candidate: Candidate; skillList: string[]; onDone: () => void; onReread?: () => void;
+  canMerge: boolean; flag: ReactNode;
 }) {
   const queryClient = useQueryClient();
   // Captured when the review opens: a background refresh must not change what is offered.
@@ -46,6 +54,16 @@ function Review({ profile, candidate, skillList, onDone, onReread, canMerge }: {
   }));
   const [ticked, setTicked] = useState(() => new Set(opened.rows.filter((r) => r.checked).map((r) => r.key)));
   const [skills, setSkills] = useState(() => new Set(opened.skills.map((s) => s.value)));
+  // Fields read two ways whose AI reading is chosen (the rules' otherwise).
+  const [picked, setPicked] = useState(() => pickedOnProfile(opened.rows));
+  // Choosing one of a field's two readings ticks it.
+  const pick = (key: SuggestionKey, ai: boolean) => {
+    const next = new Set(picked);
+    if (ai) next.add(key);
+    else next.delete(key);
+    setPicked(next);
+    setTicked(new Set([...ticked, key]));
+  };
   const toggle = <T,>(set: Set<T>, value: T) => {
     const next = new Set(set);
     if (next.has(value)) next.delete(value);
@@ -66,7 +84,7 @@ function Review({ profile, candidate, skillList, onDone, onReread, canMerge }: {
         saved = unwrap(
           await api.PATCH("/v1/candidates/{candidateId}", {
             params: { path: { candidateId: candidate.id } },
-            body: applyBody(profile, opened.candidate, ticked, [...skills]),
+            body: applyBody(withReadings(profile, picked), opened.candidate, ticked, [...skills]),
           }),
         );
       }
@@ -78,6 +96,8 @@ function Review({ profile, candidate, skillList, onDone, onReread, canMerge }: {
           }),
         );
       }
+      // The details ticked for the recruiter that they unticked: kept as corrections of the reading.
+      await sendUnticked(documentId, opened.rows.filter((r) => r.checked && !ticked.has(r.key)).map((r) => r.key));
       return saved;
     },
     onSuccess: (saved) => {
@@ -115,7 +135,11 @@ function Review({ profile, candidate, skillList, onDone, onReread, canMerge }: {
       <CvFieldSuggestions candidate={candidate} canEdit />
       {opened.rows.length === 0 && opened.skills.length === 0 && <p className="muted">The profile already has everything this CV says.</p>}
       {/* A card per detail: a click anywhere on it ticks it. */}
-      {opened.rows.map((r) => (
+      {opened.rows.map((r) => r.other ? (
+        <TwoWayDetail key={r.key} row={{ ...r, other: r.other }} ticked={ticked.has(r.key)} ai={picked.has(r.key)}
+          onTick={() => { setTicked(toggle(ticked, r.key)); }}
+          onPick={(ai) => { pick(r.key, ai); }} />
+      ) : (
         <label key={r.key} className={`cv-detail${ticked.has(r.key) ? " on" : ""}`}>
           <span className="cv-detail-head">
             <input type="checkbox" aria-label={`Use ${r.label}`} checked={ticked.has(r.key)} onChange={() => { setTicked(toggle(ticked, r.key)); }} />
@@ -163,6 +187,7 @@ function Review({ profile, candidate, skillList, onDone, onReread, canMerge }: {
         </button>
         <button type="button" className="doc-btn" onClick={onDone}>Close</button>
         {onReread && <button type="button" className="doc-btn" onClick={onReread}><RefreshIcon /> Read this CV again</button>}
+        {flag}
       </div>
       <SaveError error={apply.error} shown={[]} onReload={() => { void queryClient.invalidateQueries({ queryKey: candidateKey(candidate.id) }); onDone(); }} />
       <DuplicateEmail error={apply.error} merge={canMerge ? { id: candidate.id, name: candidate.fullName } : undefined} />
