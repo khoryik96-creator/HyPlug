@@ -10,6 +10,15 @@ RETURNING *;
 -- name: ListNotes :many
 SELECT * FROM note WHERE subject_type = @subject_type AND subject_id = @subject_id ORDER BY id DESC LIMIT 500;
 
+-- A record's notes since a moment that are not sensitive (never a call's
+-- transcript), newest first: what the assistant's Catch me up reads (1.189.0).
+-- name: RecentPlainNotes :many
+SELECT id, kind, body, created_at FROM note
+WHERE subject_type = @subject_type AND subject_id = @subject_id AND NOT sensitive AND kind <> 'transcript'
+  AND created_at >= @since
+ORDER BY created_at DESC, id DESC
+LIMIT @max_rows::integer;
+
 -- name: HiddenSensitiveNotes :one
 SELECT app_hidden_sensitive_notes(@subject_type::text, @subject_id::text)::integer AS hidden;
 

@@ -181,6 +181,7 @@ type AssistantAnswer struct {
 	AnsweredAt   *time.Time
 	UsedCv       bool
 	MarketScope  *string
+	Read         *string
 }
 
 type AssistantEmail struct {

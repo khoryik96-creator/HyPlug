@@ -729,7 +729,7 @@ terms (GST, TDS, TCS).
 
 A panel on candidate and job pages (on a candidate's page its own tab,
 **AI assistant**, beside Email; docked, it stays on the right whatever tab is
-open): **Summary**, **Gaps and red flags** (on a job's page **Gaps to ask the client**: the AI is told it is reading a job, not a candidate), and your own questions. On a candidate's page, "About" switches to one of their
+open): **Catch me up** (in place of Summary since 1.189.0, below), **Gaps and red flags** (on a job's page **Gaps to ask the client**: the AI is told it is reading a job, not a candidate), and your own questions. On a candidate's page, "About" switches to one of their
 jobs for **Fit for this job** ("how well does this candidate fit?").
 Answers come back in a few seconds and are kept, newest first; each person
 sees only their own. Each answer is a card; long ones past the newest are
@@ -740,6 +740,36 @@ on the right edge, and **Back in the page** returns it. The choice and width
 are remembered on that browser, on every page with the assistant (on a phone
 the panel takes the whole width).
 
+- **Catch me up** (1.189.0, approved from the product review). It reads the
+  candidate's or the job's last 90 days that are not sensitive, as far as
+  your permissions go: notes and call notes not marked sensitive (never a
+  call's transcript; with `notes:read`), interviews with the feedback you may
+  see (`interviews:read`), the client's answers and comments on shortlist
+  links (`shortlists:share`), stage moves (`pipeline:read`) and your own open
+  tasks and reminders on it, capped (the newest 20 notes, 40 stage moves, 20
+  interviews, 20 client answers, 20 tasks). The AI answers in four short
+  parts, **Where things stand**, **Who we are waiting on**, **Risks** and
+  **Next step** (the worker puts them in that order whatever the model
+  writes), and the card says what was read ("Read: 6 notes, 2 calls, 1
+  interview, 4 stage moves (the last 90 days; nothing sensitive)"). What the
+  AI is sent has no salary, fees or compensation, no sensitive note, no
+  candidate's name (on a job, none of its candidates', even for one who may
+  not see its pipeline), no phones, emails or links, and every number in
+  what people wrote hidden as `[number]` (`redact.WithoutNumbers`, as call
+  sorting hides them),
+  identity card numbers included; on a job its candidates are "Candidate 1",
+  "Candidate 2" (two who share a surname keep their own numbers). What you
+  may not see is told to the AI as not read, never as none (a sourcer is not
+  told the client gave no answer). It is
+  queued like every assistant answer (`assistant.ask`, kind `catch_up`) and
+  kept with the answers. With the AI off (no provider) or this month's
+  allowance used, **Catch me up** fills the same four parts from the record
+  without the AI (`GET /v1/assistant/catch-up`): the latest stage move of
+  each application, the last contact (its kind and day, never its words),
+  the next interview, the client's latest answers and the open tasks, with
+  "who we are waiting on" read from the stages (submitted: the client; offer:
+  the candidate) and risks from overdue tasks, a client's no, a rejection
+  and no note or call for 14 days (only for those who may read notes).
 - **It sees only what you may see.** Go gathers the context with the asking
   user's permissions: the profile, work history, education and the newest
   CV's text (with `documents:read`), the job and its description. A record you
@@ -792,8 +822,8 @@ the panel takes the whole width).
 - **Flow.** Browser → Go API (permission check, context, allowance) → job
   queue → Python AI worker → provider → result job → Go saves it; the page
   polls while an answer is on its way. Questions and answers are never logged.
-- **Later:** streaming answers, notes in the context (with the sensitive-notes
-  permission).
+- **Later:** streaming answers. Sensitive notes stay out of every answer,
+  Catch me up's too.
 
 ### AI usage and its limit
 

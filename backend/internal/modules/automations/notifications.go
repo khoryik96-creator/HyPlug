@@ -33,3 +33,20 @@ func (m *Module) DueTasks(ctx context.Context, tx pgx.Tx, userID string, day tim
 	}
 	return out, nil
 }
+
+// OpenTasks returns a user's open tasks, soonest due first, in the caller's
+// transaction (the assistant's Catch me up: those on a record, 1.189.0).
+func (m *Module) OpenTasks(ctx context.Context, tx pgx.Tx, userID string) ([]DueTask, error) {
+	rows, err := store.New(tx).ListTasks(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	var out []DueTask
+	for _, r := range rows {
+		if r.DoneAt == nil {
+			out = append(out, DueTask{ID: r.ID, Title: r.Title, DueOn: r.DueOn, ApplicationID: r.ApplicationID, CreatedAt: r.CreatedAt,
+				NoteID: r.NoteID, SubjectType: r.SubjectType, SubjectID: r.SubjectID})
+		}
+	}
+	return out, nil
+}

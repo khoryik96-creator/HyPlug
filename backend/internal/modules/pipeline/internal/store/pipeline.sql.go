@@ -1575,12 +1575,16 @@ const stageMoves = `-- name: StageMoves :many
 SELECT c.id, c.application_id, c.from_stage, c.to_stage, c.from_category, c.to_category, c.changed_at, c.changed_by, a.candidate_id, a.job_order_id
 FROM application_stage_change c JOIN application a ON a.tenant_id = c.tenant_id AND a.id = c.application_id
 WHERE ($1::text IS NULL OR a.candidate_id = $1::text)
+  AND ($2::text IS NULL OR a.job_order_id = $2::text)
+  AND ($3::timestamptz IS NULL OR c.changed_at >= $3::timestamptz)
 ORDER BY c.changed_at DESC, c.id DESC
-LIMIT $2::integer
+LIMIT $4::integer
 `
 
 type StageMovesParams struct {
 	CandidateID *string
+	JobID       *string
+	Since       *time.Time
 	MaxRows     int32
 }
 
@@ -1597,9 +1601,15 @@ type StageMovesRow struct {
 	JobOrderID    string
 }
 
-// Stage moves, newest first (the dashboard's timeline, or one candidate's).
+// Stage moves, newest first (the dashboard's timeline, or one candidate's;
+// one job's, or since a moment: the assistant's Catch me up, 1.189.0).
 func (q *Queries) StageMoves(ctx context.Context, arg StageMovesParams) ([]StageMovesRow, error) {
-	rows, err := q.db.Query(ctx, stageMoves, arg.CandidateID, arg.MaxRows)
+	rows, err := q.db.Query(ctx, stageMoves,
+		arg.CandidateID,
+		arg.JobID,
+		arg.Since,
+		arg.MaxRows,
+	)
 	if err != nil {
 		return nil, err
 	}

@@ -525,3 +525,57 @@ func (q *Queries) NoteMentions(ctx context.Context, noteIds []string) ([]NoteMen
 	}
 	return items, nil
 }
+
+const recentPlainNotes = `-- name: RecentPlainNotes :many
+SELECT id, kind, body, created_at FROM note
+WHERE subject_type = $1 AND subject_id = $2 AND NOT sensitive AND kind <> 'transcript'
+  AND created_at >= $3
+ORDER BY created_at DESC, id DESC
+LIMIT $4::integer
+`
+
+type RecentPlainNotesParams struct {
+	SubjectType string
+	SubjectID   string
+	Since       time.Time
+	MaxRows     int32
+}
+
+type RecentPlainNotesRow struct {
+	ID        string
+	Kind      string
+	Body      string
+	CreatedAt time.Time
+}
+
+// A record's notes since a moment that are not sensitive (never a call's
+// transcript), newest first: what the assistant's Catch me up reads (1.189.0).
+func (q *Queries) RecentPlainNotes(ctx context.Context, arg RecentPlainNotesParams) ([]RecentPlainNotesRow, error) {
+	rows, err := q.db.Query(ctx, recentPlainNotes,
+		arg.SubjectType,
+		arg.SubjectID,
+		arg.Since,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RecentPlainNotesRow
+	for rows.Next() {
+		var i RecentPlainNotesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Body,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
