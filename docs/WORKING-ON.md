@@ -26,7 +26,8 @@ How to write an entry (newest at the top, one per task):
   a new Problems page (Settings › System, error capture in web + api), candidate page header (CandidateDetail/CandidateBanner),
   the LinkedIn companion (extension/linkedin-companion), "Add to a job" bars (CandidateList, AiSearch, possible candidates, leads),
   the assistant ("Catch me up"), intake duplicate checks, the JobAdder archive import, a "What's new" panel and AGENTS.md process.
-  Waiting on the owner: the Today list (dashboard) and "Send to client" (pipeline client buttons).
+  the dashboard's Today list (replaces Needs you today, Your tasks, Offers to approve, Lead follow-ups and
+  My upcoming interviews; the Open jobs table stays). "Send to client" is done (1.182.3).
 - Started: 13 Dec 2026    Last update: 13 Dec 2026
 - State: in progress
 - Next: items are merged in the order above; each PR says what is left.
