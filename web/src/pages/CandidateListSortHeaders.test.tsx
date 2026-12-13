@@ -44,9 +44,28 @@ it("sorts by the Updated date: the newest first, then the oldest first", async (
   fireEvent.click(screen.getByRole("button", { name: /^Updated/ }));
   await waitFor(() => { expect(get).toHaveBeenCalledWith("/v1/candidates", { params: { query: { sort: "updated_asc" } } }); });
   expect(screen.getByRole("columnheader", { name: /^Updated/ }).getAttribute("aria-sort")).toBe("ascending");
+  const mark = (name: RegExp) => screen.getByRole("columnheader", { name }).querySelector("svg.sort-arrow");
+  expect(mark(/^Updated/)?.getAttribute("data-way")).toBe("ascending");
+  expect(mark(/^Updated/)?.querySelectorAll("path.lit")).toHaveLength(1);
+  expect(mark(/^Notice period/)?.getAttribute("data-way")).toBe("none"); // can be sorted, not sorted now
   // The other headings still start A to Z, shortest or lowest first.
   expect(flipSort("updated_asc", "noticePeriod")).toBe("notice");
   expect(flipSort("newest", "updated")).toBe("updated_desc");
+});
+
+it("draws the sort mark big enough to see: two arrows, the list's order lit, the other faded", () => {
+  const style = document.createElement("style");
+  style.textContent = readFileSync(join(process.cwd(), "src", "styles.css"), "utf8");
+  document.head.append(style);
+  document.body.innerHTML = `<button class="sort-header"><svg class="sort-arrow"><path></path><path></path></svg></button>
+    <button class="sort-header on"><svg class="sort-arrow"><path class="lit"></path><path></path></svg></button>`;
+  const [idle, sorted] = [...document.querySelectorAll<SVGElement>(".sort-arrow")];
+  if (!idle || !sorted) throw new Error("not rendered");
+  expect(getComputedStyle(idle).width).toBe("10px");
+  expect(getComputedStyle(idle).height).toBe("16px");
+  const opacity = (svg: SVGElement, i: number) => getComputedStyle(svg.querySelectorAll("path")[i] as Element).opacity;
+  expect(opacity(idle, 0)).toBe("0.6");
+  expect([opacity(sorted, 0), opacity(sorted, 1)]).toEqual(["1", "0.22"]);
 });
 
 it("shows a hand over a movable heading's sort label, and the drag cursor around it", () => {

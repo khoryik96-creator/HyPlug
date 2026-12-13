@@ -31,6 +31,7 @@ import { hashParam } from "../hashQuery";
 import { OwnerFilter, useOwners } from "../components/OwnerFilter";
 import { DictateButton } from "../components/dictation/Dictate";
 import { useCan } from "../components/useCan";
+import { SortIcon } from "../components/SortIcon";
 
 /** Search and add candidates. */
 export function CandidateList({ canSeeSalary = false, canAiSearch = false, canEmail = false, canAddToJob = false, canFolders = false, canImport = false, canExport = false, canFormat = false, meId = "" }: {
@@ -321,7 +322,7 @@ function SortHeader({ column, label, sort, onSort, canSeeSalary, widths, move }:
   return (
     <th {...widths.head(column, label)} {...moving} aria-sort={way ?? "none"}>
       <button type="button" className={`sort-header${way ? " on" : ""}`} onClick={() => { onSort(flipSort(sort, column)); }}>
-        {label}<span aria-hidden="true" className="sort-arrow">{way === "ascending" ? "▲" : way === "descending" ? "▼" : "↕"}</span>
+        {label}<SortIcon way={way} />
       </button>
       {edge}
     </th>
