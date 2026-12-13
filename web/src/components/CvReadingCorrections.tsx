@@ -4,7 +4,7 @@
 // or flagged a CV as read wrong: counted per detail and per reader version,
 // and the newest listed, each linking to its CV. Values are never kept.
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { formatWhen } from "../labels";
@@ -31,6 +31,11 @@ const KIND_LABELS: Record<Schemas["CvReadingCorrectionKind"], string> = {
   other_reading: "The other reading used",
   read_wrong: "Flagged as read wrong",
 };
+
+/** A reader version (rules@16+ai-history+ai-contacts), able to wrap before each "+" on a phone. */
+function Reader({ name }: { name: string }) {
+  return <code>{name.split("+").map((part, i) => <Fragment key={i}>{i > 0 && <><wbr />+</>}{part}</Fragment>)}</code>;
+}
 
 /** How many of the newest are listed until "Show all". */
 const FIRST = 20;
@@ -72,7 +77,7 @@ export function CvReadingCorrections() {
                 <thead><tr><th>Reader version</th><th>Details corrected</th><th>Flagged as read wrong</th><th>CVs</th></tr></thead>
                 <tbody>
                   {data.byReader.map((r) => (
-                    <tr key={r.reader}><td><code>{r.reader}</code></td><td>{r.corrected}</td><td>{r.readWrong}</td><td>{r.cvs}</td></tr>
+                    <tr key={r.reader}><td><Reader name={r.reader} /></td><td>{r.corrected}</td><td>{r.readWrong}</td><td>{r.cvs}</td></tr>
                   ))}
                 </tbody>
               </table>
@@ -84,7 +89,7 @@ export function CvReadingCorrections() {
               <li key={c.id}>
                 <a href={`#/candidates/${c.candidateId}?tab=cv&doc=${c.documentId}`}>{c.candidateName ?? "A candidate in the Bin"} · {c.fileName}</a>
                 <span>{c.field ? `${CV_FIELD_LABELS[c.field]}: ` : ""}{KIND_LABELS[c.kind]}</span>
-                <span className="muted small">{formatWhen(c.at)}{c.byName ? ` · ${c.byName}` : ""} · <code>{c.reader}</code></span>
+                <span className="muted small">{formatWhen(c.at)}{c.byName ? ` · ${c.byName}` : ""} · <Reader name={c.reader} /></span>
               </li>
             ))}
           </ul>

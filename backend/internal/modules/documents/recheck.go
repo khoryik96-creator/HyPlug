@@ -29,9 +29,13 @@ const RecheckLimit = 5000
 
 // QueueRecheck queues reading again, with the current rules, every CV of
 // tx's company (tenantID) that was corrected or flagged, as batch; it
-// returns how many.
+// returns how many. Earlier runs' readings older than 30 days are forgotten.
 func QueueRecheck(ctx context.Context, tx pgx.Tx, tenantID, batch string) (int, error) {
-	rows, err := store.New(tx).CorrectedCVs(ctx, RecheckLimit)
+	q := store.New(tx)
+	if err := q.ForgetOldRechecks(ctx); err != nil { // earlier runs' readings, kept 30 days
+		return 0, err
+	}
+	rows, err := q.CorrectedCVs(ctx, RecheckLimit)
 	if err != nil || len(rows) == 0 {
 		return 0, err
 	}

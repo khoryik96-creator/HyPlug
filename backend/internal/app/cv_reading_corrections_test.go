@@ -207,6 +207,10 @@ func TestCVRecheckCountsWhatTheCurrentRulesReadNow(t *testing.T) {
 	tenant := testutil.Current.NewTenant(t, api.RoleRecruiter)
 	token := tenant.Users[api.RoleRecruiter].Token
 	_, doc := recordTwoPhonesCorrections(t, a, token)
+	// An earlier run's reading, older than 30 days: forgotten by the next run.
+	_, err := testutil.Current.Admin.Exec(ctx, `INSERT INTO document_recheck (batch_id, document_id, tenant_id, created_at)
+		VALUES ('OldBatch01', $1, $2, now() - interval '31 days')`, doc.Id, tenant.ID)
+	require.NoError(t, err)
 
 	batch, queued, err := app.QueueCVRecheck(ctx, testutil.Current.Admin, tenant.ID)
 	require.NoError(t, err)
@@ -220,6 +224,9 @@ func TestCVRecheckCountsWhatTheCurrentRulesReadNow(t *testing.T) {
 	read, err := app.CVRecheckRead(ctx, testutil.Current.Admin, tenant.ID, batch)
 	require.NoError(t, err)
 	require.Equal(t, 1, read)
+	old, err := app.CVRecheckRead(ctx, testutil.Current.Admin, tenant.ID, "OldBatch01")
+	require.NoError(t, err)
+	assert.Zero(t, old, "an earlier run's readings are kept 30 days")
 
 	report, err := app.CVRecheck(ctx, testutil.Current.Admin, tenant.ID, batch)
 	require.NoError(t, err)

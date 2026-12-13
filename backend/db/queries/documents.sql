@@ -419,6 +419,10 @@ WHERE d.tenant_id = app_current_tenant() AND d.extracted_text IS NOT NULL AND d.
 ORDER BY d.id
 LIMIT @max_rows;
 
+-- A run's readings are kept 30 days, to be counted again (hp cv-recheck -batch).
+-- name: ForgetOldRechecks :exec
+DELETE FROM document_recheck WHERE tenant_id = app_current_tenant() AND created_at < now() - interval '30 days';
+
 -- name: SaveRecheck :exec
 INSERT INTO document_recheck (batch_id, document_id, tenant_id, profile, reader)
 VALUES (@batch_id, @document_id, app_current_tenant(), sqlc.narg(profile), sqlc.narg(reader))

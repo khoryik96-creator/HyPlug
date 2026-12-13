@@ -591,6 +591,16 @@ func (q *Queries) FlagReadWrong(ctx context.Context, arg FlagReadWrongParams) (i
 	return result.RowsAffected(), nil
 }
 
+const forgetOldRechecks = `-- name: ForgetOldRechecks :exec
+DELETE FROM document_recheck WHERE tenant_id = app_current_tenant() AND created_at < now() - interval '30 days'
+`
+
+// A run's readings are kept 30 days, to be counted again (hp cv-recheck -batch).
+func (q *Queries) ForgetOldRechecks(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, forgetOldRechecks)
+	return err
+}
+
 const formattedDocumentName = `-- name: FormattedDocumentName :one
 SELECT file_name FROM document WHERE id = $1 AND source = 'formatted' AND binned_at IS NULL
 `
