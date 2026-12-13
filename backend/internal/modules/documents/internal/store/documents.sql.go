@@ -1791,10 +1791,11 @@ func (q *Queries) SavePdf(ctx context.Context, arg SavePdfParams) (string, error
 }
 
 const saveReading = `-- name: SaveReading :exec
-INSERT INTO document_reading (document_id, tenant_id, text_sha256, reader, ai_answers)
-VALUES ($1, app_current_tenant(), $2, $3, coalesce($4::jsonb, '[]'::jsonb))
+INSERT INTO document_reading (document_id, tenant_id, text_sha256, reader, ai_answers, ai_checks_saved)
+VALUES ($1, app_current_tenant(), $2, $3, coalesce($4::jsonb, '[]'::jsonb), $5)
 ON CONFLICT (document_id) DO UPDATE
 SET reader = EXCLUDED.reader,
+    ai_checks_saved = EXCLUDED.ai_checks_saved,
     ai_answers = CASE WHEN $4::jsonb IS NOT NULL THEN EXCLUDED.ai_answers
                       WHEN document_reading.text_sha256 = EXCLUDED.text_sha256 THEN document_reading.ai_answers
                       ELSE '[]'::jsonb END,
@@ -1803,10 +1804,11 @@ SET reader = EXCLUDED.reader,
 `
 
 type SaveReadingParams struct {
-	DocumentID string
-	TextSha256 string
-	Reader     string
-	AiAnswers  []byte
+	DocumentID    string
+	TextSha256    string
+	Reader        string
+	AiAnswers     []byte
+	AiChecksSaved int16
 }
 
 // A reading saved: the AI's answers are kept for the same text when this
@@ -1817,6 +1819,7 @@ func (q *Queries) SaveReading(ctx context.Context, arg SaveReadingParams) error 
 		arg.TextSha256,
 		arg.Reader,
 		arg.AiAnswers,
+		arg.AiChecksSaved,
 	)
 	return err
 }

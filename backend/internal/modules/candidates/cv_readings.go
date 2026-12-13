@@ -75,3 +75,40 @@ func CVReadValues(ctx context.Context, tx pgx.Tx, ids []string) (map[string]map[
 	}
 	return out, nil
 }
+
+// CVLearnValues are the candidates' values now for the CV reader to learn
+// from (1.194.0): by CV read field, with their work authorization as
+// "status" or "status/basis" (LearnWorkAuthorization), by candidate. Those in
+// the Bin (or gone) are left out. In the caller's transaction; compared in
+// memory, never kept.
+func CVLearnValues(ctx context.Context, tx pgx.Tx, ids []string) (map[string]map[string]string, error) {
+	q := store.New(tx)
+	out := map[string]map[string]string{}
+	for _, id := range ids {
+		if _, done := out[id]; done {
+			continue
+		}
+		row, err := q.GetCandidate(ctx, id)
+		if database.IsNoRows(err) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if row.BinnedAt != nil {
+			continue
+		}
+		values := cvReadValues(fromRow(row).Profile)
+		if row.WorkAuthorization != nil {
+			values[LearnWorkAuthorization] = *row.WorkAuthorization
+			if row.WorkAuthorizationBasis != nil {
+				values[LearnWorkAuthorization] += "/" + *row.WorkAuthorizationBasis
+			}
+		}
+		out[id] = values
+	}
+	return out, nil
+}
+
+// LearnWorkAuthorization is the key of a candidate's work authorization among CVLearnValues.
+const LearnWorkAuthorization = "workAuthorization"

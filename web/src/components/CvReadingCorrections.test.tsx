@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, type Schemas } from "../api/client";
+import { learnedLine } from "./CvReadingCorrections";
 import { System } from "../pages/System";
 import { ok, renderWithClient } from "../test-utils";
 
@@ -74,5 +75,23 @@ describe("Settings › System › CV readings corrected", () => {
     expect(await screen.findByText("Nothing waiting, nothing failed.")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "CV readings corrected" })).toBeNull();
     expect(get.mock.calls.some(([path]) => path === "/v1/cv-reading-corrections")).toBe(false);
+  });
+
+  it("says in one line whether CVs are read with what the reader learned, and the AI checks it saved", async () => {
+    const learned = (over: Partial<Schemas["CvReaderStatus"]>): Schemas["CvReaderStatus"] => ({
+      version: "learned@3", active: true, corrections: 260, minimum: 200, trainedAt: "2026-12-07T03:00:00Z", aiChecksSaved: 12, ...over,
+    });
+    serve(corrections({ learned: learned({}) }));
+    renderWithClient(<System canSeeCvCorrections />);
+    const panel = await screen.findByRole("region", { name: "CV readings corrected" });
+    expect(await within(panel).findByText(
+      "CVs are read with what the reader learned from 260 corrections on 7 Dec 2026 (learned@3). 12 AI double-checks of a name, email or phone saved here.",
+    )).toBeTruthy();
+    expect(learnedLine(learned({ active: false, corrections: 40, aiChecksSaved: 0 })))
+      .toBe("What the reader learned from 40 corrections on 7 Dec 2026 (learned@3) is not used yet: it needs 200 corrections.");
+    expect(learnedLine(learned({ active: false, aiChecksSaved: 1 })))
+      .toBe("What the reader learned from 260 corrections on 7 Dec 2026 (learned@3) is not used yet: it did not read CVs better than the fixed rules. 1 AI double-check of a name, email or phone saved here.");
+    expect(learnedLine(learned({ version: null, trainedAt: null, active: false, corrections: 0, aiChecksSaved: 0 })))
+      .toBe("The CV reader starts learning from corrections once the server has 200 (every company's; where details sit in a CV, never the values).");
   });
 });

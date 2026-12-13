@@ -65,9 +65,34 @@ func groundProfile(text, fileName string, p api.ParsedProfile) api.ParsedProfile
 			out.Education = append(out.Education, e)
 		}
 	}
-	g.twoWays(p, &out) // name, email and phone read two ways (rules and AI): both checked
+	g.twoWays(p, &out)            // name, email and phone read two ways (rules and AI): both checked
+	if p.WorkPass.IsSpecified() { // left out by readers before 1.194.0: the CV's text is read for passes (work_auth)
+		out.WorkPass = g.one(p.WorkPass, FieldPass)
+	}
+	out.Confidence = keptConfidence(p.Confidence, out)
 	out.Dropped = g.dropped
 	return out
+}
+
+// keptConfidence is the learned scorer's confidence in the values kept
+// (none for a value dropped, or one the AI's reading replaced).
+func keptConfidence(c *api.CvReadingConfidence, kept api.ParsedProfile) *api.CvReadingConfidence {
+	if c == nil {
+		return nil
+	}
+	only := func(v *float32, field nullable.Nullable[api.SourcedText]) *float32 {
+		if isSet(field) {
+			return v
+		}
+		return nil
+	}
+	out := api.CvReadingConfidence{FullName: only(c.FullName, kept.FullName), Email: only(c.Email, kept.Email),
+		Phone: only(c.Phone, kept.Phone), Location: only(c.Location, kept.Location), Nationality: only(c.Nationality, kept.Nationality),
+		ResidenceCountry: only(c.ResidenceCountry, kept.ResidenceCountry), WorkPass: only(c.WorkPass, kept.WorkPass)}
+	if out == (api.CvReadingConfidence{}) {
+		return nil
+	}
+	return &out
 }
 
 type grounder struct {

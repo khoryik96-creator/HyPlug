@@ -43,8 +43,9 @@ func keptAnswers(ctx context.Context, q *store.Queries, documentID, text string)
 
 // saveReading keeps what a reading was made from: the text's fingerprint and
 // the reader, with the AI's answers it used (none given: those kept for the
-// same text stay).
-func saveReading(ctx context.Context, q *store.Queries, documentID, text, reader string, answers *[]api.AiAnswer) error {
+// same text stay), and how many of the AI's contact double-checks the
+// learned scorer made unneeded (saved).
+func saveReading(ctx context.Context, q *store.Queries, documentID, text, reader string, answers *[]api.AiAnswer, saved int) error {
 	var raw []byte
 	if answers != nil && len(*answers) > 0 {
 		var err error
@@ -58,5 +59,6 @@ func saveReading(ctx context.Context, q *store.Queries, documentID, text, reader
 	case len(reader) > 100:
 		reader = reader[:100]
 	}
-	return q.SaveReading(ctx, store.SaveReadingParams{DocumentID: documentID, TextSha256: TextFingerprint(text), Reader: reader, AiAnswers: raw})
+	return q.SaveReading(ctx, store.SaveReadingParams{DocumentID: documentID, TextSha256: TextFingerprint(text), Reader: reader, AiAnswers: raw,
+		AiChecksSaved: int16(min(max(saved, 0), 3))}) //nolint:gosec // 0 to 3
 }

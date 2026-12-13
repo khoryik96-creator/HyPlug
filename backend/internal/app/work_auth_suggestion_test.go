@@ -58,3 +58,38 @@ func TestACVsNationalityAndPassSuggestAWorkAuthorizationUntilOneIsSet(t *testing
 	res.JSON(&got)
 	assert.True(t, got.WorkAuthorizationSuggestion.IsNull(), "once set, no suggestion")
 }
+
+// Since 1.194.0 the CV reader says which pass is the candidate's own: one
+// named only in a duty ("Processed Dependant's Pass renewals") is none of
+// theirs, so their nationality alone suggests a visa is needed. A reader
+// that did not say (before 1.194.0) leaves the CV's text to be read.
+func TestTheReadersPassSuggestsTheWorkAuthorization(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	token := testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token
+	conn := aiConnFor(t)
+	text := "PRIYA MENON\nNationality: Indian\nHR Executive | Maju Foods Bhd | 2020 - Present\nProcessed Dependant's Pass renewals for expatriate staff"
+	suggested := func(pass nullable.Nullable[api.SourcedText]) api.WorkAuthorizationSuggestion {
+		t.Helper()
+		c := a.createCandidate(token, map[string]any{"firstName": "Priya"})
+		res := a.upload("/v1/candidates/"+c.Id+"/documents", token, "original", "cv.pdf", minimalPDF)
+		require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+		var doc api.Document
+		res.JSON(&doc)
+		none := nullable.NewNullNullable[api.SourcedText]()
+		profile := api.ParsedProfile{
+			Parser: "rules@1", FullName: sourced("Priya Menon", "PRIYA MENON"), Email: none, Phone: none, LinkedinUrl: none, Location: none,
+			Nationality: sourced("IN", "Indian"), ResidenceCountry: none, Industry: none, NoticePeriod: none, WorkPass: pass,
+			Skills: []api.SourcedText{}, Experience: []api.ParsedJob{}, Education: []api.ParsedEducation{},
+		}
+		readNewCV(t, a, conn, doc.Id, text, profile)
+		return getCandidate(t, a, token, c.Id).WorkAuthorizationSuggestion.MustGet()
+	}
+	s := suggested(nullable.NewNullNullable[api.SourcedText]())
+	assert.Equal(t, api.WorkAuthorizationStatusRequiresVisa, s.Status, "the reader found no pass of theirs")
+	s = suggested(nullable.Nullable[api.SourcedText]{})
+	assert.Equal(t, api.WorkAuthorizationStatusExpatEligible, s.Status, "a reader that did not say: the text names a pass")
+	s = suggested(sourced("spouse_visa", "Dependant's Pass"))
+	assert.Equal(t, api.WorkAuthorizationStatusExpatEligible, s.Status)
+	assert.Equal(t, api.WorkAuthorizationBasisSpouseVisa, s.Basis.MustGet())
+}
