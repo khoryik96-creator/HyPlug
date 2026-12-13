@@ -185,6 +185,7 @@ class ErrorCode(StrEnum):
     INTERVIEW_PREP_AI_OFF = "INTERVIEW_PREP_AI_OFF"
     INTERVIEW_PREP_NOT_WRITTEN = "INTERVIEW_PREP_NOT_WRITTEN"
     INTERVIEW_PREP_TOO_LITTLE = "INTERVIEW_PREP_TOO_LITTLE"
+    JOBADDER_ALREADY_BROUGHT = "JOBADDER_ALREADY_BROUGHT"
     JOB_AD_BLIND_AI_OFF = "JOB_AD_BLIND_AI_OFF"
     JOB_AD_BLIND_TOO_SHORT = "JOB_AD_BLIND_TOO_SHORT"
     JOB_AD_NOT_PUBLISHABLE = "JOB_AD_NOT_PUBLISHABLE"
@@ -6121,6 +6122,123 @@ class InterviewRemindJob(BaseModel):
             max_length=50,
         ),
     ] = None
+
+
+class JobadderPersonId(RootModel[str]):
+    root: Annotated[str, Field(pattern="^jap_[0-9a-hjkmnp-tv-z]{26}$")]
+
+
+class JobadderFileId(RootModel[str]):
+    root: Annotated[str, Field(pattern="^jaf_[0-9a-hjkmnp-tv-z]{26}$")]
+
+
+class JobadderNoteId(RootModel[str]):
+    root: Annotated[str, Field(pattern="^jan_[0-9a-hjkmnp-tv-z]{26}$")]
+
+
+class JobadderPersonFound(BaseModel):
+    id: JobadderPersonId
+    jobadderId: Annotated[str, Field(description="Their candidate id in JobAdder, as extracted.")]
+    fullName: str
+    email: Annotated[str | None, Field(...)]
+    phone: Annotated[str | None, Field(description="Their mobile, else their phone, as written in JobAdder.")]
+    currentTitle: Annotated[str | None, Field(...)]
+    currentEmployer: Annotated[str | None, Field(...)]
+    lastActiveAt: Annotated[
+        AwareDatetime | None,
+        Field(description="When their record last changed in JobAdder (else when it was made)."),
+    ]
+
+
+class JobadderPersonList(BaseModel):
+    items: list[JobadderPersonFound]
+    more: Annotated[bool, Field(description="More match than were given.")]
+
+
+class JobadderField(BaseModel):
+    path: list[str]
+    value: Annotated[
+        str, Field(description="A text as written; a number, true, false or null as in the JSON.")
+    ]
+
+
+class JobadderNote(BaseModel):
+    id: JobadderNoteId
+    jobadderId: str
+    kind: Annotated[str | None, Field(description="Its type in JobAdder, as written.")]
+    subject: Annotated[str | None, Field(...)]
+    body: Annotated[str | None, Field(description="The note's text exactly as extracted.")]
+    author: Annotated[str | None, Field(...)]
+    notedAt: Annotated[AwareDatetime | None, Field(...)]
+
+
+class JobadderFile(BaseModel):
+    id: JobadderFileId
+    fileName: Annotated[str, Field(description="Its name in JobAdder (the listing's, else the download's).")]
+    contentType: str
+    sizeBytes: int
+    kind: Annotated[
+        str | None, Field(description="Its type in JobAdder (Resume, CoverLetter, ...), as written.")
+    ]
+    noteId: Annotated[
+        JobadderNoteId | None,
+        Field(description="The note it was attached to; null for the person's own file."),
+    ]
+    importedAt: AwareDatetime
+
+
+class JobadderPerson(BaseModel):
+    id: JobadderPersonId
+    jobadderId: str
+    fullName: str
+    email: Annotated[str | None, Field(...)]
+    phone: Annotated[str | None, Field(...)]
+    currentTitle: Annotated[str | None, Field(...)]
+    currentEmployer: Annotated[str | None, Field(...)]
+    lastActiveAt: Annotated[AwareDatetime | None, Field(...)]
+    fields: Annotated[
+        list[JobadderField],
+        Field(description="Every value of the record as extracted, in its order (pay left out)."),
+    ]
+    record: Annotated[
+        str, Field(description="The record as extracted (JSON text, byte for byte), pay left out.")
+    ]
+    compensation: Annotated[
+        list[JobadderField] | None,
+        Field(
+            description="The fields that hold pay, as extracted; null without candidates.compensation:read (or none)."
+        ),
+    ]
+    compensationRestricted: bool
+    notes: list[JobadderNote]
+    notesRestricted: Annotated[bool, Field(description="The user may not read notes: none are given.")]
+    files: list[JobadderFile]
+    filesRestricted: Annotated[bool, Field(description="The user may not read files: none are given.")]
+    candidateId: Annotated[
+        CandidateId | None, Field(description="The live candidate once brought into HyPlug.")
+    ]
+    broughtAt: Annotated[AwareDatetime | None, Field(...)]
+    importedAt: AwareDatetime
+
+
+class JobadderBrought(BaseModel):
+    candidateId: CandidateId
+    joined: Annotated[bool, Field(description="They were here already: joined, not made.")]
+    by: Annotated[
+        str | None, Field(description="What showed they were here already: email, linkedin or phone.")
+    ]
+    filled: Annotated[
+        list[str],
+        Field(description="The empty fields of the candidate joined that were filled (names only)."),
+    ]
+    notesAdded: int
+    filesAdded: int
+    filesLeft: Annotated[
+        int,
+        Field(
+            description="Files that stayed on the archive page (the profile had no room, or HyPlug does not take the kind)."
+        ),
+    ]
 
 
 class BlindRewriteId(RootModel[str]):

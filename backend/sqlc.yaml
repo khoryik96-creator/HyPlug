@@ -360,3 +360,9 @@ sql:
       go:
         <<: *go
         out: internal/modules/today/internal/store
+  - <<: *module
+    queries: db/queries/jobadder.sql
+    gen:
+      go:
+        <<: *go
+        out: internal/modules/jobadder/internal/store

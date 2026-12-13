@@ -1,0 +1,124 @@
+-- Queries owned by the jobadder module (the JobAdder archive, 1.193.0). Run
+-- inside a tenant-scoped transaction.
+
+-- One run of hp jobadder-import.
+-- name: StartJobadderImport :one
+INSERT INTO jobadder_import (tenant_id, snapshot, source, demo)
+VALUES (app_current_tenant(), @snapshot, @source, @demo)
+RETURNING id;
+
+-- name: FinishJobadderImport :exec
+UPDATE jobadder_import SET counts = @counts, finished_at = now() WHERE id = @id;
+
+-- The archive people already kept, of these JobAdder ids (a batch of a run).
+-- name: JobadderPeopleByJobadderIDs :many
+SELECT id, jobadder_id, record_sha256, candidate_id FROM jobadder_person
+WHERE jobadder_id = ANY(@jobadder_ids::text[]);
+
+-- name: InsertJobadderPerson :one
+INSERT INTO jobadder_person (tenant_id, jobadder_id, record, record_sha256, first_name, last_name, email, phone, mobile,
+  current_title, current_employer, last_active_at, import_id)
+VALUES (app_current_tenant(), @jobadder_id, @record, @record_sha256, @first_name, @last_name, sqlc.narg(email), sqlc.narg(phone),
+  sqlc.narg(mobile), sqlc.narg(current_title), sqlc.narg(current_employer), sqlc.narg(last_active_at), @import_id)
+RETURNING id;
+
+-- A newer extraction of someone not brought into HyPlug yet (a person's
+-- choice to bring them in keeps the archive row as they saw it).
+-- name: UpdateJobadderPerson :execrows
+UPDATE jobadder_person SET record = @record, record_sha256 = @record_sha256, first_name = @first_name, last_name = @last_name,
+  email = sqlc.narg(email), phone = sqlc.narg(phone), mobile = sqlc.narg(mobile), current_title = sqlc.narg(current_title),
+  current_employer = sqlc.narg(current_employer), last_active_at = sqlc.narg(last_active_at), import_id = @import_id, imported_at = now()
+WHERE id = @id AND candidate_id IS NULL;
+
+-- name: SetJobadderCompensation :exec
+INSERT INTO jobadder_person_compensation (person_id, tenant_id, fields, original)
+VALUES (@person_id, app_current_tenant(), @fields, @original)
+ON CONFLICT (person_id) DO UPDATE SET fields = excluded.fields, original = excluded.original;
+
+-- name: DeleteJobadderCompensation :exec
+DELETE FROM jobadder_person_compensation WHERE person_id = @person_id;
+
+-- name: JobadderNotesByJobadderIDs :many
+SELECT id, jobadder_id, record_sha256 FROM jobadder_note WHERE jobadder_id = ANY(@jobadder_ids::text[]);
+
+-- name: InsertJobadderNote :one
+INSERT INTO jobadder_note (tenant_id, jobadder_id, record, record_sha256, kind, subject, body, author, noted_at, import_id)
+VALUES (app_current_tenant(), @jobadder_id, @record, @record_sha256, sqlc.narg(kind), sqlc.narg(subject), sqlc.narg(body),
+  sqlc.narg(author), sqlc.narg(noted_at), @import_id)
+RETURNING id;
+
+-- name: UpdateJobadderNote :exec
+UPDATE jobadder_note SET record = @record, record_sha256 = @record_sha256, kind = sqlc.narg(kind), subject = sqlc.narg(subject),
+  body = sqlc.narg(body), author = sqlc.narg(author), noted_at = sqlc.narg(noted_at), import_id = @import_id, imported_at = now()
+WHERE id = @id;
+
+-- A note's people: links are only added (a source dropping one never
+-- removes it here).
+-- name: LinkJobadderNotePerson :execrows
+INSERT INTO jobadder_note_person (tenant_id, note_id, person_id)
+VALUES (app_current_tenant(), @note_id, @person_id)
+ON CONFLICT DO NOTHING;
+
+-- name: JobadderFilesBySourceKeys :many
+SELECT id, source_key FROM jobadder_file WHERE source_key = ANY(@source_keys::text[]);
+
+-- name: InsertJobadderFile :one
+INSERT INTO jobadder_file (id, tenant_id, source_key, person_id, note_id, file_name, content_type, size_bytes, sha256, storage_key, meta, import_id)
+VALUES (@id, app_current_tenant(), @source_key, sqlc.narg(person_id), sqlc.narg(note_id), @file_name, @content_type, @size_bytes, @sha256,
+  @storage_key, sqlc.narg(meta), @import_id)
+RETURNING id;
+
+-- name: NewJobadderFileID :one
+SELECT new_id('jaf')::text;
+
+-- Candidate search's archive people (not brought in yet: those are
+-- candidates now): every word in the name or email, or the phone's digits.
+-- name: SearchJobadderPeople :many
+SELECT id, jobadder_id, first_name, last_name, email, phone, mobile, current_title, current_employer, last_active_at
+FROM jobadder_person
+WHERE candidate_id IS NULL
+  AND ((cardinality(@words::text[]) > 0
+        AND search_text LIKE ALL (ARRAY(SELECT '%' || app_normalize_text(w) || '%' FROM unnest(@words::text[]) AS w)))
+    OR (@digits::text <> '' AND phone_digits LIKE '%' || @digits::text || '%'))
+ORDER BY last_active_at DESC NULLS LAST, id
+LIMIT @row_limit;
+
+-- name: GetJobadderPerson :one
+SELECT * FROM jobadder_person WHERE id = @id;
+
+-- Bring into HyPlug: the row held until the transaction ends (two people
+-- bringing the same one in at once make one candidate).
+-- name: LockJobadderPerson :one
+SELECT * FROM jobadder_person WHERE id = @id FOR UPDATE;
+
+-- name: SetJobadderPersonBrought :exec
+UPDATE jobadder_person SET candidate_id = @candidate_id, brought_by = @brought_by, brought_at = now() WHERE id = @id;
+
+-- name: GetJobadderCompensation :one
+SELECT fields FROM jobadder_person_compensation WHERE person_id = @person_id;
+
+-- A person's notes, newest first (the reader's notes:read decides).
+-- name: JobadderPersonNotes :many
+SELECT n.id, n.jobadder_id, n.kind, n.subject, n.body, n.author, n.noted_at
+FROM jobadder_note n JOIN jobadder_note_person l ON l.note_id = n.id
+WHERE l.person_id = @person_id
+ORDER BY n.noted_at DESC NULLS LAST, n.id DESC;
+
+-- A person's files and their notes' files (the reader's documents:read decides).
+-- name: JobadderPersonFiles :many
+SELECT f.id, f.person_id, f.note_id, f.file_name, f.content_type, f.size_bytes, f.meta, f.storage_key, f.imported_at
+FROM jobadder_file f
+WHERE f.person_id = @person_id::text
+   OR f.note_id IN (SELECT l.note_id FROM jobadder_note_person l WHERE l.person_id = @person_id::text)
+ORDER BY f.person_id IS NULL, f.file_name, f.id;
+
+-- name: GetJobadderFile :one
+SELECT f.* FROM jobadder_file f
+WHERE f.id = @id
+  AND (f.person_id = @person_id::text
+    OR f.note_id IN (SELECT l.note_id FROM jobadder_note_person l WHERE l.person_id = @person_id::text));
+
+-- How many people, notes and files the archive keeps (Settings and the docs).
+-- name: CountJobadderArchive :one
+SELECT (SELECT count(*) FROM jobadder_person)::bigint AS people,
+       (SELECT count(*) FROM jobadder_person WHERE candidate_id IS NOT NULL)::bigint AS brought;

@@ -1,0 +1,255 @@
+# Module contract: jobadder (the JobAdder archive, 1.193.0).
+# See contracts/README.md for the format.
+x-module:
+  name: jobadder
+  description: >
+    JobAdder's history as a read-only archive (1.193.0). hp jobadder-import,
+    on the server, reads MigratorX's export (its manifest ZIP and object
+    parts, checked the way MigratorX checks them) and keeps each candidate
+    exactly as extracted: their fields as JobAdder sent them, their notes,
+    their files (in the file store, checked for viruses as uploads are), and
+    the fields that hold pay in their own table, shown only with
+    candidates.compensation:read. Nothing is cleaned, renamed, merged or
+    worked out by AI on the way in, and imported dates fire no emails,
+    automations, reminders or invoices. It can run again: keyed by
+    JobAdder's ids, it adds what is new and changes nothing brought into
+    HyPlug since. Archive people are found by candidate search and the top
+    bar's search, open on a read-only page, and Bring into HyPlug runs the
+    one duplicate check: someone already here is joined (only their empty
+    fields filled; the notes and files added as notes and files), or a new
+    candidate is made; the archive row then opens the live candidate.
+    Archive people have no owner here: like a candidate nobody owns, only
+    roles that see every candidate see them.
+  permissions: {}
+  errorCodes:
+    JOBADDER_ALREADY_BROUGHT:
+      status: 409
+      description: "This JobAdder person is in HyPlug already (brought in before). details: candidateId."
+  jobs: {}
+
+paths:
+  /v1/jobadder/people:
+    get:
+      operationId: searchJobadderPeople
+      tags: ["jobadder"]
+      summary: Archive people for a search (by name, email or phone), the most recently active first
+      description: >
+        Those not brought into HyPlug yet (those are candidates now). Every
+        word of q in the name or email, or a phone number's digits (its
+        last nine, so +60 12-345 6789 finds 012 345 6789).
+      x-permission: candidates:read
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 200 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobadderPersonList' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/jobadder/people/{personId}:
+    parameters:
+      - $ref: '#/components/parameters/JobadderPersonIdPath'
+    get:
+      operationId: getJobadderPerson
+      tags: ["jobadder"]
+      summary: An archive person as extracted from JobAdder (read-only)
+      description: >
+        Their fields as JobAdder sent them; the fields that hold pay only
+        with candidates.compensation:read (compensationRestricted says when
+        they are left out); their notes with notes:read; their files with
+        documents:read.
+      x-permission: candidates:read
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobadderPerson' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/jobadder/people/{personId}/files/{fileId}:
+    parameters:
+      - $ref: '#/components/parameters/JobadderPersonIdPath'
+      - name: fileId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/JobadderFileId' }
+    get:
+      operationId: getJobadderFile
+      tags: ["jobadder"]
+      summary: Download an archive person's file (or one of their notes' files) as JobAdder kept it
+      x-permission: documents:read
+      responses:
+        '200':
+          description: OK
+          headers:
+            Content-Disposition:
+              schema: { type: string }
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/jobadder/people/{personId}/bring:
+    parameters:
+      - $ref: '#/components/parameters/JobadderPersonIdPath'
+    post:
+      operationId: bringJobadderPerson
+      tags: ["jobadder"]
+      summary: Bring an archive person into HyPlug (the one duplicate check)
+      description: >
+        Someone already here (the same email or LinkedIn profile, or the
+        same phone and a name that agrees) is joined when the user may
+        change them: only their empty fields are filled from the archive
+        (nothing they have is changed). Otherwise a new candidate is made,
+        owned by the user. Either way the archive's notes are added as notes
+        and its files as CVs while the profile has room (the rest stay on
+        the archive page); pay is not copied (it stays in the archive, for
+        those who may see it). Nothing is emailed, no automation or
+        reminder starts. The archive row then opens the live candidate.
+        Someone already here whom the user may not change is refused
+        (CANDIDATE_DUPLICATE_*, naming them when the user may see them).
+      x-permission: candidates:create
+      responses:
+        '200':
+          description: Brought in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobadderBrought' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+components:
+  parameters:
+    JobadderPersonIdPath:
+      name: personId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/JobadderPersonId' }
+
+  schemas:
+    JobadderPersonId:
+      type: string
+      pattern: '^jap_[0-9a-hjkmnp-tv-z]{26}$'
+    JobadderFileId:
+      type: string
+      pattern: '^jaf_[0-9a-hjkmnp-tv-z]{26}$'
+    JobadderNoteId:
+      type: string
+      pattern: '^jan_[0-9a-hjkmnp-tv-z]{26}$'
+    JobadderPersonFound:
+      type: object
+      required: [id, jobadderId, fullName, email, phone, currentTitle, currentEmployer, lastActiveAt]
+      properties:
+        id: { $ref: '#/components/schemas/JobadderPersonId' }
+        jobadderId: { type: string, description: "Their candidate id in JobAdder, as extracted." }
+        fullName: { type: string }
+        email: { type: string, nullable: true }
+        phone: { type: string, nullable: true, description: "Their mobile, else their phone, as written in JobAdder." }
+        currentTitle: { type: string, nullable: true }
+        currentEmployer: { type: string, nullable: true }
+        lastActiveAt: { type: string, format: date-time, nullable: true, description: "When their record last changed in JobAdder (else when it was made)." }
+    JobadderPersonList:
+      type: object
+      required: [items, more]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/JobadderPersonFound' }
+        more: { type: boolean, description: "More match than were given." }
+    JobadderField:
+      type: object
+      description: "One value of the record as extracted: where it is (the JSON path's keys and positions) and its text as written."
+      required: [path, value]
+      properties:
+        path:
+          type: array
+          items: { type: string }
+        value: { type: string, description: "A text as written; a number, true, false or null as in the JSON." }
+    JobadderNote:
+      type: object
+      required: [id, jobadderId, kind, subject, body, author, notedAt]
+      properties:
+        id: { $ref: '#/components/schemas/JobadderNoteId' }
+        jobadderId: { type: string }
+        kind: { type: string, nullable: true, description: "Its type in JobAdder, as written." }
+        subject: { type: string, nullable: true }
+        body: { type: string, nullable: true, description: "The note's text exactly as extracted." }
+        author: { type: string, nullable: true }
+        notedAt: { type: string, format: date-time, nullable: true }
+    JobadderFile:
+      type: object
+      required: [id, fileName, contentType, sizeBytes, kind, noteId, importedAt]
+      properties:
+        id: { $ref: '#/components/schemas/JobadderFileId' }
+        fileName: { type: string, description: "Its name in JobAdder (the listing's, else the download's)." }
+        contentType: { type: string }
+        sizeBytes: { type: integer, format: int64 }
+        kind: { type: string, nullable: true, description: "Its type in JobAdder (Resume, CoverLetter, ...), as written." }
+        noteId: { nullable: true, allOf: [{ $ref: '#/components/schemas/JobadderNoteId' }], description: "The note it was attached to; null for the person's own file." }
+        importedAt: { type: string, format: date-time }
+    JobadderPerson:
+      type: object
+      required: [id, jobadderId, fullName, email, phone, currentTitle, currentEmployer, lastActiveAt, fields, record,
+        compensation, compensationRestricted, notes, notesRestricted, files, filesRestricted, candidateId, broughtAt, importedAt]
+      properties:
+        id: { $ref: '#/components/schemas/JobadderPersonId' }
+        jobadderId: { type: string }
+        fullName: { type: string }
+        email: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+        currentTitle: { type: string, nullable: true }
+        currentEmployer: { type: string, nullable: true }
+        lastActiveAt: { type: string, format: date-time, nullable: true }
+        fields:
+          type: array
+          description: "Every value of the record as extracted, in its order (pay left out)."
+          items: { $ref: '#/components/schemas/JobadderField' }
+        record: { type: string, description: "The record as extracted (JSON text, byte for byte), pay left out." }
+        compensation:
+          type: array
+          nullable: true
+          description: "The fields that hold pay, as extracted; null without candidates.compensation:read (or none)."
+          items: { $ref: '#/components/schemas/JobadderField' }
+        compensationRestricted: { type: boolean }
+        notes:
+          type: array
+          items: { $ref: '#/components/schemas/JobadderNote' }
+        notesRestricted: { type: boolean, description: "The user may not read notes: none are given." }
+        files:
+          type: array
+          items: { $ref: '#/components/schemas/JobadderFile' }
+        filesRestricted: { type: boolean, description: "The user may not read files: none are given." }
+        candidateId: { nullable: true, allOf: [{ $ref: '#/components/schemas/CandidateId' }], description: "The live candidate once brought into HyPlug." }
+        broughtAt: { type: string, format: date-time, nullable: true }
+        importedAt: { type: string, format: date-time }
+    JobadderBrought:
+      type: object
+      required: [candidateId, joined, by, filled, notesAdded, filesAdded, filesLeft]
+      properties:
+        candidateId: { $ref: '#/components/schemas/CandidateId' }
+        joined: { type: boolean, description: "They were here already: joined, not made." }
+        by: { type: string, nullable: true, description: "What showed they were here already: email, linkedin or phone." }
+        filled:
+          type: array
+          description: "The empty fields of the candidate joined that were filled (names only)."
+          items: { type: string }
+        notesAdded: { type: integer }
+        filesAdded: { type: integer }
+        filesLeft: { type: integer, description: "Files that stayed on the archive page (the profile had no room, or HyPlug does not take the kind)." }

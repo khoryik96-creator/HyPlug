@@ -41,7 +41,7 @@ func (s *Service) checkNew(ctx context.Context, tx pgx.Tx, p authz.Principal, pr
 	if join && p.Can(api.PermissionCandidatesUpdate) {
 		row, err := store.New(tx).GetCandidate(ctx, match.ID) // only one the user may see
 		if err == nil {
-			joined, err := s.joinRow(ctx, tx, p, row, profile, match.By)
+			joined, err := s.joinRow(ctx, tx, p, row, profile, match.By, ViaSpreadsheet)
 			return nil, joined, err
 		}
 		if !database.IsNoRows(err) {
@@ -69,8 +69,9 @@ func (s *Service) alreadyHere(ctx context.Context, tx pgx.Tx, match Match, profi
 
 // joinRow fills row's empty fields from in (nothing it has is changed; an
 // email another candidate has is not taken; their status only for a role
-// that may change it, as Update), audited with field names only.
-func (s *Service) joinRow(ctx context.Context, tx pgx.Tx, p authz.Principal, row store.Candidate, in Profile, by string) (*Joined, error) {
+// that may change it, as Update), audited with field names only and the way
+// in (via).
+func (s *Service) joinRow(ctx context.Context, tx pgx.Tx, p authz.Principal, row store.Candidate, in Profile, by, via string) (*Joined, error) {
 	q := store.New(tx)
 	if !p.Can(api.PermissionCandidatesStatusUpdate) {
 		in.Availability = nil
@@ -112,7 +113,7 @@ func (s *Service) joinRow(ctx context.Context, tx pgx.Tx, p authz.Principal, row
 	if filled == nil {
 		filled = []string{}
 	}
-	if err := audit.Record(ctx, tx, joinedEntry(row.ID, by, ViaSpreadsheet, map[string]any{"filled": filled})); err != nil {
+	if err := audit.Record(ctx, tx, joinedEntry(row.ID, by, via, map[string]any{"filled": filled})); err != nil {
 		return nil, err
 	}
 	view, err := s.loadView(ctx, tx, s.users, p, fromRow(row))

@@ -28,6 +28,7 @@ const (
 	ViaCareers      = "careers"       // the careers page, and job boards' applications through it
 	ViaAddCandidate = "add_candidate" // Add candidate (the API)
 	ViaSpreadsheet  = "spreadsheet"   // a spreadsheet import's row
+	ViaJobAdder     = "jobadder"      // Bring into HyPlug, on a JobAdder archive page
 )
 
 // What showed that two are one person.

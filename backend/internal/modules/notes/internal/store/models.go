@@ -1712,6 +1712,84 @@ type JobStagePlan struct {
 	UpdatedAt  time.Time
 }
 
+type JobadderFile struct {
+	ID          string
+	TenantID    string
+	SourceKey   string
+	PersonID    *string
+	NoteID      *string
+	FileName    string
+	ContentType string
+	SizeBytes   int64
+	Sha256      string
+	StorageKey  string
+	Meta        *string
+	ImportID    string
+	ImportedAt  time.Time
+}
+
+type JobadderImport struct {
+	ID         string
+	TenantID   string
+	Snapshot   string
+	Source     string
+	Demo       bool
+	Counts     []byte
+	StartedAt  time.Time
+	FinishedAt *time.Time
+}
+
+type JobadderNote struct {
+	ID           string
+	TenantID     string
+	JobadderID   string
+	Record       string
+	RecordSha256 string
+	Kind         *string
+	Subject      *string
+	Body         *string
+	Author       *string
+	NotedAt      *time.Time
+	ImportID     string
+	ImportedAt   time.Time
+}
+
+type JobadderNotePerson struct {
+	TenantID string
+	NoteID   string
+	PersonID string
+}
+
+type JobadderPerson struct {
+	ID              string
+	TenantID        string
+	JobadderID      string
+	Record          string
+	RecordSha256    string
+	FirstName       string
+	LastName        string
+	Email           *string
+	Phone           *string
+	Mobile          *string
+	CurrentTitle    *string
+	CurrentEmployer *string
+	LastActiveAt    *time.Time
+	SearchText      *string
+	PhoneDigits     *string
+	CandidateID     *string
+	BroughtBy       *string
+	BroughtAt       *time.Time
+	ImportID        string
+	ImportedAt      time.Time
+}
+
+type JobadderPersonCompensation struct {
+	PersonID string
+	TenantID string
+	Fields   string
+	Original string
+}
+
 type LeadFollow struct {
 	TenantID          string
 	UserID            string
