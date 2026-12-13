@@ -27,7 +27,7 @@ type JobLink struct {
 // error on jobLeadId.
 func (m *Module) BecameJob(ctx context.Context, tx pgx.Tx, leadID, jobID string) error {
 	q := store.New(tx)
-	row, err := q.GetLead(ctx, leadID)
+	row, err := q.GetLeadForJob(ctx, leadID) // held: a job made from it at the same time waits, then finds this one
 	if database.IsNoRows(err) {
 		var errs apperr.FieldErrors
 		errs.Add("jobLeadId", "no such lead")

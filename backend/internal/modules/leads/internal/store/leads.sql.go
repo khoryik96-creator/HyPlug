@@ -497,6 +497,51 @@ func (q *Queries) GetLeadEvidence(ctx context.Context, leadID string) (JobLeadEv
 	return i, err
 }
 
+const getLeadForJob = `-- name: GetLeadForJob :one
+SELECT id, tenant_id, version, source_id, source_kind, external_id, company_name, company_id, title, location, url, posted_at, first_seen_at, last_seen_at, closed_at, status, notes, created_by, updated_at, origin, url_key, follow_up_on, company_page, company_key, job_key, people_at, people_asked_at, contacted_at, nudges, nudged_at, job_id FROM job_lead WHERE id = $1 FOR UPDATE
+`
+
+// A lead a job is being made from (1.188.0), held until the job's transaction
+// ends: two jobs made from it at once take turns, and the second finds the first.
+func (q *Queries) GetLeadForJob(ctx context.Context, id string) (JobLead, error) {
+	row := q.db.QueryRow(ctx, getLeadForJob, id)
+	var i JobLead
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Version,
+		&i.SourceID,
+		&i.SourceKind,
+		&i.ExternalID,
+		&i.CompanyName,
+		&i.CompanyID,
+		&i.Title,
+		&i.Location,
+		&i.Url,
+		&i.PostedAt,
+		&i.FirstSeenAt,
+		&i.LastSeenAt,
+		&i.ClosedAt,
+		&i.Status,
+		&i.Notes,
+		&i.CreatedBy,
+		&i.UpdatedAt,
+		&i.Origin,
+		&i.UrlKey,
+		&i.FollowUpOn,
+		&i.CompanyPage,
+		&i.CompanyKey,
+		&i.JobKey,
+		&i.PeopleAt,
+		&i.PeopleAskedAt,
+		&i.ContactedAt,
+		&i.Nudges,
+		&i.NudgedAt,
+		&i.JobID,
+	)
+	return i, err
+}
+
 const getRun = `-- name: GetRun :one
 SELECT id, tenant_id, candidate_id, document_id, input, role, titles, warning, status, error, looked, found, search_calls, created_by, created_at, finished_at, provider, warnings FROM lead_run WHERE id = $1
 `

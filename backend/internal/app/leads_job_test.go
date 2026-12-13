@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"net/http"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -73,4 +74,61 @@ func TestAJobMadeFromALeadIsLinkedToIt(t *testing.T) {
 	var jobs api.JobOrderPage
 	a.request(http.MethodGet, "/v1/jobs", owner, nil).JSON(&jobs)
 	assert.Len(t, jobs.Items, 1, "a job refused with its lead is not added")
+}
+
+// Add job pressed twice, or by two people at once, for the same lead: one job
+// is made and linked, the other is refused naming it (the lead is held while
+// its job is added), so a lead never ends up with two jobs.
+func TestALeadMakesOneJobWhenTwoAreAddedAtOnce(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
+	tokens := []string{tenant.Users[api.RoleOwner].Token, tenant.Users[api.RoleRecruiter].Token}
+	company := a.createCompany(tokens[0], map[string]any{"name": "Maju Foods Bhd"})
+	for round := range 3 {
+		res := a.request(http.MethodPost, "/v1/job-leads", tokens[0], map[string]any{"companyName": "Maju Foods Bhd", "title": "Plant Accountant " + string(rune('A'+round))})
+		require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+		var lead api.JobLead
+		res.JSON(&lead)
+		const tries = 6
+		statuses, codes, made := make([]int, tries), make([]api.ErrorCode, tries), make([]string, tries)
+		var wg sync.WaitGroup
+		for i := range tries {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				res := a.request(http.MethodPost, "/v1/jobs", tokens[i%2], map[string]any{"companyId": company.Id, "title": lead.Title, "jobLeadId": lead.Id})
+				statuses[i] = res.Status
+				switch res.Status {
+				case http.StatusCreated:
+					var job api.JobOrder
+					res.JSON(&job)
+					made[i] = job.Id
+				case http.StatusConflict:
+					codes[i] = res.Error().Error.Code
+				}
+			}()
+		}
+		wg.Wait()
+		var jobID string
+		created := 0
+		for i, s := range statuses {
+			switch s {
+			case http.StatusCreated:
+				created++
+				jobID = made[i]
+			case http.StatusConflict:
+				assert.Equal(t, api.ErrorCodeJOBLEADHASJOB, codes[i])
+			default:
+				t.Errorf("round %d, try %d: status %d", round, i, s)
+			}
+		}
+		require.Equal(t, 1, created, "round %d: one job from the lead, whatever the timing (%v)", round, statuses)
+		linked, err := a.jobLead(tokens[0], lead.Id).Job.Get()
+		require.NoError(t, err)
+		assert.Equal(t, jobID, linked.Id, "the lead links the job that was made")
+	}
+	var jobs api.JobOrderPage
+	a.request(http.MethodGet, "/v1/jobs", tokens[0], nil).JSON(&jobs)
+	assert.Len(t, jobs.Items, 3, "no job refused for its lead is kept")
 }

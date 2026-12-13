@@ -151,6 +151,11 @@ UPDATE job_lead SET status = @status, notes = sqlc.narg(notes), company_id = sql
 WHERE id = @id AND version = @expected_version
 RETURNING *;
 
+-- A lead a job is being made from (1.188.0), held until the job's transaction
+-- ends: two jobs made from it at once take turns, and the second finds the first.
+-- name: GetLeadForJob :one
+SELECT * FROM job_lead WHERE id = @id FOR UPDATE;
+
 -- A job made from the lead (1.188.0): linked, and the lead became a client.
 -- name: SetLeadJob :one
 UPDATE job_lead SET job_id = @job_id, status = 'client', version = version + 1, updated_at = now()
