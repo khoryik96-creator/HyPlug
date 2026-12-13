@@ -19,10 +19,10 @@ const GONE_WORDS: Record<Choice["gone"], string> = { done: "Done", later: "Put o
 export function TodayList({ permissions }: { permissions: Permission[] }) {
   const [filter, setFilter] = useState<Filter>("all");
   const list = useTodayList(filter);
-  const { choose, undo } = useTodayChoices();
+  const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")), staleTime: 60_000 });
+  const { choose, undo } = useTodayChoices(me.data?.timeZone);
   const [last, setLast] = useState<Choice | null>(null);
   const [composing, setComposing] = useState<Composing | null>(null);
-  const me = useQuery({ queryKey: ["me"], queryFn: async () => unwrap(await api.GET("/v1/me")), staleTime: 60_000 });
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { // "updated 5 minutes ago" keeps true
     const t = setInterval(() => { setNow(Date.now()); }, 60_000);

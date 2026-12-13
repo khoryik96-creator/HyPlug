@@ -80,13 +80,18 @@ func TestTodayListsWhatNeedsEachUserBestFirst(t *testing.T) {
 	assert.NotEmpty(t, follow.Draft.Body, "Leads › Today's drafted note")
 
 	t.Run("each user sees only their own rows, as they may", func(t *testing.T) {
-		assert.Equal(t, []api.TodayKind{api.TodayKindOfferApproval, api.TodayKindAutomationApproval, api.TodayKindLeadFollowUp},
-			todayKinds(a.today(s.owner.Token, "")), "the owner approves offers and emails; no job of theirs, no task")
+		// What Needs you today showed everyone stays: an offer about to lapse and who waits, on any job they see.
+		owner := a.today(s.owner.Token, "")
+		assert.Equal(t, []api.TodayKind{api.TodayKindOfferEnds, api.TodayKindOfferApproval, api.TodayKindAutomationApproval, api.TodayKindLeadFollowUp,
+			api.TodayKindWaiting}, todayKinds(owner), "the owner approves offers and emails; no job of theirs (no applicant, chaser or task)")
+		assert.Equal(t, "waiting | 2 candidates waiting over 7 days on Finance Manager · Maju Foods Bhd | Screening 1, Submitted 1", todayRows(owner)[4],
+			"on someone else's job, Submitted is counted with the rest (the chaser is the job owner's)")
 		mgr := a.today(s.mgr.Token, "")
-		assert.Equal(t, []api.TodayKind{api.TodayKindInterview, api.TodayKindOfferApproval, api.TodayKindFeedbackDue}, todayKinds(mgr),
-			"on the panel: today's interview and the feedback they owe (no chaser while they owe it)")
-		assert.Equal(t, "Offer to Wei Jie for Finance Manager · Maju Foods Bhd waits for your approval", strings.SplitN(todayRows(mgr)[1], " | ", 3)[1])
-		assert.Empty(t, a.today(s.viewer.Token, "").Items, "a viewer owns no job, approves nothing, has no tasks")
+		assert.Equal(t, []api.TodayKind{api.TodayKindOfferEnds, api.TodayKindInterview, api.TodayKindOfferApproval, api.TodayKindFeedbackDue,
+			api.TodayKindWaiting}, todayKinds(mgr), "on the panel: today's interview and the feedback they owe (no chaser while they owe it)")
+		assert.Equal(t, "Offer to Wei Jie for Finance Manager · Maju Foods Bhd waits for your approval", strings.SplitN(todayRows(mgr)[2], " | ", 3)[1])
+		assert.Equal(t, []api.TodayKind{api.TodayKindOfferEnds, api.TodayKindWaiting}, todayKinds(a.today(s.viewer.Token, "")),
+			"a viewer approves nothing and has no tasks; Needs you today's offer and who waits stay")
 		other := testutil.Current.NewTenant(t, api.RoleOwner)
 		assert.Empty(t, a.today(other.Users[api.RoleOwner].Token, "").Items, "companies never see each other's")
 	})
@@ -194,6 +199,12 @@ func TestTodayTaskDoneTicksItOff(t *testing.T) {
 	require.Equal(t, http.StatusNoContent, a.request(http.MethodDelete, "/v1/today/marks?key="+key, s.rec.Token, nil).Status)
 	assert.True(t, tasks().Items[0].DoneAt.IsNull(), "undo opens it again")
 	assert.Contains(t, todayKinds(a.today(s.rec.Token, "")), api.TodayKindTask)
+
+	// Ticked off here, then opened again on Your tasks: it is back on the list.
+	require.Equal(t, http.StatusOK, a.markToday(s.rec.Token, key, "done").Status)
+	res := a.request(http.MethodPatch, "/v1/tasks/"+s.taskID, s.rec.Token, map[string]any{"done": false})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	assert.Contains(t, todayKinds(a.today(s.rec.Token, "")), api.TodayKindTask, "an open task is not done")
 }
 
 func TestTodayNotAFitClosesTheApplication(t *testing.T) {

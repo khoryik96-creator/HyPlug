@@ -57,7 +57,7 @@ func (s *Service) List(ctx context.Context, p authz.Principal, category string) 
 		for _, r := range rows {
 			marks[r.ItemKey] = Mark{Mark: r.Mark, Until: r.Until}
 		}
-		items = slices.DeleteFunc(items, func(it Item) bool { m, ok := marks[it.Key]; return !Shows(m, ok, now) })
+		items = slices.DeleteFunc(items, func(it Item) bool { m, ok := marks[it.Key]; return !Shows(it.Kind, m, ok, now) })
 		Rank(items, Day(now, s.zone), s.zone)
 		out.Counts = Count(items)
 		if category != "" {

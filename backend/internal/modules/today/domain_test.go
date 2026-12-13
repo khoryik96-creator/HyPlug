@@ -43,11 +43,13 @@ func TestRankPutsTheUrgentFirstAndLaterDaysLast(t *testing.T) {
 
 func TestMarksHideRowsUntilTheirTime(t *testing.T) {
 	past, future := now.Add(-time.Minute), now.Add(time.Hour)
-	assert.True(t, Shows(Mark{}, false, now), "no mark")
-	assert.False(t, Shows(Mark{Mark: Done}, true, now))
-	assert.False(t, Shows(Mark{Mark: Stop}, true, now))
-	assert.False(t, Shows(Mark{Mark: Later, Until: &future}, true, now))
-	assert.True(t, Shows(Mark{Mark: Later, Until: &past}, true, now), "back once its time came")
+	assert.True(t, Shows(KindNewApplicant, Mark{}, false, now), "no mark")
+	assert.False(t, Shows(KindNewApplicant, Mark{Mark: Done}, true, now))
+	assert.False(t, Shows(KindClientQuiet, Mark{Mark: Stop}, true, now))
+	assert.False(t, Shows(KindNewApplicant, Mark{Mark: Later, Until: &future}, true, now))
+	assert.True(t, Shows(KindNewApplicant, Mark{Mark: Later, Until: &past}, true, now), "back once its time came")
+	assert.True(t, Shows(KindTask, Mark{Mark: Done}, true, now), "a task listed is open: opened again after Done, it is back")
+	assert.False(t, Shows(KindTask, Mark{Mark: Later, Until: &future}, true, now))
 }
 
 func TestLaterTimes(t *testing.T) {
@@ -224,7 +226,9 @@ func TestTasksAndTheirButtons(t *testing.T) {
 	assert.Equal(t, []string{Later}, taskRows(in, now, kl)[0].Choices, "who may not tick tasks off only puts them off")
 }
 
-func TestOffersLapsingOnlyOnTheUsersJobs(t *testing.T) {
+// As Needs you today did (1.191.0 replaced it): every offer the user may
+// see that lapses within 2 days, whoever's job it is.
+func TestOffersLapsingOnEveryJobTheUserSees(t *testing.T) {
 	today := Day(now, kl)
 	sent := now.AddDate(0, 0, -5)
 	in := Inputs{
@@ -232,17 +236,42 @@ func TestOffersLapsingOnlyOnTheUsersJobs(t *testing.T) {
 			{ID: "off_1", ApplicationID: "appl_1", Due: today.AddDate(0, 0, 1), At: &sent},
 			{ID: "off_2", ApplicationID: "appl_2", Due: today},
 			{ID: "off_3", ApplicationID: "appl_3", Due: today.AddDate(0, 0, 3)},
+			{ID: "off_4", ApplicationID: "appl_hidden", Due: today},
 		},
 		Yours: map[string]bool{"job_1": true},
 		Apps: map[string]Application{
 			"appl_1": {ID: "appl_1", JobID: "job_1", CandidateName: "Nurul Huda", FirstName: "Nurul", JobTitle: "Finance Manager", Company: "Maju Foods"},
-			"appl_2": {ID: "appl_2", JobID: "job_2", CandidateName: "Wei"},
+			"appl_2": {ID: "appl_2", JobID: "job_2", CandidateName: "Wei Jie", FirstName: "Wei", JobTitle: "Auditor"},
 			"appl_3": {ID: "appl_3", JobID: "job_1", CandidateName: "Aina"},
 		},
 	}
 	rows := offerRows(in, now, kl)
-	require.Len(t, rows, 1, "someone else's job, and an offer lapsing in 3 days, are not listed")
+	require.Len(t, rows, 2, "an offer lapsing in 3 days, and one on an application the user does not see, are not listed")
 	assert.Equal(t, "Nurul Huda's offer for Finance Manager · Maju Foods ends tomorrow", text(rows[0].Title))
 	assert.Equal(t, "Sent 5 days ago, no answer yet", rows[0].Why)
 	assert.Equal(t, "Call Nurul", rows[0].Action.Label)
+	assert.Equal(t, "Wei Jie's offer for Auditor ends today", text(rows[1].Title), "a colleague's job too")
+}
+
+// Who waits: on the user's own jobs Submitted has its chaser row; on the
+// team's it is counted with the rest, as Needs you today did.
+func TestWaitingCountsSubmittedOnlyOnOthersJobs(t *testing.T) {
+	in := Inputs{
+		Waiting: []JobWaiting{
+			{JobID: "job_mine", InStage: map[string]int{"screening": 1, "submitted": 2}},
+			{JobID: "job_team", InStage: map[string]int{"submitted": 3, "interview": 1}},
+			{JobID: "job_only_submitted", InStage: map[string]int{"submitted": 1}},
+		},
+		Yours: map[string]bool{"job_mine": true, "job_only_submitted": true},
+		Jobs: map[string]Job{
+			"job_mine":           {ID: "job_mine", Title: "Finance Manager", Company: "Maju Foods"},
+			"job_team":           {ID: "job_team", Title: "Auditor", Company: "Maybank"},
+			"job_only_submitted": {ID: "job_only_submitted", Title: "Clerk"},
+		},
+	}
+	rows := waitingRows(in, now)
+	require.Len(t, rows, 2, "a job of the user's with only Submitted waiting has its no_feedback row instead")
+	assert.Equal(t, "4 candidates waiting over 7 days on Auditor · Maybank", text(rows[0].Title), "most waiting first")
+	assert.Equal(t, "Submitted 3, Interview 1", rows[0].Why)
+	assert.Equal(t, "Screening 1", rows[1].Why)
 }

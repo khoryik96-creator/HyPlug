@@ -5,9 +5,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Schemas, unwrap } from "../../api/client";
-import { daysAfter } from "../LeadFollowUps";
 import { jobLeadsKey } from "../LeadRow";
-import { todayISO } from "../placementTimeline";
+import { localDay } from "../noteDates";
 import { type Filter, type Gone, type TodayItem, type TodayList, todayKey, without } from "./todayModel";
 
 export type LaterWhen = NonNullable<Schemas["TodayMarkCreate"]["later"]>;
@@ -22,13 +21,13 @@ export function useTodayList(filter: Filter) {
   });
 }
 
-/** What pressing a choice sends. */
-async function send({ it, gone, later }: Choice) {
+/** What pressing a choice sends (zone: the agency's, whose day a lead's "In 2 days" counts from, as on Leads › Today). */
+async function send({ it, gone, later }: Choice, zone?: string) {
   const lead = it.refs.leadId;
   if (it.kind === "lead_follow_up" && lead) { // the lead's own Sent, Later and Stop
     const version = it.refs.leadVersion ?? 0;
     if (gone === "done") return unwrap(await api.POST("/v1/job-leads/{jobLeadId}/nudges", { params: { path: { jobLeadId: lead } }, body: { version } }));
-    const followUpOn = gone === "later" ? daysAfter(todayISO(), 2) : null;
+    const followUpOn = gone === "later" ? localDay(2, new Date(), zone) : null;
     return unwrap(await api.PATCH("/v1/job-leads/{jobLeadId}", { params: { path: { jobLeadId: lead } }, body: { version, followUpOn } }));
   }
   if (gone === "closed") { // Not a fit
@@ -40,7 +39,7 @@ async function send({ it, gone, later }: Choice) {
   return unwrap(await api.POST("/v1/today/marks", { body: { key: it.key, mark: gone, ...(gone === "later" ? { later: later ?? "tomorrow" } : {}) } }));
 }
 
-export function useTodayChoices() {
+export function useTodayChoices(zone?: string) {
   const queryClient = useQueryClient();
   const refresh = async (it: TodayItem) => {
     await queryClient.invalidateQueries({ queryKey: todayKey });
@@ -49,7 +48,7 @@ export function useTodayChoices() {
     if (it.refs.applicationId) void queryClient.invalidateQueries({ queryKey: ["applications"] });
   };
   const choose = useMutation({
-    mutationFn: send,
+    mutationFn: (c: Choice) => send(c, zone),
     onMutate: async ({ it, gone, later }) => {
       await queryClient.cancelQueries({ queryKey: todayKey });
       queryClient.setQueriesData<TodayList>({ queryKey: todayKey }, (list) => list && without(list, it, gone, later !== "later_today"));

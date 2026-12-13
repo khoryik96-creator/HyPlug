@@ -3,8 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { Permission } from "../../api/client";
 import { RECRUITER, renderWithClient, sentBody } from "../../test-utils";
-import { daysAfter } from "../LeadFollowUps";
-import { todayISO } from "../placementTimeline";
+import { localDay } from "../noteDates";
 import { ROWS, serveToday } from "./todayFixtures";
 import { TodayList } from "./TodayList";
 
@@ -16,7 +15,7 @@ beforeAll(() => { // jsdom has no modal dialogs
     Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value(this: HTMLDialogElement) { this.open = false; } });
   }
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
 const PERMS: Permission[] = [...RECRUITER, "today:read", "emails:send", "notes:create", "pipeline:update", "leads:manage"];
 const row = (name: RegExp) => screen.getByRole("listitem", { name });
@@ -110,8 +109,19 @@ describe("the Today list", () => {
     const lead = row(/Sinar Kapital/);
     expect(within(lead).getByRole("button", { name: /^Sent:/ })).toBeTruthy();
     fireEvent.click(within(lead).getByRole("button", { name: /^Later:/ }));
-    await waitFor(() => { expect(sentBody(patch)).toEqual({ version: 4, followUpOn: daysAfter(todayISO(), 2) }); });
+    await waitFor(() => { expect(sentBody(patch)).toEqual({ version: 4, followUpOn: localDay(2, new Date(), "Asia/Kuala_Lumpur") }); });
     expect(marks(post), "not a mark: the lead's own").toEqual([]);
+  });
+
+  it("a lead's In 2 days counts from the agency's day, as Leads › Today does, whatever this computer's day", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-13T20:00:00Z")); // 13 Dec here (UTC), already 4am on the 14th in Kuala Lumpur
+    const at = ROWS.map((r) => (r.kind === "interview" ? { ...r, at: "2026-12-13T21:00:00Z" } : r));
+    const { patch } = serveToday(PERMS, at);
+    renderWithClient(<TodayList permissions={PERMS} />);
+    await within(await screen.findByRole("listitem", { name: /Priya Nair/ })).findByText(/^Interview 5:00/); // the agency's zone is known
+    fireEvent.click(within(row(/Sinar Kapital/)).getByRole("button", { name: /^Later:/ }));
+    await waitFor(() => { expect(sentBody(patch)).toEqual({ version: 4, followUpOn: "2026-12-16" }); });
   });
 
   it("Call copies the person's number first and never dials", async () => {

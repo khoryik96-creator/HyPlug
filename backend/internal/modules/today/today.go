@@ -37,7 +37,10 @@ import (
 type Sources interface {
 	// YourJobs is the open jobs the user owns (at most 100).
 	YourJobs(ctx context.Context, tx pgx.Tx, userID string) ([]string, error)
-	// LapsingOffers is the offers sent that lapse on a day from from to to (days).
+	// DashboardJobs is the newest open jobs the user may see (at most 50), as
+	// the dashboard lists them: where Needs you today looked for who waits.
+	DashboardJobs(ctx context.Context, tx pgx.Tx) ([]string, error)
+	// LapsingOffers is the offers sent that lapse on a day from from to to (days), all the user may see.
 	LapsingOffers(ctx context.Context, tx pgx.Tx, from, to time.Time) ([]Offer, error)
 	// OffersToApprove is the offers waiting for an approval the user did not ask for.
 	OffersToApprove(ctx context.Context, tx pgx.Tx, userID string) ([]Offer, error)

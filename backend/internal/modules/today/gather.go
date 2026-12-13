@@ -103,12 +103,14 @@ func (s *Service) noContact(ctx context.Context, tx pgx.Tx, in Inputs) (map[stri
 }
 
 // gatherPipeline reads offers, the client's answers and links, and the
-// user's jobs: new applicants, who sits at Submitted and who waits.
+// jobs: new applicants and who sits at Submitted on the user's own jobs,
+// and who waits on those and on the dashboard's open jobs (lapsing offers
+// and who waits are what the dashboard's Needs you today showed, 1.191.0).
 func (s *Service) gatherPipeline(ctx context.Context, tx pgx.Tx, p authz.Principal, now time.Time, in *Inputs, apps, jobs *ids) error {
 	today := Day(now, s.zone)
 	var yours []string
 	var err error
-	if p.Can(api.PermissionOffersRead) || p.Can(api.PermissionPipelineRead) {
+	if p.Can(api.PermissionPipelineRead) {
 		if yours, err = s.src.YourJobs(ctx, tx, p.UserID); err != nil {
 			return err
 		}
@@ -117,7 +119,7 @@ func (s *Service) gatherPipeline(ctx context.Context, tx pgx.Tx, p authz.Princip
 	for _, id := range yours {
 		in.Yours[id] = true
 	}
-	if p.Can(api.PermissionOffersRead) && len(yours) > 0 {
+	if p.Can(api.PermissionOffersRead) { // every offer the user may see, as Needs you today listed them
 		if in.Lapsing, err = s.src.LapsingOffers(ctx, tx, today, today.AddDate(0, 0, OfferDays)); err != nil {
 			return err
 		}
@@ -144,28 +146,40 @@ func (s *Service) gatherPipeline(ctx context.Context, tx pgx.Tx, p authz.Princip
 			jobs.add(l.JobID)
 		}
 	}
-	if !p.Can(api.PermissionPipelineRead) || len(yours) == 0 {
+	if !p.Can(api.PermissionPipelineRead) {
 		return nil
 	}
-	if in.Applicants, err = s.src.NewApplicants(ctx, tx, yours, now.Add(-ApplicantDays*day)); err != nil {
+	if len(yours) > 0 {
+		if in.Applicants, err = s.src.NewApplicants(ctx, tx, yours, now.Add(-ApplicantDays*day)); err != nil {
+			return err
+		}
+		if in.Submitted, err = s.src.AtStage(ctx, tx, yours, "submitted", now.Add(-SubmittedDays*day)); err != nil {
+			return err
+		}
+	}
+	// Who waits: on the user's jobs and on the dashboard's open jobs (the team's newest).
+	var watched ids
+	for _, id := range yours {
+		watched.add(id)
+	}
+	dashboard, err := s.src.DashboardJobs(ctx, tx)
+	if err != nil {
 		return err
 	}
-	if in.Submitted, err = s.src.AtStage(ctx, tx, yours, "submitted", now.Add(-SubmittedDays*day)); err != nil {
-		return err
+	for _, id := range dashboard {
+		watched.add(id)
 	}
-	if in.Waiting, err = s.src.Waiting(ctx, tx, yours); err != nil {
-		return err
+	if len(watched.list) > 0 {
+		if in.Waiting, err = s.src.Waiting(ctx, tx, watched.list); err != nil {
+			return err
+		}
 	}
 	for _, a := range append(append([]Sitting{}, in.Applicants...), in.Submitted...) {
 		apps.add(a.ID)
 		jobs.add(a.JobID)
 	}
 	for _, w := range in.Waiting {
-		for _, st := range stageWords {
-			if w.InStage[st.key] > 0 {
-				jobs.add(w.JobID)
-			}
-		}
+		jobs.add(w.JobID)
 	}
 	return nil
 }

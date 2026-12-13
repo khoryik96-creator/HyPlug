@@ -149,10 +149,12 @@ type Mark struct {
 	Until *time.Time // later: hidden until then
 }
 
-// Shows reports whether a row shows with its mark at now: not done, not
-// stopped, and not put off past now.
-func Shows(m Mark, ok bool, now time.Time) bool {
-	if !ok {
+// Shows reports whether a row of a kind shows with its mark at now: not
+// done, not stopped, and not put off past now. A task's row is there only
+// while the task is open, so Done does not hide it: a task ticked off from
+// the list and opened again (on Your tasks' page, or its note) is back.
+func Shows(kind string, m Mark, ok bool, now time.Time) bool {
+	if !ok || (kind == KindTask && m.Mark == Done) {
 		return true
 	}
 	if m.Mark == Later {

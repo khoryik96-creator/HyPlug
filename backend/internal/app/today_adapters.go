@@ -17,11 +17,24 @@ import (
 
 type todaySources struct{ m *Modules }
 
-// todayJobs is how many of the user's open jobs the list looks at.
-const todayJobs = 100
+// todayJobs is how many of the user's open jobs the list looks at;
+// dashboardJobs how many of the team's newest (as the dashboard lists them).
+const (
+	todayJobs     = 100
+	dashboardJobs = 50
+)
 
 func (a todaySources) YourJobs(ctx context.Context, tx pgx.Tx, userID string) ([]string, error) {
 	open, err := a.m.Jobs.Open(ctx, tx, todayJobs, []string{userID})
+	out := make([]string, len(open))
+	for i, j := range open {
+		out[i] = j.ID
+	}
+	return out, err
+}
+
+func (a todaySources) DashboardJobs(ctx context.Context, tx pgx.Tx) ([]string, error) {
+	open, err := a.m.Jobs.Open(ctx, tx, dashboardJobs, nil)
 	out := make([]string, len(open))
 	for i, j := range open {
 		out[i] = j.ID

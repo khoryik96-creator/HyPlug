@@ -25,7 +25,7 @@ type Inputs struct {
 	Tasks                                    []Task
 	Runs                                     []AutomationRun
 	FollowUps                                []FollowUp
-	Yours                                    map[string]bool // the open jobs the user owns
+	Yours                                    map[string]bool // the open jobs the user owns (their Submitted are no_feedback rows)
 	Apps                                     map[string]Application
 	Jobs                                     map[string]Job
 	Contacts                                 map[string]Contact
@@ -63,7 +63,7 @@ func offerRows(in Inputs, now time.Time, loc *time.Location) []Item {
 	today := Day(now, loc)
 	for _, o := range in.Lapsing {
 		a, ok := in.Apps[o.ApplicationID]
-		if !ok || !in.Yours[a.JobID] { // offers on the user's own jobs
+		if !ok { // every offer the user may see, as Needs you today listed them
 			continue
 		}
 		days := int(o.Due.Sub(today).Hours() / 24)
@@ -246,10 +246,13 @@ func interviewRows(in Inputs, now time.Time, loc *time.Location) []Item {
 	return out
 }
 
-var stageWords = []struct{ key, word string }{{"applied", "Applied"}, {"screening", "Screening"}, {"interview", "Interview"}, {"offer", "Offer"}}
+var stageWords = []struct{ key, word string }{
+	{"applied", "Applied"}, {"screening", "Screening"}, {"submitted", "Submitted"}, {"interview", "Interview"}, {"offer", "Offer"},
+}
 
-// waitingRows: per job, who waits over 7 days in one stage (Submitted has
-// its own row, with a chaser).
+// waitingRows: per job, who waits over 7 days in one stage (on the user's
+// own jobs, Submitted has its own row, with a chaser; on the team's, it is
+// counted here, as Needs you today did).
 func waitingRows(in Inputs, now time.Time) []Item {
 	var out []Item
 	counts := make([]int, 0, len(in.Waiting))
@@ -260,6 +263,9 @@ func waitingRows(in Inputs, now time.Time) []Item {
 		}
 		n, parts := 0, []string{}
 		for _, st := range stageWords {
+			if st.key == "submitted" && in.Yours[w.JobID] {
+				continue
+			}
 			if c := w.InStage[st.key]; c > 0 {
 				n += c
 				parts = append(parts, fmt.Sprintf("%s %d", st.word, c))
