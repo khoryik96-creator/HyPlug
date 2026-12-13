@@ -48,7 +48,7 @@ sql:
               type: string
               pointer: true
   - <<: *module
-    queries: [db/queries/candidates.sql, db/queries/candidates_words.sql, db/queries/candidates_calls.sql, db/queries/candidates_history.sql]
+    queries: [db/queries/candidates.sql, db/queries/candidates_words.sql, db/queries/candidates_calls.sql, db/queries/candidates_history.sql, db/queries/candidates_sources.sql]
     gen:
       go:
         <<: *go
@@ -342,3 +342,9 @@ sql:
       go:
         <<: *go
         out: internal/modules/rates/internal/store
+  - <<: *module
+    queries: db/queries/problems.sql
+    gen:
+      go:
+        <<: *go
+        out: internal/modules/problems/internal/store

@@ -34,6 +34,9 @@ type Options struct {
 	MaxBodyBytes   int64                           // JSON request limit
 	MaxUploadBytes int64                           // file upload limit
 	ClientIPHeader string                          // header the reverse proxy names the client in, or "" (see clientip)
+	// OnServerError is told of every request that failed on the server's
+	// side (500), once its answer is written; nil: only logged.
+	OnServerError func(context.Context, ServerError)
 }
 
 // contractRouting matches requests to the contract's operations. It is built
@@ -114,7 +117,7 @@ func New(o Options) (http.Handler, error) {
 	for p := range spec.Paths.Map() {
 		paths = append(paths, p)
 	}
-	return observe(o.Logger, o.ClientIPHeader, secretPathsOf(paths), mux), nil
+	return observe(o.Logger, o.ClientIPHeader, secretPathsOf(paths), o.OnServerError, mux), nil
 }
 
 func serveContract(w http.ResponseWriter, r *http.Request) {

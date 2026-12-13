@@ -3,7 +3,8 @@ package shortlists
 // The client's page: no sign-in. The link's token is turned into its company
 // (app_client_shortlist_tenant); everything after runs in that company's
 // tenant scope as the app. The client sees only what the recruiter put on
-// the link, and candidates who withdrew consent since drop off it.
+// the link, and candidates who withdrew consent since drop off it. It shows
+// how to reach whoever made the link: their name, email and phone.
 
 import (
 	"context"
@@ -23,8 +24,11 @@ import (
 type Page struct {
 	AgencyName, JobTitle, Status string
 	RecruiterName, Message       *string
-	ExpiresAt                    time.Time
-	Candidates                   []PublicCandidate
+	// RecruiterEmail and RecruiterPhone reach whoever made the link (nil
+	// once they left the team; the phone, nil when they gave none).
+	RecruiterEmail, RecruiterPhone *string
+	ExpiresAt                      time.Time
+	Candidates                     []PublicCandidate
 }
 
 // PublicCandidate is a candidate as the client sees them.
@@ -33,6 +37,7 @@ type PublicCandidate struct {
 	Blind                   bool
 	Note, Decision, Comment *string
 	AnsweredAt              *time.Time
+	ChangeableUntil         *time.Time // until when the answer can be taken back
 }
 
 func (s *Service) tenant(ctx context.Context, token string) (authz.Principal, string, string, error) {
@@ -53,13 +58,10 @@ func (s *Service) page(ctx context.Context, tx pgx.Tx, agency string, row store.
 	if err != nil {
 		return Page{}, err
 	}
-	out := Page{AgencyName: agency, JobTitle: job.Title, Status: Status(row.ExpiresAt, row.RevokedAt, s.now()), Message: row.Message, ExpiresAt: row.ExpiresAt}
-	names, err := s.deps.Users.UserNames(ctx, tx, []string{row.CreatedBy})
-	if err != nil {
+	now := s.now()
+	out := Page{AgencyName: agency, JobTitle: job.Title, Status: Status(row.ExpiresAt, row.RevokedAt, now), Message: row.Message, ExpiresAt: row.ExpiresAt}
+	if err := s.recruiter(ctx, tx, row.CreatedBy, &out); err != nil {
 		return Page{}, err
-	}
-	if n, ok := names[row.CreatedBy]; ok {
-		out.RecruiterName = &n
 	}
 	if out.Status != Open {
 		out.Message = nil
@@ -83,10 +85,28 @@ func (s *Service) page(ctx context.Context, tx pgx.Tx, agency string, row store.
 		}
 		out.Candidates = append(out.Candidates, PublicCandidate{
 			ID: it.ID, Label: it.Label, CVFileName: CVFileName(it.Label, stored), Blind: it.Blind, Note: it.Note,
-			Decision: it.Decision, Comment: it.Comment, AnsweredAt: it.AnsweredAt,
+			Decision: it.Decision, Comment: it.Comment, AnsweredAt: it.AnsweredAt, ChangeableUntil: ChangeableUntil(it.AnsweredAt, now),
 		})
 	}
 	return out, nil
+}
+
+// recruiter puts in how the client reaches whoever made the link: their
+// name, email and phone while they are on the team, else their name only.
+func (s *Service) recruiter(ctx context.Context, tx pgx.Tx, userID string, out *Page) error {
+	who, active, err := s.deps.Users.Contact(ctx, tx, userID)
+	if err != nil {
+		return err
+	}
+	if active {
+		out.RecruiterName, out.RecruiterEmail, out.RecruiterPhone = &who.Name, &who.Email, Tidy(&who.Phone)
+		return nil
+	}
+	names, err := s.deps.Users.UserNames(ctx, tx, []string{userID})
+	if n, ok := names[userID]; ok {
+		out.RecruiterName = &n
+	}
+	return err
 }
 
 // PublicPage returns the client's page; the first visit to an open link is
@@ -147,67 +167,6 @@ func (s *Service) open(ctx context.Context, tx pgx.Tx, hash, itemID string) (sto
 	return row, it, err
 }
 
-// Answer records the client's answer about a candidate (once) and moves the
-// application by it.
-func (s *Service) Answer(ctx context.Context, token, itemID, decision string, comment *string, client string) (Page, error) {
-	comment, errs := NormalizeAnswer(decision, comment)
-	if err := errs.Err(); err != nil {
-		return Page{}, err
-	}
-	if !s.limiter.Allow(client) {
-		return Page{}, tooMany()
-	}
-	p, agency, hash, err := s.tenant(ctx, token)
-	if err != nil {
-		return Page{}, err
-	}
-	var out Page
-	err = database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-		row, it, err := s.open(ctx, tx, hash, itemID)
-		if err != nil {
-			return err
-		}
-		if it.Decision != nil {
-			return apperr.New(api.ErrorCodeSHORTLISTALREADYANSWERED, "You have already answered about this candidate. To change it, tell the recruiter.")
-		}
-		if _, err := store.New(tx).AnswerShortlistCandidate(ctx, store.AnswerShortlistCandidateParams{ID: it.ID, Decision: &decision, Comment: comment}); err != nil {
-			return err
-		}
-		var stage string
-		if decision == Approved {
-			stage, err = s.deps.Applications.Approved(ctx, tx, it.ApplicationID)
-		} else {
-			stage, err = s.deps.Applications.Rejected(ctx, tx, it.ApplicationID, val(comment))
-		}
-		if err != nil {
-			return err
-		}
-		job, err := s.deps.Jobs.Job(ctx, tx, row.JobID)
-		if err != nil {
-			return err
-		}
-		names, err := s.deps.Candidates.Names(ctx, tx, []string{it.CandidateID})
-		if err != nil {
-			return err
-		}
-		about := map[string]any{"shortlistId": row.ID, "decision": decision, "comment": comment, "stage": stage}
-		onCandidate := map[string]any{"jobId": row.JobID, "jobTitle": job.Title}
-		onJob := map[string]any{"candidateId": it.CandidateID, "candidateName": names[it.CandidateID]}
-		for k, v := range about {
-			onCandidate[k], onJob[k] = v, v
-		}
-		if err := audit.Record(ctx, tx, audit.Entry{Action: "client_shortlist.answered", EntityType: "candidate", EntityID: it.CandidateID, Changes: onCandidate}); err != nil {
-			return err
-		}
-		if err := audit.Record(ctx, tx, audit.Entry{Action: "client_shortlist.answered", EntityType: "job", EntityID: row.JobID, Changes: onJob}); err != nil {
-			return err
-		}
-		out, err = s.page(ctx, tx, agency, row)
-		return err
-	})
-	return out, err
-}
-
 // CV returns a candidate's CV for the client, named by the label.
 func (s *Service) CV(ctx context.Context, token, itemID, client string) (CVFile, error) {
 	if !s.limiter.Allow(client) {
@@ -235,11 +194,4 @@ func (s *Service) CV(ctx context.Context, token, itemID, client string) (CVFile,
 
 func tooMany() error {
 	return apperr.New(api.ErrorCodeSHORTLISTTOOMANYTRIES, "Too many tries from your address; try again in an hour.")
-}
-
-func val(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }

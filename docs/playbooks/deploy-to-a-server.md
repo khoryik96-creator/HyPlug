@@ -333,6 +333,20 @@ and companies cannot be changed. Take a backup first (Settings › Backups),
 update outside working hours, and let it finish: stopped half-way, nothing of
 it is kept and it starts again from the beginning next time.
 
+**After an update that reads CVs better** (1.183.0): check the new CV reader
+on the CVs recruiters corrected (Settings › System › CV readings corrected),
+without them leaving the server:
+
+```bash
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml run --rm backup /app/hp cv-recheck
+```
+
+It reads them again with the current rules (never the AI; nothing on the CVs
+or candidates changes) and prints, per field, how many now match what the
+recruiter set and how many changed. Counts and document ids only. The AI
+worker must be running; `-company tnt_...` checks one company, and what was
+not read within `-wait` (10 minutes) is counted later with `-batch ID`.
+
 ### Security fixes
 
 - **HyPlug and the images it runs on:** press **Update the server** (or run
@@ -621,6 +635,10 @@ starts, once a day while it lasts, and once when it is fixed:
 - the AI worker (or the background worker) stopped checking in, or still runs
   the old version after an update (1.52.0): restart it
   (`docker compose ... up -d`)
+- people hit problems in the app new since the version the server runs
+  (1.185.0), every company's together: "New since 1.185.0: 3 problems, 11
+  people". Each company's owners and admins see theirs in Settings › System ›
+  Problems, with **Copy for the helper**
 
 Settings › System › **Server checks** shows the same, live, with each
 worker instance's version, the files folder and the free disk space. A

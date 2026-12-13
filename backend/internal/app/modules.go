@@ -48,11 +48,13 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/pipeline"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/placements"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/privacy"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/problems"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/rates"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/reports"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/scheduling"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/settings"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/shortlists"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/buildinfo"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 	// scaffold:imports
 )
@@ -98,6 +100,7 @@ type Modules struct {
 	AuditLog      *auditlog.Module
 	Dictations    *dictations.Module
 	Rates         *rates.Module
+	Problems      *problems.Module
 	// scaffold:fields
 }
 
@@ -231,6 +234,8 @@ func NewModules(d Deps) *Modules {
 	m.Candidates.UseIndustries(m.Industries)
 	m.Companies.UseIndustries(companyIndustries{m.Industries})
 	m.Documents.UseIndustryRecognition(m.Industries.EnrichParsed)
+	m.Documents.NameUsersWith(m.Identity)             // who corrected a CV reading (Settings › System)
+	m.Candidates.RecordCVCorrectionsWith(m.Documents) // a person correcting what a CV read (1.183.0)
 	m.Documents.UseIndustryLabels(m.Industries.Labels)
 	m.Settings.UseIndustries(m.Industries)
 	m.Automations = automations.New(d.Pool, automations.Deps{
@@ -275,6 +280,7 @@ func NewModules(d Deps) *Modules {
 	recordSalaryViews(m)                                                                            // every module that shows a salary counts it there
 	m.Dictations = dictations.New(d.Pool, d.Files, cvReadingAI{aiLedger{m.AIUsage}, m.AIProviders}) // sorting call notes, in the AI allowance
 	m.Rates = rates.New(d.Pool, d.Config.FXRatesURL, d.Config.AllowPrivateNetworks)                 // the day's exchange rates to the ringgit
+	m.Problems = problems.New(d.Pool, buildinfo.Version)                                            // errors people hit (Settings › System › Problems)
 	// scaffold:constructors
 	// A merged duplicate's CVs, jobs, notes, emails, consent, requests and salary views follow it.
 	m.Candidates.MoveRecordsWith(m.Industries, m.Documents, m.Pipeline, m.Notes, m.Emails, m.Privacy, m.Scheduling, m.Cvformats, m.Intake, m.Folders, m.Claims, m.Shortlists, m.AuditLog, m.Automations, m.Leads)
@@ -342,6 +348,7 @@ type (
 	auditlogHTTP      = auditlog.HTTP
 	dictationsHTTP    = dictations.HTTP
 	ratesHTTP         = rates.HTTP
+	problemsHTTP      = problems.HTTP
 	// scaffold:aliases
 )
 
@@ -388,6 +395,7 @@ type Server struct {
 	*auditlogHTTP
 	*dictationsHTTP
 	*ratesHTTP
+	*problemsHTTP
 	// scaffold:embeds
 }
 
@@ -435,6 +443,7 @@ func (m *Modules) Server() *Server {
 		auditlogHTTP:      m.AuditLog.HTTP,
 		dictationsHTTP:    m.Dictations.HTTP,
 		ratesHTTP:         m.Rates.HTTP,
+		problemsHTTP:      m.Problems.HTTP,
 		// scaffold:server-fields
 	}
 }

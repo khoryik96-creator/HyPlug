@@ -2,8 +2,8 @@
 -- Lists never return sent_job / sent_cv: they are only for checking the AI's quotes.
 
 -- name: InsertMatch :one
-INSERT INTO job_match (tenant_id, application_id, job_id, sent_job, sent_cv, job_hash, created_by)
-VALUES (app_current_tenant(), @application_id, @job_id, @sent_job, @sent_cv, @job_hash, app_current_user())
+INSERT INTO job_match (tenant_id, application_id, job_id, sent_job, sent_cv, job_hash, cv_hash, created_by)
+VALUES (app_current_tenant(), @application_id, @job_id, @sent_job, @sent_cv, @job_hash, sqlc.narg(cv_hash), app_current_user())
 RETURNING id, application_id, job_id, status, score, summary, reasons, dropped, error, model, created_at, scored_at, job_hash,
   dimensions, strengths, gaps;
 
@@ -21,6 +21,14 @@ LIMIT 1000;
 SELECT id, application_id, job_id, status, score, summary, reasons, dropped, error, model, created_at, scored_at, job_hash,
   dimensions, strengths, gaps
 FROM job_match
+WHERE application_id = @application_id
+ORDER BY created_at DESC, id DESC
+LIMIT 1;
+
+-- An application's latest score: its status and the fingerprints of the job
+-- text and CV text it was made from (the same CV read again is not scored again).
+-- name: LatestFingerprints :many
+SELECT status, job_hash, cv_hash FROM job_match
 WHERE application_id = @application_id
 ORDER BY created_at DESC, id DESC
 LIMIT 1;

@@ -259,7 +259,7 @@ func (s *Service) views(ctx context.Context, tx pgx.Tx, p authz.Principal, rows 
 		c := Candidate{
 			ID: it.ID, ApplicationID: it.ApplicationID, CandidateID: it.CandidateID, CandidateName: names[it.CandidateID],
 			Label: it.Label, DocumentID: it.DocumentID, Blind: it.Blind, Note: it.Note, Decision: it.Decision, Comment: it.Comment, AnsweredAt: it.AnsweredAt,
-			NoteHasSalary: it.NoteHasSalary,
+			NoteHasSalary: it.NoteHasSalary, ChangedFrom: it.ChangedFrom,
 		}
 		if c.NoteHasSalary && !seesSalary {
 			c.Note, c.NoteHidden = nil, true

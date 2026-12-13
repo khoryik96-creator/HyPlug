@@ -60,6 +60,7 @@ class Permission(StrEnum):
     cvformats_templates_manage = "cvformats.templates:manage"
     cvformats_create = "cvformats:create"
     dictations_create = "dictations:create"
+    documents_corrections_read = "documents.corrections:read"
     documents_create = "documents:create"
     documents_delete = "documents:delete"
     documents_read = "documents:read"
@@ -114,6 +115,7 @@ class Permission(StrEnum):
     privacy_manage = "privacy:manage"
     privacy_read = "privacy:read"
     privacy_record = "privacy:record"
+    problems_read = "problems:read"
     reports_forecast_read = "reports.forecast:read"
     reports_settings_manage = "reports.settings:manage"
     reports_team_read = "reports.team:read"
@@ -226,6 +228,7 @@ class ErrorCode(StrEnum):
     SESSION_NOT_RENEWABLE = "SESSION_NOT_RENEWABLE"
     SETTINGS_RENAME_NOT_CONFIRMED = "SETTINGS_RENAME_NOT_CONFIRMED"
     SHORTLIST_ALREADY_ANSWERED = "SHORTLIST_ALREADY_ANSWERED"
+    SHORTLIST_ANSWER_FINAL = "SHORTLIST_ANSWER_FINAL"
     SHORTLIST_CLOSED = "SHORTLIST_CLOSED"
     SHORTLIST_CV_NOT_SHAREABLE = "SHORTLIST_CV_NOT_SHAREABLE"
     SHORTLIST_DO_NOT_CONTACT = "SHORTLIST_DO_NOT_CONTACT"
@@ -289,9 +292,11 @@ class JobKind(StrEnum):
     dictation_transcribe = "dictation.transcribe"
     dictation_transcribed = "dictation.transcribed"
     document_cv_parsed = "document.cv_parsed"
+    document_cv_rechecked = "document.cv_rechecked"
     document_extract_text = "document.extract_text"
     document_parse_cv = "document.parse_cv"
     document_pdf_rendered = "document.pdf_rendered"
+    document_recheck_cv = "document.recheck_cv"
     document_render_pdf = "document.render_pdf"
     document_text_extracted = "document.text_extracted"
     email_attachment_pdf_rendered = "email.attachment_pdf_rendered"
@@ -1485,6 +1490,35 @@ class CalendarSourceJob(BaseModel):
     )
     kind: Kind
     sourceId: str
+
+
+class CvSuggestionField(StrEnum):
+    currentTitle = "currentTitle"
+    currentCompany = "currentCompany"
+    industry = "industry"
+    location = "location"
+    phone = "phone"
+
+
+class CvSuggestion(BaseModel):
+    field: CvSuggestionField
+    value: Annotated[str, Field(description="What the CV says (a phone in international format).")]
+    documentId: Annotated[str, Field(description="The CV it was read from.")]
+    suggestedAt: AwareDatetime
+
+
+class Choice(StrEnum):
+    keep = "keep"
+    use = "use"
+
+
+class CvSuggestionAnswer(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    choice: Annotated[
+        Choice, Field(description="keep: the person's value stays; use: the CV's value replaces it.")
+    ]
 
 
 class OwnerChoice(RootModel[str]):
@@ -3542,45 +3576,75 @@ class ParsedEducation(BaseModel):
     endYear: Annotated[int | None, Field(ge=1950, le=2100)]
 
 
-class ParsedProfile(BaseModel):
+class TwoWayField(StrEnum):
+    fullName = "fullName"
+    email = "email"
+    phone = "phone"
+
+
+class CvReadField(StrEnum):
+    name = "name"
+    email = "email"
+    phone = "phone"
+    linkedinUrl = "linkedinUrl"
+    location = "location"
+    nationality = "nationality"
+    residenceCountry = "residenceCountry"
+    industry = "industry"
+    noticePeriod = "noticePeriod"
+    currentTitle = "currentTitle"
+    currentCompany = "currentCompany"
+
+
+class CvReadingFeedback(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    selectedEmployerIndex: Annotated[
-        int | None,
-        Field(
-            description="Go-selected current or latest dated employer; omitted when review is needed.",
-            ge=0,
-            le=199,
-        ),
-    ] = None
-    parser: Annotated[str, Field(description="name@version of the parser(s), e.g. rules@1.")]
-    fullName: Annotated[SourcedText | None, Field(...)]
-    email: Annotated[SourcedText | None, Field(...)]
-    phone: Annotated[SourcedText | None, Field(...)]
-    linkedinUrl: Annotated[SourcedText | None, Field(...)]
-    location: Annotated[SourcedText | None, Field(...)]
-    nationality: Annotated[SourcedText | None, Field(...)]
-    residenceCountry: Annotated[
-        SourcedText | None,
-        Field(
-            description="Where the candidate lives, an ISO country code, from their address, the places in it, or their phone's country code."
-        ),
-    ]
-    industry: Annotated[
-        SourcedText | None,
-        Field(
-            description="The industry of their current (latest) employer, inferred: the quote is the words it was inferred from (Kano's industries)."
-        ),
-    ]
-    noticePeriod: Annotated[SourcedText | None, Field(...)]
-    skills: Annotated[list[SourcedText], Field(max_length=100)]
-    experience: Annotated[list[ParsedJob], Field(max_length=30)]
-    education: Annotated[list[ParsedEducation], Field(max_length=15)]
-    dropped: Annotated[
-        int,
-        Field(description="How many values were dropped because their quote was not found in the CV.", ge=0),
-    ]
+    unticked: Annotated[list[CvReadField] | None, Field(max_length=11)] = None
+    readWrong: bool | None = None
+
+
+class CvReadingCorrectionKind(StrEnum):
+    corrected = "corrected"
+    unticked = "unticked"
+    other_reading = "other_reading"
+    read_wrong = "read_wrong"
+
+
+class CvReadingFieldCount(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    field: CvReadField
+    corrected: Annotated[int, Field(ge=0)]
+    unticked: Annotated[int, Field(ge=0)]
+    otherReading: Annotated[int, Field(ge=0)]
+
+
+class CvReadingReaderCount(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    reader: str
+    corrected: Annotated[int, Field(description="Fields corrected, unticked or read the other way.", ge=0)]
+    readWrong: Annotated[int, Field(description="CVs flagged as read wrong.", ge=0)]
+    cvs: Annotated[int, Field(description="CVs with any of them.", ge=0)]
+
+
+class CvReadingCorrection(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    id: str
+    documentId: DocumentId
+    candidateId: CandidateId
+    candidateName: Annotated[str | None, Field(description="null when the candidate is in the Bin.")]
+    fileName: str
+    field: Annotated[CvReadField | None, Field(description="null for a CV flagged as read wrong.")]
+    kind: CvReadingCorrectionKind
+    reader: str
+    byName: Annotated[str | None, Field(...)]
+    at: AwareDatetime
 
 
 class DocumentExtractTextJob(BaseModel):
@@ -3604,6 +3668,21 @@ class PdfStatus(StrEnum):
     queued = "queued"
     ready = "ready"
     failed = "failed"
+
+
+class DocumentRecheckCvJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    documentId: DocumentId
+    text: Annotated[
+        str,
+        Field(description="The document's saved text, so quotes match it exactly.", pattern="^[^\\x00]*$"),
+    ]
+    fileName: Annotated[str | None, Field(max_length=255)] = None
+    batchId: Annotated[
+        str, Field(description="The hp cv-recheck run, sent back unchanged.", pattern="^[A-Za-z0-9]{8,40}$")
+    ]
 
 
 class DocumentRenderPdfJob(BaseModel):
@@ -3654,68 +3733,20 @@ class Industry(RootModel[str]):
     root: Annotated[str, Field(max_length=120)]
 
 
-class DocumentParseCvJob(BaseModel):
+class AiAnswer(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    documentId: DocumentId
-    text: Annotated[
+    key: Annotated[
         str,
-        Field(description="The document's saved text, so quotes match it exactly.", pattern="^[^\\x00]*$"),
+        Field(
+            description="The question's fingerprint (SHA-256 of what was asked, word for word).",
+            pattern="^[0-9a-f]{64}$",
+        ),
     ]
-    fileName: Annotated[
-        str | None,
-        Field(
-            description="The file's name, a hint to the candidate's name (\"SITI AISYAH-SEEK-Profile.pdf\").",
-            max_length=255,
-        ),
-    ] = None
-    useAi: Annotated[
-        bool | None,
-        Field(
-            description="The AI may fill what the rules leave empty (Kano's way: when the rules find name, email, phone, current title and company, only the industry is asked for). Set when the AI is on and the company has allowance left.\n"
-        ),
-    ] = None
-    industries: Annotated[
-        list[Industry] | None,
-        Field(
-            description="The company's industry list (labels), sent with useAi: the AI names the newest employer's industry as one of them, and Go tags it when its own rules cannot tell from the employer's name.\n",
-            max_length=400,
-        ),
-    ] = None
-    aiText: Annotated[
-        str | None,
-        Field(
-            description="What the AI may read: the text with salary figures taken out (salary never goes to the AI). Sent with useAi; quotes still come from text.\n",
-            pattern="^[^\\x00]*$",
-        ),
-    ] = None
-    ai: Annotated[
-        AiAccess | None,
-        Field(description="The provider the company chose; left out = the server's own (HP_AI_*)."),
-    ] = None
-    runKey: Annotated[
-        str | None,
-        Field(
-            description="Which reading of the document this is, sent back unchanged in the result: the AI use it took is counted once per reading, however often the result is delivered.\n",
-            max_length=200,
-        ),
-    ] = None
-
-
-class DocumentCvParsedJob(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    documentId: DocumentId
-    profile: Annotated[ParsedProfile | None, Field(...)]
-    errorMessage: Annotated[str | None, Field(...)]
-    aiTokens: Annotated[
-        int | None, Field(description="Tokens the AI used (counted in the monthly allowance).", ge=0)
-    ] = None
-    runKey: Annotated[str | None, Field(description="The parse job's runKey, unchanged.", max_length=200)] = (
-        None
-    )
+    text: Annotated[
+        str, Field(description="The AI's answer, as it came.", max_length=40000, pattern="^[^\\x00]*$")
+    ]
 
 
 class OutlookAddress(BaseModel):
@@ -4626,6 +4657,20 @@ class UserSummary(BaseModel):
     id: UserId
     name: str
     role: Role
+
+
+class MyPhone(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    phone: Annotated[
+        str | None,
+        Field(
+            description="With the country code; digits, spaces, +, -, ( and ) only. Null when none.",
+            examples=["+60 12 345 6789"],
+            max_length=40,
+        ),
+    ]
 
 
 class IndustryItem1(RootModel[str]):
@@ -7808,31 +7853,6 @@ class NotificationKind(StrEnum):
     security = "security"
 
 
-class Notification(BaseModel):
-    id: Annotated[
-        str, Field(description="The kind and record it is about, e.g. task:tsk_..., stable while it shows.")
-    ]
-    kind: NotificationKind
-    title: str
-    detail: Annotated[str, Field(description="The job and company, the due day, or the time.")]
-    href: Annotated[str, Field(description="Where it opens in the app, e.g. #/candidates/cand_...")]
-    at: Annotated[
-        AwareDatetime,
-        Field(description="When it became a notification (it is new if after you last looked)."),
-    ]
-    new: bool
-
-
-class NotificationList(BaseModel):
-    asOf: Annotated[
-        AwareDatetime, Field(description="When the list was worked out; send it back to mark it seen.")
-    ]
-    items: Annotated[list[Notification], Field(max_length=100)]
-    unseen: Annotated[int, Field(description="How many items are new since you last looked.", ge=0)]
-    morningEmail: bool
-    mutedKinds: list[NotificationKind]
-
-
 class NotificationsSeen(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -8690,6 +8710,101 @@ class CandidateDataExport(BaseModel):
         list[str],
         Field(description="What is held but was left out because you may not see it (e.g. salary)."),
     ]
+
+
+class ProblemId(RootModel[str]):
+    root: Annotated[str, Field(pattern="^prob_[0-9a-hjkmnp-tv-z]{26}$")]
+
+
+class ProblemKind(StrEnum):
+    page_crash = "page_crash"
+    page_error = "page_error"
+    promise_rejection = "promise_rejection"
+    server_error = "server_error"
+    companion = "companion"
+
+
+class Kind4(StrEnum):
+    page_crash = "page_crash"
+    page_error = "page_error"
+    promise_rejection = "promise_rejection"
+    companion = "companion"
+
+
+class Failure(StrEnum):
+    not_read = "not_read"
+    not_loaded = "not_loaded"
+    stopped = "stopped"
+    no_answer = "no_answer"
+
+
+class Companion(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    action: Annotated[str, Field(pattern="^[A-Za-z][A-Za-z_.-]{0,59}$")]
+    version: Annotated[str, Field(pattern="^[0-9]{1,4}(\\.[0-9]{1,4}){0,3}$")]
+    failure: Failure
+
+
+class ProblemReport(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    kind: Kind4
+    message: Annotated[
+        str | None, Field(description="The error's message (not for the companion).", max_length=2000)
+    ] = None
+    route: Annotated[
+        str,
+        Field(
+            description="The page's address in the app, e.g. #/candidates/cand_… (cleaned).", max_length=500
+        ),
+    ]
+    version: Annotated[
+        str, Field(description="The version of the app that hit it.", pattern="^[0-9A-Za-z.+-]{1,40}$")
+    ]
+    where: Annotated[
+        str | None,
+        Field(description="Where in the code (the first lines of the stack), cleaned.", max_length=4000),
+    ] = None
+    companion: Annotated[
+        Companion | None,
+        Field(description="A companion read that failed. Only these are kept, never what the page said."),
+    ] = None
+
+
+class ProblemReported(BaseModel):
+    recorded: Annotated[bool, Field(description="False when it was over the limits and not kept.")]
+
+
+class Problem1(BaseModel):
+    id: ProblemId
+    kind: ProblemKind
+    message: Annotated[str, Field(description="The latest message, cleaned.")]
+    route: Annotated[
+        str,
+        Field(
+            description="The page (#/candidates/:id) or the API's route (GET /v1/candidates/{candidateId})."
+        ),
+    ]
+    version: str
+    where: Annotated[
+        str | None,
+        Field(description="Where in the code, or the latest request's ID (server errors), cleaned."),
+    ] = None
+    times: int
+    people: int
+    firstSeen: AwareDatetime
+    lastSeen: AwareDatetime
+    isNew: Annotated[bool, Field(description="First seen on the version the server runs, never before.")]
+
+
+class ProblemList(BaseModel):
+    version: Annotated[str, Field(description="The version the server runs.")]
+    newProblems: Annotated[int, Field(description="How many problems are new since that version.")]
+    newPeople: Annotated[int, Field(description="How many people hit them.")]
+    items: list[Problem1]
 
 
 class ExchangeRate(BaseModel):
@@ -9620,6 +9735,7 @@ class ClientShortlistStatus(StrEnum):
 class ClientShortlistDecision(StrEnum):
     approved = "approved"
     rejected = "rejected"
+    question = "question"
 
 
 class ClientShortlistPick(BaseModel):
@@ -9662,6 +9778,12 @@ class ClientShortlistCandidate(BaseModel):
     decision: Annotated[ClientShortlistDecision | None, Field(...)]
     comment: Annotated[str | None, Field(...)]
     answeredAt: Annotated[AwareDatetime | None, Field(...)]
+    changedFrom: Annotated[
+        ClientShortlistDecision | None,
+        Field(
+            description='The answer the client last took back ("Change my answer"); null when they never changed one.'
+        ),
+    ]
 
 
 class ClientShortlistAnswer(BaseModel):
@@ -9669,7 +9791,13 @@ class ClientShortlistAnswer(BaseModel):
         extra="forbid",
     )
     decision: ClientShortlistDecision
-    comment: Annotated[str | None, Field(max_length=2000)] = None
+    comment: Annotated[
+        str | None,
+        Field(
+            description="Optional with approved or rejected; the question itself with question.",
+            max_length=2000,
+        ),
+    ] = None
 
 
 class PublicShortlistCandidate(BaseModel):
@@ -9683,6 +9811,12 @@ class PublicShortlistCandidate(BaseModel):
     decision: Annotated[ClientShortlistDecision | None, Field(...)]
     comment: Annotated[str | None, Field(...)]
     answeredAt: Annotated[AwareDatetime | None, Field(...)]
+    changeableUntil: Annotated[
+        AwareDatetime | None,
+        Field(
+            description="Until when the client can still change the answer (30 minutes after it); null once it is final, or with no answer."
+        ),
+    ]
 
 
 class AiProviderEntry(BaseModel):
@@ -9893,6 +10027,13 @@ class Candidate(BaseModel):
             description='When the status was last set (the page shows "Not looking since 3 Nov, 5 days"); null without a status.'
         ),
     ]
+    cvSuggestions: Annotated[
+        list[CvSuggestion] | None,
+        Field(
+            description="What a CV read since says against values a person set (a CV fills empty fields and keeps what a CV set up to date, never a person's value): answered with POST .../cv-suggestions/{field}. Left out where not worked out (lists).\n",
+            max_length=5,
+        ),
+    ] = None
     workAuthorizationSuggestion: Annotated[
         WorkAuthorizationSuggestion | None,
         Field(
@@ -10700,18 +10841,6 @@ class ContactEmployment(BaseModel):
     checkedAt: AwareDatetime
 
 
-class ContactLinkedinReadJob(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    checkId: ContactEmploymentCheckId
-    profile: Annotated[
-        ParsedProfile | None,
-        Field(description="What the rules read from the profile (no AI); null when it could not be read."),
-    ]
-    errorMessage: Annotated[str | None, Field(...)]
-
-
 class OfficeEdit(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -10938,69 +11067,84 @@ class DocumentHighlights(BaseModel):
     matches: Annotated[int, Field(description="How many places match.")]
 
 
-class Document(BaseModel):
-    pdfStatus: Annotated[
-        PdfStatus | None,
-        Field(
-            description="Formatted CVs made by the app also come as a PDF: queued, ready (GET .../pdf) or failed; null for other documents."
-        ),
+class TwoWayReading(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    field: TwoWayField
+    other: Annotated[SourcedText, Field(description="The AI's reading (the field's value is the rules').")]
+
+
+class CvReadingCorrections(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    total: Annotated[int, Field(description="Every correction and flag kept.", ge=0)]
+    byField: Annotated[list[CvReadingFieldCount], Field(max_length=11)]
+    byReader: Annotated[
+        list[CvReadingReaderCount],
+        Field(description="Per reader version (e.g. rules@16+ai-history), the newest first.", max_length=50),
     ]
-    id: DocumentId
-    candidateId: CandidateId
-    source: DocumentSource
-    fileName: str
-    contentType: str
-    sizeBytes: int
-    sha256: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
-    status: DocumentStatus
-    pageCount: Annotated[int | None, Field(...)]
-    extractor: Annotated[
-        str | None,
-        Field(description="Which extractor produced the text, e.g. pdfplumber@0.11+tesseract@5.3."),
+    items: Annotated[
+        list[CvReadingCorrection],
+        Field(description="The newest 200, each linking to its CV.", max_length=200),
     ]
-    errorMessage: Annotated[str | None, Field(...)]
-    extractionWarnings: Annotated[
-        list[str],
-        Field(
-            description='Problems a recruiter should know about, e.g. "OCR could not read page 3; this document may be incomplete." Empty when extraction was clean.\n'
-        ),
+
+
+class DocumentParseCvJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    documentId: DocumentId
+    text: Annotated[
+        str,
+        Field(description="The document's saved text, so quotes match it exactly.", pattern="^[^\\x00]*$"),
     ]
-    extractedText: Annotated[
-        str | None, Field(description="Only included when fetching a single document.")
-    ] = None
-    parseStatus: Annotated[
-        DocumentParseStatus | None,
-        Field(
-            description="Null when the document was never parsed (formatted CVs, or uploaded before parsing existed)."
-        ),
-    ]
-    parseError: Annotated[
+    fileName: Annotated[
         str | None,
         Field(
-            description="Why the details could not be read (parseStatus failed), or, with parseStatus parsed, why reading them again failed (a warning: the details read before are kept). Never CV text. Null otherwise."
-        ),
-    ]
-    readingJob: Annotated[
-        ReadingJob | None,
-        Field(
-            description="While the document is being read (status or parseStatus queued): its job is waiting for the reader, running, or held after a restore of the server (Settings > System releases it); null when no job is left for it (the reading stopped: reading it again is offered). Left out where not worked out."
+            description="The file's name, a hint to the candidate's name (\"SITI AISYAH-SEEK-Profile.pdf\").",
+            max_length=255,
         ),
     ] = None
-    readOutdated: Annotated[
+    useAi: Annotated[
         bool | None,
         Field(
-            description="A CV the candidate sent, read by older CV-reading rules than this server's: reading it again (POST .../parse) may find more. Reviewing its details reads it again first."
+            description="The AI may fill what the rules leave empty (Kano's way: when the rules find name, email, phone, current title and company, only the industry is asked for). Set when the AI is on and the company has allowance left.\n"
         ),
     ] = None
-    parsedProfile: Annotated[
-        ParsedProfile | None, Field(description="Only included when fetching a single document.")
+    industries: Annotated[
+        list[Industry] | None,
+        Field(
+            description="The company's industry list (labels), sent with useAi: the AI names the newest employer's industry as one of them, and Go tags it when its own rules cannot tell from the employer's name.\n",
+            max_length=400,
+        ),
     ] = None
-    createdAt: AwareDatetime
-    updatedAt: AwareDatetime
-
-
-class DocumentList(BaseModel):
-    items: list[Document]
+    aiText: Annotated[
+        str | None,
+        Field(
+            description="What the AI may read: the text with salary figures taken out (salary never goes to the AI). Sent with useAi; quotes still come from text.\n",
+            pattern="^[^\\x00]*$",
+        ),
+    ] = None
+    ai: Annotated[
+        AiAccess | None,
+        Field(description="The provider the company chose; left out = the server's own (HP_AI_*)."),
+    ] = None
+    runKey: Annotated[
+        str | None,
+        Field(
+            description="Which reading of the document this is, sent back unchanged in the result: the AI use it took is counted once per reading, however often the result is delivered.\n",
+            max_length=200,
+        ),
+    ] = None
+    aiAnswers: Annotated[
+        list[AiAnswer] | None,
+        Field(
+            description="The AI's answers when this same text was read before (sent with aiText, even when the allowance is used up): a question asked again word for word takes its answer from here and costs nothing; only a new question (with useAi) goes to the AI.\n",
+            max_length=20,
+        ),
+    ] = None
 
 
 class OutlookAddressList(BaseModel):
@@ -12005,6 +12149,15 @@ class NoteList(BaseModel):
     ]
 
 
+class TellCandidate(BaseModel):
+    candidateId: CandidateId
+    candidateName: str
+    applicationId: ApplicationId
+    jobId: JobOrderId
+    subject: Annotated[str, Field(description="The email's subject.")]
+    message: Annotated[str, Field(description="The message, plain text (the email adds your signature).")]
+
+
 class Offer(BaseModel):
     id: OfferId
     version: int
@@ -12580,6 +12733,15 @@ class PublicClientShortlist(BaseModel):
     agencyName: str
     jobTitle: str
     recruiterName: Annotated[str | None, Field(...)]
+    recruiterEmail: Annotated[
+        str | None, Field(description="Who made the link, to reach them; null once they left the team.")
+    ]
+    recruiterPhone: Annotated[
+        str | None,
+        Field(
+            description="Their phone (Settings > Your account); null when they have not given one, or left."
+        ),
+    ]
     message: Annotated[str | None, Field(...)]
     status: ClientShortlistStatus
     expiresAt: AwareDatetime
@@ -12813,6 +12975,88 @@ class DocumentMatchList(BaseModel):
     items: list[DocumentMatchResult]
 
 
+class ParsedProfile(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    selectedEmployerIndex: Annotated[
+        int | None,
+        Field(
+            description="Go-selected current or latest dated employer; omitted when review is needed.",
+            ge=0,
+            le=199,
+        ),
+    ] = None
+    parser: Annotated[str, Field(description="name@version of the parser(s), e.g. rules@1.")]
+    fullName: Annotated[SourcedText | None, Field(...)]
+    email: Annotated[SourcedText | None, Field(...)]
+    phone: Annotated[SourcedText | None, Field(...)]
+    linkedinUrl: Annotated[SourcedText | None, Field(...)]
+    location: Annotated[SourcedText | None, Field(...)]
+    nationality: Annotated[SourcedText | None, Field(...)]
+    residenceCountry: Annotated[
+        SourcedText | None,
+        Field(
+            description="Where the candidate lives, an ISO country code, from their address, the places in it, or their phone's country code."
+        ),
+    ]
+    industry: Annotated[
+        SourcedText | None,
+        Field(
+            description="The industry of their current (latest) employer, inferred: the quote is the words it was inferred from (Kano's industries)."
+        ),
+    ]
+    noticePeriod: Annotated[SourcedText | None, Field(...)]
+    skills: Annotated[list[SourcedText], Field(max_length=100)]
+    experience: Annotated[list[ParsedJob], Field(max_length=30)]
+    education: Annotated[list[ParsedEducation], Field(max_length=15)]
+    dropped: Annotated[
+        int,
+        Field(description="How many values were dropped because their quote was not found in the CV.", ge=0),
+    ]
+    readTwoWays: Annotated[
+        list[TwoWayReading] | None,
+        Field(
+            description="The name, email or phone the rules and the AI read differently (the AI is asked for them whenever it reads a CV, in the same question as the work history). The field's value is the rules' reading; other is the AI's. Both quote the CV (checked again here); when only one does, that one is the field's value and nothing is listed. Review details shows the field amber, \"Read two ways: check\", with both.\n",
+            max_length=3,
+        ),
+    ] = None
+
+
+class DocumentCvRecheckedJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    documentId: DocumentId
+    batchId: Annotated[str, Field(pattern="^[A-Za-z0-9]{8,40}$")]
+    profile: Annotated[
+        ParsedProfile | None,
+        Field(description="What the current rules read; null when they could not read it."),
+    ]
+
+
+class DocumentCvParsedJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    documentId: DocumentId
+    profile: Annotated[ParsedProfile | None, Field(...)]
+    errorMessage: Annotated[str | None, Field(...)]
+    aiTokens: Annotated[
+        int | None, Field(description="Tokens the AI used (counted in the monthly allowance).", ge=0)
+    ] = None
+    runKey: Annotated[str | None, Field(description="The parse job's runKey, unchanged.", max_length=200)] = (
+        None
+    )
+    aiAnswers: Annotated[
+        list[AiAnswer] | None,
+        Field(
+            description="Every AI answer this reading used (new or given back), kept with the text's fingerprint for the next reading of it.",
+            max_length=20,
+        ),
+    ] = None
+
+
 class EmailPreviewRequest(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -13039,6 +13283,32 @@ class MatchSuggestionList(BaseModel):
     ]
 
 
+class Notification(BaseModel):
+    id: Annotated[
+        str, Field(description="The kind and record it is about, e.g. task:tsk_..., stable while it shows.")
+    ]
+    kind: NotificationKind
+    title: str
+    detail: Annotated[str, Field(description="The job and company, the due day, or the time.")]
+    href: Annotated[str, Field(description="Where it opens in the app, e.g. #/candidates/cand_...")]
+    at: Annotated[
+        AwareDatetime,
+        Field(description="When it became a notification (it is new if after you last looked)."),
+    ]
+    new: bool
+    tell: TellCandidate | None = None
+
+
+class NotificationList(BaseModel):
+    asOf: Annotated[
+        AwareDatetime, Field(description="When the list was worked out; send it back to mark it seen.")
+    ]
+    items: Annotated[list[Notification], Field(max_length=100)]
+    unseen: Annotated[int, Field(description="How many items are new since you last looked.", ge=0)]
+    morningEmail: bool
+    mutedKinds: list[NotificationKind]
+
+
 class Report(BaseModel):
     from_: Annotated[date_aliased, Field(alias="from")]
     to: date_aliased
@@ -13074,10 +13344,93 @@ class CandidateFind(BaseModel):
     skipped: Annotated[int, Field(description="Searches past the sixth that were left out.")]
 
 
+class ContactLinkedinReadJob(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    checkId: ContactEmploymentCheckId
+    profile: Annotated[
+        ParsedProfile | None,
+        Field(description="What the rules read from the profile (no AI); null when it could not be read."),
+    ]
+    errorMessage: Annotated[str | None, Field(...)]
+
+
 class StudioCvBatch(BaseModel):
     items: Annotated[
         list[StudioCvBatchItem], Field(description="One per candidate asked for, in the same order.")
     ]
+
+
+class Document(BaseModel):
+    pdfStatus: Annotated[
+        PdfStatus | None,
+        Field(
+            description="Formatted CVs made by the app also come as a PDF: queued, ready (GET .../pdf) or failed; null for other documents."
+        ),
+    ]
+    id: DocumentId
+    candidateId: CandidateId
+    source: DocumentSource
+    fileName: str
+    contentType: str
+    sizeBytes: int
+    sha256: Annotated[str, Field(pattern="^[0-9a-f]{64}$")]
+    status: DocumentStatus
+    pageCount: Annotated[int | None, Field(...)]
+    extractor: Annotated[
+        str | None,
+        Field(description="Which extractor produced the text, e.g. pdfplumber@0.11+tesseract@5.3."),
+    ]
+    errorMessage: Annotated[str | None, Field(...)]
+    extractionWarnings: Annotated[
+        list[str],
+        Field(
+            description='Problems a recruiter should know about, e.g. "OCR could not read page 3; this document may be incomplete." Empty when extraction was clean.\n'
+        ),
+    ]
+    extractedText: Annotated[
+        str | None, Field(description="Only included when fetching a single document.")
+    ] = None
+    parseStatus: Annotated[
+        DocumentParseStatus | None,
+        Field(
+            description="Null when the document was never parsed (formatted CVs, or uploaded before parsing existed)."
+        ),
+    ]
+    parseError: Annotated[
+        str | None,
+        Field(
+            description="Why the details could not be read (parseStatus failed), or, with parseStatus parsed, why reading them again failed (a warning: the details read before are kept). Never CV text. Null otherwise."
+        ),
+    ]
+    readingJob: Annotated[
+        ReadingJob | None,
+        Field(
+            description="While the document is being read (status or parseStatus queued): its job is waiting for the reader, running, or held after a restore of the server (Settings > System releases it); null when no job is left for it (the reading stopped: reading it again is offered). Left out where not worked out."
+        ),
+    ] = None
+    readOutdated: Annotated[
+        bool | None,
+        Field(
+            description="A CV the candidate sent, read by older CV-reading rules than this server's: reading it again (POST .../parse) may find more. Reviewing its details reads it again first."
+        ),
+    ] = None
+    readWrong: Annotated[
+        bool | None,
+        Field(
+            description='A recruiter flagged this CV\'s reading as wrong ("This was read wrong"). Only included when fetching a single document.'
+        ),
+    ] = None
+    parsedProfile: Annotated[
+        ParsedProfile | None, Field(description="Only included when fetching a single document.")
+    ] = None
+    createdAt: AwareDatetime
+    updatedAt: AwareDatetime
+
+
+class DocumentList(BaseModel):
+    items: list[Document]
 
 
 class JdFileList(BaseModel):

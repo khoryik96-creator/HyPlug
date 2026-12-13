@@ -153,6 +153,25 @@ describe("reviewing a CV", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Use ticked details" }).disabled).toBe(true);
   });
 
+  it("saves the ticked details on top of what the CV says, used here (review of 1.183.0)", async () => {
+    serve("SAP FICO", "Excel");
+    const said = { field: "currentTitle" as const, value: "Senior Accountant", documentId: "doc_1", suggestedAt: "2026-12-01T00:00:00Z" };
+    const candidate = testCandidate({ currentTitle: "Head of Finance", phone: null, skills: [], version: 3, cvSuggestions: [said],
+      experience: [{ title: "Clerk", company: "Kept Co", startDate: null, endDate: null, current: true, description: null }] });
+    const used = { ...candidate, currentTitle: "Senior Accountant", cvSuggestions: [], version: 4 };
+    vi.spyOn(api, "POST").mockResolvedValue(ok(used));
+    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok({ ...used, version: 5 }));
+    const onDone = vi.fn();
+    renderWithClient(<CvReview documentId="doc_1" candidate={candidate} onDone={onDone} />);
+    expect(await screen.findByText("Now: Head of Finance")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Use the CV's" }));
+    expect(await screen.findByText("Now: Senior Accountant"), "the title's row says what the profile has now").toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Use ticked details" }));
+    await waitFor(() => { expect(onDone).toHaveBeenCalled(); });
+    // Not the version it was opened with (refused as changed meanwhile), nor the title as it was.
+    expect(sentBody(patch)).toMatchObject({ version: 4, currentTitle: "Senior Accountant", phone: "+60 12-345 6789" });
+  });
+
   it("offers only the CV's skills in the company's IT skills list, in its words", async () => {
     serve("sap fico", "Python");
     const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok(testCandidate({ version: 4 })));

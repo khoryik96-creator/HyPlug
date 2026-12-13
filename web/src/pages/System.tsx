@@ -1,11 +1,13 @@
 // Settings > System: the company's background jobs (what is waiting, what
 // failed for good, with Try again), the server's last backup and, for the
-// agency that runs the server, its checks.
+// agency that runs the server, its checks; the CV readings recruiters
+// corrected; and a link to Problems (1.185.0).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Schemas, unwrap } from "../api/client";
 import { RefreshIcon } from "../components/ActionIcons";
+import { CvReadingCorrections } from "../components/CvReadingCorrections";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { HeldJobs, RestoreNotice } from "../components/HeldJobs";
 import { PaidAi } from "../components/PaidAi";
@@ -59,6 +61,8 @@ export const JOB_LABELS: Record<Schemas["JobKind"], string> = {
   "document.text_extracted": "Saving CV text",
   "document.parse_cv": "Reading details from CVs",
   "document.cv_parsed": "Saving details read from CVs",
+  "document.recheck_cv": "Reading corrected CVs again with the current rules (hp cv-recheck)",
+  "document.cv_rechecked": "Keeping what corrected CVs read now (hp cv-recheck)",
   "document.render_pdf": "Making PDF copies of Word files",
   "document.pdf_rendered": "Saving PDF copies",
   "email.attachment_render_pdf": "Making previews of Word files attached to emails",
@@ -103,7 +107,8 @@ export const JOB_LABELS: Record<Schemas["JobKind"], string> = {
 };
 const label = (kind: string) => (JOB_LABELS as Record<string, string | undefined>)[kind] ?? kind;
 
-export function System() {
+/** canSeeCvCorrections: "CV readings corrected" is shown; canSeeProblems: the link to Problems (owners and admins). */
+export function System({ canSeeCvCorrections = false, canSeeProblems = false }: { canSeeCvCorrections?: boolean; canSeeProblems?: boolean }) {
   const queryClient = useQueryClient();
   const status = useQuery({
     queryKey: systemKey,
@@ -118,6 +123,7 @@ export function System() {
   return (
     <main className="system">
       <h2>System</h2>
+      {canSeeProblems && <p className="muted">Errors people hit in HyPlug are listed in <a href="#/system/problems">Problems</a>, for the helpers.</p>}
       <ErrorMessage error={status.error ?? retry.error} />
       {st && (
         <>
@@ -166,6 +172,7 @@ export function System() {
           )}
         </>
       )}
+      {canSeeCvCorrections && <CvReadingCorrections />}
     </main>
   );
 }

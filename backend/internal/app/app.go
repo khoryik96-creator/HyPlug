@@ -121,6 +121,10 @@ func NewHTTPHandler(d Deps, m *Modules) (http.Handler, error) {
 		MaxBodyBytes:   maxJSONBodyBytes,
 		MaxUploadBytes: d.Config.MaxUploadBytes,
 		ClientIPHeader: d.Config.ClientIPHeader,
+		// Server errors of signed-in requests go to Settings › System › Problems.
+		OnServerError: func(ctx context.Context, e httpserver.ServerError) {
+			m.Problems.RecordServerError(ctx, e.Principal, e.Method, e.Route, e.Path, e.RequestID, e.Err)
+		},
 	})
 }
 
@@ -222,7 +226,7 @@ func RunWorker(ctx context.Context, getenv func(string) string, out io.Writer) e
 
 // upkeep, when the worker starts and every hour after (several workers
 // doing it at once is harmless): deletes finished and dead jobs after
-// jobqueue.KeepFinished, ends the reading of documents left "being read"
+// jobqueue.KeepFinished, and problems people hit not seen for 30 days, ends the reading of documents left "being read"
 // with no job to finish it (a crash, a restore), and queues the exchange
 // rates' fetch when none is waiting (none stored yet, or one given up).
 func upkeep(ctx context.Context, d Deps, m *Modules) {
@@ -244,6 +248,13 @@ func upkeepOnce(ctx context.Context, d Deps, m *Modules) {
 		}
 	} else if n > 0 {
 		d.Logger.Info("old jobs pruned", "count", n)
+	}
+	if n, err := m.Problems.Prune(ctx); err != nil {
+		if ctx.Err() == nil {
+			d.Logger.Warn("old problems not pruned", "error", err)
+		}
+	} else if n > 0 {
+		d.Logger.Info("old problems pruned", "count", n)
 	}
 	if n, err := m.Documents.ReconcileReading(ctx, 500); err != nil {
 		if ctx.Err() == nil {

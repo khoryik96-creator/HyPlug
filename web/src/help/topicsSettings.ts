@@ -74,6 +74,14 @@ export const SETTINGS_TOPICS: HelpTopic[] = [
         ],
       },
       {
+        heading: "Problems people hit",
+        needs: ["problems:read"],
+        points: [
+          "Settings › System › Problems lists the errors people hit in HyPlug, those new since this version first, with how often and how many people.",
+          "Copy for the helper copies them as plain text for whoever fixes HyPlug. Emails, phone numbers, amounts and salaries are taken out before anything is kept.",
+        ],
+      },
+      {
         heading: "Deleted records",
         needs: ["bin:manage"],
         points: ["A deleted candidate, company or contact goes to Settings › Bin for 30 days, where it can be restored; then it is deleted for good."],

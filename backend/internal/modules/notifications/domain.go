@@ -106,14 +106,6 @@ type FormattedCV struct {
 	At                             time.Time // when it finished
 }
 
-// ClientAnswer is a client's answer on a shortlist link the user sent.
-type ClientAnswer struct {
-	ID, ApplicationID, JobID string
-	Approved                 bool
-	Comment                  string
-	At                       time.Time
-}
-
 // AILimitLevel is the level of the whole AI limit (an AILimit's Level
 // otherwise is the company's warning percent).
 const AILimitLevel = 100
@@ -158,6 +150,7 @@ type Item struct {
 	EmailTitle                    string    // the morning email's title, when not Title (a note's words stay in HyPlug)
 	At                            time.Time // when it became a notification
 	New                           bool
+	Tell                          *Tell // a client's answer to tell the candidate about
 }
 
 // Window is what the notifications cover at a moment: tasks due up to
@@ -259,22 +252,7 @@ func Build(in Inputs, seen *time.Time, w Window) []Item {
 	out = append(out, madeItems(in)...)
 	out = append(out, mentionItems(in)...)
 	out = append(out, adItems(in)...)
-	for _, c := range in.ClientAnswers {
-		a, ok := about(c.ApplicationID)
-		if !ok {
-			continue
-		}
-		it := Item{ID: KindClientAnswer + ":" + c.ID, Kind: KindClientAnswer, At: c.At, Detail: jobText(a), Href: "#/jobs/" + c.JobID}
-		if c.Approved {
-			it.Title = "Client approved " + a.CandidateName
-		} else {
-			it.Title = "Client rejected " + a.CandidateName
-		}
-		if comment := strings.Join(strings.Fields(c.Comment), " "); comment != "" {
-			it.Detail += ` · "` + clip(comment, 140) + `"`
-		}
-		out = append(out, it)
-	}
+	out = append(out, clientAnswerItems(in, w.From, loc)...)
 	out = append(out, aiLimitItems(in.AILimits, loc)...)
 	out = append(out, securityItems(in.Security, loc)...)
 	slices.SortStableFunc(out, func(a, b Item) int { return cmp.Or(b.At.Compare(a.At), strings.Compare(a.ID, b.ID)) })

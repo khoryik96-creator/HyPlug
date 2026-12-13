@@ -120,11 +120,24 @@ func (s *Service) applyExtraction(ctx context.Context, tx pgx.Tx, tenantID strin
 // queueParse asks the AI worker to parse a document's saved text; the AI may
 // fill in what the rules leave empty when it is on and allowance is left.
 func (s *Service) queueParse(ctx context.Context, tx pgx.Tx, tenantID string, row store.Document) error {
-	useAI := false
+	useAI, on := false, false
 	var ai *api.AiAccess
 	if s.ai != nil {
 		var err error
 		if ai, useAI, err = s.ai.Allowed(ctx, tx, tenantID, "cv_reading"); err != nil {
+			return err
+		}
+		if on = useAI; !useAI { // on, with the allowance used up: what it answered before still serves
+			if ai, on, err = s.ai.Access(ctx, tx); err != nil {
+				return err
+			}
+		}
+	}
+	// The same text read before: the AI's answers then are given back (never asked, never paid, again).
+	var kept []api.AiAnswer
+	if on {
+		var err error
+		if kept, err = keptAnswers(ctx, store.New(tx), row.ID, *row.ExtractedText); err != nil {
 			return err
 		}
 	}
@@ -135,7 +148,10 @@ func (s *Service) queueParse(ctx context.Context, tx pgx.Tx, tenantID string, ro
 		name := row.FileName
 		job.FileName = &name
 	}
-	if useAI {
+	if len(kept) > 0 {
+		job.AiAnswers = &kept
+	}
+	if useAI || len(kept) > 0 {
 		job.Ai = ai
 		forAI := redact.WithoutSalary(*row.ExtractedText) // salary never goes to the AI
 		job.AiText = &forAI
@@ -208,6 +224,11 @@ func (s *Service) saveParse(ctx context.Context, tx pgx.Tx, job jobqueue.Job) er
 	// per reading (by its key), however often the result is delivered.
 	if _, err := q.SaveParse(ctx, params); err != nil {
 		return err
+	}
+	if kept != nil { // read: from this text, by this reader, with these AI answers
+		if err := saveReading(ctx, q, row.ID, *row.ExtractedText, kept.Parser, result.AiAnswers); err != nil {
+			return err
+		}
 	}
 	if result.AiTokens != nil && *result.AiTokens > 0 {
 		tokens := min(*result.AiTokens, 1<<30)

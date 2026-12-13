@@ -10,11 +10,17 @@ x-module:
     email or phone, nor their salary unless the recruiter puts it in a note:
     then only those who may see salaries read that note on the job's links,
     and sending it counts as a salary shown), and they approve or reject each one with an
-    optional comment. Approving moves the application to interview (the
-    job's first interview stage); rejecting moves it to rejected (client
-    rejected, the comment as the note). Links expire (14 days unless the
-    recruiter chooses) and can be revoked. Creating, the first opening,
-    every answer and revoking are on the job's and the candidate's activity.
+    optional comment, or ask a question about them first (the stage does not
+    move; they can still approve or reject later). Approving moves the
+    application to interview (the job's first interview stage); rejecting
+    moves it to rejected (client rejected, the comment as the note). For 30
+    minutes after an answer the client can change it ("Change my answer"):
+    the answer is taken back and the application goes back to the stage it
+    was at, unless someone moved it since. The page shows the link maker's
+    name, email and phone (Settings > Your account) so the client can reach
+    them. Links expire (14 days unless the recruiter chooses) and can be
+    revoked. Creating, the first opening, every answer, every answer taken
+    back and revoking are on the job's and the candidate's activity.
   permissions:
     shortlists:share:
       description: Send clients a link to a job's shortlist, see their answers, and revoke links.
@@ -33,7 +39,10 @@ x-module:
       description: The link was revoked or has expired.
     SHORTLIST_ALREADY_ANSWERED:
       status: 409
-      description: The client has already answered about this candidate.
+      description: The client has already approved or rejected this candidate (a question can still be followed by either).
+    SHORTLIST_ANSWER_FINAL:
+      status: 409
+      description: More than 30 minutes have passed since the answer, so it can no longer be changed on the link.
     SHORTLIST_TOO_MANY_TRIES:
       status: 429
       description: Too many answers or downloads from one address in a short time; try again later.
@@ -130,7 +139,10 @@ paths:
     post:
       operationId: answerPublicClientShortlist
       tags: [shortlists]
-      summary: The client approves or rejects a candidate (once), with an optional comment
+      summary: The client approves or rejects a candidate, with an optional comment, or asks a question about them first
+      description: >
+        A question (decision "question", its words in `comment`) does not move the candidate; the client can
+        approve or reject them later. An approval or rejection is final once 30 minutes have passed.
       x-permission: public
       security: []
       requestBody:
@@ -148,6 +160,33 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: The link is closed (SHORTLIST_CLOSED) or the candidate was answered already (SHORTLIST_ALREADY_ANSWERED).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: Too many tries from this address (SHORTLIST_TOO_MANY_TRIES).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+    delete:
+      operationId: takeBackPublicClientShortlistAnswer
+      tags: [shortlists]
+      summary: '"Change my answer": within 30 minutes of answering, the client takes the answer back'
+      description: >
+        The candidate goes back to the stage they were at before the answer moved them (unless someone moved
+        them since), and the client can answer again. The recruiter's bell says the answer was changed. With no
+        answer to take back, the page is returned as it is.
+      x-permission: public
+      security: []
+      responses:
+        '200':
+          description: Taken back
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicClientShortlist' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: The link is closed (SHORTLIST_CLOSED) or the 30 minutes are over (SHORTLIST_ANSWER_FINAL).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -219,7 +258,8 @@ components:
       enum: [open, expired, revoked]
     ClientShortlistDecision:
       type: string
-      enum: [approved, rejected]
+      description: approved, rejected, or question (the client asked about the candidate first; the comment is the question).
+      enum: [approved, rejected, question]
     ClientShortlistInput:
       type: object
       additionalProperties: false
@@ -275,7 +315,7 @@ components:
           items: { $ref: '#/components/schemas/ClientShortlistCandidate' }
     ClientShortlistCandidate:
       type: object
-      required: [id, applicationId, candidateId, candidateName, label, blind, documentId, note, noteHidden, decision, comment, answeredAt]
+      required: [id, applicationId, candidateId, candidateName, label, blind, documentId, note, noteHidden, decision, comment, answeredAt, changedFrom]
       properties:
         id: { $ref: '#/components/schemas/ClientShortlistCandidateId' }
         applicationId: { $ref: '#/components/schemas/ApplicationId' }
@@ -291,6 +331,10 @@ components:
           nullable: true
         comment: { type: string, nullable: true }
         answeredAt: { type: string, format: date-time, nullable: true }
+        changedFrom:
+          allOf: [{ $ref: '#/components/schemas/ClientShortlistDecision' }]
+          nullable: true
+          description: The answer the client last took back ("Change my answer"); null when they never changed one.
     ClientShortlistList:
       type: object
       required: [items]
@@ -304,15 +348,17 @@ components:
       required: [decision]
       properties:
         decision: { $ref: '#/components/schemas/ClientShortlistDecision' }
-        comment: { type: string, maxLength: 2000 }
+        comment: { type: string, maxLength: 2000, description: "Optional with approved or rejected; the question itself with question." }
     PublicClientShortlist:
       type: object
       description: What the client sees; nothing else about the candidates.
-      required: [agencyName, jobTitle, recruiterName, message, status, expiresAt, candidates]
+      required: [agencyName, jobTitle, recruiterName, recruiterEmail, recruiterPhone, message, status, expiresAt, candidates]
       properties:
         agencyName: { type: string }
         jobTitle: { type: string }
         recruiterName: { type: string, nullable: true }
+        recruiterEmail: { type: string, nullable: true, description: "Who made the link, to reach them; null once they left the team." }
+        recruiterPhone: { type: string, nullable: true, description: "Their phone (Settings > Your account); null when they have not given one, or left." }
         message: { type: string, nullable: true }
         status: { $ref: '#/components/schemas/ClientShortlistStatus' }
         expiresAt: { type: string, format: date-time }
@@ -321,7 +367,7 @@ components:
           items: { $ref: '#/components/schemas/PublicShortlistCandidate' }
     PublicShortlistCandidate:
       type: object
-      required: [id, label, blind, note, cvFileName, decision, comment, answeredAt]
+      required: [id, label, blind, note, cvFileName, decision, comment, answeredAt, changeableUntil]
       properties:
         id: { $ref: '#/components/schemas/ClientShortlistCandidateId' }
         label: { type: string }
@@ -333,3 +379,8 @@ components:
           nullable: true
         comment: { type: string, nullable: true }
         answeredAt: { type: string, format: date-time, nullable: true }
+        changeableUntil:
+          type: string
+          format: date-time
+          nullable: true
+          description: Until when the client can still change the answer (30 minutes after it); null once it is final, or with no answer.

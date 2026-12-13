@@ -28,6 +28,7 @@ import { SalaryPanel } from "../components/SalaryPanel";
 import { SimilarCandidates } from "../components/SimilarCandidates";
 import { StageMoves } from "../components/StageMoves";
 import { CvBeside, useCvBeside } from "../components/CvBeside";
+import { CvFieldSuggestions } from "../components/CvFieldSuggestions";
 import { useFieldSettings } from "../components/useFieldSettings";
 import { useCvReading } from "../components/useCvReading";
 import { AiFillingNote, useAiFilling } from "../components/AiFilling";
@@ -77,6 +78,7 @@ export function CandidateDetail({ id, permissions }: { id: string; permissions: 
   const sections: CandidateSection[] = [
     { id: "details", label: "Details", content: <>
       <SimilarCandidates candidate={c} canMerge={permissions.includes("candidates:merge")} />
+      {!editing && <CvFieldSuggestions candidate={c} canEdit={canUpdate} />}
       {editing ? (
         <CandidateForm candidate={c} canMerge={permissions.includes("candidates:merge")} onDone={() => { setEditing(false); }} filling={filling.locked} />
       ) : (

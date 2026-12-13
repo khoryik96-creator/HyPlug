@@ -128,6 +128,7 @@ type AppUser struct {
 	MicrosoftSessionsAfter *time.Time
 	MicrosoftConnectOnly   bool
 	NamedRoleID            *string
+	Phone                  *string
 }
 
 type Application struct {
@@ -475,6 +476,18 @@ type CandidateEducation struct {
 	EndYear       *int32
 }
 
+type CandidateFieldSource struct {
+	TenantID      string
+	CandidateID   string
+	Field         string
+	Source        string
+	CvValue       *string
+	CvDocumentID  *string
+	SuggestedAt   *time.Time
+	DeclinedValue *string
+	UpdatedAt     time.Time
+}
+
 type CandidateWork struct {
 	TenantID    string
 	CandidateID string
@@ -574,20 +587,27 @@ type ClientShortlist struct {
 }
 
 type ClientShortlistCandidate struct {
-	ID            string
-	TenantID      string
-	ShortlistID   string
-	Position      int16
-	ApplicationID string
-	CandidateID   string
-	DocumentID    string
-	Blind         bool
-	Label         string
-	Note          *string
-	Decision      *string
-	Comment       *string
-	AnsweredAt    *time.Time
-	NoteHasSalary bool
+	ID               string
+	TenantID         string
+	ShortlistID      string
+	Position         int16
+	ApplicationID    string
+	CandidateID      string
+	DocumentID       string
+	Blind            bool
+	Label            string
+	Note             *string
+	Decision         *string
+	Comment          *string
+	AnsweredAt       *time.Time
+	NoteHasSalary    bool
+	StageBefore      *string
+	StepBefore       *string
+	StageAfter       *string
+	VersionAfter     *int32
+	StageSinceBefore *time.Time
+	ChangedAt        *time.Time
+	ChangedFrom      *string
 }
 
 type Company struct {
@@ -793,6 +813,18 @@ type CvImportItem struct {
 	Merged      bool
 }
 
+type CvReadingCorrection struct {
+	ID          string
+	TenantID    string
+	DocumentID  string
+	CandidateID string
+	Field       *string
+	Kind        string
+	Reader      string
+	ActorID     *string
+	CreatedAt   time.Time
+}
+
 type CvSearch struct {
 	DocumentID  string
 	TenantID    string
@@ -872,6 +904,24 @@ type DocumentAiUse struct {
 	TenantID   string
 	DocumentID string
 	Tokens     int32
+	CreatedAt  time.Time
+}
+
+type DocumentReading struct {
+	DocumentID string
+	TenantID   string
+	TextSha256 string
+	Reader     string
+	AiAnswers  []byte
+	UpdatedAt  time.Time
+}
+
+type DocumentRecheck struct {
+	BatchID    string
+	DocumentID string
+	TenantID   string
+	Profile    []byte
+	Reader     *string
 	CreatedAt  time.Time
 }
 
@@ -1518,6 +1568,7 @@ type JobMatch struct {
 	Dimensions    []byte
 	Strengths     []string
 	Gaps          []string
+	CvHash        *string
 }
 
 type JobOrder struct {
@@ -2072,6 +2123,29 @@ type PrivacyRequest struct {
 	CreatedBy   string
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+}
+
+type Problem struct {
+	ID          string
+	TenantID    string
+	Fingerprint string
+	Signature   string
+	Kind        string
+	Message     string
+	Route       string
+	Version     string
+	Detail      string
+	Times       int32
+	CreatedBy   string
+	FirstSeen   time.Time
+	LastSeen    time.Time
+}
+
+type ProblemPerson struct {
+	TenantID  string
+	ProblemID string
+	UserID    string
+	FirstSeen time.Time
 }
 
 type RecruiterTask struct {

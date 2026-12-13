@@ -1,0 +1,113 @@
+package documents
+
+import (
+	"testing"
+
+	"github.com/oapi-codegen/nullable"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
+)
+
+func src(value, quote string) nullable.Nullable[api.SourcedText] {
+	return nullable.NewNullableWithValue(api.SourcedText{Value: value, Quote: quote})
+}
+
+func twoWays(field api.TwoWayField, value string) *[]api.TwoWayReading {
+	return &[]api.TwoWayReading{{Field: field, Other: api.SourcedText{Value: value, Quote: value}}}
+}
+
+// Every name and number here is invented.
+const twoEmailsCV = "SITI AISYAH\nsiti@example.com | +60 12-345 6789\nPersonal: siti.aisyah@example.com\n"
+
+// A field the rules and the AI read differently: kept as the rules read it,
+// with the AI's reading beside it, when both are in the CV.
+func TestAFieldReadTwoWaysKeepsBothReadingsWhenBothQuoteTheCV(t *testing.T) {
+	got := groundProfile(twoEmailsCV, "", api.ParsedProfile{
+		Email: src("siti@example.com", "siti@example.com"), ReadTwoWays: twoWays(api.TwoWayFieldEmail, "siti.aisyah@example.com"),
+	})
+	assert.Equal(t, "siti@example.com", got.Email.MustGet().Value, "the rules' reading stays the value")
+	require.NotNil(t, got.ReadTwoWays)
+	require.Len(t, *got.ReadTwoWays, 1)
+	assert.Equal(t, "siti.aisyah@example.com", (*got.ReadTwoWays)[0].Other.Value)
+	assert.Zero(t, got.Dropped)
+}
+
+func TestTheReadingThatQuotesTheCVIsKeptAlone(t *testing.T) {
+	invented := groundProfile(twoEmailsCV, "", api.ParsedProfile{
+		Email: src("siti@example.com", "siti@example.com"), ReadTwoWays: twoWays(api.TwoWayFieldEmail, "made.up@example.com"),
+	})
+	assert.Equal(t, "siti@example.com", invented.Email.MustGet().Value)
+	assert.Nil(t, invented.ReadTwoWays, "the AI's reading is not in the CV: no second reading")
+	assert.Equal(t, 1, invented.Dropped, "counted as left out")
+
+	rulesWrong := groundProfile(twoEmailsCV, "", api.ParsedProfile{
+		Phone: src("+60 19-000 0000", "+60 19-000 0000"), ReadTwoWays: twoWays(api.TwoWayFieldPhone, "+60 12-345 6789"),
+	})
+	assert.Equal(t, "+60 12-345 6789", rulesWrong.Phone.MustGet().Value, "the rules' reading is not in the CV: the AI's is the value")
+	assert.Nil(t, rulesWrong.ReadTwoWays)
+}
+
+func TestOneReadingWrittenTwoWaysIsNotReadTwoWays(t *testing.T) {
+	got := groundProfile(twoEmailsCV, "", api.ParsedProfile{
+		FullName: src("Siti Aisyah", "SITI AISYAH"), ReadTwoWays: twoWays(api.TwoWayFieldFullName, "SITI AISYAH"),
+	})
+	assert.Nil(t, got.ReadTwoWays)
+}
+
+func TestSameReading(t *testing.T) {
+	for _, c := range []struct {
+		field, a, b string
+		same        bool
+	}{
+		{"phone", "+60 12-345 6789", "012-345 6789", true},
+		{"phone", "+60123456789", "+60 12 345 6789", true},
+		{"phone", "+60 12-345 6789", "+60 12-345 6780", false},
+		{"phone", "6789", "56789", false},
+		{"name", "Koh, Siew Yee", "SIEW YEE KOH", true},
+		{"name", "Siew Yee", "Siew Yee Koh", false},
+		{"email", "Siti@Example.com", "siti@example.com ", true},
+		{"currentTitle", "Finance  Manager", "finance manager", true},
+		{"location", "", "", true},
+		{"location", "Ipoh", "", false},
+	} {
+		assert.Equal(t, c.same, SameReading(c.field, c.a, c.b), "%s: %q vs %q", c.field, c.a, c.b)
+	}
+}
+
+func TestCountRecheck(t *testing.T) {
+	cv := func(name, phone, title string) api.ParsedProfile {
+		return api.ParsedProfile{FullName: src(name, name), Phone: src(phone, phone),
+			Experience: []api.ParsedJob{{Title: src(title, title), Current: true}}}
+	}
+	fixed := map[string]string{"name": "Farid Hassan", "phone": "+60123456789", "currentTitle": "Finance Manager"}
+	report := CountRecheck([]RecheckItem{
+		{ // the name and the title corrected: the new rules read the name right, not the title
+			DocumentID: "doc_a", Read: true, Reader: "rules@17",
+			Before:      cv("Curriculum Vitae", "012-345 6789", "Accounts"),
+			Now:         cv("Farid Hassan", "012-345 6789", "Accounts"),
+			Corrections: []Correction{{"name", correctedOnProfile}, {"currentTitle", untickedInReview}, {"name", otherReadingUsed}},
+			Candidate:   fixed,
+		},
+		{ // flagged as read wrong, and the phone corrected: read the same as before
+			DocumentID: "doc_b", Read: true, Reader: "rules@17",
+			Before:      cv("Farid Hassan", "019-000 0000", "Finance Manager"),
+			Now:         cv("Farid Hassan", "019-000 0000", "Finance Manager"),
+			Corrections: []Correction{{"", readWrongFlag}, {"phone", correctedOnProfile}},
+			Candidate:   fixed,
+		},
+		{DocumentID: "doc_c", Corrections: []Correction{{"name", correctedOnProfile}}}, // the rules could not read it
+	})
+	assert.Equal(t, 3, report.CVs)
+	assert.Equal(t, 2, report.Read)
+	assert.Equal(t, []string{"rules@17"}, report.Readers)
+	assert.Equal(t, []RecheckField{
+		{Field: "name", Corrected: 1, NowMatch: 1, Changed: 1},
+		{Field: "phone", Corrected: 1, NowMatch: 0, Changed: 0},
+		{Field: "currentTitle", Corrected: 1, NowMatch: 0, Changed: 0},
+	}, report.Fields, "one count per CV and field, in Review details' order")
+	assert.Equal(t, 1, report.ReadWrong)
+	assert.Zero(t, report.WrongNowNew, "read the same as before")
+	assert.Equal(t, map[string][]string{"phone": {"doc_b"}, "currentTitle": {"doc_a"}}, report.StillOff)
+}
