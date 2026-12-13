@@ -11,7 +11,8 @@
   text-decoration: underline; text-decoration-color: rgba(255, 255, 255, 0.45); text-underline-offset: 2px;
 }
 .topbar .whats-new-link:hover:not(:disabled) { background: none; color: #fff; text-decoration-color: #fff; }
-.topbar .whats-new-link:focus-visible { outline-color: rgba(255, 255, 255, 0.7); }
+/* A thinner ring, close in, so it leaves the version number above it readable. */
+.topbar .whats-new-link:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.8); outline-offset: 1px; }
 
 /* Under the top bar, in the page (it covers nothing): one click closes it. */
 .whats-new-panel {
