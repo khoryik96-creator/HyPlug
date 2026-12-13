@@ -496,7 +496,7 @@ FROM client_shortlist s JOIN client_shortlist_candidate c ON c.shortlist_id = s.
 WHERE s.created_by = $1 AND s.revoked_at IS NULL AND s.expires_at > now()
   AND s.opened_at IS NOT NULL AND s.opened_at < $2
 GROUP BY s.id
-HAVING bool_and(c.decision IS NULL)
+HAVING bool_and(c.decision IS NULL) AND coalesce(max(c.changed_at), '-infinity') < $2
 ORDER BY s.opened_at, s.id
 LIMIT 50
 `
@@ -516,8 +516,9 @@ type QuietLinksByRow struct {
 }
 
 // The Today list (1.191.0): the links a user sent that the client first
-// opened before then and has answered none of, still open, with how many
-// candidates wait on each (the longest quiet first).
+// opened before then and has answered none of (nor taken an answer back
+// since then: a client changing their mind is not quiet), still open, with
+// how many candidates wait on each (the longest quiet first).
 func (q *Queries) QuietLinksBy(ctx context.Context, arg QuietLinksByParams) ([]QuietLinksByRow, error) {
 	rows, err := q.db.Query(ctx, quietLinksBy, arg.UserID, arg.OpenedBefore)
 	if err != nil {

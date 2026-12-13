@@ -178,6 +178,22 @@ func TestTodayDoneLaterAndStop(t *testing.T) {
 	assert.Equal(t, 0, mgr.DoneToday)
 }
 
+// A client who took an answer back (1.184.0) is not quiet: no chaser until
+// as long has passed since as for a link only opened.
+func TestTodayDoesNotChaseAClientWhoJustTookAnAnswerBack(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	s := newTodaySetup(t, a)
+	quiet := func() bool {
+		return slices.ContainsFunc(a.today(s.rec.Token, "").Items, func(it api.TodayItem) bool { return it.Kind == api.TodayKindClientQuiet })
+	}
+	require.True(t, quiet(), "opened 4 days ago, no answer")
+	todaySQL(t, `UPDATE client_shortlist_candidate SET changed_from = 'approved', changed_at = now() - interval '1 hour' WHERE shortlist_id = $1`, s.quietLinkID)
+	assert.False(t, quiet(), "an answer taken back an hour ago")
+	todaySQL(t, `UPDATE client_shortlist_candidate SET changed_at = now() - interval '4 days' WHERE shortlist_id = $1`, s.quietLinkID)
+	assert.True(t, quiet(), "taken back 4 days ago, nothing since")
+}
+
 func TestTodayTaskDoneTicksItOff(t *testing.T) {
 	t.Parallel()
 	a := newTestApp(t)
