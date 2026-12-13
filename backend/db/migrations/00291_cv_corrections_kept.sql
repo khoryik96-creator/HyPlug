@@ -57,6 +57,8 @@ CREATE INDEX candidate_field_source_tenant_idx ON candidate_field_source (tenant
 ALTER TABLE candidate_field_source ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON candidate_field_source
   USING (tenant_id = app_current_tenant()) WITH CHECK (tenant_id = app_current_tenant());
+-- As every table about a candidate (00035): only the candidates the person may see.
+CREATE POLICY candidate_scope ON candidate_field_source AS RESTRICTIVE FOR SELECT USING (app_sees_candidate(candidate_id));
 
 INSERT INTO candidate_field_source (tenant_id, candidate_id, field, source)
 SELECT c.tenant_id, c.id, f.field, 'person'
@@ -89,6 +91,9 @@ CREATE INDEX document_reading_tenant_idx ON document_reading (tenant_id);
 ALTER TABLE document_reading ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON document_reading
   USING (tenant_id = app_current_tenant()) WITH CHECK (tenant_id = app_current_tenant());
+-- The AI's answers quote the CV: only for a CV the person may see (its candidate's scope, as the document's).
+CREATE POLICY candidate_scope ON document_reading AS RESTRICTIVE FOR SELECT
+  USING (app_scope_all() OR EXISTS (SELECT 1 FROM document d WHERE d.id = document_id));
 
 ALTER TABLE job_match ADD COLUMN cv_hash text CHECK (cv_hash ~ '^[0-9a-f]{64}$');
 
@@ -113,6 +118,9 @@ CREATE UNIQUE INDEX cv_reading_correction_flag_idx ON cv_reading_correction (doc
 ALTER TABLE cv_reading_correction ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON cv_reading_correction
   USING (tenant_id = app_current_tenant()) WITH CHECK (tenant_id = app_current_tenant());
+-- By the CV (its candidate now, after a merge): only for a CV the person may see.
+CREATE POLICY candidate_scope ON cv_reading_correction AS RESTRICTIVE FOR SELECT
+  USING (app_scope_all() OR EXISTS (SELECT 1 FROM document d WHERE d.id = document_id));
 
 CREATE TABLE document_recheck (
   batch_id     text NOT NULL CHECK (batch_id ~ '^[A-Za-z0-9]{8,40}$'),
@@ -127,6 +135,8 @@ CREATE INDEX document_recheck_tenant_idx ON document_recheck (tenant_id, batch_i
 ALTER TABLE document_recheck ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON document_recheck
   USING (tenant_id = app_current_tenant()) WITH CHECK (tenant_id = app_current_tenant());
+CREATE POLICY candidate_scope ON document_recheck AS RESTRICTIVE FOR SELECT
+  USING (app_scope_all() OR EXISTS (SELECT 1 FROM document d WHERE d.id = document_id));
 
 -- +goose Down
 DROP TABLE IF EXISTS document_recheck;

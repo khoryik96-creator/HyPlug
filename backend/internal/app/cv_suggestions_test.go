@@ -184,3 +184,67 @@ WHERE last.action = 'candidate.updated' AND last.actor_id LIKE 'usr\_%'
   AND last.set_to IS NOT DISTINCT FROM f.value
   AND c.tenant_id = $1
 ON CONFLICT DO NOTHING`
+
+// uploadCV uploads a CV for a candidate (made-up bytes, distinct per call).
+func uploadCV(t *testing.T, a *testApp, token, candidateID, tag string) api.Document {
+	t.Helper()
+	res := a.upload("/v1/candidates/"+candidateID+"/documents", token, "original", "cv.pdf", append(append([]byte{}, minimalPDF...), "% "+tag+"\n"...))
+	require.Equal(t, http.StatusCreated, res.Status, "%s", res.Body)
+	var doc api.Document
+	res.JSON(&doc)
+	return doc
+}
+
+// Answering what a CV says sends the candidate back with their salary: it
+// is counted as shown, as every place that shows a salary (review of 1.183.0).
+func TestAnsweringACVSuggestionCountsTheSalaryShown(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	a.sameSalaryDay()
+	tenant := testutil.Current.NewTenant(t, api.RoleOwner, api.RoleRecruiter)
+	owner, recruiter := tenant.Users[api.RoleOwner].Token, tenant.Users[api.RoleRecruiter]
+	c := a.withSalary(recruiter.Token, map[string]any{"firstName": "Nurul", "lastName": "Huda"})
+	doc := uploadCV(t, a, recruiter.Token, c.Id, "nurul")
+	const text = "NURUL HUDA\nIpoh\nAccountant | Maju Foods Bhd | 2021 - Present\n"
+	profile := cvProfile("Ipoh", cvJob("Accountant", "Maju Foods Bhd", "2021 - Present", "2021", true))
+	readNewCV(t, a, aiConnFor(t), doc.Id, text, profile)
+	got := getCandidate(t, a, recruiter.Token, c.Id)
+	res := a.request(http.MethodPatch, "/v1/candidates/"+c.Id, recruiter.Token, map[string]any{"version": got.Version, "currentTitle": "Senior Accountant"})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	profile.Parser = "rules@99"
+	readAgain(t, a, recruiter.Token, doc.Id, text, profile)
+
+	shown := a.seen(owner, recruiter.ID)["candidate:"+c.Id].Count
+	kept := answerSuggestion(t, a, recruiter.Token, c.Id, "currentTitle", "keep")
+	require.NotNil(t, kept.Compensation, "the answer has their salary")
+	assert.Equal(t, shown+1, a.seen(owner, recruiter.ID)["candidate:"+c.Id].Count, "counted as shown")
+}
+
+// A recruiter's fix on a duplicate stays theirs once it is merged into the
+// candidate kept: the CV read again later does not undo it (review of 1.183.0).
+func TestAFixOnAMergedDuplicateSurvivesTheCVReadAgain(t *testing.T) {
+	t.Parallel()
+	a := newTestApp(t)
+	token := testutil.Current.NewTenant(t, api.RoleRecruiter).Users[api.RoleRecruiter].Token
+	dup := a.createCandidate(token, map[string]any{"firstName": "Aina", "lastName": "Rahman"})
+	doc := uploadCV(t, a, token, dup.Id, "aina-rahman")
+	const text = "AINA RAHMAN\nPenang\nAuditor | KPMG | Jan 2022 - Present\n"
+	profile := cvProfile("Penang", cvJob("Auditor", "KPMG", "Jan 2022 - Present", "2022-01", true))
+	readNewCV(t, a, aiConnFor(t), doc.Id, text, profile)
+	got := getCandidate(t, a, token, dup.Id)
+	res := a.request(http.MethodPatch, "/v1/candidates/"+dup.Id, token, map[string]any{"version": got.Version, "currentTitle": "Senior Auditor"})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+
+	keep := a.createCandidate(token, map[string]any{"firstName": "Aina", "lastName": "Rahman"})
+	res = a.request(http.MethodPost, "/v1/candidates/"+keep.Id+"/merge", token, map[string]any{"duplicateId": dup.Id, "version": keep.Version})
+	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
+	merged := getCandidate(t, a, token, keep.Id)
+	require.Equal(t, "Senior Auditor", merged.CurrentTitle.MustGet(), "the merge fills the empty title with the duplicate's")
+
+	profile.Parser = "rules@99" // a newer reader
+	readAgain(t, a, token, doc.Id, text, profile)
+	now := getCandidate(t, a, token, keep.Id)
+	assert.Equal(t, "Senior Auditor", now.CurrentTitle.MustGet(), "the recruiter's fix stays")
+	assert.Equal(t, "KPMG", now.CurrentCompany.MustGet(), "what the CV set is the CV's")
+	assert.Equal(t, "Auditor", suggestionsOf(now)["currentTitle"].Value, "what the CV says instead is offered")
+}

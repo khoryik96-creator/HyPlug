@@ -420,7 +420,8 @@ CV says instead is shown on the candidate's Details and at the top of the
 CV's review, "CV says Finance Manager · you set Head of Finance", with **Keep
 mine** (the CV's value is not offered again while a CV says the same) and
 **Use the CV's** (the field is the CV's again: a newer CV keeps it up to
-date); changing the field by hand answers it too. Who set each field is kept
+date); changing the field by hand answers it too. A value a person set on a
+duplicate stays theirs once it is merged into the candidate kept. Who set each field is kept
 per candidate (`candidate_field_source`); values set before 1.183.0 count as
 the CV's unless the audit log shows a person changed them last and the value
 is still theirs. The CV's update audits only the field names it suggested

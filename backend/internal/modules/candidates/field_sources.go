@@ -166,6 +166,22 @@ func guardFromCV(ctx context.Context, q *store.Queries, id, documentID string, b
 	return suggested, markSetBy(ctx, q, id, byCV, before, *normal)
 }
 
+// keepMergedPersons records as a person's, on the kept candidate (keepID),
+// each field a merge filled (before to after) with the duplicate's value
+// (dup) that a person set there (dupSources), so a CV read later never
+// changes it: a recruiter's fix survives merging the duplicate it was made on.
+func keepMergedPersons(ctx context.Context, q *store.Queries, keepID string, dupSources fieldSources, dup, before, after Profile) error {
+	for _, f := range changedFields(before, after) {
+		if !dupSources.person[f] || f == "firstName" || f == "lastName" || !sameValue(*cvText(&after, f), *cvText(&dup, f)) {
+			continue
+		}
+		if err := q.SetFieldSource(ctx, store.SetFieldSourceParams{CandidateID: keepID, Field: f, Source: byPerson}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func clip(s string, n int) string {
 	if r := []rune(s); len(r) > n {
 		return string(r[:n])

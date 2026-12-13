@@ -59,8 +59,10 @@ func (s *Service) AnswerCVSuggestion(ctx context.Context, p authz.Principal, id,
 		if err != nil {
 			return err
 		}
-		view, err = s.loadView(ctx, tx, s.users, p, fromRow(updated))
-		return err
+		if view, err = s.loadView(ctx, tx, s.users, p, fromRow(updated)); err != nil {
+			return err
+		}
+		return s.pageShown(ctx, tx, view) // the candidate as the answer left them, with their salary: counted as shown
 	})
 	return view, err
 }
