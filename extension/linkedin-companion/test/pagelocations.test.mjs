@@ -178,3 +178,12 @@ test('turned on again, the action works once HyPlug says so (asked again before 
   pages.saved().at -= 6 * 60 * 1000;
   assert.equal(await pages.off('add_to_hyplug'), false, 'asked again: on');
 });
+
+test('a HyPlug that does not answer for its page locations (older than 1.187.0) holds a click 2 seconds at most', async () => {
+  // Its bridge gives up on an ask it does not know after 5 seconds a tab.
+  const b = browser({hyplug: (tabId, ask) => (ask.step === 'pageLocations' ? new Promise(resolve => { setTimeout(() => { resolve(null); }, 5000); }) : undefined)});
+  const started = Date.now();
+  assert.equal(await b.context.hyplugPageLocations.off('add_to_hyplug'), false, 'nothing turned off that it knows of');
+  const took = Date.now() - started;
+  assert.ok(took >= 1500 && took < 3000, `the click waited ${took} ms`);
+});

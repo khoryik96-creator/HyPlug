@@ -14,7 +14,8 @@
  *   whole agency (Settings › LinkedIn companion). The same answer says which;
  *   the action then says "Turned off by your HyPlug admin for now." (the side
  *   panel shows it beside its button, the worker refuses it). Before such a
- *   click an answer older than 5 minutes is asked again.
+ *   click an answer older than 5 minutes is asked again, waited for 2 seconds
+ *   at most (a HyPlug older than 1.187.0 never answers): then the last one.
  * - How the reads went: each LinkedIn read counts as worked or failed (counts
  *   only, by read and this companion's version), and a failed one may keep
  *   the page's outline (tag names, ids and classes, how deep: no text, no
@@ -27,6 +28,7 @@
   const COUNTS = 'hyplugReadCounts'; // {reads: {name: {worked, failed}}, outline: {read, nodes} | null}
   const FRESH_MS = 60 * 60 * 1000; // asked again about hourly
   const CLICK_MS = 5 * 60 * 1000; // before a click on an action that may be off
+  const CLICK_WAIT_MS = 2000; // how long such a click waits for HyPlug's answer (the bridge gives up only after 5 s a tab)
   const TELL_MS = 2 * 60 * 1000; // after a failure, HyPlug is told at most this often
   const ACTIONS = ['connect', 'add_to_hyplug', 'whatsapp_import', 'linkedin_messages', 'save_job_ad'];
   const OFF = 'Turned off by your HyPlug admin for now.';
@@ -91,9 +93,13 @@
   }
   chrome.tabs.onRemoved?.addListener(tabId => { given.delete(tabId); });
 
-  /** Whether an owner or admin turned this action off (asked again first when the answer is older than 5 minutes). */
+  /**
+   * Whether an owner or admin turned this action off (asked again first when the answer is older than 5 minutes, waited
+   * for CLICK_WAIT_MS at most: the ask goes on, and the last answer is used meanwhile).
+   */
   async function off(action, maxAge = CLICK_MS) {
-    await refresh(maxAge).catch(() => undefined);
+    await Promise.race([refresh(maxAge).catch(() => undefined), new Promise(resolve => { setTimeout(resolve, CLICK_WAIT_MS); })]);
+    await loaded;
     return !!saved?.off?.includes(action);
   }
   /** Refuses an action turned off, with the line the recruiter sees. */
