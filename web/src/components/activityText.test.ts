@@ -61,3 +61,16 @@ group("owners in the timeline", () => {
     expect(describe(entry("company.merged_into", { keptId: "comp_01keep" }))).toBe("merged this record into another one");
   });
 });
+
+group("the one duplicate check in the timeline (1.192.0)", () => {
+  it("says how someone already here came in again, and what it filled", () => {
+    expect(describe(entry("candidate.joined", { by: "email", via: "cv_import", duplicateId: "cand_01dup" })))
+      .toBe("added a CV import to this candidate (the same email)");
+    expect(describe(entry("candidate.joined", { by: "phone", via: "spreadsheet", filled: ["phone", "linkedinUrl"] })))
+      .toBe("added a spreadsheet row to this candidate (the same phone and name), filling in phone, LinkedIn");
+    expect(describe(entry("candidate.duplicate_flagged", { otherId: "cand_01other", reason: "same_phone", via: "careers" })))
+      .toBe("put this candidate on the list of possible duplicates to review: another candidate has the same phone number and another name");
+    expect(describe(entry("candidate.contact_filled", { filled: ["phone"], from: "sender" })))
+      .toBe("filled in the empty phone from who sent the CV (a WhatsApp chat or an email)");
+  });
+});

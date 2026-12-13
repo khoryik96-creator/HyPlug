@@ -54,7 +54,7 @@ export function SimilarCandidates({ candidate, canMerge }: { candidate: Candidat
                 className="link"
                 disabled={merge.isPending}
                 onClick={() => {
-                  if (window.confirm(`Merge ${s.candidate.fullName} into ${candidate.fullName}? Their CVs, jobs and notes move here, empty fields here are filled from theirs, and ${s.candidate.fullName} is deleted.`)) {
+                  if (window.confirm(`Merge ${s.candidate.fullName} into ${candidate.fullName}? Their CVs, jobs and notes move here, and empty fields here are filled from theirs. You can undo this for 30 days.`)) {
                     merge.mutate(s.candidate.id);
                   }
                 }}

@@ -2,12 +2,14 @@ package pipeline
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/pipeline/internal/store"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apperr"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
 )
 
 // Attached reports which of some applications carry records of another
@@ -47,46 +49,120 @@ func (o Overlap) Drop() (id string, ok bool) {
 // on, one application stays (see Overlap.Drop); when both carry records the
 // merge is refused, so nothing is lost.
 func (m *Module) MoveCandidate(ctx context.Context, tx pgx.Tx, fromID, toID string) error {
-	q := store.New(tx)
-	rows, err := q.OverlappingApplications(ctx, store.OverlappingApplicationsParams{FromID: fromID, ToID: toID})
-	if err != nil {
-		return err
-	}
-	if len(rows) > 0 {
-		ids := make([]string, 0, 2*len(rows))
-		for _, r := range rows {
-			ids = append(ids, r.FromID, r.ToID)
-		}
-		has := map[string]bool{}
-		for _, check := range m.service.attached {
-			found, err := check(ctx, tx, ids)
-			if err != nil {
-				return err
-			}
-			for id, yes := range found {
-				has[id] = has[id] || yes
-			}
-		}
-		drop := make([]string, 0, len(rows))
-		for _, r := range rows {
-			id, ok := Overlap{FromID: r.FromID, ToID: r.ToID, FromHas: has[r.FromID], ToHas: has[r.ToID]}.Drop()
-			if !ok {
-				title := "a job"
-				if jobs, err := m.service.jobs.Info(ctx, tx, []string{r.JobOrderID}); err != nil {
-					return err
-				} else if j, found := jobs[r.JobOrderID]; found {
-					title = j.Title
-				}
-				return apperr.New(api.ErrorCodeAPPLICATIONSOVERLAP,
-					"Both are on "+title+", each with interviews, offers or a placement. Remove one of the two from that job first, then merge: nothing is deleted for you.").
-					WithDetail("jobId", r.JobOrderID)
-			}
-			drop = append(drop, id)
-		}
-		if err := m.service.deleteApplications(ctx, tx, drop); err != nil {
-			return err
-		}
-	}
-	_, err = q.MoveApplicationsToCandidate(ctx, store.MoveApplicationsToCandidateParams{FromID: fromID, ToID: toID})
+	_, err := m.MoveCandidateKeeping(ctx, tx, fromID, toID)
 	return err
+}
+
+// mergeMoved is what a candidate merge moved here, to be put back (1.192.0):
+// the applications moved, by id, and those dropped on a job both were on,
+// kept whole with their stage history.
+type mergeMoved struct {
+	Moved   []string        `json:"moved,omitempty"`
+	Dropped json.RawMessage `json:"dropped,omitempty"`
+	Changes json.RawMessage `json:"changes,omitempty"`
+	DropIDs []string        `json:"dropIds,omitempty"`
+}
+
+// MoveCandidateKeeping moves as MoveCandidate does and returns what moved
+// and what was dropped (candidates.UndoableMover).
+func (m *Module) MoveCandidateKeeping(ctx context.Context, tx pgx.Tx, fromID, toID string) (json.RawMessage, error) {
+	q := store.New(tx)
+	drop, err := m.dropOverlaps(ctx, tx, fromID, toID)
+	if err != nil {
+		return nil, err
+	}
+	var mv mergeMoved
+	if len(drop) > 0 {
+		kept, err := q.ApplicationsSnapshot(ctx, drop)
+		if err != nil {
+			return nil, err
+		}
+		mv.Dropped, mv.Changes, mv.DropIDs = kept.Apps, kept.Changes, drop
+		if err := m.service.deleteApplications(ctx, tx, drop); err != nil {
+			return nil, err
+		}
+	}
+	if mv.Moved, err = q.MoveApplicationsToCandidateNoted(ctx, store.MoveApplicationsToCandidateNotedParams{FromID: fromID, ToID: toID}); err != nil {
+		return nil, err
+	}
+	if len(mv.Moved) == 0 && len(drop) == 0 {
+		return nil, nil
+	}
+	return json.Marshal(mv)
+}
+
+// dropOverlaps returns the applications to drop on the jobs both are on (see
+// Overlap.Drop), or refuses the merge when both carry records.
+func (m *Module) dropOverlaps(ctx context.Context, tx pgx.Tx, fromID, toID string) ([]string, error) {
+	rows, err := store.New(tx).OverlappingApplications(ctx, store.OverlappingApplicationsParams{FromID: fromID, ToID: toID})
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	ids := make([]string, 0, 2*len(rows))
+	for _, r := range rows {
+		ids = append(ids, r.FromID, r.ToID)
+	}
+	has := map[string]bool{}
+	for _, check := range m.service.attached {
+		found, err := check(ctx, tx, ids)
+		if err != nil {
+			return nil, err
+		}
+		for id, yes := range found {
+			has[id] = has[id] || yes
+		}
+	}
+	drop := make([]string, 0, len(rows))
+	for _, r := range rows {
+		id, ok := Overlap{FromID: r.FromID, ToID: r.ToID, FromHas: has[r.FromID], ToHas: has[r.ToID]}.Drop()
+		if !ok {
+			title := "a job"
+			if jobs, err := m.service.jobs.Info(ctx, tx, []string{r.JobOrderID}); err != nil {
+				return nil, err
+			} else if j, found := jobs[r.JobOrderID]; found {
+				title = j.Title
+			}
+			return nil, apperr.New(api.ErrorCodeAPPLICATIONSOVERLAP,
+				"Both are on "+title+", each with interviews, offers or a placement. Remove one of the two from that job first, then merge: nothing is deleted for you.").
+				WithDetail("jobId", r.JobOrderID)
+		}
+		drop = append(drop, id)
+	}
+	return drop, nil
+}
+
+// MoveCandidateBack puts the applications a merge moved back on fromID, then
+// those it dropped as they were (with their stage history), or says one was
+// removed since (candidates.UndoableMover). An application moved on since
+// (another stage) goes back as it is now.
+func (m *Module) MoveCandidateBack(ctx context.Context, tx pgx.Tx, fromID, toID string, moved json.RawMessage) (string, error) {
+	var mv mergeMoved
+	if err := json.Unmarshal(moved, &mv); err != nil {
+		return "", err
+	}
+	q := store.New(tx)
+	if len(mv.Moved) > 0 {
+		back, err := q.MoveApplicationsBack(ctx, store.MoveApplicationsBackParams{FromID: toID, ToID: fromID, Ids: mv.Moved})
+		if err != nil {
+			return "", err
+		}
+		if len(back) < len(mv.Moved) {
+			return "a job they were on was removed or deleted", nil
+		}
+	}
+	if len(mv.DropIDs) == 0 {
+		return "", nil
+	}
+	// The kept candidate's place on that job may have been dropped: it is
+	// free again once the duplicate's went back above.
+	if _, err := q.RestoreApplications(ctx, mv.Dropped); err != nil {
+		if database.IsForeignKeyViolation(err) || database.IsUniqueViolation(err, "application_tenant_id_job_order_id_candidate_id_key") {
+			return "a job they were both on was deleted or changed", nil
+		}
+		return "", err
+	}
+	if err := q.ClearStageChanges(ctx, mv.DropIDs); err != nil {
+		return "", err
+	}
+	return "", q.RestoreStageChanges(ctx, mv.Changes)
 }

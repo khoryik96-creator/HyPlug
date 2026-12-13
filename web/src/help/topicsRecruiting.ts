@@ -49,7 +49,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
           "Drop CV files anywhere on the Candidates page, on the Dashboard's \"Import profiles\", or on More › Import. Click \"Drop CVs anywhere to upload\" to pick files instead.",
           "PDF, Word (.docx and .doc), text, RTF, OpenDocument and photos or scans of a CV are read; scans are read with OCR.",
           "Each CV becomes a candidate owned by you, filled in from the CV: name, email, phone, location, nationality, current job, skills, work history and education.",
-          "One candidate per email: when the CV's email belongs to someone already there, the CV is added to that candidate instead.",
+          "One check for duplicates, every way a candidate comes in (CVs, spreadsheets, applications, WhatsApp, Outlook, the LinkedIn companion): the same email, the same LinkedIn profile, or the same phone number with a name that agrees means someone already there, and the CV is added to them instead, filling only their empty fields. The same phone number with another name makes a new candidate, and the two are put on a list of possible duplicates to review. From a WhatsApp chat or an email, the chat's number or the sender's address fills an empty phone or email when their name agrees with the CV's.",
           "Choose the source first: click its logo beside Source (hover over a logo to see its name), e.g. LinkedIn or JobStreet. The import shows each file's progress with a link to each candidate.",
         ],
       },
@@ -67,7 +67,7 @@ export const RECRUITING_TOPICS: HelpTopic[] = [
         points: [
           "More › Import › From a spreadsheet takes a CSV file or an Excel file (.xlsx; its first sheet). An old .xls file: save it as .xlsx first.",
           "Columns are matched to fields by their names (Full Name, E-mail, Mobile Number, ...); check and change the matches before importing.",
-          "Every row gets the same checks as the forms: duplicates show as \"already there\" with a link, and rows to fix can be downloaded, corrected and imported again.",
+          "Every row gets the same checks as the forms. A candidate already there (the same email, LinkedIn profile, or phone and name) shows as \"already there\" with a link: their empty fields are filled from the row, nothing they have is changed. Rows to fix can be downloaded, corrected and imported again.",
           "Companies and contacts can be imported the same way; contacts find their company by name.",
         ],
       },

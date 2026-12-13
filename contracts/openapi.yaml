@@ -106,6 +106,18 @@ x-error-codes:
     module: candidates
     status: 409
     description: 'Another candidate already has this email (one candidate per email). details: existingCandidateId, existingCandidateName and existingOwnerName, when the user may see them.'
+  CANDIDATE_DUPLICATE_LINKEDIN:
+    module: candidates
+    status: 409
+    description: 'Another candidate already has this LinkedIn profile (the one duplicate check, 1.192.0). details: existingCandidateId, existingCandidateName and existingOwnerName, when the user may see them.'
+  CANDIDATE_DUPLICATE_PHONE:
+    module: candidates
+    status: 409
+    description: 'Another candidate with the same name already has this phone number (the one duplicate check, 1.192.0). details: existingCandidateId, existingCandidateName and existingOwnerName, when the user may see them.'
+  CANDIDATE_MERGE_CHANGED:
+    module: candidates
+    status: 409
+    description: 'A merge cannot be undone: something it moved or filled was changed since (the message says what). Nothing is changed.'
   CAREERS_ADDRESS_TAKEN:
     module: identity
     status: 409
@@ -1668,7 +1680,9 @@ paths:
       operationId: createCandidate
       tags: [candidates]
       summary: Add a candidate
-      description: Salary details are set separately with PUT /v1/candidates/{candidateId}/compensation.
+      description: >
+        Salary details are set separately with PUT /v1/candidates/{candidateId}/compensation. The one duplicate check every way in uses (1.192.0): someone with the email (either of a candidate's two, any case) or the LinkedIn profile of a candidate already here, or their phone number and a name that agrees (order, case, bin/binti, a/l and initials aside), is that candidate: refused (409) naming them, or, with joinExisting (a spreadsheet import), joined: their empty fields are filled (nothing they have is changed) and 200 says so. The same phone with another name adds the candidate, and the pair is put on the list to review.
+
       x-permission: candidates:create
       requestBody:
         required: true
@@ -1676,6 +1690,11 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/CandidateCreate'}
       responses:
+        '200':
+          description: Already in HyPlug (joinExisting) - joined to them, their empty fields filled
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CandidateJoined'}
         '201':
           description: Created
           content:
@@ -1879,7 +1898,7 @@ paths:
       tags: [candidates]
       summary: Merge a duplicate into this candidate
       description: >
-        The duplicate's CVs, jobs and notes move to this candidate; this candidate's empty fields (and salary, if none) are filled from the duplicate; then the duplicate is deleted. If both are on the same job, this candidate's application is kept. `version` is this candidate's. A merge that would exceed either CV limit requires removing a CV first.
+        The duplicate's CVs, jobs and notes move to this candidate; this candidate's empty fields (and salary, if none) are filled from the duplicate; then the duplicate is deleted. If both are on the same job, this candidate's application is kept. `version` is this candidate's. A merge that would exceed either CV limit requires removing a CV first. The merge can be undone for 30 days (1.192.0, POST /v1/candidate-merges/{mergeId}/undo): until then the duplicate is hidden, not deleted, with what puts it back; then the upkeep deletes it for good.
 
       x-permission: candidates:merge
       requestBody:
@@ -1915,6 +1934,83 @@ paths:
         '401': {$ref: '#/components/responses/Unauthenticated'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /v1/candidates/duplicates:
+    get:
+      operationId: listCandidateDuplicates
+      tags: [candidates]
+      summary: Possible duplicates among all candidates, in pairs (1.192.0)
+      description: >
+        Candidates › Possible duplicates: pairs of candidates you may see that look like one person, newest first (at most 200), each with why: the same phone, email or LinkedIn profile, the same name or one at least 60% alike (as /similar), and the pairs the duplicate check put on the list to review (the same phone with another name: via says how the newer one came in). A pair someone said is not the same person never comes back.
+
+      x-permission: candidates:merge
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CandidateDuplicatePairs'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/candidates/duplicates/not-same:
+    post:
+      operationId: markCandidatesNotDuplicates
+      tags: [candidates]
+      summary: Two candidates are not the same person (remembered)
+      x-permission: candidates:merge
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CandidateNotDuplicate'}
+      responses:
+        '204': {description: Remembered}
+        '400': {$ref: '#/components/responses/ValidationFailed'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /v1/candidate-merges:
+    get:
+      operationId: listCandidateMerges
+      tags: [candidates]
+      summary: Merges that can still be undone (the last 30 days), newest first
+      x-permission: candidates:merge
+      parameters:
+        - name: candidateId
+          in: query
+          description: Only the merges into this candidate (their page's activity).
+          schema: {$ref: '#/components/schemas/CandidateId'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CandidateMergeList'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /v1/candidate-merges/{mergeId}/undo:
+    parameters:
+      - name: mergeId
+        in: path
+        required: true
+        schema: {$ref: '#/components/schemas/CandidateMergeId'}
+    post:
+      operationId: undoCandidateMerge
+      tags: [candidates]
+      summary: Undo a merge (within 30 days)
+      description: >
+        Puts the duplicate back with its own notes, CVs and files, applications, emails, links, folders, claims, consent and requests, salary and screening calls as they were, and empties again the fields the merge filled on the candidate kept. Refused (409 CANDIDATE_MERGE_CHANGED, the message says what) when something has changed since: a record that moved was deleted or moved on, a field the merge filled was changed, the salary that moved was changed, or another candidate has the duplicate's email now. Lead finder runs and who saw a salary stay with the candidate kept.
+
+      x-permission: candidates:merge
+      responses:
+        '200':
+          description: Undone
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CandidateMergeUndone'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /v1/candidates/{candidateId}/compensation:
     parameters:
       - $ref: '#/components/parameters/CandidateIdPath'
@@ -7429,7 +7525,7 @@ paths:
       tags: [intake]
       summary: Add one file (PDF, .docx or .doc) to an import
       description: >
-        A file that is not a CV file is recorded as failed, so the import shows it. With linkedinUrl (a LinkedIn profile saved as PDF, 1.150.0) the new candidate gets that link, and a candidate who already has the profile, however its address is written and whoever may see them, makes the file a duplicate linked to them (no new candidate).
+        A file that is not a CV file is recorded as failed, so the import shows it. With linkedinUrl (a LinkedIn profile saved as PDF, 1.150.0) the new candidate gets that link, and a candidate who already has the profile, however its address is written and whoever may see them, makes the file a duplicate linked to them (no new candidate). senderName with senderPhone or senderEmail (a WhatsApp chat's name and number, an email's sender, 1.192.0): when that name agrees with the CV's, the number or address is the candidate's too - the duplicate check uses it, and it fills an empty phone or email (nothing they have is changed). It is kept only until the file is read.
 
       x-permission: intake:create
       requestBody:
@@ -7445,6 +7541,18 @@ paths:
                   type: string
                   maxLength: 500
                   description: The LinkedIn profile the file was saved from (linkedin.com/in/…).
+                senderName:
+                  type: string
+                  maxLength: 200
+                  description: Who sent the file - a WhatsApp chat's name, an email sender's name.
+                senderPhone:
+                  type: string
+                  maxLength: 40
+                  description: The WhatsApp chat's number (any common format).
+                senderEmail:
+                  type: string
+                  maxLength: 320
+                  description: The email sender's address.
       responses:
         '201':
           description: Added
@@ -12334,6 +12442,9 @@ components:
         - CALENDAR_EVENT_READ_ONLY
         - CALENDAR_NOT_CONNECTED
         - CANDIDATE_DUPLICATE_EMAIL
+        - CANDIDATE_DUPLICATE_LINKEDIN
+        - CANDIDATE_DUPLICATE_PHONE
+        - CANDIDATE_MERGE_CHANGED
         - CAREERS_ADDRESS_TAKEN
         - CAREERS_TOO_MANY_APPLICATIONS
         - CATEGORY_IN_USE
@@ -14239,6 +14350,25 @@ components:
           type: array
           maxItems: 50
           items: {type: string, minLength: 1, maxLength: 100}
+        joinExisting:
+          type: boolean
+          default: false
+          description: >
+            Someone already in HyPlug (the same email, LinkedIn profile, or phone and name) is joined instead of refused: their empty fields are filled from this, nothing they have is changed (a spreadsheet import). Joining needs candidates:update (and filling their status candidates.status:update); without it they are refused, named, as without joinExisting. One you may not see is still refused, unnamed.
+
+    CandidateJoined:
+      type: object
+      required: [candidate, joinedBy, filled]
+      properties:
+        candidate: {$ref: '#/components/schemas/Candidate'}
+        joinedBy:
+          type: string
+          enum: [email, linkedin, phone]
+          description: What showed they are the same person (phone - the same number and a name that agrees).
+        filled:
+          type: array
+          description: The empty fields filled (their names in the API, e.g. phone).
+          items: {type: string}
     CandidateUpdate:
       type: object
       additionalProperties: false
@@ -14563,13 +14693,85 @@ components:
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/ScreeningCallSummary'}}
+    CandidateMergeId:
+      type: string
+      pattern: '^cmg_[0-9a-hjkmnp-tv-z]{26}$'
+      example: cmg_01jbz6w0m0k8q9x2r3s4t5v6w7
+    CandidateDuplicateReason:
+      type: string
+      description: >
+        Why two candidates may be one: same_phone (either of their numbers), same_email (either of their emails, any case), same_linkedin (the same profile however written), same_name (the same once case, accents and spaces are set aside), similar_name (at least 60% alike).
+
+      enum: [same_phone, same_email, same_linkedin, same_name, similar_name]
+    CandidateDuplicateSide:
+      type: object
+      required: [id, fullName, version, email, altEmail, phone, altPhone, linkedinUrl, currentTitle, currentCompany, location, createdAt]
+      properties:
+        id: {$ref: '#/components/schemas/CandidateId'}
+        fullName: {type: string}
+        version: {type: integer, description: "Their version, to merge the other into them."}
+        email: {type: string, nullable: true}
+        altEmail: {type: string, nullable: true}
+        phone: {type: string, nullable: true}
+        altPhone: {type: string, nullable: true}
+        linkedinUrl: {type: string, nullable: true}
+        currentTitle: {type: string, nullable: true}
+        currentCompany: {type: string, nullable: true}
+        location: {type: string, nullable: true}
+        createdAt: {type: string, format: date-time}
+    CandidateDuplicatePair:
+      type: object
+      required: [a, b, reasons, via]
+      properties:
+        a: {$ref: '#/components/schemas/CandidateDuplicateSide'}
+        b: {$ref: '#/components/schemas/CandidateDuplicateSide'}
+        reasons: {type: array, items: {$ref: '#/components/schemas/CandidateDuplicateReason'}}
+        via:
+          type: string
+          nullable: true
+          description: "On the list to review (the same phone, another name): how the newer one came in (cv_import, careers, add_candidate, spreadsheet)."
+    CandidateDuplicatePairs:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/CandidateDuplicatePair'}}
+    CandidateNotDuplicate:
+      type: object
+      additionalProperties: false
+      required: [candidateId, otherId]
+      properties:
+        candidateId: {$ref: '#/components/schemas/CandidateId'}
+        otherId: {$ref: '#/components/schemas/CandidateId'}
+    CandidateMergeRecord:
+      type: object
+      required: [id, keptId, keptName, duplicateId, duplicateName, mergedByName, mergedAt, undoUntil]
+      properties:
+        id: {$ref: '#/components/schemas/CandidateMergeId'}
+        keptId: {$ref: '#/components/schemas/CandidateId'}
+        keptName: {type: string}
+        duplicateId: {$ref: '#/components/schemas/CandidateId'}
+        duplicateName: {type: string, description: "The duplicate merged in (hidden until the merge is undone)."}
+        mergedByName: {type: string, description: "Who merged them (HyPlug: a CV read into someone already here)."}
+        mergedAt: {type: string, format: date-time}
+        undoUntil: {type: string, format: date-time, description: "The merge can be undone until then; then the duplicate is deleted for good."}
+    CandidateMergeList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/CandidateMergeRecord'}}
+    CandidateMergeUndone:
+      type: object
+      required: [keptId, duplicateId]
+      properties:
+        keptId: {$ref: '#/components/schemas/CandidateId'}
+        duplicateId: {$ref: '#/components/schemas/CandidateId'}
     CandidateMerge:
       type: object
       additionalProperties: false
       required: [duplicateId, version]
       properties:
         duplicateId:
-          description: The candidate to merge in (and delete).
+          description: The candidate to merge in (hidden for 30 days, while the merge can be undone, then deleted).
           allOf: [{$ref: '#/components/schemas/CandidateId'}]
         version: {type: integer, minimum: 1, description: The version of the candidate you keep.}
     CandidateFind:
@@ -19217,7 +19419,7 @@ components:
     CvImportItemStatus:
       type: string
       description: >
-        reading = being read; created = a new candidate, filled in from the file; added = the file went to the candidate who already has its email; unread = a new candidate named after the file (its details could not be read: fill them in); failed = not a CV file (see error); duplicate = exactly the same file is already in HyPlug, or a candidate already has the file's LinkedIn profile (candidateId is whose): skipped, no new candidate.
+        reading = being read; created = a new candidate, filled in from the file; added = the file went to the candidate already here (the same email, LinkedIn profile, or phone and name); unread = a new candidate named after the file (its details could not be read: fill them in); failed = not a CV file (see error); duplicate = exactly the same file is already in HyPlug, or a candidate already has the file's LinkedIn profile (candidateId is whose): skipped, no new candidate.
 
       enum: [reading, created, added, unread, failed, duplicate]
     CvImportItem:
@@ -25785,7 +25987,7 @@ x-modules:
   - name: industries
     description: Editable industries and subindustries shared by candidates and companies.
   - name: intake
-    description: CV imports. Each file (a CV, or a LinkedIn profile saved as PDF) becomes a candidate named after the file, owned by whoever uploaded it, and is read like any CV. When the reading is done the candidate is filled in from it (name, email, phone, location, LinkedIn link, current job, work history, education, skills, industry), or, when its email already belongs to a candidate, merged into that candidate (one candidate per email). Files are sent one per request, so a batch shows each file's progress.
+    description: 'CV imports. Each file (a CV, or a LinkedIn profile saved as PDF) becomes a candidate named after the file, owned by whoever uploaded it, and is read like any CV. When the reading is done the candidate is filled in from it (name, email, phone, location, LinkedIn link, current job, work history, education, skills, industry), or, when its email already belongs to a candidate, merged into that candidate. The one duplicate check every way in uses (1.192.0): the same email, the same LinkedIn profile, or the same phone number and a name that agrees is the same person; the same phone with another name keeps the new candidate and puts the pair on the list to review. Files are sent one per request, so a batch shows each file''s progress.'
   - name: integrations
     description: API keys let another system use this API as a role (never as owner); the key is shown once and only its hash is kept. Webhooks send a signed JSON POST to an HTTPS address when chosen events happen (queued in the same transaction as the change, retried when the receiver fails). API keys cannot manage API keys or webhooks.
   - name: interview_prep

@@ -68,11 +68,6 @@ SET status = @status, outcome = sqlc.narg(outcome),
 WHERE id = @id AND version = @version
 RETURNING *;
 
--- A merged duplicate's consent and requests follow it (the rule for two
--- consents is in domain.go).
--- name: MoveRequests :exec
-UPDATE privacy_request SET candidate_id = @to_id, updated_at = now() WHERE candidate_id = @from_id;
-
 -- name: TakeConsent :one
 DELETE FROM candidate_consent WHERE candidate_id = @candidate_id RETURNING *;
 
@@ -82,3 +77,17 @@ VALUES (@candidate_id, app_current_tenant(), @status, @method, @day, sqlc.narg(n
 ON CONFLICT (candidate_id) DO UPDATE
 SET status = EXCLUDED.status, method = EXCLUDED.method, day = EXCLUDED.day, note = EXCLUDED.note,
     recorded_by = EXCLUDED.recorded_by, version = candidate_consent.version + 1, updated_at = now();
+
+-- A candidate merge that can be undone for 30 days (1.192.0): the requests it
+-- moved, by id, and only those back; each one's consent kept whole.
+-- name: MoveRequestsNoted :many
+UPDATE privacy_request SET candidate_id = @to_id, updated_at = now() WHERE candidate_id = @from_id RETURNING id;
+
+-- name: MoveRequestsBack :many
+UPDATE privacy_request SET candidate_id = @to_id, updated_at = now() WHERE candidate_id = @from_id AND id = ANY(@ids::text[]) RETURNING id;
+
+-- name: ConsentSnapshot :one
+SELECT to_jsonb(c)::jsonb AS consent FROM candidate_consent c WHERE candidate_id = @candidate_id;
+
+-- name: RestoreConsent :exec
+INSERT INTO candidate_consent SELECT (jsonb_populate_record(NULL::candidate_consent, @consent::jsonb)).*;

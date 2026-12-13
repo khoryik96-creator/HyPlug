@@ -132,7 +132,7 @@ Profile fields (all in the contract, `contracts/modules/candidates.yaml`):
 | Field | Notes |
 |---|---|
 | First and last name | Spaces tidied; full name derived |
-| Email | Lower-cased; **one candidate per email** in a company: adding someone with an email another candidate has is refused, naming that candidate and who owns them with a link (unless you may not see them) |
+| Email | Lower-cased; **one candidate per email** in a company: adding someone with an email another candidate has is refused, naming that candidate and who owns them with a link (unless you may not see them). The same LinkedIn profile, or the same phone with a name that agrees, is refused the same way (1.192.0, one duplicate check below) |
 | Status | Whether they are open to a move: **looking out**, **passive**, **not looking** or **placed** (or not set). It colours the candidate's page (light yellow, light green, pink, light purple) |
 | LinkedIn profile | Their LinkedIn link, tidied to `https://www.linkedin.com/in/...` (`lnkd.in` short links kept); shown as a link on the profile. Read from a CV like Kano and CV Studio do: a `linkedin.com/in/...` (or `/pub/`, `lnkd.in`) address in the text, or one **hidden behind a link** in the file (a "LinkedIn" icon or word linking to the profile, in a PDF or Word CV) |
 | Phone | Any common format in; stored internationally (`012-345 6789` → `+60123456789`, default country configurable; a "+" written before a 0, as in `(+016)4282034`, is a local number: `+60164282034`, 1.160.3) |
@@ -404,12 +404,75 @@ same phone number or a very similar name ("Siti Aisyah" and "Siti Aishah",
 at least 60% alike ignoring case and accents); a candidate's alternate phone
 counts too. The same email is refused when adding, whether it is the email or
 the alternate email of either of them, and search and the home search find a
-candidate by either. Merging keeps the duplicate's other email and number as
+candidate by either.
+
+**One duplicate check, every way a candidate comes in** ✅ (1.192.0): CV
+upload, a CSV of candidates, careers page and job board applications,
+WhatsApp's and the LinkedIn companion's Import CV, Outlook's Import CV and
+Add candidate (the API) all ask the candidates module the same question. Any
+of a candidate's emails (any case) or the same LinkedIn profile (taken as
+`linkedin.com/in/<name>`, without the country, query or last slash) means
+someone already there: a CV is added to them (their empty fields filled,
+nothing they have changed), a CSV row joins them the same way and is
+reported "Already in HyPlug (the same email): added their ..." (for a role
+that may change candidates; their status only for one that may change it;
+otherwise it is reported as already there, unchanged), an
+application is added to them without changing them, and Add candidate is
+refused naming who it is. The same phone (compared as +60 12-345 6789 is
+saved) joins only when the names agree too: in any order and case, with or
+without bin/binti/bt/b., a/l or a/p, Mohd or Muhammad, and initials for
+words ("Tan Mei Ling", "Mei Ling Tan", "M. L. Tan"); when both names say
+whose child they are, own names are compared with own names and fathers'
+with fathers' (Ahmad bin Ismail is not his father Ismail bin Ahmad, who may
+share the number). With another name a new
+candidate is made, and the two are put on a list of possible duplicates to
+review (`candidate_duplicate_review`, both candidates seen by the database
+only by those who may see them; listed on Possible duplicates, below). A CV
+from a WhatsApp chat or an Outlook email fills an empty phone or email from
+the chat's number or the sender's address, when the chat's or sender's name
+agrees with the CV's (never an address another candidate has; a number a
+candidate with another name has puts the two on the list to review). Each
+join, pair put
+for review and contact filled is in the candidate's activity and the audit
+log with ids only. Merging keeps the duplicate's other email and number as
 the alternates. **Merge** a duplicate into the candidate you keep (owners, admins and
 recruiters, who can see salaries, so nothing is lost unseen): its CVs, jobs
 and notes move over, empty fields are filled from it (and its salary, if the
-kept candidate has none), and it is deleted, in one transaction. If both were
+kept candidate has none), and it is hidden, in one transaction. If both were
 on the same job, the kept candidate's application stays.
+
+**Candidates › Possible duplicates** ✅ (1.192.0, `candidates:merge`): every
+pair of candidates who look like one person, newest first, side by side with
+why: the same phone (either number), email (either, any case) or LinkedIn
+profile, the same name, a name at least 60% alike (as a candidate's page
+warns), and the pairs the duplicate check put on the list to review (with how
+the newer one came in). What matches is marked on both sides. **Merge into
+this one** on the one to keep merges the other into them (the merge above);
+**Not the same person** takes the pair off the list for good
+(`candidate_not_duplicate`). A number, email or name shared by more than five
+candidates (an office line) is left out. "Possible duplicates" beside the
+Candidates search opens it.
+
+**Undo merge, for 30 days** ✅ (1.192.0): a merged duplicate is not deleted
+at once. It is hidden as the Bin hides a record (but not listed in the Bin),
+and the merge keeps what puts it back (`candidate_merge`): the kept
+candidate's fields before and after, which records moved (notes, CVs and
+files, applications, emails, client links, folders, booking links,
+formatted CVs, privacy requests and consent, screening calls, work history,
+education, salary) and the applications dropped on a job both were on, whole
+with their stage history. **Undo merge** on the kept candidate's history
+("merged in a duplicate record"), or in Settings › Merged candidates, puts the
+duplicate back with their own records as they were and empties again what the
+merge filled in on the candidate kept, all in one transaction. When something
+changed since (a note or CV that moved was deleted, a filled-in field was
+changed, the kept candidate went to the Bin, another candidate was given the
+duplicate's email) the undo is refused, saying what changed, and nothing
+changes. After 30 days the hourly upkeep deletes the duplicate for good; what
+moved stays with the candidate kept. A candidate kept who is deleted for good
+from the Bin takes the duplicates merged into them (and into those) with them
+at once, the same way. Merging, undoing, "Not the same person"
+and the purge are audited with ids only. A Lead finder run and salary views
+moved by a merge stay with the candidate kept.
 
 **CV versions** ✅. A candidate has documents, each with a `source`: `jobstreet`,
 `linkedin`, `original`, `formatted` or `other`. Each upload keeps its file, its
@@ -2238,7 +2301,8 @@ the ad you are viewing, and AI-suggested titles.
   applications, or naming their email or phone, are erased (who did what,
   and when, is kept; not by name, 1.140.2: someone with the same name keeps
   their history), and the webhook deliveries that named
-  them are deleted. While a record is in the Bin its email or name is free; if
+  them are deleted; so are the duplicates merged into them in the 30 days a
+  merge can be undone (1.192.0). While a record is in the Bin its email or name is free; if
   another record takes it, restoring says so.
 - **Copy** ✅: one click copies a candidate's email or phone number, and
   on a contact's card their email, mobile or office phone (1.108.0); it
@@ -3015,7 +3079,8 @@ sourcers, hiring managers): speak instead of typing.
   file goes to the HyPlug tab used last: a CV is imported as Outlook's Import
   CV does (the CV reader finds the name, number and email, and a candidate
   already in HyPlug gets the CV instead of a second profile; source WhatsApp
-  when the company's list has it), shown on the bell, and the button turns
+  when the company's list has it; the chat's name and number go with it, and
+  the number fills an empty phone when the name agrees with the CV's, 1.192.0), shown on the bell, and the button turns
   amber with a spinner, saying each step (*Getting the file from WhatsApp…*,
   *Uploading to HyPlug…*; a second click meanwhile does nothing), then green
   with the candidate (*Uploaded · Siti Aminah ↗*, a link) or red with why; a
@@ -3476,10 +3541,15 @@ work history, and no longer take a client ("Client: ..."), a team size
 "Promoted to" as part of the title; a name in capitals with no role word
 ("CONTOH GDC MALAYSIA | 2018 - 2021") is the employer. The same reading
 fills the CV review on a candidate's page. A value the rules refuse (e.g. a phone in no known format) is left
-out and the rest kept. **One candidate per email:** when the CV's email
-belongs to a candidate already, the file is added to that candidate and the
-new one merged into them (their empty fields filled, nothing they have
-replaced). On a candidate's page, when a CV's details (or an edit) give an
+out and the rest kept. **One candidate per person:** when the CV's email,
+LinkedIn profile, or phone with a name that agrees belongs to a candidate
+already, the file is added to that candidate and the new one merged into
+them (their empty fields filled, nothing they have replaced); the same phone
+with another name makes a new candidate put on the list of possible
+duplicates (the one duplicate check, under Candidates). A CV imported from a
+WhatsApp chat or an Outlook email also sends who sent it, so the chat's
+number or the sender's address fills an empty phone or email when the names
+agree. On a candidate's page, when a CV's details (or an edit) give an
 email another candidate has, the message names them and, for those who may
 merge, offers **Merge into** them: this candidate's CVs, jobs and notes move
 there, their empty fields are filled, this one is deleted and their page
@@ -3494,7 +3564,10 @@ dashboard), and candidates, companies or contacts from a CSV file
 (in Excel: Save As, CSV). Columns are matched to fields by their names
 (`Full Name`, `E-mail`, `Mobile Number`, `Designation`, ...) and can be
 changed; the first rows are shown. Each row goes through the same API as the
-forms, so every check applies: duplicates are reported as "already there" with
+forms, so every check applies: a candidate already in HyPlug (the same
+email, LinkedIn profile (a `LinkedIn` column, 1.192.0), or phone and name) is joined, their empty fields
+filled and nothing changed, and reported as "already there" with what was
+added and a link; companies and contacts already there are reported with
 a link, invalid values as "to fix" with the reason, and the rows to fix can be
 downloaded as a CSV to correct and import again. Country names and
 nationalities become codes (`Malaysian` → `MY`); sources like `Job Street`
@@ -4337,7 +4410,9 @@ Outlook will not hand over (a special or shared one) waits ten minutes while the
 others sync, so it never stops the Inbox; the mailbox warns only when nothing
 could sync, with Microsoft's reason (1.39.0). **Import CV** imports a CV attachment as a candidate
 in place (source Direct and CV parsing; the same file is not imported twice and
-a CV with a candidate's email joins them): orange
+a CV with a candidate's email, LinkedIn profile, or phone and name joins
+them, and the sender's address fills an empty email when the sender's name
+agrees with the CV's, 1.192.0): orange
 while importing, a green outline and **Uploaded** when done (click it for the
 candidate), red and **Failed** with the reason and **Try again**. The message
 in the list gets the same outline; the green lasts five minutes after the CV is

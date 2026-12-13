@@ -67,7 +67,8 @@ func (m *Module) ItemsOf(kind string) func(ctx context.Context, tx pgx.Tx, p aut
 // (once in each folder), in the merge's transaction. MoveCompany and
 // MoveContact do the same for companies and contacts (ids never clash).
 func (m *Module) MoveCandidate(ctx context.Context, tx pgx.Tx, fromID, toID string) error {
-	return m.moveItem(ctx, tx, fromID, toID)
+	_, err := m.MoveCandidateKeeping(ctx, tx, fromID, toID)
+	return err
 }
 
 // MoveCompany: see MoveCandidate.

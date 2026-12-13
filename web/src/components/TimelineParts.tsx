@@ -69,11 +69,11 @@ export function NoteRow({ note, chosen, linked, onChoose }: { note: Note; chosen
 }
 
 /** A change to the record: one grey line, who did what and when. */
-export function ChangeRow({ who, text, at }: { who: string; text: string; at: string }) {
+export function ChangeRow({ who, text, at, action }: { who: string; text: string; at: string; /** e.g. Undo merge (1.192.0) */ action?: ReactNode }) {
   return (
     <li className="activity-change">
       <span className="activity-dot" aria-hidden="true" />
-      <span className="activity-change-text">{who} {text}</span>
+      <div className="activity-change-text">{who} {text}{action ? <div className="activity-change-action">{action}</div> : null}</div>
       <When at={at} />
     </li>
   );

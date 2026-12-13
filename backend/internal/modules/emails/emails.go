@@ -199,14 +199,8 @@ func (m *Module) JobHandlers() jobqueue.Handlers {
 // MoveCandidate moves a merged duplicate's emails to the candidate kept, in
 // the merge's transaction.
 func (m *Module) MoveCandidate(ctx context.Context, tx pgx.Tx, fromID, toID string) error {
-	q := store.New(tx)
-	if _, err := q.MoveEmailsToCandidate(ctx, store.MoveEmailsToCandidateParams{FromID: &fromID, ToID: &toID}); err != nil {
-		return err
-	}
-	if err := q.DropShortlistDuplicates(ctx, store.DropShortlistDuplicatesParams{FromID: fromID, ToID: toID}); err != nil {
-		return err
-	}
-	return q.MoveShortlistsToCandidate(ctx, store.MoveShortlistsToCandidateParams{FromID: fromID, ToID: toID})
+	_, err := m.MoveCandidateKeeping(ctx, tx, fromID, toID)
+	return err
 }
 
 // Notice is an email the app sends by itself (an interview reminder): from

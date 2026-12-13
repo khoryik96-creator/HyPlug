@@ -165,3 +165,8 @@ SELECT due::timestamptz FROM (SELECT call_outcome_gather_due(sqlc.narg(running):
 -- Every company on the server, by id (the first made first).
 -- name: OutcomeTenants :many
 SELECT t::text AS id FROM call_outcome_tenants() t;
+-- A candidate merge that can be undone for 30 days (1.192.0): the notes about
+-- candidate from_id go to to_id (only only_ids when given, as an undo puts
+-- back what the merge moved), sensitive ones too, returning those moved.
+-- name: MoveCandidateNotesNoted :many
+SELECT x::text AS id FROM app_move_candidate_notes(@from_id::text, @to_id::text, sqlc.narg(only_ids)::text[]) AS x;

@@ -16,6 +16,10 @@ import (
 // maxLinkedinURL bounds the linkedinUrl field (as the contract does).
 const maxLinkedinURL = 500
 
+// senderFields are who sent a file, with the most bytes each may have (four
+// a character: the contract counts characters).
+var senderFields = map[string]int{"senderName": 4 * 200, "senderPhone": 4 * 40, "senderEmail": 4 * 320}
+
 // HTTP adapts the service to the generated API interface.
 type HTTP struct {
 	svc            *Service
@@ -66,6 +70,7 @@ func (h *HTTP) CheckCvImportLinkedin(ctx context.Context, req api.CheckCvImportL
 func (h *HTTP) AddCvImportFile(ctx context.Context, req api.AddCvImportFileRequestObject) (api.AddCvImportFileResponseObject, error) {
 	var fileName, linkedinURL string
 	var data []byte
+	sent := map[string]string{} // who sent it (1.192.0): senderName, senderPhone, senderEmail
 	for {
 		part, err := req.Body.NextPart()
 		if errors.Is(err, io.EOF) {
@@ -85,8 +90,16 @@ func (h *HTTP) AddCvImportFile(ctx context.Context, req api.AddCvImportFileReque
 			linkedinURL = strings.TrimSpace(string(value))
 			continue
 		}
+		if most, ok := senderFields[part.FormName()]; ok {
+			value, err := io.ReadAll(io.LimitReader(part, int64(most)+1))
+			if err != nil || len(value) > most {
+				return nil, apperr.Validation(apperr.FieldErrors{{Field: part.FormName(), Message: fmt.Sprintf("must be at most %d characters", most)}})
+			}
+			sent[part.FormName()] = string(value)
+			continue
+		}
 		if part.FormName() != "file" {
-			return nil, apperr.Validation(apperr.FieldErrors{{Field: part.FormName(), Message: "unexpected field; send only file and linkedinUrl"}})
+			return nil, apperr.Validation(apperr.FieldErrors{{Field: part.FormName(), Message: "unexpected field; send only file, linkedinUrl and who sent it"}})
 		}
 		fileName = part.FileName()
 		if data, err = io.ReadAll(io.LimitReader(part, h.maxUploadBytes+1)); err != nil {
@@ -105,7 +118,8 @@ func (h *HTTP) AddCvImportFile(ctx context.Context, req api.AddCvImportFileReque
 	if r := []rune(fileName); len(r) > 255 {
 		fileName = string(r[:255])
 	}
-	item, err := h.svc.AddFile(ctx, authz.MustFromContext(ctx), req.CvImportId, fileName, linkedinURL, data)
+	sender := CleanSender(sent["senderName"], sent["senderPhone"], sent["senderEmail"])
+	item, err := h.svc.AddFile(ctx, authz.MustFromContext(ctx), req.CvImportId, fileName, linkedinURL, sender, data)
 	if err != nil {
 		return nil, err
 	}

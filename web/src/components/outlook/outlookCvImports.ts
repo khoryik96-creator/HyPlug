@@ -142,12 +142,20 @@ export function emailSource(options: { key: string }[]): string {
  * sent to a new import. Runs on when the message is closed; the outcome is
  * followed by useCvImports.
  */
-export async function importOutlookCv(client: QueryClient, { userId, messageId, attachmentId, fileName, source }: {
-  userId: string; messageId: string; attachmentId: string; fileName: string; source: string;
+export async function importOutlookCv(client: QueryClient, { userId, messageId, attachmentId, fileName, source, sender }: {
+  userId: string; messageId: string; attachmentId: string; fileName: string; source: string; sender?: Sender;
 }): Promise<void> {
-  await importCvFile(client, { userId, messageId, attachmentId, fileName, source,
+  await importCvFile(client, { userId, messageId, attachmentId, fileName, source, sender,
     file: () => fetchFile(outlookAttachmentFilePath(messageId, attachmentId), "application/octet-stream") });
 }
+
+/**
+ * Who sent a file: an email's sender (their name and address) or a WhatsApp
+ * chat (its name and number). The server takes the address or number as the
+ * candidate's only when the name agrees with the CV's: it finds them already
+ * in HyPlug by it, and fills an empty email or phone with it (1.192.0).
+ */
+export type Sender = { name: string; phone?: string; email?: string };
 
 /**
  * Imports a file as a candidate (an Outlook attachment, or a file from a
@@ -155,10 +163,10 @@ export async function importOutlookCv(client: QueryClient, { userId, messageId, 
  * so the bell and the button show how it goes. messageId and attachmentId
  * name where it came from. linkedinUrl: the LinkedIn profile a LinkedIn PDF
  * was saved from (1.150.0), kept by the candidate and checked for by the
- * server. Returns the entry as it stands once sent.
+ * server. sender: who sent it (1.192.0). Returns the entry as it stands once sent.
  */
-export async function importCvFile(client: QueryClient, { userId, messageId, attachmentId, fileName, source, file, linkedinUrl }: {
-  userId: string; messageId: string; attachmentId: string; fileName: string; source: string; file: () => Promise<Blob>; linkedinUrl?: string;
+export async function importCvFile(client: QueryClient, { userId, messageId, attachmentId, fileName, source, file, linkedinUrl, sender }: {
+  userId: string; messageId: string; attachmentId: string; fileName: string; source: string; file: () => Promise<Blob>; linkedinUrl?: string; sender?: Sender;
 }): Promise<CvImportEntry> {
   const entry: CvImportEntry = { userId, messageId, attachmentId, fileName, status: "uploading", at: new Date().toISOString(), seen: false };
   save([...entries.filter((e) => !same(e, userId, messageId, attachmentId)), entry]);
@@ -171,6 +179,7 @@ export async function importCvFile(client: QueryClient, { userId, messageId, att
     const body = new FormData();
     body.append("file", new File([blob], fileName, { type: blob.type }));
     if (linkedinUrl) body.append("linkedinUrl", linkedinUrl);
+    for (const [field, value] of senderFields(sender)) body.append(field, value);
     const res = await fetch(`/v1/cv-imports/${encodeURIComponent(imp.id)}/files`, { method: "POST", body, headers: { Authorization: `Bearer ${getToken() ?? ""}` } }); // the newest token: a renewal may have replaced the first
     if (!res.ok) await throwFor(res);
     const item = (await res.json()) as Schemas["CvImportItem"];
@@ -185,6 +194,15 @@ export async function importCvFile(client: QueryClient, { userId, messageId, att
   void client.invalidateQueries({ queryKey: outlookCvImportsKey });
   void client.invalidateQueries({ queryKey: cvImportsKey });
   return entries.find((e) => same(e, userId, messageId, attachmentId)) ?? entry;
+}
+
+/** The form fields saying who sent a file: only with a name, and an address or number to go with it. */
+export function senderFields(sender?: Sender): [string, string][] {
+  const name = sender?.name.trim().slice(0, 200) ?? "";
+  const phone = sender?.phone?.trim().slice(0, 40) ?? "";
+  const email = sender?.email?.trim().slice(0, 320) ?? "";
+  if (!name || (!phone && !email)) return [];
+  return [["senderName", name], ...(phone ? [["senderPhone", phone] as [string, string]] : []), ...(email ? [["senderEmail", email] as [string, string]] : [])];
 }
 
 /** Keeps what an import says now (its status, the candidate, why it failed) with the entry. */

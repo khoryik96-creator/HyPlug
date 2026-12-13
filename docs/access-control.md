@@ -299,7 +299,7 @@ details get their own permissions.
 | `candidates:read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `candidates:create` | ✓ | ✓ | ✓ | ✓ | | |
 | `candidates:update` | ✓ | ✓ | ✓ | ✓ | | |
-| `candidates:merge` (duplicates) | ✓ | ✓ | ✓ | | | |
+| `candidates:merge` (duplicates: merge, Possible duplicates, undo a merge for 30 days) | ✓ | ✓ | ✓ | | | |
 | `candidates.compensation:read` (salary) | ✓ | ✓ | ✓ | | | |
 | `candidates.compensation:update` (salary) | ✓ | ✓ | ✓ | | | |
 | `documents:read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |

@@ -24,10 +24,6 @@ UPDATE screening_call SET removed_at = now()
 WHERE removed_at IS NULL AND (note_id = @note_id::text OR (note_id IS NULL AND transcript_note_id = @note_id::text))
 RETURNING id, candidate_id;
 
--- Merging: the duplicate's screening calls go to the kept candidate.
--- name: MoveScreeningCalls :exec
-UPDATE screening_call SET candidate_id = @to_id WHERE candidate_id = @from_id;
-
 -- name: InsertScreeningSalarySnapshot :exec
 INSERT INTO screening_call_salary(call_id,snapshot) VALUES (@call_id,@snapshot);
 -- name: ScreeningSalarySnapshots :many
