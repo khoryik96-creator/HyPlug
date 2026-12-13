@@ -19,9 +19,34 @@ number is not the top one here.
   too (what works better now), or merges into that version's entry when it
   reaches the shared version with it.
 
+## 1.191.0
+- One Today list on the dashboard, best first, in place of Needs you today, Your tasks, Offers to approve, Lead follow-ups and My upcoming interviews. Each row has a button to act on it, and Done or Later. The Open jobs table stays.
+- /date now works when you edit a saved note, as when you write one: pick the day and Save sets the reminder.
+
 ## 1.190.0
 - What's new: after an update, a small panel like this one lists what changed since you last looked. The What's new link beside the version number at the top opens the whole list.
 - Check: Got it closes the panel, and it stays closed on your other computers until the next update.
+
+## 1.189.0
+- Catch me up, in place of Summary, in the assistant on a candidate's or job's page: where things stand, who we wait on, risks and the next step, from the last 90 days. Sensitive notes, salaries, phones, emails and names never go to the AI.
+
+## 1.188.0
+- Add to a job in one click: tick candidates and press Add to a job. AI search can start from a job, and a job lead has Create job from this lead.
+
+## 1.187.0
+- The LinkedIn companion keeps working after it updates: no more pressing F5 on LinkedIn, WhatsApp Web or HyPlug tabs. Owners and admins can turn its actions off for the company.
+
+## 1.186.0
+- A candidate's page now shows, under the name, the jobs they are on (stage and days in it) and their last contact.
+
+## 1.185.0
+- Settings › System › Problems (owners and admins): the errors people hit in HyPlug, grouped, with Copy for the helper. Personal details are taken out before anything is kept.
+
+## 1.184.0
+- Shortlist links: a client can ask a question before answering, and change their answer within 30 minutes. The page shows your name, email and phone.
+
+## 1.183.0
+- Reading a CV again never undoes a value you set: the candidate's Details shows "CV says X · you set Y" with Keep mine or Use the CV's.
 
 ## 1.182.3
 - A job's board keeps two buttons for the candidates you tick: Email client about them, and Client link. Email each candidate separately is still on the Candidates and Contacts lists.
