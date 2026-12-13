@@ -114,6 +114,7 @@ class Permission(StrEnum):
     privacy_manage = "privacy:manage"
     privacy_read = "privacy:read"
     privacy_record = "privacy:record"
+    problems_read = "problems:read"
     reports_forecast_read = "reports.forecast:read"
     reports_settings_manage = "reports.settings:manage"
     reports_team_read = "reports.team:read"
@@ -8684,6 +8685,101 @@ class CandidateDataExport(BaseModel):
         list[str],
         Field(description="What is held but was left out because you may not see it (e.g. salary)."),
     ]
+
+
+class ProblemId(RootModel[str]):
+    root: Annotated[str, Field(pattern="^prob_[0-9a-hjkmnp-tv-z]{26}$")]
+
+
+class ProblemKind(StrEnum):
+    page_crash = "page_crash"
+    page_error = "page_error"
+    promise_rejection = "promise_rejection"
+    server_error = "server_error"
+    companion = "companion"
+
+
+class Kind4(StrEnum):
+    page_crash = "page_crash"
+    page_error = "page_error"
+    promise_rejection = "promise_rejection"
+    companion = "companion"
+
+
+class Failure(StrEnum):
+    not_read = "not_read"
+    not_loaded = "not_loaded"
+    stopped = "stopped"
+    no_answer = "no_answer"
+
+
+class Companion(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    action: Annotated[str, Field(pattern="^[A-Za-z][A-Za-z_.-]{0,59}$")]
+    version: Annotated[str, Field(pattern="^[0-9]{1,4}(\\.[0-9]{1,4}){0,3}$")]
+    failure: Failure
+
+
+class ProblemReport(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    kind: Kind4
+    message: Annotated[
+        str | None, Field(description="The error's message (not for the companion).", max_length=2000)
+    ] = None
+    route: Annotated[
+        str,
+        Field(
+            description="The page's address in the app, e.g. #/candidates/cand_… (cleaned).", max_length=500
+        ),
+    ]
+    version: Annotated[
+        str, Field(description="The version of the app that hit it.", pattern="^[0-9A-Za-z.+-]{1,40}$")
+    ]
+    where: Annotated[
+        str | None,
+        Field(description="Where in the code (the first lines of the stack), cleaned.", max_length=4000),
+    ] = None
+    companion: Annotated[
+        Companion | None,
+        Field(description="A companion read that failed. Only these are kept, never what the page said."),
+    ] = None
+
+
+class ProblemReported(BaseModel):
+    recorded: Annotated[bool, Field(description="False when it was over the limits and not kept.")]
+
+
+class Problem1(BaseModel):
+    id: ProblemId
+    kind: ProblemKind
+    message: Annotated[str, Field(description="The latest message, cleaned.")]
+    route: Annotated[
+        str,
+        Field(
+            description="The page (#/candidates/:id) or the API's route (GET /v1/candidates/{candidateId})."
+        ),
+    ]
+    version: str
+    where: Annotated[
+        str | None,
+        Field(description="Where in the code, or the latest request's ID (server errors), cleaned."),
+    ] = None
+    times: int
+    people: int
+    firstSeen: AwareDatetime
+    lastSeen: AwareDatetime
+    isNew: Annotated[bool, Field(description="First seen on the version the server runs, never before.")]
+
+
+class ProblemList(BaseModel):
+    version: Annotated[str, Field(description="The version the server runs.")]
+    newProblems: Annotated[int, Field(description="How many problems are new since that version.")]
+    newPeople: Annotated[int, Field(description="How many people hit them.")]
+    items: list[Problem1]
 
 
 class ExchangeRate(BaseModel):

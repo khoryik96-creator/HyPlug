@@ -342,3 +342,9 @@ sql:
       go:
         <<: *go
         out: internal/modules/rates/internal/store
+  - <<: *module
+    queries: db/queries/problems.sql
+    gen:
+      go:
+        <<: *go
+        out: internal/modules/problems/internal/store

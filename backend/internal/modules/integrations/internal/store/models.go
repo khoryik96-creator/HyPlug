@@ -2074,6 +2074,29 @@ type PrivacyRequest struct {
 	UpdatedAt   time.Time
 }
 
+type Problem struct {
+	ID          string
+	TenantID    string
+	Fingerprint string
+	Signature   string
+	Kind        string
+	Message     string
+	Route       string
+	Version     string
+	Detail      string
+	Times       int32
+	CreatedBy   string
+	FirstSeen   time.Time
+	LastSeen    time.Time
+}
+
+type ProblemPerson struct {
+	TenantID  string
+	ProblemID string
+	UserID    string
+	FirstSeen time.Time
+}
+
 type RecruiterTask struct {
 	ID             string
 	TenantID       string

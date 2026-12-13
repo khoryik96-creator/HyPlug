@@ -35,6 +35,7 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	log := logx.From(ctx)
 	if status >= 500 {
 		log.Error("request failed", "error_code", appErr.Code, "error", err)
+		noteFailure(ctx, err) // Options.OnServerError: the Problems list
 	} else {
 		log.Info("request rejected", "error_code", appErr.Code, "message", appErr.Message)
 	}
