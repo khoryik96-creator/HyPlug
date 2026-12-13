@@ -221,4 +221,9 @@ def test_a_job_title_naming_only_the_job_asks_for_no_level() -> None:
 
 def test_the_meaning_slot_takes_searches_first() -> None:
     assert MEANING_KINDS[0] == JobKind.meaning_read_query
-    assert set(MEANING_KINDS) == {JobKind.meaning_read_query, JobKind.meaning_read_candidates}
+    # A call's outcome is read while it is saved; learning them is left to the other slots.
+    assert set(MEANING_KINDS) == {
+        JobKind.meaning_read_query,
+        JobKind.call_outcome_suggest,
+        JobKind.meaning_read_candidates,
+    }
