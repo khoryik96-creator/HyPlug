@@ -1218,6 +1218,14 @@ tr.bounces td:first-child { box-shadow: inset 3px 0 0 #dc2626; }
   border-radius: 6px; background: #1f2937; color: #fff; font-size: 12px; font-weight: 500; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.12s; z-index: 30; }
 .source-logos button[data-tip]:hover::after, .source-logos button[data-tip]:focus-visible::after { opacity: 1; }
 .source-select-label { font-weight: 600; }
+/* A spreadsheet import's report on a phone: each row's details under its name, not squeezed into a fourth column. */
+@media (max-width: 700px) {
+  .import-report thead { display: none; }
+  .import-report tr { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; gap: 0.25rem 0.5rem; align-items: center; padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--line); }
+  .import-report td { display: block; padding: 0; border: 0; }
+  .import-report td:last-child { grid-column: 2 / -1; }
+  .import-report td:empty { display: none; }
+}
 
 /* Jobs list: each job's pipeline, how long it is open, its owner, and why it needs attention. */
 .job-views { margin: 0.25rem 0 0.75rem; align-items: center; flex-wrap: wrap; }

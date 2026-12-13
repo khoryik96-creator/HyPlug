@@ -35,7 +35,7 @@ export function actorOf(entry: ActivityEntry): string {
 
 /** What happened, in words; null for entries the timeline shows another way (notes). */
 /** The one duplicate check's ways in and reasons (candidate.joined), in words. */
-const JOINED_VIA: Record<string, string> = { cv_import: "a CV import", careers: "an application", spreadsheet: "a spreadsheet's row", add_candidate: "Add candidate" };
+const JOINED_VIA: Record<string, string> = { cv_import: "a CV import", careers: "an application", spreadsheet: "a spreadsheet row", add_candidate: "Add candidate" };
 const JOINED_BY: Record<string, string> = { email: "email", linkedin: "LinkedIn profile", phone: "phone and name" };
 
 export function describe(entry: Pick<ActivityEntry, "action" | "changes">): string | null {

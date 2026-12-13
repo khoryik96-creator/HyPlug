@@ -3354,7 +3354,7 @@ dashboard), and candidates, companies or contacts from a CSV file
 (`Full Name`, `E-mail`, `Mobile Number`, `Designation`, ...) and can be
 changed; the first rows are shown. Each row goes through the same API as the
 forms, so every check applies: a candidate already in HyPlug (the same
-email, LinkedIn profile, or phone and name) is joined, their empty fields
+email, LinkedIn profile (a `LinkedIn` column, 1.192.0), or phone and name) is joined, their empty fields
 filled and nothing changed, and reported as "already there" with what was
 added and a link; companies and contacts already there are reported with
 a link, invalid values as "to fix" with the reason, and the rows to fix can be

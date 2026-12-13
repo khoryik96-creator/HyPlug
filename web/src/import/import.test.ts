@@ -38,6 +38,13 @@ describe("mapping", () => {
       .toMatchObject({ email: null, phone: null, altEmail: "siti.home@example.com", altPhone: "+65 9123 4567" });
   });
 
+  it("reads a LinkedIn column, so a candidate already there by their profile is joined (1.192.0)", () => {
+    expect(autoMap("candidates", ["Name", "LinkedIn Profile"])).toEqual(["fullName", "linkedinUrl"]);
+    expect(candidateBody({ fullName: "Mei Ling Tan", linkedinUrl: "my.linkedin.com/in/mei-ling-tan/?trk=public" }))
+      .toMatchObject({ linkedinUrl: "my.linkedin.com/in/mei-ling-tan/?trk=public" });
+    expect(candidateBody({ fullName: "Mei Ling Tan" })).toMatchObject({ linkedinUrl: null });
+  });
+
   it("asks for the columns it needs", () => {
     expect(mappingProblems("candidates", ["email"])).toEqual(["Choose the column with the first name or the full name."]);
     expect(mappingProblems("contacts", ["fullName"])).toEqual(["Choose the column with company name."]);
