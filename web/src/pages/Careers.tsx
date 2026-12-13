@@ -40,13 +40,15 @@ export function Careers({ route, pathStyle }: { route: CareersRoute; pathStyle: 
   useEffect(() => {
     if (now && now !== slug) window.history.replaceState(window.history.state, "", at(now, adId));
   }, [now]); // eslint-disable-line react-hooks/exhaustive-deps -- once, when the page says where it is now
-  // The browser tab says whose careers page it is (an ad's page names the ad: AdPage), never just HyPlug (1.181.0).
+  // The browser tab says whose careers page it is (an ad's page names the ad: AdPage), never just HyPlug (1.181.0),
+  // also for a job no longer open and while a job's page loads (1.182.2).
+  const adShown = Boolean(ad);
   useEffect(() => {
-    if (adId) return undefined;
+    if (adShown) return undefined;
     const before = document.title;
     document.title = company ? `Careers · ${company}` : "Careers";
     return () => { document.title = before; };
-  }, [adId, company]);
+  }, [adShown, company]);
   return (
     <div className="careers-page">
       <header className="careers-brand">

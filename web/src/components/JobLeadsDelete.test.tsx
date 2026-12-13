@@ -48,7 +48,7 @@ describe("deleting job leads (1.181.0)", () => {
     expect(alert, "nothing stayed").not.toHaveBeenCalled();
   });
 
-  it("says when a copy of the job someone else saved stays (1.182.1)", async () => {
+  it("says when a copy of the job you may not delete stays: someone else's or a source's (1.182.1, 1.182.2)", async () => {
     reads();
     vi.spyOn(api, "DELETE").mockResolvedValue(ok({ deleted: 1, kept: 1 }));
     vi.spyOn(window, "confirm").mockReturnValue(true);
@@ -56,7 +56,7 @@ describe("deleting job leads (1.181.0)", () => {
     renderWithClient(<JobLeads permissions={["leads:read", "leads:manage"]} titleId="t" meId="usr_me" />);
     const panel = await open("Finance Manager");
     fireEvent.click(within(panel).getByRole("button", { name: "Delete lead: Finance Manager at Maju Foods Bhd" }));
-    await waitFor(() => { expect(alert).toHaveBeenCalledWith("Deleted. A copy of this job on another site was saved by someone else: it stays."); });
+    await waitFor(() => { expect(alert).toHaveBeenCalledWith("Deleted. A copy of this job on another site stays: you did not save it, so only an owner or admin can delete it."); });
   });
 
   it("lets an owner or admin delete anyone's", async () => {

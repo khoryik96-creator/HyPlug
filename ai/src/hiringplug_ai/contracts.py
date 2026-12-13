@@ -6831,7 +6831,11 @@ class LeadDeleted(BaseModel):
         Field(description="Leads deleted: this one and its copies the caller may delete (1.182.1).", ge=1),
     ]
     kept: Annotated[
-        int, Field(description="The same job's open copies another person saved: they stay.", ge=0)
+        int,
+        Field(
+            description="The same job's open copies the caller may not delete (another person saved them, or a source brought them in): they stay.",
+            ge=0,
+        ),
     ]
 
 

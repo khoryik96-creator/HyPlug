@@ -85,8 +85,9 @@ function LeadDelete({ lead: l, onDeleted }: { lead: Lead; onDeleted: () => void 
   const remove = useMutation({
     mutationFn: async () => unwrap(await api.DELETE("/v1/job-leads/{jobLeadId}", { params: { path: { jobLeadId: l.id } } })),
     onSuccess: async (done) => {
-      // Its copies on other sites another person saved stay (1.182.1): said, as one shows in its place.
-      if (done.kept > 0) window.alert(`Deleted. ${done.kept === 1 ? "A copy of this job on another site was" : `${String(done.kept)} copies of this job on other sites were`} saved by someone else: ${done.kept === 1 ? "it stays" : "they stay"}.`);
+      // Its copies on other sites the caller may not delete stay (1.182.1): said, as one shows in its place.
+      // Another person saved them, or a source brought them in (1.182.2): only an owner or admin deletes those.
+      if (done.kept > 0) window.alert(`Deleted. ${done.kept === 1 ? "A copy of this job on another site stays" : `${String(done.kept)} copies of this job on other sites stay`}: you did not save ${done.kept === 1 ? "it" : "them"}, so only an owner or admin can delete ${done.kept === 1 ? "it" : "them"}.`);
       onDeleted();
       await Promise.all([queryClient.invalidateQueries({ queryKey: jobLeadsKey }), queryClient.invalidateQueries({ queryKey: ["folders"] })]);
     },

@@ -18,6 +18,7 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/apiconv"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/authz"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/database"
+	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/logx"
 )
 
 const outlookReadingFields = "?$select=body,from,sender,toRecipients,ccRecipients,sentDateTime,importance,internetMessageId"
@@ -71,12 +72,13 @@ func (s *Service) outlookBody(ctx context.Context, p authz.Principal, id string)
 	}
 	// The same in every copy of the email: its reactions are found by it (1.182.0).
 	if key := ReactionKey(remote.InternetMessageID); key != "" {
-		out.MessageKey = apiconv.OrNull(&key)
 		// Kept on this mailbox's copy: the reactions to it are this person's to see and make (1.182.1).
-		if err := database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
-			return store.New(tx).SetOutlookMessageKey(ctx, store.SetOutlookMessageKeyParams{ID: rowID, MessageKey: &key})
-		}); err != nil {
-			return out, err
+		// Never stops the email opening, nor waits on a sync holding its row (1.182.2): a key not
+		// kept is left out, so no reactions show this time.
+		if err := s.keepMessageKey(ctx, p, rowID, key); err != nil {
+			logx.From(ctx).Warn("outlook mail: message key not kept", "error", err)
+		} else {
+			out.MessageKey = apiconv.OrNull(&key)
 		}
 	}
 	switch strings.ToLower(remote.Importance) {
@@ -101,6 +103,21 @@ func (s *Service) outlookBody(ctx context.Context, p authz.Principal, id string)
 	out.Text = truncate(body, 40000)
 	out.Truncated = out.Text != body && out.Html.IsNull()
 	return out, nil
+}
+
+// messageKeyWait is how long reading an email waits for its row: a sync
+// saving it holds it until the sync ends (up to 45 s), as reading never waits
+// for the mailbox's lock (1.182.2).
+const messageKeyWait = "2s"
+
+// keepMessageKey keeps an email's Message-ID on the copy in this mailbox.
+func (s *Service) keepMessageKey(ctx context.Context, p authz.Principal, rowID, key string) error {
+	return database.InTx(ctx, s.pool, p, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "SELECT set_config('lock_timeout', $1, true)", messageKeyWait); err != nil {
+			return err
+		}
+		return store.New(tx).SetOutlookMessageKey(ctx, store.SetOutlookMessageKeyParams{ID: rowID, MessageKey: &key})
+	})
 }
 
 // pictureLike: a file that may be a picture, by its type or its name.

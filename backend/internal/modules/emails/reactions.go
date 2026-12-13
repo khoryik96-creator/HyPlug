@@ -9,6 +9,7 @@ package emails
 import (
 	"context"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
@@ -24,7 +25,8 @@ import (
 // its angle brackets and spaces, in lower case ("" when it has none).
 func ReactionKey(messageID string) string {
 	key := strings.ToLower(strings.Trim(strings.TrimSpace(messageID), "<>"))
-	if len(key) < 3 || len(key) > 500 || strings.ContainsAny(key, " \t\r\n") {
+	// Counted in characters, as the database counts it (an internationalised Message-ID).
+	if n := utf8.RuneCountInString(key); n < 3 || n > 500 || strings.ContainsAny(key, " \t\r\n") {
 		return ""
 	}
 	return key

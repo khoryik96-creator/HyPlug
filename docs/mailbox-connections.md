@@ -364,8 +364,11 @@ Message-ID on that mailbox's copy (`email_outlook_message.message_key`,
 who only knows the Message-ID; the caller is listed first in each reaction (`GET /v1/email-reactions?key=`;
 `PUT` with `on` adds or takes back the caller's own, with their name as it is
 then; `emails:send`). Microsoft does not give Outlook's own reactions to other
-apps, so only those made in HyPlug show. A message body kept in the browser
-before 1.182.0 has no `messageKey` and is read again once.
+apps, so only those made in HyPlug show. Keeping the Message-ID never stops a
+message opening nor waits long for a sync holding its row (at most 2 s,
+1.182.2): when it cannot be kept, `messageKey` is null that time and no
+reactions show. A message body kept in the browser before 1.182.2 (with no
+`messageKey`, or one the server may not have kept) is read again once.
 
 ## Outlook connected at sign-in
 
