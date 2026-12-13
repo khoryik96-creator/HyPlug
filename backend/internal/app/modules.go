@@ -9,8 +9,6 @@ package app
 // and the worker refuses to start if a job kind has none.
 
 import (
-	"fmt"
-
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/mail"
 
 	"github.com/khoryik96-creator/hiringplug/backend/internal/api"
@@ -57,7 +55,6 @@ import (
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/shortlists"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/modules/today"
 	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/buildinfo"
-	"github.com/khoryik96-creator/hiringplug/backend/internal/platform/jobqueue"
 	// scaffold:imports
 )
 
@@ -461,43 +458,4 @@ func (m *Modules) Server() *Server {
 		todayHTTP:         m.Today.HTTP,
 		// scaffold:server-fields
 	}
-}
-
-// JobHandlers merges every module's handlers for the core queue.
-func (m *Modules) JobHandlers() (jobqueue.Handlers, error) {
-	all := jobqueue.Handlers{}
-	for _, handlers := range []jobqueue.Handlers{
-		m.Documents.JobHandlers(),
-		m.Dictations.JobHandlers(),
-		m.Cvformats.JobHandlers(),
-		m.Jobs.JobHandlers(),
-		m.Emails.JobHandlers(),
-		m.Interviews.JobHandlers(),
-		m.Integrations.JobHandlers(),
-		m.Leads.JobHandlers(),
-		m.Companies.JobHandlers(),
-		m.Placements.JobHandlers(),
-		m.Automations.JobHandlers(),
-		m.Contacts.JobHandlers(),
-		m.Assistant.JobHandlers(),
-		m.Matching.JobHandlers(),
-		m.Meaning.JobHandlers(),
-		m.AIProviders.JobHandlers(),
-		m.Scheduling.JobHandlers(),
-		m.Calendars.JobHandlers(),
-		m.Bin.JobHandlers(),
-		m.Claims.JobHandlers(),
-		m.InterviewPrep.JobHandlers(),
-		m.AIUsage.JobHandlers(),
-		m.Notifications.JobHandlers(),
-		// scaffold:job-handlers
-	} {
-		for kind, h := range handlers {
-			if _, dup := all[kind]; dup {
-				return nil, fmt.Errorf("two modules handle job kind %q", kind)
-			}
-			all[kind] = h
-		}
-	}
-	return all, nil
 }
