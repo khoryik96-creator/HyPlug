@@ -165,7 +165,7 @@ func TestCallOutcomesAreLearnedFromWhatMayBeLearnedAndOnlySuggested(t *testing.T
 	read := claimAIJobWhere(t, aiConn, "suggestionId", *asked.Id)
 	assert.NotContains(t, string(read.Payload), "9,500", "never a salary")
 	answerAIJob(t, a, aiConn, read, api.JobKindCallOutcomeSuggested, api.CallOutcomeSuggestedJob{SuggestionId: *asked.Id,
-		Model: "all-MiniLM-L6-v2@1110a243", Vector: (*api.MeaningVector)(&weights[0])})
+		Model: "all-MiniLM-L6-v2@1110a243", Vector: &weights[0]})
 	res = a.request(http.MethodGet, "/v1/notes/outcome-suggestions/"+*asked.Id, token, nil)
 	require.Equal(t, http.StatusOK, res.Status, "%s", res.Body)
 	var got api.CallOutcomeSuggestion
@@ -182,7 +182,7 @@ func TestCallOutcomesAreLearnedFromWhatMayBeLearnedAndOnlySuggested(t *testing.T
 	require.NotNil(t, other.Id)
 	read = claimAIJobWhere(t, aiConn, "suggestionId", *other.Id)
 	answerAIJob(t, a, aiConn, read, api.JobKindCallOutcomeSuggested, api.CallOutcomeSuggestedJob{SuggestionId: *other.Id,
-		Model: "another-model", Vector: (*api.MeaningVector)(&weights[0])})
+		Model: "another-model", Vector: &weights[0]})
 	res = a.request(http.MethodGet, "/v1/notes/outcome-suggestions/"+*other.Id, token, nil)
 	res.JSON(&got)
 	assert.Equal(t, api.CallOutcomeSuggestionStatusNone, got.Status)

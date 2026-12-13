@@ -137,9 +137,7 @@ func (s *Service) saveTrained(ctx context.Context, tx pgx.Tx, job jobqueue.Job) 
 		labels, in.Weights, in.Bias = []string{}, nil, nil
 	}
 	weights := make([][]float32, len(in.Weights))
-	for i, w := range in.Weights {
-		weights[i] = w
-	}
+	copy(weights, in.Weights)
 	active := len(labels) >= 2 && in.Examples >= MinOutcomeExamples && BeatsBaseline(float64(in.Accuracy), float64(in.Baseline))
 	accuracy, baseline := in.Accuracy, in.Baseline
 	err := store.New(tx).SaveOutcomeModel(ctx, store.SaveOutcomeModelParams{
