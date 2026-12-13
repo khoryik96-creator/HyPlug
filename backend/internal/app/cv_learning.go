@@ -10,6 +10,7 @@ package app
 
 import (
 	"context"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -30,8 +31,8 @@ type CVLearnOptions struct {
 	By string
 	// MinCorrections the scorer needs before readings use it (0: documents.LearnMinCorrections).
 	MinCorrections int
-	// Company learns from one company's CVs only (tests); "" for every company's.
-	Company string
+	// Companies learns from these companies' CVs only (tests); nil for every company's.
+	Companies []string
 }
 
 // CVLearnQueued is what a run queued: the CVs, the corrections among their
@@ -52,8 +53,8 @@ func QueueCVLearning(ctx context.Context, pool *pgxpool.Pool, o CVLearnOptions) 
 	if err != nil {
 		return out, err
 	}
-	if o.Company != "" {
-		tenants = only(tenants, o.Company)
+	if o.Companies != nil {
+		tenants = slices.DeleteFunc(tenants, func(id string) bool { return !slices.Contains(o.Companies, id) })
 	}
 	if len(tenants) == 0 || (o.By == documents.LearnWeekly && total < minimum) {
 		return out, nil // nothing to learn from yet
@@ -157,13 +158,4 @@ func CVAccuracy(ctx context.Context, admin *pgxpool.Pool, tenant string) (CVAccu
 		return nil
 	})
 	return documents.CountAccuracy(items), err
-}
-
-func only(ids []string, id string) []string {
-	for _, x := range ids {
-		if x == id {
-			return []string{id}
-		}
-	}
-	return nil
 }
